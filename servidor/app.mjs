@@ -3409,9 +3409,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       novidades: pendentes.map(comoATelaVe).filter((n) => !(n.tipo === 'entrou' && n.administrador)),
       ignoradas: ignoradas.map(comoATelaVe),
       verificadoEm: verificacao?.em ?? '',
+      // #219: onde abrir a tabela designers no Teable (o TEABLE_LINK, o endereço no navegador, ou o TEABLE_URL)
+      teable: linkDosDesigners(),
       ...(verificacao?.erro ? { erro: verificacao.erro } : {}),
       ...(foraDoAr ? { foraDoAr } : {}),
     };
+  }
+
+  /** O endereço da tabela designers no Teable, para abrir no navegador (#219); vazio sem a base ou a tabela. */
+  function linkDosDesigners() {
+    const base = String(env.TEABLE_LINK || env.TEABLE_URL || '').trim().replace(/\/+$/, '');
+    const esquema = String(env.TEABLE_PG_ESQUEMA ?? '').trim();
+    const tabela = env.tabelas?.designers?.id ?? '';
+    return base && esquema && tabela ? `${base}/base/${encodeURIComponent(esquema)}/${encodeURIComponent(tabela)}` : '';
   }
 
   /** O papel dado entra no histórico da Configuração (#203): quem, quando, o antigo → o novo, pelos nomes. */
@@ -3474,8 +3484,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * arte × a tabela designers, os dois no Teable) e devolve o estado. POST { acao, chave?, email?, papel? }: "papel"
    * dá o papel à pessoa (#203: uma pessoa, um papel; ninguém muda o próprio, a chave-mestra não muda e sempre sobra um
    * administrador); "administrador" é o mesmo com o papel de administrador, e "tirar" deixa a pessoa Convidada;
-   * "cadastrar" (quem entrou vira designer ativo no Teable), "inativar" (quem saiu fica inativo), "ignorar" e
-   * "desfazer". Cadastrar, inativar e ignorar valem só para a novidade de agora (404 se não é mais).
+   * "grupo" (#219) muda o papel ou as praças de várias de uma vez ({ mudancas: [{ email, papel? , pracas? }] }, tudo
+   * ou nada); "ignorar" e "desfazer" as novidades da produção (ignorar vale só para a novidade de agora: 404 se não é
+   * mais). Cadastrar como designer e marcar inativo saíram (#219): a tabela designers só se muda no Teable.
    */
   async function rotaDasPessoas(req, res, eu) {
     if (req.method === 'GET') return json(res, 200, estadoDasPessoas(eu, await verificarPessoas()));
@@ -3546,21 +3557,35 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       pessoas.desfazer(chave);
       return json(res, 200, estadoDasPessoas(eu, ultimaDasPessoas()));
     }
-    if (!['cadastrar', 'inativar', 'ignorar'].includes(acao)) return json(res, 400, { erro: 'Ação desconhecida.' });
+    if (acao === 'grupo') {
+      // a ação em grupo (#219): o papel ou as praças de várias pessoas, cada uma com o seu valor (a volta do desfazer
+      // também vem assim); tudo ou nada
+      const mudancas = Array.isArray(corpo.mudancas) ? corpo.mudancas.slice(0, 500) : [];
+      if (!mudancas.length || mudancas.some((m) => !m || typeof m !== 'object' || !m.email || (m.papel === undefined && m.pracas === undefined))) return json(res, 400, { erro: 'Diga quem muda e o quê (o papel ou as praças).' });
+      let feitos;
+      try {
+        feitos = papeis.emGrupo(mudancas, eu.email);
+      } catch (e) {
+        if (!e.status) throw e;
+        return json(res, e.status, { erro: e.message });
+      }
+      const texto = (l) => (l ? l.join(', ') : 'todas');
+      for (const f of feitos) {
+        if ('depois' in f && typeof f.depois === 'string') anotarOPapel(eu, f);
+        else if (texto(f.antes) !== texto(f.depois)) configuracao.anotar([{ oque: `Pessoas · praças de ${nomeDaPessoa(f.email)}`, antes: texto(f.antes), depois: texto(f.depois) }], { por: eu.email });
+        void cache.publicar(FILA, { tipo: 'papel', email: f.email }).catch(() => {});
+      }
+      console.log(`[pessoas] ${eu.email} mudou ${mudancas.length} de uma vez`);
+      return json(res, 200, estadoDasPessoas(eu, ultimaDasPessoas()));
+    }
+    // #219: cadastrar como designer e marcar inativo saíram do PROMeiro (a tabela designers só se muda no Teable)
+    if (acao !== 'ignorar') return json(res, 400, { erro: 'Ação desconhecida.' });
     const agora = await verificarPessoas();
     const novidade = agora.novidades.find((n) => n.chave === chave);
-    const tipo = { cadastrar: 'entrou', inativar: 'saiu' }[acao];
-    if (!novidade || (tipo && novidade.tipo !== tipo)) return json(res, 404, { erro: 'Essa pessoa não é mais novidade.' });
-    if (agora.erro && acao !== 'ignorar') return json(res, 502, { erro: agora.erro });
-    try {
-      if (acao === 'ignorar') pessoas.ignorar(novidade, eu.email);
-      else await pessoas[acao](env, novidade);
-    } catch (e) {
-      console.warn(`[pessoas] ${e instanceof Error ? e.message : e}`);
-      return json(res, 502, { erro: `Não consegui gravar na tabela designers do Teable: ${e instanceof Error ? e.message : e}.` });
-    }
-    console.log(`[pessoas] ${eu.email} ${{ cadastrar: 'cadastrou como designer', inativar: 'marcou como inativo', ignorar: 'ignorou' }[acao]} ${novidade.nome}`);
-    return json(res, 200, estadoDasPessoas(eu, acao === 'ignorar' ? agora : await verificarPessoas()));
+    if (!novidade) return json(res, 404, { erro: 'Essa pessoa não é mais novidade.' });
+    pessoas.ignorar(novidade, eu.email);
+    console.log(`[pessoas] ${eu.email} ignorou ${novidade.nome}`);
+    return json(res, 200, estadoDasPessoas(eu, agora));
   }
 
   /**

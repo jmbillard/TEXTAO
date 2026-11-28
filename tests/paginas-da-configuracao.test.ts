@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGINAS_DA_CONFIGURACAO, colunaRecolhida, paginaQueAbre, paginasQueVe, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao';
+import { PAGINAS_DA_CONFIGURACAO, avisoDaConfiguracaoFechada, colunaRecolhida, paginaQueAbre, paginasQueVe, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
 
 /* As páginas da Configuração (#218): quem vê cada uma, a que abre, a coluna recolhida lembrada e o que quem tem só a
@@ -46,5 +46,15 @@ describe('as páginas da Configuração', () => {
     expect(soDaPauta({ card: {} })).toBe(false);
     expect(soDaPauta({})).toBe(false);
     expect(soDaPauta(null)).toBe(false);
+  });
+});
+
+describe('o aviso de quem não pode abrir (#219: "só administradores" não é mais verdade)', () => {
+  it('sem nenhuma página: diz quem abre a Configuração', () => {
+    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem monta a pauta ou cuida das ilhas; o resto, só do admin.');
+  });
+  it('o Histórico e o Portainer: só do admin', () => {
+    expect(avisoDaConfiguracaoFechada('historico')).toBe('O Histórico da Configuração é só do admin.');
+    expect(avisoDaConfiguracaoFechada('portainer')).toBe('O "Pode apagar do Portainer" é só do admin.');
   });
 });

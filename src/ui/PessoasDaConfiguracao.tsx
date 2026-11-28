@@ -1,193 +1,548 @@
-import { useState, type ReactNode } from 'react';
-import { type AcaoNasPessoas, type NovidadeDoQuadro, type PessoasDaConfiguracao } from '../dados/armazenamento';
-import { PessoasDoPromeiro, SecaoDosPapeis } from './PapeisDaConfiguracao';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { type AcaoNasPessoas, type NovidadeDoQuadro, type PessoaComPapel, type PessoasDaConfiguracao } from '../dados/armazenamento';
+import { contagensDasPessoas, estadoDaMarcacao, marcavel, mudancasDoGrupo, pessoasDaTabela, proximaOrdem, textoDasPracas, type ColunaDaOrdem, type FiltroDasPessoas, type OrdemDaTabela } from '../modelo/tabelaDasPessoas';
+import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
+import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
-import { Vagas } from './vagas';
-import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
-import { CabecaDaPagina, LinhaForaDoAr, TopoDaSecao, comForaDoAr, plural } from './pecasDaConfiguracao';
+import { TabelaDosPapeis } from './PapeisDaConfiguracao';
+import { AbaComRabisco, BolinhaDeAviso, Interruptor, NadaNaBusca, Vazio, useSaida } from './pecas';
+import { CabecaDaPagina, LinhaForaDoAr, plural } from './pecasDaConfiguracao';
+import { Vagas, useDeslize } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 
-/* A página Pessoas e papéis da Configuração (#218): as Pessoas (#77, #203) e os Papéis (#203, #215), como eram; o
-   desenho novo vem nos tickets seguintes. */
+/* A página Pessoas e papéis da Configuração (#218, #219), só do administrador, em duas abas (a AbaComRabisco, com o
+   ícone): as Pessoas e os Papéis. A lupa do topo busca na aba aberta.
 
-/* ---------- a seção Pessoas (#77) ---------- */
+   As Pessoas (#77, #203, #219): no topo, só o "Precisa de você": quem espera o seu OK, quem tem o OK sem função e as
+   novidades da produção da arte (quem apareceu nela e não é designer, o designer sem produção há 60 dias). Cadastrar
+   como designer e marcar inativo saíram (#219: a tabela designers só se muda no Teable): no lugar, "Abrir no Teable".
+   Embaixo, a tabela densa de todas as pessoas com papel: os filtros por papel e por praça, a ordem pelas colunas (o
+   que muda de lugar desliza), o nome em preto para quem já entrou e em cinza para quem ainda não, o papel e as praças
+   de cada uma (o balão), e a marcação para mudar o papel ou as praças de várias de uma vez (a barra da seleção, com a
+   caixinha do desfazer). "+ Adicionar pelo e-mail" abre o card aberto. No celular, só consulta. */
 
 const AJUDA_DAS_PESSOAS =
-  'Quem usa o PROMeiro e o papel de cada um (uma pessoa, um papel, e as praças em que ele vale). Quem entra pela primeira vez é Convidado e espera o seu OK (com o OK, vê tudo sem mexer) ou um papel. Dá para adicionar alguém pelo e-mail antes de entrar. Quem está no CADASTRO_ADMINS do Portainer é sempre administrador (chave-mestra), ninguém muda o próprio papel e sempre sobra um administrador. O PROMeiro também olha a produção da arte do Teable: quem aparece nela e não é designer, e o designer ativo sem produção há 60 dias, aparecem aqui.';
-export const AJUDA_DOS_PAPEIS =
-  'O que cada papel pode, numa lista fixa de permissões. O Administrador pode tudo e não perde a Configuração; o Produtor nasce no topo, tudo menos a Configuração; o Convidado não mexe em nada. As permissões de montar a pauta, mexer nas Produções e ligar campanhas valem só nas praças de cada pessoa. Vale na hora, para todo mundo, e entra no histórico.';
+  'Quem usa o PROMeiro e o papel de cada um (uma pessoa, um papel, e as praças em que ele vale). Quem entra pela primeira vez é Convidado e espera o seu OK (com o OK, vê tudo sem mexer) ou um papel. Quem está no CADASTRO_ADMINS do Portainer é sempre administrador (chave-mestra), ninguém muda o próprio papel e sempre sobra um administrador.';
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const diaCurto = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
+const iniciaisDe = (nome: string) =>
+  nome
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .map((x) => x[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+const nomeDe = (p: { nome: string; email: string }) => p.nome || p.email;
+type Mudar = (a: AcaoNasPessoas, feito: string) => Promise<boolean>;
 
-export function SecaoDasPessoas({ pessoas, falha, podeMudar, mudar }: { pessoas: PessoasDaConfiguracao | null; falha: string; podeMudar: boolean; mudar: (a: AcaoNasPessoas, feito: string) => Promise<boolean> }) {
-  const [verTudo, setVerTudo] = useState(false);
-  // a novidade que pede o e-mail para tornar administrador (ninguém com o nome entrou no PROMeiro)
+/** A página Pessoas e papéis (#218, #219): as abas, a lupa e a aba aberta. */
+export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void }) {
+  const { pessoas } = e;
+  const [aba, setAba] = useState<'pessoas' | 'papeis'>('pessoas');
+  const [busca, setBusca] = useBuscaDaTela();
+  const nPessoas = (pessoas?.pessoas ?? []).filter((p) => p.grupo !== 'ignorada').length;
+  const nPapeis = pessoas?.papeis?.length ?? 0;
+  return (
+    <>
+      <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" resumo={resumo} celular={celular} />
+      <div className="abas-cad cfg-abas-da-pagina" role="tablist" aria-label="Pessoas e papéis">
+        <AbaComRabisco nome="Pessoas" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'pessoas', total: nPessoas, abrir: () => setAba('pessoas') }} />
+        <AbaComRabisco nome="Papéis" icone={<Icone nome="cadeado" tam={16} />} aba={{ ativa: aba === 'papeis', total: nPapeis, abrir: () => setAba('papeis') }} />
+      </div>
+      {pessoas && <BuscaDaTela valor={busca} mudar={setBusca} ativa dica={aba === 'pessoas' ? 'Buscar pessoa, e-mail ou papel' : 'Buscar permissão'} rotulo={aba === 'pessoas' ? 'Buscar pessoas' : 'Buscar nos papéis'} />}
+      {e.falhaDasPessoas && <p className="cfg-falha">{e.falhaDasPessoas}</p>}
+      {aba === 'pessoas' ? (
+        pessoas && <AbaDasPessoas pessoas={pessoas} podeMudar={!celular} mudar={e.mudarAsPessoas} busca={busca} />
+      ) : (
+        pessoas?.papeis && <TabelaDosPapeis papeis={pessoas.papeis} podeMudar={!celular} celular={celular} busca={busca} mudou={(papeis) => e.setPessoas((p) => (p ? { ...p, papeis } : p))} avisar={avisar} />
+      )}
+    </>
+  );
+}
+
+/* ---------- a aba Pessoas ---------- */
+
+type Item = { tipo: 'pessoa'; p: PessoaComPapel } | { tipo: 'novidade'; x: NovidadeDoQuadro };
+type Escolha = { quem: string; o: 'papel' | 'pracas'; ancora: DOMRect } | null;
+const GRUPO = '\u0000grupo';
+const NOVA = '\u0000nova';
+
+const COLUNAS: { id: ColunaDaOrdem | null; nome: string; classe: string }[] = [
+  { id: 'nome', nome: 'Pessoa', classe: 'c-nome' },
+  { id: null, nome: 'E-mail', classe: 'c-email' },
+  { id: 'papel', nome: 'Papel', classe: 'c-papel' },
+  { id: 'pracas', nome: 'Praças', classe: 'c-pracas' },
+  { id: 'entrou', nome: 'Entrou', classe: 'c-entrou' },
+];
+
+/**
+ * A aba Pessoas: o "Precisa de você" e a tabela densa.
+ * @param mudar a ação nas Pessoas (vale na hora), com a frase do aviso; devolve se deu certo
+ */
+function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasDaConfiguracao; podeMudar: boolean; mudar: Mudar; busca: string }) {
+  const [escolha, setEscolha] = useState<Escolha>(null);
+  const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
+  const [filtro, setFiltro] = useState<Omit<FiltroDasPessoas, 'busca'>>({ papel: null, praca: null });
+  const [ordem, setOrdem] = useState<OrdemDaTabela>({ coluna: 'nome', sentido: 'asc' });
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [adicionando, setAdicionando] = useState<HTMLElement | null>(null);
+  const [nova, setNova] = useState({ email: '', nome: '', papel: 'convidado', ok: true });
   const [pedindoEmail, setPedindoEmail] = useState<string | null>(null);
   const [emailDigitado, setEmailDigitado] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const { escondidos, desfazer: desfazerAdiado, comDesfazer } = useDesfazerAdiado();
+  const papeis = pessoas.papeis ?? [];
+  const nomeDoPapel = (id: string) => papeis.find((p) => p.id === id)?.nome ?? id;
+  const todas = (pessoas.pessoas ?? []).filter((p) => !escondidos.includes(p.email));
+  const comPapel = todas.filter((p) => p.grupo === 'comPapel');
+  const ignoradas = todas.filter((p) => p.grupo === 'ignorada');
+  const esperam: Item[] = [...todas.filter((p) => p.grupo === 'esperando'), ...todas.filter((p) => p.grupo === 'comOk')].map((p) => ({ tipo: 'pessoa', p }));
+  const novidades: Item[] = pessoas.novidades.filter((x) => !escondidos.includes(x.chave)).map((x) => ({ tipo: 'novidade', x }));
+  const precisa = [...esperam, ...novidades];
+  const linhas = pessoasDaTabela(comPapel, papeis, { ...filtro, busca }, ordem);
+  const contagens = contagensDasPessoas(comPapel);
+  const marcadasVivas = new Set(comPapel.filter((p) => marcadas.has(p.email) && marcavel(p)).map((p) => p.email));
+  const nMarcadas = marcadasVivas.size;
+  const marcacao = estadoDaMarcacao(linhas, marcadasVivas);
+
+  /* o que muda de lugar (a ordem nova, um filtro) desliza; o que sai ou entra abre e fecha a vaga */
+  const corpo = useRef<HTMLDivElement>(null);
+  useDeslize(corpo, '[data-card]', `${ordem.coluna}:${ordem.sentido}|${linhas.map((p) => p.email).join(',')}`, true);
+  // a caixa do topo, no meio (algumas marcadas)
+  const caixaDoTopo = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (caixaDoTopo.current) caixaDoTopo.current.indeterminate = marcacao === 'algumas';
+  }, [marcacao]);
+  // a barra da seleção desce esmaecendo: o último número fica à vista enquanto ela sai
+  const ultimoN = useRef(0);
+  if (nMarcadas) ultimoN.current = nMarcadas;
+  const barraSaindo = useSaida(nMarcadas > 0, 180);
+
   const fazer = async (a: AcaoNasPessoas, feito: string) => {
     setOcupado(true);
     const ok = await mudar(a, feito);
     setOcupado(false);
     return ok;
   };
-  // #176: cadastrar, tornar admin e ignorar tiram a pessoa na hora (a vaga fecha) e a caixinha preta dos Cadastros
-  // oferece desfazer; só depois vai para o servidor
-  const { escondidos, desfazer, comDesfazer } = useDesfazerAdiado();
-  const tirarComDesfazer = (x: NovidadeDoQuadro, a: AcaoNasPessoas, texto: ReactNode) =>
-    comDesfazer(x.chave, texto, async () => {
-      await mudar(a, '');
+  /** Resolver quem espera: some na hora, a caixinha oferece desfazer, e no fim do prazo vai ao servidor. */
+  const resolver = (p: PessoaComPapel, a: AcaoNasPessoas, texto: ReactNode) => comDesfazer(p.email, texto, async () => void (await mudar(a, '')));
+  const tirarNovidade = (x: NovidadeDoQuadro, a: AcaoNasPessoas, texto: ReactNode) => comDesfazer(x.chave, texto, async () => void (await mudar(a, '')));
+  /** O papel ou as praças de quem já tem papel (uma ou várias): vale na hora, e o desfazer volta o de antes. */
+  const trocar = async (a: AcaoNasPessoas, volta: AcaoNasPessoas, texto: ReactNode) => {
+    if (!(await mudar(a, ''))) return false;
+    setCaixinha({ id: Date.now(), texto, desfazer: () => void mudar(volta, '').then(() => setCaixinha(null)), fechar: () => setCaixinha(null) });
+    return true;
+  };
+  const escolherPapel = (p: PessoaComPapel, id: string) => {
+    setEscolha(null);
+    if (id === p.papel) return;
+    const texto = <><b>{nomeDe(p)}</b> agora é {nomeDoPapel(id)}.</>;
+    if (p.grupo === 'comPapel') void trocar({ acao: 'papel', email: p.email, papel: id }, { acao: 'papel', email: p.email, papel: p.papel }, texto);
+    else resolver(p, { acao: 'papel', email: p.email, papel: id }, texto);
+  };
+  const escolherPraca = (p: PessoaComPapel, sigla: string) => {
+    const atuais = p.pracas ?? [];
+    const novas = sigla === 'todas' ? null : atuais.includes(sigla) ? atuais.filter((x) => x !== sigla) : [...atuais, sigla];
+    const limpas = novas && novas.length ? novas : null;
+    void trocar({ acao: 'pracas', email: p.email, pracas: limpas }, { acao: 'pracas', email: p.email, pracas: p.pracas }, <><b>{nomeDe(p)}</b>: {textoDasPracas(limpas)}.</>);
+    setEscolha(null);
+  };
+  /** A ação em grupo: todas as marcadas de uma vez; o desfazer devolve o de antes de cada uma. */
+  const emGrupo = (mudanca: { papel: string } | { pracas: string[] | null }) => {
+    setEscolha(null);
+    const { ida, volta } = mudancasDoGrupo(comPapel, marcadasVivas, mudanca);
+    if (!ida.length) return;
+    const quem = plural(ida.length, 'pessoa', 'pessoas');
+    const texto = 'papel' in mudanca ? <><b>{quem}</b> agora {ida.length === 1 ? 'é' : 'são'} {nomeDoPapel(mudanca.papel)}.</> : <><b>{quem}</b>: {textoDasPracas(mudanca.pracas)}.</>;
+    void trocar({ acao: 'grupo', mudancas: ida }, { acao: 'grupo', mudancas: volta }, texto).then((ok) => ok && setMarcadas(new Set()));
+  };
+  const abrir = (quem: string, o: 'papel' | 'pracas') => (e: React.MouseEvent<HTMLElement>) => setEscolha({ quem, o, ancora: e.currentTarget.getBoundingClientRect() });
+  const daEscolha = escolha && escolha.quem !== GRUPO && escolha.quem !== NOVA ? (pessoas.pessoas ?? []).find((p) => p.email === escolha.quem) : null;
+  const marcar = (email: string, sim: boolean) =>
+    setMarcadas((m) => {
+      const n = new Set(m);
+      if (sim) n.add(email);
+      else n.delete(email);
+      return n;
     });
-  const visiveis = (pessoas?.novidades ?? []).filter((x) => !escondidos.includes(x.chave));
-  const n = visiveis.length;
-  // #79: com o Teable fora, cadastrar e marcar inativo (que leem e gravam nele) ficam travados
-  const travadaPeloForaDoAr = !!pessoas?.foraDoAr;
-  const esperam = (pessoas?.pessoas ?? []).filter((p) => p.grupo === 'esperando' || p.grupo === 'comOk').length;
-  const resumo = pessoas ? `${plural((pessoas.pessoas ?? []).filter((p) => p.grupo === 'comPapel').length, 'pessoa', 'pessoas')}${esperam ? ` · ${esperam} esperando` : ''}${n ? ` · ${plural(n, 'novidade', 'novidades')}` : ''}` : falha ? 'não consegui ler' : 'lendo…';
-  const titulo = (x: NovidadeDoQuadro) => (x.tipo === 'entrou' ? `${x.nome} apareceu na produção` : `${x.nome} sem produção há 60 dias`);
-  const detalhe = (x: NovidadeDoQuadro) =>
-    x.tipo === 'entrou' ? ['não é designer', x.administrador && 'já é administrador'].filter(Boolean).join(' · ') : ['designer ativo', x.email, x.administrador && 'administrador'].filter(Boolean).join(' · ');
-  return (
-    <section className="cfg-secao" aria-labelledby="cfg-pessoas" data-secao="pessoas">
-      <TopoDaSecao id="cfg-pessoas" titulo="Pessoas" ajuda={AJUDA_DAS_PESSOAS} cor={falha || pessoas?.erro ? 'falta' : n || esperam ? 'tem' : 'ok'} resumo={comForaDoAr(resumo, pessoas?.foraDoAr ? { ...pessoas.foraDoAr, lidoEm: '' } : undefined)} verTudo={pessoas ? verTudo : null} alternarVerTudo={() => setVerTudo((v) => !v)} />
-      <div className="cfg-secao-corpo">
-        {falha && <p className="cfg-falha">{falha}</p>}
-        {pessoas?.foraDoAr ? (
-          <LinhaForaDoAr f={{ ...pessoas.foraDoAr, lidoEm: pessoas.verificadoEm }} travado="Cadastrar e marcar inativo ficam travados" />
-        ) : (
-          pessoas?.erro && <p className="cfg-falha">{pessoas.erro}{pessoas.verificadoEm ? ` Valem as novidades de ${quando(pessoas.verificadoEm)}.` : ''}</p>
-        )}
-        {pessoas && <PessoasDoPromeiro pessoas={pessoas} podeMudar={podeMudar} mudar={mudar} />}
-        {pessoas && visiveis.length > 0 && <h3 className="cfg-grupo">na produção da arte <b>{visiveis.length}</b></h3>}
-        {pessoas && (
-          <ul className="cfg-excecoes cfg-novidades">
-            <Vagas como="li" itens={visiveis} chave={(x) => x.chave}>
-              {(x) => (
-              <div className={`cfg-exc pessoa ${x.tipo}`} data-chave={x.chave}>
-                <span className="cfg-exc-ico" aria-hidden>
-                  <Icone nome="pessoa" tam={14} traco={2.2} />
-                </span>
-                <span className="cfg-exc-texto">
-                  <strong>
-                    {titulo(x)}
-                    {(x.vezes ?? 0) > 1 && (
-                      <small className="cfg-exc-vezes" title={`apareceu em ${x.vezes} produções`} aria-label={`em ${x.vezes} produções`}>
-                        {x.vezes}
-                      </small>
-                    )}
-                  </strong>
-                  <span>{detalhe(x)}</span>
-                </span>
-                {podeMudar && (
-                  <span className="cfg-exc-acoes">
-                    {x.tipo === 'entrou' ? (
-                      <>
-                        <button type="button" className="botao" disabled={ocupado || travadaPeloForaDoAr} onClick={() => tirarComDesfazer(x, { acao: 'cadastrar', chave: x.chave }, <><b>{x.nome}</b> cadastrado como designer.</>)}>
-                          Cadastrar como designer
-                        </button>
-                        {!x.administrador && (
-                          <button
-                            type="button"
-                            className="botao"
-                            disabled={ocupado}
-                            onClick={() => {
-                              if (x.emailSugerido) return tirarComDesfazer(x, { acao: 'administrador', email: x.emailSugerido, chave: x.chave }, <><b>{x.nome}</b> agora é administrador.</>);
-                              setEmailDigitado('');
-                              setPedindoEmail(x.chave);
-                            }}
-                          >
-                            Tornar admin
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" className="botao" disabled={ocupado || travadaPeloForaDoAr} onClick={() => tirarComDesfazer(x, { acao: 'inativar', chave: x.chave }, <><b>{x.nome}</b> marcado como inativo.</>)}>
-                          Marcar inativo
-                        </button>
-                        {x.salvo && (
-                          <button type="button" className="botao" disabled={ocupado} onClick={() => void fazer({ acao: 'tirar', email: x.emailSugerido }, `${x.nome} não é mais administrador.`)}>
-                            Tirar de admin
-                          </button>
-                        )}
-                      </>
-                    )}
-                    <button type="button" className="botao-texto" disabled={ocupado} onClick={() => tirarComDesfazer(x, { acao: 'ignorar', chave: x.chave }, <><b>{x.nome}</b> ignorado.</>)}>
-                      ignorar
-                    </button>
-                  </span>
-                )}
-                {pedindoEmail === x.chave && (
-                  <form
-                    className="cfg-pessoa-email"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      setPedindoEmail(null);
-                      tirarComDesfazer(x, { acao: 'administrador', email: emailDigitado, chave: x.chave }, <><b>{x.nome}</b> agora é administrador.</>);
-                    }}
-                  >
-                    <label htmlFor={`email-${x.chave}`}>Qual é o e-mail de {x.nome}?</label>
-                    <input id={`email-${x.chave}`} type="email" value={emailDigitado} onChange={(e) => setEmailDigitado(e.target.value)} placeholder="nome@empresa.com" autoFocus />
-                    <button className="botao primario" disabled={!emailDigitado.trim() || ocupado}>Tornar admin</button>
-                    <button type="button" className="botao-texto" onClick={() => setPedindoEmail(null)}>cancelar</button>
-                  </form>
-                )}
-              </div>
+  const marcarAVista = () =>
+    setMarcadas((m) => {
+      const n = new Set(m);
+      const vis = linhas.filter(marcavel);
+      if (marcacao === 'todas') for (const p of vis) n.delete(p.email);
+      else for (const p of vis) n.add(p.email);
+      return n;
+    });
+  const filtrar = (f: Partial<typeof filtro>) => setFiltro((x) => ({ ...x, ...f }));
+
+  const linhaQuePrecisa = (it: Item) => {
+    if (it.tipo === 'pessoa') {
+      const p = it.p;
+      return (
+        <div className={`cfg-precisa-l ${p.grupo}`} data-email={p.email}>
+          <span className="cfg-pessoa-av" aria-hidden>
+            {iniciaisDe(nomeDe(p))}
+          </span>
+          <span className="cfg-precisa-t">
+            <strong>
+              {nomeDe(p)}
+              {p.grupo === 'esperando' && <BolinhaDeAviso rotulo="esperando o seu OK" className="cfg-aviso-pessoa" />}
+            </strong>
+            <span>{[p.nome && p.email, p.dica ? `escolha o papel · ${p.dica}` : p.grupo === 'comOk' ? 'tem o OK e vê tudo, sem função' : p.entrouEm ? 'entrou e espera o seu OK' : 'ainda não entrou'].filter(Boolean).join(' · ')}</span>
+          </span>
+          {podeMudar && (
+            <span className="cfg-exc-acoes">
+              {p.grupo === 'esperando' && (
+                <button type="button" className="botao" onClick={() => resolver(p, { acao: 'ok', email: p.email }, <><b>{nomeDe(p)}</b> agora vê o PROMeiro.</>)}>
+                  Dar o OK
+                </button>
               )}
-            </Vagas>
-          </ul>
-        )}
-        {verTudo && pessoas && (
-          <div className="cfg-tudo cfg-pessoas" aria-label="Novidades ignoradas">
-            {pessoas.ignoradas.length > 0 && (
-              <div className="cfg-tudo-praca">
-                <h3>IGNORADAS</h3>
-                {pessoas.ignoradas.map((x) => (
-                  <div className="cfg-tudo-l" key={x.chave} data-chave={x.chave}>
-                    <span className="cfg-tudo-rotulo">{x.nome}</span>
-                    <span className="cfg-tudo-valor">{x.tipo === 'entrou' ? 'apareceu na produção' : 'sem produção há 60 dias'}</span>
-                    <span className="cfg-tudo-como">
-                      ignorada{x.em ? ` em ${quando(x.em)}` : ''}
-                      {podeMudar && (
-                        <>
-                          {' · '}
-                          <button type="button" className="botao-texto" disabled={ocupado} onClick={() => void fazer({ acao: 'desfazer', chave: x.chave }, `${x.nome} voltou para as novidades.`)}>
-                            desfazer
-                          </button>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <button type="button" className="botao" aria-haspopup="dialog" onClick={abrir(p.email, 'papel')}>
+                Escolher o papel <Icone nome="baixo" tam={12} />
+              </button>
+              <button type="button" className="botao-texto" onClick={() => resolver(p, { acao: 'ignorarPessoa', email: p.email }, <><b>{nomeDe(p)}</b> ignorado.</>)}>
+                ignorar
+              </button>
+            </span>
+          )}
+        </div>
+      );
+    }
+    const x = it.x;
+    return (
+      <div className={`cfg-precisa-l novidade ${x.tipo}`} data-chave={x.chave}>
+        <span className="cfg-pessoa-av" aria-hidden>
+          {iniciaisDe(x.nome)}
+        </span>
+        <span className="cfg-precisa-t">
+          <strong>
+            {x.tipo === 'entrou' ? `${x.nome} apareceu na produção` : `${x.nome} sem produção há 60 dias`}
+            {(x.vezes ?? 0) > 1 && (
+              <small className="cfg-exc-vezes" title={`apareceu em ${x.vezes} produções`} aria-label={`em ${x.vezes} produções`}>
+                {x.vezes}
+              </small>
             )}
-            {pessoas.verificadoEm && <p className="cfg-nota">Quadro olhado em {quando(pessoas.verificadoEm)}; o PROMeiro olha de novo uma vez por dia.</p>}
-          </div>
+          </strong>
+          <span>{x.tipo === 'entrou' ? ['não é designer no Teable', x.administrador && 'já é administrador'].filter(Boolean).join(' · ') : ['designer ativo no Teable', x.email, x.administrador && 'administrador'].filter(Boolean).join(' · ')}</span>
+        </span>
+        {podeMudar && (
+          <span className="cfg-exc-acoes">
+            {pessoas.teable ? (
+              <a className="botao cfg-no-teable" href={pessoas.teable} target="_blank" rel="noreferrer" title={x.tipo === 'entrou' ? 'Cadastrar como designer: na tabela designers do Teable' : 'Marcar inativo: na tabela designers do Teable'}>
+                Abrir no Teable <Icone nome="seta" tam={12} />
+              </a>
+            ) : (
+              <span className="cfg-no-teable-sem" title="Sem o endereço do Teable (TEABLE_LINK)">
+                na tabela designers do Teable
+              </span>
+            )}
+            {x.tipo === 'entrou' && !x.administrador && (
+              <button
+                type="button"
+                className="botao"
+                disabled={ocupado}
+                onClick={() => {
+                  if (x.emailSugerido) return tirarNovidade(x, { acao: 'administrador', email: x.emailSugerido, chave: x.chave }, <><b>{x.nome}</b> agora é administrador.</>);
+                  setEmailDigitado('');
+                  setPedindoEmail(x.chave);
+                }}
+              >
+                Tornar admin
+              </button>
+            )}
+            {x.tipo === 'saiu' && x.salvo && (
+              <button type="button" className="botao" disabled={ocupado} onClick={() => void fazer({ acao: 'tirar', email: x.emailSugerido }, `${x.nome} não é mais administrador.`)}>
+                Tirar de admin
+              </button>
+            )}
+            <button type="button" className="botao-texto" disabled={ocupado} onClick={() => tirarNovidade(x, { acao: 'ignorar', chave: x.chave }, <><b>{x.nome}</b> ignorado.</>)}>
+              ignorar
+            </button>
+          </span>
+        )}
+        {pedindoEmail === x.chave && (
+          <form
+            className="cfg-pessoa-email"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPedindoEmail(null);
+              tirarNovidade(x, { acao: 'administrador', email: emailDigitado, chave: x.chave }, <><b>{x.nome}</b> agora é administrador.</>);
+            }}
+          >
+            <label htmlFor={`email-${x.chave}`}>Qual é o e-mail de {x.nome}?</label>
+            <input id={`email-${x.chave}`} type="email" value={emailDigitado} onChange={(e) => setEmailDigitado(e.target.value)} placeholder="nome@empresa.com" autoFocus />
+            <button className="botao primario" disabled={!emailDigitado.trim() || ocupado}>Tornar admin</button>
+            <button type="button" className="botao-texto" onClick={() => setPedindoEmail(null)}>cancelar</button>
+          </form>
         )}
       </div>
-      <CaixinhaDoDesfazer caixinha={desfazer} />
+    );
+  };
+
+  const chip = (ativo: boolean, rotulo: string, n: number | null, aoClicar: () => void, chave: string) => (
+    <button key={chave} type="button" className="cfg-filtro" aria-pressed={ativo} onClick={aoClicar}>
+      {rotulo}
+      {n !== null && <b>{n}</b>}
+    </button>
+  );
+  const pracasComGente = [...(pessoas.pracas ?? []), ...Object.keys(contagens.porPraca).filter((s) => s !== 'todas' && !(pessoas.pracas ?? []).includes(s))].filter((s) => contagens.porPraca[s]);
+
+  return (
+    <section className="cfg-secao cfg-pessoas-aba" aria-label="Pessoas" data-secao="pessoas">
+      {pessoas.foraDoAr ? (
+        <LinhaForaDoAr f={{ ...pessoas.foraDoAr, lidoEm: pessoas.verificadoEm }} travado="As novidades da produção ficam paradas" />
+      ) : (
+        pessoas.erro && <p className="cfg-falha">{pessoas.erro}{pessoas.verificadoEm ? ` Valem as novidades de ${quando(pessoas.verificadoEm)}.` : ''}</p>
+      )}
+
+      {/* o "Precisa de você": só quem espera o administrador */}
+      <Vagas itens={precisa.length ? ['precisa'] : []} chave={(k) => k}>
+        {() => (
+          <div className="cfg-precisa" role="region" aria-label="Precisa de você">
+            <div className="cfg-precisa-topo">
+              <h2>Precisa de você</h2>
+              <span>só aparece aqui quem espera</span>
+            </div>
+            <ul className="cfg-precisa-lista">
+              <Vagas como="li" itens={precisa} chave={(it) => (it.tipo === 'pessoa' ? it.p.email : it.x.chave)}>
+                {linhaQuePrecisa}
+              </Vagas>
+            </ul>
+          </div>
+        )}
+      </Vagas>
+
+      <div className="cfg-lista-topo">
+        <h3 className="cfg-grupo">
+          as pessoas <b>{comPapel.length}</b>
+        </h3>
+        {podeMudar && (
+          <button type="button" className="botao-texto cfg-mais-pessoa" onClick={(e) => setAdicionando(e.currentTarget)}>
+            + Adicionar pelo e-mail
+          </button>
+        )}
+      </div>
+      <div className="cfg-filtros" role="group" aria-label="Filtrar por papel">
+        {chip(!filtro.papel, 'Todos', comPapel.length, () => filtrar({ papel: null }), 'todos')}
+        {papeis.filter((p) => contagens.porPapel[p.id]).map((p) => chip(filtro.papel === p.id, p.nome, contagens.porPapel[p.id], () => filtrar({ papel: filtro.papel === p.id ? null : p.id }), p.id))}
+      </div>
+      {pracasComGente.length > 0 && (
+        <div className="cfg-filtros cfg-filtros-praca" role="group" aria-label="Filtrar por praça">
+          <span className="cfg-filtros-rotulo">praças</span>
+          {chip(!filtro.praca, 'todas', null, () => filtrar({ praca: null }), 'qualquer')}
+          {contagens.porPraca.todas ? chip(filtro.praca === 'todas', 'sem limite', contagens.porPraca.todas, () => filtrar({ praca: filtro.praca === 'todas' ? null : 'todas' }), 'sem-limite') : null}
+          {pracasComGente.map((s) => chip(filtro.praca === s, `só ${s}`, contagens.porPraca[s], () => filtrar({ praca: filtro.praca === s ? null : s }), s))}
+        </div>
+      )}
+
+      <div className={`cfg-tabela-pessoas${podeMudar ? ' com-marca' : ''}`} role="table" aria-label="As pessoas e os papéis" aria-rowcount={linhas.length + 1}>
+        <div className="cfg-tp-cabeca" role="row">
+          {podeMudar && (
+            <span role="columnheader" className="c-marca">
+              <input ref={caixaDoTopo} type="checkbox" className="cfg-marca" aria-label="Marcar todas as que estão à vista" checked={marcacao === 'todas'} disabled={!linhas.some(marcavel)} onChange={marcarAVista} />
+            </span>
+          )}
+          {COLUNAS.map((c) => (
+            <span key={c.nome} role="columnheader" className={c.classe} aria-sort={c.id && ordem.coluna === c.id ? (ordem.sentido === 'asc' ? 'ascending' : 'descending') : undefined}>
+              {c.id ? (
+                <button type="button" className="cfg-ordem" onClick={() => setOrdem((o) => proximaOrdem(o, c.id!))}>
+                  {c.nome}
+                  <span className={`cfg-ordem-seta${ordem.coluna === c.id ? ` ${ordem.sentido}` : ''}`} aria-hidden>
+                    <Icone nome="baixo" tam={12} />
+                  </span>
+                </button>
+              ) : (
+                c.nome
+              )}
+            </span>
+          ))}
+        </div>
+        <div className="cfg-tp-corpo" ref={corpo} role="rowgroup">
+          <Vagas itens={linhas} chave={(p) => p.email} vazio={busca.trim() ? <NadaNaBusca termo={busca} onde="nas pessoas" /> : <Vazio pequeno>ninguém</Vazio>}>
+            {(p) => {
+              const pode = podeMudar && marcavel(p);
+              const marcada = marcadasVivas.has(p.email);
+              return (
+                <div className={`cfg-tp-linha${marcada ? ' marcada' : ''}`} role="row" data-card={p.email} data-email={p.email}>
+                  {podeMudar && (
+                    <span role="cell" className="c-marca">
+                      {pode && <input type="checkbox" className="cfg-marca" aria-label={`Marcar ${nomeDe(p)}`} checked={marcada} onChange={(e) => marcar(p.email, e.target.checked)} />}
+                    </span>
+                  )}
+                  <span role="cell" className="c-nome">
+                    <b className={p.entrouEm ? 'entrou' : 'ainda-nao'} title={p.entrouEm ? undefined : 'ainda não entrou no PROMeiro'}>
+                      {nomeDe(p)}
+                    </b>
+                    {p.eu && <span className="cfg-selo-voce">você</span>}
+                    {p.mestra && (
+                      <span className="cfg-selo-mestra" title="no CADASTRO_ADMINS do Portainer: sempre administrador">
+                        <Icone nome="chave" tam={11} /> chave-mestra
+                      </span>
+                    )}
+                    {p.nome && <small className="c-email-junto">{p.email}</small>}
+                  </span>
+                  <span role="cell" className="c-email">
+                    {p.nome ? p.email : ''}
+                  </span>
+                  <span role="cell" className="c-papel">
+                    <button type="button" className="cfg-papel-da-pessoa" aria-haspopup="dialog" disabled={!podeMudar || p.mestra || p.eu} title={p.eu ? 'Não dá para mudar o seu próprio papel.' : p.mestra ? 'Chave-mestra: sempre administrador.' : undefined} onClick={abrir(p.email, 'papel')}>
+                      {nomeDoPapel(p.papel)}
+                      {podeMudar && !p.mestra && !p.eu && <Icone nome="baixo" tam={11} />}
+                    </button>
+                  </span>
+                  <span role="cell" className="c-pracas">
+                    <button type="button" className={`cfg-pracas-da-pessoa${p.pracas ? ' limitada' : ''}`} aria-haspopup="dialog" disabled={!podeMudar || p.mestra} aria-label={`Praças de ${nomeDe(p)}: ${textoDasPracas(p.pracas)}`} onClick={abrir(p.email, 'pracas')}>
+                      {textoDasPracas(p.pracas)}
+                    </button>
+                  </span>
+                  <span role="cell" className="c-entrou" title={p.entrouEm ? quando(p.entrouEm) : undefined}>
+                    {p.entrouEm ? diaCurto(p.entrouEm) : 'ainda não'}
+                  </span>
+                </div>
+              );
+            }}
+          </Vagas>
+        </div>
+      </div>
+      {podeMudar && (nMarcadas > 0 || barraSaindo) && (
+        <div className={`cfg-selecao${nMarcadas ? '' : ' saindo'}`} role="region" aria-label="As marcadas" inert={!nMarcadas || undefined}>
+          <span className="cfg-selecao-n">{plural(nMarcadas || ultimoN.current, 'marcada', 'marcadas')}</span>
+          <button type="button" className="cfg-selecao-botao" aria-haspopup="dialog" onClick={abrir(GRUPO, 'papel')}>
+            Mudar o papel <Icone nome="baixo" tam={12} />
+          </button>
+          <button type="button" className="cfg-selecao-botao" aria-haspopup="dialog" onClick={abrir(GRUPO, 'pracas')}>
+            Mudar as praças <Icone nome="baixo" tam={12} />
+          </button>
+          <button type="button" className="botao-texto cfg-selecao-desmarcar" onClick={() => setMarcadas(new Set())}>
+            desmarcar
+          </button>
+        </div>
+      )}
+
+      {(ignoradas.length > 0 || pessoas.ignoradas.length > 0) && (
+        <details className="cfg-ignoradas">
+          <summary>ignoradas · {ignoradas.length + pessoas.ignoradas.length}</summary>
+          {ignoradas.map((p) => (
+            <div className="cfg-tudo-l" key={p.email} data-email={p.email}>
+              <span className="cfg-tudo-rotulo">{nomeDe(p)}</span>
+              <span className="cfg-tudo-valor">{p.email}</span>
+              {podeMudar && (
+                <button type="button" className="botao-texto" onClick={() => void mudar({ acao: 'voltarPessoa', email: p.email }, `${nomeDe(p)} voltou para a espera.`)}>
+                  desfazer
+                </button>
+              )}
+            </div>
+          ))}
+          {pessoas.ignoradas.map((x) => (
+            <div className="cfg-tudo-l" key={x.chave} data-chave={x.chave}>
+              <span className="cfg-tudo-rotulo">{x.nome}</span>
+              <span className="cfg-tudo-valor">
+                {x.tipo === 'entrou' ? 'apareceu na produção' : 'sem produção há 60 dias'}
+                {x.em ? ` · ignorada em ${quando(x.em)}` : ''}
+              </span>
+              {podeMudar && (
+                <button type="button" className="botao-texto" disabled={ocupado} onClick={() => void fazer({ acao: 'desfazer', chave: x.chave }, `${x.nome} voltou para as novidades.`)}>
+                  desfazer
+                </button>
+              )}
+            </div>
+          ))}
+          {pessoas.verificadoEm && <p className="cfg-nota">A produção da arte foi olhada em {quando(pessoas.verificadoEm)}; o PROMeiro olha de novo uma vez por dia.</p>}
+        </details>
+      )}
+      <p className="cfg-nota cfg-ajuda-pessoas">{AJUDA_DAS_PESSOAS}</p>
+
+      {adicionando && (
+        <CardAberto origem={adicionando} titulo="cfg-nova-pessoa-titulo" fechar={() => setAdicionando(null)}>
+          <PessoaNova nova={nova} setNova={setNova} nomeDoPapel={nomeDoPapel} escolherPapel={abrir(NOVA, 'papel')} mudar={mudar} />
+        </CardAberto>
+      )}
+
+      {escolha?.o === 'papel' && (
+        <BalaoDeEscolha
+          titulo={escolha.quem === GRUPO ? `O papel das ${plural(nMarcadas, 'marcada', 'marcadas')}` : daEscolha ? `O papel de ${nomeDe(daEscolha)}` : 'O papel de quem chega'}
+          ancora={escolha.ancora}
+          opcoes={papeis.map((p) => ({ id: p.id, nome: p.nome, nota: p.id === 'convidado' ? 'sem função' : p.herda ? `tudo do ${nomeDoPapel(p.herda)} e mais ${p.proprias.length}` : `${p.permissoes.length} permissões`, desligada: false }))}
+          candidatos={[]}
+          atuais={escolha.quem === GRUPO ? [] : [daEscolha?.papel ?? nova.papel]}
+          emOrdem
+          escolher={(id) => (escolha.quem === GRUPO ? emGrupo({ papel: id }) : daEscolha ? escolherPapel(daEscolha, id) : (setNova({ ...nova, papel: id }), setEscolha(null)))}
+          fechar={() => setEscolha(null)}
+        />
+      )}
+      {escolha?.o === 'pracas' && (escolha.quem === GRUPO || daEscolha) && (
+        <BalaoDeEscolha
+          titulo={escolha.quem === GRUPO ? `As praças das ${plural(nMarcadas, 'marcada', 'marcadas')}` : `As praças de ${nomeDe(daEscolha!)}`}
+          ancora={escolha.ancora}
+          opcoes={[{ id: 'todas', nome: 'todas', nota: 'sem limite', desligada: false }, ...(pessoas.pracas ?? []).map((s) => ({ id: s, nome: escolha.quem === GRUPO ? `só ${s}` : s, nota: '', desligada: false }))]}
+          candidatos={[]}
+          atuais={escolha.quem === GRUPO ? [] : (daEscolha!.pracas ?? ['todas'])}
+          varios={escolha.quem !== GRUPO}
+          emOrdem
+          escolher={(id) => (escolha.quem === GRUPO ? emGrupo({ pracas: id === 'todas' ? null : [id] }) : escolherPraca(daEscolha!, id))}
+          fechar={() => setEscolha(null)}
+        />
+      )}
+      <CaixinhaDoDesfazer caixinha={desfazerAdiado ?? caixinha} />
     </section>
   );
 }
 
-/** A página Pessoas e papéis (#218), só do administrador: as Pessoas e os Papéis, como eram (o desenho novo, a tabela
-    das pessoas e a dos papéis, vem nos tickets seguintes). A busca é a das Pessoas, na lupa do topo. */
-export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void }) {
-  const { pessoas } = e;
+/** "+ Adicionar pelo e-mail", no card aberto: o e-mail, o nome e o papel de quem ainda não entrou. */
+function PessoaNova({ nova, setNova, nomeDoPapel, escolherPapel, mudar }: { nova: { email: string; nome: string; papel: string; ok: boolean }; setNova: (n: { email: string; nome: string; papel: string; ok: boolean }) => void; nomeDoPapel: (id: string) => string; escolherPapel: (e: React.MouseEvent<HTMLElement>) => void; mudar: Mudar }) {
+  const fechar = useFecharCardAberto();
   return (
-    <>
-      <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" resumo={resumo} celular={celular} />
-      <SecaoDasPessoas pessoas={pessoas} falha={e.falhaDasPessoas} podeMudar={!celular} mudar={e.mudarAsPessoas} />
-      {pessoas?.papeis && (
-        <SecaoDosPapeis
-          topo={<TopoDaSecao id="cfg-papeis" titulo="Papéis" ajuda={AJUDA_DOS_PAPEIS} cor="ok" resumo={plural(pessoas.papeis.length, 'papel', 'papéis')} verTudo={null} alternarVerTudo={() => {}} />}
-          papeis={pessoas.papeis}
-          podeMudar={!celular}
-          mudou={(papeis) => e.setPessoas((p) => (p ? { ...p, papeis } : p))}
-          avisar={avisar}
-        />
-      )}
-    </>
+    <div className="cfg-nova-pessoa">
+      <header className="cfg-nova-pessoa-topo">
+        <h2 id="cfg-nova-pessoa-titulo">Adicionar pelo e-mail</h2>
+        <FecharOCardAberto />
+      </header>
+      <form
+        className="cfg-nova-pessoa-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const a: AcaoNasPessoas = { acao: 'adicionar', email: nova.email, nome: nova.nome, ...(nova.papel !== 'convidado' ? { papel: nova.papel } : { ok: nova.ok }) };
+          void mudar(a, `${nova.nome || nova.email.trim()} adicionado: quando entrar, já cai com isso.`).then((ok) => {
+            if (!ok) return;
+            setNova({ email: '', nome: '', papel: 'convidado', ok: true });
+            fechar();
+          });
+        }}
+      >
+        <p className="cfg-nota">Quem ainda não entrou: o e-mail, o nome e o papel. Quando entrar, já cai com eles.</p>
+        <label>
+          E-mail
+          <input id="cfg-nova-pessoa" type="email" value={nova.email} onChange={(e) => setNova({ ...nova, email: e.target.value })} placeholder="nome@empresa.com" autoFocus />
+        </label>
+        <label>
+          Nome
+          <input value={nova.nome} onChange={(e) => setNova({ ...nova, nome: e.target.value })} placeholder="o nome (se quiser)" maxLength={120} />
+        </label>
+        <div className="cfg-nova-pessoa-papel">
+          <span>Papel</span>
+          <button type="button" className="cfg-papel-da-pessoa" aria-haspopup="dialog" aria-label={`O papel: ${nomeDoPapel(nova.papel)}`} onClick={escolherPapel}>
+            {nomeDoPapel(nova.papel)} <Icone nome="baixo" tam={11} />
+          </button>
+          {nova.papel === 'convidado' && (
+            <Interruptor ligado={nova.ok} mudar={(ok) => setNova({ ...nova, ok })}>
+              com o OK (vê tudo)
+            </Interruptor>
+          )}
+        </div>
+        <div className="cfg-nova-pessoa-acoes">
+          <button type="button" className="botao-texto" onClick={fechar}>
+            cancelar
+          </button>
+          <button className="botao primario" disabled={!nova.email.trim()}>
+            Adicionar
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

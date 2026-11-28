@@ -45,7 +45,7 @@ const linhaDaProducao = (id: string, designers: string[]) => ({ id, fields: { ca
 const NA_PRODUCAO = ['Ana Prado', 'Bia Sampaio', 'Caio Reis'];
 
 type CampoAMais = { name: string; type: string; ligaA?: string };
-async function comServidor({ naProducao = NA_PRODUCAO, designers = [] as Linha[], db = abrirBanco(':memory:'), producao: linhasDaProducao = null as Linha[] | null, campos = {} as Record<string, CampoAMais[]> } = {}) {
+async function comServidor({ env: extra = {} as Record<string, string>, naProducao = NA_PRODUCAO, designers = [] as Linha[], db = abrirBanco(':memory:'), producao: linhasDaProducao = null as Linha[] | null, campos = {} as Record<string, CampoAMais[]> } = {}) {
   const falso = trelloFalso();
   const linhas: Linha[] = designers.length
     ? designers
@@ -58,7 +58,7 @@ async function comServidor({ naProducao = NA_PRODUCAO, designers = [] as Linha[]
   const producao = linhasDaProducao ?? naProducao.map((nome, i) => linhaDaProducao(`recP${i}`, [nome]));
   const teable = teableFalso({ designers: 'designers_d1', ARTE_producao: 'producao_p1' }, { base: 'bseFalso', registros: { designers: linhas, ARTE_producao: producao }, campos });
   const agendados: { f: () => unknown; ms: number }[] = [];
-  const env = { CADASTRO_ADMINS: CHEFE, TRELLO_KEY: 'k', TRELLO_TOKEN: 't', TRELLO_QUADRO: 'qFalso', TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO };
+  const env = { CADASTRO_ADMINS: CHEFE, TRELLO_KEY: 'k', TRELLO_TOKEN: 't', TRELLO_QUADRO: 'qFalso', TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO, ...extra };
   const app = criarApp({
     db,
     env,
@@ -109,29 +109,21 @@ describe('quem entrou e quem saiu, pela produção da arte', () => {
     expect(falso.pedidos).toEqual([]);
   });
 
-  it('cadastrar como designer grava no Teable (ativo e o nome) e a novidade sai', async () => {
+  it('cadastrar como designer e marcar inativo saíram do PROMeiro (#219): a tabela designers só se muda no Teable', async () => {
     const { chefe, linhas } = await comServidor();
-    const p = await ler(chefe('/api/configuracao/pessoas', { acao: 'cadastrar', chave: BIA_ENTROU }));
-    expect(linhas.at(-1)?.fields).toEqual({ designer: 'Bia Sampaio', status: 'ativo' });
-    expect(titulos(p)).toEqual(['saiu Otávio Lins']);
+    const antes = JSON.stringify(linhas);
+    expect((await chefe('/api/configuracao/pessoas', { acao: 'cadastrar', chave: BIA_ENTROU })).status).toBe(400);
+    expect((await chefe('/api/configuracao/pessoas', { acao: 'inativar', chave: 'saiu:recOtavio' })).status).toBe(400);
+    expect(JSON.stringify(linhas)).toBe(antes);
+    // a novidade continua, com o endereço da tabela designers para abrir no Teable
+    const p = (await ler(chefe('/api/configuracao/pessoas'))) as Pessoas & { teable: string };
+    expect(titulos(p)).toEqual(['entrou Bia Sampaio', 'saiu Otávio Lins']);
+    expect(p.teable).toBe('http://teable-falso/base/bseFalso/tblFalso_bseFalso_designers');
   });
 
-  it('o e-mail digitado ao tornar administrador quem entrou vai junto no cadastro de designer', async () => {
-    const { chefe, linhas } = await comServidor({ naProducao: [...NA_PRODUCAO, 'Duda Lima'] });
-    let p = await ler(chefe('/api/configuracao/pessoas'));
-    expect(p.novidades.find((n) => n.chave === 'entrou:DUDA LIMA')).toMatchObject({ email: '', emailSugerido: '', administrador: false });
-    p = await ler(chefe('/api/configuracao/pessoas', { acao: 'administrador', chave: 'entrou:DUDA LIMA', email: 'duda@empresa.com' }));
-    // #176: administradora sai da lista; o cadastro de designer (pela chave) ainda leva o e-mail
-    expect(p.novidades.find((n) => n.chave === 'entrou:DUDA LIMA')).toBeUndefined();
-    await chefe('/api/configuracao/pessoas', { acao: 'cadastrar', chave: 'entrou:DUDA LIMA' });
-    expect(linhas.at(-1)?.fields).toEqual({ designer: 'Duda Lima', status: 'ativo', email: 'duda@empresa.com' });
-  });
-
-  it('marcar inativo muda o status no Teable e a novidade sai', async () => {
-    const { chefe, linhas } = await comServidor();
-    const p = await ler(chefe('/api/configuracao/pessoas', { acao: 'inativar', chave: 'saiu:recOtavio' }));
-    expect(linhas.find((l) => l.id === 'recOtavio')?.fields.status).toBe('inativo');
-    expect(titulos(p)).toEqual(['entrou Bia Sampaio']);
+  it('o endereço do Teable no navegador (TEABLE_LINK) vale por cima do TEABLE_URL; sem a tabela, nenhum', async () => {
+    const { chefe } = await comServidor({ env: { TEABLE_LINK: 'https://teable.exemplo.com/' } });
+    expect(((await ler(chefe('/api/configuracao/pessoas'))) as Pessoas & { teable: string }).teable).toBe('https://teable.exemplo.com/base/bseFalso/tblFalso_bseFalso_designers');
   });
 
   it('ignorar tira da lista até desfazer (também depois de reiniciar)', async () => {
@@ -152,35 +144,33 @@ describe('quem entrou e quem saiu, pela produção da arte', () => {
   it('a chave que não é novidade agora é recusada, sem gravar nada', async () => {
     const { chefe, linhas } = await comServidor();
     const antes = JSON.stringify(linhas);
-    expect((await chefe('/api/configuracao/pessoas', { acao: 'cadastrar', chave: 'entrou:ANA PRADO' })).status).toBe(404);
-    expect((await chefe('/api/configuracao/pessoas', { acao: 'inativar', chave: BIA_ENTROU })).status).toBe(404);
+    expect((await chefe('/api/configuracao/pessoas', { acao: 'ignorar', chave: 'entrou:ANA PRADO' })).status).toBe(404);
     expect((await chefe('/api/configuracao/pessoas', { acao: 'qualquer' })).status).toBe(400);
     expect(JSON.stringify(linhas)).toBe(antes);
   });
 
-  it('com o Teable fora do ar, valem as novidades da última verificação, e cadastrar não grava', async () => {
+  it('com o Teable fora do ar, valem as novidades da última verificação', async () => {
     const { chefe, teable } = await comServidor();
     teable.estado.fora = true;
     const p = await ler(chefe('/api/configuracao/pessoas'));
     expect(p.erro).toMatch(/Teable/);
-    // #79: diz qual está fora e desde quando (a tela trava cadastrar e marcar inativo)
+    // #79: diz qual está fora e desde quando
     expect(p.foraDoAr).toMatchObject({ servico: 'Teable' });
     expect(Date.parse(p.foraDoAr!.desde)).not.toBeNaN();
     expect(titulos(p)).toEqual(['entrou Bia Sampaio', 'saiu Otávio Lins']);
-    expect((await chefe('/api/configuracao/pessoas', { acao: 'cadastrar', chave: BIA_ENTROU })).status).toBe(502);
     teable.estado.fora = false;
     expect((await ler(chefe('/api/configuracao/pessoas'))).foraDoAr).toBeUndefined();
   });
 
   it('com o Trello fora do ar, nada muda: as Pessoas não dependem dele', async () => {
-    const { chefe, falso, linhas } = await comServidor();
+    const { chefe, falso } = await comServidor();
     falso.estado.fora = true;
     const p = await ler(chefe('/api/configuracao/pessoas'));
     expect(p.foraDoAr).toBeUndefined();
     expect(p.erro).toBeUndefined();
     expect(titulos(p)).toEqual(['entrou Bia Sampaio', 'saiu Otávio Lins']);
-    await chefe('/api/configuracao/pessoas', { acao: 'inativar', chave: 'saiu:recOtavio' });
-    expect(linhas.find((l) => l.id === 'recOtavio')?.fields.status).toBe('inativo');
+    await chefe('/api/configuracao/pessoas', { acao: 'ignorar', chave: 'saiu:recOtavio' });
+    expect(titulos(await ler(chefe('/api/configuracao/pessoas')))).toEqual(['entrou Bia Sampaio']);
     expect(falso.pedidos).toEqual([]);
   });
 });
@@ -256,7 +246,7 @@ describe('os administradores', () => {
     const { chefe } = await comServidor();
     let p = await ler(chefe('/api/configuracao/pessoas', { acao: 'administrador', chave: BIA_ENTROU, email: BIA }));
     expect(p.administradores.map((a) => a.email)).toContain(BIA);
-    // #176: quem já é administradora sai da lista (tornar admin a tira, como cadastrar)
+    // #176: quem já é administradora sai da lista (tornar admin a tira)
     expect(titulos(p)).toEqual(['saiu Otávio Lins']);
     await chefe('/api/configuracao/pessoas', { acao: 'administrador', email: 'otavio@empresa.com' });
     p = await ler(chefe('/api/configuracao/pessoas'));
@@ -265,6 +255,41 @@ describe('os administradores', () => {
     expect(p.administradores.find((a) => a.email === 'otavio@empresa.com')?.nome).toBe('Otávio Lins');
     p = await ler(chefe('/api/configuracao/pessoas', { acao: 'tirar', email: 'otavio@empresa.com' }));
     expect(p.novidades.find((n) => n.tipo === 'saiu')).toMatchObject({ administrador: false });
+  });
+});
+
+describe('a ação em grupo (#219): o papel ou as praças de várias pessoas de uma vez', () => {
+  type ComPessoas = Pessoas & { pessoas: { email: string; papel: string; pracas: string[] | null }[] };
+  const da = (p: ComPessoas, email: string) => p.pessoas.find((x) => x.email === email);
+
+  it('muda todas juntas, cada uma com o seu valor (a volta do desfazer), e entra no histórico', async () => {
+    const { chefe } = await comServidor();
+    await chefe('/api/configuracao/pessoas', { acao: 'adicionar', email: ANA, nome: 'Ana', papel: 'editor' });
+    await chefe('/api/configuracao/pessoas', { acao: 'adicionar', email: BIA, nome: 'Bia', papel: 'redator' });
+    let p = (await ler(chefe('/api/configuracao/pessoas', { acao: 'grupo', mudancas: [{ email: ANA, papel: 'designer' }, { email: BIA, papel: 'designer' }] }))) as ComPessoas;
+    expect([da(p, ANA)?.papel, da(p, BIA)?.papel]).toEqual(['designer', 'designer']);
+    // a volta: cada uma com o de antes
+    p = (await ler(chefe('/api/configuracao/pessoas', { acao: 'grupo', mudancas: [{ email: ANA, papel: 'editor' }, { email: BIA, papel: 'redator' }] }))) as ComPessoas;
+    expect([da(p, ANA)?.papel, da(p, BIA)?.papel]).toEqual(['editor', 'redator']);
+    // as praças
+    p = (await ler(chefe('/api/configuracao/pessoas', { acao: 'grupo', mudancas: [{ email: ANA, pracas: ['SP'] }, { email: BIA, pracas: null }] }))) as ComPessoas;
+    expect([da(p, ANA)?.pracas, da(p, BIA)?.pracas]).toEqual([['SP'], null]);
+    const { entradas } = (await (await chefe('/api/configuracao/historico')).json()) as { entradas: { linhas: { oque: string; antes: string; depois: string }[] }[] };
+    const linhas = entradas.flatMap((e) => e.linhas).map((l) => `${l.oque}: ${l.antes} → ${l.depois}`);
+    expect(linhas).toContain('Pessoas · papel de Bia: Redator → Designer');
+    expect(linhas).toContain('Pessoas · papel de Bia: Designer → Redator');
+    expect(linhas.filter((l) => l.startsWith('Pessoas · praças de Ana'))).toEqual(['Pessoas · praças de Ana Prado: todas → SP']);
+  });
+
+  it('uma recusa no meio não muda ninguém: o próprio papel e a chave-mestra não mudam', async () => {
+    const { chefe } = await comServidor();
+    await chefe('/api/configuracao/pessoas', { acao: 'adicionar', email: ANA, nome: 'Ana', papel: 'editor' });
+    const r = await chefe('/api/configuracao/pessoas', { acao: 'grupo', mudancas: [{ email: ANA, papel: 'designer' }, { email: CHEFE, papel: 'designer' }] });
+    expect(r.status).toBe(422);
+    const p = (await ler(chefe('/api/configuracao/pessoas'))) as ComPessoas;
+    expect(da(p, ANA)?.papel).toBe('editor');
+    expect((await chefe('/api/configuracao/pessoas', { acao: 'grupo', mudancas: [] })).status).toBe(400);
+    expect((await chefe('/api/configuracao/pessoas', { acao: 'grupo', mudancas: [{ email: ANA }] })).status).toBe(400);
   });
 });
 

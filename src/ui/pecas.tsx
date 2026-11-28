@@ -814,9 +814,10 @@ export function AbaComRabisco({ nome, icone, aba, classe, mostrarNome = false }:
  * mesma peça do "Mostrar o código das versões" da Pauta e das permissões de cada papel na Configuração. Travado, mostra o
  * porquê (`travado`) e não muda; nunca é um check verde.
  */
-export function Interruptor({ ligado, mudar, children, travado, className = '', descricao }: { ligado: boolean; mudar: (ligado: boolean) => void; children: React.ReactNode; travado?: string | null; className?: string; descricao?: React.ReactNode }) {
+/** @param rotulo o nome para o leitor de tela, quando o texto ao lado não diz tudo (a célula da tabela dos papéis, #219) */
+export function Interruptor({ ligado, mudar, children, travado, className = '', descricao, rotulo }: { ligado: boolean; mudar: (ligado: boolean) => void; children: React.ReactNode; travado?: string | null; className?: string; descricao?: React.ReactNode; rotulo?: string }) {
   return (
-    <button type="button" className={`interruptor${className ? ` ${className}` : ''}`} role="switch" aria-checked={ligado} aria-disabled={travado ? true : undefined} title={travado ?? undefined} onClick={() => !travado && mudar(!ligado)}>
+    <button type="button" className={`interruptor${className ? ` ${className}` : ''}`} role="switch" aria-checked={ligado} aria-disabled={travado ? true : undefined} aria-label={rotulo} title={travado ?? undefined} onClick={() => !travado && mudar(!ligado)}>
       <span className="interruptor-trilho" aria-hidden="true" />
       <span className="interruptor-texto">
         {children}

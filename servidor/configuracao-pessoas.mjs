@@ -1,6 +1,7 @@
 /* A seção Pessoas da Configuração (#77): os designers que aparecem na produção da arte do Teable comparados com a
-   tabela designers (quem entrou, quem saiu), cadastrar como designer, marcar inativo, ignorar e desfazer. As regras sem
-   rede ficam em src/modelo/pessoas.ts; aqui, a leitura e a gravação. A última verificação fica guardada no SQLite (o
+   tabela designers (quem entrou, quem saiu), ignorar e desfazer. Cadastrar como designer e marcar inativo saíram (#219):
+   a tabela designers só se muda no Teable, e o PROMeiro só a lê. As regras sem rede ficam em src/modelo/pessoas.ts;
+   aqui, a leitura. A última verificação fica guardada no SQLite (o
    pontinho do menu do perfil sai dela, sem ler o Teable a cada pedido), e o que foi ignorado também, até alguém
    desfazer. Nada do Trello (ADR 0006: por enquanto o PROMeiro só ESCREVE no Trello; lê do Teable): antes eram os
    membros do quadro. */
@@ -20,7 +21,7 @@ const limpo = (v) => String(v ?? '').trim().replace(/^["'`]+|["'`]+$/g, '');
  */
 export function criarPessoas({ db, copia, buscar = fetch }) {
   db.exec('CREATE TABLE IF NOT EXISTS pessoas_ignoradas (chave TEXT PRIMARY KEY, nome TEXT NOT NULL, por TEXT, em TEXT NOT NULL)');
-  // o e-mail digitado ao tornar administrador quem entrou (pela chave da novidade): vai junto no cadastro de designer.
+  // o e-mail digitado ao tornar administrador quem entrou (pela chave da novidade): acha a pessoa de novo pelo nome.
   // Fica na pessoa (#203: quem é quem numa tabela só, a usuarios), na coluna `novidade`; a tabela de antes passa para lá
   if (!db.prepare('PRAGMA table_info(usuarios)').all().some((c) => c.name === 'novidade')) db.exec('ALTER TABLE usuarios ADD COLUMN novidade TEXT');
   if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'pessoas_emails'").get()) {
@@ -38,7 +39,6 @@ export function criarPessoas({ db, copia, buscar = fetch }) {
     garantir: db.prepare("INSERT INTO usuarios (email, nome, visto_em) VALUES (?, '', '') ON CONFLICT (email) DO NOTHING"),
     soltar: db.prepare('UPDATE usuarios SET novidade = NULL WHERE novidade = ?'),
     prender: db.prepare('UPDATE usuarios SET novidade = ? WHERE email = ?'),
-    esquecerEmail: db.prepare('UPDATE usuarios SET novidade = NULL WHERE novidade = ?'),
     chaveDoEmail: db.prepare("SELECT novidade AS membro FROM usuarios WHERE email = ? AND novidade LIKE 'entrou:%' LIMIT 1"),
   };
 
@@ -154,19 +154,5 @@ export function criarPessoas({ db, copia, buscar = fetch }) {
     },
     ignorar: (novidade, por) => q.ignorar.run(novidade.chave, novidade.nome, por, new Date().toISOString()),
     desfazer: (chave) => q.desfazer.run(chave),
-
-    /** Cadastra quem entrou como designer: ativo, o nome (como aparece na produção da arte) e o e-mail digitado ao
-        tornar administrador, quando há. O id do membro no Trello, só quando a novidade tem (a produção não diz). */
-    async cadastrar(env, novidade) {
-      const email = emailDe(novidade);
-      const fields = { designer: novidade.nome, status: 'ativo', ...(novidade.membro ? { designer_ID: novidade.membro } : {}), ...(email ? { email } : {}) };
-      await teable(env, 'POST', `/table/${encodeURIComponent(doTeable(env).tabela)}/record`, { fieldKeyType: 'name', typecast: true, records: [{ fields }] });
-      // cadastrado como designer, o e-mail está na tabela: não precisa mais ser lembrado aqui
-      q.esquecerEmail.run(novidade.chave);
-    },
-    /** Marca como inativo o designer que saiu (sem produção nos últimos dias). */
-    async inativar(env, novidade) {
-      await teable(env, 'PATCH', `/table/${encodeURIComponent(doTeable(env).tabela)}/record/${encodeURIComponent(novidade.registro)}`, { fieldKeyType: 'name', typecast: true, record: { fields: { status: 'inativo' } } });
-    },
   };
 }

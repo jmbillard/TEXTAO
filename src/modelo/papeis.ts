@@ -29,6 +29,17 @@ export const PERMISSOES = [
 ] as const;
 
 export type Permissao = (typeof PERMISSOES)[number]['id'];
+
+/** Os temas da tabela dos papéis (#219): as permissões agrupadas pelo assunto, na ordem da tela. Cada permissão está
+    em um tema só. */
+export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
+  { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
+  { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'campanhas'] },
+  { nome: 'Pauta', permissoes: ['pauta', 'ilhas'] },
+  { nome: 'Cadastros', permissoes: ['cadastrar', 'cadastros', 'acervo', 'apagar'] },
+  { nome: 'Arquivo e manutenção', permissoes: ['ver-arquivo', 'excluir-arquivo', 'manutencao'] },
+  { nome: 'Configuração', permissoes: ['configuracao'] },
+];
 export const TODAS: readonly Permissao[] = PERMISSOES.map((p) => p.id);
 export const ehPermissao = (x: unknown): x is Permissao => TODAS.includes(x as Permissao);
 

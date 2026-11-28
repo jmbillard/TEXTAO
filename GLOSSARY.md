@@ -289,9 +289,8 @@ _Evitar_: dashboard, painel, roadmap
 O Trello ou o Teable que não responde. A seção que depende dele mostra o que está salvo com os nomes da **última
 leitura** (o PROMeiro guarda no SQLite cada leitura do quadro, com as listas, os campos, as opções e as etiquetas, e
 cada descoberta das tabelas), diz numa linha desde quando ele não responde e fica **travada**: sem ler, nada é
-conferido, e sem conferir, nada é salvo (a API recusa). Com o Trello fora, travam Praças, Card, Filmes, trocar o
-quadro e, em Pessoas, cadastrar e marcar inativo; com o Teable fora, trocar a base e, em Pessoas, as mesmas ações. O
-resto continua (os administradores, o histórico). Quando ele volta, a próxima leitura destrava.
+conferido, e sem conferir, nada é salvo (a API recusa). Com o Trello fora, travam Praças, Card, Filmes e trocar o
+quadro; com o Teable fora, trocar a base, e as novidades das Pessoas ficam as da última leitura. O resto continua (os administradores, o histórico). Quando ele volta, a próxima leitura destrava.
 _Evitar_: offline, indisponível
 
 **Ligado pelo nome**:
@@ -386,11 +385,13 @@ _Evitar_: a coluna designers (como se fosse uma pessoa)
 **Novidade nas Pessoas**:
 Na seção **Pessoas**: quem aparece na produção da arte (os **designers da produção** das linhas dos últimos 60 dias) e
 não está na tabela designers do Teable nem é administrador ("apareceu na produção", cada pessoa uma vez, com quantas
-vezes apareceu: cadastrar como designer, tornar administrador ou ignorar, que a tiram da lista) e o
-designer ativo que não aparece em nenhuma produção desses 60 dias, a não ser o cadastrado depois disso ("sem produção
-há 60 dias": marcar inativo, tirar de administrador ou ignorar). O designer é a pessoa pelo nome (sem caixa, acento e
+vezes apareceu: tornar administrador ou ignorar, que a tiram da lista) e o designer ativo que não aparece em nenhuma
+produção desses 60 dias, a não ser o cadastrado depois disso ("sem produção há 60 dias": tirar de administrador ou
+ignorar). Cadastrar como designer e marcar inativo **saíram do PROMeiro** (#219): a tabela designers só se muda no
+Teable, e a novidade leva o "Abrir no Teable" (o `TEABLE_LINK`, o endereço do Teable no navegador, ou o `TEABLE_URL`).
+Fica no "Precisa de você", no topo da aba Pessoas. O designer é a pessoa pelo nome (sem caixa, acento e
 pontuação). O PROMeiro olha ao abrir a Configuração e uma vez por dia; havendo novidade, os administradores veem um
-pontinho no menu do perfil. **Ignorar** vale até desfazer no "ver tudo". Nada do Trello (ADR 0006): antes, a fonte
+pontinho no menu do perfil. **Ignorar** vale até desfazer nas "ignoradas", no pé da aba. Nada do Trello (ADR 0006): antes, a fonte
 eram os membros do quadro.
 _Evitar_: membro novo, alerta, novidade no quadro
 

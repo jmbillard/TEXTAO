@@ -1690,8 +1690,10 @@ export interface PessoasDaConfiguracao {
   ignoradas: NovidadeDoQuadro[];
   verificadoEm: string;
   erro?: string;
-  /** #79: o Trello, o Teable (ou os dois) fora do ar, desde quando: cadastrar e marcar inativo ficam travados */
+  /** #79: o Teable fora do ar, desde quando: valem as novidades da última leitura */
   foraDoAr?: { servico: string; desde: string };
+  /** #219: onde abrir a tabela designers no Teable (cadastrar como designer e marcar inativo são lá); vazio, sem link */
+  teable?: string;
 }
 export type AcaoNasPessoas =
   | { acao: 'administrador'; email: string; chave?: string }
@@ -1700,7 +1702,8 @@ export type AcaoNasPessoas =
   | { acao: 'ok' | 'ignorarPessoa' | 'voltarPessoa'; email: string; nome?: string }
   | { acao: 'pracas'; email: string; pracas: string[] | null }
   | { acao: 'adicionar'; email: string; nome?: string; ok?: boolean; papel?: string; pracas?: string[] | null }
-  | { acao: 'cadastrar' | 'inativar' | 'ignorar' | 'desfazer'; chave: string };
+  | { acao: 'grupo'; mudancas: ({ email: string; papel: string } | { email: string; pracas: string[] | null })[] }
+  | { acao: 'ignorar' | 'desfazer'; chave: string };
 const comNovidades = (p: PessoasDaConfiguracao) => ((novidades = p.novidades.length + (p.pessoas ?? []).filter((x) => x.grupo === 'esperando' || x.grupo === 'comOk').length), p);
 /** Uma ação nos papéis (#203): criar, renomear, ligar ou desligar uma permissão, o papel de base (#215) e apagar.
     Devolve os papéis. */
