@@ -24,3 +24,16 @@ n8n continuam com as tabelas de lá, que o PROMeiro ainda lê para outras coisas
 cadastro nos roteiros). O Administrador pode tudo, também montar a pauta, e o Produtor ganhou o que antes era só do
 administrador, menos a Configuração: os dois ganhos foram decididos; ninguém perdeu acesso, a não ser quem não era nada
 (vira Convidado sem OK) e quem estava em duas tabelas (fica com o OK até ganhar um papel).
+
+**Papéis incrementais (#215):** um papel pode ter um **papel de base**: tem tudo o que a base tem, e mais as permissões
+a mais dele ("tudo o que o editor pode e mais tal, tal, tal", nas palavras do usuário). A herança é resolvida no
+servidor, ao ler o papel da pessoa, e o `pode()` confere a lista já resolvida; a tabela papeis guarda só as a mais e a
+base (`herda`). A volta é recusada, o Administrador e o Convidado ficam fora da herança, e a base de outro não se apaga.
+Trocar ou tirar a base nunca tira acesso: o que vinha da base de antes fica como a mais, até o administrador desligar.
+O Produtor virou dois: o **Produtor da edição** (o Editor, e mais a pauta, as ilhas, escrever nos roteiros da equipe e
+os roteiros de todos) e o **Produtor do design** (o Designer, e mais os filmes, os cadastros, o acervo, a manutenção,
+apagar, excluir do arquivo e os roteiros de todos), os dois protegidos. No banco que já existia, a migração roda uma
+vez (enquanto não há o Produtor da edição): o Produtor vira o Produtor do design (o id `produtor` fica), quem já era
+Produtor continua nele com tudo o que podia, e o Produtor da edição nasce vazio. Daqui em diante, a semeadura e a marca
+"produtor" nos Editores dos Cadastros dão o Produtor da edição, que é o papel de quem monta a pauta (a coordenação de
+antes); numa instalação nova, quem era da coordenação deixa de criar campanhas e de começar um Roteiro (são do Redator).

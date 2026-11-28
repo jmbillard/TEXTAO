@@ -1645,7 +1645,14 @@ export interface PapelDoPromeiro {
   id: string;
   nome: string;
   fixo: boolean;
+  /** tudo o que o papel pode: as a mais e as que vêm da base (#215) */
   permissoes: Permissao[];
+  /** as a mais: as do próprio papel, fora as da base */
+  proprias: Permissao[];
+  /** o papel de base (#215), ou null */
+  herda: string | null;
+  /** as que vêm da base (ligadas e travadas na tela) */
+  herdadas: Permissao[];
   pessoas: number;
 }
 export interface PessoasDaConfiguracao {
@@ -1672,11 +1679,13 @@ export type AcaoNasPessoas =
   | { acao: 'adicionar'; email: string; nome?: string; ok?: boolean; papel?: string; pracas?: string[] | null }
   | { acao: 'cadastrar' | 'inativar' | 'ignorar' | 'desfazer'; chave: string };
 const comNovidades = (p: PessoasDaConfiguracao) => ((novidades = p.novidades.length + (p.pessoas ?? []).filter((x) => x.grupo === 'esperando' || x.grupo === 'comOk').length), p);
-/** Uma ação nos papéis (#203): criar, renomear, ligar ou desligar uma permissão e apagar. Devolve os papéis. */
+/** Uma ação nos papéis (#203): criar, renomear, ligar ou desligar uma permissão, o papel de base (#215) e apagar.
+    Devolve os papéis. */
 export type AcaoNosPapeis =
   | { acao: 'criar'; nome: string; permissoes?: Permissao[] }
   | { acao: 'renomear'; papel: string; nome: string }
   | { acao: 'permissao'; papel: string; permissao: Permissao; liga: boolean }
+  | { acao: 'base'; papel: string; base: string | null }
   | { acao: 'apagar'; papel: string };
 export const mudarPapeis = (a: AcaoNosPapeis) => pedir<{ papeis: PapelDoPromeiro[]; papel?: PapelDoPromeiro }>('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(a) });
 /** O Convidado na tela de espera (#203) pergunta de novo se já tem o OK ou o papel: true quando já pode ver. */

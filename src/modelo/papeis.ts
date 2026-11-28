@@ -31,17 +31,27 @@ export type Permissao = (typeof PERMISSOES)[number]['id'];
 export const TODAS: readonly Permissao[] = PERMISSOES.map((p) => p.id);
 export const ehPermissao = (x: unknown): x is Permissao => TODAS.includes(x as Permissao);
 
-/** Os papéis que não se apagam: o administrador (o topo da configuração), o Produtor e o Convidado (quem não tem outro). */
-export const FIXOS = ['admin', 'produtor', 'convidado'] as const;
+/** Os papéis que não se apagam: o administrador (o topo da configuração), os dois Produtores (o da edição e o do
+    design, #215) e o Convidado (quem não tem outro). O id "produtor" é o Produtor do design: era o Produtor de antes
+    do #215, e o id fica (as pessoas e o histórico apontam para ele). */
+export const FIXOS = ['admin', 'produtor-edicao', 'produtor', 'convidado'] as const;
 export const ehFixo = (id: string) => (FIXOS as readonly string[]).includes(id);
 /** O papel de quem chega: quem entra pelo Access e ainda não tem função. Com o OK, só vê; sem ele, espera (#203). */
 export const CONVIDADO = 'convidado';
 export const ADMIN = 'admin';
+/** O Produtor da edição (#215): o Editor, e mais a pauta. É o papel da coordenação de antes (#123), a marca
+    "produtor" nos Editores dos Cadastros. */
+export const PRODUTOR_DA_EDICAO = 'produtor-edicao';
+/** O Produtor do design (#215): o Designer, e mais o cuidado da casa. O Produtor de antes do #215 virou ele. */
+export const PRODUTOR_DO_DESIGN = 'produtor';
 
 export interface Papel {
   id: string;
   nome: string;
+  /** as permissões a mais: as do próprio papel, fora as que vêm do papel de base */
   permissoes: Permissao[];
+  /** o papel de base (#215): este tem tudo o que ele tem, e mais as permissões a mais; null, sem base */
+  herda?: string | null;
 }
 
 /** A base de quem trabalha: ver, revisar e enviar (roteiros e filmes), comentar e cadastrar (o que todo mundo logado
@@ -49,18 +59,68 @@ export interface Papel {
 const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo'];
 
 /**
- * Os papéis iniciais, com o que cada papel antigo podia no dia da troca (o teste de migração confere rota a rota). O
- * administrador pode tudo; o Produtor (a coordenação de antes) nasce no topo: tudo, menos a Configuração. O designer, o
- * redator e o editor têm a base e o que o cadastro de cada um dava; o Convidado, nada.
+ * Os papéis iniciais. O administrador pode tudo; o designer, o redator e o editor têm a base e o que o cadastro de cada
+ * um dava; o Convidado, nada. Os dois Produtores (#215) são incrementais: o da edição é o Editor e mais a pauta, as
+ * ilhas, escrever nos roteiros da equipe, os roteiros de todos e cadastrar; o do design é o Designer e mais os filmes,
+ * os cadastros, o acervo, a manutenção, apagar, excluir do arquivo e os roteiros de todos. "Cadastrar" e "revisar e
+ * enviar filmes" já vêm da base: ficam na lista do usuário, mas o papel não os guarda (vêm herdados).
  */
 export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'admin', nome: 'Administrador', permissoes: [...TODAS] },
-  { id: 'produtor', nome: 'Produtor', permissoes: TODAS.filter((p) => p !== 'configuracao') },
+  { id: PRODUTOR_DA_EDICAO, nome: 'Produtor da edição', herda: 'editor', permissoes: ['escrever-da-equipe', 'ilhas', 'pauta', 'roteiros-de-todos'] },
+  { id: PRODUTOR_DO_DESIGN, nome: 'Produtor do design', herda: 'designer', permissoes: ['cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'] },
   { id: 'designer', nome: 'Designer', permissoes: [...BASE, 'producoes', 'campanhas'] },
   { id: 'redator', nome: 'Redator', permissoes: [...BASE, 'escrever', 'campanhas'] },
   { id: 'editor', nome: 'Editor', permissoes: [...BASE, 'editar'] },
   { id: 'convidado', nome: 'Convidado', permissoes: [] },
 ];
+
+/* ---------- a herança (#215): um papel tem tudo o que o de base tem, e mais as permissões a mais ---------- */
+
+/** Os papéis que não herdam nem servem de base: o administrador já pode tudo, e o Convidado não mexe em nada. */
+const FORA_DA_HERANCA = [ADMIN, CONVIDADO];
+
+/** Os papéis de base de um papel, do mais perto ao mais longe ("Produtor da edição" → Editor), parando num ciclo ou
+    num papel que sumiu (o banco pode ter um, de antes da recusa). */
+export function basesDe(id: string, papeis: readonly Pick<Papel, 'id' | 'herda'>[]): string[] {
+  const bases: string[] = [];
+  let atual = papeis.find((p) => p.id === id)?.herda ?? null;
+  while (atual && atual !== id && !bases.includes(atual) && papeis.some((p) => p.id === atual)) {
+    bases.push(atual);
+    atual = papeis.find((p) => p.id === atual)?.herda ?? null;
+  }
+  return bases;
+}
+
+/** As permissões que vêm da base (as de todos os papéis de base), na ordem da lista. */
+export function permissoesHerdadas(id: string, papeis: readonly Papel[]): Permissao[] {
+  const tem = new Set(basesDe(id, papeis).flatMap((b) => papeis.find((p) => p.id === b)?.permissoes ?? []));
+  return TODAS.filter((p) => tem.has(p));
+}
+
+/** Tudo o que o papel pode: as permissões a mais e as que vêm da base, na ordem da lista. É o que o `pode()` confere. */
+export function permissoesDoPapel(id: string, papeis: readonly Papel[]): Permissao[] {
+  const proprio = papeis.find((p) => p.id === id);
+  if (!proprio) return [];
+  const tem = new Set([...proprio.permissoes, ...permissoesHerdadas(id, papeis)]);
+  return permissoesLimpas(id, TODAS.filter((p) => tem.has(p)));
+}
+
+/** Por que o papel não pode herdar desta base, ou null quando pode (base null: sem base, sempre pode). Recusa o ciclo
+    (a base que herda, direto ou não, deste papel). */
+export function recusaDaHeranca(id: string, base: string | null, papeis: readonly Pick<Papel, 'id' | 'nome' | 'herda'>[]): string | null {
+  if (!base) return null;
+  if (FORA_DA_HERANCA.includes(id)) return id === ADMIN ? 'O administrador já pode tudo: não tem papel de base.' : 'O Convidado não mexe em nada: não tem papel de base.';
+  const dela = papeis.find((p) => p.id === base);
+  if (!dela) return 'Esse papel de base não existe mais.';
+  if (FORA_DA_HERANCA.includes(base)) return `O ${dela.nome} não serve de base.`;
+  if (base === id) return 'Um papel não herda dele mesmo.';
+  if (basesDe(base, papeis).includes(id)) return `O ${dela.nome} já herda do ${papeis.find((p) => p.id === id)?.nome ?? id}: seria uma volta.`;
+  return null;
+}
+
+/** Os papéis que herdam deste (direto ou não): os que perdem a base se ele sair. */
+export const herdeirosDe = (id: string, papeis: readonly Pick<Papel, 'id' | 'herda'>[]) => papeis.filter((p) => p.id !== id && basesDe(p.id, papeis).includes(id)).map((p) => p.id);
 
 /** As permissões que não se mudam: o administrador sempre tem a Configuração (para ninguém se trancar fora) e o
     Convidado nunca tem nada (ele só vê a tela de espera). */
@@ -113,13 +173,13 @@ export interface ReconhecidaAntes {
 const TABELAS = ['designer', 'editor', 'redator'] as const;
 
 /**
- * O que a semeadura dá: o administrador salvo fica administrador, a coordenação vira Produtor e quem está numa só das
+ * O que a semeadura dá: o administrador salvo fica administrador, a coordenação vira Produtor da edição (#215) e quem está numa só das
  * tabelas de pessoas do Teable ganha o papel dela. Quem está em duas ou mais fica Convidado com o OK (vê tudo) e a dica
  * das tabelas, para o administrador escolher o papel; quem não era nada, Convidado sem OK.
  */
 export function papelDaSemeadura(r: ReconhecidaAntes): { papel: string; ok: boolean; dica: string } {
   if (r.admin) return { papel: 'admin', ok: true, dica: '' };
-  if (r.coordenacao) return { papel: 'produtor', ok: true, dica: '' };
+  if (r.coordenacao) return { papel: PRODUTOR_DA_EDICAO, ok: true, dica: '' };
   const tabelas = TABELAS.filter((t) => r[t]);
   if (tabelas.length === 1) return { papel: tabelas[0], ok: true, dica: '' };
   if (tabelas.length > 1) return { papel: CONVIDADO, ok: true, dica: `${tabelas.slice(0, -1).join(', ')} e ${tabelas.at(-1)} no Teable` };

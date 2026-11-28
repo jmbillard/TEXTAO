@@ -94,7 +94,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, pode, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -2925,7 +2925,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const lido = await cadastros.ler(forcar);
         // podeApagar: remover cadastros e keys (#203, a permissão de apagar); cuida: o e-mail, as sugestões "É Fulana, dos
         // redatores?" (#106) e os nomes novos da pauta (#132); podeCadastrar: cadastrar e dar keys
-        // coordenacao: os e-mails de quem tem o papel de Produtor (#203; antes, a coordenação, #123), nos Editores
+        // coordenacao: os e-mails de quem tem o papel de Produtor da edição (#215; antes, a coordenação, #123), nos Editores
         const cuida = pode(eu, 'cadastros');
         return json(res, 200, {
           ...lido,
@@ -2934,22 +2934,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           podeCadastrar: pode(eu, 'cadastrar'),
           podeMarcarProdutor: pode(eu, 'configuracao'),
           sugestoes: cuida ? ligacaoDePessoas.sugestoes(q.todosOsUsuarios.all(), lido) : [],
-          coordenacao: papeis.comOPapel('produtor'),
+          coordenacao: papeis.comOPapel(PRODUTOR_DA_EDICAO),
           nomesNovos: cuida && lido.ligado ? nomesNovos.pendentes(lido.editores) : [],
         });
       }
       if (tipo === 'coordenacao' && !id) {
-        // o papel de Produtor (#203; antes, a marca da coordenação, #123), pela Configuração: POST { email } dá o papel,
+        // o papel de Produtor da edição (#215; antes, a marca da coordenação, #123), pela Configuração: POST { email } dá o papel,
         // DELETE ?email= tira (a pessoa vira Editor, o papel de quem está nos Editores). No SQLite do PROMeiro
         if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Quem não tem a Configuração não muda os papéis.' });
         const email = req.method === 'DELETE' ? new URL(req.url, 'http://x').searchParams.get('email') : req.method === 'POST' ? ((await lerCorpo(req)) ?? {}).email : null;
         if (email === null) return json(res, 405, { erro: 'Método não permitido.' });
         const tirando = req.method === 'DELETE';
-        if (tirando && papeis.daPessoa(email).papel.id !== 'produtor') return json(res, 200, { ok: true, coordenacao: papeis.comOPapel('produtor') });
-        const feito = papeis.atribuir(email, tirando ? 'editor' : 'produtor', eu.email);
+        if (tirando && papeis.daPessoa(email).papel.id !== PRODUTOR_DA_EDICAO) return json(res, 200, { ok: true, coordenacao: papeis.comOPapel(PRODUTOR_DA_EDICAO) });
+        const feito = papeis.atribuir(email, tirando ? 'editor' : PRODUTOR_DA_EDICAO, eu.email);
         anotarOPapel(eu, feito);
-        console.log(`[cadastros] ${eu.email} ${tirando ? 'tirou' : 'deu'} o papel de Produtor ${tirando ? 'de' : 'a'} ${feito.email}`);
-        return json(res, 200, { ok: true, coordenacao: papeis.comOPapel('produtor') });
+        console.log(`[cadastros] ${eu.email} ${tirando ? 'tirou' : 'deu'} o papel de Produtor da edição ${tirando ? 'de' : 'a'} ${feito.email}`);
+        return json(res, 200, { ok: true, coordenacao: papeis.comOPapel(PRODUTOR_DA_EDICAO) });
       }
       if (tipo === 'nao-e' && !id) {
         // "Não é" (#106): guardado no SQLite, a sugestão não volta; DELETE desfaz
@@ -3406,7 +3406,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * Os papéis (#203), na Configuração, só para administradores. GET: os papéis, cada um com as permissões e quantas
    * pessoas têm. POST { acao }: "criar" { nome, permissoes? }, "renomear" { papel, nome }, "permissao" { papel,
-   * permissao, liga } e "apagar" { papel } (os fixos não saem; quem tinha volta a esperar como Convidado). Cada um
+   * permissao, liga }, "base" { papel, base } (o papel de base, #215: null tira) e "apagar" { papel } (os fixos e a
+   * base de outro não saem; quem tinha volta a esperar como Convidado). Cada um
    * vale na hora para todo mundo e entra no histórico. Responde { papeis, papel? }.
    */
   async function rotaDosPapeis(req, res, eu) {
@@ -3418,7 +3419,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     try {
       let papel = null;
       if (acao === 'criar') {
-        papel = papeis.criar({ nome: corpo.nome, permissoes: corpo.permissoes }, eu.email);
+        papel = papeis.criar({ nome: corpo.nome, permissoes: corpo.permissoes, herda: corpo.base ?? null }, eu.email);
         anotarNosPapeis(eu, papel.nome, '—', 'criado');
       } else if (acao === 'renomear') {
         const r = papeis.renomear(id, corpo.nome);
@@ -3428,6 +3429,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const antes = papeis.umPapel(id);
         papel = papeis.mudarPermissao(id, String(corpo.permissao ?? ''), corpo.liga === true);
         if (antes && antes.permissoes.includes(corpo.permissao) !== (corpo.liga === true)) anotarNosPapeis(eu, `${papel.nome} · ${PERMISSOES.find((p) => p.id === corpo.permissao)?.nome ?? corpo.permissao}`, corpo.liga === true ? 'não pode' : 'pode', corpo.liga === true ? 'pode' : 'não pode');
+      } else if (acao === 'base') {
+        const r = papeis.mudarBase(id, corpo.base ?? null);
+        papel = r.papel;
+        const nomeDe = (b) => (b ? `tudo do ${papeis.umPapel(b)?.nome ?? b}, e mais` : 'sem base');
+        if (r.antes !== papel.herda) anotarNosPapeis(eu, `${papel.nome} · papel de base`, nomeDe(r.antes), nomeDe(papel.herda));
       } else if (acao === 'apagar') {
         const nome = papeis.umPapel(id)?.nome ?? id;
         const n = papeis.apagar(id);

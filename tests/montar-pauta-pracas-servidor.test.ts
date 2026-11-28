@@ -90,9 +90,9 @@ describe('o Produtor só mexe nas claquetes da praça dele (#212)', () => {
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
     const pessoas = (corpo: unknown) => chefe('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify(corpo) });
-    expect((await pessoas({ acao: 'adicionar', email: BIA, nome: 'Bia Coord', papel: 'produtor' })).status).toBe(200);
-    expect((await pessoas({ acao: 'adicionar', email: PRI, nome: 'Pri Produtora', papel: 'produtor', pracas: ['SP'] })).status).toBe(200);
-    expect(await (await pri('/api/eu')).json()).toMatchObject({ papel: { id: 'produtor' }, minhasPracas: ['SP'] });
+    expect((await pessoas({ acao: 'adicionar', email: BIA, nome: 'Bia Coord', papel: 'produtor-edicao' })).status).toBe(200);
+    expect((await pessoas({ acao: 'adicionar', email: PRI, nome: 'Pri Produtora', papel: 'produtor-edicao', pracas: ['SP'] })).status).toBe(200);
+    expect(await (await pri('/api/eu')).json()).toMatchObject({ papel: { id: 'produtor-edicao' }, minhasPracas: ['SP'] });
   });
   afterAll(async () => {
     await app.fechar();

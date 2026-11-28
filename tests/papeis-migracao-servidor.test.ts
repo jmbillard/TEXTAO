@@ -13,7 +13,8 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 /* A migração para os papéis (#203), rota a rota: um banco como o de antes (os administradores salvos na tela, a
    coordenação marcada nos Cadastros, os designers, redatores e editores do Teable pelo e-mail e quem só tinha entrado)
    sobe no PROMeiro com os papéis, e cada pessoa antiga responde nas rotas como antes. As únicas diferenças são as
-   decididas: o Produtor (a coordenação de antes) nasce no topo, o administrador pode tudo, quem estava em duas tabelas
+   decididas: a coordenação de antes vira o Produtor da edição (#215: o Editor, e mais a pauta, as ilhas, escrever nos
+   roteiros da equipe e os roteiros de todos), o administrador pode tudo, quem estava em duas tabelas
    fica só com o OK (vê tudo, sem mexer) para o administrador escolher, e quem não era nada vira Convidado sem OK (só a
    tela de espera). Depois, o Teable não é mais lido para os papéis. Nomes e e-mails inventados. */
 
@@ -22,7 +23,7 @@ const NOMES = { ARTE_producao: 'arte_producao_pg', designers: 'designers_pg', at
 const ENV = { CADASTRO_ADMINS: 'mestra@empresa.com', ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
 
 const ADM = 'adm@empresa.com'; // administrador salvo na tela (ADMINISTRADORES)
-const COORD = 'coord@empresa.com'; // marcado na coordenação (e editor no cadastro: fica Produtor)
+const COORD = 'coord@empresa.com'; // marcado na coordenação (e editor no cadastro: fica Produtor da edição)
 const DES = 'des@empresa.com'; // designer na tabela designers
 const RED = 'red@empresa.com'; // redator no cadastro
 const EDI = 'edi@empresa.com'; // editor no cadastro
@@ -49,12 +50,14 @@ const ROTAS: Rota[] = [
   { nome: 'as Pessoas da Configuração', pedir: (c) => c('/api/configuracao/pessoas'), antes: [ADM] },
   { nome: 'o Andamento', pedir: (c) => c('/api/andamento-do-projeto'), antes: [ADM] },
 ];
-/** As diferenças decididas pelo usuário: o Produtor no topo (tudo, menos a Configuração), o administrador pode tudo e
+/** As diferenças decididas pelo usuário: a coordenação vira o Produtor da edição (#215: o Editor, e mais; sem as
+    campanhas e sem começar um Roteiro, que são do Redator, e com os roteiros de todos), o administrador pode tudo e
     quem não era nada vira Convidado sem OK. */
 const DEPOIS: Record<string, string[]> = {
+  'criar uma campanha': [ADM, DES, RED],
+  'começar um Roteiro': [ADM, RED],
   'montar a pauta': [ADM, COORD],
   'ver os roteiros de todos': [ADM, COORD],
-  'ver as Produções inteiras': [ADM, COORD],
 };
 const depois = (r: Rota) => (DEPOIS[r.nome] ?? r.antes).filter((e) => e !== NADA);
 
@@ -105,7 +108,7 @@ describe('a migração para os papéis (#203), rota a rota', () => {
 
   it('a semeadura dá a cada pessoa antiga o papel de antes', async () => {
     const papel = async (e: string) => (await (await como(e)('/api/eu')).json()).papel.id;
-    expect(await Promise.all(TODOS.map(papel))).toEqual(['admin', 'produtor', 'designer', 'redator', 'editor', 'convidado']);
+    expect(await Promise.all(TODOS.map(papel))).toEqual(['admin', 'produtor-edicao', 'designer', 'redator', 'editor', 'convidado']);
     expect(await papel('mestra@empresa.com')).toBe('admin');
   });
 
@@ -212,5 +215,25 @@ describe('a migração para os papéis (#203), rota a rota', () => {
     const historico = await (await adm('/api/configuracao/historico')).json();
     const oque = historico.entradas.flatMap((e: { linhas: { oque: string }[] }) => e.linhas.map((l) => l.oque));
     expect(oque).toEqual(expect.arrayContaining(['Papéis · Designer 4', 'Papéis · nome', 'Papéis · Arte 4']));
+  });
+  it('o papel de base (#215): "tudo do Editor, e mais", recusa a volta e a que vem da base, e fica no histórico', async () => {
+    const adm = como(ADM);
+    const criado = await (await adm('/api/configuracao/papeis', json({ acao: 'criar', nome: 'Editor chefe', permissoes: ['ver'] }))).json();
+    const r = await (await adm('/api/configuracao/papeis', json({ acao: 'base', papel: criado.papel.id, base: 'editor' }))).json();
+    expect(r.papel).toMatchObject({ herda: 'editor', proprias: [] });
+    expect(r.papel.herdadas).toContain('editar');
+    expect((await adm('/api/configuracao/papeis', json({ acao: 'base', papel: 'editor', base: criado.papel.id }))).status).toBe(422);
+    expect((await adm('/api/configuracao/papeis', json({ acao: 'permissao', papel: criado.papel.id, permissao: 'editar', liga: false }))).status).toBe(422);
+    await adm('/api/configuracao/papeis', json({ acao: 'permissao', papel: criado.papel.id, permissao: 'pauta', liga: true }));
+    await adm('/api/configuracao/pessoas', json({ acao: 'papel', email: 'chefe@empresa.com', papel: criado.papel.id }));
+    expect((await (await como('chefe@empresa.com')('/api/eu')).json()).permissoes).toEqual(expect.arrayContaining(['editar', 'pauta']));
+    // os dois Produtores nascem protegidos, e o da edição é a coordenação dos Editores
+    const todos = (await (await adm('/api/configuracao/papeis')).json()).papeis;
+    expect(todos.filter((p: { fixo: boolean }) => p.fixo).map((p: { id: string }) => p.id)).toEqual(['admin', 'produtor-edicao', 'produtor', 'convidado']);
+    expect((await adm('/api/configuracao/papeis', json({ acao: 'apagar', papel: 'produtor-edicao' }))).status).toBe(422);
+    expect((await (await adm('/api/cadastros')).json()).coordenacao).toEqual([COORD]);
+    const historico = await (await adm('/api/configuracao/historico')).json();
+    const linhas = historico.entradas.flatMap((e: { linhas: { oque: string; antes: string; depois: string }[] }) => e.linhas);
+    expect(linhas).toContainEqual(expect.objectContaining({ oque: 'Papéis · Editor chefe · papel de base', antes: 'sem base', depois: 'tudo do Editor, e mais' }));
   });
 });

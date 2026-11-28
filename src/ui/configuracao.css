@@ -355,6 +355,10 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-permissoes .interruptor:hover:not([aria-disabled='true']) { background: var(--neutro); }
 .cfg-permissoes .interruptor[aria-checked='true'] { background: color-mix(in srgb, var(--ultra) 5%, transparent); }
 .cfg-com-praca { color: var(--ultra-tinta); }
+/* o papel de base (#215): "Tudo do Editor, e mais:", e a dica das que vêm dele */
+.cfg-papel-base { margin: 0 0 8px; font: 500 14px/30px var(--sans); color: var(--tinta2); }
+.cfg-papel-base .cfg-papel-da-pessoa { vertical-align: middle; }
+.cfg-da-base { color: var(--tinta3); font-style: italic; }
 
 .cfg-grupo { display: flex; align-items: center; gap: 8px; margin: 4px 0 -2px; font: 600 11.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-grupo b { font: 600 12px var(--mono); letter-spacing: 0; color: var(--ultra-tinta); }

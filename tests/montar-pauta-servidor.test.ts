@@ -98,10 +98,10 @@ describe('montar a pauta: o papel de coordenação e o rascunho do dia (#123)', 
     expect((await (await chefe('/api/cadastros')).json()).coordenacao).toEqual(['bia.coord@empresa.com']);
   });
 
-  it('o Produtor (a coordenação de antes) se vê como coordenação e, no topo (#203), ganha as três áreas', async () => {
+  it('o Produtor da edição (a coordenação de antes, #215) se vê como coordenação e, com os roteiros de todos, ganha as três áreas', async () => {
     const d = await (await bia('/api/eu')).json();
     expect(d.coordenacao).toBe(true);
-    expect(d.papel).toEqual({ id: 'produtor', nome: 'Produtor' });
+    expect(d.papel).toEqual({ id: 'produtor-edicao', nome: 'Produtor da edição' });
     expect(d.areas).toEqual(['designer', 'redator', 'editor']);
   });
 

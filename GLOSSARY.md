@@ -329,9 +329,19 @@ _Evitar_: admin (na tela, só em botões curtos), superusuário
 
 **Papel**:
 O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. Cada pessoa tem um papel só. Os
-iniciais são Administrador, Produtor, Designer, Redator, Editor e **Convidado**; o administrador cria outros
-("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Fica no PROMeiro, não no Teable.
+iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
+o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
+**papel de base**. Fica no PROMeiro, não no Teable.
 _Evitar_: perfil, cargo, grupo
+
+**Papel de base**:
+O papel de que outro **herda** (#215): "tudo o que o Editor pode, e mais…". O papel que herda tem tudo o que a base
+tem e mais as **permissões a mais** dele; se a base ganha ou perde uma, ele ganha ou perde junto. Na tela, "Tudo do
+Editor, e mais:", com as que vêm da base ligadas e travadas ("vem do Editor"). A base da base também vale; a volta (o
+Editor herdar de quem herda dele) é recusada. O Administrador e o Convidado não herdam nem servem de base, e a base de
+outro papel não se apaga. Trocar ou tirar a base não tira nada de ninguém: o que vinha da base de antes fica como a
+mais, até o administrador desligar.
+_Evitar_: papel pai, modelo, herança (sozinha, na tela)
 
 **Permissão**:
 Uma coisa que um papel pode fazer, de uma lista fixa (ver o PROMeiro, revisar e enviar roteiros, escrever roteiros,
@@ -360,7 +370,7 @@ _Evitar_: senha do PROMeiro, senha do Access
 
 **Semeadura**:
 A passagem de uma vez só, na troca para os papéis: quem o PROMeiro reconhecia antes ganha o papel correspondente (o
-administrador salvo, a coordenação que vira Produtor, e quem está numa só das tabelas de pessoas do Teable); quem está
+administrador salvo, a coordenação que vira Produtor da edição, e quem está numa só das tabelas de pessoas do Teable); quem está
 em duas ou mais fica só com o OK, para o administrador escolher. Depois dela, o Teable não é mais lido para pessoas ou
 papéis (ADR 0009).
 _Evitar_: migração (sozinha), importação
@@ -742,8 +752,14 @@ da edição, em 27/11/2026.)
 _Evitar_: falta, afastamento
 
 **Produtor**:
-O papel de quem monta e publica a pauta da edição (antes, a **coordenação**). Nasce no topo: tudo, menos a
-Configuração. Pode ser limitado a uma ou mais praças, na pessoa.
+Desde o #215, são dois papéis, os dois protegidos (não se apagam):
+- o **Produtor da edição**: o Editor, e mais montar e publicar a pauta, as ilhas, escrever nos roteiros da equipe e os
+  roteiros de todos. É quem monta e publica a pauta (antes, a **coordenação**; a marca "produtor" nos Editores dos
+  Cadastros dá este papel);
+- o **Produtor do design**: o Designer, e mais revisar filmes, cuidar dos cadastros, o acervo, a manutenção, apagar,
+  excluir do arquivo e os roteiros de todos. É o Produtor de antes do #215, que nascia no topo (tudo, menos a
+  Configuração).
+Os dois podem ser limitados a uma ou mais praças, na pessoa. "O Produtor", sozinho, só quando vale para os dois.
 _Evitar_: coordenação (o nome de antes), coordenador, chefia
 
 **Tarefa** (da pauta):

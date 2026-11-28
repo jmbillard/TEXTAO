@@ -972,7 +972,7 @@ async function pessoas(navegador, url, app, tema) {
   // quem espera o seu OK (com a bolinha de aviso) e quem tem o OK, sem função
   await linhaDaPessoa(p, RITA).waitFor();
   assert.match(await resumo(p, PESSOAS), /esperando · 3 novidades$/);
-  assert.deepEqual((await textos(p.locator(`${PESSOAS} .cfg-grupo`))).map((t) => t.replace(/^as pessoas \d+$/, 'as pessoas')), ['esperando o seu OK 1', 'com OK, sem função 1', 'as pessoas', 'na produção da arte 3']);
+  assert.deepEqual((await textos(p.locator(`${PESSOAS} .cfg-grupo`))).map((t) => t.replace(/^as pessoas \d+$/, 'as pessoas')), ['esperando o seu OK 1', 'com OK, sem função 1', 'as pessoas', 'a sua senha da rede local', 'na produção da arte 3']);
   assert.equal(await linhaDaPessoa(p, RITA).locator('.bolinha-aviso').count(), 1);
   assert.deepEqual(await textos(linhaDaPessoa(p, RITA).locator('button')), ['Dar o OK', 'Escolher o papel', 'ignorar']);
   assert.deepEqual(await textos(linhaDaPessoa(p, CAIO).locator('button')), ['Escolher o papel', 'ignorar']);
@@ -1019,9 +1019,9 @@ async function pessoas(navegador, url, app, tema) {
   // trocar o papel do Otávio vale na hora, e o desfazer volta o de antes
   const otavioNaLista = p.locator(`${PESSOAS} .cfg-pessoa[data-email="${OTAVIO}"]`);
   await otavioNaLista.locator('.cfg-papel-da-pessoa').click();
-  await balao(p).locator('button', { hasText: 'Produtor' }).click();
-  await caixinha(p).filter({ hasText: 'agora é Produtor' }).waitFor();
-  assert.equal((await otavioNaLista.locator('.cfg-papel-da-pessoa').textContent()).trim(), 'Produtor');
+  await balao(p).locator('button', { hasText: 'Produtor do design' }).click();
+  await caixinha(p).filter({ hasText: 'agora é Produtor do design' }).waitFor();
+  assert.equal((await otavioNaLista.locator('.cfg-papel-da-pessoa').textContent()).trim(), 'Produtor do design');
   await caixinha(p).locator('.botao-texto', { hasText: 'Desfazer' }).click();
   await otavioNaLista.locator('.cfg-papel-da-pessoa', { hasText: 'Administrador' }).waitFor();
   // as praças do Otávio: só o SP (a etiqueta fica laranja)
@@ -1053,22 +1053,46 @@ async function papeis(navegador, url, tema) {
   await p.locator(`${PAPEIS} .cfg-papel`).waitFor();
   await p.locator(PAPEIS).scrollIntoViewIfNeeded();
   // uma aba por papel, com quantas pessoas; o Administrador aberto, com a Configuração travada
-  assert.deepEqual((await textos(p.locator(`${PAPEIS} [role="tab"]`))).map((t) => t.replace(/\s*\d+$/, '')), ['Administrador', 'Produtor', 'Designer', 'Redator', 'Editor', 'Convidado']);
+  assert.deepEqual((await textos(p.locator(`${PAPEIS} [role="tab"]`))).map((t) => t.replace(/\s*\d+$/, '')), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado']);
   const configuracao = p.locator(`${PAPEIS} [data-permissao="configuracao"] .interruptor`);
   assert.equal(await configuracao.getAttribute('aria-disabled'), 'true');
   assert.equal(await configuracao.getAttribute('aria-checked'), 'true');
   // nada de check verde: o interruptor acende no laranja
   assert.equal(await p.locator(`${PAPEIS} .cfg-permissoes svg`).count(), 0);
   await capturar(p, `57-papeis-admin-${nome}`);
-  // o Produtor: tudo, menos a Configuração; desligar e ligar de novo as ilhas vale na hora
-  await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Produtor' }).click();
-  const ilhas = p.locator(`${PAPEIS} [data-permissao="ilhas"] .interruptor`);
+  // o Produtor da edição (#215): "Tudo do Editor, e mais:", as que vêm do Editor ligadas e travadas, com a dica; ligar
+  // e desligar uma a mais (as ilhas) vale na hora
+  await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Produtor da edição' }).click();
+  await p.locator(`${PAPEIS} [data-papel="produtor-edicao"]`).waitFor();
+  assert.equal((await p.locator(`${PAPEIS} .cfg-papel-base`).textContent()).replace(/\s+/g, ' ').trim(), 'Tudo do Editor, e mais:');
+  const editar = p.locator(`${PAPEIS} [data-permissao="editar"]`);
+  assert.equal(await editar.getAttribute('data-herdada'), 'true');
+  assert.deepEqual([await editar.locator('.interruptor').getAttribute('aria-checked'), await editar.locator('.interruptor').getAttribute('aria-disabled'), await editar.locator('.interruptor').getAttribute('title')], ['true', 'true', 'vem do Editor']);
+  assert.match(await editar.locator('.cfg-da-base').textContent(), /vem do Editor/);
   assert.equal(await p.locator(`${PAPEIS} [data-permissao="configuracao"] .interruptor`).getAttribute('aria-checked'), 'false');
+  const ilhas = p.locator(`${PAPEIS} [data-permissao="ilhas"] .interruptor`);
+  assert.equal(await ilhas.getAttribute('aria-disabled'), null);
   await ilhas.click();
   await p.locator(`${PAPEIS} [data-permissao="ilhas"] .interruptor[aria-checked="false"]`).waitFor();
   await ilhas.click();
   await p.locator(`${PAPEIS} [data-permissao="ilhas"] .interruptor[aria-checked="true"]`).waitFor();
-  await capturar(p, `58-papeis-produtor-${nome}`);
+  await capturar(p, `58-papeis-produtor-da-edicao-${nome}`);
+  // o Produtor do design: tudo do Designer, e mais
+  await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Produtor do design' }).click();
+  await p.locator(`${PAPEIS} [data-papel="produtor"] .cfg-papel-base`, { hasText: 'Designer' }).waitFor();
+  assert.equal(await p.locator(`${PAPEIS} [data-permissao="producoes"]`).getAttribute('data-herdada'), 'true');
+  assert.equal(await p.locator(`${PAPEIS} [data-permissao="acervo"] .interruptor`).getAttribute('aria-checked'), 'true');
+  // o balão da base: o Editor não pode herdar do Produtor da edição (seria uma volta)
+  await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Editor' }).last().click();
+  await p.locator(`${PAPEIS} [data-papel="editor"]`).waitFor();
+  assert.equal((await p.locator(`${PAPEIS} .cfg-papel-base`).textContent()).replace(/\s+/g, ' ').trim(), 'Sem papel de base escolher');
+  await p.locator(`${PAPEIS} .cfg-papel-base .cfg-papel-da-pessoa`).click();
+  await balao(p).waitFor();
+  assert.equal(await balao(p).locator('button', { hasText: 'Produtor da edição' }).isDisabled(), true);
+  await capturar(p, `58b-papeis-balao-da-base-${nome}`);
+  await p.keyboard.press('Escape');
+  await p.mouse.click(5, 5);
+  await balao(p).waitFor({ state: 'detached' });
   // criar, renomear e apagar (com a caixinha; desfeito, o papel volta)
   const papel = `Designer ${nome === 'claro' ? 4 : 5}`;
   await p.locator(`${PAPEIS} .cfg-mais-papel`).click();
@@ -1077,6 +1101,18 @@ async function papeis(navegador, url, tema) {
   await p.locator(`${PAPEIS} .cfg-papel-topo h3`, { hasText: papel }).waitFor();
   await p.locator(`${PAPEIS} [data-permissao="revisar"] .interruptor`).click();
   await p.locator(`${PAPEIS} [data-permissao="revisar"] .interruptor[aria-checked="true"]`).waitFor();
+  // o papel de base (#215): escolhido no balão, o que vem do Designer fica ligado e travado; tirar a base não tira nada
+  await p.locator(`${PAPEIS} .cfg-papel-base .cfg-papel-da-pessoa`).click();
+  await balao(p).locator('button', { hasText: /^Designer/ }).first().click();
+  await p.locator(`${PAPEIS} .cfg-papel-base`, { hasText: 'Tudo do Designer' }).waitFor();
+  assert.equal(await p.locator(`${PAPEIS} [data-permissao="producoes"] .interruptor`).getAttribute('title'), 'vem do Designer');
+  assert.equal(await p.locator(`${PAPEIS} [data-permissao="revisar"]`).getAttribute('data-herdada'), 'true');
+  await capturar(p, `59a-papeis-novo-com-base-${nome}`);
+  await p.locator(`${PAPEIS} .cfg-papel-base .cfg-papel-da-pessoa`).click();
+  await balao(p).locator('button', { hasText: 'sem base' }).click();
+  await p.locator(`${PAPEIS} .cfg-papel-base`, { hasText: 'Sem papel de base' }).waitFor();
+  assert.equal(await p.locator(`${PAPEIS} [data-permissao="producoes"] .interruptor`).getAttribute('aria-checked'), 'true');
+  assert.equal(await p.locator(`${PAPEIS} [data-permissao="producoes"] .interruptor`).getAttribute('aria-disabled'), null);
   await p.locator(`${PAPEIS} .cfg-lapis`).click();
   await p.locator(`${PAPEIS} .cfg-papel-nome input`).fill(`${papel} RJ`);
   await p.locator(`${PAPEIS} .cfg-papel-nome .botao.primario`).click();
@@ -1093,7 +1129,7 @@ async function papeis(navegador, url, tema) {
   await semRolagemDeLado(p, `papéis ${nome}`);
   assert.deepEqual(erros, [], `papéis ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: papéis ${nome}: as abas, a Configuração travada no administrador, o interruptor, criar, renomear, apagar com desfazer`);
+  console.log(`ok: papéis ${nome}: as abas, a Configuração travada no administrador, os Produtores incrementais (o que vem da base travado), o balão da base sem volta, criar com base, renomear, apagar com desfazer`);
 }
 
 /** A tela de espera do Convidado sem OK (#203): o nome, o aviso, a musiquinha e a troca sozinha quando o OK chega. */

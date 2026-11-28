@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { mudarPapeis, type AcaoNasPessoas, type PapelDoPromeiro, type PessoaComPapel, type PessoasDaConfiguracao } from '../dados/armazenamento';
-import { PERMISSOES, PERMISSOES_COM_PRACA, travada, type Permissao } from '../modelo/papeis';
+import { PERMISSOES, PERMISSOES_COM_PRACA, recusaDaHeranca, travada, type Permissao } from '../modelo/papeis';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
@@ -9,7 +9,9 @@ import { AbaComRabisco, BolinhaDeAviso, Interruptor, NadaNaBusca, Vazio } from '
 import { Vagas } from './vagas';
 
 /* Os papéis e as pessoas na Configuração (#203). Os Papéis: uma aba por papel (a do rabisco, como nos Cadastros), com
-   as permissões em interruptores (a mesma peça da Pauta), criar, renomear e apagar (com a caixinha do desfazer). As
+   as permissões em interruptores (a mesma peça da Pauta), criar, renomear e apagar (com a caixinha do desfazer). O
+   papel de base (#215) se escolhe no mesmo balão do papel das Pessoas: "Tudo do Editor, e mais:", com as que vêm dele
+   ligadas e travadas ("vem do Editor") e só as a mais para ligar. As
    Pessoas: quem espera o seu OK e quem tem o OK sem função, cada um resolvido com um toque (dar o OK, escolher o papel
    ou ignorar, com desfazer); a lista de todos, com a lupa, o papel e as praças de cada um; e adicionar alguém antes de
    entrar. No celular, só consulta, como o resto da Configuração. */
@@ -34,6 +36,7 @@ export function SecaoDosPapeis({ topo, papeis, podeMudar, mudou, avisar }: { top
   const [nomeNovo, setNomeNovo] = useState('');
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [escolhendoBase, setEscolhendoBase] = useState<DOMRect | null>(null);
   const { escondidos, desfazer, comDesfazer } = useDesfazerAdiado();
   const visiveis = papeis.filter((p) => !escondidos.includes(p.id));
   const papel = visiveis.find((p) => p.id === aberto) ?? visiveis[0];
@@ -126,12 +129,24 @@ export function SecaoDosPapeis({ topo, papeis, podeMudar, mudou, avisar }: { top
               {papel.fixo && <span className="cfg-papel-fixo" title="Este papel não se apaga">{papel.id === 'convidado' ? 'quem não tem outro' : papel.id === 'admin' ? 'protegido' : 'inicial'}</span>}
             </header>
             {papel.id === 'convidado' && <p className="cfg-nota">O Convidado não mexe em nada: com o OK, vê tudo; sem ele, espera na tela de espera. O OK de cada um se dá em Pessoas.</p>}
+            {papel.id !== 'convidado' && papel.id !== 'admin' && (
+              <p className="cfg-papel-base">
+                {papel.herda ? 'Tudo do ' : 'Sem papel de base '}
+                <button type="button" className="cfg-papel-da-pessoa" aria-haspopup="dialog" aria-label={`O papel de base de ${papel.nome}: ${papel.herda ? nomeDoPapel(papeis, papel.herda) : 'nenhum'}`} disabled={!podeMudar || ocupado} onClick={(e) => setEscolhendoBase(e.currentTarget.getBoundingClientRect())}>
+                  {papel.herda ? nomeDoPapel(papeis, papel.herda) : 'escolher'}
+                  {podeMudar && <Icone nome="baixo" tam={12} />}
+                </button>
+                {papel.herda && ', e mais:'}
+              </p>
+            )}
             <ul className="cfg-permissoes" aria-label={`O que ${papel.nome} pode`}>
               {PERMISSOES.map((p, i) => {
-                const trava = travada(papel.id, p.id);
+                const herdada = papel.herdadas.includes(p.id);
+                const daBase = herdada && papel.herda ? `vem do ${nomeDoPapel(papeis, papel.herda)}` : null;
+                const trava = travada(papel.id, p.id) ?? daBase;
                 const ligada = papel.permissoes.includes(p.id);
                 return (
-                  <li key={p.id} style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }} data-permissao={p.id}>
+                  <li key={p.id} style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }} data-permissao={p.id} data-herdada={herdada || undefined}>
                     <Interruptor
                       ligado={ligada}
                       travado={trava ?? (!podeMudar ? 'No celular, só consulta.' : ocupado ? 'Salvando…' : null)}
@@ -140,6 +155,7 @@ export function SecaoDosPapeis({ topo, papeis, podeMudar, mudou, avisar }: { top
                         <>
                           {p.oque}
                           {PERMISSOES_COM_PRACA.includes(p.id) && <span className="cfg-com-praca"> · na praça de cada pessoa</span>}
+                          {daBase && <span className="cfg-da-base"> · {daBase}</span>}
                         </>
                       }
                     >
@@ -152,6 +168,30 @@ export function SecaoDosPapeis({ topo, papeis, podeMudar, mudou, avisar }: { top
           </div>
         )}
       </div>
+      {escolhendoBase && papel && (
+        <BalaoDeEscolha
+          titulo={`O papel de base de ${papel.nome}`}
+          ancora={escolhendoBase}
+          opcoes={[
+            { id: '', nome: 'sem base', nota: 'só as que ligar', desligada: false },
+            ...visiveis
+              .filter((p) => p.id !== papel.id && p.id !== 'admin' && p.id !== 'convidado')
+              .map((p) => {
+                const recusa = recusaDaHeranca(papel.id, p.id, papeis);
+                return { id: p.id, nome: p.nome, nota: recusa ?? `${p.permissoes.length} permissões`, desligada: !!recusa };
+              }),
+          ]}
+          candidatos={[]}
+          atuais={[papel.herda ?? '']}
+          emOrdem
+          escolher={(id) => {
+            setEscolhendoBase(null);
+            if (id === (papel.herda ?? '')) return;
+            void fazer({ acao: 'base', papel: papel.id, base: id || null }).then((p) => p && avisar(id ? `${p.nome}: tudo do ${nomeDoPapel(papeis, id)}, e mais o que estava ligado.` : `${p.nome} sem base: fica com tudo o que podia.`));
+          }}
+          fechar={() => setEscolhendoBase(null)}
+        />
+      )}
       <CaixinhaDoDesfazer caixinha={desfazer} />
     </section>
   );

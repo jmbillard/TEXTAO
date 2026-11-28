@@ -3,8 +3,9 @@
    - usuarios: as pessoas, pelo e-mail (a tabela de quem entrou, de antes), agora com o papel (um só), quem o deu, o OK
      do Convidado e o ignorar. Quem o administrador adiciona antes de entrar tem `visto_em` vazio; ao entrar, cai com o
      papel e o OK que já tinha. Quem entra pela primeira vez é Convidado sem OK;
-   - papeis: os papéis, cada um com as permissões (a lista, em JSON), com os iniciais na primeira partida
-     (src/modelo/papeis.ts). A linha do administrador guarda quando foi a semeadura.
+   - papeis: os papéis, cada um com as permissões a mais (a lista, em JSON) e o papel de base (`herda`, #215: tem tudo
+     o que a base tem, e mais as dele), com os iniciais na primeira partida (src/modelo/papeis.ts). A linha do
+     administrador guarda quando foi a semeadura.
    A praça fica na pessoa (usuarios.pracas, em JSON; vazio é "todas"): o papel diz o que ela pode, a praça diz onde, e
    só nas permissões que mudam as coisas (PERMISSOES_COM_PRACA).
    O Convidado tem dois estados: com o OK, vê tudo e não mexe em nada; sem ele, só a tela de espera.
@@ -13,7 +14,7 @@
    duas ou mais ganha só o OK, com a dica das tabelas, para o administrador escolher o papel. Depois dela, o Teable nunca
    mais é lido para pessoas ou papéis. O SQL é portável (vale também no Postgres): sem INSERT OR REPLACE, sem
    json_extract. */
-import { ADMIN, CONVIDADO, PAPEIS_INICIAIS, ehFixo, ehPermissao, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesLimpas, pracasLimpas, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
 import { chaveMestra } from '../src/modelo/pessoas.ts';
 
 const EMAIL = /^[^\s@,;"]+@[^\s@,;"]+$/;
@@ -38,17 +39,20 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       permissoes TEXT NOT NULL,
       criado_por TEXT,
       criado_em TEXT NOT NULL,
-      semeado_em TEXT
+      semeado_em TEXT,
+      herda TEXT
     );
   `);
+  if (!db.prepare('PRAGMA table_info(papeis)').all().some((c) => c.name === 'herda')) db.exec('ALTER TABLE papeis ADD COLUMN herda TEXT');
   const tem = (coluna) => db.prepare('PRAGMA table_info(usuarios)').all().some((c) => c.name === coluna);
   for (const coluna of ['papel', 'papel_por', 'papel_em', 'ok_por', 'ok_em', 'ignorada_em', 'dica', 'pracas']) if (!tem(coluna)) db.exec(`ALTER TABLE usuarios ADD COLUMN ${coluna} TEXT`);
 
   const COLUNAS = 'email, nome, visto_em, papel, papel_por, papel_em, ok_por, ok_em, ignorada_em, dica, pracas';
   const q = {
-    papeis: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em FROM papeis ORDER BY ordem, nome'),
-    papel: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em FROM papeis WHERE id = ?'),
-    criarPapel: db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_por, criado_em) VALUES (?, ?, ?, ?, ?, ?)'),
+    papeis: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em, herda FROM papeis ORDER BY ordem, nome'),
+    papel: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em, herda FROM papeis WHERE id = ?'),
+    criarPapel: db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_por, criado_em, herda) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    mudarBase: db.prepare('UPDATE papeis SET herda = ?, permissoes = ? WHERE id = ?'),
     renomear: db.prepare('UPDATE papeis SET nome = ? WHERE id = ?'),
     mudarPermissoes: db.prepare('UPDATE papeis SET permissoes = ? WHERE id = ?'),
     apagarPapel: db.prepare('DELETE FROM papeis WHERE id = ?'),
@@ -90,16 +94,43 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
   const lerPermissoes = (linha) => lerJson(linha?.permissoes, []);
   const pracasDaLinha = (linha) => pracasLimpas(lerJson(linha?.pracas, null));
 
-  // os papéis iniciais, na primeira partida (os que já existem não mudam: o administrador pode tê-los mexido)
-  emTransacao(() =>
+  /** Os papéis como as regras da herança leem: as permissões a mais e a base. */
+  const crus = () => q.papeis.all().map((l) => ({ id: l.id, nome: l.nome, herda: l.herda ?? null, permissoes: permissoesLimpas(l.id, lerPermissoes(l)) }));
+
+  emTransacao(() => {
+    /* O Produtor dividido em dois (#215), uma vez só: no banco de antes (com o Produtor e sem o Produtor da edição), o
+       Produtor vira o Produtor do design, com o Designer de base. Ninguém perde acesso: com alguém nele, as permissões
+       dele ficam (só saem as que já vêm do Designer, que continuam valendo, herdadas); vazio, ele fica com as a mais
+       dos iniciais. O nome só muda se ainda é o de antes (o administrador pode tê-lo renomeado). */
+    const antigo = q.papel.get(PRODUTOR_DO_DESIGN);
+    if (antigo && !q.papel.get(PRODUTOR_DA_EDICAO)) {
+      const inicial = PAPEIS_INICIAIS.find((p) => p.id === PRODUTOR_DO_DESIGN);
+      const base = q.papel.get(inicial.herda) && !recusaDaHeranca(PRODUTOR_DO_DESIGN, inicial.herda, crus()) ? inicial.herda : null;
+      const comAlguem = q.doPapel.all(PRODUTOR_DO_DESIGN).length > 0;
+      const daBase = new Set(base ? permissoesDoPapel(base, crus()) : []);
+      const proprias = comAlguem ? permissoesLimpas(PRODUTOR_DO_DESIGN, lerPermissoes(antigo)).filter((p) => !daBase.has(p)) : inicial.permissoes;
+      q.mudarBase.run(base, JSON.stringify(proprias), PRODUTOR_DO_DESIGN);
+      if (antigo.nome === 'Produtor') q.renomear.run(inicial.nome, PRODUTOR_DO_DESIGN);
+      console.log(`[papéis] o Produtor virou o Produtor do design (#215), ${comAlguem ? 'com as permissões que tinha' : 'vazio: com as iniciais'}; o Produtor da edição nasce sem ninguém`);
+    }
+    // os papéis iniciais, na primeira partida (os que já existem não mudam: o administrador pode tê-los mexido)
     PAPEIS_INICIAIS.forEach((p, i) => {
-      if (!q.papel.get(p.id)) q.criarPapel.run(p.id, p.nome, i, JSON.stringify(p.permissoes), null, agora());
-    }),
-  );
+      if (!q.papel.get(p.id)) q.criarPapel.run(p.id, p.nome, i, JSON.stringify(p.permissoes), null, agora(), p.herda ?? null);
+    });
+  });
 
   const mestra = () => chaveMestra(env());
-  /** Um papel como a tela e as regras leem: as permissões na ordem da lista. */
-  const comoPapel = (linha) => ({ id: linha.id, nome: linha.nome, fixo: ehFixo(linha.id), permissoes: permissoesLimpas(linha.id, lerPermissoes(linha)) });
+  /** Um papel como a tela e as regras leem: tudo o que ele pode (as a mais e as da base, #215), as a mais, a base e as
+      que vêm dela, na ordem da lista. */
+  const comoPapel = (linha, todos = crus()) => ({
+    id: linha.id,
+    nome: linha.nome,
+    fixo: ehFixo(linha.id),
+    permissoes: permissoesDoPapel(linha.id, todos),
+    proprias: todos.find((p) => p.id === linha.id)?.permissoes ?? [],
+    herda: linha.herda && todos.some((p) => p.id === linha.herda) ? linha.herda : null,
+    herdadas: permissoesHerdadas(linha.id, todos),
+  });
   /** O papel de uma linha de pessoa: a chave-mestra é sempre administradora; o papel que sumiu, ou nenhum, é Convidado. */
   const papelDaLinha = (email, linha) => (mestra().includes(email) ? ADMIN : linha?.papel && q.papel.get(linha.papel) ? linha.papel : CONVIDADO);
 
@@ -111,7 +142,8 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       contagem.set(id, (contagem.get(id) ?? 0) + 1);
     }
     for (const e of mestra()) if (!q.pessoa.get(e)) contagem.set(ADMIN, (contagem.get(ADMIN) ?? 0) + 1);
-    return q.papeis.all().map((l) => ({ ...comoPapel(l), pessoas: contagem.get(l.id) ?? 0 }));
+    const todos = crus();
+    return q.papeis.all().map((l) => ({ ...comoPapel(l, todos), pessoas: contagem.get(l.id) ?? 0 }));
   }
   const umPapel = (id) => papeis().find((p) => p.id === id) ?? null;
 
@@ -214,14 +246,37 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       return { email: e };
     },
 
-    /** Um papel novo, com as permissões dadas (só as da lista, em todas as praças). */
-    criar({ nome, permissoes = [] }, por) {
+    /** Um papel novo, com as permissões dadas (só as da lista, em todas as praças) e, se quiser, o papel de base (#215). */
+    criar({ nome, permissoes = [], herda = null }, por) {
       const r = nomeDoPapel(nome, papeis());
       if ('erro' in r) throw erro(r.erro);
       const id = idDoPapel(r.nome, papeis().map((p) => p.id));
-      const lista = permissoesLimpas(id, Array.isArray(permissoes) ? permissoes : []);
-      q.criarPapel.run(id, r.nome, (q.maiorOrdem.get()?.m ?? 0) + 1, JSON.stringify(lista), minusculo(por), agora());
+      const base = herda ? String(herda) : null;
+      const recusa = recusaDaHeranca(id, base, [...crus(), { id, nome: r.nome, herda: base }]);
+      if (recusa) throw erro(recusa, 422);
+      const daBase = new Set(base ? permissoesDoPapel(base, crus()) : []);
+      const lista = permissoesLimpas(id, Array.isArray(permissoes) ? permissoes : []).filter((p) => !daBase.has(p));
+      q.criarPapel.run(id, r.nome, (q.maiorOrdem.get()?.m ?? 0) + 1, JSON.stringify(lista), minusculo(por), agora(), base);
       return umPapel(id);
+    },
+    /**
+     * O papel de base (#215): o papel passa a ter tudo o que a base tem, e mais as a mais. As a mais que já vêm da base
+     * saem da lista dele (continuam valendo, herdadas; e, se a base perder uma, ele perde junto). Sem base (null), ele
+     * fica com tudo o que podia, como a mais: ninguém perde acesso ao tirar a base. Recusa (422) o ciclo e os papéis
+     * fora da herança.
+     * @returns { papel, antes } a base de antes (id ou null)
+     */
+    mudarBase(id, base) {
+      const linha = q.papel.get(id);
+      if (!linha) throw erro('Esse papel não existe mais.', 404);
+      const nova = base ? String(base) : null;
+      const recusa = recusaDaHeranca(id, nova, crus());
+      if (recusa) throw erro(recusa, 422);
+      const todos = crus();
+      const agoraPode = permissoesDoPapel(id, todos);
+      const daBase = new Set(nova ? permissoesDoPapel(nova, todos) : []);
+      q.mudarBase.run(nova, JSON.stringify(agoraPode.filter((p) => !daBase.has(p))), id);
+      return { papel: umPapel(id), antes: linha.herda ?? null };
     },
     renomear(id, nome) {
       const atual = q.papel.get(id);
@@ -238,6 +293,7 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       if (!ehPermissao(permissao)) throw erro('Permissão desconhecida.');
       const trava = travada(id, permissao);
       if (trava) throw erro(trava, 422);
+      if (permissoesHerdadas(id, crus()).includes(permissao)) throw erro(`Essa vem do ${q.papel.get(linha.herda)?.nome ?? 'papel de base'}: muda lá, ou troque a base.`, 422);
       const lista = new Set(lerPermissoes(linha));
       if (liga) lista.add(permissao);
       else lista.delete(permissao);
@@ -259,6 +315,8 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
     apagar(id) {
       if (!q.papel.get(id)) throw erro('Esse papel não existe mais.', 404);
       if (ehFixo(id)) throw erro('Esse papel não se apaga.', 422);
+      const herdeiros = herdeirosDe(id, crus()).filter((h) => q.papel.get(h)?.herda === id);
+      if (herdeiros.length) throw erro(`O ${herdeiros.map((h) => q.papel.get(h)?.nome ?? h).join(' e o ')} herda dele: troque a base antes de apagar.`, 422);
       return emTransacao(() => {
         const n = q.doPapel.all(id).length;
         q.devolver.run(CONVIDADO, agora(), id);
@@ -269,7 +327,7 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
 
     /**
      * A semeadura (#203), uma vez só, pelo e-mail: os administradores salvos ficam administradores, a coordenação vira
-     * Produtor e quem está numa só das tabelas de pessoas do Teable ganha o papel dela; em duas ou mais, só o OK, com a
+     * Produtor da edição (#215) e quem está numa só das tabelas de pessoas do Teable ganha o papel dela; em duas ou mais, só o OK, com a
      * dica das tabelas. Quem já tinha entrado e não é nada fica Convidado sem OK. Quem já tem papel dado por alguém não
      * muda. Devolve quantos de cada papel (null se já foi feita).
      * @param fontes { admins, coordenacao, designers, redatores, editores, usuarios }: listas de { email, nome?, praca? }

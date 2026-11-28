@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAPEIS_INICIAIS, PERMISSOES, TODAS, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada } from '../src/modelo/papeis';
+import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -9,7 +9,8 @@ import { QUEM_CHEGA, criarPapeis } from '../servidor/papeis.mjs';
 /* Os papéis (#203): a lista fixa de permissões, a matriz dos papéis iniciais, a semeadura de uma vez e as regras que
    não deixam ninguém trancado fora. E-mails inventados. */
 
-const de = (id: string) => PAPEIS_INICIAIS.find((p) => p.id === id)!.permissoes;
+const de = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
+const naOrdem = (lista: string[]) => TODAS.filter((p) => lista.includes(p));
 
 describe('a lista de permissões (o levantamento de toda checagem de papel)', () => {
   it('é fixa, na ordem da tela, sem repetir, cada uma com nome e o que é', () => {
@@ -21,18 +22,22 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
   it('a matriz dos papéis iniciais: o que cada papel antigo podia no dia da troca', () => {
     expect(PAPEIS_INICIAIS.map((p) => [p.id, p.nome])).toEqual([
       ['admin', 'Administrador'],
-      ['produtor', 'Produtor'],
+      ['produtor-edicao', 'Produtor da edição'],
+      ['produtor', 'Produtor do design'],
       ['designer', 'Designer'],
       ['redator', 'Redator'],
       ['editor', 'Editor'],
       ['convidado', 'Convidado'],
     ]);
     expect(de('admin')).toEqual(TODAS);
-    // o Produtor (a coordenação de antes) nasce no topo: tudo, menos a Configuração
-    expect(de('produtor')).toEqual(TODAS.filter((p) => p !== 'configuracao'));
-    expect(de('designer')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'campanhas']);
-    expect(de('redator')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'escrever', 'campanhas']);
-    expect(de('editor')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'editar']);
+    // os dois Produtores (#215): o Editor e o Designer, e mais o que cada um soma
+    expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor-edicao')!.herda).toBe('editor');
+    expect(de('produtor-edicao')).toEqual(['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'cadastrar', 'ilhas', 'pauta', 'ver-arquivo', 'roteiros-de-todos']);
+    expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor')!.herda).toBe('designer');
+    expect(de('produtor')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'campanhas', 'cadastrar', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos']);
+    expect(de('designer')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'campanhas']));
+    expect(de('redator')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'escrever', 'campanhas']));
+    expect(de('editor')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'editar']));
     expect(de('convidado')).toEqual([]);
   });
 
@@ -40,6 +45,39 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
     expect(pode({ permissoes: ['ver', 'pauta'] }, 'pauta')).toBe(true);
     expect(pode({ permissoes: ['ver'] }, 'pauta')).toBe(false);
     expect(pode(null, 'ver')).toBe(false);
+  });
+});
+
+describe('a herança (#215): tudo o que a base pode, e mais', () => {
+  const papeis = [
+    { id: 'editor', nome: 'Editor', permissoes: ['ver', 'editar'] as const },
+    { id: 'chefe', nome: 'Chefe', herda: 'editor', permissoes: ['pauta'] as const },
+    { id: 'sub', nome: 'Sub', herda: 'chefe', permissoes: ['ilhas'] as const },
+    { id: 'solto', nome: 'Solto', permissoes: [] as const },
+  ].map((p) => ({ ...p, permissoes: [...p.permissoes] }));
+
+  it('vale no pode(): o papel tem as da base (também a base da base) e as a mais', () => {
+    expect(basesDe('sub', papeis)).toEqual(['chefe', 'editor']);
+    expect(permissoesHerdadas('sub', papeis)).toEqual(['ver', 'editar', 'pauta']);
+    expect(permissoesDoPapel('sub', papeis)).toEqual(['ver', 'editar', 'ilhas', 'pauta']);
+    expect(pode({ permissoes: permissoesDoPapel('chefe', papeis) }, 'editar')).toBe(true);
+    expect(pode({ permissoes: permissoesDoPapel('chefe', papeis) }, 'ilhas')).toBe(false);
+  });
+
+  it('a base que ganha uma permissão dá a quem herda', () => {
+    const mais = papeis.map((p) => (p.id === 'editor' ? { ...p, permissoes: [...p.permissoes, 'comentar' as const] } : p));
+    expect(pode({ permissoes: permissoesDoPapel('sub', mais) }, 'comentar')).toBe(true);
+  });
+
+  it('o ciclo é recusado, e o banco com um ciclo não trava', () => {
+    expect(recusaDaHeranca('editor', 'sub', papeis)).toMatch(/volta/);
+    expect(recusaDaHeranca('chefe', 'chefe', papeis)).toMatch(/dele mesmo/);
+    expect(recusaDaHeranca('solto', 'sub', papeis)).toBeNull();
+    expect(recusaDaHeranca('solto', null, papeis)).toBeNull();
+    expect(recusaDaHeranca('admin', 'editor', [...papeis, { id: 'admin', nome: 'Administrador', permissoes: [] }])).toBeTruthy();
+    expect(recusaDaHeranca('solto', 'convidado', [...papeis, { id: 'convidado', nome: 'Convidado', permissoes: [] }])).toBeTruthy();
+    const ciclo = [{ id: 'a', nome: 'A', herda: 'b', permissoes: ['ver' as const] }, { id: 'b', nome: 'B', herda: 'a', permissoes: ['pauta' as const] }];
+    expect(permissoesDoPapel('a', ciclo)).toEqual(['ver', 'pauta']);
   });
 });
 
@@ -72,7 +110,7 @@ describe('o que não se muda', () => {
 
   it('a semeadura: o administrador e a coordenação ficam no topo; uma tabela só dá o papel; duas, só o OK, com a dica', () => {
     expect(papelDaSemeadura({ admin: true, coordenacao: true })).toEqual({ papel: 'admin', ok: true, dica: '' });
-    expect(papelDaSemeadura({ coordenacao: true, editor: true })).toEqual({ papel: 'produtor', ok: true, dica: '' });
+    expect(papelDaSemeadura({ coordenacao: true, editor: true })).toEqual({ papel: 'produtor-edicao', ok: true, dica: '' });
     expect(papelDaSemeadura({ editor: true })).toEqual({ papel: 'editor', ok: true, dica: '' });
     expect(papelDaSemeadura({ designer: true, redator: true })).toEqual({ papel: 'convidado', ok: true, dica: 'designer e redator no Teable' });
     expect(papelDaSemeadura({ designer: true, redator: true, editor: true }).dica).toBe('designer, editor e redator no Teable');
@@ -113,7 +151,7 @@ describe('no SQLite do PROMeiro', () => {
 
   it('os papéis iniciais entram uma vez; quem entra pela primeira vez é Convidado sem OK, esperando', () => {
     const p = novo();
-    expect(p.papeis().map((x: { id: string }) => x.id)).toEqual(['admin', 'produtor', 'designer', 'redator', 'editor', 'convidado']);
+    expect(p.papeis().map((x: { id: string }) => x.id)).toEqual(['admin', 'produtor-edicao', 'produtor', 'designer', 'redator', 'editor', 'convidado']);
     p.entrou('nova@x.com', 'Nova Pessoa');
     expect(p.daPessoa('nova@x.com')).toEqual({ papel: { id: 'convidado', nome: 'Convidado' }, permissoes: [], pracas: null, ok: false });
     expect(p.esperando()).toBe(1);
@@ -158,8 +196,8 @@ describe('no SQLite do PROMeiro', () => {
       editores: [{ email: 'edi@x.com', praca: 'rj' }, { email: 'coord@x.com' }],
       usuarios: [{ email: 'nada@x.com', nome: 'Ninguém' }],
     });
-    expect(contagem).toEqual({ admin: 1, produtor: 1, designer: 1, redator: 1, editor: 1, escolher: 1, convidado: 1 });
-    expect(['adm', 'coord', 'des', 'red', 'edi', 'duplo', 'nada'].map((n) => p.daPessoa(`${n}@x.com`).papel.id)).toEqual(['admin', 'produtor', 'designer', 'redator', 'editor', 'convidado', 'convidado']);
+    expect(contagem).toEqual({ admin: 1, 'produtor-edicao': 1, designer: 1, redator: 1, editor: 1, escolher: 1, convidado: 1 });
+    expect(['adm', 'coord', 'des', 'red', 'edi', 'duplo', 'nada'].map((n) => p.daPessoa(`${n}@x.com`).papel.id)).toEqual(['admin', 'produtor-edicao', 'designer', 'redator', 'editor', 'convidado', 'convidado']);
     expect(p.daPessoa('edi@x.com').pracas).toEqual(['RJ']);
     expect(p.daPessoa('duplo@x.com')).toMatchObject({ permissoes: ['ver'], ok: true });
     expect(da(p, 'duplo@x.com')).toMatchObject({ grupo: 'comOk', dica: 'designer e redator no Teable' });
@@ -183,6 +221,85 @@ describe('no SQLite do PROMeiro', () => {
     expect(() => p.mudarPermissao('admin', 'configuracao', false)).toThrow(/sempre tem a Configuração/);
     expect(p.apagar('designer-4')).toBe(1);
     expect(p.daPessoa('ana@x.com').papel.id).toBe('convidado');
+  });
+});
+
+describe('a herança no SQLite (#215)', () => {
+  const novo = () => criarPapeis(abrirBanco(':memory:'), { env: () => ({ CADASTRO_ADMINS: 'mestra@x.com' }) });
+
+  it('o papel de base: as que vêm dele travadas, e a base que ganha dá a quem herda', () => {
+    const p = novo();
+    const chefe = p.criar({ nome: 'Chefe', permissoes: ['ver', 'pauta'], herda: 'editor' }, 'mestra@x.com');
+    // o "ver" já vem do Editor: não fica nas a mais
+    expect(chefe).toMatchObject({ herda: 'editor', proprias: ['pauta'], herdadas: ['ver', 'revisar', 'filmes', 'editar', 'comentar', 'cadastrar', 'ver-arquivo'] });
+    p.atribuir('ana@x.com', 'chefe', 'mestra@x.com');
+    expect(p.daPessoa('ana@x.com').permissoes).toContain('editar');
+    expect(() => p.mudarPermissao('chefe', 'editar', false)).toThrow(/vem do Editor/);
+    p.mudarPermissao('editor', 'ilhas', true);
+    expect(p.daPessoa('ana@x.com').permissoes).toContain('ilhas');
+    // o ciclo é recusado; a base de outro não se apaga
+    expect(() => p.mudarBase('editor', 'chefe')).toThrow(/volta/);
+    expect(() => p.mudarBase('admin', 'editor')).toThrow(/já pode tudo/);
+    const sub = p.criar({ nome: 'Sub', herda: 'chefe' }, 'mestra@x.com');
+    expect(() => p.apagar('chefe')).toThrow(/Sub herda dele/);
+    // tirar a base não tira nada: fica tudo como a mais
+    const antes = p.daPessoa('ana@x.com').permissoes;
+    expect(p.mudarBase('chefe', null).papel).toMatchObject({ herda: null, herdadas: [], permissoes: antes, proprias: antes });
+    expect(p.umPapel(sub.id).permissoes).toEqual(antes);
+  });
+
+  /** O banco de antes do #215: a tabela papeis sem a herança, com o Produtor no topo. */
+  const bancoDeAntes = () => {
+    const db = abrirBanco(':memory:');
+    db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT)');
+    const antes = [
+      ['admin', 'Administrador', TODAS],
+      ['produtor', 'Produtor', TODAS.filter((x) => x !== 'configuracao')],
+      ['designer', 'Designer', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'campanhas']],
+      ['redator', 'Redator', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'escrever', 'campanhas']],
+      ['editor', 'Editor', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'editar']],
+      ['convidado', 'Convidado', []],
+    ] as const;
+    antes.forEach(([id, nome, lista], i) => db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_em, semeado_em) VALUES (?, ?, ?, ?, ?, ?)').run(id, nome, i, JSON.stringify(lista), '2026-11-01', id === 'admin' ? '2026-11-01' : null));
+    return db;
+  };
+
+  it('a migração: o Produtor vazio vira o Produtor do design (o Designer, e mais), e o Produtor da edição nasce vazio; de novo, nada muda', () => {
+    const db = bancoDeAntes();
+    const p = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: 'mestra@x.com' }) });
+    expect(p.papeis().map((x: { id: string; nome: string; pessoas: number }) => [x.id, x.nome, x.pessoas])).toEqual([
+      ['admin', 'Administrador', 1],
+      ['produtor-edicao', 'Produtor da edição', 0],
+      ['produtor', 'Produtor do design', 0],
+      ['designer', 'Designer', 0],
+      ['redator', 'Redator', 0],
+      ['editor', 'Editor', 0],
+      ['convidado', 'Convidado', 0],
+    ]);
+    const inicial = (id: string) => ({ herda: PAPEIS_INICIAIS.find((x) => x.id === id)!.herda, permissoes: de(id) });
+    expect(p.umPapel('produtor')).toMatchObject(inicial('produtor'));
+    expect(p.umPapel('produtor-edicao')).toMatchObject(inicial('produtor-edicao'));
+    expect(p.semeado()).toBe(true);
+    // idempotente: o administrador muda, a partida seguinte não desfaz
+    p.renomear('produtor', 'Produção da arte');
+    p.mudarBase('produtor', null);
+    const depois = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: 'mestra@x.com' }) });
+    expect(depois.umPapel('produtor')).toMatchObject({ nome: 'Produção da arte', herda: null });
+    expect(depois.papeis()).toHaveLength(7);
+  });
+
+  it('a migração não tira acesso: quem já é Produtor fica no Produtor do design, com tudo o que podia', () => {
+    const db = abrirBanco(':memory:');
+    db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT)');
+    db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES (?, ?, ?, ?, ?)').run('produtor', 'Produtor', 1, JSON.stringify(TODAS.filter((x) => x !== 'configuracao')), '2026-11-01');
+    db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES (?, ?, ?, ?, ?)').run('designer', 'Designer', 2, JSON.stringify(['ver', 'revisar', 'producoes']), '2026-11-01');
+    for (const c of ['papel', 'papel_por', 'papel_em', 'ok_por', 'ok_em', 'ignorada_em', 'dica', 'pracas']) db.exec(`ALTER TABLE usuarios ADD COLUMN ${c} TEXT`);
+    db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel) VALUES ('pri@x.com', 'Pri', '2026-11-01', 'produtor')").run();
+    const p = criarPapeis(db, { env: () => ({}) });
+    expect(p.daPessoa('pri@x.com')).toMatchObject({ papel: { id: 'produtor', nome: 'Produtor do design' }, permissoes: TODAS.filter((x) => x !== 'configuracao') });
+    expect(p.umPapel('produtor')).toMatchObject({ herda: 'designer', herdadas: ['ver', 'revisar', 'producoes'] });
+    expect(p.umPapel('produtor').proprias).not.toContain('producoes');
+    expect(p.comOPapel('produtor-edicao')).toEqual([]);
   });
 });
 
