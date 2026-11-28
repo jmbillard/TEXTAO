@@ -491,11 +491,24 @@ equipe toda já vê no card do Trello), sem os ids do Trello; as Produções int
 _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do tempo das edições, no editor do roteiro
 (as versões dele).
 
+**Prazo** (da Produção):
+O deadline de verdade da Produção (#222): o dia e a hora (de São Paulo) em que a arte tem de estar pronta, definido
+por alguém no PROMeiro. **Não é a exibição** (o dia em que vai ao ar, que vem à parte e menor: "exibe qua 2/12") nem a
+data da claquete. O PROMeiro guarda (no SQLite); nada vai ao Trello nem ao Teable. Define, muda e tira quem tem a
+permissão **prazo** (nasce nos dois Produtores e no administrador; vale só na praça da pessoa) ou quem criou a
+Produção (quem mandou o card pelo PROMeiro). Na tela: "prazo seg 30/11 · 15h", ou "sem prazo", discreto; o clique abre o
+balão do prazo (o `BalaoDeEscolha`, com as horas sugeridas e os próximos dias), com a `CaixinhaDoDesfazer`. Cada mudança
+é um evento na **linha do tempo** ("definiu o prazo", "mudou o prazo para", "tirou o prazo"). A Produção **atrasou**
+quando o prazo passou e ela não foi entregue: só o prazo diz, e sem prazo nunca atrasa. O prazo de antes (só o dia, que
+ia ao Trello às 18h) virou o dia às 18h.
+_Evitar_: prazo de entrega (o `due` do card do Trello, que só aparece na linha do tempo), "ao ar" ou exibição como prazo
+
 **API das Produções**:
 A rota só de leitura (`GET /api/publico/producoes?de=AAAA-MM-DD&ate=AAAA-MM-DD`, #185) de onde um produtor da arte
 puxa as Produções para o dashboard dele, fora do login, com o token dela (`PRODUCOES_API_TOKEN`, que se revoga trocando
 ou esvaziando). Sem datas, a semana atual (de segunda a domingo); até 31 dias por pedido. Entram as Produções que
-entraram, estiveram em produção ou foram entregues no período, sem as arquivadas, com os nomes dos designers e as campanhas. Os tempos
+entraram, estiveram em produção ou foram entregues no período, sem as arquivadas, com os nomes dos designers, as campanhas e o
+**prazo** (#222, com a hora de São Paulo; separado do `ao_ar`, que é a exibição). Os tempos
 saem da **linha do tempo**: **entrou** (o card que entrou; sem ele, a entrada da produção da arte), **pegou** (o primeiro
 designer, ou a primeira ida para Produzindo) e **entregue** (a última ida para Entregue, só na Entregue); o **tempo em
 produção** é de pegou a entregue, em minutos. As horas vão no fuso de São Paulo.
@@ -513,8 +526,8 @@ a ordem das praças arrastando pela faixa do nome, e o PROMeiro lembra a ordem p
 fica fina quando falta largura na praça (com espaço, divide a largura com as outras, #167) e se abre com um card no ar; o Entregue se divide por dia da entrega (#159). Um clique no card abre a
 Produção na própria tela, no **card aberto** (#160): um painel de 720 px no centro, sobre um véu leve, que cresce do card
 clicado e volta para ele ao fechar (no celular, a tela toda). Ali ficam a versão do roteiro (V1 sem versão nova, só no
-detalhe), o apelido pelo lápis, a atração (a busca do cadastro), o prazo e os designers (atribuir e tirar), que gravam
-na hora, vão ao Trello (o prazo do card, o membro) e viram evento; as artes no esquema da janela do After (a bolinha
+detalhe), o apelido pelo lápis, a atração (a busca do cadastro), o **prazo** (#222: só no PROMeiro, para quem tem a
+permissão do prazo) e os designers (atribuir e tirar), que gravam na hora, vão ao Trello (o membro) e viram evento; as artes no esquema da janela do After (a bolinha
 numerada, a feita riscada, o fogo), que se marcam, apagam (com desfazer) e incluem, com o checklist do card espelhando;
 e a linha do tempo, fechada num link. A atração escolhida vai ao link `atracao` da linha do card na produção da arte
 do Teable (#173), não ao Trello (o card não tem o campo). Fica ao lado da Agenda (da tela da Fila), que continua, com a mesma
@@ -522,8 +535,9 @@ linha do logo, parada entre as telas (#159).
 #210: cada praça rola sozinha (a área dos blocos só rola para o lado), e com espaço os cards de uma coluna ficam em
 grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as que a pessoa não recolheu e, com lugar
 sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **redator** e o **editor** do Roteiro ligado
-(a meta dele; sem o Roteiro, nada). O **prazo** do card é o escolhido no card aberto ou, sem ele, o dia da claquete;
-sem nenhum, nada escrito. A **exibição nunca é prazo**: a chamada sempre passa antes dela. O "Entreguei" e o "Voltar
+(a meta dele; sem o Roteiro, nada). O **prazo** do card é só o definido (#222), com dia e hora; sem ele, "sem
+prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
+e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entreguei" e o "Voltar
 para a Entrada" são setas para os lados, na mesma linha; o "Peguei" continua escrito.
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 

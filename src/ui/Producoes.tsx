@@ -2,13 +2,15 @@ import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { blocosRecolhidos, campanhaDoFiltro, lembrarFiltroDaCampanha, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas } from '../dados/armazenamento';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasNoComeco, quantasCabem, abrirAPraca, comOCard, diaDoPrazo, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasNoComeco, quantasCabem, abrirAPraca, comOCard, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { BolinhaDeEstado, MarcaTexto, RABISCOS, tracoDe, Vazio, VoceAMao } from './pecas';
 import { CaixinhaDoDesfazer } from './desfazer';
+import { diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
+import { Exibe, PrazoDoCardNaTela, PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -68,23 +70,9 @@ interface Props {
   topo: ReactNode;
 }
 
-const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-export const hojeEmSaoPaulo = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+// o dia e o prazo como a tela escreve: no modelo do prazo (#222), o mesmo no card, na busca e no card aberto
+export { diaEscrito, hojeEmSaoPaulo, prazoEscrito };
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-
-/** O dia como a tela escreve: "hoje", "amanhã", "ontem", "qua 25/11". */
-export function diaEscrito(dia: string, hoje: string) {
-  const d = new Date(`${dia}T12:00:00Z`);
-  return dia === hoje ? 'hoje' : dia === vizinho(hoje, 1) ? 'amanhã' : dia === vizinho(hoje, -1) ? 'ontem' : `${DIAS_CURTOS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
-}
-
-/** O prazo como o card mostra: "hoje", "amanhã", "sex 20/11"; com a hora quando a exibição traz ("sex 20/11 21h30"). */
-export function prazoEscrito(prazo: string, hoje = hojeEmSaoPaulo()) {
-  const nome = diaEscrito(diaDoPrazo(prazo), hoje);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(prazo)) return nome;
-  const [h, m] = new Date(prazo).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).split(':');
-  return `${nome} ${Number(h)}h${m}`;
-}
 
 /** "3 artes"; com arte marcada no checklist, "1 de 3 artes"; sem a lista, nada (a mesma da claquete da Pauta). */
 const artesEscritas = ({ aProduzir, entregues }: CardDaProducao['artes']) => artesNaClaquete(aProduzir, entregues);
@@ -235,7 +223,7 @@ const Alca = () => (
 );
 
 /** O clique que abre a Produção (#113): no card, fora dos botões, do link e do aviso de arte faltando. */
-const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).closest('button, a, .prod-aviso');
+const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).closest('button, a, input, .prod-aviso, .cfg-escolher');
 
 /** O que o card sabe do filtro por campanha (#179): se ele está saindo (fora da campanha escolhida, esmaecendo antes
     de o filtro valer). O filtro se escolhe pelo botão "Campanha" do topo; a etiqueta abre a página dela (#171). */
@@ -258,7 +246,6 @@ export function CardDaTela({ c, hoje, acoes, abrir, filtro, extra }: { c: CardDa
   const versoes = versoesDoCard(c);
   const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete'}</span>;
   const artes = artesEscritas(c.artes);
-  const passou = !!c.prazo && c.etapa !== 'entregue' && diaDoPrazo(c.prazo) < hoje;
   const arrastar = acoes?.arrastar ?? null;
   // o seu card (#171): o fundo levemente tingido e o "você" à mão, como a sua linha na Pauta
   const voce = useContext(VoceNasProducoes);
@@ -298,15 +285,14 @@ export function CardDaTela({ c, hoje, acoes, abrir, filtro, extra }: { c: CardDa
       {/* a etiqueta da campanha (#178): a primeira ligada e "+N" das outras; sempre montada, para a que chega carimbar.
           O clique abre a página da campanha, como em todas as telas (#171); o filtro é o botão "Campanha" do topo */}
       <EtiquetaDaCampanha campanhas={c.campanhas} />
-      {/* sem prazo, nada (#210); o prazo nunca é a exibição */}
-      {(artes || c.prazo) && (
+      {/* o prazo (#222): o deadline definido, ou "sem prazo", discreto; a exibição à parte e menor, nunca prazo */}
+      {(artes || c.etapa !== 'entregue') && (
         <span className="prod-linha">
           {artes && <span className="prod-artes">{artes}</span>}
-          {c.prazo && (
-            <span className={`prod-prazo${passou ? ' passou' : ''}`} title="O prazo">
-              prazo <b>{prazoEscrito(c.prazo, hoje)}</b>
-            </span>
-          )}
+          <span className="prod-quando">
+            <PrazoDoCardNaTela c={c} hoje={hoje} />
+            <Exibe c={c} hoje={hoje} />
+          </span>
         </span>
       )}
       {/* o redator e o editor do Roteiro ligado (#210) */}
@@ -819,6 +805,8 @@ export function Producoes({ topo }: Props) {
   const fecharAberta = useCallback(() => setAberta(null), []);
   /** O card mudado no card aberto (#160): a tela mostra na hora. */
   const mudouNoCard = useCallback((c: CardDaProducao) => setLido((t) => t && comOCard(t, c)), []);
+  // o prazo no card (#222): muda na hora, com a caixinha do desfazer
+  const prazo = useDefinirPrazo(mudouNoCard);
   /* O espaço pega o card (#161): o card sob o mouse, se ele tem o "Peguei" à mão (a pessoa ligada a um designer, o card
      na Entrada, sem mudança a caminho nem aviso aberto). Num campo de texto, num diálogo (a Produção aberta) ou com o
      foco num botão ou num link, o espaço é do que tem o foco. */
@@ -869,6 +857,7 @@ export function Producoes({ topo }: Props) {
 
   return (
     <VoceNasProducoes.Provider value={designer}>
+      <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes">
       {topo}
       <main className="prod-pagina">
@@ -898,10 +887,17 @@ export function Producoes({ topo }: Props) {
                 {lido.voce.porQue}
               </p>
             )}
-            {recusa && (
+            {(recusa || prazo.recusa) && (
               <p className="prod-recusa" role="alert">
-                <span>{recusa}</span>
-                <button type="button" className="botao-texto" onClick={() => setRecusa('')}>
+                <span>{recusa || prazo.recusa}</span>
+                <button
+                  type="button"
+                  className="botao-texto"
+                  onClick={() => {
+                    setRecusa('');
+                    prazo.limparRecusa();
+                  }}
+                >
                   Fechar
                 </button>
               </p>
@@ -941,11 +937,12 @@ export function Producoes({ topo }: Props) {
                 fechar={fecharAberta}
               />
             )}
-            <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) }} />
+            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) })} />
           </>
         )}
       </main>
     </div>
+      </PrazoNaTela.Provider>
     </VoceNasProducoes.Provider>
   );
 }

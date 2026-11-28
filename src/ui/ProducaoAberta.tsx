@@ -8,7 +8,6 @@ import {
   mudarAtracaoDaProducao,
   mudarCampanhaDaProducao,
   mudarDesignerDaProducao,
-  mudarPrazoDaProducao,
   novaCampanhaNaProducao,
   subirFogoDaProducao,
   type ArteDoCard,
@@ -23,7 +22,9 @@ import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar } from './Cadastros';
 import { ArteDaProducao } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
-import { ROTULO_DA_COLUNA, diaDoPrazo, type CardDaProducao } from '../modelo/producoesPorPraca';
+import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
+import { atrasou } from '../modelo/prazo';
+import { BalaoDoPrazo, Exibe, podeDefinirPrazo, useDefinirPrazo } from './PrazoDaProducao';
 import { semPracaNoFim } from '../modelo/pracas';
 import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
@@ -72,21 +73,13 @@ export function ProducaoAberta(props: Props) {
   );
 }
 
-const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const somarDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-/** Os dias do menu do prazo: de hoje em diante, sem os domingos. */
-const diasDoPrazo = (hoje: string, n = 12) => {
-  const dias: string[] = [];
-  for (let d = hoje; dias.length < n; d = somarDias(d, 1)) if (new Date(`${d}T12:00:00Z`).getUTCDay() !== 0) dias.push(d);
-  return dias;
-};
 /** "26/11 14:02", no fuso de São Paulo. */
 const instanteCurto = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const diaCurto = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 /** O campo que acabou de mudar pisca de leve (a troca), esse tempo. */
 const TROCA_MS = 450;
 
-type Menu = 'atracao' | 'prazo' | 'designer' | 'campanha' | null;
+type Menu = 'atracao' | 'designer' | 'campanha' | null;
 /** O que a caixinha de desfazer do card aberto oferece agora (o apagar da arte, o tirar da campanha). */
 interface Desfazivel {
   texto: ReactNode;
@@ -197,12 +190,17 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
     mudou({ ...card, atracao: nome });
     void agir(nome ? 'ligou a atração' : 'desligou a atração', () => mudarAtracaoDaProducao(card.id, nome)).then((ok) => (ok ? setTrocou('atracao') : mudou(card)));
   };
-  const mudarPrazo = (dia: string) => {
-    setMenu(null);
-    if (card.prazo && diaDoPrazo(card.prazo) === dia) return;
-    mudou({ ...card, prazo: dia });
-    void agir('mudou o prazo', () => mudarPrazoDaProducao(card.id, dia)).then((ok) => (ok ? setTrocou('prazo') : mudou(card)));
-  };
+  // o prazo (#222): o balão do prazo (o mesmo do card), quem tem a permissão do prazo ou criou a Produção; muda na hora,
+  // com a caixinha do desfazer, e a linha do tempo relida com a resposta
+  const prazo = useDefinirPrazo(mudou, (r) => r.aberta && setLida(r.aberta));
+  const [ancoraDoPrazo, setAncoraDoPrazo] = useState<DOMRect | null>(null);
+  const podePrazo = podeDefinirPrazo(card);
+  const prazoAntes = useRef(card.prazo);
+  useEffect(() => {
+    if (prazoAntes.current === card.prazo) return;
+    prazoAntes.current = card.prazo;
+    setTrocou('prazo');
+  }, [card.prazo]);
   /** Ligar (`entra`) ou tirar a Produção de uma campanha (#178): a etiqueta muda na hora; tirar abre a caixinha. */
   const campanha = (c: CampanhaDoCard, entra: boolean) => {
     setMenu(null);
@@ -245,7 +243,7 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
   const apelido = apelidoDaProducao(card.id);
   const versoes = versoesDoCard(card);
   const feitas = artes.filter((a) => a.feita).length;
-  const passou = !!card.prazo && card.etapa !== 'entregue' && diaDoPrazo(card.prazo) < hoje;
+  const passou = atrasou(card);
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
   const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos) : [];
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
@@ -254,6 +252,12 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
   const nomeDoLapis = apelido ? 'Editar o apelido' : 'Dar um apelido';
   /** O menu aberto fecha no Esc antes do card aberto (que fecha no Esc seguinte). */
   const escDoMenu = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && ancoraDoPrazo) {
+      // o balão do prazo fecha no Esc antes do card aberto
+      e.preventDefault();
+      e.stopPropagation();
+      return setAncoraDoPrazo(null);
+    }
     if (e.key !== 'Escape' || !menu) return;
     e.preventDefault();
     e.stopPropagation();
@@ -294,12 +298,12 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
           {card.marcador && <span className="prod-marcador">{card.marcador}</span>}
         </p>
         {/* o apelido da claquete (#154), pelo lápis (#156); "dar as versões" fica escondido (DAR_AS_VERSOES) */}
-        <ApelidoDaClaquete alvo={{ producao: card.id }} claquete={semPracaNoFim(card.claquete)} versoes={card.versoesLidas ?? []} dia={card.prazo ? diaDoPrazo(card.prazo) : ''} podeMudar={armazenamento.tipo === 'servidor'} pedidoDoLapis={pedidoDoLapis} />
+        <ApelidoDaClaquete alvo={{ producao: card.id }} claquete={semPracaNoFim(card.claquete)} versoes={card.versoesLidas ?? []} dia={card.exibe ?? ''} podeMudar={armazenamento.tipo === 'servidor'} pedidoDoLapis={pedidoDoLapis} />
       </header>
 
-      {(recusa || recusaDaTela) && (
+      {(recusa || prazo.recusa || recusaDaTela) && (
         <p className="pa-recusa" role="alert">
-          {recusa || recusaDaTela}
+          {recusa || prazo.recusa || recusaDaTela}
         </p>
       )}
 
@@ -323,31 +327,25 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
         </div>
         <div className="pa-campo">
           <span className="pa-rotulo" id="pa-rotulo-prazo">Prazo</span>
-          <button type="button" className={`pa-valor${passou ? ' passou' : ''}${trocou === 'prazo' ? ' trocou' : ''}`} aria-labelledby="pa-rotulo-prazo" aria-expanded={menu === 'prazo'} disabled={!podeMudar} onClick={() => alternar('prazo')}>
-            {/* sem prazo, nada escrito (#210): o campo fica vazio, com a seta de escolher */}
-            <span>{card.prazo ? prazoEscrito(card.prazo) : ''}</span>
-            {podeMudar && <Icone nome="baixo" tam={12} traco={2} />}
+          <button
+            type="button"
+            className={`pa-valor${passou ? ' passou' : ''}${trocou === 'prazo' ? ' trocou' : ''}`}
+            aria-labelledby="pa-rotulo-prazo"
+            aria-expanded={!!ancoraDoPrazo}
+            aria-haspopup="dialog"
+            disabled={!podePrazo}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setAncoraDoPrazo((a) => (a ? null : r));
+            }}
+          >
+            {/* o prazo de verdade (#222), com dia e hora; sem ele, "sem prazo", discreto */}
+            <span>{card.prazo ? prazoEscrito(card.prazo) : <span className="vazio">sem prazo</span>}</span>
+            {podePrazo && <Icone nome="baixo" tam={12} traco={2} />}
           </button>
-          {menu === 'prazo' && (
-            <div className="menu pa-menu" data-menu-do-card>
-              <div className="pa-datas">
-                {diasDoPrazo(hoje).map((d) => {
-                  const dt = new Date(`${d}T12:00:00Z`);
-                  const esse = !!card.prazo && diaDoPrazo(card.prazo) === d;
-                  return (
-                    <button key={d} type="button" className={`menu-item${esse ? ' ativo' : ''}`} aria-pressed={esse} onClick={() => mudarPrazo(d)}>
-                      <small>{d === hoje ? 'hoje' : DIAS_CURTOS[dt.getUTCDay()]}</small>
-                      {dt.getUTCDate()}/{dt.getUTCMonth() + 1}
-                    </button>
-                  );
-                })}
-              </div>
-              <label className="pa-outro-dia">
-                outro dia
-                <input type="date" min={hoje} onChange={(e) => e.target.value && mudarPrazo(e.target.value)} />
-              </label>
-            </div>
-          )}
+          {/* a exibição à parte e menor: nunca é o prazo */}
+          <Exibe c={card} hoje={hoje} />
+          {ancoraDoPrazo && <BalaoDoPrazo c={card} ancora={ancoraDoPrazo} hoje={hoje} definir={(p) => prazo.definir(card, p)} fechar={() => setAncoraDoPrazo(null)} />}
         </div>
         <div className="pa-campo direita">
           <span className="pa-rotulo">Designers</span>
@@ -547,7 +545,7 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
         )}
       </footer>
 
-      <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) }} />
+      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
     </div>
   );
 }

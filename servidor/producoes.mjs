@@ -39,6 +39,8 @@ import { eventosDaReleitura } from '../src/modelo/eventosDoTeable.ts';
 import { artesAgrupadas, artesDaProducao } from './trello.mjs';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
+import { prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
+import { diaNoAr } from './api-das-producoes.mjs';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { fogoNoNivel } from './artes.mjs';
 
@@ -111,9 +113,13 @@ export function criarTabelaDasProducoes(db) {
   if (!tem('eventos', 'acao_do_padeiro')) db.exec('ALTER TABLE eventos ADD COLUMN acao_do_padeiro TEXT');
   // o card aberto da tela de produções (#160): o que o PROMeiro muda e que vale sobre a produção da arte (a releitura do
   // Teable não apaga): a atração escolhida (null: a de sempre, do Roteiro, do filme ou da claquete; '': desligada), o
-  // prazo (AAAA-MM-DD; null: a exibição) e as artes apagadas e incluídas (os itens do checklist, em JSON)
+  // prazo (#222: o instante ISO, com dia e hora; null: sem prazo, e a exibição nunca é prazo) e as artes apagadas e incluídas (os itens do checklist, em JSON)
   if (!tem('producoes', 'atracao')) db.exec('ALTER TABLE producoes ADD COLUMN atracao TEXT');
   if (!tem('producoes', 'prazo_em')) db.exec('ALTER TABLE producoes ADD COLUMN prazo_em TEXT');
+  // o prazo de verdade (#222): o instante, com dia e hora. O de antes era só o dia (e ia ao Trello às 18h): vira o dia às
+  // 18h de São Paulo. Roda em toda partida e só acha o que ainda é só o dia
+  for (const l of db.prepare("SELECT id, prazo_em FROM producoes WHERE prazo_em IS NOT NULL AND prazo_em NOT LIKE '%T%'").all())
+    db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run(prazoDoDiaDeAntes(l.prazo_em), l.id);
   if (!tem('producoes', 'artes_apagadas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_apagadas TEXT NOT NULL DEFAULT '[]'`);
   if (!tem('producoes', 'artes_novas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_novas TEXT NOT NULL DEFAULT '[]'`);
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
@@ -227,7 +233,8 @@ const ehAlta = (prioridade) => String(prioridade ?? '').normalize('NFD').replace
 const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (lista(l.artes_apagadas).length || lista(l.artes_novas).length ? null : l.artes_quantidade) ?? null;
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_titulo, r.meta AS roteiro_meta
+const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_titulo, r.meta AS roteiro_meta,
+  (SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1) AS criada_por
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
 /** O evento como a API mostra. */
@@ -953,8 +960,8 @@ export function criarProducoes(db) {
   /**
    * As Produções da tela de produções (#109, src/modelo/producoesPorPraca.ts, CardDaProducao): as de Entrada e
    * Produzindo e as entregues desde `desde` (ISO), sem as arquivadas. As artes a produzir são a conta da agenda
-   * (`artesDaProducao`; sem a lista, a quantidade da coluna); o prazo é o escolhido no card aberto ou o dia da claquete,
-   * nunca a exibição (#210); o redator e o editor são os do Roteiro ligado. A
+   * (`artesDaProducao`; sem a lista, a quantidade da coluna); o prazo é só o definido (#222), com a exibição à parte
+   * (`exibe`); o redator e o editor são os do Roteiro ligado. A
    * atração vem do Roteiro ligado, do filme ou, sem os dois, de `atracaoDaClaquete`. Nada do Trello: o card só diz se
    * existe (sem o id).
    * @param atracaoDaClaquete (claquete) => nome, ou ''
@@ -1030,7 +1037,8 @@ export function criarProducoes(db) {
 
   function paraATela(atracaoDaClaquete) {
     return (l) => {
-      const daClaquete = dataDaClaquete(l.claquete, new Date(l.entrada_em ?? Date.now()));
+      // o dia em que vai ao ar (#222): a exibição ligada ou a data da claquete; só para mostrar, nunca é prazo
+      const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em);
       return {
         id: l.id,
         claquete: l.claquete,
@@ -1042,9 +1050,13 @@ export function criarProducoes(db) {
         // a contagem da janela do After (#146): as artes feitas de cada uma vez, pela mesma regra
         artes: { aProduzir: artesAProduzir(l), entregues: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) }).filter((a) => a.feita).length },
         alta: ehAlta(l.prioridade),
-        // o prazo (#210): o escolhido no card aberto (#160) ou o dia da claquete. A exibição nunca é prazo: a chamada
-        // passa antes dela
-        prazo: l.prazo_em || daClaquete || null,
+        // o prazo (#222): o deadline que alguém definiu, com dia e hora; sem ele, nenhum. Nem a exibição nem a claquete
+        // são prazo: o "atrasou" vem só dele
+        prazo: l.prazo_em || null,
+        // a exibição (#222), à parte e menor: o dia em que vai ao ar (a ligada ou, sem ela, a data da claquete)
+        exibe,
+        // quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222)
+        ...(l.criada_por ? { criadaPor: String(l.criada_por).trim().toLowerCase() } : {}),
         semCard: !l.card_id,
         entregaEm: l.entrega_em ?? null,
         ...comALetraEVersao(l),

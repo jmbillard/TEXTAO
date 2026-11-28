@@ -1181,9 +1181,7 @@ export function criarTrello(env, deps = {}) {
   /** Move o card para a lista. */
   const moverCard = (card, lista) => trello('PUT', `/cards/${encodeURIComponent(card)}`, { consulta: { idList: lista } });
 
-  /* ---------- o card aberto da tela de produções (#160): o prazo e o checklist das artes ---------- */
-  /** Muda o prazo (due) do card: o dia às 18h de São Paulo (21h UTC). */
-  const mudarPrazoDoCard = (card, dia) => trello('PUT', `/cards/${encodeURIComponent(card)}`, { consulta: { due: `${dia}T21:00:00.000Z` } });
+  /* ---------- o card aberto da tela de produções (#160): o checklist das artes (o prazo, #222, fica só no PROMeiro) ---------- */
   /**
    * Os itens dos checklists do card que o PROMeiro vai mudar (a leitura que o ADR 0006 deixa: o card a mudar).
    * @returns [{ lista, id, nome, feito }]
@@ -1538,5 +1536,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, itensDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, itensDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
 }

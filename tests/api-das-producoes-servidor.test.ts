@@ -27,13 +27,13 @@ const teableFalso = () => async (url: string, init: RequestInit = {}) => {
 const AGORA = new Date('2026-11-27T17:00:00.000Z');
 const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
 
-type Linha = Partial<Record<'id' | 'claquete' | 'praca' | 'etapa' | 'designers' | 'artes' | 'artes_marcadas' | 'entrada_em' | 'entrega_em' | 'exibicao_em' | 'card_id' | 'roteiro_id' | 'atracao' | 'fogo_das_artes', string | null>> & { arquivada?: number };
+type Linha = Partial<Record<'id' | 'claquete' | 'praca' | 'etapa' | 'designers' | 'artes' | 'artes_marcadas' | 'entrada_em' | 'entrega_em' | 'exibicao_em' | 'card_id' | 'roteiro_id' | 'atracao' | 'fogo_das_artes' | 'prazo_em', string | null>> & { arquivada?: number };
 function producao(db: { prepare: (s: string) => { run: (...a: unknown[]) => void } }, l: Linha) {
-  const c = { praca: 'SP', etapa: 'entrada', designers: '[]', artes: '[]', artes_marcadas: '[]', entrada_em: null, entrega_em: null, exibicao_em: null, card_id: null, roteiro_id: null, atracao: null, fogo_das_artes: '{}', arquivada: 0, ...l };
+  const c = { praca: 'SP', etapa: 'entrada', designers: '[]', artes: '[]', artes_marcadas: '[]', entrada_em: null, entrega_em: null, exibicao_em: null, card_id: null, roteiro_id: null, atracao: null, fogo_das_artes: '{}', arquivada: 0, prazo_em: null, ...l };
   db.prepare(
-    `INSERT INTO producoes (id, claquete, praca, etapa, designers, artes, artes_marcadas, entrada_em, entrega_em, exibicao_em, card_id, roteiro_id, atracao, fogo_das_artes, arquivada, criada_em, atualizada_em)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(c.id, c.claquete, c.praca, c.etapa, c.designers, c.artes, c.artes_marcadas, c.entrada_em, c.entrega_em, c.exibicao_em, c.card_id, c.roteiro_id, c.atracao, c.fogo_das_artes, c.arquivada, '2026-11-01T12:00:00.000Z', '2026-11-01T12:00:00.000Z');
+    `INSERT INTO producoes (id, claquete, praca, etapa, designers, artes, artes_marcadas, entrada_em, entrega_em, exibicao_em, card_id, roteiro_id, atracao, fogo_das_artes, arquivada, prazo_em, criada_em, atualizada_em)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(c.id, c.claquete, c.praca, c.etapa, c.designers, c.artes, c.artes_marcadas, c.entrada_em, c.entrega_em, c.exibicao_em, c.card_id, c.roteiro_id, c.atracao, c.fogo_das_artes, c.arquivada, c.prazo_em, '2026-11-01T12:00:00.000Z', '2026-11-01T12:00:00.000Z');
 }
 let nEvento = 0;
 function evento(db: { prepare: (s: string) => { run: (...a: unknown[]) => void } }, id: string, tipo: string, antes: string | null, depois: string | null, quando: string, quem: string | null = null) {
@@ -52,7 +52,7 @@ function semear(db: ReturnType<typeof abrirBanco>) {
     '2026-11-25T12:00:00.000Z',
   );
   // entrou e foi entregue na quinta: a Ana pegou às 10h02 e entregou às 15h20
-  producao(db, { id: 'p-show', claquete: 'Show da Noite 28/11 SP', etapa: 'entregue', designers: '["Ana Souza"]', artes: '["HOJE","AMANHÃ","DOMINGO"]', artes_marcadas: '["HOJE","AMANHÃ"]', entrada_em: '2026-11-26T13:00:00.000Z', entrega_em: '2026-11-26T18:25:00.000Z', exibicao_em: '2026-11-28T03:00:00.000Z', card_id: card(1), roteiro_id: 'roteiro-show' });
+  producao(db, { id: 'p-show', claquete: 'Show da Noite 28/11 SP', etapa: 'entregue', designers: '["Ana Souza"]', artes: '["HOJE","AMANHÃ","DOMINGO"]', artes_marcadas: '["HOJE","AMANHÃ"]', entrada_em: '2026-11-26T13:00:00.000Z', entrega_em: '2026-11-26T18:25:00.000Z', exibicao_em: '2026-11-28T03:00:00.000Z', card_id: card(1), roteiro_id: 'roteiro-show', prazo_em: '2026-11-26T19:00:00.000Z' });
   evento(db, 'p-show', 'criada', null, 'entrada', '2026-11-26T12:40:00.000Z');
   evento(db, 'p-show', 'designer-entrou', null, 'Ana Souza', '2026-11-26T13:02:00.000Z', 'Ana Souza');
   evento(db, 'p-show', 'etapa', 'entrada', 'produzindo', '2026-11-26T13:02:00.000Z', 'Ana Souza');
@@ -161,6 +161,8 @@ describe('a API das Produções (#185)', () => {
       pegou_em: '2026-11-26T10:02:00-03:00',
       // a entrega é a da linha do tempo, não a coluna
       entregue_em: '2026-11-26T15:20:00-03:00',
+      // o prazo definido no PROMeiro (#222), separado do ao_ar (a exibição)
+      prazo: '2026-11-26T16:00:00-03:00',
       ao_ar: '2026-11-28',
       designers: ['Ana Souza'],
       artes: { total: 3, feitas: 2, fogo: { baixa: 1, media: 1, alta: 1 } },
@@ -181,7 +183,7 @@ describe('a API das Produções (#185)', () => {
       artes: { total: 2, feitas: 0, fogo: { baixa: 1, media: 1, alta: 0 } },
       tempo_em_producao_min: null,
     });
-    expect(producoes[2]).toMatchObject({ id: 'p-entrada', etapa: 'entrada', entrou_em: '2026-11-27T07:00:00-03:00', pegou_em: null, entregue_em: null, ao_ar: '2026-11-29', trello: null, tempo_em_producao_min: null, artes: { total: 0, feitas: 0, fogo: { baixa: 0, media: 0, alta: 0 } } });
+    expect(producoes[2]).toMatchObject({ id: 'p-entrada', etapa: 'entrada', entrou_em: '2026-11-27T07:00:00-03:00', pegou_em: null, entregue_em: null, prazo: null, ao_ar: '2026-11-29', trello: null, tempo_em_producao_min: null, artes: { total: 0, feitas: 0, fogo: { baixa: 0, media: 0, alta: 0 } } });
     expect(producoes[0].campanhas).toEqual([]);
     // a entregue na semana passada aparece no período que pega o dia dela
     expect((await ler('?de=2026-11-20&ate=2026-11-20')).producoes.map((p) => p.id)).toEqual(['p-jogo', 'p-festa']);

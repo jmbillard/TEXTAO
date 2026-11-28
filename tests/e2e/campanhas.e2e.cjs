@@ -67,7 +67,8 @@ async function abrir(navegador, url, opcoes, hash, { email = LIA, video = '' } =
   const erros = [];
   const aoTrello = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  p.on('request', (r) => /trello/i.test(r.url()) && aoTrello.push(r.url()));
+  // o pedido ao Trello é pelo endereço dele (o módulo TrelloEPracasDaConfiguracao.tsx, do Vite, não conta)
+  p.on('request', (r) => /trello/i.test(new URL(r.url()).hostname) && aoTrello.push(r.url()));
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros, aoTrello };
 }
@@ -149,7 +150,10 @@ async function naPagina(navegador, url, ids, video = '') {
     // o card da agenda: os designers e o prazo; a Pauta da edição no pé (o dia à mão e o editor)
     const elenco = cardDe(p, 'Novela Aurora Elenco');
     assert.match(await elenco.locator('.prod-designers').textContent(), /Lia Moraes/);
-    assert.match(await elenco.locator('.prod-prazo').textContent(), /ao ar/);
+    // #222: o prazo é só o definido ("sem prazo", e a Designer não define: é texto); a exibição vem à parte
+    assert.equal((await elenco.locator('.prod-prazo').textContent()).trim(), 'sem prazo');
+    assert.equal(await elenco.locator('button.prod-prazo').count(), 0, 'a Designer não define o prazo');
+    assert.match(await elenco.locator('.prazo-exibe').textContent(), /^exibe /);
     assert.equal(await elenco.locator('.camp-na-pauta li').count(), 1, 'uma claquete na Pauta');
     assert.equal(await p.locator('.camp-na-pauta li').count(), 1, 'só o Elenco está na Pauta');
     assert.match(await elenco.locator('.camp-na-pauta-editor').textContent(), /Carla Noite/);

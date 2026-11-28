@@ -12,9 +12,10 @@ import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProjetoDoPadeiro } from '../servidor/projeto-do-padeiro.mjs';
 import { chaveDeArte } from '../src/modelo/diferencas';
+import { darPapel } from './fixtures/papeis';
 
 /* O card aberto da tela de produções (#160): o prazo, a atração, atribuir e tirar designer e as artes (marcar, apagar,
-   desfazer, incluir, o fogo) pela API, com o Trello e o Teable de mentira. Cada ação escreve no Trello (o prazo, o
+   desfazer, incluir, o fogo) pela API, com o Trello e o Teable de mentira. Cada ação escreve no Trello (o
    membro, o checklist), grava o evento (origem PROMeiro) e muda a Produção; o Trello que recusa não deixa mudar nada.
    A atração vai ao link da linha do card na produção da arte do Teable (#173); o Teable que recusa também não. */
 
@@ -72,7 +73,7 @@ afterEach(async () => {
   parar = null;
 });
 
-type Card = { id: string; claquete: string; atracao: string; prazo: string | null; designers: string[]; artes: { aProduzir: number | null; entregues: number } };
+type Card = { id: string; claquete: string; atracao: string; prazo: string | null; criadaPor?: string; designers: string[]; artes: { aProduzir: number | null; entregues: number } };
 type Evento = { tipo: string; campo?: string; antes: string | null; depois: string | null; quem: string | null; origem?: string; desfez?: boolean };
 type ArteDoCard = { nome: string; itens: string[]; feita: boolean; fogo: number | null };
 type Linha = { fogo_das_artes: string };
@@ -126,21 +127,55 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(trello.pedidos).toEqual([]);
   });
 
-  it('o prazo: vira o due do card (18h de São Paulo), vale sobre a exibição na tela e vira evento', async () => {
-    const { pedir, novela, daClaquete, doPROMeiro, escritas } = await preparado();
-    const r = await pedir('prazo', { producao: novela, prazo: '2026-12-04' });
+  it('o prazo (#222): dia e hora, só no PROMeiro (nada vai ao Trello), com o evento; tirar e o mesmo de novo', async () => {
+    const { db, pedir, novela, daClaquete, doPROMeiro, trello } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'produtor');
+    const prazo = '2026-12-04T18:00:00.000Z';
+    const r = await pedir('prazo', { producao: novela, prazo });
     expect(r.status).toBe(200);
     const corpo = await r.json();
-    expect(corpo).toMatchObject({ feito: { eventos: ['campo'], trello: ['prazo-mudou'] }, producao: { id: novela, prazo: '2026-12-04' } });
-    expect(corpo.aberta.eventos.at(-1)).toMatchObject({ tipo: 'campo', campo: 'prazo', depois: '2026-12-04', quem: 'Ana Souza', origem: 'PROMeiro' });
-    expect(escritas()).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(31)}`, consulta: { due: '2026-12-04T21:00:00.000Z' } }]);
-    expect((await daClaquete('Novela Sinfonia')).prazo).toBe('2026-12-04');
+    expect(corpo).toMatchObject({ feito: { eventos: ['campo'], trello: [] }, producao: { id: novela, prazo } });
+    expect(corpo.aberta.eventos.at(-1)).toMatchObject({ tipo: 'campo', campo: 'prazo', antes: null, depois: prazo, quem: 'Ana Souza', origem: 'PROMeiro' });
+    expect((await daClaquete('Novela Sinfonia')).prazo).toBe(prazo);
     // o mesmo prazo de novo não grava nada
-    expect((await (await pedir('prazo', { producao: novela, prazo: '2026-12-04' })).json()).feito.eventos).toEqual([]);
-    expect(escritas()).toHaveLength(1);
-    expect(await doPROMeiro(novela)).toEqual([['campo', 'prazo', '2026-12-20', '2026-12-04', '']]);
-    // o dia que não existe
-    expect((await pedir('prazo', { producao: novela, prazo: '2026-02-31' })).status).toBe(400);
+    expect((await (await pedir('prazo', { producao: novela, prazo })).json()).feito.eventos).toEqual([]);
+    // tirar o prazo
+    expect((await pedir('prazo', { producao: novela, prazo: null })).status).toBe(200);
+    expect((await daClaquete('Novela Sinfonia')).prazo).toBeNull();
+    expect(await doPROMeiro(novela)).toEqual([
+      ['campo', 'prazo', null, prazo, ''],
+      ['campo', 'prazo', prazo, null, ''],
+    ]);
+    // só o dia (sem a hora) e o que não é data não valem
+    expect((await pedir('prazo', { producao: novela, prazo: '2026-12-04' })).status).toBe(400);
+    expect((await pedir('prazo', { producao: novela, prazo: 'amanhã' })).status).toBe(400);
+    // nem uma escrita no Trello, nem com o Trello recusando tudo
+    trello.estado.recusar = () => true;
+    expect((await pedir('prazo', { producao: novela, prazo })).status).toBe(200);
+    expect(trello.pedidos).toEqual([]);
+  });
+
+  it('o prazo (#222): só quem tem a permissão (na praça da Produção) ou quem criou a Produção; o servidor confere', async () => {
+    const { db, pedir, ana, novela, daClaquete } = await preparado();
+    const prazo = '2026-12-04T18:00:00.000Z';
+    // a designer (sem a permissão do prazo) não define, mesmo ligada a um designer
+    const recusa = await pedir('prazo', { producao: novela, prazo });
+    expect(recusa.status).toBe(403);
+    expect((await recusa.json()).erro).toMatch(/permissão do prazo/);
+    // o Produtor da edição, sem designer ligado, define
+    const edu = (caminho: string, init: RequestInit = {}) => ana(caminho, { ...init, headers: { 'cf-access-authenticated-user-email': 'edu@empresa.com' } });
+    await edu('/api/eu');
+    darPapel(db, 'edu@empresa.com', 'produtor-edicao');
+    expect((await pedir('prazo', { producao: novela, prazo }, edu)).status).toBe(200);
+    // só na praça dele: a Produção é do SP
+    db.prepare("UPDATE usuarios SET pracas = ? WHERE email = 'edu@empresa.com'").run(JSON.stringify(['RJ']));
+    expect((await pedir('prazo', { producao: novela, prazo: null }, edu)).status).toBe(403);
+    // quem criou a Produção (mandou o card pelo PROMeiro) define, mesmo sem a permissão
+    const agora = new Date().toISOString();
+    db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run('rotNovela', 'ana@empresa.com', 'Ana', JSON.stringify({ claquete: 'Novela Sinfonia 20/12 SP' }), '{}', agora, agora);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em, por_email, por_nome) VALUES ('rotNovela', 'ok', ?, ?, 'ANA@empresa.com', 'Ana')").run(card(31), agora);
+    expect((await daClaquete('Novela Sinfonia')).criadaPor).toBe('ana@empresa.com');
+    expect((await pedir('prazo', { producao: novela, prazo: null })).status).toBe(200);
   });
 
   it('a atração: uma do cadastro (na grafia dele) ou desligada; vale sobre a da claquete; o card do Trello não muda', async () => {
@@ -259,11 +294,10 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect((await semMembro.json()).erro).toMatch(/Duda Reis.*membro no Trello/);
   });
 
-  it('a Produção sem card: designer e prazo mudam só no PROMeiro', async () => {
+  it('a Produção sem card: o designer muda só no PROMeiro', async () => {
     const { pedir, cozinha, daClaquete, trello } = await preparado();
     expect((await pedir('designer', { producao: cozinha, designer: 'Duda Reis', entra: true })).status).toBe(200);
-    expect((await pedir('prazo', { producao: cozinha, prazo: '2026-12-10' })).status).toBe(200);
-    expect(await daClaquete('Cozinha de Vó')).toMatchObject({ designers: ['Duda Reis'], prazo: '2026-12-10' });
+    expect(await daClaquete('Cozinha de Vó')).toMatchObject({ designers: ['Duda Reis'], prazo: null });
     expect(trello.pedidos).toEqual([]);
   });
 
@@ -347,7 +381,6 @@ describe('o card aberto da tela de produções (#160)', () => {
     ]);
     expect((await aberta(novela)).artesDoCard[0].feita).toBe(false);
     trello.estado.recusar = () => true;
-    expect((await pedir('prazo', { producao: novela, prazo: '2026-12-05' })).status).toBe(502);
     expect((await pedir('designer', { producao: novela, designer: 'Caio Prates', entra: true })).status).toBe(502);
     expect(await doPROMeiro(novela)).toEqual([]);
   });

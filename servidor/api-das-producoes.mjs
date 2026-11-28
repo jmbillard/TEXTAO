@@ -91,7 +91,7 @@ export function diaNoAr(exibicaoEm, claquete, entradaEm) {
 
 /**
  * Uma Produção como a API devolve.
- * @param o.producao a Produção (producoes.naJanela: id, claquete, praca, etapa, designers, exibicaoEm, cardId,
+ * @param o.producao a Produção (producoes.naJanela: id, claquete, praca, etapa, designers, exibicaoEm, prazoEm, cardId,
  *   roteiroId, entradaEm, entregaEm, criadaEm)
  * @param o.meta a meta do Roteiro ligado ({} sem ele)
  * @param o.artes as artes (cada uma uma vez) com `feita` e o `fogo` (1 a 3)
@@ -114,6 +114,9 @@ export function producaoDaApi({ producao: p, meta = {}, artes, atracao, eventos,
     entrou_em: emSaoPaulo(tempos.entrouEm),
     pegou_em: emSaoPaulo(tempos.pegouEm),
     entregue_em: emSaoPaulo(tempos.entregueEm),
+    // o prazo (#222): o deadline que alguém definiu no PROMeiro, com a hora de São Paulo; null sem prazo. O ao_ar é a
+    // exibição, nunca o prazo
+    prazo: emSaoPaulo(p.prazoEm),
     ao_ar: diaNoAr(p.exibicaoEm, p.claquete, p.entradaEm),
     designers: [...p.designers],
     artes: { total: artes.length, feitas: artes.filter((a) => a.feita).length, fogo: { baixa: conta(1), media: conta(2), alta: conta(3) } },

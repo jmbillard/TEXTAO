@@ -7,6 +7,8 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarTrello } from '../servidor/trello.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarTabelaDasProducoes } from '../servidor/producoes.mjs';
 
 /* A Produção (#86) pela API: a carga inicial lê a produção da arte INTEIRA do Teable de mentira (as tabelas achadas
    pelo nome, o Postgres respondendo as linhas) e cada linha vira uma Produção do PROMeiro, com id próprio. Rodar de
@@ -242,7 +244,7 @@ describe('a releitura da produção da arte: os eventos nascem do Teable', () =>
 describe('a tela de produções: as Produções abertas por praça e etapa', () => {
   const DIA = 86_400_000;
   const agora = Date.now();
-  /** "27/11": o dia daqui a n dias, em São Paulo (a data na claquete, que vira o prazo). */
+  /** "27/11": o dia daqui a n dias, em São Paulo (a data na claquete, que é a exibição, nunca o prazo, #222). */
   const dm = (n: number) => new Date(agora + n * DIA).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
   const diaIso = (n: number) => new Date(agora + n * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const ha = (n: number) => new Date(agora - n * DIA).toISOString();
@@ -259,7 +261,7 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     // RJ: arquivada (sai)
     registro('recTela7', { card_ID: card(17), claquete: `RIO Show ${dm(2)}`, status: '["PRODUZINDO"]', designers: '["Designer Um"]', arquivado: true, data_entrada: ha(2) }),
   ];
-  type Card = { id: string; claquete: string; atracao: string; semCard: boolean; artes: { aProduzir: number | null; entregues: number }; designers: string[]; alta: boolean; prazo: string | null; marcador: string };
+  type Card = { id: string; claquete: string; atracao: string; semCard: boolean; artes: { aProduzir: number | null; entregues: number }; designers: string[]; alta: boolean; prazo: string | null; exibe?: string | null; marcador: string };
   type Bloco = { praca: string; nome: string; colunas: Record<'entrada' | 'produzindo' | 'entregue', Card[]> };
   type Tela = { entregueDias: number; blocos: Bloco[] };
 
@@ -303,9 +305,9 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'ok', ?, ?)").run('roteiro-festa', card(12), em);
     const { corpo } = await tela(db);
     const [, festa] = daPraca(corpo, 'SP').colunas.entrada;
-    expect(festa).toMatchObject({ claquete: `Festa na Praça ${dm(3)} SP`, atracao: 'Festa na Praça', semCard: false, artes: { aProduzir: 1, entregues: 0 }, designers: [], alta: true, prazo: diaIso(3) });
+    expect(festa).toMatchObject({ claquete: `Festa na Praça ${dm(3)} SP`, atracao: 'Festa na Praça', semCard: false, artes: { aProduzir: 1, entregues: 0 }, designers: [], alta: true, prazo: null, exibe: diaIso(3) });
     const [novela] = daPraca(corpo, 'G5').colunas.produzindo;
-    expect(novela).toMatchObject({ artes: { aProduzir: 2, entregues: 0 }, designers: ['Designer Um', 'Designer Dois'], alta: false, marcador: 'Aguardando material', prazo: diaIso(2) });
+    expect(novela).toMatchObject({ artes: { aProduzir: 2, entregues: 0 }, designers: ['Designer Um', 'Designer Dois'], alta: false, marcador: 'Aguardando material', prazo: null, exibe: diaIso(2) });
     // nenhum id do Trello nem do Teable vai para a tela
     expect(JSON.stringify(corpo)).not.toMatch(/c0ffee|recTela/);
   });
@@ -322,15 +324,31 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(cozinha).not.toHaveProperty('editor');
   });
 
-  it('a data de exibição não é prazo (#210): o prazo é o escolhido no card aberto ou o dia da claquete', async () => {
+  it('nem a exibição nem a claquete são prazo (#222): o prazo é só o definido, e a exibição vem à parte', async () => {
     const db = abrirBanco(':memory:');
     const s = await comServidor({ db, registros: { ARTE_producao: linhas(), exibicoes: [] } });
     await s.app.releituraPronta;
-    // a exibição da Festa é depois de amanhã do dia da claquete: o card continua com o dia da claquete
+    // a exibição ligada vale sobre a data da claquete, mas só no "exibe"
     db.prepare('UPDATE producoes SET exibicao_em = ? WHERE claquete = ?').run(diaIso(9), `Festa na Praça ${dm(3)} SP`);
+    db.prepare('UPDATE producoes SET prazo_em = ? WHERE claquete = ?').run('2030-01-02T15:00:00.000Z', `Show da Noite ${dm(3)} SP`);
     const corpo = (await (await s.ana('/api/producoes/por-praca')).json()) as Tela;
-    const festa = daPraca(corpo, 'SP').colunas.entrada.find((c) => c.claquete.startsWith('Festa'))!;
-    expect(festa.prazo).toBe(diaIso(3));
+    const entrada = daPraca(corpo, 'SP').colunas.entrada;
+    const festa = entrada.find((c) => c.claquete.startsWith('Festa'))!;
+    expect(festa).toMatchObject({ prazo: null, exibe: diaIso(9) });
+    // o com prazo vem antes dos sem prazo; os sem prazo, na ordem da exibição
+    expect(claquetes(entrada)).toEqual([`Show da Noite ${dm(3)} SP`, `Cozinha de Vó ${dm(1)} SP`, `Festa na Praça ${dm(3)} SP`]);
+    expect(entrada[0].prazo).toBe('2030-01-02T15:00:00.000Z');
+  });
+
+  it('o prazo de antes (só o dia, que ia ao Trello às 18h) vira o dia às 18h de São Paulo, uma vez (#222)', async () => {
+    const db = abrirBanco(':memory:');
+    const s = await comServidor({ db, registros: { ARTE_producao: linhas(), exibicoes: [] } });
+    await s.app.releituraPronta;
+    db.prepare('UPDATE producoes SET prazo_em = ? WHERE claquete = ?').run('2026-12-04', `Festa na Praça ${dm(3)} SP`);
+    // a próxima partida (o mesmo banco) converte
+    criarTabelaDasProducoes(db);
+    const corpo = (await (await s.ana('/api/producoes/por-praca')).json()) as Tela;
+    expect(daPraca(corpo, 'SP').colunas.entrada.find((c) => c.claquete.startsWith('Festa'))!.prazo).toBe('2026-12-04T21:00:00.000Z');
   });
 
   it('o card traz a letra e a versão do roteiro dela (#166), só quando não é o início', async () => {
@@ -362,7 +380,7 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     const [cozinha] = daPraca(corpo, 'SP').colunas.entrada;
     expect(cozinha).toMatchObject({ claquete: `Cozinha de Vó ${dm(1)} SP`, semCard: true });
     const filme = daPraca(corpo, 'G5').colunas.entrada.find((c) => c.claquete.startsWith('Filme da Tarde'));
-    expect(filme).toMatchObject({ semCard: true, atracao: 'Filme da Tarde', prazo: diaIso(4) });
+    expect(filme).toMatchObject({ semCard: true, atracao: 'Filme da Tarde', prazo: null, exibe: diaIso(4) });
   });
 
   it('só GET', async () => {

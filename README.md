@@ -398,6 +398,7 @@ A resposta (`200`):
       "entrou_em": "2026-11-26T09:40:00-03:00",
       "pegou_em": "2026-11-26T10:02:00-03:00",
       "entregue_em": "2026-11-26T15:20:00-03:00",
+      "prazo": "2026-11-26T16:00:00-03:00",
       "ao_ar": "2026-11-28",
       "designers": ["Ana Souza"],
       "artes": { "total": 3, "feitas": 2, "fogo": { "baixa": 1, "media": 1, "alta": 1 } },
@@ -422,6 +423,8 @@ A resposta (`200`):
   entrada da produção da arte. **Pegou**: a primeira vez que um designer entrou ou que a etapa foi para Produzindo (a
   que vier antes); `null` quando ninguém pegou ou o PROMeiro não sabe (as Produções de antes dos eventos). **Entregue**:
   a última ida para Entregue, só na Produção que está Entregue (a que voltou para a produção fica `null`).
+- `prazo`: o deadline da Produção (#222), definido no PROMeiro, com a hora de São Paulo; `null` sem prazo. Não é a
+  exibição: a Produção atrasou quando o prazo passou sem a entrega.
 - `ao_ar`: o dia em que vai ao ar (AAAA-MM-DD): o da exibição ligada; sem ela, a data da claquete; `null` sem nenhuma.
 - `designers`: os nomes dos designers da Produção.
 - `artes`: `total` (cada arte uma vez), `feitas` (marcadas no checklist) e a contagem por `fogo` (`baixa`, `media`,
