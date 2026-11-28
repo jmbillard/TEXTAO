@@ -64,6 +64,7 @@ export function Cadastros({ aba: pedida, mudarAba, topo }: Props) {
       <main className="cad">
         <h1>Duplicadas e Padeiros</h1>
         <p className="sub">As atrações estão na Configuração › Atrações; as keys e os apelidos das pessoas ficam no Teable.</p>
+        {!manutencao && !cuida && <p className="cad-falha">As Duplicadas são de quem tem a manutenção, e os Padeiros de quem cuida dos cadastros.</p>}
         <div className="cad-grade">
           <section ref={listaEl} className="lista-cad" aria-label={aba === 'duplicadas' ? 'Duplicadas' : 'Padeiros'}>
             <div className="lista-topo">

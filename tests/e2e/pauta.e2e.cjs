@@ -1433,6 +1433,8 @@ const unhas = (l) =>
  * computador e no celular, claro e escuro; com o movimento reduzido, nada anima.
  */
 async function osCaminhosDaArte(navegador, url) {
+  // a atração do Show da Tarde no cadastro, com a categoria (#220: a base da edição)
+  VOCAB.programas.push({ nome: 'Show da Tarde', chaves: ['SHOW DA TARDE'], categoria: 'Variedades' });
   const tela = async (rotulo, opcoes, tema) => {
     const nome = `${rotulo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
     const celular = rotulo === 'celular';
@@ -1498,6 +1500,20 @@ async function osCaminhosDaArte(navegador, url) {
       assert.ok(alvos.every((h) => h >= 44), `${nome}: os alvos de 44 px (${alvos})`);
       assert.ok(await painel(p).evaluate((e) => e.scrollWidth <= innerWidth + 1), `${nome}: a ficha não rola para o lado`);
     }
+    // as bases da edição (#220): EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, pela praça da claquete, com o copiar no
+    // sistema escolhido; a categoria vem do cadastro da atração
+    const bases = painel(p).locator('.bases-da-edicao');
+    assert.equal(await bases.count(), 1, `${nome}: uma base por claquete`);
+    const caminhoDaBase = (await bases.locator('.bde-texto').textContent()).replace(/\s+/g, ' ').trim();
+    assert.equal(caminhoDaBase, `EDIT RJ / VARIEDADES / SHOW DA TARDE / SHOW DA TARDE ${diaMes(hoje).replace('/', '-')}`, `${nome}: a base da edição`);
+    assert.deepEqual(await unhas(bases), [], `${nome}: a base sem unha`);
+    const copiarBase = bases.locator('.copiar-caminho');
+    await (celular ? copiarBase.tap() : copiarBase.click());
+    await bases.locator('.copiar-caminho.copiado').waitFor();
+    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), `EDIT RJ/VARIEDADES/SHOW DA TARDE/SHOW DA TARDE ${diaMes(hoje).replace('/', '-')}`, `${nome}: a base copiada no Mac (a escolha dos caminhos)`);
+    await bases.scrollIntoViewIfNeeded();
+    await p.waitForTimeout(250);
+    await capturar(p, `71-bases-da-edicao-${nome}`, false);
     await blocos.first().scrollIntoViewIfNeeded();
     await p.waitForTimeout(250);
     await capturar(p, `70-caminhos-da-arte-${nome}`, false);
@@ -1525,7 +1541,8 @@ async function osCaminhosDaArte(navegador, url) {
     assert.deepEqual(erros, []);
     await ctx.close();
   }
-  console.log('ok: os caminhos da arte na ficha da Pauta (#202)');
+  VOCAB.programas.length = 0;
+  console.log('ok: os caminhos da arte na ficha da Pauta (#202) e as bases da edição (#220)');
 }
 
 /**

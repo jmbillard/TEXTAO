@@ -113,7 +113,8 @@ function TrocaDoSistema({ sistema }: { sistema: Sistema }) {
 
 /**
  * As bases da edição (#220): a pasta por onde a edição manda as bases para o design, pela regra
- * `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE` (a praça decide RJ ou SP), com o copiar, no sistema escolhido. O PROMeiro
+ * `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE` (a praça decide RJ ou SP), com o copiar, no sistema escolhido nos caminhos
+ * da arte (sem eles à vista, o de quem vê). O PROMeiro
  * não cria a pasta. Sem categoria (ou sem atração), a parte que falta aparece marcada e o copiar fica travado. A mesma
  * peça na ficha da claquete da Pauta, no card aberto de Produções e, com `exemplo`, na ficha da atração.
  * @param categoria sem ela, a do cadastro da atração (o vocabulário)
@@ -126,7 +127,7 @@ export function BasesDaEdicao({ praca, atracao, claquete, categoria, trocarPraca
   const pasta = pastaDaEdicao(praca);
   const falta = b.partes.filter((p) => p.falta).map((p) => (p.texto === 'CATEGORIA?' ? 'a categoria da atração' : 'a atração'));
   return (
-    <section className="caminhos-da-arte bases-da-edicao" aria-label="Bases da edição">
+    <section className="bases-da-edicao" aria-label="Bases da edição">
       <div className="cda-cabeca">
         <span className="cda-titulo">Bases da edição</span>
         {trocarPraca ? (
@@ -138,9 +139,7 @@ export function BasesDaEdicao({ praca, atracao, claquete, categoria, trocarPraca
               </button>
             ))}
           </div>
-        ) : (
-          <TrocaDoSistema sistema={sistema} />
-        )}
+        ) : null}
       </div>
       <div className="cda-caminho cda-base" data-caminho="base" data-completa={b.completa || undefined}>
         <div className="cda-cabeca-do-caminho">

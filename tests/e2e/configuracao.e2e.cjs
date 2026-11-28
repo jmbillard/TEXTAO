@@ -287,7 +287,7 @@ async function noComputador(navegador, url, app, tema) {
   // a Configuração por assunto (#218): abre na primeira página da coluna; as praças ficam em "Trello e praças"
   await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Pessoas e papéis' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao');
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
   await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
@@ -833,17 +833,19 @@ async function filmesNoCelular(navegador, url, tema) {
 }
 
 async function semSerAdministrador(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA });
-  await p.locator('.aviso', { hasText: 'A Configuração é de quem monta a pauta ou cuida das ilhas' }).waitFor();
-  assert.equal(new URL(p.url()).hash, '#/');
-  assert.equal(await p.locator('.cfg').count(), 0);
+  // quem não é administrador (aqui, uma designer) só tem as Atrações (#220: de todos que cadastram); o resto da
+  // Configuração e a API dela continuam fechados
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA, hash: '#/configuracao/sistema' });
+  await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações']);
+  assert.equal(await p.locator('.cfg-secao[data-secao="conexoes"]').count(), 0);
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-painel').waitFor();
-  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 0);
+  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
   assert.equal((await ctx.request.get(new URL('/api/configuracao', url).href)).status(), 403);
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: sem ser administrador, sem o item no menu, sem a tela e sem a API');
+  console.log('ok: sem ser administrador, só as Atrações; sem as outras páginas e sem a API');
 }
 
 async function noCelular(navegador, url, tema) {
@@ -1748,9 +1750,9 @@ async function paginasPorAssunto(navegador, url, tema) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
-    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
     assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
-    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['pauta', 'Pauta e escala'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['sistema', 'Sistema']]) {
+    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['pauta', 'Pauta e escala'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['sistema', 'Sistema']]) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
@@ -1787,7 +1789,7 @@ async function paginasPorAssunto(navegador, url, tema) {
   ]) {
     const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/pauta' });
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
-    for (const pagina of ['pauta', 'filmes', 'trello', 'sistema', 'pessoas']) {
+    for (const pagina of ['pauta', 'atracoes', 'filmes', 'trello', 'sistema', 'pessoas']) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-resumo:not(:empty)').waitFor();
       await p.waitForTimeout(400);
@@ -1807,8 +1809,11 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.ok(eu.permissoes.includes('pauta'), JSON.stringify(eu.permissoes));
     await p.locator('.perfil-botao').click();
     await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).click();
+    await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
+    // as Atrações (#220) são de todos que cadastram; a Pauta e escala, de quem monta a pauta
+    assert.deepEqual(await coluna(p), ['Atrações', 'Pauta e escala']);
+    await p.locator('.cfg-pag[data-pagina="pauta"]').click();
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
-    assert.deepEqual(await coluna(p), ['Pauta e escala']);
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta');
     for (const secao of ['turnos', 'turnos-arte', 'ilhas', 'teams']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, secao);
     // a ilha nova pelo "+" (com a permissão das ilhas, #218, ela também remove)
@@ -1820,7 +1825,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     await p.locator('.cfg-ilha', { hasText: '77' }).click();
     await form.locator('.botao', { hasText: 'Remover' }).click();
     await p.locator('.aviso', { hasText: 'removida' }).waitFor();
-    assert.equal(await p.locator('.cfg-ilha', { hasText: '77' }).count(), 0);
+    await p.locator('.cfg-ilha', { hasText: '77' }).waitFor({ state: 'detached' });
     // o turno da edição muda e salva pela barra (só a Pauta e escala vai)
     await p.locator('.cfg-secao[data-secao="turnos"]').getByLabel('Horário padrão de Manhã').fill(tema === 'dark' ? '8 às 17' : '7 às 16');
     await p.locator('.cfg-barra-salvar').click();
@@ -1828,15 +1833,208 @@ async function paginasPorAssunto(navegador, url, tema) {
     await capturar(p, `93-produtor-conferir-${nome}`);
     await p.locator('.cfg-modal .botao.primario', { hasText: 'Salvar' }).click();
     await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
-    // as outras páginas não abrem: o endereço do Sistema volta para a Pauta e escala
+    // as outras páginas não abrem: o endereço do Sistema volta para a primeira dela (as Atrações)
     await p.evaluate(() => (location.hash = '#/configuracao/sistema'));
+    await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
+    await p.locator('.cfg-pag[data-pagina="pauta"]').click();
     await p.locator('.cfg-cabeca h1', { hasText: 'Pauta e escala' }).waitFor();
     await capturar(p, `94-produtor-pauta-${nome}`);
     assert.deepEqual(erros, [], `produtora ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: páginas por assunto ${nome}: a coluna (cinco páginas, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição só com a Pauta e escala (ilha nova e removida, turno salvo)`);
+  console.log(`ok: páginas por assunto ${nome}: a coluna (seis páginas, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações e a Pauta e escala (ilha nova e removida, turno salvo)`);
 }
+
+/* ---------- as Atrações (#220): o Teable falso das atrações e das keys (nomes inventados) ---------- */
+// A Dona da Casa e A Dona do Sítio dividem a key DONA (o conflito); o Festival das Luzes não tem categoria
+const ATRACOES = [
+  { id: 'recDonaCasa', fields: { atracao: 'Dona da Casa', categoria: 'Novela', acervo: 'próprio', pasta: 'DONA DA CASA', saida: 'DONA DA CASA' } },
+  { id: 'recDonaSitio', fields: { atracao: 'A Dona do Sítio', categoria: 'Novela', acervo: 'próprio', pasta: 'A DONA DO SITIO', saida: 'A DONA DO SITIO' } },
+  { id: 'recArena', fields: { atracao: 'Arena Domingo', categoria: 'Esporte', acervo: 'próprio', pasta: 'ARENA' } },
+  { id: 'recFestival', fields: { atracao: 'Festival das Luzes', acervo: 'próprio' } },
+];
+const KEYS_DAS_ATRACOES = [
+  ['recKDonaCasa', 'DONACASA', 'recDonaCasa'],
+  ['recKDona1', 'DONA', 'recDonaCasa'],
+  ['recKDonaSitio', 'DONASITIO', 'recDonaSitio'],
+  ['recKDona2', 'DONA', 'recDonaSitio'],
+  ['recKArena', 'ARENA', 'recArena'],
+  ['recKFest', 'FESTLUZ', 'recFestival'],
+].map(([id, key, alvo]) => ({ id, fields: { key, atracoes: [{ id: alvo }] } }));
+const ENV_DAS_ATRACOES = { TEABLE_URL: 'http://teable-falso', TEABLE_TOKEN: 'falso', TEABLE_CADASTRO: 'tblAtracoes', TEABLE_ATRACOES: 'tblKeys' };
+const escritasNoTeable = [];
+/** As pastas que as fórmulas fazem: o projeto pelo campo "pasta" e o output pelo "saida". */
+const comCaminhos = (f) => ({ ...f, ...(f.pasta ? { projeto_win: `\\\\arte\\PROJETOS\\${f.pasta}` } : {}), ...(f.saida ? { output_win: `\\\\arte\\OUTPUT\\${f.saida}` } : {}) });
+async function teableDasAtracoes(url, init = {}) {
+  const u = new URL(url);
+  const metodo = init.method ?? 'GET';
+  const ok = (d) => ({ ok: true, status: 200, json: async () => d, text: async () => '' });
+  const m = /\/api\/table\/(\w+)\/(record|field)(?:\/(\w+))?/.exec(u.pathname);
+  if (!m) throw new Error(`pedido inesperado ao Teable: ${u.pathname}`);
+  const [, tabela, oque, rec] = m;
+  const lista = tabela === 'tblAtracoes' ? ATRACOES : KEYS_DAS_ATRACOES;
+  if (metodo !== 'GET') escritasNoTeable.push(`${metodo} ${tabela}`);
+  if (oque === 'field')
+    return ok([
+      { id: 'fldNome', name: 'atracao', type: 'singleLineText' },
+      { id: 'fldCat', name: 'categoria', type: 'singleSelect', options: { choices: ['Novela', 'Esporte', 'Filme', 'Variedades'].map((name) => ({ name })) } },
+      { id: 'fldAcervo', name: 'acervo', type: 'singleSelect', options: { choices: [{ name: 'próprio' }, { name: 'do filme' }, { name: 'sem acervo' }] } },
+      { id: 'fldPasta', name: 'pasta', type: 'singleLineText' },
+      { id: 'fldSaida', name: 'saida', type: 'singleLineText' },
+      { id: 'fldProj', name: 'projeto_win', type: 'formula', isComputed: true, options: { expression: '"\\\\\\\\arte\\\\PROJETOS\\\\" & {fldPasta}' } },
+      { id: 'fldOut', name: 'output_win', type: 'formula', isComputed: true, options: { expression: '"\\\\\\\\arte\\\\OUTPUT\\\\" & {fldSaida}' } },
+    ]);
+  if (metodo === 'GET') return ok({ records: lista.map((r) => ({ id: r.id, fields: tabela === 'tblAtracoes' ? comCaminhos(r.fields) : r.fields })) });
+  if (metodo === 'PATCH') {
+    const r = lista.find((x) => x.id === rec);
+    Object.assign(r.fields, JSON.parse(init.body).record.fields);
+    return ok(r);
+  }
+  if (metodo === 'DELETE') {
+    lista.splice(lista.findIndex((x) => x.id === rec), 1);
+    return ok({});
+  }
+  const novo = { id: `recNovo${lista.length}${Date.now() % 1000}`, fields: JSON.parse(init.body).records[0].fields };
+  lista.push(novo);
+  return ok({ records: [novo] });
+}
+
+async function atracoes(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const linha = (p, atracao) => p.locator(`.cfg-ta-linha[data-atracao="${atracao}"]`);
+  const ficha = (p) => p.locator('.card-aberto .cfg-ficha-atracao');
+  const base = async (p) => (await ficha(p).locator('.bde-texto').textContent()).replace(/\s+/g, ' ').trim();
+  const hoje = new Date();
+  const dm = `${hoje.getDate()}-${hoje.getMonth() + 1}`;
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/atracoes' });
+    await p.locator('.cfg-tabela-atracoes').waitFor();
+    assert.ok((await textos(p.locator('.cfg-coluna .cfg-pag-nome'))).includes('Atrações'));
+    assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem cadastrar');
+    // a linha de resumo: o conflito em negrito, e o resto
+    const resumoDaPagina = (await p.locator('.cfg-resumo').textContent()).replace(/\s+/g, ' ');
+    assert.match(resumoDaPagina, /1 key em duas atrações/);
+    assert.match(resumoDaPagina, /1 atração sem categoria/);
+    // o aviso do conflito, com o "fica com"
+    const conflito = p.locator('.cfg-conflito[data-key="DONA"]');
+    await conflito.waitFor();
+    assert.deepEqual(await textos(conflito.locator('.cfg-conflito-acoes .botao')), ['A Dona do Sítio', 'Dona da Casa']);
+    // os grupos pela categoria, com o "sem categoria" no fim, e as keys em conflito tingidas
+    assert.deepEqual(await p.locator('.cfg-ta-grupo').evaluateAll((g) => g.map((x) => x.dataset.categoria)), ['Novela', 'Esporte', 'Filme', 'sem categoria']);
+    assert.equal(await linha(p, 'A Dona do Sítio').locator('.key.em-conflito').textContent(), 'DONA');
+    assert.equal(await linha(p, 'Festival das Luzes').locator('.cfg-atr-pasta.falta').count(), 3);
+    await semRolagemDeLado(p, `atrações ${nome}`);
+    await capturar(p, `95-atracoes-${nome}`);
+    // o filtro "sem categoria"
+    await p.locator('.cfg-filtro', { hasText: 'sem categoria' }).click();
+    assert.deepEqual(await p.locator('.cfg-ta-linha').evaluateAll((l) => l.map((x) => x.dataset.atracao)), ['Festival das Luzes']);
+    await p.locator('.cfg-filtro', { hasText: 'Todas' }).click();
+
+    // a ficha: a base da edição de exemplo, EDIT RJ e EDIT SP
+    await linha(p, 'A Dona do Sítio').click();
+    await ficha(p).waitFor();
+    await p.waitForTimeout(400);
+    assert.equal(await base(p), `EDIT RJ / NOVELA / A DONA DO SÍTIO / DONASITIO ${dm}`);
+    assert.match(await ficha(p).locator('.key', { hasText: 'DONA ·' }).textContent(), /também em Dona da Casa/);
+    await ficha(p).locator('.bde-praca button', { hasText: 'EDIT SP' }).click();
+    assert.match(await base(p), /^EDIT SP \//);
+    await capturar(p, `96-atracao-ficha-${nome}`);
+    // a pasta do projeto: o campo da área, gravado no Teable (só nos campos da atração)
+    const pasta = ficha(p).locator('[data-pasta="projeto"] input');
+    await pasta.fill(`A DONA DO SITIO ${nome.toUpperCase()}`);
+    await pasta.press('Enter');
+    await p.locator('.aviso', { hasText: 'pasta gravado' }).waitFor();
+    assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.pasta, `A DONA DO SITIO ${nome.toUpperCase()}`);
+    await ficha(p).locator('[data-pasta="projeto"] .cda-texto', { hasText: nome.toUpperCase() }).waitFor();
+    await p.keyboard.press('Escape');
+    await ficha(p).waitFor({ state: 'detached' });
+
+    // sem categoria: "CATEGORIA?" marcado e o copiar travado; escolher a categoria completa o caminho
+    await linha(p, 'Festival das Luzes').click();
+    await ficha(p).waitFor();
+    assert.match(await base(p), /^EDIT RJ \/ CATEGORIA\? \/ FESTIVAL DAS LUZES \//);
+    assert.equal(await ficha(p).locator('.cda-base .copiar-caminho').isDisabled(), true);
+    await capturar(p, `97-atracao-sem-categoria-${nome}`);
+    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Variedades' }).click();
+    await p.locator('.aviso', { hasText: 'Festival das Luzes: Variedades' }).waitFor();
+    assert.equal(ATRACOES.find((a) => a.id === 'recFestival').fields.categoria, 'Variedades');
+    await ficha(p).locator('.cda-base[data-completa]').waitFor();
+    assert.match(await base(p), /^EDIT RJ \/ VARIEDADES \/ FESTIVAL DAS LUZES \//);
+    await p.keyboard.press('Escape');
+    await ficha(p).waitFor({ state: 'detached' });
+    assert.ok(!(await p.locator('.cfg-ta-grupo[data-categoria="sem categoria"]').count()), 'o Festival saiu do "sem categoria"');
+    // a categoria volta (para o outro tema)
+    ATRACOES.find((a) => a.id === 'recFestival').fields.categoria = null;
+
+    // a lupa do topo busca na página
+    await p.locator('.lupa-do-topo .busca.lupa').click();
+    await p.locator('.lupa-do-topo input').fill('arena');
+    // a linha que sai fecha a vaga antes de sumir
+    await p.waitForFunction(() => document.querySelectorAll('.cfg-ta-linha').length === 1);
+    assert.deepEqual(await p.locator('.cfg-ta-linha').evaluateAll((l) => l.map((x) => x.dataset.atracao)), ['Arena Domingo']);
+    await p.locator('.lupa-do-topo input').press('Escape');
+    await p.locator('.cfg-ta-linha[data-atracao="Dona da Casa"]').waitFor();
+
+    // "fica com": a key sai da outra atração (o registro da key), com a caixinha do desfazer
+    await conflito.locator('.cfg-conflito-acoes .botao', { hasText: 'A Dona do Sítio' }).click();
+    await p.locator('.desfazer', { hasText: 'fica só com A Dona do Sítio' }).waitFor();
+    await capturar(p, `98-atracoes-fica-com-${nome}`);
+    await p.locator('.desfazer .desfazer-fechar').click();
+    await p.locator('.aviso', { hasText: 'DONA agora é só de A Dona do Sítio' }).waitFor();
+    assert.deepEqual(KEYS_DAS_ATRACOES.filter((k) => k.fields.key === 'DONA').map((k) => k.fields.atracoes[0].id), ['recDonaSitio']);
+    await p.locator('.cfg-conflito').waitFor({ state: 'detached' });
+    // a key volta (para o outro tema)
+    KEYS_DAS_ATRACOES.push({ id: 'recKDona1', fields: { key: 'DONA', atracoes: [{ id: 'recDonaCasa' }] } });
+
+    // a atração nova, no card aberto
+    await p.locator('.cfg-lista-topo .botao-texto', { hasText: '+ Nova atração' }).click();
+    await ficha(p).waitFor();
+    const novaNome = `Pista Livre ${nome}`;
+    await ficha(p).getByLabel('Nome', { exact: true }).fill(novaNome);
+    await ficha(p).getByLabel('Keys').fill(`PISTA ${nome}`);
+    await ficha(p).getByLabel('Keys').press('Enter');
+    await ficha(p).locator('.cats[aria-label="Categoria"] button', { hasText: 'Esporte' }).click();
+    await ficha(p).locator('.botao.primario', { hasText: 'Cadastrar' }).click();
+    await linha(p, novaNome).waitFor();
+    assert.equal(ATRACOES.at(-1).fields.categoria, 'Esporte');
+    // nada nas tabelas das pessoas: só a das atrações e a das keys
+    assert.deepEqual([...new Set(escritasNoTeable.map((x) => x.split(' ')[1]))].sort(), ['tblAtracoes', 'tblKeys']);
+    assert.deepEqual(erros, [], `atrações ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // a edição (o Editor): o Output é dela, o Projeto não
+  await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: EDITORA, papel: 'editor' }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
+  await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': EDITORA } });
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1280, height: 900 }, colorScheme: tema }, { email: EDITORA, hash: '#/configuracao/atracoes' });
+    await p.locator('.cfg-tabela-atracoes').waitFor();
+    assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações']);
+    await linha(p, 'Dona da Casa').click();
+    await ficha(p).waitFor();
+    assert.equal(await ficha(p).locator('[data-pasta="projeto"] input').count(), 0, 'o Projeto é do design');
+    assert.equal(await ficha(p).locator('[data-pasta="output"] input').count(), 1, 'o Output é da edição também');
+    await capturar(p, `99-atracao-ficha-editor-${nome}`);
+    assert.deepEqual(erros, [], `atrações do editor ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // no celular: só consulta, sem rolar para o lado
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { hash: '#/configuracao/atracoes' });
+    await p.locator('.cfg-tabela-atracoes').waitFor();
+    await semRolagemDeLado(p, `atrações no celular ${nome}`);
+    assert.equal(await p.locator('.cfg-lista-topo .botao-texto', { hasText: '+ Nova atração' }).count(), 0);
+    await capturar(p, `99-celular-atracoes-${nome}`);
+    await linha(p, 'A Dona do Sítio').click();
+    await ficha(p).waitFor();
+    await p.waitForTimeout(400);
+    await semRolagemDeLado(p, `ficha no celular ${nome}`);
+    await capturar(p, `99-celular-atracao-ficha-${nome}`);
+    assert.deepEqual(erros, [], `atrações no celular ${nome}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: Atrações ${nome}: a linha de resumo, o conflito da key com o "fica com", os grupos e o filtro da categoria, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
+}
+const EDITORA = 'eva.editora@exemplo.com';
 
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
@@ -1844,10 +2042,17 @@ const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(no
 async function principal() {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   // o cadastro de atrações do Teable, de mentira: só a leitura das sessões de filme (#75)
-  const cadastros = (e, deps) => ({
-    ...criarCadastros(e, deps),
-    ler: async () => ({ ligado: true, atracoes: sessoesDoCadastro.map((nome, i) => ({ id: `recSessao${i}`, nome, acervo: 'filme', categoria: '', keys: [] })), redatores: [], editores: [], categorias: [], camposCaminho: [], formulas: {} }),
-  });
+  // as Atrações (#220) vêm do Teable falso das atrações; as sessões de filme entram junto, como antes
+  const cadastros = (e, deps) => {
+    const real = criarCadastros({ ...e, ...ENV_DAS_ATRACOES }, { ...deps, buscar: teableDasAtracoes });
+    return {
+      ...real,
+      ler: async () => {
+        const r = await real.ler(true);
+        return { ...r, atracoes: [...sessoesDoCadastro.map((nome, i) => ({ id: `recSessao${i}`, nome, acervo: 'filme', categoria: 'Filme', keys: [], caminhos: {}, campos: {} })), ...r.atracoes] };
+      },
+    };
+  };
   // o Teable da descoberta das tabelas (#76): todas as tabelas na base, menos a designers (que não é usada)
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { TABELAS_DO_TEABLE } = await import(join(RAIZ, 'src', 'modelo', 'tabelasDoTeable.ts'));
@@ -1902,6 +2107,7 @@ async function principal() {
     if (rodar('portainerNoCelular')) for (const tema of ['light', 'dark']) await portainerNoCelular(navegador, s.url, s.app, teable, tema);
     if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema);
     if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema, true);
+    if (rodar('atracoes')) for (const tema of ['light', 'dark']) await atracoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
   } finally {
     await navegador.close();

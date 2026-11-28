@@ -67,12 +67,8 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     ],
   },
   cadastros: {
-    titulo: 'Cadastros',
-    linhas: [
-      ['Enter', 'Grava a key nova (ou separa com vírgula)'],
-      ['↑ ↓ Enter', 'Escolhe a atração no Ligar a…'],
-      ['Esc', 'Fecha menus e balões'],
-    ],
+    titulo: 'Duplicadas e Padeiros',
+    linhas: [['Esc', 'Fecha menus e balões']],
   },
   comparar: { titulo: 'Comparar', linhas: [['Esc', 'Fecha menus e balões']] },
   andamento: { titulo: 'Andamento', linhas: [['Esc', 'Fecha menus e balões']] },
@@ -98,7 +94,8 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     titulo: 'Configuração',
     linhas: [
       ['Arrastar', 'Muda a ordem das praças (ou ↑ ↓ na alça)'],
-      ['Esc', 'Fecha a escolha e a conferência'],
+      ['Enter', 'Nas Atrações, grava a key nova e o campo da pasta'],
+      ['Esc', 'Fecha a escolha, a ficha e a conferência'],
     ],
   },
 };

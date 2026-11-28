@@ -10,7 +10,7 @@
 @keyframes trocar-texto { from { opacity: 0; transform: translateY(3px); } }
 @keyframes copiou { 40% { transform: scale(1.22) rotate(-6deg); } }
 
-.caminhos-da-arte { display: grid; gap: 8px; margin: 12px 0 0; }
+.caminhos-da-arte, .bases-da-edicao { display: grid; gap: 8px; margin: 12px 0 0; }
 .cda-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
 .cda-titulo { display: inline-flex; align-items: baseline; gap: 8px; font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cda-titulo small { font: 600 11px var(--sans); letter-spacing: 0.04em; color: var(--tinta2); }

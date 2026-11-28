@@ -49,7 +49,7 @@ const TELAS = [
   { nome: 'roteiros', hash: '#/roteiros', pronta: '.fila-topo', busca: 'nada' },
   { nome: 'pauta', hash: '#/pauta', pronta: '.pauta-cabeca', busca: 'cozinha' },
   { nome: 'montar', hash: '#/pauta/montar', pronta: '.montar-cabeca .pauta-sub', busca: 'cozinha' },
-  { nome: 'cadastros', hash: '#/cadastros', pronta: '.lista-topo', busca: 'aurora' },
+  { nome: 'configuracao-atracoes', hash: '#/configuracao/atracoes', pronta: '.cfg-tabela-atracoes', busca: 'aurora' },
   { nome: 'configuracao-pessoas', hash: '#/configuracao', pronta: '.cfg-secao[data-secao="pessoas"] .cfg-lista-topo', busca: 'chefe' },
   // as outras páginas da Configuração (#218): a lupa busca na página aberta
   { nome: 'configuracao-pauta', hash: '#/configuracao/pauta', pronta: '.cfg-secao[data-secao="turnos"]', busca: 'manhã' },

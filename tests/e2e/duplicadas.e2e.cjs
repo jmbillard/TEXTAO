@@ -236,7 +236,7 @@ async function abrir(navegador, url, opcoes, { admin = true } = {}) {
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/cadastros/atracoes`);
+  await p.goto(`${url}#/cadastros/duplicadas`);
   await p.waitForSelector('.abas-cad');
   return { ctx, p, erros };
 }
@@ -267,7 +267,7 @@ async function noComputador(navegador, url, tema) {
   assert.equal(await fundoEscuro(p), tema === 'dark');
   // o número de casos já vem na aba, antes de abrir
   const aba = p.locator('.abas-cad .aba-dup');
-  await aba.locator('sup', { hasText: '6' }).waitFor();
+  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor(); // #220: a tela abre nas Duplicadas
   await aba.click();
   await p.locator('.secao-dup').first().waitFor();
   assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 6');
@@ -439,7 +439,7 @@ async function noCelular(navegador, url, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   const aba = p.locator('.abas-cad .aba-dup');
-  await aba.locator('sup', { hasText: '6' }).waitFor();
+  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor(); // #220: a tela abre nas Duplicadas
   await aba.tap();
   await p.locator('.secao-dup').first().waitFor();
   assert.equal(await p.locator('.linha-dup').count(), 6);
@@ -466,7 +466,7 @@ async function noCelular(navegador, url, tema) {
   assert.equal((await ctx.request.post(new URL('/api/duplicadas/ignorar', url).href, { data: { id: novela.id, dias: 90, motivo: 'Pedido de propósito' } })).status(), 200);
   await p.reload();
   await p.waitForSelector('.abas-cad');
-  await aba.locator('sup', { hasText: '5' }).waitFor();
+  await aba.locator('.rot', { hasText: 'Duplicadas 5' }).waitFor(); // #220: a tela abre nas Duplicadas
   await aba.tap();
   await p.locator('.vista-dup button', { hasText: 'Resolvidas' }).tap();
   await p.locator('.resolvida-dup').first().waitFor();
@@ -487,7 +487,7 @@ async function apagarNoComputador(navegador, url) {
   pedidosAoTrello.length = 0;
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1500 }, colorScheme: 'light' });
   const aba = p.locator('.abas-cad .aba-dup');
-  await aba.locator('sup', { hasText: '6' }).waitFor();
+  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor(); // #220: a tela abre nas Duplicadas
   await aba.click();
   await p.locator('.secao-dup').first().waitFor();
   // no modo só olhar (sem a chave na configuração), o caso aberto não tem Apagar

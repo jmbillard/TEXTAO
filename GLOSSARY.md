@@ -198,8 +198,27 @@ Tem keys, categoria e as pastas de projeto e de output.
 _Evitar_: programa (quando for o conceito geral), produção
 
 **Key**:
-O começo da claquete que aponta a atração (`CLINICA`, `PREMIO 2026`), na tabela KEY_atracoes.
+O começo da claquete que aponta a atração (`CLINICA`, `PREMIO 2026`), na tabela KEY_atracoes. Cada key aponta para
+uma atração só (#220): a mesma key em duas é um **conflito**, avisado no topo da página Atrações da Configuração com o
+"fica com…" (a key sai das outras). Até alguém resolver, o PROMeiro não escolhe pela key: a claquete pergunta qual das
+atrações é. As keys e os apelidos das pessoas (redatores, editores, designers) ficam só no Teable: o PROMeiro só lê.
 _Evitar_: padrão, apelido
+
+**Categoria da atração**:
+O gênero da atração (Novela, Esporte, Filme, Variedades…), a coluna `categoria` da tabela de atrações do Teable, lida e
+mudada na ficha da atração (Configuração › Atrações), com o filtro por categoria e o grupo "sem categoria". Entra no
+caminho da **base da edição**: sem ela, o caminho aparece com "CATEGORIA?" marcado e não se copia. Não é o **acervo da
+atração** (dentro de uma categoria há os três acervos).
+_Evitar_: tipo da atração, gênero (no código)
+
+**Base da edição**:
+A pasta por onde a edição manda as bases para o design trabalhar, pela regra `EDIT RJ / CATEGORIA / ATRAÇÃO /
+CLAQUETE` (#220): a praça da claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); os nomes em maiúsculas, sem o que
+o Windows recusa (a barra da data vira hífen). O PROMeiro mostra o caminho certo para copiar, em "Bases da edição", na
+ficha da claquete da Pauta e no card aberto de Produções (e um exemplo na ficha da atração, com a troca EDIT RJ / EDIT
+SP); não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
+acessa: o Projeto é só do design, o Output do design e da edição, e cada área muda só as dela.
+_Evitar_: pasta da edição (sozinho), material, bruto
 
 **Sessão de filme**:
 A atração que exibe filmes da grade (Tela Quente, Supercine, Corujão…). A arte dela é do filme daquele dia: o acervo
@@ -272,7 +291,8 @@ dias) que mudariam de praça; ao salvar, o PROMeiro cria a opção dela no campo
 _Evitar_: região, emissora
 
 **Configuração**:
-A tela, no menu do perfil e só de administradores, onde se muda o que antes só mudava no Portainer: onde as coisas
+A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Pauta e
+escala de quem monta a pauta, e o resto só de administradores. É onde se muda o que antes só mudava no Portainer: onde as coisas
 estão no Trello e no Teable, e as praças. O que é salvo nela vale por cima do Portainer e vale na hora; salvar passa
 sempre pela **conferência** (a lista existe e não está arquivada, a opção existe, o campo é do tipo certo) e, com
 erro, nada é salvo. Segredos e infraestrutura ficam no Portainer. No celular, só consulta. Toda gravação (de qualquer
@@ -647,9 +667,11 @@ Não é a categoria: a categoria diz o gênero (novela, show, filme…), e dentr
 _Evitar_: tipo da atração, Genérica, Atração (como valor)
 
 **Ficha da atração**:
-O painel que abre ao clicar numa atração em Cadastros › Atrações, no lugar de "Nova atração": nome, categoria, acervo,
-keys e a seção Acervo (o total de artes prontas, a divisão por tipo com "sem tipo" em destaque e "Ver as N", que troca
-a lista pelo acervo da atração). É ali que ficam a importação do acervo e o novo pacote. No celular, só consulta.
+O card aberto de uma atração na Configuração › Atrações (#220; antes, o painel dos Cadastros, que saíram): o nome, as
+keys (a em conflito diz "também em…"), a categoria, as **pastas por área** (o Projeto e o Output, cada um com o copiar e
+os campos da área de quem vê, e a **base da edição** de exemplo) e o acervo (o total de artes prontas, a divisão por
+tipo com "sem tipo" em destaque e "Ver as N"). É ali que ficam a importação do acervo e o novo pacote. O PROMeiro grava
+no Teable só nos campos da atração e nas keys dela. No celular, só consulta.
 _Evitar_: página da atração, detalhe
 
 **Importação do acervo**:
@@ -767,7 +789,7 @@ e os avisos do dia.
 _Evitar_: vaga, slot
 
 **Ilha**:
-A sala de edição, com tipo (AVID, VDI…), número e nome opcional. Fica nos Cadastros (guardada no PROMeiro). "AVID 46",
+A sala de edição, com tipo (AVID, VDI…), número e nome opcional. Fica na Configuração › Pauta e escala (guardada no PROMeiro). "AVID 46",
 "ILHA 46" e só "46" são a mesma sala. A VDI 5 é uma ilha remota, usada por um editor temporário. A ilha em branco na
 escala é esquecimento ou ilha ainda por definir, nunca "a de sempre" (confirmado por um produtor da edição, em
 27/11/2026). A **ilha de costume** do editor é a que mais se repete nas posições dele nas oito semanas antes do dia; a
@@ -922,7 +944,7 @@ _Evitar_: detalhe, modal
 
 **Ligação pelo e-mail** (pessoa e cadastro):
 O e-mail do login guardado no cadastro de redator ou de editor (no Teable): é ele que diz que quem entra no PROMeiro é
-aquele redator ou editor. O administrador preenche à mão nos Cadastros ou pela **sugestão "É Fulana, dos
+aquele redator ou editor. Desde o #220, fica só no Teable (o PROMeiro só lê). Antes, o administrador preenchia à mão nos Cadastros ou pela **sugestão "É Fulana, dos
 redatores?"** (ou "dos editores?", sem gênero): quem já entrou no PROMeiro e tem o nome parecido com o de um cadastro
 sem e-mail (sem caixa, acento e "da/de/dos"; o primeiro nome e o sobrenome batem, com até uma letra de diferença nas
 palavras de 4 letras ou mais; um nome de uma palavra só não sugere). "É" grava na hora, com desfazer, e a caixinha diz
@@ -942,7 +964,7 @@ tem o seu endereço; a raiz abre a última usada. No Redator e no Editor, a pess
 Editor os roteiros **de todos**, com o filtro **"de quem"** (uma pessoa, pelo nome do cadastro). Na linha do logo, os
 **caminhos do topo**, separados por bolinhas: na Designer, **Produções · Filmes · Pauta da edição** (a bolinha de
 depois de Filmes fica laranja quando há filme esperando revisão na aba Filmes ou prévia por preparar); no Redator e no Editor, a Pauta da
-edição. Cadastros e Configuração ficam no menu do perfil, **fora das áreas**.
+edição. A Configuração (e as Duplicadas e os Padeiros) ficam no menu do perfil, **fora das áreas**.
 _Evitar_: perfil, papel, permissão, De todo mundo (o grupo que virou os caminhos do topo)
 
 **Ciclo do roteiro**:
