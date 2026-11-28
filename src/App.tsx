@@ -4,7 +4,7 @@ import { Atalhos } from './ui/Atalhos';
 import { Cadastros, type AtracaoNova } from './ui/Cadastros';
 import { Filmes } from './ui/Filmes';
 import { Configuracao } from './ui/Configuracao';
-import { ehPaginaDaConfiguracao, type IdDaPagina } from './modelo/paginasDaConfiguracao';
+import { avisoDaConfiguracaoFechada, ehPaginaDaConfiguracao, type IdDaPagina } from './modelo/paginasDaConfiguracao';
 import { HistoricoDaConfiguracao } from './ui/HistoricoDaConfiguracao';
 import { PortainerDaConfiguracao } from './ui/PortainerDaConfiguracao';
 import { Andamento } from './ui/Andamento';
@@ -281,7 +281,7 @@ export function App() {
   // servidor também recusa)
   // a Configuração por assunto (#218): quem vê ao menos uma página dela entra (cada página, só para quem tem a permissão)
   const naConfiguracao = tela.t === 'configuracao' && !ehPaginaDoAdmin(tela.pagina);
-  const configuracaoFechada = pronto && ((tela.t === 'correcoes' && !pode('manutencao')) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (((tela.t === 'configuracao' && !naConfiguracao) || tela.t === 'andamento') && !souAdministrador())) ? (tela.t === 'andamento' ? 'Só administradores veem o Andamento.' : tela.t === 'correcoes' ? 'Quem não tem a manutenção não vê a correção de grafia.' : 'Só administradores veem a Configuração.') : '';
+  const configuracaoFechada = pronto && ((tela.t === 'correcoes' && !pode('manutencao')) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (((tela.t === 'configuracao' && !naConfiguracao) || tela.t === 'andamento') && !souAdministrador())) ? (tela.t === 'andamento' ? 'Só administradores veem o Andamento.' : tela.t === 'correcoes' ? 'Quem não tem a manutenção não vê a correção de grafia.' : avisoDaConfiguracaoFechada(tela.t === 'configuracao' ? tela.pagina : undefined)) : '';
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !souCoordenacao();
   useEffect(() => {

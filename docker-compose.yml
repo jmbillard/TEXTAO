@@ -51,6 +51,7 @@ services:
 
       # ---- Teable (lê e grava com o mesmo token; o Postgres, só leitura) ----
       - TEABLE_URL=${TEABLE_URL:-}
+      - TEABLE_LINK=${TEABLE_LINK:-}
       - TEABLE_TOKEN=${TEABLE_TOKEN:-}
       - TEABLE_PG_URL=${TEABLE_PG_URL:-}
 

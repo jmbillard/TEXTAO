@@ -514,3 +514,163 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 @media (prefers-reduced-motion: reduce) {
   .cfg-casca, .cfg-coluna-recolher svg { transition: none; }
 }
+
+/* ---------- Pessoas e papéis em tabela (#219) ---------- */
+/* as abas da página: a AbaComRabisco, com o ícone (a fechada, só o ícone) */
+.cfg-abas-da-pagina { margin: -8px 0 18px -10px; }
+.cfg-pessoas-aba { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 12px; }
+
+/* o "Precisa de você": o fundo levemente tingido, sem unha */
+.cfg-precisa { background: color-mix(in srgb, var(--ultra) 6%, var(--papel)); border: 1px solid color-mix(in srgb, var(--ultra) 22%, var(--regua)); border-radius: 16px; padding: 16px 20px 8px; margin-bottom: 8px; }
+.cfg-precisa-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.cfg-precisa-topo h2 { font: 400 24px/1.1 var(--serifa); margin: 0; color: var(--tinta); }
+.cfg-precisa-topo span { font: 400 13px var(--sans); color: var(--tinta3); }
+.cfg-precisa-lista { list-style: none; margin: 0; padding: 0; }
+.cfg-precisa-l { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; }
+.cfg-precisa-lista > .vaga-y + .vaga-y .cfg-precisa-l { border-top: 1px solid color-mix(in srgb, var(--ultra) 14%, var(--regua)); }
+.cfg-precisa-l .cfg-pessoa-av { width: 32px; height: 32px; font-size: 11px; line-height: 32px; flex: none; }
+.cfg-precisa-t { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 1px; font: 400 13px var(--sans); color: var(--tinta2); }
+.cfg-precisa-t strong { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-precisa-t > span { overflow-wrap: anywhere; }
+.cfg-no-teable { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--tinta); }
+.cfg-no-teable svg { transform: rotate(-45deg); color: var(--tinta3); }
+.cfg-no-teable-sem { font: italic 400 12.5px var(--sans); color: var(--tinta3); }
+.cfg-precisa-l .cfg-pessoa-email { padding-left: 44px; }
+
+/* os filtros: pílulas com o número; a escolhida em tinta */
+.cfg-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cfg-filtros-rotulo { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); margin-right: 4px; }
+.cfg-filtro { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border: 1px solid var(--regua-forte); border-radius: 99px; background: var(--papel); color: var(--tinta2); font: 500 13.5px var(--sans); cursor: pointer; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.cfg-filtro b { font: 600 11.5px var(--mono); color: var(--tinta3); transition: color var(--rapido) var(--suave); }
+.cfg-filtro:hover { color: var(--tinta); border-color: var(--tinta3); }
+.cfg-filtro[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.cfg-filtro[aria-pressed='true'] b { color: color-mix(in srgb, var(--papel) 70%, transparent); }
+.cfg-filtro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.cfg-filtros-praca .cfg-filtro { height: 28px; font-size: 12.5px; padding: 0 11px; }
+
+/* a tabela densa: uma grade só para o cabeçalho e as linhas (as linhas nas vagas animadas) */
+.cfg-tabela-pessoas { --colunas: minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) 76px; position: relative; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
+.cfg-tabela-pessoas.com-marca { --colunas: 34px minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) 76px; }
+.cfg-tp-cabeca, .cfg-tp-linha { display: grid; grid-template-columns: var(--colunas); align-items: center; column-gap: 12px; padding: 0 14px; }
+.cfg-tp-cabeca { position: sticky; top: 0; z-index: 2; min-height: 40px; background: var(--papel); border-bottom: 1px solid var(--regua-forte); border-radius: 14px 14px 0 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-ordem { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+.cfg-ordem:hover, [aria-sort] > .cfg-ordem { color: var(--tinta); }
+.cfg-ordem:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
+.cfg-ordem-seta { display: inline-grid; opacity: 0; transition: opacity var(--rapido) var(--suave), transform var(--medio) var(--suave); }
+.cfg-ordem:hover .cfg-ordem-seta { opacity: 0.45; }
+.cfg-ordem-seta.asc, .cfg-ordem-seta.desc { opacity: 1; }
+.cfg-ordem-seta.desc { transform: rotate(180deg); }
+.cfg-tp-corpo > .vaga-y + .vaga-y .cfg-tp-linha { border-top: 1px solid var(--regua); }
+.cfg-tp-linha { min-height: 42px; padding-top: 4px; padding-bottom: 4px; font: 400 13.5px var(--sans); transition: background-color var(--rapido) var(--suave); }
+.cfg-tp-linha:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.cfg-tp-linha.marcada { background: var(--ultra-suave); }
+.cfg-tp-corpo > .vaga-y:last-child .cfg-tp-linha { border-radius: 0 0 13px 13px; }
+.cfg-tp-corpo .vazio-a-mao, .cfg-tp-corpo .nada-na-busca { padding: 14px 18px; margin: 0; }
+.cfg-tp-linha > span { min-width: 0; }
+.c-nome { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.c-nome b { font-weight: 600; overflow-wrap: anywhere; }
+/* quem já entrou, em preto; quem ainda não, em cinza mais claro */
+.c-nome b.entrou { color: var(--tinta); }
+.c-nome b.ainda-nao { color: var(--tinta3); font-weight: 500; }
+.c-email-junto { display: none; }
+.c-email { font-size: 12.5px; color: var(--tinta3); overflow-wrap: anywhere; }
+.c-entrou { font: 400 12.5px var(--mono); color: var(--tinta3); white-space: nowrap; }
+.cfg-tp-linha .cfg-papel-da-pessoa, .cfg-tp-linha .cfg-pracas-da-pessoa { height: 26px; padding: 0 10px; font-size: 12.5px; }
+.cfg-tp-linha .cfg-selo-voce, .cfg-tp-linha .cfg-selo-mestra { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; }
+.cfg-selo-voce { color: var(--ultra-tinta); background: var(--ultra-suave); }
+.cfg-marca { width: 16px; height: 16px; margin: 0; accent-color: var(--tinta); cursor: pointer; }
+.cfg-marca:disabled { cursor: default; opacity: 0.4; }
+.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+
+/* a barra das marcadas: a pílula preta, presa ao pé da tabela enquanto ela rola, como a caixinha do desfazer */
+.cfg-selecao { position: sticky; bottom: 18px; z-index: 3; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 8px 10px 8px 18px; border-radius: 14px; background: var(--tinta); color: var(--papel); box-shadow: var(--sombra-menu); font: 600 14px var(--sans); animation: surgir 0.25s var(--suave); flex-wrap: wrap; }
+.cfg-selecao.saindo { animation: desfazer-sai 0.18s ease-out forwards; }
+.cfg-selecao-n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cfg-selecao-botao { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--papel) 14%, transparent); color: var(--papel); font: 500 13.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.cfg-selecao-botao:hover { background: color-mix(in srgb, var(--papel) 24%, transparent); }
+.cfg-selecao-botao:focus-visible, .cfg-selecao-desmarcar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.cfg-selecao .cfg-selecao-desmarcar { color: var(--papel); text-decoration: underline; text-underline-offset: 3px; font-size: 13.5px; }
+.cfg-ajuda-pessoas { max-width: 760px; }
+
+/* adicionar pelo e-mail, no card aberto */
+.cfg-nova-pessoa { padding: 22px 26px 24px; }
+.cfg-nova-pessoa-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.cfg-nova-pessoa-topo h2 { font: 400 28px/1.1 var(--serifa); margin: 0; color: var(--tinta); }
+.cfg-nova-pessoa-form { display: flex; flex-direction: column; gap: 14px; }
+.cfg-nova-pessoa-form label { display: flex; flex-direction: column; gap: 5px; font: 500 12.5px var(--sans); color: var(--tinta2); }
+.cfg-nova-pessoa-form input { height: 40px; border-radius: 10px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 400 15px var(--sans); padding: 0 12px; }
+.cfg-nova-pessoa-form input:focus { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.cfg-nova-pessoa-papel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font: 500 12.5px var(--sans); color: var(--tinta2); }
+.cfg-nova-pessoa-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 6px; }
+
+/* os papéis × as permissões: os papéis nas colunas, as permissões nas linhas, agrupadas por tema */
+.cfg-papeis { padding: 0; border: 0; background: none; }
+.cfg-matriz-caixa { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; overflow-x: auto; }
+.cfg-matriz { width: 100%; border-collapse: collapse; font: 400 13px var(--sans); }
+.cfg-matriz thead th { position: sticky; top: 0; z-index: 1; background: var(--papel); vertical-align: bottom; padding: 14px 8px 10px; border-bottom: 1px solid var(--regua-forte); font-weight: 400; }
+.cfg-matriz-papel { min-width: 92px; text-align: center; }
+.cfg-matriz-papel > * { display: flex; justify-content: center; margin: 0 auto; }
+.cfg-papel-titulo { align-items: center; gap: 2px; }
+.cfg-papel-titulo .nome { font: 600 13.5px/1.2 var(--sans); color: var(--tinta); }
+.cfg-papel-titulo .cfg-lapis { width: 22px; height: 22px; opacity: 0; }
+.cfg-matriz-papel:hover .cfg-lapis, .cfg-papel-titulo .cfg-lapis:focus-visible { opacity: 0.8; }
+.cfg-matriz-papel .cfg-papel-conta { font: 500 11.5px var(--mono); margin: 2px auto 4px; }
+.cfg-papel-base-botao { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 1px dashed var(--regua-forte); border-radius: 99px; background: none; color: var(--tinta2); font: 500 12px var(--sans); white-space: nowrap; cursor: pointer; }
+.cfg-papel-base-botao:hover:not(:disabled) { border-style: solid; color: var(--tinta); }
+.cfg-papel-base-botao:disabled { cursor: default; }
+.cfg-papel-base-fixa { font: 500 12px/24px var(--sans); color: var(--tinta3); }
+.cfg-matriz-papel .cfg-apagar-papel { font-size: 11.5px; margin-top: 2px; opacity: 0; transition: opacity var(--rapido) var(--suave); }
+.cfg-matriz-papel:hover .cfg-apagar-papel, .cfg-matriz-papel .cfg-apagar-papel:focus-visible { opacity: 1; }
+.cfg-matriz-papel .cfg-papel-nome input { width: 110px; height: 30px; font-size: 13px; }
+.cfg-matriz-papel .cfg-papel-nome .botao { height: 30px; font-size: 12.5px; }
+.cfg-matriz-novo { min-width: 104px; text-align: left; padding-right: 14px !important; }
+.cfg-matriz-novo .cfg-papel-novo { flex-direction: column; align-items: stretch; }
+.cfg-matriz-novo .cfg-papel-novo input { width: 150px; }
+.cfg-papel-novo-acoes { display: flex; align-items: center; gap: 8px; }
+.cfg-matriz-perm { text-align: left; min-width: 200px; max-width: 260px; }
+.cfg-matriz tbody th.cfg-matriz-perm { padding: 9px 12px 9px 18px; font-weight: 400; }
+.cfg-matriz thead th.cfg-matriz-perm { padding-left: 18px; }
+.cfg-matriz-perm b { display: block; font: 600 13.5px var(--sans); color: var(--tinta); }
+.cfg-matriz-perm small { display: block; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+.cfg-matriz-tema th { padding: 16px 18px 4px; text-align: left; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-matriz tbody tr[data-permissao] > * { border-top: 1px solid var(--regua); }
+.cfg-matriz tbody tr[data-permissao]:hover > * { background: color-mix(in srgb, var(--neutro) 40%, transparent); }
+.cfg-matriz td { text-align: center; padding: 4px; }
+/* a célula: o interruptor no meio, e o "do Editor" à mão embaixo */
+.cfg-cel { flex-direction: column; gap: 1px; padding: 6px; border-radius: 9px; justify-content: center; }
+.cfg-cel .interruptor-texto { display: contents; }
+.cfg-cel:focus-visible { outline: 2px solid var(--ultra); outline-offset: 0; }
+.cfg-cel.herdada[aria-checked='true'] .interruptor-trilho { background: color-mix(in srgb, var(--ultra) 55%, var(--regua-forte)); }
+.cfg-cel.fixa .interruptor-trilho { opacity: 0.6; }
+.cfg-cel.fixa:not([aria-checked='true']) .interruptor-trilho { opacity: 0.4; }
+.cfg-do-papel { display: block; font: 600 14px/1 Caveat, cursive; color: var(--tinta3); white-space: nowrap; transform: rotate(-2deg); }
+.cfg-matriz .novo { animation: cfg-coluna-entra 0.4s var(--suave) both; }
+@keyframes cfg-coluna-entra { from { opacity: 0; transform: translateY(-6px); } }
+.cfg-matriz-caixa .nada-na-busca { padding: 14px 18px; margin: 0; }
+.cfg-legenda { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 4px 0; }
+.cfg-legenda .interruptor { cursor: default; font-size: 12.5px; color: var(--tinta3); padding: 0; flex-direction: row; gap: 8px; }
+/* no celular: um papel por vez, as permissões com o nome */
+.no-celular .cfg-papeis .cfg-papel { background: var(--papel); border: 1px solid var(--regua); border-radius: 16px; padding: 14px 16px; margin-top: 10px; }
+.no-celular .cfg-papeis .cfg-permissoes { grid-template-columns: 1fr; }
+.no-celular .cfg-papeis .cfg-grupo { margin: 12px 0 2px; }
+.no-celular .cfg-papeis .cfg-cel { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; padding: 8px 4px; }
+.no-celular .cfg-papeis .cfg-cel .cfg-do-papel { margin-left: auto; }
+
+@media (max-width: 900px) {
+  .cfg-tabela-pessoas, .cfg-tabela-pessoas.com-marca { --colunas: minmax(0, 1fr) auto auto; }
+  .cfg-tabela-pessoas.com-marca { --colunas: 28px minmax(0, 1fr) auto auto; }
+  .cfg-tabela-pessoas .c-email, .cfg-tabela-pessoas .c-entrou { display: none; }
+  .c-email-junto { display: block; flex-basis: 100%; font-size: 12px; color: var(--tinta3); overflow-wrap: anywhere; }
+  .cfg-tp-cabeca, .cfg-tp-linha { padding: 0 10px; column-gap: 8px; }
+  .cfg-tp-linha { padding-top: 6px; padding-bottom: 6px; }
+}
+@media (max-width: 600px) {
+  .cfg-precisa { padding: 14px 14px 6px; }
+  .cfg-precisa-l .cfg-pessoa-email { padding-left: 0; }
+  .cfg-abas-da-pagina { margin-left: -6px; }
+  .cfg-selecao { position: fixed; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 0px)); width: auto; max-width: none; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfg-selecao, .cfg-selecao.saindo, .cfg-matriz .novo { animation: none; }
+  .cfg-ordem-seta, .cfg-filtro, .cfg-tp-linha { transition: none; }
+}

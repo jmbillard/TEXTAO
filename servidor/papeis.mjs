@@ -336,6 +336,14 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       q.mudarPracas.run(limpas ? JSON.stringify(limpas) : null, e);
       return { email: e, antes: pracasDaLinha(antes), depois: limpas };
     },
+    /**
+     * A ação em grupo (#219): o papel ou as praças de várias pessoas, numa transação (uma recusa no meio não muda
+     * ninguém). Cada mudança é { email, papel } ou { email, pracas }.
+     * @returns o que mudou de cada uma ({ email, antes, depois }), na ordem
+     */
+    emGrupo(mudancas, eu) {
+      return emTransacao(() => mudancas.map((m) => (m.papel !== undefined ? this.atribuir(m.email, String(m.papel), eu) : this.mudarPracas(m.email, m.pracas ?? null))));
+    },
     /** Apaga o papel (os fixos não saem); quem tinha volta a Convidado sem função. Devolve quantas pessoas. */
     apagar(id) {
       if (!q.papel.get(id)) throw erro('Esse papel não existe mais.', 404);
