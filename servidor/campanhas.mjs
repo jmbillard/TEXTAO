@@ -26,7 +26,7 @@ import { campanhaCombina } from '../src/modelo/campanhas.ts';
 
 /** O tamanho máximo do nome da campanha. */
 export const NOME_DA_CAMPANHA = 80;
-export const SEM_PAPEL = 'Só quem tem a permissão das campanhas (o administrador, o Produtor do design, os designers e os redatores) mexe nas campanhas.';
+export const SEM_PAPEL = 'Só quem tem a permissão das campanhas (o administrador, os Produtores, os designers e os redatores) mexe nas campanhas.';
 export const SEM_PAPEL_DE_APAGAR = 'Só o administrador ou quem criou a campanha pode apagá-la.';
 const NAO_EXISTE = { status: 404, corpo: { erro: 'Essa campanha não existe mais.' } };
 /** Quanto tempo a campanha apagada espera o desfazer antes de sair de vez. */

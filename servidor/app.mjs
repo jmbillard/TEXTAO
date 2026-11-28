@@ -2782,18 +2782,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /**
    * O cadastro das ilhas (#124), no SQLite do PROMeiro: GET para qualquer pessoa logada (com o que ela pode fazer);
-   * POST { tipo, numero, nome } cadastra e PUT /:id muda, pela coordenação e pelos administradores (a mesma sala de
-   * outra é recusada, #165); DELETE /:id tira, só administradores (as posições que já tinham a ilha continuam com ela).
-   * As repetidas de antes da regra vêm com quantas posições têm (`usos`); POST /juntar { fica, sai } junta a que sai
-   * na que fica, só administradores, depois da conferência na tela.
+   * POST { tipo, numero, nome } cadastra e PUT /:id muda, com a permissão das ilhas (a mesma sala de outra é recusada,
+   * #165); DELETE /:id tira (as posições que já tinham a ilha continuam com ela), também com ela (#218: antes, do
+   * "apagar"). As repetidas de antes da regra vêm com quantas posições têm (`usos`); POST /juntar { fica, sai } junta a
+   * que sai na que fica, com a permissão das ilhas, depois da conferência na tela.
    */
   async function rotaDasIlhas(req, res, eu, caminho) {
     const id = decodeURIComponent(caminho.slice('/api/cadastros/ilhas/'.length));
-    const admin = pode(eu, 'apagar');
     const podeCadastrar = pode(eu, 'ilhas');
     try {
       if (caminho === '/api/cadastros/ilhas') {
-        if (req.method === 'GET') return json(res, 200, { ilhas: ilhas.todas(), podeCadastrar, podeRemover: admin, usos: ilhas.usos() });
+        if (req.method === 'GET') return json(res, 200, { ilhas: ilhas.todas(), podeCadastrar, podeRemover: podeCadastrar, usos: ilhas.usos() });
         if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
         if (!podeCadastrar) return json(res, 403, { erro: 'Quem não tem a permissão das ilhas não cadastra ilhas.' });
         const ilha = ilhas.criar((await lerCorpo(req)) ?? {}, eu.email);
@@ -2802,7 +2801,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       if (caminho === '/api/cadastros/ilhas/juntar') {
         if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-        if (!admin) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não junta ilhas.' });
+        if (!podeCadastrar) return json(res, 403, { erro: 'Quem não tem a permissão das ilhas não junta ilhas.' });
         const { fica, sai } = (await lerCorpo(req)) ?? {};
         const r = ilhas.juntar(String(fica ?? ''), String(sai ?? ''), eu.email);
         console.log(`[cadastros] ${eu.email} juntou a ilha ${sai} na ${fica} (${r.posicoes} posições)`);
@@ -2813,7 +2812,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, { ilha: ilhas.mudar(id, (await lerCorpo(req)) ?? {}, eu.email) });
       }
       if (req.method === 'DELETE') {
-        if (!admin) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove ilhas.' });
+        if (!podeCadastrar) return json(res, 403, { erro: 'Quem não tem a permissão das ilhas não remove ilhas.' });
         ilhas.remover(id);
         console.log(`[cadastros] ${eu.email} removeu a ilha ${id}`);
         return json(res, 200, { ok: true });

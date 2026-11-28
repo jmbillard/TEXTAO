@@ -50,11 +50,10 @@ const ROTAS: Rota[] = [
   { nome: 'as Pessoas da Configuração', pedir: (c) => c('/api/configuracao/pessoas'), antes: [ADM] },
   { nome: 'o Andamento', pedir: (c) => c('/api/andamento-do-projeto'), antes: [ADM] },
 ];
-/** As diferenças decididas pelo usuário: a coordenação vira o Produtor da edição (#215: o Editor, e mais; sem as
-    campanhas e sem começar um Roteiro, que são do Redator, e com os roteiros de todos), o administrador pode tudo e
-    quem não era nada vira Convidado sem OK. */
+/** As diferenças decididas pelo usuário: a coordenação vira o Produtor da edição (#215: o Editor, e mais; sem começar
+    um Roteiro, que é do Redator, e com os roteiros de todos; as campanhas voltaram com o #218), o administrador pode
+    tudo e quem não era nada vira Convidado sem OK. */
 const DEPOIS: Record<string, string[]> = {
-  'criar uma campanha': [ADM, DES, RED],
   'começar um Roteiro': [ADM, RED],
   'montar a pauta': [ADM, COORD],
   'ver os roteiros de todos': [ADM, COORD],

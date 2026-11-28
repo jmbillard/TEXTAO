@@ -1,7 +1,6 @@
 // @vitest-environment node
 /* Montar a pauta: ilhas e turnos (#124). As ilhas são um cadastro novo, no SQLite do PROMeiro (e por isso no backup):
-   tipo, número e nome opcional; todos leem, a coordenação e os administradores cadastram e mudam, só administradores
-   removem. Os turnos são dado da Configuração, como as praças: sem nada salvo, os de fábrica; salvos, valem na hora na
+   tipo, número e nome opcional; todos leem, e quem tem a permissão das ilhas cadastra, muda, junta e remove (#218). Os turnos são dado da Configuração, como as praças: sem nada salvo, os de fábrica; salvos, valem na hora na
    montagem. Na posição, a ilha sai da lista; a de costume do editor vem do histórico das posições, e o servidor diz
    quando a ilha já está ocupada naquele turno. Nada vai ao Teable. Nomes, e-mails e ilhas inventados. */
 import { createServer, type Server } from 'node:http';
@@ -100,8 +99,8 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       const recusa = await cadastrar(elis, { tipo: 'AVID', numero: '46' });
       expect(recusa.status).toBe(403);
       expect((await recusa.json()).erro).toBe('Quem não tem a permissão das ilhas não cadastra ilhas.');
-      // o Produtor da edição (a coordenação, #215) cadastra as ilhas; remover e juntar são do apagar
-      expect(await (await bia('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: false });
+      // o Produtor da edição (a coordenação, #215) cadastra as ilhas; remover e juntar também são das ilhas (#218)
+      expect(await (await bia('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: true });
       expect(await (await chefe('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: true });
     });
 
@@ -136,7 +135,7 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       expect(await ilhas()).toHaveLength(3);
     });
 
-    it('a coordenação muda o nome; só administradores removem', async () => {
+    it('a coordenação muda o nome; quem tem as ilhas remove (#218)', async () => {
       const id = await daIlha('ILHA 12');
       const r = await bia(`/api/cadastros/ilhas/${id}`, { method: 'PUT', body: JSON.stringify({ tipo: 'ILHA', numero: '12', nome: 'Ilha do fundo' }) });
       expect(r.status).toBe(200);
@@ -145,11 +144,11 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       expect((await bia(`/api/cadastros/ilhas/${id}`, { method: 'PUT', body: JSON.stringify({ tipo: 'AVID', numero: '46' }) })).status).toBe(409);
       // e para a mesma sala de outra também (#165)
       expect((await bia(`/api/cadastros/ilhas/${id}`, { method: 'PUT', body: JSON.stringify({ tipo: 'ILHA', numero: '46' }) })).status).toBe(409);
-      // o Produtor (a coordenação de antes, #203) nasce no topo e remove; quem não tem a permissão de apagar, não
+      // quem não tem a permissão das ilhas não remove; o Produtor da edição, que tem, remove (#218: antes, do apagar)
       const recusa = await elis(`/api/cadastros/ilhas/${id}`, { method: 'DELETE' });
       expect(recusa.status).toBe(403);
-      expect((await recusa.json()).erro).toBe('Quem não tem a permissão de apagar não remove ilhas.');
-      expect((await chefe(`/api/cadastros/ilhas/${id}`, { method: 'DELETE' })).status).toBe(200);
+      expect((await recusa.json()).erro).toBe('Quem não tem a permissão das ilhas não remove ilhas.');
+      expect((await bia(`/api/cadastros/ilhas/${id}`, { method: 'DELETE' })).status).toBe(200);
       expect((await ilhas()).map((i) => `${i.tipo} ${i.numero}`)).toEqual(['AVID 46', 'VDI 7']);
       expect((await chefe('/api/cadastros/ilhas/nao-existe', { method: 'DELETE' })).status).toBe(404);
     });

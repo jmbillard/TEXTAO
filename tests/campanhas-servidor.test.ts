@@ -164,8 +164,8 @@ describe('as Campanhas (#178)', () => {
     // a coordenação é marcada por um administrador
     expect((await chefe('/api/cadastros/coordenacao', { method: 'POST', body: JSON.stringify({ email: 'bia.coord@empresa.com' }) })).status).toBe(200);
     const nomes: Record<string, string> = {};
-    // o Produtor da edição (a coordenação, #215) é o Editor, e mais: as campanhas não vêm com ele
-    expect((await naProducao({ producao: novela, nova: 'Da Coordenação' }, bia)).status).toBe(403);
+    // o Produtor da edição (a coordenação, #215) é o Editor, e mais; as campanhas vêm com ele (#218)
+    expect((await naProducao({ producao: novela, nova: 'Da Coordenação' }, bia)).status).toBe(200);
     for (const [quem, nome] of [[chefe, 'Do Chefe'], [rita, 'Da Rita']] as const) {
       const r = await naProducao({ producao: novela, nova: nome }, quem);
       expect(r.status, nome).toBe(200);
@@ -177,16 +177,16 @@ describe('as Campanhas (#178)', () => {
     // o Davi não tem papel: vê, mas não cria, não liga, não tira
     const a = await aberta(novela, davi);
     expect(a.podeLigarCampanhas).toBe(false);
-    expect(a.campanhas).toHaveLength(2);
+    expect(a.campanhas).toHaveLength(3);
     const umaDelas = a.campanhas[0].id;
     for (const corpo of [{ producao: novela, nova: 'Do Davi' }, { producao: novela, campanha: umaDelas, liga: false }, { producao: novela, campanha: umaDelas, liga: true }]) {
       const r = await naProducao(corpo, davi);
       expect(r.status).toBe(403);
-      expect((await r.json()).erro).toMatch(/permissão das campanhas \(o administrador, o Produtor do design, os designers e os redatores\)/);
+      expect((await r.json()).erro).toMatch(/permissão das campanhas \(o administrador, os Produtores, os designers e os redatores\)/);
     }
     expect((await davi('/api/campanhas', { method: 'POST', body: JSON.stringify({ nome: 'Do Davi' }) })).status).toBe(403);
-    expect((await lista()).map((c) => c.nome).sort()).toEqual(['Da Rita', 'Do Chefe']);
-    expect((await aberta(novela, davi)).campanhas).toHaveLength(2);
+    expect((await lista()).map((c) => c.nome).sort()).toEqual(['Da Coordenação', 'Da Rita', 'Do Chefe']);
+    expect((await aberta(novela, davi)).campanhas).toHaveLength(3);
   });
 
   it('as recusas: a Produção que não existe ou arquivada, a campanha que não existe, o pedido sem o "liga"', async () => {

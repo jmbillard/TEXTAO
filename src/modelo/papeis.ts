@@ -15,10 +15,10 @@ export const PERMISSOES = [
   { id: 'producoes', nome: 'Atribuir arte e mudar a prioridade', oque: 'pegar, entregar e mexer no card aberto das Produções (com o designer ligado)' },
   { id: 'campanhas', nome: 'Campanhas', oque: 'criar, renomear, ligar e tirar Produções das campanhas' },
   { id: 'cadastrar', nome: 'Cadastrar', oque: 'atrações, redatores, editores e keys' },
-  { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar e mudar as ilhas' },
+  { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar, mudar, juntar e remover as ilhas' },
   { id: 'pauta', nome: 'Montar e publicar a pauta', oque: 'o rascunho, publicar, as ausências (com o motivo) e o que ficou de fora' },
   { id: 'cadastros', nome: 'Cuidar dos cadastros', oque: 'o e-mail dos cadastros, ligar pessoas e cadastros, os nomes novos da pauta e os Padeiros' },
-  { id: 'apagar', nome: 'Apagar', oque: 'remover cadastros e keys, juntar e remover ilhas, apagar o Roteiro de outra pessoa, apagar e recriar duplicadas' },
+  { id: 'apagar', nome: 'Apagar', oque: 'remover cadastros e keys, apagar o Roteiro de outra pessoa, apagar e recriar duplicadas' },
   { id: 'acervo', nome: 'Acervo', oque: 'importar, desfazer e retomar a importação, as regras da atração e o pacote gráfico' },
   { id: 'manutencao', nome: 'Manutenção', oque: 'as Duplicadas, as Produções inteiras, a correção de grafia e o resumo da pauta' },
   { id: 'ver-arquivo', nome: 'Ver o arquivo', oque: 'buscar e abrir qualquer roteiro antigo no Arquivo de roteiros' },
@@ -39,7 +39,7 @@ export const ehFixo = (id: string) => (FIXOS as readonly string[]).includes(id);
 /** O papel de quem chega: quem entra pelo Access e ainda não tem função. Com o OK, só vê; sem ele, espera (#203). */
 export const CONVIDADO = 'convidado';
 export const ADMIN = 'admin';
-/** O Produtor da edição (#215): o Editor, e mais a pauta. É o papel da coordenação de antes (#123), a marca
+/** O Produtor da edição (#215): o Editor, e mais a pauta, as ilhas e as campanhas (#218). É o papel da coordenação de antes (#123), a marca
     "produtor" nos Editores dos Cadastros. */
 export const PRODUTOR_DA_EDICAO = 'produtor-edicao';
 /** O Produtor do design (#215): o Designer, e mais o cuidado da casa. O Produtor de antes do #215 virou ele. */
@@ -61,13 +61,13 @@ const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 
 /**
  * Os papéis iniciais. O administrador pode tudo; o designer, o redator e o editor têm a base e o que o cadastro de cada
  * um dava; o Convidado, nada. Os dois Produtores (#215) são incrementais: o da edição é o Editor e mais a pauta, as
- * ilhas, escrever nos roteiros da equipe, os roteiros de todos e cadastrar; o do design é o Designer e mais os filmes,
+ * ilhas (cadastrar, juntar e remover, #218), as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos; o do design é o Designer e mais os filmes,
  * os cadastros, o acervo, a manutenção, apagar, excluir do arquivo e os roteiros de todos. "Cadastrar" e "revisar e
  * enviar filmes" já vêm da base: ficam na lista do usuário, mas o papel não os guarda (vêm herdados).
  */
 export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'admin', nome: 'Administrador', permissoes: [...TODAS] },
-  { id: PRODUTOR_DA_EDICAO, nome: 'Produtor da edição', herda: 'editor', permissoes: ['escrever-da-equipe', 'ilhas', 'pauta', 'roteiros-de-todos'] },
+  { id: PRODUTOR_DA_EDICAO, nome: 'Produtor da edição', herda: 'editor', permissoes: ['escrever-da-equipe', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos'] },
   { id: PRODUTOR_DO_DESIGN, nome: 'Produtor do design', herda: 'designer', permissoes: ['cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'] },
   { id: 'designer', nome: 'Designer', permissoes: [...BASE, 'producoes', 'campanhas'] },
   { id: 'redator', nome: 'Redator', permissoes: [...BASE, 'escrever', 'campanhas'] },

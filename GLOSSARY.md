@@ -753,8 +753,8 @@ _Evitar_: falta, afastamento
 
 **Produtor**:
 Desde o #215, são dois papéis, os dois protegidos (não se apagam):
-- o **Produtor da edição**: o Editor, e mais montar e publicar a pauta, as ilhas, escrever nos roteiros da equipe e os
-  roteiros de todos. É quem monta e publica a pauta (antes, a **coordenação**; a marca "produtor" nos Editores dos
+- o **Produtor da edição**: o Editor, e mais montar e publicar a pauta, as ilhas (cadastrar, juntar e remover, #218),
+  as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos. É quem monta e publica a pauta (antes, a **coordenação**; a marca "produtor" nos Editores dos
   Cadastros dá este papel);
 - o **Produtor do design**: o Designer, e mais revisar filmes, cuidar dos cadastros, o acervo, a manutenção, apagar,
   excluir do arquivo e os roteiros de todos. É o Produtor de antes do #215, que nascia no topo (tudo, menos a

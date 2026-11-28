@@ -32,7 +32,7 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
     expect(de('admin')).toEqual(TODAS);
     // os dois Produtores (#215): o Editor e o Designer, e mais o que cada um soma
     expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor-edicao')!.herda).toBe('editor');
-    expect(de('produtor-edicao')).toEqual(['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'cadastrar', 'ilhas', 'pauta', 'ver-arquivo', 'roteiros-de-todos']);
+    expect(de('produtor-edicao')).toEqual(['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'ver-arquivo', 'roteiros-de-todos']);
     expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor')!.herda).toBe('designer');
     expect(de('produtor')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'campanhas', 'cadastrar', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos']);
     expect(de('designer')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'campanhas']));
@@ -277,7 +277,8 @@ describe('a herança no SQLite (#215)', () => {
       ['convidado', 'Convidado', 0],
     ]);
     const inicial = (id: string) => ({ herda: PAPEIS_INICIAIS.find((x) => x.id === id)!.herda, permissoes: de(id) });
-    expect(p.umPapel('produtor')).toMatchObject(inicial('produtor'));
+    // o Produtor de antes podia tudo, as ilhas junto: o ajuste do #218 as mantém
+    expect(p.umPapel('produtor')).toMatchObject({ herda: 'designer', permissoes: naOrdem([...de('produtor'), 'ilhas']) });
     expect(p.umPapel('produtor-edicao')).toMatchObject(inicial('produtor-edicao'));
     expect(p.semeado()).toBe(true);
     // idempotente: o administrador muda, a partida seguinte não desfaz
@@ -300,6 +301,56 @@ describe('a herança no SQLite (#215)', () => {
     expect(p.umPapel('produtor')).toMatchObject({ herda: 'designer', herdadas: ['ver', 'revisar', 'producoes'] });
     expect(p.umPapel('produtor').proprias).not.toContain('producoes');
     expect(p.comOPapel('produtor-edicao')).toEqual([]);
+  });
+});
+
+describe('o ajuste dos papéis (#218): as ilhas inteiras na permissão das ilhas, e as campanhas no Produtor da edição', () => {
+  /** O banco depois do #215 e antes do #218: o Produtor da edição sem as campanhas, e um papel que apaga sem as ilhas. */
+  const bancoDoDia215 = () => {
+    const db = abrirBanco(':memory:');
+    db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT, herda TEXT)');
+    const antes: [string, string, string[], string | null][] = [
+      ['admin', 'Administrador', [...TODAS], null],
+      ['produtor-edicao', 'Produtor da edição', ['escrever-da-equipe', 'ilhas', 'pauta', 'roteiros-de-todos'], 'editor'],
+      ['produtor', 'Produtor do design', ['cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'], 'designer'],
+      ['designer', 'Designer', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'campanhas'], null],
+      ['redator', 'Redator', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'escrever', 'campanhas'], null],
+      ['editor', 'Editor', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'editar'], null],
+      ['convidado', 'Convidado', [], null],
+    ];
+    antes.forEach(([id, nome, lista, herda], i) => db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_em, semeado_em, herda) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, nome, i, JSON.stringify(lista), '2026-11-20', '2026-11-20', herda));
+    return db;
+  };
+  const env = () => ({ CADASTRO_ADMINS: 'mestra@x.com' });
+
+  it('a migração não tira acesso de ninguém: quem apagava (e removia ilhas) ganha as ilhas; o Produtor da edição, as campanhas', () => {
+    const db = bancoDoDia215();
+    const p = criarPapeis(db, { env });
+    expect(p.umPapel('produtor-edicao').permissoes).toContain('campanhas');
+    expect(p.umPapel('produtor-edicao').proprias).toEqual(['escrever-da-equipe', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos']);
+    // o Produtor do design apagava, e por isso removia ilhas: continua removendo, agora pelas ilhas
+    expect(p.umPapel('produtor').permissoes).toEqual(expect.arrayContaining(['apagar', 'ilhas']));
+    // quem não apagava não ganha nada
+    expect(p.umPapel('designer').permissoes).not.toContain('ilhas');
+    expect(p.umPapel('editor').permissoes).not.toContain('ilhas');
+    // uma vez só: o administrador desliga, e a partida seguinte não liga de novo
+    p.mudarPermissao('produtor', 'ilhas', false);
+    p.mudarPermissao('produtor-edicao', 'campanhas', false);
+    const depois = criarPapeis(db, { env });
+    expect(depois.umPapel('produtor').permissoes).not.toContain('ilhas');
+    expect(depois.umPapel('produtor-edicao').permissoes).not.toContain('campanhas');
+  });
+
+  it('o banco novo nasce com os iniciais certos, e a migração não mexe neles', () => {
+    const p = criarPapeis(abrirBanco(':memory:'), { env });
+    expect(p.umPapel('produtor-edicao').permissoes).toEqual(de('produtor-edicao'));
+    expect(p.umPapel('produtor').permissoes).toEqual(de('produtor'));
+    expect(p.umPapel('produtor').permissoes).not.toContain('ilhas');
+  });
+
+  it('remover e juntar ilhas são das ilhas, não do apagar', () => {
+    expect(PERMISSOES.find((x) => x.id === 'ilhas')!.oque).toMatch(/juntar e remover/);
+    expect(PERMISSOES.find((x) => x.id === 'apagar')!.oque).not.toMatch(/ilhas/);
   });
 });
 

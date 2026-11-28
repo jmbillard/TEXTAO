@@ -37,3 +37,8 @@ vez (enquanto não há o Produtor da edição): o Produtor vira o Produtor do de
 Produtor continua nele com tudo o que podia, e o Produtor da edição nasce vazio. Daqui em diante, a semeadura e a marca
 "produtor" nos Editores dos Cadastros dão o Produtor da edição, que é o papel de quem monta a pauta (a coordenação de
 antes); numa instalação nova, quem era da coordenação deixa de criar campanhas e de começar um Roteiro (são do Redator).
+
+**O ajuste do #218:** remover e juntar ilhas saem do "apagar" e passam para a permissão **ilhas** (quem cuida das
+ilhas cuida delas inteiras), e o Produtor da edição ganha as **campanhas**. A migração roda uma vez (marcada na tabela
+`papeis_migracoes`) e não tira acesso de ninguém: o papel que apagava, e por isso removia ilhas, ganha as ilhas; o
+Produtor da edição ganha as campanhas. O banco novo já nasce com os iniciais certos.

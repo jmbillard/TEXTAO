@@ -24,6 +24,8 @@ const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 /** O papel de quem chega pela primeira vez: o Convidado. Os testes de antes do #203 (tests/setup.ts e o e2e) põem aqui
     o papel que todo mundo logado tinha antes, para continuarem a conferir o que conferiam. */
 export const QUEM_CHEGA = { papel: CONVIDADO };
+/** A migração do #218: as ilhas inteiras na permissão "ilhas" e as campanhas no Produtor da edição. */
+const MIGRACAO_DAS_ILHAS = 'ilhas-e-campanhas-218';
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -44,6 +46,10 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
     );
   `);
   if (!db.prepare('PRAGMA table_info(papeis)').all().some((c) => c.name === 'herda')) db.exec('ALTER TABLE papeis ADD COLUMN herda TEXT');
+  // as migrações dos papéis que rodam uma vez só (#218), pelo nome
+  db.exec('CREATE TABLE IF NOT EXISTS papeis_migracoes (nome TEXT PRIMARY KEY, em TEXT NOT NULL)');
+  // o banco sem papel nenhum ainda: os iniciais já nascem com os ajustes
+  const novo = !db.prepare('SELECT id FROM papeis LIMIT 1').get();
   const tem = (coluna) => db.prepare('PRAGMA table_info(usuarios)').all().some((c) => c.name === coluna);
   for (const coluna of ['papel', 'papel_por', 'papel_em', 'ok_por', 'ok_em', 'ignorada_em', 'dica', 'pracas']) if (!tem(coluna)) db.exec(`ALTER TABLE usuarios ADD COLUMN ${coluna} TEXT`);
 
@@ -57,6 +63,8 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
     mudarPermissoes: db.prepare('UPDATE papeis SET permissoes = ? WHERE id = ?'),
     apagarPapel: db.prepare('DELETE FROM papeis WHERE id = ?'),
     maiorOrdem: db.prepare('SELECT MAX(ordem) AS m FROM papeis'),
+    migrou: db.prepare('SELECT nome FROM papeis_migracoes WHERE nome = ?'),
+    migrar: db.prepare('INSERT INTO papeis_migracoes (nome, em) VALUES (?, ?)'),
     semeou: db.prepare('UPDATE papeis SET semeado_em = ? WHERE id = ?'),
     pessoa: db.prepare(`SELECT ${COLUNAS} FROM usuarios WHERE email = ?`),
     pessoas: db.prepare(`SELECT ${COLUNAS} FROM usuarios ORDER BY nome COLLATE NOCASE, email LIMIT 5000`),
@@ -117,6 +125,23 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
     PAPEIS_INICIAIS.forEach((p, i) => {
       if (!q.papel.get(p.id)) q.criarPapel.run(p.id, p.nome, i, JSON.stringify(p.permissoes), null, agora(), p.herda ?? null);
     });
+    /* O ajuste dos papéis (#218), uma vez só: remover e juntar ilhas saem do "apagar" e vão para a permissão "ilhas", e
+       o Produtor da edição ganha as campanhas. Ninguém perde acesso: o papel que podia apagar (e por isso remover
+       ilhas) sem ter as ilhas ganha as ilhas. No banco novo, os iniciais já vêm certos: só marca. */
+    if (!q.migrou.get(MIGRACAO_DAS_ILHAS)) {
+      if (!novo) {
+        const todos = crus();
+        for (const p of todos) {
+          if (p.id === ADMIN || p.id === CONVIDADO) continue;
+          const tem = new Set(permissoesDoPapel(p.id, todos));
+          const mais = [...(tem.has('apagar') && !tem.has('ilhas') ? ['ilhas'] : []), ...(p.id === PRODUTOR_DA_EDICAO && !tem.has('campanhas') ? ['campanhas'] : [])];
+          if (!mais.length) continue;
+          q.mudarPermissoes.run(JSON.stringify(permissoesLimpas(p.id, [...p.permissoes, ...mais])), p.id);
+          console.log(`[papéis] ${p.nome} ganhou ${mais.join(' e ')} (#218: remover ilhas é das ilhas; o Produtor da edição cria campanhas)`);
+        }
+      }
+      q.migrar.run(MIGRACAO_DAS_ILHAS, agora());
+    }
   });
 
   const mestra = () => chaveMestra(env());
