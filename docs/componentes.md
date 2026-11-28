@@ -67,6 +67,7 @@ O e2e confere com `lugarDaLupa`, de `tests/e2e/coerencia.cjs`. Os Cadastros têm
 | `FolhaComDiferencas` | `Comparar.tsx` | A folha com o texto e o que entrou e saiu marcado, com a anotação à mão. | A comparação da versão nova e o envio aberto no histórico da folha de escrita (#194). |
 | `Riscado` | `Comparar.tsx` | O risco à mão que atravessa cada linha do texto. | O que saiu do roteiro e a arte que já existe. |
 | `BalaoDeInfo` | `BalaoDeInfo.tsx` | O balão de fala que abre o texto ali mesmo. | A observação de uma claquete ou de uma posição. |
+| `ArteDaProducao` | `ArteDaProducao.tsx` | Uma arte da Produção, como a janela do After: a bolinha laranja numerada, a feita riscada, o fogo da complexidade e, para quem muda, apagar. Sem `marcar`, `subirFogo` e `apagar`, só para ler. | O card aberto de Produções e a ficha da claquete da Pauta. |
 | `IlhaDividida` | `pecasDaPauta.tsx` | A bolinha `falta` e "AVID 30 também com Fulano, das 7h às 16h", no fundo levemente tingido: dois editores na mesma sala, no mesmo turno (a regra do Montar, `ilhasOcupadas`). | A Pauta: a Minha pauta, a coluna do Dia e a ficha da claquete. |
 | `FogoComTroca` | `fogo.tsx` | O fogo da complexidade, com a troca cruzada de nível. | Onde a complexidade da arte muda. |
 

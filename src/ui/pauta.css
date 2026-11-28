@@ -364,3 +364,12 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-ficha-atracao { margin: 0; font: 400 21px/1.2 var(--serifa); color: var(--tinta); }
 .pauta-ficha-ar { margin: 0; font: 400 14px var(--sans); color: var(--tinta2); }
 .pauta-ficha-atracao small { display: block; margin-top: 3px; font: 400 13px var(--sans); color: var(--tinta3); }
+
+/* as artes da claquete na ficha (o mock-up): a lista do card aberto de Produções (ArteDaProducao), só para ler, que
+   entra esmaecendo */
+.pauta-ficha-artes-lista { animation: pauta-ficha-artes-entra 0.28s var(--suave, ease-out) both; }
+.pauta-ficha-artes-lista h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pauta-ficha-artes-lista h3 small { font: 600 16px/1 Caveat, cursive; letter-spacing: 0; text-transform: none; color: var(--tinta2); }
+.pauta-ficha-artes-praca { margin: 8px 0 2px; font: 600 11px var(--sans); letter-spacing: 0.1em; color: var(--tinta3); }
+@keyframes pauta-ficha-artes-entra { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pauta-ficha-artes-lista { animation: none; } }

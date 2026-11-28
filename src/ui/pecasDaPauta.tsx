@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { escolhaLembradaDaPauta, lembrarNaPauta } from '../dados/armazenamento';
+import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ArteDoCard } from '../dados/armazenamento';
+import { ArteDaProducao } from './ArteDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { ROTULO_DA_ETAPA, artesNaClaquete, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
@@ -410,6 +411,9 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
       {/* o roteiro escrito no PROMeiro (#197), pela Produção: abre o último envio, em leitura e nas colunas */}
       <RoteiroDaClaquete producoes={producoes} />
 
+      {/* as artes de cada Produção (o mock-up), a mesma peça do card aberto de Produções, com o fogo (#174), só para ler */}
+      <ArtesDaClaquete producoes={producoes} />
+
       <h3>Na pauta</h3>
       <table className="pauta-ficha-tabela">
         <thead>
@@ -456,6 +460,47 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
   );
 }
 
+/**
+ * As artes da claquete (o mock-up): as de cada Produção, lidas como o card aberto de Produções as lê, na mesma peça
+ * (ArteDaProducao: a bolinha numerada, a feita riscada e o fogo da complexidade, #174), só para ler. Com mais de uma
+ * praça, uma lista por praça. Enquanto lê, ou sem artes, nada.
+ */
+function ArtesDaClaquete({ producoes }: { producoes: readonly ProducaoNaPauta[] }) {
+  const chave = producoes.map((p) => p.id).join('|');
+  const [lidas, setLidas] = useState<{ chave: string; artes: { praca: string; id: string; artes: ArteDoCard[] }[] } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void Promise.all(producoes.map((p) => lerProducaoAberta(p.id).then((l) => ({ praca: p.praca, id: p.id, artes: l.artesDoCard ?? [] }), () => ({ praca: p.praca, id: p.id, artes: [] })))).then((artes) => vivo && setLidas({ chave, artes }));
+    return () => {
+      vivo = false;
+    };
+  }, [chave]); // eslint-disable-line react-hooks/exhaustive-deps
+  const comArtes = lidas?.chave === chave ? lidas.artes.filter((p) => p.artes.length) : [];
+  if (!comArtes.length) return null;
+  const todas = comArtes.flatMap((p) => p.artes);
+  const feitas = todas.filter((a) => a.feita).length;
+  return (
+    <section className="pauta-ficha-artes-lista" aria-label="Artes">
+      <h3>
+        Artes{' '}
+        <small>
+          {feitas} de {todas.length} {todas.length === 1 ? 'feita' : 'feitas'}
+        </small>
+      </h3>
+      {comArtes.map((p) => (
+        <div key={p.id}>
+          {comArtes.length > 1 && p.praca && <p className="pauta-ficha-artes-praca">{p.praca}</p>}
+          <ol className="artes so-lista pa-artes">
+            {p.artes.map((a, i) => (
+              <ArteDaProducao key={a.nome} arte={a} n={i + 1} />
+            ))}
+          </ol>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** A atração da claquete e quando vai ao ar (o mock-up: "Avenida Brasil · vai ao ar sáb 5/12 (amanhã)"): a atração da
     Produção (a primeira que diz) e a data escrita na claquete. Sem as duas, nada. */
 function AtracaoDaClaquete({ producoes, claquete, dia, hoje }: { producoes: readonly ProducaoNaPauta[]; claquete: string; dia: string; hoje: string }) {
@@ -466,7 +511,8 @@ function AtracaoDaClaquete({ producoes, claquete, dia, hoje }: { producoes: read
   const quando = ar && (
     <>
       {`vai ao ar ${DIAS_DA_SEMANA[partes(ar).semana]} ${partes(ar).dia}/${partes(ar).mes + 1}`}
-      {rel && <span className="pauta-dia-rel"> {rel}</span>}
+      {rel && ' '}
+      {rel && <span className="pauta-dia-rel">{rel}</span>}
     </>
   );
   // sem a atração, só quando vai ao ar (sem um "sem atração" barulhento)

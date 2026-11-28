@@ -332,6 +332,14 @@ async function noComputador(navegador, url, tema) {
   // a atração da Produção e quando a claquete vai ao ar (o mock-up)
   assert.equal((await ficha.locator('.pauta-ficha-atracao').evaluate((e) => e.firstChild.textContent)).trim(), 'Show da Tarde');
   assert.equal((await ficha.locator('.pauta-ficha-atracao small').textContent()).replace(/\s+/g, ' ').trim(), `vai ao ar ${SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()]} ${diaMes(hoje)} hoje`);
+  // as artes de cada Produção (o mock-up), a peça do card aberto de Produções (ArteDaProducao), só para ler, com o fogo
+  const artesDaFicha = ficha.locator('.pauta-ficha-artes-lista');
+  await artesDaFicha.waitFor();
+  assert.ok((await artesDaFicha.locator('li.pa-arte').count()) >= 2, 'as artes das praças');
+  assert.equal(await artesDaFicha.locator('.cx .fogo').count(), await artesDaFicha.locator('li.pa-arte').count(), 'o fogo em toda arte');
+  assert.ok(await artesDaFicha.locator('.arte-linha').first().isDisabled(), 'só para ler');
+  assert.equal(await artesDaFicha.locator('.tirar-arte').count(), 0);
+  assert.match(await artesDaFicha.locator('h3 small').textContent(), /^0 de \d+ feitas$/);
   const tabelas = ficha.locator('.pauta-ficha-tabela');
   // a produção de cada praça e, embaixo, as linhas da atração (versões diferentes) na pauta
   assert.deepEqual(await tabelas.nth(0).locator('tbody tr').evaluateAll((trs) => trs.map((t) => t.dataset.praca)), ['G5', 'SP']);

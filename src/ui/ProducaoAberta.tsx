@@ -20,8 +20,7 @@ import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar } from './Cadastros';
-import { Riscado } from './Comparar';
-import { FogoComTroca } from './fogo';
+import { ArteDaProducao } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, diaDoPrazo, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
@@ -83,7 +82,6 @@ const diasDoPrazo = (hoje: string, n = 12) => {
 /** "26/11 14:02", no fuso de São Paulo. */
 const instanteCurto = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const diaCurto = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
-const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 /** O campo que acabou de mudar pisca de leve (a troca), esse tempo. */
 const TROCA_MS = 450;
 
@@ -452,47 +450,14 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
                   {(a) => {
                     const n = artes.findIndex((x) => x.nome === a.nome) + 1;
                     return (
-                      <li className={`pa-arte${a.feita ? ' marcada existe' : ''}`} data-arte={a.nome}>
-                        <button
-                          type="button"
-                          className="arte-linha"
-                          disabled={!podeMudar}
-                          title={podeMudar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : undefined}
-                          aria-pressed={a.feita}
-                          onClick={() => marcar(a)}
-                        >
-                          <span className="b" data-marca={a.feita ? 'existe' : 'produzir'}>
-                            <span className="num">{n || ''}</span>
-                            <Icone nome="certo" tam={11} traco={2.8} />
-                          </span>
-                          <span className="txt">
-                            <b>
-                              {a.feita ? (
-                                <Riscado semente={n} desde={desde.get(a.nome)}>
-                                  {a.nome}
-                                </Riscado>
-                              ) : (
-                                a.nome
-                              )}
-                            </b>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="cx"
-                          disabled={!podeMudar || card.etapa === 'entregue'}
-                          aria-label={`Complexidade ${NIVEL[a.fogo]}`}
-                          title={`Complexidade: ${NIVEL[a.fogo]}${podeMudar && card.etapa !== 'entregue' ? ' · clique sobe um nível' : ''}`}
-                          onClick={() => subirFogo(a)}
-                        >
-                          <FogoComTroca n={a.fogo} />
-                        </button>
-                        {podeMudar && (
-                          <button type="button" className="tirar-arte" aria-label={`Apagar ${a.nome}`} title="Apagar a arte (sai do checklist)" onClick={() => apagar(a)}>
-                            <Icone nome="lixo" tam={15} traco={1.7} />
-                          </button>
-                        )}
-                      </li>
+                      <ArteDaProducao
+                        arte={a}
+                        n={n}
+                        desde={desde.get(a.nome)}
+                        marcar={podeMudar ? () => marcar(a) : undefined}
+                        subirFogo={podeMudar && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
+                        apagar={podeMudar ? () => apagar(a) : undefined}
+                      />
                     );
                   }}
                 </Vagas>
