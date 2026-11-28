@@ -173,7 +173,7 @@ async function marcarACoordenacao(navegador, url) {
   await linha.waitFor();
   // só quem tem e-mail pode ser marcado
   assert.equal(await p.locator('.item-cad', { has: p.locator('.nome', { hasText: 'Rui Teixeira' }) }).locator('.coordenacao-cad').count(), 0, 'sem e-mail, sem coordenação');
-  await linha.getByRole('button', { name: '+ coordenação' }).click();
+  await linha.getByRole('button', { name: '+ produtor' }).click();
   await linha.locator('.coordenacao-cad.marcada').waitFor();
   assert.equal(await linha.locator('.coordenacao-cad').getAttribute('aria-pressed'), 'true');
   // a marca fica: recarregada a página, continua
@@ -448,8 +448,8 @@ async function cadastrarAsIlhas(navegador, url) {
   await form.getByLabel('Número').fill('');
   const linhas = () => lista.locator('.item-ilha .nome').allInnerTexts();
   assert.deepEqual((await linhas()).map((t) => t.replace(/\s+/g, ' ').trim()), ['AVID 46', 'VDI 7 Sala da esquina']);
-  // a coordenação não remove (só administradores)
-  assert.equal(await lista.locator('.lixo-cad.travado').count(), 2);
+  // o Produtor (a coordenação de antes) nasce no topo (#203): também remove
+  assert.equal(await lista.locator('.lixo-cad.travado').count(), 0);
   await capturar(p, '10-cadastros-ilhas');
   assert.deepEqual(erros, [], 'ilhas: erros na página');
   await ctx.close();
@@ -477,8 +477,8 @@ async function juntarAsRepetidas(navegador, url, api, db) {
   const caixaDaBia = bia.p.locator('.ilha-repetida');
   await caixaDaBia.waitFor();
   assert.equal((await caixaDaBia.locator('p').innerText()).replace(/\s+/g, ' ').trim(), 'MESMA SALA AVID 46 (0 posições) e ILHA 46 (1 posição) são a mesma sala.');
-  await caixaDaBia.getByText('Um administrador junta as duas.').waitFor();
-  assert.equal(await caixaDaBia.getByRole('button').count(), 0, 'a coordenação não junta');
+  // o Produtor (a coordenação de antes) nasce no topo (#203): também junta
+  await caixaDaBia.getByRole('button', { name: 'Ficar com a AVID 46' }).waitFor();
   assert.deepEqual(bia.erros, [], 'repetidas (Bia): erros na página');
   await bia.ctx.close();
 

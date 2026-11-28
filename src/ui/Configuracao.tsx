@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { conferirConfiguracao, lerBasesDoTeable, type ForaDoAr, lerConfiguracao, lerPessoas, lerQuadrosDoTrello, mudarPessoas, salvarConfiguracao, trocarConexao, type AcaoNasPessoas, type ConexoesDaConfiguracao, type NovidadeDoQuadro, type PessoasDaConfiguracao, type MudancasDaConfiguracao, type SecaoCard, type SecaoFilmes, type SecaoPracas, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import {
   CHAVE_DO_CAMPO,
@@ -41,10 +40,12 @@ import { ListaDosTurnos } from './TurnosDaConfiguracao';
 import { horariosArrumados, oQueMudaNosHorarios, type HorarioDoCartao } from '../modelo/horariosDoCartao';
 import { EstadoDoCartao, ListaDosHorarios } from './CartaoDoTeamsDaConfiguracao';
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
+import { BalaoDeEscolha, useFecharFora, type OpcaoDoBalao } from './BalaoDeEscolha';
+import { PessoasDoPromeiro, SecaoDosPapeis } from './PapeisDaConfiguracao';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
-import { BolinhaDeEstado, Marca, Vazio } from './pecas';
+import { BolinhaDeEstado, Marca } from './pecas';
 import { useTelaDeCelular } from './faixa';
 import { quandoFoi } from './HistoricoDaConfiguracao';
 import './configuracao.css';
@@ -434,6 +435,15 @@ export function Configuracao({ voltar, historico, portainer, avisar }: Props) {
               </div>
             </section>
           )}
+          {pessoas?.papeis && (
+            <SecaoDosPapeis
+              topo={<TopoDaSecao id="cfg-papeis" titulo="Papéis" ajuda={AJUDA_DOS_PAPEIS} cor="ok" resumo={plural(pessoas.papeis.length, 'papel', 'papéis')} verTudo={null} alternarVerTudo={() => {}} />}
+              papeis={pessoas.papeis}
+              podeMudar={!celular}
+              mudou={(papeis) => setPessoas((p) => (p ? { ...p, papeis } : p))}
+              avisar={avisar}
+            />
+          )}
           <SecaoDasPessoas pessoas={pessoas} falha={falhaDasPessoas} podeMudar={!celular} mudar={mudarAsPessoas} />
           <SecaoDasConexoes conexoes={secoes.conexoes} aberta={conexoesAbertas} alternar={() => setConexoesAbertas((v) => !v)} podeMudar={!celular} trocar={setTrocando} />
           <nav className="cfg-rodape" aria-label="Mais da Configuração">
@@ -680,19 +690,6 @@ function AvisoDoN8n({ siglas }: { siglas: string[] }) {
 }
 
 /** Fecha o balão no clique fora dele e no Esc. */
-function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && fechar();
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
-    window.addEventListener('pointerdown', fora, true);
-    window.addEventListener('keydown', tecla);
-    return () => {
-      window.removeEventListener('pointerdown', fora, true);
-      window.removeEventListener('keydown', tecla);
-    };
-  }, [caixa, aberto, fechar]);
-}
 
 /** O "?" de cada seção: a explicação fica aqui, não na tela. */
 function Ajuda({ texto }: { texto: string }) {
@@ -1503,57 +1500,9 @@ function Escolher({ escolha, quadro, rascunho, estado, ligar, fechar }: { escolh
   return <BalaoDeEscolha titulo={titulo} ancora={escolha.ancora} opcoes={opcoes} candidatos={ligacao?.candidatos ?? []} atuais={ligacao?.id ? [ligacao.id] : []} escolher={ligar} fechar={fechar} />;
 }
 
-interface OpcaoDoBalao {
-  id: string;
-  nome: string;
-  nota: string;
-  desligada: boolean;
-}
 
 /** O balão de escolher à mão, na altura do botão que abriu: a busca, os que o nome achou primeiro, o resto pelo nome.
     Com `varios`, cada clique marca ou desmarca e o balão fica aberto. */
-function BalaoDeEscolha({ titulo, ancora, opcoes, candidatos, atuais, escolher, fechar, varios = false, emOrdem = false }: { titulo: string; ancora: DOMRect; opcoes: OpcaoDoBalao[]; candidatos: string[]; atuais: string[]; escolher: (id: string) => void; fechar: () => void; varios?: boolean; emOrdem?: boolean }) {
-  const [busca, setBusca] = useState('');
-  const caixa = useRef<HTMLDivElement>(null);
-  useFecharFora(caixa, true, fechar);
-  const doNome = new Set(candidatos);
-  const atual = new Set(atuais);
-  const termo = busca.trim().toLowerCase();
-  const vistas = opcoes.filter((o) => !termo || o.nome.toLowerCase().includes(termo));
-  // as opções de um campo ficam na ordem do campo (a 1ª, a 2ª…); listas e campos, pelo nome
-  if (!emOrdem) vistas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  else vistas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)));
-  const largura = 360;
-  const left = Math.max(12, Math.min(ancora.right - largura, window.innerWidth - largura - 12));
-  const top = ancora.bottom + 6;
-  // no corpo da página (fora da seção), na altura do botão que abriu
-  return createPortal(
-    <div className="cfg-escolher" ref={caixa} role="dialog" aria-label={titulo} style={{ left, top: top + window.scrollY, width: largura }}>
-      <label className="cfg-escolher-busca">
-        <Icone nome="lupa" tam={15} />
-        <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar" />
-      </label>
-      <div className="cfg-escolher-titulo">{titulo}</div>
-      <ul>
-        {vistas.map((o) => (
-          <li key={o.id}>
-            <button type="button" disabled={o.desligada} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>
-              {varios && (
-                <span className="cfg-marcar" aria-hidden>
-                  {atual.has(o.id) && <Icone nome="certo" tam={12} traco={2.6} />}
-                </span>
-              )}
-              <span className="n">{o.nome}</span>
-              {o.nota && <span className="nota">{o.nota}</span>}
-            </button>
-          </li>
-        ))}
-        {!vistas.length && <Vazio como="li" pequeno className="cfg-escolher-vazio">ninguém com esse nome</Vazio>}
-      </ul>
-    </div>,
-    document.body,
-  );
-}
 
 /* ---------- conferir e salvar ---------- */
 
@@ -1854,15 +1803,9 @@ function DialogoDeTrocar({ o, conexoes, voltar, trocou }: { o: 'quadro' | 'base'
 /* ---------- a seção Pessoas (#77) ---------- */
 
 const AJUDA_DAS_PESSOAS =
-  'Quem administra o PROMeiro. Quem está no CADASTRO_ADMINS do Portainer é sempre administrador (chave-mestra) e ninguém tira a si mesmo. O PROMeiro olha a produção da arte do Teable ao abrir a Configuração e uma vez por dia: quem aparece nela e não é designer, e o designer ativo sem nenhuma produção nos últimos 60 dias, aparecem aqui. Ignorar vale até desfazer no "ver tudo".';
-const iniciaisDe = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((x) => x[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+  'Quem usa o PROMeiro e o papel de cada um (uma pessoa, um papel, e as praças em que ele vale). Quem entra pela primeira vez é Convidado e espera o seu OK (com o OK, vê tudo sem mexer) ou um papel. Dá para adicionar alguém pelo e-mail antes de entrar. Quem está no CADASTRO_ADMINS do Portainer é sempre administrador (chave-mestra), ninguém muda o próprio papel e sempre sobra um administrador. O PROMeiro também olha a produção da arte do Teable: quem aparece nela e não é designer, e o designer ativo sem produção há 60 dias, aparecem aqui.';
+const AJUDA_DOS_PAPEIS =
+  'O que cada papel pode, numa lista fixa de permissões. O Administrador pode tudo e não perde a Configuração; o Produtor nasce no topo, tudo menos a Configuração; o Convidado não mexe em nada. As permissões de montar a pauta, mexer nas Produções e ligar campanhas valem só nas praças de cada pessoa. Vale na hora, para todo mundo, e entra no histórico.';
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
 function SecaoDasPessoas({ pessoas, falha, podeMudar, mudar }: { pessoas: PessoasDaConfiguracao | null; falha: string; podeMudar: boolean; mudar: (a: AcaoNasPessoas, feito: string) => Promise<boolean> }) {
@@ -1870,10 +1813,7 @@ function SecaoDasPessoas({ pessoas, falha, podeMudar, mudar }: { pessoas: Pessoa
   // a novidade que pede o e-mail para tornar administrador (ninguém com o nome entrou no PROMeiro)
   const [pedindoEmail, setPedindoEmail] = useState<string | null>(null);
   const [emailDigitado, setEmailDigitado] = useState('');
-  const [pondo, setPondo] = useState(false);
-  const [novoAdmin, setNovoAdmin] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [dica, setDica] = useState('');
   const fazer = async (a: AcaoNasPessoas, feito: string) => {
     setOcupado(true);
     const ok = await mudar(a, feito);
@@ -1891,13 +1831,14 @@ function SecaoDasPessoas({ pessoas, falha, podeMudar, mudar }: { pessoas: Pessoa
   const n = visiveis.length;
   // #79: com o Teable fora, cadastrar e marcar inativo (que leem e gravam nele) ficam travados
   const travadaPeloForaDoAr = !!pessoas?.foraDoAr;
-  const resumo = pessoas ? `${plural(pessoas.administradores.length, 'administrador', 'administradores')}${n ? ` · ${plural(n, 'novidade', 'novidades')}` : ''}` : falha ? 'não consegui ler' : 'lendo…';
+  const esperam = (pessoas?.pessoas ?? []).filter((p) => p.grupo === 'esperando' || p.grupo === 'comOk').length;
+  const resumo = pessoas ? `${plural((pessoas.pessoas ?? []).filter((p) => p.grupo === 'comPapel').length, 'pessoa', 'pessoas')}${esperam ? ` · ${esperam} esperando` : ''}${n ? ` · ${plural(n, 'novidade', 'novidades')}` : ''}` : falha ? 'não consegui ler' : 'lendo…';
   const titulo = (x: NovidadeDoQuadro) => (x.tipo === 'entrou' ? `${x.nome} apareceu na produção` : `${x.nome} sem produção há 60 dias`);
   const detalhe = (x: NovidadeDoQuadro) =>
     x.tipo === 'entrou' ? ['não é designer', x.administrador && 'já é administrador'].filter(Boolean).join(' · ') : ['designer ativo', x.email, x.administrador && 'administrador'].filter(Boolean).join(' · ');
   return (
     <section className="cfg-secao" aria-labelledby="cfg-pessoas" data-secao="pessoas">
-      <TopoDaSecao id="cfg-pessoas" titulo="Pessoas" ajuda={AJUDA_DAS_PESSOAS} cor={falha || pessoas?.erro ? 'falta' : n ? 'tem' : 'ok'} resumo={comForaDoAr(resumo, pessoas?.foraDoAr ? { ...pessoas.foraDoAr, lidoEm: '' } : undefined)} verTudo={pessoas ? verTudo : null} alternarVerTudo={() => setVerTudo((v) => !v)} />
+      <TopoDaSecao id="cfg-pessoas" titulo="Pessoas" ajuda={AJUDA_DAS_PESSOAS} cor={falha || pessoas?.erro ? 'falta' : n || esperam ? 'tem' : 'ok'} resumo={comForaDoAr(resumo, pessoas?.foraDoAr ? { ...pessoas.foraDoAr, lidoEm: '' } : undefined)} verTudo={pessoas ? verTudo : null} alternarVerTudo={() => setVerTudo((v) => !v)} />
       <div className="cfg-secao-corpo">
         {falha && <p className="cfg-falha">{falha}</p>}
         {pessoas?.foraDoAr ? (
@@ -1905,6 +1846,8 @@ function SecaoDasPessoas({ pessoas, falha, podeMudar, mudar }: { pessoas: Pessoa
         ) : (
           pessoas?.erro && <p className="cfg-falha">{pessoas.erro}{pessoas.verificadoEm ? ` Valem as novidades de ${quando(pessoas.verificadoEm)}.` : ''}</p>
         )}
+        {pessoas && <PessoasDoPromeiro pessoas={pessoas} podeMudar={podeMudar} mudar={mudar} />}
+        {pessoas && visiveis.length > 0 && <h3 className="cfg-grupo">na produção da arte <b>{visiveis.length}</b></h3>}
         {pessoas && (
           <ul className="cfg-excecoes cfg-novidades">
             <Vagas como="li" itens={visiveis} chave={(x) => x.chave}>
@@ -1984,84 +1927,7 @@ function SecaoDasPessoas({ pessoas, falha, podeMudar, mudar }: { pessoas: Pessoa
           </ul>
         )}
         {verTudo && pessoas && (
-          <div className="cfg-tudo cfg-pessoas" aria-label="Administradores e novidades ignoradas">
-            <div className="cfg-tudo-praca">
-              <h3>ADMINISTRADORES</h3>
-              <ul className="cfg-lista-pessoas">
-                {pessoas.administradores.map((a) => {
-                  const eu = a.email === pessoas.eu;
-                  const travado = eu || a.mestra;
-                  return (
-                    <li key={a.email} className="cfg-pessoa" data-email={a.email}>
-                      <span className="cfg-pessoa-av" aria-hidden>{iniciaisDe(a.nome || a.email)}</span>
-                      <span className="cfg-pessoa-n">
-                        <b>{a.nome || a.email}</b>
-                        {a.nome && <small>{a.email}</small>}
-                      </span>
-                      <span className="cfg-pessoa-selos">
-                        {eu && <span className="cfg-selo-voce">você</span>}
-                        {a.mestra && (
-                          <span className="cfg-selo-mestra" title="no CADASTRO_ADMINS do Portainer: sempre administrador">
-                            <Icone nome="chave" tam={12} /> chave-mestra
-                          </span>
-                        )}
-                        {podeMudar && (
-                          <button
-                            type="button"
-                            className="cfg-tirar"
-                            aria-label={`Tirar ${a.nome || a.email} dos administradores`}
-                            aria-disabled={travado}
-                            disabled={ocupado}
-                            onClick={() => {
-                              if (travado) return setDica(eu ? 'Não dá para tirar você mesmo.' : 'Chave-mestra: só sai pelo CADASTRO_ADMINS do Portainer.');
-                              void fazer({ acao: 'tirar', email: a.email }, `${a.nome || a.email} não é mais administrador.`);
-                            }}
-                            onBlur={() => setDica('')}
-                          >
-                            <Icone nome="fechar" tam={14} />
-                          </button>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {dica && (
-                <p className="cfg-nota cfg-dica-pessoas" role="status">
-                  {dica}
-                </p>
-              )}
-              {podeMudar &&
-                (pondo ? (
-                  <form
-                    className="cfg-pessoa-email"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void fazer({ acao: 'administrador', email: novoAdmin }, `${novoAdmin.trim()} agora é administrador.`).then((ok) => {
-                        if (!ok) return;
-                        setPondo(false);
-                        setNovoAdmin('');
-                      });
-                    }}
-                  >
-                    <label htmlFor="cfg-novo-admin">Quem já entrou no PROMeiro, ou um e-mail</label>
-                    <input id="cfg-novo-admin" list="cfg-quem-ja-entrou" type="email" value={novoAdmin} onChange={(e) => setNovoAdmin(e.target.value)} placeholder="nome@empresa.com" autoFocus />
-                    <datalist id="cfg-quem-ja-entrou">
-                      {pessoas.quemJaEntrou.map((u) => (
-                        <option key={u.email} value={u.email}>
-                          {u.nome}
-                        </option>
-                      ))}
-                    </datalist>
-                    <button className="botao primario" disabled={!novoAdmin.trim() || ocupado}>Pôr</button>
-                    <button type="button" className="botao-texto" onClick={() => setPondo(false)}>cancelar</button>
-                  </form>
-                ) : (
-                  <button type="button" className="botao-texto cfg-mais-admin" onClick={() => setPondo(true)}>
-                    + administrador
-                  </button>
-                ))}
-            </div>
+          <div className="cfg-tudo cfg-pessoas" aria-label="Novidades ignoradas">
             {pessoas.ignoradas.length > 0 && (
               <div className="cfg-tudo-praca">
                 <h3>IGNORADAS</h3>

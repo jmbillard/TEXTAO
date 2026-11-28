@@ -56,6 +56,10 @@ const diaMais = (n) => {
 async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, github, agendar, env: doTeste = {} } = {}) {
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-'));
   const { abrirBanco, criarApp } = await import(join(RAIZ, 'servidor', 'app.mjs'));
+  // os e2e de antes dos papéis (#203) conferem o que cada pessoa logada fazia: quem chega é Designer (como no vitest,
+  // tests/setup.ts); `papelDeQuemChega` troca (o Convidado, na tela de espera)
+  const { QUEM_CHEGA } = await import(join(RAIZ, 'servidor', 'papeis.mjs'));
+  QUEM_CHEGA.papel = doTeste.PAPEL_DE_QUEM_CHEGA_NO_E2E ?? 'designer';
   const { criarTrello } = await import(join(RAIZ, 'servidor', 'trello.mjs'));
   const semRede = async (url) => {
     throw new Error(`o teste não sai para a rede: ${url}`);

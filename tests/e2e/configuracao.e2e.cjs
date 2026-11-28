@@ -859,15 +859,23 @@ const novidades = (p) => p.locator(`${PESSOAS} .cfg-exc .cfg-exc-texto strong`).
 const caixinha = (p) => p.locator('.desfazer[role="status"]');
 /** Espera a caixinha do desfazer sumir (o prazo acabou e a ação foi para o servidor). */
 const esperarOPrazo = (p) => caixinha(p).waitFor({ state: 'detached', timeout: 15_000 });
-/** A tabela designers e os administradores do começo, nada ignorado, e a produção olhada de novo. Otávio (sem
-    produção) é administrador salvo na tela. */
+const RITA = 'rita.nova@exemplo.com';
+const CAIO = 'caio.visto@exemplo.com';
+const PAPEIS = '.cfg-secao[data-secao="papeis"]';
+const comoAdmin = (url, corpo) => fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) }).then((r) => r.json());
+/** A tabela designers do começo, nada ignorado, a produção olhada de novo e as pessoas do começo (#203): o Otávio
+    administrador, a Rita esperando o OK (adicionada sem OK) e o Caio com o OK, sem função. */
 async function recomecarPessoas(app, url) {
   DESIGNERS.splice(0, DESIGNERS.length, ...designersDoComeco());
-  for (const chave of [BIA_ENTROU, DUDA_ENTROU, 'saiu:recOtavio'])
-    await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'desfazer', chave }) });
-  await app.mudarConfiguracao({ ADMINISTRADORES: JSON.stringify([OTAVIO]) }).antigaFechada;
+  for (const chave of [BIA_ENTROU, DUDA_ENTROU, 'saiu:recOtavio']) await comoAdmin(url, { acao: 'desfazer', chave });
+  await comoAdmin(url, { acao: 'papel', email: OTAVIO, papel: 'admin' });
+  for (const [email, nome] of [[RITA, 'Rita Nova'], [CAIO, 'Caio Visto']]) await comoAdmin(url, { acao: 'papel', email, nome, papel: 'convidado' });
+  await comoAdmin(url, { acao: 'adicionar', email: RITA, nome: 'Rita Nova' });
+  await comoAdmin(url, { acao: 'adicionar', email: CAIO, nome: 'Caio Visto', ok: true });
   await app.verificarPessoas();
 }
+const linhaDaPessoa = (p, email) => p.locator(`${PESSOAS} [data-email="${email}"]`);
+const balao = (p) => p.locator('.cfg-escolher');
 
 async function pessoas(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -875,106 +883,172 @@ async function pessoas(navegador, url, app, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // o pontinho no menu do perfil: há novidade nas Pessoas
+  // o pontinho no menu do perfil: há novidade nas Pessoas (as três da produção e as duas que esperam)
   await p.locator('.perfil-botao.com-novidade').waitFor();
   await p.locator('.perfil-botao').click();
   const item = p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' });
   assert.equal(await item.locator('.perfil-ponto').count(), 1);
-  // #176: a bolinha de estado padrão (.ponto.tem), a laranja do "tem algo esperando", não a marrom de falta
-  const corDa = (variavel) => p.evaluate((v) => { const el = document.body.appendChild(document.createElement('i')); el.style.background = `var(${v})`; const c = getComputedStyle(el).backgroundColor; el.remove(); return c; }, variavel);
-  assert.equal(await item.locator('.perfil-ponto').evaluate((el) => getComputedStyle(el).backgroundColor), await corDa('--ultra'));
-  assert.equal(await p.locator('.perfil-botao.com-novidade').evaluate((el) => getComputedStyle(el, '::after').backgroundColor), await corDa('--ultra'));
-  assert.equal((await item.locator('small').textContent()).trim(), '3 novidades nas Pessoas');
+  assert.equal((await item.locator('small').textContent()).trim(), '5 novidades nas Pessoas');
+  // o papel de quem usa no perfil (#203)
+  assert.ok((await p.locator('.perfil-painel .perfil-areas').textContent()).includes('Administrador'));
   await capturar(p, `50-pessoas-pontinho-${nome}`);
   await item.click();
 
-  // as novidades: quem aparece na produção e não é designer, cada pessoa uma vez (#176: o texto juntado se separa), com
-  // quantas vezes apareceu; o designer ativo sem produção (a inativa não conta)
-  await p.locator(`${PESSOAS} .cfg-exc`).first().waitFor();
-  assert.equal(await resumo(p, PESSOAS), '2 administradores · 3 novidades');
-  assert.deepEqual(await novidades(p), ['Bia Sampaio apareceu na produção', 'Duda Reis apareceu na produção', 'Otávio Lins sem produção há 60 dias']);
-  assert.deepEqual(await textos(p.locator(`${PESSOAS} .cfg-exc-vezes`)), ['3', '2']);
-  assert.deepEqual(await textos(p.locator(`${PESSOAS} .cfg-exc .cfg-exc-texto > span`)), ['não é designer', 'não é designer', `designer ativo · ${OTAVIO} · administrador`]);
-  const bia = p.locator(`${PESSOAS} .cfg-exc[data-chave="${BIA_ENTROU}"]`);
-  const duda = p.locator(`${PESSOAS} .cfg-exc[data-chave="${DUDA_ENTROU}"]`);
-  const otavio = p.locator(`${PESSOAS} .cfg-exc[data-chave="saiu:recOtavio"]`);
-  assert.deepEqual(await textos(bia.locator('button')), ['Cadastrar como designer', 'Tornar admin', 'ignorar']);
-  assert.deepEqual(await textos(otavio.locator('button')), ['Marcar inativo', 'Tirar de admin', 'ignorar']);
+  // quem espera o seu OK (com a bolinha de aviso) e quem tem o OK, sem função
+  await linhaDaPessoa(p, RITA).waitFor();
+  assert.match(await resumo(p, PESSOAS), /esperando · 3 novidades$/);
+  assert.deepEqual((await textos(p.locator(`${PESSOAS} .cfg-grupo`))).map((t) => t.replace(/^as pessoas \d+$/, 'as pessoas')), ['esperando o seu OK 1', 'com OK, sem função 1', 'as pessoas', 'na produção da arte 3']);
+  assert.equal(await linhaDaPessoa(p, RITA).locator('.bolinha-aviso').count(), 1);
+  assert.deepEqual(await textos(linhaDaPessoa(p, RITA).locator('button')), ['Dar o OK', 'Escolher o papel', 'ignorar']);
+  assert.deepEqual(await textos(linhaDaPessoa(p, CAIO).locator('button')), ['Escolher o papel', 'ignorar']);
   // nada de unha: nenhuma faixa na borda esquerda
-  assert.deepEqual(await bia.evaluate((el) => { const c = getComputedStyle(el); return [c.borderLeftWidth, c.borderRightWidth, c.boxShadow.includes('inset')]; }).then(([e, d, i]) => [e === d, i]), [true, false]);
-  await semRolagemDeLado(p, `pessoas ${nome}, novidades`);
+  assert.deepEqual(await linhaDaPessoa(p, RITA).evaluate((el) => { const c = getComputedStyle(el); return [c.borderLeftWidth === c.borderRightWidth, c.boxShadow.includes('inset')]; }), [true, false]);
+  await semRolagemDeLado(p, `pessoas ${nome}, quem espera`);
   await p.locator(PESSOAS).scrollIntoViewIfNeeded();
-  await capturar(p, `51-pessoas-novidades-${nome}`);
+  await capturar(p, `51-pessoas-esperando-${nome}`);
 
-  // tornar administradora: ninguém com o nome dela entrou no PROMeiro, então o e-mail é pedido (na segunda volta, a do
-  // escuro, o e-mail digitado na primeira já está lembrado e vai direto)
-  const tornarABiaAdmin = async (captura) => {
-    await bia.locator('.botao', { hasText: 'Tornar admin' }).click();
-    if (!(await bia.locator('input[type="email"]').count())) return;
-    await bia.locator('input[type="email"]').fill(BIA);
-    if (captura) await capturar(p, captura);
-    await bia.locator('form .botao.primario').click();
-  };
-  await tornarABiaAdmin(`52-pessoas-email-${nome}`);
-  // #176: ela sai da lista na hora, a vaga fecha (as vagas animadas dos Cadastros) e a caixinha oferece desfazer
-  await p.locator(`${PESSOAS} .cfg-novidades > li.saindo`).waitFor({ state: 'attached', timeout: 2000 });
-  await caixinha(p).filter({ hasText: 'Bia Sampaio agora é administrador.' }).waitFor();
-  await capturar(p, `52b-pessoas-saindo-${nome}`);
-  await p.locator(`${PESSOAS} .cfg-novidades > li.saindo`).waitFor({ state: 'detached' });
-  assert.deepEqual(await novidades(p), ['Duda Reis apareceu na produção', 'Otávio Lins sem produção há 60 dias']);
-  assert.equal(await resumo(p, PESSOAS), '2 administradores · 2 novidades');
-  await capturar(p, `52c-pessoas-caixinha-${nome}`);
-  // desfazer: nada foi ao servidor e a vaga abre de novo
+  // dar o OK à Rita: a vaga fecha, a caixinha oferece desfazer; desfeito, nada foi ao servidor
+  await linhaDaPessoa(p, RITA).locator('.botao', { hasText: 'Dar o OK' }).click();
+  await caixinha(p).filter({ hasText: 'Rita Nova agora vê o PROMeiro.' }).waitFor();
+  await capturar(p, `52-pessoas-ok-caixinha-${nome}`);
   await caixinha(p).locator('.botao-texto', { hasText: 'Desfazer' }).click();
-  await bia.waitFor();
-  assert.equal(app.modulos().cadastros.podeApagar(BIA), false, 'desfeito, nada gravado');
-  // de novo, até o fim do prazo: vale na hora no app inteiro e ela não volta (já é administradora)
-  await tornarABiaAdmin('');
-  await caixinha(p).filter({ hasText: 'agora é administrador' }).waitFor();
-  // outra ação no meio manda a anterior na hora: cadastrar Duda grava a Bia como administradora
+  await linhaDaPessoa(p, RITA).waitFor();
+  // de novo, até o fim do prazo: ela passa para "com OK, sem função"
+  await linhaDaPessoa(p, RITA).locator('.botao', { hasText: 'Dar o OK' }).click();
+  await esperarOPrazo(p);
+  await p.locator(`${PESSOAS} .cfg-exc.comOk[data-email="${RITA}"]`).waitFor();
+  assert.equal((await (await fetch(new URL('/api/eu', url), { headers: { 'cf-access-authenticated-user-email': RITA } })).json()).permissoes.join(), 'ver');
+
+  // escolher o papel do Caio no balão: vai para a lista das pessoas, com o papel
+  await linhaDaPessoa(p, CAIO).locator('.botao', { hasText: 'Escolher o papel' }).click();
+  await balao(p).waitFor();
+  await capturar(p, `53-pessoas-escolher-o-papel-${nome}`);
+  await balao(p).locator('button', { hasText: 'Designer' }).first().click();
+  await esperarOPrazo(p);
+  await p.locator(`${PESSOAS} .cfg-pessoa[data-email="${CAIO}"]`).waitFor();
+  assert.equal((await p.locator(`${PESSOAS} .cfg-pessoa[data-email="${CAIO}"] .cfg-papel-da-pessoa`).textContent()).trim(), 'Designer');
+
+  // a lista das pessoas, com a lupa: "você" e a chave-mestra não mudam de papel
+  const lia = p.locator(`${PESSOAS} .cfg-pessoa[data-email="${LIA}"]`);
+  assert.deepEqual(await textos(lia.locator('.cfg-pessoa-selos > span')), ['você', 'chave-mestra']);
+  assert.equal(await lia.locator('.cfg-papel-da-pessoa').isDisabled(), true);
+  await p.locator(`${PESSOAS} .busca.lupa input`).fill('otávio');
+  // as que não batem saem com a vaga fechando
+  await p.locator(`${PESSOAS} .cfg-lista-pessoas > li.saindo`).first().waitFor({ state: 'detached' });
+  assert.deepEqual(await p.locator(`${PESSOAS} .cfg-lista-pessoas .cfg-pessoa`).evaluateAll((ls) => ls.map((l) => l.dataset.email)), [OTAVIO]);
+  await capturar(p, `54-pessoas-busca-${nome}`);
+  await p.locator(`${PESSOAS} .busca.lupa input`).fill('ninguém assim');
+  await p.locator(`${PESSOAS} .nada-na-busca`).waitFor();
+  await p.locator(`${PESSOAS} .busca.lupa input`).press('Escape');
+
+  // trocar o papel do Otávio vale na hora, e o desfazer volta o de antes
+  const otavioNaLista = p.locator(`${PESSOAS} .cfg-pessoa[data-email="${OTAVIO}"]`);
+  await otavioNaLista.locator('.cfg-papel-da-pessoa').click();
+  await balao(p).locator('button', { hasText: 'Produtor' }).click();
+  await caixinha(p).filter({ hasText: 'agora é Produtor' }).waitFor();
+  assert.equal((await otavioNaLista.locator('.cfg-papel-da-pessoa').textContent()).trim(), 'Produtor');
+  await caixinha(p).locator('.botao-texto', { hasText: 'Desfazer' }).click();
+  await otavioNaLista.locator('.cfg-papel-da-pessoa', { hasText: 'Administrador' }).waitFor();
+  // as praças do Otávio: só o SP (a etiqueta fica laranja)
+  await otavioNaLista.locator('.cfg-pracas-da-pessoa').click();
+  await capturar(p, `55-pessoas-pracas-${nome}`);
+  await balao(p).locator('button', { hasText: 'SP' }).click();
+  await otavioNaLista.locator('.cfg-pracas-da-pessoa.limitada', { hasText: 'SP' }).waitFor();
+  await otavioNaLista.locator('.cfg-pracas-da-pessoa').click();
+  await balao(p).locator('button', { hasText: 'todas' }).click();
+  await otavioNaLista.locator('.cfg-pracas-da-pessoa:not(.limitada)', { hasText: 'todas' }).waitFor();
+  await semRolagemDeLado(p, `pessoas ${nome}, a lista`);
+  await capturar(p, `56-pessoas-lista-${nome}`);
+  await esperarOPrazo(p);
+
+  // as novidades da produção de antes continuam: cadastrar a Duda (grava no Teable, depois da caixinha)
+  const duda = p.locator(`${PESSOAS} .cfg-exc[data-chave="${DUDA_ENTROU}"]`);
   await duda.locator('.botao', { hasText: 'Cadastrar como designer' }).click();
   await caixinha(p).filter({ hasText: 'Duda Reis cadastrado como designer.' }).waitFor();
   await esperarOPrazo(p);
-  assert.equal(app.modulos().cadastros.podeApagar(BIA), true, 'vale no app inteiro');
   assert.deepEqual(DESIGNERS.at(-1).fields, { designer: 'Duda Reis', status: 'ativo' });
-  assert.deepEqual(await novidades(p), ['Otávio Lins sem produção há 60 dias']);
-
-  // ver tudo: os administradores, com a chave-mestra e "você"; não dá para tirar a si mesmo
-  await p.locator(`${PESSOAS} .cfg-ver-tudo`).click();
-  const admins = p.locator(`${PESSOAS} .cfg-pessoa`);
-  assert.deepEqual(await admins.evaluateAll((ls) => ls.map((l) => l.dataset.email)), [BIA, LIA, OTAVIO]);
-  assert.deepEqual(await textos(p.locator(`${PESSOAS} .cfg-pessoa[data-email="${LIA}"] .cfg-pessoa-selos > span`)), ['você', 'chave-mestra']);
-  await p.locator(`${PESSOAS} .cfg-pessoa[data-email="${LIA}"] .cfg-tirar`).click({ force: true }); // aria-disabled: o Playwright não clica sem força; a pessoa clica e lê o porquê
-  assert.equal((await p.locator(`${PESSOAS} .cfg-dica-pessoas`).textContent()).trim(), 'Não dá para tirar você mesmo.');
-  assert.equal(await admins.count(), 3);
-  await semRolagemDeLado(p, `pessoas ${nome}, ver tudo`);
-  await capturar(p, `53-pessoas-administradores-${nome}`);
-
-  // ignorar quem está sem produção: sai das novidades (com a caixinha) e vai para o ver tudo, até desfazer
-  await otavio.locator('.botao-texto', { hasText: 'ignorar' }).click();
-  await caixinha(p).filter({ hasText: 'Otávio Lins ignorado.' }).waitFor();
-  await esperarOPrazo(p);
-  assert.equal(await p.locator(`${PESSOAS} .cfg-exc`).count(), 0);
-  assert.equal(await resumo(p, PESSOAS), '3 administradores');
-  assert.deepEqual(await textos(p.locator(`${PESSOAS} .cfg-tudo-l[data-chave="saiu:recOtavio"] > span`)).then((t) => t.slice(0, 2)), ['Otávio Lins', 'sem produção há 60 dias']);
-  assert.equal((await p.evaluate(() => fetch('/api/eu').then((r) => r.json()))).novidades, 0, 'sem novidade, sem pontinho');
-  await capturar(p, `54-pessoas-ignoradas-${nome}`);
-  await p.locator(`${PESSOAS} .cfg-tudo-l[data-chave="saiu:recOtavio"] .botao-texto`, { hasText: 'desfazer' }).click();
-  await otavio.waitFor();
-
-  // quem está sem produção: tirar de administrador e marcar inativo (grava no Teable, depois da caixinha)
-  await otavio.locator('.botao', { hasText: 'Tirar de admin' }).click();
-  await p.locator('.aviso', { hasText: 'não é mais administrador' }).waitFor();
-  assert.equal(await otavio.locator('.botao', { hasText: 'Tirar de admin' }).count(), 0);
-  assert.equal(await admins.count(), 2);
-  await otavio.locator('.botao', { hasText: 'Marcar inativo' }).click();
-  await caixinha(p).filter({ hasText: 'marcado como inativo' }).waitFor();
-  await esperarOPrazo(p);
-  assert.equal(DESIGNERS.find((d) => d.id === 'recOtavio').fields.status, 'inativo');
-  assert.equal(await p.locator(`${PESSOAS} .cfg-exc`).count(), 0);
   assert.deepEqual(erros, [], `pessoas ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: pessoas ${nome}: o pontinho, cada pessoa uma vez com as vezes, tornar admin com a vaga e a caixinha (desfazer e de novo), cadastrar, os administradores, ignorar e desfazer, tirar de administrador e marcar inativo`);
+  console.log(`ok: pessoas ${nome}: o pontinho, quem espera (o OK com a caixinha e o desfazer), o papel pelo balão, a lista com a lupa, trocar o papel e desfazer, as praças, cadastrar como designer`);
+}
+
+async function papeis(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  await p.locator(`${PAPEIS} .cfg-papel`).waitFor();
+  await p.locator(PAPEIS).scrollIntoViewIfNeeded();
+  // uma aba por papel, com quantas pessoas; o Administrador aberto, com a Configuração travada
+  assert.deepEqual((await textos(p.locator(`${PAPEIS} [role="tab"]`))).map((t) => t.replace(/\s*\d+$/, '')), ['Administrador', 'Produtor', 'Designer', 'Redator', 'Editor', 'Convidado']);
+  const configuracao = p.locator(`${PAPEIS} [data-permissao="configuracao"] .interruptor`);
+  assert.equal(await configuracao.getAttribute('aria-disabled'), 'true');
+  assert.equal(await configuracao.getAttribute('aria-checked'), 'true');
+  // nada de check verde: o interruptor acende no laranja
+  assert.equal(await p.locator(`${PAPEIS} .cfg-permissoes svg`).count(), 0);
+  await capturar(p, `57-papeis-admin-${nome}`);
+  // o Produtor: tudo, menos a Configuração; desligar e ligar de novo as ilhas vale na hora
+  await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Produtor' }).click();
+  const ilhas = p.locator(`${PAPEIS} [data-permissao="ilhas"] .interruptor`);
+  assert.equal(await p.locator(`${PAPEIS} [data-permissao="configuracao"] .interruptor`).getAttribute('aria-checked'), 'false');
+  await ilhas.click();
+  await p.locator(`${PAPEIS} [data-permissao="ilhas"] .interruptor[aria-checked="false"]`).waitFor();
+  await ilhas.click();
+  await p.locator(`${PAPEIS} [data-permissao="ilhas"] .interruptor[aria-checked="true"]`).waitFor();
+  await capturar(p, `58-papeis-produtor-${nome}`);
+  // criar, renomear e apagar (com a caixinha; desfeito, o papel volta)
+  const papel = `Designer ${nome === 'claro' ? 4 : 5}`;
+  await p.locator(`${PAPEIS} .cfg-mais-papel`).click();
+  await p.locator(`${PAPEIS} .cfg-papel-novo input`).fill(papel);
+  await p.locator(`${PAPEIS} .cfg-papel-novo .botao.primario`).click();
+  await p.locator(`${PAPEIS} .cfg-papel-topo h3`, { hasText: papel }).waitFor();
+  await p.locator(`${PAPEIS} [data-permissao="revisar"] .interruptor`).click();
+  await p.locator(`${PAPEIS} [data-permissao="revisar"] .interruptor[aria-checked="true"]`).waitFor();
+  await p.locator(`${PAPEIS} .cfg-lapis`).click();
+  await p.locator(`${PAPEIS} .cfg-papel-nome input`).fill(`${papel} RJ`);
+  await p.locator(`${PAPEIS} .cfg-papel-nome .botao.primario`).click();
+  await p.locator(`${PAPEIS} .cfg-papel-topo h3`, { hasText: `${papel} RJ` }).waitFor();
+  await capturar(p, `59-papeis-novo-${nome}`);
+  await p.locator(`${PAPEIS} .cfg-apagar-papel`).click();
+  await caixinha(p).filter({ hasText: `${papel} RJ apagado` }).waitFor();
+  await caixinha(p).locator('.botao-texto', { hasText: 'Desfazer' }).click();
+  await p.locator(`${PAPEIS} [role="tab"]`, { hasText: `${papel} RJ` }).waitFor();
+  await p.locator(`${PAPEIS} [role="tab"]`, { hasText: `${papel} RJ` }).click();
+  await p.locator(`${PAPEIS} .cfg-apagar-papel`).click();
+  await esperarOPrazo(p);
+  assert.equal(await p.locator(`${PAPEIS} [role="tab"]`, { hasText: `${papel} RJ` }).count(), 0);
+  await semRolagemDeLado(p, `papéis ${nome}`);
+  assert.deepEqual(erros, [], `papéis ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: papéis ${nome}: as abas, a Configuração travada no administrador, o interruptor, criar, renomear, apagar com desfazer`);
+}
+
+/** A tela de espera do Convidado sem OK (#203): o nome, o aviso, a musiquinha e a troca sozinha quando o OK chega. */
+async function espera(navegador, url, tema, celular) {
+  const nome = `${tema === 'dark' ? 'escuro' : 'claro'}${celular ? '-celular' : ''}`;
+  const email = `vera.${nome}@exemplo.com`;
+  await comoAdmin(url, { acao: 'adicionar', email, nome: 'Vera Espera' });
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  const { ctx, p, erros } = await abrir(navegador, url, celular ? { ...iphone, colorScheme: tema } : { viewport: { width: 1280, height: 860 }, colorScheme: tema }, { email, hash: '' });
+  await p.locator('[data-espera]').waitFor();
+  assert.equal(await fundoEscuro(p), tema === 'dark');
+  assert.equal((await p.locator('.espera-frase .mao').textContent()).trim(), 'Oi, Vera!');
+  assert.match(await p.locator('.espera-pedido').textContent(), /O seu pedido chegou ao administrador\./);
+  // a musiquinha: o botão lembra a escolha (o WebAudio do navegador sem som toca em silêncio)
+  await p.locator('.espera-musica').click();
+  assert.equal(await p.locator('.espera-musica').getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.evaluate(() => localStorage.getItem('promeiro.espera.musica')), '1');
+  await semRolagemDeLado(p, `espera ${nome}`);
+  await p.waitForTimeout(1200);
+  await capturar(p, `70-espera-${nome}`);
+  await p.locator('.espera-musica').click();
+  // o OK chega: na volta da aba, as portas abrem e o PROMeiro entra
+  await comoAdmin(url, { acao: 'ok', email });
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await p.locator('.tela-espera.abrindo').waitFor();
+  await capturar(p, `71-espera-abrindo-${nome}`);
+  await p.locator('[data-espera]').waitFor({ state: 'detached', timeout: 8000 });
+  assert.deepEqual(erros, [], `espera ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: espera ${nome}: o nome, o aviso, a musiquinha lembrada e a troca sozinha quando o OK chega`);
 }
 
 async function pessoasNoCelular(navegador, url, app, tema) {
@@ -982,22 +1056,19 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   await recomecarPessoas(app, url);
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
-  await p.locator(`${PESSOAS} .cfg-exc`).first().waitFor();
-  assert.deepEqual(await novidades(p), ['Bia Sampaio apareceu na produção', 'Duda Reis apareceu na produção', 'Otávio Lins sem produção há 60 dias']);
-  // só consulta: nada de cadastrar, ignorar, tirar ou pôr administrador
-  assert.equal(await p.locator(`${PESSOAS} button:not(.cfg-ver-tudo):not(.cfg-ajuda button)`).count(), 0);
+  await linhaDaPessoa(p, RITA).waitFor();
+  // só consulta: nada de dar o OK, escolher o papel, cadastrar, ignorar ou adicionar
+  assert.equal(await p.locator(`${PESSOAS} .cfg-exc-acoes, ${PESSOAS} .cfg-mais-pessoa`).count(), 0);
+  assert.equal(await p.locator(`${PESSOAS} .cfg-papel-da-pessoa:not([disabled])`).count(), 0);
+  assert.equal(await p.locator(`${PAPEIS} .interruptor:not([aria-disabled="true"])`).count(), 0);
   await p.locator(PESSOAS).scrollIntoViewIfNeeded();
   await semRolagemDeLado(p, `pessoas no celular ${nome}`);
-  await capturar(p, `55-pessoas-celular-${nome}`);
-  await p.locator(`${PESSOAS} .cfg-ver-tudo`).tap();
-  assert.equal(await p.locator(`${PESSOAS} .cfg-pessoa`).count(), 2);
-  assert.equal(await p.locator(`${PESSOAS} .cfg-tirar, ${PESSOAS} .cfg-mais-admin`).count(), 0);
-  await semRolagemDeLado(p, `pessoas no celular ${nome}, ver tudo`);
-  await p.locator(PESSOAS).scrollIntoViewIfNeeded();
-  await capturar(p, `56-pessoas-celular-ver-tudo-${nome}`);
+  await capturar(p, `72-pessoas-celular-${nome}`);
+  await p.locator(PAPEIS).scrollIntoViewIfNeeded();
+  await capturar(p, `73-papeis-celular-${nome}`);
   assert.deepEqual(erros, [], `pessoas no celular ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: pessoas no celular ${nome}: as novidades e os administradores, só consulta`);
+  console.log(`ok: pessoas no celular ${nome}: quem espera, a lista e os papéis, só consulta`);
 }
 
 /* ---------- o Histórico (#78) ---------- */
@@ -1017,6 +1088,7 @@ const comoLia = (url, caminho, corpo) =>
     das praças (SP antes do RJ); depois a G5 ENTRADA é arquivada no Trello: voltar à G5 nela fica travado. */
 async function prepararHistorico(app, url, teable) {
   await voltarAoPortainer(app, teable);
+  await comoLia(url, '/api/configuracao/pessoas', { acao: 'papel', email: OTAVIO, papel: 'designer' });
   await comoLia(url, '/api/configuracao/pessoas', { acao: 'administrador', email: OTAVIO });
   const { pracas } = await comoLia(url, '/api/configuracao');
   const g5NoRio = { ...pracas.proposta, aMao: [...pracas.proposta.aMao, 'G5.entrada'], pracas: pracas.proposta.pracas.map((x) => (x.sigla === 'G5' ? { ...x, entrada: 'lRJ' } : x)) };
@@ -1045,7 +1117,7 @@ async function historico(navegador, url, app, teable, tema) {
   const g5 = linhaDoHistorico(p, 1);
   assert.deepEqual(await textos(g5.locator('.cfg-hist-l')), ['Praças · G5: entrada G5 ENTRADA → RIO ENTRADA (à mão)']);
   const admin = linhaDoHistorico(p, 2);
-  assert.deepEqual(await textos(admin.locator('.cfg-hist-l')), ['Administradores — → + Otávio Lins']);
+  assert.deepEqual(await textos(admin.locator('.cfg-hist-l')), ['Pessoas · papel de Otávio Lins Designer → Administrador']);
   assert.equal(await p.locator(`${HIST}`).evaluate((t) => /\b(lG5|lRJ|oG5)\b/.test(t.textContent)), false, 'nenhum id à mostra');
 
   // travado: a G5 ENTRADA foi arquivada; diz o porquê
@@ -1125,7 +1197,7 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   }
   // nada para mudar: sem "+ Nova praça", sem Escolher, regras que não abrem, a praça dos filmes parada, sem barra
   assert.equal(await p.locator('.cfg-mais', { hasText: 'Nova praça' }).count(), 0);
-  assert.equal(await p.locator('.cfg-exc .botao', { hasText: 'Escolher' }).count(), 0);
+  assert.equal(await p.locator('.cfg-secao:not([data-secao="pessoas"]) .cfg-exc .botao', { hasText: 'Escolher' }).count(), 0);
   assert.equal(await p.locator('.cfg-alca').count(), 0);
   assert.equal(await p.locator(`${FILMES} .cfg-filmes-praca button:not([disabled])`).count(), 0);
   assert.equal(await barra(p), '');
@@ -1410,6 +1482,8 @@ async function principal() {
     for (const tema of ['light', 'dark']) await conexoes(navegador, s.url, s.app, teable, tema);
     for (const tema of ['light', 'dark']) await pessoas(navegador, s.url, s.app, tema);
     for (const tema of ['light', 'dark']) await pessoasNoCelular(navegador, s.url, s.app, tema);
+    for (const tema of ['light', 'dark']) await papeis(navegador, s.url, tema);
+    for (const tema of ['light', 'dark']) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
     for (const tema of ['light', 'dark']) await historico(navegador, s.url, s.app, teable, tema);
     for (const tema of ['light', 'dark']) await historicoNoCelular(navegador, s.url, s.app, teable, tema);
     for (const tema of ['light', 'dark']) await foraDoAr(navegador, s.url, s.app, teable, tema);

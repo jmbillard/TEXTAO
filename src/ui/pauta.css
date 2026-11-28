@@ -20,13 +20,6 @@
    na virada (estilos.css) e a largura acompanha o texto, com as setas andando até o lugar */
 .pauta-periodo b { font-weight: 500; padding: 0 6px; }
 .pauta-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pauta-interruptor { display: inline-flex; align-items: center; gap: 9px; padding: 4px 2px; border: 0; background: none; color: var(--tinta2); font: 500 13px var(--sans); cursor: pointer; }
-.pauta-interruptor:hover { color: var(--tinta); }
-.pauta-trilho { position: relative; flex: none; width: 32px; height: 19px; border-radius: 99px; background: var(--regua-forte); transition: background-color var(--medio) var(--suave); }
-.pauta-trilho::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--cartao); box-shadow: 0 1px 2px rgb(0 0 0 / 25%); transition: transform var(--medio) var(--suave); }
-.pauta-interruptor[aria-checked='true'] .pauta-trilho { background: var(--ultra); }
-.pauta-interruptor[aria-checked='true'] .pauta-trilho::after { transform: translateX(13px); }
-.pauta-interruptor:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 6px; }
 .pauta .busca.lupa.aberta { width: 300px; }
 
 .pauta-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
@@ -347,7 +340,7 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
   .pauta .pauta-achados { animation-name: pauta-esmaece !important; animation-duration: 160ms !important; }
   .pauta .pauta-achados.saindo { transition-duration: 160ms !important; }
   .pauta .pauta-item:hover { transform: none; }
-  .pauta-trilho, .pauta-trilho::after { transition-duration: 120ms !important; }
+  .interruptor-trilho, .interruptor-trilho::after { transition-duration: 120ms !important; }
 }
 @keyframes pauta-esmaece { from { opacity: 0; } }
 

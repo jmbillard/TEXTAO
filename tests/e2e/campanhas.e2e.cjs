@@ -352,6 +352,8 @@ async function principal() {
   const carga = await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
   assert.equal(carga.status, 200, 'a carga das Produções');
   for (const e of [LIA, RUI, CHEFE]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': e } });
+  // o Rui não tem papel que mexa nas campanhas (#203): o administrador o deixa com o OK, vendo sem mexer
+  await fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'adicionar', email: RUI, ok: true }) });
   // a atração escolhida no card aberto (#160): as da Aurora juntas
   const idDe = (inicio) => s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get(`${inicio}%`).id;
   for (const k of ['Novela Aurora Teaser', 'Novela Aurora Elenco', 'Novela Aurora Estreia', 'Novela Aurora Abertura', 'Novela Aurora Piloto']) s.db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run('Novela Aurora', idDe(k));

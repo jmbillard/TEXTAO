@@ -104,7 +104,7 @@ export function TelaDeEspera({ nome, email, aoLiberar }: Props) {
   }, []);
 
   return (
-    <div className={`espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}`} data-espera>
+    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}`} data-espera>
       <header className="espera-topo">
         <h1 className="bib-marca">
           <Marca />

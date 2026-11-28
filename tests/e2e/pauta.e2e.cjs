@@ -969,7 +969,8 @@ async function oResumoEACopia(navegador, url, teable) {
     await p.locator('.pauta-grade').waitFor();
     await p.locator('.pauta-copia').waitFor();
     assert.match(await p.locator('.pauta-copia').textContent(), /O banco do Teable não respondeu: esta é a cópia da pauta das \d{2}:\d{2}/);
-    assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-nome')), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte']);
+    // o administrador pode tudo (#203), também montar a pauta: vê o que sobrou sem editor
+    assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-nome')), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte', 'sem editor']);
     await capturar(p, '11-semana-copia-e-resumo-escuro');
   } finally {
     teable.estado.fora = false;

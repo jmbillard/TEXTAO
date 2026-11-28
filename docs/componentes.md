@@ -71,6 +71,8 @@ O e2e confere com `lugarDaLupa`, de `tests/e2e/coerencia.cjs`. Os Cadastros têm
 | `BalaoDeInfo` | `BalaoDeInfo.tsx` | O balão de fala que abre o texto ali mesmo. | A observação de uma claquete ou de uma posição. |
 | `ArteDaProducao` | `ArteDaProducao.tsx` | Uma arte da Produção, como a janela do After: a bolinha laranja numerada, a feita riscada, o fogo da complexidade e, para quem muda, apagar. Sem `marcar`, `subirFogo` e `apagar`, só para ler. | O card aberto de Produções e a ficha da claquete da Pauta. |
 | `IlhaDividida` | `pecasDaPauta.tsx` | A bolinha `falta` e "AVID 30 também com Fulano, das 7h às 16h", no fundo levemente tingido: dois editores na mesma sala, no mesmo turno (a regra do Montar, `ilhasOcupadas`). | A Pauta: a Minha pauta, a coluna do Dia e a ficha da claquete. |
+| `Interruptor` | `pecas.tsx` | O interruptor: o trilho que acende em `--ultra` e a bolinha que desliza, com o rótulo (e a descrição) ao lado; `travado` diz o porquê e não muda. Nunca um check verde. | Toda escolha de ligar e desligar: o "Mostrar o código das versões" da Pauta e as permissões de cada papel na Configuração (#203). |
+| `BalaoDeEscolha` | `BalaoDeEscolha.tsx` | O balão de escolher, preso ao botão que abriu: a busca, o título e as opções; com `varios`, marca várias. | As ligações do quadro na Configuração e, em Pessoas, o papel e as praças de cada pessoa (#203). |
 | `FogoComTroca` | `fogo.tsx` | O fogo da complexidade, com a troca cruzada de nível. | Onde a complexidade da arte muda. |
 
 ## Tempo: agenda, período e contadores

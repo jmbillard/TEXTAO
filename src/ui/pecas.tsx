@@ -807,3 +807,20 @@ export function AbaComRabisco({ nome, icone, aba, classe, mostrarNome = false }:
     </button>
   );
 }
+
+/**
+ * O interruptor do PROMeiro (#203): o trilho que acende em laranja e a bolinha que desliza, com o rótulo ao lado. É a
+ * mesma peça do "Mostrar o código das versões" da Pauta e das permissões de cada papel na Configuração. Travado, mostra o
+ * porquê (`travado`) e não muda; nunca é um check verde.
+ */
+export function Interruptor({ ligado, mudar, children, travado, className = '', descricao }: { ligado: boolean; mudar: (ligado: boolean) => void; children: React.ReactNode; travado?: string | null; className?: string; descricao?: React.ReactNode }) {
+  return (
+    <button type="button" className={`interruptor${className ? ` ${className}` : ''}`} role="switch" aria-checked={ligado} aria-disabled={travado ? true : undefined} title={travado ?? undefined} onClick={() => !travado && mudar(!ligado)}>
+      <span className="interruptor-trilho" aria-hidden="true" />
+      <span className="interruptor-texto">
+        {children}
+        {descricao && <small className="interruptor-descricao">{descricao}</small>}
+      </span>
+    </button>
+  );
+}

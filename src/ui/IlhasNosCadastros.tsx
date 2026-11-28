@@ -106,7 +106,7 @@ function IlhasRepetidas({ estado }: { estado: EstadoDasIlhas }) {
               <span className="etiqueta-repetida">mesma sala</span> {g.map((i, k) => <span key={i.id}>{k ? (k === g.length - 1 ? ' e ' : ', ') : ''}<b>{rotuloDaIlha(i)}</b> ({posicoesDe(usos(i))})</span>)} são a mesma sala.
             </p>
             {!dados.podeRemover ? (
-              <small>Um administrador junta as duas.</small>
+              <small>Quem tem a permissão de apagar junta as duas.</small>
             ) : fica ? (
               <>
                 <small>

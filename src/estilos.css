@@ -3573,3 +3573,19 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .aviso-do-preparo.parou { background: var(--falta-fundo); }
 .previa-cab .aviso-do-preparo { margin: 0; }
 .sequencia.vazia .aviso-do-preparo { margin: 16px; }
+
+/* ---------- o interruptor (#203): o da Pauta e o das permissões, uma peça só (Interruptor, em pecas.tsx) ---------- */
+.interruptor { display: inline-flex; align-items: center; gap: 9px; padding: 4px 2px; border: 0; background: none; color: var(--tinta2); font: 500 13px var(--sans); text-align: left; cursor: pointer; }
+.interruptor:hover { color: var(--tinta); }
+.interruptor-trilho { position: relative; flex: none; width: 32px; height: 19px; border-radius: 99px; background: var(--regua-forte); transition: background-color var(--medio) var(--suave); }
+.interruptor-trilho::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--cartao); box-shadow: 0 1px 2px rgb(0 0 0 / 25%); transition: transform var(--medio) var(--suave); }
+.interruptor[aria-checked='true'] .interruptor-trilho { background: var(--ultra); }
+.interruptor[aria-checked='true'] .interruptor-trilho::after { transform: translateX(13px); }
+.interruptor:active:not([aria-disabled='true']) .interruptor-trilho::after { width: 18px; }
+.interruptor[aria-checked='true']:active:not([aria-disabled='true']) .interruptor-trilho::after { transform: translateX(10px); }
+.interruptor[aria-disabled='true'] { cursor: not-allowed; }
+.interruptor[aria-disabled='true'] .interruptor-trilho { opacity: 0.55; }
+.interruptor:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 6px; }
+.interruptor-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.interruptor-descricao { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+@media (prefers-reduced-motion: reduce) { .interruptor-trilho, .interruptor-trilho::after { transition: none; } }

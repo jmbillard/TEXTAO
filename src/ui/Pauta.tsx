@@ -10,7 +10,7 @@ import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { Icone } from './icones';
 import { ListaDaPauta, MesaDaPauta, RecadoDoDia } from './MesaDaPauta';
 import { ColunasDoDia, FitaDosDias } from './PautaDoDia';
-import { Marca, NadaNaBusca, NumeroCirculado, useSaida, Vazio, VoceAMao } from './pecas';
+import { Interruptor, Marca, NadaNaBusca, NumeroCirculado, useSaida, Vazio, VoceAMao } from './pecas';
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { escrever, Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { dataPorExtenso, semMovimento } from './util';
@@ -334,10 +334,9 @@ function CorpoDaPauta({ visao, alvo, semanas, hojeDaGrade, hoje, irPara, abrir, 
 function InterruptorDoCodigo() {
   const ligado = useCodigoDasVersoes();
   return (
-    <button type="button" className="pauta-interruptor" role="switch" aria-checked={ligado} onClick={() => void lembrarCodigoDasVersoes(!ligado)}>
-      <span className="pauta-trilho" aria-hidden="true" />
+    <Interruptor ligado={ligado} mudar={(l) => void lembrarCodigoDasVersoes(l)} className="pauta-interruptor">
       Mostrar o código das versões
-    </button>
+    </Interruptor>
   );
 }
 

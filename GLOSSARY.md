@@ -315,10 +315,37 @@ para um card.
 _Evitar_: integrações, credenciais
 
 **Administrador**:
-Quem vê a Configuração, as Duplicadas, importa acervo e remove cadastros. É quem está no CADASTRO_ADMINS do Portainer
-(a **chave-mestra**: sempre administrador, só sai por lá) mais quem foi posto na seção **Pessoas** da Configuração
-(escolhido entre quem já entrou no PROMeiro, ou por um e-mail digitado). Ninguém tira a si mesmo.
+O papel do topo da Configuração: pode tudo, também mudar os papéis e as pessoas. Não se apaga, não perde a
+Configuração e sempre sobra um. Quem está no CADASTRO_ADMINS do Portainer é sempre administrador (a **chave-mestra**,
+só sai por lá). Ninguém muda o próprio papel.
 _Evitar_: admin (na tela, só em botões curtos), superusuário
+
+**Papel**:
+O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. Cada pessoa tem um papel só. Os
+iniciais são Administrador, Produtor, Designer, Redator, Editor e **Convidado**; o administrador cria outros
+("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Fica no PROMeiro, não no Teable.
+_Evitar_: perfil, cargo, grupo
+
+**Permissão**:
+Uma coisa que um papel pode fazer, de uma lista fixa (ver o PROMeiro, revisar e enviar roteiros, escrever roteiros,
+atribuir arte, montar e publicar a pauta, cadastrar, apagar, a Configuração…). As que mudam as coisas numa praça
+(montar e publicar a pauta, mexer nas Produções, ligar campanhas) valem só nas **praças** da pessoa: o papel diz o
+quê, a pessoa diz onde ("todas", ou uma lista). Ver nunca se limita.
+_Evitar_: direito, acesso (sozinho)
+
+**Convidado**:
+O papel de quem não tem outro, como quem entra pela primeira vez. Sem o **OK**, vê só a tela de espera (com o nome dele,
+o aviso de que o pedido chegou ao administrador e a musiquinha de espera), que troca sozinha quando o acesso chega; com
+o OK, vê tudo e não mexe em nada. O administrador dá o OK, escolhe o papel ou ignora, em Configuração › Pessoas, onde
+ele aparece "esperando o seu OK" ou "com OK, sem função"; também pode adicionar alguém pelo e-mail antes de entrar.
+_Evitar_: visitante, sem papel
+
+**Semeadura**:
+A passagem de uma vez só, na troca para os papéis: quem o PROMeiro reconhecia antes ganha o papel correspondente (o
+administrador salvo, a coordenação que vira Produtor, e quem está numa só das tabelas de pessoas do Teable); quem está
+em duas ou mais fica só com o OK, para o administrador escolher. Depois dela, o Teable não é mais lido para pessoas ou
+papéis (ADR 0009).
+_Evitar_: migração (sozinha), importação
 
 **Designers da produção**:
 As pessoas de cada linha da produção da arte, lidas do campo de lista ou de link (o link para a tabela designers, que a
@@ -469,7 +496,7 @@ _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome
 Um conjunto de **Produções** com um nome ("Lançamento Avenida Carona"), para ver junto as peças de um mesmo esforço
 (as chamadas de elenco, a AESP, o lançamento de uma novela nova). Não tem tipo, período nem lista de peças previstas: o
 conjunto basta. Uma Produção pode estar em várias campanhas (o lançamento e uma AESP). Mora no SQLite do PROMeiro (no
-backup); nada vai ao Trello nem ao Teable. Criam, ligam e tiram Produções o administrador, a **coordenação** (o produtor
+backup); nada vai ao Trello nem ao Teable. Criam, ligam e tiram Produções o administrador, o **Produtor** (o produtor
 da edição), os designers e os redatores; os outros só veem. O nome não se repete (sem caixa, acento e pontuação: criar
 uma que já existe liga a que existe). Ligar e tirar entram na **linha do tempo** da Produção, com quem fez ("ligou à
 campanha X", "tirou da campanha X"). Aparece como a **etiqueta da campanha**, um componente só em todas as telas: a
@@ -610,7 +637,7 @@ Quando a atração troca a identidade: as artes do acervo dela deixam de valer (
 A troca de uma grafia antiga pelo padrão nos dados que o PROMeiro não gravou (a pauta da edição, as atrações, o
 acervo), numa tela de manutenção só de administradores: lista as correções "de → para" para conferir, aplica no Teable
 e guarda o valor antigo para desfazer. Na entrada não precisa: o PROMeiro aceita qualquer grafia e grava sempre no
-padrão. Na pauta da edição, é a única escrita do PROMeiro além do **publicar** da coordenação, e só na base do
+padrão. Na pauta da edição, é a única escrita do PROMeiro além do **publicar** do Produtor, e só na base do
 PROMeiro (a tabela da pauta de outra base só mostra as propostas). A linha que mudou no Teable depois da proposta não é
 gravada ("mudou desde a proposta"). Cada correção aplicada fica no registro (o que era, o que ficou, quem, quando) e
 pode ser desfeita, se a linha não mudou desde então. A correção que daria (M) espera a fórmula nova da key no Teable.
@@ -625,13 +652,13 @@ _Evitar_: normalização, limpeza, saneamento
 O que cada editor vai editar em cada dia: as claquetes que casam com uma **Produção** (ADR 0008), com as **infos**
 delas, e os **avisos** de cada **posição** da **escala**, mais o **recado do dia**. A **tarefa** e a claquete sem
 Produção ficam no Teable, fora da tela (o que fica **de fora**). Mora na tabela do Teable (EDICAO_producao), que diz quem edita cada claquete, em
-que dia e em que turno; a **coordenação** monta e publica a pauta no PROMeiro, que grava no Teable ao **publicar**, no
+que dia e em que turno; o **Produtor** monta e publica a pauta no PROMeiro, que grava no Teable ao **publicar**, no
 lugar da planilha da edição (ADR 0006). A **correção de grafia** também escreve nela. É também a página do PROMeiro,
 aberta a qualquer pessoa logada, com a **Semana** (um editor por linha, um dia por coluna) e o **Dia** (um editor por
 coluna: você, o que sobrou sem editor e a equipe, na ordem de início do turno). No alto, o **Minha pauta** de quem é
 editor, com a **contagem do dia** (as claquetes com a arte entregue), ao lado do que sobrou e de quem está fora. No
 Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou um **aviso**; na tela, só a claquete que casa, a info
-e o aviso. O que sobrou sem editor aparece só para a **coordenação** e os editores.
+e o aviso. O que sobrou sem editor aparece só para o **Produtor** e os editores.
 _Evitar_: escala (a escala é quem trabalha, não o que edita), grade da edição
 
 **Contagem do dia**:
@@ -676,14 +703,15 @@ _Evitar_: sala, estação; "ilha de sempre" para a ilha em branco
 
 **Ausência**:
 O período em que uma pessoa está fora: férias, folga, **dispensa médica** (o "DM" no horário da planilha) ou licença.
-Todos veem só "fora"; o motivo, só a coordenação. O período das férias não fica na planilha da pauta, e sim noutra
+Todos veem só "fora"; o motivo, só o Produtor. O período das férias não fica na planilha da pauta, e sim noutra
 planilha; a da pauta tem, além dos dias, as abas "escala do mês" e "controle de férias". (Confirmado por um produtor
 da edição, em 27/11/2026.)
 _Evitar_: falta, afastamento
 
-**Coordenação**:
-O papel de quem monta e publica a pauta da edição.
-_Evitar_: coordenador (é a pessoa; o papel é a coordenação), chefia
+**Produtor**:
+O papel de quem monta e publica a pauta da edição (antes, a **coordenação**). Nasce no topo: tudo, menos a
+Configuração. Pode ser limitado a uma ou mais praças, na pessoa.
+_Evitar_: coordenação (o nome de antes), coordenador, chefia
 
 **Tarefa** (da pauta):
 A linha da pauta que não tem a forma de claquete (o nome da atração e a data), não é aviso nem **info**: o trabalho que
@@ -704,13 +732,13 @@ _Evitar_: instrução (o rótulo na tela é "info"), observação
 **De fora** (da Pauta):
 O que o Teable tem no dia e não aparece na Pauta, porque não casa com uma Produção: a **tarefa** e a claquete sem
 Produção, com as infos delas (ADR 0008). Nada é apagado; o Montar a pauta mostra o "N de fora", com a lista, só para a
-**coordenação**, e o colar da planilha mostra riscado o que fica de fora.
+**Produtor**, e o colar da planilha mostra riscado o que fica de fora.
 _Evitar_: escondido, ignorado, descartado
 
 **Aviso** (da pauta):
-Um recado da coordenação para o editor de uma **posição**, preso a ela; não é um item da pauta. No Teable, é a linha
+Um recado do Produtor para o editor de uma **posição**, preso a ela; não é um item da pauta. No Teable, é a linha
 com a caixinha de anotação marcada. Na Semana, só o ⚑ com o número; o texto abre ao passar o mouse ou ao tocar. No Dia,
-um balão "aviso" no topo da coluna do editor. O recado para todos é o **recado do dia**. O que a coordenação
+um balão "aviso" no topo da coluna do editor. O recado para todos é o **recado do dia**. O que o Produtor
 põe de recado na pauta é para um editor (o aviso), para todo mundo (o recado do dia) ou são as observações da reunião
 com a gestão da Promo (confirmado por um produtor da edição, em 27/11/2026).
 _Evitar_: nota, observação
@@ -720,7 +748,7 @@ Um aviso para todos naquele dia, sem posição.
 _Evitar_: aviso geral, mural
 
 **Rascunho** e **Publicar** (da pauta):
-A pauta que a coordenação monta fica em rascunho, que só ela vê, até publicar; publicar é o que a equipe passa a ver.
+A pauta que o Produtor monta fica em rascunho, que só ele vê, até publicar; publicar é o que a equipe passa a ver.
 Publica-se mesmo com **pendências** da conferência: elas avisam, não travam (ADR 0006; confirmado por um produtor da
 edição, em 27/11/2026).
 Cada dia está **vazio** (nada montado), em **rascunho** (montado e não publicado), **publicado** ou **alterado**
@@ -734,7 +762,7 @@ PROMeiro; o Teable é o espelho. Antes da virada, a pauta do Teable vale e o pub
 _Evitar_: migração, corte
 
 **Sala do dia** (de montar a pauta):
-A edição simultânea do rascunho de um dia: duas pessoas da coordenação montam o mesmo dia ao mesmo tempo, cada uma vê
+A edição simultânea do rascunho de um dia: duas pessoas com o papel de Produtor montam o mesmo dia ao mesmo tempo, cada uma vê
 a outra e o campo em que ela está, e as mudanças aparecem para as duas. Ninguém trava nada: o que cada uma muda é
 juntado campo por campo com o que a outra gravou; no mesmo campo, vale quem gravou por último.
 _Evitar_: trava, bloqueio, sessão
