@@ -667,7 +667,11 @@ A sala de edição, com tipo (AVID, VDI…), número e nome opcional. Fica nos C
 "ILHA 46" e só "46" são a mesma sala. A VDI 5 é uma ilha remota, usada por um editor temporário. A ilha em branco na
 escala é esquecimento ou ilha ainda por definir, nunca "a de sempre" (confirmado por um produtor da edição, em
 27/11/2026). A **ilha de costume** do editor é a que mais se repete nas posições dele nas oito semanas antes do dia; a
-ilha está **ocupada** quando outra posição do mesmo turno já está nela.
+ilha está **ocupada** quando outra posição do mesmo turno já está nela. Na Pauta, a ilha de cada editor no dia aparece
+ao lado do horário e do turno ("06:00–15:00 · AVID 22 · manhã"); a ocupada aparece como a **ilha dividida** ("AVID 22
+também com Fulano, das 6h às 15h", com a bolinha da falta). Enquanto a montagem vem da planilha, a ilha, o turno e
+quem está fora na Pauta saem da foto da planilha que o n8n manda (a mesma leitura do colar da planilha); no dia
+publicado que vale, da escala publicada.
 _Evitar_: sala, estação; "ilha de sempre" para a ilha em branco
 
 **Ausência**:
@@ -797,6 +801,12 @@ mesma chave, sem a versão e sem a praça), os dias e turnos em que ela aparece 
 própria claquete ficam a etapa, as artes a produzir (sem repetir), os designers, a praça e o marca-texto da prioridade
 ALTA da produção da arte, ou "sem card". O cruzamento é pela chave da claquete, com a tolerância da busca do editor:
 a exata, sem a versão no fim, sem a praça; só as Produções que entraram perto do dia da linha, uma por praça.
+Como no mock-up aprovado, a ficha diz também onde a claquete está ("Na pauta de X · AVID 30 · 14:00–22:53", com a
+**ilha dividida**, se houver), a **atração** da Produção e quando a claquete vai ao ar (a data escrita nela), as artes
+prontas, as **artes** de cada Produção (a mesma peça do card aberto de Produções, com o fogo, só para ler), os caminhos
+da arte, o roteiro (o escrito no PROMeiro abre o último envio; o anexado pela redação, o que chegou à fila, abre o
+Roteiro aberto do Editor) e, nos avisos, a info da claquete ("info da coordenação"), que no card fica no balão. Na
+claquete, as artes com as prontas no texto do card de Produções ("1 de 3 artes").
 _Evitar_: detalhe, modal
 
 **Ligação pelo e-mail** (pessoa e cadastro):
