@@ -1,7 +1,8 @@
 // Servidor do PROMeiro: API + arquivos estáticos, com SQLite (node:sqlite, sem dependências).
 // Cada roteiro pertence a um e-mail. Só o dono vê e edita; se marcar como público, os outros leem.
 import { DatabaseSync } from 'node:sqlite';
-import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { BACKUPS_DE_FABRICA, esvaziarYdocsParados, estadoDoBackup, limparHistoricos, tamanhosDoBanco } from './manutencao-do-banco.mjs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { randomUUID, webcrypto } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -563,7 +564,7 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, ...modulos }) {
   const fabricas = { ...FABRICAS };
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
@@ -2841,6 +2842,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       teams: { horarios: horariosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TEAMS_HORARIOS'), ...cartaoDoTeams.secao() },
       // a virada (#134): a chave e se a tabela da pauta foi achada na base
       virada: secaoDaVirada(),
+      // o banco e o backup (#205): o tamanho do arquivo e os backups, com o aviso sem o destino fora da máquina
+      banco: secaoDoBanco(),
       pracas: travada(daPraca),
       card: travada(card),
       filmes: travada(filmes),
@@ -2970,6 +2973,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * campo Praça do Trello depois da conferência e antes de salvar: se o Trello recusa, 502 e nada salvo. No card, a
    * opção que não é do campo ligado (o campo foi trocado) sai e o nome liga a do campo novo, antes da conferência.
    */
+  /** O banco e o backup (#205), leve (sem o dbstat): o tamanho do arquivo e o estado do backup, ou null sem backup. */
+  const secaoDoBanco = () => {
+    const pragma = (p) => Number(Object.values(db.prepare(`PRAGMA ${p}`).get() ?? {})[0] ?? 0);
+    return { bytes: pragma('page_count') * pragma('page_size'), backup: backup?.pasta ? estadoDoBackup({ pasta: backup.pasta, fora: backup.fora ?? '', manter: backup.manter ?? BACKUPS_DE_FABRICA }) : null };
+  };
   const secaoDaVirada = () => ({ ligada: pautaNoTeable.ligada(), tabela: pautaNoTeable.temTabela() });
   /**
    * A chave da virada (#134), POST /api/configuracao/virada { ligada }: liga (ou desliga) a gravação da pauta publicada
@@ -2986,7 +2994,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   async function rotaDaConfiguracao(req, res, eu, caminho) {
     const acao = caminho.slice('/api/configuracao'.length);
-    const leituras = ['', '/quadros', '/bases', '/historico', '/portainer'];
+    const leituras = ['', '/quadros', '/bases', '/historico', '/portainer', '/banco'];
     if (![...leituras, '/conferir', '/salvar', '/trocar', '/voltar', '/virada'].includes(acao)) return json(res, 404, { erro: 'Não encontrado.' });
     if (req.method !== (leituras.includes(acao) ? 'GET' : 'POST')) return json(res, 405, { erro: 'Método não permitido.' });
     if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem e mudam a Configuração.' });
@@ -3000,6 +3008,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === '/bases') return json(res, 200, { bases: conhecer(conhecidos.bases, await descoberta.bases(configuracao.valores())) });
       if (acao === '/historico') return json(res, 200, { entradas: await historicoDaTela(eu) });
       // "Pode apagar do Portainer" (#79): o que já tem valor salvo na tela (ou não é mais lido), o que ainda não e o que fica
+      // o tamanho de cada tabela e de cada chave da cópia do Teable (#205), para medir antes de cortar
+      if (acao === '/banco') return json(res, 200, { ...tamanhosDoBanco(db), ...secaoDoBanco() });
       if (acao === '/portainer') return json(res, 200, listaDoPortainer({ portainer, salvos: configuracao.salvos(), valores: configuracao.valores(), descoberta: tabelas }));
       const corpo = await lerCorpo(req).catch(() => null);
       if (acao === '/trocar') return await trocarAConexao(res, eu, corpo);
@@ -4202,9 +4212,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         reservas.set(id, { ate: Date.now() + 20_000, aba });
         fora.semear = true;
       }
-      // quem só lê o Roteiro escrito no PROMeiro que nunca teve sala (o salvo antes do #191) não espera quem escreve
-      // abrir: lê o texto guardado, sem a sala (#194)
-      if (atual.escrito && !podeEditar && vazio) fora.semSala = true;
+      // quem só lê o roteiro com a sala vazia (o Roteiro escrito salvo antes do #191, o de fora com o ydoc parado
+      // esvaziado, #205) não espera quem escreve abrir: lê o texto guardado, sem a sala (#194)
+      if (!podeEditar && vazio) fora.semSala = true;
       return json(res, 200, fora);
     }
     if (req.method === 'DELETE') {
@@ -5091,6 +5101,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.releituraPronta = releituraPronta;
   app.relerAProducao = relerAProducao;
   /** O cartão da pauta no Teams (#135): conferir os horários agora, e esperar os envios em curso. */
+  /**
+   * A limpeza do banco enxuto (#205), que o servidor roda junto do backup: os históricos que ninguém lê e o ydoc dos
+   * roteiros de fora parados. O roteiro com a sala aberta, ou com alguém preenchendo a sala agora, fica como está.
+   */
+  app.limpar = (agora = relogio()) => {
+    const historicos = limparHistoricos(db, agora);
+    const ydocs = esvaziarYdocsParados(db, { agora, ocupado: (id) => salas.has(id) || (reservas.get(id)?.ate ?? 0) > Date.now() }).length;
+    return { ...historicos, ydocs };
+  };
   app.conferirOCartao = () => cartaoDoTeams.conferir();
   app.cartaoEmDia = () => cartaoDoTeams.emDia();
   app.fechar = async () => {
@@ -5114,14 +5133,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   return app;
 }
 
-/* ---------- backup diário ---------- */
+/* ---------- backup diário (#205: servidor/manutencao-do-banco.mjs) ---------- */
 
-export function fazerBackup(db, pasta, manter = 14, hoje = new Date()) {
-  mkdirSync(pasta, { recursive: true });
-  const destino = join(pasta, `roteirista-${hoje.toISOString().slice(0, 10)}.db`);
-  if (existsSync(destino)) return null;
-  db.exec(`VACUUM INTO '${destino.replace(/'/g, "''")}'`);
-  const antigos = readdirSync(pasta).filter((f) => /^roteirista-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
-  for (const f of antigos.slice(0, Math.max(0, antigos.length - manter))) unlinkSync(join(pasta, f));
-  return destino;
-}
+export { fazerBackup } from './manutencao-do-banco.mjs';

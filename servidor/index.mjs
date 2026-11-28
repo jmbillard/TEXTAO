@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrirBanco, criarApp, fazerBackup } from './app.mjs';
+import { abrirBanco, criarApp } from './app.mjs';
+import { BACKUPS_DE_FABRICA, fazerBackup } from './manutencao-do-banco.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { configDoTrello, faltasDoTrello } from './trello.mjs';
 import { criarVocabulario } from './vocabulario.mjs';
@@ -16,22 +17,37 @@ const porta = Number(process.env.PORT ?? 80);
 mkdirSync(dados, { recursive: true });
 
 const db = abrirBanco(join(dados, 'roteirista.db'));
-const backup = () => {
+// o backup diário (#205): 7 dias no volume e, com BACKUP_FORA (um caminho montado fora da máquina), a mesma cópia lá
+const backup = { pasta: join(dados, 'backup'), fora: String(process.env.BACKUP_FORA ?? '').trim(), manter: Number(process.env.BACKUPS) || BACKUPS_DE_FABRICA };
+if (!backup.fora) console.log('[backup] sem BACKUP_FORA: o backup fica só no volume do banco (um disco perdido leva os dois)');
+// variáveis que não são mais usadas (#205): a cópia do original no OneDrive saiu
+for (const antiga of ['SFTP_HOST', 'SFTP_USUARIO', 'SFTP_SENHA', 'SFTP_PASTA', 'SFTP_PORTA'])
+  if (process.env[antiga]) console.log(`[config] ${antiga} não é mais usada: a cópia do original no OneDrive saiu (o original fica no banco). Pode apagar.`);
+let app = null;
+const manutencao = () => {
+  // a limpeza vem antes, para o backup sair enxuto
   try {
-    const feito = fazerBackup(db, join(dados, 'backup'), Number(process.env.BACKUPS ?? 14));
+    const feito = app?.limpar();
+    const saiu = feito && Object.entries(feito).filter(([, n]) => n > 0);
+    if (saiu?.length) console.log('[banco] limpeza:', saiu.map(([o, n]) => `${o} ${n}`).join(', '));
+  } catch (e) {
+    console.error('[banco] a limpeza falhou:', e.message);
+  }
+  try {
+    const feito = fazerBackup(db, backup.pasta, backup.manter, new Date(), backup.fora);
     if (feito) console.log('backup:', feito);
   } catch (e) {
     console.error('backup falhou:', e.message);
   }
 };
-backup();
-setInterval(backup, 60 * 60 * 1000).unref();
 
 const cache = criarCache(process.env);
 // as prévias de filmes (aba Filmes): as imagens das páginas e dos pôsteres ficam junto dos dados. O app faz os módulos
 // da configuração (o Portainer com o que foi salvo no PROMeiro por cima) e os refaz quando ela muda
 const pasta = process.env.FILMES_PASTA ?? join(dados, 'previas');
-const app = criarApp({ db, cache, filmes: (env, deps) => criarFilmes(env, { ...deps, pasta }), estaticos: process.env.ESTATICOS ?? join(aqui, '..', 'dist') });
+app = criarApp({ db, cache, backup, filmes: (env, deps) => criarFilmes(env, { ...deps, pasta }), estaticos: process.env.ESTATICOS ?? join(aqui, '..', 'dist') });
+manutencao();
+setInterval(manutencao, 60 * 60 * 1000).unref();
 const servidor = createServer(app);
 servidor.on('upgrade', app.upgrade);
 servidor.listen(porta, () =>
@@ -78,7 +94,6 @@ if (!process.env.REDIS_URL) console.log('[cache] sem REDIS_URL: cache e avisos d
       ...c.pracas.filter((p) => !p.entrada).map((p) => `TRELLO_LISTA_${p.sigla} (${p.sigla} vai ${c.listas.padrao ? 'para a TRELLO_LISTA' : 'falhar: sem lista'})`),
       !c.pg.producao && 'a tabela ARTE_producao na base do Teable (sem conferir duplicados)',
       !c.teable.producao && 'TEABLE_ARTE_PRODUCAO (sem registrar a entrada)',
-      !c.sftp.host && 'SFTP_HOST (sem cópia no OneDrive)',
       c.pgInvalidos.length && `nomes inválidos no Postgres (${c.pgInvalidos.join(', ')}): use só letras, números e _`,
     ].filter(Boolean);
     console.log(`[trello] envio ligado${sem.length ? `; sem ${sem.join(', ')}` : ''}`);
