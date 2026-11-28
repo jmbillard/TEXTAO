@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ArteDoCard } from '../dados/armazenamento';
 import { ArteDaProducao } from './ArteDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
+import { CaminhosDaArte } from './CaminhosDaArte';
 import { ROTULO_DA_ETAPA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
@@ -415,12 +416,18 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
           </tbody>
         </table>
       ) : null}
+      {/* as artes de cada Produção (o mock-up), a mesma peça do card aberto de Produções, com o fogo (#174), só para ler */}
+      <ArtesDaClaquete producoes={producoes} />
+      {/* os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção com projeto do Padeiro (a praça no
+          título, com mais de uma); sem projeto, nada */}
+      {producoes
+        .filter((p) => p.caminhos)
+        .map((p) => (
+          <CaminhosDaArte key={p.id} caminhos={p.caminhos!} titulo={producoes.length > 1 ? p.praca || undefined : undefined} />
+        ))}
 
       {/* o roteiro escrito no PROMeiro (#197), pela Produção: abre o último envio, em leitura e nas colunas */}
       <RoteiroDaClaquete producoes={producoes} />
-
-      {/* as artes de cada Produção (o mock-up), a mesma peça do card aberto de Produções, com o fogo (#174), só para ler */}
-      <ArtesDaClaquete producoes={producoes} />
 
       <h3>Na pauta</h3>
       <table className="pauta-ficha-tabela">

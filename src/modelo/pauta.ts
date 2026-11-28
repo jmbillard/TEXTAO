@@ -4,6 +4,7 @@
    meia-noite conta no dia em que começou). Os editores vêm na ordem do turno de costume; sem editor, no fim. As versões
    da chamada (#95) saem do código no fim da claquete, já resolvidas em etiquetas legíveis. A claquete cruza com as
    Produções (#96) pela chave. Os filtros pessoais e o resumo do administrador (#99) também moram aqui. */
+import type { CaminhosDaArte } from './caminhosDaArte';
 import type { ForaNaPauta } from './ausencias.ts';
 import type { EscalaNaPauta } from './escalaNaPauta.ts';
 import { campanhasDasProducoes, type CampanhaDoCard } from './campanhas.ts';
@@ -73,6 +74,8 @@ export interface ProducaoNaPauta {
   atracao?: string;
   /** o Roteiro ligado à Produção (o que chegou à fila): a ficha o abre só para ler (o mock-up: o roteiro anexado) */
   roteiro?: string;
+  /** os caminhos da arte (#202): a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
+  caminhos?: CaminhosDaArte;
 }
 
 /** A Semana da pauta: a rota GET /api/pauta/semana. */
