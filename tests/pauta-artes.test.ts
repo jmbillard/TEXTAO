@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesNaClaquete, resumoDaProducao, type ProducaoNaPauta } from '../src/modelo/pauta';
+import { artesNaClaquete, diaQueVaiAoAr, resumoDaProducao, type ProducaoNaPauta } from '../src/modelo/pauta';
 
 /* As artes prontas na claquete da Pauta (o mock-up aprovado: "Entregue · 2 artes prontas"): as marcadas no checklist
    da Produção, a mesma conta da janela do After e do card aberto (#146). */
@@ -20,5 +20,14 @@ describe('as artes prontas da claquete', () => {
     expect(resumoDaProducao([p(2, 1), p(1, 1)])).toMatchObject({ artes: 3, prontas: 2 });
     expect(resumoDaProducao([p(2, 5)])).toMatchObject({ artes: 2, prontas: 2 });
     expect(resumoDaProducao([p(null), p(2)])).toMatchObject({ artes: 2, prontas: 0 });
+  });
+});
+
+describe('quando a claquete vai ao ar (a ficha, o mock-up)', () => {
+  it('pela data escrita na claquete, no ano mais perto do dia da pauta; sem data, null', () => {
+    expect(diaQueVaiAoAr('Novela Sol 5/12 (H)', '2026-11-27')).toBe('2026-12-05');
+    expect(diaQueVaiAoAr('Festa(Prologo)3/1 (AH)', '2026-12-30')).toBe('2027-01-03');
+    expect(diaQueVaiAoAr('Show da Tarde 28/11 SP', '2026-11-28')).toBe('2026-11-28');
+    expect(diaQueVaiAoAr('ESPECIAL (MES)', '2026-11-27')).toBeNull();
   });
 });

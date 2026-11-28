@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { escolhaLembradaDaPauta, lembrarNaPauta } from '../dados/armazenamento';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { ROTULO_DA_ETAPA, artesNaClaquete, diaEmSaoPaulo, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
+import { ROTULO_DA_ETAPA, artesNaClaquete, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
 import { LER_ANDAMENTO_MS } from './fila';
@@ -355,8 +355,8 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
       {/* o apelido da claquete (#154), com ou sem roteiro no PROMeiro; o lápis abre o campo (#156) */}
       <ApelidoDaClaquete alvo={{ claquete: daPauta.texto }} claquete={daPauta.texto} versoes={lidasDaLinha(daPauta)} dia={daPauta.dia} podeMudar={podeMudar} pedidoDoLapis={pedidoDoLapis} />
 
-      {/* o roteiro escrito no PROMeiro (#197), pela Produção: abre o último envio, em leitura e nas colunas */}
-      <RoteiroDaClaquete producoes={producoes} />
+      {/* a atração (a da Produção) e quando vai ao ar (a data da claquete), como no mock-up */}
+      <AtracaoDaClaquete producoes={producoes} claquete={daPauta.texto} dia={daPauta.dia} hoje={hoje} />
 
       <h3>Produção da arte</h3>
       <div className="pauta-ficha-producao" data-etapa={resumo?.etapa ?? 'sem-card'}>
@@ -407,6 +407,9 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
         </table>
       ) : null}
 
+      {/* o roteiro escrito no PROMeiro (#197), pela Produção: abre o último envio, em leitura e nas colunas */}
+      <RoteiroDaClaquete producoes={producoes} />
+
       <h3>Na pauta</h3>
       <table className="pauta-ficha-tabela">
         <thead>
@@ -450,6 +453,35 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
         <p className="pauta-nenhum">nenhum aviso</p>
       )}
     </div>
+  );
+}
+
+/** A atração da claquete e quando vai ao ar (o mock-up: "Avenida Brasil · vai ao ar sáb 5/12 (amanhã)"): a atração da
+    Produção (a primeira que diz) e a data escrita na claquete. Sem as duas, nada. */
+function AtracaoDaClaquete({ producoes, claquete, dia, hoje }: { producoes: readonly ProducaoNaPauta[]; claquete: string; dia: string; hoje: string }) {
+  const atracao = producoes.map((p) => p.atracao).find(Boolean) ?? '';
+  const ar = diaQueVaiAoAr(claquete, dia);
+  if (!atracao && !ar) return null;
+  const rel = ar ? relativoA(hoje, ar) : '';
+  const quando = ar && (
+    <>
+      {`vai ao ar ${DIAS_DA_SEMANA[partes(ar).semana]} ${partes(ar).dia}/${partes(ar).mes + 1}`}
+      {rel && <span className="pauta-dia-rel"> {rel}</span>}
+    </>
+  );
+  // sem a atração, só quando vai ao ar (sem um "sem atração" barulhento)
+  return (
+    <>
+      <h3>{atracao ? 'Atração' : 'Vai ao ar'}</h3>
+      {atracao ? (
+        <p className="pauta-ficha-atracao">
+          {atracao}
+          <small>{quando || 'sem data na claquete'}</small>
+        </p>
+      ) : (
+        <p className="pauta-ficha-ar">{quando}</p>
+      )}
+    </>
   );
 }
 

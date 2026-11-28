@@ -298,6 +298,13 @@ export interface Versao {
 export const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+/** O dia em que a claquete vai ao ar (AAAA-MM-DD), pela data escrita nela, no ano mais perto do dia da linha (o mock-up:
+    "vai ao ar sáb 5/12" na ficha); null quando a claquete não tem data. */
+export function diaQueVaiAoAr(claquete: string, diaDaLinha: string): string | null {
+  if (!lerDataDaClaquete(claquete)) return null;
+  return dataDaVersao(claquete, diaDaLinha)?.toISOString().slice(0, 10) ?? null;
+}
+
 /** Uma combinação de letras, cada uma uma versão, sem repetir. */
 const LETRAS = /^(?!.*(.).*\1)[AHNPDM]{1,6}$/;
 const INTEIROS = new Set(['DIA', 'MES', 'MNT']);

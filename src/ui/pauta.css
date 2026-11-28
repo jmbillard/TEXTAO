@@ -359,3 +359,8 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-ilha-dividida .bolinha-estado { transform: translateY(-1px); }
 @keyframes pauta-ilha-dividida-entra { from { opacity: 0; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .pauta-ilha-dividida { animation: none; } }
+
+/* a atração da claquete na ficha (o mock-up): o nome na serifa e, embaixo, quando vai ao ar */
+.pauta-ficha-atracao { margin: 0; font: 400 21px/1.2 var(--serifa); color: var(--tinta); }
+.pauta-ficha-ar { margin: 0; font: 400 14px var(--sans); color: var(--tinta2); }
+.pauta-ficha-atracao small { display: block; margin-top: 3px; font: 400 13px var(--sans); color: var(--tinta3); }

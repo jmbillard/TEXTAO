@@ -329,6 +329,9 @@ async function noComputador(navegador, url, tema) {
   await p.waitForTimeout(400);
   assert.ok(Math.abs((await painel(p).evaluate((e) => e.getBoundingClientRect().width)) - 720) <= 1, `o painel tem 720 px (${largura})`);
   assert.match(await ficha.locator('.pauta-ficha-onde').textContent(), /Na pauta de Bruno Teixeira · AVID 30 · 14:00–22:53/);
+  // a atração da Produção e quando a claquete vai ao ar (o mock-up)
+  assert.equal((await ficha.locator('.pauta-ficha-atracao').evaluate((e) => e.firstChild.textContent)).trim(), 'Show da Tarde');
+  assert.equal((await ficha.locator('.pauta-ficha-atracao small').textContent()).replace(/\s+/g, ' ').trim(), `vai ao ar ${SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()]} ${diaMes(hoje)} hoje`);
   const tabelas = ficha.locator('.pauta-ficha-tabela');
   // a produção de cada praça e, embaixo, as linhas da atração (versões diferentes) na pauta
   assert.deepEqual(await tabelas.nth(0).locator('tbody tr').evaluateAll((trs) => trs.map((t) => t.dataset.praca)), ['G5', 'SP']);
@@ -1425,6 +1428,8 @@ async function principal() {
   assert.equal(carga.status, 200, 'a carga das Produções');
   await porAsProducoes(s.db);
   await aPlanilhaDeHoje(s.api);
+  // a atração das Produções do Show da Tarde (a escolhida no card aberto, #160): a ficha mostra (o mock-up)
+  s.db.prepare("UPDATE producoes SET atracao = 'Show da Tarde' WHERE claquete LIKE 'Show da Tarde%'").run();
   for (const quem of [LIA, TOM, CARLA, DORA, RUI, COORD]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': quem } });
   const navegador = await chromium.launch();
   let falhou = false;
