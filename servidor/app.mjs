@@ -4650,7 +4650,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
       const { linha, ler } = acesso(id, eu);
       if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-      const doRoteiro = producoes.doRoteiro(id);
+      const doRoteiro = producoes.todasDoRoteiro(id);
       const cardDe = producoes.cardsDe(doRoteiro.map((p) => p.id));
       const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
       return json(res, 200, { producoes: doRoteiro.filter((p) => caminhosDe[cardDe[p.id]]).map((p) => ({ praca: p.praca, caminhos: caminhosDe[cardDe[p.id]] })) });

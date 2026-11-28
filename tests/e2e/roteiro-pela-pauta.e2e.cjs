@@ -330,6 +330,8 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   assert.equal(await p.locator('.folha-aberta .texto').getAttribute('contenteditable'), 'false');
   assert.equal((await p.locator('.aberto-voltar').innerText()).trim(), 'Pauta', 'o voltar diz o destino');
   await folhaNoCentro(p, `computador ${nome}`);
+  await p.locator('.aberto-lado .caminhos-da-arte').waitFor();
+  await capturar(p, `07-roteiro-anexado-${nome}`);
   // a lateral à esquerda da folha
   const [lado, folha] = await Promise.all([p.locator('.aberto-lado').boundingBox(), p.locator('.folha-aberta').boundingBox()]);
   assert.ok(lado.x + lado.width <= folha.x, 'a lateral à esquerda da folha');
@@ -369,8 +371,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   await semUnha(p, `o roteiro aberto no ${nome}`);
   await semCheckVerde(p, `o roteiro aberto no ${nome}`);
   await semRolagemDeLado(p, `o roteiro aberto no ${nome}`);
-  await p.evaluate(() => window.scrollTo(0, 0));
-  await capturar(p, `07-roteiro-anexado-${nome}`);
+  await capturar(p, `07b-bloco-levou-a-linha-${nome}`);
 
   // a lista das artes recolhe e abre pelo cabeçalho, como na revisão
   await artes.locator('.cab-que-recolhe').click();
@@ -403,7 +404,8 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   await p.locator('.pauta-colunas').waitFor();
   assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`, 'o mesmo dia, no Dia');
   await p.getByRole('dialog', { name: FESTA }).waitFor();
-  assert.ok(Math.abs((await p.evaluate(() => window.scrollY)) - rolagem) <= 2, 'a mesma rolagem');
+  const rolouDeVolta = await p.evaluate(() => window.scrollY);
+  assert.ok(Math.abs(rolouDeVolta - rolagem) <= 2, `a mesma rolagem (${rolouDeVolta} × ${rolagem})`);
   await p.waitForTimeout(450);
   await capturar(p, `10-de-volta-na-pauta-${nome}`);
   assert.deepEqual(eva.erros, []);
