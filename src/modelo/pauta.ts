@@ -449,6 +449,8 @@ export interface CelulaDaSemana {
   dia: string;
   /** o turno que mais aparece nas linhas da célula */
   turno: Turno | null;
+  /** o turno da célula não é o da semana (troca de turno, plantão, #227): só então a célula mostra o horário */
+  diferente: boolean;
   /** as claquetes e as tarefas, na ordem da pauta (a claquete com as infos dela, #172) */
   itens: LinhaDaPauta[];
   /** as infos sem claquete antes (#172): ficam na posição */
@@ -456,16 +458,28 @@ export interface CelulaDaSemana {
   avisos: LinhaDaPauta[];
 }
 
-/** A grade editor × dia: uma fileira por editor (na ordem da semana), uma célula por dia. */
-export function gradeDaSemana(s: Pick<SemanaDaPauta, 'dias' | 'editores' | 'linhas'>): { editor: string; celulas: CelulaDaSemana[] }[] {
-  return s.editores.map((editor) => ({
-    editor,
-    celulas: s.dias.map((dia) => {
+/** Uma fileira da Semana: o editor, o turno da semana dele (na coluna do editor, #227) e uma célula por dia. */
+export interface FileiraDaSemana {
+  editor: string;
+  /** o turno que mais se repete nos dias da semana (um por dia; no empate, o que começa mais cedo); null sem turno ou
+      sem editor (o que sobrou não tem turno) */
+  turno: Turno | null;
+  celulas: CelulaDaSemana[];
+}
+
+/** A grade editor × dia: uma fileira por editor (na ordem da semana), com o turno da semana, e uma célula por dia, que
+    marca o turno diferente do da semana. */
+export function gradeDaSemana(s: Pick<SemanaDaPauta, 'dias' | 'editores' | 'linhas'>): FileiraDaSemana[] {
+  return s.editores.map((editor) => {
+    const celulas = s.dias.map((dia) => {
       const doDia = s.linhas.filter((l) => l.editor === editor && l.dia === dia);
       const turno = turnoQueMaisSeRepete(doDia.flatMap((l) => (l.turno ? [l.turno] : [])));
-      return { dia, turno, ...separarAsInfos(doDia), avisos: doDia.filter((l) => l.tipo === 'aviso') };
-    }),
-  }));
+      return { dia, turno, diferente: false, ...separarAsInfos(doDia), avisos: doDia.filter((l) => l.tipo === 'aviso') };
+    });
+    const turno = editor ? turnoQueMaisSeRepete(celulas.flatMap((c) => (c.turno ? [c.turno] : []))) : null;
+    for (const c of celulas) c.diferente = !!turno && !!c.turno && chaveDoTurno(c.turno) !== chaveDoTurno(turno);
+    return { editor, turno, celulas };
+  });
 }
 
 /* ---------- o Dia (#97): cada editor numa coluna ---------- */
@@ -747,8 +761,11 @@ export function artesNaClaquete(artes: number | null, prontas: number): string {
   return prontas ? `${Math.min(prontas, artes)} de ${total}` : total;
 }
 
-/** A etapa por extenso, como a pauta mostra. */
+/** A etapa por extenso, fora da Pauta (a Agenda de filmes). */
 export const ROTULO_DA_ETAPA: Record<Etapa, string> = { entrada: 'Entrada', produzindo: 'Produzindo', entregue: 'Entregue', arquivada: 'Arquivada' };
+/** A etapa por extenso, como a Pauta mostra (do dia, da semana e do Montar): a arte entregue é "Arte OK" (#227), para o
+    editor não achar que é a chamada que foi entregue. */
+export const ROTULO_DA_ETAPA_NA_PAUTA: Record<Etapa, string> = { ...ROTULO_DA_ETAPA, entregue: 'Arte OK' };
 
 /* ---------- a escolha da visão e do arranjo, lembrada por pessoa (#98) ---------- */
 

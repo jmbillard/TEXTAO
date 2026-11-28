@@ -3,7 +3,7 @@ import { semAcento } from '../modelo/vocabularios';
 import { iniciais, primeiroNome } from '../dados/colaboracao';
 import { lerDemanda } from '../modelo/escala';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
-import { ROTULO_DA_ETAPA, type ClaqueteParaEscolher, type DeForaDaPauta } from '../modelo/pauta';
+import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type DeForaDaPauta } from '../modelo/pauta';
 import type { ItemArrastado } from './arrastar';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
@@ -240,7 +240,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                     <span className="mono">{c.claquete}</span>
                     <span className="coluna-leitura coluna-etapa">
                       <BolinhaDeEstado estado={c.etapa} />
-                      {ROTULO_DA_ETAPA[c.etapa]}
+                      {ROTULO_DA_ETAPA_NA_PAUTA[c.etapa]}
                       {c.pracas.length > 0 && <> · {c.pracas.join(', ')}</>}
                       {c.noTrello && <> · no Trello</>}
                     </span>

@@ -257,6 +257,8 @@ const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
   await p.evaluate(() => document.fonts.ready);
+  // a página inteira, vista do topo: o que é sticky (a coluna da Configuração) fica no lugar dele, e não onde a rolagem o deixou
+  await p.evaluate(() => window.scrollTo(0, 0));
   await p.waitForTimeout(300);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
 };

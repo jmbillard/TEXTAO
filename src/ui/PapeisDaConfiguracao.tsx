@@ -13,8 +13,8 @@ import { Vagas } from './vagas';
    interruptor da Pauta (a mesma peça): aceso no laranja quando é do próprio papel; mais claro, travado e com o "do
    Editor" à mão quando vem do papel de base (#215: muda lá, ou troque a base); o Administrador e o Convidado, travados
    no que não muda. No cabeçalho de cada papel: o nome (o lápis renomeia), quantas pessoas, a base (o balão da base,
-   o mesmo do papel das Pessoas) e o apagar (com a caixinha do desfazer); na última coluna, "+ Novo papel". No
-   celular, só consulta, e um papel por vez: as abas com o rabisco escolhem qual. A lupa do topo filtra as
+   o mesmo do papel das Pessoas) e o apagar (com a caixinha do desfazer); "+ Novo papel" fica em cima, à direita.
+   A tabela rola para o lado no próprio contêiner, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas com o rabisco escolhem qual. A lupa do topo filtra as
    permissões. */
 
 const nomeDoPapel = (papeis: readonly PapelDoPromeiro[], id: string) => papeis.find((p) => p.id === id)?.nome ?? id;
@@ -190,6 +190,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
         </>
       ) : (
         <>
+          {podeMudar && <div className="cfg-papeis-topo">{novoPapel}</div>}
           <div className="cfg-matriz-caixa">
             <table className="cfg-matriz" aria-label="Os papéis e o que cada um pode">
               <thead>
@@ -209,14 +210,13 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
                       )}
                     </th>
                   ))}
-                  {podeMudar && <th className="cfg-matriz-novo">{novoPapel}</th>}
                 </tr>
               </thead>
               <tbody>
                 {temas.map((t) => (
                   <Fragment key={t.nome}>
                     <tr className="cfg-matriz-tema">
-                      <th scope="colgroup" colSpan={visiveis.length + (podeMudar ? 2 : 1)}>
+                      <th scope="colgroup" colSpan={visiveis.length + 1}>
                         {t.nome}
                       </th>
                     </tr>
@@ -236,7 +236,6 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
                               {celula(p, perm)}
                             </td>
                           ))}
-                          {podeMudar && <td />}
                         </tr>
                       );
                     })}

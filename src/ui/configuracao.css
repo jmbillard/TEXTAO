@@ -572,7 +572,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-matriz-caixa { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; overflow-x: auto; }
 .cfg-matriz { width: 100%; border-collapse: collapse; font: 400 13px var(--sans); }
 .cfg-matriz thead th { position: sticky; top: 0; z-index: 1; background: var(--papel); vertical-align: bottom; padding: 14px 8px 10px; border-bottom: 1px solid var(--regua-forte); font-weight: 400; }
-.cfg-matriz-papel { min-width: 92px; text-align: center; }
+.cfg-matriz-papel { min-width: 84px; text-align: center; }
 .cfg-matriz-papel > * { display: flex; justify-content: center; margin: 0 auto; }
 .cfg-papel-titulo { align-items: center; gap: 2px; }
 .cfg-papel-titulo .nome { font: 600 13.5px/1.2 var(--sans); color: var(--tinta); }
@@ -587,18 +587,18 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-matriz-papel:hover .cfg-apagar-papel, .cfg-matriz-papel .cfg-apagar-papel:focus-visible { opacity: 1; }
 .cfg-matriz-papel .cfg-papel-nome input { width: 110px; height: 30px; font-size: 13px; }
 .cfg-matriz-papel .cfg-papel-nome .botao { height: 30px; font-size: 12.5px; }
-.cfg-matriz-novo { min-width: 104px; text-align: left; padding-right: 14px !important; }
-.cfg-matriz-novo .cfg-papel-novo { flex-direction: column; align-items: stretch; }
-.cfg-matriz-novo .cfg-papel-novo input { width: 150px; }
+.cfg-papeis-topo { display: flex; justify-content: flex-end; align-items: center; min-height: 36px; margin: -46px 0 10px; }
 .cfg-papel-novo-acoes { display: flex; align-items: center; gap: 8px; }
-.cfg-matriz-perm { text-align: left; min-width: 200px; max-width: 260px; }
+/* a coluna das permissões fica parada quando a tabela rola para o lado (no próprio contêiner) */
+.cfg-matriz-perm { text-align: left; min-width: 190px; max-width: 230px; position: sticky; left: 0; z-index: 1; background: var(--papel); }
+.cfg-matriz thead th.cfg-matriz-perm { z-index: 3; }
 .cfg-matriz tbody th.cfg-matriz-perm { padding: 9px 12px 9px 18px; font-weight: 400; }
 .cfg-matriz thead th.cfg-matriz-perm { padding-left: 18px; }
 .cfg-matriz-perm b { display: block; font: 600 13.5px var(--sans); color: var(--tinta); }
 .cfg-matriz-perm small { display: block; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
-.cfg-matriz-tema th { padding: 16px 18px 4px; text-align: left; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-matriz-tema th { position: sticky; left: 0; padding: 16px 18px 4px; text-align: left; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-matriz tbody tr[data-permissao] > * { border-top: 1px solid var(--regua); }
-.cfg-matriz tbody tr[data-permissao]:hover > * { background: color-mix(in srgb, var(--neutro) 40%, transparent); }
+.cfg-matriz tbody tr[data-permissao]:hover > * { background: color-mix(in srgb, var(--neutro) 40%, var(--papel)); }
 .cfg-matriz td { text-align: center; padding: 4px; }
 /* a célula: o interruptor no meio, e o "do Editor" à mão embaixo */
 .cfg-cel { flex-direction: column; gap: 1px; padding: 6px; border-radius: 9px; justify-content: center; }

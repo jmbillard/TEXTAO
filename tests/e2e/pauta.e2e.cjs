@@ -75,10 +75,12 @@ function linha(claquete, editor, dia, [ini, fim], anotacao = null) {
   };
 }
 const PAUTA = [];
+// a troca de turno da Ana (#227): num dia da semana que não é hoje, das 8h às 17h; nos outros, o de costume (6h às 15h)
+const TROCA = hoje === segunda ? mais(segunda, 1) : segunda;
 for (let i = 0; i < 7; i++) {
   const d = mais(segunda, i);
   PAUTA.push(linha(`Festa da Vila(Prologo)${diaMes(mais(d, 2))} (AH)`, 'Carla Duarte', d, ['22:00', '06:00']));
-  PAUTA.push(linha(`Novela Sol ${diaMes(mais(d, 1))}`, 'Ana Ribeiro', d, ['06:00', '15:00']));
+  PAUTA.push(linha(`Novela Sol ${diaMes(mais(d, 1))}`, 'Ana Ribeiro', d, d === TROCA ? ['08:00', '17:00'] : ['06:00', '15:00']));
   PAUTA.push(linha(`Show da Tarde ${diaMes(d)}`, 'Bruno Teixeira', d, ['14:00', '22:53']));
 }
 PAUTA.push(linha('COMUNICAÇÃO', 'Bruno Teixeira', hoje, ['14:00', '22:53']));
@@ -168,7 +170,7 @@ async function abrir(navegador, url, opcoes, hash = '#/pauta', agora = null, que
   const erros = [];
   const aoTrello = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  p.on('request', (r) => /trello/i.test(r.url()) && aoTrello.push(r.url()));
+  p.on('request', (r) => /trello/i.test(new URL(r.url()).hostname) && aoTrello.push(r.url()));
   // o relógio do navegador parado (os timers andam): o "agora" do Dia
   if (agora) await p.clock.setFixedTime(agora);
   // o relógio do navegador nas mãos do teste, a partir de `relogio`: o minuto da releitura passa na hora (#99)
@@ -256,16 +258,24 @@ async function noComputador(navegador, url, tema) {
 
   // um editor por linha, na ordem do turno de costume
   assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-nome')), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte']);
-  // a ilha da semana, da planilha, no lugar de "N claquetes" (o mock-up); sem ilha, a conta continua
-  assert.equal((await fileira(p, 'Carla Duarte').locator('.pauta-editor-meta').textContent()).trim(), 'VDI 5');
+  // o horário da semana na coluna do editor (#227) e a ilha da semana, da planilha, no lugar de "N claquetes" (o
+  // mock-up); sem ilha, a conta continua
+  assert.equal((await fileira(p, 'Carla Duarte').locator('.pauta-editor-meta').textContent()).trim(), '22:00–06:00 · VDI 5');
+  assert.equal((await fileira(p, 'Ana Ribeiro').locator('.pauta-editor-meta .pauta-turno').textContent()).trim(), '06:00–15:00');
   // sem "sem editor · sobrou": a Lia não é da coordenação nem editora (#172; oSobrouPorPerfil)
   assert.equal(await p.locator('.pauta-grade tr.sem-editor').count(), 0);
   // a Lia não é editora: nenhuma linha "você", sem "Minha pauta"
   assert.equal(await p.locator('tr.eu, .pauta-minha').count(), 0);
 
-  // a célula: o turno e as linhas; o turno que passa da meia-noite fica no dia em que começou
+  // a célula: as linhas; o turno que passa da meia-noite fica no dia em que começou. O horário igual ao da coluna não se
+  // repete na célula (#227); o diferente (a troca de turno da Ana) aparece, levemente destacado (o fundo tingido)
   const daCarla = celula(p, 'Carla Duarte', segunda);
-  assert.equal((await daCarla.locator('.pauta-turno').textContent()).trim(), '22:00–06:00');
+  assert.equal(await daCarla.locator('.pauta-turno').count(), 0, 'o horário da semana não se repete na célula');
+  assert.equal(await p.locator('.pauta-grade td .pauta-turno').count(), 1, 'só a célula com o horário diferente');
+  const troca = celula(p, 'Ana Ribeiro', TROCA).locator('.pauta-turno');
+  assert.equal((await troca.textContent()).trim(), '08:00–17:00');
+  assert.equal(await troca.evaluate((e) => e.classList.contains('diferente')), true);
+  assert.notEqual(await troca.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', 'o horário diferente com o fundo tingido');
   assert.deepEqual(await textos(daCarla.locator('.pauta-texto')), [`Festa da Vila(Prologo)${diaMes(mais(segunda, 2))}`]);
 
   // as versões só como o código no padrão, no fim do nome; o que ele quer dizer fica na dica; o desconhecido, cru
@@ -322,7 +332,7 @@ async function noComputador(navegador, url, tema) {
 
   // a claquete com a produção da arte (#96): a etapa, as artes, o designer, a praça e o marca-texto da prioridade ALTA
   const show = itemDo(`Show da Tarde ${diaMes(hoje)}`).first();
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Entregue · 2 artes · Dora Lima · G5');
+  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 artes · Dora Lima · G5');
   assert.equal(await show.locator('.marca-texto').count(), 1);
   const novela = cardDe(celula(p, 'Ana Ribeiro', hoje), 'Novela Sol');
   assert.equal((await novela.locator('.pauta-producao').textContent()).trim(), 'Entrada');
@@ -373,7 +383,7 @@ async function noComputador(navegador, url, tema) {
   // a produção de cada praça e, embaixo, as linhas da atração (versões diferentes) na pauta
   assert.deepEqual(await tabelas.nth(0).locator('tbody tr').evaluateAll((trs) => trs.map((t) => t.dataset.praca)), ['G5', 'SP']);
   assert.match(await tabelas.nth(0).locator('tr[data-praca="SP"]').textContent(), /Produzindo.*1.*Enzo Prado/);
-  assert.match(await tabelas.nth(0).locator('tr[data-praca="G5"]').textContent(), /Entregue.*2.*Dora Lima/);
+  assert.match(await tabelas.nth(0).locator('tr[data-praca="G5"]').textContent(), /Arte OK.*2.*Dora Lima/);
   assert.equal(await tabelas.nth(1).locator('tbody tr').count(), 2);
   assert.deepEqual((await textos(tabelas.nth(1).locator('tbody td:last-child'))).sort(), ['Ana Ribeiro', 'Bruno Teixeira']);
   assert.deepEqual((await textos(tabelas.nth(1).locator('tbody td.pauta-ficha-versao'))).sort(), ['(H)', '—']);
@@ -492,6 +502,15 @@ async function naTelaPequena(navegador, url, aparelho, rotulo, tema) {
   assert.ok(medida.hoje >= medida.nomes - 2 && medida.hoje < medida.largura, `${nome}: hoje à vista (${JSON.stringify(medida)})`);
   if (medida.scrollLeft < medida.maximo - 1) assert.ok(Math.abs(medida.hoje - medida.nomes) <= 2, `${nome}: hoje logo depois dos nomes`);
   await capturar(p, `05-semana-${nome}`);
+  // o horário da semana na coluna do editor, e a troca de turno da Ana na célula (#227), mesmo com a grade rolada
+  assert.equal((await fileira(p, 'Ana Ribeiro').locator('.pauta-editor-meta .pauta-turno').textContent()).trim(), '06:00–15:00');
+  if (CAPTURAS) {
+    await celula(p, 'Ana Ribeiro', TROCA).evaluate((td) => {
+      const r = td.closest('.pauta-rolagem');
+      r.scrollLeft += td.getBoundingClientRect().left - document.querySelector('th.pauta-canto').getBoundingClientRect().right;
+    });
+    await capturar(p, `05-semana-troca-${nome}`, false);
+  }
   // rolando para o lado, a coluna dos nomes fica
   await p.locator('.pauta-rolagem').evaluate((r) => (r.scrollLeft = r.scrollWidth));
   const nomesDepois = await p.locator('th.pauta-editor').first().evaluate((e) => e.getBoundingClientRect().left);
@@ -806,7 +825,7 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal(await doBruno.locator('.pauta-tarefa').count(), 0, 'no Dia, nenhuma tarefa');
   assert.equal(await doBruno.locator('.pauta-item', { hasText: 'Filme Sem Card' }).count(), 0, 'nem a claquete sem Produção');
   const show = doBruno.locator('.pauta-claquete', { has: p.locator('.pauta-texto', { hasText: new RegExp(`^Show da Tarde ${diaMes(hoje)}$`) }) });
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Entregue · 2 artes · Dora Lima · G5');
+  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 artes · Dora Lima · G5');
   assert.equal(await p.locator('.pauta-colunas .pauta-item', { hasText: 'Redator vem acompanhar' }).count(), 0);
   await capturar(p, `08-dia-${nome}`);
 

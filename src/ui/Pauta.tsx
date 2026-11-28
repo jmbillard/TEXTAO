@@ -116,11 +116,14 @@ function useSemanas(segunda: string) {
   return { semanas, falha, tentar };
 }
 
-/** A célula da Semana: o turno e o ⚑ dos avisos, e as claquetes compactas (a produção só em hoje); fora, "fora". */
+/** A célula da Semana: o ⚑ dos avisos e as claquetes compactas (a produção só em hoje); fora, "fora". O horário fica na
+    coluna do editor (#227): a célula só mostra o dela quando é diferente (troca de turno, plantão), levemente
+    destacado. */
 function Celula({ c, editor, hoje, foraNoDia, abrir }: { c: CelulaDaSemana; editor: string; hoje: boolean; foraNoDia: boolean; abrir: AbrirClaquete }) {
   const { dia, semana } = partes(c.dia);
   const avisos = editor ? c.avisos : [];
   const infos = editor ? c.infos : [];
+  const turno = c.diferente ? c.turno : null;
   const vazia = !c.turno && !c.itens.length && !avisos.length && !infos.length;
   return (
     <td className={`pauta-celula${hoje ? ' hoje' : ''}`} data-dia={c.dia}>
@@ -131,9 +134,13 @@ function Celula({ c, editor, hoje, foraNoDia, abrir }: { c: CelulaDaSemana; edit
           editor ? <span className="pauta-cel-fora" aria-label="sem pauta">–</span> : hoje ? <Vazio como="span" pequeno className="pauta-nada">nada sobrando</Vazio> : null
         ) : (
           <>
-            {(c.turno || avisos.length > 0 || infos.length > 0) && (
+            {(turno || avisos.length > 0 || infos.length > 0) && (
               <div className="pauta-celula-topo">
-                {c.turno && <span className="pauta-turno">{turnoEscrito(c.turno)}</span>}
+                {turno && (
+                  <span className="pauta-turno diferente" title="Horário diferente do da semana">
+                    {turnoEscrito(turno)}
+                  </span>
+                )}
                 {avisos.length > 0 && <Avisos avisos={avisos} rotulo={`${editor || 'sem editor'}, ${DIAS_DA_SEMANA[semana]} ${dia}`} />}
                 {/* a info que não é de claquete fica na posição (#172) */}
                 {infos.length > 0 && <BalaoDeInfo textos={infos} rotulo={`${editor}, ${DIAS_DA_SEMANA[semana]} ${dia}`} />}
@@ -184,7 +191,7 @@ function GradeDaSemana({ dados, hoje, voce, irPara, abrir, comSobra }: { dados: 
   const rolagem = useRef<HTMLDivElement>(null);
   const grade = gradeDaSemana(dados);
   // "sem editor · sobrou" no fim, só para a coordenação e os editores (#172, veOQueSobrou)
-  const fileiras = !comSobra ? grade.filter((f) => f.editor) : grade.some((f) => !f.editor) ? grade : [...grade, { editor: '', celulas: dados.dias.map((dia) => ({ dia, turno: null, itens: [], infos: [], avisos: [] })) }];
+  const fileiras = !comSobra ? grade.filter((f) => f.editor) : grade.some((f) => !f.editor) ? grade : [...grade, { editor: '', turno: null, celulas: dados.dias.map((dia) => ({ dia, turno: null, diferente: false, itens: [], infos: [], avisos: [] })) }];
   const fora = (editor: string, dia: string) => (dados.fora ?? []).some((f) => f.dia === dia && ehDaPessoa(f.editor, editor));
   // a grade mais larga que a tela (celular, tablet): abre em hoje, logo depois da coluna dos nomes
   useLayoutEffect(() => {
@@ -223,8 +230,19 @@ function GradeDaSemana({ dados, hoje, voce, irPara, abrir, comSobra }: { dados: 
                       <span className="pauta-nome">{f.editor || 'sem editor'}</span>
                       {eu && <VoceAMao />}
                     </span>
-                    {/* a ilha da semana (da planilha), como no mock-up; sem ela, quantas claquetes */}
-                    <span className="pauta-editor-meta">{!f.editor ? 'sobrou' : ilhaDaSemana(dados.escala, f.editor) || `${claquetes} ${claquetes === 1 ? 'claquete' : 'claquetes'}`}</span>
+                    {/* o horário da semana (#227) e a ilha da semana (da planilha), como no mock-up; sem ela, quantas
+                        claquetes */}
+                    <span className="pauta-editor-meta">
+                      {!f.editor ? (
+                        'sobrou'
+                      ) : (
+                        <>
+                          {f.turno && <span className="pauta-turno">{turnoEscrito(f.turno)}</span>}
+                          {f.turno && ' · '}
+                          <span className="pauta-editor-ilha">{ilhaDaSemana(dados.escala, f.editor) || `${claquetes} ${claquetes === 1 ? 'claquete' : 'claquetes'}`}</span>
+                        </>
+                      )}
+                    </span>
                   </div>
                 </th>
                 {f.celulas.map((c) => (
