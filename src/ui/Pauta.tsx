@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
 import { apelidoDaClaquete, useApelidos } from '../dados/apelidos';
 import { iniciais } from '../dados/colaboracao';
-import { buscarNaPauta, diaDaPautaAgora, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehDaPessoa, gradeDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type CelulaDaSemana, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
+import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehDaPessoa, gradeDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type CelulaDaSemana, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ilhaDaSemana } from '../modelo/escalaNaPauta';
 import { BuscaNaLupa } from './BuscaNaLupa';
@@ -14,7 +14,7 @@ import { Interruptor, Marca, NadaNaBusca, NumeroCirculado, useSaida, Vazio, Voce
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { escrever, Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { dataPorExtenso, semMovimento } from './util';
-import { Avisos, ClaqueteAberta, DIAS_DA_SEMANA, SobreALeitura, VisaoDaPauta, diaEscrito, hashDaPauta, partes, relativoA, turnoEscrito, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
+import { Avisos, ClaqueteAberta, ReaparicoesDaPauta, DIAS_DA_SEMANA, SobreALeitura, VisaoDaPauta, diaEscrito, hashDaPauta, partes, relativoA, turnoEscrito, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
 import { diaDoNumero, EIXO_DA_SEMANA, EIXO_DO_DIA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useDiaQueConta, useTrocaDaPauta } from './trocaDaPauta';
 import './pauta.css';
 
@@ -391,58 +391,68 @@ export function Pauta({ semana, dia, irPara, voltar, topo }: Props) {
   // a busca e a ficha olham a pauta lida: a semana à vista e as vizinhas
   const lidas = useMemo(() => [-1, 0, 1].flatMap((n) => semanas[semanaVizinha(segunda, n)]?.linhas ?? []), [semanas, segunda]);
   const escalas = useMemo(() => [-1, 0, 1].flatMap((n) => semanas[semanaVizinha(segunda, n)]?.escala ?? []), [semanas, segunda]);
+  // a claquete provavelmente editada, nos dias que passaram (#207): sobre todas as semanas já lidas
+  const reaparicoes = useMemo(() => {
+    const todas = Object.values(semanas);
+    return reaparicoesNaPauta(
+      todas.flatMap((s) => s.linhas),
+      { hoje, diasLidos: new Set(todas.flatMap((s) => s.dias)) },
+    );
+  }, [semanas, hoje]);
   const ehHoje = visao === 'dia' ? qual === hoje : segunda === desta;
   const sentido = useSentidoDaTroca(qual);
   return (
-    <div className="pagina pauta">
-      {/* a linha do logo da fila, parada entre as telas (#159); sem ela, a volta para a fila */}
-      {topo ?? (
-        <header className="cad-topo">
-          <button className="voltar-cad" onClick={voltar}>
-            <Icone nome="voltar" tam={16} /> Fila
-          </button>
-          <Marca />
-          <span />
-        </header>
-      )}
-      <main className="pauta-pagina">
-        <ContagemDaSemana segunda={segundaNaTela}>
-          <div className="pauta-cabeca cabeca-com-lupa">
-            <h1 className="ao-lado-da-lupa">Pauta da edição</h1>
-            <div className="pauta-controles">
-              {/* o Dia abre em hoje, quando hoje é desta semana; senão, na segunda */}
-              <VisaoDaPauta visao={visao} semana={() => irPara({ semana: segunda === desta ? undefined : segunda })} dia={() => irPara({ dia: visao === 'dia' ? qual : diasDaSemana(segunda).includes(hoje) ? '' : segunda })} />
-              <InterruptorDoCodigo />
-              {/* a lupa no lugar de todas (#171): a última ferramenta, logo antes da navegação do tempo */}
-              <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
-              <nav className="pauta-nav nav-do-tempo" aria-label={visao === 'dia' ? 'Dia' : 'Semana'}>
-                {/* o "voltar para hoje" da agenda (#171): aparece quando o dia ou a semana não é o de hoje */}
-                <VoltarParaHoje ver={!ehHoje} sentido={sentido} voltar={() => irPara(visao === 'dia' ? { dia: '' } : {})} abreVaga />
-                <button type="button" className="botao-icone" aria-label={visao === 'dia' ? 'Dia anterior' : 'Semana anterior'} title={`${visao === 'dia' ? 'Dia anterior' : 'Semana anterior'} (←)`} onClick={() => ir(-1)}>
-                  <Icone nome="voltar" tam={16} traco={2.2} />
-                </button>
-                <PeriodoDaPauta key={visao} visao={visao} dia={visao === 'dia' ? diaNaTela : segundaNaTela} />
-                <button type="button" className="botao-icone" aria-label={visao === 'dia' ? 'Próximo dia' : 'Próxima semana'} title={`${visao === 'dia' ? 'Próximo dia' : 'Próxima semana'} (→)`} onClick={() => ir(1)}>
-                  <Icone nome="direita" tam={16} traco={2.2} />
-                </button>
-              </nav>
+    <ReaparicoesDaPauta.Provider value={reaparicoes}>
+      <div className="pagina pauta">
+        {/* a linha do logo da fila, parada entre as telas (#159); sem ela, a volta para a fila */}
+        {topo ?? (
+          <header className="cad-topo">
+            <button className="voltar-cad" onClick={voltar}>
+              <Icone nome="voltar" tam={16} /> Fila
+            </button>
+            <Marca />
+            <span />
+          </header>
+        )}
+        <main className="pauta-pagina">
+          <ContagemDaSemana segunda={segundaNaTela}>
+            <div className="pauta-cabeca cabeca-com-lupa">
+              <h1 className="ao-lado-da-lupa">Pauta da edição</h1>
+              <div className="pauta-controles">
+                {/* o Dia abre em hoje, quando hoje é desta semana; senão, na segunda */}
+                <VisaoDaPauta visao={visao} semana={() => irPara({ semana: segunda === desta ? undefined : segunda })} dia={() => irPara({ dia: visao === 'dia' ? qual : diasDaSemana(segunda).includes(hoje) ? '' : segunda })} />
+                <InterruptorDoCodigo />
+                {/* a lupa no lugar de todas (#171): a última ferramenta, logo antes da navegação do tempo */}
+                <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
+                <nav className="pauta-nav nav-do-tempo" aria-label={visao === 'dia' ? 'Dia' : 'Semana'}>
+                  {/* o "voltar para hoje" da agenda (#171): aparece quando o dia ou a semana não é o de hoje */}
+                  <VoltarParaHoje ver={!ehHoje} sentido={sentido} voltar={() => irPara(visao === 'dia' ? { dia: '' } : {})} abreVaga />
+                  <button type="button" className="botao-icone" aria-label={visao === 'dia' ? 'Dia anterior' : 'Semana anterior'} title={`${visao === 'dia' ? 'Dia anterior' : 'Semana anterior'} (←)`} onClick={() => ir(-1)}>
+                    <Icone nome="voltar" tam={16} traco={2.2} />
+                  </button>
+                  <PeriodoDaPauta key={visao} visao={visao} dia={visao === 'dia' ? diaNaTela : segundaNaTela} />
+                  <button type="button" className="botao-icone" aria-label={visao === 'dia' ? 'Próximo dia' : 'Próxima semana'} title={`${visao === 'dia' ? 'Próximo dia' : 'Próxima semana'} (→)`} onClick={() => ir(1)}>
+                    <Icone nome="direita" tam={16} traco={2.2} />
+                  </button>
+                </nav>
+              </div>
             </div>
-          </div>
-          {!falha && <SobreALeitura leitura={lidaNaTela} />}
-          <AchadosDaBusca termo={busca} linhas={lidas} hoje={hoje} irPara={irPara} abrir={abrir} />
-          {falha ? (
-            <p className="pauta-falha" role="alert">
-              {falha}{' '}
-              <button className="botao-texto" onClick={tentar}>
-                Tentar de novo
-              </button>
-            </p>
-          ) : (
-            <CorpoDaPauta key={visao} visao={visao} alvo={qual} semanas={semanas} hojeDaGrade={hojeDaGrade} hoje={hoje} irPara={irPara} abrir={abrir} aoMostrar={aoMostrar} />
-          )}
-        </ContagemDaSemana>
-      </main>
-      {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} escala={escalas} fechar={fecharFicha} />}
-    </div>
+            {!falha && <SobreALeitura leitura={lidaNaTela} />}
+            <AchadosDaBusca termo={busca} linhas={lidas} hoje={hoje} irPara={irPara} abrir={abrir} />
+            {falha ? (
+              <p className="pauta-falha" role="alert">
+                {falha}{' '}
+                <button className="botao-texto" onClick={tentar}>
+                  Tentar de novo
+                </button>
+              </p>
+            ) : (
+              <CorpoDaPauta key={visao} visao={visao} alvo={qual} semanas={semanas} hojeDaGrade={hojeDaGrade} hoje={hoje} irPara={irPara} abrir={abrir} aoMostrar={aoMostrar} />
+            )}
+          </ContagemDaSemana>
+        </main>
+        {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} escala={escalas} fechar={fecharFicha} />}
+      </div>
+    </ReaparicoesDaPauta.Provider>
   );
 }

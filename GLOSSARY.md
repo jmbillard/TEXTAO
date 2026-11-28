@@ -667,6 +667,15 @@ arquivada), com uma bolinha por claquete. Só contam as claquetes que casam com 
 tarefa e o aviso não contam.
 _Evitar_: editadas (o PROMeiro não sabe o que já foi editado)
 
+**Provavelmente editada** (na Pauta, #207):
+A estimativa de cada claquete dos dias que passaram (nunca hoje nem os dias futuros), pela pauta lida: a que volta na
+pauta de um dos 7 dias seguintes foi repassada ("voltou na pauta de ter 1/12"); a que não volta provavelmente foi
+editada. É a mesma claquete pela chave da Pauta (sem as versões e sem a praça), com a mesma **letra da chamada** (a letra
+nova é outra chamada e não conta) e alguma versão da chamada em comum; a **versão do roteiro** nova (V2) conta, é a mesma
+chamada repassada. Sem todos os dias seguintes lidos, a tela não estima a editada. Nada é marcado à mão, e a
+**contagem do dia** continua contando a arte entregue. O texto diz sempre que é estimativa.
+_Evitar_: editada (sozinha, como se fosse certo), feita, concluída
+
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
 ocupa a tela toda. A ficha da claquete da Pauta da edição abre nele; a tela de Produções, os Filmes e o card da agenda

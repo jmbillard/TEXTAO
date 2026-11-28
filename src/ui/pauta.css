@@ -370,3 +370,14 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 
 /* a info da claquete nos avisos da ficha (a observação do produtor do mock-up): o mesmo balão, mais claro e com um fio */
 .pauta-ficha-avisos li.pauta-ficha-info { background: color-mix(in srgb, var(--ultra-suave) 55%, var(--papel)); outline: 1px solid color-mix(in srgb, var(--ultra) 30%, transparent); outline-offset: -1px; }
+
+/* A estimativa dos dias que passaram (#207): no texto, discreta, que diz que é estimativa; a que voltou leva a bolinha
+   da falta. Sem unha: nem borda, nem sombra por dentro. Entra esmaecendo (chega com a semana seguinte lida). */
+.pauta-reaparicao { display: flex; align-items: baseline; gap: 5px; padding-left: 12px; font: italic 400 11.5px/1.35 var(--sans); color: var(--tinta3); animation: pauta-reaparicao-entra 0.32s var(--suave, ease-out) both; }
+.pauta-reaparicao[data-reaparicao='voltou'] { color: var(--tinta2); }
+.pauta-reaparicao .bolinha-estado { transform: translateY(-1px); }
+.pauta-item.compacta .pauta-reaparicao { padding-left: 11px; font-size: 11px; }
+.pauta-reaparicao.na-ficha { width: fit-content; max-width: 100%; margin-top: 8px; padding: 4px 9px 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--tinta) 5%, transparent); font-size: 12.5px; }
+.pauta-reaparicao.na-ficha[data-reaparicao='voltou'] { background: var(--falta-fundo); }
+@keyframes pauta-reaparicao-entra { from { opacity: 0; transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .pauta-reaparicao { animation: none; } }

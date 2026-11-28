@@ -58,6 +58,7 @@ const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_00
 const segunda = mais(hoje, -((new Date(`${hoje}T12:00:00Z`).getUTCDay() + 6) % 7));
 const anterior = mais(segunda, -7);
 const proxima = mais(segunda, 7);
+const segundaDe = (iso) => mais(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
 const diasDe = (seg) => Array.from({ length: 7 }, (_, i) => mais(seg, i));
 const diaMes = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -107,6 +108,15 @@ const SEM_CARD_TAMBEM = [];
 for (let i = 0; i < 5; i++) SEM_CARD_TAMBEM.push(linha(`Reprise Sem Card ${i + 1} ${diaMes(mais(segunda, i))}`, 'Bruno Teixeira', mais(segunda, i), ['14:00', '22:53']));
 SEM_CARD_TAMBEM.push(linha(`Arquivo Sem Card ${diaMes(mais(anterior, 1))}`, 'Ana Ribeiro', mais(anterior, 1), ['06:00', '15:00']));
 PAUTA.push(...SEM_CARD_TAMBEM);
+// a claquete provavelmente editada, nos dias que passaram (#207): anteontem, a da Ana não volta na pauta dos dias
+// seguintes (provavelmente editada); a outra volta ontem com o Bruno, na versão nova (V2: repassada)
+const ANTEONTEM = mais(hoje, -2);
+const ONTEM = mais(hoje, -1);
+const EDITADA = `Chamada Editada ${diaMes(mais(hoje, 3))}`;
+const REPASSADA = `Chamada Repassada ${diaMes(mais(hoje, 4))}`;
+PAUTA.push(linha(EDITADA, 'Ana Ribeiro', ANTEONTEM, ['06:00', '15:00']));
+PAUTA.push(linha(REPASSADA, 'Ana Ribeiro', ANTEONTEM, ['06:00', '15:00']));
+PAUTA.push(linha(`${REPASSADA} V2`, 'Bruno Teixeira', ONTEM, ['14:00', '22:53']));
 
 /* A semana daqui a duas, na forma da pauta real que quebrou a Semana no Safari (#172), com nomes inventados: só de
    segunda a sexta (o fim de semana sem ninguém), muitos editores na manhã, o nome em caixa alta com "(sem ID)*" como
@@ -1557,6 +1567,88 @@ async function aPlanilhaDeHoje(api) {
   assert.equal(r.status, 200, 'a foto da planilha');
 }
 
+/**
+ * A claquete provavelmente editada, nos dias que passaram (#207): no Dia e na Semana de anteontem e na ficha, a
+ * estimativa no texto ("provavelmente editada", "voltou na pauta de ter 1/12"), a que voltou com a bolinha da falta;
+ * hoje e os dias futuros sem marca. Sem unha e sem check verde, claro e escuro, no computador e no celular; entra
+ * esmaecendo, e com o movimento reduzido não anima.
+ */
+async function osDiasQuePassaram(navegador, url) {
+  const voltouEm = `voltou na pauta de ${SEMANA[new Date(`${ONTEM}T12:00:00Z`).getUTCDay()]} ${diaMes(ONTEM)}`;
+  const marca = (l) => l.locator('.pauta-reaparicao');
+  const tela = async (rotulo, opcoes, tema) => {
+    const nome = `${rotulo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+    const celular = rotulo === 'celular';
+    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/pauta/dia/${ANTEONTEM}`);
+    await p.locator('.pauta-colunas').waitFor();
+    const daAna = coluna(p, 'Ana Ribeiro');
+    // a estimativa chega com os dias seguintes lidos
+    await marca(cardDe(daAna, 'Chamada Editada')).waitFor();
+    assert.equal(await marca(cardDe(daAna, 'Chamada Editada')).getAttribute('data-reaparicao'), 'editada');
+    assert.equal((await marca(cardDe(daAna, 'Chamada Editada')).textContent()).trim(), 'provavelmente editada', `${nome}: o texto diz que é estimativa`);
+    assert.match(await marca(cardDe(daAna, 'Chamada Editada')).getAttribute('title'), /^Estimativa: a claquete não voltou na pauta dos 7 dias seguintes/);
+    const repassada = cardDe(daAna, 'Chamada Repassada');
+    assert.equal((await marca(repassada).textContent()).trim(), voltouEm);
+    assert.equal(await marca(repassada).locator('.bolinha-estado.falta').count(), 1, `${nome}: a que voltou leva a bolinha da falta`);
+    assert.match(await marca(repassada).getAttribute('title'), /com Bruno Teixeira; provavelmente foi repassada/);
+    assert.deepEqual(await unhas(marca(repassada)), [], `${nome}: sem unha`);
+    assert.deepEqual(await unhas(repassada), [], `${nome}: o card sem unha`);
+    assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+    if (celular) await semRolagemDeLado(p, `${nome}: o Dia de anteontem`);
+    await capturar(p, `80-dias-que-passaram-dia-${nome}`, false);
+
+    // a ficha: a frase inteira, com o editor de onde voltou e o "estimativa"
+    const botao = repassada.locator('.pauta-claquete-botao');
+    await botao.scrollIntoViewIfNeeded();
+    await (celular ? botao.tap() : botao.click());
+    const naFicha = painel(p).locator('.pauta-reaparicao.na-ficha');
+    await naFicha.waitFor();
+    assert.equal((await naFicha.textContent()).trim(), `V${voltouEm.slice(1)}, com Bruno Teixeira: provavelmente repassada (uma estimativa).`);
+    assert.deepEqual(await unhas(naFicha), [], `${nome}: a ficha sem unha`);
+    assert.deepEqual(await checksVerdes(p), [], `${nome}: a ficha sem check verde`);
+    await capturar(p, `81-dias-que-passaram-ficha-${nome}`, false);
+    await p.keyboard.press('Escape');
+    await fechou(p);
+
+    // hoje e os dias futuros sem marca
+    await p.goto(`${url}#/pauta/dia/${hoje}`);
+    await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
+    await p.locator('.pauta-colunas .pauta-item').first().waitFor();
+    await p.waitForTimeout(400);
+    assert.equal(await p.locator('.pauta-colunas .pauta-reaparicao').count(), 0, `${nome}: hoje sem marca`);
+
+    // a Semana de anteontem: a marca na célula do dia que passou, nenhuma em hoje e depois
+    await p.goto(`${url}#/pauta${segundaDe(ANTEONTEM) === segunda ? '' : `/semana/${segundaDe(ANTEONTEM)}`}`);
+    await p.locator('.pauta-grade').waitFor();
+    const celulaDaAna = celula(p, 'Ana Ribeiro', ANTEONTEM);
+    await marca(cardDe(celulaDaAna, 'Chamada Editada')).waitFor();
+    assert.equal((await marca(cardDe(celulaDaAna, 'Chamada Repassada')).textContent()).trim(), voltouEm);
+    const depois = await p.locator('td.pauta-celula').evaluateAll((tds, h) => tds.filter((td) => td.dataset.dia >= h && td.querySelector('.pauta-reaparicao')).length, hoje);
+    assert.equal(depois, 0, `${nome}: na Semana, hoje e os dias futuros sem marca`);
+    if (celular) await semRolagemDeLado(p, `${nome}: a Semana`);
+    await celulaDaAna.scrollIntoViewIfNeeded();
+    await capturar(p, `82-dias-que-passaram-semana-${nome}`, false);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  };
+  for (const tema of ['light', 'dark']) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
+
+  // o movimento: a marca entra esmaecendo; com o movimento reduzido, nada anima
+  for (const reduzido of [false, true]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, ...(reduzido ? { reducedMotion: 'reduce' } : {}) }, `#/pauta/dia/${ANTEONTEM}`);
+    await p.locator('.pauta-colunas').waitFor();
+    const m = marca(cardDe(coluna(p, 'Ana Ribeiro'), 'Chamada Editada'));
+    await m.waitFor();
+    const nome = await m.evaluate((e) => getComputedStyle(e).animationName);
+    assert.equal(nome, reduzido ? 'none' : 'pauta-reaparicao-entra', reduzido ? 'com o movimento reduzido, a marca não anima' : 'a marca entra esmaecendo');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log('ok: a claquete provavelmente editada, nos dias que passaram (#207)');
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
@@ -1592,6 +1684,8 @@ async function principal() {
   try {
     // SO=campanha roda só a etiqueta da campanha (#181)
     if (process.env.SO === 'campanha') return void (await aCampanha(navegador, s.url, s.api));
+    // SO=passaram roda só a claquete provavelmente editada (#207)
+    if (process.env.SO === 'passaram') return void (await osDiasQuePassaram(navegador, s.url));
     // SO=caminhos roda só os caminhos da arte (#202)
     if (process.env.SO === 'caminhos') return void (await osCaminhosDaArte(navegador, s.url));
     await aSemanaNoSafari(navegador, s.url);
@@ -1611,6 +1705,7 @@ async function principal() {
     await osContadores(navegador, s.url);
     await aCampanha(navegador, s.url, s.api);
     await osCaminhosDaArte(navegador, s.url);
+    await osDiasQuePassaram(navegador, s.url);
   } catch (e) {
     falhou = true;
     console.error(e);

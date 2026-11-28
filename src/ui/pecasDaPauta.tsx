@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ArteDoCard } from '../dados/armazenamento';
 import { ArteDaProducao } from './ArteDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CaminhosDaArte } from './CaminhosDaArte';
-import { ROTULO_DA_ETAPA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
+import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
 import { LER_ANDAMENTO_MS } from './fila';
@@ -105,6 +105,40 @@ export function TextoDaClaquete({ linha }: { linha: LinhaNaTela }) {
   );
 }
 
+/** As estimativas dos dias que passaram (#207, reaparicoesNaPauta), pelo id da linha: a Pauta calcula sobre a pauta
+    lida e as peças (o card da Semana e do Dia, a ficha) leem daqui. */
+export const ReaparicoesDaPauta = createContext<ReadonlyMap<string, ReaparicaoNaPauta>>(new Map());
+
+/** "ter 1/12". */
+const diaCurto = (iso: string) => `${DIAS_DA_SEMANA[partes(iso).semana]} ${partes(iso).dia}/${partes(iso).mes + 1}`;
+
+/**
+ * A estimativa da claquete de um dia que passou (#207), em texto que diz que é estimativa: "provavelmente editada" (não
+ * voltou na pauta dos dias seguintes) ou "voltou na pauta de ter 1/12" (foi repassada), com a bolinha `falta`. Entra
+ * esmaecendo (ela chega com a semana seguinte lida). Hoje, nos dias futuros e sem estimativa, nada.
+ * @param naFicha a frase inteira, com o editor e o porquê, na ficha
+ */
+export function ReaparicaoDaClaquete({ linha, naFicha = false }: { linha: LinhaDaPauta; naFicha?: boolean }) {
+  const r = useContext(ReaparicoesDaPauta).get(linha.id);
+  if (!r) return null;
+  const com = r.tipo === 'voltou' ? (r.editor ? `, com ${r.editor}` : ', sem editor') : '';
+  const frase =
+    r.tipo === 'editada'
+      ? naFicha
+        ? `Provavelmente editada neste dia: a claquete não voltou na pauta dos ${DIAS_PARA_VOLTAR} dias seguintes (uma estimativa).`
+        : 'provavelmente editada'
+      : naFicha
+        ? `Voltou na pauta de ${diaCurto(r.dia)}${com}: provavelmente repassada (uma estimativa).`
+        : `voltou na pauta de ${diaCurto(r.dia)}`;
+  const dica = r.tipo === 'editada' ? `Estimativa: a claquete não voltou na pauta dos ${DIAS_PARA_VOLTAR} dias seguintes` : `Estimativa: a claquete voltou na pauta de ${diaEscrito(r.dia)}${com}; provavelmente foi repassada`;
+  return (
+    <span className={`pauta-reaparicao${naFicha ? ' na-ficha' : ''}`} data-reaparicao={r.tipo} title={naFicha ? undefined : dica}>
+      {r.tipo === 'voltou' && <BolinhaDeEstado estado="falta" />}
+      <span>{frase}</span>
+    </span>
+  );
+}
+
 /** Abre a claquete (#162): o card de onde ela veio (o painel cresce dele) e se veio pelo lápis do apelido. */
 export type AbrirClaquete = (linha: LinhaDaPauta, origem: HTMLElement | null, peloLapis?: boolean) => void;
 
@@ -148,6 +182,8 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
         <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)}>
           <TextoDaClaquete linha={l} />
           {comProducao && <ProducaoDaClaquete linha={l} />}
+          {/* a estimativa dos dias que passaram (#207) */}
+          <ReaparicaoDaClaquete linha={linha} />
         </button>
       ) : (
         <span className="pauta-tarefa-corpo">
@@ -362,6 +398,8 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
         {daPauta.turno && <> · {turnoEscrito(daPauta.turno)}</>}
       </p>
       <IlhaDividida escala={naIlha} />
+      {/* a estimativa dos dias que passaram (#207): provavelmente editada ou voltou na pauta de outro dia */}
+      <ReaparicaoDaClaquete linha={daPauta} naFicha />
       {/* o apelido da claquete (#154), com ou sem roteiro no PROMeiro; o lápis abre o campo (#156) */}
       <ApelidoDaClaquete alvo={{ claquete: daPauta.texto }} claquete={daPauta.texto} versoes={lidasDaLinha(daPauta)} dia={daPauta.dia} podeMudar={podeMudar} pedidoDoLapis={pedidoDoLapis} />
 
