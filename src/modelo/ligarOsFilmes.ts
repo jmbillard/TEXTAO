@@ -7,6 +7,7 @@
    ao servidor e ao navegador. */
 import { casar, nomeComparavel, resumoDasLigacoes, type Achado, type ItemDaConferencia, type Ligacao, type Mudanca, type Problema, type QuadroLido } from './ligarPeloNome.ts';
 import type { Praca } from './pracas.ts';
+import { eEtiquetaIgnorar } from './ignorarCard.ts';
 
 export interface SessaoDosFilmes {
   /** o nome da sessão como está no cadastro ("Corujão") */
@@ -118,7 +119,30 @@ const palavrasDe = (s: string) => nomeComparavel(s).split(' ').filter(Boolean);
 /** A lista dos cards de filme: aberta, com FILME (ou FILMES) no nome, como palavra inteira. */
 export const acharListaDosFilmes = (quadro: QuadroLido): Achado => casar(quadro.listas, (l) => !l.arquivada && palavrasDe(l.nome).some((p) => p === 'FILME' || p === 'FILMES'));
 /** A etiqueta pelo nome exato (sem caixa, acento e pontuação); a etiqueta sem nome não liga. */
-export const acharEtiqueta = (quadro: QuadroLido, nome: string): Achado => casar(quadro.etiquetas ?? [], (e) => !!nomeComparavel(e.nome) && nomeComparavel(e.nome) === nomeComparavel(nome));
+export const acharEtiqueta = (quadro: QuadroLido, nome: string): Achado =>
+  casar(etiquetasQueLigam(quadro), (e) => !!nomeComparavel(e.nome) && nomeComparavel(e.nome) === nomeComparavel(nome));
+
+/** As etiquetas do quadro que podem ser de filme ou de sessão: todas menos a IGNORAR (#214), a dos cards que só
+    separam as sessões no quadro. */
+export const etiquetasQueLigam = (quadro: QuadroLido) => (quadro.etiquetas ?? []).filter((e) => !eEtiquetaIgnorar(e.nome));
+
+/**
+ * Tira das ligações a etiqueta IGNORAR (#214): a sessão (ou a etiqueta de todos) ligada a ela fica vazia, sem o ligado
+ * à mão, e volta a ser ligada pelo nome (ou vira exceção). Sem nenhuma, devolve a mesma seção.
+ */
+export function semIgnorarNosFilmes(c: LigacoesDosFilmes, quadro: QuadroLido): LigacoesDosFilmes {
+  const ignorar = new Set((quadro.etiquetas ?? []).filter((e) => eEtiquetaIgnorar(e.nome)).map((e) => e.id));
+  const tirar = new Set<string>();
+  const sessoes = c.sessoes.map((s) => {
+    if (!ignorar.has(s.etiqueta)) return s;
+    tirar.add(chaveDaEtiquetaDaSessao(s.nome));
+    return { ...s, etiqueta: '' };
+  });
+  const etiquetas = c.etiquetas.filter((id) => !ignorar.has(id));
+  if (etiquetas.length !== c.etiquetas.length && !etiquetas.length) tirar.add(CHAVE_DA_ETIQUETA);
+  if (!tirar.size && etiquetas.length === c.etiquetas.length) return c;
+  return { ...c, etiquetas, sessoes, aMao: c.aMao.filter((k) => !tirar.has(k)) };
+}
 
 /**
  * Liga pelo nome o que está vazio (achou um só: guarda o id). O que já tem id fica como está (renomear no Trello não

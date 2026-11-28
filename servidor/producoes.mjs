@@ -31,6 +31,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ETAPAS, producaoDaLinha } from '../src/modelo/producao.ts';
+import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { separarPessoas } from '../src/modelo/pessoas.ts';
@@ -479,6 +480,8 @@ export function criarProducoes(db) {
       db.exec('BEGIN');
       try {
         for (const l of linhas) {
+          // o card que só separa (a etiqueta IGNORAR ou o nome "DIA N", #214) não vira Produção
+          if (ignorarCard({ claquete: l.claquete })) continue;
           const p = producaoDaLinha(l, { roteiro: l.card ? roteiros.get(l.card) : null, exibicao: l.card ? exibicoes.get(l.card) : null }, pracas);
           if (p.cardId && !q.existe.get(p.teableRegistro)) q.adotar.run(p.teableRegistro, p.cardId);
           if (!q.existe.get(p.teableRegistro)) novas++;
@@ -835,7 +838,7 @@ export function criarProducoes(db) {
     db.exec('BEGIN');
     try {
       for (const l of linhas) {
-        if (!l?.registro) continue;
+        if (!l?.registro || ignorarCard({ claquete: l.claquete })) continue;
         const p = producaoDaLinha(l, { roteiro: l.card ? roteiros.get(l.card) : null }, pracas);
         if (p.cardId && !q.existe.get(p.teableRegistro)) q.adotar.run(p.teableRegistro, p.cardId);
         const atual = q.doRegistro.get(p.teableRegistro);

@@ -117,6 +117,8 @@ const ETIQUETAS = [
   ['eTarde', 'SESSÃO DA TARDE', 'yellow'],
   ['eDom', 'DOM. MAIOR', 'green'],
   ['eUrg', 'URGENTE', 'orange'],
+  // a dos cards que só separam as sessões (#214): nunca é de sessão, nem aparece para escolher
+  ['eIgn', 'IGNORAR', 'black'],
 ].map(([id, name, color]) => ({ id, name, color }));
 // as sessões de filme do cadastro de atrações; o Domingo Maior entra só no cenário com exceção
 const SESSOES = ['Supercine', 'Tela Quente', 'Corujão', 'Sessão da Tarde'];
@@ -670,6 +672,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'Etiqueta de Domingo Maior');
   assert.deepEqual(await textos(escolher.locator('li button', { hasText: 'SUPERCINE' }).locator('.nota')), ['é a de Supercine · azul']);
+  assert.equal(await escolher.locator('li button', { hasText: 'IGNORAR' }).count(), 0, 'a IGNORAR não é etiqueta de sessão (#214)');
   await capturar(p, `33-filmes-escolher-${nome}`);
   await escolher.locator('li button', { hasText: 'DOM. MAIOR' }).click();
   assert.deepEqual(await excecoes(p, FILMES), ['Domingo Maior: "DOM. MAIOR"']);

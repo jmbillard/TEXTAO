@@ -23,6 +23,7 @@ import { nomesDoPg } from './pauta.mjs';
 import { diaDaPrevia } from './conferencia.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
+import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 export const ehSessaoDaTarde = (sessao) => /^sess[aã]o\s*da\s*tarde$/i.test(String(sessao ?? '').trim());
@@ -333,7 +334,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
       [segunda, maisDias(segunda, 6)],
     );
     const daTarde = (l) => ehSessaoDaTarde(vinculos(l.sessao)[0]?.title) || chaveDaSessao(l.exibicao).startsWith(chaveDaSessao('Sessão da Tarde'));
-    const l = linhas.find((x) => x.card_ID && daTarde(x) && !JSON.stringify(x.labels ?? '').toUpperCase().includes('CANCELADO'));
+    const l = linhas.find((x) => !ignorarExibicao(x) && x.card_ID && daTarde(x) && !JSON.stringify(x.labels ?? '').toUpperCase().includes('CANCELADO'));
     return l ? String(l.card_ID) : null;
   }
 

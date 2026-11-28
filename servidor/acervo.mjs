@@ -23,6 +23,7 @@ import { avisosDaImportacao, classificar, pastaMaisComum } from './importacao-do
 import { abrirPg, nomesDoPg } from './pauta.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { nivelDeComplexidade, SEM_CAMINHO } from './trello.mjs';
+import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 /** A arte do jeito de comparar: sem acento, sem caixa, sem pontuação nas pontas, espaços simples. */
 export function chaveDeArte(texto) {
@@ -158,8 +159,8 @@ export function criarAcervo(env, deps = {}) {
   /** O filme que a sessão exibe naquele dia (exibicoes): { id, nome } ou null. */
   async function filmeDe(atracao, data) {
     if (!t.exibicoes || !consultar || !atracao || !/^\d{4}-\d{2}-\d{2}/.test(String(data ?? ''))) return null;
-    const linhas = await consultar(`SELECT "filme", "sessao", "labels" FROM ${t.exibicoes} WHERE "data_de_exibicao"::date = $1::date`, [String(data).slice(0, 10)]);
-    const l = linhas.find((x) => nomeComparavel(titulo(x.sessao)) === nomeComparavel(atracao) && vinculos(x.filme)[0]?.id && !JSON.stringify(x.labels ?? '').includes('CANCELADO'));
+    const linhas = await consultar(`SELECT "filme", "sessao", "exibicao", "labels" FROM ${t.exibicoes} WHERE "data_de_exibicao"::date = $1::date`, [String(data).slice(0, 10)]);
+    const l = linhas.find((x) => !ignorarExibicao(x) && nomeComparavel(titulo(x.sessao)) === nomeComparavel(atracao) && vinculos(x.filme)[0]?.id && !JSON.stringify(x.labels ?? '').includes('CANCELADO'));
     const f = l ? vinculos(l.filme)[0] : null;
     return f ? { id: f.id, nome: f.title } : null;
   }
