@@ -194,6 +194,11 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-celula { padding: 9px 10px 11px; }
 .pauta-celula-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 22px; margin-bottom: 2px; }
 .pauta-turno { font: 500 11.5px var(--mono); color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* o horário da semana fica na coluna do editor (#227); a célula com outro horário (troca de turno, plantão) o mostra
+   levemente destacado, no fundo tingido */
+.pauta-editor-meta .pauta-turno { font-size: inherit; color: var(--tinta2); }
+.pauta-editor-ilha { white-space: nowrap; }
+.pauta-turno.diferente { padding: 1px 6px; margin-left: -2px; border-radius: 5px; background: var(--realce); color: var(--tinta); }
 .pauta-cel-fora { display: inline-block; margin-top: 4px; font: italic 400 14px var(--serifa); color: var(--tinta3); }
 
 /* ---------- o Dia: um editor por coluna ---------- */
