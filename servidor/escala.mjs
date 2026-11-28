@@ -1,6 +1,6 @@
-/* Montar a pauta (#123): o papel de coordenação e o rascunho do dia, no SQLite do PROMeiro (e por isso no backup).
+/* Montar a pauta (#123): o rascunho do dia, no SQLite do PROMeiro (e por isso no backup).
    Nada vai ao Teable: o rascunho só sai do PROMeiro ao publicar (que vem depois).
-   - coordenacao: quem é da coordenação, pelo e-mail, marcado por um administrador nos Cadastros;
+   (quem monta a pauta é quem tem a permissão do papel, #203: a marca da coordenação de antes virou o Produtor)
    - escala_dias: o dia (AAAA-MM-DD), com o estado (vazio ou rascunho) e quem gravou por último;
    - escala_posicoes: as posições do dia (o turno, a ordem, o editor, a ilha (#124) e o horário, no padrão quando o
      PROMeiro entende);
@@ -24,7 +24,6 @@ import { demandaNoPadrao, estadoDoDia, ehTurno, horarioNoPadrao } from '../src/m
 import { randomUUID } from 'node:crypto';
 
 const ID = /^[\w-]{1,40}$/;
-const EMAIL = /^[^\s@,;"]+@[^\s@,;"]+$/;
 /** Os limites do dia: bem acima de um dia de verdade, para um pedido errado não encher o banco. */
 const LIMITES = { posicoes: 80, demandas: 60, avisos: 20, editor: 80, horario: 40, texto: 200, recado: 500, vaga: 200 };
 
@@ -100,11 +99,6 @@ export function posicoesDoPedido(posicoes, dia, { turnos = null, ilhaVale = null
 /** @param db o SQLite do PROMeiro (as tabelas são criadas aqui) */
 export function criarEscala(db) {
   db.exec(`
-    CREATE TABLE IF NOT EXISTS coordenacao (
-      email TEXT PRIMARY KEY,
-      por TEXT,
-      em TEXT NOT NULL
-    );
     CREATE TABLE IF NOT EXISTS escala_dias (
       dia TEXT PRIMARY KEY,
       estado TEXT NOT NULL,
@@ -162,10 +156,6 @@ export function criarEscala(db) {
   // o motivo da vaga que o Repetir deixou (#129), nos bancos de antes dele
   if (!temColuna('escala_posicoes', 'vaga')) db.exec("ALTER TABLE escala_posicoes ADD COLUMN vaga TEXT NOT NULL DEFAULT ''");
   const q = {
-    coordenacao: db.prepare('SELECT email FROM coordenacao ORDER BY email'),
-    ehCoordenacao: db.prepare('SELECT 1 AS sim FROM coordenacao WHERE email = ?'),
-    marcar: db.prepare('INSERT INTO coordenacao (email, por, em) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING'),
-    tirar: db.prepare('DELETE FROM coordenacao WHERE email = ?'),
     dia: db.prepare('SELECT estado, gravado_por, gravado_em, recado FROM escala_dias WHERE dia = ?'),
     estados: db.prepare('SELECT dia, estado FROM escala_dias WHERE dia >= ? AND dia <= ?'),
     posicoes: db.prepare('SELECT id, turno, editor, ilha, horario, vaga FROM escala_posicoes WHERE dia = ? ORDER BY ordem'),
@@ -215,23 +205,6 @@ export function criarEscala(db) {
   const daPublicacao = (l) => (l ? { em: l.em, por: l.por, pendencias: l.pendencias } : null);
 
   return {
-    /** Os e-mails da coordenação, em ordem. */
-    coordenacao: () => q.coordenacao.all().map((l) => l.email),
-    ehCoordenacao: (email) => !!q.ehCoordenacao.get(minusculo(email)),
-    /** Marca (ou tira) a pessoa da coordenação. Lança (400) o que não é e-mail. */
-    marcar(email, por) {
-      const e = minusculo(email);
-      if (!EMAIL.test(e)) throw erro('Falta o e-mail da pessoa.');
-      q.marcar.run(e, minusculo(por), new Date().toISOString());
-      return e;
-    },
-    tirar(email) {
-      const e = minusculo(email);
-      if (!EMAIL.test(e)) throw erro('Falta o e-mail da pessoa.');
-      q.tirar.run(e);
-      return e;
-    },
-
     /**
      * O rascunho do dia: o estado, as posições com as demandas, e quando e por quem foi gravado; a publicação que vale
      * (null: nenhuma), o histórico das publicações (a mais nova primeiro) e as pendências dispensadas (#127).

@@ -76,21 +76,21 @@ export function EmailNaLinha({ email, pode, salvar }: { email: string; pode: boo
 }
 
 /**
- * O papel de coordenação (#123) na linha do editor que tem e-mail: o administrador marca e desmarca com um clique
- * (vale pelo e-mail do login); os outros só veem a marca, quando há.
+ * O papel de Produtor (#203; antes, a marca da coordenação, #123) na linha do editor que tem e-mail: o administrador dá
+ * e tira com um clique (vale pelo e-mail do login, e tirar deixa o papel de Editor); os outros só veem a marca.
  */
 export function CoordenacaoNaLinha({ nome, email, marcada, pode, mudar }: { nome: string; email: string; marcada: boolean; pode: boolean; mudar: (marcar: boolean) => void }) {
   if (!email || (!pode && !marcada)) return null;
-  if (!pode) return <span className="coordenacao-cad marcada">coordenação</span>;
+  if (!pode) return <span className="coordenacao-cad marcada">produtor</span>;
   return (
     <button
       type="button"
       className={`coordenacao-cad${marcada ? ' marcada' : ''}`}
       aria-pressed={marcada}
-      title={marcada ? `Tirar ${nome} da coordenação` : `${nome} é da coordenação: monta a pauta`}
+      title={marcada ? `Tirar o papel de Produtor de ${nome} (fica Editor)` : `Dar a ${nome} o papel de Produtor: monta a pauta`}
       onClick={() => mudar(!marcada)}
     >
-      {marcada ? 'coordenação' : '+ coordenação'}
+      {marcada ? 'produtor' : '+ produtor'}
     </button>
   );
 }

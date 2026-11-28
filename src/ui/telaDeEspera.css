@@ -1,0 +1,76 @@
+/* A tela de espera do Convidado sem o OK (#203): o elevador do PROMeiro, com as portas, o mostrador e a musiquinha.
+   Claro e escuro pelos tokens; no celular, cabe sem rolar para o lado; com o movimento reduzido, nada se mexe. */
+.espera { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--mesa); color: var(--tinta); }
+.espera-topo { display: flex; align-items: center; padding: 18px 24px; }
+.espera-topo .bib-marca { margin: 0; line-height: 1; }
+.espera-topo .bib-marca .logo-app { font-size: 28px; }
+.espera-palco { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 8px 16px 40px; }
+
+.espera-elevador { position: relative; width: min(460px, 100%); padding: 18px 18px 14px; border-radius: 22px; background: var(--papel); box-shadow: var(--sombra-folha), 0 0 0 1px var(--regua); animation: espera-chegar 0.6s var(--suave) both; }
+@keyframes espera-chegar { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+
+/* o mostrador: a seta e o número do andar, em laranja, como num visor de elevador */
+.espera-mostrador { display: flex; align-items: center; justify-content: center; gap: 8px; width: 92px; height: 34px; margin: 0 auto 14px; border-radius: 10px; background: var(--tinta); color: var(--ultra); font: 600 18px/1 var(--mono); letter-spacing: 0.04em; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ultra) 22%, transparent); }
+.espera-seta { font-size: 11px; animation: espera-subir 2.6s var(--suave) infinite; }
+.espera-andar { display: inline-block; min-width: 1ch; animation: espera-andar 0.45s var(--suave); }
+@keyframes espera-subir { 0%, 100% { transform: translateY(1px); opacity: 0.55; } 50% { transform: translateY(-2px); opacity: 1; } }
+@keyframes espera-andar { from { transform: translateY(70%); opacity: 0; } }
+
+/* a cabine: o conteúdo atrás das portas, que se abrem quando o acesso chega */
+.espera-cabine { position: relative; overflow: hidden; border-radius: 14px; background: var(--folha); box-shadow: inset 0 0 0 1px var(--regua); }
+.espera-conteudo { position: relative; z-index: 0; padding: 30px 26px 24px; text-align: center; }
+.espera-portas { position: absolute; inset: 0; z-index: 1; display: flex; pointer-events: none; }
+.espera-porta { flex: 1; background: linear-gradient(90deg, color-mix(in srgb, var(--neutro) 90%, var(--tinta) 4%), var(--neutro)); transform: translateX(-101%); transition: transform 0.7s var(--suave); }
+.espera-porta.dir { transform: translateX(101%); background: linear-gradient(270deg, color-mix(in srgb, var(--neutro) 90%, var(--tinta) 4%), var(--neutro)); }
+/* na chegada, as portas se fecham e se abrem de novo, devagar, mostrando a frase nova */
+.espera.abrindo .espera-porta { animation: espera-porta-esq 1.3s var(--suave) both; }
+.espera.abrindo .espera-porta.dir { animation-name: espera-porta-dir; }
+@keyframes espera-porta-esq { 0% { transform: translateX(-101%); } 35%, 50% { transform: translateX(0); } 100% { transform: translateX(-101%); } }
+@keyframes espera-porta-dir { 0% { transform: translateX(101%); } 35%, 50% { transform: translateX(0); } 100% { transform: translateX(101%); } }
+.espera.abrindo .espera-elevador { animation: espera-entrar 0.5s 0.9s var(--suave) both; }
+@keyframes espera-entrar { to { transform: scale(1.03); box-shadow: var(--sombra-menu); } }
+
+.espera-frase { display: flex; flex-direction: column; align-items: center; margin-bottom: 14px; }
+.espera-frase .mao { margin: 0; font: 600 min(42px, 10vw)/1.05 Caveat, cursive; color: var(--tinta); transform: rotate(-2deg); white-space: nowrap; animation: espera-escrever 0.75s 0.2s var(--suave) both; clip-path: inset(-40% 100% -40% -10%); }
+@keyframes espera-escrever { to { clip-path: inset(-40% -10% -40% -10%); } }
+.espera-frase .risco { display: block; width: 60%; height: 12px; overflow: visible; margin: 2px 0 0; clip-path: inset(-50% 100% -50% -5%); animation: espera-risco 0.4s 0.85s var(--suave) both; }
+.espera-frase .risco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+@keyframes espera-risco { to { clip-path: inset(-50% -5% -50% -5%); } }
+.espera-texto { margin: 0 auto 14px; max-width: 34ch; font: 400 15px/1.5 var(--sans); color: var(--tinta2); text-wrap: pretty; }
+.espera-pedido { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 8px; padding: 7px 12px; border-radius: 99px; background: var(--ultra-suave); color: var(--ultra-tinta); font: 500 13.5px/1.3 var(--sans); }
+.espera-bolinha { animation: espera-pulsar 1.8s var(--suave) infinite; }
+@keyframes espera-pulsar { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.6; } }
+.espera-nota { margin: 4px 0 0; font: 400 12.5px var(--sans); color: var(--tinta3); }
+
+/* o painel de baixo: o botão da musiquinha, com as notas que sobem enquanto toca */
+.espera-painel { display: flex; justify-content: center; margin-top: 14px; }
+.espera-musica { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 14px; border: 0; border-radius: 99px; background: var(--neutro); color: var(--tinta); font: 600 14px var(--sans); cursor: pointer; transition: background-color var(--medio) var(--suave), color var(--medio) var(--suave), transform var(--rapido) var(--suave); }
+.espera-musica:hover { background: color-mix(in srgb, var(--neutro) 70%, var(--ultra) 12%); }
+.espera-musica:active { transform: scale(0.97); }
+.espera-musica:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.espera-musica[aria-pressed='true'] { background: var(--ultra); color: var(--no-ultra); }
+.espera-musica-rotulo { font: 600 20px/1 Caveat, cursive; }
+.espera-musica-estado { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font: 500 11.5px var(--sans); letter-spacing: 0.02em; }
+.espera-notas { position: absolute; left: 18px; top: 0; width: 0; height: 0; pointer-events: none; }
+.espera-notas i { position: absolute; left: 0; bottom: 0; font: normal 15px/1 var(--sans); color: var(--ultra); opacity: 0; }
+.espera.tocando .espera-notas i { animation: espera-nota 2.4s var(--suave) infinite; }
+.espera.tocando .espera-notas i:nth-child(2) { left: 14px; animation-delay: 0.8s; }
+.espera.tocando .espera-notas i:nth-child(3) { left: -10px; animation-delay: 1.6s; }
+@keyframes espera-nota { 0% { opacity: 0; transform: translate(0, 0) rotate(-8deg); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -46px) rotate(10deg); } }
+
+.espera-quem { margin: 0; font: 400 12.5px var(--sans); color: var(--tinta3); text-align: center; overflow-wrap: anywhere; }
+.espera-quem b { font-weight: 600; color: var(--tinta2); }
+.espera-quem a { color: var(--tinta2); }
+
+.visualmente-escondido { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .espera-topo { padding: 14px 16px; }
+  .espera-conteudo { padding: 26px 16px 20px; }
+  .espera-elevador { padding: 14px 12px 12px; border-radius: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .espera *, .espera { animation: none !important; transition: none !important; }
+  .espera-frase .mao, .espera-frase .risco { clip-path: none; }
+}

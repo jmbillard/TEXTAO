@@ -2,6 +2,7 @@ import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
+import { pode as podeNoPapel, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
@@ -320,14 +321,25 @@ export async function consultarPauta(claquete: string): Promise<{ editor: string
 
 let trelloLigado = false;
 let filmesLigado = false;
-let souAdmin = false;
-let souDaCoordenacao = false;
 let novidades = 0;
-/** Quem está usando é administrador (a chave-mestra CADASTRO_ADMINS ou o salvo na Configuração): o menu do perfil
-    mostra a Configuração. */
-export const souAdministrador = () => armazenamento.tipo === 'servidor' && souAdmin;
-/** Quem está usando é da coordenação (#123): vê e usa o "Montar a pauta". */
-export const souCoordenacao = () => armazenamento.tipo === 'servidor' && souDaCoordenacao;
+/** O papel de quem está usando e as permissões dele (#203), como o /api/eu disse. O servidor decide; a tela só esconde
+    o que a pessoa não pode. */
+let minhasPermissoes: string[] = [];
+let meuPapel: { id: string; nome: string } | null = null;
+let minhasPracas: string[] | null = null;
+/** A pessoa pode? Com a praça, as permissões que mudam as coisas valem só nas praças dela (#203). Sem servidor (os
+    roteiros só neste navegador), tudo é dela. */
+export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: minhasPermissoes, pracas: minhasPracas }, permissao, praca);
+/** Por que a pessoa não pode mexer nesta praça ("só para quem é do SP"), ou null: o motivo da ação desabilitada. */
+export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (armazenamento.tipo === 'servidor' ? recusaDaPraca({ permissoes: minhasPermissoes, pracas: minhasPracas }, permissao, praca) : null);
+/** O papel de quem está usando (null sem servidor). */
+export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPapel : null);
+/** O Convidado sem o OK (#203): só a tela de espera. */
+export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermissoes.includes('ver');
+/** Quem está usando vê a Configuração (e o Andamento): o menu do perfil mostra as duas. */
+export const souAdministrador = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('configuracao');
+/** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
+export const souCoordenacao = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('pauta');
 /** Quantas novidades há no quadro (quem entrou, quem saiu), da última verificação: o pontinho no menu do perfil. */
 export const novidadesNoQuadro = () => (souAdministrador() ? novidades : 0);
 /** O servidor sabe mandar para o Trello (TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA configurados). */
@@ -1210,6 +1222,8 @@ export interface Conexao {
   /** As áreas de trabalho da pessoa (#101) e a de entrada (a última usada). Sem servidor, só a Designer. */
   areas?: Area[];
   area?: Area;
+  /** O Convidado sem o OK (#203): o PROMeiro mostra só a tela de espera. */
+  espera?: boolean;
 }
 
 /** Procura o servidor. `perfil` é o perfil local, usado só quando o servidor aceita esse modo (demonstração). */
@@ -1222,16 +1236,19 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: 'acesso' | 'local'; perfilLocal?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown> };
+    const d = (await r.json()) as { email: string | null; nome?: string; origem?: 'acesso' | 'local'; perfilLocal?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null };
     if (d.email) {
       armazenamento = doServidor;
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
       registrarPracas(d.pracas);
       trelloLigado = !!d.trello;
       filmesLigado = !!d.filmes;
-      souAdmin = !!d.admin;
-      souDaCoordenacao = !!d.coordenacao;
+      minhasPermissoes = (d.permissoes ?? []).filter((p): p is string => typeof p === 'string');
+      meuPapel = d.papel ?? null;
+      minhasPracas = Array.isArray(d.minhasPracas) ? d.minhasPracas.filter((p): p is string => typeof p === 'string') : null;
       novidades = Number(d.novidades ?? 0) || 0;
+      // o Convidado sem o OK (#203) não lê nada: só a tela de espera, que pergunta de novo de tempo em tempo
+      if (naEspera()) return { eu: { email: d.email, nome: d.nome ?? d.email, origem: d.origem ?? 'acesso' }, pedePerfil: false, espera: true, areas: ['designer'], area: 'designer' };
       // as cores que cada um escolheu, para a orelha, o grifo e os cursores saírem certos
       await pedir<{ email: string; cor: string }[]>('/api/cores').then(registrarCores, () => {});
       // nomes da casa (atrações e redatores), quando o servidor está ligado ao Teable
@@ -1578,8 +1595,36 @@ export interface NovidadeDoQuadro {
   em?: string;
 }
 /** A seção Pessoas (#77): os administradores, quem já entrou no PROMeiro, as novidades do quadro e as ignoradas. */
+/** Uma pessoa do PROMeiro na Configuração › Pessoas (#203): o papel, o OK e o grupo (quem espera o OK, quem tem OK e
+    nenhuma função, quem já tem papel e quem foi ignorado). A dica diz de que tabela do Teable veio. */
+export interface PessoaComPapel {
+  email: string;
+  nome: string;
+  papel: string;
+  /** as praças da pessoa (null: todas) */
+  pracas: string[] | null;
+  ok: boolean;
+  okPor: string;
+  dica: string;
+  entrouEm: string;
+  mestra: boolean;
+  eu?: boolean;
+  grupo: 'esperando' | 'comOk' | 'comPapel' | 'ignorada';
+}
+/** Um papel (#203), com as permissões e quantas pessoas o têm. */
+export interface PapelDoPromeiro {
+  id: string;
+  nome: string;
+  fixo: boolean;
+  permissoes: Permissao[];
+  pessoas: number;
+}
 export interface PessoasDaConfiguracao {
   eu: string;
+  papeis: PapelDoPromeiro[];
+  /** as praças da Configuração, para escolher as de cada pessoa */
+  pracas: string[];
+  pessoas: PessoaComPapel[];
   administradores: { email: string; nome: string; mestra: boolean }[];
   quemJaEntrou: { email: string; nome: string }[];
   novidades: NovidadeDoQuadro[];
@@ -1592,8 +1637,29 @@ export interface PessoasDaConfiguracao {
 export type AcaoNasPessoas =
   | { acao: 'administrador'; email: string; chave?: string }
   | { acao: 'tirar'; email: string }
+  | { acao: 'papel'; email: string; papel: string; nome?: string }
+  | { acao: 'ok' | 'ignorarPessoa' | 'voltarPessoa'; email: string; nome?: string }
+  | { acao: 'pracas'; email: string; pracas: string[] | null }
+  | { acao: 'adicionar'; email: string; nome?: string; ok?: boolean; papel?: string; pracas?: string[] | null }
   | { acao: 'cadastrar' | 'inativar' | 'ignorar' | 'desfazer'; chave: string };
-const comNovidades = (p: PessoasDaConfiguracao) => ((novidades = p.novidades.length), p);
+const comNovidades = (p: PessoasDaConfiguracao) => ((novidades = p.novidades.length + (p.pessoas ?? []).filter((x) => x.grupo === 'esperando' || x.grupo === 'comOk').length), p);
+/** Uma ação nos papéis (#203): criar, renomear, ligar ou desligar uma permissão e apagar. Devolve os papéis. */
+export type AcaoNosPapeis =
+  | { acao: 'criar'; nome: string; permissoes?: Permissao[] }
+  | { acao: 'renomear'; papel: string; nome: string }
+  | { acao: 'permissao'; papel: string; permissao: Permissao; liga: boolean }
+  | { acao: 'apagar'; papel: string };
+export const mudarPapeis = (a: AcaoNosPapeis) => pedir<{ papeis: PapelDoPromeiro[]; papel?: PapelDoPromeiro }>('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(a) });
+/** O Convidado na tela de espera (#203) pergunta de novo se já tem o OK ou o papel: true quando já pode ver. */
+export async function jaPodeVer(): Promise<boolean> {
+  try {
+    const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos });
+    const d = (await r.json()) as { permissoes?: unknown[] };
+    return Array.isArray(d.permissoes) && d.permissoes.includes('ver');
+  } catch {
+    return false;
+  }
+}
 /** Verifica de novo o quadro e lê a seção Pessoas. */
 export const lerPessoas = () => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas').then(comNovidades);
 /** Uma ação na seção Pessoas (vale na hora); devolve a seção de novo. */

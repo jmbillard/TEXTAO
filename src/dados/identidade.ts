@@ -57,13 +57,15 @@ export interface Sessao {
   /** As áreas de trabalho da pessoa (#101) e a de entrada (a última usada). Sem servidor, só a Designer. */
   areas: Area[];
   area: Area;
+  /** O Convidado sem o OK (#203): só a tela de espera. */
+  espera?: boolean;
 }
 
 /** Descobre quem está usando e onde os roteiros ficam guardados (servidor ou navegador). */
 export async function iniciarSessao(): Promise<Sessao> {
   const perfil = local();
   const conexao = await conectar(perfil);
-  if (conexao.eu) return { identidade: conexao.eu, pedePerfil: false, tourRevisao: conexao.tourRevisao, areas: conexao.areas ?? ['designer'], area: conexao.area ?? 'designer' };
+  if (conexao.eu) return { identidade: conexao.eu, pedePerfil: false, tourRevisao: conexao.tourRevisao, areas: conexao.areas ?? ['designer'], area: conexao.area ?? 'designer', espera: !!conexao.espera };
   return { identidade: (await doAcesso()) ?? perfil, pedePerfil: conexao.pedePerfil, semLogin: conexao.semLogin, areas: ['designer'], area: 'designer' };
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, novidadesNoQuadro, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
+import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/colaboracao';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
@@ -228,17 +228,18 @@ function EscolhaDoCodigoDasVersoes() {
   );
 }
 
-/** As áreas de trabalho da pessoa (#105), em etiquetas, e "administrador" para quem é. Com uma área só e sem ser
-    administrador, nada aparece (como o seletor). */
-function AreasDoPerfil({ admin }: { admin: boolean }) {
+/** As áreas de trabalho da pessoa (#105), em etiquetas, e o papel dela (#203). Com uma área só, só o papel. */
+function AreasDoPerfil() {
   const minhas = minhasAreasDeTrabalho();
-  if (minhas.length < 2 && !admin) return null;
+  const papel = papelDeQuemUsa();
+  if (minhas.length < 2 && !papel) return null;
   return (
-    <span className="perfil-areas" aria-label="Suas áreas">
-      {AREAS.filter((a) => minhas.includes(a.id)).map((a) => (
-        <span key={a.id}>{a.nome}</span>
-      ))}
-      {admin && <span className="adm">administrador</span>}
+    <span className="perfil-areas" aria-label="Suas áreas e o seu papel">
+      {minhas.length > 1 &&
+        AREAS.filter((a) => minhas.includes(a.id)).map((a) => (
+          <span key={a.id}>{a.nome}</span>
+        ))}
+      {papel && <span className="adm">{papel.id === 'convidado' ? 'Convidado · só vê' : papel.nome}</span>}
     </span>
   );
 }
@@ -294,7 +295,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             <>
               <strong>{identidade.nome}</strong>
               <span className="suave">{identidade.email}</span>
-              <AreasDoPerfil admin={souAdministrador()} />
+              <AreasDoPerfil />
               <p className="suave pequeno">Você entrou com a conta da empresa. Seus roteiros saem assinados com este nome.</p>
               <a className="botao-texto" href={SAIR_DO_ACESSO}>Sair</a>
             </>
@@ -1443,7 +1444,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
             <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
           </div>
         )}
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => cadastros() : undefined} configuracao={souAdministrador() && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={souAdministrador() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => cadastros() : undefined} configuracao={souAdministrador() && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (
@@ -1472,11 +1473,11 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
 
         {vazio ? (
           <div className="entra-suave">
-            <ConviteDeArrastar
+            {pode('revisar') ? <ConviteDeArrastar
               frases={CONVITES_FILA_VAZIA}
               escolher={colando ? undefined : receberArquivos}
               extra={colando ? colar : <button className="botao-texto" onClick={() => setColando(true)}>ou cole o texto copiado do Word</button>}
-            />
+            /> : <Vazio>nada na fila</Vazio>}
           </div>
         ) : (
           roteiros && (
@@ -1502,7 +1503,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
                     {lendo && <span><i className="ponto lendo" />lendo 1</span>}
                   </p>
                 </div>
-                <ConviteCompacto frases={CONVITES_AO_LADO} escolher={receberArquivos} colar={() => setColando(true)} colando={colando} />
+                {pode('revisar') && <ConviteCompacto frases={CONVITES_AO_LADO} escolher={receberArquivos} colar={() => setColando(true)} colando={colando} />}
                 {lupa}
               </div>
               {colando && colar}

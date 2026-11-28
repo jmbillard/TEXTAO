@@ -13,9 +13,9 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 /* A migração para os papéis (#203), rota a rota: um banco como o de antes (os administradores salvos na tela, a
    coordenação marcada nos Cadastros, os designers, redatores e editores do Teable pelo e-mail e quem só tinha entrado)
    sobe no PROMeiro com os papéis, e cada pessoa antiga responde nas rotas como antes. As únicas diferenças são as
-   decididas: o Produtor (a coordenação de antes) nasce no topo, o administrador pode tudo e quem não era nada vira
-   Convidado sem OK (só a tela de espera). Depois, o Teable não é mais lido para os papéis; quem chega nas tabelas
-   ganha só o OK (vê tudo, sem mexer). Nomes e e-mails inventados. */
+   decididas: o Produtor (a coordenação de antes) nasce no topo, o administrador pode tudo, quem estava em duas tabelas
+   fica só com o OK (vê tudo, sem mexer) para o administrador escolher, e quem não era nada vira Convidado sem OK (só a
+   tela de espera). Depois, o Teable não é mais lido para os papéis. Nomes e e-mails inventados. */
 
 const registro = (id: string, fields: Record<string, unknown>) => ({ id, fields });
 const NOMES = { ARTE_producao: 'arte_producao_pg', designers: 'designers_pg', atracoes: 'atracoes_pg', redatores: 'redatores_pg', editores: 'editores_pg' };
@@ -27,6 +27,7 @@ const DES = 'des@empresa.com'; // designer na tabela designers
 const RED = 'red@empresa.com'; // redator no cadastro
 const EDI = 'edi@empresa.com'; // editor no cadastro
 const NADA = 'nada@empresa.com'; // só tinha entrado no PROMeiro
+const DUPLO = 'duplo@empresa.com'; // designer e redator: na troca, só o OK
 
 /** O que cada pessoa antiga podia em cada rota, pelas regras de antes do #203 (o levantamento das checagens). */
 type Rota = { nome: string; pedir: (como: Como) => Promise<Response>; antes: string[] };
@@ -63,11 +64,13 @@ describe('a migração para os papéis (#203), rota a rota', () => {
   let teable: ReturnType<typeof teableFalso>;
   // a tabela de editores do Teable falso (o mesmo array: o teste acrescenta quem chega depois)
   const editores = [registro('recEdi', { editor: 'Edu Editor', email: EDI }), registro('recCoord', { editor: 'Cora Coord', email: COORD })];
+  let banco: { prepare: (sql: string) => { get: (...a: unknown[]) => unknown } };
   const como = (email: string): Como => (caminho, init = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
 
   beforeAll(async () => {
     QUEM_CHEGA.papel = 'convidado';
     const db = abrirBanco(':memory:');
+    banco = db;
     // o banco de antes: o administrador salvo na tela, a coordenação marcada e quem só tinha entrado
     db.exec('CREATE TABLE IF NOT EXISTS configuracao (nome TEXT PRIMARY KEY, valor TEXT NOT NULL, por TEXT, em TEXT NOT NULL)');
     db.prepare('INSERT INTO configuracao (nome, valor, por, em) VALUES (?, ?, ?, ?)').run('ADMINISTRADORES', JSON.stringify([ADM]), 'mestra@empresa.com', new Date().toISOString());
@@ -76,8 +79,8 @@ describe('a migração para os papéis (#203), rota a rota', () => {
     db.prepare('INSERT INTO usuarios (email, nome, visto_em) VALUES (?, ?, ?)').run(NADA, 'Nadia Nada', new Date().toISOString());
     teable = teableFalso(NOMES, {
       registros: {
-        designers: [registro('recDes', { designer: 'Dora Designer', email: DES, status: 'ativo' })],
-        redatores: [registro('recRed', { redator: 'Rui Redator', email: RED })],
+        designers: [registro('recDes', { designer: 'Dora Designer', email: DES, status: 'ativo' }), registro('recDuplo', { designer: 'Duda Dupla', email: DUPLO, status: 'ativo' })],
+        redatores: [registro('recRed', { redator: 'Rui Redator', email: RED }), registro('recDuplo2', { redator: 'Duda Dupla', email: DUPLO })],
         editores,
         ARTE_producao: [],
         atracoes: [],
@@ -124,30 +127,49 @@ describe('a migração para os papéis (#203), rota a rota', () => {
     expect(await areas(DES)).toEqual(['designer']);
   });
 
-  it('quem não era nada é Convidado sem OK: só o /api/eu responde, e ele aparece esperando o administrador', async () => {
+  it('quem não era nada é Convidado sem OK: só o /api/eu responde, e ele aparece esperando o administrador; a coordenação e os admins de antes saem do banco', async () => {
     const eu = await (await como(NADA)('/api/eu')).json();
     expect(eu).toMatchObject({ papel: { id: 'convidado' }, permissoes: [], ok: false, areas: [] });
     expect((await como(NADA)('/api/roteiros')).status).toBe(403);
     expect((await (await como(NADA)('/api/roteiros')).json()).convidado).toBe(true);
     const pessoas = await (await como(ADM)('/api/configuracao/pessoas')).json();
-    expect(pessoas.pessoas.find((p: { email: string }) => p.email === NADA)).toMatchObject({ grupo: 'esperando', nome: 'Nadia Nada' });
+    expect(pessoas.pessoas.find((p: { email: string }) => p.email === NADA)).toMatchObject({ grupo: 'esperando', nome: 'Nada' });
+    // quem é quem fica numa tabela só: a da coordenação e os administradores salvos de antes saem
+    expect(banco.prepare("SELECT name FROM sqlite_master WHERE name = 'coordenacao'").get()).toBeUndefined();
+    expect(banco.prepare("SELECT valor FROM configuracao WHERE nome = 'ADMINISTRADORES'").get()).toBeUndefined();
   });
 
-  it('depois da semeadura, quem chega nas tabelas do Teable ganha só o OK: vê tudo, sem mexer, e aparece "com OK, sem função"', async () => {
+  it('quem estava em duas tabelas ganha só o OK (vê, sem mexer) e aparece "escolha o papel", com a dica', async () => {
+    const duplo = como(DUPLO);
+    expect(await (await duplo('/api/eu')).json()).toMatchObject({ papel: { id: 'convidado' }, permissoes: ['ver'], ok: true });
+    expect((await duplo('/api/roteiros')).status).toBe(200);
+    expect((await duplo('/api/campanhas', json({ nome: 'Do Duplo' }))).status).toBe(403);
+    const pessoas = await (await como(ADM)('/api/configuracao/pessoas')).json();
+    expect(pessoas.pessoas.find((p: { email: string }) => p.email === DUPLO)).toMatchObject({ grupo: 'comOk', dica: 'designer e redator no Teable' });
+  });
+
+  it('depois da semeadura, o Teable não é mais lido para os papéis: quem chega nas tabelas espera como todo mundo', async () => {
     editores.push(registro('recNovo', { editor: 'Nina Nova', email: 'nina@empresa.com' }));
+    editores.splice(0, 1); // e o Edu sai da tabela: nada muda no PROMeiro
     await como(ADM)('/api/cadastros?renovar=1');
-    // aparece na tela antes mesmo de entrar, com a dica de onde veio
-    let pessoas = await (await como(ADM)('/api/configuracao/pessoas')).json();
-    expect(pessoas.pessoas.find((p: { email: string }) => p.email === 'nina@empresa.com')).toMatchObject({ grupo: 'comOk', nome: 'Nina Nova', dica: 'editor no Teable', entrouEm: '' });
     const nina = como('nina@empresa.com');
-    expect(await (await nina('/api/eu')).json()).toMatchObject({ papel: { id: 'convidado' }, permissoes: ['ver'], ok: true });
-    expect((await nina('/api/roteiros')).status).toBe(200);
-    expect((await nina('/api/roteiros/mig-nina', json({ roteiro: { meta: { claquete: '' }, doc: { type: 'doc', content: [] } } }, 'PUT'))).status).toBe(403);
-    expect((await nina('/api/campanhas', json({ nome: 'Da Nina' }))).status).toBe(403);
+    expect(await (await nina('/api/eu')).json()).toMatchObject({ papel: { id: 'convidado' }, permissoes: [], ok: false });
+    expect((await nina('/api/roteiros')).status).toBe(403);
+    expect((await (await como(EDI)('/api/eu')).json()).papel.id).toBe('editor');
     // o administrador dá a função com um clique
-    pessoas = await (await como(ADM)('/api/configuracao/pessoas', json({ acao: 'papel', email: 'nina@empresa.com', papel: 'editor' }))).json();
+    const pessoas = await (await como(ADM)('/api/configuracao/pessoas', json({ acao: 'papel', email: 'nina@empresa.com', papel: 'editor' }))).json();
     expect(pessoas.pessoas.find((p: { email: string }) => p.email === 'nina@empresa.com')).toMatchObject({ grupo: 'comPapel', papel: 'editor' });
     expect((await nina('/api/roteiros/mig-nina', json({ roteiro: { meta: { claquete: '' }, doc: { type: 'doc', content: [] } } }, 'PUT'))).status).toBe(200);
+  });
+
+  it('adicionar alguém antes de entrar: quando entra, já cai com o papel e as praças', async () => {
+    const adm = como(ADM);
+    const p = await (await adm('/api/configuracao/pessoas', json({ acao: 'adicionar', email: 'Pri@Empresa.com', nome: 'Pri Produtora', papel: 'produtor', pracas: ['SP'] }))).json();
+    expect(p.pessoas.find((x: { email: string }) => x.email === 'pri@empresa.com')).toMatchObject({ papel: 'produtor', pracas: ['SP'], entrouEm: '', nome: 'Pri Produtora' });
+    expect(await (await como('pri@empresa.com')('/api/eu')).json()).toMatchObject({ papel: { id: 'produtor' }, minhasPracas: ['SP'] });
+    // e só com o OK
+    await adm('/api/configuracao/pessoas', json({ acao: 'adicionar', email: 'olho@empresa.com', ok: true }));
+    expect((await (await como('olho@empresa.com')('/api/eu')).json()).permissoes).toEqual(['ver']);
   });
 
   it('o OK à mão e o ignorar, para quem espera', async () => {

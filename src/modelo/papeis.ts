@@ -21,6 +21,8 @@ export const PERMISSOES = [
   { id: 'apagar', nome: 'Apagar', oque: 'remover cadastros e keys, juntar e remover ilhas, apagar o Roteiro de outra pessoa, apagar e recriar duplicadas' },
   { id: 'acervo', nome: 'Acervo', oque: 'importar, desfazer e retomar a importação, as regras da atração e o pacote gráfico' },
   { id: 'manutencao', nome: 'Manutenção', oque: 'as Duplicadas, as Produções inteiras, a correção de grafia e o resumo da pauta' },
+  { id: 'ver-arquivo', nome: 'Ver o arquivo', oque: 'buscar e abrir qualquer roteiro antigo no Arquivo de roteiros' },
+  { id: 'excluir-arquivo', nome: 'Excluir do arquivo', oque: 'apagar roteiros guardados no Arquivo de roteiros' },
   { id: 'roteiros-de-todos', nome: 'Roteiros de todos', oque: 'ver os roteiros de todos no Redator e no Editor, com o "de quem"' },
   { id: 'configuracao', nome: 'Configuração', oque: 'a Configuração (com as Pessoas e os Papéis) e o Andamento' },
 ] as const;
@@ -43,8 +45,8 @@ export interface Papel {
 }
 
 /** A base de quem trabalha: ver, revisar e enviar (roteiros e filmes), comentar e cadastrar (o que todo mundo logado
-    fazia antes do #203). */
-const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar'];
+    fazia antes do #203), e ver o Arquivo de roteiros (#206). */
+const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo'];
 
 /**
  * Os papéis iniciais, com o que cada papel antigo podia no dia da troca (o teste de migração confere rota a rota). O
@@ -107,29 +109,61 @@ export interface ReconhecidaAntes {
   editor?: boolean;
 }
 
+/** As tabelas de pessoas do Teable, na ordem da dica. */
+const TABELAS = ['designer', 'editor', 'redator'] as const;
+
 /**
- * O papel da semeadura: o que a pessoa era antes do #203. Quem era mais de uma coisa fica com o papel de cima: o
- * administrador, o Produtor (a coordenação), depois o designer, o redator e o editor. Quem não era nada é Convidado.
+ * O que a semeadura dá: o administrador salvo fica administrador, a coordenação vira Produtor e quem está numa só das
+ * tabelas de pessoas do Teable ganha o papel dela. Quem está em duas ou mais fica Convidado com o OK (vê tudo) e a dica
+ * das tabelas, para o administrador escolher o papel; quem não era nada, Convidado sem OK.
  */
-export function papelDeAntes(r: ReconhecidaAntes): string {
-  if (r.admin) return 'admin';
-  if (r.coordenacao) return 'produtor';
-  if (r.designer) return 'designer';
-  if (r.redator) return 'redator';
-  if (r.editor) return 'editor';
-  return CONVIDADO;
+export function papelDaSemeadura(r: ReconhecidaAntes): { papel: string; ok: boolean; dica: string } {
+  if (r.admin) return { papel: 'admin', ok: true, dica: '' };
+  if (r.coordenacao) return { papel: 'produtor', ok: true, dica: '' };
+  const tabelas = TABELAS.filter((t) => r[t]);
+  if (tabelas.length === 1) return { papel: tabelas[0], ok: true, dica: '' };
+  if (tabelas.length > 1) return { papel: CONVIDADO, ok: true, dica: `${tabelas.slice(0, -1).join(', ')} e ${tabelas.at(-1)} no Teable` };
+  return { papel: CONVIDADO, ok: false, dica: '' };
+}
+
+/* ---------- a praça (#203): fica na pessoa, e limita só o que muda as coisas ---------- */
+
+/** As permissões que valem só na praça da pessoa: montar e publicar a pauta, mexer nas Produções (etapa, designer,
+    prazo, artes) e ligar a Produção a uma campanha. As outras valem igual para todos. Ver nunca se limita. */
+export const PERMISSOES_COM_PRACA: readonly Permissao[] = ['pauta', 'producoes', 'campanhas'];
+
+/** As praças de uma pessoa: null é "todas"; senão, a lista (sem caixa, sem repetir). */
+export function pracasLimpas(pracas: unknown): string[] | null {
+  if (pracas === null || pracas === undefined || pracas === 'todas') return null;
+  if (!Array.isArray(pracas)) return null;
+  const lista = [...new Set(pracas.filter((p): p is string => typeof p === 'string').map((p) => p.trim().toUpperCase()).filter((p) => /^[A-Z0-9]{1,12}$/.test(p)))];
+  return lista;
+}
+
+/** Por que a pessoa não pode, nesta praça ("só para quem é do SP"), ou null quando pode. Sem praça (o que não tem),
+    vale a permissão; a permissão sem praça não se limita. */
+export function recusaDaPraca(quem: { permissoes?: readonly string[]; pracas?: readonly string[] | null } | null | undefined, permissao: Permissao, praca?: string | null): string | null {
+  if (!quem?.permissoes?.includes(permissao)) return null;
+  if (!praca || !PERMISSOES_COM_PRACA.includes(permissao) || !quem.pracas) return null;
+  const p = praca.trim().toUpperCase();
+  if (quem.pracas.includes(p)) return null;
+  return `só para quem é ${quem.pracas.length === 1 ? `do ${quem.pracas[0]}` : `de ${quem.pracas.slice(0, -1).join(', ')} ou ${quem.pracas.at(-1)}`}`;
 }
 
 /** O que uma pessoa do PROMeiro tem: o papel (id e nome) e as permissões dele. */
 export interface PapelDaPessoa {
   papel: { id: string; nome: string };
   permissoes: Permissao[];
+  /** as praças da pessoa (null: todas), que limitam as permissões com praça */
+  pracas: string[] | null;
   /** o Convidado com o OK (vê tudo, sem mexer); quem tem outro papel, sempre true */
   ok: boolean;
 }
 
-/** A pessoa pode? (o mesmo no servidor e no navegador) */
-export const pode = (quem: { permissoes?: readonly string[] } | null | undefined, permissao: Permissao): boolean => !!quem?.permissoes?.includes(permissao);
+/** A pessoa pode? Com a praça (#203), as permissões que mudam as coisas valem só nas praças da pessoa (o mesmo no
+    servidor e no navegador). */
+export const pode = (quem: { permissoes?: readonly string[]; pracas?: readonly string[] | null } | null | undefined, permissao: Permissao, praca?: string | null): boolean =>
+  !!quem?.permissoes?.includes(permissao) && !recusaDaPraca(quem, permissao, praca);
 
 /**
  * Mudar o papel de alguém sem trancar ninguém fora: ninguém muda o próprio papel, e o último administrador (fora a

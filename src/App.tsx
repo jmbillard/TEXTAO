@@ -17,8 +17,9 @@ import { HASH_DAS_CAMPANHAS, campanhaDoHash, hashDaCampanha } from './modelo/cam
 import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, type TipoCadastro, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, souAdministrador, souCoordenacao, temTrello, temFilmes, lembrarArea, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, type TipoCadastro, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souCoordenacao, temTrello, temFilmes, lembrarArea, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
+import { TelaDeEspera } from './ui/TelaDeEspera';
 import { interpretar, lerArquivo, type Importacao } from './importar';
 import { docDaImportacao, motivoDaLeitura, textoDoOriginal } from './importar/paraEscrever';
 import { exportar, pendencias, roteiroDoJson, travamTrello } from './modelo/exportar';
@@ -193,9 +194,12 @@ export function App() {
   const [noCelular] = useState(ehCelular);
   // as áreas de trabalho da pessoa (#101): Designer para todo mundo; Redator e Editor pelo e-mail nos cadastros
   const [areas, setAreas] = useState<Area[]>(['designer']);
+  // o Convidado sem o OK (#203): só a tela de espera, até o acesso chegar
+  const [espera, setEspera] = useState(false);
   useEffect(() => {
     void iniciarSessao().then((s) => {
       setIdentidade(s.identidade);
+      setEspera(!!s.espera);
       setSemLogin(!!s.semLogin);
       setAreas(s.areas);
       // a raiz abre na última área usada (a Designer é a própria fila)
@@ -264,7 +268,7 @@ export function App() {
   }, [pronto, avisar]);
   // a Configuração, o Andamento e a Correção de grafia são só de administradores: quem não é volta para a fila (o
   // servidor também recusa)
-  const configuracaoFechada = pronto && (tela.t === 'configuracao' || tela.t === 'andamento' || tela.t === 'correcoes') && !souAdministrador() ? (tela.t === 'andamento' ? 'Só administradores veem o Andamento.' : tela.t === 'correcoes' ? 'Só administradores veem a correção de grafia.' : 'Só administradores veem a Configuração.') : '';
+  const configuracaoFechada = pronto && ((tela.t === 'correcoes' && !pode('manutencao')) || ((tela.t === 'configuracao' || tela.t === 'andamento') && !souAdministrador())) ? (tela.t === 'andamento' ? 'Só administradores veem o Andamento.' : tela.t === 'correcoes' ? 'Quem não tem a manutenção não vê a correção de grafia.' : 'Só administradores veem a Configuração.') : '';
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !souCoordenacao();
   useEffect(() => {
@@ -551,8 +555,9 @@ export function App() {
     const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
     // a tela com uma área própria de soltar (o CSV na ficha da atração) desliga o soltar da janela: lá, o arquivo é dela
     const zonaPropria = () => !!document.querySelector('[data-soltar-aqui]');
+    // quem não revisa roteiros (#203; o Convidado com OK) não sobe nada: o soltar fica com o navegador
     const entrar = (e: DragEvent) => {
-      if (!temArquivo(e) || zonaPropria()) return;
+      if (!temArquivo(e) || zonaPropria() || !pode('revisar')) return;
       arrasto.current++;
       setSoltando(true);
     };
@@ -562,7 +567,7 @@ export function App() {
     };
     const sobre = (e: DragEvent) => temArquivo(e) && e.preventDefault();
     const soltar = (e: DragEvent) => {
-      if (!temArquivo(e)) return;
+      if (!temArquivo(e) || !pode('revisar')) return;
       e.preventDefault();
       arrasto.current = 0;
       setSoltando(false);
@@ -582,10 +587,26 @@ export function App() {
   }, [receberArquivos]);
 
   if (!pronto) return <div className="pagina" />;
+  // o Convidado sem o OK (#203) vê só a espera; quando o acesso chega, a sessão recomeça com o papel novo
+  if (espera && identidade)
+    return (
+      <TelaDeEspera
+        nome={identidade.nome}
+        email={identidade.email}
+        aoLiberar={() =>
+          void iniciarSessao().then((s) => {
+            setIdentidade(s.identidade);
+            setAreas(s.areas);
+            setEspera(!!s.espera);
+            setSessao((n) => n + 1);
+          })
+        }
+      />
+    );
 
   // a entrada "Montar a pauta" (#123), nos caminhos do topo, só para a coordenação
   const montarAPauta = souCoordenacao() ? () => ir({ t: 'montar', dia: '' }) : undefined;
-  const seletorDeArea = <SeletorDeArea areas={areas} atual={areaAgora ?? 'designer'} admin={souAdministrador()} trocar={irParaArea} />;
+  const seletorDeArea = <SeletorDeArea areas={areas} atual={areaAgora ?? 'designer'} admin={pode('roteiros-de-todos')} trocar={irParaArea} />;
   /** A linha do logo das telas da Designer fora da fila (#159): Produções, Filmes e a Pauta da edição. É a mesma da fila
       (o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares), para nada pular ao trocar de tela; os
       caminhos são os da Designer, todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
@@ -604,7 +625,7 @@ export function App() {
         montar={montarAPauta}
       />
       <span className="espaco" />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} configuracao={souAdministrador() ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={souAdministrador() ? () => ir({ t: 'correcoes' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} configuracao={souAdministrador() ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'correcoes' }) : undefined} />
     </header>
   );
 
@@ -615,7 +636,7 @@ export function App() {
       {seletorDeArea}
       <CaminhosDoTopo atual={area === 'redator' ? 'roteiros' : undefined} roteiros={area === 'redator' ? () => ir({ t: 'area', area: 'redator' }) : undefined} roteirosEm="#/redator" pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montar={montarAPauta} />
       <span className="espaco" />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={souAdministrador() ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={souAdministrador() ? () => ir({ t: 'correcoes' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={souAdministrador() ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'correcoes' }) : undefined} />
     </header>
   );
 
@@ -629,7 +650,7 @@ export function App() {
           aberto={tela.roteiro}
           abrir={(roteiro) => ir({ t: 'area', area: tela.area, roteiro })}
           voltar={() => ir({ t: 'area', area: tela.area })}
-          admin={souAdministrador()}
+          admin={pode('roteiros-de-todos')}
           // o Redator é "Roteiros" (#189): a busca, o Novo roteiro e as abas
           escrita={tela.area === 'redator' ? { abrir: abrirEscrito } : undefined}
           topo={topoDaArea(tela.area)}
@@ -641,8 +662,8 @@ export function App() {
           area="redator"
           abrir={(roteiro) => ir({ t: 'area', area: 'redator', roteiro })}
           voltar={() => ir({ t: 'roteiros' })}
-          admin={souAdministrador()}
-          escrita={{ abrir: abrirEscrito, aba: areas.includes('redator') || souCoordenacao() || souAdministrador() ? 'meus' : 'sendo' }}
+          admin={pode('roteiros-de-todos')}
+          escrita={{ abrir: abrirEscrito, aba: areas.includes('redator') || pode('escrever') ? 'meus' : 'sendo' }}
           topo={topoDaDesigner('roteiros')}
         />
       )}
@@ -672,7 +693,7 @@ export function App() {
       {tela.t === 'montar' && souCoordenacao() && <MontarPauta dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} topo={topoDaDesigner('pauta')} />}
       {tela.t === 'andamento' && souAdministrador() && <Andamento voltar={() => ir({ t: 'biblioteca' })} />}
-      {tela.t === 'correcoes' && souAdministrador() && <CorrecaoDeGrafia voltar={() => ir({ t: 'biblioteca' })} />}
+      {tela.t === 'correcoes' && pode('manutencao') && <CorrecaoDeGrafia voltar={() => ir({ t: 'biblioteca' })} />}
       {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'portainer' && <PortainerDaConfiguracao voltar={() => ir({ t: 'configuracao' })} avisar={avisar} />}
       {tela.t === 'cadastros' && <Cadastros key={`${tela.aba}-${tela.ilhas ? 'ilhas' : ''}-${tela.claquete ?? ''}-${tela.nome ?? ''}-${tela.key ?? ''}`} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} inicio={{ aba: tela.aba, claquete: tela.claquete, nome: tela.nome, key: tela.key, ilhas: tela.ilhas }} />}
 

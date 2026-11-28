@@ -92,7 +92,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, pode } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, pode, recusaDaPraca } from '../src/modelo/papeis.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -994,7 +994,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const escala = criarEscala(db);
   // os papéis e as pessoas do PROMeiro (#203, ADR 0009): no SQLite, independentes do Teable
   // (a chave-mestra é a do Portainer; a dos Cadastros é a mesma na partida, e os testes dão a ela)
-  const papeis = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: [env.CADASTRO_ADMINS, cadastros?.chaveMestra?.()].filter(Boolean).join(',') }), relogio, okDoTeable: (email) => okDoTeable(email) });
+  const papeis = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: [env.CADASTRO_ADMINS, cadastros?.chaveMestra?.()].filter(Boolean).join(',') }), relogio });
   // o cadastro das ilhas (#124), também no SQLite: a montagem da pauta é quem usa
   const ilhas = criarIlhas(db);
   // o caminho do Padeiro (#137): a chave do Padeiro (só o hash), no SQLite
@@ -1071,15 +1071,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (cadastros.ligado && !lido?.ligado) return;
       const verificacao = pessoas.guardada();
       const comEmail = (lista) => (lista ?? []).filter((c) => c?.email).map((c) => ({ email: c.email, nome: c.nome ?? '' }));
+      // a coordenação marcada nos Cadastros (#123), na tabela de antes, que sai depois da semeadura
+      const temCoordenacao = !!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'coordenacao'").get();
+      const coordenacao = temCoordenacao ? db.prepare('SELECT email FROM coordenacao').all().map((l) => l.email) : [];
       const contagem = papeis.semear({
         admins: administradoresSalvos(env),
-        coordenacao: escala.coordenacao(),
+        coordenacao,
         designers: comEmail((verificacao?.designers ?? []).filter((d) => d.ativo !== false)),
         redatores: comEmail(lido.redatores),
-        editores: comEmail(lido.editores),
+        editores: (lido.editores ?? []).filter((c) => c?.email).map((c) => ({ email: c.email, nome: c.nome ?? '', praca: c.praca ?? '' })),
         usuarios: q.todosOsUsuarios.all(),
       });
-      if (contagem) console.log(`[papéis] a semeadura deu o papel de antes a cada um: ${Object.entries(contagem).map(([p, n]) => `${n} ${p}`).join(', ') || 'ninguém'}`);
+      if (!contagem) return;
+      console.log(`[papéis] a semeadura deu o papel de antes a cada um: ${Object.entries(contagem).map(([p, n]) => `${n} ${p}`).join(', ') || 'ninguém'}`);
+      // quem é quem fica só nos papéis: a coordenação e os administradores salvos de antes saem
+      if (temCoordenacao) db.exec('DROP TABLE coordenacao');
+      if (administradoresSalvos(env).length) mudarConfiguracao({ ADMINISTRADORES: null }, { por: '' });
     } catch (e) {
       console.warn(`[papéis] a semeadura fica para depois: ${e instanceof Error ? e.message : e}`);
     }
@@ -1090,42 +1097,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     await semeadura;
     if (!papeis.semeado()) await semearOsPapeis();
     papeis.entrou(eu.email, eu.nome);
-    await lerPessoasDoTeable().catch(() => {});
     return Object.assign(eu, papeis.daPessoa(eu.email));
   }
-  /**
-   * O OK do Convidado pelas tabelas de pessoas do Teable (#203): quem está, pelo e-mail, na tabela designers (a da
-   * verificação das Pessoas, guardada) ou nos cadastros de editores e redatores vê o PROMeiro (sem mexer em nada) até
-   * ganhar um papel. O PROMeiro só lê essas tabelas, de minuto em minuto, e com elas fora do ar vale a última leitura.
-   */
-  let pessoasDoTeable = new Map();
-  async function lerPessoasDoTeable() {
-    // a leitura dos cadastros tem o cache dela (um minuto, e zera quando o PROMeiro grava neles)
-    const lido = cadastros.ligado ? await areas.cadastrosLidos(cadastros) : null;
-    const novas = new Map();
-    // cada pessoa uma vez, com a primeira tabela em que aparece (designers, editores, redatores) e todas as fontes
-    const juntar = (email, nome, fonte, keys = []) => {
-      const e = String(email ?? '').trim().toLowerCase();
-      if (!e) return;
-      const ja = novas.get(e);
-      if (ja) return void ja.fontes.push(fonte);
-      novas.set(e, { email: e, nome: String(nome ?? ''), fonte, fontes: [fonte], dica: `${fonte} no Teable${keys.length ? ` · ${keys.join(', ')}` : ''}` });
-    };
-    for (const d of pessoas.guardada()?.designers ?? []) if (d.ativo !== false) juntar(d.email, d.nome, 'designer');
-    for (const c of lido?.editores ?? []) juntar(c.email, c.nome, 'editor', (c.keys ?? []).map((k) => k.key).filter(Boolean));
-    for (const c of lido?.redatores ?? []) juntar(c.email, c.nome, 'redator', (c.keys ?? []).map((k) => k.key).filter(Boolean));
-    if (novas.size || !lido) pessoasDoTeable = novas;
-  }
-  const okDoTeable = (email) => pessoasDoTeable.get(String(email ?? '').trim().toLowerCase()) ?? null;
+  /** Por que a pessoa não pode mexer nesta Produção pela praça (#203: a praça fica na pessoa), ou null. */
+  const pracaDaProducao = db.prepare('SELECT praca FROM producoes WHERE id = ?');
+  const recusaNaPraca = (eu, permissao, producao) => {
+    const praca = typeof producao === 'string' ? pracaDaProducao.get(producao)?.praca : '';
+    const motivo = recusaDaPraca(eu, permissao, praca);
+    return motivo ? `Essa Produção é do ${praca}: mexer nela é ${motivo}.` : null;
+  };
   /** O que o Convidado recebe em toda rota que não é pública: ele só vê a tela de espera. */
   const RECUSA_DO_CONVIDADO = { erro: 'Você ainda não tem acesso ao PROMeiro: o pedido chegou ao administrador.', convidado: true };
-  /** As áreas da pessoa (#101) pelas permissões do papel dela (#203): a Redator com "escrever roteiros" (ou o cadastro de
-      redator), a Editor com "editar chamadas" (ou o cadastro de editor) e as três com "roteiros de todos"; a de entrada e
-      as preferências guardadas. */
+  /** As áreas da pessoa (#101) pelas permissões do papel dela (#203): a Redator com "escrever roteiros", a Editor com
+      "editar chamadas" e as três com "roteiros de todos"; a de entrada e as preferências guardadas. */
   const daPessoa = (eu) => {
-    // as áreas são visões, não permissões: também quem está nos redatores ou nos editores do Teable tem a dela
-    const fontes = okDoTeable(eu.email)?.fontes ?? [];
-    const minhas = areasDaPessoa({ admin: pode(eu, 'roteiros-de-todos'), redator: pode(eu, 'escrever') || fontes.includes('redator'), editor: pode(eu, 'editar') || fontes.includes('editor') });
+    const minhas = areasDaPessoa({ admin: pode(eu, 'roteiros-de-todos'), redator: pode(eu, 'escrever'), editor: pode(eu, 'editar') });
     const prefs = preferencias.ler(eu.email);
     return { areas: minhas, area: areaDeEntrada(prefs.area, minhas), preferencias: prefs };
   };
@@ -1431,8 +1417,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       `INSERT INTO usuarios (email, nome, visto_em) VALUES (?, ?, ?)
        ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, visto_em = excluded.visto_em`,
     ),
-    usuarios: db.prepare('SELECT email, nome FROM usuarios WHERE email <> ? ORDER BY nome COLLATE NOCASE LIMIT 1000'),
-    todosOsUsuarios: db.prepare('SELECT email, nome FROM usuarios ORDER BY nome COLLATE NOCASE LIMIT 1000'),
+    // quem já entrou (o adicionado antes de entrar, #203, tem visto_em vazio)
+    usuarios: db.prepare("SELECT email, nome FROM usuarios WHERE email <> ? AND visto_em <> '' ORDER BY nome COLLATE NOCASE LIMIT 1000"),
+    todosOsUsuarios: db.prepare("SELECT email, nome FROM usuarios WHERE visto_em <> '' ORDER BY nome COLLATE NOCASE LIMIT 1000"),
     cores: db.prepare("SELECT email, cor FROM usuarios WHERE cor IS NOT NULL AND cor <> '' LIMIT 2000"),
     mudarCor: db.prepare('UPDATE usuarios SET cor = ? WHERE email = ?'),
     tourDe: db.prepare('SELECT tour_revisao_em FROM usuarios WHERE email = ?'),
@@ -3201,7 +3188,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o nome de cada pessoa: o guardado nos papéis, o de quem já entrou no PROMeiro ou o da tabela designers (pelo e-mail)
     const designers = (verificacao?.designers ?? []).filter((d) => d.email && d.nome).map((d) => ({ email: d.email, nome: d.nome }));
     const nomeDe = (email, guardado = '') => guardado || [...usuarios, ...designers].find((u) => u.email === email)?.nome || '';
-    const lista = papeis.pessoas([...pessoasDoTeable.values()]).map((p) => ({ ...p, nome: nomeDe(p.email, p.nome), eu: p.email === eu.email }));
+    const lista = papeis.pessoas().map((p) => ({ ...p, nome: nomeDe(p.email, p.nome), eu: p.email === eu.email }));
     const administradores = lista.filter((p) => p.papel === ADMIN).map((p) => ({ email: p.email, nome: p.nome, mestra: p.mestra }));
     administradores.sort((x, y) => (x.nome || x.email).localeCompare(y.nome || y.email, 'pt-BR'));
     const doPapel = new Map(lista.map((p) => [p.email, p.papel]));
@@ -3215,6 +3202,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return {
       eu: eu.email,
       papeis: papeis.papeis(),
+      // as praças da Configuração, para escolher as de cada pessoa
+      pracas: pracasParaONavegador(pracas).map((p) => p.sigla).filter(Boolean),
       pessoas: lista,
       administradores,
       quemJaEntrou: usuarios.filter((u) => !administradores.some((a) => a.email === u.email)).map((u) => ({ email: u.email, nome: u.nome })),
@@ -3294,7 +3283,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o Convidado que espera (#203): dar o OK (vê tudo, sem mexer), ignorar (sai dos grupos) ou desfazer o ignorar
       try {
         if (acao === 'ok') papeis.darOk(String(corpo.email ?? ''), eu.email, String(corpo.nome ?? ''));
-        else papeis.ignorar(String(corpo.email ?? ''), eu.email, acao === 'voltarPessoa');
+        else papeis.ignorar(String(corpo.email ?? ''), acao === 'voltarPessoa');
       } catch (e) {
         if (!e.status) throw e;
         return json(res, e.status, { erro: e.message });
@@ -3302,6 +3291,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === 'ok') configuracao.anotar([{ oque: `Pessoas · OK de ${nomeDaPessoa(String(corpo.email).trim().toLowerCase())}`, antes: 'esperando', depois: 'vê o PROMeiro' }], { por: eu.email });
       void cache.publicar(FILA, { tipo: 'papel', email: String(corpo.email ?? '').trim().toLowerCase() }).catch(() => {});
       console.log(`[pessoas] ${eu.email} ${{ ok: 'deu o OK a', ignorarPessoa: 'ignorou', voltarPessoa: 'trouxe de volta' }[acao]} ${String(corpo.email ?? '').trim().toLowerCase()}`);
+      return json(res, 200, estadoDasPessoas(eu, ultimaDasPessoas()));
+    }
+    if (acao === 'pracas' || acao === 'adicionar') {
+      // as praças da pessoa (#203: null é todas) e adicionar alguém antes de entrar, pelo e-mail, com o OK, o papel e
+      // as praças: quando ela entrar, já cai com isso
+      const email = String(corpo.email ?? '');
+      try {
+        if (acao === 'adicionar') {
+          if (corpo.papel && corpo.papel !== CONVIDADO) anotarOPapel(eu, papeis.atribuir(email, String(corpo.papel), eu.email, String(corpo.nome ?? '')));
+          else if (corpo.ok) papeis.darOk(email, eu.email, String(corpo.nome ?? ''));
+          else papeis.atribuir(email, CONVIDADO, eu.email, String(corpo.nome ?? ''));
+        }
+        if (acao === 'pracas' || corpo.pracas !== undefined) {
+          const feito = papeis.mudarPracas(email, corpo.pracas ?? null, String(corpo.nome ?? ''));
+          const texto = (l) => (l ? l.join(', ') : 'todas');
+          if (texto(feito.antes) !== texto(feito.depois)) configuracao.anotar([{ oque: `Pessoas · praças de ${nomeDaPessoa(feito.email)}`, antes: texto(feito.antes), depois: texto(feito.depois) }], { por: eu.email });
+        }
+      } catch (e) {
+        if (!e.status) throw e;
+        return json(res, e.status, { erro: e.message });
+      }
+      console.log(`[pessoas] ${eu.email} ${acao === 'adicionar' ? 'adicionou' : 'mudou as praças de'} ${email.trim().toLowerCase()}`);
       return json(res, 200, estadoDasPessoas(eu, ultimaDasPessoas()));
     }
     if (acao === 'papel' || acao === 'administrador' || acao === 'tirar') {
@@ -3571,10 +3582,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // admin (a Configuração) e coordenacao (montar a pauta) ficam pelos navegadores abertos de antes
         const admin = pode(eu, 'configuracao');
         // novidades: o pontinho do menu do perfil (as da produção da arte e quem espera um papel)
-        const novidades = admin ? estadoDasPessoas(eu, pessoas.guardada()).novidades.length + papeis.esperando([...pessoasDoTeable.values()]) : undefined;
+        const novidades = admin ? estadoDasPessoas(eu, pessoas.guardada()).novidades.length + papeis.esperando() : undefined;
         // as áreas de trabalho (#101), pelas permissões do papel; a de entrada e as preferências
         const dela = pode(eu, 'ver') ? daPessoa(eu) : { areas: [], area: 'designer', preferencias: {} };
-        return json(res, 200, { ...eu, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...dela });
+        // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...dela });
       }
       // sem login na porta: o navegador pode se apresentar com o perfil local, se a demonstração permitir
       return json(res, 200, { email: null, perfilLocal: env.PERFIL_LOCAL === '1' });
@@ -4169,6 +4181,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // faltam e nada muda. Escreve no Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      // a praça (#203): mexer na Produção vale só nas praças da pessoa
+      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa, assimMesmo: corpo.assimMesmo === true }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
@@ -4179,6 +4194,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // como eventos novos. Só se ninguém mudou a etapa depois; escreve no Trello, nunca lê; nada vai ao Teable
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      // a praça (#203): mexer na Produção vale só nas praças da pessoa
+      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       const r = await etapaDaProducao.desfazer({ producao: corpo.producao }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
@@ -4199,6 +4217,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // nome) }. Só o PROMeiro: nada vai ao Trello nem ao Teable. Responde { feito, producao, aberta }, como o card aberto
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      // a praça (#203): mexer na Produção vale só nas praças da pessoa
+      const naPraca = recusaNaPraca(eu, 'campanhas', corpo.producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       const r = campanhas.naProducao(corpo, { ...(await papelNasCampanhas(eu)), aTela });
@@ -4229,6 +4250,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // { feito, producao (o card da tela), aberta (como /api/producoes/aberta) }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      // a praça (#203): mexer na Produção vale só nas praças da pessoa
+      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       const ctx = { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela };

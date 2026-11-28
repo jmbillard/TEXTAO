@@ -6,6 +6,7 @@ import { festaDoSemCadastro, linhaDoTotal, montarTiras } from './regrasDaComemor
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { acentuar } from '../modelo/acento';
 import {
+  pode as poder,
   cadastrar,
   darKey,
   desfazerImportacao,
@@ -638,7 +639,7 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
   const lerFicha = (nome: string) => {
     setFicha((f) => (f?.nome === nome ? f : { nome, acervo: null, falha: '' }));
     void lerHistorico(nome);
-    if (dados?.podeApagar) void lerRegras(nome);
+    if (poder('acervo')) void lerRegras(nome);
     return lerAcervoDaFicha(nome).then(
       (acervo) => setFicha((f) => (f?.nome === nome ? { nome, acervo, falha: '' } : f)),
       (e: Error) => setFicha((f) => (f?.nome === nome ? { nome, acervo: null, falha: e.message || 'Não consegui ler o acervo.' } : f)),
@@ -973,9 +974,14 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
   const termo = semAcento(busca.trim());
   const casa = (...partes: string[]) => !termo || semAcento(partes.join(' ')).includes(termo);
   const totais = { atracoes: dados?.atracoes.length ?? 0, redatores: dados?.redatores.length ?? 0, editores: dados?.editores.length ?? 0 };
+  // o que a pessoa pode aqui, pelo papel dela (#203): apagar, cuidar dos cadastros, a manutenção, o acervo e a Configuração
   const pode = !!dados?.podeApagar;
-  const duplicadas = useDuplicadas(pode, dupAberta, busca);
-  const padeiros = usePadeiros(pode);
+  const cuida = poder('cadastros') && !!dados;
+  const manutencao = poder('manutencao') && !!dados;
+  const doAcervo = poder('acervo') && !!dados;
+  const marcaProdutor = poder('configuracao') && !!dados;
+  const duplicadas = useDuplicadas(manutencao, dupAberta, busca);
+  const padeiros = usePadeiros(cuida);
 
   // a atração da ficha (a removida fecha a ficha); com ela aberta, o formulário e a folha de rascunho esperam
   const atracaoAberta = aba === 'atracoes' && !semCad && aberta ? (dados?.atracoes.find((a) => a.id === aberta && !escondidos.includes(a.id)) ?? null) : null;
@@ -1060,7 +1066,7 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
   const itemRedator = (r: RedatorCadastro) => (
     <div key={r.id} className={`item-cad ${recem.includes(r.id) ? 'chegou' : ''}`}>
       <div className="nome">
-        {r.nome} <EmailNaLinha email={r.email} pode={pode} salvar={emailAMao('redatores', r)} />
+        {r.nome} <EmailNaLinha email={r.email} pode={cuida} salvar={emailAMao('redatores', r)} />
       </div>
       <div className="lado-cad">
         {r.trello && <span className="no-trello"><Icone nome="quadro" tam={14} /> no Trello</span>}
@@ -1077,8 +1083,8 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
   const itemEditor = (e: EditorCadastro) => (
     <div key={e.id} className={`item-cad ${recem.includes(e.id) ? 'chegou' : ''}`}>
       <div className="nome">
-        {e.nome} <EmailNaLinha email={e.email} pode={pode} salvar={emailAMao('editores', e)} />{' '}
-        <CoordenacaoNaLinha nome={e.nome} email={e.email} pode={pode} marcada={!!e.email && (dados?.coordenacao ?? []).includes(e.email.toLowerCase())} mudar={mudarCoordenacao(e)} />
+        {e.nome} <EmailNaLinha email={e.email} pode={cuida} salvar={emailAMao('editores', e)} />{' '}
+        <CoordenacaoNaLinha nome={e.nome} email={e.email} pode={marcaProdutor} marcada={!!e.email && (dados?.coordenacao ?? []).includes(e.email.toLowerCase())} mudar={mudarCoordenacao(e)} />
       </div>
       <div className="lado-cad">
         {e.trello && <span className="no-trello"><Icone nome="quadro" tam={14} /> no Trello</span>}
@@ -1108,8 +1114,8 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
         mudar={(a) => { setAba(a); setSemCad(false); setDupAberta(false); setPadAberta(false); setIlhasAbertas(false); setBusca(''); setFesta(null); fecharFicha(); }}
         totais={totais}
         sem={{ ativa: semCad, total: sem?.length ?? 0, abrir: () => { setAba('atracoes'); setSemCad(true); setDupAberta(false); setPadAberta(false); setIlhasAbertas(false); setBusca(''); setFesta(null); fecharFicha(); } }}
-        dup={pode ? { ativa: dupAberta, total: duplicadas.lista?.pendentes ?? 0, abrir: () => { setAba('atracoes'); setSemCad(false); setDupAberta(true); setPadAberta(false); setIlhasAbertas(false); setBusca(''); setFesta(null); fecharFicha(); } } : null}
-        pad={pode ? { ativa: padAberta, total: padeiros.pendentes, abrir: () => { setAba('atracoes'); setSemCad(false); setDupAberta(false); setPadAberta(true); setIlhasAbertas(false); setBusca(''); setFesta(null); fecharFicha(); } } : null}
+        dup={manutencao ? { ativa: dupAberta, total: duplicadas.lista?.pendentes ?? 0, abrir: () => { setAba('atracoes'); setSemCad(false); setDupAberta(true); setPadAberta(false); setIlhasAbertas(false); setBusca(''); setFesta(null); fecharFicha(); } } : null}
+        pad={cuida ? { ativa: padAberta, total: padeiros.pendentes, abrir: () => { setAba('atracoes'); setSemCad(false); setDupAberta(false); setPadAberta(true); setIlhasAbertas(false); setBusca(''); setFesta(null); fecharFicha(); } } : null}
         ilhas={{ ativa: ilhasAbertas, total: ilhas.dados?.ilhas.length ?? 0, abrir: () => { setAba('atracoes'); setSemCad(false); setDupAberta(false); setPadAberta(false); setIlhasAbertas(true); setBusca(''); setFesta(null); fecharFicha(); } }}
       />
       <BuscaNaLupa
@@ -1162,7 +1168,7 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
               previa={importacao.previa}
               cancelar={() => voltarDaImportacao(atracaoAberta.nome)}
               gravado={(resultado) => gravou(atracaoAberta.nome, resultado)}
-              importarEm={dados?.podeApagar ? importarEmOutra(importacao.previa) : undefined}
+              importarEm={poder('acervo') ? importarEmOutra(importacao.previa) : undefined}
             />
           )}
         </main>
@@ -1184,7 +1190,7 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
             {topoDaLista}
             <ListaDasIlhas estado={ilhas} busca={busca} />
           </section>
-          ) : padAberta && pode ? (
+          ) : padAberta && cuida ? (
           <section ref={listaEl} className="lista-cad" aria-label="Padeiros">
             {topoDaLista}
             <ListaDePadeiros {...padeiros} busca={busca} />
@@ -1193,7 +1199,7 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
           <section ref={listaEl} className="lista-cad" aria-label={dupAberta ? 'Duplicadas' : semCad ? 'Sem cadastro' : NOMES[aba]}>
             {topoDaLista}
             {!dados && !falha && <p className="cad-vazio">Carregando…</p>}
-            {dupAberta && pode && (
+            {dupAberta && manutencao && (
               <ListaDeDuplicadas {...duplicadas} busca={busca} celular={celular} />
             )}
             {!dupAberta && semCad && dados && sem && (() => {
@@ -1250,9 +1256,9 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
 
           {ilhasAbertas ? (
             <FormDaIlha estado={ilhas} desenho={<Desenho d={ICONE_DAS_ILHAS} />} />
-          ) : padAberta && pode ? (
+          ) : padAberta && cuida ? (
             <PainelDosPadeiros lista={padeiros.lista} />
-          ) : dupAberta && pode ? (
+          ) : dupAberta && manutencao ? (
             <PainelDasDuplicadas registro={duplicadas.registro} recente={duplicadas.recente} reabrir={duplicadas.reabrir} celular={celular} soOlhar={duplicadas.lista?.ligado ? duplicadas.lista.soOlhar : null} mudarModo={duplicadas.mudarModo} depoisDeRecriar={duplicadas.depoisDeApagar} />
           ) : atracaoAberta ? (
             <aside className="form-cad ficha-atr" aria-label={`Ficha de ${atracaoAberta.nome}`}>
@@ -1289,8 +1295,8 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
                   retomar={(id) => retomarAImportacao(id, atracaoAberta.nome)}
                 />
               )}
-              {pode && regras?.nome === atracaoAberta.nome && <RegrasDaAtracaoNaFicha regras={regras.lista} apagar={(id) => apagarRegra(id, atracaoAberta.nome)} />}
-              {pode && atracaoAberta.acervo === 'proprio' && (
+              {doAcervo && regras?.nome === atracaoAberta.nome && <RegrasDaAtracaoNaFicha regras={regras.lista} apagar={(id) => apagarRegra(id, atracaoAberta.nome)} />}
+              {doAcervo && atracaoAberta.acervo === 'proprio' && (
                 <div className="rodape-ficha">
                   <span className="qtd-acervo">só administradores</span>
                   <NovoPacote
@@ -1419,7 +1425,7 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
                 {aba === 'atracoes'
                   ? 'Cria a atração e as keys no Teable. Os roteiros da fila que começam com essas keys são reconhecidos na hora.'
                   : 'Remover tira do PROMeiro e do Teable; no Trello o nome continua, para os cards antigos.'}
-                {!pode && <> <b>Só administradores removem.</b></>}
+                {!pode && <> <b>Só quem tem a permissão de apagar remove.</b></>}
               </p>
               <div className="acoes">
                 <button className="botao primario" disabled={!prontoParaSalvar || salvando || !dados?.ligado}>

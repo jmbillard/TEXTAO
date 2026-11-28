@@ -20,16 +20,26 @@ const limpo = (v) => String(v ?? '').trim().replace(/^["'`]+|["'`]+$/g, '');
  */
 export function criarPessoas({ db, copia, buscar = fetch }) {
   db.exec('CREATE TABLE IF NOT EXISTS pessoas_ignoradas (chave TEXT PRIMARY KEY, nome TEXT NOT NULL, por TEXT, em TEXT NOT NULL)');
-  // o e-mail digitado ao tornar administrador quem entrou (pela chave da novidade): vai junto no cadastro de designer
-  db.exec('CREATE TABLE IF NOT EXISTS pessoas_emails (membro TEXT PRIMARY KEY, email TEXT NOT NULL)');
+  // o e-mail digitado ao tornar administrador quem entrou (pela chave da novidade): vai junto no cadastro de designer.
+  // Fica na pessoa (#203: quem é quem numa tabela só, a usuarios), na coluna `novidade`; a tabela de antes passa para lá
+  if (!db.prepare('PRAGMA table_info(usuarios)').all().some((c) => c.name === 'novidade')) db.exec('ALTER TABLE usuarios ADD COLUMN novidade TEXT');
+  if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'pessoas_emails'").get()) {
+    for (const l of db.prepare('SELECT membro, email FROM pessoas_emails').all()) {
+      db.prepare("INSERT INTO usuarios (email, nome, visto_em) VALUES (?, '', '') ON CONFLICT (email) DO NOTHING").run(l.email);
+      db.prepare('UPDATE usuarios SET novidade = ? WHERE email = ?').run(l.membro, l.email);
+    }
+    db.exec('DROP TABLE pessoas_emails');
+  }
   const q = {
     ignoradas: db.prepare('SELECT chave, nome, por, em FROM pessoas_ignoradas'),
     ignorar: db.prepare('INSERT OR REPLACE INTO pessoas_ignoradas (chave, nome, por, em) VALUES (?, ?, ?, ?)'),
     desfazer: db.prepare('DELETE FROM pessoas_ignoradas WHERE chave = ?'),
-    email: db.prepare('SELECT email FROM pessoas_emails WHERE membro = ?'),
-    lembrarEmail: db.prepare('INSERT OR REPLACE INTO pessoas_emails (membro, email) VALUES (?, ?)'),
-    esquecerEmail: db.prepare('DELETE FROM pessoas_emails WHERE membro = ?'),
-    chaveDoEmail: db.prepare("SELECT membro FROM pessoas_emails WHERE email = ? AND membro LIKE 'entrou:%' LIMIT 1"),
+    email: db.prepare('SELECT email FROM usuarios WHERE novidade = ? LIMIT 1'),
+    garantir: db.prepare("INSERT INTO usuarios (email, nome, visto_em) VALUES (?, '', '') ON CONFLICT (email) DO NOTHING"),
+    soltar: db.prepare('UPDATE usuarios SET novidade = NULL WHERE novidade = ?'),
+    prender: db.prepare('UPDATE usuarios SET novidade = ? WHERE email = ?'),
+    esquecerEmail: db.prepare('UPDATE usuarios SET novidade = NULL WHERE novidade = ?'),
+    chaveDoEmail: db.prepare("SELECT novidade AS membro FROM usuarios WHERE email = ? AND novidade LIKE 'entrou:%' LIMIT 1"),
   };
 
   const doTeable = (env) => ({ url: limpo(env.TEABLE_URL).replace(/\/+$/, ''), token: limpo(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA), tabela: env.tabelas?.designers?.id ?? '' });
@@ -135,7 +145,13 @@ export function criarPessoas({ db, copia, buscar = fetch }) {
     /** Os designers ativos (a última verificação guardada), para atribuir no card aberto (#160): [{ nome, membro }]. */
     designersAtivos: () => (copia.ler(GUARDADA)?.dados?.designers ?? []).filter((d) => d.ativo !== false && d.nome).map((d) => ({ nome: d.nome, membro: d.idNoTrello || '' })),
     /** Lembra o e-mail digitado para quem entrou, pela chave da novidade. */
-    lembrarEmail: (chave, email) => chave && q.lembrarEmail.run(chave, String(email).trim().toLowerCase()),
+    lembrarEmail(chave, email) {
+      if (!chave) return;
+      const e = String(email).trim().toLowerCase();
+      q.soltar.run(chave);
+      q.garantir.run(e);
+      q.prender.run(chave, e);
+    },
     ignorar: (novidade, por) => q.ignorar.run(novidade.chave, novidade.nome, por, new Date().toISOString()),
     desfazer: (chave) => q.desfazer.run(chave),
 

@@ -91,8 +91,8 @@ describe('áreas de trabalho (#101)', () => {
     expect((await eu(caio)).areas).toEqual(['designer', 'editor']);
   });
 
-  it('quem está nos dois cadastros tem as três áreas; quem não está em nenhum fica só na Designer', async () => {
-    expect((await eu(julio)).areas).toEqual(['designer', 'redator', 'editor']);
+  it('quem está nos dois cadastros só ganha o OK (#203: o administrador escolhe o papel); quem não está em nenhum fica só na Designer', async () => {
+    expect(await eu(julio)).toMatchObject({ papel: { id: 'convidado' }, ok: true, areas: ['designer'] });
     expect((await eu(davi)).areas).toEqual(['designer']);
   });
 
@@ -231,7 +231,8 @@ describe('áreas de trabalho (#101)', () => {
   /* ---------- as três exibições do Redator e do Editor (#103) ---------- */
 
   it('a exibição fica lembrada por pessoa e por área, junto da última área, também com o servidor de novo', async () => {
-    // o Júlio é redator e editor: uma exibição em cada área
+    // o Júlio é redator e editor: o administrador dá a ele o papel que tem as duas áreas (o Produtor, #203)
+    await chefe('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email: 'julio.pires@empresa.com', papel: 'produtor' }) });
     const r = await lembrar(julio, { 'exibicao.redator': 'quadro' });
     expect(r.status).toBe(200);
     expect((await r.json()).preferencias).toEqual({ 'exibicao.redator': 'quadro' });
