@@ -354,6 +354,9 @@ async function noComputador(navegador, url, tema) {
   assert.ok(await artesDaFicha.locator('.arte-linha').first().isDisabled(), 'só para ler');
   assert.equal(await artesDaFicha.locator('.tirar-arte').count(), 0);
   assert.match(await artesDaFicha.locator('h3 small').textContent(), /^0 de \d+ feitas$/);
+  // a coerência (coerencia.cjs): a ficha completa sem check verde e sem "unha"
+  assert.deepEqual(await checksVerdes(p), [], 'a ficha completa: nenhum check verde');
+  assert.deepEqual(await unhas(ficha), [], 'a ficha completa: sem unha');
   // o roteiro anexado pela redação (o que chegou à fila): abre o Roteiro aberto, só para ler
   assert.equal(await ficha.getByRole('link', { name: 'Ver o roteiro' }).getAttribute('href'), '#/editor/r/rot-e2e-show');
   const tabelas = ficha.locator('.pauta-ficha-tabela');
@@ -678,6 +681,7 @@ async function aInfoNoBalao(navegador, url) {
       await info.waitFor();
       assert.equal((await info.textContent()).replace(/\s+/g, ' ').trim(), 'info da coordenação · sobre esta claqueteTRANSFORMAR DA A B');
       await info.scrollIntoViewIfNeeded();
+      assert.deepEqual(await unhas(p.locator('.pauta-ficha-avisos')), [], `${nome}: a info na ficha sem unha`);
       await capturar(p, `08-info-na-ficha-${nome}`, false);
       await p.keyboard.press('Escape');
       await fechou(p);
@@ -779,6 +783,8 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida').textContent()).replace(/\s+/g, ' ').trim(), 'AVID 22 também com Davi Rocha, das 6h às 15h');
   assert.equal(await coluna(p, 'Bruno Teixeira').locator('.pauta-ilha-dividida').count(), 0);
   assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida .bolinha-estado.falta').count(), 1);
+  assert.deepEqual(await unhas(coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida')), [], 'a ilha dividida sem unha');
+  assert.deepEqual(await checksVerdes(p), [], 'o Dia com a ilha: nenhum check verde');
   await capturar(p, `08-dia-ilha-${nome}`, false);
   // a contagem de cada coluna
   assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-conta-num').textContent()).replace(/\s+/g, ' ').trim(), '0 de 2');
