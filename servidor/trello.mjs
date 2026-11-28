@@ -17,6 +17,10 @@ import { opcaoDaPracaDosFilmes } from '../src/modelo/ligarOsFilmes.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { juntarNaProducao, separarPessoas } from '../src/modelo/pessoas.ts';
 import { CAMPO_DOS_DESIGNERS } from '../src/modelo/tabelasDoTeable.ts';
+import { ignorarCard, ignorarExibicao } from '../src/modelo/ignorarCard.ts';
+
+/** A linha da produção da arte que não veio de um card ignorado (#214): o nome do card é a claquete. */
+const daProducao = (l) => !ignorarCard({ claquete: l?.claquete });
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const API_PADRAO = 'https://api.trello.com/1';
@@ -555,11 +559,11 @@ export function criarTrello(env, deps = {}) {
   async function cardDoFilme(atracao, dataExibicao) {
     if (!atracao || !dataExibicao || !t.exibicoes) return null;
     const [l] = await sql(
-      `SELECT "card_ID", "output", "filme" FROM ${t.exibicoes}
+      `SELECT "card_ID", "output", "filme", "exibicao", "labels" FROM ${t.exibicoes}
        WHERE UPPER("sessao"::jsonb->>'title') = UPPER($1) AND "data_de_exibicao"::date = $2::date
-         AND NOT (COALESCE("labels"::jsonb, '[]'::jsonb) @> '["CANCELADO"]'::jsonb) LIMIT 1`,
+         AND NOT (COALESCE("labels"::jsonb, '[]'::jsonb) @> '["CANCELADO"]'::jsonb)`,
       [atracao, dataExibicao],
-    );
+    ).then((ls) => ls.filter((x) => !ignorarExibicao(x)));
     if (!l?.card_ID) return null;
     let filme = l.filme;
     try {
@@ -919,7 +923,8 @@ export function criarTrello(env, deps = {}) {
       `SELECT "__id" AS registro, "card_ID", "claquete", "key", "status", "data_entrada", "artes_quantidade", "artes", "texto", "doc", "redator", "editor" FROM ${t.producao}
        WHERE "data_entrada" >= now() - interval '3 months' ORDER BY "data_entrada" DESC NULLS LAST LIMIT 5000`,
     );
-    const l = linhas.find((x) => chaves.includes(x.key)) ?? linhas.find((x) => mesmaClaquete(x.claquete, claquete));
+    const validas = linhas.filter(daProducao);
+    const l = validas.find((x) => chaves.includes(x.key)) ?? validas.find((x) => mesmaClaquete(x.claquete, claquete));
     if (!l?.card_ID) return null;
     return {
       card: l.card_ID,
@@ -1045,7 +1050,7 @@ export function criarTrello(env, deps = {}) {
           [cards],
         );
       const cards = itens.map((i) => i.card).filter(Boolean);
-      const linhas = await ler(t.producao, cards);
+      const linhas = (await ler(t.producao, cards)).filter(daProducao);
       const dados = {};
       for (const i of itens) {
         const l = i.card
@@ -1102,7 +1107,7 @@ export function criarTrello(env, deps = {}) {
          WHERE "data_entrada" >= now() - ($1 || ' days')::interval AND "card_ID" IS NOT NULL AND "card_ID" <> ''`,
         [String(dias | 0)],
       );
-    const linhas = await ler(t.producao);
+    const linhas = (await ler(t.producao)).filter(daProducao);
     return linhas.map((l) => ({
       registro: String(l.registro ?? ''),
       card: String(l.card_ID ?? '').trim(),
@@ -1133,7 +1138,7 @@ export function criarTrello(env, deps = {}) {
     if (!cards.length) return [];
     const linhas = await sql(`SELECT ${COLUNAS_DA_CARGA}, to_jsonb(p) AS "inteira" FROM ${t.producao} p WHERE p."card_ID" = ANY($1::text[])`, [cards]);
     return linhas
-      .filter((l) => l.__id)
+      .filter((l) => l.__id && daProducao(l))
       .map((l) => {
         const lida = linhaDaCarga(l);
         return { ...lida, filme: !!lida.filme, inteira: l.inteira && typeof l.inteira === 'object' ? l.inteira : null };
@@ -1234,7 +1239,7 @@ export function criarTrello(env, deps = {}) {
   async function producaoInteira() {
     if (!t.producao || !consultar) return null;
     const linhas = await sql(`SELECT ${COLUNAS_DA_CARGA} FROM ${t.producao} p`, []);
-    return linhas.filter((l) => l.__id).map(linhaDaCarga);
+    return linhas.filter((l) => l.__id && daProducao(l)).map(linhaDaCarga);
   }
 
   /**
@@ -1248,7 +1253,7 @@ export function criarTrello(env, deps = {}) {
       `SELECT ${COLUNAS_DA_CARGA} FROM ${t.producao} p WHERE p."__last_modified_time" >= $1::timestamptz ORDER BY p."__last_modified_time" LIMIT ${Math.min(5000, Math.max(1, limite | 0))}`,
       [desde],
     );
-    return linhas.filter((l) => l.__id).map(linhaDaCarga);
+    return linhas.filter((l) => l.__id && daProducao(l)).map(linhaDaCarga);
   }
 
   /**
@@ -1267,9 +1272,9 @@ export function criarTrello(env, deps = {}) {
   /** As exibições com card (a carga das Produções): card → { data, filme }. Sem a tabela, vazio. */
   async function exibicoesDosCards() {
     if (!t.exibicoes || !consultar) return new Map();
-    const linhas = await sql(`SELECT "card_ID", "data_de_exibicao", "filme" FROM ${t.exibicoes} WHERE "card_ID" IS NOT NULL AND "card_ID" <> ''`, []);
+    const linhas = await sql(`SELECT "card_ID", "data_de_exibicao", "filme", "exibicao", "labels" FROM ${t.exibicoes} WHERE "card_ID" IS NOT NULL AND "card_ID" <> ''`, []);
     const porCard = new Map();
-    for (const l of linhas) {
+    for (const l of linhas.filter((x) => !ignorarExibicao(x))) {
       const cardId = String(l.card_ID ?? '').trim();
       if (cardId && !porCard.has(cardId)) porCard.set(cardId, { data: instante(l.data_de_exibicao), filme: primeiroLigado(l.filme) });
     }
@@ -1315,6 +1320,8 @@ export function criarTrello(env, deps = {}) {
           if (!card) return;
           andamentos.set(grupo[k], {
             em: Date.now(),
+            // o card com a etiqueta IGNORAR (ou o separador "DIA N", #214) sai da fila
+            ignorar: ignorarCard(card),
             // a etiqueta FILME é de todos os cards da coluna: não é andamento
             status: (card.labels ?? []).map((l) => String(l?.name ?? '').trim()).filter((n) => n && !/^FILME$/i.test(n)),
             designers: (card.members ?? []).map((m) => String(m?.fullName ?? '').trim()).filter(Boolean),
@@ -1329,7 +1336,7 @@ export function criarTrello(env, deps = {}) {
 
   async function filmesProximos(dias = 14) {
     if (!t.exibicoes) return [];
-    const base = `SELECT e."__id" AS id, e."card_ID" AS card, e."link", e."inedito", e."labels",
+    const base = `SELECT e."__id" AS id, e."card_ID" AS card, e."link", e."inedito", e."labels", e."exibicao",
         ((e."data_de_exibicao" AT TIME ZONE 'America/Sao_Paulo')::date)::text AS data,
         e."filme"->>'title' AS filme, e."filme"->>'id' AS filme_id, e."sessao"->>'title' AS sessao`;
     const onde = `WHERE (e."data_de_exibicao" AT TIME ZONE 'America/Sao_Paulo')::date
@@ -1343,9 +1350,10 @@ export function criarTrello(env, deps = {}) {
     } catch {
       linhas = await sql(`${base} FROM ${t.exibicoes} e ${onde}`, [String(dias | 0)]);
     }
+    linhas = linhas.filter((l) => !ignorarExibicao(l));
     const andamento = await andamentoDosCards(linhas.map((l) => String(l.card ?? '')));
     const pipe = (v) => String(v ?? '').split('|').map((x) => x.trim()).filter(Boolean);
-    return linhas.map((l) => {
+    return linhas.filter((l) => !(l.card && andamento(String(l.card))?.ignorar)).map((l) => {
       const m = /^(.*?)\s*\((\d{4})\)\s*$/.exec(String(l.filme ?? ''));
       const a = l.card ? andamento(String(l.card)) : null;
       return {
@@ -1376,11 +1384,11 @@ export function criarTrello(env, deps = {}) {
    */
   async function linhasDosFilmesRecentes(de, ate) {
     if (!t.exibicoes || !t.filmes || !consultar) return null;
-    const exibicoes = await sql(
-      `SELECT "__id", "filme", "data_de_exibicao", "sessao", "inedito", "link", "card_ID", "labels" FROM ${t.exibicoes}
+    const exibicoes = (await sql(
+      `SELECT "__id", "filme", "data_de_exibicao", "sessao", "exibicao", "inedito", "link", "card_ID", "labels" FROM ${t.exibicoes}
        WHERE ("data_de_exibicao" AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN $1::date AND $2::date`,
       [de, ate],
-    );
+    )).filter((e) => !ignorarExibicao(e));
     const ids = [...new Set(exibicoes.map((e) => primeiroLigado(e.filme)?.id).filter(Boolean).map(String))];
     const filmes = ids.length
       ? await sql(`SELECT "__id", "titulo", "ano_de_producao", "nome_da_pasta", "projeto_win", "projeto_mac", "output_win", "output_mac", "poster" FROM ${t.filmes} WHERE "__id" = ANY($1::text[])`, [ids])
@@ -1417,7 +1425,7 @@ export function criarTrello(env, deps = {}) {
     if (!t.producao || !ids.length) return {};
     // o andamento é pedido por cada navegador aberto: o envio que espera a atração não relê a cada pedido
     if (memoAtracoes.chave === ids.join() && Date.now() - memoAtracoes.em < 30_000) return memoAtracoes.dados;
-    const linhas = await sql(`SELECT "card_ID", "atracao" FROM ${t.producao} WHERE "card_ID" = ANY($1::text[])`, [ids]);
+    const linhas = (await sql(`SELECT "card_ID", "atracao", "claquete" FROM ${t.producao} WHERE "card_ID" = ANY($1::text[])`, [ids])).filter(daProducao);
     const dados = {};
     for (const l of linhas) {
       const nome = lerLista(l.atracao)[0];
@@ -1497,14 +1505,14 @@ export function criarTrello(env, deps = {}) {
   async function claquetesRecentes(dias = 90) {
     if (!t.producao) return [];
     const linhas = await sql(`SELECT "claquete", "data_entrada" FROM ${t.producao} WHERE "data_entrada" >= now() - ($1 || ' days')::interval AND "claquete" IS NOT NULL`, [String(dias | 0)]);
-    return linhas.map((l) => ({ claquete: String(l.claquete ?? ''), em: quando(l.data_entrada) ? new Date(l.data_entrada).toISOString() : '' }));
+    return linhas.filter(daProducao).map((l) => ({ claquete: String(l.claquete ?? ''), em: quando(l.data_entrada) ? new Date(l.data_entrada).toISOString() : '' }));
   }
 
   /** As últimas claquetes da produção com a atração registrada (para conferir o reconhecimento com dados reais). */
   async function ultimasClaquetes(n = 500) {
     if (!t.producao) return [];
     const linhas = await sql(`SELECT "claquete", "atracao" FROM ${t.producao} WHERE "claquete" IS NOT NULL ORDER BY "data_entrada" DESC NULLS LAST LIMIT ${Math.min(2000, Math.max(1, n | 0))}`);
-    return linhas.map((l) => ({ claquete: String(l.claquete ?? ''), atracao: lerLista(l.atracao)[0] ?? '' })).filter((l) => l.claquete && l.atracao);
+    return linhas.filter(daProducao).map((l) => ({ claquete: String(l.claquete ?? ''), atracao: lerLista(l.atracao)[0] ?? '' })).filter((l) => l.claquete && l.atracao);
   }
 
   /** Cria uma opção no fim de um campo de lista do Trello (a praça nova da Configuração, #73). */

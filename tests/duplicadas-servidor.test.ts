@@ -75,9 +75,10 @@ function falsos() {
     terra: linha(3, 'Terra 20/11'),
     terraV2: linha(2, 'Terra 20/11 V2'),
     sozinho: linha(1, 'Sozinho 25/11'),
-    // "DIA 24": só uma das linhas tem card (a outra não conta); os dois cards de filme não contam
-    dia24: linha(2.5, 'DIA 24'),
-    dia24SemCard: linha(2.4, 'DIA 24', { card_ID: '' }),
+    // "Dia de Sol 24/11": só uma das linhas tem card (a outra não conta); os dois cards de filme não contam (o
+    // separador "DIA 24" do quadro é ignorado em tudo, #214: não serve de exemplo aqui)
+    dia24: linha(2.5, 'Dia de Sol 24/11'),
+    dia24SemCard: linha(2.4, 'Dia de Sol 24/11', { card_ID: '' }),
     filme1: linha(5, 'Filme da Tarde 21/11', { filme: '[{"id":"recFilme","title":"Filme da Tarde"}]' }),
     filme2: linha(4.9, 'Filme da Tarde 21/11', { filme: [{ id: 'recFilme', title: 'Filme da Tarde' }] }),
   };

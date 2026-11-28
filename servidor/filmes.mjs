@@ -13,6 +13,7 @@ import { criarEnvioDeFilmes, ehSessaoDaTarde, segundaDaSemana } from './exibicao
 import { criarAnexos } from './anexos.mjs';
 import { abrirPg, nomesDoPg } from './pauta.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
+import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 /* ---------- o título lido pela IA e o texto do PDF (a regra do FilmeBOT) ---------- */
 const compacto = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'e').replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -254,12 +255,12 @@ function criarConferencia(env, consultar) {
       t.exibicoes && dias.length
         ? (
             await consultar(
-              `SELECT "filme", "sessao", "data_de_exibicao", "card_ID", "link", "labels" FROM ${t.exibicoes}
+              `SELECT "filme", "sessao", "exibicao", "data_de_exibicao", "card_ID", "link", "labels" FROM ${t.exibicoes}
                WHERE ("data_de_exibicao" AT TIME ZONE 'America/Sao_Paulo')::date = ANY($1::date[])`,
               [dias],
             )
           )
-            .filter((e) => !cancelada(e.labels) && vinculo(e.filme)?.id)
+            .filter((e) => !ignorarExibicao(e) && !cancelada(e.labels) && vinculo(e.filme)?.id)
             .map((e) => ({
               filme: vinculo(e.filme).id,
               sessao: vinculo(e.sessao)?.title ?? '',

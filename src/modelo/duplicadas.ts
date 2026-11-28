@@ -1,5 +1,6 @@
 import { chaveDaClaqueteNoPadrao } from './vocabularios.ts';
 import { alternativa, normalizarPraca, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, type Praca } from './pracas.ts';
+import { ignorarCard } from './ignorarCard.ts';
 
 /* Claquetes duplicadas: as linhas da produção da arte (ARTE_producao) com a mesma claquete, praça e versão. A regra do
    relatório "PROMO: CLAQUETES DUPLICADAS" do n8n, com a chave da claquete do PROMeiro (`chaveDaClaqueteNoPadrao`, a da
@@ -183,7 +184,8 @@ export function cardDaLinha(l: LinhaDaProducao): CardDoCaso {
 export function linhasDoPeriodo(linhas: LinhaDaProducao[], desde: number): LinhaDaProducao[] {
   const vistos = new Set<string>();
   return linhas.filter((l) => {
-    if (!l.card || l.filme || vistos.has(l.card) || !(quando(l.entrada) >= desde)) return false;
+    // o card que só separa (#214) não é duplicada de nada
+    if (!l.card || l.filme || ignorarCard({ claquete: l.claquete }) || vistos.has(l.card) || !(quando(l.entrada) >= desde)) return false;
     vistos.add(l.card);
     return true;
   });

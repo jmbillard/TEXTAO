@@ -5,6 +5,7 @@
    lugar do último nível), a sessão, o inédito, o card e o pôster. O formato é o mesmo do n8n, para o Padeiro mudar o
    mínimo. Aqui só a regra, sem banco: as linhas vêm do Postgres do Teable (trello.mjs, filmesRecentes). */
 import { vinculos } from './acervo.mjs';
+import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 /** Quantos dias para trás e para a frente de hoje (o mesmo do n8n). */
 export const DIAS_ANTES = 2;
@@ -88,7 +89,7 @@ function fichaDoFilme(f) {
 function exibicaoNaJanela(e, de, ate, porId) {
   const dia = diaEmBrasilia(e.data_de_exibicao);
   const filmeId = vinculos(e.filme)[0]?.id ?? '';
-  if (!e.__id || !dia || dia < de || dia > ate || cancelada(e.labels) || !porId.has(filmeId)) return null;
+  if (!e.__id || !dia || dia < de || dia > ate || ignorarExibicao(e) || cancelada(e.labels) || !porId.has(filmeId)) return null;
   return { dia, filmeId };
 }
 

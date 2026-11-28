@@ -105,7 +105,7 @@ import { cardDaConfiguracao } from '../src/modelo/ligarOCard.ts';
 import { conferirAVolta, descreverMudanca, secoesDe } from './configuracao-historico.mjs';
 import { CHAVE_DA_VIRADA, criarPautaNoTeable } from './pauta-no-teable.mjs';
 import { SENHA_MINIMA, confereSenha, cookieDaSessao, criarLimite, criarSessoes, hashDaSenha, sessaoDoPedido } from './acesso-local.mjs';
-import { VARIAVEIS_DOS_FILMES, conferirSecaoDosFilmes, filmesDoPedido, filmesSalvos, mudancasDosFilmes, secaoDosFilmes, sessoesDoCadastro } from './configuracao-filmes.mjs';
+import { VARIAVEIS_DOS_FILMES, conferirSecaoDosFilmes, filmesDoPedido, filmesSalvos, migracaoDoIgnorar, mudancasDosFilmes, secaoDosFilmes, sessoesDoCadastro } from './configuracao-filmes.mjs';
 
 const MSG_SINC = 0;
 const MSG_PRESENCA = 1;
@@ -3071,6 +3071,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const comErro = lido.erro ? { ...secao, erro: lido.erro } : secao;
       return trelloForaDoAr ? { ...comErro, proposta: comErro.salvo, foraDoAr: trelloForaDoAr } : comErro;
     };
+    // a migração da etiqueta IGNORAR (#214): a sessão ligada a ela perde a ligação, uma vez, com o quadro lido de agora
+    const limpeza = lido.quadro && !lido.foraDoAr ? migracaoDoIgnorar(env, lido.quadro, { pracas, sessoes: doCadastro.sessoes, primeiraVez: !VARIAVEIS_DOS_FILMES.some((n) => salvos.has(n)) }) : null;
+    if (limpeza) {
+      mudarConfiguracao(limpeza, { por: 'migração #214 (etiqueta IGNORAR)', quadro: lido.quadro });
+      console.log('[configuração] a etiqueta IGNORAR saiu das sessões dos filmes (#214)');
+      return lerAsSecoes();
+    }
     const card = secaoDoCard(env, lido.quadro, { primeiraVez: !VARIAVEIS_DO_CARD.some((n) => salvos.has(n)) });
     const filmes = secaoDosFilmes(env, lido.quadro, { primeiraVez: !VARIAVEIS_DOS_FILMES.some((n) => salvos.has(n)), pracas, sessoes: doCadastro.sessoes, erroDasSessoes: doCadastro.erro });
     const daPraca = await lerSecaoPracas(trello, env, lido);

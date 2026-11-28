@@ -5,6 +5,7 @@
    O mesmo módulo serve ao servidor e ao navegador: só sintaxe que o Node apaga. */
 import { nomeComparavel } from './ligarPeloNome.ts';
 import type { Etapa } from './producao.ts';
+import { ignorarCard } from './ignorarCard.ts';
 
 /** Os campos da Produção que o evento "campo mudado" acompanha. */
 export type CampoDoEvento = 'prioridade' | 'complexidade' | 'praca' | 'entrega' | 'prazo' | 'atracao';
@@ -118,6 +119,8 @@ export function eventosDoAviso(acao: unknown, l: ListasDoQuadro): EventoDoAviso[
     acao: id,
   };
   const card = objeto(dados.card) ?? {};
+  // o card que só separa (a etiqueta IGNORAR ou o nome "DIA N", #214) não é Produção: nenhum evento
+  if (ignorarCard(card)) return [];
   // a lista onde o card está: a da ação ou a do card
   const listaDoCard = idDe(dados.list) || texto(card.idList, 100);
 

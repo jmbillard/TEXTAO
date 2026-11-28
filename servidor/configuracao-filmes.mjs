@@ -3,7 +3,7 @@
    ligação. As sessões vêm do cadastro de atrações (as de acervo "do filme", mais a Sessão da Tarde), como no envio
    (servidor/exibicao.mjs). Conferir e salvar passam pela mesma conferência. As regras são as do módulo compartilhado
    com o navegador (src/modelo/ligarOsFilmes.ts); o quadro é lido como na seção Praças. */
-import { conferirFilmes, eDosFilmes, estadoDosFilmes, filmesDaConfiguracao, ligarOsFilmesPeloNome, mudancasDosFilmes } from '../src/modelo/ligarOsFilmes.ts';
+import { conferirFilmes, eDosFilmes, estadoDosFilmes, filmesDaConfiguracao, ligarOsFilmesPeloNome, mudancasDosFilmes, semIgnorarNosFilmes } from '../src/modelo/ligarOsFilmes.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 import { pracasDaConfiguracao } from '../src/modelo/pracas.ts';
 
@@ -31,11 +31,38 @@ export const filmesSalvos = (env, pracas, sessoes) => filmesDaConfiguracao(env, 
  * @param primeiraVez nenhuma variável dos filmes foi salva na tela ainda (os ids vêm do Portainer)
  */
 export function secaoDosFilmes(env, quadro, { primeiraVez, pracas, sessoes, erroDasSessoes }) {
-  const salvo = filmesSalvos(env, pracas, sessoes);
   const extra = erroDasSessoes ? { avisoDasSessoes: erroDasSessoes } : {};
-  if (!quadro) return { primeiraVez, salvo, proposta: salvo, estado: null, ...extra };
+  if (!quadro) {
+    const salvo = filmesSalvos(env, pracas, sessoes);
+    return { primeiraVez, salvo, proposta: salvo, estado: null, ...extra };
+  }
+  // a etiqueta IGNORAR (#214) nunca é de sessão: sai antes de ligar pelo nome (e de marcar o ligado à mão)
+  const salvo = semIgnorarNosFilmes(filmesSalvos(env, pracas, sessoes), quadro);
   const proposta = ligarOsFilmesPeloNome(salvo, quadro, { primeiraVez });
   return { primeiraVez, salvo, proposta, estado: estadoDosFilmes(proposta, quadro, pracas), ...extra };
+}
+
+/**
+ * A migração da etiqueta IGNORAR (#214): a sessão (ou a etiqueta de todos) que está ligada à IGNORAR, no salvo ou no
+ * Portainer, perde a ligação e o ligado à mão. Diz o que gravar (null quando não há nada a limpar). Grava também o
+ * ligado à mão de agora das outras ligações dos filmes, para que a primeira vez (os ids do Portainer) não se perca.
+ * @param o.primeiraVez nenhuma variável dos filmes foi salva na tela ainda
+ */
+export function migracaoDoIgnorar(env, quadro, { pracas, sessoes, primeiraVez }) {
+  if (!quadro) return null;
+  const antes = filmesSalvos(env, pracas, sessoes);
+  const limpo = semIgnorarNosFilmes(antes, quadro);
+  if (limpo === antes) return null;
+  const aMaoDosFilmes = ligarOsFilmesPeloNome(limpo, quadro, { primeiraVez }).aMao.filter((k) => primeiraVez || limpo.aMao.includes(k));
+  let aMao = [];
+  try {
+    aMao = JSON.parse(env.LIGADO_A_MAO || '[]');
+  } catch {
+    aMao = [];
+  }
+  const dasOutras = (Array.isArray(aMao) ? aMao : []).filter((k) => typeof k === 'string' && !eDosFilmes(k));
+  const { TRELLO_FILMES_ETIQUETAS, TRELLO_FILMES_ETIQUETAS_SESSAO } = mudancasDosFilmes(limpo);
+  return { TRELLO_FILMES_ETIQUETAS, TRELLO_FILMES_ETIQUETAS_SESSAO, LIGADO_A_MAO: JSON.stringify([...dasOutras, ...aMaoDosFilmes]) };
 }
 
 /** As variáveis dos filmes que, salvas na tela, dizem que a seção já não é da primeira vez. */

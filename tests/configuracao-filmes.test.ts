@@ -33,6 +33,8 @@ const ETIQUETAS = [
   { id: 'eSuper', name: 'SUPERCINE', color: 'blue' },
   { id: 'eTQ', name: 'Tela Quente', color: 'red' },
   { id: 'eTQ2', name: 'TELA QUENTE', color: 'orange' },
+  // a dos cards que só separam as sessões no quadro (#214): nunca é de sessão
+  { id: 'eIgnorar', name: 'Ignorar', color: 'black' },
 ];
 const CAMPOS = [{ id: 'cPraca', name: 'Praça', type: 'list', options: [['oG5', 'G5'], ['oSP', 'SP']].map(([id, text]) => ({ id, value: { text } })) }];
 /** As sessões do cadastro de atrações: as de acervo do filme (o Domingo Maior não tem etiqueta no quadro). */
@@ -193,6 +195,35 @@ describe('a seção Filmes: o estado', () => {
     const { ana } = await comServidor();
     expect((await ana('/api/configuracao')).status).toBe(403);
     expect((await ana('/api/configuracao/salvar', { filmes: {} })).status).toBe(403);
+  });
+});
+
+describe('a seção Filmes: a etiqueta IGNORAR (#214)', () => {
+  it('a sessão ligada à IGNORAR perde a ligação por uma migração, uma vez: volta a ligar pelo nome, sem o à mão', async () => {
+    const { chefe, enviarFilme } = await comServidor({ ...PORTAINER, TRELLO_FILMES_ETIQUETAS_SESSAO: 'SUPERCINE=eIgnorar,Domingo Maior=eIgnorar,Tela Quente=eIgnorar' });
+    const s = await lerFilmes(chefe);
+    expect(s.salvo.sessoes.map((x) => x.etiqueta)).toEqual(['', '', '']);
+    expect(s.proposta.sessoes).toEqual([
+      { nome: 'Supercine', etiqueta: 'eSuper' },
+      { nome: 'Tela Quente', etiqueta: '' },
+      { nome: 'Domingo Maior', etiqueta: '' },
+    ]);
+    expect(s.proposta.aMao).toEqual([]);
+    expect(s.estado.excecoes.map((l) => l.nome)).not.toContain('Ignorar');
+    expect(s.estado.excecoes.some((l) => l.como === 'mao')).toBe(false);
+    // a migração entrou no histórico uma vez só; ler de novo não grava nada
+    await lerFilmes(chefe);
+    const historico = (await (await chefe('/api/configuracao/historico')).json()) as { por: string }[] | { entradas: { por: string }[] };
+    const entradas = Array.isArray(historico) ? historico : historico.entradas;
+    expect(entradas.filter((h) => /214/.test(h.por))).toHaveLength(1);
+    // o card de filme novo já não leva a IGNORAR
+    expect((await enviarFilme(1)).idLabels ?? '').not.toContain('eIgnorar');
+  });
+
+  it('a IGNORAR não aparece nem como candidata de uma sessão chamada "Ignorar"', async () => {
+    const { chefe } = await comServidor();
+    const s = await lerFilmes(chefe);
+    expect(JSON.stringify(s.estado)).not.toContain('eIgnorar');
   });
 });
 

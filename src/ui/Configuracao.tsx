@@ -27,6 +27,7 @@ import {
   desfazerAMaoDosFilmes,
   duracao,
   estadoDosFilmes,
+  etiquetasQueLigam,
   ligarAMaoNosFilmes,
   oQueMudaNosFilmes,
   type EstadoDosFilmes,
@@ -1506,7 +1507,8 @@ function EscolherNosFilmes({ escolha, quadro, rascunho, estado, ligar, fechar }:
     const outra = rascunho.sessoes.find((s) => s.etiqueta === id && s.nome !== sessao);
     return outra ? `é a de ${outra.nome}` : '';
   };
-  const opcoes = (quadro.etiquetas ?? []).map((e) => ({ id: e.id, nome: e.nome || '(sem nome)', nota: [usoDa(e.id), e.cor && COR_DA_OPCAO[e.cor]].filter(Boolean).join(' · '), desligada: false }));
+  // a etiqueta IGNORAR (#214) nunca é de filme nem de sessão: nem aparece para escolher
+  const opcoes = etiquetasQueLigam(quadro).map((e) => ({ id: e.id, nome: e.nome || '(sem nome)', nota: [usoDa(e.id), e.cor && COR_DA_OPCAO[e.cor]].filter(Boolean).join(' · '), desligada: false }));
   const daSessao = rascunho.sessoes.find((s) => s.nome === sessao)?.etiqueta;
   const atuais = escolha.chave === CHAVE_DA_ETIQUETA ? rascunho.etiquetas : daSessao ? [daSessao] : [];
   return <BalaoDeEscolha titulo={escolha.chave === CHAVE_DA_ETIQUETA ? 'Etiqueta de todo card de filme' : `Etiqueta de ${sessao}`} ancora={escolha.ancora} opcoes={opcoes} candidatos={ligacao?.candidatos ?? []} atuais={atuais} escolher={ligar} fechar={fechar} />;
