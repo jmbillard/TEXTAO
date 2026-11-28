@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PosteresDaPrevia } from './PosteresDaPrevia';
 import { conferirConfiguracao, lerBasesDoTeable, type ForaDoAr, lerConfiguracao, lerPessoas, lerQuadrosDoTrello, mudarPessoas, salvarConfiguracao, trocarConexao, type AcaoNasPessoas, type ConexoesDaConfiguracao, type NovidadeDoQuadro, type PessoasDaConfiguracao, type MudancasDaConfiguracao, type SecaoCard, type SecaoFilmes, type SecaoPracas, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import {
   CHAVE_DO_CAMPO,
@@ -1400,6 +1401,7 @@ function SecaoDosFilmes(props: PropsDosFilmes) {
         )}
         {secao.avisoDasSessoes && <p className="cfg-nota">{secao.avisoDasSessoes}</p>}
         {verTudo && estado && <TudoDosFilmes {...props} estado={estado} />}
+        <PosteresDaPrevia podeMudar={podeMudar} />
       </div>
     </section>
   );
