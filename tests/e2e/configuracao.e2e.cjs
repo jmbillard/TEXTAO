@@ -753,6 +753,8 @@ async function posteresDaPrevia(navegador, url, app, tema) {
   await bloco.locator('input[type="file"]').setInputFiles({ name: 'pacote-posteres.zip', mimeType: 'application/zip', buffer: await pacoteDePosteres() });
   await bloco.locator('.cfg-posteres-grade li').first().waitFor();
   assert.equal(await bloco.locator('.cfg-posteres-grade li').count(), 3);
+  // as miniaturas abrem (o endereço de cada imagem continua valendo depois do modo estrito do React)
+  await p.waitForFunction(() => [...document.querySelectorAll('.cfg-posteres-grade img')].every((i) => i.complete && i.naturalWidth > 0));
   const resumo = (await bloco.locator('.cfg-posteres-resumo .cfg-teams-estado').textContent()).trim();
   assert.equal(resumo, tema === 'dark' ? '3 pôsteres no pacote · 3 filmes já têm pôster no PROMeiro, que vão ser trocados · 1 linha ficou de fora' : '3 pôsteres no pacote · nenhum filme tem pôster no PROMeiro ainda · 1 linha ficou de fora');
   // a busca do pacote (a BuscaNaLupa de todas as listas)
