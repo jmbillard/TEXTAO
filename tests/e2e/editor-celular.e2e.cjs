@@ -528,6 +528,40 @@ async function versoesEApelido(navegador, url, api) {
   await ctx.close();
 }
 
+/**
+ * O ydoc parado esvaziado (#205): o roteiro de fora já enviado e parado há mais de 30 dias perde o estado da sala na
+ * limpeza; a reabertura preenche a sala de novo a partir do texto guardado (as artes todas voltam, a lista destrava) e,
+ * ao fechar, a sala guarda o estado de novo.
+ */
+async function reabrirEsvaziado(navegador, s, id) {
+  const temYdoc = () => !!s.db.prepare('SELECT ydoc IS NOT NULL AS tem FROM roteiros WHERE id = ?').get(id)?.tem;
+  const esperar = async (cond, oque) => {
+    for (let i = 0; i < 100 && !cond(); i++) await new Promise((ok) => setTimeout(ok, 100));
+    assert.ok(cond(), oque);
+  };
+  await esperar(temYdoc, 'a sala do roteiro enviado guardou o estado');
+  const doc = s.db.prepare('SELECT doc FROM roteiros WHERE id = ?').get(id).doc;
+  assert.equal(s.db.prepare('SELECT estado FROM envios WHERE roteiro_id = ?').get(id)?.estado, 'enviado');
+  // parado há 40 dias: a limpeza esvazia o ydoc, e o texto fica
+  s.db.prepare('UPDATE roteiros SET atualizado_em = ? WHERE id = ?').run(new Date(Date.now() - 40 * 86_400_000).toISOString(), id);
+  // a sala ainda aberta (o WebSocket da aba fechada leva um instante para cair) fica como está: espera ela fechar
+  let esvaziados = 0;
+  await esperar(() => (esvaziados += s.app.limpar().ydocs) > 0, 'a limpeza esvaziou o ydoc');
+  assert.equal(temYdoc(), false);
+  assert.equal(s.db.prepare('SELECT doc FROM roteiros WHERE id = ?').get(id).doc, doc, 'o texto do roteiro não muda');
+  // reabrir: o texto volta da sala preenchida pelo doc
+  const { ctx, p, erros } = await abrirEditor(navegador, s.url, id, aparelho('iPhone 13'));
+  const ids = [...new Set([...doc.matchAll(/"id":"(c\d+)"/g)].map((m) => m[1]))];
+  assert.ok(ids.length >= ARTES.length, 'o texto guardado tem as artes');
+  for (const a of ids) assert.ok((await p.locator(`.texto u.arte[data-id="${a}"]`).count()) > 0, `a arte ${a} voltou`);
+  await semRolagemDeLado(p, 'iPhone 13, reaberto depois da limpeza');
+  assert.deepEqual(erros, [], 'reaberto depois da limpeza: erros na página');
+  await ctx.close();
+  await esperar(temYdoc, 'fechada a sala, o estado é guardado de novo');
+  assert.equal(s.db.prepare('SELECT doc FROM roteiros WHERE id = ?').get(id).doc, doc, 'a reabertura não muda o texto');
+  console.log('ok: o roteiro enviado com o ydoc esvaziado reabre com o texto todo e guarda a sala de novo');
+}
+
 async function principal() {
   const falso = trelloFalso();
   const s = await subir({ trello: falso });
@@ -548,6 +582,7 @@ async function principal() {
     assert.match(card.corpo.name, /CANTA/i);
     const registro = falso.pedidos.find((x) => x.url.pathname === '/api/table/tblProducao/record');
     assert.ok(!JSON.stringify(registro).includes('APELIDO'), 'a produção da arte vai com a claquete original, sem o apelido');
+    await reabrirEsvaziado(navegador, s, enviado.id);
     console.log('ok: o editor no celular (Galaxy S24 e iPhone 13), as versões lidas e o apelido, com o envio ao Trello falso');
   } finally {
     await navegador.close();
