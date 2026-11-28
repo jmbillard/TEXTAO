@@ -132,7 +132,7 @@ describe('só administradores', () => {
     const { ana, ninguem, teable } = await comServidor();
     const r = await ana('/api/correcoes/pauta');
     expect(r.status).toBe(403);
-    expect(((await r.json()) as { erro: string }).erro).toMatch(/administradores/);
+    expect(((await r.json()) as { erro: string }).erro).toMatch(/permissão de manutenção/);
     expect((await ninguem('/api/correcoes/pauta')).status).toBe(401);
     expect(teable.estado.consultas.some((sql: string) => sql.includes('grupo'))).toBe(false);
   });

@@ -82,26 +82,27 @@ describe('montar a pauta: o papel de coordenação e o rascunho do dia (#123)', 
   });
   afterAll(() => servidor.close());
 
-  it('ninguém nasce da coordenação: nem o administrador', async () => {
-    expect((await (await chefe('/api/eu')).json()).coordenacao).toBe(false);
+  it('ninguém nasce Produtor (a coordenação de antes); o administrador pode tudo (#203), também montar a pauta', async () => {
+    expect((await (await chefe('/api/eu')).json()).coordenacao).toBe(true);
     expect((await (await bia('/api/eu')).json()).coordenacao).toBe(false);
-    expect((await ler(chefe)).status).toBe(403);
+    expect((await ler(chefe)).status).toBe(200);
   });
 
   it('só um administrador marca a coordenação nos Cadastros', async () => {
     const r = await marcar(elis, 'bia.coord@empresa.com');
     expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Só administradores marcam a coordenação.');
+    expect((await r.json()).erro).toBe('Quem não tem a Configuração não muda os papéis.');
     expect((await marcar(chefe, 'não é e-mail')).status).toBe(400);
     expect((await marcar(chefe, 'Bia.Coord@Empresa.com')).status).toBe(200);
     // os Cadastros dizem quem é da coordenação
     expect((await (await chefe('/api/cadastros')).json()).coordenacao).toEqual(['bia.coord@empresa.com']);
   });
 
-  it('a coordenação se vê como coordenação e ganha a área do Editor', async () => {
+  it('o Produtor (a coordenação de antes) se vê como coordenação e, no topo (#203), ganha as três áreas', async () => {
     const d = await (await bia('/api/eu')).json();
     expect(d.coordenacao).toBe(true);
-    expect(d.areas).toEqual(['designer', 'editor']);
+    expect(d.papel).toEqual({ id: 'produtor', nome: 'Produtor' });
+    expect(d.areas).toEqual(['designer', 'redator', 'editor']);
   });
 
   it('o dia vazio: os turnos, as abas da semana e a lista dos editores cadastrados', async () => {
@@ -160,10 +161,10 @@ describe('montar a pauta: o papel de coordenação e o rascunho do dia (#123)', 
   });
 
   it('quem não é da coordenação não lê nem grava o rascunho', async () => {
-    for (const quem of [elis, chefe]) {
+    for (const quem of [elis]) {
       const r = await ler(quem);
       expect(r.status).toBe(403);
-      expect((await r.json()).erro).toBe('Só a coordenação monta a pauta.');
+      expect((await r.json()).erro).toBe('Só quem monta a pauta (o Produtor) vê e muda o rascunho.');
       expect((await gravar(quem, RASCUNHO)).status).toBe(403);
     }
     expect((await (await ler(bia)).json()).posicoes).toHaveLength(1);

@@ -145,7 +145,7 @@ describe('só administradores', () => {
     const { ana, ninguem, chefe } = await comServidor();
     const r = await ana('/api/correcoes/atracoes');
     expect(r.status).toBe(403);
-    expect(((await r.json()) as { erro: string }).erro).toMatch(/administradores/);
+    expect(((await r.json()) as { erro: string }).erro).toMatch(/permissão de manutenção/);
     expect((await naoSaoAMesma(ana, ['recAtr1', 'recAtr2'])).status).toBe(403);
     expect((await ninguem('/api/correcoes/atracoes')).status).toBe(401);
     // o grupo continua lá

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp, fazerBackup } from '../servidor/app.mjs';
+import { darPapel } from './fixtures/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -79,6 +80,9 @@ async function preparado() {
   await app.tabelasProntas;
   await app.releituraPronta;
   await app.pessoasProntas;
+  await app.papeisProntos;
+  // o Davi não tem papel que mexa nas campanhas (#203): é Editor
+  darPapel(db, 'davi@empresa.com', 'editor');
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const ana = como('ana@empresa.com');
@@ -177,7 +181,7 @@ describe('as Campanhas (#178)', () => {
     for (const corpo of [{ producao: novela, nova: 'Do Davi' }, { producao: novela, campanha: umaDelas, liga: false }, { producao: novela, campanha: umaDelas, liga: true }]) {
       const r = await naProducao(corpo, davi);
       expect(r.status).toBe(403);
-      expect((await r.json()).erro).toMatch(/administrador, a coordenação, os designers e os redatores/);
+      expect((await r.json()).erro).toMatch(/permissão das campanhas \(o administrador, o Produtor, os designers e os redatores\)/);
     }
     expect((await davi('/api/campanhas', { method: 'POST', body: JSON.stringify({ nome: 'Do Davi' }) })).status).toBe(403);
     expect((await lista()).map((c) => c.nome).sort()).toEqual(['Da Coordenação', 'Da Rita', 'Do Chefe']);

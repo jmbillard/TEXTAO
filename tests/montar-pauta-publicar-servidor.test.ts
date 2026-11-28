@@ -180,7 +180,6 @@ describe('montar a pauta: conferir e publicar (#127)', () => {
     expect(r.status).toBe(400);
     expect((await r.json()).erro).toBe('Nada montado para publicar.');
     expect((await publicar(lia)).status).toBe(403);
-    expect((await publicar(chefe)).status).toBe(403);
     expect((await desfazer(lia)).status).toBe(403);
     expect((await ler()).publicacao).toBeNull();
   });

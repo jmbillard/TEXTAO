@@ -776,7 +776,7 @@ describe('quem importa e onde', () => {
       const ana = como('ana@empresa.com');
       const previa = await ana('/api/acervo/importar/previa', corpoDaPrevia('Programa Fictício'));
       expect(previa.status).toBe(403);
-      expect((await previa.json()).erro).toBe('Só administradores importam o acervo.');
+      expect((await previa.json()).erro).toBe('Quem não tem a permissão do acervo não importa o acervo.');
       expect((await ana('/api/acervo/importar', corpoDoGravar('Programa Fictício'))).status).toBe(403);
       expect(teable.pedidos).toEqual([]);
       expect(teable.leituras.acervo).toBe(0);
@@ -1051,7 +1051,7 @@ describe('o histórico das importações e o desfazer (#61)', () => {
       expect((await historico(como, ana))[0]).toMatchObject({ arquivo: 'PROGRAMA_SERVICO.csv', podeDesfazer: false, podeRetomar: false });
       const r = await desfazer(como, feito.importacao, ana);
       expect(r.status).toBe(403);
-      expect((await r.json()).erro).toBe('Só administradores desfazem a importação.');
+      expect((await r.json()).erro).toBe('Quem não tem a permissão do acervo não desfaz a importação.');
       expect((await como(ana)('/api/acervo/importacoes/retomar', { id: feito.importacao })).status).toBe(403);
       expect(teable.pedidos.filter((p) => p.metodo === 'DELETE')).toEqual([]);
       expect((await desfazer(como, 'nao-existe')).status).toBe(404);

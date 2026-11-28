@@ -77,13 +77,13 @@ describe('os comentários do Roteiro escrito (#192)', () => {
     const r = await comentar(davi, 'coment-fio-1', { texto: '  Dá para tirar “Um só título”? ', ancora: ANCORA });
     expect(r.status).toBe(201);
     const { comentario } = (await r.json()) as { comentario: Comentario & { criadoEm: string } };
-    expect(comentario).toMatchObject({ fio: null, autor: { email: 'davi.rocha@empresa.com' }, papel: 'equipe', texto: 'Dá para tirar “Um só título”?', ancora: ANCORA, resolvido: null });
+    expect(comentario).toMatchObject({ fio: null, autor: { email: 'davi.rocha@empresa.com' }, papel: 'arte', texto: 'Dá para tirar “Um só título”?', ancora: ANCORA, resolvido: null });
     expect(Number.isNaN(Date.parse(comentario.criadoEm))).toBe(false);
     // a resposta da autora, no mesmo fio; o papel vem do cadastro
     const resp = (await (await comentar(marina, 'coment-fio-1', { texto: 'Deixo por ora.', fio: comentario.id })).json()) as { comentario: Comentario };
     expect(resp.comentario).toMatchObject({ fio: comentario.id, papel: 'redação', ancora: null });
     expect((await (await comentar(caio, 'coment-fio-1', { texto: 'Pela edição, tudo bem.', fio: comentario.id })).json()).comentario.papel).toBe('edição');
-    expect((await (await comentar(bia, 'coment-fio-1', { texto: 'Concordo.', fio: comentario.id })).json()).comentario.papel).toBe('coordenação');
+    expect((await (await comentar(bia, 'coment-fio-1', { texto: 'Concordo.', fio: comentario.id })).json()).comentario.papel).toBe('produção');
     const lido = await lerComentarios(julio, 'coment-fio-1');
     expect(lido.comentarios.map((c) => c.texto)).toEqual(['Dá para tirar “Um só título”?', 'Deixo por ora.', 'Pela edição, tudo bem.', 'Concordo.']);
     expect(lido.escreve).toBe(false);

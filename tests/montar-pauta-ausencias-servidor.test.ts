@@ -131,7 +131,7 @@ describe('montar a pauta: ausências com período (#128)', () => {
     expect((await marcar({ editor: 'Gil Moura', tipo: 'ferias', de: '2026-02-30', ate: '2026-03-02' })).status).toBe(400);
     expect((await marcar({ editor: '  ', tipo: 'folga', de: SEXTA, ate: SEXTA })).status).toBe(400);
     expect((await marcar({ editor: 'Gil Moura', tipo: 'folga', de: SEXTA, ate: SEXTA }, lia)).status).toBe(403);
-    expect((await marcar({ editor: 'Gil Moura', tipo: 'folga', de: SEXTA, ate: SEXTA }, chefe)).status).toBe(403);
+    // o administrador pode tudo (#203): a recusa é de quem não tem a permissão de montar a pauta
     expect((await lia(`/api/montar-pauta/ausencias?dia=${SEXTA}`)).status).toBe(403);
   });
 

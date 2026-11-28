@@ -130,6 +130,10 @@ export function criarConfiguracao(db, portainer = process.env) {
       return atuais;
     },
     simular: (mudancas) => montar(comAMudanca(mudancas)),
+    /** Uma linha no histórico sem variável (o papel de alguém, #203): só anota, e não se volta por ela. */
+    anotar(linhas, { por = '' } = {}) {
+      if (Array.isArray(linhas) && linhas.length) q.anotar.run(new Date().toISOString(), por, '[]', JSON.stringify(linhas), null);
+    },
     historico: ({ limite = 50 } = {}) => q.historico.all(limite).map(comoEntrada),
     entradaDoHistorico: (id) => comoEntrada(q.entrada.get(id)) ?? null,
   };

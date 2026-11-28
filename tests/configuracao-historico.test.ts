@@ -187,13 +187,13 @@ describe('o histórico: toda gravação entra', () => {
     expect((await lerHistorico(chefe))[0].linhas).toContainEqual({ oque: 'Card · Projeto', antes: 'Projeto', depois: 'Projeto (novo)' });
   });
 
-  it('Pessoas (vale na hora, sem a barra) também entra: o administrador posto e o tirado', async () => {
+  it('Pessoas (vale na hora, sem a barra) também entra: o papel dado e o tirado (#203)', async () => {
     const { chefe } = await comServidor();
     await chefe('/api/configuracao/pessoas', { acao: 'administrador', email: BIA });
     await chefe('/api/configuracao/pessoas', { acao: 'tirar', email: BIA });
     const [tirou, pos] = await lerHistorico(chefe);
-    expect(pos.linhas).toEqual([{ oque: 'Administradores', antes: '—', depois: `+ ${BIA}` }]);
-    expect(tirou.linhas).toEqual([{ oque: 'Administradores', antes: BIA, depois: '—' }]);
+    expect(pos.linhas).toEqual([{ oque: `Pessoas · papel de ${BIA}`, antes: 'nenhum (não tinha entrado)', depois: 'Administrador' }]);
+    expect(tirou.linhas).toEqual([{ oque: `Pessoas · papel de ${BIA}`, antes: 'Administrador', depois: 'Convidado' }]);
   });
 
   it('trocar o quadro em Conexões (salva direto) também entra, pelo nome dos quadros', async () => {
@@ -252,23 +252,12 @@ describe('voltar a uma linha do histórico', () => {
     expect(await lerHistorico(chefe)).toHaveLength(1);
   });
 
-  it('voltar pode tirar outra pessoa dos administradores', async () => {
-    const { chefe, app } = await comServidor();
+  it('a linha de um papel (#203) só anota: o papel muda em Pessoas, não pelo histórico', async () => {
+    const { chefe } = await comServidor();
     await chefe('/api/configuracao/pessoas', { acao: 'administrador', email: BIA });
     const [pos] = await lerHistorico(chefe);
-    expect(pos.voltar).toEqual({ pode: true });
-    expect((await chefe('/api/configuracao/voltar', { id: pos.id })).status).toBe(200);
-    expect(app.modulos().cadastros.podeApagar(BIA)).toBe(false);
-  });
-
-  it('voltar não tira quem está voltando dos administradores: travado', async () => {
-    const { chefe, bia, app } = await comServidor();
-    await chefe('/api/configuracao/pessoas', { acao: 'administrador', email: BIA });
-    // a Bia (que não é chave-mestra) vê a linha em que ela virou administradora: voltar tiraria ela
-    const [e] = await lerHistorico(bia);
-    expect(e.voltar).toMatchObject({ pode: false, motivo: expect.stringMatching(/tiraria você/) });
-    expect((await bia('/api/configuracao/voltar', { id: e.id })).status).toBe(422);
-    expect(app.modulos().cadastros.podeApagar(BIA)).toBe(true);
+    expect(pos.voltar).toMatchObject({ pode: false, motivo: expect.stringMatching(/Configuração › Pessoas/) });
+    expect((await chefe('/api/configuracao/voltar', { id: pos.id })).status).toBe(422);
   });
 
   it('voltar a troca do quadro: o quadro antigo volta, com as ligações de antes', async () => {

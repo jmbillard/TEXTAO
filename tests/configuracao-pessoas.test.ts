@@ -227,10 +227,10 @@ describe('os administradores', () => {
     expect((await ana('/api/configuracao/pessoas')).status).toBe(403);
     expect(((await (await ana('/api/eu')).json()) as { admin: boolean }).admin).toBe(false);
     const p = await ler(chefe('/api/configuracao/pessoas', { acao: 'administrador', email: 'Ana@Empresa.com' }));
-    // o nome de quem já entrou no PROMeiro aparece (a Ana entrou; o chefe ainda não)
+    // o nome guardado nos papéis (#203): o da semeadura (a Ana é designer na tabela) ou o de quem entrou
     expect(p.administradores).toEqual([
-      { email: ANA, nome: 'Ana', mestra: false },
-      { email: CHEFE, nome: '', mestra: true },
+      { email: ANA, nome: 'Ana Prado', mestra: false },
+      { email: CHEFE, nome: 'Chefe', mestra: true },
     ]);
     expect(((await (await ana('/api/eu')).json()) as { admin: boolean }).admin).toBe(true);
     // o resto do app também: as duplicadas e a Configuração, que são só de administradores
@@ -245,7 +245,7 @@ describe('os administradores', () => {
     await chefe('/api/configuracao/pessoas', { acao: 'administrador', email: ANA });
     const eu = await ana('/api/configuracao/pessoas', { acao: 'tirar', email: ANA });
     expect(eu.status).toBe(422);
-    expect(((await eu.json()) as { erro: string }).erro).toBe('Não dá para tirar você mesmo.');
+    expect(((await eu.json()) as { erro: string }).erro).toBe('Não dá para mudar o seu próprio papel.');
     expect((await ana('/api/configuracao/pessoas', { acao: 'tirar', email: CHEFE })).status).toBe(422);
     const p = await ler(chefe('/api/configuracao/pessoas', { acao: 'tirar', email: ANA }));
     expect(p.administradores.map((a) => a.email)).toEqual([CHEFE]);

@@ -110,12 +110,12 @@ describe('montar a pauta: o nome novo pendente (#132)', () => {
     ]);
   });
 
-  it('só os administradores veem a lista e respondem', async () => {
-    expect(await nomesNovos(bia)).toEqual([]);
-    const r = await ligar('Elsa Furtado', 'recE2', bia);
+  it('só quem cuida dos cadastros (o administrador e o Produtor, #203) vê a lista e responde', async () => {
+    expect(await nomesNovos(lia)).toEqual([]);
+    const r = await ligar('Elsa Furtado', 'recE2', lia);
     expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Só administradores ligam os nomes novos da pauta.');
-    expect((await bia('/api/cadastros/nomes-novos/ignorar', { method: 'POST', body: JSON.stringify({ nome: 'Fê Lopes' }) })).status).toBe(403);
+    expect((await r.json()).erro).toBe('Quem não cuida dos cadastros não liga os nomes novos da pauta.');
+    expect((await lia('/api/cadastros/nomes-novos/ignorar', { method: 'POST', body: JSON.stringify({ nome: 'Fê Lopes' }) })).status).toBe(403);
   });
 
   it('ligar a um editor que já existe: o nome vira key dele e a pauta passa a mostrar o nome do cadastro', async () => {

@@ -53,6 +53,8 @@ export function criarAreas({ espera = ESPERA_DOS_CADASTROS } = {}) {
   }
 
   return {
+    /** A leitura dos cadastros com o prazo da rota de quem está logado (ou a última boa); null sem nenhuma. */
+    cadastrosLidos: lerCadastros,
     quemE,
     nomesDosCadastros,
     pessoasDosCadastros,

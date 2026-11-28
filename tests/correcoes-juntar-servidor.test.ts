@@ -212,7 +212,7 @@ describe('só administradores', () => {
     const { ana, ninguem, teable, dados } = await comServidor();
     const r = await juntar(ana);
     expect(r.status).toBe(403);
-    expect(((await r.json()) as { erro: string }).erro).toMatch(/administradores/);
+    expect(((await r.json()) as { erro: string }).erro).toMatch(/permissão de manutenção/);
     expect((await juntar(ninguem)).status).toBe(401);
     expect(dados.atracoes).toHaveLength(4);
     expect(teable.estado.pedidos.filter((x: string) => !x.startsWith('GET '))).toEqual([]);

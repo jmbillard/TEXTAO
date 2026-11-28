@@ -158,6 +158,5 @@ describe('montar a pauta: Repetir (#129)', () => {
 
   it('só a coordenação repete', async () => {
     expect((await repetir('2026-12-11', 'semana-passada', lia)).status).toBe(403);
-    expect((await repetir('2026-12-11', 'semana-passada', chefe)).status).toBe(403);
   });
 });

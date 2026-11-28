@@ -48,7 +48,7 @@ import { criarPreferencias } from './preferencias.mjs';
 import { criarApelidos } from './apelidos.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
-import { metaDoNovo, podeComecar, regraDoEscrito, tituloLimpo } from '../src/modelo/escrito.ts';
+import { metaDoNovo, regraDoEscrito, tituloLimpo } from '../src/modelo/escrito.ts';
 import { ancoraValida, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
@@ -91,7 +91,10 @@ import { escalaNaPauta, foraPelaPlanilha } from '../src/modelo/escalaNaPauta.ts'
 import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
-import { administradoresDaTela, administradoresSalvos, ehAdministrador, porAdministrador, tirarAdministrador } from '../src/modelo/pessoas.ts';
+import { administradoresSalvos } from '../src/modelo/pessoas.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, pode } from '../src/modelo/papeis.ts';
+import { criarPapeis } from './papeis.mjs';
+import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { confirmaATroca, conexoesDaTela, lerQuadros, mudancasDaBaseNova, religarNoQuadroNovo } from './configuracao-conexoes.mjs';
@@ -764,7 +767,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const marcar = caminho.endsWith('/nao-sao-a-mesma');
     const juntar = caminho.endsWith('/juntar');
     if (req.method !== (marcar || juntar ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem a correção de grafia.' });
+    if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não tem a permissão de manutenção não vê a correção de grafia.' });
     const corpo = marcar || juntar ? ((await lerCorpo(req)) ?? {}) : null;
     const ids = corpo ? idsDoGrupo(corpo.ids) : null;
     if (corpo && !ids) return json(res, 400, { erro: 'Quais fichas do grupo?' });
@@ -803,8 +806,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!nome || nome.length > 80) return json(res, 400, { erro: 'Qual o nome final da atração? (até 80 letras)' });
     if (typeof corpo.fica !== 'string' || !ids.includes(corpo.fica)) return json(res, 400, { erro: 'A ficha que fica tem de ser do grupo.' });
     const junta = geracao.juntarAtracoes;
-    const pode = junta.escrita();
-    if (!pode.pode) return json(res, 409, { erro: pode.aviso });
+    const escrita = junta.escrita();
+    if (!escrita.pode) return json(res, 409, { erro: escrita.aviso });
     if (ids.some((id) => juntando.has(id))) return json(res, 409, { erro: 'Já há uma junção destas fichas em curso.' });
     ids.forEach((id) => juntando.add(id));
     try {
@@ -839,7 +842,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDoRegistroDeCorrecoes(req, res, eu, caminho) {
     const ler = caminho === '/api/correcoes/registro';
     if (req.method !== (ler ? 'GET' : 'POST')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores aplicam e desfazem a correção de grafia.' });
+    if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não tem a permissão de manutenção não aplica nem desfaz a correção de grafia.' });
     if (ler) {
       const busca = new URL(req.url, 'http://x').searchParams;
       const pagina = /^\d{1,5}$/.test(busca.get('pagina') ?? '') ? Math.max(1, Number(busca.get('pagina'))) : 1;
@@ -858,8 +861,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const pedidas = propostasParaAplicar(corpo.propostas);
     if (!pedidas) return json(res, 400, { erro: 'Quais propostas aplicar? (de 1 a 100)' });
     const correcoes = geracao.correcoes;
-    const pode = correcoes.escrita();
-    if (!pode.pode) return json(res, 409, { erro: pode.aviso });
+    const escrita = correcoes.escrita();
+    if (!escrita.pode) return json(res, 409, { erro: escrita.aviso });
     const r = await correcoes.aplicar(pedidas, eu.email, registroDeCorrecoes);
     console.log(`[correcoes] ${eu.email} aplicou ${r.certas.length} correção(ões) na pauta${r.falhas.length ? `; ${r.falhas.length} falharam` : ''}`);
     return json(res, 200, r);
@@ -916,7 +919,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const papel = await papelNasCampanhas(eu);
     const ctx = {
       ...papel,
-      admin: cadastros.podeApagar(eu.email),
+      admin: pode(eu, 'apagar'),
       // o designer de quem vê: o card aberto muda a atração, o prazo, os designers e as artes (#160)
       designer: pessoas.designerDoEmail(eu.email)?.nome ?? null,
       cardDe: (pid) => comAsVersoes(producoes.daCampanha(pid, atracaoDaClaquete)),
@@ -980,14 +983,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       nome de quem fez é o do cadastro de designer ou de redator ou, sem eles, o do login. */
   async function papelNasCampanhas(eu) {
     const designer = pessoas.designerDoEmail(eu.email);
+    // o nome do cadastro de redator, só para o nome de quem fez (#203: o que cada um pode vem do papel)
     const redator = designer ? null : (await areas.quemE(eu.email, cadastros)).redator;
-    const podeMudar = !!designer || !!redator || cadastros.podeApagar(eu.email) || escala.ehCoordenacao(eu.email);
+    const podeMudar = pode(eu, 'campanhas');
     return { podeMudar, quem: { email: eu.email, nome: designer?.nome || redator?.nome || eu.nome } };
   }
   // as áreas de trabalho (#101): quem é quem pelo e-mail nos cadastros
   const areas = criarAreas();
   // montar a pauta (#123): o papel de coordenação e o rascunho do dia, no SQLite (nada vai ao Teable)
   const escala = criarEscala(db);
+  // os papéis e as pessoas do PROMeiro (#203, ADR 0009): no SQLite, independentes do Teable
+  // (a chave-mestra é a do Portainer; a dos Cadastros é a mesma na partida, e os testes dão a ela)
+  const papeis = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: [env.CADASTRO_ADMINS, cadastros?.chaveMestra?.()].filter(Boolean).join(',') }), relogio, okDoTeable: (email) => okDoTeable(email) });
   // o cadastro das ilhas (#124), também no SQLite: a montagem da pauta é quem usa
   const ilhas = criarIlhas(db);
   // o caminho do Padeiro (#137): a chave do Padeiro (só o hash), no SQLite
@@ -1049,8 +1056,79 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   const conferenciaDoCartao = agendar(() => cartaoDoTeams.conferir(), 30 * 1000);
   conferenciaDoCartao?.unref?.();
-  /** As áreas da pessoa e o resto do que a rota de quem está logado devolve delas (a coordenação tem a do Editor). */
-  const daPessoa = (email, admin) => areas.daPessoa(email, { cadastros, admin, preferencias, coordenacao: escala.ehCoordenacao(email) });
+  /**
+   * A semeadura dos papéis (#203), uma vez só: quem o PROMeiro reconhecia antes ganha o papel de antes, pelo e-mail
+   * (os administradores salvos na tela, a coordenação, os designers ativos da tabela designers e os redatores e editores
+   * dos cadastros). Depois dela, o Teable não é mais lido para os papéis (ADR 0009). Com os cadastros ligados e fora do
+   * ar, espera a próxima tentativa (a cada pedido, no máximo uma vez por minuto): sem eles, ninguém ganharia o seu.
+   */
+  let tentouSemearEm = 0;
+  async function semearOsPapeis() {
+    if (papeis.semeado() || Date.now() - tentouSemearEm < 60_000) return;
+    tentouSemearEm = Date.now();
+    try {
+      const lido = cadastros.ligado ? await cadastros.ler() : { ligado: false };
+      if (cadastros.ligado && !lido?.ligado) return;
+      const verificacao = pessoas.guardada();
+      const comEmail = (lista) => (lista ?? []).filter((c) => c?.email).map((c) => ({ email: c.email, nome: c.nome ?? '' }));
+      const contagem = papeis.semear({
+        admins: administradoresSalvos(env),
+        coordenacao: escala.coordenacao(),
+        designers: comEmail((verificacao?.designers ?? []).filter((d) => d.ativo !== false)),
+        redatores: comEmail(lido.redatores),
+        editores: comEmail(lido.editores),
+        usuarios: q.todosOsUsuarios.all(),
+      });
+      if (contagem) console.log(`[papéis] a semeadura deu o papel de antes a cada um: ${Object.entries(contagem).map(([p, n]) => `${n} ${p}`).join(', ') || 'ninguém'}`);
+    } catch (e) {
+      console.warn(`[papéis] a semeadura fica para depois: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  /** O papel e as permissões de quem pede (#203), no próprio `eu`: quem entra pela primeira vez fica registrado como
+      Convidado (esperando um papel). */
+  async function comPapel(eu) {
+    await semeadura;
+    if (!papeis.semeado()) await semearOsPapeis();
+    papeis.entrou(eu.email, eu.nome);
+    await lerPessoasDoTeable().catch(() => {});
+    return Object.assign(eu, papeis.daPessoa(eu.email));
+  }
+  /**
+   * O OK do Convidado pelas tabelas de pessoas do Teable (#203): quem está, pelo e-mail, na tabela designers (a da
+   * verificação das Pessoas, guardada) ou nos cadastros de editores e redatores vê o PROMeiro (sem mexer em nada) até
+   * ganhar um papel. O PROMeiro só lê essas tabelas, de minuto em minuto, e com elas fora do ar vale a última leitura.
+   */
+  let pessoasDoTeable = new Map();
+  async function lerPessoasDoTeable() {
+    // a leitura dos cadastros tem o cache dela (um minuto, e zera quando o PROMeiro grava neles)
+    const lido = cadastros.ligado ? await areas.cadastrosLidos(cadastros) : null;
+    const novas = new Map();
+    // cada pessoa uma vez, com a primeira tabela em que aparece (designers, editores, redatores) e todas as fontes
+    const juntar = (email, nome, fonte, keys = []) => {
+      const e = String(email ?? '').trim().toLowerCase();
+      if (!e) return;
+      const ja = novas.get(e);
+      if (ja) return void ja.fontes.push(fonte);
+      novas.set(e, { email: e, nome: String(nome ?? ''), fonte, fontes: [fonte], dica: `${fonte} no Teable${keys.length ? ` · ${keys.join(', ')}` : ''}` });
+    };
+    for (const d of pessoas.guardada()?.designers ?? []) if (d.ativo !== false) juntar(d.email, d.nome, 'designer');
+    for (const c of lido?.editores ?? []) juntar(c.email, c.nome, 'editor', (c.keys ?? []).map((k) => k.key).filter(Boolean));
+    for (const c of lido?.redatores ?? []) juntar(c.email, c.nome, 'redator', (c.keys ?? []).map((k) => k.key).filter(Boolean));
+    if (novas.size || !lido) pessoasDoTeable = novas;
+  }
+  const okDoTeable = (email) => pessoasDoTeable.get(String(email ?? '').trim().toLowerCase()) ?? null;
+  /** O que o Convidado recebe em toda rota que não é pública: ele só vê a tela de espera. */
+  const RECUSA_DO_CONVIDADO = { erro: 'Você ainda não tem acesso ao PROMeiro: o pedido chegou ao administrador.', convidado: true };
+  /** As áreas da pessoa (#101) pelas permissões do papel dela (#203): a Redator com "escrever roteiros" (ou o cadastro de
+      redator), a Editor com "editar chamadas" (ou o cadastro de editor) e as três com "roteiros de todos"; a de entrada e
+      as preferências guardadas. */
+  const daPessoa = (eu) => {
+    // as áreas são visões, não permissões: também quem está nos redatores ou nos editores do Teable tem a dela
+    const fontes = okDoTeable(eu.email)?.fontes ?? [];
+    const minhas = areasDaPessoa({ admin: pode(eu, 'roteiros-de-todos'), redator: pode(eu, 'escrever') || fontes.includes('redator'), editor: pode(eu, 'editar') || fontes.includes('editor') });
+    const prefs = preferencias.ler(eu.email);
+    return { areas: minhas, area: areaDeEntrada(prefs.area, minhas), preferencias: prefs };
+  };
   /** Olha a produção da arte e a tabela designers, com os módulos de agora (nunca lança: o erro vem no resultado). */
   // a última verificação desta partida (com o erro e o que não respondeu); sem nenhuma, a guardada
   let ultimaVerificacao = null;
@@ -1066,6 +1144,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   // na partida (depois de achar as tabelas) e uma vez por dia, sem depender de alguém abrir a Configuração
   const primeiraVerificacao = primeiraDescoberta.then(() => verificarPessoas()).catch(() => null);
+  // a semeadura dos papéis (#203) espera a verificação das pessoas da partida (a tabela designers guardada)
+  const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
   // a carga inicial das Produções (#86): na subida, só quando não há nenhuma (depois de achar as tabelas); de novo,
   // pela rota do administrador. Quem mantém em dia é a releitura da produção da arte (logo abaixo), de minuto em minuto
   const cargaInicial = primeiraDescoberta
@@ -1372,8 +1452,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // ACESSO=privado volta ao modelo em que cada um só vê os seus e os que recebeu.
   const aberto = env.ACESSO !== 'privado';
 
-  /** A coordenação e o administrador escrevem no Roteiro escrito no PROMeiro que veem (#189). */
-  const coordenaOuAdministra = (email) => escala.ehCoordenacao(email) || cadastros.podeApagar(email);
+  /** Quem tem "escrever nos roteiros da equipe" (#203; antes, a coordenação e o administrador) escreve no Roteiro escrito
+      no PROMeiro que vê (#189). Quem não tem papel (a pessoa citada num comentário) não. */
+  const coordenaOuAdministra = (eu) => pode(eu, 'escrever-da-equipe');
 
   /** O que esta pessoa pode fazer com o roteiro: o dono tudo; quem recebeu, ler ou editar; os demais, ler se for de todos.
       O Roteiro escrito no PROMeiro (#189) segue a regra dele (regraDoEscrito), sempre, também com o servidor aberto. */
@@ -1383,11 +1464,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const meu = linha.dono_email === eu.email;
     const parte = meu ? null : q.temAcesso.get(id, eu.email);
     if (linha.escrito) {
-      const r = regraDoEscrito({ autor: meu, convite: parte ? (parte.pode_editar ? 'escrever' : 'ler') : null, visivel: !!linha.publico, coordenaOuAdministra: coordenaOuAdministra(eu.email) });
+      const r = regraDoEscrito({ autor: meu, convite: parte ? (parte.pode_editar ? 'escrever' : 'ler') : null, visivel: !!linha.publico, coordenaOuAdministra: coordenaOuAdministra(eu) });
       return { linha, meu, editar: r.escrever, ler: r.ler };
     }
-    const editar = aberto || meu || !!parte?.pode_editar;
-    return { linha, meu, editar, ler: editar || !!parte || !!linha.publico };
+    // revisar o roteiro da fila pede a permissão (#203); quem não tem lê o que leria
+    const podia = aberto || meu || !!parte?.pode_editar;
+    const editar = podia && pode(eu, 'revisar');
+    return { linha, meu, editar, ler: podia || !!parte || !!linha.publico };
   };
 
   /** As linhas dos roteiros que esta pessoa vê: a fila (sem o roteiro sendo escrito, #189) ou os escritos no PROMeiro
@@ -1396,7 +1479,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const todas = escritos || aberto ? q.listaTudo.all(eu.email, eu.email) : q.lista.all(eu.email, eu.email, eu.email, eu.email);
     // o escrito não entra na fila, nem depois do Enviar: quem está nela é a cópia do último envio (#194)
     if (!escritos) return todas.filter((l) => !l.escrito);
-    const forte = coordenaOuAdministra(eu.email);
+    const forte = coordenaOuAdministra(eu);
     return todas.filter((l) => l.escrito && regraDoEscrito(conviteDaLinha(l, eu, forte)).ler);
   };
   /** O que a regra do escrito lê de uma linha da lista (o convite de ler ou de escrever, pela linha). */
@@ -1411,7 +1494,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       Roteiros escritos no PROMeiro que ela lê (#189), no mesmo formato, com o estado e se ela escreve neles. */
   const resumosPara = (eu, { escritos = false } = {}) => {
     const apelidoDe = apelidos.porChave();
-    const forte = escritos ? coordenaOuAdministra(eu.email) : false;
+    const forte = escritos ? coordenaOuAdministra(eu) : false;
     // os avisos de comentário ainda não vistos (#192): a bolinha na lista de "Roteiros"
     const avisos = escritos ? comentarios.naoVistos(eu.email) : {};
     return linhasPara(eu, { escritos }).map((l) => {
@@ -1428,7 +1511,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         })(),
         dono: { nome: l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
         compartilhado: !!l.compartilhado,
-        podeEditar: l.escrito ? regraDoEscrito(conviteDaLinha(l, eu, forte)).escrever : aberto || l.dono_email === eu.email || !!l.pode_editar,
+        podeEditar: l.escrito ? regraDoEscrito(conviteDaLinha(l, eu, forte)).escrever : (aberto || l.dono_email === eu.email || !!l.pode_editar) && pode(eu, 'revisar'),
         ...(l.escrito ? { escrito: l.escrito, criadoEm: l.criado_em, convidado: l.dono_email !== eu.email && !!l.convidado, ...(avisos[l.id] ? { avisos: avisos[l.id] } : {}) } : {}),
         // o roteiro da fila que saiu do Enviar (#194): o escrito de onde veio ("escrito no PROMeiro")
         ...(l.escrito_de ? { escritoDe: l.escrito_de } : {}),
@@ -1746,6 +1829,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (caminho === '/api/eventos') {
         const eu = await identificar(req, env);
         if (!eu) return recusar('401 Unauthorized');
+        // o Convidado (#203) não recebe nada: a tela de espera lê o /api/eu de tempo em tempo
+        if (!pode(await comPapel(eu), 'ver')) return recusar('403 Forbidden');
         const so = new URL(req.url, 'http://x').searchParams.get('so') === 'comentarios';
         return wss.handleUpgrade(req, socket, head, (ws) => entrarNaFila(ws, eu, so));
       }
@@ -1753,10 +1838,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!m) return recusar('404 Not Found');
       const eu = await identificar(req, env);
       if (!eu) return recusar('401 Unauthorized');
+      if (!pode(await comPapel(eu), 'ver')) return recusar('403 Forbidden');
       // a sala de um dia de montar a pauta (#131): só a coordenação, sempre editando
       const doDia = SALA_DO_DIA.exec(m[1]);
       if (doDia) {
-        if (!escala.ehCoordenacao(eu.email) || diaOuHoje(doDia[1], '') !== doDia[1]) return recusar('404 Not Found');
+        if (!pode(eu, 'pauta') || diaOuHoje(doDia[1], '') !== doDia[1]) return recusar('404 Not Found');
         return wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, true));
       }
       const a = acesso(m[1], eu);
@@ -2301,7 +2387,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   async function rotaDaFotoDoDia(req, res, eu) {
     if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!escala.ehCoordenacao(eu.email)) return json(res, 403, { erro: 'Só a coordenação monta a pauta.' });
+    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) vê e muda o rascunho.' });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
     const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
@@ -2337,7 +2423,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDasClaquetesDoMontar(req, res, eu, caminho) {
     const ehCasam = caminho.endsWith('/casam');
     if (req.method !== (ehCasam ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!escala.ehCoordenacao(eu.email)) return json(res, 403, { erro: 'Só a coordenação monta a pauta.' });
+    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) vê e muda o rascunho.' });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
     const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
@@ -2371,7 +2457,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDeMontarAPauta(req, res, eu, acao = '') {
     const metodos = acao ? ['POST'] : ['GET', 'PUT'];
     if (!metodos.includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!escala.ehCoordenacao(eu.email)) return json(res, 403, { erro: 'Só a coordenação monta a pauta.' });
+    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) vê e muda o rascunho.' });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
     const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
@@ -2560,31 +2646,31 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   async function rotaDasIlhas(req, res, eu, caminho) {
     const id = decodeURIComponent(caminho.slice('/api/cadastros/ilhas/'.length));
-    const admin = cadastros.podeApagar(eu.email);
-    const podeCadastrar = admin || escala.ehCoordenacao(eu.email);
+    const admin = pode(eu, 'apagar');
+    const podeCadastrar = pode(eu, 'ilhas');
     try {
       if (caminho === '/api/cadastros/ilhas') {
         if (req.method === 'GET') return json(res, 200, { ilhas: ilhas.todas(), podeCadastrar, podeRemover: admin, usos: ilhas.usos() });
         if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-        if (!podeCadastrar) return json(res, 403, { erro: 'Só a coordenação e os administradores cadastram ilhas.' });
+        if (!podeCadastrar) return json(res, 403, { erro: 'Quem não tem a permissão das ilhas não cadastra ilhas.' });
         const ilha = ilhas.criar((await lerCorpo(req)) ?? {}, eu.email);
         console.log(`[cadastros] ${eu.email} cadastrou a ilha ${ilha.tipo} ${ilha.numero}`);
         return json(res, 201, { ilha });
       }
       if (caminho === '/api/cadastros/ilhas/juntar') {
         if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-        if (!admin) return json(res, 403, { erro: 'Só administradores juntam ilhas.' });
+        if (!admin) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não junta ilhas.' });
         const { fica, sai } = (await lerCorpo(req)) ?? {};
         const r = ilhas.juntar(String(fica ?? ''), String(sai ?? ''), eu.email);
         console.log(`[cadastros] ${eu.email} juntou a ilha ${sai} na ${fica} (${r.posicoes} posições)`);
         return json(res, 200, r);
       }
       if (req.method === 'PUT') {
-        if (!podeCadastrar) return json(res, 403, { erro: 'Só a coordenação e os administradores mudam ilhas.' });
+        if (!podeCadastrar) return json(res, 403, { erro: 'Quem não tem a permissão das ilhas não muda ilhas.' });
         return json(res, 200, { ilha: ilhas.mudar(id, (await lerCorpo(req)) ?? {}, eu.email) });
       }
       if (req.method === 'DELETE') {
-        if (!admin) return json(res, 403, { erro: 'Só administradores removem ilhas.' });
+        if (!admin) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove ilhas.' });
         ilhas.remover(id);
         console.log(`[cadastros] ${eu.email} removeu a ilha ${id}`);
         return json(res, 200, { ok: true });
@@ -2602,7 +2688,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * liga a chave (ou troca o designer); POST …/<id>/revogar revoga. A chave nunca sai daqui.
    */
   async function rotaDosPadeiros(req, res, eu, caminho) {
-    if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem e mudam os Padeiros.' });
+    if (!pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não vê nem muda os Padeiros.' });
     const ativos = (pessoas.guardada()?.designers ?? []).filter((d) => d.ativo !== false && d.nome && d.registro);
     const designers = ativos.map((d) => ({ registro: d.registro, nome: d.nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     if (caminho === '/api/cadastros/padeiros') {
@@ -2649,7 +2735,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDasAusencias(req, res, eu, acao) {
     const leitura = ['ausencias', 'ausencias/onde', 'ausencias/historico'].includes(acao) && req.method === 'GET';
     if (!leitura && req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!escala.ehCoordenacao(eu.email)) return json(res, 403, { erro: 'Só a coordenação marca as ausências.' });
+    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) marca as ausências.' });
     const busca = new URL(req.url, 'http://x').searchParams;
     const dia = diaOuHoje(busca.get('dia') ?? '', '') || diaVizinho(diaEmSaoPaulo(), 1);
     try {
@@ -2688,31 +2774,37 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
         const forcar = new URL(req.url, 'http://x').searchParams.has('renovar');
         const lido = await cadastros.ler(forcar);
-        const admin = cadastros.podeApagar(eu.email);
-        // as sugestões "É Fulana, dos redatores?" (#106): só para administradores
-        // coordenacao: os e-mails de quem monta a pauta (#123), marcados nos Editores
-        // nomesNovos: os editores da pauta que não estão nos Cadastros (#132), só para administradores
+        // podeApagar: remover cadastros e keys (#203, a permissão de apagar); cuida: o e-mail, as sugestões "É Fulana, dos
+        // redatores?" (#106) e os nomes novos da pauta (#132); podeCadastrar: cadastrar e dar keys
+        // coordenacao: os e-mails de quem tem o papel de Produtor (#203; antes, a coordenação, #123), nos Editores
+        const cuida = pode(eu, 'cadastros');
         return json(res, 200, {
           ...lido,
-          podeApagar: admin,
-          sugestoes: admin ? ligacaoDePessoas.sugestoes(q.todosOsUsuarios.all(), lido) : [],
-          coordenacao: escala.coordenacao(),
-          nomesNovos: admin && lido.ligado ? nomesNovos.pendentes(lido.editores) : [],
+          podeApagar: pode(eu, 'apagar'),
+          podeCuidar: cuida,
+          podeCadastrar: pode(eu, 'cadastrar'),
+          podeMarcarProdutor: pode(eu, 'configuracao'),
+          sugestoes: cuida ? ligacaoDePessoas.sugestoes(q.todosOsUsuarios.all(), lido) : [],
+          coordenacao: papeis.comOPapel('produtor'),
+          nomesNovos: cuida && lido.ligado ? nomesNovos.pendentes(lido.editores) : [],
         });
       }
       if (tipo === 'coordenacao' && !id) {
-        // o papel de coordenação (#123), só por administradores: POST { email } marca, DELETE ?email= tira. Guardado no
-        // SQLite do PROMeiro, pelo e-mail do login (não vai ao Teable)
-        if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores marcam a coordenação.' });
+        // o papel de Produtor (#203; antes, a marca da coordenação, #123), pela Configuração: POST { email } dá o papel,
+        // DELETE ?email= tira (a pessoa vira Editor, o papel de quem está nos Editores). No SQLite do PROMeiro
+        if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Quem não tem a Configuração não muda os papéis.' });
         const email = req.method === 'DELETE' ? new URL(req.url, 'http://x').searchParams.get('email') : req.method === 'POST' ? ((await lerCorpo(req)) ?? {}).email : null;
         if (email === null) return json(res, 405, { erro: 'Método não permitido.' });
-        const feito = req.method === 'POST' ? escala.marcar(email, eu.email) : escala.tirar(email);
-        console.log(`[cadastros] ${eu.email} ${req.method === 'POST' ? 'pôs' : 'tirou'} ${feito} ${req.method === 'POST' ? 'na' : 'da'} coordenação`);
-        return json(res, 200, { ok: true, coordenacao: escala.coordenacao() });
+        const tirando = req.method === 'DELETE';
+        if (tirando && papeis.daPessoa(email).papel.id !== 'produtor') return json(res, 200, { ok: true, coordenacao: papeis.comOPapel('produtor') });
+        const feito = papeis.atribuir(email, tirando ? 'editor' : 'produtor', eu.email);
+        anotarOPapel(eu, feito);
+        console.log(`[cadastros] ${eu.email} ${tirando ? 'tirou' : 'deu'} o papel de Produtor ${tirando ? 'de' : 'a'} ${feito.email}`);
+        return json(res, 200, { ok: true, coordenacao: papeis.comOPapel('produtor') });
       }
       if (tipo === 'nao-e' && !id) {
         // "Não é" (#106): guardado no SQLite, a sugestão não volta; DELETE desfaz
-        if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores ligam pessoas e cadastros.' });
+        if (!pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não liga pessoas e cadastros.' });
         const de = req.method === 'DELETE' ? Object.fromEntries(new URL(req.url, 'http://x').searchParams) : req.method === 'POST' ? ((await lerCorpo(req)) ?? {}) : null;
         if (!de) return json(res, 405, { erro: 'Método não permitido.' });
         if (!TIPOS_COM_EMAIL.includes(de.tipo) || !REC.test(String(de.id ?? '')) || !String(de.email ?? '').includes('@')) return json(res, 400, { erro: 'Faltam o cadastro e o e-mail.' });
@@ -2725,7 +2817,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // o nome novo da pauta (#132), só por administradores: POST /ligar { nome, editor } liga ao editor que já existe
         // (o nome vira key dele, no Teable, e a escala passa a ter o nome do cadastro); POST /ignorar { nome } o tira
         // da lista, DELETE /ignorar?nome= o traz de volta. Cadastrar como editor novo é o POST /editores de sempre
-        if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores ligam os nomes novos da pauta.' });
+        if (!pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não liga os nomes novos da pauta.' });
         if (id === 'ignorar') {
           const pedido = req.method === 'DELETE' ? new URL(req.url, 'http://x').searchParams.get('nome') : req.method === 'POST' ? ((await lerCorpo(req)) ?? {}).nome : undefined;
           if (pedido === undefined) return json(res, 405, { erro: 'Método não permitido.' });
@@ -2748,6 +2840,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, { ok: true, nome: editor.nome, trocas });
       }
       if (!singular) return json(res, 404, { erro: 'Não encontrado.' });
+      // cadastrar (atração, redator, editor, a key e o acervo da atração) pede a permissão (#203)
+      if (['POST', 'PATCH'].includes(req.method) && !(req.method === 'PATCH' && tipo !== 'atracoes') && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não cadastra.' });
       if (req.method === 'POST' && !id) {
         const corpo = (await lerCorpo(req)) ?? {};
         const feito =
@@ -2768,7 +2862,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // o e-mail do login no cadastro (#106): à mão ou pelo "É"; o desfazer grava o de antes
         const corpo = (await lerCorpo(req)) ?? {};
         if (!('email' in corpo)) return json(res, 405, { erro: 'Método não permitido.' });
-        if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores mudam o e-mail dos cadastros.' });
+        if (!pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não muda o e-mail deles.' });
         const feito = await cadastros.mudarEmail(singular, id, corpo.email);
         console.log(`[cadastros] ${eu.email} mudou o e-mail de ${feito.nome}: ${feito.antes || '(nenhum)'} → ${feito.email || '(nenhum)'}`);
         return json(res, 200, feito);
@@ -2780,7 +2874,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, feito);
       }
       if (req.method === 'DELETE') {
-        if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores removem cadastros.' });
+        if (!pode(eu, 'apagar')) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove cadastros.' });
         if (sub === 'keys') {
           if (!REC.test(keyId ?? '')) return json(res, 400, { erro: 'Identificador inválido.' });
           await cadastros.remover({ atracao: 'keyAtracao', redator: 'keyRedator', editor: 'keyEditor' }[singular], keyId);
@@ -2989,7 +3083,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const leituras = ['', '/quadros', '/bases', '/historico', '/portainer'];
     if (![...leituras, '/conferir', '/salvar', '/trocar', '/voltar', '/virada'].includes(acao)) return json(res, 404, { erro: 'Não encontrado.' });
     if (req.method !== (leituras.includes(acao) ? 'GET' : 'POST')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem e mudam a Configuração.' });
+    if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam a Configuração.' });
     try {
       if (!acao) {
         // abrir a Configuração descobre as tabelas de novo (com o Teable fora, vale a última descoberta)
@@ -3096,25 +3190,32 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * A seção Pessoas como a tela lê: os administradores (a chave-mestra marcada), quem já entrou no PROMeiro (para
-   * escolher), as novidades do quadro (as pendentes e as ignoradas), quando foi a verificação e o erro dela. Cada
-   * novidade diz se a pessoa é administradora (pelo e-mail da tabela, do Trello ou de quem entrou com o mesmo nome).
+   * A seção Pessoas como a tela lê: as pessoas do PROMeiro com o papel de cada uma (#203: quem espera um papel no topo),
+   * os papéis, os administradores (a chave-mestra marcada), quem já entrou (para escolher), as novidades da produção da
+   * arte (as pendentes e as ignoradas), quando foi a verificação e o erro dela. Cada novidade diz se a pessoa é
+   * administradora (pelo e-mail da tabela, do Trello ou de quem entrou com o mesmo nome).
    */
   function estadoDasPessoas(eu, verificacao) {
     const foraDoAr = foraDasPessoas(verificacao);
     const usuarios = q.todosOsUsuarios.all();
-    // o nome de cada administrador: o de quem já entrou no PROMeiro ou, senão, o da tabela designers (pelo e-mail)
+    // o nome de cada pessoa: o guardado nos papéis, o de quem já entrou no PROMeiro ou o da tabela designers (pelo e-mail)
     const designers = (verificacao?.designers ?? []).filter((d) => d.email && d.nome).map((d) => ({ email: d.email, nome: d.nome }));
-    const administradores = administradoresDaTela(env, [...usuarios, ...designers]);
-    const salvos = administradoresSalvos(env);
+    const nomeDe = (email, guardado = '') => guardado || [...usuarios, ...designers].find((u) => u.email === email)?.nome || '';
+    const lista = papeis.pessoas([...pessoasDoTeable.values()]).map((p) => ({ ...p, nome: nomeDe(p.email, p.nome), eu: p.email === eu.email }));
+    const administradores = lista.filter((p) => p.papel === ADMIN).map((p) => ({ email: p.email, nome: p.nome, mestra: p.mestra }));
+    administradores.sort((x, y) => (x.nome || x.email).localeCompare(y.nome || y.email, 'pt-BR'));
+    const doPapel = new Map(lista.map((p) => [p.email, p.papel]));
     const peloNome = (nome) => usuarios.find((u) => nomeComparavel(u.nome) === nomeComparavel(nome))?.email ?? '';
     const comoATelaVe = (n) => {
       const email = n.tipo === 'entrou' ? pessoas.emailDe(n) || peloNome(n.nome) : n.email;
-      return { ...n, emailSugerido: email, administrador: !!email && ehAdministrador(email, env), salvo: salvos.includes(email) };
+      const admin = !!email && doPapel.get(email) === ADMIN;
+      return { ...n, emailSugerido: email, administrador: admin, salvo: admin && !lista.find((p) => p.email === email)?.mestra };
     };
     const { pendentes, ignoradas } = pessoas.separar(verificacao?.novidades ?? []);
     return {
       eu: eu.email,
+      papeis: papeis.papeis(),
+      pessoas: lista,
       administradores,
       quemJaEntrou: usuarios.filter((u) => !administradores.some((a) => a.email === u.email)).map((u) => ({ email: u.email, nome: u.nome })),
       // #176: quem apareceu na produção e já é administrador sai da lista (tornar admin a tira, como cadastrar)
@@ -3126,10 +3227,60 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     };
   }
 
+  /** O papel dado entra no histórico da Configuração (#203): quem, quando, o antigo → o novo, pelos nomes. */
+  function anotarOPapel(eu, { email, antes, depois }) {
+    const nomeDoPapel = (id) => (id ? (papeis.umPapel(id)?.nome ?? id) : 'nenhum (não tinha entrado)');
+    if (antes === depois) return;
+    configuracao.anotar([{ oque: `Pessoas · papel de ${nomeDaPessoa(email)}`, antes: nomeDoPapel(antes), depois: nomeDoPapel(depois) }], { por: eu.email });
+  }
+  /** Uma mudança nos papéis entra no histórico (criar, renomear, mudar a permissão, apagar). */
+  const anotarNosPapeis = (eu, oque, antes, depois) => configuracao.anotar([{ oque: `Papéis · ${oque}`, antes, depois }], { por: eu.email });
+
+  /**
+   * Os papéis (#203), na Configuração, só para administradores. GET: os papéis, cada um com as permissões e quantas
+   * pessoas têm. POST { acao }: "criar" { nome, permissoes? }, "renomear" { papel, nome }, "permissao" { papel,
+   * permissao, liga } e "apagar" { papel } (os fixos não saem; quem tinha volta a esperar como Convidado). Cada um
+   * vale na hora para todo mundo e entra no histórico. Responde { papeis, papel? }.
+   */
+  async function rotaDosPapeis(req, res, eu) {
+    if (req.method === 'GET') return json(res, 200, { papeis: papeis.papeis() });
+    if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+    const corpo = (await lerCorpo(req, 8192, 'Pedido').catch(() => null)) ?? {};
+    const acao = String(corpo.acao ?? '');
+    const id = String(corpo.papel ?? '');
+    try {
+      let papel = null;
+      if (acao === 'criar') {
+        papel = papeis.criar({ nome: corpo.nome, permissoes: corpo.permissoes }, eu.email);
+        anotarNosPapeis(eu, papel.nome, '—', 'criado');
+      } else if (acao === 'renomear') {
+        const r = papeis.renomear(id, corpo.nome);
+        papel = r.papel;
+        if (r.antes !== papel.nome) anotarNosPapeis(eu, 'nome', r.antes, papel.nome);
+      } else if (acao === 'permissao') {
+        const antes = papeis.umPapel(id);
+        papel = papeis.mudarPermissao(id, String(corpo.permissao ?? ''), corpo.liga === true);
+        if (antes && antes.permissoes.includes(corpo.permissao) !== (corpo.liga === true)) anotarNosPapeis(eu, `${papel.nome} · ${PERMISSOES.find((p) => p.id === corpo.permissao)?.nome ?? corpo.permissao}`, corpo.liga === true ? 'não pode' : 'pode', corpo.liga === true ? 'pode' : 'não pode');
+      } else if (acao === 'apagar') {
+        const nome = papeis.umPapel(id)?.nome ?? id;
+        const n = papeis.apagar(id);
+        anotarNosPapeis(eu, nome, n ? `com ${n === 1 ? '1 pessoa' : `${n} pessoas`}` : 'sem ninguém', 'apagado');
+      } else return json(res, 400, { erro: 'Ação desconhecida.' });
+      // quem está com o PROMeiro aberto relê o que pode
+      void cache.publicar(FILA, { tipo: 'papel' }).catch(() => {});
+      console.log(`[papéis] ${eu.email} ${acao} ${papel?.id ?? id}`);
+      return json(res, 200, { papeis: papeis.papeis(), ...(papel ? { papel } : {}) });
+    } catch (e) {
+      if (!e.status) throw e;
+      return json(res, e.status, { erro: e.message });
+    }
+  }
+
   /**
    * A seção Pessoas da Configuração (#77), só para administradores. GET verifica de novo (os designers da produção da
-   * arte × a tabela designers, os dois no Teable) e devolve o estado. POST { acao, chave?, email? }: "administrador" e
-   * "tirar" mudam os administradores salvos na tela (vale na hora no app inteiro; a chave-mestra não sai e ninguém tira a si mesmo);
+   * arte × a tabela designers, os dois no Teable) e devolve o estado. POST { acao, chave?, email?, papel? }: "papel"
+   * dá o papel à pessoa (#203: uma pessoa, um papel; ninguém muda o próprio, a chave-mestra não muda e sempre sobra um
+   * administrador); "administrador" é o mesmo com o papel de administrador, e "tirar" deixa a pessoa Convidada;
    * "cadastrar" (quem entrou vira designer ativo no Teable), "inativar" (quem saiu fica inativo), "ignorar" e
    * "desfazer". Cadastrar, inativar e ignorar valem só para a novidade de agora (404 se não é mais).
    */
@@ -3139,14 +3290,37 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
     const acao = String(corpo.acao ?? '');
     const chave = String(corpo.chave ?? '').slice(0, 200);
-    if (acao === 'administrador' || acao === 'tirar') {
-      const r = acao === 'administrador' ? porAdministrador(env, String(corpo.email ?? '')) : tirarAdministrador(env, String(corpo.email ?? ''), eu.email);
-      if ('erro' in r) return json(res, 422, r);
+    if (acao === 'ok' || acao === 'ignorarPessoa' || acao === 'voltarPessoa') {
+      // o Convidado que espera (#203): dar o OK (vê tudo, sem mexer), ignorar (sai dos grupos) ou desfazer o ignorar
+      try {
+        if (acao === 'ok') papeis.darOk(String(corpo.email ?? ''), eu.email, String(corpo.nome ?? ''));
+        else papeis.ignorar(String(corpo.email ?? ''), eu.email, acao === 'voltarPessoa');
+      } catch (e) {
+        if (!e.status) throw e;
+        return json(res, e.status, { erro: e.message });
+      }
+      if (acao === 'ok') configuracao.anotar([{ oque: `Pessoas · OK de ${nomeDaPessoa(String(corpo.email).trim().toLowerCase())}`, antes: 'esperando', depois: 'vê o PROMeiro' }], { por: eu.email });
+      void cache.publicar(FILA, { tipo: 'papel', email: String(corpo.email ?? '').trim().toLowerCase() }).catch(() => {});
+      console.log(`[pessoas] ${eu.email} ${{ ok: 'deu o OK a', ignorarPessoa: 'ignorou', voltarPessoa: 'trouxe de volta' }[acao]} ${String(corpo.email ?? '').trim().toLowerCase()}`);
+      return json(res, 200, estadoDasPessoas(eu, ultimaDasPessoas()));
+    }
+    if (acao === 'papel' || acao === 'administrador' || acao === 'tirar') {
+      const papel = acao === 'administrador' ? ADMIN : acao === 'tirar' ? CONVIDADO : String(corpo.papel ?? '');
+      if (acao === 'tirar' && papeis.daPessoa(String(corpo.email ?? '')).papel.id !== ADMIN) return json(res, 422, { erro: 'Essa pessoa não é administradora.' });
+      let feito;
+      try {
+        feito = papeis.atribuir(String(corpo.email ?? ''), papel, eu.email, String(corpo.nome ?? ''));
+      } catch (e) {
+        if (!e.status) throw e;
+        return json(res, e.status, { erro: e.message });
+      }
       // tornar administrador quem entrou: o e-mail fica lembrado (pela chave) para o cadastro de designer
-      const entrou = acao === 'administrador' && chave.startsWith('entrou:') ? (pessoas.guardada()?.novidades ?? []).find((n) => n.chave === chave) : null;
-      if (entrou) pessoas.lembrarEmail(entrou.chave, corpo.email);
-      mudarConfiguracao({ ADMINISTRADORES: JSON.stringify(r.salvos) }, { por: eu.email });
-      console.log(`[pessoas] ${eu.email} ${acao === 'tirar' ? 'tirou' : 'pôs'} ${String(corpo.email).trim().toLowerCase()} ${acao === 'tirar' ? 'dos' : 'nos'} administradores`);
+      const entrou = chave.startsWith('entrou:') ? (pessoas.guardada()?.novidades ?? []).find((n) => n.chave === chave) : null;
+      if (entrou) pessoas.lembrarEmail(entrou.chave, feito.email);
+      anotarOPapel(eu, feito);
+      // quem está na tela de espera (ou com o PROMeiro aberto) recebe o papel novo ao vivo
+      void cache.publicar(FILA, { tipo: 'papel', email: feito.email }).catch(() => {});
+      console.log(`[pessoas] ${eu.email} deu o papel ${feito.depois} a ${feito.email} (antes: ${feito.antes ?? 'nenhum'})`);
       return json(res, 200, estadoDasPessoas(eu, ultimaDasPessoas()));
     }
     if (acao === 'desfazer') {
@@ -3187,7 +3361,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDasProducoes(req, res, eu, caminho) {
     const recarregar = caminho === '/api/producoes/recarregar';
     if (req.method !== (recarregar ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: recarregar ? 'Só administradores recarregam as Produções.' : 'Só administradores veem as Produções.' });
+    if (!pode(eu, 'manutencao')) return json(res, 403, { erro: recarregar ? 'Quem não tem a manutenção não recarrega as Produções.' : 'Quem não tem a manutenção não vê as Produções inteiras.' });
     const ligado = !!trello.temProducao;
     if (recarregar) {
       if (!ligado) return json(res, 404, { erro: 'A produção da arte do Teable não está configurada.' });
@@ -3212,8 +3386,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const acao = caminho === '/api/duplicadas/ignorar' || caminho === '/api/duplicadas/reabrir';
     const escreve = acao || ['/api/duplicadas/apagar', '/api/duplicadas/modo', '/api/duplicadas/recriar'].includes(caminho);
     if (req.method !== (escreve ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!cadastros.podeApagar(eu.email))
-      return json(res, 403, { erro: caminho === '/api/duplicadas/apagar' ? 'Só administradores apagam duplicadas.' : caminho === '/api/duplicadas/recriar' ? 'Só administradores recriam cards apagados.' : escreve ? 'Só administradores ignoram, reabrem e apagam duplicadas.' : 'Só administradores veem as duplicadas.' });
+    // as Duplicadas pedem a manutenção; apagar e recriar o card, também a permissão de apagar (#203)
+    const apaga = caminho === '/api/duplicadas/apagar' || caminho === '/api/duplicadas/recriar';
+    if (!pode(eu, 'manutencao') || (apaga && !pode(eu, 'apagar')))
+      return json(res, 403, { erro: caminho === '/api/duplicadas/apagar' ? 'Quem não tem a manutenção e o apagar não apaga duplicadas.' : caminho === '/api/duplicadas/recriar' ? 'Quem não tem a manutenção e o apagar não recria cards apagados.' : escreve ? 'Quem não tem a manutenção não ignora nem reabre duplicadas.' : 'Quem não tem a manutenção não vê as duplicadas.' });
     if (caminho === '/api/duplicadas/registro') return json(res, 200, { registro: duplicadas.registro() });
     const busca = new URL(req.url, 'http://x').searchParams;
     // a cópia guardada de um card apagado (#67), para conferir e para o #68 recriar
@@ -3307,6 +3483,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const umCard = (c) => (c && Number.isInteger(c.numero) && Number.isInteger(c.i) && c.numero > 0 && c.i >= 0 && c.i < 100 ? { numero: c.numero, i: c.i } : null);
 
   async function previas(req, res, caminho, eu) {
+    // mexer nas prévias pede "revisar e enviar filmes" (#203); ler e a presença, não
+    if (req.method !== 'GET' && !caminho.endsWith('/presenca') && !pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não revisa filmes só vê as prévias.' });
     if (!filmes.ligado) return json(res, 503, { erro: `A aba Filmes está desligada: falta ${filmes.faltando.join(', ')}.` });
     if (caminho === '/api/filmes/previas' && req.method === 'GET')
       return json(res, 200, (await filmes.listar()).map((p) => ({ ...p, pessoas: pessoasNaPrevia(p.id, eu).map(({ nome, email }) => ({ nome, email })) })));
@@ -3380,6 +3558,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const relatosDoNavegador = [];
   async function api(req, res, caminho) {
     const eu = await identificar(req, env);
+    if (eu) await comPapel(eu);
     if (caminho === '/api/eu') {
       if (eu) {
         // quem entra passa a constar na lista de pessoas com quem se pode compartilhar
@@ -3388,12 +3567,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // as praças vão junto: o navegador reconhece a praça da claquete com elas (sem os ids do Trello)
         // admin: o menu do perfil mostra a Configuração (só para administradores: a chave-mestra ou o salvo na tela);
         // novidades: quantas há no quadro (o pontinho no menu), da última verificação, sem ir ao Trello
-        const admin = cadastros.podeApagar(eu.email);
-        const novidades = admin ? estadoDasPessoas(eu, pessoas.guardada()).novidades.length : undefined;
-        // as áreas de trabalho (#101): as da pessoa (pelo e-mail nos cadastros), a de entrada e as preferências
-        // coordenacao: a pessoa monta a pauta (#123); a entrada "Montar a pauta" só aparece para ela
-        const dela = await daPessoa(eu.email, admin);
-        return json(res, 200, { ...eu, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pracasParaONavegador(pracas), admin, coordenacao: escala.ehCoordenacao(eu.email), ...(admin ? { novidades } : {}), ...dela });
+        // o papel e as permissões (#203): o navegador esconde o que a pessoa não pode; sem "ver", a tela de espera.
+        // admin (a Configuração) e coordenacao (montar a pauta) ficam pelos navegadores abertos de antes
+        const admin = pode(eu, 'configuracao');
+        // novidades: o pontinho do menu do perfil (as da produção da arte e quem espera um papel)
+        const novidades = admin ? estadoDasPessoas(eu, pessoas.guardada()).novidades.length + papeis.esperando([...pessoasDoTeable.values()]) : undefined;
+        // as áreas de trabalho (#101), pelas permissões do papel; a de entrada e as preferências
+        const dela = pode(eu, 'ver') ? daPessoa(eu) : { areas: [], area: 'designer', preferencias: {} };
+        return json(res, 200, { ...eu, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...dela });
       }
       // sem login na porta: o navegador pode se apresentar com o perfil local, se a demonstração permitir
       return json(res, 200, { email: null, perfilLocal: env.PERFIL_LOCAL === '1' });
@@ -3434,6 +3615,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
     }
     if (!eu) return json(res, 401, { erro: 'Entre com a sua conta para ver os roteiros.' });
+    // o Convidado (#203) não vê nada: toda rota que não é pública recusa
+    if (!pode(eu, 'ver')) return json(res, 403, RECUSA_DO_CONVIDADO);
 
     if (caminho === '/api/conferencia') {
       // ponta a ponta no ambiente de verdade, depois de cada deploy: só lê, nada é criado nem alterado
@@ -3490,6 +3673,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const lidos = () => apelidos.todos((id) => acesso(id, eu).ler);
       if (req.method === 'GET') return json(res, 200, lidos());
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'revisar')) return json(res, 403, { erro: 'Quem não revisa roteiros não dá o apelido.' });
       const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
       let claquete;
       if (typeof corpo.roteiro === 'string') {
@@ -3530,7 +3714,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
       const entradas = Object.entries(typeof corpo === 'object' && !Array.isArray(corpo) ? corpo : {});
       if (!entradas.length) return json(res, 400, { erro: 'Nenhuma preferência para guardar.' });
-      const minhas = (await daPessoa(eu.email, cadastros.podeApagar(eu.email))).areas;
+      const minhas = daPessoa(eu).areas;
       for (const [chave, valor] of entradas) {
         if (ehChaveDaPauta(chave)) {
           const recusa = recusaDaPreferenciaDaPauta(chave, valor);
@@ -3590,11 +3774,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // { id?, titulo? }, o Novo roteiro, que nasce sendo escrito, visível para a equipe e com a pessoa de redatora. Aberto
       // de um arquivo ou colado (#195), também { doc, meta, origem, nArtes }: o texto já lido no navegador, com os tipos
       // e as artes, e da meta só os campos de fora (metaDeFora)
+      // quem começa é quem tem "escrever roteiros" (#203); o nome do cadastro de redator, quando há, vai de redator
       const eRedator = await areas.quemE(eu.email, cadastros);
-      const comecar = podeComecar({ redator: !!eRedator.redator, coordenacao: escala.ehCoordenacao(eu.email), admin: cadastros.podeApagar(eu.email) });
+      const comecar = pode(eu, 'escrever');
       if (req.method === 'GET') return json(res, 200, { podeComecar: comecar, roteiros: resumosPara(eu, { escritos: true }) });
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!comecar) return json(res, 403, { erro: 'Quem começa um roteiro é o redator, a coordenação ou o administrador.' });
+      if (!comecar) return json(res, 403, { erro: 'Quem começa um roteiro é quem tem a permissão de escrever roteiros.' });
       const corpo = (await lerCorpo(req)) ?? {};
       const id = typeof corpo.id === 'string' && corpo.id ? corpo.id : randomUUID();
       if (!ID_VALIDO.test(id) || id.startsWith(PREFIXO_DO_TOUR)) return json(res, 400, { erro: 'Identificador inválido.' });
@@ -3618,7 +3803,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ehAreaDosRoteiros(area)) return json(res, 400, { erro: 'Escolha a área: redator ou editor.' });
       // o administrador vê os roteiros de todos (#105): "de=todos" ou "de=<nome>"; para os outros, o pedido é recusado
       const de = new URL(req.url, 'http://x').searchParams.get('de');
-      if (de !== null && !cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem os roteiros de todos.' });
+      if (de !== null && !pode(eu, 'roteiros-de-todos')) return json(res, 403, { erro: 'Só quem vê os roteiros de todos pede "de todos".' });
       const nome = (await areas.quemE(eu.email, cadastros))[area]?.nome ?? null;
       // cada um com o ciclo (#102): o estado e os passos com data, e quem da arte está com ele (os designers da Produção)
       const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD no horário de Brasília
@@ -3703,7 +3888,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const atracao = (busca.get('atracao') ?? '').slice(0, 200);
       const data = (busca.get('data') ?? '').slice(0, 10);
       if (!acervo.ligado) return json(res, 200, { ligado: false, artes: [] });
-      return json(res, 200, { ligado: true, podeZerar: cadastros.podeApagar(eu.email), artes: await acervo.paraRevisao(atracao, data).catch((e) => (console.warn(`[acervo] ${e instanceof Error ? e.message : e}`), [])) });
+      return json(res, 200, { ligado: true, podeZerar: pode(eu, 'acervo'), artes: await acervo.paraRevisao(atracao, data).catch((e) => (console.warn(`[acervo] ${e instanceof Error ? e.message : e}`), [])) });
     }
     if (caminho === '/api/acervo/totais') {
       // a lista de atrações nos Cadastros: quantas artes cada uma tem no acervo
@@ -3719,7 +3904,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const atracao = (new URL(req.url, 'http://x').searchParams.get('atracao') ?? '').slice(0, 200);
       if (!acervo.ligado) return json(res, 200, { ligado: false, acervo: 'proprio', podeZerar: false, total: 0, porTipo: [], artes: [] });
       try {
-        return json(res, 200, { ligado: true, podeZerar: cadastros.podeApagar(eu.email), ...(await acervo.fichaDa(atracao)) });
+        return json(res, 200, { ligado: true, podeZerar: pode(eu, 'acervo'), ...(await acervo.fichaDa(atracao)) });
       } catch (e) {
         return json(res, 502, { erro: `Não consegui ler o acervo: ${e instanceof Error ? e.message : e}` });
       }
@@ -3728,7 +3913,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a importação do acervo por CSV (ADR 0005): a prévia classifica, o gravar grava o que a conferência decidiu.
       // Só administradores (CADASTRO_ADMINS) e só atração de acervo próprio.
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores importam o acervo.' });
+      if (!pode(eu, 'acervo')) return json(res, 403, { erro: 'Quem não tem a permissão do acervo não importa o acervo.' });
       if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar (a tabela ARTES_acervo na base do Teable).' });
       const corpo = (await lerCorpo(req, LIMITE_CORPO, 'CSV')) ?? {};
       const atracao = typeof corpo.atracao === 'string' ? corpo.atracao.trim().slice(0, 200) : '';
@@ -3776,7 +3961,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/acervo/regras' || caminho === '/api/acervo/regras/apagar') {
       // as regras desta atração (#63): as decisões lembradas, para ver e apagar a lembrada errada. Só administradores.
-      if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem e apagam as regras da atração.' });
+      if (!pode(eu, 'acervo')) return json(res, 403, { erro: 'Quem não tem a permissão do acervo não vê nem apaga as regras da atração.' });
       if (caminho === '/api/acervo/regras') {
         if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
         const atracao = (new URL(req.url, 'http://x').searchParams.get('atracao') ?? '').trim().slice(0, 200);
@@ -3793,14 +3978,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o histórico das importações da atração (a ficha): quando, o arquivo, quem e +N; todos veem, só administradores
       // desfazem e retomam
       const atracao = (new URL(req.url, 'http://x').searchParams.get('atracao') ?? '').slice(0, 200);
-      return json(res, 200, { importacoes: atracao ? importacoes.lista(atracao, { admin: cadastros.podeApagar(eu.email) }) : [] });
+      return json(res, 200, { importacoes: atracao ? importacoes.lista(atracao, { admin: pode(eu, 'acervo') }) : [] });
     }
     if (caminho === '/api/acervo/importacoes/desfazer' || caminho === '/api/acervo/importacoes/retomar') {
       // desfazer (apaga as criadas, devolve o tipo e o nome antigos; a linha mexida depois não volta) ou retomar a
       // gravação interrompida, por 7 dias. Só administradores.
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const desfazer = caminho.endsWith('desfazer');
-      if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: `Só administradores ${desfazer ? 'desfazem' : 'retomam'} a importação.` });
+      if (!pode(eu, 'acervo')) return json(res, 403, { erro: `Quem não tem a permissão do acervo não ${desfazer ? 'desfaz' : 'retoma'} a importação.` });
       if (!acervo.ligado || !acervo.grava) return json(res, 503, { erro: 'O acervo de artes não está configurado para gravar (a tabela ARTES_acervo na base do Teable).' });
       const corpo = (await lerCorpo(req)) ?? {};
       const linha = typeof corpo.id === 'string' ? importacoes.uma(corpo.id) : null;
@@ -3834,7 +4019,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/acervo/zerar') {
       // pacote gráfico novo: as artes da atração deixam de valer. Só administradores (CADASTRO_ADMINS).
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores trocam o pacote gráfico.' });
+      if (!pode(eu, 'acervo')) return json(res, 403, { erro: 'Quem não tem a permissão do acervo não troca o pacote gráfico.' });
       const corpo = (await lerCorpo(req)) ?? {};
       if (typeof corpo.atracao !== 'string' || !corpo.atracao.trim()) return json(res, 400, { erro: 'Qual atração?' });
       try {
@@ -3923,6 +4108,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const comReconhecidas = new URL(req.url, 'http://x').searchParams.get('com') === 'reconhecidas';
       return json(res, 200, comReconhecidas ? r : r.keys);
     }
+    if (caminho.startsWith('/api/cadastros/ignorar') && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não ignora keys.' });
     if (caminho === '/api/cadastros/ignorar' && req.method === 'POST') {
       const { key } = (await lerCorpo(req).catch(() => ({}))) ?? {};
       if (!key || typeof key !== 'string') return json(res, 400, { erro: 'Falta a key.' });
@@ -3934,14 +4120,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { ok: true });
     }
     if (caminho === '/api/configuracao/pessoas') {
-      if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem e mudam as pessoas.' });
+      if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam as pessoas.' });
       return rotaDasPessoas(req, res, eu);
+    }
+    if (caminho === '/api/configuracao/papeis') {
+      if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam os papéis.' });
+      return rotaDosPapeis(req, res, eu);
     }
     if (caminho === '/api/configuracao' || caminho.startsWith('/api/configuracao/')) return rotaDaConfiguracao(req, res, eu, caminho);
     if (caminho === '/api/andamento-do-projeto') {
       // o Andamento do projeto (#92), só para administradores (a mesma regra do app); ?deNovo=1 vai ao GitHub
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem o Andamento.' });
+      if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem o Andamento.' });
       const deNovo = new URL(req.url, 'http://x').searchParams.get('deNovo') === '1';
       return json(res, 200, await andamentoDoProjeto.ler(configuracao.valores(), { deNovo }));
     }
@@ -3970,6 +4160,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe });
       return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe)) });
     }
+    // pegar, entregar e mexer no card aberto das Produções pedem a permissão (#203), além do designer ligado
+    if (['/api/producoes/etapa', '/api/producoes/desfazer', '/api/producoes/prazo', '/api/producoes/atracao', '/api/producoes/designer', '/api/producoes/arte', '/api/producoes/fogo'].includes(caminho) && req.method === 'POST' && !pode(eu, 'producoes'))
+      return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
     if (caminho === '/api/producoes/etapa') {
       // pegar, voltar para a Entrada (#110) e entregar (#111), para quem está ligado a um designer: { producao, etapa
       // (produzindo, entrada ou entregue), assimMesmo }. Entregar com arte faltando, sem assimMesmo, devolve as que
@@ -4115,11 +4308,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const vistas = filtro ? filtrarAPauta(linhas, filtro, voce) : linhas;
       const editores = !filtro ? naTela.editores : ehDia ? colunasDoDia(vistas).map((c) => c.editor) : ordemDosEditores(vistas);
       // o resumo do administrador olha a pauta inteira, com o que ficou de fora
-      const resumo = cadastros.podeApagar(eu.email) ? { resumo: resumoDaPauta(cruzadas, s.alteradoEm) } : {};
+      const resumo = pode(eu, 'manutencao') ? { resumo: resumoDaPauta(cruzadas, s.alteradoEm) } : {};
       // quem está fora (#128): todos veem "fora"; o motivo e a observação, só a coordenação e os administradores
       // e quem a planilha diz que está fora (DM, folga, férias), sem o motivo, junto das ausências do PROMeiro
       const daEscala = await escalaDaPauta(dias, publicadas);
-      const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, escala.ehCoordenacao(eu.email) || cadastros.podeApagar(eu.email)), daEscala.foraDaPlanilha);
+      const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, pode(eu, 'pauta')), daEscala.foraDaPlanilha);
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
     }
@@ -4134,7 +4327,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a correção de grafia da pauta da edição (#114), só para administradores e só leitura: uma página das propostas
       // de um grupo (?grupo=corrigir, o padrão, ou nao-reconhecido; ?pagina= a partir de 1) e quantas há em cada um
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!cadastros.podeApagar(eu.email)) return json(res, 403, { erro: 'Só administradores veem a correção de grafia.' });
+      if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não tem a permissão de manutenção não vê a correção de grafia.' });
       const busca = new URL(req.url, 'http://x').searchParams;
       const grupo = GRUPOS_DAS_CORRECOES.includes(busca.get('grupo')) ? busca.get('grupo') : 'corrigir';
       const pagina = /^\d{1,5}$/.test(busca.get('pagina') ?? '') ? Math.max(1, Number(busca.get('pagina'))) : 1;
@@ -4209,7 +4402,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (req.method === 'DELETE') {
       // no modo aberto qualquer pessoa apaga; no privado, só quem é dono. O Roteiro escrito no PROMeiro (#189), só o autor
       // e o administrador
-      if (!atual || !(atual.escrito ? meu || cadastros.podeApagar(eu.email) : meu || aberto)) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      if (!atual || !(atual.escrito ? meu || pode(eu, 'apagar') : (meu || aberto) && pode(eu, 'revisar'))) return json(res, 404, { erro: 'Roteiro não encontrado.' });
       db.exec('BEGIN');
       try {
         const leitores = [atual.dono_email, ...q.compartilhadoCom.all(id).map((c) => c.email)];
@@ -4229,7 +4422,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (id.startsWith(PREFIXO_DO_TOUR)) return json(res, 400, RECUSA_DO_TOUR);
       // só o dono e quem ele autorizou a editar alteram o roteiro; no escrito no PROMeiro (#189), quem não escreve só lê
       if (atual?.escrito && !podeEditar) return json(res, 403, { erro: `Este roteiro está sendo escrito por ${atual.dono_nome}: você só lê.` });
-      if (atual && !podeEditar) return json(res, 403, { erro: 'Este roteiro é de outra pessoa. Duplique para editar.' });
+      if (atual && !podeEditar) return json(res, 403, { erro: pode(eu, 'revisar') ? 'Este roteiro é de outra pessoa. Duplique para editar.' : 'Quem não revisa roteiros só lê.' });
+      if (!atual && !pode(eu, 'revisar')) return json(res, 403, { erro: 'Quem não revisa roteiros não sobe roteiro na fila.' });
       const corpo = await lerCorpo(req);
       const r = corpo?.roteiro;
       if (!r || typeof r.meta !== 'object' || r.doc?.type !== 'doc') return json(res, 400, { erro: 'Roteiro inválido.' });
@@ -4307,13 +4501,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** O papel de quem comenta, como aparece no balão: a coordenação, a redação, a edição, a arte ou a administração. */
   const papelDe = async (email) => {
-    if (escala.ehCoordenacao(email)) return 'coordenação';
-    const quem = await areas.quemE(email, cadastros);
-    if (quem.redator) return 'redação';
-    if (quem.editor) return 'edição';
-    if (pessoas.designerDoEmail(email)) return 'arte';
-    if (cadastros.podeApagar(email)) return 'administração';
-    return 'equipe';
+    // pelo papel (#203), do SQLite do PROMeiro; o papel criado na tela vai pelo nome
+    const { papel } = papeis.daPessoa(email);
+    return { produtor: 'produção', redator: 'redação', editor: 'edição', designer: 'arte', admin: 'administração', convidado: 'equipe' }[papel.id] ?? papel.nome.toLowerCase();
   };
   /** Quem a menção @nome acha: os redatores e os editores dos cadastros, os designers da tabela designers e quem já
       entrou no PROMeiro, cada e-mail uma vez (com o nome do cadastro, quando há). */
@@ -4386,6 +4576,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (req.method === 'GET')
       return json(res, 200, { comentarios: comentarios.doRoteiro(id), novos: comentarios.novos(eu.email, id), pessoas: await citaveis(), escreve: a.editar });
+    if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê os comentários.' });
     const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
     const texto = textoDoComentario(corpo.texto);
     if (!texto) return json(res, 400, { erro: 'Escreva o comentário.' });
@@ -5078,6 +5269,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.descobrirAsTabelas = redescobrir;
   /** A verificação dos membros do quadro feita na partida (os testes esperam por ela); e verificar de novo. */
   app.pessoasProntas = primeiraVerificacao;
+  /** A semeadura dos papéis da partida (#203; os testes esperam por ela). */
+  app.papeisProntos = semeadura;
   app.verificarPessoas = verificarPessoas;
   /** A primeira conferência do webhook do quadro (#87), e conferir de novo; a fila dos avisos aceitos (os testes esperam). */
   app.avisoPronto = avisoPronto;

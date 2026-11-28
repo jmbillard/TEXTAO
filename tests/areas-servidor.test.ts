@@ -141,10 +141,13 @@ describe('áreas de trabalho (#101)', () => {
     expect((await lembrar(davi, { area: 'designer' })).status).toBe(200);
   });
 
-  it('a área lembrada que a pessoa perdeu (saiu do cadastro) volta à Designer', async () => {
+  it('a área lembrada que a pessoa perdeu (saiu do cadastro e do papel) volta à Designer', async () => {
     expect((await lembrar(caio, { area: 'editor' })).status).toBe(200);
     teable.tabelas.tblEdi.splice(0, 1);
     await chefe('/api/cadastros?renovar=1');
+    // o papel fica no PROMeiro (#203): sair do cadastro não o tira; o administrador dá outro
+    expect((await eu(caio)).areas).toContain('editor');
+    await chefe('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email: 'caio.brandao@empresa.com', papel: 'designer' }) });
     const d = await eu(caio);
     expect(d.areas).toEqual(['designer']);
     expect(d.area).toBe('designer');
@@ -216,7 +219,7 @@ describe('áreas de trabalho (#101)', () => {
     for (const de of ['todos', 'Júlio Pires', 'Marina Teles']) {
       const r = await marina(`/api/meus-roteiros?area=redator&de=${encodeURIComponent(de)}`);
       expect(r.status).toBe(403);
-      expect((await r.json()).erro).toBe('Só administradores veem os roteiros de todos.');
+      expect((await r.json()).erro).toBe('Só quem vê os roteiros de todos pede "de todos".');
     }
     expect((await davi('/api/meus-roteiros?area=editor&de=todos')).status).toBe(403);
     // sem "de", a Marina continua vendo os dela

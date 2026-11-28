@@ -257,7 +257,7 @@ describe('montar a pauta: duas pessoas ao mesmo tempo (#131)', () => {
 
   it('a sala do dia só recebe a coordenação', async () => {
     await expect(entrar('elis.furtado@empresa.com')).rejects.toThrow();
-    await expect(entrar(CHEFE)).rejects.toThrow();
+    // o administrador pode tudo (#203), também montar a pauta
     await expect(entrar(BIA, '2026-02-30')).rejects.toThrow();
     const b = await entrar(BIA);
     b.ws.close();

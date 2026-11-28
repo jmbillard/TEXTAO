@@ -11,7 +11,6 @@
      TEABLE_EDITORES      editores (editor, editor_ID, customField_ID, email)
      TEABLE_KEY_EDITORES  KEY_editores (key, editor → link para o editor) */
 
-import { ehAdministrador } from '../src/modelo/pessoas.ts';
 import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { chaveDaPasta, chaveDoNome } from './projeto-do-padeiro.mjs';
 
@@ -230,8 +229,8 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
 
   return {
     ligado,
-    /** A regra de administrador do PROMeiro inteiro (#77): a chave-mestra CADASTRO_ADMINS ou o salvo na tela. */
-    podeApagar: (email) => ehAdministrador(email, env),
+    /** A chave-mestra (CADASTRO_ADMINS) que este módulo recebeu: na partida, a mesma do servidor (#203). */
+    chaveMestra: () => String(env.CADASTRO_ADMINS ?? ''),
     ler,
 
     /** Atração nova. A que parece uma que já existe (a comparação da correção de grafia, #118) é recusada com o nome

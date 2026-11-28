@@ -6,7 +6,7 @@ import { conferirPracas, oQueMuda } from '../src/modelo/ligarPeloNome.ts';
 import { cardDaConfiguracao, conferirCard, oQueMudaNoCard } from '../src/modelo/ligarOCard.ts';
 import { conferirFilmes, oQueMudaNosFilmes } from '../src/modelo/ligarOsFilmes.ts';
 import { pracasDaConfiguracao } from '../src/modelo/pracas.ts';
-import { administradoresSalvos, ehAdministrador } from '../src/modelo/pessoas.ts';
+import { administradoresSalvos } from '../src/modelo/pessoas.ts';
 import { oQueMudaNosTurnos, turnosDaConfiguracao } from '../src/modelo/turnos.ts';
 import { horariosDaConfiguracao, oQueMudaNosHorarios } from '../src/modelo/horariosDoCartao.ts';
 import { pracasSalvas } from './configuracao-pracas.mjs';
@@ -109,6 +109,8 @@ export function secoesDe(nomes) {
  * @returns { pode: true } ou { pode: false, motivo } (com jaVale quando os valores de antes já são os de agora)
  */
 export function conferirAVolta(atual, alvo, nomes, { lido = null, quadros = null, bases = null, sessoes = null, eu = '' } = {}) {
+  // a linha de um papel (#203) só anota: o papel muda em Pessoas, não pelo histórico
+  if (!nomes.length) return { pode: false, motivo: 'o papel de cada pessoa muda em Configuração › Pessoas, não pelo histórico.' };
   if (nomes.every((n) => limpo(atual[n]) === limpo(alvo[n]))) return { pode: false, jaVale: true, motivo: 'é o que vale agora.' };
   const s = secoesDe(nomes);
   const motivos = [];
@@ -138,6 +140,7 @@ export function conferirAVolta(atual, alvo, nomes, { lido = null, quadros = null
       motivos.push(...erros(alvo).filter((m) => !agora.has(m)));
     }
   }
-  if (s.pessoas && ehAdministrador(eu, atual) && !ehAdministrador(eu, alvo)) motivos.push('voltar tiraria você dos administradores.');
+  // os administradores salvos na tela viraram o papel de administrador (#203): a lista de antes não vale mais
+  if (s.pessoas) motivos.push('os administradores agora são um papel, que muda em Configuração › Pessoas.');
   return motivos.length ? { pode: false, motivo: [...new Set(motivos)].join(' ') } : { pode: true };
 }

@@ -186,7 +186,6 @@ describe('montar a pauta: a coluna lateral e o arrastar (#126)', () => {
   it('só a coordenação mexe na coluna', async () => {
     for (const [nome, corpo] of [['para-distribuir', { texto: 'CALHAUS' }], ['mover', { demanda: 'd-1', posicao: 'pos-1' }], ['escalar', { editor: 'Ana Prado', turno: 'noite' }]] as const) {
       expect((await acao(nome, corpo, SEXTA, lia)).status).toBe(403);
-      expect((await acao(nome, corpo, SEXTA, chefe)).status).toBe(403);
     }
     expect((await bia(`/api/montar-pauta/mover?dia=${SEXTA}`)).status).toBe(405);
   });

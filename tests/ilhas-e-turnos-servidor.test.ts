@@ -99,8 +99,8 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       expect(await r.json()).toEqual({ ilhas: [], podeCadastrar: false, podeRemover: false, usos: {} });
       const recusa = await cadastrar(elis, { tipo: 'AVID', numero: '46' });
       expect(recusa.status).toBe(403);
-      expect((await recusa.json()).erro).toBe('Só a coordenação e os administradores cadastram ilhas.');
-      expect(await (await bia('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: false });
+      expect((await recusa.json()).erro).toBe('Quem não tem a permissão das ilhas não cadastra ilhas.');
+      expect(await (await bia('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: true });
       expect(await (await chefe('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: true });
     });
 
@@ -144,9 +144,10 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       expect((await bia(`/api/cadastros/ilhas/${id}`, { method: 'PUT', body: JSON.stringify({ tipo: 'AVID', numero: '46' }) })).status).toBe(409);
       // e para a mesma sala de outra também (#165)
       expect((await bia(`/api/cadastros/ilhas/${id}`, { method: 'PUT', body: JSON.stringify({ tipo: 'ILHA', numero: '46' }) })).status).toBe(409);
-      const recusa = await bia(`/api/cadastros/ilhas/${id}`, { method: 'DELETE' });
+      // o Produtor (a coordenação de antes, #203) nasce no topo e remove; quem não tem a permissão de apagar, não
+      const recusa = await elis(`/api/cadastros/ilhas/${id}`, { method: 'DELETE' });
       expect(recusa.status).toBe(403);
-      expect((await recusa.json()).erro).toBe('Só administradores removem ilhas.');
+      expect((await recusa.json()).erro).toBe('Quem não tem a permissão de apagar não remove ilhas.');
       expect((await chefe(`/api/cadastros/ilhas/${id}`, { method: 'DELETE' })).status).toBe(200);
       expect((await ilhas()).map((i) => `${i.tipo} ${i.numero}`)).toEqual(['AVID 46', 'VDI 7']);
       expect((await chefe('/api/cadastros/ilhas/nao-existe', { method: 'DELETE' })).status).toBe(404);

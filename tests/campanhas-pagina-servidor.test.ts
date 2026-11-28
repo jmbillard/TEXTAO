@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { darPapel } from './fixtures/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -88,6 +89,9 @@ async function preparado({ comPauta = true } = {}) {
   await app.tabelasProntas;
   await app.releituraPronta;
   await app.pessoasProntas;
+  await app.papeisProntos;
+  // o Davi não tem papel que mexa nas campanhas (#203): é Editor
+  darPapel(db, 'davi@empresa.com', 'editor');
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const ana = como('ana@empresa.com');
