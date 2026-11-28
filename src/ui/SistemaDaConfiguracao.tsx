@@ -1,0 +1,401 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
+import { ChaveDaVirada } from './ViradaDaConfiguracao';
+import { SenhaDaRede } from './SenhaDaRede';
+import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
+import { Icone } from './icones';
+import { quandoFoi } from './HistoricoDaConfiguracao';
+import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { Ajuda, CabecaDaPagina, LinhaForaDoAr, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
+import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
+import './configuracao.css';
+
+/* A página Sistema da Configuração (#218), só do administrador: as conexões, o banco e o backup, a virada da pauta,
+   o Portainer, a senha da rede local e o histórico. Só chama atenção quando algo está errado. */
+
+const AJUDA_DO_BANCO =
+  'O banco do PROMeiro e o backup diário: uma cópia inteira por dia, guardada pelos dias de BACKUPS, no volume do banco e, com BACKUP_FORA (um caminho montado de fora), também fora da máquina. Os roteiros, as versões e os originais ficam para sempre; os avisos já vistos e os envios antigos do cartão do Teams saem sozinhos. O "ver tudo" mede cada tabela. Muda no Portainer.';
+const AJUDA_DA_VIRADA =
+  'A virada da pauta da edição (#134). Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta da edição do Teable (uma linha por demanda, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha (o passo a passo está no README).';
+
+/* ---------- as Conexões (#76) ---------- */
+
+/** O aviso do topo: a tabela que não está na base, ou a coluna que o código usa e a tabela não tem. */
+export function AvisoDoTopo({ conexoes, abrir }: { conexoes: ConexoesDaConfiguracao; abrir: () => void }) {
+  if (!conexoes.avisos.length) return null;
+  return (
+    <div className="cfg-aviso-topo" role="alert">
+      <Icone nome="atencao" tam={16} traco={2.2} />
+      <span className="cfg-aviso-topo-texto">
+        <b>{conexoes.avisos.length === 1 ? conexoes.avisos[0].texto : `${conexoes.avisos.length} problemas nas tabelas do Teable`}</b>
+        {conexoes.avisos.length > 1 && (
+          <ul>
+            {conexoes.avisos.map((a) => (
+              <li key={a.tabela + a.texto}>{a.texto}</li>
+            ))}
+          </ul>
+        )}
+        <small>O que usa {conexoes.avisos.length === 1 ? 'essa tabela' : 'essas tabelas'} não funciona direito até o Teable ter o que falta.</small>
+      </span>
+      <button type="button" className="botao-texto" onClick={abrir}>
+        ver as tabelas
+      </button>
+    </div>
+  );
+}
+
+const AJUDA_DAS_CONEXOES =
+  'O quadro do Trello e a base do Teable em que o PROMeiro trabalha. As tabelas são achadas pelo nome na base; o nome delas no Postgres vem do próprio Teable. Trocar o quadro ou a base liga tudo de novo pelo nome. O n8n continua com os ids dele.';
+const COMO_A_TABELA: Record<string, string> = { variavel: 'pelo id do Portainer', lembrado: 'pelo id (renomeada no Teable)', nome: 'achada pelo nome' };
+
+export function SecaoDasConexoes({ conexoes, aberta, alternar, podeMudar, trocar }: { conexoes: ConexoesDaConfiguracao; aberta: boolean; alternar: () => void; podeMudar: boolean; trocar: (o: 'quadro' | 'base') => void }) {
+  const achadas = conexoes.tabelas.filter((t) => t.id).length;
+  const resumo = [conexoes.quadro ? `Trello: ${conexoes.quadro.nome || 'quadro sem nome'}` : 'Trello: sem quadro', conexoes.base ? `Teable: ${conexoes.base.nome || conexoes.base.id}` : 'Teable: sem base'].join(' · ');
+  return (
+    <section className="cfg-secao cfg-conexoes" aria-labelledby="cfg-conexoes" data-secao="conexoes">
+      <header className="cfg-secao-topo">
+        <h2 id="cfg-conexoes">Conexões</h2>
+        <Ajuda texto={AJUDA_DAS_CONEXOES} />
+        <span className={`cfg-estado ${conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || !conexoes.quadro ? 'tem' : 'ok'}`}>{resumo}</span>
+        <span className="espaco" />
+        <button type="button" className="cfg-ver-tudo" aria-expanded={aberta} onClick={alternar}>
+          {aberta ? 'esconder' : 'abrir'} <Icone nome="baixo" tam={13} style={{ transform: aberta ? 'rotate(180deg)' : undefined }} />
+        </button>
+      </header>
+      {aberta && (
+        <div className="cfg-secao-corpo">
+          {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
+          {conexoes.teableForaDoAr && <LinhaForaDoAr f={conexoes.teableForaDoAr} travado="Trocar a base fica travado" />}
+          <div className="cfg-con-l">
+            <span className="cfg-con-ico" aria-hidden>
+              <Icone nome="quadro" tam={15} />
+            </span>
+            <span className="cfg-con-texto">
+              <b>Quadro do Trello</b>
+              <small>{conexoes.quadro ? `${conexoes.quadro.nome || conexoes.quadro.id}${conexoes.quadro.de === 'lista' ? ' · achado pela lista de uma praça' : ''}` : (conexoes.erroDoQuadro ?? 'não sei qual é o quadro')}</small>
+            </span>
+            {podeMudar && (
+              <button type="button" className="botao" disabled={!!conexoes.trelloForaDoAr} onClick={() => trocar('quadro')}>
+                Trocar…
+              </button>
+            )}
+          </div>
+          <div className="cfg-con-l">
+            <span className="cfg-con-ico" aria-hidden>
+              <Icone nome="arquivo" tam={15} />
+            </span>
+            <span className="cfg-con-texto">
+              <b>Base do Teable</b>
+              <small>
+                {conexoes.semTeable ?? (conexoes.base ? `${conexoes.base.nome || conexoes.base.id} · ${plural(achadas, 'tabela achada', 'tabelas achadas')} pelo nome` : 'nenhuma base escolhida')}
+                {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
+              </small>
+            </span>
+            {podeMudar && (
+              <button type="button" className="botao" disabled={!!conexoes.foraDoAr || !!conexoes.semTeable} onClick={() => trocar('base')}>
+                Trocar…
+              </button>
+            )}
+          </div>
+          {conexoes.tabelas.length > 0 && (
+            <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
+              {conexoes.tabelas.map((t) => {
+                const doMapa = TABELAS_DO_TEABLE.find((x) => x.nome === t.nome);
+                const aviso = conexoes.avisos.some((a) => a.tabela === t.nome);
+                return (
+                  <div className={`cfg-tudo-l ${aviso ? 'com-aviso' : ''}`} role="listitem" key={t.nome}>
+                    <span className="cfg-tudo-rotulo">{doMapa?.titulo ?? t.nome}</span>
+                    <span className="cfg-tudo-valor">{t.id ? <code>{t.pg || t.nomeLido}</code> : <em>{t.problema === 'dobro' ? 'em dobro' : doMapa?.opcional ? 'não há (não é usada)' : 'não achada'}</em>}</span>
+                    <span className="cfg-tudo-como">{t.id ? COMO_A_TABELA[t.como] : ''}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Trocar o quadro ou a base: escolher o novo e digitar o nome dele (a confirmação forte). */
+export function DialogoDeTrocar({ o, conexoes, voltar, trocou }: { o: 'quadro' | 'base'; conexoes: ConexoesDaConfiguracao; voltar: () => void; trocou: (s: SecoesDaConfiguracao) => void }) {
+  const [opcoes, setOpcoes] = useState<{ id: string; nome: string }[] | null>(null);
+  const [falha, setFalha] = useState('');
+  const [escolhido, setEscolhido] = useState<{ id: string; nome: string } | null>(null);
+  const [digitado, setDigitado] = useState('');
+  const [trocandoAgora, setTrocandoAgora] = useState(false);
+  const atual = o === 'quadro' ? conexoes.quadro?.id : conexoes.base?.id;
+  useEffect(() => {
+    (o === 'quadro' ? lerQuadrosDoTrello() : lerBasesDoTeable()).then(setOpcoes, (e) => setFalha(e instanceof Error ? e.message : String(e)));
+  }, [o]);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !trocandoAgora && voltar();
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [voltar, trocandoAgora]);
+  const confere = !!escolhido && nomeComparavel(digitado) !== '' && nomeComparavel(digitado) === nomeComparavel(escolhido.nome);
+  const confirmar = async () => {
+    if (!escolhido || !confere) return;
+    setTrocandoAgora(true);
+    setFalha('');
+    try {
+      trocou(await trocarConexao(o === 'quadro' ? { quadro: escolhido.id, confirmacao: digitado } : { base: escolhido.id, confirmacao: digitado }));
+    } catch (e) {
+      setFalha(e instanceof Error ? e.message : String(e));
+      setTrocandoAgora(false);
+    }
+  };
+  const outras = (opcoes ?? []).filter((x) => x.id !== atual);
+  const qual = o === 'quadro' ? 'o quadro' : 'a base';
+  return (
+    <div className="cfg-veu">
+      <div className="cfg-modal cfg-trocar" role="dialog" aria-modal="true" aria-labelledby="cfg-trocar-titulo">
+        <div className="cfg-modal-corpo">
+          <span className="cfg-modal-rotulo">Trocar {qual}</span>
+          <h2 id="cfg-trocar-titulo">{escolhido ? <>Para <em>{escolhido.nome}</em>?</> : o === 'quadro' ? 'Qual quadro?' : 'Qual base?'}</h2>
+          {!opcoes && !falha && <p className="cfg-lendo">Lendo {o === 'quadro' ? 'os quadros do Trello' : 'as bases do Teable'}…</p>}
+          {opcoes && !escolhido && (
+            outras.length ? (
+              <ul className="cfg-escolher-conexao">
+                {outras.map((x) => (
+                  <li key={x.id}>
+                    <button type="button" onClick={() => setEscolhido(x)}>
+                      <Icone nome={o === 'quadro' ? 'quadro' : 'arquivo'} tam={15} /> {x.nome || x.id}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="cfg-lendo">{o === 'quadro' ? 'O token do Trello não enxerga outro quadro.' : 'O token do Teable não enxerga outra base.'}</p>
+            )
+          )}
+          {escolhido && (
+            <>
+              <p className="cfg-alerta" role="note">
+                {o === 'quadro' ? (
+                  <>
+                    <b>Tudo é ligado de novo pelo nome</b> no quadro novo: listas, campos, opções e etiquetas. O que o nome não achar vira exceção. O n8n continua no antigo.
+                  </>
+                ) : (
+                  <>
+                    <b>As tabelas são achadas de novo pelo nome</b> na base nova. A que faltar aparece no aviso do topo. O n8n continua na antiga.
+                  </>
+                )}
+              </p>
+              <div className="cfg-digitar">
+                <label htmlFor="cfg-digitar">
+                  Escreva <b>{escolhido.nome}</b> para confirmar
+                </label>
+                <input id="cfg-digitar" value={digitado} autoComplete="off" autoFocus onChange={(e) => setDigitado(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void confirmar()} />
+              </div>
+            </>
+          )}
+          {falha && (
+            <p className="cfg-falha" role="alert">
+              {falha}
+            </p>
+          )}
+        </div>
+        <footer>
+          {escolhido && !trocandoAgora && (
+            <button type="button" className="botao-texto" onClick={() => (setEscolhido(null), setDigitado(''))}>
+              escolher outro
+            </button>
+          )}
+          <span className="espaco" />
+          <button type="button" className="botao" disabled={trocandoAgora} onClick={voltar}>
+            Cancelar
+          </button>
+          {escolhido && (
+            <button type="button" className="botao perigoso" disabled={!confere || trocandoAgora} onClick={() => void confirmar()}>
+              {trocandoAgora ? 'Trocando…' : 'Trocar'}
+            </button>
+          )}
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+
+/* ---------- a página Sistema (#218) ---------- */
+
+/** O que está errado no sistema, numa frase curta cada (vazio: tudo respondendo). É o que acende a bolinha do Sistema
+    na coluna: o resto da página fica quieto. */
+export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
+  const c = s.conexoes;
+  return [
+    c.trelloForaDoAr && 'o Trello não responde',
+    (c.teableForaDoAr || c.foraDoAr) && 'o Teable não responde',
+    !c.quadro && 'sem o quadro do Trello',
+    c.avisos.length && (c.avisos.length === 1 ? 'falta algo numa tabela do Teable' : `${c.avisos.length} problemas nas tabelas do Teable`),
+    s.banco && resumoDoBanco(s.banco).cor === 'falta' && 'a cópia do backup fora não está em dia',
+  ].filter((x): x is string => typeof x === 'string' && !!x);
+}
+
+/** Uma seção curta do Sistema: o título, o "?", o estado e, à direita, a ação (abrir a página inteira). */
+function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: { id: string; titulo: string; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; acao?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="cfg-secao" aria-labelledby={`cfg-${id}`} data-secao={id}>
+      <header className="cfg-secao-topo">
+        <h2 id={`cfg-${id}`}>{titulo}</h2>
+        <Ajuda texto={ajuda} />
+        <span className={`cfg-estado ${cor}`}>{resumo}</span>
+        <span className="espaco" />
+        {acao}
+      </header>
+      <div className="cfg-secao-corpo">{children}</div>
+    </section>
+  );
+}
+
+/** "Pode apagar do Portainer" (#79) em três números; "Abrir" leva à página inteira. */
+function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
+  const [lista, setLista] = useState<ListaDoPortainer | null>(null);
+  const [falha, setFalha] = useState('');
+  useEffect(() => {
+    lerListaDoPortainer().then(setLista, (e) => setFalha(e instanceof Error ? e.message : String(e)));
+  }, []);
+  return (
+    <SecaoCurta
+      id="portainer"
+      titulo="Pode apagar do Portainer"
+      ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura)."
+      cor={lista?.podeApagar.length ? 'tem' : 'ok'}
+      resumo={lista ? (lista.podeApagar.length ? 'há o que apagar' : 'nada para apagar') : falha ? 'não consegui ler' : 'lendo…'}
+      acao={
+        <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
+          Abrir
+        </button>
+      }
+    >
+      {falha && <p className="cfg-falha">{falha}</p>}
+      {lista && (
+        <dl className="cfg-numeros">
+          <div>
+            <dt>podem sair</dt>
+            <dd>{lista.podeApagar.length}</dd>
+          </div>
+          <div>
+            <dt>ainda não</dt>
+            <dd>{lista.aindaNao.length}</dd>
+          </div>
+          <div>
+            <dt>ficam</dt>
+            <dd>{lista.ficam.length}</dd>
+          </div>
+        </dl>
+      )}
+    </SecaoCurta>
+  );
+}
+
+/** O Histórico (#78) nas últimas mudanças; "Ver o histórico" leva à página inteira (com o voltar). */
+function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) {
+  const [entradas, setEntradas] = useState<EntradaDoHistorico[] | null>(null);
+  const [falha, setFalha] = useState('');
+  useEffect(() => {
+    lerHistoricoDaConfiguracao().then(setEntradas, (e) => setFalha(e instanceof Error ? e.message : String(e)));
+  }, []);
+  const linhas = (entradas ?? []).flatMap((e) => e.linhas.map((l, i) => ({ chave: `${e.id}-${i}`, em: e.em, quem: e.quem, ...l }))).filter((l) => casaComABusca(busca, l.oque, l.quem, l.antes, l.depois));
+  return (
+    <SecaoCurta
+      id="historico"
+      titulo="Histórico"
+      ajuda="Quem mudou o quê na Configuração, e quando. Na página inteira, voltar aos valores de antes de uma mudança."
+      cor="ok"
+      resumo={entradas ? plural(entradas.length, 'mudança', 'mudanças') : falha ? 'não consegui ler' : 'lendo…'}
+      acao={
+        <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
+          Ver o histórico
+        </button>
+      }
+    >
+      {falha && <p className="cfg-falha">{falha}</p>}
+      {entradas && !entradas.length && <p className="cfg-nota">Nada mudou na Configuração ainda.</p>}
+      {linhas.length > 0 && (
+        <ul className="cfg-hist-curto">
+          {linhas.slice(0, 5).map((l) => (
+            <li key={l.chave}>
+              <small>{quandoFoi(l.em)}</small>
+              <span>
+                <b>{l.quem}</b> · {l.oque}: {l.antes} → {l.depois}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SecaoCurta>
+  );
+}
+
+/** A página Sistema (#218), só do administrador: fica fora do caminho, no pé da coluna, e só chama atenção (o aviso
+    do topo e a bolinha da coluna) quando algo está errado. */
+export function PaginaDoSistema({ e, resumo, celular, historico, portainer }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; historico: () => void; portainer: () => void }) {
+  const [verTudoBanco, setVerTudoBanco] = useState(false);
+  const [conexoesAbertas, setConexoesAbertas] = useState(true);
+  const [busca, setBusca] = useBuscaDaTela();
+  const { secoes } = e;
+  const ve = (...t: string[]) => casaComABusca(busca, ...t);
+  const vistas = secoes
+    ? {
+        conexoes: ve('conexões quadro do trello base do teable tabelas', secoes.conexoes.quadro?.nome ?? '', secoes.conexoes.base?.nome ?? '', ...secoes.conexoes.tabelas.map((t) => t.nome)),
+        banco: !!secoes.banco && ve('banco e backup'),
+        virada: !!secoes.virada && ve('pauta no teable virada'),
+        portainer: ve('pode apagar do portainer variáveis'),
+        senha: ve('senha da rede local'),
+      }
+    : null;
+  return (
+    <>
+      <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={resumo} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.trocando} dica="Buscar no sistema ou no histórico" rotulo="Buscar no Sistema" />
+      {secoes && <AvisoDoTopo conexoes={secoes.conexoes} abrir={() => setConexoesAbertas(true)} />}
+      {!secoes || !vistas ? (
+        <p className="cfg-lendo">Lendo…</p>
+      ) : (
+        <div className="cfg-grade">
+          {vistas.conexoes && <SecaoDasConexoes conexoes={secoes.conexoes} aberta={conexoesAbertas} alternar={() => setConexoesAbertas((v) => !v)} podeMudar={!celular} trocar={e.setTrocando} />}
+          {vistas.banco && secoes.banco && (
+            <section className="cfg-secao" aria-labelledby="cfg-banco" data-secao="banco">
+              <TopoDaSecao id="cfg-banco" titulo="Banco e backup" ajuda={AJUDA_DO_BANCO} cor={resumoDoBanco(secoes.banco).cor} resumo={resumoDoBanco(secoes.banco).texto} verTudo={verTudoBanco} alternarVerTudo={() => setVerTudoBanco((v) => !v)} />
+              <div className="cfg-secao-corpo">
+                <EstadoDoBanco banco={secoes.banco} />
+                {verTudoBanco && <TamanhosDoBancoNaTela />}
+              </div>
+            </section>
+          )}
+          {vistas.virada && secoes.virada && (
+            <section className="cfg-secao" aria-labelledby="cfg-virada" data-secao="virada">
+              <TopoDaSecao
+                id="cfg-virada"
+                titulo="Pauta no Teable"
+                ajuda={AJUDA_DA_VIRADA}
+                cor={secoes.virada.ligada ? 'ok' : secoes.virada.tabela ? 'tem' : 'falta'}
+                resumo={secoes.virada.ligada ? 'ligada · o PROMeiro grava' : 'desligada · o n8n grava'}
+                verTudo={null}
+                alternarVerTudo={() => {}}
+              />
+              <div className="cfg-secao-corpo">
+                <ChaveDaVirada virada={secoes.virada} podeMudar={!celular} mudou={(virada) => e.setSecoes((s) => (s ? { ...s, virada } : s))} />
+              </div>
+            </section>
+          )}
+          {vistas.portainer && <PortainerEmNumeros abrir={portainer} />}
+          {vistas.senha && (
+            <SecaoCurta id="senha" titulo="Senha da rede local" ajuda="A sua senha para entrar pelo IP ou pelo nome da máquina, sem o Cloudflare Access. O servidor guarda só o hash." cor="ok" resumo="só para o acesso pela rede">
+              <SenhaDaRede podeMudar={!celular} />
+            </SecaoCurta>
+          )}
+          <HistoricoCurto abrir={historico} busca={busca} />
+        </div>
+      )}
+      {e.trocando && secoes && <DialogoDeTrocar o={e.trocando} conexoes={secoes.conexoes} voltar={() => e.setTrocando(null)} trocou={e.trocou} />}
+    </>
+  );
+}

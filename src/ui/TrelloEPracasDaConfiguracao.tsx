@@ -1,0 +1,802 @@
+import { useState, type ReactNode } from 'react';
+import { type SecaoCard, type SecaoPracas } from '../dados/armazenamento';
+import { CHAVE_DO_CAMPO, FLUXOS_DO_N8N, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
+import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
+import { reconhecerPraca, type Praca, type RegraDaPraca } from '../modelo/pracas';
+import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
+import { Icone } from './icones';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { NadaNaBusca } from './pecas';
+import { CabecaDaPagina, CartaoDeExcecao, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
+import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
+import './configuracao.css';
+
+/* A página Trello e praças da Configuração (#218): as Praças (#72, #73) e os campos do Card (#74), ligados pelo
+   nome no quadro do Trello. */
+
+const NOME_DA_PONTA: Record<Ponta, string> = { entrada: 'entrada', saida: 'saída', opcao: 'opção' };
+/** A claquete de exemplo de cada praça: a palavra da regra na ponta certa; a padrão, sem palavra nenhuma. */
+function exemploDa(p: Praca): string {
+  const base = 'FESTA 3/11';
+  if (p.regra?.palavras.length) return p.regra.onde === 'fim' ? `${base} ${p.regra.palavras[0]}` : `${p.regra.palavras[0]} ${base}`;
+  return !p.padrao && p.tambem.length ? `${base} ${p.tambem[0]}` : base;
+}
+/** "SP RIO" ou "SP, RIO" → ['SP', 'RIO'] */
+const palavrasDoTexto = (t: string) =>
+  t
+    .split(/[\s,]+/)
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+
+/** A praça nova, como está sendo escrita: a regra vem do texto das palavras (que segue a sigla até ser mexido). */
+export interface Nova {
+  sigla: string;
+  nome: string;
+  onde: RegraDaPraca['onde'];
+  palavras: string;
+  tambem: string;
+  /** as palavras acompanham a sigla enquanto ninguém mexeu nelas */
+  palavrasSeguem: boolean;
+  /** o que foi escolhido à mão (as chaves à mão ficam no rascunho) */
+  entrada: string;
+  saida: string;
+  opcao: string;
+}
+export const NOVA_VAZIA: Nova = { sigla: '', nome: '', onde: 'fim', palavras: '', tambem: '', palavrasSeguem: true, entrada: '', saida: '', opcao: '' };
+const siglaDoTexto = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const pracaDaNova = (n: Nova): Praca => {
+  const palavras = palavrasDoTexto(n.palavras);
+  return {
+    sigla: n.sigla,
+    nome: n.nome.trim() || n.sigla,
+    padrao: false,
+    regra: palavras.length ? { onde: n.onde, palavras } : null,
+    tambem: palavrasDoTexto(n.tambem),
+    entrada: n.entrada,
+    saida: n.saida,
+    opcao: n.opcao,
+  };
+};
+/** O rascunho com a praça nova no fim: o que não foi ligado à mão, o PROMeiro liga pelo nome (um só) ou deixa vazio. */
+export function comANova(r: LigacoesDasPracas, nova: Nova | null, quadro: QuadroLido | null): LigacoesDasPracas {
+  if (!nova?.sigla) return r;
+  const p = pracaDaNova(nova);
+  const pelaMao = new Set(r.aMao);
+  const comEla = { ...r, pracas: [...r.pracas, p] };
+  return quadro ? desfazerAMao(comEla, quadro, PONTAS.map((ponta) => chaveDa(p.sigla, ponta)).filter((k) => !pelaMao.has(k))) : comEla;
+}
+
+/** O que se escolhe à mão: a lista (entrada ou saída de uma praça), a opção da praça ou o campo Praça. */
+export interface Escolha {
+  chave: string;
+  sigla: string;
+  ponta: Ponta | 'campo';
+  ancora: DOMRect;
+}
+
+/* ---------- a seção Praças ---------- */
+
+export interface PropsDaSecao {
+  secao: SecaoPracas;
+  /** o rascunho inteiro, com a praça nova */
+  rascunho: LigacoesDasPracas;
+  /** as praças que já existem (sem a nova): as que se arrastam e se editam */
+  salvas: Praca[];
+  nova: Nova | null;
+  novaPraca: () => void;
+  mudarNova: (m: Partial<Nova>) => void;
+  desistirDaNova: () => void;
+  /** as siglas que o n8n ainda não conhece: a praça nova e as salvas agora */
+  n8n: string[];
+  estado: ReturnType<typeof estadoDasPracas> | null;
+  quadro: QuadroLido | null;
+  podeMudar: boolean;
+  verTudo: boolean;
+  alternarVerTudo: () => void;
+  editando: string | null;
+  editar: (sigla: string | null) => void;
+  mudarPraca: (sigla: string, m: Partial<Praca>) => void;
+  tornarPadrao: (sigla: string) => void;
+  mover: (de: number, para: number) => void;
+  escolher: (e: Escolha) => void;
+  desfazer: (chaves: string[]) => void;
+}
+
+const AJUDA_DAS_PRACAS =
+  'O PROMeiro liga pelo nome a entrada de cada praça (a sigla ou uma palavra da regra + ENTRADA), a saída (+ SAÍDA, ENTREGUE ou PRONTO) e a opção no campo Praça. Aqui só aparece o que precisa de você. A ordem decide quando duas regras batem; a padrão vale quando a claquete não diz a praça.';
+
+export function SecaoDasPracas(props: PropsDaSecao) {
+  const { secao, rascunho, estado, podeMudar, verTudo, alternarVerTudo } = props;
+  const temProblema = !!estado?.excecoes.length;
+  return (
+    <section className="cfg-secao" aria-labelledby="cfg-pracas">
+      <TopoDaSecao
+        id="cfg-pracas"
+        titulo="Praças"
+        ajuda={AJUDA_DAS_PRACAS}
+        cor={secao.erro || secao.foraDoAr ? 'falta' : temProblema ? 'tem' : 'ok'}
+        resumo={comForaDoAr(estado?.resumo ?? `${plural(rascunho.pracas.length, 'praça', 'praças')} · sem o quadro do Trello`, secao.foraDoAr)}
+        verTudo={estado ? verTudo : null}
+        alternarVerTudo={alternarVerTudo}
+      />
+      <div className="cfg-secao-corpo">
+        {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
+        {secao.erro && <p className="cfg-falha">{secao.erro}</p>}
+        {estado && estado.excecoes.length > 0 && <Excecoes {...props} estado={estado} />}
+        <ListaDasPracas {...props} podeMudar={podeMudar} />
+        {props.n8n.length > 0 && <AvisoDoN8n siglas={props.n8n} />}
+        {podeMudar && !props.nova && (
+          <div className="cfg-mais">
+            <button type="button" className="botao-texto" onClick={props.novaPraca}>
+              + Nova praça
+            </button>
+          </div>
+        )}
+        {verTudo && estado && <TudoDasPracas {...props} estado={estado} />}
+      </div>
+    </section>
+  );
+}
+
+/** A linha de estado com o serviço fora do ar (#79). */
+/** A praça nova ainda não está nos fluxos do n8n (eles têm as praças escritas dentro). */
+function AvisoDoN8n({ siglas }: { siglas: string[] }) {
+  return (
+    <div className="cfg-exc problema cfg-n8n" role="note">
+      <span className="cfg-exc-ico" aria-hidden>
+        <Icone nome="atencao" tam={14} traco={2.2} />
+      </span>
+      <span className="cfg-exc-texto">
+        <strong>O n8n ainda não conhece {siglas.join(' e ')}</strong>
+        <span>ajustar: {FLUXOS_DO_N8N.join(' · ')}</span>
+      </span>
+    </div>
+  );
+}
+
+/** Fecha o balão no clique fora dele e no Esc. */
+/* ---------- as exceções ---------- */
+
+const nomeDaLigacao = (l: Ligacao) => (l.nome ? `"${l.nome}"` : '');
+function tituloDaExcecao(sigla: string, ponta: Ponta | 'campo', l: Ligacao): { titulo: string; detalhe: string } {
+  if (ponta === 'campo') {
+    if (l.problema === 'dobro') return { titulo: 'Dois campos "Praça"', detalhe: 'Qual vale?' };
+    if (l.problema === 'nenhum') return { titulo: 'Sem o campo Praça', detalhe: 'nenhum campo de lista "Praça" no quadro' };
+    if (l.problema === 'tipo') return { titulo: 'O campo Praça não é de lista', detalhe: `${nomeDaLigacao(l)} é de outro tipo` };
+    if (l.problema === 'sumiu') return { titulo: 'O campo Praça sumiu', detalhe: 'não está mais no quadro' };
+    return { titulo: `Campo Praça: ${l.nome}`, detalhe: 'ligado à mão' };
+  }
+  const oQue = ponta === 'opcao' ? 'opção no campo Praça' : `lista de ${NOME_DA_PONTA[ponta]}`;
+  if (l.problema === 'dobro') return { titulo: `${sigla}: ${ponta === 'opcao' ? 'duas opções' : `duas listas de ${NOME_DA_PONTA[ponta]}`}`, detalhe: 'Qual vale?' };
+  if (l.problema === 'nenhum') return { titulo: `${sigla}: sem ${oQue}`, detalhe: 'não achei pelo nome' };
+  if (l.problema === 'sumiu') return { titulo: `${sigla}: a ${oQue} sumiu`, detalhe: 'não está mais no quadro' };
+  if (l.problema === 'arquivada') return { titulo: `${sigla}: a ${NOME_DA_PONTA[ponta]} está arquivada`, detalhe: `${nomeDaLigacao(l)} está arquivada no Trello` };
+  return { titulo: `${sigla} usa ${nomeDaLigacao(l)} na ${NOME_DA_PONTA[ponta]}`, detalhe: ['ligada à mão', l.divididaCom && `dividida com ${l.divididaCom}`].filter(Boolean).join(' · ') };
+}
+
+function Excecoes({ estado, rascunho, podeMudar, escolher, desfazer, quadro }: PropsDaSecao & { estado: NonNullable<PropsDaSecao['estado']> }) {
+  const cartoes: ReactNode[] = [];
+  const nomesDoDobro = (l: Ligacao, ponta: Ponta | 'campo') => {
+    const nomes = l.candidatos.map((id) => (ponta === 'opcao' ? quadro?.campos.find((c) => c.id === rascunho.campoPraca)?.opcoes.find((o) => o.id === id)?.nome : ponta === 'campo' ? quadro?.campos.find((c) => c.id === id)?.nome : quadro?.listas.find((x) => x.id === id)?.nome) ?? id);
+    return nomes.map((n) => `"${n}"`).join(' e ') + '. Qual vale?';
+  };
+  const cartao = (chave: string, sigla: string, ponta: Ponta | 'campo', l: Ligacao, mao: string[] | null, texto?: { titulo: string; detalhe: string }) => {
+    const t = texto ?? tituloDaExcecao(sigla, ponta, l);
+    const detalhe = l.problema === 'dobro' ? nomesDoDobro(l, ponta) : t.detalhe;
+    cartoes.push(
+      <CartaoDeExcecao
+        key={chave}
+        chave={chave}
+        mao={!!mao}
+        dobro={l.problema === 'dobro'}
+        titulo={t.titulo}
+        detalhe={detalhe}
+        escolher={podeMudar ? (ancora) => escolher({ chave, sigla, ponta, ancora }) : undefined}
+        desfazer={podeMudar && mao ? () => desfazer(mao) : undefined}
+      />,
+    );
+  };
+  const exc = new Set(estado.excecoes.map((l) => l.chave));
+  if (exc.has(CHAVE_DO_CAMPO)) cartao(CHAVE_DO_CAMPO, '', 'campo', estado.campo, estado.campo.problema ? null : [CHAVE_DO_CAMPO]);
+  for (const p of estado.pracas) {
+    // a praça que usa as duas listas de outra, à mão: um cartão só ("G5 usa as listas do RJ")
+    const { entrada: e, saida: s } = p;
+    const juntas = exc.has(e.chave) && exc.has(s.chave) && !e.problema && !s.problema && e.como === 'mao' && s.como === 'mao' && e.divididaCom && e.divididaCom === s.divididaCom;
+    if (juntas) cartao(`${p.sigla}.listas`, p.sigla, 'entrada', e, [e.chave, s.chave], { titulo: `${p.sigla} usa as listas do ${e.divididaCom}`, detalhe: `ligada à mão · dividida com ${e.divididaCom}` });
+    for (const ponta of PONTAS) {
+      const l = p[ponta];
+      if (!exc.has(l.chave) || (juntas && ponta !== 'opcao')) continue;
+      cartao(l.chave, p.sigla, ponta, l, l.problema ? null : [l.chave]);
+    }
+  }
+  return <ul className="cfg-excecoes">{cartoes}</ul>;
+}
+
+/* ---------- as praças, com as regras sempre à mostra ---------- */
+
+function ListaDasPracas({ rascunho, salvas, nova, mudarNova, desistirDaNova, estado, podeMudar, editando, editar, mudarPraca, tornarPadrao, mover }: PropsDaSecao) {
+  const [arrastando, setArrastando] = useState<number | null>(null);
+  const [sobre, setSobre] = useState<number | null>(null);
+  const pracas = salvas;
+  // o exemplo de cada praça é reconhecido com todas, a nova junto
+  const todas = rascunho.pracas;
+  const dica =
+    arrastando !== null && sobre !== null && sobre !== arrastando
+      ? `soltando aqui, ${pracas[arrastando].sigla} passa a valer ${sobre < arrastando ? `antes de ${pracas[sobre].sigla}` : `depois de ${pracas[sobre].sigla}`}`
+      : '';
+  return (
+    <>
+      <ol className="cfg-pracas" aria-label="Praças, na ordem em que as regras valem">
+        {pracas.map((p, i) => {
+          const ex = exemploDa(p);
+          const daLinha = estado?.pracas.find((x) => x.sigla === p.sigla);
+          const aMao = daLinha && [daLinha.entrada, daLinha.saida, daLinha.opcao].some((l) => l.como === 'mao');
+          const aberta = editando === p.sigla && podeMudar;
+          return (
+            <li
+              key={p.sigla}
+              className={`cfg-praca ${arrastando === i ? 'arrastando' : ''} ${sobre === i && arrastando !== null && arrastando !== i ? 'alvo' : ''} ${aberta ? 'aberta' : ''}`}
+              data-sigla={p.sigla}
+              draggable={podeMudar}
+              onDragStart={(e) => {
+                setArrastando(i);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', p.sigla);
+              }}
+              onDragOver={(e) => {
+                if (arrastando === null) return;
+                e.preventDefault();
+                setSobre(i);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (arrastando !== null) mover(arrastando, i);
+                setArrastando(null);
+                setSobre(null);
+              }}
+              onDragEnd={() => {
+                setArrastando(null);
+                setSobre(null);
+              }}
+            >
+              <div className={`cfg-praca-linha ${podeMudar ? '' : 'sem-alca'}`}>
+                {podeMudar && (
+                  <button
+                    type="button"
+                    className="cfg-alca"
+                    title="Arraste para mudar a ordem (ou use as setas)"
+                    aria-label={`Mover ${p.sigla} (setas para cima e para baixo)`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        mover(i, i + (e.key === 'ArrowUp' ? -1 : 1));
+                      }
+                    }}
+                  >
+                    <Icone nome="alca" tam={14} traco={3} />
+                  </button>
+                )}
+                <span className="cfg-sigla">{p.sigla}</span>
+                <span className="cfg-regra">
+                  {p.padrao && !p.regra ? (
+                    <span className="cfg-regra-padrao">quando a claquete não diz</span>
+                  ) : (
+                    <Editavel podeMudar={podeMudar} abrir={() => editar(aberta ? null : p.sigla)} classe="regra">
+                      {p.regra ? (
+                        <>
+                          {p.regra.onde === 'fim' ? 'termina em' : 'começa com'}{' '}
+                          {p.regra.palavras.map((w, k) => (
+                            <span key={w}>
+                              {k > 0 && ' ou '}
+                              <code>{w}</code>
+                            </span>
+                          ))}
+                        </>
+                      ) : (
+                        'sem regra'
+                      )}
+                    </Editavel>
+                  )}
+                  {p.tambem.length > 0 && (
+                    <Editavel podeMudar={podeMudar} abrir={() => editar(aberta ? null : p.sigla)} classe="tambem">
+                      também <code>{p.tambem.join(' ')}</code>
+                    </Editavel>
+                  )}
+                  <span className="cfg-exemplo">
+                    {ex} → <b>{reconhecerPraca(ex, todas)}</b>
+                  </span>
+                </span>
+                <span className="cfg-marcas">
+                  {p.padrao && (
+                    <span className="cfg-marca padrao">
+                      <Icone nome="estrela" tam={11} traco={2.2} /> padrão
+                    </span>
+                  )}
+                  {aMao && <span className="cfg-marca mao">à mão</span>}
+                  {podeMudar && p.padrao && !p.regra && (
+                    <button type="button" className="botao-texto cfg-editar" onClick={() => editar(aberta ? null : p.sigla)}>
+                      regra
+                    </button>
+                  )}
+                </span>
+              </div>
+              {aberta && <EditorDaRegra praca={p} mudar={(m) => mudarPraca(p.sigla, m)} tornarPadrao={() => tornarPadrao(p.sigla)} fechar={() => editar(null)} />}
+            </li>
+          );
+        })}
+        {nova && podeMudar && <LinhaDaNova nova={nova} todas={todas} mudar={mudarNova} desistir={desistirDaNova} />}
+      </ol>
+      {dica && <p className="cfg-dica-ordem">{dica}</p>}
+    </>
+  );
+}
+
+/** A linha da praça nova: a sigla, a regra (termina em / começa com e as palavras) e o exemplo; embaixo, o nome e o
+    "também lida como". */
+function LinhaDaNova({ nova, todas, mudar, desistir }: { nova: Nova; todas: Praca[]; mudar: (m: Partial<Nova>) => void; desistir: () => void }) {
+  const p = pracaDaNova(nova);
+  const ex = p.regra ? exemploDa(p) : 'FESTA 3/11 …';
+  return (
+    <li className="cfg-praca nova aberta" data-sigla="nova">
+      <div className="cfg-praca-linha">
+        <span className="cfg-alca" aria-hidden>
+          <Icone nome="alca" tam={14} traco={3} />
+        </span>
+        <input className="cfg-sigla-nova" autoFocus value={nova.sigla} placeholder="sigla" maxLength={8} aria-label="Sigla da praça nova" onChange={(e) => mudar({ sigla: siglaDoTexto(e.target.value) })} />
+        <span className="cfg-regra">
+          <span className="cfg-editor-onde" role="radiogroup" aria-label="Onde a praça aparece">
+            {(
+              [
+                ['fim', 'termina em'],
+                ['comeco', 'começa com'],
+              ] as const
+            ).map(([v, rotulo]) => (
+              <button key={v} type="button" role="radio" aria-checked={nova.onde === v} onClick={() => mudar({ onde: v })}>
+                {rotulo}
+              </button>
+            ))}
+          </span>
+          <input className="cfg-palavras-nova" value={nova.palavras} placeholder="palavras" aria-label="Palavras da regra" onChange={(e) => mudar({ palavras: e.target.value })} />
+          <span className="cfg-exemplo">
+            {ex} → <b>{nova.sigla && p.regra ? reconhecerPraca(ex, todas) : '?'}</b>
+          </span>
+        </span>
+        <span className="cfg-marcas">
+          <button type="button" className="botao-texto" onClick={desistir}>
+            desistir
+          </button>
+        </span>
+      </div>
+      <div className="cfg-editor" role="group" aria-label="A praça nova">
+        <label className="cfg-editor-campo">
+          <span>nome</span>
+          <input className="cfg-nome-nova" value={nova.nome} placeholder={nova.sigla || 'Minas Gerais'} onChange={(e) => mudar({ nome: e.target.value })} aria-label="Nome da praça nova" />
+        </label>
+        <label className="cfg-editor-campo">
+          <span>também lida como</span>
+          <input value={nova.tambem} placeholder="nenhuma" onChange={(e) => mudar({ tambem: e.target.value })} aria-label="Também lida como (praça nova)" />
+        </label>
+      </div>
+    </li>
+  );
+}
+
+function Editavel({ podeMudar, abrir, classe, children }: { podeMudar: boolean; abrir: () => void; classe: string; children: ReactNode }) {
+  return podeMudar ? (
+    <button type="button" className={`cfg-ed ${classe}`} onClick={abrir}>
+      {children}
+    </button>
+  ) : (
+    <span className={`cfg-ed ${classe}`}>{children}</span>
+  );
+}
+
+/** A regra da praça, editável: termina em / começa com / sem regra, as palavras, o "também lida como" e a padrão. */
+function EditorDaRegra({ praca, mudar, tornarPadrao, fechar }: { praca: Praca; mudar: (m: Partial<Praca>) => void; tornarPadrao: () => void; fechar: () => void }) {
+  const [palavras, setPalavras] = useState(praca.regra?.palavras.join(' ') ?? '');
+  const [tambem, setTambem] = useState(praca.tambem.join(' '));
+  const [onde, setOnde] = useState<RegraDaPraca['onde'] | 'nenhuma'>(praca.regra?.onde ?? 'nenhuma');
+  const aplicar = (o: typeof onde, w: string) => {
+    const lista = palavrasDoTexto(w);
+    mudar({ regra: o === 'nenhuma' || !lista.length ? null : { onde: o, palavras: lista } });
+  };
+  return (
+    <div className="cfg-editor" role="group" aria-label={`Regra de ${praca.sigla}`}>
+      <div className="cfg-editor-onde" role="radiogroup" aria-label="Onde a praça aparece">
+        {(
+          [
+            ['fim', 'termina em'],
+            ['comeco', 'começa com'],
+            ['nenhuma', 'sem regra'],
+          ] as const
+        ).map(([v, rotulo]) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={onde === v}
+            onClick={() => {
+              setOnde(v);
+              aplicar(v, palavras || praca.sigla);
+              if (v !== 'nenhuma' && !palavras) setPalavras(praca.sigla);
+            }}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {onde !== 'nenhuma' && (
+        <label className="cfg-editor-campo">
+          <span>palavras</span>
+          <input
+            value={palavras}
+            placeholder={praca.sigla}
+            onChange={(e) => {
+              setPalavras(e.target.value);
+              aplicar(onde, e.target.value);
+            }}
+            aria-label="Palavras da regra"
+          />
+        </label>
+      )}
+      <label className="cfg-editor-campo">
+        <span>também lida como</span>
+        <input
+          value={tambem}
+          placeholder="nenhuma"
+          onChange={(e) => {
+            setTambem(e.target.value);
+            mudar({ tambem: palavrasDoTexto(e.target.value) });
+          }}
+          aria-label="Também lida como"
+        />
+      </label>
+      <span className="espaco" />
+      {!praca.padrao && (
+        <button type="button" className="botao-texto" onClick={tornarPadrao}>
+          tornar padrão
+        </button>
+      )}
+      <button type="button" className="botao" onClick={fechar}>
+        Pronto
+      </button>
+    </div>
+  );
+}
+
+/* ---------- ver tudo ---------- */
+
+function TudoDasPracas({ estado, podeMudar, escolher }: PropsDaSecao & { estado: NonNullable<PropsDaSecao['estado']> }) {
+  const linha = (rotulo: string, l: Ligacao, sigla: string, ponta: Ponta | 'campo') => (
+    <div className="cfg-tudo-l" key={l.chave} data-chave={l.chave}>
+      <span className="cfg-tudo-rotulo">{rotulo}</span>
+      <span className="cfg-tudo-valor">{l.nome || '—'}</span>
+      <span className={`cfg-tudo-como ${l.problema ? 'problema' : l.como === 'mao' ? 'mao' : ''}`}>
+        {l.problema
+          ? { nenhum: 'não achado', dobro: 'em dobro', sumiu: 'sumiu', arquivada: 'arquivada', tipo: 'tipo errado' }[l.problema]
+          : l.como === 'mao'
+            ? 'ligado à mão'
+            : l.como === 'criar'
+              ? 'o PROMeiro cria ao salvar'
+              : 'achado pelo nome'}
+        {l.divididaCom && ` · dividida com ${l.divididaCom}`}
+        {podeMudar && (
+          <>
+            {' · '}
+            <button type="button" className="botao-texto" onClick={(e) => escolher({ chave: l.chave, sigla, ponta, ancora: e.currentTarget.getBoundingClientRect() })}>
+              trocar
+            </button>
+          </>
+        )}
+      </span>
+    </div>
+  );
+  return (
+    <div className="cfg-tudo" aria-label="Tudo o que está ligado">
+      {linha('Campo Praça', estado.campo, '', 'campo')}
+      {estado.pracas.map((p) => (
+        <div className="cfg-tudo-praca" key={p.sigla}>
+          <h3>{p.sigla}</h3>
+          {linha('Entrada', p.entrada, p.sigla, 'entrada')}
+          {linha('Saída', p.saida, p.sigla, 'saida')}
+          {linha('No campo Praça', p.opcao, p.sigla, 'opcao')}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- a seção Card (#74) ---------- */
+
+/** O que se escolhe à mão no card: um item (campo, opção ou a lista do VT) ou os campos copiados do filme. */
+export interface EscolhaNoCard {
+  item: string | 'doFilme';
+  ancora: DOMRect;
+}
+type LigacaoDoCard = EstadoDoCard['itens'][number];
+
+interface PropsDoCard {
+  secao: SecaoCard;
+  rascunho: LigacoesDoCard;
+  estado: EstadoDoCard | null;
+  quadro: QuadroLido | null;
+  podeMudar: boolean;
+  verTudo: boolean;
+  alternarVerTudo: () => void;
+  escolher: (e: EscolhaNoCard) => void;
+  desfazer: (chaves: string[]) => void;
+}
+
+const AJUDA_DO_CARD =
+  'Os campos que o card leva no Trello: prioridade (ALTA e MÉDIA), complexidade (BAIXA, MÉDIA e ALTA), redator, editor, projeto, output, BOT e entrada, e a lista do VT. Ligados pelo nome e pelo tipo do campo. Trocar um campo pede de novo as opções dele.';
+const ITEM_DO_CARD = new Map<string, ItemDoCard>(ITENS_DO_CARD.map((i) => [i.chave, i]));
+/** O campo de que a opção depende ("Prioridade"), pelo rótulo do campo. */
+const rotuloDoCampo = (i: ItemDoCard) => (i.o === 'opcao' ? (ITEM_DO_CARD.get(i.de)?.rotulo ?? '') : i.rotulo);
+
+function textoDaExcecaoNoCard(i: ItemDoCard, l: LigacaoDoCard, quadro: QuadroLido | null, rascunho: LigacoesDoCard): { titulo: string; detalhe: string } {
+  const nome = l.nome ? `"${l.nome}"` : '';
+  if (i.o === 'opcao') {
+    const campo = rotuloDoCampo(i);
+    const doCampo = quadro?.campos.find((c) => c.id === rascunho.ids[i.de]);
+    if (l.problema === 'dobro') return { titulo: `${campo}: duas opções "${i.nome}"`, detalhe: `o campo ${doCampo?.nome ?? campo} tem ${i.nome} ${l.candidatos.length === 2 ? 'duas' : l.candidatos.length} vezes. Qual vale?` };
+    if (l.problema === 'nenhum') return { titulo: `${campo}: sem a opção ${i.nome}`, detalhe: `não achei pelo nome no campo ${doCampo?.nome ?? campo}` };
+    if (l.problema === 'sumiu') return { titulo: `${campo}: a opção ${i.nome} sumiu`, detalhe: 'não está mais no campo' };
+    return { titulo: `${i.rotulo}: ${nome}`, detalhe: 'ligada à mão' };
+  }
+  const oQue = i.o === 'lista' ? 'lista' : NOME_DO_TIPO[i.tipo];
+  if (i.o === 'lista') {
+    if (l.problema === 'dobro') return { titulo: `Duas listas "${i.nome}"`, detalhe: 'Qual vale?' };
+    if (l.problema === 'nenhum') return { titulo: `Sem a lista ${i.nome}`, detalhe: 'não achei pelo nome: o VT segue a praça' };
+    if (l.problema === 'sumiu') return { titulo: `A lista ${i.nome} sumiu`, detalhe: 'não está mais no quadro' };
+    if (l.problema === 'arquivada') return { titulo: `A lista ${i.nome} está arquivada`, detalhe: `${nome} está arquivada no Trello` };
+    return { titulo: `${i.rotulo}: ${nome}`, detalhe: 'ligada à mão' };
+  }
+  if (l.problema === 'dobro') return { titulo: `Dois campos "${i.nome}"`, detalhe: 'Qual vale?' };
+  if (l.problema === 'nenhum') return { titulo: `Sem o campo ${i.rotulo}`, detalhe: `nenhum ${oQue} "${i.nome}" no quadro` };
+  if (l.problema === 'tipo') return { titulo: `O campo ${i.rotulo} não é ${oQue}`, detalhe: `${nome} é de outro tipo` };
+  if (l.problema === 'sumiu') return { titulo: `O campo ${i.rotulo} sumiu`, detalhe: 'não está mais no quadro' };
+  return { titulo: `${i.rotulo}: ${nome}`, detalhe: 'ligado à mão' };
+}
+
+export function SecaoDoCard(props: PropsDoCard) {
+  const { secao, estado, quadro, rascunho, podeMudar, verTudo, alternarVerTudo, escolher, desfazer } = props;
+  const temProblema = !!estado?.excecoes.length;
+  const sumiuDoFilme = estado?.doFilme.some((l) => l.problema) ?? false;
+  const corpo = !!secao.erro || !!secao.foraDoAr || temProblema || sumiuDoFilme || (verTudo && !!estado);
+  return (
+    <section className="cfg-secao" aria-labelledby="cfg-card" data-secao="card">
+      <TopoDaSecao
+        id="cfg-card"
+        titulo="Card"
+        ajuda={AJUDA_DO_CARD}
+        cor={secao.erro || secao.foraDoAr ? 'falta' : temProblema || sumiuDoFilme ? 'tem' : 'ok'}
+        resumo={comForaDoAr(estado?.resumo ?? 'sem o quadro do Trello', secao.foraDoAr)}
+        verTudo={estado ? verTudo : null}
+        alternarVerTudo={alternarVerTudo}
+      />
+      {corpo && (
+        <div className="cfg-secao-corpo">
+          {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
+          {secao.erro && !secao.estado && <p className="cfg-falha">{secao.erro}</p>}
+          {estado && (temProblema || sumiuDoFilme) && (
+            <ul className="cfg-excecoes">
+              {estado.excecoes.map((l) => {
+                const t = textoDaExcecaoNoCard(ITEM_DO_CARD.get(l.item)!, l, quadro, rascunho);
+                return (
+                  <CartaoDeExcecao
+                    key={l.chave}
+                    chave={l.chave}
+                    mao={!l.problema}
+                    dobro={l.problema === 'dobro'}
+                    titulo={t.titulo}
+                    detalhe={t.detalhe}
+                    escolher={podeMudar ? (ancora) => escolher({ item: l.item, ancora }) : undefined}
+                    desfazer={podeMudar ? () => desfazer([l.chave]) : undefined}
+                  />
+                );
+              })}
+              {sumiuDoFilme && (
+                <CartaoDeExcecao
+                  chave="card.doFilme"
+                  mao={false}
+                  dobro={false}
+                  titulo="Copiados do filme: um campo sumiu"
+                  detalhe="não está mais no quadro"
+                  escolher={podeMudar ? (ancora) => escolher({ item: 'doFilme', ancora }) : undefined}
+                />
+              )}
+            </ul>
+          )}
+          {verTudo && estado && <TudoDoCard {...props} estado={estado} />}
+        </div>
+      )}
+    </section>
+  );
+}
+
+
+function TudoDoCard({ estado, podeMudar, escolher }: PropsDoCard & { estado: EstadoDoCard }) {
+  const porItem = new Map(estado.itens.map((l) => [l.item, l]));
+  const trocar = (item: string) =>
+    podeMudar && (
+      <>
+        {' · '}
+        <button type="button" className="botao-texto" onClick={(e) => escolher({ item, ancora: e.currentTarget.getBoundingClientRect() })}>
+          trocar
+        </button>
+      </>
+    );
+  const linha = (item: string, rotulo: string) => {
+    const l = porItem.get(item)!;
+    const i = ITEM_DO_CARD.get(item)!;
+    // a opção de um campo que não está ligado espera o campo
+    const esperando = i.o === 'opcao' && !!porItem.get(i.de)?.problema;
+    return (
+      <div className="cfg-tudo-l" key={l.chave} data-chave={l.chave}>
+        <span className="cfg-tudo-rotulo">{rotulo}</span>
+        <span className="cfg-tudo-valor">{l.nome || '—'}</span>
+        <span className={`cfg-tudo-como ${l.problema && !esperando ? 'problema' : l.como === 'mao' ? 'mao' : ''}`}>
+          {esperando ? 'espera o campo' : l.problema ? COMO_FOI[l.problema] : l.como === 'mao' ? (i.o === 'campo' ? 'ligado à mão' : 'ligada à mão') : 'achado pelo nome'}
+          {!esperando && trocar(item)}
+        </span>
+      </div>
+    );
+  };
+  const nomesDoFilme = estado.doFilme.map((l) => l.nome || '(sumiu)').join(', ');
+  return (
+    <div className="cfg-tudo" aria-label="Tudo o que o card leva">
+      <div className="cfg-tudo-praca">
+        <h3>PRIORIDADE</h3>
+        {linha('prioridade', 'Campo')}
+        {linha('prioridade.ALTA', 'ALTA')}
+        {linha('prioridade.MEDIA', 'MÉDIA')}
+      </div>
+      <div className="cfg-tudo-praca">
+        <h3>COMPLEXIDADE</h3>
+        {linha('complexidade', 'Campo')}
+        {linha('complexidade.BAIXA', 'BAIXA')}
+        {linha('complexidade.MEDIA', 'MÉDIA')}
+        {linha('complexidade.ALTA', 'ALTA')}
+      </div>
+      <div className="cfg-tudo-praca">
+        <h3>CAMPOS E LISTA</h3>
+        {['redator', 'editor', 'projeto', 'output', 'bot', 'entrada', 'vt'].map((k) => linha(k, ITEM_DO_CARD.get(k)!.rotulo))}
+        <div className="cfg-tudo-l" data-chave="card.doFilme">
+          <span className="cfg-tudo-rotulo">Copiados do filme</span>
+          <span className="cfg-tudo-valor">{nomesDoFilme || '—'}</span>
+          <span className={`cfg-tudo-como ${estado.doFilme.some((l) => l.problema) ? 'problema' : ''}`}>
+            {estado.doFilme.some((l) => l.problema) ? 'um sumiu' : 'escolhidos'}
+            {trocar('doFilme')}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+export function EscolherNoCard({ escolha, quadro, rascunho, estado, ligar, alternar, fechar }: { escolha: EscolhaNoCard; quadro: QuadroLido; rascunho: LigacoesDoCard; estado: EstadoDoCard | null; ligar: (id: string) => void; alternar: (id: string) => void; fechar: () => void }) {
+  const tipoDe = (tipo: string) => NOME_DO_TIPO[tipo] ?? tipo;
+  if (escolha.item === 'doFilme')
+    return (
+      <BalaoDeEscolha
+        titulo="Campos copiados do card do filme"
+        ancora={escolha.ancora}
+        opcoes={quadro.campos.map((c) => ({ id: c.id, nome: c.nome, nota: tipoDe(c.tipo), desligada: false }))}
+        candidatos={[]}
+        atuais={rascunho.doFilme}
+        escolher={alternar}
+        fechar={fechar}
+        varios
+      />
+    );
+  const i = ITEM_DO_CARD.get(escolha.item)!;
+  const ligacao = estado?.itens.find((l) => l.item === i.chave);
+  // o campo que já é de outro item: "é o campo Redator"
+  const usoDo = (id: string) => ITENS_DO_CARD.find((x) => x.o === 'campo' && x.chave !== i.chave && rascunho.ids[x.chave] === id)?.rotulo;
+  let titulo: string = i.rotulo;
+  let opcoes: OpcaoDoBalao[];
+  if (i.o === 'campo') {
+    titulo = `Campo ${i.rotulo}`;
+    opcoes = quadro.campos.map((c) => {
+      const uso = usoDo(c.id);
+      return { id: c.id, nome: c.nome, nota: c.tipo !== i.tipo ? `é ${tipoDe(c.tipo)}` : uso ? `é o campo ${uso}` : tipoDe(c.tipo), desligada: c.tipo !== i.tipo };
+    });
+  } else if (i.o === 'lista') opcoes = quadro.listas.filter((l) => !l.arquivada).map((l) => ({ id: l.id, nome: l.nome, nota: '', desligada: false }));
+  else {
+    const campo = quadro.campos.find((c) => c.id === rascunho.ids[i.de]);
+    titulo = `${i.nome} no campo ${campo?.nome ?? rotuloDoCampo(i)}`;
+    opcoes = (campo?.opcoes ?? []).map((o, n) => ({ id: o.id, nome: o.nome, nota: [`${n + 1}ª do campo`, o.cor && COR_DA_OPCAO[o.cor]].filter(Boolean).join(' · '), desligada: false }));
+  }
+  return <BalaoDeEscolha titulo={titulo} ancora={escolha.ancora} opcoes={opcoes} candidatos={ligacao?.candidatos ?? []} atuais={ligacao?.id ? [ligacao.id] : []} escolher={ligar} fechar={fechar} emOrdem={i.o === 'opcao'} />;
+}
+
+/* ---------- escolher à mão ---------- */
+
+export function Escolher({ escolha, quadro, rascunho, estado, ligar, fechar }: { escolha: Escolha; quadro: QuadroLido; rascunho: LigacoesDasPracas; estado: PropsDaSecao['estado']; ligar: (id: string) => void; fechar: () => void }) {
+  const ligacao = [estado?.campo, ...(estado?.pracas.flatMap((p) => [p.entrada, p.saida, p.opcao]) ?? [])].find((l) => l?.chave === escolha.chave);
+  // o que cada lista já é: "é a entrada de SP"
+  const usoDa = (id: string) =>
+    rascunho.pracas.flatMap((p) => (['entrada', 'saida'] as const).filter((x) => p[x] === id && !(p.sigla === escolha.sigla && x === escolha.ponta)).map((x) => `é a ${NOME_DA_PONTA[x]} de ${p.sigla}`))[0] ?? '';
+  const titulo = escolha.ponta === 'campo' ? 'Campo Praça' : escolha.ponta === 'opcao' ? `Opção de ${escolha.sigla} no campo Praça` : `${escolha.ponta === 'entrada' ? 'Entrada' : 'Saída'} de ${escolha.sigla}`;
+  const opcoes =
+    escolha.ponta === 'campo'
+      ? quadro.campos.map((c) => ({ id: c.id, nome: c.nome, nota: c.tipo === CAMPO_PRACA.tipo ? 'campo de lista' : 'não é de lista', desligada: c.tipo !== CAMPO_PRACA.tipo }))
+      : escolha.ponta === 'opcao'
+        ? (quadro.campos.find((c) => c.id === rascunho.campoPraca)?.opcoes ?? []).map((o) => ({ id: o.id, nome: o.nome, nota: '', desligada: false }))
+        : quadro.listas.filter((l) => !l.arquivada).map((l) => ({ id: l.id, nome: l.nome, nota: usoDa(l.id), desligada: false }));
+  return <BalaoDeEscolha titulo={titulo} ancora={escolha.ancora} opcoes={opcoes} candidatos={ligacao?.candidatos ?? []} atuais={ligacao?.id ? [ligacao.id] : []} escolher={ligar} fechar={fechar} />;
+}
+
+
+/** O balão de escolher à mão, na altura do botão que abriu: a busca, os que o nome achou primeiro, o resto pelo nome.
+    Com `varios`, cada clique marca ou desmarca e o balão fica aberto. */
+
+
+/** A página Trello e praças (#218): as Praças, na ordem em que as regras valem, e os campos do Card. A busca da lupa
+    mostra só a seção que tem o que se busca (a sigla, o nome ou a palavra de uma praça; o campo do card, com tudo à
+    vista). A lista das praças fica inteira: a ordem é a delas. */
+export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean }) {
+  const [verTudo, setVerTudo] = useState(false);
+  const [verTudoCard, setVerTudoCard] = useState(false);
+  const [busca, setBusca] = useBuscaDaTela();
+  const { secao, secoes, rascunho, completo, rascunhoCard } = e;
+  const pronto = secao && secoes && rascunho && completo && rascunhoCard;
+  const vePracas = !!completo && completo.pracas.some((p) => casaComABusca(busca, p.sigla, p.nome, ...(p.regra?.palavras ?? []), ...p.tambem));
+  const veCard = !!e.estadoCard && casaComABusca(busca, 'card', ...e.estadoCard.itens.map((l) => l.nome), ...ITENS_DO_CARD.map((i) => i.rotulo));
+  return (
+    <>
+      <CabecaDaPagina titulo="Trello e praças" quem="só o admin" resumo={resumo} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolha && !e.escolhaCard} dica="Buscar praça ou campo do card" rotulo="Buscar no Trello e praças" />
+      {!pronto ? (
+        <p className="cfg-lendo">Lendo o quadro do Trello…</p>
+      ) : (
+        <>
+          {(vePracas || !busca) && (
+            <SecaoDasPracas
+              secao={secao}
+              rascunho={completo}
+              salvas={rascunho.pracas}
+              nova={e.nova}
+              novaPraca={() => e.setNova(NOVA_VAZIA)}
+              mudarNova={e.mudarNova}
+              desistirDaNova={e.desistirDaNova}
+              n8n={e.n8n}
+              estado={e.estado}
+              quadro={e.quadro}
+              podeMudar={e.podeMudar}
+              verTudo={verTudo}
+              alternarVerTudo={() => setVerTudo((v) => !v)}
+              editando={e.editando}
+              editar={e.setEditando}
+              mudarPraca={e.mudarPraca}
+              tornarPadrao={e.tornarPadrao}
+              mover={e.mover}
+              escolher={e.setEscolha}
+              desfazer={e.desfazer}
+            />
+          )}
+          {(veCard || !busca) && (
+            <SecaoDoCard
+              secao={secoes.card}
+              rascunho={rascunhoCard}
+              estado={e.estadoCard}
+              quadro={e.quadro}
+              podeMudar={e.podeMudar}
+              verTudo={verTudoCard || !!busca}
+              alternarVerTudo={() => setVerTudoCard((v) => !v)}
+              escolher={e.setEscolhaCard}
+              desfazer={e.desfazerNoCard}
+            />
+          )}
+          {busca && !vePracas && !veCard && <NadaNaBusca termo={busca} onde="no Trello e praças" />}
+        </>
+      )}
+      {e.escolha && e.quadro && completo && <Escolher escolha={e.escolha} quadro={e.quadro} rascunho={completo} estado={e.estado} ligar={(id) => e.ligar(e.escolha!, id)} fechar={e.fecharEscolha} />}
+      {e.escolhaCard && e.quadro && rascunhoCard && (
+        <EscolherNoCard escolha={e.escolhaCard} quadro={e.quadro} rascunho={rascunhoCard} estado={e.estadoCard} ligar={(id) => e.ligarNoCard(e.escolhaCard!.item, id)} alternar={e.alternarDoFilme} fechar={e.fecharEscolhaCard} />
+      )}
+    </>
+  );
+}

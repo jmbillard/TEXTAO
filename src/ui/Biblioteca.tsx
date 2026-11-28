@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
+import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/colaboracao';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
@@ -1449,7 +1449,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => cadastros() : undefined} configuracao={souAdministrador() && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (

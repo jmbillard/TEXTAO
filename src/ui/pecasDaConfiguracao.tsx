@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { type ForaDoAr } from '../dados/armazenamento';
+import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
+import { useFecharFora } from './BalaoDeEscolha';
+import { Icone } from './icones';
+import { BolinhaDeEstado } from './pecas';
+import { quandoFoi } from './HistoricoDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
+import './configuracao.css';
+
+/* As peças que as páginas da Configuração dividem (#218): o topo de cada seção (o título, o "?", a linha de estado e
+   o "ver tudo"), o cartão de exceção, a linha de fora do ar e a conferência antes de salvar. */
+
+export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+export const comForaDoAr = (resumo: string, f: ForaDoAr | undefined) => (f ? `${resumo} · ${f.servico} fora do ar` : resumo);
+
+/** A linha curta de quando o Trello ou o Teable está fora do ar (#79): desde quando, de quando são os nomes, e que
+    mudar fica travado até ele voltar. */
+export function LinhaForaDoAr({ f, travado = 'Mudar fica travado' }: { f: { servico: string; desde: string; lidoEm?: string }; travado?: string }) {
+  const lido = f.lidoEm === undefined ? '' : f.lidoEm ? ` Vale a última leitura (${quandoFoi(f.lidoEm)}).` : ' Sem nenhuma leitura guardada.';
+  return (
+    <p className="cfg-fora" role="status" data-servico={f.servico}>
+      <Icone nome="cadeado" tam={14} />
+      <span>
+        <b>O {f.servico} não responde</b> desde {quandoFoi(f.desde)}.{lido} {travado} até ele voltar.
+      </span>
+    </p>
+  );
+}
+
+/** O topo de cada seção: o título, o "?", a linha de estado e o "ver tudo" (null: sem o que mostrar). */
+export function TopoDaSecao({ id, titulo, ajuda, cor, resumo, verTudo, alternarVerTudo }: { id: string; titulo: string; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; verTudo: boolean | null; alternarVerTudo: () => void }) {
+  return (
+    <header className="cfg-secao-topo">
+      <h2 id={id}>{titulo}</h2>
+      <Ajuda texto={ajuda} />
+      <span className={`cfg-estado ${cor}`}>{resumo}</span>
+      <span className="espaco" />
+      {verTudo !== null && (
+        <button type="button" className="cfg-ver-tudo" aria-expanded={verTudo} onClick={alternarVerTudo}>
+          {verTudo ? 'esconder' : 'ver tudo'} <Icone nome="baixo" tam={13} style={{ transform: verTudo ? 'rotate(180deg)' : undefined }} />
+        </button>
+      )}
+    </header>
+  );
+}
+
+/** Um cartão de exceção: o problema (com "Escolher") ou o ligado à mão (com "desfazer"). Sem as ações, só consulta. */
+export function CartaoDeExcecao({ chave, mao, dobro, titulo, detalhe, escolher, desfazer }: { chave: string; mao: boolean; dobro: boolean; titulo: string; detalhe: string; escolher?: (ancora: DOMRect) => void; desfazer?: () => void }) {
+  return (
+    <li className={`cfg-exc ${mao ? 'mao' : 'problema'}`} data-chave={chave}>
+      <span className="cfg-exc-ico" aria-hidden>
+        <Icone nome={mao ? 'mao' : dobro ? 'duplicar' : 'atencao'} tam={14} traco={2.2} />
+      </span>
+      <span className="cfg-exc-texto">
+        <strong>{titulo}</strong>
+        <span>{detalhe}</span>
+      </span>
+      {mao
+        ? desfazer && (
+            <button type="button" className="botao-texto" onClick={desfazer}>
+              desfazer
+            </button>
+          )
+        : escolher && (
+            <button type="button" className="botao" onClick={(e) => escolher(e.currentTarget.getBoundingClientRect())}>
+              Escolher
+            </button>
+          )}
+    </li>
+  );
+}
+
+
+/** O "?" de cada seção: a explicação fica aqui, não na tela. */
+export function Ajuda({ texto }: { texto: string }) {
+  const [aberta, setAberta] = useState(false);
+  const caixa = useRef<HTMLSpanElement>(null);
+  const fechar = useCallback(() => setAberta(false), []);
+  useFecharFora(caixa, aberta, fechar);
+  return (
+    <span className="cfg-ajuda" ref={caixa}>
+      <button type="button" aria-label="O que é isto?" aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>
+        ?
+      </button>
+      {aberta && (
+        <span className="cfg-ajuda-texto" role="note">
+          {texto}
+        </span>
+      )}
+    </span>
+  );
+}
+
+
+export const COMO_FOI: Record<string, string> = { nenhum: 'não achado', dobro: 'em dobro', sumiu: 'sumiu', arquivada: 'arquivada', tipo: 'tipo errado' };
+export const COR_DA_OPCAO: Record<string, string> = { green: 'verde', yellow: 'amarela', orange: 'laranja', red: 'vermelha', purple: 'roxa', blue: 'azul', sky: 'celeste', lime: 'lima', pink: 'rosa', black: 'preta' };
+
+/* ---------- conferir e salvar ---------- */
+
+export function DialogoDeConferir({
+  conferencia,
+  novas,
+  voltar,
+  salvar,
+}: {
+  conferencia: { estado: 'conferindo' } | { estado: 'pronta'; r: ConferenciaDasPracas; salvando?: boolean };
+  novas: string[];
+  voltar: () => void;
+  salvar: () => void;
+}) {
+  useEffect(() => {
+    const salvando = conferencia.estado === 'pronta' && conferencia.salvando;
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !salvando && voltar();
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [voltar, conferencia]);
+  const r = conferencia.estado === 'pronta' ? conferencia.r : null;
+  return (
+    <div className="cfg-veu">
+      <div className="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-conferir-titulo">
+        <div className="cfg-modal-corpo">
+          <span className="cfg-modal-rotulo">Conferir</span>
+          <h2 id="cfg-conferir-titulo">{!r ? 'Conferindo…' : r.ok ? 'Tudo confere' : 'Não dá para salvar'}</h2>
+          {r && (
+            <ul className="cfg-checks">
+              {r.itens.map((i, k) => (
+                  <li key={k} className={i.tipo}>
+                    <span className="ico" aria-hidden>
+                      {i.tipo === 'ok' ? <BolinhaDeEstado estado="ok" tam="ficha" /> : <Icone nome={i.tipo === 'erro' ? 'fechar' : 'atencao'} tam={12} traco={2.6} />}
+                    </span>
+                    <span>
+                      <strong>{i.titulo}</strong>
+                      <small>{i.detalhe}</small>
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+          {r && r.claquetes && r.claquetes.mudam.length > 0 && (
+            <>
+              <h3 className="cfg-modal-rotulo">Claquetes que mudam de praça</h3>
+              <ul className="cfg-claquetes">
+                {r.claquetes.mudam.slice(0, 5).map((c) => (
+                  <li key={c.claquete}>
+                    <code>{c.claquete}</code>
+                    <span>
+                      {c.antes} → <b>{c.depois}</b>
+                    </span>
+                  </li>
+                ))}
+                {r.claquetes.mudam.length > 5 && <li className="mais">e mais {r.claquetes.mudam.length - 5}</li>}
+              </ul>
+            </>
+          )}
+          {r && r.ok && r.muda.length > 0 && (
+            <>
+              <h3 className="cfg-modal-rotulo">O que muda</h3>
+              <table className="cfg-muda">
+                <tbody>
+                  {r.muda.map((m, k) => (
+                    <tr key={k}>
+                      <th scope="row">{m.oque}</th>
+                      <td className="antes">{m.antes}</td>
+                      <td className="seta" aria-hidden>
+                        <Icone nome="seta" tam={14} />
+                      </td>
+                      <td className="depois">{m.depois}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          {r && r.ok && novas.length > 0 && (
+            <p className="cfg-alerta" role="note">
+              <b>O n8n ainda não conhece {novas.join(' e ')}.</b> Ajustar: {FLUXOS_DO_N8N.join(', ')}.
+            </p>
+          )}
+        </div>
+        <footer>
+          <span className="espaco" />
+          <button type="button" className="botao" onClick={voltar}>
+            Voltar
+          </button>
+          <button type="button" className="botao primario" disabled={!r?.ok || (conferencia.estado === 'pronta' && conferencia.salvando)} onClick={salvar}>
+            {conferencia.estado === 'pronta' && conferencia.salvando ? 'Salvando…' : 'Salvar'}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+
+/** O topo de cada página (#218): o título, quem a vê e a linha do que precisa de atenção (em negrito) e do resto. No
+    celular, a nota de que é só consulta. */
+export function CabecaDaPagina({ titulo, quem, resumo, celular, children }: { titulo: string; quem: string; resumo: ResumoDaPagina; celular: boolean; children?: ReactNode }) {
+  return (
+    <>
+      <div className="cfg-cabeca">
+        <h1>{titulo}</h1>
+        <span className="cfg-so-admin">
+          <Icone nome="cadeado" tam={13} /> {quem}
+        </span>
+        <span className="espaco" />
+        {children}
+      </div>
+      <p className={`cfg-resumo ${resumo.cor}`} role="status">
+        {resumo.destaque && <b>{resumo.destaque}</b>}
+        {resumo.destaque && resumo.partes.length > 0 && ' · '}
+        {resumo.partes.join(' · ')}
+      </p>
+      {celular && <p className="cfg-so-consulta">No celular, só consulta. Mudar é no computador.</p>}
+    </>
+  );
+}
+
+/** A busca da página na lupa do topo (#209): o texto casa com algum destes? Vazio casa com tudo. */
+export const casaComABusca = (busca: string, ...textos: (string | null | undefined)[]) => {
+  const q = nomeComparavel(busca.trim());
+  return !q || textos.some((t) => !!t && nomeComparavel(t).includes(q));
+};

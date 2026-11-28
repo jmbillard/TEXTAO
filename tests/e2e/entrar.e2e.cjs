@@ -4,7 +4,7 @@
 // quem abre o PROMeiro pelo IP. O administrador fictício define a senha pela Configuração (pelo Access, nos pedidos
 // do teste). Confere: a tela de entrar (o elevador da espera com e-mail e senha), a senha errada com a mensagem que
 // não diz se o e-mail existe, a certa abrindo o PROMeiro com o cookie HttpOnly, o Sair voltando à tela de entrar, e a
-// seção da senha na Configuração › Pessoas. No claro e no escuro, no computador e no celular, sem "unha" e sem check
+// seção da senha na Configuração › Sistema (#218). No claro e no escuro, no computador e no celular, sem "unha" e sem check
 // verde.
 //
 // Com CAPTURAS=<pasta>, guarda as capturas. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:entrar
@@ -90,7 +90,7 @@ async function naTelaDeEntrar(navegador, s, tema, celular) {
 async function naConfiguracao(navegador, s, tema) {
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': ADMIN }, colorScheme: tema === 'escuro' ? 'dark' : 'light', ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   const p = await ctx.newPage();
-  await p.goto(`${s.url}#/configuracao`);
+  await p.goto(`${s.url}#/configuracao/sistema`);
   const secao = p.locator('.cfg-senha');
   await secao.waitFor({ timeout: 20000 });
   assert.equal(await secao.getAttribute('data-senha'), 'tem');

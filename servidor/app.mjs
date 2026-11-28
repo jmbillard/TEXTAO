@@ -78,6 +78,7 @@ import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '..
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
+import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
@@ -3061,6 +3062,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * (#79), Praças, Card e Filmes vêm com o salvo e os nomes da última leitura, `foraDoAr` (desde quando) e nada ligado
    * de novo pelo nome: a proposta é o salvo, e salvar é recusado até ele voltar.
    */
+  /** O que é da página Pauta e escala (#218), que quem monta a pauta vê sem a Configuração inteira: não depende do
+      Trello, nem trava com ele fora. */
+  function secoesDaPauta() {
+    const salvos = configuracao.salvos();
+    return {
+      // os turnos (#124)
+      turnos: { salvo: turnosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TURNOS') },
+      // os turnos da arte (#175): as mesmas regras, guardados à parte
+      turnosDaArte: { salvo: turnosDaConfiguracao(configuracao.valores(), 'arte'), deFabrica: !salvos.has('TURNOS_DA_ARTE') },
+      // o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio
+      teams: { horarios: horariosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TEAMS_HORARIOS'), ...cartaoDoTeams.secao() },
+    };
+  }
+
   async function lerAsSecoes() {
     const [lido, doCadastro] = await Promise.all([lerOQuadroDeAgora(), sessoesDoCadastro(cadastros)]);
     const salvos = configuracao.salvos();
@@ -3082,12 +3097,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const daPraca = await lerSecaoPracas(trello, env, lido);
     const teable = teableForaDoAr();
     return {
-      // os turnos (#124): não dependem do Trello, nem travam com ele fora
-      turnos: { salvo: turnosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TURNOS') },
-      // os turnos da arte (#175): as mesmas regras, guardados à parte
-      turnosDaArte: { salvo: turnosDaConfiguracao(configuracao.valores(), 'arte'), deFabrica: !salvos.has('TURNOS_DA_ARTE') },
-      // o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio
-      teams: { horarios: horariosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TEAMS_HORARIOS'), ...cartaoDoTeams.secao() },
+      ...secoesDaPauta(),
       // a virada (#134): a chave e se a tabela da pauta foi achada na base
       virada: secaoDaVirada(),
       // o banco e o backup (#205): o tamanho do arquivo e os backups, com o aviso sem o destino fora da máquina
@@ -3245,7 +3255,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const leituras = ['', '/quadros', '/bases', '/historico', '/portainer', '/banco'];
     if (![...leituras, '/conferir', '/salvar', '/trocar', '/voltar', '/virada'].includes(acao)) return json(res, 404, { erro: 'Não encontrado.' });
     if (req.method !== (leituras.includes(acao) ? 'GET' : 'POST')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam a Configuração.' });
+    // quem monta a pauta (#218) vê e salva só a Pauta e escala: os turnos e os horários do cartão do Teams
+    const soAPauta = !pode(eu, 'configuracao') && pode(eu, 'pauta');
+    if (soAPauta && !acao) return json(res, 200, { ...secoesDaPauta(), parcial: true });
+    const corpoDaPauta = soAPauta && ['/conferir', '/salvar'].includes(acao) ? await lerCorpo(req).catch(() => null) : null;
+    if (!pode(eu, 'configuracao') && !(corpoDaPauta && soDaPauta(corpoDaPauta))) return json(res, 403, { erro: soAPauta ? 'Quem monta a pauta muda só os turnos e o cartão do Teams.' : 'Só administradores veem e mudam a Configuração.' });
     try {
       if (!acao) {
         // abrir a Configuração descobre as tabelas de novo (com o Teable fora, vale a última descoberta)
@@ -3259,7 +3273,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o tamanho de cada tabela e de cada chave da cópia do Teable (#205), para medir antes de cortar
       if (acao === '/banco') return json(res, 200, { ...tamanhosDoBanco(db), ...secaoDoBanco() });
       if (acao === '/portainer') return json(res, 200, listaDoPortainer({ portainer, salvos: configuracao.salvos(), valores: configuracao.valores(), descoberta: tabelas }));
-      const corpo = await lerCorpo(req).catch(() => null);
+      const corpo = corpoDaPauta ?? (await lerCorpo(req).catch(() => null));
       if (acao === '/trocar') return await trocarAConexao(res, eu, corpo);
       if (acao === '/voltar') return await voltarNoHistorico(res, eu, corpo);
       if (acao === '/virada') return mudarAVirada(res, eu, corpo);
@@ -3286,7 +3300,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!conferencia.ok) return json(res, 422, { erro: 'A conferência não passou: nada foi salvo.', conferencia });
         mudarConfiguracao({ ...comOsTurnos, ...(horariosNovos ? { TEAMS_HORARIOS: JSON.stringify(horariosNovos) } : {}) }, { por: eu.email });
         console.log(`[configuração] ${eu.email} salvou ${[...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}`);
-        return json(res, 200, await lerAsSecoes());
+        return json(res, 200, soAPauta ? { ...secoesDaPauta(), parcial: true } : await lerAsSecoes());
       }
       const pracas = corpo.pracas === undefined ? null : secaoDoPedido(corpo);
       if (corpo.pracas !== undefined && !pracas) return json(res, 400, { erro: 'As praças vieram incompletas.' });
@@ -3931,6 +3945,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DA_AGENDA_DE_FILMES) {
           // a forma de ver a agenda de filmes (#169), de todo mundo: { 'filmes.agenda': 'data' | 'sessao' }
           const recusa = recusaDaFormaDaAgenda(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DA_COLUNA) {
+          // a coluna das páginas da Configuração recolhida (#218): { 'configuracao.recolhida': true | false }
+          const recusa = recusaDaColuna(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

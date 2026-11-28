@@ -6,9 +6,9 @@ import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
 
 /* A aba Ilhas dos Cadastros (#124): as salas de edição, com tipo, número e nome opcional, para a coordenação escolher
-   a ilha da posição numa lista. Ficam no SQLite do PROMeiro (não vão ao Teable nem ao Trello). Todos veem; a
-   coordenação e os administradores cadastram e mudam (clicar na linha abre a ilha no formulário); só administradores
-   removem. "AVID 46", "ILHA 46" e só "46" são a mesma sala (#165): a repetida é recusada, e as repetidas de antes da
+   a ilha da posição numa lista. Ficam no SQLite do PROMeiro (não vão ao Teable nem ao Trello). Todos veem; quem tem a
+   permissão das ilhas cadastra, muda (clicar na linha abre a ilha no formulário), junta e remove (#218). Também na
+   Configuração › Pauta e escala, agrupadas pelo tipo. "AVID 46", "ILHA 46" e só "46" são a mesma sala (#165): a repetida é recusada, e as repetidas de antes da
    regra aparecem no alto da lista para um administrador juntar, depois de conferir quantas posições passam. */
 
 /** O caminho do ícone da aba (uma tela com o pé). */
@@ -17,6 +17,8 @@ export const ICONE_DAS_ILHAS = 'M3 5h18v11H3z M8 20h8 M12 16v4';
 const VAZIA: IlhaNova = { tipo: 'AVID', numero: '', nome: '' };
 
 /** O estado da aba: a lista, quem pode o quê, o formulário (nova ou a que está sendo mudada) e as ações. */
+export type { EstadoDasIlhas };
+
 export function useIlhas(aberta: boolean, avisar: (t: string) => void) {
   const [dados, setDados] = useState<CadastroDasIlhas | null>(null);
   const [falha, setFalha] = useState('');
@@ -87,7 +89,7 @@ const posicoesDe = (n: number) => (n === 1 ? '1 posição' : `${n} posições`);
  * As repetidas de antes da regra (#165): as que são a mesma sala, para juntar. Nada muda sem a conferência: o
  * administrador escolhe a que fica, lê quantas posições passam e só então junta.
  */
-function IlhasRepetidas({ estado }: { estado: EstadoDasIlhas }) {
+export function IlhasRepetidas({ estado }: { estado: EstadoDasIlhas }) {
   const { dados, juntar } = estado;
   const [conferindo, setConferindo] = useState<{ sala: string; fica: string } | null>(null);
   const grupos = ilhasRepetidas(dados?.ilhas ?? []);
@@ -106,7 +108,7 @@ function IlhasRepetidas({ estado }: { estado: EstadoDasIlhas }) {
               <span className="etiqueta-repetida">mesma sala</span> {g.map((i, k) => <span key={i.id}>{k ? (k === g.length - 1 ? ' e ' : ', ') : ''}<b>{rotuloDaIlha(i)}</b> ({posicoesDe(usos(i))})</span>)} são a mesma sala.
             </p>
             {!dados.podeRemover ? (
-              <small>Quem tem a permissão de apagar junta as duas.</small>
+              <small>Quem tem a permissão das ilhas junta as duas.</small>
             ) : fica ? (
               <>
                 <small>
@@ -167,7 +169,7 @@ export function ListaDasIlhas({ estado, busca }: { estado: EstadoDasIlhas; busca
                 <Icone nome="lixo" />
               </button>
             ) : (
-              <span className="lixo-cad travado" title="Só administradores removem">
+              <span className="lixo-cad travado" title="Só quem tem a permissão das ilhas remove">
                 <Icone nome="lixo" />
               </span>
             )}
@@ -178,9 +180,13 @@ export function ListaDasIlhas({ estado, busca }: { estado: EstadoDasIlhas; busca
   );
 }
 
-/** O formulário da direita: a ilha nova, ou a que está sendo mudada. */
-export function FormDaIlha({ estado, desenho }: { estado: EstadoDasIlhas; desenho: React.ReactNode }) {
-  const { dados, form, setForm, mudando, abrir, salvar, salvando } = estado;
+/**
+ * O formulário da direita: a ilha nova, ou a que está sendo mudada. Com `fechar` (a Configuração, #218), o Cancelar
+ * aparece sempre e fecha o formulário, e a ilha aberta ganha o Remover.
+ */
+export function FormDaIlha({ estado, desenho, fechar }: { estado: EstadoDasIlhas; desenho: React.ReactNode; fechar?: () => void }) {
+  const { dados, form, setForm, mudando, abrir, salvar, salvando, remover } = estado;
+  const aberta = mudando ? dados?.ilhas.find((i) => i.id === mudando) : undefined;
   const pode = !!dados?.podeCadastrar;
   const tipos = [...new Set([...TIPOS_DE_ILHA, ...(dados?.ilhas ?? []).map((i) => i.tipo)])];
   const pronto = pode && !!form.tipo.trim() && /^\d/.test(form.numero.trim());
@@ -219,11 +225,16 @@ export function FormDaIlha({ estado, desenho }: { estado: EstadoDasIlhas; desenh
         </label>
         <p className="efeito">
           Fica no PROMeiro, não vai ao Teable nem ao Trello.
-          {!pode ? <> <b>Só a coordenação e os administradores cadastram.</b></> : !dados?.podeRemover && <> <b>Só administradores removem.</b></>}
+          {!pode && <> <b>Só quem tem a permissão das ilhas cadastra.</b></>}
         </p>
         <div className="acoes">
-          {mudando && (
-            <button type="button" className="botao" onClick={() => abrir(null)}>
+          {fechar && aberta && dados?.podeRemover && (
+            <button type="button" className="botao" onClick={() => (fechar(), void remover(aberta))}>
+              <Icone nome="lixo" tam={14} /> Remover
+            </button>
+          )}
+          {(mudando || fechar) && (
+            <button type="button" className="botao" onClick={() => (abrir(null), fechar?.())}>
               Cancelar
             </button>
           )}

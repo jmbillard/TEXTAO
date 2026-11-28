@@ -1,0 +1,59 @@
+/* As páginas da Configuração (#218): uma por assunto, numa coluna à esquerda que recolhe até ficar só com os ícones e
+   as bolinhas de atenção. Cada página só aparece para quem tem a permissão dela; o Sistema fica no pé da coluna. A
+   coluna recolhida é lembrada por pessoa, em qualquer aparelho (as preferências, #101). Regras puras, as mesmas no
+   servidor (que confere a preferência) e no navegador. */
+import type { Permissao } from './papeis';
+
+export type IdDaPagina = 'pessoas' | 'pauta' | 'filmes' | 'trello' | 'sistema';
+
+export interface PaginaDaConfiguracao {
+  id: IdDaPagina;
+  nome: string;
+  /** o nome do ícone (icones.tsx) */
+  icone: string;
+  /** quem vê, na etiqueta do topo da página */
+  quem: string;
+  /** basta uma destas para ver a página */
+  permissoes: readonly Permissao[];
+  /** no pé da coluna, separada das outras (o Sistema) */
+  noPe?: boolean;
+}
+
+/** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Pauta e
+    escala, de quem monta a pauta (e de quem cuida das ilhas, que ficam nela). */
+export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
+  { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
+  { id: 'pauta', nome: 'Pauta e escala', icone: 'calendario', quem: 'quem tem pauta', permissoes: ['pauta', 'ilhas'] },
+  { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
+  { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
+  { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
+];
+
+/** As páginas que a pessoa vê, na ordem da coluna. Nenhuma: a Configuração não aparece para ela. */
+export const paginasQueVe = (permissoes: readonly string[]): PaginaDaConfiguracao[] => PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)));
+
+/** A página que abre: a pedida, se a pessoa a vê; senão, a primeira dela; null quando não vê nenhuma. */
+export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[]): IdDaPagina | null {
+  const minhas = paginasQueVe(permissoes);
+  return (minhas.find((p) => p.id === pedida) ?? minhas[0])?.id ?? null;
+}
+
+export const ehPaginaDaConfiguracao = (x: unknown): x is IdDaPagina => PAGINAS_DA_CONFIGURACAO.some((p) => p.id === x);
+
+/** A preferência da pessoa: true quando ela recolheu a coluna das páginas. */
+export const CHAVE_DA_COLUNA = 'configuracao.recolhida';
+
+/** Sem escolha, a coluna fica aberta. */
+export const colunaRecolhida = (preferencias: Record<string, unknown> | undefined): boolean => preferencias?.[CHAVE_DA_COLUNA] === true;
+
+/** O motivo de recusar o valor da preferência, ou null quando ele vale (só true ou false). */
+export const recusaDaColuna = (valor: unknown): string | null => (typeof valor === 'boolean' ? null : 'A coluna da Configuração fica recolhida (true) ou aberta (false).');
+
+/** O pedido de salvar que só leva o que é da Pauta e escala (os turnos e os horários do cartão do Teams): quem tem a
+    pauta, sem a Configuração inteira, salva só isso. */
+export const SECOES_DA_PAUTA = ['turnos', 'turnosDaArte', 'teams'] as const;
+export const soDaPauta = (corpo: unknown): boolean => {
+  if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) return false;
+  const chaves = Object.keys(corpo).filter((k) => (corpo as Record<string, unknown>)[k] !== undefined);
+  return chaves.length > 0 && chaves.every((k) => (SECOES_DA_PAUTA as readonly string[]).includes(k));
+};

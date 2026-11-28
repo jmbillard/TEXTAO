@@ -216,6 +216,27 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       ]);
     });
 
+    it('quem monta a pauta (#218) vê e salva só a Pauta e escala: os turnos e o cartão do Teams, nada do Trello', async () => {
+      const r = await bia('/api/configuracao');
+      expect(r.status).toBe(200);
+      const parcial = await r.json();
+      expect(Object.keys(parcial).sort()).toEqual(['parcial', 'teams', 'turnos', 'turnosDaArte']);
+      expect(parcial.turnos.salvo).toEqual((await ler()).turnos);
+      // as outras leituras e o que é do Trello continuam do administrador
+      for (const caminho of ['/api/configuracao/historico', '/api/configuracao/banco', '/api/configuracao/portainer']) expect((await bia(caminho)).status, caminho).toBe(403);
+      const turnos = parcial.turnos.salvo;
+      const comPracas = await bia('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify({ turnos, pracas: {} }) });
+      expect(comPracas.status).toBe(403);
+      expect((await comPracas.json()).erro).toBe('Quem monta a pauta muda só os turnos e o cartão do Teams.');
+      // só os turnos: confere e salva, e volta só o que é da página
+      expect((await (await bia('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify({ turnos }) })).json()).ok).toBe(true);
+      const salvo = await bia('/api/configuracao/salvar', { method: 'POST', body: JSON.stringify({ turnos }) });
+      expect(salvo.status).toBe(200);
+      expect((await salvo.json()).parcial).toBe(true);
+      // quem não monta a pauta não vê nada
+      expect((await elis('/api/configuracao')).status).toBe(403);
+    });
+
     it('os turnos da arte (#175): os de fábrica, conferidos e salvos à parte, com histórico, sem mexer nos da edição', async () => {
       const cfg = await (await chefe('/api/configuracao')).json();
       expect(cfg.turnosDaArte).toEqual({

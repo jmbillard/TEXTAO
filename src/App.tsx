@@ -4,6 +4,7 @@ import { Atalhos } from './ui/Atalhos';
 import { Cadastros, type AtracaoNova } from './ui/Cadastros';
 import { Filmes } from './ui/Filmes';
 import { Configuracao } from './ui/Configuracao';
+import { ehPaginaDaConfiguracao, type IdDaPagina } from './modelo/paginasDaConfiguracao';
 import { HistoricoDaConfiguracao } from './ui/HistoricoDaConfiguracao';
 import { PortainerDaConfiguracao } from './ui/PortainerDaConfiguracao';
 import { Andamento } from './ui/Andamento';
@@ -18,7 +19,7 @@ import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, type TipoCadastro, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souCoordenacao, temTrello, temFilmes, lembrarArea, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, type TipoCadastro, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, souCoordenacao, temTrello, temFilmes, lembrarArea, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { interpretar, lerArquivo, type Importacao } from './importar';
@@ -45,7 +46,10 @@ import { reconhecerPraca } from './modelo/pracas';
     tudo passa pela revisão e vai pelo botão Enviar. */
 const ENVIO_AUTOMATICO = false;
 
-type Tela = { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | ({ t: 'cadastros'; aba?: TipoCadastro; claquete?: string; ilhas?: boolean } & Partial<AtracaoNova>) | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' } | { t: 'andamento' } | { t: 'correcoes' } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes' } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean };
+/** As páginas da Configuração que não são de assunto: o Histórico e o Portainer, só do administrador. */
+const ehPaginaDoAdmin = (p: string | undefined) => p === 'historico' || p === 'portainer';
+
+type Tela = { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | ({ t: 'cadastros'; aba?: TipoCadastro; claquete?: string; ilhas?: boolean } & Partial<AtracaoNova>) | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | IdDaPagina } | { t: 'andamento' } | { t: 'correcoes' } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes' } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean };
 
 /** Um arquivo solto na fila que não deu para ler. Some ao recarregar. */
 export interface Falha {
@@ -72,6 +76,9 @@ const telaDoHash = (): Tela => {
   if (/^#\/configuracao\/?$/.test(location.hash)) return { t: 'configuracao' };
   if (/^#\/configuracao\/historico\/?$/.test(location.hash)) return { t: 'configuracao', pagina: 'historico' };
   if (/^#\/configuracao\/portainer\/?$/.test(location.hash)) return { t: 'configuracao', pagina: 'portainer' };
+  // as páginas por assunto (#218): #/configuracao/pauta, #/configuracao/sistema…
+  const cfg = /^#\/configuracao\/([a-z]+)\/?$/.exec(location.hash);
+  if (cfg && ehPaginaDaConfiguracao(cfg[1])) return { t: 'configuracao', pagina: cfg[1] };
   if (/^#\/andamento\/?$/.test(location.hash)) return { t: 'andamento' };
   if (/^#\/correcoes\/?$/.test(location.hash)) return { t: 'correcoes' };
   // "Roteiros" (#189): a lista dos escritos no PROMeiro (o caminho da Designer e da coordenação) e a folha de escrita
@@ -272,7 +279,9 @@ export function App() {
   }, [pronto, avisar]);
   // a Configuração, o Andamento e a Correção de grafia são só de administradores: quem não é volta para a fila (o
   // servidor também recusa)
-  const configuracaoFechada = pronto && ((tela.t === 'correcoes' && !pode('manutencao')) || ((tela.t === 'configuracao' || tela.t === 'andamento') && !souAdministrador())) ? (tela.t === 'andamento' ? 'Só administradores veem o Andamento.' : tela.t === 'correcoes' ? 'Quem não tem a manutenção não vê a correção de grafia.' : 'Só administradores veem a Configuração.') : '';
+  // a Configuração por assunto (#218): quem vê ao menos uma página dela entra (cada página, só para quem tem a permissão)
+  const naConfiguracao = tela.t === 'configuracao' && !ehPaginaDoAdmin(tela.pagina);
+  const configuracaoFechada = pronto && ((tela.t === 'correcoes' && !pode('manutencao')) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (((tela.t === 'configuracao' && !naConfiguracao) || tela.t === 'andamento') && !souAdministrador())) ? (tela.t === 'andamento' ? 'Só administradores veem o Andamento.' : tela.t === 'correcoes' ? 'Quem não tem a manutenção não vê a correção de grafia.' : 'Só administradores veem a Configuração.') : '';
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !souCoordenacao();
   useEffect(() => {
@@ -632,7 +641,7 @@ export function App() {
       />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} configuracao={souAdministrador() ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'correcoes' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'correcoes' }) : undefined} />
     </header>
   );
 
@@ -644,7 +653,7 @@ export function App() {
       <CaminhosDoTopo atual={area === 'redator' ? 'roteiros' : undefined} roteiros={area === 'redator' ? () => ir({ t: 'area', area: 'redator' }) : undefined} roteirosEm="#/redator" pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montar={montarAPauta} />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={souAdministrador() ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'correcoes' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => ir({ t: 'cadastros' }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} andamentoDoProjeto={souAdministrador() ? () => ir({ t: 'andamento' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'correcoes' }) : undefined} />
     </header>
   );
 
@@ -700,13 +709,13 @@ export function App() {
       {ondeEsta && tour && tour.fase !== 'fora' && <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />}
       {tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} fazerTour={noCelular ? undefined : refazerTour} />}
       {tela.t === 'filmes' && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDaDesigner('filmes')} />}
-      {tela.t === 'configuracao' && souAdministrador() && !tela.pagina && <Configuracao topo={topoComum()} voltar={() => ir({ t: 'biblioteca' })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} avisar={avisar} />}
-      {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'historico' && <HistoricoDaConfiguracao voltar={() => ir({ t: 'configuracao' })} avisar={avisar} />}
+      {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} pagina={tela.pagina as IdDaPagina | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} avisar={avisar} />}
+      {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'historico' && <HistoricoDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}
       {tela.t === 'montar' && souCoordenacao() && <MontarPauta topo={topoDaDesigner('montar')} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} topo={topoDaDesigner('pauta')} />}
       {tela.t === 'andamento' && souAdministrador() && <Andamento voltar={() => ir({ t: 'biblioteca' })} />}
       {tela.t === 'correcoes' && pode('manutencao') && <CorrecaoDeGrafia voltar={() => ir({ t: 'biblioteca' })} />}
-      {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'portainer' && <PortainerDaConfiguracao voltar={() => ir({ t: 'configuracao' })} avisar={avisar} />}
+      {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'portainer' && <PortainerDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} key={`${tela.aba}-${tela.ilhas ? 'ilhas' : ''}-${tela.claquete ?? ''}-${tela.nome ?? ''}-${tela.key ?? ''}`} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} inicio={{ aba: tela.aba, claquete: tela.claquete, nome: tela.nome, key: tela.key, ilhas: tela.ilhas }} />}
 
       <DesenhosDeCursor />

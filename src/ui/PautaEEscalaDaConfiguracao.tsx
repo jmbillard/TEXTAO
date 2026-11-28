@@ -1,0 +1,171 @@
+import { useState } from 'react';
+import { DOS_TURNOS, oQueMudaNosTurnos, turnosArrumados, type QualTurno } from '../modelo/turnos';
+import type { TurnoDaEscala } from '../modelo/escala';
+import { ListaDosTurnos } from './TurnosDaConfiguracao';
+import { EstadoDoCartao, ListaDosHorarios } from './CartaoDoTeamsDaConfiguracao';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { FormDaIlha, ICONE_DAS_ILHAS, IlhasRepetidas, type EstadoDasIlhas } from './IlhasNosCadastros';
+import { emOrdem, ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
+import { NadaNaBusca } from './pecas';
+import { CabecaDaPagina, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
+import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
+import './configuracao.css';
+
+/* A página Pauta e escala da Configuração (#218): os turnos da edição e da arte, as ilhas e o cartão do Teams. */
+
+const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
+  edicao:
+    'Os turnos da edição: os da escala, do Montar a pauta e da Pauta, na ordem da grade, cada um com o horário padrão de uma posição nova (a posição pode ter o seu). Sem nada salvo, valem os de fábrica. Tirar um turno não apaga nada: os dias já montados continuam com as posições dele.',
+  arte: 'Os turnos da arte, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). Por enquanto ficam só guardados: nenhuma tela usa ainda.',
+};
+
+/** Quantas mudanças o rascunho de uma lista de turnos tem diante da salva (0: nenhuma). */
+export function mudancasNosTurnos(rascunho: TurnoDaEscala[] | null, salvo: TurnoDaEscala[] | undefined) {
+  if (!rascunho || !salvo) return 0;
+  const arrumados = turnosArrumados(rascunho);
+  if (JSON.stringify(arrumados) === JSON.stringify(salvo)) return 0;
+  return Math.max(1, oQueMudaNosTurnos(arrumados, salvo).length);
+}
+
+/** Uma das duas seções de turnos (#124, #175): o mesmo topo e a mesma lista, com o nome e a ajuda de cada uma. */
+export function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qual: QualTurno; secao: { salvo: TurnoDaEscala[]; deFabrica: boolean }; rascunho: TurnoDaEscala[]; podeMudar: boolean; mudar: (t: TurnoDaEscala[]) => void }) {
+  const id = qual === 'edicao' ? 'cfg-turnos' : 'cfg-turnos-arte';
+  return (
+    <section className="cfg-secao" aria-labelledby={id} data-secao={qual === 'edicao' ? 'turnos' : 'turnos-arte'}>
+      <TopoDaSecao
+        id={id}
+        titulo={DOS_TURNOS[qual].titulo}
+        ajuda={AJUDA_DOS_TURNOS[qual]}
+        cor="ok"
+        resumo={`${plural(secao.salvo.length, 'turno', 'turnos')}${secao.deFabrica ? ' · os de fábrica' : ''}`}
+        verTudo={null}
+        alternarVerTudo={() => {}}
+      />
+      <div className="cfg-secao-corpo">
+        <ListaDosTurnos qual={qual} turnos={rascunho} podeMudar={podeMudar} mudar={mudar} />
+      </div>
+    </section>
+  );
+}
+
+const AJUDA_DO_TEAMS =
+  'O PROMeiro manda ao Teams o cartão da pauta publicada nestes horários (no relógio de São Paulo): a pauta por turno, os avisos, o recado do dia e o link para a Pauta. Republicar um dia que já foi manda "pauta alterada", com o que mudou. O endereço do Power Automate é segredo e fica no Portainer (TEAMS_PAUTA_URL); sem ele, nada é mandado. Sem nada salvo, valem os horários do n8n.';
+
+
+/* ---------- as ilhas (#124), agrupadas pelo tipo ---------- */
+
+/** O desenho do ícone das ilhas, o mesmo da aba dos Cadastros. */
+const DesenhoDaIlha = () => (
+  <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={ICONE_DAS_ILHAS} />
+  </svg>
+);
+
+/** As ilhas na Pauta e escala (#218): uma linha por tipo, com os números em pílulas (a repetida, tingida) e o "+" do
+    tipo. Clicar numa pílula abre a ilha no formulário dos Cadastros (o mesmo), com o Remover; o "+" abre a nova. As
+    repetidas de antes da regra pedem para juntar no alto, como nos Cadastros. */
+function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; busca: string; podeMudar: boolean }) {
+  const { dados, falha, mudando, abrir, setForm } = estado;
+  const [aberto, setAberto] = useState(false);
+  const ilhas = emOrdem(dados?.ilhas ?? []).filter((i) => casaComABusca(busca, rotuloDaIlha(i), i.nome, i.tipo));
+  const repetidas = new Set(ilhasRepetidas(dados?.ilhas ?? []).flat().map((i) => i.id));
+  const tipos = [...new Set(ilhas.map((i) => i.tipo))];
+  const pode = podeMudar && !!dados?.podeCadastrar;
+  return (
+    <section className="cfg-secao" aria-labelledby="cfg-ilhas" data-secao="ilhas">
+      <TopoDaSecao
+        id="cfg-ilhas"
+        titulo="Ilhas"
+        ajuda="As salas de edição, para quem monta a pauta escolher a ilha de cada posição. AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Teable nem ao Trello. Remover não tira a ilha das posições que já a tinham."
+        cor={falha ? 'falta' : repetidas.size ? 'tem' : 'ok'}
+        resumo={dados ? plural(dados.ilhas.length, 'sala', 'salas') : falha ? 'não consegui ler' : 'lendo…'}
+        verTudo={null}
+        alternarVerTudo={() => {}}
+      />
+      <div className="cfg-secao-corpo">
+        {falha && <p className="cfg-falha">{falha}</p>}
+        {!busca && <IlhasRepetidas estado={estado} />}
+        {dados && !dados.ilhas.length && <p className="cfg-nota">Nenhuma ilha cadastrada ainda.</p>}
+        {tipos.map((t) => (
+          <div key={t} className="cfg-ilhas-tipo" data-tipo={t}>
+            <span className="cfg-ilhas-rotulo">{t}</span>
+            <span className="cfg-ilhas-pilulas">
+              {ilhas
+                .filter((i) => i.tipo === t)
+                .map((i) =>
+                  pode ? (
+                    <button key={i.id} type="button" className={`cfg-ilha ${repetidas.has(i.id) ? 'repetida' : ''}`} aria-pressed={mudando === i.id} title={`${rotuloDaIlha(i)}${i.nome ? ` · ${i.nome}` : ''}: mudar ou remover`} onClick={() => (abrir(i), setAberto(true))}>
+                      {i.numero}
+                    </button>
+                  ) : (
+                    <span key={i.id} className={`cfg-ilha ${repetidas.has(i.id) ? 'repetida' : ''}`} title={i.nome || undefined}>
+                      {i.numero}
+                    </span>
+                  ),
+                )}
+              {pode && (
+                <button type="button" className="cfg-ilha mais" aria-label={`Nova ilha ${t}`} title={`Nova ilha ${t}`} onClick={() => (abrir(null), setForm({ tipo: t, numero: '', nome: '' }), setAberto(true))}>
+                  +
+                </button>
+              )}
+            </span>
+          </div>
+        ))}
+        {pode && !tipos.length && !busca && (
+          <div className="cfg-mais">
+            <button type="button" className="botao-texto" onClick={() => (abrir(null), setAberto(true))}>
+              + Nova ilha
+            </button>
+          </div>
+        )}
+        {pode && aberto && <FormDaIlha estado={estado} desenho={<DesenhoDaIlha />} fechar={() => setAberto(false)} />}
+      </div>
+    </section>
+  );
+}
+
+/** A página Pauta e escala (#218), de quem monta a pauta: os turnos da edição e da arte, as ilhas (de quem cuida
+    delas) e o cartão do Teams. A busca da lupa acha o turno, a ilha ou o horário. */
+export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean }) {
+  const [busca, setBusca] = useBuscaDaTela();
+  const p = e.daPauta;
+  const veTurnos = (lista: TurnoDaEscala[] | null, titulo: string) => !!lista && (casaComABusca(busca, titulo) || lista.some((t) => casaComABusca(busca, t.nome, t.horario)));
+  const veEdicao = turnos && veTurnos(e.rascunhoTurnos, 'turnos da edição');
+  const veArte = turnos && veTurnos(e.rascunhoDaArte, 'turnos da arte');
+  const veIlhas = !ilhas.dados || ilhas.dados.ilhas.some((i) => casaComABusca(busca, rotuloDaIlha(i), i.nome, i.tipo)) || casaComABusca(busca, 'ilhas');
+  const veTeams = turnos && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
+  return (
+    <>
+      <CabecaDaPagina titulo="Pauta e escala" quem="quem tem pauta" resumo={resumo} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha ou horário" rotulo="Buscar na Pauta e escala" />
+      {turnos && !p ? (
+        <p className="cfg-lendo">Lendo…</p>
+      ) : (
+        <div className="cfg-grade">
+          {veEdicao && p && e.rascunhoTurnos && <SecaoDosTurnos qual="edicao" secao={p.turnos} rascunho={e.rascunhoTurnos} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoTurnos} />}
+          {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoDaArte} />}
+          {veIlhas && <SecaoDasIlhas estado={ilhas} busca={busca} podeMudar={!celular} />}
+          {veTeams && p && e.rascunhoTeams && (
+            <section className="cfg-secao" aria-labelledby="cfg-teams" data-secao="teams">
+              <TopoDaSecao
+                id="cfg-teams"
+                titulo="Cartão do Teams"
+                ajuda={AJUDA_DO_TEAMS}
+                cor={p.teams.falta.length || (p.teams.ultimo && !p.teams.ultimo.ok) ? 'falta' : 'ok'}
+                resumo={`${plural(p.teams.horarios.length, 'horário', 'horários')}${p.teams.deFabrica ? ' · os do n8n' : ''}`}
+                verTudo={null}
+                alternarVerTudo={() => {}}
+              />
+              <div className="cfg-secao-corpo">
+                <EstadoDoCartao teams={p.teams} />
+                <ListaDosHorarios horarios={e.rascunhoTeams} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoTeams} />
+              </div>
+            </section>
+          )}
+          {busca && !veEdicao && !veArte && !veIlhas && !veTeams && <NadaNaBusca termo={busca} onde="na Pauta e escala" />}
+        </div>
+      )}
+    </>
+  );
+}

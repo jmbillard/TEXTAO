@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { PAGINAS_DA_CONFIGURACAO, colunaRecolhida, paginaQueAbre, paginasQueVe, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao';
+import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
+
+/* As páginas da Configuração (#218): quem vê cada uma, a que abre, a coluna recolhida lembrada e o que quem tem só a
+   pauta salva. */
+
+const de = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
+const ids = (permissoes: readonly string[]) => paginasQueVe(permissoes).map((p) => p.id);
+
+describe('as páginas da Configuração', () => {
+  it('na ordem da coluna, com o Sistema no pé', () => {
+    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+    expect(PAGINAS_DA_CONFIGURACAO.filter((p) => p.noPe).map((p) => p.id)).toEqual(['sistema']);
+  });
+
+  it('cada página só aparece para quem tem a permissão dela', () => {
+    expect(ids(de('admin'))).toEqual(['pessoas', 'pauta', 'filmes', 'trello', 'sistema']);
+    // o Produtor da edição monta a pauta e cuida das ilhas: só a Pauta e escala
+    expect(ids(de('produtor-edicao'))).toEqual(['pauta']);
+    // quem cuida só das ilhas também vê a página (as ilhas ficam nela)
+    expect(ids(['ver', 'ilhas'])).toEqual(['pauta']);
+    for (const papel of ['produtor', 'designer', 'redator', 'editor', 'convidado']) expect(ids(de(papel)), papel).toEqual([]);
+  });
+
+  it('abre a pedida, se a pessoa a vê; senão, a primeira dela', () => {
+    expect(paginaQueAbre('sistema', de('admin'))).toBe('sistema');
+    expect(paginaQueAbre(undefined, de('admin'))).toBe('pessoas');
+    expect(paginaQueAbre('sistema', de('produtor-edicao'))).toBe('pauta');
+    expect(paginaQueAbre('qualquer', de('produtor-edicao'))).toBe('pauta');
+    expect(paginaQueAbre('pauta', de('editor'))).toBeNull();
+  });
+
+  it('a coluna recolhida é uma preferência de verdadeiro ou falso; sem escolha, aberta', () => {
+    expect(colunaRecolhida(undefined)).toBe(false);
+    expect(colunaRecolhida({ 'configuracao.recolhida': true })).toBe(true);
+    expect(colunaRecolhida({ 'configuracao.recolhida': 'sim' })).toBe(false);
+    expect(recusaDaColuna(false)).toBeNull();
+    expect(recusaDaColuna('recolhida')).toMatch(/recolhida \(true\) ou aberta \(false\)/);
+  });
+
+  it('quem tem só a pauta salva só os turnos e o cartão do Teams', () => {
+    expect(soDaPauta({ turnos: [] })).toBe(true);
+    expect(soDaPauta({ turnosDaArte: [], teams: [] })).toBe(true);
+    expect(soDaPauta({ turnos: [], pracas: {} })).toBe(false);
+    expect(soDaPauta({ card: {} })).toBe(false);
+    expect(soDaPauta({})).toBe(false);
+    expect(soDaPauta(null)).toBe(false);
+  });
+});

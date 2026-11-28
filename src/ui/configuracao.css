@@ -198,8 +198,6 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-aviso-topo-texto ul { margin: 2px 0; padding-left: 18px; }
 .cfg-aviso-topo-texto small { font: 400 12.5px var(--sans); color: color-mix(in srgb, var(--falta) 80%, var(--tinta2)); }
 .cfg-aviso-topo .botao-texto { color: var(--falta); white-space: nowrap; }
-.cfg-secao.cfg-conexoes { background: transparent; border-style: dashed; }
-.cfg-conexoes .cfg-secao-topo h2 { font: 600 15px var(--sans); color: var(--tinta2); }
 .cfg-conexoes .cfg-estado { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 .cfg-con-l { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 0; }
 .cfg-con-l + .cfg-con-l { border-top: 1px solid var(--regua); padding-top: 12px; }
@@ -405,3 +403,114 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-senha-dica { margin: 0; font: 400 12.5px var(--sans); color: var(--tinta3); }
 .cfg-senha-dica.falta { color: var(--falta); }
 .cfg-senha-feito { margin: 0; font: 400 13px var(--sans); color: var(--ultra-tinta); }
+
+/* ---------- as páginas por assunto (#218): a coluna recolhível e a página ---------- */
+.cfg-casca { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; max-width: 1440px; margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); transition: grid-template-columns var(--medio) var(--suave); }
+.cfg-casca:has(.cfg-coluna[data-recolhida]) { grid-template-columns: 52px minmax(0, 1fr); }
+.cfg-casca > .cfg { max-width: none; margin: 0; padding-left: 0; padding-right: 0; min-width: 0; }
+.cfg-coluna { position: sticky; top: 12px; align-self: start; padding-top: 28px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cfg-coluna-topo { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px 6px 14px; }
+.cfg-coluna-titulo { font: 400 25px/1.1 var(--serifa); margin: 0; color: var(--tinta); flex: 1; white-space: nowrap; overflow: hidden; }
+.cfg-coluna-recolher { width: 32px; height: 32px; border-radius: 9px; border: 0; background: none; color: var(--tinta3); display: grid; place-items: center; cursor: pointer; flex: none; }
+.cfg-coluna-recolher:hover { background: var(--neutro); color: var(--tinta); }
+.cfg-coluna-recolher svg { transition: transform var(--medio) var(--suave); }
+.cfg-pags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cfg-pags-pe { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--regua); }
+.cfg-pag { position: relative; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 14px; border-radius: 12px; color: var(--tinta2); text-decoration: none; font: 500 15px var(--sans); white-space: nowrap; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.cfg-pag:hover { background: color-mix(in srgb, var(--neutro) 60%, transparent); color: var(--tinta); }
+.cfg-pag[aria-current='page'] { background: var(--papel); color: var(--tinta); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 0 0 1px var(--regua); }
+.cfg-pag:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.cfg-pag-ico { display: grid; place-items: center; flex: none; width: 20px; }
+.cfg-pag-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cfg-pag-n { display: inline-flex; align-items: center; gap: 5px; font: 600 12.5px var(--sans); color: var(--ultra-tinta, var(--ultra)); }
+.cfg-pag-n::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ultra); flex: none; }
+.cfg-pag-n.falta { color: var(--falta); }
+.cfg-pag-n.falta::before { background: var(--falta); }
+/* recolhida: só os ícones e as bolinhas */
+.cfg-coluna[data-recolhida] .cfg-coluna-topo { padding: 0; justify-content: center; }
+.cfg-coluna[data-recolhida] .cfg-coluna-titulo, .cfg-coluna[data-recolhida] .cfg-pag-nome, .cfg-coluna[data-recolhida] .cfg-pag-n-num { display: none; }
+.cfg-coluna[data-recolhida] .cfg-pag { justify-content: center; padding: 0; }
+.cfg-coluna[data-recolhida] .cfg-pag-n { position: absolute; top: 9px; right: 9px; }
+
+/* o topo da página: o título, quem vê e a linha do que precisa de atenção */
+.cfg-casca .cfg-cabeca { justify-content: flex-start; align-items: baseline; margin-bottom: 10px; flex-wrap: wrap; }
+.cfg-cabeca .espaco { flex: 1; }
+.cfg-cabeca .cfg-so-admin { background: none; padding: 0; color: var(--tinta3); }
+.cfg-resumo { margin: 0 0 22px; font: 400 15.5px/1.5 var(--sans); color: var(--tinta2); }
+.cfg-resumo::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); vertical-align: 0.08em; margin-right: 10px; }
+.cfg-resumo.tem::before { background: var(--ultra); }
+.cfg-resumo.falta::before { background: var(--falta); }
+.cfg-resumo b { color: var(--tinta); font-weight: 600; }
+.cfg-casca .cfg-so-consulta { margin: -12px 0 18px; }
+
+/* as seções em duas colunas, quando cabem (a Pauta e escala, o Sistema) */
+.cfg-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.cfg-grade > .cfg-secao { margin: 0; min-width: 0; }
+.cfg-grade > .nada-na-busca { grid-column: 1 / -1; }
+
+/* Filmes: a linha de cada ligação e as sessões agrupadas pela etiqueta */
+.cfg-lig { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--regua); }
+.cfg-lig-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cfg-lig-texto b { font: 600 14.5px var(--sans); color: var(--tinta); }
+.cfg-lig-texto small { font: 400 13px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.cfg-lig-texto code { font: 500 12.5px var(--mono); color: var(--tinta); }
+.cfg-grupo-sessoes { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--regua); }
+.cfg-grupo-sessoes:first-child { border-top: 0; padding-top: 0; }
+.cfg-grupo-sessoes-eti { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.cfg-grupo-sessoes-eti small { font: 400 13px/1.4 var(--sans); color: var(--tinta3); }
+.cfg-eti { font: 600 12px var(--mono); letter-spacing: 0.02em; padding: 3px 9px; border-radius: 7px; background: var(--neutro); color: var(--tinta2); }
+.cfg-eti.pelo-nome { background: var(--ultra-suave); color: var(--ultra-tinta, var(--ultra)); }
+.cfg-sessoes { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.cfg-sessao { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 99px; padding: 4px 11px; background: var(--neutro); color: var(--tinta); font: 500 13px var(--sans); }
+button.cfg-sessao { cursor: pointer; transition: background var(--rapido) var(--suave); }
+button.cfg-sessao:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--neutro)); }
+.cfg-sessao code { font: 600 12px var(--mono); color: var(--ultra-tinta, var(--ultra)); }
+.cfg-sessao .seta { color: var(--tinta3); }
+
+/* Pauta e escala: as ilhas em pílulas, uma linha por tipo */
+.cfg-ilhas-tipo { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 14px; align-items: start; }
+.cfg-ilhas-rotulo { font: 600 11.5px var(--sans); letter-spacing: 0.08em; color: var(--tinta3); text-transform: uppercase; padding-top: 7px; overflow-wrap: anywhere; }
+.cfg-ilhas-pilulas { display: flex; flex-wrap: wrap; gap: 6px; }
+.cfg-ilha { min-width: 38px; height: 32px; padding: 0 10px; border-radius: 9px; border: 0; background: var(--neutro); color: var(--tinta); font: 600 13px var(--mono); display: inline-grid; place-items: center; }
+button.cfg-ilha { cursor: pointer; transition: background var(--rapido) var(--suave); }
+button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--neutro)); }
+.cfg-ilha[aria-pressed='true'] { background: var(--tinta); color: var(--papel); }
+.cfg-ilha.repetida { background: var(--ultra-suave); color: var(--ultra-tinta, var(--ultra)); }
+.cfg-ilha.mais { background: none; border: 1px dashed var(--regua-forte); color: var(--tinta3); font-family: var(--sans); }
+.cfg-secao .form-ilha { position: static; width: auto; margin: 4px 0 0; }
+
+/* Sistema: os três números do Portainer e as últimas mudanças */
+.cfg-abrir { font: 500 14px var(--sans); }
+.cfg-numeros { display: flex; gap: 32px; margin: 0; }
+.cfg-numeros div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.cfg-numeros dd { margin: 0; font: 400 34px/1 var(--serifa); color: var(--tinta); }
+.cfg-numeros dt { font: 400 13px var(--sans); color: var(--tinta3); }
+.cfg-hist-curto { list-style: none; margin: 0; padding: 0; }
+.cfg-hist-curto li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--regua); font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
+.cfg-hist-curto li:first-child { border-top: 0; padding-top: 0; }
+.cfg-hist-curto small { font: 400 12.5px var(--sans); color: var(--tinta3); }
+.cfg-hist-curto b { color: var(--tinta); font-weight: 600; }
+
+/* no tablet, a coluna recolhe sozinha só pelo espaço: os nomes cabem até 900 px */
+@media (max-width: 900px) and (min-width: 601px) {
+  .cfg-casca { grid-template-columns: 224px minmax(0, 1fr); gap: 20px; }
+  .cfg-pag { font-size: 14.5px; gap: 10px; padding: 0 10px 0 12px; }
+}
+/* no celular, a coluna vira a fila de pílulas no topo, que rola de lado */
+@media (max-width: 600px) {
+  .cfg-casca, .cfg-casca:has(.cfg-coluna[data-recolhida]) { display: block; padding: 0 16px; }
+  .cfg-coluna { position: static; padding-top: 12px; }
+  .cfg-pags, .cfg-pags-pe { flex-direction: row; flex: none; gap: 8px; margin: 0; padding: 0; border: 0; }
+  .cfg-coluna { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 8px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+  .cfg-pag { height: 40px; border-radius: 99px; padding: 0 14px; border: 1px solid var(--regua); background: var(--papel); }
+  .cfg-pag-ico { display: none; }
+  .cfg-pag[aria-current='page'] { background: var(--tinta); color: var(--papel); box-shadow: none; border-color: var(--tinta); }
+  .cfg-casca .cfg-cabeca h1 { font-size: 34px; }
+  .cfg-resumo { font-size: 14.5px; }
+  .cfg-grupo-sessoes, .cfg-ilhas-tipo { grid-template-columns: minmax(0, 1fr); }
+  .cfg-ilhas-rotulo { padding-top: 0; }
+  .cfg-hist-curto li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfg-casca, .cfg-coluna-recolher svg { transition: none; }
+}

@@ -13,6 +13,7 @@ import type { EventoDaLinha, ProducaoDaLinha } from '../modelo/linhaDoTempo';
 import type { Versao as VersaoDaChamada } from '../modelo/pauta';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, mostraOCodigoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { CHAVE_DA_LISTA_DE_ARTES, listaDeArtesRecolhida } from '../modelo/listaDeArtes';
+import { CHAVE_DA_COLUNA, colunaRecolhida, paginasQueVe } from '../modelo/paginasDaConfiguracao';
 import { registrarCores } from './colaboracao';
 import { comExemplo, ehDoTour } from '../tour/exemplo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
@@ -341,6 +342,8 @@ export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPape
 export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermissoes.includes('ver');
 /** Quem está usando vê a Configuração (e o Andamento): o menu do perfil mostra as duas. */
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('configuracao');
+/** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
+export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(minhasPermissoes) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('pauta');
 /** Quantas novidades há no quadro (quem entrou, quem saiu), da última verificação: o pontinho no menu do perfil. */
@@ -1119,6 +1122,16 @@ async function guardarEAvisar(chave: string, valor: unknown): Promise<boolean> {
   return ok;
 }
 
+/** A coluna das páginas da Configuração recolhida (#218), lembrada por pessoa. */
+export const colunaDaConfiguracaoRecolhida = (): boolean => colunaRecolhida(minhasPreferencias);
+
+/** A pessoa recolheu ou abriu a coluna da Configuração: vale na hora, e o servidor guarda, por pessoa, para qualquer
+    aparelho. Devolve se ficou guardada. */
+export async function lembrarColunaDaConfiguracao(recolhida: boolean): Promise<boolean> {
+  if (colunaDaConfiguracaoRecolhida() === recolhida) return true;
+  return guardarEAvisar(CHAVE_DA_COLUNA, recolhida);
+}
+
 /** A lista das artes ao lado do texto recolhida (a da folha de escrita e a da revisão, a mesma escolha). */
 export const artesRecolhidas = (): boolean => listaDeArtesRecolhida(minhasPreferencias);
 
@@ -1554,6 +1567,8 @@ export interface SecoesDaConfiguracao {
   /** o banco e o backup (#205): o tamanho do arquivo e o backup (null: o servidor não faz backup, como nos testes) */
   banco?: BancoDaConfiguracao;
 }
+/** O que quem tem só a pauta recebe da Configuração (#218): a Pauta e escala, sem o que é do Trello. */
+export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'teams'> & { parcial?: true };
 /** Os backups de uma pasta: quantos, o tamanho somado e o dia do último (AAAA-MM-DD). */
 export interface BackupsDaPasta {
   quantos: number;
@@ -1595,7 +1610,7 @@ export interface MudancasDaConfiguracao {
   turnosDaArte?: TurnoDaEscala[];
   teams?: HorarioDoCartao[];
 }
-export const lerConfiguracao = () => pedir<SecoesDaConfiguracao>('/api/configuracao');
+export const lerConfiguracao = () => pedir<SecoesDaConfiguracao | (SecoesDaPauta & { parcial: true })>('/api/configuracao');
 /** Os quadros do Trello e as bases do Teable que os tokens enxergam (para trocar, em Conexões). */
 export const lerQuadrosDoTrello = () => pedir<{ quadros: { id: string; nome: string }[] }>('/api/configuracao/quadros').then((r) => r.quadros);
 export const lerBasesDoTeable = () => pedir<{ bases: { id: string; nome: string }[] }>('/api/configuracao/bases').then((r) => r.bases);
@@ -1923,13 +1938,15 @@ export const desfazerCorrecoes = (ids: string[]) => pedir<Desfeitas>('/api/corre
 /** Confere sem salvar nada. */
 export const conferirConfiguracao = (m: MudancasDaConfiguracao) => pedir<ConferenciaDasPracas>('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify(m) });
 /** Confere de novo e salva (vale na hora). Com erro na conferência, nada é salvo: volta a conferência. */
-export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ secoes: SecoesDaConfiguracao } | { conferencia: ConferenciaDasPracas }> {
+export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ secoes: SecoesDaConfiguracao | (SecoesDaPauta & { parcial: true }) } | { conferencia: ConferenciaDasPracas }> {
   const r = await fetch('/api/configuracao/salvar', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify(m) });
-  const corpo = (await r.json().catch(() => null)) as (Partial<SecoesDaConfiguracao> & { conferencia?: ConferenciaDasPracas; erro?: string }) | null;
+  const corpo = (await r.json().catch(() => null)) as (Partial<SecoesDaConfiguracao> & { parcial?: true; conferencia?: ConferenciaDasPracas; erro?: string }) | null;
+  // quem tem só a pauta (#218) recebe de volta só a Pauta e escala
+  if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.teams) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, teams: corpo.teams, parcial: true } };
   if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.teams) {
     // as regras novas valem na hora também neste navegador
     registrarPracas(corpo.pracas.salvo.pracas);
-    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, teams: corpo.teams, virada: corpo.virada } };
+    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, teams: corpo.teams, virada: corpo.virada, banco: corpo.banco } };
   }
   if (corpo?.conferencia) return { conferencia: corpo.conferencia };
   throw new Error(corpo?.erro ?? `O servidor não respondeu (${r.status}).`);

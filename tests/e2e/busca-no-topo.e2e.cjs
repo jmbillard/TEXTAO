@@ -51,6 +51,9 @@ const TELAS = [
   { nome: 'montar', hash: '#/pauta/montar', pronta: '.montar-cabeca .pauta-sub', busca: 'cozinha' },
   { nome: 'cadastros', hash: '#/cadastros', pronta: '.lista-topo', busca: 'aurora' },
   { nome: 'configuracao-pessoas', hash: '#/configuracao', pronta: '.cfg-secao[data-secao="pessoas"] .cfg-lista-topo', busca: 'chefe' },
+  // as outras páginas da Configuração (#218): a lupa busca na página aberta
+  { nome: 'configuracao-pauta', hash: '#/configuracao/pauta', pronta: '.cfg-secao[data-secao="turnos"]', busca: 'manhã' },
+  { nome: 'configuracao-sistema', hash: '#/configuracao/sistema', pronta: '.cfg-secao[data-secao="historico"]', busca: 'banco' },
 ];
 
 async function abrir(navegador, url, opcoes) {

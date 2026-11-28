@@ -46,6 +46,11 @@
 // e a cópia de hoje lá, a bolinha e "Fora da máquina"; o "ver tudo" mede cada tabela e a cópia do Teable. No celular,
 // também (só consulta).
 //
+// As páginas por assunto (#218), claro e escuro: a coluna (Pessoas e papéis, Pauta e escala, Filmes, Trello e praças
+// e o Sistema no pé), a linha de resumo de cada página, a coluna recolhida e lembrada, o tablet e o celular (as
+// pílulas); o Produtor da edição só com a Pauta e escala (a ilha nova e removida, o turno salvo). Cada cenário abre a
+// página dele (#/configuracao/trello, …/filmes, …/pauta, …/sistema, …/pessoas). SO=cenário,cenário roda só esses.
+//
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
 const assert = require('node:assert/strict');
@@ -277,8 +282,14 @@ async function noComputador(navegador, url, app, tema) {
   await item.waitFor();
   await capturar(p, `01-menu-${nome}`);
   await item.click();
-  await p.locator('.cfg-praca').first().waitFor();
+  // a Configuração por assunto (#218): abre na primeira página da coluna; as praças ficam em "Trello e praças"
+  await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Pessoas e papéis' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao');
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+  await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
+  await p.locator('.cfg-praca').first().waitFor();
+  assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
+  assert.match(await p.locator('.cfg-resumo').textContent(), /4 praças/);
 
   // tudo ligado: a tela quase vazia, só a linha de estado e as regras; sem barra
   assert.equal(await resumo(p), '4 praças · tudo ligado');
@@ -397,7 +408,7 @@ async function noComputador(navegador, url, app, tema) {
 async function novaPraca(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await recomecar(app, { excecoes: false });
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(await resumo(p), '4 praças · tudo ligado');
 
@@ -492,7 +503,7 @@ async function secaoCard(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await recomecarCard(app, { dobro: false });
   pedidosAoTrello.length = 0;
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
   const card = p.locator(CARD);
   await card.waitFor();
 
@@ -590,7 +601,7 @@ async function secaoCard(navegador, url, app, tema) {
 async function cardNoCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/trello' });
   const card = p.locator(CARD);
   await card.locator('.cfg-exc').first().waitFor();
   assert.equal(await resumo(p, CARD), '1 não achado · 2 à mão');
@@ -617,14 +628,21 @@ async function recomecarFilmes(app, { excecao }) {
   const voltar = Object.fromEntries([...Object.keys(FILMES_DO_PORTAINER), 'FILMES_INTERVALO_MS', 'FILMES_TEMPO_MS'].map((k) => [k, null]));
   await app.mudarConfiguracao({ ...voltar, LIGADO_A_MAO: null }).antigaFechada;
 }
-const linhaDosFilmes = (p, chave) => textos(p.locator(`${FILMES} .cfg-tudo-l[data-chave="${chave}"] > span`));
+// a página Filmes (#218): para onde vai o card (as ligações em linhas), as sessões agrupadas pela etiqueta e a leitura
+const SESSOES_DOS_FILMES = '.cfg-secao[data-secao="sessoes"]';
+const PREVIA = '.cfg-secao[data-secao="previa"]';
+const linhaDosFilmes = (p, chave) => textos(p.locator(`.cfg-tudo-l[data-chave="${chave}"] > span`));
+const ligacaoDosFilmes = (p, chave) => textos(p.locator(`${FILMES} .cfg-lig[data-chave="${chave}"] .cfg-lig-texto > *`));
+/** As sessões de cada grupo: { 'pelo nome': ['Corujão → CORUJAO', …], 'DOM. MAIOR': ['Domingo Maior'] } */
+const gruposDasSessoes = (p) =>
+  p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes`).evaluateAll((gs) => Object.fromEntries(gs.map((g) => [g.dataset.grupo, [...g.querySelectorAll('.cfg-sessao')].map((x) => x.textContent.replace(/\s+/g, ' ').trim())])));
 const pracaDosFilmes = (p) => p.locator(`${FILMES} .cfg-filmes-praca [role="radio"][aria-checked="true"]`).allTextContents();
 
 async function secaoFilmes(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await recomecarFilmes(app, { excecao: false });
   pedidosAoTrello.length = 0;
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/filmes' });
   const filmes = p.locator(FILMES);
   await filmes.waitFor();
 
@@ -641,19 +659,24 @@ async function secaoFilmes(navegador, url, app, tema) {
   await semRolagemDeLado(p, `filmes ${nome}, tudo ligado`);
   await filmes.scrollIntoViewIfNeeded();
   await capturar(p, `30-filmes-tudo-ligado-${nome}`);
-  // ver tudo: a lista, a etiqueta de todos, a de cada sessão e os números da leitura da prévia
-  await filmes.locator('.cfg-ver-tudo').click();
-  assert.deepEqual(await linhaDosFilmes(p, 'filmes.lista'), ['Lista dos cards', 'FILMES', 'achada pelo nome · trocar']);
-  assert.deepEqual(await linhaDosFilmes(p, 'filmes.etiqueta'), ['Etiqueta de todos', 'FILME', 'achada pelo nome · trocar']);
-  assert.deepEqual(await linhaDosFilmes(p, 'filmes.sessao.CORUJAO'), ['Corujão', 'CORUJAO', 'achada pelo nome · trocar']);
-  assert.deepEqual(await linhaDosFilmes(p, 'filmes.sessao.SESSAO DA TARDE'), ['Sessão da Tarde', 'SESSÃO DA TARDE', 'achada pelo nome · trocar']);
+  // tudo à vista (#218): a lista e a etiqueta de todos, as sessões agrupadas pela etiqueta e a leitura da prévia
+  assert.match(await p.locator('.cfg-resumo').textContent(), /4 sessões · os cards vão para a praça G5 · lista FILMES/);
+  assert.deepEqual(await ligacaoDosFilmes(p, 'filmes.lista'), ['Lista dos cards', 'FILMES · achada pelo nome']);
+  assert.deepEqual(await ligacaoDosFilmes(p, 'filmes.etiqueta'), ['Etiqueta de todos', 'FILME · achada pelo nome']);
+  const grupos = await gruposDasSessoes(p);
+  assert.deepEqual(Object.keys(grupos), ['pelo nome']);
+  assert.ok(grupos['pelo nome'].includes('Corujão → CORUJAO'), grupos['pelo nome'].join(', '));
+  assert.ok(grupos['pelo nome'].includes('Sessão da Tarde → SESSÃO DA TARDE'), grupos['pelo nome'].join(', '));
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', 's', 'padrão']);
-  assert.equal(await filmes.getByLabel('Pausa entre páginas, em segundos').getAttribute('placeholder'), '2,5');
+  assert.equal(await p.getByLabel('Pausa entre páginas, em segundos').getAttribute('placeholder'), '2,5');
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.espera'), ['Espera por página', 's', 'padrão']);
-  await semRolagemDeLado(p, `filmes ${nome}, ver tudo`);
-  await filmes.scrollIntoViewIfNeeded();
-  await capturar(p, `31-filmes-ver-tudo-${nome}`);
-  await filmes.locator('.cfg-ver-tudo').click();
+  // a lupa do topo busca na página: a sessão, pela etiqueta
+  await p.keyboard.press('/');
+  await p.keyboard.type('coruj');
+  assert.deepEqual(await gruposDasSessoes(p), { 'pelo nome': ['Corujão → CORUJAO'] });
+  await capturar(p, `31-filmes-busca-${nome}`);
+  await p.keyboard.press('Escape');
+  assert.equal((await gruposDasSessoes(p))['pelo nome'].length, 4);
 
   // a sessão nova no cadastro, sem etiqueta com o nome dela: é exceção
   await recomecarFilmes(app, { excecao: true });
@@ -675,13 +698,16 @@ async function secaoFilmes(navegador, url, app, tema) {
   assert.equal(await escolher.locator('li button', { hasText: 'IGNORAR' }).count(), 0, 'a IGNORAR não é etiqueta de sessão (#214)');
   await capturar(p, `33-filmes-escolher-${nome}`);
   await escolher.locator('li button', { hasText: 'DOM. MAIOR' }).click();
-  assert.deepEqual(await excecoes(p, FILMES), ['Domingo Maior: "DOM. MAIOR"']);
+  // ligada à mão, a sessão sai das que pedem você e entra no grupo da etiqueta dela
+  assert.deepEqual(await excecoes(p, FILMES), []);
+  assert.deepEqual((await gruposDasSessoes(p))['DOM. MAIOR'], ['Domingo Maior']);
   assert.equal(await resumo(p, FILMES), '5 sessões · tudo ligado · 1 à mão');
+  await p.locator(SESSOES_DOS_FILMES).scrollIntoViewIfNeeded();
+  await capturar(p, `33b-filmes-sessoes-agrupadas-${nome}`);
   // a praça dos cards e a pausa da leitura
   await filmes.locator('.cfg-filmes-praca [role="radio"]', { hasText: 'SP' }).click();
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
-  await filmes.locator('.cfg-ver-tudo').click();
-  await filmes.getByLabel('Pausa entre páginas, em segundos').fill('5');
+  await p.getByLabel('Pausa entre páginas, em segundos').fill('5');
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', 's', 'padrão: 2,5 s']);
   assert.equal(await barra(p), '3 mudanças');
 
@@ -705,14 +731,14 @@ async function secaoFilmes(navegador, url, app, tema) {
   // o card de filme criado agora já vai com a opção de SP no campo Praça
   assert.equal(app.modulos().trello.config.filmes.praca, 'oSP');
   await p.reload();
-  await filmes.locator('.cfg-exc').first().waitFor();
-  assert.deepEqual(await excecoes(p, FILMES), ['Domingo Maior: "DOM. MAIOR"']);
+  await p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes[data-grupo="DOM. MAIOR"]`).waitFor();
+  assert.deepEqual((await gruposDasSessoes(p))['DOM. MAIOR'], ['Domingo Maior']);
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'os filmes só leem o Trello');
 
   assert.deepEqual(erros, [], `filmes ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, ver tudo) → sessão sem etiqueta é exceção → escolher → praça e pausa → conferir e salvar, vale na hora`);
+  console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, as sessões agrupadas, a lupa) → sessão sem etiqueta é exceção → escolher (vai para o grupo da etiqueta) → praça e pausa → conferir e salvar, vale na hora`);
 }
 
 /* ---------- os pôsteres das prévias (a seção Filmes) ---------- */
@@ -749,8 +775,8 @@ async function pacoteDePosteres() {
 }
 async function posteresDaPrevia(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
-  const bloco = p.locator(`${FILMES} .cfg-posteres`);
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/filmes' });
+  const bloco = p.locator(`${PREVIA} .cfg-posteres`);
   await bloco.waitFor();
   // o mesmo filme já com pôster no PROMeiro (no tema escuro, o claro já gravou os três): a prévia diz que troca
   await bloco.locator('input[type="file"]').setInputFiles({ name: 'pacote-posteres.zip', mimeType: 'application/zip', buffer: await pacoteDePosteres() });
@@ -784,25 +810,24 @@ async function posteresDaPrevia(navegador, url, app, tema) {
 async function filmesNoCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/filmes' });
   const filmes = p.locator(FILMES);
-  await filmes.locator('.cfg-exc').first().waitFor();
+  await p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes[data-grupo="DOM. MAIOR"]`).waitFor();
   assert.equal(await resumo(p, FILMES), '5 sessões · tudo ligado · 1 à mão');
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   // só consulta: a praça não muda, nada de Escolher, desfazer, trocar ou número para digitar
   assert.equal(await filmes.locator('.cfg-filmes-praca [role="radio"]:not([disabled])').count(), 0);
-  assert.equal(await filmes.locator('.cfg-exc button').count(), 0);
-  await filmes.locator('.cfg-ver-tudo').tap();
-  assert.deepEqual(await linhaDosFilmes(p, 'filmes.sessao.DOMINGO MAIOR'), ['Domingo Maior', 'DOM. MAIOR', 'ligada à mão']);
+  assert.equal(await p.locator('.cfg-exc button, .cfg-lig button, button.cfg-sessao, .cfg-grupo-sessoes button').count(), 0);
+  assert.deepEqual((await gruposDasSessoes(p))['DOM. MAIOR'], ['Domingo Maior']);
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', '5 s', 'configurado']);
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.espera'), ['Espera por página', '4 min', 'padrão']);
-  assert.equal(await filmes.locator('.cfg-tudo button, .cfg-tudo input').count(), 0);
+  assert.equal(await p.locator(`${PREVIA} .cfg-tudo button, ${PREVIA} .cfg-tudo input`).count(), 0);
   await semRolagemDeLado(p, `filmes no celular ${nome}`);
   await filmes.scrollIntoViewIfNeeded();
   await capturar(p, `35-filmes-celular-${nome}`);
   assert.deepEqual(erros, [], `filmes no celular ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: filmes no celular ${nome}: a linha de estado, a praça, as exceções e o ver tudo, só consulta`);
+  console.log(`ok: filmes no celular ${nome}: a linha de estado, a praça, as sessões agrupadas e a leitura, só consulta`);
 }
 
 async function semSerAdministrador(navegador, url) {
@@ -822,7 +847,7 @@ async function semSerAdministrador(navegador, url) {
 async function noCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/trello' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(`${PRACAS} .cfg-exc`).first().waitFor();
   assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
@@ -862,20 +887,14 @@ async function voltarAoPortainer(app, teable) {
 async function conexoes(navegador, url, app, teable, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await voltarAoPortainer(app, teable);
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(CONEXOES).waitFor();
-  // recolhida, no fim: o quadro e a base numa linha; sem aviso no topo
+  // no Sistema (#218), a primeira seção, aberta: o quadro e a base numa linha; sem aviso no topo, e o Sistema quieto
   assert.equal(await resumo(p, CONEXOES), 'Trello: Arte · Promo · Teable: Base falsa');
-  assert.equal(await p.locator(`${CONEXOES} .cfg-con-l`).count(), 0);
   assert.equal(await p.locator('.cfg-aviso-topo').count(), 0);
-  assert.equal(await p.locator('.cfg-secao').last().getAttribute('data-secao'), 'conexoes');
-  await semRolagemDeLado(p, `conexões ${nome}, recolhida`);
-  await p.locator(CONEXOES).scrollIntoViewIfNeeded();
-  await capturar(p, `40-conexoes-recolhida-${nome}`);
-
+  assert.equal(await p.locator('.cfg-secao').first().getAttribute('data-secao'), 'conexoes');
   // aberta: o quadro, a base e as tabelas achadas pelo nome, com o nome no Postgres que o Teable deu
-  await p.locator(`${CONEXOES} .cfg-ver-tudo`).click();
   assert.equal(await p.locator(`${CONEXOES} .cfg-con-l`).count(), 2);
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-con-texto small`)), ['Arte · Promo · achado pela lista de uma praça', 'Base falsa · 14 tabelas achadas pelo nome']);
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: 'Produção da arte' }).locator('> span')), ['Produção da arte', 'arte_producao_x7', 'achada pelo nome']);
@@ -905,8 +924,14 @@ async function conexoes(navegador, url, app, teable, tema) {
   assert.equal(app.modulos().env.TRELLO_QUADRO, 'quadroNovo');
   assert.equal(app.modulos().env.TRELLO_LISTA_SP, 'lSP', 'a variável do Portainer fica; vale a coleção salva');
   assert.equal(JSON.parse(app.modulos().env.PRACAS).find((x) => x.sigla === 'SP').entrada, 'nlSP');
-  assert.ok((await excecoes(p)).some((t) => /INTER/.test(t)), 'a INTER sem listas no quadro novo é exceção');
   assert.equal(await barra(p), '', 'a troca já salvou: nada pendente');
+  // a INTER, sem listas no quadro novo, é exceção na página Trello e praças (a bolinha na coluna)
+  assert.match(await p.locator('.cfg-pag[data-pagina="trello"] .cfg-pag-n').textContent(), /\d/);
+  await p.locator('.cfg-pag[data-pagina="trello"]').click();
+  await p.locator(`${PRACAS} .cfg-exc`).first().waitFor();
+  assert.ok((await excecoes(p)).some((t) => /INTER/.test(t)), 'a INTER sem listas no quadro novo é exceção');
+  await p.locator('.cfg-pag[data-pagina="sistema"]').click();
+  await p.locator(CONEXOES).waitFor();
   await semRolagemDeLado(p, `conexões ${nome}, quadro trocado`);
   await capturar(p, `43-quadro-trocado-${nome}`);
 
@@ -915,6 +940,10 @@ async function conexoes(navegador, url, app, teable, tema) {
   await p.reload();
   await p.locator('.cfg-aviso-topo').waitFor();
   assert.match(await p.locator('.cfg-aviso-topo b').textContent(), /^Acervo sem a coluna complexidade \(na API\)$/);
+  // o Sistema só chama atenção quando algo está errado: a bolinha na coluna e a linha de resumo
+  assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"] .cfg-pag-n.falta').count(), 1);
+  assert.match(await p.locator('.cfg-resumo b').textContent(), /falta algo numa tabela do Teable/);
+  await p.locator(`${CONEXOES} .cfg-ver-tudo`).click();
   await p.locator('.cfg-aviso-topo .botao-texto').click();
   assert.equal(await p.locator(`${CONEXOES} .cfg-tudo-l.com-aviso`).count(), 1);
   await semRolagemDeLado(p, `conexões ${nome}, aviso`);
@@ -923,7 +952,7 @@ async function conexoes(navegador, url, app, teable, tema) {
   assert.deepEqual(erros, [], `conexões ${nome}: erros na página`);
   await ctx.close();
   await voltarAoPortainer(app, teable);
-  console.log(`ok: conexões ${nome}: recolhida, aberta com as tabelas, trocar o quadro com o nome digitado e o aviso da coluna`);
+  console.log(`ok: conexões ${nome}: no Sistema, aberta com as tabelas, trocar o quadro com o nome digitado e o aviso da coluna`);
 }
 
 /* ---------- a seção Pessoas (#77) ---------- */
@@ -972,7 +1001,7 @@ async function pessoas(navegador, url, app, tema) {
   // quem espera o seu OK (com a bolinha de aviso) e quem tem o OK, sem função
   await linhaDaPessoa(p, RITA).waitFor();
   assert.match(await resumo(p, PESSOAS), /esperando · 3 novidades$/);
-  assert.deepEqual((await textos(p.locator(`${PESSOAS} .cfg-grupo`))).map((t) => t.replace(/^as pessoas \d+$/, 'as pessoas')), ['esperando o seu OK 1', 'com OK, sem função 1', 'as pessoas', 'a sua senha da rede local', 'na produção da arte 3']);
+  assert.deepEqual((await textos(p.locator(`${PESSOAS} .cfg-grupo`))).map((t) => t.replace(/^as pessoas \d+$/, 'as pessoas')), ['esperando o seu OK 1', 'com OK, sem função 1', 'as pessoas', 'na produção da arte 3']);
   assert.equal(await linhaDaPessoa(p, RITA).locator('.bolinha-aviso').count(), 1);
   assert.deepEqual(await textos(linhaDaPessoa(p, RITA).locator('button')), ['Dar o OK', 'Escolher o papel', 'ignorar']);
   assert.deepEqual(await textos(linhaDaPessoa(p, CAIO).locator('button')), ['Escolher o papel', 'ignorar']);
@@ -1049,7 +1078,7 @@ async function pessoas(navegador, url, app, tema) {
 
 async function papeis(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
   await p.locator(`${PAPEIS} .cfg-papel`).waitFor();
   await p.locator(PAPEIS).scrollIntoViewIfNeeded();
   // uma aba por papel, com quantas pessoas; o Administrador aberto, com a Configuração travada
@@ -1166,7 +1195,7 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await recomecarPessoas(app, url);
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
   await linhaDaPessoa(p, RITA).waitFor();
   // só consulta: nada de dar o OK, escolher o papel, cadastrar, ignorar ou adicionar
   assert.equal(await p.locator(`${PESSOAS} .cfg-exc-acoes, ${PESSOAS} .cfg-mais-pessoa`).count(), 0);
@@ -1212,10 +1241,11 @@ async function prepararHistorico(app, url, teable) {
 async function historico(navegador, url, app, teable, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await prepararHistorico(app, url, teable);
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
-  // ligado pelo rodapé da Configuração
-  await p.locator('.cfg-rodape button', { hasText: 'Histórico' }).click();
+  // ligado pelo Sistema (#218): as últimas mudanças e o "Ver o histórico"
+  await p.locator('.cfg-secao[data-secao="historico"] .cfg-hist-curto li').first().waitFor();
+  await p.locator('.cfg-secao[data-secao="historico"] .cfg-abrir', { hasText: 'Ver o histórico' }).click();
   await p.locator(`${HIST} tr`).first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/historico');
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Histórico');
@@ -1253,14 +1283,14 @@ async function historico(navegador, url, app, teable, tema) {
   await semRolagemDeLado(p, `histórico ${nome}, voltou`);
   await capturar(p, `62-historico-voltou-${nome}`);
 
-  // de volta à Configuração pelo topo
+  // de volta ao Sistema pelo topo
   await p.locator('.voltar-cad', { hasText: 'Configuração' }).click();
-  await p.locator('.cfg-praca').first().waitFor();
-  assert.equal(new URL(p.url()).hash, '#/configuracao');
+  await p.locator('.cfg-secao[data-secao="historico"] .cfg-hist-curto li').first().waitFor();
+  assert.equal(new URL(p.url()).hash, '#/configuracao/sistema');
   assert.deepEqual(erros, [], `histórico ${nome}: erros na página`);
   await ctx.close();
   LISTAS.find((l) => l.id === 'lG5').closed = false;
-  console.log(`ok: histórico ${nome}: pelo rodapé, quem/quando/antigo → novo com os nomes, voltar travado com o porquê, voltar que vale na hora`);
+  console.log(`ok: histórico ${nome}: pelo Sistema, quem/quando/antigo → novo com os nomes, voltar travado com o porquê, voltar que vale na hora`);
 }
 
 async function historicoNoCelular(navegador, url, app, teable, tema) {
@@ -1298,19 +1328,21 @@ async function levantar(app) {
 async function foraDoAr(navegador, url, app, teable, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await derrubarOTrello(app, url, teable);
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator('.cfg-praca').first().waitFor();
   // cada seção do quadro: a linha de estado diz, a linha curta diz desde quando e de quando são os nomes
-  for (const secao of [PRACAS, CARD, FILMES]) {
+  const foraDoArNa = async (secao) => {
     assert.match(await resumo(p, secao), /· Trello fora do ar$/);
     assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d\d:\d\d\. Vale a última leitura \(hoje, \d\d:\d\d\)\. Mudar fica travado até ele voltar\.$/);
-  }
+  };
+  for (const secao of [PRACAS, CARD]) await foraDoArNa(secao);
+  // a linha de resumo da página e a bolinha da coluna dizem também (#218)
+  assert.match(await p.locator('.cfg-resumo b').textContent(), /o Trello não responde/);
   // nada para mudar: sem "+ Nova praça", sem Escolher, regras que não abrem, a praça dos filmes parada, sem barra
   assert.equal(await p.locator('.cfg-mais', { hasText: 'Nova praça' }).count(), 0);
   assert.equal(await p.locator('.cfg-secao:not([data-secao="pessoas"]) .cfg-exc .botao', { hasText: 'Escolher' }).count(), 0);
   assert.equal(await p.locator('.cfg-alca').count(), 0);
-  assert.equal(await p.locator(`${FILMES} .cfg-filmes-praca button:not([disabled])`).count(), 0);
   assert.equal(await barra(p), '');
   // os nomes são os da última leitura
   await p.locator(`${PRACAS} .cfg-ver-tudo`).click();
@@ -1318,6 +1350,12 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   await semRolagemDeLado(p, `fora do ar ${nome}`);
   await p.evaluate(() => scrollTo(0, 0));
   await capturar(p, `70-fora-do-ar-${nome}`);
+  // os Filmes também
+  await p.locator('.cfg-pag[data-pagina="filmes"]').click();
+  await p.locator(FILMES).waitFor();
+  await foraDoArNa(FILMES);
+  assert.equal(await p.locator(`${FILMES} .cfg-filmes-praca button:not([disabled])`).count(), 0);
+  await p.locator('.cfg-pag[data-pagina="trello"]').click();
   // salvar pela API é recusado
   const { pracas } = await comoLia(url, '/api/configuracao');
   const r = await fetch(new URL('/api/configuracao/salvar', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ pracas: pracas.proposta }) });
@@ -1325,19 +1363,22 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   assert.match((await r.json()).erro, /Trello está fora do ar/);
   // as Conexões: trocar o quadro travado; com o Teable fora também, trocar a base
   teable.estado.fora = true;
+  await p.evaluate(() => (location.hash = '#/configuracao/sistema'));
   await p.reload();
   await p.locator(CONEXOES).waitFor();
-  await p.locator(`${CONEXOES} .cfg-ver-tudo`).click();
   assert.deepEqual((await textos(p.locator(`${CONEXOES} .cfg-fora b`))), ['O Trello não responde', 'O Teable não responde']);
   for (const linha of ['Quadro do Trello', 'Base do Teable']) assert.equal(await p.locator(`${CONEXOES} .cfg-con-l`, { hasText: linha }).locator('.botao').isDisabled(), true);
-  // o que não depende deles continua: os administradores
-  assert.match(await resumo(p, PESSOAS), /fora do ar/);
   await p.locator(CONEXOES).scrollIntoViewIfNeeded();
   await capturar(p, `71-fora-do-ar-conexoes-${nome}`);
+  // o que não depende deles continua: os administradores
+  await p.locator('.cfg-pag[data-pagina="pessoas"]').click();
+  await p.locator(PESSOAS).waitFor();
+  assert.match(await resumo(p, PESSOAS), /fora do ar/);
   teable.estado.fora = false;
   await app.descobrirAsTabelas();
   await levantar(app);
   // de volta: a seção destrava
+  await p.evaluate(() => (location.hash = '#/configuracao/trello'));
   await p.reload();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(await p.locator(`${PRACAS} .cfg-fora`).count(), 0);
@@ -1351,7 +1392,7 @@ async function foraDoArNoCelular(navegador, url, app, teable, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await derrubarOTrello(app, url, teable);
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/trello' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator('.cfg-praca').first().waitFor();
   assert.match(await p.locator(`${PRACAS} .cfg-fora`).textContent(), /O Trello não responde/);
@@ -1375,10 +1416,12 @@ async function salvarAsPracas(app, url, teable) {
 async function portainer(navegador, url, app, teable, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await salvarAsPracas(app, url, teable);
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema, permissions: ['clipboard-read', 'clipboard-write'] });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema, permissions: ['clipboard-read', 'clipboard-write'] }, { hash: '#/configuracao/sistema' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   // ligado pelo rodapé da Configuração
-  await p.locator('.cfg-rodape button', { hasText: 'Pode apagar do Portainer' }).click();
+  // ligado pelo Sistema (#218): os três números e o "Abrir"
+  await p.locator('.cfg-secao[data-secao="portainer"] .cfg-numeros').waitFor();
+  await p.locator('.cfg-secao[data-secao="portainer"] .cfg-abrir', { hasText: 'Abrir' }).click();
   await p.locator(PORT).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/portainer');
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Portainer');
@@ -1403,10 +1446,11 @@ async function portainer(navegador, url, app, teable, tema) {
   await semRolagemDeLado(p, `portainer ${nome}`);
   await capturar(p, `80-portainer-${nome}`);
   await p.locator('.voltar-cad', { hasText: 'Configuração' }).click();
-  await p.locator('.cfg-praca').first().waitFor();
+  await p.locator('.cfg-secao[data-secao="portainer"] .cfg-numeros').waitFor();
+  assert.equal(new URL(p.url()).hash, '#/configuracao/sistema');
   assert.deepEqual(erros, [], `portainer ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: portainer ${nome}: pelo rodapé, pode apagar (com copiar), ainda não e ficam`);
+  console.log(`ok: portainer ${nome}: pelo Sistema, pode apagar (com copiar), ainda não e ficam`);
 }
 
 const BANCO = '.cfg-secao[data-secao="banco"]';
@@ -1418,7 +1462,7 @@ async function bancoEBackup(navegador, url, s, backup, tema, celular = false) {
   backup.fora = '';
   fazerBackup(s.db, backup.pasta, 7);
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const { ctx, p, erros } = await abrir(navegador, url, celular ? { ...iphone, colorScheme: tema } : { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, celular ? { ...iphone, colorScheme: tema } : { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
   void deviceScaleFactor;
   assert.equal(await fundoEscuro(p), tema === 'dark');
   const secao = p.locator(BANCO);
@@ -1477,7 +1521,7 @@ async function secaoTurnos(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await app.mudarConfiguracao({ TURNOS: null }).antigaFechada;
   pedidosAoTrello.length = 0;
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pauta' });
   const turnos = p.locator(TURNOS);
   await turnos.waitFor();
   // sem nada salvo: os de fábrica, na ordem da grade
@@ -1536,7 +1580,7 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await app.mudarConfiguracao({ TURNOS: null, TURNOS_DA_ARTE: null }).antigaFechada;
   pedidosAoTrello.length = 0;
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pauta' });
   const arte = p.locator(ARTE);
   await arte.waitFor();
   // logo depois dos turnos da edição, com o mesmo componente: a Manhã e a Noite de fábrica, a Noite virando o dia
@@ -1587,6 +1631,109 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   console.log(`ok: turnos da arte ${nome}: Manhã 7h–16h e Noite 16h–0h30 de fábrica → editar, conferir e salvar à parte`);
 }
 
+/* ---------- as páginas por assunto (#218): a coluna recolhível, a linha de resumo e quem vê cada página ---------- */
+
+const PRODUTORA = 'pri.produtora@exemplo.com';
+async function paginasPorAssunto(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const coluna = (p) => textos(p.locator('.cfg-coluna .cfg-pag-nome'));
+  // o administrador: as cinco páginas, cada uma com a linha de resumo; o Sistema no pé
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
+    await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
+    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+    assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
+    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['pauta', 'Pauta e escala'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['sistema', 'Sistema']]) {
+      await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
+      await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
+      assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
+      await p.locator('.cfg-resumo:not(:empty)').waitFor();
+      assert.ok(!(await p.locator('.cfg-resumo').textContent()).includes('lendo'), `${titulo}: a linha de resumo`);
+      await semRolagemDeLado(p, `${titulo} ${nome}`);
+      await capturar(p, `90-pagina-${pagina}-${nome}`);
+    }
+    // o Sistema: as conexões, o banco, a virada, o Portainer em números, a senha e o histórico curto; o Histórico e o
+    // Portainer inteiros a um clique
+    for (const secao of ['conexoes', 'portainer', 'senha', 'historico']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, secao);
+    await p.locator('.cfg-secao[data-secao="historico"] .cfg-abrir').click();
+    await p.locator('.cfg-cabeca h1', { hasText: 'Histórico' }).waitFor();
+    await p.locator('.voltar-cad').click();
+    await p.locator('.cfg-cabeca h1', { hasText: 'Sistema' }).waitFor();
+    // a coluna recolhe até os ícones e as bolinhas, e a escolha fica lembrada (por pessoa, no servidor)
+    await p.locator('.cfg-coluna-recolher').click();
+    await p.locator('.cfg-coluna[data-recolhida]').waitFor();
+    assert.equal(await p.locator('.cfg-pag-nome:visible').count(), 0);
+    await capturar(p, `91-coluna-recolhida-${nome}`);
+    await p.reload();
+    await p.locator('.cfg-coluna[data-recolhida]').waitFor();
+    const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
+    assert.equal(eu.preferencias['configuracao.recolhida'], true);
+    await p.locator('.cfg-coluna-recolher').click();
+    await p.locator('.cfg-coluna:not([data-recolhida])').waitFor();
+    assert.deepEqual(erros, [], `páginas ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // no tablet e no celular, as mesmas páginas (no celular, as pílulas no topo)
+  for (const [aparelho, opcoes] of [
+    ['tablet', { viewport: { width: 834, height: 1112 }, hasTouch: true }],
+    ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
+  ]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/pauta' });
+    await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
+    for (const pagina of ['pauta', 'filmes', 'trello', 'sistema', 'pessoas']) {
+      await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
+      await p.locator('.cfg-resumo:not(:empty)').waitFor();
+      await p.waitForTimeout(400);
+      await semRolagemDeLado(p, `${aparelho} ${pagina} ${nome}`);
+      await capturar(p, `92-${aparelho}-${pagina}-${nome}`);
+    }
+    assert.deepEqual(erros, [], `${aparelho} ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // o Produtor da edição (a pauta e as ilhas): só a Pauta e escala, com os turnos, as ilhas e o cartão do Teams
+  await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: PRODUTORA, papel: 'produtor-edicao' }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
+  // o convite do tour da revisão não aparece (ela já viu)
+  await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': PRODUTORA } });
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA, hash: '' });
+    const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
+    assert.ok(eu.permissoes.includes('pauta'), JSON.stringify(eu.permissoes));
+    await p.locator('.perfil-botao').click();
+    await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).click();
+    await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
+    assert.deepEqual(await coluna(p), ['Pauta e escala']);
+    assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta');
+    for (const secao of ['turnos', 'turnos-arte', 'ilhas', 'teams']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, secao);
+    // a ilha nova pelo "+" (com a permissão das ilhas, #218, ela também remove)
+    await p.locator('.cfg-secao[data-secao="ilhas"] .cfg-mais .botao-texto, .cfg-secao[data-secao="ilhas"] .cfg-ilha.mais').first().click();
+    const form = p.locator('.cfg-secao[data-secao="ilhas"] .form-ilha');
+    await form.getByLabel('Número').fill('77');
+    await form.locator('.botao.primario').click();
+    await p.locator('.cfg-ilha', { hasText: '77' }).waitFor();
+    await p.locator('.cfg-ilha', { hasText: '77' }).click();
+    await form.locator('.botao', { hasText: 'Remover' }).click();
+    await p.locator('.aviso', { hasText: 'removida' }).waitFor();
+    assert.equal(await p.locator('.cfg-ilha', { hasText: '77' }).count(), 0);
+    // o turno da edição muda e salva pela barra (só a Pauta e escala vai)
+    await p.locator('.cfg-secao[data-secao="turnos"]').getByLabel('Horário padrão de Manhã').fill(tema === 'dark' ? '8 às 17' : '7 às 16');
+    await p.locator('.cfg-barra-salvar').click();
+    await p.locator('.cfg-modal h2', { hasText: 'Tudo confere' }).waitFor();
+    await capturar(p, `93-produtor-conferir-${nome}`);
+    await p.locator('.cfg-modal .botao.primario', { hasText: 'Salvar' }).click();
+    await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
+    // as outras páginas não abrem: o endereço do Sistema volta para a Pauta e escala
+    await p.evaluate(() => (location.hash = '#/configuracao/sistema'));
+    await p.locator('.cfg-cabeca h1', { hasText: 'Pauta e escala' }).waitFor();
+    await capturar(p, `94-produtor-pauta-${nome}`);
+    assert.deepEqual(erros, [], `produtora ${nome}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: páginas por assunto ${nome}: a coluna (cinco páginas, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição só com a Pauta e escala (ilha nova e removida, turno salvo)`);
+}
+
+/** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
+const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
+
 async function principal() {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   // o cadastro de atrações do Teable, de mentira: só a leitura das sessões de filme (#75)
@@ -1613,10 +1760,10 @@ async function principal() {
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();
   try {
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, s.app, tema);
-    await semSerAdministrador(navegador, s.url);
-    for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
-    assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'só leitura no Trello');
+    if (rodar('noComputador')) for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, s.app, tema);
+    if (rodar('semSerAdministrador')) await semSerAdministrador(navegador, s.url);
+    if (rodar('noCelular')) for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    if (pedidosAoTrello.length) assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'só leitura no Trello');
     // a praça nova: roteiros na fila, um deles de Minas (hoje lido como G5)
     for (const [id, claquete] of [
       ['rot-mg', 'BAILE 3/12 MG'],
@@ -1627,27 +1774,28 @@ async function principal() {
         headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' },
         body: JSON.stringify({ roteiro: { meta: { claquete }, doc: { type: 'doc', content: [{ type: 'paragraph' }] } }, nArtes: 0 }),
       });
-    for (const tema of ['light', 'dark']) await novaPraca(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await secaoCard(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await cardNoCelular(navegador, s.url, tema);
-    for (const tema of ['light', 'dark']) await secaoFilmes(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await filmesNoCelular(navegador, s.url, tema);
-    for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await conexoes(navegador, s.url, s.app, teable, tema);
-    for (const tema of ['light', 'dark']) await pessoas(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await pessoasNoCelular(navegador, s.url, s.app, tema);
-    for (const tema of ['light', 'dark']) await papeis(navegador, s.url, tema);
-    for (const tema of ['light', 'dark']) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
-    for (const tema of ['light', 'dark']) await historico(navegador, s.url, s.app, teable, tema);
-    for (const tema of ['light', 'dark']) await historicoNoCelular(navegador, s.url, s.app, teable, tema);
-    for (const tema of ['light', 'dark']) await foraDoAr(navegador, s.url, s.app, teable, tema);
-    for (const tema of ['light', 'dark']) await foraDoArNoCelular(navegador, s.url, s.app, teable, tema);
-    for (const tema of ['light', 'dark']) await portainer(navegador, s.url, s.app, teable, tema);
-    for (const tema of ['light', 'dark']) await portainerNoCelular(navegador, s.url, s.app, teable, tema);
-    for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema);
-    for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema, true);
+    if (rodar('novaPraca')) for (const tema of ['light', 'dark']) await novaPraca(navegador, s.url, s.app, tema);
+    if (rodar('secaoCard')) for (const tema of ['light', 'dark']) await secaoCard(navegador, s.url, s.app, tema);
+    if (rodar('cardNoCelular')) for (const tema of ['light', 'dark']) await cardNoCelular(navegador, s.url, tema);
+    if (rodar('secaoFilmes')) for (const tema of ['light', 'dark']) await secaoFilmes(navegador, s.url, s.app, tema);
+    if (rodar('filmesNoCelular')) for (const tema of ['light', 'dark']) await filmesNoCelular(navegador, s.url, tema);
+    if (rodar('posteresDaPrevia')) for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
+    if (rodar('secaoTurnos')) for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);
+    if (rodar('secaoTurnosDaArte')) for (const tema of ['light', 'dark']) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
+    if (rodar('conexoes')) for (const tema of ['light', 'dark']) await conexoes(navegador, s.url, s.app, teable, tema);
+    if (rodar('pessoas')) for (const tema of ['light', 'dark']) await pessoas(navegador, s.url, s.app, tema);
+    if (rodar('pessoasNoCelular')) for (const tema of ['light', 'dark']) await pessoasNoCelular(navegador, s.url, s.app, tema);
+    if (rodar('papeis')) for (const tema of ['light', 'dark']) await papeis(navegador, s.url, tema);
+    if (rodar('espera')) for (const tema of ['light', 'dark']) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
+    if (rodar('historico')) for (const tema of ['light', 'dark']) await historico(navegador, s.url, s.app, teable, tema);
+    if (rodar('historicoNoCelular')) for (const tema of ['light', 'dark']) await historicoNoCelular(navegador, s.url, s.app, teable, tema);
+    if (rodar('foraDoAr')) for (const tema of ['light', 'dark']) await foraDoAr(navegador, s.url, s.app, teable, tema);
+    if (rodar('foraDoArNoCelular')) for (const tema of ['light', 'dark']) await foraDoArNoCelular(navegador, s.url, s.app, teable, tema);
+    if (rodar('portainer')) for (const tema of ['light', 'dark']) await portainer(navegador, s.url, s.app, teable, tema);
+    if (rodar('portainerNoCelular')) for (const tema of ['light', 'dark']) await portainerNoCelular(navegador, s.url, s.app, teable, tema);
+    if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema);
+    if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema, true);
+    if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
   } finally {
     await navegador.close();
     await s.descer();
