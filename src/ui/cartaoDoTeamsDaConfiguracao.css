@@ -19,3 +19,9 @@
 }
 .cfg-teams-mais { margin-top: -2px; }
 .cfg-teams-mais .botao-texto { font-weight: 600; }
+/* o "ver tudo" do Banco e backup (#205): a mesma lista dos horários, uma tabela por linha */
+.cfg-banco-lista + .cfg-banco-lista { margin-top: 10px; }
+.cfg-banco-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; gap: 10px; align-items: center; padding: 6px 12px; font: 500 13px var(--sans); color: var(--tinta2); }
+.cfg-banco-linha + .cfg-banco-linha { border-top: 1px solid var(--regua); }
+.cfg-banco-linha code { font: 500 12.5px var(--mono); color: var(--tinta); overflow: hidden; text-overflow: ellipsis; }
+.cfg-banco-linha strong { text-align: right; font-weight: 600; color: var(--tinta); }
