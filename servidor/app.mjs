@@ -4091,7 +4091,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // cada Produção com as versões lidas do roteiro dela (#152), o valor inicial da claquete sem código no nome, e as
       // campanhas dela (#181): a etiqueta da claquete sai deste cruzamento, a claquete não guarda nada
       const campanhasDe = campanhas.porProducao();
-      const comAsLidas = producoes.naPauta(desde).map((p) => {
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const comAsLidas = producoes.naPauta(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)).map((p) => {
         const { lidas } = apelidos.roteiroDaProducao(p.id);
         return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id) };
       });

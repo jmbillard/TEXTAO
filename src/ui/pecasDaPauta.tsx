@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { escolhaLembradaDaPauta, lembrarNaPauta } from '../dados/armazenamento';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { ROTULO_DA_ETAPA, diaEmSaoPaulo, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
+import { ROTULO_DA_ETAPA, artesNaClaquete, diaEmSaoPaulo, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
 import { LER_ANDAMENTO_MS } from './fila';
@@ -72,7 +72,8 @@ export const artesEscritas = (n: number | null) => (n === null ? '' : `${n} ${n 
 export function ProducaoDaClaquete({ linha }: { linha: LinhaDaPauta }) {
   const r = resumoDaProducao(linha.producoes);
   if (!r) return <span className="pauta-producao sem-card">sem card</span>;
-  const partes = [artesEscritas(r.artes), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean);
+  // as artes com as prontas (o mock-up), pelo checklist da Produção, como o card de Produções escreve
+  const partes = [artesNaClaquete(r.artes, r.prontas), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean);
   return (
     <span className="pauta-producao" data-etapa={r.etapa}>
       <span className="pauta-etapa">{ROTULO_DA_ETAPA[r.etapa]}</span>
@@ -364,9 +365,10 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
           <div className="pauta-ficha-etapa">{resumo ? ROTULO_DA_ETAPA[resumo.etapa] : 'Sem card'}{resumo?.alta && ' · prioridade alta'}</div>
           <div className="pauta-ficha-mais">{resumo ? [resumo.designers.join(', ') || 'sem designer', ...resumo.pracas].join(' · ') : 'nenhuma Produção achada pela claquete'}</div>
         </div>
+        {/* as prontas do total (o mock-up: "2 artes prontas"), pelo checklist */}
         <div className="pauta-ficha-artes">
-          {resumo?.artes ?? '–'}
-          <small>{resumo?.artes === 1 ? 'arte' : 'artes'}</small>
+          {resumo?.artes == null ? '–' : resumo.prontas}
+          <small>{resumo?.artes == null ? 'artes' : `de ${resumo.artes} ${resumo.prontas === 1 ? 'pronta' : 'prontas'}`}</small>
         </div>
       </div>
       {/* as campanhas das Produções da claquete (#181): todas, como no card aberto de Produções, sem o tirar (é lá que
@@ -397,7 +399,7 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
                   {p.etapa === 'entregue' && p.entregaEm && <small className="pauta-ficha-quando">{instanteEscrito(p.entregaEm)}</small>}
                   {p.alta && <small className="pauta-ficha-quando">prioridade ALTA</small>}
                 </td>
-                <td>{p.artes ?? '—'}</td>
+                <td>{p.artes === null ? '—' : p.prontas ? `${Math.min(p.prontas, p.artes)} de ${p.artes}` : p.artes}</td>
                 <td>{p.designers.join(', ') || '—'}</td>
               </tr>
             ))}

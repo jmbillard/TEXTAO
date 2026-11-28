@@ -328,7 +328,7 @@ export function criarProducoes(db) {
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
     comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
     // a pauta da edição (#96): as que entraram desde a data (e as sem data de entrada)
-    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, r.meta AS roteiro_meta,
+    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.roteiro_id, r.meta AS roteiro_meta,
        -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
        -- não religou), o da cópia mais nova enviada ao card
        COALESCE(r.escrito_de, (SELECT r2.escrito_de FROM envios e2 JOIN roteiros r2 ON r2.id = e2.roteiro_id WHERE p.card_id IS NOT NULL AND e2.card_id = p.card_id AND r2.escrito_de IS NOT NULL ORDER BY e2.em DESC LIMIT 1)) AS escrito_de
@@ -899,22 +899,35 @@ export function criarProducoes(db) {
   /**
    * As Produções que entraram desde `desde` (ISO), como a pauta da edição mostra (#96, src/modelo/pauta.ts,
    * ProducaoNaPauta): as artes a produzir sem repetir (a conta da agenda, `artesDaProducao`; sem a lista, a quantidade
-   * da coluna) e a prioridade ALTA da produção da arte.
+   * da coluna), quantas já estão prontas (marcadas no checklist, a conta da janela do After, #146), a prioridade ALTA
+   * da produção da arte, a atração (a escolhida no card aberto, a do Roteiro ou a do filme; sem elas, `atracaoDaClaquete`)
+   * e o Roteiro ligado (o mock-up: o roteiro anexado na ficha da claquete).
+   * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
-  function naPauta(desde) {
+  function naPauta(desde, atracaoDaClaquete = () => '') {
     return q.daPauta.all(desde).map((l) => {
+      let programa = '';
+      try {
+        programa = String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
+      } catch {
+        // meta ilegível: a atração sai da claquete
+      }
+      const atracao = l.atracao ?? (programa || String(l.filme_titulo ?? '').trim() || atracaoDaClaquete(l.claquete));
       return {
         id: l.id,
         claquete: l.claquete,
         praca: l.praca ?? '',
         etapa: l.etapa,
         artes: artesAProduzir(l),
+        prontas: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) }).filter((a) => a.feita).length,
         designers: JSON.parse(l.designers ?? '[]'),
         alta: String(l.prioridade ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase() === 'ALTA',
         entradaEm: l.entrada_em ?? null,
         entregaEm: l.entrega_em ?? null,
         ...comALetraEVersao(l),
         ...(l.escrito_de ? { escrito: l.escrito_de } : {}),
+        ...(atracao ? { atracao } : {}),
+        ...(l.roteiro_id ? { roteiro: l.roteiro_id } : {}),
       };
     });
   }
