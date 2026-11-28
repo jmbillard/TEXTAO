@@ -53,4 +53,15 @@ function foraDoLugar(lugares) {
     .map(([nome, l]) => `${nome} (${l.x},${l.y}) ≠ ${nome0} (${l0.x},${l0.y})`);
 }
 
-module.exports = { checksVerdes, lugarDaLupa, foraDoLugar };
+/** O pedido vai ao Trello: pelo endereço (o hostname), nunca pelo caminho; o módulo do Vite
+    `/src/ui/TrelloEPracasDaConfiguracao.tsx` e as rotas da nossa API não contam. */
+const ehPedidoAoTrello = (url) => /(^|\.)trello\.com$/i.test(new URL(url).hostname);
+
+/** Junta, na lista devolvida, os pedidos da página que vão ao Trello (a regra de `ehPedidoAoTrello`). */
+function pedidosAoTrello(p) {
+  const pedidos = [];
+  p.on('request', (r) => ehPedidoAoTrello(r.url()) && pedidos.push(r.url()));
+  return pedidos;
+}
+
+module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, ehPedidoAoTrello, pedidosAoTrello };
