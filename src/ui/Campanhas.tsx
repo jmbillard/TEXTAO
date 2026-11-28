@@ -4,7 +4,8 @@ import { ETAPAS_DA_CAMPANHA, HASH_DAS_CAMPANHAS, campanhaCombina, hashDaCampanha
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { AchadoDaProducao } from './BuscaDasProducoes';
-import { BuscaNaLupa, emCampo } from './BuscaNaLupa';
+import { emCampo } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { Icone } from './icones';
 import { ListaDeAchados } from './ListaDeAchados';
@@ -102,7 +103,7 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
   const [lidas, setLidas] = useState<CampanhaNaLista[] | null>(null);
   const [podeCriar, setPodeCriar] = useState(false);
   const [erro, setErro] = useState('');
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const [criando, setCriando] = useState<string | null>(null);
   const [recusa, setRecusa] = useState('');
   const desfazer = useCaixinha();
@@ -152,15 +153,15 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
     <div className="pagina producoes campanhas">
       {topo}
       <main className="prod-pagina camp-pagina">
-        <div className="prod-cabeca cabeca-com-lupa">
+        <div className="prod-cabeca">
           <h1>Campanhas</h1>
-          <span className="camp-cabeca-acoes ao-lado-da-lupa">
+          <span className="camp-cabeca-acoes">
             {podeCriar && criando === null && (
               <button type="button" className="botao camp-nova" onClick={() => setCriando(busca.trim())}>
                 <Icone nome="mais" tam={14} traco={2.2} /> Nova campanha
               </button>
             )}
-            {lidas && <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={criando === null} dica="Buscar campanha" rotulo="Buscar nas campanhas" />}
+            {lidas && <BuscaDaTela valor={busca} mudar={setBusca} ativa={criando === null} dica="Buscar campanha" rotulo="Buscar nas campanhas" />}
           </span>
         </div>
         {criando !== null && <NomeNoCampo inicial={criando} rotulo="O nome da campanha nova" botao="Criar" salvar={criar} cancelar={() => (setCriando(null), setRecusa(''))} />}
@@ -302,7 +303,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   const [erro, setErro] = useState('');
   const [recusa, setRecusa] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const [renomeando, setRenomeando] = useState(false);
   const [indo, setIndo] = useState(false);
   const [ligando, setLigando] = useState(false);
@@ -483,11 +484,11 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
           <p className="prod-lendo">Lendo a campanha…</p>
         ) : (
           <>
-            <div className="prod-cabeca camp-cabeca cabeca-com-lupa">
+            <div className="prod-cabeca camp-cabeca">
               {renomeando ? (
                 <NomeNoCampo inicial={pagina.campanha.nome} rotulo="O nome da campanha" botao="Renomear" indo={indo} salvar={renomear} cancelar={() => (setRenomeando(false), setRecusa(''))} />
               ) : (
-                <h1 className="camp-titulo ao-lado-da-lupa">
+                <h1 className="camp-titulo">
                   <BolinhaDaCampanha id={pagina.campanha.id} />
                   <span ref={titulo} className="camp-titulo-nome">
                     {pagina.campanha.nome}
@@ -510,7 +511,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                     <Icone nome="lixo" tam={15} traco={1.9} />
                   </button>
                 )}
-                <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={!aberta && !renomeando && !ligando} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar na campanha" />
+                <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta && !renomeando && !ligando} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar na campanha" />
               </span>
             </div>
             <div className="camp-resumo-linha">

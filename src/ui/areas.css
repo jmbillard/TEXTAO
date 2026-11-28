@@ -204,6 +204,18 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .caminhos-do-topo .caminho-nome, .caminhos-do-topo > a.aberto .caminho-nome { transition-property: opacity !important; transition-duration: 0.3s !important; }
 }
 
+/* no tablet (#209), a barra do topo leva a lupa no lugar de todas: os caminhos e o seletor ficam só com os ícones, como
+   no celular, para a barra caber sem rolar de lado e a lupa ficar no mesmo lugar em todas as telas */
+@media (min-width: 601px) and (max-width: 1000px) {
+  .caminhos-do-topo { margin: 0; gap: 0; }
+  .caminhos-do-topo > a { flex: none; width: 36px; height: 44px; padding: 0; justify-content: center; }
+  .caminhos-do-topo > a.aberto { background: color-mix(in srgb, var(--ultra) 12%, transparent); }
+  .caminhos-do-topo .caminho-nome { display: none; }
+  .seletor-area { height: 44px; gap: 2px; padding: 0 4px 0 6px; }
+  .seletor-area-icone { display: inline-flex; }
+  .seletor-area-nome, .caminho-area-barra { display: none; }
+}
+
 @media (max-width: 600px) {
   .caminho-area { margin-left: -2px; }
   /* os caminhos no celular (#168): só os ícones, mesmo o aberto, que fica com o fundo tingido; a bolinha antes da

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { mudarPapeis, type AcaoNasPessoas, type PapelDoPromeiro, type PessoaComPapel, type PessoasDaConfiguracao } from '../dados/armazenamento';
 import { PERMISSOES, PERMISSOES_COM_PRACA, travada, type Permissao } from '../modelo/papeis';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { BuscaNaLupa } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { AbaComRabisco, BolinhaDeAviso, Interruptor, NadaNaBusca, Vazio } from './pecas';
@@ -166,7 +166,7 @@ type Escolha = { email: string; o: 'papel' | 'pracas'; ancora: DOMRect } | null;
  * @param mudar a ação nas Pessoas (vale na hora), com a frase do aviso; devolve se deu certo
  */
 export function PessoasDoPromeiro({ pessoas, podeMudar, mudar }: { pessoas: PessoasDaConfiguracao; podeMudar: boolean; mudar: (a: AcaoNasPessoas, feito: string) => Promise<boolean> }) {
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const [escolha, setEscolha] = useState<Escolha>(null);
   const [adicionando, setAdicionando] = useState(false);
   const [nova, setNova] = useState({ email: '', nome: '', papel: 'convidado', ok: true });
@@ -263,8 +263,8 @@ export function PessoasDoPromeiro({ pessoas, podeMudar, mudar }: { pessoas: Pess
       )}
 
       <div className="cfg-lista-das-pessoas">
-        <div className="cfg-lista-topo cabeca-com-lupa">
-          <h3 className="cfg-grupo ao-lado-da-lupa">
+        <div className="cfg-lista-topo">
+          <h3 className="cfg-grupo">
             as pessoas <b>{(pessoas.pessoas ?? []).filter((p) => p.grupo === 'comPapel').length}</b>
           </h3>
           {podeMudar && !adicionando && (
@@ -272,7 +272,7 @@ export function PessoasDoPromeiro({ pessoas, podeMudar, mudar }: { pessoas: Pess
               + Adicionar pelo e-mail
             </button>
           )}
-          <BuscaNaLupa valor={busca} mudar={setBusca} ativa dica="Buscar pessoa, e-mail ou papel" rotulo="Buscar pessoas" className="lupa-da-cabeca" />
+          <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar pessoa, e-mail ou papel" rotulo="Buscar pessoas" />
         </div>
         {adicionando && (
           <form

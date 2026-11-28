@@ -265,7 +265,7 @@ async function noComputador(navegador, url, tema) {
   await aba.click();
   await p.locator('.secao-dup').first().waitFor();
   assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 6');
-  assert.equal(await p.locator('.cad-busca input').getAttribute('placeholder'), 'Buscar claquete');
+  assert.equal(await p.locator('.lupa-da-barra input').getAttribute('placeholder'), 'Buscar claquete');
   assert.deepEqual(await p.locator('.periodo-dup button').allTextContents(), ['30 dias', '60', '90', '180', '365']);
   assert.equal(await p.locator('.periodo-dup [aria-checked=true]').textContent(), '90');
   assert.match((await p.locator('.lido-dup').textContent()).replace(/\s+/g, ' '), /^Lido da produção agora · 16 linhas/);
@@ -348,13 +348,13 @@ async function noComputador(navegador, url, tema) {
   await caso(p, 'Arena do Domingo').locator('.linha-dup').click();
 
   // a busca, pela claquete sem acento; o contador da aba não muda
-  await p.locator('.cad-busca input').focus();
-  await p.locator('.cad-busca input').fill('cozinha de vo');
+  await p.locator('.lupa-da-barra input').focus();
+  await p.locator('.lupa-da-barra input').fill('cozinha de vo');
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 1);
   assert.deepEqual(await claquetes(p), ['Cozinha de Vó 18/11']);
   assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 6');
-  await p.locator('.cad-busca input').focus();
-  await p.locator('.cad-busca input').fill('');
+  await p.locator('.lupa-da-barra input').focus();
+  await p.locator('.lupa-da-barra input').fill('');
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 6);
 
   // o período: 180 dias pega o caso antigo; a escolha fica guardada no navegador

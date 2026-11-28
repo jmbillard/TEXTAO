@@ -26,7 +26,8 @@ import { SAIR_DO_ACESSO, type Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
 import { Icone } from './icones';
-import { BuscaNaLupa, emCampo } from './BuscaNaLupa';
+import { emCampo } from './BuscaNaLupa';
+import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
@@ -1081,7 +1082,7 @@ const CONVITES_AO_LADO = CONVITES.filter((f) => f !== 'Fila em dia!');
 
 export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, andamentoDoProjeto, correcoes, pauta, montarPauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
-  const [busca, setBusca] = useState(buscaInicial);
+  const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // os enfeites de fim de ano: só na tela inicial, e não com a comparação aberta por cima
   const temaDaData = useTemaDaData();
   const [enfeitesSim, setEnfeitesSim] = useState(enfeitesLigados);
@@ -1355,7 +1356,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const vazio = roteiros !== null && !todos.length && !falhas.length && !lendo;
   // toda tela de lista ou agenda tem a lupa (#171), no lugar de todas: a ponta direita da linha do título. Ela busca na
   // fila e na agenda No Trello
-  const lupa = roteiros !== null && (todos.length > 0 || !!busca) && <BuscaNaLupa valor={busca} mudar={setBusca} ativa={!aoFundo} className="lupa-da-cabeca lupa-da-fila" />;
+  const lupa = roteiros !== null && (todos.length > 0 || !!busca) && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} />;
   let ordem = 0;
 
   const ficha = (r: Resumo) => {
@@ -1444,6 +1445,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
             <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
           </div>
         )}
+        {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
+        <LupaDoTopo />
         <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => cadastros() : undefined} configuracao={souAdministrador() && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
@@ -1482,9 +1485,9 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         ) : (
           roteiros && (
             <section className="lista">
-              <div className="fila-topo cabeca-com-lupa">
+              <div className="fila-topo">
                 <div className="fila-titulo">
-                  <h2 className="titulo-serifa ao-lado-da-lupa">
+                  <h2 className="titulo-serifa">
                     {nPendentes || !lendo ? (
                       nPendentes ? <><em>{nPendentes}</em> {nPendentes === 1 ? 'roteiro na fila' : 'roteiros na fila'}</> : <TituloEmDia z={filaZerada} />
                     ) : (

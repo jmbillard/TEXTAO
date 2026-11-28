@@ -1,7 +1,7 @@
 // As conferências de coerência entre as telas (#171), para os e2e de cada tela usarem as mesmas:
 // - nada de check verde: o estado vai na bolinha (BolinhaDeEstado), nunca num ✓ em --ok;
-// - a lupa no lugar de todas: na linha do título (cabeca-com-lupa), na ponta direita; com a navegação do tempo
-//   (nav-do-tempo, o "voltar para hoje"), logo antes dela. No celular, o quadrado na ponta da linha do título.
+// - a lupa no lugar de todas (#209): na barra do topo do app (.barra-topo), à esquerda do perfil, na mesma posição (x e
+//   y) em todas as telas, no computador e no celular. A tela sem busca guarda o lugar dela (.lupa-do-topo vazia).
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -25,36 +25,32 @@ async function checksVerdes(p) {
 }
 
 /**
- * Onde a lupa está: se está na cabeça (cabeca-com-lupa), na mesma linha do título, e o que está à direita dela nessa
- * linha (só pode ser a navegação do tempo). `ok` junta as três.
+ * Onde a lupa está (#209): o lugar dela na barra do topo (`.lupa-do-topo`, logo antes do perfil) e a lupa dentro dele.
+ * `x` e `y` são a ponta direita e o topo do lugar, para `mesmoLugar` comparar entre as telas. `ok` diz que o lugar está
+ * na barra, colado no perfil, e que a lupa está nele (com `semBusca`, que o lugar está vazio e guardado).
  */
-async function lugarDaLupa(p, seletor = '.lupa-da-cabeca') {
-  return p.evaluate((sel) => {
-    const lupa = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0);
-    if (!lupa) return { ok: false, motivo: 'sem lupa' };
-    const cabeca = lupa.closest('.cabeca-com-lupa');
-    if (!cabeca) return { ok: false, motivo: 'a lupa fora da cabeça' };
-    const l = lupa.getBoundingClientRect();
-    const c = cabeca.getBoundingClientRect();
-    const titulo = cabeca.querySelector('h1, h2');
-    const t = titulo.getBoundingClientRect();
-    const naLinhaDoTitulo = l.top < t.bottom && l.bottom > t.top;
-    // o que está à direita da lupa, na faixa de altura dela, dentro da cabeça
-    const folhas = [...cabeca.querySelectorAll('button, a, input, label, b, span, nav')].filter((e) => {
-      if (lupa.contains(e) || e.contains(lupa)) return false;
-      const r = e.getBoundingClientRect();
-      return r.width > 0 && r.left >= l.right - 1 && r.top < l.bottom && r.bottom > l.top && getComputedStyle(e).visibility !== 'hidden' && Number(getComputedStyle(e).opacity) > 0;
-    });
-    const sobra = folhas.filter((e) => !e.closest('.nav-do-tempo, .ct-voltar, .voltar-hoje'));
-    const naPonta = sobra.length === 0;
-    return {
-      ok: naLinhaDoTitulo && naPonta,
-      naLinhaDoTitulo,
-      naPonta,
-      direita: Math.round(c.right - l.right),
-      motivo: naPonta ? '' : `à direita da lupa: ${sobra.map((e) => e.className || e.tagName).join(', ')}`,
-    };
-  }, seletor);
+async function lugarDaLupa(p, { semBusca = false } = {}) {
+  return p.evaluate((semBusca) => {
+    const lugar = [...document.querySelectorAll('.lupa-do-topo')].find((e) => e.getBoundingClientRect().width > 0);
+    if (!lugar) return { ok: false, motivo: 'sem o lugar da lupa na barra do topo' };
+    const r = lugar.getBoundingClientRect();
+    const naBarra = !!lugar.closest('.barra-topo');
+    const proximo = lugar.nextElementSibling;
+    const antesDoPerfil = !!proximo?.matches('.perfil');
+    const lupa = lugar.querySelector('.busca.lupa');
+    const temLupa = !!lupa && lupa.getBoundingClientRect().width > 0;
+    const motivo = !naBarra ? 'o lugar fora da barra do topo' : !antesDoPerfil ? `depois do lugar: ${proximo?.className || proximo?.tagName || 'nada'}` : temLupa === semBusca ? (semBusca ? 'a lupa numa tela sem busca' : 'o lugar sem a lupa') : '';
+    return { ok: !motivo, motivo, temLupa, x: Math.round(r.right), y: Math.round(r.top), largura: Math.round(r.width) };
+  }, semBusca);
 }
 
-module.exports = { checksVerdes, lugarDaLupa };
+/** As telas em que a lupa não está no mesmo lugar da primeira (no máximo 1 px): `[]` é o certo. */
+function foraDoLugar(lugares) {
+  const [nome0, l0] = Object.entries(lugares)[0] ?? [];
+  if (!l0) return [];
+  return Object.entries(lugares)
+    .filter(([, l]) => Math.abs(l.x - l0.x) > 1 || Math.abs(l.y - l0.y) > 1 || Math.abs(l.largura - l0.largura) > 1)
+    .map(([nome, l]) => `${nome} (${l.x},${l.y}) ≠ ${nome0} (${l0.x},${l0.y})`);
+}
+
+module.exports = { checksVerdes, lugarDaLupa, foraDoLugar };

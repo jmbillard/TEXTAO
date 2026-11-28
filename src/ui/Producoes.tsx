@@ -12,7 +12,8 @@ import { CaixinhaDoDesfazer } from './desfazer';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
-import { BuscaNaLupa, emCampo } from './BuscaNaLupa';
+import { emCampo } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BuscaDasProducoes, usePresenca } from './BuscaDasProducoes';
 import { useDeslize, useReordenar, useRolagemDosBlocos } from './movimentoDasProducoes';
 import { plural, semMovimento } from './util';
@@ -535,7 +536,7 @@ export function Producoes({ topo }: Props) {
   // a ordem das praças, arrumada arrastando (#159) e lembrada por pessoa
   const [ordem, setOrdem] = useState<readonly string[]>(ordemDasPracas);
   // a busca no histórico (#161): com o termo, a lista dos achados fica no lugar dos blocos (e sai animando)
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const buscaAtiva = !!busca.trim();
   /* o filtro por campanha (#179), lembrado por pessoa. Escolhida a campanha, os cards de fora esmaecem (`indo`) e só
      então o filtro vale; `refiltrou` é o instante em que vale, com o FLIP de todos e a cascata de quem chega */
@@ -817,16 +818,16 @@ export function Producoes({ topo }: Props) {
     <div className="pagina producoes">
       {topo}
       <main className="prod-pagina">
-        <div className="prod-cabeca cabeca-com-lupa">
+        <div className="prod-cabeca">
           {/* o título e, com o filtro por campanha (#179), "só" e a etiqueta da campanha, com o × que tira */}
           <div className="prod-titulo">
             <h1>Produções</h1>
             <CampanhaDoFiltro filtro={filtroVisto} tirar={() => filtrar(null)} />
           </div>
           {lido && (
-            <span className="prod-ferramentas ao-lado-da-lupa">
+            <span className="prod-ferramentas">
               <EscolherCampanha filtro={filtroVisto} filtrar={filtrar} />
-              <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar nas produções" />
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar nas produções" />
             </span>
           )}
         </div>

@@ -3,7 +3,8 @@ import { formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes 
 import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FilmeNaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
-import { BuscaNaLupa, emCampo } from './BuscaNaLupa';
+import { emCampo } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { usePresenca } from './BuscaDasProducoes';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { RABISCO } from './cena';
@@ -82,7 +83,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const fechar = useCallback(() => setAberto(null), []);
 
   // a busca (#182): com o termo, os achados ficam no lugar da agenda (e saem animando); fechada, a agenda volta subindo
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const buscaAtiva = !!busca.trim();
   const presenca = usePresenca(buscaAtiva);
   const [voltando, setVoltando] = useState(false);
@@ -132,8 +133,8 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
 
   return (
     <section className="agenda-filmes" aria-label="Agenda de filmes">
-      <div className="secao-trello-topo agenda-filmes-topo cabeca-com-lupa">
-        <h2 className="ao-lado-da-lupa">
+      <div className="secao-trello-topo agenda-filmes-topo">
+        <h2>
           <Icone nome="filme" tam={22} traco={1.7} />
           Agenda de filmes
         </h2>
@@ -147,7 +148,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           )}
         </span>
         <span className="semana-nav">
-          {agenda && temFilme && <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={!aberto} dica="Buscar filme, ano ou sessão" rotulo="Buscar na agenda de filmes" />}
+          {agenda && temFilme && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberto} dica="Buscar filme, ano ou sessão" rotulo="Buscar na agenda de filmes" />}
           <VoltarParaHoje ver={porData && !buscaAtiva && troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
           {/* as setas e o período só na semana (por data); por sessão, fecham a vaga */}
           <ItemQueAbre ver={porData && !buscaAtiva} classe="ct-setas nav-do-tempo">

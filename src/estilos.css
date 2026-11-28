@@ -275,17 +275,24 @@ kbd {
 .busca.lupa.aberta:focus-within { background: var(--cartao); color: var(--ultra); }
 .busca.lupa.aberta input { flex: 1; opacity: 1; transition-delay: 0.08s; cursor: text; }
 @media (prefers-reduced-motion: reduce) { .busca.lupa, .busca.lupa input { transition: none; } }
-/* O lugar da lupa (#171), o mesmo em toda tela de lista ou agenda: na linha do título (a cabeça, `cabeca-com-lupa`), na
-   ponta direita, depois das outras ferramentas; quando a cabeça tem a navegação do tempo (o "voltar para hoje" e o
-   ‹ período ›, `nav-do-tempo`), logo antes dela, que fica parada na ponta. Aberta, cresce para a esquerda. No celular,
-   é o quadrado de 44 px na ponta direita da linha do título (o que fica à esquerda dela, `ao-lado-da-lupa`, guarda o
-   lugar) e, aberta, cobre a linha inteira. Veja docs/componentes.md. */
+/* O lugar da lupa (#209), o mesmo em todas as telas: na barra do topo do app (.barra-topo), à esquerda do perfil, sempre
+   na mesma altura e na mesma ponta (a LupaDoTopo, ui/BuscaDaTela.tsx). Ela busca na tela em que a pessoa está; a tela
+   sem busca não mostra a lupa, mas o lugar dela fica guardado, para nada pular. Aberta, cresce para a esquerda, por
+   cima dos caminhos. No celular, é o quadrado de 44 px à esquerda do avatar e, aberta, cobre a barra. Veja
+   docs/componentes.md. */
+.lupa-do-topo { position: relative; flex: none; width: 36px; height: 36px; }
+.lupa-do-topo .busca.lupa { position: absolute; top: 0; right: 0; z-index: 3; margin: 0; max-width: none; }
+.lupa-do-topo .busca.lupa.aberta { background: var(--neutro); box-shadow: 0 0 0 6px var(--mesa); }
+.lupa-do-topo .busca.lupa.aberta:focus-within { background: var(--cartao); }
 @media (max-width: 600px) {
-  .cabeca-com-lupa { position: relative; }
-  .cabeca-com-lupa .busca.lupa.lupa-da-cabeca { position: absolute; top: 0; right: 0; z-index: 2; margin: 0; }
-  .cabeca-com-lupa .busca.lupa.lupa-da-cabeca.aberta { left: 0; width: auto; }
-  .cabeca-com-lupa .ao-lado-da-lupa { padding-right: 52px; transition: opacity var(--rapido) var(--suave); }
-  .cabeca-com-lupa:has(.lupa-da-cabeca.aberta) :is(.ao-lado-da-lupa:not(:has(.lupa-da-cabeca)), .ao-lado-da-lupa > :not(.lupa-da-cabeca)) { opacity: 0; pointer-events: none; }
+  .lupa-do-topo { position: static; width: 44px; height: 44px; }
+  /* a lupa e o perfil ficam sempre na ponta; com muitos caminhos (a coordenação), eles rolam de lado dentro da barra,
+     sem empurrar a lupa para fora da tela */
+  .barra-topo > .caminhos-do-topo { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .barra-topo > .caminhos-do-topo::-webkit-scrollbar { display: none; }
+  .barra-topo > .perfil { flex: none; }
+  .lupa-do-topo .busca.lupa { position: static; }
+  .lupa-do-topo .busca.lupa.aberta { position: absolute; top: 8px; left: 10px; right: 10px; width: auto; box-shadow: 0 0 0 8px var(--mesa); }
 }
 .item {
   display: grid; grid-template-columns: minmax(0, 1fr) 80px 110px 76px; align-items: center; gap: 12px;
@@ -669,6 +676,9 @@ kbd {
 .perfil-painel .botao { justify-content: center; margin-top: 6px; }
 .perfil-painel a { align-self: flex-start; margin-top: 4px; }
 @media (max-width: 640px) { .perfil-nome { display: none; } .perfil-botao:not(.falta) { padding: 0 5px; } }
+/* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
+   para nada rolar de lado */
+@media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 
@@ -1079,19 +1089,6 @@ kbd {
 @container convite (max-width: 275px) { .formatos-resto { display: none; } }
 @container convite (max-width: 225px) { .convite-compacto-texto .titulo-serifa { font-size: 16.5px; } }
 .fila-topo + .colar-form { margin: 0 0 18px auto; }
-/* a lupa da fila (#171), na ponta direita da linha do título, depois do convite; aberta, toma o lugar do convite */
-.fila-topo > .lupa-da-fila { margin-left: auto; }
-@media (min-width: 861px) {
-  .fila-topo:has(.convite-compacto):has(> .lupa-da-fila) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'titulo convite lupa' 'conta conta conta'; }
-  .fila-topo > .lupa-da-fila { grid-area: lupa; margin-left: 0; }
-  .fila-topo > .lupa-da-fila.aberta { grid-column: 2 / 4; justify-self: end; margin-left: 0; }
-  .fila-topo:has(> .lupa-da-fila.aberta) > .convite-compacto { display: none; }
-}
-/* entre o celular e o computador, o convite desce para a linha dele: a lupa fica na ponta da linha do título */
-@media (min-width: 601px) and (max-width: 860px) {
-  .fila-topo:has(.convite-compacto):has(> .lupa-da-fila) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'titulo lupa' 'conta conta' 'convite convite'; }
-  .fila-topo > .lupa-da-fila { grid-area: lupa; }
-}
 @media (max-width: 860px) {
   .fila-topo:has(.convite-compacto) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'titulo' 'conta' 'convite'; gap: 0; }
   .convite-compacto { margin-top: 12px; flex-wrap: wrap; }
@@ -2874,7 +2871,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* o toque não pinta o alvo de azul (o retorno é o do próprio botão) */
   .pagina * { -webkit-tap-highlight-color: transparent; }
 
-  /* ---- o topo: o logo (menor), a lupa, quem está online (só o avatar) e o usuário ---- */
+  /* ---- o topo: o logo (menor), quem está online (só o avatar), a lupa (#209) e o usuário ---- */
   .barra-topo { position: relative; height: 60px; padding: 0 10px 0 16px; gap: 2px; }
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }

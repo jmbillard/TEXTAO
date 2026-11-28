@@ -14,7 +14,7 @@ respostas ficam com o gestor. Ao delegar ou conferir, siga `docs/agents/gestao.m
 
 - Nada de "unha": nenhum item, cartão, linha ou bloco leva faixa colorida na borda esquerda (`border-left` grosso, `box-shadow: inset Npx 0 0`, `border-inline-start`); o estado vai numa bolinha ou etiqueta, no fundo levemente tingido ou no texto.
 - Antes de criar uma peça de UI, procure no catálogo `docs/componentes.md`: o que é reaproveitado com o mesmo propósito usa a mesma peça e se comporta igual (a variação vira opção, nunca cópia).
-- Nada de check verde: o estado vai na `BolinhaDeEstado`. Toda tela de lista ou agenda tem a `BuscaNaLupa`, no lugar de todas.
+- Nada de check verde: o estado vai na `BolinhaDeEstado`. Toda tela de lista ou agenda tem a busca na lupa do topo (`useBuscaDaTela` + `BuscaDaTela`): a `LupaDoTopo`, na barra do topo, à esquerda do perfil, no mesmo lugar em todas as telas (#209).
 
 ## Skills dos agentes (Agent skills)
 

@@ -11,7 +11,7 @@ import { RoteiroAberto } from './RoteiroAberto';
 import './areas.css';
 import { AbaComRabisco, BolinhaDeAviso, BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
-import { BuscaNaLupa } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { ABAS_DOS_ROTEIROS, bateComABusca, escritosDaAba, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
 import { CASCATA_MS, NA_CASCATA } from './cena';
 import { fraseDoLendo, useComecoDeFora, type ComecoLido } from './ComecarDeFora';
@@ -201,7 +201,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, admin = false,
   const [exibicao, setExibicao] = useState<Exibicao>(() => exibicaoLembrada(area));
   const [soEstado, setSoEstado] = useState<Estado | null>(null);
   // "Roteiros" (#189): a busca, a aba e os escritos no PROMeiro que a pessoa lê
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const [aba, setAba] = useState<AbaDosRoteiros>(escrita?.aba ?? 'meus');
   const [escritos, setEscritos] = useState<RoteirosEscritos | null>(null);
   const [comecando, setComecando] = useState(false);
@@ -487,7 +487,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, admin = false,
     <div className="pagina">
       {topo}
       <main className={`biblioteca meus-roteiros exibe-${exibicao}${escrita ? ` roteiros-escritos aba-${aba}` : ''}`} aria-busy={!erro && (!lido || (admin && lido.de !== deQuem))}>
-        <div className={`fila-topo${escrita ? ' cabeca-com-lupa' : ''}`}>
+        <div className="fila-topo">
           <div className="fila-titulo">
             <h2 className="titulo-serifa">{escrita ? 'Roteiros' : admin ? 'Roteiros' : 'Meus roteiros'}</h2>
             {lido && admin && (
@@ -505,7 +505,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, admin = false,
             )}
           </div>
           {escrita && (
-            <span className="roteiros-acoes ao-lado-da-lupa">
+            <span className="roteiros-acoes">
               {escritos?.podeComecar && (
                 <>
                   <button
@@ -523,7 +523,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, admin = false,
                   </button>
                 </>
               )}
-              <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />
             </span>
           )}
         </div>

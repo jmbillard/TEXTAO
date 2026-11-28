@@ -1004,14 +1004,14 @@ async function pessoas(navegador, url, app, tema) {
   const lia = p.locator(`${PESSOAS} .cfg-pessoa[data-email="${LIA}"]`);
   assert.deepEqual(await textos(lia.locator('.cfg-pessoa-selos > span')), ['você', 'chave-mestra']);
   assert.equal(await lia.locator('.cfg-papel-da-pessoa').isDisabled(), true);
-  await p.locator(`${PESSOAS} .busca.lupa input`).fill('otávio');
+  await p.locator('.lupa-do-topo .busca.lupa input').fill('otávio');
   // as que não batem saem com a vaga fechando
   await p.locator(`${PESSOAS} .cfg-lista-pessoas > li.saindo`).first().waitFor({ state: 'detached' });
   assert.deepEqual(await p.locator(`${PESSOAS} .cfg-lista-pessoas .cfg-pessoa`).evaluateAll((ls) => ls.map((l) => l.dataset.email)), [OTAVIO]);
   await capturar(p, `54-pessoas-busca-${nome}`);
-  await p.locator(`${PESSOAS} .busca.lupa input`).fill('ninguém assim');
+  await p.locator('.lupa-do-topo .busca.lupa input').fill('ninguém assim');
   await p.locator(`${PESSOAS} .nada-na-busca`).waitFor();
-  await p.locator(`${PESSOAS} .busca.lupa input`).press('Escape');
+  await p.locator('.lupa-do-topo .busca.lupa input').press('Escape');
 
   // trocar o papel do Otávio vale na hora, e o desfazer volta o de antes
   const otavioNaLista = p.locator(`${PESSOAS} .cfg-pessoa[data-email="${OTAVIO}"]`);

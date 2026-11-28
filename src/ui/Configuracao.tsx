@@ -76,6 +76,8 @@ interface Props {
   /** abre "Pode apagar do Portainer" (#79), a outra página do rodapé */
   portainer: () => void;
   avisar: (texto: string) => void;
+  /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
+  topo?: React.ReactNode;
 }
 
 const NOME_DA_PONTA: Record<Ponta, string> = { entrada: 'entrada', saida: 'saída', opcao: 'opção' };
@@ -139,7 +141,7 @@ interface Escolha {
   ancora: DOMRect;
 }
 
-export function Configuracao({ voltar, historico, portainer, avisar }: Props) {
+export function Configuracao({ voltar, historico, portainer, avisar, topo }: Props) {
   const celular = useTelaDeCelular();
   const [secoes, setSecoes] = useState<SecoesDaConfiguracao | null>(null);
   const secao = secoes?.pracas ?? null;
@@ -333,13 +335,16 @@ export function Configuracao({ voltar, historico, portainer, avisar }: Props) {
 
   return (
     <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`}>
-      <header className="cad-topo">
-        <button className="voltar-cad" onClick={voltar}>
-          <Icone nome="voltar" tam={16} /> Fila
-        </button>
-        <Marca />
-        <span />
-      </header>
+      {/* a barra do topo do app (#209), a de todas as telas, com a lupa; sem ela, a volta para a fila */}
+      {topo ?? (
+        <header className="cad-topo">
+          <button className="voltar-cad" onClick={voltar}>
+            <Icone nome="voltar" tam={16} /> Fila
+          </button>
+          <Marca />
+          <span />
+        </header>
+      )}
       <main className="cfg">
         <div className="cfg-cabeca">
           <h1>Configuração</h1>

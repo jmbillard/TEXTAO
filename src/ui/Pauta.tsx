@@ -5,7 +5,7 @@ import { iniciais } from '../dados/colaboracao';
 import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehDaPessoa, gradeDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type CelulaDaSemana, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ilhaDaSemana } from '../modelo/escalaNaPauta';
-import { BuscaNaLupa } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { Icone } from './icones';
 import { ListaDaPauta, MesaDaPauta, RecadoDoDia } from './MesaDaPauta';
@@ -351,7 +351,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo }: Props) {
   const qual = visao === 'dia' ? diaOuHoje(dia ?? '', hoje) : segunda;
   const desta = segundaDaSemana(hojeDaGrade, hojeDaGrade);
   const { semanas, falha, tentar } = useSemanas(segunda);
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const [aberta, setAberta] = useState<ClaqueteNaTela | null>(null);
   const fecharFicha = useCallback(() => setAberta(null), []);
   const abrir: AbrirClaquete = useCallback((linha, origem, peloLapis = false) => setAberta({ linha, origem, peloLapis }), []);
@@ -416,14 +416,14 @@ export function Pauta({ semana, dia, irPara, voltar, topo }: Props) {
         )}
         <main className="pauta-pagina">
           <ContagemDaSemana segunda={segundaNaTela}>
-            <div className="pauta-cabeca cabeca-com-lupa">
-              <h1 className="ao-lado-da-lupa">Pauta da edição</h1>
+            <div className="pauta-cabeca">
+              <h1>Pauta da edição</h1>
               <div className="pauta-controles">
                 {/* o Dia abre em hoje, quando hoje é desta semana; senão, na segunda */}
                 <VisaoDaPauta visao={visao} semana={() => irPara({ semana: segunda === desta ? undefined : segunda })} dia={() => irPara({ dia: visao === 'dia' ? qual : diasDaSemana(segunda).includes(hoje) ? '' : segunda })} />
                 <InterruptorDoCodigo />
                 {/* a lupa no lugar de todas (#171): a última ferramenta, logo antes da navegação do tempo */}
-                <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
+                <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
                 <nav className="pauta-nav nav-do-tempo" aria-label={visao === 'dia' ? 'Dia' : 'Semana'}>
                   {/* o "voltar para hoje" da agenda (#171): aparece quando o dia ou a semana não é o de hoje */}
                   <VoltarParaHoje ver={!ehHoje} sentido={sentido} voltar={() => irPara(visao === 'dia' ? { dia: '' } : {})} abreVaga />

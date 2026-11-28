@@ -378,7 +378,7 @@ async function montarPeloTeclado(navegador, url) {
   // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
   {
     const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `o Montar a pauta: a lupa na ponta da linha do título (${JSON.stringify(lugar)})`);
+    assert.ok(lugar.ok, `o Montar a pauta: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'o Montar a pauta: nenhum check verde de estado');
   }
   const lupa = p.getByRole('searchbox', { name: 'Buscar no dia' });
@@ -922,8 +922,15 @@ async function arrastarComOMouse(p, item, lugar) {
   await lugar.scrollIntoViewIfNeeded();
   // o item pode estar mais embaixo na coluna, que rola sozinha (a lista das Produções vem em cima, #199)
   await item.scrollIntoViewIfNeeded();
-  const a = await centro(item.locator('.arrasto-alca').first());
-  const b = await centro(lugar);
+  let a = await centro(item.locator('.arrasto-alca').first());
+  let b = await centro(lugar);
+  // os dois longe da borda (a barra do topo, #209, deixou a página mais alta): a borda rola a página no meio do arrasto
+  const alto = await p.evaluate(() => innerHeight);
+  if (Math.min(a.y, b.y) < 100 || Math.max(a.y, b.y) > alto - 100) {
+    await p.evaluate((d) => scrollBy(0, d), Math.round((a.y + b.y) / 2 - alto / 2));
+    a = await centro(item.locator('.arrasto-alca').first());
+    b = await centro(lugar);
+  }
   await p.mouse.move(a.x, a.y);
   await p.mouse.down();
   await p.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
@@ -951,7 +958,7 @@ async function colunaEArrastar(navegador, url) {
   await semEscala.locator('.coluna-pessoa').first().waitFor();
   // o dia vazio: sem escala, os cadastrados (a Elis, de férias, está em "Fora", com o motivo)
   assert.deepEqual(await nomes(semEscala), ['Bia Campos', 'Gil Moura', 'Rui Teixeira']);
-  await coluna.getByRole('region', { name: 'Fora' }).locator('.aus-pessoa', { hasText: 'Elis Furtado' }).getByText(/^férias até/).waitFor();
+  await coluna.getByRole('region', { name: 'Fora', exact: true }).locator('.aus-pessoa', { hasText: 'Elis Furtado' }).getByText(/^férias até/).waitFor();
 
   // o Rui, arrastado com o mouse para a Madrugada: uma posição nova, com o horário do turno
   await arrastarComOMouse(p, semEscala.locator('.coluna-pessoa', { hasText: 'Rui Teixeira' }), turno(p, 'Madrugada').locator('.montar-turno-cab'));
@@ -1023,7 +1030,7 @@ async function colunaEArrastar(navegador, url) {
   await tColuna.locator('.coluna-claquete').first().waitFor();
   // no tablet a coluna fica em cima da grade, e o "Fora" e o "Sem escala" chegam depois do dia, empurrando a grade
   // para baixo: o dedo só arrasta com os dois na tela, senão a soltura cai fora da célula do Rui
-  await tablet.p.getByRole('region', { name: 'Fora' }).waitFor();
+  await tablet.p.getByRole('region', { name: 'Fora', exact: true }).waitFor();
   await tablet.p.getByRole('region', { name: 'Sem escala' }).locator('.coluna-pessoa').first().waitFor();
   // a tela mostra o levar antes de o servidor gravar: fechar o tablet antes da resposta pode cortar o pedido
   const levado = tablet.p.waitForResponse((r) => new URL(r.url()).pathname === '/api/montar-pauta/levar' && r.request().method() === 'POST');
@@ -1213,7 +1220,7 @@ async function colarDaPlanilha(navegador, url) {
   assert.deepEqual(await p.locator('.montar-celula [data-campo="aviso"]').evaluateAll((es) => es.map((e) => e.value)), ['TERRA VEM PRONTA DA PROMO, SÓ FINALIZAR']);
   // a folga da Bia, marcada: na caixa "Fora", e não em "Sem escala"
   const coluna = p.getByRole('complementary', { name: 'Coluna lateral' });
-  await coluna.getByRole('region', { name: 'Fora' }).locator('.aus-pessoa', { hasText: 'Bia Campos' }).waitFor();
+  await coluna.getByRole('region', { name: 'Fora', exact: true }).locator('.aus-pessoa', { hasText: 'Bia Campos' }).waitFor();
   await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
   await capturar(p, '18-colar-aplicado');
 

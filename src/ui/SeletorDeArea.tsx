@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { listarPrevias } from '../dados/armazenamento';
 import { lerAvisos, ouvirComentarios } from '../dados/comentarios';
 import { haFilmeParaRevisar } from '../filmes/andamento';
@@ -138,6 +138,13 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
   const revisar = useFilmesParaRevisar(!!filmes);
   const comentado = useAvisosDosRoteiros(!!roteiros);
   const [aberto, setAberto] = useState(() => abertoAntes ?? atual);
+  /* no celular, com muitos caminhos, eles rolam de lado na barra (#209): o da tela fica à vista */
+  const mostrarOAtual = useCallback((nav: HTMLElement | null) => {
+    const agora = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!nav || !agora || nav.scrollWidth <= nav.clientWidth) return;
+    const passa = agora.getBoundingClientRect().right - nav.getBoundingClientRect().right;
+    if (passa > 0) nav.scrollLeft += passa + 4;
+  }, []);
   useEffect(() => {
     abertoAntes = atual;
     if (aberto === atual) return;
@@ -158,7 +165,7 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
   ];
   if (!caminhos.length) return null;
   return (
-    <nav className="caminhos-do-topo" aria-label="Caminhos">
+    <nav className="caminhos-do-topo" aria-label="Caminhos" ref={mostrarOAtual}>
       {caminhos.map((c, i) => {
         // a mesma bolinha: o filme para revisar (#156) e o comentário novo para a pessoa (#192)
         const aviso = (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado);

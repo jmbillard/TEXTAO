@@ -30,17 +30,16 @@
   .filmes-inicio > .agenda-filmes { margin-inline: calc((100% - min(1616px, 100vw - 64px)) / 2); }
 }
 .agenda-filmes { position: relative; margin-top: 30px; padding-top: 26px; border-top: 1px solid var(--regua); min-width: 0; }
-/* o topo é o da agenda No Trello (.secao-trello-topo: o título, as abas com o resumo que conta, a lupa, o "voltar para
+/* o topo é o da agenda No Trello (.secao-trello-topo: o título, as abas com o resumo que conta, o "voltar para
    hoje" e as setas com o período), sem o fio de cima, que aqui é da seção */
 @media (min-width: 601px) { .agenda-filmes { container: agenda / inline-size; } }
 .agenda-filmes-topo.secao-trello-topo { padding-top: 0; border-top: 0; }
 .agenda-filmes-topo .semana-nav { gap: 6px; }
-.agenda-filmes-topo .semana-nav .busca.lupa { margin-right: 6px; }
 .agenda-filmes-topo .ct-setas { display: inline-flex; }
 .agenda-filmes-daqui { color: var(--tinta3); }
 .agenda-filmes-falha { color: var(--tinta2); font-size: 14px; }
 .agenda-filmes-nada { padding: 12px 6px; }
-/* no celular, a semana tem uma linha só dela, embaixo do título: a lupa, o "voltar para hoje" e as setas com o período */
+/* no celular, a semana tem uma linha só dela, embaixo do título: o "voltar para hoje" e as setas com o período */
 @media (max-width: 600px) {
   .agenda-filmes-topo.secao-trello-topo { grid-template-areas: 'titulo titulo' 'nav nav' 'crit crit'; }
   .agenda-filmes-topo .semana-nav { justify-self: stretch; justify-content: flex-end; margin: 4px -10px 0 0; min-width: 0; }

@@ -14,7 +14,7 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
   levemente tingido ou no texto.
 - **Nada de check verde.** O estado (entregue, pronto, confere) é a `BolinhaDeEstado`. O ✓ só marca a opção
   escolhida num menu ou seletor, e nunca em `--ok`.
-- **Toda tela de lista ou agenda tem a `BuscaNaLupa`, no lugar de todas** (veja abaixo).
+- **Toda tela de lista ou agenda tem a busca na lupa do topo, no lugar de todas** (veja abaixo).
 - **O laranja `--ultra` é o destaque**: o que é seu, o que é agora, o número da sua tarefa.
 
 ## Cards e listas
@@ -33,23 +33,28 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
 
 | Peça | Onde mora | O que é | Quando usar |
 |---|---|---|---|
-| `BuscaNaLupa` | `BuscaNaLupa.tsx` | A busca recolhida na lupa: "/" ou um clique abrem; Esc limpa e recolhe; o × é o nosso, em `--tinta3`. | Toda tela de lista ou agenda, sem exceção. |
+| `BuscaNaLupa` | `BuscaNaLupa.tsx` | A busca recolhida na lupa: "/" ou um clique abrem; Esc limpa e recolhe; o × é o nosso, em `--tinta3`. | A lupa do topo (`LupaDoTopo`) e as listas dentro de um painel (o acervo da ficha, os pôsteres da prévia). |
+| `useBuscaDaTela` · `BuscaDaTela` · `LupaDoTopo` | `BuscaDaTela.tsx` | A busca da tela na barra do topo (#209). A tela guarda o texto com `useBuscaDaTela()` (no lugar do `useState`) e põe a `BuscaDaTela` (a dica, o rótulo, quando o "/" vale) onde oferece a busca; a `LupaDoTopo`, na barra do topo, abre e passa o texto para ela. O resultado fica na tela. | Toda tela de lista ou agenda, sem exceção. |
 | `ListaDeAchados` | `ListaDeAchados.tsx` | A lista dos achados no lugar do que a tela mostrava: o topo, a dica, o fio que corre enquanto busca, as linhas em cascata. | A busca que troca a tela pelos achados (Produções, agenda de filmes, Campanhas). |
 | `NadaNaBusca` | `pecas.tsx` | O vazio da busca, à mão: "nada com “x”", com onde se buscou. | Toda busca sem resultado. |
 | `AbaComRabisco` | `pecas.tsx` | A aba das listas com abas (`abas-cad`): fechada, o ícone (ou o nome, com `mostrarNome`) e o número pequeno; ativa, o nome com o número em laranja e o rabisco que se escreve embaixo. | As abas de uma lista: os Cadastros e os Roteiros. |
 
-**O lugar da lupa** (`estilos.css`, perto de `.busca.lupa`). A lupa fica na linha do título da tela, na ponta direita,
-depois das outras ferramentas. Quando a cabeça tem a navegação do tempo (o "voltar para hoje" e o ‹ período ›), ela
-fica logo antes dela, e a navegação fica parada na ponta. Aberta, cresce para a esquerda. No celular, ela é o quadrado
-de 44 px na ponta direita da linha do título e, aberta, cobre a linha. As marcas:
+**O lugar da lupa** (#209; `estilos.css`, perto de `.lupa-do-topo`). A lupa mora na barra do topo do app (`.barra-topo`:
+o logo, o seletor de área, os caminhos e o perfil), logo à esquerda do perfil, e fica no mesmo lugar (x e y) em todas as
+telas. Ela busca na tela em que a pessoa está; trocar de tela solta a busca. Aberta, cresce para a esquerda, por cima dos
+caminhos. No celular, é o quadrado de 44 px à esquerda do avatar e, aberta, cobre a barra; os caminhos rolam de lado
+dentro da barra quando são muitos, para a lupa nunca sair da tela. O atalho é o "/" (o mesmo de antes): ele não vale
+dentro de um campo nem do texto que se escreve, então não colide com o "/" do editor.
 
-- `cabeca-com-lupa` vai na cabeça;
-- `lupa-da-cabeca` vai na `BuscaNaLupa` (pelo `className`);
-- `ao-lado-da-lupa` vai no que fica à esquerda dela na linha do título, para guardar o lugar no celular;
-- `nav-do-tempo` vai nas setas do período.
+- a tela sem busca (a fila vazia, a folha de escrita) não mostra a lupa, mas a `LupaDoTopo` guarda o lugar dela;
+- na folha de escrita e na revisão, não há lupa: a busca do texto é a do navegador, e buscar a lista de roteiros ali
+  tiraria a pessoa da folha. A folha de escrita guarda o lugar (a barra é a mesma); a revisão tem a barra dela;
+- as telas que não tinham a barra do topo (os Cadastros, a Configuração e o Montar a pauta) passam a ter a mesma barra
+  (`topo`), com a lupa no lugar de todas;
+- as listas dentro de um painel (o acervo da ficha, os pôsteres da prévia) continuam com a `BuscaNaLupa` delas, no painel.
 
-O e2e confere com `lugarDaLupa`, de `tests/e2e/coerencia.cjs`. Os Cadastros têm a lupa na ponta da cabeça da lista
-(as abas), e as listas dentro de um painel (o acervo da ficha) têm a dela no painel.
+O e2e confere com `lugarDaLupa` e `foraDoLugar`, de `tests/e2e/coerencia.cjs`: a ronda de `busca-no-topo.e2e.cjs`
+passa por todas as telas, no computador e no celular, e exige a mesma posição em todas.
 
 ## Estado, marcas e toque à mão
 

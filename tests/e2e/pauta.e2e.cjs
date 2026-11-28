@@ -405,7 +405,7 @@ async function noComputador(navegador, url, tema) {
   // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
   {
     const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `a Pauta: a lupa na ponta da linha do título (${JSON.stringify(lugar)})`);
+    assert.ok(lugar.ok, `a Pauta: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'a Pauta: nenhum check verde de estado');
   }
   await p.keyboard.press('/');

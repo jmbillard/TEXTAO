@@ -8,7 +8,7 @@ import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semEscala,
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
 import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, SoParaLer, TravaDaClaquete, batemNaBusca, motivoEscrito, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
-import { BuscaNaLupa } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { semAcento } from '../modelo/vocabularios';
 import { diaEmSaoPaulo, diaVizinho, infoNoPadrao, type ClaqueteParaEscolher } from '../modelo/pauta';
 import { CampoDaIlha } from './CampoDaIlha';
@@ -78,6 +78,8 @@ interface Props {
   voltar: () => void;
   /** quem está na tela, para a sala do dia (#131) */
   pessoa?: Pessoa;
+  /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
+  topo?: React.ReactNode;
 }
 
 const GRAVAR_DEPOIS_MS = 600;
@@ -104,7 +106,7 @@ type Foco = { posicao: string; campo: 'editor' | 'ilha' | 'horario' | 'demanda' 
 /** O dia como a tela o leu por último do servidor (#131): a base da gravação seguinte e a versão dele. */
 type BaseDoDia = { dia: string; posicoes: PosicaoDaEscala[]; recado: string; versao: number };
 
-export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
+export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [hoje] = useState(() => diaEmSaoPaulo());
   const [dados, setDados] = useState<DiaDaEscala | null>(null);
   const [posicoes, setPosicoes] = useState<PosicaoDaEscala[]>([]);
@@ -119,7 +121,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
   const grade = useRef<HTMLDivElement>(null);
   // a tela: a grade, a conferência ou a pauta recém-publicada (#127)
   const [vista, setVista] = useState<'montar' | 'conferir' | 'publicada'>('montar');
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const [publicando, setPublicando] = useState(false);
   const [erroAoPublicar, setErroAoPublicar] = useState('');
   // a coluna lateral (#126): quem está fora (da caixa "Fora"), com o dia dessa leitura, e o erro da última ação dela
@@ -657,38 +659,45 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
   // a busca (#171): a lupa das outras telas; as claquetes que não batem esmaecem
   const termo = semAcento(busca.trim());
   const nAchadas = termo && atual ? batemNaBusca(termo, [...posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...listaDoDia.map((d) => d.texto)]) : 0;
+  // o estado da gravação: no topo próprio do Montar ou, com a barra do topo do app (#209), na cabeça do dia
+  const estadoDaGravacao = (
+    <span className="montar-estado" role="status">
+      {atual && gravacao === 'erro' ? (
+        <span className="montar-erro">
+          Não consegui gravar: {erroAoGravar}{' '}
+          <button type="button" className="botao-texto" onClick={() => void gravarAgora()}>
+            tentar de novo
+          </button>
+        </span>
+      ) : atual && gravacao !== 'gravado' ? (
+        'gravando…'
+      ) : atual?.estado === 'rascunho' ? (
+        <>
+          <span className="ponto" aria-hidden="true" /> rascunho guardado · só a coordenação vê
+        </>
+      ) : atual?.estado === 'publicado' ? (
+        <>
+          <span className="ponto" aria-hidden="true" /> publicada
+        </>
+      ) : atual?.estado === 'alterado' ? (
+        'alterada depois de publicar'
+      ) : null}
+    </span>
+  );
   return (
     <BuscaNoMontar.Provider value={termo}>
     <TravaDaClaquete.Provider value={trava}>
     <div className="pagina pauta montar-pauta">
-      <header className="cad-topo">
-        <button className="voltar-cad" onClick={voltar}>
-          <Icone nome="voltar" tam={16} /> Pauta da edição
-        </button>
-        <Marca />
-        <span className="montar-estado" role="status">
-          {atual && gravacao === 'erro' ? (
-            <span className="montar-erro">
-              Não consegui gravar: {erroAoGravar}{' '}
-              <button type="button" className="botao-texto" onClick={() => void gravarAgora()}>
-                tentar de novo
-              </button>
-            </span>
-          ) : atual && gravacao !== 'gravado' ? (
-            'gravando…'
-          ) : atual?.estado === 'rascunho' ? (
-            <>
-              <span className="ponto" aria-hidden="true" /> rascunho guardado · só a coordenação vê
-            </>
-          ) : atual?.estado === 'publicado' ? (
-            <>
-              <span className="ponto" aria-hidden="true" /> publicada
-            </>
-          ) : atual?.estado === 'alterado' ? (
-            'alterada depois de publicar'
-          ) : null}
-        </span>
-      </header>
+      {/* a barra do topo do app (#209), a de todas as telas, com a lupa; sem ela, a volta para a Pauta */}
+      {topo ?? (
+        <header className="cad-topo">
+          <button className="voltar-cad" onClick={voltar}>
+            <Icone nome="voltar" tam={16} /> Pauta da edição
+          </button>
+          <Marca />
+          {estadoDaGravacao}
+        </header>
+      )}
       <main
         className="pauta-pagina montar-pagina"
         ref={pagina}
@@ -705,9 +714,9 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
           <DiaPublicado dados={atual} posicoes={posicoes} recado={recado} voltar={() => setVista('montar')} desfazer={() => void desfazer()} irPara={irPara} />
         ) : (
         <>
-        <div className="pauta-cabeca montar-cabeca cabeca-com-lupa">
+        <div className="pauta-cabeca montar-cabeca">
           <div>
-            <h1 className="ao-lado-da-lupa">Montar a pauta</h1>
+            <h1>Montar a pauta</h1>
             {atual && (
               <p className="pauta-sub">
                 {diaEscrito(atual.dia)}
@@ -722,6 +731,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
               </p>
             )}
             <QuemMaisEsta outros={outros} />
+            {topo && estadoDaGravacao}
           </div>
           <div className="montar-acoes">
             {atual && (
@@ -735,7 +745,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
               </button>
             )}
             {/* a lupa no lugar de todas (#171): a última ferramenta da linha do título */}
-            {atual && <BuscaNaLupa className="lupa-da-cabeca" valor={busca} mudar={setBusca} ativa={vista === 'montar' && !colando} dica="Buscar claquete" rotulo="Buscar no dia" />}
+            {atual && <BuscaDaTela valor={busca} mudar={setBusca} ativa={vista === 'montar' && !colando} dica="Buscar claquete" rotulo="Buscar no dia" />}
           </div>
         </div>
         {atual && <AbasDaSemana dados={atual} hoje={hoje} irPara={irPara} />}

@@ -1329,7 +1329,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
   {
     const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `Produções: a lupa na ponta da linha do título (${JSON.stringify(lugar)})`);
+    assert.ok(lugar.ok, `Produções: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'Produções: nenhum check verde de estado');
   }
   const lupa = p.getByRole('searchbox', { name: 'Buscar nas produções' });
@@ -1426,8 +1426,8 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.prod-bloco').first().waitFor();
   const lugarNoCelular = await lugarDaLupa(cel.p);
-  assert.ok(lugarNoCelular.ok && lugarNoCelular.direita === 0, `celular: a lupa na ponta da linha do título (${JSON.stringify(lugarNoCelular)})`);
-  await cel.p.locator('.prod-cabeca .busca.lupa').click();
+  assert.ok(lugarNoCelular.ok, `celular: a lupa na barra do topo, à esquerda do avatar (${JSON.stringify(lugarNoCelular)})`);
+  await cel.p.locator('.lupa-do-topo .busca.lupa').click();
   await cel.p.keyboard.type('jogo');
   await cel.p.locator('.prod-achado').first().waitFor();
   await cel.p.waitForFunction(() => !document.querySelector('.prod-busca.buscando'));

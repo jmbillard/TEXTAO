@@ -209,10 +209,10 @@ async function noComputador(navegador, s, video) {
   // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
   {
     const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `a agenda de filmes: a lupa na ponta da linha do título (${JSON.stringify(lugar)})`);
+    assert.ok(lugar.ok, `a agenda de filmes: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'a agenda de filmes: nenhum check verde de estado');
   }
-  await p.locator('.agenda-filmes .busca.lupa').click();
+  await p.locator('.lupa-do-topo .busca.lupa').click();
   await p.keyboard.type('corujao');
   const achados = p.locator('.filmes-busca .prod-achado');
   await achados.first().waitFor();
@@ -223,7 +223,7 @@ async function noComputador(navegador, s, video) {
   assert.equal(await p.locator('.agenda-filmes-corpo').isHidden(), true, 'os achados no lugar da agenda');
   await capturar(p, 'filmes-01c-busca');
   // pelo título e pelo ano, sem caixa nem acento
-  await p.locator('.agenda-filmes .busca input').fill('GELO 2019');
+  await p.locator('.lupa-do-topo .busca input').fill('GELO 2019');
   await p.waitForTimeout(500);
   assert.equal(await achados.count(), 2);
   // um clique abre o card do filme
@@ -232,7 +232,7 @@ async function noComputador(navegador, s, video) {
   await p.keyboard.press('Escape');
   await p.locator('.card-aberto[role=dialog]').waitFor({ state: 'detached' });
   // o Esc no campo limpa e a agenda volta
-  await p.locator('.agenda-filmes .busca input').focus();
+  await p.locator('.lupa-do-topo .busca input').focus();
   await p.keyboard.press('Escape');
   await p.locator('.filmes-busca').waitFor({ state: 'detached' });
   assert.equal(await p.locator('.agenda-filmes-corpo').isVisible(), true);
@@ -391,7 +391,7 @@ async function gravarVideo(navegador, s) {
   await p.waitForTimeout(1300);
   await p.getByRole('button', { name: 'Próxima semana' }).click();
   await p.waitForTimeout(1300);
-  await p.locator('.agenda-filmes .busca.lupa').click();
+  await p.locator('.lupa-do-topo .busca.lupa').click();
   await p.keyboard.type('corujao', { delay: 110 });
   await p.waitForTimeout(1500);
   await p.keyboard.press('Escape');

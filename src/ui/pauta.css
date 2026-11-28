@@ -20,7 +20,6 @@
    na virada (estilos.css) e a largura acompanha o texto, com as setas andando até o lugar */
 .pauta-periodo b { font-weight: 500; padding: 0 6px; }
 .pauta-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pauta .busca.lupa.aberta { width: 300px; }
 
 .pauta-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
 .pauta-vazia { display: inline-block; padding: 20px 4px; font: 600 22px/1 Caveat, cursive; color: var(--tinta3); transform: rotate(-2deg); }

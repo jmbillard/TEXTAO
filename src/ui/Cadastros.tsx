@@ -51,7 +51,7 @@ import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
 import { SetaCurva } from './setaCurva';
 import { RABISCO, SUAVE } from './cena';
 import { caminhoDoIcone, Icone } from './icones';
-import { BuscaNaLupa } from './BuscaNaLupa';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { AbaComRabisco, Marca, NadaNaBusca, type AbaDaLista } from './pecas';
 import { plural, semMovimento } from './util';
 import { useTelaDeCelular } from './faixa';
@@ -518,13 +518,15 @@ interface Props {
   /** Abre já numa aba e, para atração, com o formulário preenchido a partir da claquete (ou com o nome e a key
       que o "+ Nova atração" do balão escolheu). */
   inicio?: { aba?: TipoCadastro; claquete?: string; ilhas?: boolean } & Partial<AtracaoNova>;
+  /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
+  topo?: React.ReactNode;
 }
 
-export function Cadastros({ voltar, avisar, inicio }: Props) {
+export function Cadastros({ voltar, avisar, inicio, topo }: Props) {
   const [dados, setDados] = useState<DadosCadastros | null>(null);
   const [falha, setFalha] = useState('');
   const [aba, setAba] = useState<TipoCadastro>(inicio?.aba ?? 'atracoes');
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useBuscaDaTela();
   const [recem, setRecem] = useState<string[]>([]);
   const [assentando, setAssentando] = useState(false);
   // a aba "Sem cadastro": as keys das claquetes que nenhuma atração reconhece (o formulário da direita é o de atração;
@@ -1118,8 +1120,7 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
         pad={cuida ? { ativa: padAberta, total: padeiros.pendentes, abrir: () => { setAba('atracoes'); setSemCad(false); setDupAberta(false); setPadAberta(true); setIlhasAbertas(false); setBusca(''); setFesta(null); fecharFicha(); } } : null}
         ilhas={{ ativa: ilhasAbertas, total: ilhas.dados?.ilhas.length ?? 0, abrir: () => { setAba('atracoes'); setSemCad(false); setDupAberta(false); setPadAberta(false); setIlhasAbertas(true); setBusca(''); setFesta(null); fecharFicha(); } }}
       />
-      <BuscaNaLupa
-        className="cad-busca"
+      <BuscaDaTela
         valor={busca}
         mudar={setBusca}
         ativa
@@ -1133,13 +1134,16 @@ export function Cadastros({ voltar, avisar, inicio }: Props) {
 
   return (
     <div className="pagina cadastros">
-      <header className="cad-topo">
-        <button className="voltar-cad" onClick={voltar}>
-          <Icone nome="voltar" tam={16} /> Fila
-        </button>
-        <Marca />
-        <span />
-      </header>
+      {/* a barra do topo do app (#209), a de todas as telas, com a lupa; sem ela, a volta para a fila */}
+      {topo ?? (
+        <header className="cad-topo">
+          <button className="voltar-cad" onClick={voltar}>
+            <Icone nome="voltar" tam={16} /> Fila
+          </button>
+          <Marca />
+          <span />
+        </header>
+      )}
       {celular && atracaoAberta ? (
         <main className="cad">
           <FichaNoCelular key={atracaoAberta.id} nome={atracaoAberta.nome} acervo={fichaAberta?.acervo ?? null} falha={fichaAberta?.falha ?? ''} voltar={fecharFicha} />

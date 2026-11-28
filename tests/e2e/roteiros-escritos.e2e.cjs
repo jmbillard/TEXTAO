@@ -106,7 +106,7 @@ async function oDaMarina(navegador, url) {
   const abas = await p.locator('.abas-roteiros [role="tab"]').evaluateAll((as) => as.map((a) => a.textContent.replace(/\d+/g, '').trim()));
   assert.deepEqual(abas, ['Meus', 'Da equipe', 'Sendo escritos', 'Enviados']);
   const lupa = await lugarDaLupa(p);
-  assert.ok(lupa.ok, `a lupa na linha do título, na ponta: ${lupa.motivo}`);
+  assert.ok(lupa.ok, `a lupa na barra do topo, à esquerda do perfil: ${lupa.motivo}`);
   assert.ok(await p.locator('.caminhos-do-topo a.topo-roteiros[aria-current="page"]').count(), 'no Redator, "Roteiros" é o caminho da tela');
   await capturar(p, '01-roteiros-vazio-claro');
 

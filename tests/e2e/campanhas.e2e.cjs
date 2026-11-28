@@ -108,7 +108,7 @@ async function naLista(navegador, url, ids) {
     // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
     {
       const lugar = await lugarDaLupa(p);
-      assert.ok(lugar.ok, `as Campanhas: a lupa na ponta da linha do título (${JSON.stringify(lugar)})`);
+      assert.ok(lugar.ok, `as Campanhas: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
       assert.deepEqual(await checksVerdes(p), [], 'as Campanhas: nenhum check verde de estado');
     }
     // a lupa: "/" abre; filtra sem caixa nem acento; Esc limpa

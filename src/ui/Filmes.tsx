@@ -122,7 +122,9 @@ export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
   if (celular)
     return (
       <div className={`pagina filmes filmes-no-celular ${aberta ? "na-sequencia" : ""}`}>
-        <header className="topo-filmes-celular">
+        {/* a lista: a barra do topo do app, a de todas as telas, com a lupa no lugar de todas (#209); a sequência
+            de filmes, a volta para as prévias */}
+        {!aberta && topo ? topo : <header className="topo-filmes-celular">
           <button
             className="voltar-celular"
             onClick={aberta ? () => abrir() : voltar}
@@ -131,7 +133,7 @@ export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
             <Icone nome="voltar" tam={20} traco={2} />
           </button>
           <Marca />
-        </header>
+        </header>}
         {aberta ? (
           <SequenciaDeFilmes id={aberta} avisar={avisar} verPrevias={() => abrir()} voltar={voltar} />
         ) : (
