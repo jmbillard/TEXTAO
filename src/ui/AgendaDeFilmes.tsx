@@ -15,6 +15,7 @@ import { BolinhaDeEstado, Vazio } from './pecas';
 import { relativoA } from './pecasDaPauta';
 import { ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
+import { useGestoDaSemana } from './gestoDaSemana';
 import { BotaoDeCopiar } from './CaminhosDaArte';
 import { dataCurtaComDia, dataPorExtenso, ehMac, plural } from './util';
 import './fontes/bebas-neue/bebas-neue.css';
@@ -115,6 +116,9 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const [deslocamento, setDeslocamento] = useState(0);
   const grade = useRef<HTMLDivElement>(null);
   const troca = useTrocaDeSemana(grade, deslocamento, SAI_DA_SEMANA, ENTRA_NA_SEMANA, true);
+  // o gesto de lado (dois dedos no trackpad, o dedo no celular) passa a semana, como as setas (#230)
+  const secao = useRef<HTMLElement>(null);
+  useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: forma === 'data' && !buscaAtiva && !aberto, sinal: ENTRA_NA_SEMANA });
   // os números dos dias e o período contam juntos, pelas datas, até a semana na tela
   const eixo = eixoDaSemana(new Date(`${hoje}T12:00:00`));
   const inicio = inicioDaSemana(troca.mostrada);
@@ -135,7 +139,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const porData = forma === 'data';
 
   return (
-    <section className="agenda-filmes" aria-label="Agenda">
+    <section className="agenda-filmes" aria-label="Agenda" ref={secao}>
       <div className="secao-trello-topo agenda-filmes-topo">
         <h2>
           <Icone nome="filme" tam={22} traco={1.7} />

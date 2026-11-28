@@ -88,7 +88,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa } = require('./coerencia.cjs');
+const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -1463,6 +1463,31 @@ async function pracaDoProdutor(navegador, url, api, db) {
   console.log('ok: a Produtora do SP vê as claquetes do RJ só para ler, com o motivo, e a rota recusa mexer nelas');
 }
 
+/** O gesto de lado passa a semana, como as setas e o ← → (#230): dois dedos no trackpad, uma semana só, com a inércia;
+    o de cima para baixo não passa. */
+async function oGestoDeLado(navegador, url) {
+  const { ctx, p, erros } = await abrir(navegador, url, BIA, '#/pauta/montar');
+  await p.locator('.montar-turno').first().waitFor();
+  await p.waitForTimeout(600);
+  const ponto = await centroDe(p, '.montar-cabeca h1');
+  const ate = async (dia) => {
+    await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}` && document.querySelector('.montar-aba[aria-current="page"]'), dia, { timeout: 8000 });
+    await p.waitForTimeout(800);
+    return p.evaluate(() => location.hash);
+  };
+  await gestoDeLado(p, ponto, 1);
+  assert.equal(await ate(mais(amanha, 7)), `#/pauta/montar/${mais(amanha, 7)}`, 'gesto: para a direita, uma semana só');
+  await capturar(p, '230-montar-gesto');
+  await gestoDeLado(p, ponto, -1);
+  assert.equal(await ate(amanha), `#/pauta/montar/${amanha}`, 'gesto: para a esquerda, volta uma semana');
+  await gestoVertical(p, ponto);
+  await p.waitForTimeout(800);
+  assert.equal(await p.evaluate(() => location.hash), `#/pauta/montar/${amanha}`, 'gesto: de cima para baixo, a semana fica');
+  assert.deepEqual(erros, [], 'gesto: erros na página');
+  await ctx.close();
+  console.log('ok: o gesto de lado passa a semana (#230)');
+}
+
 async function principal() {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   const cadastros = criarCadastros({ ...ENV_CADASTROS, CADASTRO_ADMINS: CHEFE }, { buscar: buscarNoTeable });
@@ -1477,12 +1502,15 @@ async function principal() {
   let falhou = false;
   try {
     await marcarACoordenacao(navegador, s.url);
+    // SO=gesto roda só o gesto de lado que passa a semana (#230)
+    if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     await quemNaoEDaCoordenacao(navegador, s.url, s.api);
     await cadastrarAsIlhas(navegador, s.url);
     await juntarAsRepetidas(navegador, s.url, s.api, s.db);
     await umaSemanaAntes(s.api);
     await montarPeloTeclado(navegador, s.url);
     await noCelular(navegador, s.url);
+    await oGestoDeLado(navegador, s.url);
     await conferirEPublicar(navegador, s.url, teable);
     await capturasDasClaquetes(navegador, s.url);
     await oCodigoDesligado(navegador, s.url, s.api);

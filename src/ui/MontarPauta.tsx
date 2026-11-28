@@ -29,6 +29,7 @@ import type { Pessoa } from '../modelo/tipos';
 import './pauta.css';
 import './montarPauta.css';
 import { SUAVE, TROCA_ENTRA_MS, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
+import { useGestoDaSemana } from './gestoDaSemana';
 import { dataPorExtenso, semMovimento } from './util';
 
 /* Montar a pauta (#123): a tela em que a coordenação monta o rascunho do dia, numa grade parecida com a planilha
@@ -601,6 +602,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [segunda, dados, irPara]);
+  // o gesto de lado (dois dedos no trackpad, o dedo no celular) passa a semana, como as setas (#230)
+  useGestoDaSemana(pagina, (n) => dados && irPara(diaVizinho(dados.dia, 7 * n)), { ligado: !!segunda && vista === 'montar' && !colando, sinal: '.montar-aba' });
 
   /** O que o servidor diz da publicação, sem mexer nas posições da tela. */
   const daPublicacao = (d: DiaDaEscala) => setDados((antes) => (antes?.dia === d.dia ? { ...antes, estado: d.estado, semana: d.semana, publicacao: d.publicacao, historico: d.historico, dispensadas: d.dispensadas } : antes));
