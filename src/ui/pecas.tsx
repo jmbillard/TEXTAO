@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
-import { claquetePadrao, editoresConhecidos, seloCurto, programasConhecidos, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, editoresConhecidos, seloCurto, programasConhecidos, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
 import { Icone } from './icones';
@@ -366,6 +366,22 @@ export interface FichaRecolhivel {
   mudar: (aberta: boolean) => void;
 }
 
+/** A pergunta da key em conflito (#220): "DONA é de qual?" e as atrações dela, para escolher uma. Nada sem conflito. */
+function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: (nome: string) => void }) {
+  const candidatas = atracoesDaKeyEmConflito(claquete);
+  if (!candidatas.length) return null;
+  return (
+    <span className="qual-atracao-c" role="group" aria-label="A key é de mais de uma atração: qual é?">
+      <small>a key é de mais de uma: qual é?</small>
+      {candidatas.map((n) => (
+        <button key={n} type="button" className="ligar-sug" onClick={() => escolher(n)}>
+          {n}?
+        </button>
+      ))}
+    </span>
+  );
+}
+
 export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, palpiteRedator, apelido }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; palpiteRedator?: PalpiteNoCampo; /** o apelido e as versões lidas do roteiro (#120), embaixo da claquete */ apelido?: React.ReactNode }) {
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
@@ -494,6 +510,8 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
             ) : (
               <span>{dados.programa}</span>
             )}
+            {/* a key em duas atrações (#220): até o conflito ser resolvido na Configuração, a claquete pergunta qual é */}
+            {mudar && !(dados.programa ?? '').trim() && <QualAtracaoDaKey claquete={dados.claquete ?? ''} escolher={(nome) => mudar({ programa: nome, tipoPrograma: programasConhecidos().find((x) => x.nome === nome)?.tipo ?? 'outro' })} />}
             {mudar && cadastrarAtracao && !programasConhecidos().some((p) => p.nome.toLowerCase() === (dados.programa ?? '').trim().toLowerCase()) && (
               <span className="ancora-balao">
                 <button type="button" className="cadastrar-c" aria-expanded={ligando} onClick={() => (balaoLigar ? setLigando((x) => !x) : cadastrarAtracao())}>cadastrar</button>

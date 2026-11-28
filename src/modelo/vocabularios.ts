@@ -293,6 +293,8 @@ interface Externo {
   chaves: string[];
   /** Nome normalizado; vale em qualquer ponto do texto quando é longo o bastante. */
   nome: string;
+  /** a categoria do cadastro (Novela, Esporte…), como veio; '' sem ela */
+  categoria: string;
 }
 
 let externos: Externo[] = [];
@@ -312,7 +314,7 @@ export function registrarVocabulario(v: VocabularioExterno | null) {
     const embutido = PROGRAMAS.find((p) => p.pistas.some((pista) => ` ${n} `.includes(` ${pista} `)));
     const ch = chaves.map(normal).filter(Boolean);
     const daCategoria = ({ novelas: 'novela', esportes: 'esporte' } as Record<string, TipoPrograma>)[normal(categoria ?? '')];
-    return { p: { nome, tipo: daCategoria ?? embutido?.tipo ?? 'outro', pistas: [...new Set([n, ...ch])] }, chaves: ch, nome: n };
+    return { p: { nome, tipo: daCategoria ?? embutido?.tipo ?? 'outro', pistas: [...new Set([n, ...ch])] }, chaves: ch, nome: n, categoria: (categoria ?? '').trim() };
   });
   redatores = (v?.redatores ?? [])
     .map((r) => (typeof r === 'string' ? { nome: r, keys: [], ativo: true } : { nome: String(r?.nome ?? ''), keys: (r?.keys ?? []).map(String), ativo: r?.ativo !== false }))
@@ -330,6 +332,8 @@ export const atracaoCadastrada = (nome: string) => externos.some((e) => e.p.nome
 /** Programas para sugerir no cabeçalho: os da casa, quando existem; senão, os embutidos. */
 /** A key da atração do cadastro, em caixa alta, como abre a claquete (a primeira das keys); '' sem cadastro ou sem key.
     É o começo da claquete que o Enviar propõe (#194). */
+/** A categoria da atração no cadastro (#220: a pasta da base da edição); '' sem cadastro ou sem categoria. */
+export const categoriaDaAtracao = (nome: string): string => externos.find((e) => e.p.nome === nome)?.categoria ?? '';
 export const keyDaAtracao = (nome: string): string => externos.find((e) => e.p.nome === nome)?.chaves[0]?.toUpperCase() ?? '';
 export const programasConhecidos = (): ProgramaVocab[] => (externos.length ? externos.map((e) => e.p) : PROGRAMAS);
 export const redatoresConhecidos = (): string[] => redatores.map((r) => r.nome);
@@ -397,18 +401,38 @@ function fimDosNumerosDaAtracao(texto: string, extras: string[] = []): number {
   return grupo ? grupo.index! + grupo[0].length : 0;
 }
 
-export function acharPrograma(texto: string): ProgramaVocab | null {
+/** As atrações cujas keys abrem o texto, com a key mais longa que abre: as que empatam nela são as candidatas. */
+function pelaKeyDoComeco(texto: string): { candidatas: ProgramaVocab[]; n: string } {
   // A claquete começa pela chave ("QUEM AMA 12/3 REDE"); chaves curtas ("CASA", "VT") não valem no meio de uma frase.
   const n = normal(texto.replace(/^\s*PGM\s*:/i, ''));
-  let melhor: { p: ProgramaVocab; tam: number } | null = null;
   // a key no começo da claquete decide: o que vem nos parênteses é detalhe ("CHEF(QUEM AMA)17-11" é do Chef,
   // numa chamada que fala de Quem Ama); só sem key no começo vale procurar o nome no meio do texto
   // a praça do Rio vem na frente ("Rio Fut(Brasileirao)21/11"): a key vale também depois dela
   const comeco = [n, semPracaNoComeco(n)];
+  let tam = 0;
+  let candidatas: ProgramaVocab[] = [];
   for (const e of externos)
     for (const c of e.chaves)
-      if (comeco.some((x) => x === c || x.startsWith(c + ' ')) && (!melhor || c.length > melhor.tam)) melhor = { p: e.p, tam: c.length };
-  if (melhor) return melhor.p;
+      if (comeco.some((x) => x === c || x.startsWith(c + ' '))) {
+        if (c.length > tam) (tam = c.length), (candidatas = [e.p]);
+        else if (c.length === tam && !candidatas.includes(e.p)) candidatas.push(e.p);
+      }
+  return { candidatas, n };
+}
+
+/** A key única (#220): as atrações em conflito pela key que abre o texto (a mesma key em duas ou mais); [] quando a
+    key decide sozinha (ou nenhuma abre). Até o conflito ser resolvido na Configuração, o PROMeiro pergunta qual é. */
+export const atracoesDaKeyEmConflito = (texto: string): string[] => {
+  const { candidatas } = pelaKeyDoComeco(texto);
+  return candidatas.length > 1 ? candidatas.map((p) => p.nome) : [];
+};
+
+export function acharPrograma(texto: string): ProgramaVocab | null {
+  const { candidatas, n } = pelaKeyDoComeco(texto);
+  // a key em duas atrações (#220) não decide: o PROMeiro pergunta qual é
+  if (candidatas.length > 1) return null;
+  if (candidatas.length) return candidatas[0];
+  let melhor: { p: ProgramaVocab; tam: number } | null = null;
   for (const e of externos) {
     if (e.nome.length >= 8 && ` ${n} `.includes(` ${e.nome} `) && (!melhor || e.nome.length > melhor.tam))
       melhor = { p: e.p, tam: e.nome.length };

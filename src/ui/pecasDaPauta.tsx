@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ArteDoCard } from '../dados/armazenamento';
 import { ArteDaProducao } from './ArteDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { CaminhosDaArte } from './CaminhosDaArte';
+import { BasesDaEdicao, CaminhosDaArte } from './CaminhosDaArte';
 import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
@@ -18,6 +18,8 @@ import { ApelidoDaClaquete, MarcaDaLetraEVersao } from './Apelido';
 import { DE_ONDE, dicaDasVersoes, SufixoDasVersoes, useCodigoDasVersoes } from './CodigoDasVersoes';
 import { sufixoDasVersoes, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
+import { reconhecerPraca } from '../modelo/pracas';
+import { acharPrograma } from '../modelo/vocabularios';
 
 /* As peças da Pauta da edição que a Semana (#94) e o Dia (#97) usam igual: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
@@ -463,6 +465,8 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
         .map((p) => (
           <CaminhosDaArte key={p.id} caminhos={p.caminhos!} titulo={producoes.length > 1 ? p.praca || undefined : undefined} />
         ))}
+      {/* as bases da edição (#220): EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, pela praça da claquete; o PROMeiro não cria a pasta */}
+      <BasesDaEdicao praca={reconhecerPraca(daPauta.texto)} atracao={producoes.map((p) => p.atracao).find(Boolean) ?? acharPrograma(daPauta.texto)?.nome ?? ''} claquete={daPauta.texto} />
 
       {/* o roteiro escrito no PROMeiro (#197), pela Produção: abre o último envio, em leitura e nas colunas */}
       <RoteiroDaClaquete producoes={producoes} />

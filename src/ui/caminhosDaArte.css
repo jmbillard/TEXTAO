@@ -49,3 +49,11 @@
   .cda-caminho, .cda-texto, .copiar-caminho-texto, .copiar-caminho.copiado svg { animation: none !important; }
   .cda-pastilha, .copiar-caminho { transition: none !important; }
 }
+
+/* As bases da edição (#220, BasesDaEdicao): EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, as barras em cinza, a claquete
+   em laranja e a parte que falta ("CATEGORIA?") no fundo levemente tingido de --falta; sem ela, o copiar fica travado. */
+.bde-barra { color: var(--tinta3); }
+.bde-claquete { color: var(--ultra); font-weight: 600; }
+.bde-falta { padding: 0 4px; border-radius: 4px; color: var(--falta); background: color-mix(in srgb, var(--falta) 12%, transparent); font-weight: 600; }
+.cda-base .copiar-caminho:disabled { opacity: 0.55; cursor: not-allowed; }
+.segmento.bde-praca button, .segmento.bde-praca button[aria-checked='true'] { font-family: var(--mono); letter-spacing: 0.02em; }

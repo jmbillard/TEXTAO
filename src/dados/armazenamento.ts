@@ -1,5 +1,6 @@
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
+import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguracao';
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
@@ -602,8 +603,16 @@ export interface Cadastros {
   sugestoes: SugestaoDeEmail[];
   /** os e-mails de quem é da coordenação (#123), que monta a pauta */
   coordenacao?: string[];
-  /** os nomes novos da pauta, pendentes (#132): só para administradores */
+  /** os nomes novos da pauta, pendentes (#132): só para quem cuida dos cadastros */
   nomesNovos?: NomeNovoDaPauta[];
+  /** as pastas por área (#220): os campos que cada fórmula de caminho usa direto */
+  camposDasPastas?: Partial<Record<PastaDaArea, string[]>>;
+  /** a key em duas atrações (#220) */
+  conflitos?: ConflitoDeKey[];
+  /** as pastas que a pessoa muda (#220) */
+  minhasPastas?: PastaDaArea[];
+  /** onde abrir a tabela dos editores no Teable ('' sem o endereço) */
+  teableEditores?: string;
 }
 /** Um editor que a coordenação escreveu na pauta e não está nos Cadastros (#132), pendente de um administrador. */
 export interface NomeNovoDaPauta {
@@ -632,6 +641,12 @@ export const darKey = (tipo: TipoCadastro, id: string, key: string) =>
   pedir<KeyCadastro>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}/keys`, { method: 'POST', body: JSON.stringify({ key }) });
 export const mudarAcervo = (id: string, acervo: AcervoDaAtracao) =>
   pedir<{ id: string; nome: string; acervo: AcervoDaAtracao }>(`/api/cadastros/atracoes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ acervo }) });
+/** Muda a atração na ficha (#220): o nome, a categoria ('' a deixa sem) e os campos das pastas da área de quem muda. */
+export const mudarAtracao = (id: string, mudanca: { nome?: string; categoria?: string; campos?: Record<string, string> }) =>
+  pedir<{ id: string; nome: string; categoria: string }>(`/api/cadastros/atracoes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(mudanca) });
+/** "Fica com" (#220): a key em conflito fica só nesta atração. */
+export const ficarComAKey = (key: string, atracao: string) =>
+  pedir<{ key: string; ficou: string; sairam: string[] }>('/api/cadastros/atracoes/ficar-com', { method: 'POST', body: JSON.stringify({ key, atracao }) });
 /** Grava o e-mail do login no redator ou editor ('' apaga); devolve o de antes, para o desfazer (só administradores). */
 export const mudarEmailDoCadastro = (tipo: SugestaoDeEmail['tipo'], id: string, email: string) =>
   pedir<{ id: string; nome: string; email: string; antes: string }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ email }) });

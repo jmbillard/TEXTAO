@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { CaminhosDaArte } from './CaminhosDaArte';
+import { BasesDaEdicao, CaminhosDaArte } from './CaminhosDaArte';
 import {
   armazenamento,
   lerProducaoAberta,
@@ -503,6 +503,8 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
 
           {/* os caminhos da arte (#202): a mesma peça da ficha da Pauta; sem projeto do Padeiro, nada */}
           {lida.caminhos && <CaminhosDaArte caminhos={lida.caminhos} />}
+          {/* as bases da edição (#220): a regra EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, a mesma peça da ficha da Pauta */}
+          <BasesDaEdicao praca={card.praca} atracao={card.atracao ?? ''} claquete={card.claquete} />
 
           <section className="pa-tempo">
             <button type="button" className="botao-texto pa-tempo-link" aria-expanded={tempo} aria-controls="pa-tempo-lista" onClick={() => setTempo((t) => !t)}>

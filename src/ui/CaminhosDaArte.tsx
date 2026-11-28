@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { nomeNoFim, type CaminhosDaArte as Caminhos, type NosDoisSistemas } from '../modelo/caminhosDaArte';
+import { baseDaEdicao, pastaDaEdicao } from '../modelo/basesDaEdicao';
+import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { Icone } from './icones';
 import { copiarTexto, ehMac } from './util';
 import './caminhosDaArte.css';
@@ -95,6 +97,80 @@ function UmCaminho({ tipo, caminho, sistema, ordem }: { tipo: 'saida' | 'projeto
   );
 }
 
+/** A troca Windows / Mac: o trilho do .segmento com a pastilha que desliza (vale para todos os caminhos à vista). */
+function TrocaDoSistema({ sistema }: { sistema: Sistema }) {
+  return (
+    <div className="segmento cda-sistema" role="radiogroup" aria-label="O sistema dos caminhos" data-sistema={sistema}>
+      <span className="cda-pastilha" aria-hidden="true" />
+      {(['win', 'mac'] as const).map((s) => (
+        <button key={s} type="button" role="radio" aria-checked={sistema === s} onClick={() => escolherSistema(s)}>
+          {NOME_DO_SISTEMA[s]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * As bases da edição (#220): a pasta por onde a edição manda as bases para o design, pela regra
+ * `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE` (a praça decide RJ ou SP), com o copiar, no sistema escolhido. O PROMeiro
+ * não cria a pasta. Sem categoria (ou sem atração), a parte que falta aparece marcada e o copiar fica travado. A mesma
+ * peça na ficha da claquete da Pauta, no card aberto de Produções e, com `exemplo`, na ficha da atração.
+ * @param categoria sem ela, a do cadastro da atração (o vocabulário)
+ * @param trocarPraca na ficha da atração: a troca EDIT RJ / EDIT SP do exemplo
+ * @param exemplo a claquete é de exemplo (a ficha da atração): o rótulo diz
+ */
+export function BasesDaEdicao({ praca, atracao, claquete, categoria, trocarPraca, exemplo = false }: { praca: string; atracao: string; claquete: string; categoria?: string; trocarPraca?: (praca: 'RJ' | 'SP') => void; exemplo?: boolean }) {
+  const sistema = useSyncExternalStore(ouvir, lerSistema, lerSistema);
+  const b = baseDaEdicao({ praca, atracao, claquete, categoria: categoria ?? categoriaDaAtracao(atracao) });
+  const pasta = pastaDaEdicao(praca);
+  const falta = b.partes.filter((p) => p.falta).map((p) => (p.texto === 'CATEGORIA?' ? 'a categoria da atração' : 'a atração'));
+  return (
+    <section className="caminhos-da-arte bases-da-edicao" aria-label="Bases da edição">
+      <div className="cda-cabeca">
+        <span className="cda-titulo">Bases da edição</span>
+        {trocarPraca ? (
+          <div className="segmento cda-sistema bde-praca" role="radiogroup" aria-label="A pasta da edição" data-sistema={pasta === 'EDIT SP' ? 'mac' : 'win'}>
+            <span className="cda-pastilha" aria-hidden="true" />
+            {(['RJ', 'SP'] as const).map((p) => (
+              <button key={p} type="button" role="radio" aria-checked={pastaDaEdicao(p) === pasta} onClick={() => trocarPraca(p)}>
+                EDIT {p}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <TrocaDoSistema sistema={sistema} />
+        )}
+      </div>
+      <div className="cda-caminho cda-base" data-caminho="base" data-completa={b.completa || undefined}>
+        <div className="cda-cabeca-do-caminho">
+          <span className="cda-rotulo">
+            <Icone nome="edicao" tam={14} traco={1.8} />
+            {exemplo ? 'exemplo' : pasta}
+          </span>
+          <span className="cda-dica">{exemplo ? 'a praça da claquete decide; o PROMeiro não cria a pasta' : 'a edição põe as bases aqui; o PROMeiro não cria a pasta'}</span>
+        </div>
+        <code className="cda-texto bde-texto" key={sistema} title={b.completa ? b[sistema] : `Falta ${falta.join(' e ')}`}>
+          {b.partes.map((p, i) => (
+            <span key={i}>
+              {i > 0 && <span className="bde-barra"> / </span>}
+              <span className={p.falta ? 'bde-falta' : p.claquete ? 'bde-claquete' : undefined}>{p.texto}</span>
+            </span>
+          ))}
+        </code>
+        {b.completa ? (
+          <BotaoDeCopiar texto={b[sistema]} rotulo="Copiar" descricao={`Copiar o caminho das bases da edição (${NOME_DO_SISTEMA[sistema]})`} />
+        ) : (
+          <button type="button" className="botao copiar-caminho" disabled title={`Falta ${falta.join(' e ')}: sem ela, não dá para copiar`}>
+            <Icone nome="copiar" tam={14} traco={1.8} />
+            <span className="copiar-caminho-texto">Copiar</span>
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Os caminhos da arte de uma Produção, com a troca Windows / Mac (começa no sistema de quem vê, e a escolha vale para
  * todos os caminhos à vista). A troca só aparece
@@ -113,16 +189,7 @@ export function CaminhosDaArte({ caminhos, titulo }: { caminhos: Caminhos; titul
           Caminhos da arte
           {titulo && <small>{titulo}</small>}
         </span>
-        {nosDois && (
-          <div className="segmento cda-sistema" role="radiogroup" aria-label="O sistema dos caminhos" data-sistema={sistema}>
-            <span className="cda-pastilha" aria-hidden="true" />
-            {(['win', 'mac'] as const).map((s) => (
-              <button key={s} type="button" role="radio" aria-checked={sistema === s} onClick={() => escolherSistema(s)}>
-                {NOME_DO_SISTEMA[s]}
-              </button>
-            ))}
-          </div>
-        )}
+        {nosDois && <TrocaDoSistema sistema={sistema} />}
       </div>
       {lista.map(({ tipo, c }, i) => (
         <UmCaminho key={tipo} tipo={tipo} caminho={c} sistema={sistema} ordem={i} />

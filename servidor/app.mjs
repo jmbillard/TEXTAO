@@ -24,6 +24,7 @@ import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tab
 import { criarCache } from './cache.mjs';
 import { chaveDaAtracao, criarTrello, nivelDeComplexidade, SEM_CAMINHO } from './trello.mjs';
 import { criarCadastros, normalizarKey } from './cadastros.mjs';
+import { pastasQuePodeMudar } from '../src/modelo/atracoesDaConfiguracao.ts';
 import { criarAcervo } from './acervo.mjs';
 import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs';
 import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
@@ -2919,6 +2920,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   }
 
+  /** As pastas da atração que a pessoa muda (#220), pela área dela. */
+  const minhasPastas = (eu) => pastasQuePodeMudar(['producoes', 'editar', 'configuracao'].filter((p) => pode(eu, p)));
+
+  /** O endereço de uma tabela do Teable para abrir no navegador (o TEABLE_LINK, ou o TEABLE_URL); vazio sem ela. */
+  function linkDaTabelaNoTeable(tabela) {
+    const base = String(env.TEABLE_LINK || env.TEABLE_URL || '').trim().replace(/\/+$/, '');
+    const esquema = String(env.TEABLE_PG_ESQUEMA ?? '').trim();
+    return base && esquema && tabela ? `${base}/base/${encodeURIComponent(esquema)}/${encodeURIComponent(tabela)}` : '';
+  }
+
   /** Cadastros de atrações, redatores e editores: todos cadastram; só CADASTRO_ADMINS removem. */
   async function rotaDosCadastros(req, res, eu, caminho) {
     const partes = caminho.split('/').slice(3); // [tipo, id, 'keys', keyId]
@@ -2943,7 +2954,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           sugestoes: cuida ? ligacaoDePessoas.sugestoes(q.todosOsUsuarios.all(), lido) : [],
           coordenacao: papeis.comOPapel(PRODUTOR_DA_EDICAO),
           nomesNovos: cuida && lido.ligado ? nomesNovos.pendentes(lido.editores) : [],
+          // as pastas que a pessoa muda na ficha da atração (#220): o Projeto é do design; o Output, do design e da edição
+          minhasPastas: minhasPastas(eu),
+          // onde abrir a tabela dos editores no Teable (#220: os nomes novos da pauta viram aviso, e as keys ficam lá)
+          teableEditores: linkDaTabelaNoTeable(env.TEABLE_EDITORES),
         });
+      }
+      if (tipo === 'atracoes' && id === 'ficar-com' && !sub) {
+        // a key em duas atrações (#220): POST { key, atracao } deixa a key só nesta atração
+        if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+        if (!pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não resolve o conflito das keys.' });
+        const corpo = (await lerCorpo(req)) ?? {};
+        if (!REC.test(String(corpo.atracao ?? ''))) return json(res, 400, { erro: 'Identificador inválido.' });
+        const feito = await cadastros.ficarComAKey(corpo.key, corpo.atracao);
+        console.log(`[cadastros] ${eu.email} deixou a key ${feito.key} só em ${feito.ficou} (saiu de ${feito.sairam.join(', ')})`);
+        return json(res, 200, feito);
       }
       if (tipo === 'coordenacao' && !id) {
         // o papel de Produtor da edição (#215; antes, a marca da coordenação, #123), pela Configuração: POST { email } dá o papel,
@@ -3009,6 +3034,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (id && !REC.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
       if (req.method === 'PATCH' && tipo === 'atracoes' && id && !sub) {
         const corpo = (await lerCorpo(req)) ?? {};
+        if (!('acervo' in corpo)) {
+          // a ficha da atração (#220): o nome, a categoria e as pastas da área de quem muda
+          const feito = await cadastros.mudarAtracao(id, { nome: corpo.nome, categoria: corpo.categoria, campos: corpo.campos }, { pastas: minhasPastas(eu) });
+          console.log(`[cadastros] ${eu.email} mudou a atração ${feito.nome}: ${Object.keys(corpo).filter((k) => ['nome', 'categoria', 'campos'].includes(k)).join(', ')}`);
+          return json(res, 200, feito);
+        }
         const feito = await cadastros.mudarAcervo(id, corpo.acervo);
         acervo.esquecerAcervos?.();
         console.log(`[cadastros] ${eu.email} mudou o acervo de ${feito.nome}: ${feito.acervo}`);

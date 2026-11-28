@@ -13,6 +13,7 @@
 
 import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { chaveDaPasta, chaveDoNome } from './projeto-do-padeiro.mjs';
+import { areaDaPasta, camposQuePodeMudar, conflitosDasKeys, keyComparavel } from '../src/modelo/atracoesDaConfiguracao.ts';
 
 const POR_PAGINA = 1000;
 const texto = (v) => (Array.isArray(v) ? v.map(texto).filter(Boolean).join(', ') : v == null ? '' : String(typeof v === 'object' ? (v.title ?? v.name ?? '') : v)).trim();
@@ -142,24 +143,30 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
     // cada fórmula de caminho cita os campos por {fldXXX}: são eles que o formulário pede
     const usados = [];
     const formulas = {};
+    // as pastas por área (#220): os campos que cada fórmula usa direto (o Output que só segue o Projeto não tem nenhum)
+    const camposDasPastas = {};
     for (const nome of caminhos) {
       // o nome pode vir com espaço ("projeto win") ou como o nome interno ("projeto_win")
       const igual = (x) => String(x ?? '').trim().toLowerCase().replace(/[\s_]+/g, '_') === nome.trim().toLowerCase().replace(/[\s_]+/g, '_');
       const f = lista.find((c) => igual(c.name) || igual(c.dbFieldName));
       const expr = f?.options?.expression ?? '';
       formulas[nome] = expr.replace(/\{(fld\w+)\}/g, (_, id) => `{${porId.get(id)?.name ?? id}}`);
+      const area = areaDaPasta(nome);
+      if (area) camposDasPastas[area] ??= [];
       for (const [, id] of expr.matchAll(/\{(fld\w+)\}/g)) {
         const c = porId.get(id);
-        if (!c || NAO_EDITAVEIS.has(c.type) || c.isComputed || c.name === campoAtracao || c.name === campoCategoria || usados.some((u) => u.nome === c.name)) continue;
+        if (!c || NAO_EDITAVEIS.has(c.type) || c.isComputed || c.name === campoAtracao || c.name === campoCategoria) continue;
+        if (area && !camposDasPastas[area].includes(c.name)) camposDasPastas[area].push(c.name);
+        if (usados.some((u) => u.nome === c.name)) continue;
         usados.push({ nome: c.name, tipo: c.type, opcoes: c.options?.choices?.map((x) => x.name) ?? null });
       }
     }
     temAcervo = lista.some((c) => c.name === 'acervo');
-    return { categorias, camposCaminho: usados, formulas };
+    return { categorias, camposCaminho: usados, formulas, camposDasPastas };
   }
 
   async function ler(forcar = false) {
-    if (!ligado) return { ligado: false, atracoes: [], redatores: [], editores: [], categorias: [], camposCaminho: [], formulas: {} };
+    if (!ligado) return { ligado: false, atracoes: [], redatores: [], editores: [], categorias: [], camposCaminho: [], formulas: {}, camposDasPastas: {}, conflitos: [] };
     if (lido && !forcar && Date.now() - lidoEm < 60_000) return lido;
     const [atr, kAtr, red, kRed, edi, kEdi] = await Promise.all([
       t.atracoes ? registros(t.atracoes) : [],
@@ -177,7 +184,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
     const kA = keysPor(kAtr, campoKeyLink);
     const kE = keysPor(kEdi, 'editor');
     const kR = keysPor(kRed, 'redator');
-    const esquema = t.atracoes ? await esquemaDasAtracoes(atr) : { categorias: [], camposCaminho: [], formulas: {} };
+    const esquema = t.atracoes ? await esquemaDasAtracoes(atr) : { categorias: [], camposCaminho: [], formulas: {}, camposDasPastas: {} };
     const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
     lido = {
       ligado: true,
@@ -203,6 +210,8 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
         .sort(porNome),
       ...esquema,
     };
+    // a key única (#220): a mesma key em duas atrações, para o aviso do topo da página Atrações
+    lido.conflitos = conflitosDasKeys(lido.atracoes);
     lidoEm = Date.now();
     return lido;
   }
@@ -288,6 +297,59 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
       if (keyLivre) await criar(t.keysAtracoes, { key, [campoKeyLink]: [{ id: rec.id }] });
       await depois(keyLivre ? [{ nome, chaves: [key] }] : []);
       return { atracao: { id: rec.id, nome }, existia: false };
+    },
+
+    /**
+     * Muda a atração (#220), só nos campos dela na tabela de atrações: o nome, a categoria ('' a deixa sem) e os campos
+     * das pastas da área de quem muda (`pastas`: as que a pessoa muda, de pastasQuePodeMudar). O campo que uma pasta de
+     * outra área também usa é recusado; as keys ficam no "+ key" e no "fica com".
+     */
+    async mudarAtracao(id, { nome, categoria, campos: extra } = {}, { pastas = [] } = {}) {
+      exigir(t.atracoes, 'Falta a tabela de atrações no servidor (TEABLE_CADASTRO).');
+      const atual = await ler(true);
+      const a = atual.atracoes.find((x) => x.id === id);
+      exigir(a, 'Esta atração não está mais nos cadastros.');
+      const fields = {};
+      if (nome !== undefined) {
+        const limpo = nomeLimpo(nome);
+        exigir(limpo, 'Dê um nome para a atração.');
+        const outra = atual.atracoes.find((x) => x.id !== id && x.nome.toLowerCase() === limpo.toLowerCase());
+        if (outra) throw erro(`${outra.nome} já está cadastrada.`, 409);
+        if (limpo !== a.nome) fields[campoAtracao] = limpo;
+      }
+      if (categoria !== undefined) fields[campoCategoria] = nomeLimpo(categoria, 40) || null;
+      if (extra && typeof extra === 'object') {
+        const podem = camposQuePodeMudar(atual.camposDasPastas ?? {}, pastas);
+        for (const [campo, valor] of Object.entries(extra)) {
+          if (!podem.includes(campo)) throw erro(`A pasta que usa ${campo} é de outra área: cada área muda só as pastas dela.`, 403);
+          fields[campo] = String(valor ?? '').trim() ? nomeLimpo(valor, 200) : null;
+        }
+      }
+      if (Object.keys(fields).length) {
+        await teable('PATCH', `/table/${encodeURIComponent(t.atracoes)}/record/${encodeURIComponent(id)}`, { fieldKeyType: 'name', typecast: true, record: { fields } });
+        // o nome novo vale já para o reconhecimento (as keys continuam as mesmas)
+        await depois(fields[campoAtracao] ? [{ nome: fields[campoAtracao], chaves: a.keys.map((k) => k.key) }] : null);
+      }
+      const novo = fields[campoAtracao] ?? a.nome;
+      return { id, nome: novo, categoria: categoria !== undefined ? (fields[campoCategoria] ?? '') : a.categoria };
+    },
+
+    /** "Fica com" (#220): a key em conflito fica só na atração escolhida; os registros dela nas outras saem da tabela
+        de keys das atrações. */
+    async ficarComAKey(key, atracaoId) {
+      exigir(t.keysAtracoes, 'Falta a tabela de keys das atrações no servidor (TEABLE_ATRACOES).');
+      const atual = await ler(true);
+      const c = atual.conflitos.find((x) => x.key === keyComparavel(String(key ?? '')));
+      exigir(c, `A key ${keyComparavel(String(key ?? ''))} não está em mais de uma atração.`);
+      const fica = c.atracoes.find((x) => x.id === atracaoId);
+      exigir(fica, 'Esta atração não está no conflito da key.');
+      const saem = c.atracoes.filter((x) => x.id !== atracaoId);
+      for (const x of saem) {
+        const dela = atual.atracoes.find((a) => a.id === x.id)?.keys.filter((k) => keyComparavel(k.key) === c.key) ?? [];
+        for (const k of dela) await apagarRegistro(t.keysAtracoes, k.id);
+      }
+      await depois(null);
+      return { key: c.key, ficou: fica.nome, sairam: saem.map((x) => x.nome) };
     },
 
     /** Troca o acervo de uma atração que já existe. */

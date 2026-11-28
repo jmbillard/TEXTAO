@@ -28,7 +28,7 @@ const ACERVO: Campo = { id: 'fldAcervo', name: 'acervo', type: 'singleSelect', o
 
 /** Um Teable de mentira, com as cinco tabelas, e o Trello. Nomes inventados. O campo acervo das atrações só vem
     quando pedido. */
-function falso(campoAcervo: Campo | null = null) {
+function falso(campoAcervo: Campo | null = null, { saida = false } = {}) {
   let n = 100;
   const tabelas: Record<string, { id: string; fields: Record<string, unknown> }[]> = {
     tblAtr: [
@@ -61,7 +61,12 @@ function falso(campoAcervo: Campo | null = null) {
         { id: 'fldPasta', name: 'pasta', type: 'singleLineText' },
         { id: 'fldServ', name: 'servidor', type: 'singleSelect', options: { choices: [{ name: 'HP' }, { name: 'SP' }] } },
         { id: 'fldProj', name: 'projeto_win', type: 'formula', isComputed: true, options: { expression: '"\\\\\\\\" & {fldServ} & "\\\\" & {fldPasta} & "\\\\" & {fldNome}' } },
-        { id: 'fldOut', name: 'output_win', type: 'formula', isComputed: true, options: { expression: '{fldProj} & "\\\\OUTPUT"' } },
+        ...(saida
+          ? [
+              { id: 'fldSaida', name: 'saida', type: 'singleLineText' },
+              { id: 'fldOut', name: 'output_win', type: 'formula', isComputed: true, options: { expression: '"\\\\" & {fldServ} & "\\" & {fldSaida}' } },
+            ]
+          : [{ id: 'fldOut', name: 'output_win', type: 'formula', isComputed: true, options: { expression: '{fldProj} & "\\\\OUTPUT"' } }]),
         ...(campoAcervo ? [campoAcervo] : []),
       ]);
     if (metodo === 'GET') return ok({ records: tabelas[tabela].map((r) => ({ id: r.id, fields: r.fields })) });
@@ -215,6 +220,61 @@ describe('cadastros no Teable', () => {
     expect(pedidos.some((p) => p.url.includes('trello'))).toBe(false);
   });
 
+  it('as pastas por área (#220): os campos que cada fórmula de caminho usa direto', async () => {
+    const { buscar } = falso(null, { saida: true });
+    const d = await criarCadastros(ENV, { buscar }).ler();
+    expect(d.camposDasPastas).toEqual({ projeto: ['servidor', 'pasta'], output: ['servidor', 'saida'] });
+    // sem campo próprio, o Output só segue o Projeto: nada a mudar nele
+    expect((await criarCadastros(ENV, { buscar: falso().buscar }).ler()).camposDasPastas).toEqual({ projeto: ['servidor', 'pasta'], output: [] });
+  });
+
+  it('mudar a atração (#220): o nome, a categoria e os campos das pastas da área, só nos campos da atração', async () => {
+    const { buscar, pedidos, tabelas } = falso(null, { saida: true });
+    const c = criarCadastros(ENV, { buscar });
+    const r = await c.mudarAtracao('recA1', { nome: ' Show  da Noite Nova ', categoria: 'Esportes', campos: { pasta: 'SHOW2', saida: 'SAIDA2' } }, { pastas: ['projeto', 'output'] });
+    expect(r).toEqual({ id: 'recA1', nome: 'Show da Noite Nova', categoria: 'Esportes' });
+    const patch = pedidos.filter((p) => p.metodo === 'PATCH');
+    expect(patch.map((p) => p.url)).toEqual(['http://teable:3000/api/table/tblAtr/record/recA1']);
+    expect(patch[0].corpo).toEqual({ fieldKeyType: 'name', typecast: true, record: { fields: { atracao: 'Show da Noite Nova', categoria: 'Esportes', pasta: 'SHOW2', saida: 'SAIDA2' } } });
+    // nada nas outras tabelas
+    expect(pedidos.filter((p) => p.metodo !== 'GET').every((p) => p.url.includes('/tblAtr/'))).toBe(true);
+    // sem categoria: o campo fica vazio
+    await c.mudarAtracao('recA1', { categoria: '' }, { pastas: [] });
+    expect(tabelas.tblAtr[0].fields.categoria).toBeNull();
+  });
+
+  it('cada área muda só as pastas dela: a edição não muda o Projeto nem o campo que ele também usa', async () => {
+    const { buscar, tabelas } = falso(null, { saida: true });
+    const c = criarCadastros(ENV, { buscar });
+    await expect(c.mudarAtracao('recA1', { campos: { pasta: 'X' } }, { pastas: ['output'] })).rejects.toMatchObject({ status: 403, message: expect.stringContaining('pasta') });
+    await expect(c.mudarAtracao('recA1', { campos: { servidor: 'SP' } }, { pastas: ['output'] })).rejects.toMatchObject({ status: 403 });
+    await expect(c.mudarAtracao('recA1', { campos: { inventado: 'x' } }, { pastas: ['projeto', 'output'] })).rejects.toMatchObject({ status: 403 });
+    await c.mudarAtracao('recA1', { campos: { saida: 'S' } }, { pastas: ['output'] });
+    expect(tabelas.tblAtr[0].fields.saida).toBe('S');
+    expect(tabelas.tblAtr[0].fields.pasta).toBe('SHOW');
+  });
+
+  it('mudar a atração recusa o nome vazio e o de outra atração', async () => {
+    const { buscar } = falso();
+    const c = criarCadastros(ENV, { buscar });
+    await expect(c.mudarAtracao('recA1', { nome: '  ' }, { pastas: [] })).rejects.toThrow('Dê um nome');
+    await expect(c.mudarAtracao('recA1', { nome: 'a casa da colina' }, { pastas: [] })).rejects.toMatchObject({ status: 409 });
+    await expect(c.mudarAtracao('recNaoTem', { nome: 'X' }, { pastas: [] })).rejects.toThrow('não está mais nos cadastros');
+  });
+
+  it('a key em duas atrações (#220): o conflito vem na leitura; "fica com" tira a key das outras', async () => {
+    const { buscar, tabelas } = falso();
+    tabelas.tblKeyAtr.push({ id: 'recK3', fields: { key: 'COLINA', atracoes: [{ id: 'recA1', title: 'Show da Noite' }] } });
+    const c = criarCadastros(ENV, { buscar });
+    expect((await c.ler()).conflitos).toEqual([{ key: 'COLINA', atracoes: [{ id: 'recA2', nome: 'A Casa da Colina', keyId: 'recK2' }, { id: 'recA1', nome: 'Show da Noite', keyId: 'recK3' }] }]);
+    await expect(c.ficarComAKey('COLINA', 'recNaoTem')).rejects.toThrow('não está no conflito');
+    const r = await c.ficarComAKey('colina', 'recA2');
+    expect(r).toEqual({ key: 'COLINA', ficou: 'A Casa da Colina', sairam: ['Show da Noite'] });
+    expect(tabelas.tblKeyAtr.map((k) => k.id)).toEqual(['recK1', 'recK2']);
+    expect((await c.ler()).conflitos).toEqual([]);
+    await expect(c.ficarComAKey('COLINA', 'recA2')).rejects.toThrow('não está em mais de uma');
+  });
+
   it('key do jeito da pauta', () => {
     expect(normalizarKey(' São João & Cia. ')).toBe('SAO JOAO E CIA');
   });
@@ -258,6 +318,50 @@ describe('rotas dos cadastros', () => {
     const ruim = await ana('/api/cadastros/atracoes/recA1', { method: 'PATCH', body: JSON.stringify({ acervo: 'Genérica' }) });
     expect(ruim.status).toBe(400);
     expect((await ana('/api/cadastros/redatores/recR1', { method: 'PATCH', body: JSON.stringify({ acervo: 'sem' }) })).status).toBe(405);
+  });
+});
+
+describe('rotas da ficha da atração (#220)', () => {
+  let servidor: Server;
+  let base = '';
+  let tabelas: ReturnType<typeof falso>['tabelas'];
+  const como = (email: string) => (caminho: string, init: RequestInit = {}) =>
+    fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
+  const chefe = como('chefe@empresa.com');
+  beforeAll(async () => {
+    const f = falso(null, { saida: true });
+    tabelas = f.tabelas;
+    tabelas.tblKeyAtr.push({ id: 'recK3', fields: { key: 'COLINA', atracoes: [{ id: 'recA1', title: 'Show da Noite' }] } });
+    const app = criarApp({ db: abrirBanco(':memory:'), env: { TEABLE_LINK: 'https://teable.exemplo', TEABLE_PG_ESQUEMA: 'bseX', TEABLE_EDITORES: 'tblEdi' }, cadastros: criarCadastros(ENV, { buscar: f.buscar }) });
+    servidor = createServer(app);
+    await new Promise<void>((ok) => servidor.listen(0, ok));
+    base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+  });
+  afterAll(() => servidor.close());
+
+  it('a leitura traz o conflito, as pastas da pessoa e onde abrir os editores no Teable', async () => {
+    const d = await (await chefe('/api/cadastros')).json();
+    expect(d.conflitos.map((c: { key: string }) => c.key)).toEqual(['COLINA']);
+    expect(d.minhasPastas).toEqual(['projeto', 'output']);
+    expect(d.camposDasPastas).toEqual({ projeto: ['servidor', 'pasta'], output: ['servidor', 'saida'] });
+    expect(d.teableEditores).toBe('https://teable.exemplo/base/bseX/tblEdi');
+  });
+
+  it('PATCH muda o nome, a categoria e as pastas; o acervo continua pelo mesmo PATCH', async () => {
+    const r = await chefe('/api/cadastros/atracoes/recA1', { method: 'PATCH', body: JSON.stringify({ categoria: 'Novelas', campos: { saida: 'NOITE' } }) });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ id: 'recA1', nome: 'Show da Noite', categoria: 'Novelas' });
+    expect(tabelas.tblAtr[0].fields).toMatchObject({ categoria: 'Novelas', saida: 'NOITE' });
+    const outra = await chefe('/api/cadastros/atracoes/recA1', { method: 'PATCH', body: JSON.stringify({ campos: { inventado: 'x' } }) });
+    expect(outra.status).toBe(403);
+  });
+
+  it('"fica com" resolve o conflito', async () => {
+    const r = await chefe('/api/cadastros/atracoes/ficar-com', { method: 'POST', body: JSON.stringify({ key: 'COLINA', atracao: 'recA2' }) });
+    expect(r.status).toBe(200);
+    expect((await r.json()).sairam).toEqual(['Show da Noite']);
+    expect((await (await chefe('/api/cadastros?renovar=1')).json()).conflitos).toEqual([]);
+    expect((await chefe('/api/cadastros/atracoes/ficar-com', { method: 'POST', body: JSON.stringify({ key: 'COLINA', atracao: 'recA2' }) })).status).toBe(400);
   });
 });
 
