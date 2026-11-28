@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { conferirPosteresDoPacote, gravarPosteresDoPacote } from '../dados/armazenamento';
 import { abrirPacote, emBase64, emLotes, filtrarPosteres, type PosterDoPacote } from '../filmes/pacoteDePosteres';
 import { BuscaNaLupa } from './BuscaNaLupa';
@@ -104,8 +104,13 @@ export function PosteresDaPrevia({ podeMudar }: { podeMudar: boolean }) {
 
 function PreviaDoPacote({ posteres, avisos, jaTem, busca, setBusca, gravar, cancelar }: { posteres: PosterDoPacote[]; avisos: string[]; jaTem: Set<string>; busca: string; setBusca: (v: string) => void; gravar: () => void; cancelar: () => void }) {
   // as miniaturas: um endereço por imagem do pacote, liberado quando a prévia some
-  const enderecos = useMemo(() => new Map(posteres.map((p) => [p.rec, URL.createObjectURL(new Blob([p.dados as BlobPart], { type: p.mime }))])), [posteres]);
-  useEffect(() => () => enderecos.forEach((u) => URL.revokeObjectURL(u)), [enderecos]);
+  // (criados no efeito: o modo estrito monta, desmonta e monta de novo, e o endereço liberado não volta)
+  const [enderecos, setEnderecos] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    const m = new Map(posteres.map((p) => [p.rec, URL.createObjectURL(new Blob([p.dados as BlobPart], { type: p.mime }))]));
+    setEnderecos(m);
+    return () => m.forEach((u) => URL.revokeObjectURL(u));
+  }, [posteres]);
   const vistos = filtrarPosteres(posteres, busca);
   const trocados = posteres.filter((p) => jaTem.has(p.rec)).length;
   return (
