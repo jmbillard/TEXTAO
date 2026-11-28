@@ -94,14 +94,14 @@ describe('a mesma ilha (#165)', () => {
     expect((await ler()).costume['ELIS FURTADO']).toBe(avid);
   });
 
-  it('os Cadastros dizem quantas posições cada uma tem; juntar é só de administradores, e só da mesma sala', async () => {
+  it('os Cadastros dizem quantas posições cada uma tem; juntar é de quem tem a permissão das ilhas (#218), e só da mesma sala', async () => {
     const avid = await id('AVID', '46');
     const vdi = await id('VDI', '5');
     expect((await cadastro()).usos).toMatchObject({ [avid]: 2, 'ilha-velha': 2, [vdi]: 2 });
     // o Produtor nasce no topo (#203) e junta; quem não tem a permissão de apagar, não
     const recusa = await juntar(como('elis.furtado@empresa.com'), avid, 'ilha-velha');
     expect(recusa.status).toBe(403);
-    expect((await recusa.json()).erro).toBe('Quem não tem a permissão de apagar não junta ilhas.');
+    expect((await recusa.json()).erro).toBe('Quem não tem a permissão das ilhas não junta ilhas.');
     const outra = await juntar(chefe, avid, vdi);
     expect(outra.status).toBe(400);
     expect((await outra.json()).erro).toBe('AVID 46 e VDI 5 não são a mesma sala.');
