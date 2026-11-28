@@ -340,6 +340,8 @@ async function noComputador(navegador, url, tema) {
   assert.ok(await artesDaFicha.locator('.arte-linha').first().isDisabled(), 'só para ler');
   assert.equal(await artesDaFicha.locator('.tirar-arte').count(), 0);
   assert.match(await artesDaFicha.locator('h3 small').textContent(), /^0 de \d+ feitas$/);
+  // o roteiro anexado pela redação (o que chegou à fila): abre o Roteiro aberto, só para ler
+  assert.equal(await ficha.getByRole('link', { name: 'Ver o roteiro' }).getAttribute('href'), '#/editor/r/rot-e2e-show');
   const tabelas = ficha.locator('.pauta-ficha-tabela');
   // a produção de cada praça e, embaixo, as linhas da atração (versões diferentes) na pauta
   assert.deepEqual(await tabelas.nth(0).locator('tbody tr').evaluateAll((trs) => trs.map((t) => t.dataset.praca)), ['G5', 'SP']);
@@ -1438,6 +1440,9 @@ async function principal() {
   await aPlanilhaDeHoje(s.api);
   // a atração das Produções do Show da Tarde (a escolhida no card aberto, #160): a ficha mostra (o mock-up)
   s.db.prepare("UPDATE producoes SET atracao = 'Show da Tarde' WHERE claquete LIKE 'Show da Tarde%'").run();
+  // o roteiro da redação ligado à Produção da G5 do Show da Tarde de hoje (o .docx que chegou à fila)
+  s.db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES ('rot-e2e-show', 'redacao@exemplo.com', 'Redação', 0, '{}', '{}', ?, ?)").run(new Date().toISOString(), new Date().toISOString());
+  s.db.prepare("UPDATE producoes SET roteiro_id = 'rot-e2e-show' WHERE claquete = ?").run(`Show da Tarde ${diaMes(hoje)}`);
   for (const quem of [LIA, TOM, CARLA, DORA, RUI, COORD]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': quem } });
   const navegador = await chromium.launch();
   let falhou = false;

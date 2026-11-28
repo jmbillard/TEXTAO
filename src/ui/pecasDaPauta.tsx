@@ -542,8 +542,12 @@ export const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent
 function RoteiroDaClaquete({ producoes }: { producoes: readonly ProducaoNaPauta[] }) {
   const porEscrito = new Map<string, string[]>();
   for (const p of producoes) if (p.escrito) porEscrito.set(p.escrito, [...(porEscrito.get(p.escrito) ?? []), p.praca].filter(Boolean));
-  if (!porEscrito.size) return null;
-  const varios = porEscrito.size > 1;
+  // o roteiro que chegou à fila sem ter sido escrito no PROMeiro (o .docx da redação, o mock-up: "anexado pela redação"):
+  // o Roteiro aberto do Editor, o texto revisado com as artes, só para ler
+  const porRoteiro = new Map<string, string[]>();
+  for (const p of producoes) if (!p.escrito && p.roteiro) porRoteiro.set(p.roteiro, [...(porRoteiro.get(p.roteiro) ?? []), p.praca].filter(Boolean));
+  if (!porEscrito.size && !porRoteiro.size) return null;
+  const varios = porEscrito.size + porRoteiro.size > 1;
   return (
     <>
       <h3>Roteiro</h3>
@@ -560,10 +564,25 @@ function RoteiroDaClaquete({ producoes }: { producoes: readonly ProducaoNaPauta[
             </a>
           </div>
         ))}
+        {[...porRoteiro].map(([roteiro, pracas]) => (
+          <div key={roteiro} className="pauta-ficha-roteiro">
+            <Icone nome="arquivo" tam={18} traco={1.8} />
+            <div>
+              <div className="pauta-ficha-etapa">Anexado pela redação{varios && pracas.length ? ` · ${pracas.join(' · ')}` : ''}</div>
+              <div className="pauta-ficha-mais">o texto revisado, com as artes, só para ler</div>
+            </div>
+            <a className="botao pauta-ficha-abrir" href={hashDoRoteiroAnexado(roteiro)}>
+              Ver o roteiro
+            </a>
+          </div>
+        ))}
       </div>
     </>
   );
 }
+
+/** O endereço do roteiro anexado pela redação (o que chegou à fila), no Roteiro aberto do Editor: só para ler. */
+export const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
 
 /** O endereço da Pauta: a Semana (a segunda-feira; sem ela, a de hoje) ou, com `dia`, o Dia ('' é hoje). */
 export interface EnderecoDaPauta {
