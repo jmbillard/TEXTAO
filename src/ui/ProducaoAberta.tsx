@@ -19,7 +19,7 @@ import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
-import { MenuLigar } from './Cadastros';
+import { MenuLigar } from './pecasDosCadastros';
 import { ArteDaProducao } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';

@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from 'react';
-import { pode, souAdministrador } from '../dados/armazenamento';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ignorarNomeNovo, pode, souAdministrador } from '../dados/armazenamento';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
@@ -13,11 +13,14 @@ import { PaginaDosFilmes } from './FilmesDaConfiguracao';
 import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
 import { PaginaDoSistema, errosDoSistema } from './SistemaDaConfiguracao';
 import { PaginaDasPessoas } from './PessoasDaConfiguracao';
+import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
+import type { AtracaoNova } from './pecasDosCadastros';
 import './configuracao.css';
 
 /* A Configuração (#72), por assunto (#218): uma página por assunto, numa coluna à esquerda que recolhe até ficar só
    com os ícones e as bolinhas de atenção (lembrada por pessoa). Cada página só aparece para quem tem a permissão
-   dela e abre com uma linha do que precisa de atenção: Pessoas e papéis, Pauta e escala, Filmes, Trello e praças e,
+   dela e abre com uma linha do que precisa de atenção: Pessoas e papéis, Atrações (#220), Pauta e escala, Filmes,
+   Trello e praças e,
    no pé, o Sistema, que só chama atenção quando algo está errado. O que muda fica num rascunho até "Conferir e
    salvar", na barra de baixo, que vale para todas as páginas (estadoDaConfiguracao.ts). No celular, só consulta, e a
    coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. */
@@ -33,17 +36,41 @@ interface Props {
   avisar: (texto: string) => void;
   /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
   topo?: ReactNode;
+  /** a atração nova que o "+ Nova atração" do balão da fila pediu (#220: abre a página Atrações com ela) */
+  atracaoNova?: Partial<AtracaoNova> & { claquete?: string };
 }
 
-export function Configuracao({ pagina, irPara, historico, portainer, avisar, topo }: Props) {
+export function Configuracao({ pagina, irPara, historico, portainer, avisar, topo, atracaoNova }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
-  const permissoes = useMemo(() => (['configuracao', 'pauta', 'ilhas'] as const).filter((p) => pode(p)), []);
+  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas'] as const).filter((p) => pode(p)), []);
   const paginas = paginasQueVe(permissoes);
   const aberta = paginaQueAbre(pagina, permissoes) ?? 'pauta';
   const e = useEstadoDaConfiguracao({ avisar, admin, pauta: permissoes.includes('pauta'), celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'pauta'), avisar);
-  const resumos = resumosDasPaginas(e, ilhas.dados?.ilhas ?? null);
+  const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
+  // os nomes que a pauta não reconhece (#220): o aviso da Pauta e escala, que some quando a pessoa ignora
+  const [ignorados, setIgnorados] = useState<string[]>([]);
+  const nomesNovos = atracoes.dados && {
+    nomes: (atracoes.dados.nomesNovos ?? []).filter((n) => !ignorados.includes(n.nome)),
+    teable: atracoes.dados.teableEditores ?? '',
+    ignorar: pode('cadastros')
+      ? (nome: string) => {
+          setIgnorados((l) => [...l, nome]);
+          ignorarNomeNovo(nome).then(
+            () => avisar(`${nome} fica na pauta como está. O PROMeiro não pergunta de novo.`),
+            (x: Error) => (setIgnorados((l) => l.filter((n) => n !== nome)), avisar(x.message || 'Não consegui guardar a resposta.')),
+          );
+        }
+      : undefined,
+  };
+  const base = resumosDasPaginas(e, ilhas.dados?.ilhas ?? null);
+  const nNomes = nomesNovos?.nomes.length ?? 0;
+  const resumos = {
+    ...base,
+    atracoes: resumoDasAtracoes(atracoes),
+    pauta: nNomes ? { ...base.pauta, n: base.pauta.n + nNomes, cor: base.pauta.cor === 'falta' ? 'falta' : 'tem', destaque: [base.pauta.destaque, plural(nNomes, 'nome que a pauta não reconhece', 'nomes que a pauta não reconhece')].filter(Boolean).join(' · ') } : base.pauta,
+  } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
   return (
     <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`}>
@@ -51,7 +78,9 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
       <div className="cfg-casca">
         <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} />
         <main className="cfg" data-pagina={aberta}>
-          {e.falha ? (
+          {aberta === 'atracoes' ? (
+            <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
+          ) : e.falha ? (
             <p className="cfg-falha" role="alert">
               {e.falha}{' '}
               <button className="botao-texto" onClick={e.carregar}>
@@ -59,7 +88,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
               </button>
             </p>
           ) : aberta === 'pauta' ? (
-            <PaginaDaPauta e={e} ilhas={ilhas} resumo={resumos.pauta} celular={celular} turnos={permissoes.includes('pauta')} />
+            <PaginaDaPauta e={e} ilhas={ilhas} resumo={resumos.pauta} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} />
           ) : aberta === 'pessoas' ? (
             <PaginaDasPessoas e={e} resumo={resumos.pessoas} celular={celular} avisar={avisar} />
           ) : aberta === 'filmes' ? (
@@ -89,7 +118,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
 }
 
 /** A linha de resumo de cada página e a bolinha da coluna: o que precisa de atenção primeiro, e o resto. */
-function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<IdDaPagina, ResumoDaPagina> {
+function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes'>, ResumoDaPagina> {
   const lendo: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
   // Pessoas e papéis: quem espera o OK e as novidades da produção da arte
   const p = e.pessoas;

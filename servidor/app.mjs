@@ -2953,7 +2953,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           podeMarcarProdutor: pode(eu, 'configuracao'),
           sugestoes: cuida ? ligacaoDePessoas.sugestoes(q.todosOsUsuarios.all(), lido) : [],
           coordenacao: papeis.comOPapel(PRODUTOR_DA_EDICAO),
-          nomesNovos: cuida && lido.ligado ? nomesNovos.pendentes(lido.editores) : [],
+          // os nomes novos da pauta: o aviso da Pauta e escala (#220), também para quem monta a pauta
+          nomesNovos: (cuida || pode(eu, 'pauta')) && lido.ligado ? nomesNovos.pendentes(lido.editores) : [],
           // as pastas que a pessoa muda na ficha da atração (#220): o Projeto é do design; o Output, do design e da edição
           minhasPastas: minhasPastas(eu),
           // onde abrir a tabela dos editores no Teable (#220: os nomes novos da pauta viram aviso, e as keys ficam lá)

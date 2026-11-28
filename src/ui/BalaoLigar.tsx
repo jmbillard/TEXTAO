@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { darKey, lerCadastros, sugerirLigacao, type AtracaoCadastro } from '../dados/armazenamento';
 import { reconhecerNaFila } from '../dados/reconhecer';
-import { MenuLigar, comoKey, nomeDaAtracaoNova, type AtracaoNova } from './Cadastros';
+import { MenuLigar, comoKey, nomeDaAtracaoNova, type AtracaoNova } from './pecasDosCadastros';
 import { plural } from './util';
 
 /** Ligar a key de uma claquete a uma atração sem sair da fila ou da revisão: a key já vem da claquete (dá para

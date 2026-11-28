@@ -638,3 +638,85 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
   .cfg-selecao, .cfg-selecao.saindo, .cfg-matriz .novo { animation: none; }
   .cfg-ordem-seta, .cfg-filtro, .cfg-tp-linha { transition: none; }
 }
+
+/* ---------- Atrações (#220, AtracoesDaConfiguracao.tsx) ---------- */
+
+/* a key em duas atrações: o aviso no topo, no fundo levemente tingido de laranja (nunca uma faixa na borda) */
+.cfg-conflito { background: color-mix(in srgb, var(--ultra) 7%, var(--papel)); border: 1px solid color-mix(in srgb, var(--ultra) 24%, var(--regua)); border-radius: 16px; padding: 16px 20px; margin-bottom: 10px; }
+.cfg-conflito-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; }
+.cfg-conflito-topo h2 { font: 400 22px/1.15 var(--serifa); margin: 0; color: var(--tinta); }
+.cfg-conflito-topo h2 code { font: 600 0.9em var(--mono); }
+.cfg-conflito-nota { font: 400 13px var(--sans); color: var(--tinta3); }
+.cfg-conflito-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 12px; }
+.cfg-conflito-atracoes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.cfg-conflito-atracao { display: inline-block; padding: 5px 12px; border-radius: 99px; background: color-mix(in srgb, var(--tinta) 6%, var(--papel)); font: 500 13.5px var(--sans); color: var(--tinta); }
+.cfg-conflito-x { margin: 0 6px; color: var(--ultra); font-weight: 600; }
+.cfg-conflito-acoes { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cfg-conflito-fica { font: 400 13px var(--sans); color: var(--tinta3); }
+
+/* as claquetes sem atração: uma linha que abre a lista (as linhas do Sem cadastro de antes) */
+.cfg-atr-sem { padding: 0; overflow: hidden; }
+.cfg-atr-sem-topo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 18px; border: 0; background: none; text-align: left; font: 400 13.5px var(--sans); color: var(--tinta2); cursor: pointer; }
+.cfg-atr-sem-topo b { font-weight: 600; color: var(--tinta); }
+.cfg-atr-sem-topo span { flex: 1; color: var(--tinta3); }
+.cfg-atr-sem-topo svg { transition: transform var(--medio) var(--suave); color: var(--tinta3); }
+.cfg-atr-sem-topo:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.cfg-atr-sem-lista { padding: 0 12px 8px; border-top: 1px solid var(--regua); animation: cfg-atr-abre 0.22s var(--suave); }
+@keyframes cfg-atr-abre { from { opacity: 0; transform: translateY(-4px); } }
+
+/* a tabela das atrações, agrupada pela categoria: o mesmo desenho da tabela das pessoas */
+.cfg-tabela-atracoes { --colunas: minmax(160px, 1.2fr) minmax(160px, 1.3fr) minmax(110px, 0.6fr) minmax(170px, auto); background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding-bottom: 6px; }
+.cfg-ta-cabeca, .cfg-ta-linha { display: grid; grid-template-columns: var(--colunas); align-items: center; column-gap: 12px; padding: 0 16px; }
+.cfg-ta-cabeca { min-height: 40px; border-bottom: 1px solid var(--regua-forte); font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-ta-titulo { padding: 16px 16px 6px; font: 600 11.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); border-bottom: 1px solid var(--regua); }
+.cfg-ta-titulo b { margin-left: 6px; font: 600 12px var(--mono); letter-spacing: 0; color: var(--tinta2); }
+.cfg-ta-grupo > .vaga-y + .vaga-y .cfg-ta-linha { border-top: 1px solid var(--regua); }
+.cfg-ta-linha { min-height: 44px; padding-top: 5px; padding-bottom: 5px; font: 400 13.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.cfg-ta-linha:hover, .cfg-ta-linha.aberta { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.cfg-ta-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.cfg-ta-linha.chegou { animation: cfg-atr-chegou 2.4s var(--suave); }
+@keyframes cfg-atr-chegou { 0%, 40% { background: var(--ultra-suave); } }
+.cfg-ta-linha > span { min-width: 0; }
+.cfg-ta-linha .c-nome b { font-weight: 600; color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-ta-linha .c-keys { display: flex; flex-wrap: wrap; gap: 4px; }
+.cfg-ta-linha .c-acervo { font-size: 12.5px; color: var(--tinta3); }
+.cfg-ta-linha .c-pastas { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--tinta3); }
+.cfg-tabela-atracoes .vazio-a-mao, .cfg-tabela-atracoes .nada-na-busca { padding: 14px 18px; margin: 0; }
+/* a key em mais de uma atração: o chip tingido de laranja */
+.key.em-conflito, .em-conflito .key { background: color-mix(in srgb, var(--ultra) 14%, var(--papel)); color: var(--ultra-tinta); }
+.cfg-atr-pastas { display: inline-flex; gap: 10px; }
+.cfg-atr-pasta { display: inline-flex; align-items: center; gap: 4px; font: 600 11.5px var(--mono); color: var(--tinta2); }
+.cfg-atr-pasta.falta { color: var(--falta); }
+.cfg-filtro.sem { font-style: italic; }
+
+/* a ficha da atração, no card aberto */
+.cfg-ficha-atracao { padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 16px; }
+.cfg-ficha-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--regua); }
+.cfg-ficha-sobre { margin: 0 0 2px; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-ficha-topo h2 { font: 400 30px/1.1 var(--serifa); margin: 0; color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-ficha-atracao .campo-cad > span small { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta3); }
+.cfg-ficha-atracao .keys-ficha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cfg-atr-falta { color: var(--falta); }
+.cfg-atr-pastas-ficha { display: flex; flex-direction: column; gap: 10px; }
+.cfg-atr-pasta-bloco { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); }
+.cfg-atr-pasta-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font: 400 12.5px var(--sans); color: var(--tinta3); }
+.cfg-atr-pasta-topo b { font: 600 14px var(--sans); color: var(--tinta); }
+.cfg-atr-caminho { grid-template-areas: 'texto botao'; background: color-mix(in srgb, var(--neutro) 45%, var(--cartao)); animation: none; }
+.cfg-atr-pasta-bloco .caminhos-da-arte { margin: 0; }
+.cfg-atr-campo { margin: 0; }
+.cfg-ficha-atracao .rodape-ficha { display: flex; align-items: center; gap: 12px; }
+.cfg-ficha-atracao .rodape-ficha .espaco { flex: 1; }
+.cfg-atr-importar .trilha-cad { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
+
+@media (max-width: 760px) {
+  .cfg-tabela-atracoes { --colunas: minmax(0, 1fr) auto; }
+  .cfg-tabela-atracoes .c-keys, .cfg-tabela-atracoes .c-acervo { display: none; }
+  .cfg-ta-cabeca, .cfg-ta-linha { padding: 0 12px; column-gap: 8px; }
+  .cfg-ta-linha { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+  .cfg-ficha-atracao { padding: 18px 16px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfg-ta-linha, .cfg-atr-sem-topo svg { transition: none; }
+  .cfg-atr-sem-lista, .cfg-ta-linha.chegou { animation: none; }
+}

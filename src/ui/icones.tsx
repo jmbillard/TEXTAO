@@ -41,6 +41,8 @@ const D = {
   lapis: 'M4 20l1.1-4.6L15.6 4.9a2.1 2.1 0 0 1 3 3L8.1 18.4z M13.6 6.9l3 3',
   // a etiqueta da campanha (#180)
   etiqueta: 'M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.4 7.4a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.4-7.4a1 1 0 0 1-.3-.7z M8 8h.01',
+  // a atração (#220): a TV, o mesmo desenho da aba Atrações dos Cadastros de antes
+  atracao: 'M4 7h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M8.5 3l3.5 4 3.5-4',
   lixo: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   duplicar: 'M8 8h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M4 16V4a1 1 0 0 1 1-1h11',
   fechar: 'M6 6l12 12 M18 6L6 18',

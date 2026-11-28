@@ -647,22 +647,6 @@ export const mudarAtracao = (id: string, mudanca: { nome?: string; categoria?: s
 /** "Fica com" (#220): a key em conflito fica só nesta atração. */
 export const ficarComAKey = (key: string, atracao: string) =>
   pedir<{ key: string; ficou: string; sairam: string[] }>('/api/cadastros/atracoes/ficar-com', { method: 'POST', body: JSON.stringify({ key, atracao }) });
-/** Grava o e-mail do login no redator ou editor ('' apaga); devolve o de antes, para o desfazer (só administradores). */
-export const mudarEmailDoCadastro = (tipo: SugestaoDeEmail['tipo'], id: string, email: string) =>
-  pedir<{ id: string; nome: string; email: string; antes: string }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ email }) });
-/** "Não é": a sugestão não volta (guardado no servidor); `desfazer` traz de volta. */
-export const responderNaoE = (s: Pick<SugestaoDeEmail, 'tipo' | 'id' | 'email'>, desfazer = false) =>
-  desfazer
-    ? pedir<{ ok: true }>(`/api/cadastros/nao-e?${new URLSearchParams({ tipo: s.tipo, id: s.id, email: s.email })}`, { method: 'DELETE' })
-    : pedir<{ ok: true }>('/api/cadastros/nao-e', { method: 'POST', body: JSON.stringify({ tipo: s.tipo, id: s.id, email: s.email }) });
-/** Marca (ou tira) a pessoa do e-mail na coordenação (#123, só administradores); devolve quem é da coordenação. */
-export const marcarCoordenacao = (email: string, marcar: boolean) =>
-  marcar
-    ? pedir<{ ok: true; coordenacao: string[] }>('/api/cadastros/coordenacao', { method: 'POST', body: JSON.stringify({ email }) })
-    : pedir<{ ok: true; coordenacao: string[] }>(`/api/cadastros/coordenacao?${new URLSearchParams({ email })}`, { method: 'DELETE' });
-/** Liga o nome novo da pauta ao editor que já existe (#132): o nome vira key dele e a pauta passa a mostrar o dele. */
-export const ligarNomeNovo = (nome: string, editor: string) =>
-  pedir<{ ok: true; nome: string; trocas: number }>('/api/cadastros/nomes-novos/ligar', { method: 'POST', body: JSON.stringify({ nome, editor }) });
 /** Ignora o nome novo (não volta para a lista); `desfazer` o traz de volta. */
 export const ignorarNomeNovo = (nome: string, desfazer = false) =>
   desfazer

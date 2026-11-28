@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { acentuar } from '../src/modelo/acento';
-import { linhaDoRascunho, nomeDaAtracaoNova } from '../src/ui/Cadastros';
+import { linhaDoRascunho, nomeDaAtracaoNova } from '../src/ui/pecasDosCadastros';
 
 /* "+ Nova atração" no "Ligar a…": o nome que a atração nova já traz preenchido. */
 describe('nome da atração nova', () => {

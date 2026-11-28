@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { Vagas } from './vagas';
 import { ArtesQueRecolhem } from './ArtesQueRecolhem';
 import { BalaoLigar } from './BalaoLigar';
-import type { AtracaoNova } from './Cadastros';
+import type { AtracaoNova } from './pecasDosCadastros';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import History from '@tiptap/extension-history';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
