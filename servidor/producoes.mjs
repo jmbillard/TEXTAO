@@ -906,13 +906,7 @@ export function criarProducoes(db) {
    */
   function naPauta(desde, atracaoDaClaquete = () => '') {
     return q.daPauta.all(desde).map((l) => {
-      let programa = '';
-      try {
-        programa = String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
-      } catch {
-        // meta ilegível: a atração sai da claquete
-      }
-      const atracao = l.atracao ?? (programa || String(l.filme_titulo ?? '').trim() || atracaoDaClaquete(l.claquete));
+      const atracao = atracaoDaLinha(l, atracaoDaClaquete);
       return {
         id: l.id,
         claquete: l.claquete,
@@ -1013,20 +1007,25 @@ export function criarProducoes(db) {
   }
 
   /** A linha de `naTela` como o card mostra. */
+  /** A atração da Produção: a escolhida no card aberto (#160; '' é a desligada) vale sobre as outras; depois a do
+      Roteiro ligado, a do filme e, sem elas, `atracaoDaClaquete`. A mesma na tela de produções e na Pauta. */
+  function atracaoDaLinha(l, atracaoDaClaquete) {
+    let programa = '';
+    try {
+      programa = String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
+    } catch {
+      // meta ilegível: a atração sai da claquete
+    }
+    return l.atracao ?? (programa || String(l.filme_titulo ?? '').trim() || atracaoDaClaquete(l.claquete));
+  }
+
   function paraATela(atracaoDaClaquete) {
     return (l) => {
-      let programa = '';
-      try {
-        programa = String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
-      } catch {
-        // meta ilegível: a atração sai da claquete
-      }
       const daClaquete = dataDaClaquete(l.claquete, new Date(l.entrada_em ?? Date.now()));
       return {
         id: l.id,
         claquete: l.claquete,
-        // a escolhida no card aberto (#160) vale sobre as outras; '' é a desligada
-        atracao: l.atracao ?? (programa || String(l.filme_titulo ?? '').trim() || atracaoDaClaquete(l.claquete)),
+        atracao: atracaoDaLinha(l, atracaoDaClaquete),
         praca: l.praca ?? '',
         etapa: l.etapa,
         marcador: l.marcador ?? '',
