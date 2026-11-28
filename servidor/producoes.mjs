@@ -385,6 +385,8 @@ export function criarProducoes(db) {
     // o card pode ter mais de uma Produção (linhas repetidas na produção da arte): vale a mais recente
     daUltimaDoCard: db.prepare('SELECT id FROM producoes WHERE card_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
     // o ciclo do roteiro (#102): a Produção mais recente ligada ao Roteiro (o envio liga pelo card; a carga, pelo Roteiro)
+    // os caminhos do roteiro aberto (#228): as Produções ligadas ao Roteiro, fora as arquivadas
+    todasDoRoteiro: db.prepare('SELECT id, praca FROM producoes WHERE roteiro_id = ? AND arquivada = 0 ORDER BY praca, id'),
     daUltimaDoRoteiro: db.prepare('SELECT * FROM producoes WHERE roteiro_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
     // o último evento da mesma família (a etapa; o mesmo designer ou a mesma arte; o mesmo campo)
     ultimoDaEtapa: db.prepare(`SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo IN (${DA_ETAPA.map(() => '?').join(', ')})`),
@@ -1176,6 +1178,8 @@ export function criarProducoes(db) {
       return l ? daLinha(l) : null;
     },
     naPauta,
+    /** As Produções ligadas ao Roteiro (#228, os caminhos do roteiro aberto), fora as arquivadas: [{ id, praca }]. */
+    todasDoRoteiro: (roteiro) => q.todasDoRoteiro.all(roteiro).map((l) => ({ id: l.id, praca: l.praca ?? '' })),
     /** O card de cada Produção pedida que tem card (#202, os caminhos da arte): { id: card }. */
     cardsDe: (ids) => {
       const saida = {};

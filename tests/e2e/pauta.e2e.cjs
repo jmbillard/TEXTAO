@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
+const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -170,7 +170,7 @@ async function abrir(navegador, url, opcoes, hash = '#/pauta', agora = null, que
   const erros = [];
   const aoTrello = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  p.on('request', (r) => /trello/i.test(new URL(r.url()).hostname) && aoTrello.push(r.url()));
+  p.on('request', (r) => ehPedidoAoTrello(r.url()) && aoTrello.push(r.url()));
   // o relógio do navegador parado (os timers andam): o "agora" do Dia
   if (agora) await p.clock.setFixedTime(agora);
   // o relógio do navegador nas mãos do teste, a partir de `relogio`: o minuto da releitura passa na hora (#99)

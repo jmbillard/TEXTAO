@@ -68,7 +68,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa } = require('./coerencia.cjs');
+const { checksVerdes, ehPedidoAoTrello, lugarDaLupa } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -146,7 +146,7 @@ async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { re
   p.on('pageerror', (e) => erros.push(String(e)));
   p.on('request', (r) => {
     // o pedido ao Trello é pelo endereço dele (o módulo TrelloEPracasDaConfiguracao.tsx, do Vite, não conta)
-    if (/trello/i.test(new URL(r.url()).hostname)) aoTrello.push(r.url());
+    if (ehPedidoAoTrello(r.url())) aoTrello.push(r.url());
     if (new URL(r.url()).pathname === '/api/producoes/por-praca') leituras.push(r.url());
   });
   await p.goto(`${url}${hash}`);

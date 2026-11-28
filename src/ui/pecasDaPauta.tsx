@@ -166,6 +166,7 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
     <li
       ref={card}
       className={`pauta-item pauta-${l.tipo}${compacta ? ' compacta' : ''}`}
+      data-linha={linha.id}
       data-tipo={l.tipo}
       data-etapa={etapa}
       style={{ '--i': Math.min(i, 8) } as CSSProperties}

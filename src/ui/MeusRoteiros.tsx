@@ -36,8 +36,10 @@ interface Props {
   /** o roteiro aberto, só para leitura (#104): a lista lida serve à navegação dele */
   aberto?: string;
   abrir: (id: string) => void;
-  /** do roteiro aberto de volta à lista */
+  /** do roteiro aberto de volta para de onde ele foi aberto (#228; sem origem, a lista) */
   voltar: () => void;
+  /** o rótulo desse voltar: o destino ("Pauta", "Roteiros"…) */
+  rotuloDoVoltar?: string;
   /** o administrador (#105): vê os roteiros de todos, com o filtro "de quem" */
   admin?: boolean;
   /** "Roteiros" (#189), só no Redator: abre a folha de escrita de um escrito no PROMeiro; a aba de entrada */
@@ -189,7 +191,7 @@ function FiltroDeQuem({ de, pessoas, escolher }: { de: string; pessoas: { nome: 
   );
 }
 
-export function MeusRoteiros({ area, topo, aberto, abrir, voltar, admin = false, escrita }: Props) {
+export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar, admin = false, escrita }: Props) {
   // o apelido da claquete (#120) aparece no lugar dela: redesenha quando ele muda
   useApelidos();
   const [lido, setLido] = useState<Lidos | null>(null);
@@ -274,7 +276,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, admin = false,
   };
   const deFora = useComecoDeFora({ receber: comecarDeFora, falhou: setErro, soltar: podeComecarDeFora, colarNaJanela: podeComecarDeFora });
 
-  if (aberto) return <RoteiroAberto area={area} id={aberto} lido={lido} topo={topo} abrir={abrir} voltar={voltar} />;
+  if (aberto) return <RoteiroAberto area={area} id={aberto} lido={lido} topo={topo} abrir={abrir} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} />;
 
   // a busca (#189) vale para a lista inteira, em qualquer exibição
   const vistos = (lido?.roteiros ?? []).filter((r) => !comEscrita || bateComABusca(r, busca));

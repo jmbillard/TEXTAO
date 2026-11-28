@@ -9,6 +9,19 @@ const VisorDocx = lazy(() => import('./VisorDocx'));
 export const ehDocx = (nome?: string) => /\.docx$/i.test(nome ?? '');
 export const ehPdf = (nome?: string) => /\.pdf$/i.test(nome ?? '');
 
+/**
+ * O botão do original (Texto | Original): troca a folha entre o texto e o arquivo como chegou (Word ou PDF). O mesmo na
+ * revisão e no roteiro aberto para ler (#228). Na revisão, com as setas da fila, entra na linha delas (`naNav`).
+ */
+export function SeletorDoOriginal({ vista, mudar, nome, naNav = false }: { vista: 'texto' | 'original'; mudar: (v: 'texto' | 'original') => void; nome?: string; naNav?: boolean }) {
+  return (
+    <div className={`segmento vista-folha ${naNav ? 'na-nav' : ''}`} role="radiogroup" aria-label="Ver o roteiro">
+      <button role="radio" aria-checked={vista === 'texto'} onClick={() => mudar('texto')}>Texto</button>
+      <button role="radio" aria-checked={vista === 'original'} onClick={() => mudar('original')} title={`Como chegou: ${nome ?? ''}`}>Original</button>
+    </div>
+  );
+}
+
 export function VisorOriginal({ id, nome, artes, reserva, anotacao, lado, circular }: {
   id: string;
   nome?: string;

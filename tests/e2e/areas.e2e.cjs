@@ -53,6 +53,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { ehPedidoAoTrello } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -263,7 +264,7 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   const erros = [];
   const aoTrello = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  p.on('request', (r) => /trello/i.test(r.url()) && aoTrello.push(r.url()));
+  p.on('request', (r) => ehPedidoAoTrello(r.url()) && aoTrello.push(r.url()));
   await p.goto(`${url}${hash}`);
   await p.waitForSelector('.barra-topo .bib-marca');
   return { ctx, p, erros, aoTrello };

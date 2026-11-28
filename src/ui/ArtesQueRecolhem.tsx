@@ -28,8 +28,6 @@ interface Props {
 
 export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As artes do roteiro', inert, children }: Props) {
   const recolhida = useArtesRecolhidas();
-  const id = useId();
-  const alternar = () => void lembrarArtesRecolhidas(!recolhida);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (!ehAtalhoDasArtes(e)) return;
@@ -39,7 +37,23 @@ export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, []);
-  const palavra = n === 1 ? 'arte' : 'artes';
+  return (
+    <CartaoQueRecolhe n={n} palavras={['arte', 'artes']} extra={extra} antes={antes} className={className} rotulo={rotulo} inert={inert} recolhida={recolhida} alternar={() => void lembrarArtesRecolhidas(!recolhida)} atalho={{ teclas: 'Control+Alt+A', nome: ATALHO_DAS_ARTES, oque: 'a lista das artes' }}>
+      {children}
+    </CartaoQueRecolhe>
+  );
+}
+
+/**
+ * O cartão que recolhe, a mesma peça da lista das artes (#228: as outras seções da lateral do roteiro aberto, os
+ * caminhos e os blocos de decupagem): o cabeçalho "N palavras" recolhe e abre, o corpo dobra e, sem nada em cima, o
+ * cartão vira a pílula com o número. Quem usa guarda o estado (a lista das artes, nas preferências).
+ * @param palavras o singular e o plural do que o número conta
+ * @param atalho a tecla que também recolhe (só a das artes tem), para o título e o leitor de tela
+ */
+export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', rotulo, inert, recolhida, alternar, atalho, children }: Omit<Props, 'rotulo'> & { rotulo: string; palavras: [string, string]; recolhida: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } }) {
+  const id = useId();
+  const palavra = n === 1 ? palavras[0] : palavras[1];
   return (
     <section
       className={`cartao artes-que-recolhem ${className}${antes ? ' com-antes' : ''}`}
@@ -53,8 +67,8 @@ export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As
         className="cab-artes cab-que-recolhe"
         aria-expanded={!recolhida}
         aria-controls={id}
-        aria-keyshortcuts="Control+Alt+A"
-        title={`${recolhida ? 'Mostrar' : 'Recolher'} a lista das artes (${ATALHO_DAS_ARTES})`}
+        aria-keyshortcuts={atalho?.teclas}
+        title={`${recolhida ? 'Mostrar' : 'Recolher'} ${atalho ? `${atalho.oque} (${atalho.nome})` : rotulo.toLowerCase()}`}
         onClick={alternar}
       >
         <b>
