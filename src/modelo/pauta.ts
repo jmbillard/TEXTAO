@@ -911,3 +911,55 @@ export function buscarNaPauta(linhas: readonly LinhaDaPauta[], termo: string, ap
     return palavras.every((p) => onde.includes(p));
   });
 }
+
+/* ---------- a claquete provavelmente editada, nos dias que passaram (#207) ---------- */
+
+/**
+ * Até quantos dias depois a claquete que volta na pauta ainda é a mesma passada (#207): uma semana, o tempo de a
+ * chamada repassada achar outro turno, com as folgas e o fim de semana no meio. Depois disso, a mesma chave na pauta
+ * é outra passada (a reprise, a chamada que voltou ao ar), não a que ficou para trás.
+ */
+export const DIAS_PARA_VOLTAR = 7;
+
+/** A estimativa da claquete de um dia que passou (#207): provavelmente editada, ou voltou na pauta de outro dia. */
+export type ReaparicaoNaPauta = { tipo: 'editada' } | { tipo: 'voltou'; dia: string; editor: string };
+
+/** A letra da chamada da claquete (#166), pela Produção que o cruzamento achou: "B" em "B V2"; sem letra, a A. */
+const letraDaClaquete = (l: LinhaDaPauta): string => {
+  const primeira = (resumoDaProducao(l.producoes)?.letraEVersao ?? '').split(' ')[0];
+  return /^[B-Z]$/.test(primeira) ? primeira : 'A';
+};
+
+/** As versões da chamada de duas linhas são da mesma chamada: sem código numa delas, ou com ao menos uma em comum. */
+const mesmasVersoes = (a: LinhaDaPauta, b: LinhaDaPauta): boolean => {
+  if (!a.versoes.length || !b.versoes.length) return true;
+  const deA = new Set(codigoDasVersoes(a.versoes).slice(1, -1));
+  return [...codigoDasVersoes(b.versoes).slice(1, -1)].some((c) => deA.has(c));
+};
+
+/**
+ * A estimativa de cada claquete dos dias que passaram (#207), pela pauta lida: a que reaparece num dos
+ * DIAS_PARA_VOLTAR dias seguintes foi repassada ("voltou", com o primeiro dia em que voltou e o editor); a que não
+ * reaparece provavelmente foi editada. A mesma claquete é a mesma chave da Pauta (a de cruzarComAProducao: sem as
+ * versões e sem a praça), com a mesma letra da chamada (a letra nova é outra chamada, não conta) e as versões da
+ * chamada em comum; a versão nova do roteiro (V2) conta, é a mesma chamada repassada. Hoje e os dias futuros ficam sem
+ * marca. Sem todos os dias seguintes lidos, a "editada" não é estimada (a pauta de algum deles ainda não chegou).
+ * Nada é marcado à mão: a contagem do dia continua contando a arte entregue.
+ * @param diasLidos os dias das semanas que a tela já leu
+ * @returns a estimativa pelo id da linha; a claquete sem estimativa não está no mapa
+ */
+export function reaparicoesNaPauta(linhas: readonly LinhaDaPauta[], { hoje, diasLidos }: { hoje: string; diasLidos: ReadonlySet<string> }): Map<string, ReaparicaoNaPauta> {
+  const porChave = new Map<string, LinhaDaPauta[]>();
+  for (const l of linhas) if (l.tipo === 'claquete' && l.chave) porChave.set(l.chave, [...(porChave.get(l.chave) ?? []), l]);
+  for (const lista of porChave.values()) lista.sort((a, b) => a.dia.localeCompare(b.dia));
+  const marcas = new Map<string, ReaparicaoNaPauta>();
+  for (const l of linhas) {
+    if (l.tipo !== 'claquete' || !l.chave || l.dia >= hoje) continue;
+    const ate = somarDias(l.dia, DIAS_PARA_VOLTAR);
+    const letra = letraDaClaquete(l);
+    const volta = porChave.get(l.chave)!.find((o) => o.dia > l.dia && o.dia <= ate && letraDaClaquete(o) === letra && mesmasVersoes(l, o));
+    if (volta) marcas.set(l.id, { tipo: 'voltou', dia: volta.dia, editor: volta.editor });
+    else if (Array.from({ length: DIAS_PARA_VOLTAR }, (_, i) => somarDias(l.dia, i + 1)).every((d) => diasLidos.has(d))) marcas.set(l.id, { tipo: 'editada' });
+  }
+  return marcas;
+}

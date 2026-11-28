@@ -73,6 +73,7 @@ O e2e confere com `lugarDaLupa`, de `tests/e2e/coerencia.cjs`. Os Cadastros têm
 | `IlhaDividida` | `pecasDaPauta.tsx` | A bolinha `falta` e "AVID 30 também com Fulano, das 7h às 16h", no fundo levemente tingido: dois editores na mesma sala, no mesmo turno (a regra do Montar, `ilhasOcupadas`). | A Pauta: a Minha pauta, a coluna do Dia e a ficha da claquete. |
 | `Interruptor` | `pecas.tsx` | O interruptor: o trilho que acende em `--ultra` e a bolinha que desliza, com o rótulo (e a descrição) ao lado; `travado` diz o porquê e não muda. Nunca um check verde. | Toda escolha de ligar e desligar: o "Mostrar o código das versões" da Pauta e as permissões de cada papel na Configuração (#203). |
 | `BalaoDeEscolha` | `BalaoDeEscolha.tsx` | O balão de escolher, preso ao botão que abriu: a busca, o título e as opções; com `varios`, marca várias. | As ligações do quadro na Configuração e, em Pessoas, o papel e as praças de cada pessoa (#203). |
+| `ReaparicaoDaClaquete` | `pecasDaPauta.tsx` | A estimativa da claquete de um dia que passou (#207), no texto: "provavelmente editada" ou, com a bolinha `falta`, "voltou na pauta de ter 1/12"; com `naFicha`, a frase inteira com o editor e o "(uma estimativa)", no fundo levemente tingido. Lê do contexto `ReaparicoesDaPauta`, que a Pauta calcula (`reaparicoesNaPauta`). Entra esmaecendo. | A claquete da Pauta: o card da Semana e do Dia e a ficha. |
 | `FogoComTroca` | `fogo.tsx` | O fogo da complexidade, com a troca cruzada de nível. | Onde a complexidade da arte muda. |
 
 ## Tempo: agenda, período e contadores
