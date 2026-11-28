@@ -100,7 +100,8 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       const recusa = await cadastrar(elis, { tipo: 'AVID', numero: '46' });
       expect(recusa.status).toBe(403);
       expect((await recusa.json()).erro).toBe('Quem não tem a permissão das ilhas não cadastra ilhas.');
-      expect(await (await bia('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: true });
+      // o Produtor da edição (a coordenação, #215) cadastra as ilhas; remover e juntar são do apagar
+      expect(await (await bia('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: false });
       expect(await (await chefe('/api/cadastros/ilhas')).json()).toMatchObject({ podeCadastrar: true, podeRemover: true });
     });
 

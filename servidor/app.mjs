@@ -4733,7 +4733,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const papelDe = async (email) => {
     // pelo papel (#203), do SQLite do PROMeiro; o papel criado na tela vai pelo nome
     const { papel } = papeis.daPessoa(email);
-    return { produtor: 'produção', redator: 'redação', editor: 'edição', designer: 'arte', admin: 'administração', convidado: 'equipe' }[papel.id] ?? papel.nome.toLowerCase();
+    return { produtor: 'produção', 'produtor-edicao': 'produção', redator: 'redação', editor: 'edição', designer: 'arte', admin: 'administração', convidado: 'equipe' }[papel.id] ?? papel.nome.toLowerCase();
   };
   /** Quem a menção @nome acha: os redatores e os editores dos cadastros, os designers da tabela designers e quem já
       entrou no PROMeiro, cada e-mail uma vez (com o nome do cadastro, quando há). */

@@ -126,9 +126,9 @@ describe('o Roteiro sendo escrito em "Roteiros" (#189)', () => {
     expect((await ler(caio, 'escrito-fechado-1')).status).toBe(200);
   });
 
-  it('quem começa: o redator, a coordenação e o administrador; o designer e o editor, não', async () => {
-    for (const quem of [julio, bia, chefe]) expect((await comecar(quem)).status).toBe(201);
-    for (const quem of [davi, caio]) expect((await comecar(quem)).status).toBe(403);
+  it('quem começa: o redator e o administrador; o designer, o editor e o Produtor da edição (a coordenação, #215), não', async () => {
+    for (const quem of [julio, chefe]) expect((await comecar(quem)).status).toBe(201);
+    for (const quem of [davi, caio, bia]) expect((await comecar(quem)).status).toBe(403);
     expect((await lista(davi)).podeComecar).toBe(false);
     expect((await lista(marina)).podeComecar).toBe(true);
   });
@@ -160,11 +160,11 @@ describe('o Roteiro sendo escrito em "Roteiros" (#189)', () => {
     const deFora = meus.roteiros.find((r) => r.id === 'de-fora-1');
     expect(deFora?.ciclo.estado).toBe('revisao');
     expect(deFora?.ciclo.passos[0]).toMatchObject({ id: 'escrevendo', situacao: 'fora' });
-    // o do Júlio não aparece nos meus dele como dela; a coordenação (sem cadastro de redator) vê os que ela começou
+    // o do Júlio não aparece nos meus dele como dela; o administrador (sem cadastro de redator) vê os que ele começou
     const doJulio = (await (await julio('/api/meus-roteiros?area=redator')).json()) as { roteiros: { id: string }[] };
     expect(doJulio.roteiros.map((r) => r.id)).not.toContain('escrito-meus-1');
-    await comecar(bia, { id: 'escrito-da-bia-1', titulo: 'Da coordenação' });
-    const daBia = (await (await bia('/api/meus-roteiros?area=redator')).json()) as { nome: string | null; roteiros: { id: string }[] };
+    await comecar(chefe, { id: 'escrito-da-bia-1', titulo: 'Do administrador' });
+    const daBia = (await (await chefe('/api/meus-roteiros?area=redator')).json()) as { nome: string | null; roteiros: { id: string }[] };
     expect(daBia.nome).toBeNull();
     expect(daBia.roteiros.map((r) => r.id)).toContain('escrito-da-bia-1');
     expect(daBia.roteiros.map((r) => r.id)).not.toContain('escrito-meus-1');
