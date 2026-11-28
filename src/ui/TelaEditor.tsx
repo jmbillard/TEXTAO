@@ -36,7 +36,7 @@ import { Icone, Selo, type NomeIcone } from './icones';
 import { Riscado } from './Comparar';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
-import { ehDocx, ehPdf, VisorOriginal } from './VisorOriginal';
+import { ehDocx, ehPdf, SeletorDoOriginal, VisorOriginal } from './VisorOriginal';
 import { acharPrograma, atracoesDaKeyEmConflito, programasConhecidos } from '../modelo/vocabularios';
 import { atalho, baixar, copiarTexto, dataCurtaComDia, haQuantoTempo, nomeDoArquivo, plural, semMovimento } from './util';
 import { ehDoTour, enviarExemplo } from '../tour/exemplo';
@@ -1665,12 +1665,7 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
   // próximo (solto no canto, ficava por cima da seta e ela aparecia através do "Original")
   const comNav = !!(vizinhos.anterior || vizinhos.seguinte || proximo.total > 0);
   const seletorNaNav = temOriginal && comNav && !celular;
-  const seletorDaVista = (
-    <div className={`segmento vista-folha ${seletorNaNav ? 'na-nav' : ''}`} role="radiogroup" aria-label="Ver o roteiro">
-      <button role="radio" aria-checked={vista === 'texto'} onClick={() => setVista('texto')}>Texto</button>
-      <button role="radio" aria-checked={vista === 'original'} onClick={() => setVista('original')} title={`Como chegou: ${inicial.original?.nome ?? ''}`}>Original</button>
-    </div>
-  );
+  const seletorDaVista = <SeletorDoOriginal vista={vista} mudar={setVista} nome={inicial.original?.nome} naNav={seletorNaNav} />;
   const setaSeguinte = vizinhos.seguinte ? (
     <button className="botao-icone seta-nav" title={`${vaiMandar ? 'Pular, sem mandar, para' : 'Próximo:'} ${vizinhos.seguinte.meta.claquete || 'o próximo'}`} aria-label={vaiMandar ? 'Pular para o próximo' : 'Próximo roteiro'} onClick={() => abrir(vizinhos.seguinte!.id)}>
       <Icone nome="seta" tam={17} traco={2.2} />

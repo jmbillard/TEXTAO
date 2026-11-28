@@ -27,6 +27,7 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
 | `CASCATA_MS` | `cena.tsx` | O passo da cascata de entrada e quantos entram nela. | Toda lista ou coluna que chega em cascata. |
 | `useSaida` | `pecas.tsx` | Mantém na tela, por um tempo, o item que saiu da lista, enquanto ele recolhe. | Quando um item sai e não pode sumir de estalo. |
 | `ArtesQueRecolhem` | `ArtesQueRecolhem.tsx` | A lista das artes ao lado do texto, que recolhe: o cabeçalho "N artes" (e o Ctrl+Alt+A) recolhe e abre; o corpo dobra como a dobra do "Para revisar" do celular, e o cartão vira a pílula com o número (com `antes`, o "Para revisar" fica e só o corpo dobra). A escolha é uma só para as telas, por pessoa, nas preferências (`artes.recolhida`). | A lista das artes da revisão e a da folha de escrita (lá, a coluna encolhe e a folha ganha o espaço). |
+| `CartaoQueRecolhe` | `ArtesQueRecolhem.tsx` | A mesma peça do `ArtesQueRecolhem`, com o estado na mão de quem usa: o cabeçalho "N palavras" recolhe e abre, o corpo dobra e o cartão vira a pílula. O `ArtesQueRecolhem` é ele com a preferência `artes.recolhida` e o Ctrl+Alt+A. | As outras seções que recolhem: os caminhos e os blocos de decupagem do roteiro aberto (#228). |
 | `MenuDeContexto` | `MenuDeContexto.tsx` | O menu do clique direito, no ponto do clique, sempre dentro da janela. | Qualquer menu de contexto. |
 
 ## Busca
@@ -73,6 +74,8 @@ passa por todas as telas, no computador e no celular, e exige a mesma posição 
 | `Riscado` | `Comparar.tsx` | O risco à mão que atravessa cada linha do texto. | O que saiu do roteiro e a arte que já existe. |
 | `CaminhosDaArte` | `CaminhosDaArte.tsx` | Os caminhos da arte de uma Produção (#202): a pasta de saída em destaque (o fundo tingido de laranja; é de onde a edição pega o render) e o projeto (`.aep`, o nome em negrito), cada um com o copiar, e a troca Windows / Mac (a pastilha que desliza; começa no sistema de quem vê, vale para todos os caminhos à vista e fica lembrada no navegador). Entra subindo, um caminho depois do outro. Sem projeto do Padeiro, quem usa não põe a peça: nada aparece. | A ficha da claquete na Pauta (um bloco por Produção, com a praça no título) e o card aberto de Produções. |
 | `BotaoDeCopiar` | `CaminhosDaArte.tsx` | O copiar de um caminho: troca o texto por "Copiado" em laranja (nunca um ✓) e, na falha, "Não consegui copiar". `primario` para o destaque; `aoCopiar` para o aviso de quem usa. | Todo caminho com copiar: os caminhos da arte e os dos Filmes. |
+| `SeletorDoOriginal` | `VisorOriginal.tsx` | O botão do original, Texto \| Original, no canto da folha (`naNav`: na linha das setas da fila), com o `VisorOriginal`. | A revisão e o roteiro aberto para ler (#228). |
+| `BlocosDaDecupagem` | `RoteiroAberto.tsx` | Os blocos de decupagem do roteiro (a regra em `modelo/blocosDaDecupagem.ts`), num `CartaoQueRecolhe`: o bloco e a observação levam à linha (realçada por um instante), e cada timecode é um `BotaoDeCopiar`. | A lateral do roteiro aberto (#228). |
 | `BalaoDeInfo` | `BalaoDeInfo.tsx` | O balão de fala que abre o texto ali mesmo. | A observação de uma claquete ou de uma posição. |
 | `ArteDaProducao` | `ArteDaProducao.tsx` | Uma arte da Produção, como a janela do After: a bolinha laranja numerada, a feita riscada, o fogo da complexidade e, para quem muda, apagar. Sem `marcar`, `subirFogo` e `apagar`, só para ler. | O card aberto de Produções e a ficha da claquete da Pauta. |
 | `IlhaDividida` | `pecasDaPauta.tsx` | A bolinha `falta` e "AVID 30 também com Fulano, das 7h às 16h", no fundo levemente tingido: dois editores na mesma sala, no mesmo turno (a regra do Montar, `ilhasOcupadas`). | A Pauta: a Minha pauta, a coluna do Dia e a ficha da claquete. |
@@ -128,6 +131,12 @@ passa por todas as telas, no computador e no celular, e exige a mesma posição 
 | `Marca` | `pecas.tsx` | A marca do app. | O topo. |
 | `criarPalco`, `FraseAMao` | `cena.tsx` | O palco das cenas (anima, marca prazos, desfaz tudo e para sozinho com o movimento reduzido) e a frase à mão com o risco. | As cenas: a fila zerada e a comemoração. |
 | `Icone` | `icones.tsx` | Os ícones de traço fino. | Todo ícone. O `certo` (✓) só marca a opção escolhida. |
+
+## Voltar
+
+| Peça | Onde mora | O que é | Quando usar |
+|---|---|---|---|
+| `origemDaLeitura`, `rotuloDaVolta` · `useFichaParaAVolta`, `Volta` | `modelo/voltaDoRoteiro.ts`, `volta.ts` | O voltar do roteiro aberto para ler (#228): o App guarda de onde a pessoa veio (o endereço, a rolagem e a ficha aberta, que a tela anuncia com `useFichaParaAVolta`) e volta para lá com o rótulo do destino; a Pauta refaz a rolagem e reabre a ficha (a `Volta`). Sem origem, Roteiros. | Toda tela que abre o roteiro para ler (a Pauta, as Produções, o card aberto) e toda tela com ficha aberta que pode ser a origem. |
 
 ## Celular
 

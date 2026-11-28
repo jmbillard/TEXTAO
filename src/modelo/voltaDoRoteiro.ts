@@ -1,0 +1,38 @@
+/* O voltar do roteiro aberto (#228): o mesmo mecanismo para toda tela que abre o roteiro para ler (a Pauta, as
+   Produções, o card aberto, a lista de Roteiros). Ao abrir, guarda-se de onde a pessoa veio (o endereço, que já diz o
+   dia e a visão, a rolagem e a ficha aberta); o voltar leva para lá, com o rótulo do destino. Sem origem conhecida (o
+   link aberto direto), quem usa cai em Roteiros. Uma regra pura, pelo endereço. */
+
+/** De onde a pessoa abriu o roteiro: o endereço da tela, a rolagem e a ficha aberta nela (o id da linha), se havia. */
+export interface OrigemDaLeitura {
+  hash: string;
+  rolagem: number;
+  ficha?: string;
+}
+
+/** As telas que leem o roteiro: o roteiro aberto do Redator e do Editor (#104) e o último envio do escrito (#197). */
+export const ehLeituraDoRoteiro = (hash: string) => /^#\/(redator|editor)\/r\/.+$/.test(hash) || /^#\/roteiros\/[^/]+\/envio\/?$/.test(hash);
+
+/** O rótulo do voltar: o nome da tela de destino. */
+export function rotuloDaVolta(hash: string): string {
+  if (/^#\/pauta\/montar(\/|$)/.test(hash)) return 'Montar a pauta';
+  if (/^#\/pauta(\/|$)/.test(hash)) return 'Pauta';
+  if (/^#\/designer\/producoes\/?$/.test(hash)) return 'Produções';
+  if (/^#\/campanhas\/?$/.test(hash)) return 'Campanhas';
+  if (/^#\/campanhas\//.test(hash)) return 'Campanha';
+  if (/^#\/(redator|editor|roteiros)(\/|$)/.test(hash)) return 'Roteiros';
+  if (/^#\/filmes(\/|$)/.test(hash)) return 'Filmes';
+  if (/^#?\/?$/.test(hash) || /^#\/designer\/?$/.test(hash)) return 'Fila';
+  return 'Voltar';
+}
+
+/**
+ * A origem depois de uma troca de tela: abrir o roteiro de outra tela guarda essa tela; andar de um roteiro para outro
+ * (o anterior, o próximo, o envio) mantém a de antes, e sair para outra tela também (até abrir um roteiro de novo).
+ * @param antes a tela de onde a pessoa sai, com a rolagem e a ficha dela
+ * @param nova o endereço para onde vai
+ */
+export function origemDaLeitura(atual: OrigemDaLeitura | null, antes: OrigemDaLeitura, nova: string): OrigemDaLeitura | null {
+  if (!ehLeituraDoRoteiro(nova) || ehLeituraDoRoteiro(antes.hash)) return atual;
+  return antes;
+}

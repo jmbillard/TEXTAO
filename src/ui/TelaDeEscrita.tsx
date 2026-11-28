@@ -65,6 +65,8 @@ interface Props {
   id: string;
   /** de volta à lista de "Roteiros" */
   voltar: () => void;
+  /** o rótulo do voltar: o destino ("Pauta", "Roteiros"…, #228); sem ele, "Roteiros" */
+  rotuloDoVoltar?: string;
   /** o roteiro não é um escrito no PROMeiro (chegou de fora): abre na revisão */
   abrirNaRevisao: (id: string) => void;
   avisar: (texto: string) => void;
@@ -92,7 +94,7 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
-export function TelaDeEscrita({ id, voltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito }: Props) {
+export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [ultimo, setUltimo] = useState<UltimoEnvio | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
@@ -122,7 +124,7 @@ export function TelaDeEscrita({ id, voltar, abrirNaRevisao, avisar, pessoa, topo
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} voltar={voltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} />;
+  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} />;
 }
 
 /** "o 2º envio, V2, de 24 de novembro às 14:20, por Rita": o que a faixa do envio diz. */
@@ -136,7 +138,7 @@ const sobreOEnvio = (e: UltimoEnvio['envio']) => {
 /** O que a folha salva agora. */
 type Salvamento = 'salvo' | 'salvando' | 'erro';
 
-function Folha({ inicial, voltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito }: { inicial: Roteiro; voltar: () => void; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void }) {
+function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void }) {
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
@@ -422,7 +424,7 @@ function Folha({ inicial, voltar, avisar, pessoa, topo, enviar, envio, abrirOEsc
       {topo}
       <div className="escrita-barra" role="toolbar" aria-label="O roteiro">
         <button type="button" className="botao-texto escrita-voltar" onClick={voltar}>
-          <Icone nome="voltar" tam={14} traco={2} /> {envio ? 'Pauta' : 'Roteiros'}
+          <Icone nome="voltar" tam={14} traco={2} /> {rotuloDoVoltar ?? 'Roteiros'}
         </button>
         {escreve ? (
           <span className="escrita-salvo" data-salvamento={marca} role="status" aria-live="polite" title={marca === 'salvo' ? 'O roteiro está salvo' : gravacao === 'sem-conexao' ? 'Sem conexão: o que você escreveu vai quando ela voltar' : undefined}>

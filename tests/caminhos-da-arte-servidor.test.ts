@@ -62,8 +62,9 @@ async function preparado({ comProjetos = true, fora = false } = {}) {
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const ler = async (caminho: string) => (await fetch(base + caminho, { headers: { 'cf-access-authenticated-user-email': 'davi@empresa.com' } })).json();
   const idDe = (claquete: string) => (db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(claquete) as { id: string }).id;
+  const pedir = (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': 'davi@empresa.com' } });
   if (fora) teable.estado.fora = true;
-  return { ler, idDe, teable };
+  return { ler, idDe, teable, db, pedir };
 }
 
 const DA_FESTA = {
@@ -90,6 +91,18 @@ describe('os caminhos da arte (#202)', () => {
     const { ler, idDe } = await preparado();
     expect(((await ler(`/api/producoes/aberta?producao=${idDe('Festa da Vila 20/12')}`)) as Producao).caminhos).toEqual(DA_FESTA);
     expect(await ler(`/api/producoes/aberta?producao=${idDe('Cozinha de Vó 20/12')}`)).not.toHaveProperty('caminhos');
+  });
+
+  it('no roteiro aberto (#228): as Produções do Roteiro com projeto do Padeiro, com a praça; sem projeto, nada; quem não lê, 404', async () => {
+    const { ler, idDe, db, pedir } = await preparado();
+    const agora = new Date().toISOString();
+    const meta = JSON.stringify({ claquete: 'Festa da Vila 20/12' });
+    db.prepare("INSERT INTO roteiros (id, meta, doc, revisao, criado_em, atualizado_em, dono_email, dono_nome, publico) VALUES ('rot-festa', ?, '{}', 1, ?, ?, 'davi@empresa.com', 'Davi', 1)").run(meta, agora, agora);
+    db.prepare("UPDATE producoes SET roteiro_id = 'rot-festa', praca = 'SP' WHERE id = ?").run(idDe('Festa da Vila 20/12'));
+    db.prepare("UPDATE producoes SET roteiro_id = 'rot-festa', praca = 'RJ' WHERE id = ?").run(idDe('Cozinha de Vó 20/12'));
+    expect(await ler('/api/roteiros/rot-festa/caminhos')).toEqual({ producoes: [{ praca: 'SP', caminhos: DA_FESTA }] });
+    expect(await ler('/api/roteiros/rot-sem-producao/caminhos')).toEqual({ erro: expect.any(String) });
+    expect((await pedir('/api/roteiros/rot-festa/caminhos', { method: 'POST' })).status).toBe(405);
   });
 
   it('o registro é lido pelo card das Produções, no Postgres do Teable (só leitura)', async () => {

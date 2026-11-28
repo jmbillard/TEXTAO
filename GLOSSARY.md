@@ -75,6 +75,18 @@ pessoa vê. Não vai no **Enviar**. Não é o **recado** (o aviso dentro do text
 roteiro que chega de fora.
 _Evitar_: nota, observação, anotação
 
+**Bloco de decupagem**:
+Uma linha do Roteiro que aponta um trecho do bruto para a edição: o bloco e o timecode de entrada (HH:MM:SS:FF) e, se
+houver, o de saída e a observação (`BL 01 - 00:08:23:18 - 00:08:29:20`, `BL 03 - 00:03:39:26 no palco`). Vale "BL1",
+"BL 01", hífen ou travessão, com ou sem a saída. No roteiro aberto para ler (#228), os blocos viram a lista da lateral,
+na ordem do texto, cada timecode com o copiar e o clique que leva à linha. Não é a tabela das sonoras da revisão.
+_Evitar_: corte, take, minutagem
+
+**Voltar** (do roteiro aberto):
+O voltar do roteiro aberto para ler leva para de onde a pessoa veio (a Pauta no mesmo dia, na mesma visão e na mesma
+rolagem, com a ficha aberta se ela estava; as Produções; a campanha; a lista de Roteiros), e o rótulo diz o destino.
+O mesmo mecanismo para toda tela que abre o roteiro; só o link aberto direto, sem origem, cai em Roteiros (#228).
+
 **Referência**:
 Uma imagem de inspiração presa ao Roteiro (a foto de um ator, um frame, um print). Vai junto no **Enviar**, mas não é
 arte a produzir e não entra na lista de artes.

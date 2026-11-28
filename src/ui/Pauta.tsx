@@ -16,6 +16,7 @@ import { escrever, Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoD
 import { dataPorExtenso, semMovimento } from './util';
 import { Avisos, ClaqueteAberta, ReaparicoesDaPauta, DIAS_DA_SEMANA, SobreALeitura, VisaoDaPauta, diaEscrito, hashDaPauta, partes, relativoA, turnoEscrito, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
 import { diaDoNumero, EIXO_DA_SEMANA, EIXO_DO_DIA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useDiaQueConta, useTrocaDaPauta } from './trocaDaPauta';
+import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import './pauta.css';
 
 /* A Pauta da edição (#94), no desenho do mock-up que o usuário aprovou (#162). No alto, o título e os controles: a
@@ -36,6 +37,8 @@ interface Props extends EnderecoDaPauta {
   voltar: () => void;
   /** a linha do logo (#159), a mesma da fila; sem ela, o "Fila" de volta */
   topo?: ReactNode;
+  /** a volta de um roteiro aberto daqui (#228): a rolagem de antes e a ficha que estava aberta */
+  volta?: Volta;
 }
 
 type Semana = SemanaDaPauta & LeituraDaPauta;
@@ -359,7 +362,7 @@ function InterruptorDoCodigo() {
 }
 
 /** A Pauta da edição: a Semana ou o Dia (#97), pelo endereço. */
-export function Pauta({ semana, dia, irPara, voltar, topo }: Props) {
+export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
   const visao = dia !== undefined ? 'dia' : 'semana';
   // "hoje" do Dia é o dia da pauta que está correndo (às 2h, ainda o de ontem); a grade da Semana marca o do calendário
   const [hojeDaGrade, setHojeDaGrade] = useState(() => diaEmSaoPaulo());
@@ -408,6 +411,20 @@ export function Pauta({ semana, dia, irPara, voltar, topo }: Props) {
   ultimaLida.current = lidaNaTela;
   // a busca e a ficha olham a pauta lida: a semana à vista e as vizinhas
   const lidas = useMemo(() => [-1, 0, 1].flatMap((n) => semanas[semanaVizinha(segunda, n)]?.linhas ?? []), [semanas, segunda]);
+  // a volta de um roteiro aberto daqui (#228): com a pauta lida, a rolagem de antes e a ficha aberta de novo, crescendo
+  // do card dela; a ficha aberta fica anunciada para a próxima saída
+  useFichaParaAVolta(aberta?.linha.id);
+  const lidasAgora = useRef(lidas);
+  lidasAgora.current = lidas;
+  const voltou = useRef(!volta);
+  useEffect(() => {
+    if (voltou.current || !atual) return;
+    voltou.current = true;
+    rolarQuandoCouber(volta!.rolagem, () => {
+      const linha = volta!.ficha ? lidasAgora.current.find((l) => l.id === volta!.ficha) : undefined;
+      if (linha) setAberta({ linha, origem: document.querySelector<HTMLElement>(`.pauta-item[data-linha="${CSS.escape(linha.id)}"]`), peloLapis: false });
+    });
+  }, [atual, volta]);
   const escalas = useMemo(() => [-1, 0, 1].flatMap((n) => semanas[semanaVizinha(segunda, n)]?.escala ?? []), [semanas, segunda]);
   // a claquete provavelmente editada, nos dias que passaram (#207): sobre todas as semanas já lidas
   const reaparicoes = useMemo(() => {
