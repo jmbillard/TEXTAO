@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { jaPodeVer } from '../dados/armazenamento';
+import { entrarPelaRede, jaPodeVer } from '../dados/armazenamento';
 import { SAIR_DO_ACESSO } from '../dados/identidade';
 import { FraseAMao } from './cena';
 import { BolinhaDeEstado, Marca } from './pecas';
@@ -11,7 +11,9 @@ import './telaDeEspera.css';
    ele vai poder ver. É um elevador: o mostrador conta os andares enquanto espera e, quando o papel (ou o OK) chega, a
    tela troca sozinha (o PROMeiro pergunta de tempo em tempo e quando a aba volta ao foco): as portas se abrem e o
    PROMeiro entra. A musiquinha de espera é original, feita no navegador (musicaDeEspera.ts), e só toca depois do
-   toque no botão; a escolha fica lembrada neste navegador. O movimento reduzido tira as animações. */
+   toque no botão; a escolha fica lembrada neste navegador. O movimento reduzido tira as animações.
+   Com `entrar` (#213), é a tela de quem chega direto pela rede local, sem o Cloudflare Access: o mesmo elevador, com o
+   e-mail e a senha no lugar do pedido. Só o Administrador entra; as portas se abrem quando a senha confere. */
 
 const CHAVE_DA_MUSICA = 'promeiro.espera.musica';
 /** De quanto em quanto tempo a tela pergunta se o acesso chegou. */
@@ -35,14 +37,19 @@ const lembrar = (sim: boolean) => {
 };
 
 interface Props {
-  nome: string;
-  email: string;
+  nome?: string;
+  email?: string;
+  /** a tela de entrar da rede local (#213): sem nome nem e-mail, com o formulário */
+  entrar?: boolean;
   /** o acesso chegou: o PROMeiro entra (depois das portas abertas) */
   aoLiberar: () => void;
 }
 
-export function TelaDeEspera({ nome, email, aoLiberar }: Props) {
+export function TelaDeEspera({ nome = '', email = '', entrar = false, aoLiberar }: Props) {
   const primeiro = nome.trim().split(/\s+/)[0] || 'por aqui';
+  const [login, setLogin] = useState({ email: '', senha: '' });
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const [tocando, setTocando] = useState(false);
   const [abrindo, setAbrindo] = useState(false);
   const [andar, setAndar] = useState(1);
@@ -80,16 +87,35 @@ export function TelaDeEspera({ nome, email, aoLiberar }: Props) {
     return () => clearInterval(t);
   }, []);
 
+  /** O acesso chegou (ou a senha conferiu): as portas abrem e o PROMeiro entra. */
+  const abrir = () => {
+    setAbrindo(true);
+    vitrola.current?.parar();
+    setTimeout(() => liberar.current(), semMovimento() ? 0 : ABRIR_MS);
+  };
+  const enviar = async () => {
+    if (enviando || !login.email.trim() || !login.senha) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      await entrarPelaRede(login.email.trim(), login.senha);
+      abrir();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para entrar.');
+      setLogin((l) => ({ ...l, senha: '' }));
+      setEnviando(false);
+    }
+  };
+
   // pergunta de tempo em tempo e quando a aba volta: chegou, as portas abrem e o PROMeiro entra
   useEffect(() => {
+    if (entrar) return;
     let vivo = true;
     let aberto = false;
     const perguntar = async () => {
       if (aberto || !(await jaPodeVer()) || !vivo) return;
       aberto = true;
-      setAbrindo(true);
-      vitrola.current?.parar();
-      setTimeout(() => liberar.current(), semMovimento() ? 0 : ABRIR_MS);
+      abrir();
     };
     const t = setInterval(() => void perguntar(), PERGUNTA_MS);
     const aoVoltar = () => document.visibilityState === 'visible' && void perguntar();
@@ -101,10 +127,11 @@ export function TelaDeEspera({ nome, email, aoLiberar }: Props) {
       document.removeEventListener('visibilitychange', aoVoltar);
       window.removeEventListener('focus', aoVoltar);
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entrar]);
 
   return (
-    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}`} data-espera>
+    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}${entrar ? ' entrar' : ''}`} data-espera={entrar ? 'entrar' : ''}>
       <header className="espera-topo">
         <h1 className="bib-marca">
           <Marca />
@@ -124,14 +151,38 @@ export function TelaDeEspera({ nome, email, aoLiberar }: Props) {
               <span className="espera-porta dir" />
             </div>
             <div className="espera-conteudo">
-              <FraseAMao key={abrindo ? 'entrar' : 'oi'} texto={abrindo ? 'Pode entrar!' : `Oi, ${primeiro}!`} className="espera-frase" />
+              <FraseAMao key={abrindo ? 'entrar' : 'oi'} texto={abrindo ? 'Pode entrar!' : entrar ? 'Só o admin, aqui' : `Oi, ${primeiro}!`} className="espera-frase" />
               <h2 id="espera-oi" className="visualmente-escondido">
-                {abrindo ? 'O seu acesso chegou' : `Oi, ${nome}: o seu acesso está a caminho`}
+                {abrindo ? 'O seu acesso chegou' : entrar ? 'Entrar pela rede local' : `Oi, ${nome}: o seu acesso está a caminho`}
               </h2>
               {abrindo ? (
                 <p className="espera-texto" role="status">
-                  O seu acesso chegou. Abrindo o PROMeiro…
+                  {entrar ? 'A senha conferiu.' : 'O seu acesso chegou.'} Abrindo o PROMeiro…
                 </p>
+              ) : entrar ? (
+                <>
+                  <p className="espera-texto">Pela rede local, só o administrador entra, com a senha da Configuração. Os outros abrem o PROMeiro pelo endereço de sempre, com a conta da empresa.</p>
+                  <form
+                    className="espera-entrar"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void enviar();
+                    }}
+                  >
+                    <label htmlFor="entrar-email">E-mail</label>
+                    <input id="entrar-email" type="email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} autoComplete="username" autoFocus required />
+                    <label htmlFor="entrar-senha">Senha</label>
+                    <input id="entrar-senha" type="password" value={login.senha} onChange={(e) => setLogin({ ...login, senha: e.target.value })} autoComplete="current-password" required />
+                    {erro && (
+                      <p className="espera-erro" role="alert">
+                        {erro}
+                      </p>
+                    )}
+                    <button className="botao primario" disabled={enviando || !login.email.trim() || !login.senha}>
+                      {enviando ? 'Conferindo…' : 'Entrar'}
+                    </button>
+                  </form>
+                </>
               ) : (
                 <>
                   <p className="espera-texto">Assim que você tiver acesso, vai poder ver a fila dos roteiros, a agenda No Trello, as Produções, os Filmes e a Pauta da edição.</p>
@@ -155,9 +206,11 @@ export function TelaDeEspera({ nome, email, aoLiberar }: Props) {
             </button>
           </div>
         </section>
-        <p className="espera-quem">
-          Entrou como <b>{email}</b> · <a href={SAIR_DO_ACESSO}>sair</a>
-        </p>
+        {!entrar && (
+          <p className="espera-quem">
+            Entrou como <b>{email}</b> · <a href={SAIR_DO_ACESSO}>sair</a>
+          </p>
+        )}
       </main>
     </div>
   );

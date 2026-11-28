@@ -1213,9 +1213,14 @@ export async function marcarTourVisto() {
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tour: 'revisao' }) });
 }
 
+/** De onde veio quem usa: o Cloudflare Access, a senha da rede local (#213) ou o perfil local (só nos testes). */
+export type Origem = 'acesso' | 'senha' | 'local';
+
 export interface Conexao {
   /** Quem o servidor reconheceu, se houver servidor e login. */
-  eu: (Pessoa & { origem: 'acesso' | 'local' }) | null;
+  eu: (Pessoa & { origem: Origem }) | null;
+  /** Veio direto pela rede local, sem o Cloudflare Access (#213): a tela de entrar, com e-mail e senha. */
+  entrar?: boolean;
   /** Há servidor, mas ele espera que a pessoa se apresente com o perfil local. */
   pedePerfil: boolean;
   /** Há servidor, mas ele não reconheceu o login (Cloudflare Access): os roteiros ficam só neste navegador. */
@@ -1239,7 +1244,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: 'acesso' | 'local'; perfilLocal?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null };
+    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null };
     if (d.email) {
       armazenamento = doServidor;
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
@@ -1264,7 +1269,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       return { eu: { email: d.email, nome: d.nome ?? d.email, origem: d.origem ?? 'acesso' }, pedePerfil: false, tourRevisao: d.tour?.revisao ?? null, areas: minhasAreas, area: areaLembrada };
     }
     armazenamento = doNavegador;
-    return { eu: null, pedePerfil: !!d.perfilLocal, semLogin: !d.perfilLocal };
+    return { eu: null, pedePerfil: !!d.perfilLocal, semLogin: !d.perfilLocal && !d.entrar, entrar: !!d.entrar };
   } catch {
     armazenamento = doNavegador;
     return { eu: null, pedePerfil: false };
@@ -1684,6 +1689,21 @@ export async function jaPodeVer(): Promise<boolean> {
     return false;
   }
 }
+/* ---------- o acesso pela rede local (#213) ---------- */
+
+/** Entra pela rede local com e-mail e senha: o servidor devolve o cookie da sessão. Lança com a mensagem do servidor. */
+export const entrarPelaRede = (email: string, senha: string) => pedir<{ ok: true }>('/api/entrar', { method: 'POST', body: JSON.stringify({ email, senha }) });
+/** Sai da sessão da rede local. */
+export const sairDaRede = () => pedir<{ ok: true }>('/api/sair', { method: 'POST' }).catch(() => ({ ok: true }));
+export interface SenhaDaRede {
+  tem: boolean;
+  minimo: number;
+}
+/** A senha da rede local do próprio administrador (Configuração › Pessoas): se tem, definir ou trocar, apagar. */
+export const lerSenhaDaRede = () => pedir<SenhaDaRede>('/api/configuracao/senha');
+export const mudarSenhaDaRede = (nova: string, atual = '') => pedir<SenhaDaRede>('/api/configuracao/senha', { method: 'PUT', body: JSON.stringify({ nova, atual }) });
+export const apagarSenhaDaRede = () => pedir<SenhaDaRede>('/api/configuracao/senha', { method: 'DELETE' });
+
 /** Verifica de novo o quadro e lê a seção Pessoas. */
 export const lerPessoas = () => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas').then(comNovidades);
 /** Uma ação na seção Pessoas (vale na hora); devolve a seção de novo. */

@@ -58,6 +58,12 @@
 .tela-espera.tocando .espera-notas i:nth-child(3) { left: -10px; animation-delay: 1.6s; }
 @keyframes espera-nota { 0% { opacity: 0; transform: translate(0, 0) rotate(-8deg); } 15% { opacity: 0.9; } 100% { opacity: 0; transform: translate(8px, -26px) rotate(10deg); } }
 
+.espera-entrar { display: grid; gap: 6px; margin: 4px auto 0; max-width: 300px; text-align: left; }
+.espera-entrar label { font: 500 12px var(--sans); color: var(--tinta2); margin-top: 4px; }
+.espera-entrar input { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 400 15px var(--sans); outline: 0; transition: border-color var(--rapido) var(--suave); }
+.espera-entrar input:focus { border-color: var(--ultra); }
+.espera-entrar .botao { justify-content: center; height: 42px; margin-top: 10px; }
+.espera-erro { margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--falta) 12%, transparent); color: var(--tinta); font: 400 13px/1.4 var(--sans); animation: espera-andar 0.3s var(--suave); }
 .espera-quem { margin: 0; font: 400 12.5px var(--sans); color: var(--tinta3); text-align: center; overflow-wrap: anywhere; }
 .espera-quem b { font-weight: 600; color: var(--tinta2); }
 .espera-quem a { color: var(--tinta2); }

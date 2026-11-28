@@ -11,7 +11,7 @@ import { VARIAVEIS_DOS_FILMES } from './configuracao-filmes.mjs';
 
 const SEGREDOS = ['TEABLE_TOKEN', 'TEABLE_PG_URL', 'TRELLO_KEY', 'TRELLO_TOKEN', 'TRELLO_SEGREDO', 'STIRLING_CHAVE', 'TUNNEL_TOKEN', 'GITHUB_TOKEN', 'POSTER_PUBLICO_TOKEN', 'TEAMS_PAUTA_URL', 'EDICAO_FOTO_TOKEN', 'FILMES_PREVIA_TOKEN', 'PRODUCOES_API_TOKEN'];
 const INFRAESTRUTURA = [
-  'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'PERFIL_LOCAL', 'ACESSO', 'PROMEIRO_URL', 'PORTA', 'BACKUPS', 'BACKUP_FORA', 'REDE_TEABLE', 'REDE_N8N',
+  'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACESSO', 'PROMEIRO_URL', 'PORTA', 'BACKUPS', 'BACKUP_FORA', 'REDE_TEABLE', 'REDE_N8N',
   'REDIS_URL', 'COMPOSE_PROFILES', 'TEABLE_URL', 'STIRLING_URL', 'N8N_FILMES_LER', 'FILMES_PASTA',
   // o Andamento do projeto (#92): o repositório e a branch lidos no GitHub
   'GITHUB_REPO', 'GITHUB_BRANCH',
@@ -31,6 +31,7 @@ export const FICAM_NO_PORTAINER = new Set(Object.keys(POR_QUE_FICA));
 function naoLidaMais(nome, portainer) {
   if (/^TEABLE_PG_/.test(nome) && nome !== 'TEABLE_PG_URL' && nome !== 'TEABLE_PG_ESQUEMA') return 'o PROMeiro não lê mais: o nome no Postgres vem do Teable';
   if (/^SFTP_(HOST|USUARIO|SENHA|PASTA|PORTA)$/.test(nome)) return 'o PROMeiro não lê mais: a cópia do original no OneDrive saiu (o original fica no banco)';
+  if (nome === 'PERFIL_LOCAL') return 'o PROMeiro não lê mais em produção: o perfil local só vale nos testes (#213)';
   if (nome === 'TEABLE_PAUTA_VISAO') return 'o PROMeiro não lê mais: a pauta é lida dos últimos 45 dias';
   if (nome === 'TEABLE_TOKEN_ESCRITA') return limpo(portainer.TEABLE_TOKEN) ? 'o PROMeiro não lê mais: o TEABLE_TOKEN lê e grava' : null;
   return null;

@@ -498,6 +498,14 @@ o editor e o expediente da posição; o recado do dia, como uma linha com a caix
 **Para voltar atrás:** desligue a chave (Configuração › Pauta no Teable › "Desligar a gravação no Teable") e reative
 o fluxo do n8n. As linhas que o PROMeiro gravou ficam no Teable, e o n8n as acerta pela planilha na rodada seguinte.
 
+## O acesso pela rede local
+
+Pelo Cloudflare, nada muda, mas o `ACCESS_TEAM_DOMAIN` e o `ACCESS_AUD` são **obrigatórios**: o PROMeiro só aceita o
+login do Access com a assinatura conferida (o cabeçalho de e-mail sozinho não vale, porque qualquer um na rede o
+forjaria). Direto pela rede (pelo IP ou pelo nome da máquina), só o administrador entra, com o e-mail e a senha que ele
+define em Configuração › Pessoas. A sessão dura 12 horas (renovadas ao usar) e reiniciar o container desloga. O
+`PERFIL_LOCAL` não vale mais em produção: pode sair do Portainer (ADR 0010).
+
 ## O aviso do Trello: desligado
 
 O aviso do Trello (#87, o webhook do quadro, e a recuperação das ações do quadro, #88) está **desligado por padrão** e

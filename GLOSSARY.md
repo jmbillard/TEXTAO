@@ -340,6 +340,17 @@ o OK, vê tudo e não mexe em nada. O administrador dá o OK, escolhe o papel ou
 ele aparece "esperando o seu OK" ou "com OK, sem função"; também pode adicionar alguém pelo e-mail antes de entrar.
 _Evitar_: visitante, sem papel
 
+**Acesso local**:
+Abrir o PROMeiro direto pela rede (pelo IP ou pelo nome da máquina), sem o Cloudflare Access. Só o **Administrador**
+entra, com o e-mail e a **senha da rede local**, numa tela de entrar que é o elevador da espera; quem entra fica numa
+sessão de 12 horas, renovada ao usar, e o Sair a encerra. Pelo Cloudflare, nada muda (ADR 0010).
+_Evitar_: login local (sozinho), acesso offline
+
+**Senha da rede local**:
+A senha que o administrador define, troca (com a atual) e apaga em Configuração › Pessoas, para o **acesso local**. O
+PROMeiro guarda só o hash, nunca o texto. Não serve pelo Cloudflare Access, que usa a conta da empresa.
+_Evitar_: senha do PROMeiro, senha do Access
+
 **Semeadura**:
 A passagem de uma vez só, na troca para os papéis: quem o PROMeiro reconhecia antes ganha o papel correspondente (o
 administrador salvo, a coordenação que vira Produtor, e quem está numa só das tabelas de pessoas do Teable); quem está
