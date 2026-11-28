@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp, fazerBackup } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -178,6 +178,15 @@ describe('o PDF do roteiro guardado pelo PROMeiro', () => {
   });
 });
 
+/**
+ * O que o Teable de verdade responde ao link assinado (token válido) quando o armazenamento dele não tem mais o arquivo:
+ * 400, não 404, com o motivo no corpo (conferido na produção, com um link recém-assinado).
+ */
+const ARQUIVO_PERDIDO = () => {
+  const corpo = JSON.stringify({ message: 'Could not find attachment', status: 400, code: 'validation_error', data: { localization: { i18nKey: 'httpErrors.attachment.invalidPath' } } });
+  return { ok: false, status: 400, headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }), arrayBuffer: async () => new TextEncoder().encode(corpo).buffer, text: async () => corpo, json: async () => JSON.parse(corpo) };
+};
+
 /** O Teable dos pôsteres: o registro do filme com o anexo, e o arquivo (que o armazenamento pode ter perdido). */
 function teableDosPosteres() {
   const estado = { temArquivo: true, token: 'tokPoster1', imagem: IMAGEM };
@@ -192,7 +201,7 @@ function teableDosPosteres() {
     if (url.pathname.startsWith('/api/attachments/read/'))
       return estado.temArquivo
         ? { ok: true, status: 200, headers: new Headers({ 'content-type': 'image/jpeg' }), arrayBuffer: async () => new Uint8Array(estado.imagem).buffer }
-        : { ok: false, status: 404, headers: new Headers({ 'content-type': 'application/json' }), arrayBuffer: async () => new TextEncoder().encode('{"message":"Could not find attachment"}').buffer };
+        : ARQUIVO_PERDIDO();
     return { ok: false, status: 404, json: async () => ({}), headers: new Headers() };
   };
   return { buscar, estado, pedidos };
@@ -238,6 +247,29 @@ describe('os pôsteres guardados pelo PROMeiro', () => {
     expect((await ana('/api/filmes/poster/recSemPoster01')).status).toBe(404);
     expect(teable.pedidos.filter((p) => p.includes('/record/recFilme0001'))).toHaveLength(1);
     expect(teable.pedidos.filter((p) => p.includes('/record/recSemPoster01'))).toHaveLength(1);
+  });
+
+  it('o armazenamento do Teable sem o arquivo (400 "Could not find attachment", pelos dois endereços): o log diz isso', async () => {
+    const avisos: string[] = [];
+    const espiao = vi.spyOn(console, 'warn').mockImplementation((...a) => void avisos.push(a.join(' ')));
+    try {
+      const buscar = async (endereco: string) => {
+        const url = new URL(endereco);
+        if (url.pathname === '/api/table/tblFilmes/record/recFilme0001')
+          return { ok: true, status: 200, json: async () => ({ fields: { poster: [{ token: 'tokP', name: 'poster.jpg', mimetype: 'image/jpeg', presignedUrl: 'https://teable.exemplo.com/api/attachments/read/private/table/tokP?token=assinado' }] } }) };
+        if (url.pathname === '/api/attachments/read/private/table/tokP') return ARQUIVO_PERDIDO();
+        return { ok: false, status: 404, json: async () => ({}), headers: new Headers() };
+      };
+      const anexos = criarAnexos(abrirBanco(':memory:'), { buscar });
+      expect(await anexos.poster('recFilme0001', ENV_DOS_FILMES)).toBeNull();
+      expect(await anexos.poster('recFilme0001', ENV_DOS_FILMES)).toBeNull();
+      expect(avisos).toHaveLength(1);
+      expect(avisos[0]).toMatch(/^\[pôster\] recFilme0001: /);
+      expect(avisos[0]).toContain('o armazenamento do Teable não tem o arquivo');
+      expect(avisos[0]).not.toMatch(/respondeu 400/);
+    } finally {
+      espiao.mockRestore();
+    }
   });
 
   it('o Padeiro abre o pôster sem login pelo endereço público, só com o token', async () => {

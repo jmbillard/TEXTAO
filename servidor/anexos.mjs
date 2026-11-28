@@ -147,7 +147,9 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
       if (!anexo?.presignedUrl || !/^image\//.test(anexo.mimetype ?? 'image/')) return { semArquivo: true };
       if (jaTenho && origem && origem === jaTenho) return { mesmo: true };
       const lido = await arquivoDoTeable(anexo, base);
-      if (lido.motivo) console.warn(`[pôster] ${rec}: o anexo está no cadastro, mas o arquivo não veio (${lido.motivo})`);
+      // a cópia do PROMeiro (jaTenho) continua servida: o arquivo perdido no Teable só é avisado a quem não tem cópia
+      if (lido.perdido) { if (!jaTenho) console.warn(`[pôster] ${rec}: o anexo está no cadastro, mas o armazenamento do Teable não tem o arquivo (${lido.perdido}): ponha o pôster de novo no Teable`); }
+      else if (lido.motivo) console.warn(`[pôster] ${rec}: o anexo está no cadastro, mas o arquivo não veio (${lido.motivo})`);
       return lido.img ? { img: lido.img, origem: origem || 'teable' } : { semArquivo: true };
     } catch (e) {
       return { falhou: e instanceof Error ? e.message : String(e) };
@@ -158,8 +160,10 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
    * O arquivo do anexo, pelo link assinado (#182). O Teable escreve o link do arquivo guardado por ele no endereço
    * público dele (o PUBLIC_ORIGIN), que de dentro do PROMeiro pode nem responder ou cair no login do Access: o mesmo
    * caminho é lido primeiro pelo TEABLE_URL, e só depois como veio. O link de outro servidor (o S3) é lido como veio.
-   * O armazenamento do Teable pode ter perdido o arquivo ("Could not find attachment"): sem imagem, não tem.
-   * @returns { img } | { motivo } (o arquivo não veio de nenhum dos endereços) | {} (veio vazio)
+   * O armazenamento do Teable pode ter perdido o arquivo: com o token válido, o Teable responde 400 (não 404) com
+   * "Could not find attachment" (httpErrors.attachment.invalidPath) no corpo. Sem imagem, não tem, e o motivo é esse.
+   * @returns { img } | { perdido } (o armazenamento não tem o arquivo) | { motivo } (o arquivo não veio de nenhum dos
+   *   endereços) | {} (veio vazio)
    */
   async function arquivoDoTeable(anexo, base) {
     const link = new URL(anexo.presignedUrl, base);
@@ -170,6 +174,7 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
       try {
         const f = await buscar(endereco, { signal: AbortSignal.timeout(10000) });
         const tipo = String(f.headers?.get?.('content-type') || anexo.mimetype || '').split(';')[0].trim();
+        if (!f.ok && (await arquivoPerdido(f))) return { perdido: `${new URL(endereco).host}: Could not find attachment` };
         if (!f.ok || !/^image\//.test(tipo)) {
           motivos.push(`${new URL(endereco).host} respondeu ${f.status}${f.ok ? ` com ${tipo || 'outro tipo'}` : ''}`);
           continue;
@@ -180,8 +185,18 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
         motivos.push(`${new URL(endereco).host}: ${e instanceof Error ? e.message : e}`);
       }
     }
-    // o arquivo perdido pelo armazenamento (404 em todos) é o caso conhecido: não é preciso avisar
-    return motivos.every((m) => / respondeu 404$/.test(m)) ? {} : { motivo: motivos.join('; ') };
+    // 404 em todos (o armazenamento sem o arquivo, sem o corpo do Teable) também é o arquivo perdido
+    return motivos.every((m) => / respondeu 404$/.test(m)) ? { perdido: motivos.join('; ') } : { motivo: motivos.join('; ') };
+  }
+
+  /** A resposta de erro do Teable é a do arquivo que o armazenamento não tem ("Could not find attachment")? */
+  async function arquivoPerdido(f) {
+    try {
+      const corpo = new TextDecoder().decode(await f.arrayBuffer()).slice(0, 2000);
+      return /Could not find attachment|attachment\.invalidPath/.test(corpo);
+    } catch {
+      return false;
+    }
   }
 
   /** Confere a cópia com o Teable, sem atrasar quem pediu: um pôster novo lá substitui; sem o arquivo, a cópia fica. */
