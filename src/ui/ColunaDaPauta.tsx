@@ -7,6 +7,7 @@ import { ROTULO_DA_ETAPA, type ClaqueteParaEscolher, type DeForaDaPauta } from '
 import type { ItemArrastado } from './arrastar';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
+import { motivoDaClaquete } from '../dados/armazenamento';
 import { Vagas } from './vagas';
 
 /** A busca do Montar a pauta (#171), a lupa das outras telas: as claquetes que batem ficam, as outras esmaecem (a
@@ -17,6 +18,13 @@ export function useForaDaBusca(texto: string) {
   const termo = useContext(BuscaNoMontar);
   return !!termo && !semAcento(texto).includes(termo);
 }
+/** Por que a pessoa não pode mexer nesta claquete do dia (#212: "é do RJ: só para quem é do SP"), pelo texto, ou
+    null. A claquete de outra praça fica na tela só para ler, sem as ações, com o motivo. */
+export const TravaDaClaquete = createContext<(texto: string) => string | null>(() => null);
+/** O motivo da trava, como a tela o mostra: "É do RJ: só para quem é do SP". */
+export const motivoEscrito = (motivo: string) => motivo.charAt(0).toUpperCase() + motivo.slice(1);
+/** A marca da claquete de outra praça (#212): o motivo no texto, sem as ações. */
+export const SoParaLer = ({ motivo }: { motivo: string }) => <span className="so-para-ler">{motivoEscrito(motivo)}</span>;
 /** Quantas claquetes batem com a busca. */
 export const batemNaBusca = (termo: string, textos: readonly string[]) => textos.filter((t) => t.trim() && semAcento(t).includes(termo)).length;
 
@@ -84,6 +92,7 @@ interface PropsDoParaDistribuir {
  */
 export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { iniciar, arrastado, sobre }, distribuir, porQueNao }: PropsDoParaDistribuir) {
   const termo = useContext(BuscaNoMontar);
+  const trava = useContext(TravaDaClaquete);
   const recebe = arrastado?.tipo === 'demanda' || arrastado?.tipo === 'producao';
   return (
     <section className={`coluna-caixa coluna-distribuir${sobre === 'lista' ? ' sobre' : ''}${recebe ? ' recebe' : ''}`} aria-label="Para distribuir" data-solta="lista">
@@ -104,22 +113,28 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
           {itens.map((d) => {
             const l = lerDemanda(d.texto, dia);
             const fora = !!termo && !semAcento(d.texto).includes(termo);
+            // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o ⇄ e sem o tirar
+            const travada = trava(d.texto);
             return (
-              <li key={d.id} className={`coluna-claquete${arrastado?.tipo === 'lista' && arrastado.id === d.id ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}`} data-id={d.id} onPointerDown={iniciar({ tipo: 'lista', id: d.id })}>
-                <Alca />
+              <li key={d.id} className={`coluna-claquete${arrastado?.tipo === 'lista' && arrastado.id === d.id ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}${travada ? ' travada' : ''}`} data-id={d.id} onPointerDown={travada ? undefined : iniciar({ tipo: 'lista', id: d.id })}>
+                {!travada && <Alca />}
                 {/* o ⇄ discreto, à direita, no meio da claquete (#163): o mesmo das demandas da grade */}
-                <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />
+                {!travada && <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />}
                 <span className="coluna-claquete-corpo">
                   <span className="mono">{d.texto}</span>
                   <span className="coluna-leitura">
                     {l.tipo === 'claquete' && (l.data ? `${l.atracao} · ${DIAS_DA_SEMANA[partes(l.data).semana]} ${partes(l.data).dia}/${partes(l.data).mes + 1}` : <span className="montar-alerta">sem data</span>)}
                     {d.deQuem && <span className="coluna-de"> era de {primeiroNome(d.deQuem)}</span>}
                   </span>
-                  <span className="coluna-acoes">
-                    <button type="button" className="botao-texto" onClick={() => tirar(d.id)}>
-                      {d.deQuem ? 'já distribuí' : 'tirar'}
-                    </button>
-                  </span>
+                  {travada ? (
+                    <SoParaLer motivo={travada} />
+                  ) : (
+                    <span className="coluna-acoes">
+                      <button type="button" className="botao-texto" onClick={() => tirar(d.id)}>
+                        {d.deQuem ? 'já distribuí' : 'tirar'}
+                      </button>
+                    </span>
+                  )}
                 </span>
               </li>
             );
@@ -214,10 +229,13 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
         <>
           <ul className="coluna-itens">
             <Vagas como="li" itens={vistas} chave={(c) => c.chave}>
-              {(c) => (
-                <div className={`coluna-claquete coluna-producao${arrastado?.tipo === 'producao' && arrastado.id === c.chave ? ' indo' : ''}`} data-chave={c.chave} onPointerDown={iniciar({ tipo: 'producao', id: c.chave })}>
-                  <Alca />
-                  <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />
+              {(c) => {
+                // a claquete de outra praça (#212) aparece só para ler: sem arrastar, sem o "Pôr em…" e sem o "+"
+                const travada = motivoDaClaquete(c.pracas);
+                return (
+                <div className={`coluna-claquete coluna-producao${arrastado?.tipo === 'producao' && arrastado.id === c.chave ? ' indo' : ''}${travada ? ' travada' : ''}`} data-chave={c.chave} onPointerDown={travada ? undefined : iniciar({ tipo: 'producao', id: c.chave })}>
+                  {!travada && <Alca />}
+                  {!travada && <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />}
                   <span className="coluna-claquete-corpo">
                     <span className="mono">{c.claquete}</span>
                     <span className="coluna-leitura coluna-etapa">
@@ -226,12 +244,16 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                       {c.pracas.length > 0 && <> · {c.pracas.join(', ')}</>}
                       {c.noTrello && <> · no Trello</>}
                     </span>
+                    {travada && <SoParaLer motivo={travada} />}
                   </span>
-                  <button type="button" className="botao-icone pequeno coluna-mais" aria-label={`Pôr ${c.claquete} em Para distribuir`} title="Pôr em Para distribuir" onClick={() => escolher(c)}>
-                    +
-                  </button>
+                  {!travada && (
+                    <button type="button" className="botao-icone pequeno coluna-mais" aria-label={`Pôr ${c.claquete} em Para distribuir`} title="Pôr em Para distribuir" onClick={() => escolher(c)}>
+                      +
+                    </button>
+                  )}
                 </div>
-              )}
+                );
+              }}
             </Vagas>
           </ul>
           {!termo && batem.length > NA_LISTA && (

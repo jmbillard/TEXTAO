@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SufixoDasVersoes } from './CodigoDasVersoes';
-import { desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, type ClaquetesDoMontar } from '../dados/armazenamento';
+import { desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
 import { iniciais } from '../dados/colaboracao';
 import { horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type DiaDaEscala, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
-import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, batemNaBusca, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
+import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, SoParaLer, TravaDaClaquete, batemNaBusca, motivoEscrito, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
 import { BuscaNaLupa } from './BuscaNaLupa';
 import { semAcento } from '../modelo/vocabularios';
 import { diaEmSaoPaulo, diaVizinho, infoNoPadrao, type ClaqueteParaEscolher } from '../modelo/pauta';
@@ -167,7 +167,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
     setPosicoes(posicoesAgora.current);
     recadoAgora.current = juntado.recado;
     setRecado(juntado.recado);
-    setDados((x) => (x?.dia === d.dia ? { ...x, estado: d.estado, semana: d.semana, turnos: d.turnos, ocupadas: d.ocupadas, publicacao: d.publicacao, historico: d.historico, dispensadas: d.dispensadas, gravadoEm: d.gravadoEm, gravadoPor: d.gravadoPor, paraDistribuir: d.paraDistribuir, versao: d.versao } : x));
+    setDados((x) => (x?.dia === d.dia ? { ...x, estado: d.estado, semana: d.semana, turnos: d.turnos, ocupadas: d.ocupadas, publicacao: d.publicacao, historico: d.historico, dispensadas: d.dispensadas, gravadoEm: d.gravadoEm, gravadoPor: d.gravadoPor, paraDistribuir: d.paraDistribuir, pracasDasClaquetes: d.pracasDasClaquetes, versao: d.versao } : x));
     return true;
   }, []);
 
@@ -470,7 +470,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
    * tela fica com o dia gravado, o motivo de cada claquete e a caixinha com o Desfazer.
    */
   const distribuir = () =>
-    void naColuna(null, () => [], (dia) =>
+    // as de outras praças (#212) ficam na lista: o servidor só distribui as que a pessoa pode mexer
+    void naColuna(null, (l) => l.filter((d) => trava(d.texto)), (dia) =>
       distribuirNoDia(dia).then((d) => {
         if (d.distribuidas?.length) {
           setDistribuicao({ dia, itens: d.distribuidas, caixinha: true, vez: Date.now() });
@@ -560,7 +561,14 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
   const pessoasSemEscala = foraNoDia && semEscala(editores, posicoes, foraNoDia);
   // o Distribuir (#151) só serve com alguém escalado (e não fora) para receber
   const foraComparavel = new Set((foraNoDia ?? []).map(nomeComparavel));
-  const porQueNaoDistribuir = posicoes.some((p) => p.editor.trim() && !foraComparavel.has(nomeComparavel(p.editor))) ? '' : 'Ninguém escalado no dia para receber: escale alguém numa posição primeiro.';
+  // o Produtor só mexe nas claquetes da praça dele (#212): as de outras praças ficam só para ler, com o motivo
+  const pracasDasClaquetes = dados?.pracasDasClaquetes;
+  const trava = useCallback((texto: string) => motivoDaClaquete(pracasDasClaquetes?.[texto.trim()]), [pracasDasClaquetes]);
+  const porQueNaoDistribuir = !posicoes.some((p) => p.editor.trim() && !foraComparavel.has(nomeComparavel(p.editor)))
+    ? 'Ninguém escalado no dia para receber: escale alguém numa posição primeiro.'
+    : listaDoDia.length && listaDoDia.every((d) => trava(d.texto))
+      ? 'Nenhuma claquete da lista é da sua praça: as de outras praças ficam para quem é delas.'
+      : '';
   // o motivo de cada claquete distribuída, na dica dela (#151): só enquanto ela está na posição em que o Distribuir a pôs
   const motivos = new Map(distribuicao && distribuicao.dia === dados?.dia ? distribuicao.itens.map((d) => [`${d.posicao}|${d.id}`, d.motivo]) : []);
 
@@ -651,6 +659,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
   const nAchadas = termo && atual ? batemNaBusca(termo, [...posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...listaDoDia.map((d) => d.texto)]) : 0;
   return (
     <BuscaNoMontar.Provider value={termo}>
+    <TravaDaClaquete.Provider value={trava}>
     <div className="pagina pauta montar-pauta">
       <header className="cad-topo">
         <button className="voltar-cad" onClick={voltar}>
@@ -848,6 +857,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa }: Props) {
         )}
       </main>
     </div>
+    </TravaDaClaquete.Provider>
     </BuscaNoMontar.Provider>
   );
 }
@@ -927,6 +937,15 @@ interface PropsDaCelula {
 
 /** Uma posição: o editor, o horário e as demandas, cada campo com o que o PROMeiro entendeu embaixo. */
 function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, mudar, tirar, focar, motivos, chegou, arraste }: PropsDaCelula) {
+  const trava = useContext(TravaDaClaquete);
+  // a claquete de cada demanda (a info é da claquete de cima, #199), para travar as infos da de outra praça (#212)
+  const travadas = new Map<string, string | null>();
+  let travaDeCima: string | null = null;
+  for (const d of p.demandas) {
+    if (ehClaquete(d.texto, dia)) travaDeCima = trava(d.texto);
+    travadas.set(d.id, travaDeCima);
+  }
+  const travaDaPosicao = p.demandas.map((d) => (ehClaquete(d.texto, dia) ? travadas.get(d.id) : null)).find(Boolean) ?? null;
   const horario = lerHorario(p.horario);
   const situacao = p.editor.trim() ? situacaoNoDia(p.editor, posicoes, p.id) : null;
   const naLista = !p.editor.trim() || editores.some((e) => nomeComparavel(e) === nomeComparavel(p.editor));
@@ -1008,7 +1027,8 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
         {/* a vaga que o Repetir deixou (#129) perde o motivo quando ganha editor */}
         <CampoDoEditor p={p} posicoes={posicoes} turnos={turnos} editores={editores} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
         {/* fora do Tab: do editor, o Tab vai direto ao horário */}
-        <button type="button" tabIndex={-1} className="botao-icone pequeno montar-tirar" title="Tirar esta posição" aria-label="Tirar esta posição" onClick={tirar}>
+        {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
+        <button type="button" tabIndex={-1} className="botao-icone pequeno montar-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label="Tirar esta posição" disabled={!!travaDaPosicao} onClick={tirar}>
           <Icone nome="fechar" tam={13} />
         </button>
       </div>
@@ -1074,9 +1094,9 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
       <ul className="montar-demandas" aria-label="Claquetes">
         {p.demandas.map((d, i) =>
           ehClaquete(d.texto, dia) ? (
-            <LinhaDaClaquete key={d.id} posicao={p.id} id={d.id} texto={d.texto} dia={dia} motivo={motivos.get(`${p.id}|${d.id}`)} chegou={chegou === d.id} maisInfo={() => novaInfo(i)} arraste={arraste} />
+            <LinhaDaClaquete key={d.id} posicao={p.id} id={d.id} texto={d.texto} dia={dia} motivo={motivos.get(`${p.id}|${d.id}`)} travada={travadas.get(d.id) ?? null} chegou={chegou === d.id} maisInfo={() => novaInfo(i)} arraste={arraste} />
           ) : (
-            <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} arraste={arraste} />
+            <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} travada={!!travadas.get(d.id)} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} arraste={arraste} />
           ),
         )}
         {!p.demandas.length && (
@@ -1121,20 +1141,21 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
  * entendeu embaixo (a atração, a data e as versões). Arrasta, tem o "Mover para…" (⇄) e o "+ info", que abre uma info
  * para o editor logo depois dela.
  */
-function LinhaDaClaquete({ posicao, id, texto, dia, motivo, chegou, maisInfo, arraste }: { posicao: string; id: string; texto: string; dia: string; motivo?: string; chegou: boolean; maisInfo: () => void; arraste: PropsDaCelula['arraste'] }) {
+function LinhaDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, maisInfo, arraste }: { posicao: string; id: string; texto: string; dia: string; motivo?: string; travada: string | null; chegou: boolean; maisInfo: () => void; arraste: PropsDaCelula['arraste'] }) {
   const l = lerDemanda(texto, dia);
   const indo = arraste.arrastado?.tipo === 'demanda' && arraste.arrastado.id === id;
   const fora = useForaDaBusca(texto);
   return (
     <li
-      className={`montar-demanda t-claquete arrastavel${chegou ? ' m-chegou' : ''}${indo ? ' indo' : ''}${arraste.sobre === `demanda:${posicao}:${id}` ? ' sobre' : ''}${motivo ? ' distribuida' : ''}${fora ? ' fora-da-busca' : ''}`}
+      className={`montar-demanda t-claquete${travada ? ' travada' : ' arrastavel'}${chegou ? ' m-chegou' : ''}${indo ? ' indo' : ''}${arraste.sobre === `demanda:${posicao}:${id}` ? ' sobre' : ''}${motivo ? ' distribuida' : ''}${fora ? ' fora-da-busca' : ''}`}
       // a demanda que o Distribuir pôs (#151): o fundo levemente tingido e o motivo na dica
       title={motivo ? `Distribuída: ${motivo}` : undefined}
       data-solta={`demanda:${posicao}:${id}`}
       data-demanda-id={id}
-      onPointerDown={arraste.iniciar({ tipo: 'demanda', id })}>
-      <Alca />
-      <EscolherDestino className="mover-menu montar-mover" rotulo="⇄" titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />
+      // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o ⇄ e sem o "+ info"
+      onPointerDown={travada ? undefined : arraste.iniciar({ tipo: 'demanda', id })}>
+      {!travada && <Alca />}
+      {!travada && <EscolherDestino className="mover-menu montar-mover" rotulo="⇄" titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />}
       {/* o foco do "Corrigir" da conferência cai aqui: a claquete não é campo */}
       <span className="montar-claquete" tabIndex={0} data-posicao={posicao} data-campo="demanda" data-demanda={id}>
         {texto}
@@ -1152,9 +1173,13 @@ function LinhaDaClaquete({ posicao, id, texto, dia, motivo, chegou, maisInfo, ar
             {l.tipo === 'claquete' && <SufixoDasVersoes versoes={l.versoes} de="da claquete" />}
           </>
         )}
-        <button type="button" className="botao-texto montar-mais-info" onClick={maisInfo}>
-          + info
-        </button>
+        {travada ? (
+          <SoParaLer motivo={travada} />
+        ) : (
+          <button type="button" className="botao-texto montar-mais-info" onClick={maisInfo}>
+            + info
+          </button>
+        )}
       </span>
     </li>
   );
@@ -1165,7 +1190,7 @@ function LinhaDaClaquete({ posicao, id, texto, dia, motivo, chegou, maisInfo, ar
  * (iria como tarefa, que fica fora da Pauta) grava com "OBS:" na frente, e a linha diz isso antes. A tarefa de um
  * rascunho de antes do #199 aparece aqui também, e some com Backspace.
  */
-function LinhaDaInfo({ posicao, id, texto, mudar, tecla, arraste }: { posicao: string; id: string; texto: string; mudar: (t: string) => void; tecla: (e: React.KeyboardEvent<HTMLInputElement>) => void; arraste: PropsDaCelula['arraste'] }) {
+function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, arraste }: { posicao: string; id: string; texto: string; travada: boolean; mudar: (t: string) => void; tecla: (e: React.KeyboardEvent<HTMLInputElement>) => void; arraste: PropsDaCelula['arraste'] }) {
   const ao = useRef(texto);
   const padrao = infoNoPadrao(texto);
   const fora = useForaDaBusca(texto);
@@ -1184,11 +1209,13 @@ function LinhaDaInfo({ posicao, id, texto, mudar, tecla, arraste }: { posicao: s
         autoComplete="off"
         aria-label="Info para o editor"
         maxLength={200}
+        // a info da claquete de outra praça (#212) só se lê
+        readOnly={travada}
         onFocus={() => (ao.current = texto)}
         onChange={(e) => mudar(e.target.value)}
         // ao sair, a info que a pessoa mudou vai para o padrão (a que o PROMeiro não leria como info ganha "OBS:")
-        onBlur={(e) => e.target.value !== ao.current && padrao !== e.target.value && mudar(padrao)}
-        onKeyDown={tecla}
+        onBlur={(e) => !travada && e.target.value !== ao.current && padrao !== e.target.value && mudar(padrao)}
+        onKeyDown={travada ? undefined : tecla}
       />
       {texto.trim() && padrao !== texto.trim().replace(/\s+/g, ' ') && (
         <span className="montar-leitura">

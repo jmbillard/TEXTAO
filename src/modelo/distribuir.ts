@@ -75,6 +75,45 @@ export function moverDemanda(posicoes: readonly PosicaoDaEscala[], demanda: stri
   return tirada && acrescentarDemanda(tirada.posicoes, posicao, tirada.demanda, antesDe, tirada.infos);
 }
 
+/**
+ * As claquetes que mudaram de um dia para o outro (#212: o Produtor só mexe nas claquetes da praça dele): a que entrou,
+ * a que saiu, a que mudou de posição e a que teve as infos dela mudadas (as que vêm logo depois dela, #199), pelo id.
+ * A ordem dentro da posição não conta (mexer na própria claquete não mexe nas outras), nem o editor, o horário e os
+ * avisos da posição (são da escala). Cada uma vem uma vez, com o texto de antes e, se mudou, o de depois.
+ */
+export function claquetesMexidas(antes: readonly PosicaoDaEscala[], depois: readonly PosicaoDaEscala[]): { id: string; texto: string }[] {
+  const lugares = (posicoes: readonly PosicaoDaEscala[]) => {
+    const m = new Map<string, { texto: string; lugar: string }>();
+    for (const p of posicoes) {
+      let dona: { id: string; texto: string; infos: string[] } | null = null;
+      const fechar = () => dona && m.set(dona.id, { texto: dona.texto, lugar: `${p.id}\u0000${dona.infos.join('\u0000')}` });
+      for (const d of p.demandas) {
+        if (tipoDaLinha(d.texto.trim(), false) === 'claquete') {
+          fechar();
+          dona = { id: d.id, texto: d.texto.trim(), infos: [] };
+        } else if (dona && demandaEhInfo(d)) dona.infos.push(d.texto.trim().replace(/\s+/g, ' '));
+        else if (dona && d.texto.trim()) {
+          // a tarefa de um rascunho de antes do #199 fecha a claquete de cima, como no tirarDemanda
+          fechar();
+          dona = null;
+        }
+      }
+      fechar();
+    }
+    return m;
+  };
+  const a = lugares(antes);
+  const b = lugares(depois);
+  const mexidas: { id: string; texto: string }[] = [];
+  for (const [id, x] of a) {
+    const y = b.get(id);
+    if (!y || y.lugar !== x.lugar || y.texto !== x.texto) mexidas.push({ id, texto: x.texto });
+    if (y && y.texto !== x.texto) mexidas.push({ id, texto: y.texto });
+  }
+  for (const [id, y] of b) if (!a.has(id)) mexidas.push({ id, texto: y.texto });
+  return mexidas;
+}
+
 /** Onde escalar: numa posição que já existe (a vaga, ou no lugar de quem está nela) ou numa posição nova do turno. */
 export type AlvoDeEscalar = { posicao: string } | { turno: string; nova: PosicaoDaEscala };
 

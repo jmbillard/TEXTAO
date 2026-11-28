@@ -107,11 +107,14 @@ export function criarDistribuicao(db, escala) {
      * Distribui sozinho (#151) a lista "Para distribuir" inteira nos editores escalados do dia (a regra pura
      * distribuirAsClaquetes), numa gravação só do dia: as claquetes saem da lista e entram nas posições. Devolve as
      * distribuídas, com a posição, o editor, o motivo e de quem eram. Lança (400) a lista vazia e o dia sem ninguém
-     * escalado para receber.
+     * escalado para receber. `podeMexer(texto)` (#212) deixa na lista as claquetes que a pessoa não pode mexer.
      */
-    distribuir(dia, { historico, fora, sortear }, por) {
-      const itens = q.lista.all(dia).map((l) => ({ id: l.id, texto: l.texto, deQuem: l.de_quem }));
-      if (!itens.length) throw erro('Não há nada em "Para distribuir".');
+    distribuir(dia, { historico, fora, sortear, podeMexer = () => true }, por) {
+      const todos = q.lista.all(dia).map((l) => ({ id: l.id, texto: l.texto, deQuem: l.de_quem }));
+      if (!todos.length) throw erro('Não há nada em "Para distribuir".');
+      // só as que a pessoa pode mexer (#212: o Produtor só mexe nas claquetes da praça dele); as outras ficam na lista
+      const itens = todos.filter((it) => podeMexer(it.texto));
+      if (!itens.length) throw Object.assign(new Error('Nenhuma claquete de "Para distribuir" é da sua praça: as de outras praças ficam para quem é delas.'), { status: 403 });
       const r = distribuirAsClaquetes({ dia, posicoes: posicoesDe(dia), itens, historico, fora, sortear });
       if (!r.distribuidas.length) throw erro('Ninguém escalado no dia para receber as claquetes.');
       escala.gravarDia(dia, r.posicoes, por, undefined, () => {

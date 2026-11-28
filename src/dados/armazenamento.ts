@@ -2,7 +2,7 @@ import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
-import { pode as podeNoPapel, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
@@ -332,6 +332,9 @@ let minhasPracas: string[] | null = null;
 export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: minhasPermissoes, pracas: minhasPracas }, permissao, praca);
 /** Por que a pessoa não pode mexer nesta praça ("só para quem é do SP"), ou null: o motivo da ação desabilitada. */
 export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (armazenamento.tipo === 'servidor' ? recusaDaPraca({ permissoes: minhasPermissoes, pracas: minhasPracas }, permissao, praca) : null);
+/** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do RJ: só para quem é do SP"), pelas
+    praças das Produções dela, ou null. Sem as praças (a claquete que a tela ainda não conhece), o servidor decide. */
+export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (armazenamento.tipo === 'servidor' && pracas ? recusaDaClaquete({ permissoes: minhasPermissoes, pracas: minhasPracas }, pracas) : null);
 /** O papel de quem está usando (null sem servidor). */
 export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPapel : null);
 /** O Convidado sem o OK (#203): só a tela de espera. */

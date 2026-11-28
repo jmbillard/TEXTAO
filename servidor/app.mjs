@@ -73,7 +73,7 @@ import { criarDistribuicao } from './distribuir.mjs';
 import { diasDoRepetir, ehDeOndeRepetir, opcoesDoRepetir, repetirODia } from '../src/modelo/repetir.ts';
 import { conferirODia, pendenciasQueFicaram } from '../src/modelo/conferenciaDaEscala.ts';
 import { juntarAPublicada } from '../src/modelo/pautaPublicada.ts';
-import { DIAS_DA_CONTINUIDADE, historicoDaPauta } from '../src/modelo/distribuir.ts';
+import { claquetesMexidas, DIAS_DA_CONTINUIDADE, historicoDaPauta } from '../src/modelo/distribuir.ts';
 import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '../src/modelo/areas.ts';
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
@@ -94,7 +94,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, pode, recusaDaPraca } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, pode, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -1008,7 +1008,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // os nomes novos da pauta (#132), pendentes nos Cadastros
   const nomesNovos = criarNomesNovos(db);
   // a coluna lateral (#126): "Para distribuir", mover a demanda e escalar quem está sem escala
-  const distribuicao = criarDistribuicao(db, escala);
+  // o Produtor só mexe nas claquetes da praça dele (#212): toda gravação da coluna lateral passa pela conferência do
+  // pedido de agora (pracaDoPedido, posta só em volta da chamada, que não espera nada)
+  let pracaDoPedido = null;
+  const escalaDaColuna = { ...escala, gravarDia: (dia, posicoes, ...resto) => (pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes), escala.gravarDia(dia, posicoes, ...resto)) };
+  const distribuicao = criarDistribuicao(db, escalaDaColuna);
   // o cartão da pauta no Teams (#135): nos horários da Configuração e ao republicar; o último envio fica no SQLite
   const cartaoDoTeams = criarCartaoDoTeams({ db, escala, ilhas, valores: () => configuracao.valores(), enviar: buscarNoTeams, relogio });
   // a semana lado a lado com a planilha (#133): a foto crua das abas, que o n8n manda, no SQLite (só quando a aba muda)
@@ -1055,6 +1059,41 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const cruzadas = cruzarComAProducao(linhas.filter(Boolean), producoesPerto(dia), semPracaDaPauta);
     const casam = new Set(cruzadas.filter(casaComAProducao).map((l) => l.id));
     return textos.map((_, i) => casam.has(String(i)));
+  }
+  /**
+   * As praças de cada claquete no dia (#212), as das Produções que casam com ela pelo mesmo cruzamento da Pauta (sem
+   * as vazias): `[]` é a claquete sem Produção, ou com a Produção sem praça. Só as claquetes; o resto fica de fora.
+   */
+  function pracasDasClaquetes(textos, dia) {
+    const unicos = [...new Set(textos.map((t) => String(t ?? '').trim()).filter(Boolean))];
+    const linhas = unicos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t, data: dia })).filter((l) => l?.tipo === 'claquete');
+    if (!linhas.length) return new Map();
+    const cruzadas = cruzarComAProducao(linhas, producoesPerto(dia), semPracaDaPauta);
+    return new Map(cruzadas.map((l) => [unicos[Number(l.id)], [...new Set((l.producoes ?? []).map((p) => p.praca).filter(Boolean))].sort()]));
+  }
+  /** Por que a pessoa não pode mexer nestas claquetes (#212), na primeira recusada, ou null. Quem tem todas as praças
+      não é conferido (nem lê as Produções). */
+  function recusaNasClaquetes(eu, textos, dia) {
+    if (!eu.pracas || !textos.length) return null;
+    for (const [texto, pracasDela] of pracasDasClaquetes(textos, dia)) {
+      const motivo = recusaDaClaquete(eu, pracasDela);
+      if (motivo) return `A claquete ${texto} ${motivo}.`;
+    }
+    return null;
+  }
+  /** Lança (403) quando, de um dia para o outro, mudou uma claquete que a pessoa não pode mexer (#212). */
+  function conferirAsClaquetes(eu, dia, antes, depois) {
+    const motivo = recusaNasClaquetes(eu, claquetesMexidas(antes, depois).map((c) => c.texto), dia);
+    if (motivo) throw Object.assign(new Error(motivo), { status: 403 });
+  }
+  /** Roda a ação da coluna lateral conferindo, em cada gravação do dia, as claquetes que a pessoa mexeu (#212). */
+  function naPracaDe(eu, acao) {
+    pracaDoPedido = eu.pracas ? (dia, antes, depois) => conferirAsClaquetes(eu, dia, antes, depois) : null;
+    try {
+      return acao();
+    } finally {
+      pracaDoPedido = null;
+    }
   }
   const conferenciaDoCartao = agendar(() => cartaoDoTeams.conferir(), 30 * 1000);
   conferenciaDoCartao?.unref?.();
@@ -2489,6 +2528,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           posicoes = posicoesDoPedido(juntado.posicoes, dia, validos);
           recadoGravado = juntado.recado;
         }
+        // o Produtor só mexe nas claquetes da praça dele (#212): pôr, tirar, mover e as infos, comparando com o gravado
+        conferirAsClaquetes(eu, dia, antes, posicoes);
         escala.gravarDia(dia, posicoes, eu.email, recadoGravado);
       }
       if (acao === 'conferida') {
@@ -2519,24 +2560,38 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === 'distribuir') {
         // distribuir sozinho (#151): pela continuidade nos 14 dias antes do dia, pela carga e pelo sorteio; só quem está
         // escalado e não está fora recebe. Nada é publicado: as claquetes vão para o rascunho
-        distribuidas = distribuicao.distribuir(dia, { historico: await historicoDaContinuidade(dia), fora: ausencias.noPeriodo(dia, dia).map((a) => a.editor), sortear: Math.random }, eu.email);
+        // só as claquetes que a pessoa pode mexer (#212): as de outras praças ficam na lista
+        const historico = await historicoDaContinuidade(dia);
+        const pracasDaLista = eu.pracas ? pracasDasClaquetes(distribuicao.paraDistribuir(dia).map((d) => d.texto), dia) : new Map();
+        const podeMexer = (texto) => !pracasDaLista.has(texto.trim()) || !recusaDaClaquete(eu, pracasDaLista.get(texto.trim()));
+        distribuidas = naPracaDe(eu, () => distribuicao.distribuir(dia, { historico, fora: ausencias.noPeriodo(dia, dia).map((a) => a.editor), sortear: Math.random, podeMexer }, eu.email));
         console.log(`[montar-pauta] ${eu.email} distribuiu ${distribuidas.length} claquete(s) em ${dia}`);
       }
-      if (acao === 'desfazer-distribuicao') distribuicao.recolher(dia, ((await lerCorpo(req)) ?? {}).itens, eu.email);
+      if (acao === 'desfazer-distribuicao') {
+        const { itens } = (await lerCorpo(req)) ?? {};
+        naPracaDe(eu, () => distribuicao.recolher(dia, itens, eu.email));
+      }
       if (acao === 'escolher') {
         // escolher uma claquete das Produções (#199, ADR 0008): só a que casa com uma Produção entra, em "Para
         // distribuir" ou, com `posicao`, direto na posição
         const corpo = (await lerCorpo(req)) ?? {};
         if (typeof corpo.claquete !== 'string' || !corpo.claquete.trim()) throw Object.assign(new Error('Falta a claquete.'), { status: 400 });
         if (!casamNoDia([corpo.claquete], dia)[0]) throw Object.assign(new Error('Essa claquete não casa com nenhuma Produção: a Pauta só mostra as que casam.'), { status: 422 });
-        distribuicao.escolher(dia, corpo.claquete, { posicao: corpo.posicao ?? null, antesDe: corpo.antesDe ?? null, id: corpo.id ?? null }, eu.email);
+        const recusa = recusaNasClaquetes(eu, [corpo.claquete], dia);
+        if (recusa) throw Object.assign(new Error(recusa), { status: 403 });
+        naPracaDe(eu, () => distribuicao.escolher(dia, corpo.claquete, { posicao: corpo.posicao ?? null, antesDe: corpo.antesDe ?? null, id: corpo.id ?? null }, eu.email));
       }
       if (['para-distribuir', 'levar', 'mover', 'devolver', 'escalar'].includes(acao)) {
         const corpo = (await lerCorpo(req)) ?? {};
-        if (acao === 'para-distribuir') distribuicao.acrescentar(dia, corpo.texto, eu.email);
-        if (acao === 'levar') distribuicao.levar(dia, corpo.id, corpo.posicao, corpo.antesDe, eu.email);
-        if (acao === 'mover') distribuicao.mover(dia, corpo.demanda, corpo.posicao, corpo.antesDe, eu.email);
-        if (acao === 'devolver') distribuicao.devolver(dia, corpo.demanda, eu.email);
+        if (acao === 'para-distribuir') {
+          const recusa = typeof corpo.texto === 'string' ? recusaNasClaquetes(eu, corpo.texto.split(/\r?\n/), dia) : null;
+          if (recusa) throw Object.assign(new Error(recusa), { status: 403 });
+          distribuicao.acrescentar(dia, corpo.texto, eu.email);
+        }
+        // levar, mover e devolver gravam o dia: a conferência das praças (#212) vê a claquete que entrou, mudou ou saiu
+        if (acao === 'levar') naPracaDe(eu, () => distribuicao.levar(dia, corpo.id, corpo.posicao, corpo.antesDe, eu.email));
+        if (acao === 'mover') naPracaDe(eu, () => distribuicao.mover(dia, corpo.demanda, corpo.posicao, corpo.antesDe, eu.email));
+        if (acao === 'devolver') naPracaDe(eu, () => distribuicao.devolver(dia, corpo.demanda, eu.email));
         if (acao === 'escalar') {
           const foraNoDia = ausencias.noPeriodo(dia, dia);
           const fora = (nome) => {
@@ -2571,6 +2626,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       costume: ilhas.deCostume(dia),
       ocupadas: ilhasOcupadas(lido.posicoes, ilhas.sala()),
       paraDistribuir: distribuicao.paraDistribuir(dia),
+      // as praças de cada claquete do dia (#212), para a tela mostrar só para ler as de outras praças; só para quem não
+      // tem todas (quem tem mexe em tudo)
+      ...(eu.pracas ? { pracasDasClaquetes: Object.fromEntries(pracasDasClaquetes([...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...distribuicao.paraDistribuir(dia).map((d) => d.texto)], dia)) } : {}),
       // a virada (#134): a chave, quando o dia foi gravado no Teable e o erro da última vez
       noTeable: pautaNoTeable.estado(dia),
     });
@@ -2742,7 +2800,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           ausencias.tirar(dia, corpo.editor, eu.email);
           console.log(`[montar-pauta] ${eu.email} tirou uma pessoa de ${dia}`);
         }
-        if (acao === 'para-distribuir/tirar') ausencias.distribuida(dia, corpo.id);
+        if (acao === 'para-distribuir/tirar') {
+          // tirar da lista também é mexer na claquete (#212)
+          const item = distribuicao.paraDistribuir(dia).find((d) => d.id === corpo.id);
+          const recusa = item ? recusaNasClaquetes(eu, [item.texto], dia) : null;
+          if (recusa) throw Object.assign(new Error(recusa), { status: 403 });
+          ausencias.distribuida(dia, corpo.id);
+        }
         // a ausência muda os rascunhos e a caixa "Fora": quem está na sala de um dia lê de novo (#131)
         mudouOMontar();
       }

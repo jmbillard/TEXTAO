@@ -102,6 +102,9 @@ export interface DiaDaEscala {
   dispensadas: string[];
   /** a lista "Para distribuir" do dia, à espera de ir para uma posição (#126, #128) */
   paraDistribuir: DemandaParaDistribuir[];
+  /** as praças de cada claquete do dia, pelo texto (#212), só para quem não tem todas: as de outras praças ficam só
+      para ler ([] é a claquete sem praça) */
+  pracasDasClaquetes?: Record<string, string[]>;
   /** o que cada opção do Repetir traz (#129), só no dia vazio (null no que já tem escala) */
   repetir?: OpcoesDoRepetir | null;
   /** depois de Repetir: um item por dia preenchido, com quem ficou de fora */

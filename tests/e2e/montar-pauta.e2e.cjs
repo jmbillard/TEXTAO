@@ -1399,6 +1399,63 @@ function porAsProducoes(db) {
   por('Mundo Animal 30/11 (P)');
 }
 
+/**
+ * A praça do Produtor (#212): a Pri é Produtora só do SP. Num dia adiante, a Bia (de todas as praças) deixa no Rui uma
+ * claquete do RJ, com a info dela, e uma do SP. A Pri abre o dia: a do RJ aparece só para ler (sem a alça, sem o ⇄,
+ * sem o "+ info", a info sem editar), com o motivo no texto; a posição não sai. Na lista das Produções, a outra do RJ
+ * também fica só para ler, sem o "+", e a do SP ela põe em "Para distribuir". A rota recusa mover a do RJ.
+ */
+async function pracaDoProdutor(navegador, url, api, db) {
+  const dia = mais(segunda, 52);
+  const d = diaMes(dia);
+  const inserir = db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const agora = new Date().toISOString();
+  const entrada = new Date(Date.parse(`${dia}T12:00:00Z`) - 3 * 86_400_000).toISOString();
+  const rj = `Rio em Foco ${d}`;
+  const rj2 = `Praia Viva ${d}`;
+  const sp = `Jornal da Praça ${d}`;
+  for (const [i, c, praca] of [[1, rj, 'RJ'], [2, rj2, 'RJ'], [3, sp, 'SP']]) inserir.run(`prod-e2e-praca-${i}`, c, praca, 'entrada', entrada, agora, agora);
+  const PRI = 'pri.sp@exemplo.com';
+  const chefe = { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' };
+  assert.equal((await fetch(`${api}/configuracao/pessoas`, { method: 'POST', headers: chefe, body: JSON.stringify({ acao: 'adicionar', email: PRI, nome: 'Pri Produtora', papel: 'produtor', pracas: ['SP'] }) })).status, 200);
+  await fetch(`${api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': PRI } });
+  const bia = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
+  const demandas = [{ id: 'pr-rj', texto: rj }, { id: 'pr-rj-i', texto: 'OBS: com o áudio novo' }, { id: 'pr-sp', texto: sp }];
+  assert.equal((await fetch(`${api}/montar-pauta?dia=${dia}`, { method: 'PUT', headers: bia, body: JSON.stringify({ posicoes: [{ id: 'pr-1', turno: 'manha', editor: 'Rui Teixeira', ilha: '', horario: '6h às 15h', demandas }] }) })).status, 200);
+
+  const { ctx, p, erros } = await abrir(navegador, url, PRI, `#/pauta/montar/${dia}`);
+  const celula = p.locator('.montar-celula[data-posicao-id="pr-1"]');
+  await celula.waitFor();
+  const daRJ = celula.locator('.montar-demanda.t-claquete', { hasText: rj });
+  await ate(async () => assert.ok(await daRJ.evaluate((el) => el.classList.contains('travada')), 'a do RJ fica só para ler'));
+  await daRJ.getByText('É do RJ: só para quem é do SP').waitFor();
+  assert.equal(await daRJ.locator('.mover-menu, .arrasto-alca, .montar-mais-info').count(), 0, 'sem o ⇄, a alça e o "+ info"');
+  assert.equal(await celula.locator('input[data-demanda="pr-rj-i"]').getAttribute('readonly'), '', 'a info dela não se edita');
+  assert.ok(await celula.getByRole('button', { name: 'Tirar esta posição' }).isDisabled(), 'a posição com a do RJ não sai');
+  const daSP = celula.locator('.montar-demanda.t-claquete', { hasText: sp });
+  assert.equal(await daSP.locator('.so-para-ler').count(), 0);
+  assert.equal(await daSP.locator('.mover-menu').count(), 1, 'a do SP tem o ⇄');
+  // a lista das Produções: a outra do RJ só para ler, sem o "+"; a do SP, não (ela não está nesta lista: já está no dia)
+  const dasProducoes = p.getByRole('region', { name: 'Claquetes das Produções' });
+  const lupa = p.getByRole('searchbox', { name: 'Buscar no dia' });
+  await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await p.keyboard.press('/');
+  await lupa.fill('praia viva');
+  const naLista = dasProducoes.locator('.coluna-producao', { hasText: rj2 });
+  await naLista.getByText('É do RJ: só para quem é do SP').waitFor();
+  assert.equal(await dasProducoes.getByRole('button', { name: `Pôr ${rj2} em Para distribuir` }).count(), 0, 'sem o "+"');
+  await capturar(p, '212-claquete-de-outra-praca');
+  if (CAPTURAS) await celula.screenshot({ path: join(CAPTURAS, '212-posicao-com-outra-praca.png') });
+  await lupa.press('Escape');
+  // a rota recusa mover a do RJ
+  const pri = { 'cf-access-authenticated-user-email': PRI, 'content-type': 'application/json' };
+  const r = await fetch(`${api}/montar-pauta/devolver?dia=${dia}`, { method: 'POST', headers: pri, body: JSON.stringify({ demanda: 'pr-rj' }) });
+  assert.equal(r.status, 403, 'a rota recusa tirar a do RJ');
+  assert.deepEqual(erros, [], 'praça do Produtor: erros na página');
+  await ctx.close();
+  console.log('ok: a Produtora do SP vê as claquetes do RJ só para ler, com o motivo, e a rota recusa mexer nelas');
+}
+
 async function principal() {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   const cadastros = criarCadastros({ ...ENV_CADASTROS, CADASTRO_ADMINS: CHEFE }, { buscar: buscarNoTeable });
@@ -1430,6 +1487,7 @@ async function principal() {
     await repetir(navegador, s.url, s.api);
     await colarDaPlanilha(navegador, s.url);
     await ladoALado(navegador, s.url, s.api);
+    await pracaDoProdutor(navegador, s.url, s.api, s.db);
   } catch (e) {
     falhou = true;
     console.error(e);

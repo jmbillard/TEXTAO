@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAPEIS_INICIAIS, PERMISSOES, TODAS, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaPraca, recusaDaTroca, travada } from '../src/modelo/papeis';
+import { PAPEIS_INICIAIS, PERMISSOES, TODAS, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -183,5 +183,20 @@ describe('no SQLite do PROMeiro', () => {
     expect(() => p.mudarPermissao('admin', 'configuracao', false)).toThrow(/sempre tem a Configuração/);
     expect(p.apagar('designer-4')).toBe(1);
     expect(p.daPessoa('ana@x.com').papel.id).toBe('convidado');
+  });
+});
+
+describe('a claquete do Montar a pauta é da praça das Produções dela (#212)', () => {
+  const sp = { permissoes: ['pauta'], pracas: ['SP'] };
+  it('basta uma praça ser da pessoa; sem praça, só quem tem todas', () => {
+    expect(recusaDaClaquete(sp, ['SP'])).toBeNull();
+    expect(recusaDaClaquete(sp, ['rj', 'sp'])).toBeNull();
+    expect(recusaDaClaquete(sp, ['RJ'])).toBe('é do RJ: só para quem é do SP');
+    expect(recusaDaClaquete({ ...sp, pracas: ['SP', 'G5'] }, ['RJ', 'INTER'])).toBe('é de INTER e RJ: só para quem é de SP ou G5');
+    expect(recusaDaClaquete(sp, [])).toBe('não tem praça: só para quem é de todas as praças');
+    expect(recusaDaClaquete(sp, [''])).toBe('não tem praça: só para quem é de todas as praças');
+    // todas as praças, ou sem a pauta (a rota já recusa), não é recusado aqui
+    expect(recusaDaClaquete({ ...sp, pracas: null }, [])).toBeNull();
+    expect(recusaDaClaquete({ permissoes: ['ver'], pracas: ['SP'] }, ['RJ'])).toBeNull();
   });
 });

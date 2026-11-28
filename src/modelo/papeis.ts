@@ -147,7 +147,26 @@ export function recusaDaPraca(quem: { permissoes?: readonly string[]; pracas?: r
   if (!praca || !PERMISSOES_COM_PRACA.includes(permissao) || !quem.pracas) return null;
   const p = praca.trim().toUpperCase();
   if (quem.pracas.includes(p)) return null;
-  return `só para quem é ${quem.pracas.length === 1 ? `do ${quem.pracas[0]}` : `de ${quem.pracas.slice(0, -1).join(', ')} ou ${quem.pracas.at(-1)}`}`;
+  return soParaQuemE(quem.pracas);
+}
+
+/** "só para quem é do SP", "só para quem é de SP, RJ ou INTER": as praças da pessoa, no motivo da recusa. */
+const soParaQuemE = (pracas: readonly string[]) => `só para quem é ${pracas.length === 1 ? `do ${pracas[0]}` : `de ${pracas.slice(0, -1).join(', ')} ou ${pracas.at(-1)}`}`;
+
+/**
+ * Por que a pessoa não pode mexer nesta claquete no Montar a pauta (#212: o Produtor só mexe nas claquetes da praça
+ * dele), ou null quando pode. As praças da claquete são as das Produções que casam com ela: basta uma ser da pessoa (a
+ * claquete de duas praças é das duas). A claquete sem praça (sem Produção, ou com a Produção sem praça) não é de
+ * nenhuma praça: só quem tem todas mexe nela. Quem não tem a pauta, ou tem todas as praças, não é recusado aqui.
+ * @returns o motivo curto ("é do RJ: só para quem é do SP"), que a tela mostra e o servidor completa
+ */
+export function recusaDaClaquete(quem: { permissoes?: readonly string[]; pracas?: readonly string[] | null } | null | undefined, pracasDaClaquete: readonly string[]): string | null {
+  if (!quem?.permissoes?.includes('pauta') || !quem.pracas) return null;
+  const minhas = quem.pracas;
+  const dela = [...new Set(pracasDaClaquete.map((p) => p.trim().toUpperCase()).filter(Boolean))].sort();
+  if (!dela.length) return 'não tem praça: só para quem é de todas as praças';
+  if (dela.some((p) => minhas.includes(p))) return null;
+  return `é ${dela.length === 1 ? `do ${dela[0]}` : `de ${dela.slice(0, -1).join(', ')} e ${dela.at(-1)}`}: ${soParaQuemE(minhas)}`;
 }
 
 /** O que uma pessoa do PROMeiro tem: o papel (id e nome) e as permissões dele. */
