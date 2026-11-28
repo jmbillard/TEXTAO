@@ -2,9 +2,10 @@
  * O card aberto da tela de produções (#160): o que se muda na Produção sem sair dela. Quem muda precisa estar ligado a
  * um designer (como no Peguei, servidor/etapa-da-producao.mjs), e qualquer designer muda qualquer card.
  *
- * - o prazo (#222): o deadline, com dia e hora (o instante ISO), ou nenhum (tirar). Só o PROMeiro guarda: nada vai ao
- *   Trello nem ao Teable. Não pede o designer ligado: define quem tem a permissão do prazo (na praça da Produção) ou
- *   quem criou a Produção (quem mandou o card pelo PROMeiro);
+ * - o prazo (#222): o deadline, com dia e hora (o instante ISO), ou nenhum (tirar). O PROMeiro é o dono do valor: grava
+ *   primeiro e depois manda ao Trello o prazo (due) do card, com o dia e a hora (tirar limpa o due); o Trello que falha
+ *   não desfaz nada, só traz o aviso. Nada vai ao Teable. Não pede o designer ligado: define quem tem a permissão do
+ *   prazo (na praça da Produção) ou quem criou a Produção (quem mandou o card pelo PROMeiro);
  * - a atração: uma do cadastro das atrações (o nome como o cadastro escreve) ou nenhuma (desligada). Vale sobre a do
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
@@ -63,8 +64,9 @@ export function criarCardDaProducao({ producoes }) {
   }
 
   /**
-   * O prazo (#222): o instante ISO (o dia e a hora de São Paulo, `prazoDe`) ou null (tirar). Só no PROMeiro: o evento
-   * "campo mudado: prazo" (antes → depois) muda a Produção na hora; nada vai ao Trello nem ao Teable.
+   * O prazo (#222): o instante ISO (o dia e a hora de São Paulo, `prazoDe`) ou null (tirar). O evento "campo mudado:
+   * prazo" (antes → depois) muda a Produção na hora; depois, o due do card no Trello recebe o mesmo instante (null limpa).
+   * O Trello que recusa (ou que não está configurado) não desfaz o prazo: a resposta traz o `aviso`.
    * @param ctx.podePrazo (praca) => quem pede tem a permissão do prazo nessa praça
    * @param ctx.nome o nome de quem pede (o do designer ligado, ou o da pessoa)
    */
@@ -77,7 +79,19 @@ export function criarCardDaProducao({ producoes }) {
     const depois = pedido === null ? null : new Date(pedido).toISOString();
     const antes = p.prazoEm || null;
     const mudancas = antes === depois ? [] : [{ tipo: 'campo', campo: 'prazo', antes, depois }];
-    return gravar(p, mudancas, [], { ...ctx, designer: { nome: ctx.nome } });
+    const g = await gravar(p, mudancas, [], { ...ctx, designer: { nome: ctx.nome } });
+    if (g.status !== 200 || !mudancas.length || !p.cardId) return g;
+    // o PROMeiro já gravou: o Trello só recebe (o fluxo do due de sempre)
+    try {
+      if (!ctx.trello?.config?.chave || !ctx.trello?.config?.token) throw new Error('o Trello não está configurado');
+      await ctx.trello.mudarPrazoDoCard(p.cardId, depois);
+      g.corpo.feito.trello = [depois ? 'prazo-mudou' : 'prazo-tirado'];
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
+      console.warn(`[producoes] o prazo de ${p.claquete} não foi ao Trello: ${motivo}`);
+      g.corpo.aviso = `O prazo mudou só no PROMeiro: o Trello recusou (${motivo}).`;
+    }
+    return g;
   }
 
   /**

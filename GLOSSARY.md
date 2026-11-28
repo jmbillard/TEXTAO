@@ -495,7 +495,8 @@ _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do te
 **Prazo** (da Produção):
 O deadline de verdade da Produção (#222): o dia e a hora (de São Paulo) em que a arte tem de estar pronta, definido
 por alguém no PROMeiro. **Não é a exibição** (o dia em que vai ao ar, que vem à parte e menor: "exibe qua 2/12") nem a
-data da claquete. O PROMeiro guarda (no SQLite); nada vai ao Trello nem ao Teable. Define, muda e tira quem tem a
+data da claquete. O PROMeiro é o dono (guarda no SQLite) e o `due` do card no Trello só recebe o mesmo dia e hora
+(tirar o prazo limpa o due; o Trello que recusa não desfaz nada, só avisa); nada vai ao Teable. Define, muda e tira quem tem a
 permissão **prazo** (nasce nos dois Produtores e no administrador; vale só na praça da pessoa) ou quem criou a
 Produção (quem mandou o card pelo PROMeiro). Na tela: "prazo seg 30/11 · 15h", ou "sem prazo", discreto; o clique abre o
 balão do prazo (o `BalaoDeEscolha`, com as horas sugeridas e os próximos dias), com a `CaixinhaDoDesfazer`. Cada mudança
@@ -527,8 +528,8 @@ a ordem das praças arrastando pela faixa do nome, e o PROMeiro lembra a ordem p
 fica fina quando falta largura na praça (com espaço, divide a largura com as outras, #167) e se abre com um card no ar; o Entregue se divide por dia da entrega (#159). Um clique no card abre a
 Produção na própria tela, no **card aberto** (#160): um painel de 720 px no centro, sobre um véu leve, que cresce do card
 clicado e volta para ele ao fechar (no celular, a tela toda). Ali ficam a versão do roteiro (V1 sem versão nova, só no
-detalhe), o apelido pelo lápis, a atração (a busca do cadastro), o **prazo** (#222: só no PROMeiro, para quem tem a
-permissão do prazo) e os designers (atribuir e tirar), que gravam na hora, vão ao Trello (o membro) e viram evento; as artes no esquema da janela do After (a bolinha
+detalhe), o apelido pelo lápis, a atração (a busca do cadastro), o **prazo** (#222, para quem tem a permissão do
+prazo) e os designers (atribuir e tirar), que gravam na hora, vão ao Trello (o due do card, o membro) e viram evento; as artes no esquema da janela do After (a bolinha
 numerada, a feita riscada, o fogo), que se marcam, apagam (com desfazer) e incluem, com o checklist do card espelhando;
 e a linha do tempo, fechada num link. A atração escolhida vai ao link `atracao` da linha do card na produção da arte
 do Teable (#173), não ao Trello (o card não tem o campo). Fica ao lado da Agenda (da tela da Fila), que continua, com a mesma
@@ -612,8 +613,8 @@ _Evitar_: demanda
 O que decide o dia de cada card na Agenda. É um de três; a escolha fica no navegador:
 - **exibição** (o padrão): o dia em que vai ao ar;
 - **entrada**: o dia em que entrou na produção (data_entrada); a semana termina hoje;
-- **entrega**: o dia em que saiu (data_entrega); o card que ainda não saiu fica no dia da exibição, tracejado, como
-  um prazo.
+- **entrega**: o dia em que saiu (data_entrega); o card que ainda não saiu fica, tracejado, no dia do **prazo** da
+  Produção dele (#222, pelo card do envio ou pelo Roteiro) ou, sem Produção ou sem prazo, no dia da exibição.
 _Evitar_: filtro, ordenação
 
 **Acervo**:

@@ -127,7 +127,8 @@ export interface CardDaSemana {
   prioridade: boolean;
   /** Quando o card entrou na produção da arte (ISO), ou vazio se não se sabe (entradaDoCard). */
   entrada: string;
-  /** Por entrega: o card ainda não saiu e fica no dia da exibição, tracejado, como um prazo. Nos outros critérios, não. */
+  /** Por entrega: o card ainda não saiu e fica, tracejado, no dia do prazo da Produção (#222) ou, sem ele, no da
+      exibição. Nos outros critérios, não. */
   aEntregar: boolean;
 }
 
@@ -153,11 +154,12 @@ export function entradaDoCard(r: Resumo, a: Andamento | undefined): string {
 const saiu = (c: Pick<CardDaSemana, 'andamento'>) => !!diaDoInstante(c.andamento?.entrega);
 
 /** O dia (ISO) em que o card fica na agenda pelo critério, ou vazio ("sem data"). Por entrega, o card que ainda não
-    saiu fica no dia da exibição: é o prazo de fato (a ARTE_producao não tem um campo de prazo). */
+    saiu fica no dia do prazo da Produção dele (#222); sem Produção, ou sem prazo, no dia da exibição. */
 export function diaDe(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, criterio: CriterioDaAgenda): string {
   const exibicao = ehData(c.r.meta.dataExibicao) ? c.r.meta.dataExibicao : '';
   if (criterio === 'entrada') return diaDoInstante(c.entrada);
   if (criterio === 'entrega' && saiu(c)) return diaDoInstante(c.andamento!.entrega);
+  if (criterio === 'entrega' && diaDoInstante(c.andamento?.prazo)) return diaDoInstante(c.andamento!.prazo);
   return exibicao;
 }
 

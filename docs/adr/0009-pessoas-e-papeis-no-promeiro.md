@@ -43,7 +43,7 @@ ilhas cuida delas inteiras), e o Produtor da edição ganha as **campanhas**. A 
 `papeis_migracoes`) e não tira acesso de ninguém: o papel que apagava, e por isso removia ilhas, ganha as ilhas; o
 Produtor da edição ganha as campanhas. O banco novo já nasce com os iniciais certos.
 
-**O prazo da Produção (#222):** definir, mudar e tirar o prazo (o deadline da Produção, guardado só no PROMeiro) é a
+**O prazo da Produção (#222):** definir, mudar e tirar o prazo (o deadline da Produção, de que o PROMeiro é o dono; o due do card no Trello só recebe) é a
 permissão nova **prazo**, com praça como mexer nas Produções. Nasce nos dois Produtores e no administrador; quem criou a
 Produção também define o dela, sem a permissão. A migração roda uma vez (`papeis_migracoes`) e não tira acesso de
 ninguém: antes, quem atribuía arte mudava o prazo no card aberto, e o papel que atribui arte (o Designer, no banco que já

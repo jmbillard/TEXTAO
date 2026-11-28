@@ -979,15 +979,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /**
    * O andamento da Agenda com as campanhas de cada card (#181): as das Produções do roteiro e do card dele, só
-   * no PROMeiro. O andamento lido (guardado por 30 s pelo trello.mjs) não muda: sai uma cópia. O card sem o andamento da
-   * produção da arte (o Teable fora do ar) ganha um andamento vazio, que não muda a etapa nem as datas.
+   * no PROMeiro; e o prazo da Produção do card (#222). O andamento lido (guardado por 30 s pelo trello.mjs) não
+   * muda: sai uma cópia. O card sem o andamento da produção da arte (o Teable fora do ar) ganha um andamento vazio, que
+   * não muda a etapa nem as datas.
    */
   function comAsCampanhasNaAgenda(dados, enviados) {
     const campanhasDe = campanhas.porRoteiroECard();
     const saida = { ...dados };
+    const vazio = { status: [], designers: [], entregue: false, entrega: null };
     for (const l of enviados) {
       const daqui = campanhasDe(l.id, l.envio_card);
-      if (daqui.length) saida[l.id] = { ...(saida[l.id] ?? { status: [], designers: [], entregue: false, entrega: null }), campanhas: daqui };
+      if (daqui.length) saida[l.id] = { ...(saida[l.id] ?? vazio), campanhas: daqui };
+      // o prazo da Produção do card (#222), pela ligação de sempre (o card do envio ou o Roteiro): por entrega, o card
+      // que não saiu fica no dia dele
+      const prazo = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card })?.prazoEm;
+      if (prazo) saida[l.id] = { ...(saida[l.id] ?? vazio), prazo };
     }
     return saida;
   }
@@ -4492,13 +4498,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (daCampanha) return rotaDaCampanha(req, res, eu, decodeURIComponent(daCampanha[1]), daCampanha[2] ?? '');
     if (caminho === '/api/producoes/prazo') {
       // o prazo da Produção (#222): { producao, prazo (o instante ISO, com dia e hora; null tira) }. Para quem tem a
-      // permissão do prazo (na praça da Produção) ou criou a Produção; não pede o designer ligado. Só o PROMeiro: nada
-      // vai ao Trello nem ao Teable. Responde como o card aberto: { feito, producao, aberta }
+      // permissão do prazo (na praça da Produção) ou criou a Produção; não pede o designer ligado. O PROMeiro grava, e o
+      // due do card no Trello recebe o mesmo dia e hora (a falha dele vem no `aviso`); nada vai ao Teable. Responde
+      // como o card aberto: { feito, producao, aberta, aviso? }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const r = await cardDaProducao.prazo(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, podePrazo: (praca) => pode(eu, 'prazo', praca), aTela });
+      const r = await cardDaProducao.prazo(corpo, { trello, email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, podePrazo: (praca) => pode(eu, 'prazo', praca), aTela });
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
     }

@@ -3,14 +3,15 @@ import { armazenamento, mudarPrazoDaProducao, pode, souEu, type RespostaDoCardAb
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import type { Desfazivel } from './desfazer';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
-import { HORAS_DO_PRAZO, HORA_PADRAO, atrasou, diaComASemana, diaEHoraDoPrazo, diaEscrito, diasDoBalao, ehHora, ehPrazo, hojeEmSaoPaulo, horaCurta, prazoDe, prazoEscrito } from '../modelo/prazo';
+import { HORAS_DO_PRAZO, HORA_PADRAO, atrasou, diaComASemana, diaEHoraDoPrazo, diaEscrito, diasDoBalao, ehHora, ehPrazo, hojeEmSaoPaulo, horaCurta, horaDigitada, prazoDe, prazoEscrito } from '../modelo/prazo';
 import './prazoDaProducao.css';
 
 /* O prazo da Produção (#222): o deadline de verdade, com dia e hora, separado da exibição. O mesmo no card da tela de
    Produções, no card da página da campanha e no card aberto: "prazo seg 30/11 · 15h", ou "sem prazo", discreto; a
    exibição vem à parte e menor ("exibe qua 2/12"). Quem tem a permissão do prazo (na praça da Produção) ou criou a
    Produção clica e abre o BalaoDeEscolha com as horas sugeridas (12h, 15h, 18h, 20h ou outra) e os próximos dias, e
-   "Tirar o prazo" quando já tem. Muda na hora, vai ao servidor (só o PROMeiro guarda; nada vai ao Trello), e a
+   "Tirar o prazo" quando já tem. Muda na hora, vai ao servidor (o PROMeiro é o dono; o due do card no Trello recebe o
+   mesmo dia e hora), e a
    CaixinhaDoDesfazer oferece voltar ao de antes. O "atrasou" vem só do prazo. */
 
 /** Quem está usando define o prazo desta Produção? A permissão do prazo na praça dela, ou ter criado a Produção. */
@@ -40,6 +41,8 @@ export function useDefinirPrazo(mudou: (c: CardDaProducao) => void, aoResponder?
       const depois = r.producao ?? naHora;
       quem.current.mudou(depois);
       quem.current.aoResponder?.(r);
+      // o prazo ficou no PROMeiro, mas o Trello recusou o due: o aviso de sempre
+      if (r.aviso) setRecusa(r.aviso);
       const nome = c.claquete || 'a Produção';
       if (desfazendo) setAberta(null);
       else
@@ -115,17 +118,33 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar }: { c: CardDaPr
               </button>
             ))}
           </span>
+          {/* a outra hora, em 24h no padrão do app ("15:00"): um campo de texto, sem o seletor do navegador, que segue o
+              idioma do sistema ("03:00 PM") */}
           <input
-            type="time"
+            type="text"
+            className="prazo-outra-hora"
+            inputMode="numeric"
+            maxLength={5}
             value={livre}
-            aria-label="Outra hora"
+            placeholder="15:00"
+            aria-label="Outra hora (24h)"
             onChange={(e) => {
               setLivre(e.target.value);
               // sem prazo ainda, a hora só vale para o dia que vier; com prazo, muda ao sair do campo (ou no Enter)
-              if (!atual && ehHora(e.target.value)) setHora(e.target.value);
+              const h = horaDigitada(e.target.value);
+              if (!atual && h) setHora(h);
             }}
-            onBlur={() => mudarHora(livre)}
-            onKeyDown={(e) => e.key === 'Enter' && mudarHora(livre)}
+            onBlur={() => {
+              const h = horaDigitada(livre);
+              if (h) mudarHora(h);
+              else setLivre(hora);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              const h = horaDigitada(livre);
+              if (h) mudarHora(h);
+              else setLivre(hora);
+            }}
           />
         </div>
       }

@@ -32,7 +32,8 @@ import './agendaDeFilmes.css';
    O visual (#184, #208) é o lambe-lambe: cada pôster um cartaz de papel com a borda rasgada que se vê, o papel
    amassado por cima (variando de um cartaz para o outro), às vezes uma fita fina, a rotação pequena e o selo
    "inédito"; a sombra, fraca, só embaixo e pela forma rasgada. Por data, a semana fica no fundo da Agenda; por sessão,
-   os cartazes vão numa parede de reboco, com a tarja da data no cartaz e o nome da sessão em estêncil, sem sombra.
+   os cartazes vão numa parede de concreto pintado e descascado (#229), com a tarja da data no cartaz e o nome da
+   sessão em estêncil, sem sombra.
    O cartaz entra sendo colado (preso embaixo, a parte de cima caída para frente, até esticar); no hover, endireita as
    bordas, estica e perde o amassado, e só a silhueta do papel acende (a fita fica de fora). No card aberto, o pôster
    normal, sem nenhuma intervenção. */

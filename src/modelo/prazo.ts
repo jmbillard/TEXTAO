@@ -1,7 +1,7 @@
 /* O prazo da Produção (#222): o deadline de verdade, com dia e hora, que alguém define. Não é a exibição (o dia em que
    vai ao ar) nem o dia da claquete: a chamada passa antes dela, e o "atrasou" vem só daqui. O PROMeiro guarda o prazo
-   (no SQLite, como o instante ISO); nada vai ao Trello nem ao Teable. As horas são as de São Paulo. O mesmo módulo
-   serve ao servidor e ao navegador: só sintaxe que o Node apaga. */
+   (no SQLite, como o instante ISO) e é o dono do valor: o due do card no Trello só recebe o mesmo; nada vai ao Teable.
+   As horas são as de São Paulo. O mesmo módulo serve ao servidor e ao navegador: só sintaxe que o Node apaga. */
 
 /** As horas sugeridas no balão do prazo, na ordem; a "outra" é o campo de hora livre. */
 export const HORAS_DO_PRAZO = ['12:00', '15:00', '18:00', '20:00'] as const;
@@ -20,6 +20,15 @@ const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const ehDia = (v: unknown): v is string => typeof v === 'string' && SO_O_DIA.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
 /** Uma hora (HH:MM, de 00:00 a 23:59)? */
 export const ehHora = (v: unknown): v is string => typeof v === 'string' && HORA.test(v);
+
+/** A hora que a pessoa escreveu no campo da outra hora, em 24h, no padrão do app: "15", "15h", "15:30", "15h30" ou
+    "1530" → "15:30"; null quando não é uma hora. */
+export function horaDigitada(texto: string): string | null {
+  const m = /^(\d{1,2})(?:\s*[:hH.]?\s*(\d{2}))?\s*[hH]?$/.exec(texto.trim());
+  if (!m) return null;
+  const hora = `${m[1].padStart(2, '0')}:${m[2] ?? '00'}`;
+  return ehHora(hora) ? hora : null;
+}
 
 /** O prazo (o instante ISO, em UTC) do dia e da hora em São Paulo; null quando o dia ou a hora não valem. */
 export function prazoDe(dia: string, hora: string): string | null {

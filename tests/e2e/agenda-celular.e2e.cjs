@@ -69,7 +69,8 @@ const ANDAMENTO = {
   agdhoje1: { status: ['FINALIZADO'], designers: ['Ana Arte'], entregue: true, entrega: instante(-1, 18), entrada: instante(-3, 10) },
   agdhoje2: { status: ['EM APROVAÇÃO'], designers: ['Bia Arte'], entregue: false, entrega: null, prioridade: true, entrada: instante(-1, 11) },
   agdhoje3: { status: ['PRODUZINDO'], designers: [], entregue: false, entrega: null, entrada: instante(0, 9) },
-  agdamanha: { status: ['PRODUZINDO'], designers: ['Caio Traço'], entregue: false, entrega: null, entrada: instante(0, 8) },
+  // #222: o card de amanhã tem Produção com prazo hoje às 18h (por entrega, fica no dia do prazo)
+  agdamanha: { status: ['PRODUZINDO'], designers: ['Caio Traço'], entregue: false, entrega: null, entrada: instante(0, 8), prazo: instante(0, 18) },
   agdsemdata1: { status: ['PRODUZINDO'], designers: [], entregue: false, entrega: null },
 };
 const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: TEXTO FICTÍCIO.' }] }] };
@@ -673,7 +674,9 @@ async function criterio(navegador, url, conferir) {
       const log = await p.evaluate(() => window.__log);
       await linhaDoTempoDevagar(ctx, p, false);
       conferir((await colunaDe('agdhoje1')).endsWith(', ontem'), rotulo('por entrega, o card entregue ontem fica em ontem'));
-      conferir(await p.isVisible('.secao-trello .semana [data-card="agdhoje3"].a-entregar'), rotulo('por entrega, o que ainda não saiu fica no dia da exibição, tracejado'));
+      conferir(await p.isVisible('.secao-trello .semana [data-card="agdhoje3"].a-entregar'), rotulo('por entrega, o que ainda não saiu (sem prazo) fica no dia da exibição, tracejado'));
+      // #222: o que tem Produção com prazo fica no dia do prazo (hoje), e não no da exibição (amanhã), tracejado
+      conferir((await colunaDe('agdamanha')).endsWith(', hoje') && (await p.isVisible('.secao-trello .semana [data-card="agdamanha"].a-entregar')), rotulo('por entrega, o card com prazo fica no dia do prazo, tracejado'));
       const xs = log.map((q) => q.x).filter((x) => x !== null);
       const [x0, x1] = [xs[0], xs[xs.length - 1]];
       let passo = 0;
