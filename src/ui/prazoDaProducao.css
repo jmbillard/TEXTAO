@@ -14,7 +14,7 @@ button.prod-prazo.definir:hover b { text-decoration: underline dotted var(--regu
 
 .prazo-balao .prazo-horas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 8px 8px; }
 .prazo-balao .prazo-horas .segmento button { height: 28px; padding: 0 9px; font-size: 12.5px; gap: 0; }
-.prazo-balao .prazo-horas input { height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 500 13px var(--sans); }
+.prazo-balao .prazo-horas input { width: 64px; height: 32px; padding: 0 8px; text-align: center; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 500 13px var(--sans); font-variant-numeric: tabular-nums; }
 .prazo-balao .cfg-escolher-titulo.com-sub { padding-top: 6px; }
 .cfg-escolher.prazo-balao li .nota { color: var(--tinta3); }
 .prazo-pe { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--regua); margin-top: 6px; padding: 8px 8px 2px; }

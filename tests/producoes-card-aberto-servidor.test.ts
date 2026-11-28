@@ -127,20 +127,27 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(trello.pedidos).toEqual([]);
   });
 
-  it('o prazo (#222): dia e hora, só no PROMeiro (nada vai ao Trello), com o evento; tirar e o mesmo de novo', async () => {
-    const { db, pedir, novela, daClaquete, doPROMeiro, trello } = await preparado();
+  it('o prazo (#222): dia e hora no PROMeiro, com o evento; o due do card no Trello recebe o mesmo; tirar limpa', async () => {
+    const { db, pedir, novela, cozinha, daClaquete, doPROMeiro, escritas, trello } = await preparado();
     darPapel(db, 'ana@empresa.com', 'produtor');
+    // 15h de São Paulo
     const prazo = '2026-12-04T18:00:00.000Z';
     const r = await pedir('prazo', { producao: novela, prazo });
     expect(r.status).toBe(200);
     const corpo = await r.json();
-    expect(corpo).toMatchObject({ feito: { eventos: ['campo'], trello: [] }, producao: { id: novela, prazo } });
+    expect(corpo).toMatchObject({ feito: { eventos: ['campo'], trello: ['prazo-mudou'] }, producao: { id: novela, prazo } });
+    expect(corpo).not.toHaveProperty('aviso');
     expect(corpo.aberta.eventos.at(-1)).toMatchObject({ tipo: 'campo', campo: 'prazo', antes: null, depois: prazo, quem: 'Ana Souza', origem: 'PROMeiro' });
     expect((await daClaquete('Novela Sinfonia')).prazo).toBe(prazo);
-    // o mesmo prazo de novo não grava nada
+    // o due vai com o dia e a hora do prazo, em UTC
+    expect(escritas()).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(31)}`, consulta: { due: prazo } }]);
+    // o mesmo prazo de novo não grava nada nem vai ao Trello
     expect((await (await pedir('prazo', { producao: novela, prazo })).json()).feito.eventos).toEqual([]);
-    // tirar o prazo
-    expect((await pedir('prazo', { producao: novela, prazo: null })).status).toBe(200);
+    expect(escritas()).toHaveLength(1);
+    // tirar o prazo limpa o due
+    const tirou = await (await pedir('prazo', { producao: novela, prazo: null })).json();
+    expect(tirou.feito.trello).toEqual(['prazo-tirado']);
+    expect(escritas().at(-1)).toEqual({ metodo: 'PUT', caminho: `/cards/${card(31)}`, consulta: { due: 'null' } });
     expect((await daClaquete('Novela Sinfonia')).prazo).toBeNull();
     expect(await doPROMeiro(novela)).toEqual([
       ['campo', 'prazo', null, prazo, ''],
@@ -149,10 +156,20 @@ describe('o card aberto da tela de produções (#160)', () => {
     // só o dia (sem a hora) e o que não é data não valem
     expect((await pedir('prazo', { producao: novela, prazo: '2026-12-04' })).status).toBe(400);
     expect((await pedir('prazo', { producao: novela, prazo: 'amanhã' })).status).toBe(400);
-    // nem uma escrita no Trello, nem com o Trello recusando tudo
+    // a Produção sem card muda só no PROMeiro, sem aviso
+    const n = escritas().length;
+    const semCard = await (await pedir('prazo', { producao: cozinha, prazo })).json();
+    expect(semCard.feito.trello).toEqual([]);
+    expect(semCard).not.toHaveProperty('aviso');
+    expect(escritas()).toHaveLength(n);
+    // o Trello que recusa: o prazo fica gravado no PROMeiro, com o aviso
     trello.estado.recusar = () => true;
-    expect((await pedir('prazo', { producao: novela, prazo })).status).toBe(200);
-    expect(trello.pedidos).toEqual([]);
+    const recusado = await pedir('prazo', { producao: novela, prazo });
+    expect(recusado.status).toBe(200);
+    const rc = await recusado.json();
+    expect(rc.feito.trello).toEqual([]);
+    expect(rc.aviso).toMatch(/O prazo mudou só no PROMeiro: o Trello recusou/);
+    expect((await daClaquete('Novela Sinfonia')).prazo).toBe(prazo);
   });
 
   it('o prazo (#222): só quem tem a permissão (na praça da Produção) ou quem criou a Produção; o servidor confere', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atrasou, diaEHoraDoPrazo, diasDoBalao, ehPrazo, horaCurta, prazoDe, prazoDoDiaDeAntes } from '../src/modelo/prazo';
+import { atrasou, diaEHoraDoPrazo, diasDoBalao, ehPrazo, horaCurta, horaDigitada, prazoDe, prazoDoDiaDeAntes } from '../src/modelo/prazo';
 
 /* O prazo da Produção (#222): o deadline, com dia e hora de São Paulo, separado da exibição. */
 describe('o prazo da Produção (#222)', () => {
@@ -29,6 +29,11 @@ describe('o prazo da Produção (#222)', () => {
     expect(prazoDoDiaDeAntes('2026-12-04T13:00:00.000Z')).toBe('2026-12-04T13:00:00.000Z');
     expect(prazoDoDiaDeAntes('')).toBeNull();
     expect(prazoDoDiaDeAntes('lixo')).toBeNull();
+  });
+
+  it('a outra hora, escrita em 24h no padrão do app (sem o seletor do navegador, que segue o idioma do sistema)', () => {
+    expect(['15', '15h', '15:30', '15h30', '1530', '9', '9h05', ' 20 h '].map(horaDigitada)).toEqual(['15:00', '15:00', '15:30', '15:30', '15:30', '09:00', '09:05', '20:00']);
+    for (const t of ['', '25', '15:60', '3 PM', 'meio-dia', '15:3']) expect(horaDigitada(t)).toBeNull();
   });
 
   it('a hora curta: "15h", "15h30"', () => {

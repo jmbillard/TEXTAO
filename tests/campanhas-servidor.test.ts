@@ -308,6 +308,21 @@ describe('a campanha na Pauta, na agenda e na busca (#181)', () => {
     expect(andamento.rotSemCampanha?.campanhas ?? []).toEqual([]);
   });
 
+  it('na Agenda (#222): o andamento do roteiro enviado traz o prazo da Produção do card; sem prazo, nada', async () => {
+    const { db, novela, ana } = await preparado();
+    const em = new Date().toISOString();
+    const meta = JSON.stringify({ claquete: 'Novela Sinfonia 20/12 SP', praca: 'SP' });
+    for (const id of ['rotNovela', 'rotSemProducao'])
+      db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, 1, ?, ?, ?, ?)').run(id, 'ana@empresa.com', 'Ana Souza', meta, '{}', em, em);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES ('rotNovela', 'enviado', ?, ?), ('rotSemProducao', 'enviado', ?, ?)").run(card(41), em, card(99), em);
+    const ler = async () => (await (await ana('/api/andamento')).json()) as Record<string, { prazo?: string | null }>;
+    expect((await ler()).rotNovela?.prazo).toBeUndefined();
+    db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run('2026-12-04T18:00:00.000Z', novela);
+    const andamento = await ler();
+    expect(andamento.rotNovela?.prazo).toBe('2026-12-04T18:00:00.000Z');
+    expect(andamento.rotSemProducao?.prazo).toBeUndefined();
+  });
+
   it('a busca de Produções acha pelo nome da campanha, sem diferença de caixa e acento, cada palavra pelo começo', async () => {
     const { naProducao, novela, cozinha, ana } = await preparado();
     const lanc = (await (await naProducao({ producao: novela, nova: 'Lançamento Avenida Carona' })).json()).feito.campanha;

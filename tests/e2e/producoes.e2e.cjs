@@ -1689,7 +1689,8 @@ async function osCaminhosNoCardAberto(navegador, url) {
  * domingos e, no pé, o aviso de que sem prazo o card não atrasa e a exibição. Escolhe 15h e um dia: o card mostra
  * "prazo <dia> · 15h" na hora, e a caixinha do desfazer volta ao "sem prazo". Define de novo (às 18h, a hora de
  * sempre), recarrega e o prazo fica; "Tirar o prazo" tira. O prazo que passou deixa o card atrasado (o prazo em
- * vermelho), e a exibição nunca atrasa nada. Nada vai ao Trello. No celular, o balão cabe na tela.
+ * vermelho), e a exibição nunca atrasa nada. O Trello só recebe o due do card, com o dia e a hora (tirar limpa). A outra
+ * hora é um campo de 24h ("16h30" vira "16:30"). No celular, o balão cabe na tela.
  */
 async function oPrazo(navegador, url, chamadasAoTrello, db) {
   const CAP = process.env.CAPTURAS_DO_PRAZO || CAPTURAS;
@@ -1729,7 +1730,11 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await balao.locator('li button').count(), 7, 'os próximos sete dias');
     assert.equal((await balao.locator('li button .n').first().textContent()).trim(), 'hoje');
     assert.match(await balao.locator('.prazo-pe').textContent(), /Sem prazo, o card não atrasa\..*exibe/);
+    // a outra hora em 24h, no padrão do app (nunca "06:00 PM", o seletor do navegador)
+    const outra = balao.getByRole('textbox', { name: 'Outra hora (24h)' });
+    assert.equal(await outra.inputValue(), '18:00');
     await balao.getByRole('radio', { name: '15h' }).click();
+    assert.equal(await outra.inputValue(), '15:00');
     await foto(p, `09-prazo-${nome}`);
     const dia = balao.locator('li button').nth(2);
     const rotulo = `${(await dia.locator('.n').textContent()).trim()} · 15h`;
@@ -1748,8 +1753,13 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await p.waitForTimeout(300);
     await p.reload();
     await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
-    // com prazo, o balão tem "Tirar o prazo"
+    // a outra hora escrita ("16h30") muda o prazo que já existe, com o balão aberto
     await festa.locator('button.prod-prazo').click();
+    await balao.getByRole('textbox', { name: 'Outra hora (24h)' }).fill('16h30');
+    await balao.getByRole('textbox', { name: 'Outra hora (24h)' }).press('Enter');
+    await festa.locator('.prod-prazo', { hasText: '· 16h30' }).waitFor();
+    assert.equal(await balao.getByRole('textbox', { name: 'Outra hora (24h)' }).inputValue(), '16:30');
+    // com prazo, o balão tem "Tirar o prazo"
     await balao.getByRole('button', { name: 'Tirar o prazo' }).click();
     await festa.locator('.prod-prazo', { hasText: 'sem prazo' }).waitFor();
     // o prazo que passou: atrasou (em vermelho); a exibição, que é depois, não muda nada
@@ -1762,8 +1772,10 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await cardDe(p, 'Festa na Praça').locator('.prod-prazo.passou').count(), 0, 'sem prazo, nunca atrasa');
     await foto(p, `09-prazo-${nome}-atrasou`);
     db.prepare("UPDATE producoes SET prazo_em = NULL WHERE claquete LIKE 'Show da Noite%'").run();
-    // nada foi ao Trello
-    assert.deepEqual(chamadasAoTrello.filter((c) => !c.startsWith('GET')), [], 'o prazo não vai ao Trello');
+    // o Trello só recebe: o due do card com o dia e a hora do prazo (15h de São Paulo é 18h UTC), e tirar limpa
+    const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET'));
+    assert.ok(escritas.length && escritas.every((c) => c.startsWith(`PUT /cards/${card(2)} ?due=`)), `só o due da Festa vai ao Trello (${escritas.join(' | ')})`);
+    assert.ok(escritas.some((c) => c.endsWith('T18:00:00.000Z')) && escritas.some((c) => c.endsWith('T19:30:00.000Z')) && escritas.at(-1).endsWith('due=null'), `o due com a hora, e limpo ao tirar (${escritas.join(' | ')})`);
     assert.deepEqual(erros, []);
     await ctx.close();
   }
@@ -1784,7 +1796,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await ctx.close();
   }
   db.prepare('UPDATE usuarios SET papel = ? WHERE email = ?').run(papelDaLia, LIA);
-  console.log('ok: o prazo da Produção (#222): só quem define clica; o balão com as horas e os dias; na hora, com o desfazer; fica ao recarregar; tirar; o atrasou só do prazo; a exibição à parte; nada no Trello; no celular, cabe');
+  console.log('ok: o prazo da Produção (#222): só quem define clica; o balão com as horas e os dias; na hora, com o desfazer; fica ao recarregar; tirar; o atrasou só do prazo; a exibição à parte; o due no Trello com a hora; a outra hora em 24h; no celular, cabe');
 }
 
 async function oCardAberto(navegador, url, chamadasAoTrello, db) {
@@ -1874,8 +1886,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('button', { name: 'linha do tempo' }).click();
       await painel.locator('.pa-tempo-lista').waitFor({ state: 'detached' });
       const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET'));
-      // o prazo fica só no PROMeiro (#222): nada de due no Trello
-      assert.ok(!escritas.some((c) => c.includes('due=')), `o prazo não vai ao Trello (${escritas.join(' | ')})`);
+      // o prazo (#222): o PROMeiro é o dono, e o due do card recebe o dia e a hora (18h de São Paulo é 21h UTC)
+      assert.ok(escritas.some((c) => c.startsWith(`PUT /cards/${card(2)} ?due=`) && c.endsWith('T21:00:00.000Z')), `o prazo vai ao due do Trello (${escritas.join(' | ')})`);
       assert.ok(escritas.includes(`POST /cards/${card(2)}/idMembers ?value=membroCaio`) && escritas.includes(`DELETE /cards/${card(2)}/idMembers/membroCaio`), `o Caio entra e sai do card (${escritas.join(' | ')})`);
     }
     await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
@@ -1974,7 +1986,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     assert.deepEqual(cel.erros, []);
     await cel.ctx.close();
   }
-  console.log('ok: o card aberto (#160): no centro, crescendo do card e voltando; a versão no detalhe; a linha do tempo fechada; atração e designers vão ao Trello e à linha do tempo, o prazo só à linha do tempo (#222); marcar, apagar, desfazer e "+ arte" no checklist; o fogo; sem unha e sem verde; no celular, a tela toda');
+  console.log('ok: o card aberto (#160): no centro, crescendo do card e voltando; a versão no detalhe; a linha do tempo fechada; atração, prazo (com a hora, #222) e designers vão ao Trello e à linha do tempo; marcar, apagar, desfazer e "+ arte" no checklist; o fogo; sem unha e sem verde; no celular, a tela toda');
 }
 
 /** #160: o vídeo do card aberto (VIDEO=pasta): abrir crescendo do card, a linha do tempo abrindo, riscar, apagar e

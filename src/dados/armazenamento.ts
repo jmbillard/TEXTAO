@@ -140,6 +140,9 @@ export interface Andamento {
   /** As campanhas das Produções do card (#181), a primeira ligada primeiro: a etiqueta do card da agenda. Só do
       PROMeiro; ausente sem campanha. */
   campanhas?: CampanhaDoCard[];
+  /** O prazo da Produção do card (#222, o instante ISO): por entrega, o card que ainda não saiu fica no dia dele. Só do
+      PROMeiro; ausente ou null sem Produção ou sem prazo. */
+  prazo?: string | null;
 }
 
 /* ---------- navegador ---------- */
@@ -1837,10 +1840,12 @@ export interface RespostaDoCardAberto {
   feito: { eventos: string[]; trello: string[] };
   producao: CardDaProducao | null;
   aberta: ProducaoAberta | null;
+  /** o que mudou só no PROMeiro (o Trello recusou o prazo, #222) */
+  aviso?: string;
 }
 const noCardAberto = (o: string, corpo: object) => pedir<RespostaDoCardAberto>(`/api/producoes/${o}`, { method: 'POST', body: JSON.stringify(corpo) });
-/** O prazo da Produção (#222): o instante ISO (o dia e a hora de São Paulo), ou null para tirar. Só no PROMeiro: nada
-    vai ao Trello. */
+/** O prazo da Produção (#222): o instante ISO (o dia e a hora de São Paulo), ou null para tirar. O PROMeiro grava, e o
+    due do card no Trello recebe o mesmo (o aviso diz quando o Trello recusou). */
 export const mudarPrazoDaProducao = (producao: string, prazo: string | null) => noCardAberto('prazo', { producao, prazo });
 /** A atração (#160): o nome no cadastro, ou '' para desligar. */
 export const mudarAtracaoDaProducao = (producao: string, atracao: string) => noCardAberto('atracao', { producao, atracao });

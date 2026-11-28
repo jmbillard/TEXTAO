@@ -846,6 +846,23 @@ describe('No Trello: o critério da agenda (exibição, entrada ou entrega)', ()
     expect(montarSemana(lista, andamento, agora).dias.flatMap((d) => d.cards).some((c) => c.aEntregar)).toBe(false);
   });
 
+  it('por entrega (#222), o card com Produção com prazo fica no dia do prazo; sem prazo, no da exibição', async () => {
+    const { montarSemana, diaDe } = await import('../src/ui/fila');
+    const lista = [enviado('comPrazo', '2026-11-29'), enviado('semPrazo', '2026-11-29'), enviado('prontoComPrazo', '2026-11-29')];
+    // o prazo da Produção do card: sex 27/11, 15h de São Paulo
+    const prazo = '2026-11-27T18:00:00.000Z';
+    const andamento = { comPrazo: anda({ prazo }), semPrazo: anda({ prazo: null }), prontoComPrazo: saiu('2026-11-25T10:12:00Z', { prazo }) };
+    const s = montarSemana(lista, andamento, agora, 0, 'entrega');
+    const cards = Object.fromEntries(s.dias.flatMap((d) => d.cards).map((c) => [c.r.id, c]));
+    expect(diaDe(cards.comPrazo, 'entrega')).toBe('2026-11-27');
+    expect(diaDe(cards.semPrazo, 'entrega')).toBe('2026-11-29');
+    // o que já saiu fica no dia em que saiu; os que faltam continuam tracejados
+    expect(diaDe(cards.prontoComPrazo, 'entrega')).toBe('2026-11-25');
+    expect([cards.comPrazo.aEntregar, cards.semPrazo.aEntregar, cards.prontoComPrazo.aEntregar]).toEqual([true, true, false]);
+    // nos outros critérios, o prazo não muda o dia
+    expect(diaDe(cards.comPrazo, 'exibicao')).toBe('2026-11-29');
+  });
+
   it('o resumo de cada critério: por entrega, os entregues e os que faltam entregar', async () => {
     const { montarSemana } = await import('../src/ui/fila');
     const lista = [enviado('a', '2026-11-27'), enviado('b', '2026-11-27'), enviado('c', '2026-11-26')];
