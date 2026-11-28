@@ -744,7 +744,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                 Conferir e publicar →
               </button>
             )}
-            {/* a lupa no lugar de todas (#171): a última ferramenta da linha do título */}
+            {/* a busca do dia: a lupa é a da barra do topo, no lugar de todas (#209) */}
             {atual && <BuscaDaTela valor={busca} mudar={setBusca} ativa={vista === 'montar' && !colando} dica="Buscar claquete" rotulo="Buscar no dia" />}
           </div>
         </div>

@@ -54,7 +54,7 @@ import { CASCATA_MS } from './cena';
    card que não tem o "Peguei" (o que já é da pessoa, o de Produzindo, o entregue), nada; num campo de texto, nada. E a
    lupa do topo busca no histórico todo, também os entregues antigos (src/ui/BuscaDasProducoes.tsx), numa lista no lugar
    dos blocos.
-   #179: o filtro por campanha. O botão "Campanha" ao lado da lupa escolhe a (a etiqueta do card abre a página dela, #171)
+   #179: o filtro por campanha. O botão "Campanha" na ponta da linha do título escolhe a (a etiqueta do card abre a página dela, #171)
    campanha, e as praças de sempre mostram só as Produções dela, com as contagens acompanhando; o nome fica ao lado do
    título ("só" e a etiqueta), e o × dele ou o Esc tiram o filtro. Os cards que saem esmaecem, os que ficam deslizam
    (o FLIP) e os que chegam vêm em cascata, de coluna em coluna. A escolha fica lembrada por pessoa. */

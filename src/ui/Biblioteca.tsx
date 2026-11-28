@@ -1356,7 +1356,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const porId = new Map(todos.map((r) => [r.id, r]));
   // durante o "desfazer" a fila já fica como vai ficar (sem trocar de tela de novo quando o prazo acaba)
   const vazio = roteiros !== null && !todos.length && !falhas.length && !lendo;
-  // toda tela de lista ou agenda tem a lupa (#171), no lugar de todas: a ponta direita da linha do título. Ela busca na
+  // toda tela de lista ou agenda tem a lupa, no lugar de todas: a da barra do topo (#209). Ela busca na
   // fila e na agenda No Trello
   const lupa = roteiros !== null && (todos.length > 0 || !!busca) && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} />;
   let ordem = 0;

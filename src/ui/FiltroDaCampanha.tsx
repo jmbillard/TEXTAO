@@ -6,7 +6,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { Icone } from './icones';
 
 /* O filtro por campanha da tela de produções (#179), no topo, com as peças que já existem:
-   - EscolherCampanha: o botão "Campanha" ao lado da lupa abre a busca das campanhas (o MenuLigar, o mesmo da atração e
+   - EscolherCampanha: o botão "Campanha" na ponta da linha do título abre a busca das campanhas (o MenuLigar, o mesmo da atração e
      da campanha do card aberto), sem caixa e acento, pelas setas e pelo Enter; escolher filtra;
    - CampanhaDoFiltro: ao lado do título, "só" e a etiqueta da campanha (a EtiquetaDaCampanha, a mesma dos cards), com o
      × que tira o filtro. Entra e sai abrindo e fechando a vaga (as Vagas da etiqueta). */
