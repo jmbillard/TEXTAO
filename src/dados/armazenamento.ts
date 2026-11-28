@@ -1543,7 +1543,28 @@ export interface SecoesDaConfiguracao {
   teams: CartaoDoTeamsDaConfiguracao;
   /** a chave da virada (#134): publicar grava a pauta no Teable; `tabela`: a tabela da pauta foi achada na base */
   virada?: ViradaDaPauta;
+  /** o banco e o backup (#205): o tamanho do arquivo e o backup (null: o servidor não faz backup, como nos testes) */
+  banco?: BancoDaConfiguracao;
 }
+/** Os backups de uma pasta: quantos, o tamanho somado e o dia do último (AAAA-MM-DD). */
+export interface BackupsDaPasta {
+  quantos: number;
+  bytes: number;
+  ultimo: string | null;
+}
+export interface BancoDaConfiguracao {
+  bytes: number;
+  /** `fora` null: sem o destino fora da máquina (BACKUP_FORA), o backup fica só no volume */
+  backup: { manter: number; local: BackupsDaPasta; fora: (BackupsDaPasta & { emDia: boolean; erro?: string }) | null } | null;
+}
+/** O tamanho de cada tabela (com os índices) e de cada chave da cópia do Teable (#205), da maior para a menor. */
+export interface TamanhosDoBanco extends BancoDaConfiguracao {
+  livres: number;
+  wal: number;
+  tabelas: { nome: string; bytes: number; linhas: number }[];
+  copia: { chave: string; bytes: number; em: string }[];
+}
+export const lerTamanhosDoBanco = () => pedir<TamanhosDoBanco>('/api/configuracao/banco');
 export interface ViradaDaPauta {
   ligada: boolean;
   tabela: boolean;

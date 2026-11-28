@@ -33,6 +33,7 @@ const ENV = {
   TEABLE_PG_URL: 'postgres://x',
   TEABLE_PG_ESQUEMA: 'bseBase',
   ...comTabelas({ ARTE_producao: 'producao', redatores: 'redatores', editores: 'editores', atracoes: 'atracoes', prioridade: 'prioridade', exibicoes: 'exibicoes' }),
+  // a variável do OneDrive que saiu (#205) não faz o envio tentar nada
   SFTP_HOST: 'onedrive',
 };
 
@@ -149,7 +150,7 @@ describe('chaves do n8n', () => {
 });
 
 describe('envio para o Trello', () => {
-  it('cria o card na lista de SP, com checklist, campos, PDF, OneDrive e registro na produção', async () => {
+  it('cria o card na lista de SP, com checklist, campos, PDF e registro na produção; o original não vai ao OneDrive (#205)', async () => {
     const { buscar, pedidos } = falsos();
     const { consultar } = banco();
     const enviadosAoOneDrive: string[] = [];
@@ -174,7 +175,8 @@ describe('envio para o Trello', () => {
     expect(campoPut(pedidos, 'cEntrada')).toEqual({ value: { date: '2026-11-19T12:00:00.000Z' } });
     // o docx vira PDF aqui mesmo e só o PDF vai anexo
     expect(pedidos.find((p) => p.url.pathname === '/1/cards/card1/attachments')!.corpo).toMatchObject({ name: 'Festa_Na_Praca_19_11_SP.pdf', mimeType: 'application/pdf', file: 'arquivo:Festa_Na_Praca_19_11_SP.pdf' });
-    expect(enviadosAoOneDrive).toEqual(['/PROMO/WORKFLOWS/ROTEIROS/2026-11-19/Festa_Na_Praca_19_11_SP.docx']);
+    expect(enviadosAoOneDrive).toEqual([]);
+    expect(r.avisos.some((a: string) => /OneDrive/.test(a))).toBe(false);
     const registro = pedidos.find((p) => p.url.pathname === '/api/table/tblProducao/record')!.corpo as { records: { fields: Record<string, unknown> }[] };
     expect(registro.records[0].fields).toMatchObject({
       claquete: 'Festa na Praça 19/11 SP', artes_quantidade: 2, artes: 'A GRANDE FESTA | SÁBADO',
@@ -321,7 +323,7 @@ describe('rotas do envio', () => {
     enviar: async (r: (typeof recebidos)[number]) => {
       recebidos.push(r);
       if (falhar) throw new Error('Trello respondeu 401');
-      return { card: { id: 'c1', url: 'https://trello.com/c/C1' }, avisos: ['guardar no OneDrive: sem resposta'] };
+      return { card: { id: 'c1', url: 'https://trello.com/c/C1' }, avisos: ['anexar o PDF: sem resposta'] };
     },
   };
   const ana = (caminho: string, init: RequestInit = {}) =>
@@ -353,7 +355,7 @@ describe('rotas do envio', () => {
     expect((await fetch(base + '/api/roteiros/rot-trello-1/original')).status).toBe(401);
 
     const r = await (await ana('/api/roteiros/rot-trello-1/trello', { method: 'POST', body: JSON.stringify({ artes: ['A', 'B'], texto: 'x' }) })).json();
-    expect(r).toEqual({ estado: 'enviado', url: 'https://trello.com/c/C1', avisos: ['guardar no OneDrive: sem resposta'] });
+    expect(r).toEqual({ estado: 'enviado', url: 'https://trello.com/c/C1', avisos: ['anexar o PDF: sem resposta'] });
     expect(recebidos[0].artes).toEqual(['A', 'B']);
     expect(recebidos[0].original).toMatchObject({ nome: 'Festa 19_11 ç.pdf' });
     expect([...recebidos[0].original!.dados]).toEqual([1, 2, 3]);
@@ -609,7 +611,7 @@ describe('versão nova de um roteiro que já está na produção', () => {
         return { ok: true, status: 200, json: async () => [{ id: 'chkVelho', name: 'ARTES PRODUZIDAS', checkItems: [{ name: 'A GRANDE FESTA' }] }], text: async () => '' };
       return buscar(endereco, init);
     };
-    const t = criarTrello(ENV, { buscar: buscarComCard, ...banco(), sftp: async () => {} });
+    const t = criarTrello(ENV, { buscar: buscarComCard, ...banco() });
     const r = await t.enviar({ meta: { ...meta, v2De: { card: 'cardVelho', url: 'https://trello.com/c/cardVelho', registro: 'recP1' } }, doc: DOC, artes: ['A GRANDE FESTA', 'SÁBADO'], texto: 'texto novo', original });
     expect(r).toMatchObject({ card: { id: 'cardVelho', url: 'https://trello.com/c/VELHO' }, v2: true, novas: 1 });
     expect(pedidos.some((p) => p.metodo === 'POST' && p.url.pathname.endsWith('/cards'))).toBe(false);
@@ -625,7 +627,7 @@ describe('versão nova de um roteiro que já está na produção', () => {
 
   it('"é outro roteiro" passa pela checagem de duplicado de hoje', async () => {
     const { buscar, pedidos } = falsos();
-    const t = criarTrello(ENV, { buscar, ...banco({ duplicado: true }), sftp: async () => {} });
+    const t = criarTrello(ENV, { buscar, ...banco({ duplicado: true }) });
     expect(await t.enviar({ meta, doc: DOC, artes: ['X'], original })).toMatchObject({ duplicado: true });
     const r = await t.enviar({ meta: { ...meta, outroRoteiro: true }, doc: DOC, artes: ['X'], original });
     expect(r.card?.id).toBeTruthy();
@@ -665,7 +667,7 @@ describe('PDF do card que já está na produção', () => {
 describe('sem claquete', () => {
   it('o card leva o nome do arquivo, em vez de recusar', async () => {
     const { buscar, pedidos } = falsos();
-    const t = criarTrello(ENV, { buscar, ...banco(), sftp: async () => {} });
+    const t = criarTrello(ENV, { buscar, ...banco() });
     const r = await t.enviar({ meta: { ...meta, claquete: '', dataExibicao: '' }, doc: DOC, artes: ['X'], original: { ...original, nome: 'Vt_Evento_Interno.docx' } });
     expect(r.card?.id).toBeTruthy();
     const card = pedidos.find((p) => p.metodo === 'POST' && p.url.pathname.endsWith('/cards'));
@@ -676,7 +678,7 @@ describe('sem claquete', () => {
 describe('artes que já existem no acervo', () => {
   it('vão no PDF, mas não no checklist nem na conta; a descrição diz para não produzir', async () => {
     const { buscar, pedidos } = falsos();
-    const t = criarTrello(ENV, { buscar, ...banco(), sftp: async () => {} });
+    const t = criarTrello(ENV, { buscar, ...banco() });
     await t.enviar({ meta, doc: DOC, artes: [{ texto: 'A GRANDE FESTA' }, { texto: 'HOJE', existe: true }, { texto: 'AMANHÃ', existe: true }], original });
     const itens = pedidos.filter((p) => p.url.pathname.includes('/checkItems')).map((p) => p.url.searchParams.get('name'));
     expect(itens).toEqual(['A GRANDE FESTA']);
@@ -754,7 +756,7 @@ describe('uma entrada por praça', () => {
   const env = { ...ENV, TRELLO_LISTA: 'listaPadrao', TRELLO_LISTA_SP: 'entradaSP', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_LISTA_G5: 'entradaRJ', TRELLO_LISTA_INTER: 'entradaINTER', TRELLO_LISTA_VT: '' };
   const lista = async (e: Record<string, string>, praca: string, claquete = 'Festa na Praça 19/11') => {
     const { buscar, pedidos } = falsos();
-    const t = criarTrello(e, { buscar, ...banco(), sftp: async () => {} });
+    const t = criarTrello(e, { buscar, ...banco() });
     const r = await t.enviar({ meta: { ...meta, praca, claquete }, doc: DOC, artes: ['X'], original });
     const card = pedidos.find((p) => p.metodo === 'POST' && p.url.pathname.endsWith('/cards'))?.corpo as { idList: string };
     return { lista: card.idList, avisos: r.avisos };
@@ -903,7 +905,7 @@ describe('complexidade da arte: o card leva a maior das artes a produzir', () =>
     (pedidos.find((p) => p.url.pathname === '/api/table/tblProducao/record')!.corpo as { records: { fields: Record<string, unknown> }[] }).records[0].fields;
   const enviar = async (env: Record<string, string>, artes: unknown[]) => {
     const { buscar, pedidos } = falsos();
-    await criarTrello(env, { buscar, ...banco(), sftp: async () => {} }).enviar({ meta, doc: DOC, artes, original });
+    await criarTrello(env, { buscar, ...banco() }).enviar({ meta, doc: DOC, artes, original });
     return pedidos;
   };
 
@@ -1012,7 +1014,7 @@ describe('complexidade da arte na versão nova (V2): recalcula a do card quando 
       return sessao ? banco({ sessao: true }).consultar(sql, params) : [];
     };
     const m = sessao ? { ...meta, claquete: 'Sessão da Tarde 19/11', praca: 'G5', v2De } : { ...meta, v2De };
-    await criarTrello(env, { buscar: buscarComCard, consultar, sftp: async () => {} }).enviar({ meta: m, doc: DOC, artes, texto: 'texto novo', original });
+    await criarTrello(env, { buscar: buscarComCard, consultar }).enviar({ meta: m, doc: DOC, artes, texto: 'texto novo', original });
     const patch = pedidos.find((p) => p.metodo === 'PATCH' && p.url.host === 'teable:3000');
     return { pedidos, patch: patch && { rota: patch.url.pathname, campos: (patch.corpo as { record: { fields: Record<string, unknown> } }).record.fields } };
   };

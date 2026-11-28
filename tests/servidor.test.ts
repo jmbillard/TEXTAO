@@ -554,7 +554,9 @@ describe('cópia local do Teable', () => {
     // @ts-expect-error módulo JS sem tipos
     const { criarPauta } = await import('../servidor/pauta.mjs');
     const copia = copiaEmMemoria();
-    copia.guardar('pauta-pg', [{ chave: 'FESTA 26 10', editor: 'Fulano Silva', claquete: 'Festa 26/10 (AH)' }]);
+    // a única cópia da pauta é a das linhas (#205): a chave de cada linha vem junto
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    copia.guardar('pauta-pg-linhas', { dias: { [hoje]: new Date().toISOString() }, linhas: [{ id: 'rec1', key: 'FESTA 26 10', claquete: 'Festa 26/10 (AH)', editor: { title: 'Fulano Silva' }, data: `${hoje}T12:00:00.000Z`, dia: hoje }] });
     const abrir = async () => ({
       query: async () => {
         throw new Error('conexão recusada');

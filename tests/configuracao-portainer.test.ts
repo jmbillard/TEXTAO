@@ -168,6 +168,26 @@ describe('o GitHub do Andamento (#92)', () => {
   });
 });
 
+describe('o banco enxuto (#205)', () => {
+  it('as SFTP_* do OneDrive podem sair; o destino do backup fora fica, como infraestrutura (não é segredo)', () => {
+    const portainer = { SFTP_HOST: 'onedrive', SFTP_USUARIO: 'u', SFTP_SENHA: 's', SFTP_PASTA: '/x', BACKUP_FORA: '/backup-fora', BACKUPS: '7' };
+    const l = listaDoPortainer({ portainer, salvos: new Set(), valores: {}, descoberta: null });
+    expect(nomes(l.podeApagar)).toEqual(['SFTP_HOST', 'SFTP_PASTA', 'SFTP_SENHA', 'SFTP_USUARIO']);
+    expect(l.podeApagar.every((v: Variavel) => /OneDrive saiu/.test(v.porque))).toBe(true);
+    expect(l.ficam).toEqual([
+      { nome: 'BACKUPS', porque: 'infraestrutura' },
+      { nome: 'BACKUP_FORA', porque: 'infraestrutura' },
+    ]);
+  });
+  it('o exemplo e o compose sem as SFTP_* e com o BACKUP_FORA', () => {
+    for (const arquivo of ['stack.env.exemplo', 'docker-compose.yml']) {
+      const texto = readFileSync(new URL(`../${arquivo}`, import.meta.url), 'utf8');
+      expect(texto, arquivo).not.toMatch(/SFTP_/);
+      expect(texto, arquivo).toMatch(/BACKUP_FORA=/);
+    }
+  });
+});
+
 describe('o exemplo de ambiente e o compose do repositório', () => {
   const ler = (arquivo: string) => readFileSync(new URL(`../${arquivo}`, import.meta.url), 'utf8');
   /** As variáveis de um arquivo: as linhas NOME=…, e as comentadas como "# NOME=" (opcionais). */

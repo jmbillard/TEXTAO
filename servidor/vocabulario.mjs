@@ -51,6 +51,14 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
   let lidoEm = 0;
   let emCurso = null;
 
+  /* Com a pauta no Postgres do Teable, a cópia dela é a das linhas (pauta.mjs): a pauta lida pela API não vai também
+     para a cópia do vocabulário (#205). Sem o Postgres, é a única cópia da pauta, e vai. */
+  const pautaNoPg = !!(env.TEABLE_PG_URL && nomesDoPg(env, '').esquema && tabelaNoPg(env, 'EDICAO_producao'));
+  const paraACopia = (v) => {
+    if (!pautaNoPg) return v;
+    const { pauta: _pauta, ...resto } = v;
+    return resto;
+  };
   const cabecalho = () => ({ authorization: `Bearer ${env.TEABLE_TOKEN}` });
 
   /** O ID de um campo pelo nome, para ordenar (a ordenação da API pede o ID). */
@@ -229,7 +237,7 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
         estado.erroApi = '';
         console.log(`[vocabulário] ${guardado.programas?.length ?? 0} atrações, pelo ${estado.origem || '—'}`);
         await cache?.guardar('vocabulario', guardado, VALIDADE_MS / 1000);
-        copia?.guardar('vocabulario', guardado);
+        copia?.guardar('vocabulario', paraACopia(guardado));
         avisouCopia = false;
       })()
         .catch((e) => {

@@ -470,8 +470,9 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
       vivo = false;
     };
   }, [comServidor, inicial.id]);
-  // edição simultânea: só existe com servidor
-  const [sala] = useState(() => (comServidor ? abrirSala(inicial.id) : null));
+  // edição simultânea: só existe com servidor. Quem só lê o roteiro cuja sala está vazia (o ydoc parado esvaziado,
+  // #205) lê o texto guardado, sem a sala: não espera alguém que edita abrir
+  const [sala] = useState(() => (comServidor && !inicial.semSala ? abrirSala(inicial.id) : null));
   const alteracoes = useRef(0);
   const [publico, setPublico] = useState(!!inicial.publico);
   const [pessoas, setPessoas] = useState<Convite[]>(inicial.compartilhadoCom ?? []);

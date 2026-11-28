@@ -173,13 +173,6 @@ export function configDoTrello(env) {
     },
     // conversão fiel do original (Word, RTF) para PDF, com LibreOffice; sem ele, o PDF sai do roteiro como chegou
     stirling: { url: (env.STIRLING_URL || '').replace(/\/+$/, ''), chave: env.STIRLING_CHAVE || '' },
-    sftp: {
-      host: env.SFTP_HOST || '',
-      porta: Number(env.SFTP_PORTA) || 22,
-      usuario: env.SFTP_USUARIO || '',
-      senha: env.SFTP_SENHA || '',
-      pasta: (env.SFTP_PASTA || '/PROMO/WORKFLOWS/ROTEIROS').replace(/\/+$/, ''),
-    },
     endereco: (env.PROMEIRO_URL || '').replace(/\/+$/, ''),
   };
   c.ligado = !!(c.chave && c.token && (c.listas.padrao || c.pracas.some((p) => p.entrada)));
@@ -273,7 +266,6 @@ export function artesAgrupadas(itens) {
  * @param env variáveis de ambiente
  * @param deps.buscar fetch
  * @param deps.consultar (sql, params) => linhas; sem ele, abre o Postgres de TEABLE_PG_URL (com deps.abrirPg, se vier)
- * @param deps.sftp (caminho, buffer) => Promise; sem ele, usa ssh2-sftp-client quando SFTP_HOST existe
  * @param deps.agora () => Date; o relógio da lista de prioridade no andamento (o envio usa o `agora` do próprio envio)
  * @param deps.anexos os anexos guardados pelo PROMeiro (servidor/anexos.mjs, #90): o PDF do envio fica lá, ligado ao
  *   card da Produção (nenhum link do PDF vai ao Teable)
@@ -613,22 +605,6 @@ export function criarTrello(env, deps = {}) {
     return Buffer.from(await r.arrayBuffer());
   }
 
-  async function guardarNoOneDrive(original, hoje) {
-    if (!original || !c.sftp.host) return false;
-    const destino = `${c.sftp.pasta}/${hoje}/${original.nome.replace(/[/\\]/g, '_')}`;
-    if (deps.sftp) return deps.sftp(destino, original.dados).then(() => true);
-    const { default: Cliente } = await import('ssh2-sftp-client');
-    const s = new Cliente();
-    try {
-      await s.connect({ host: c.sftp.host, port: c.sftp.porta, username: c.sftp.usuario, password: c.sftp.senha, readyTimeout: 15_000 });
-      await s.mkdir(`${c.sftp.pasta}/${hoje}`, true).catch(() => {});
-      await s.put(original.dados, destino);
-      return true;
-    } finally {
-      await s.end().catch(() => {});
-    }
-  }
-
   /**
    * Guarda o PDF do roteiro no PROMeiro (#90), ligado ao card da Produção: é por ele que a comparação acha o PDF. O
    * Teable não recebe link nenhum do PDF (o campo doc da produção da arte não é escrito nem mudado).
@@ -683,7 +659,6 @@ export function criarTrello(env, deps = {}) {
     // "é outro roteiro" (a pessoa respondeu na fila): não é o mesmo da produção de hoje
     if (!(r.outro ?? m.outroRoteiro) && (await tentar('conferir a produção de hoje', () => jaEntrouHoje(claquete)))) return { duplicado: true, avisos };
 
-    const hoje = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD no horário de Brasília
     const chave = chaveN8n(comoChegou);
     // a praça que a revisão escolheu; a que não é de nenhuma (ou falta) vai como a padrão
     const daPraca = pracaDaSigla(c.pracas, m.praca) ?? pracaPadrao(c.pracas);
@@ -734,7 +709,7 @@ export function criarTrello(env, deps = {}) {
         }
       });
 
-    // o roteiro em PDF, guardado no PROMeiro (#90) e anexado ao card; e o original guardado no OneDrive, como o n8n fazia
+    // o roteiro em PDF, guardado no PROMeiro (#90) e anexado ao card (o original fica no banco do PROMeiro, #205)
     const pdf = await tentar('gerar o PDF', () => emPdf(r, listaDeArtes));
     await guardarNoPROMeiro(r, card.id, pdf, tentar);
     if (pdf)
@@ -745,7 +720,6 @@ export function criarTrello(env, deps = {}) {
         form.append('file', new Blob([pdf.dados], { type: 'application/pdf' }), pdf.nome);
         return trello('POST', `/cards/${card.id}/attachments`, { form });
       });
-    if (r.original) await tentar('guardar no OneDrive', () => guardarNoOneDrive(r.original, hoje));
 
     const entrada = agora.toISOString();
     await tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } }));

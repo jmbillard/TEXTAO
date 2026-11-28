@@ -22,11 +22,12 @@ services:
       # banco (roteirista.db) e backups diários (backup/) ficam aqui; use disco local, não pasta de rede
       # o volume e o banco guardam o nome antigo de propósito: renomear faria o app subir vazio
       - roteirista-dados:/dados
+      # a cópia do backup fora da máquina (BACKUP_FORA): monte aqui o destino e ponha o caminho de dentro na variável,
+      # por exemplo "- /mnt/nas/promeiro-backup:/backup-fora" e BACKUP_FORA=/backup-fora
     environment:
       # As variáveis estão em blocos, na mesma ordem do stack.env.exemplo. Vazia = desligado. Aqui ficam os segredos e
       # a infraestrutura; onde as coisas estão no Trello e no Teable é da tela de Configuração do app (ADR 0007).
-      # Nomes de campo das tabelas (TEABLE_CAMPO_*), a pasta do OneDrive (SFTP_PASTA) e a porta do SFTP (SFTP_PORTA)
-      # têm padrão no código. Só se o seu Teable for diferente: acrescente a linha aqui, como as de baixo.
+      # Os nomes de campo das tabelas (TEABLE_CAMPO_*) têm padrão no código. Só se o seu Teable for diferente: acrescente a linha aqui, como as de baixo.
 
       # ---- Acesso ----
       - ACCESS_TEAM_DOMAIN=${ACCESS_TEAM_DOMAIN:-}
@@ -45,7 +46,9 @@ services:
 
       # ---- Servidor ----
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
-      - BACKUPS=${BACKUPS:-14}
+      - BACKUPS=${BACKUPS:-7}
+      # o caminho, dentro do container, do destino montado acima; vazia: o backup fica só no volume do banco
+      - BACKUP_FORA=${BACKUP_FORA:-}
 
       # ---- Teable (lê e grava com o mesmo token; o Postgres, só leitura) ----
       - TEABLE_URL=${TEABLE_URL:-}
@@ -62,11 +65,6 @@ services:
       # Só com TRELLO_AVISO=1 o webhook é registrado e a rota /api/trello/aviso responde (aí, com o Secret da API key)
       - TRELLO_AVISO=${TRELLO_AVISO:-}
       - TRELLO_SEGREDO=${TRELLO_SEGREDO:-}
-
-      # ---- OneDrive (cópia do arquivo original, por SFTP) ----
-      - SFTP_HOST=${SFTP_HOST:-}
-      - SFTP_USUARIO=${SFTP_USUARIO:-}
-      - SFTP_SENHA=${SFTP_SENHA:-}
 
       # ---- PDF do card: conversão fiel do original (Stirling-PDF; opcional) ----
       - STIRLING_URL=${STIRLING_URL:-}

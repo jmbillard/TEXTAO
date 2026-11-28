@@ -37,7 +37,7 @@ const IMAGEM = Buffer.from('jpg-do-poster');
 /** O Teable fora do ar para a descoberta das tabelas: valem as do env (comTabelas). */
 const semDescoberta = async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' });
 /** O módulo do Trello de verdade, com os falsos e as tabelas do env (a descoberta não acha nada aqui). */
-const trelloCom = (f: ReturnType<typeof falsos>) => (e: Record<string, string>, d: object) => criarTrello({ ...e, tabelas: ENV.tabelas }, { ...d, buscar: f.buscar, consultar: f.consultar, sftp: async () => {} });
+const trelloCom = (f: ReturnType<typeof falsos>) => (e: Record<string, string>, d: object) => criarTrello({ ...e, tabelas: ENV.tabelas }, { ...d, buscar: f.buscar, consultar: f.consultar });
 
 interface Pedido {
   metodo: string;

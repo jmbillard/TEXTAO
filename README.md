@@ -42,6 +42,29 @@ entra no backup com o resto do banco) e são servidos por endereço fixo:
   (veja "Os filmes recentes do Padeiro"), no lugar do link temporário do Teable que o fluxo `filmes-recentes` do n8n
   manda.
 
+## O banco e o backup (#205)
+
+O banco é o SQLite `$DADOS/roteirista.db`, no volume `roteirista-dados`. Os roteiros, as versões e os originais (o
+arquivo que subiu) ficam guardados para sempre, no banco. O original não vai mais ao OneDrive por SFTP: era só o
+backup do fluxo antigo do n8n (as variáveis `SFTP_*` saíram; a página "Pode apagar do Portainer" as lista).
+
+- **A limpeza:** de hora em hora, junto do backup, saem o aviso de comentário visto há mais de 30 dias, o aviso do
+  Padeiro aberto há mais de 45 (o Padeiro só reenvia os dos últimos 30) e o envio do cartão do Teams com mais de 30
+  dias (fica o último mandado de cada dia, que a "pauta alterada" compara). O estado da edição simultânea (`ydoc`) do
+  roteiro de fora já enviado e parado há mais de 30 dias é esvaziado: ele repete o texto do roteiro, e a próxima
+  abertura preenche a sala de novo a partir dele. O Roteiro escrito no PROMeiro fica de fora.
+- **O backup:** uma cópia inteira por dia (`VACUUM INTO`), em `backup/` no volume, guardando os últimos `BACKUPS` dias
+  (7). Com `BACKUP_FORA`, a mesma cópia vai para um destino fora da máquina, com a mesma retenção.
+- **Medir:** a Configuração → Banco e backup mostra o tamanho do banco, os backups e, no "ver tudo", o tamanho de cada
+  tabela e de cada chave da cópia do Teable (`GET /api/configuracao/banco`, só administradores).
+
+**A cópia fora da máquina, no Portainer:** monte o destino (um disco de rede, um NAS, uma pasta sincronizada) num
+caminho do container, no `volumes` do serviço `promeiro` (por exemplo `- /mnt/nas/promeiro-backup:/backup-fora`), e
+ponha `BACKUP_FORA=/backup-fora`. A variável não é segredo: é só um caminho; a credencial do disco de rede, se houver,
+fica com o Docker ou com a máquina que monta. O destino tem que existir: um caminho que não está montado não é criado
+(seria uma pasta dentro do próprio container), e a Configuração diz que a cópia de fora não está em dia. Sem a
+variável, o backup fica só no volume do banco, como antes, e a Configuração avisa.
+
 ## O caminho do Padeiro (a chave do Padeiro)
 
 O Padeiro (a extensão do After Effects) roda fora do Cloudflare Access e fala com o PROMeiro por um caminho só dele,

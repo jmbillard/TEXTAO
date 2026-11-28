@@ -10,7 +10,9 @@ const NOME = /^[A-Za-z0-9_]+$/;
 const DIAS = 45; // a mesma chave volta a existir no ano seguinte ("QUEM AMA 20 11"); só vale a pauta recente
 /* A cópia de reserva da Semana e do Dia (#99): as linhas da pauta, como vieram do Postgres, de cada dia copiado, com a
    hora em que cada dia foi copiado. Cobre de DIAS antes de hoje até ADIANTE dias depois (a pauta publicada), e cada
-   leitura boa de um período renova os dias dele que têm mais de RENOVAR. */
+   leitura boa de um período renova os dias dele que têm mais de RENOVAR. É a única cópia da pauta (#205): o editor da
+   claquete com o Postgres fora também sai dela (a chave de cada linha vem junto), e a hora de cada dia copiado fica na
+   memória, para a leitura boa não abrir a cópia inteira só para saber se precisa renovar. */
 const COPIA_DAS_LINHAS = 'pauta-pg-linhas';
 const ADIANTE = 21;
 const RENOVAR = 5 * 60 * 1000;
@@ -58,21 +60,19 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     const linha = (await vocabulario.ler()).pauta.find((p) => p.chave === chave);
     return linha ? { editor: linha.editor, claquete: linha.claquete ?? '' } : null;
   }
-  // cópia da pauta recente do Postgres, renovada a cada 10 minutos, para quando o banco do Teable cair
+  // cópia da pauta recente do Postgres, renovada a cada 10 minutos, para quando o banco do Teable cair: as linhas
+  // inteiras dos dias recentes e dos já publicados, para a Semana e o Dia (#99) e para o editor de cada claquete
   async function copiarPauta() {
     banco ??= await abrir(env.TEABLE_PG_URL);
-    const r = await banco.query(`SELECT UPPER(t."key") AS chave, t."editor"->>'title' AS editor, to_jsonb(t)->>'claquete' AS claquete
-      FROM "${esquema}"."${tabela}" t WHERE t."data"::date >= CURRENT_DATE - ${DIAS} ORDER BY t."data" ASC NULLS FIRST`);
-    const porChave = new Map();
-    for (const l of r.rows) if (l.chave && l.editor) porChave.set(l.chave, { editor: l.editor, claquete: l.claquete ?? '' });
-    copia.guardar('pauta-pg', [...porChave].map(([chave, v]) => ({ chave, ...v })));
-    // e as linhas inteiras dos dias recentes e dos já publicados, para a Semana e o Dia (#99)
     const primeiro = diaVizinho(diaEmSaoPaulo(), -DIAS);
     const dias = Array.from({ length: DIAS + ADIANTE + 1 }, (_, i) => diaVizinho(primeiro, i));
     const { rows } = await banco.query(sqlDoPeriodo, periodoDosDias(primeiro, dias.length));
     copiarDias(dias, rows);
-    return porChave.size;
+    return rows.length;
   }
+  /** A hora de cada dia copiado: lida da cópia uma vez só, e mantida aqui a cada cópia nova. */
+  let diasCopiados = null;
+  const horasDosDias = () => (diasCopiados ??= copia?.ler(COPIA_DAS_LINHAS)?.dados?.dias ?? {});
   /** Guarda as linhas brutas destes dias na cópia, no lugar das de antes, com a hora de agora; esquece os dias velhos. */
   function copiarDias(dias, rows) {
     if (!copia) return;
@@ -88,6 +88,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     const copiados = Object.fromEntries(Object.entries(antes.dias).filter(([d]) => d >= desde));
     for (const d of dias) copiados[d] = em;
     copia.guardar(COPIA_DAS_LINHAS, { dias: copiados, linhas });
+    diasCopiados = copiados;
   }
   /** As linhas brutas destes dias na cópia e a hora da cópia (a do dia copiado há mais tempo); null se falta um dia. */
   function linhasDaCopia(dias) {
@@ -99,7 +100,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
   }
   /** Uma leitura boa renova a cópia dos dias dela que estão faltando ou velhos. */
   function renovarACopia(dias, rows) {
-    const copiados = copia?.ler(COPIA_DAS_LINHAS)?.dados?.dias ?? {};
+    const copiados = horasDosDias();
     if (dias.some((d) => !copiados[d] || Date.now() - Date.parse(copiados[d]) > RENOVAR)) copiarDias(dias, rows);
   }
   let relogio = null;
@@ -111,9 +112,19 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     relogio = setInterval(renovar, 10 * 60 * 1000);
     relogio.unref?.();
   }
+  /** O editor da claquete na cópia das linhas: a linha mais recente dos últimos DIAS com a chave (e com editor). */
   function naCopia(chave) {
-    const linha = copia?.ler('pauta-pg')?.dados?.find((p) => p.chave === chave.toUpperCase());
-    return linha ? { editor: linha.editor, claquete: linha.claquete } : null;
+    const guardada = copia?.ler(COPIA_DAS_LINHAS)?.dados;
+    if (!guardada) return null;
+    const alvo = chave.toUpperCase();
+    const desde = diaVizinho(diaEmSaoPaulo(), -DIAS);
+    let achada = null;
+    for (const bruta of guardada.linhas) {
+      if (String(bruta.key ?? '').toUpperCase() !== alvo || bruta.dia < desde) continue;
+      const editor = linhaDaPauta({ ...bruta, id: bruta.id ?? bruta.__id })?.editor;
+      if (editor && (!achada || bruta.dia >= achada.dia)) achada = { dia: bruta.dia, editor, claquete: String(bruta.claquete ?? '') };
+    }
+    return achada && { editor: achada.editor, claquete: achada.claquete };
   }
 
   async function procurar(chave) {
@@ -132,7 +143,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
   /* A Semana (#94) e o Dia (#97): as linhas da pauta do período, direto do Postgres (só leitura), com o editor do link,
      o expediente e a caixinha de anotação. O Postgres de mentira dos testes não olha o WHERE: o filtro vale de novo
      aqui, pelo dia da pauta. */
-  const sqlDoPeriodo = `SELECT t."__id" AS id, to_jsonb(t)->>'claquete' AS claquete, t."editor", t."data", t."expediente_inicio",
+  const sqlDoPeriodo = `SELECT t."__id" AS id, t."key", to_jsonb(t)->>'claquete' AS claquete, t."editor", t."data", t."expediente_inicio",
       t."expediente_fim", t."anotacao", t."alterado_em"
     FROM "${esquema}"."${tabela}" t
     WHERE t."data" >= $1::timestamptz AND t."data" < $2::timestamptz

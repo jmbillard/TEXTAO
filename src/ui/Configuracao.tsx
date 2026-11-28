@@ -42,6 +42,7 @@ import { EstadoDoCartao, ListaDosHorarios } from './CartaoDoTeamsDaConfiguracao'
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
 import { BalaoDeEscolha, useFecharFora, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { PessoasDoPromeiro, SecaoDosPapeis } from './PapeisDaConfiguracao';
+import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
@@ -146,6 +147,7 @@ export function Configuracao({ voltar, historico, portainer, avisar }: Props) {
   const [verTudo, setVerTudo] = useState(false);
   const [rascunhoCard, setRascunhoCard] = useState<LigacoesDoCard | null>(null);
   const [verTudoCard, setVerTudoCard] = useState(false);
+  const [verTudoBanco, setVerTudoBanco] = useState(false);
   const [escolhaCard, setEscolhaCard] = useState<EscolhaNoCard | null>(null);
   const [rascunhoFilmes, setRascunhoFilmes] = useState<LigacoesDosFilmes | null>(null);
   const [verTudoFilmes, setVerTudoFilmes] = useState(false);
@@ -435,6 +437,23 @@ export function Configuracao({ voltar, historico, portainer, avisar }: Props) {
               </div>
             </section>
           )}
+          {secoes.banco && (
+            <section className="cfg-secao" aria-labelledby="cfg-banco" data-secao="banco">
+              <TopoDaSecao
+                id="cfg-banco"
+                titulo="Banco e backup"
+                ajuda={AJUDA_DO_BANCO}
+                cor={resumoDoBanco(secoes.banco).cor}
+                resumo={resumoDoBanco(secoes.banco).texto}
+                verTudo={verTudoBanco}
+                alternarVerTudo={() => setVerTudoBanco((v) => !v)}
+              />
+              <div className="cfg-secao-corpo">
+                <EstadoDoBanco banco={secoes.banco} />
+                {verTudoBanco && <TamanhosDoBancoNaTela />}
+              </div>
+            </section>
+          )}
           {pessoas?.papeis && (
             <SecaoDosPapeis
               topo={<TopoDaSecao id="cfg-papeis" titulo="Papéis" ajuda={AJUDA_DOS_PAPEIS} cor="ok" resumo={plural(pessoas.papeis.length, 'papel', 'papéis')} verTudo={null} alternarVerTudo={() => {}} />}
@@ -575,6 +594,8 @@ function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qual: Qua
 const AJUDA_DO_TEAMS =
   'O PROMeiro manda ao Teams o cartão da pauta publicada nestes horários (no relógio de São Paulo): a pauta por turno, os avisos, o recado do dia e o link para a Pauta. Republicar um dia que já foi manda "pauta alterada", com o que mudou. O endereço do Power Automate é segredo e fica no Portainer (TEAMS_PAUTA_URL); sem ele, nada é mandado. Sem nada salvo, valem os horários do n8n.';
 
+const AJUDA_DO_BANCO =
+  'O banco do PROMeiro e o backup diário: uma cópia inteira por dia, guardada pelos dias de BACKUPS, no volume do banco e, com BACKUP_FORA (um caminho montado de fora), também fora da máquina. Os roteiros, as versões e os originais ficam para sempre; os avisos já vistos e os envios antigos do cartão do Teams saem sozinhos. O "ver tudo" mede cada tabela. Muda no Portainer.';
 const AJUDA_DA_VIRADA =
   'A virada da pauta da edição (#134). Desligada, a pauta do Teable vem da planilha, pelo fluxo do n8n, e o que a coordenação publica no PROMeiro aparece junto. Ligada, publicar grava o dia na pauta da edição do Teable (uma linha por demanda, os avisos e o recado com a caixinha de anotação), republicar ajusta as linhas sem duplicar, desfazer volta o Teable para a publicação anterior, e na Pauta vale o publicado. O rascunho nunca vai. Antes de ligar, desative o fluxo do n8n que lê a planilha (o passo a passo está no README).';
 

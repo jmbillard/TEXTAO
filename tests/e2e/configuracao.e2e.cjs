@@ -40,11 +40,15 @@
 // Conexões travam trocar a base. "Pode apagar do Portainer", pelo rodapé: o que pode sair (as variáveis das praças,
 // salvas na tela, e as que o código não lê mais), com "Copiar os nomes"; o que ainda não; o que fica. No celular, os
 // dois, só consulta.
+// Banco e backup (#205), claro e escuro: sem o destino fora, "só no volume" e o aviso do BACKUP_FORA; com ele montado
+// e a cópia de hoje lá, a bolinha e "Fora da máquina"; o "ver tudo" mede cada tabela e a cópia do Teable. No celular,
+// também (só consulta).
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
 const assert = require('node:assert/strict');
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, mkdtempSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -1298,6 +1302,48 @@ async function portainer(navegador, url, app, teable, tema) {
   console.log(`ok: portainer ${nome}: pelo rodapé, pode apagar (com copiar), ainda não e ficam`);
 }
 
+const BANCO = '.cfg-secao[data-secao="banco"]';
+async function bancoEBackup(navegador, url, s, backup, tema, celular = false) {
+  const nome = `${tema === 'dark' ? 'escuro' : 'claro'}${celular ? ' no celular' : ''}`;
+  const { fazerBackup } = await import(join(RAIZ, 'servidor', 'manutencao-do-banco.mjs'));
+  const fora = backup.fora;
+  // sem o destino fora: só no volume, com o aviso
+  backup.fora = '';
+  fazerBackup(s.db, backup.pasta, 7);
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  const { ctx, p, erros } = await abrir(navegador, url, celular ? { ...iphone, colorScheme: tema } : { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  void deviceScaleFactor;
+  assert.equal(await fundoEscuro(p), tema === 'dark');
+  const secao = p.locator(BANCO);
+  await secao.waitFor();
+  assert.equal((await secao.locator('h2').textContent()).trim(), 'Banco e backup');
+  assert.match(await resumo(p, BANCO), /^[\d,]+ (kB|MB) · backup de 7 dias · só no volume$/);
+  assert.match((await secao.locator('[data-backup="local"]').textContent()).trim(), /^No volume: 1 cópia \([\d,]+ (kB|MB)\), a última de \d\d\/\d\d\. Guarda 7 dias\.$/);
+  assert.match(await secao.locator('[data-backup="fora"]').textContent(), /Sem BACKUP_FORA no Portainer: o backup fica só no volume do banco/);
+  assert.equal(await secao.locator('[data-backup="fora"].falta').count(), 1);
+  await capturar(p, `90-banco-sem-fora-${nome.replace(/ /g, '-')}`);
+  // o "ver tudo": cada tabela, com as linhas e o tamanho, e a cópia do Teable
+  await secao.locator('.cfg-ver-tudo').click();
+  await secao.locator('.cfg-banco-linha', { hasText: 'roteiros' }).first().waitFor();
+  const tabelas = await textos(secao.locator('[aria-label="Tabelas do banco"] .cfg-banco-linha code'));
+  for (const t of ['roteiros', 'versoes', 'originais', 'configuracao']) assert.ok(tabelas.includes(t), `mede ${t}`);
+  await semRolagemDeLado(p, `banco ${nome}`);
+  await capturar(p, `91-banco-ver-tudo-${nome.replace(/ /g, '-')}`);
+  // com o destino montado e a cópia de hoje lá: a bolinha, sem aviso
+  backup.fora = fora;
+  fazerBackup(s.db, backup.pasta, 7, new Date(), fora);
+  await p.reload();
+  await secao.waitFor();
+  assert.match(await resumo(p, BANCO), /· backup de 7 dias · com cópia fora$/);
+  assert.match((await secao.locator('[data-backup="fora"]').textContent()).trim(), /^Fora da máquina: 1 cópia, a última de \d\d\/\d\d\.$/);
+  assert.equal(await secao.locator('[data-backup="fora"] .bolinha-estado').count(), 1);
+  assert.equal(await secao.locator('.falta').count(), 0);
+  await capturar(p, `92-banco-com-fora-${nome.replace(/ /g, '-')}`);
+  assert.deepEqual(erros, [], `banco ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: banco e backup ${nome}: o aviso sem o destino fora, o "ver tudo" e a cópia fora em dia`);
+}
+
 async function portainerNoCelular(navegador, url, app, teable, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await salvarAsPracas(app, url, teable);
@@ -1453,7 +1499,9 @@ async function principal() {
     if (teable.estado.fora) throw new Error('connect ECONNREFUSED (Teable fora do ar)');
     return /SELECT "designers", "data_entrada"/.test(sql) ? NA_PRODUCAO.map((nome) => ({ designers: JSON.stringify([nome]), data_entrada: recente })) : [];
   };
-  const s = await subir({ trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO }, cadastros, teable });
+  // o backup (#205): as pastas de mentira, como o servidor passa (o destino fora é trocado pelo teste)
+  const backup = { pasta: join(mkdtempSync(join(tmpdir(), 'promeiro-e2e-backup-')), 'backup'), fora: mkdtempSync(join(tmpdir(), 'promeiro-e2e-fora-')), manter: 7 };
+  const s = await subir({ trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO }, cadastros, teable, backup });
   // o convite do tour da revisão não aparece na fila (as duas já viram)
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();
@@ -1490,6 +1538,8 @@ async function principal() {
     for (const tema of ['light', 'dark']) await foraDoArNoCelular(navegador, s.url, s.app, teable, tema);
     for (const tema of ['light', 'dark']) await portainer(navegador, s.url, s.app, teable, tema);
     for (const tema of ['light', 'dark']) await portainerNoCelular(navegador, s.url, s.app, teable, tema);
+    for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema);
+    for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema, true);
   } finally {
     await navegador.close();
     await s.descer();
