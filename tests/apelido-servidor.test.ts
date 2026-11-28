@@ -143,7 +143,7 @@ describe('o apelido da claquete, um por claquete (#154)', () => {
 
   it('o envio ao Trello e o registro no Teable levam a claquete original, não o apelido; o card do envio vem com o apelido', async () => {
     const f = falsos();
-    const trello = (e: Record<string, string>, d: object) => criarTrello({ ...e, tabelas: ENV.tabelas }, { ...d, buscar: f.buscar, consultar: f.consultar, sftp: async () => {} });
+    const trello = (e: Record<string, string>, d: object) => criarTrello({ ...e, tabelas: ENV.tabelas }, { ...d, buscar: f.buscar, consultar: f.consultar });
     const { ana } = await subir({ trello });
     await guardar(ana, 'rot-apelido-1', 'Festa Fictícia 19/11 (A)', ['HOJE, 22H']);
     await darApelido(ana, 'rot-apelido-1', 'Festa Fictícia 19/11 (H)');
