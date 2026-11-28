@@ -1,3 +1,4 @@
+import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { blocosRecolhidos, campanhaDoFiltro, lembrarFiltroDaCampanha, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas } from '../dados/armazenamento';
@@ -80,11 +81,8 @@ export function prazoEscrito(prazo: string, hoje = hojeEmSaoPaulo()) {
   return `${nome} ${Number(h)}h${m}`;
 }
 
-/** "3 artes"; com arte marcada no checklist, "1 de 3 artes"; sem a lista, nada. */
-function artesEscritas({ aProduzir, entregues }: CardDaProducao['artes']) {
-  if (aProduzir === null) return '';
-  return entregues ? `${entregues} de ${plural(aProduzir, 'arte', 'artes')}` : plural(aProduzir, 'arte', 'artes');
-}
+/** "3 artes"; com arte marcada no checklist, "1 de 3 artes"; sem a lista, nada (a mesma da claquete da Pauta). */
+const artesEscritas = ({ aProduzir, entregues }: CardDaProducao['artes']) => artesNaClaquete(aProduzir, entregues);
 
 /** O que o botão diz e a classe dele, pela etapa para onde leva. */
 const DO_BOTAO: Record<ColunaDoBloco, { rotulo: string; classe: string }> = {

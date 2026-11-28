@@ -4311,8 +4311,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // cada Produção com as versões lidas do roteiro dela (#152), o valor inicial da claquete sem código no nome, e as
       // campanhas dela (#181): a etiqueta da claquete sai deste cruzamento, a claquete não guarda nada
       const campanhasDe = campanhas.porProducao();
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       // os caminhos da arte (#202): pelo card de cada Produção, no registro do projeto do Padeiro; sem projeto, nada
-      const daPauta = producoes.naPauta(desde);
+      const daPauta = producoes.naPauta(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
       const cardDe = producoes.cardsDe(daPauta.map((p) => p.id));
       const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
       const comAsLidas = daPauta.map((p) => {

@@ -55,6 +55,8 @@ export interface ProducaoNaPauta {
   etapa: Etapa;
   /** quantas artes a produzir, cada uma uma vez; null sem a lista */
   artes: number | null;
+  /** quantas delas já estão prontas (marcadas no checklist, a conta da janela do After) */
+  prontas?: number;
   designers: string[];
   /** a prioridade ALTA da produção da arte (o marca-texto, como na agenda) */
   alta: boolean;
@@ -68,6 +70,10 @@ export interface ProducaoNaPauta {
   campanhas?: CampanhaDoCard[];
   /** o Roteiro escrito no PROMeiro de onde saiu o roteiro da Produção (#197): a ficha da claquete abre o último envio */
   escrito?: string;
+  /** a atração da Produção (a escolhida no card aberto, a do Roteiro, a do filme ou a da claquete) */
+  atracao?: string;
+  /** o Roteiro ligado à Produção (o que chegou à fila): a ficha o abre só para ler (o mock-up: o roteiro anexado) */
+  roteiro?: string;
   /** os caminhos da arte (#202): a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
   caminhos?: CaminhosDaArte;
 }
@@ -295,6 +301,13 @@ export interface Versao {
 export const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+/** O dia em que a claquete vai ao ar (AAAA-MM-DD), pela data escrita nela, no ano mais perto do dia da linha (o mock-up:
+    "vai ao ar sáb 5/12" na ficha); null quando a claquete não tem data. */
+export function diaQueVaiAoAr(claquete: string, diaDaLinha: string): string | null {
+  if (!lerDataDaClaquete(claquete)) return null;
+  return dataDaVersao(claquete, diaDaLinha)?.toISOString().slice(0, 10) ?? null;
+}
+
 /** Uma combinação de letras, cada uma uma versão, sem repetir. */
 const LETRAS = /^(?!.*(.).*\1)[AHNPDM]{1,6}$/;
 const INTEIROS = new Set(['DIA', 'MES', 'MNT']);
@@ -714,6 +727,8 @@ export function resumoDaProducao(producoes: readonly ProducaoNaPauta[] | undefin
   return {
     etapa,
     artes: comArtes.length ? comArtes.reduce((n, p) => n + (p.artes ?? 0), 0) : null,
+    // as prontas (o mock-up: "2 artes prontas"), das Produções com a lista
+    prontas: comArtes.reduce((n, p) => n + Math.min(p.prontas ?? 0, p.artes ?? 0), 0),
     designers: [...new Set(producoes.flatMap((p) => p.designers))],
     pracas: [...new Set(producoes.map((p) => p.praca).filter(Boolean))],
     alta: producoes.some((p) => p.alta),
@@ -722,6 +737,14 @@ export function resumoDaProducao(producoes: readonly ProducaoNaPauta[] | undefin
     // as campanhas das Produções da claquete (#181), sem repetir: a etiqueta da Pauta
     campanhas: campanhasDasProducoes(producoes),
   };
+}
+
+/** As artes com as prontas, como o card de Produções escreve (a mesma conta, o mesmo texto, #171): "3 artes"; com arte
+    marcada no checklist, "1 de 3 artes"; '' sem a lista. O card de Produções e a claquete da Pauta usam esta. */
+export function artesNaClaquete(artes: number | null, prontas: number): string {
+  if (artes === null) return '';
+  const total = `${artes} ${artes === 1 ? 'arte' : 'artes'}`;
+  return prontas ? `${Math.min(prontas, artes)} de ${total}` : total;
 }
 
 /** A etapa por extenso, como a pauta mostra. */

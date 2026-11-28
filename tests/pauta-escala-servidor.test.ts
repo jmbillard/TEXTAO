@@ -72,7 +72,7 @@ async function comServidor({ comFoto = true } = {}) {
   ])
     expect((await chefe('/api/cadastros/ilhas', { method: 'POST', body: JSON.stringify(ilha) })).status).toBe(201);
   if (comFoto) expect((await fetch(`${base}/api/publico/edicao/foto`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(pacote) })).status).toBe(200);
-  return { ana: como('ana@empresa.com'), teable };
+  return { ana: como('ana@empresa.com'), teable, db };
 }
 
 type Escala = { dia: string; editor: string; ilha: string; turno: string; horario: string; divide: { editor: string; horario: string }[] };
@@ -99,5 +99,23 @@ describe('a escala na Pauta, pela planilha', () => {
     expect(s.escala).toEqual([]);
     expect(s.linhas.map((l: { id: string }) => l.id).sort()).toEqual(['recA', 'recB', 'recC']);
     expect(teable.estado.pedidos.filter((p: string) => !p.startsWith('GET'))).toEqual([]);
+  });
+});
+
+describe('a claquete com o que a ficha mostra (o mock-up)', () => {
+  it('cada Produção traz as artes prontas (marcadas no checklist), a atração e o Roteiro ligado', async () => {
+    const { ana, db } = await comServidor({ comFoto: false });
+    const banco = db as { prepare: (s: string) => { run: (...a: unknown[]) => void } };
+    banco.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES ('rot-falso-1', 'redacao@empresa.com', 'Redação', 1, '{}', '{}', '2026-11-25', '2026-11-25')").run();
+    banco
+      .prepare("UPDATE producoes SET artes = ?, artes_marcadas = ?, atracao = ?, roteiro_id = ? WHERE claquete = 'Novela Sol 28/11'")
+      .run(JSON.stringify(['LETTERING', 'GC', 'SELO']), JSON.stringify(['GC']), 'Novela Sol', 'rot-falso-1');
+    const s = await (await ana(`/api/pauta/semana?inicio=${SEXTA}`)).json();
+    const novela = s.linhas.find((l: { id: string }) => l.id === 'recA');
+    expect(novela.producoes[0]).toMatchObject({ artes: 3, prontas: 1, atracao: 'Novela Sol', roteiro: 'rot-falso-1' });
+    // sem a lista e sem roteiro: nenhuma pronta, e sem o roteiro
+    const show = s.linhas.find((l: { id: string }) => l.id === 'recB');
+    expect(show.producoes[0].prontas).toBe(0);
+    expect(show.producoes[0].roteiro).toBeUndefined();
   });
 });

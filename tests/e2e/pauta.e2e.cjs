@@ -343,6 +343,22 @@ async function noComputador(navegador, url, tema) {
   await p.waitForTimeout(400);
   assert.ok(Math.abs((await painel(p).evaluate((e) => e.getBoundingClientRect().width)) - 720) <= 1, `o painel tem 720 px (${largura})`);
   assert.match(await ficha.locator('.pauta-ficha-onde').textContent(), /Na pauta de Bruno Teixeira · AVID 30 · 14:00–22:53/);
+  // a atração da Produção e quando a claquete vai ao ar (o mock-up)
+  assert.equal((await ficha.locator('.pauta-ficha-atracao').evaluate((e) => e.firstChild.textContent)).trim(), 'Show da Tarde');
+  assert.equal((await ficha.locator('.pauta-ficha-atracao small').textContent()).replace(/\s+/g, ' ').trim(), `vai ao ar ${SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()]} ${diaMes(hoje)} hoje`);
+  // as artes de cada Produção (o mock-up), a peça do card aberto de Produções (ArteDaProducao), só para ler, com o fogo
+  const artesDaFicha = ficha.locator('.pauta-ficha-artes-lista');
+  await artesDaFicha.waitFor();
+  assert.ok((await artesDaFicha.locator('li.pa-arte').count()) >= 2, 'as artes das praças');
+  assert.equal(await artesDaFicha.locator('.cx .fogo').count(), await artesDaFicha.locator('li.pa-arte').count(), 'o fogo em toda arte');
+  assert.ok(await artesDaFicha.locator('.arte-linha').first().isDisabled(), 'só para ler');
+  assert.equal(await artesDaFicha.locator('.tirar-arte').count(), 0);
+  assert.match(await artesDaFicha.locator('h3 small').textContent(), /^0 de \d+ feitas$/);
+  // a coerência (coerencia.cjs): a ficha completa sem check verde e sem "unha"
+  assert.deepEqual(await checksVerdes(p), [], 'a ficha completa: nenhum check verde');
+  assert.deepEqual(await unhas(ficha), [], 'a ficha completa: sem unha');
+  // o roteiro anexado pela redação (o que chegou à fila): abre o Roteiro aberto, só para ler
+  assert.equal(await ficha.getByRole('link', { name: 'Ver o roteiro' }).getAttribute('href'), '#/editor/r/rot-e2e-show');
   const tabelas = ficha.locator('.pauta-ficha-tabela');
   // a produção de cada praça e, embaixo, as linhas da atração (versões diferentes) na pauta
   assert.deepEqual(await tabelas.nth(0).locator('tbody tr').evaluateAll((trs) => trs.map((t) => t.dataset.praca)), ['G5', 'SP']);
@@ -659,6 +675,16 @@ async function aInfoNoBalao(navegador, url) {
       // Esc fecha
       await p.keyboard.press('Escape');
       await card.locator('.balao-info-texto').waitFor({ state: 'detached' });
+      // na ficha, a info da claquete vai nos avisos (a observação do produtor do mock-up), mais clara e com um fio
+      await card.locator('.pauta-claquete-botao').click();
+      const info = p.locator('.pauta-ficha-avisos .pauta-ficha-info');
+      await info.waitFor();
+      assert.equal((await info.textContent()).replace(/\s+/g, ' ').trim(), 'info da coordenação · sobre esta claqueteTRANSFORMAR DA A B');
+      await info.scrollIntoViewIfNeeded();
+      assert.deepEqual(await unhas(p.locator('.pauta-ficha-avisos')), [], `${nome}: a info na ficha sem unha`);
+      await capturar(p, `08-info-na-ficha-${nome}`, false);
+      await p.keyboard.press('Escape');
+      await fechou(p);
       // a info sem claquete antes: no alto da posição
       const igor = celula(p, 'Igor Matos', DEPOIS);
       assert.equal(await igor.locator('.pauta-texto', { hasText: 'REDATOR' }).count(), 0);
@@ -757,6 +783,8 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida').textContent()).replace(/\s+/g, ' ').trim(), 'AVID 22 também com Davi Rocha, das 6h às 15h');
   assert.equal(await coluna(p, 'Bruno Teixeira').locator('.pauta-ilha-dividida').count(), 0);
   assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida .bolinha-estado.falta').count(), 1);
+  assert.deepEqual(await unhas(coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida')), [], 'a ilha dividida sem unha');
+  assert.deepEqual(await checksVerdes(p), [], 'o Dia com a ilha: nenhum check verde');
   await capturar(p, `08-dia-ilha-${nome}`, false);
   // a contagem de cada coluna
   assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-conta-num').textContent()).replace(/\s+/g, ' ').trim(), '0 de 2');
@@ -1552,6 +1580,11 @@ async function principal() {
   assert.equal(carga.status, 200, 'a carga das Produções');
   await porAsProducoes(s.db);
   await aPlanilhaDeHoje(s.api);
+  // a atração das Produções do Show da Tarde (a escolhida no card aberto, #160): a ficha mostra (o mock-up)
+  s.db.prepare("UPDATE producoes SET atracao = 'Show da Tarde' WHERE claquete LIKE 'Show da Tarde%'").run();
+  // o roteiro da redação ligado à Produção da G5 do Show da Tarde de hoje (o .docx que chegou à fila)
+  s.db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES ('rot-e2e-show', 'redacao@exemplo.com', 'Redação', 0, '{}', '{}', ?, ?)").run(new Date().toISOString(), new Date().toISOString());
+  s.db.prepare("UPDATE producoes SET roteiro_id = 'rot-e2e-show' WHERE claquete = ?").run(`Show da Tarde ${diaMes(hoje)}`);
   for (const quem of [LIA, TOM, CARLA, DORA, RUI, COORD]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': quem } });
   const navegador = await chromium.launch();
   let falhou = false;
