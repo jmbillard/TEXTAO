@@ -43,6 +43,7 @@ import { EstadoDoCartao, ListaDosHorarios } from './CartaoDoTeamsDaConfiguracao'
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
 import { BalaoDeEscolha, useFecharFora, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { PessoasDoPromeiro, SecaoDosPapeis } from './PapeisDaConfiguracao';
+import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
@@ -1875,6 +1876,7 @@ function SecaoDasPessoas({ pessoas, falha, podeMudar, mudar }: { pessoas: Pessoa
           pessoas?.erro && <p className="cfg-falha">{pessoas.erro}{pessoas.verificadoEm ? ` Valem as novidades de ${quando(pessoas.verificadoEm)}.` : ''}</p>
         )}
         {pessoas && <PessoasDoPromeiro pessoas={pessoas} podeMudar={podeMudar} mudar={mudar} />}
+        <SenhaDaRede podeMudar={podeMudar} />
         {pessoas && visiveis.length > 0 && <h3 className="cfg-grupo">na produção da arte <b>{visiveis.length}</b></h3>}
         {pessoas && (
           <ul className="cfg-excecoes cfg-novidades">

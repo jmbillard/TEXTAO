@@ -197,11 +197,14 @@ export function App() {
   const [areas, setAreas] = useState<Area[]>(['designer']);
   // o Convidado sem o OK (#203): só a tela de espera, até o acesso chegar
   const [espera, setEspera] = useState(false);
+  // direto pela rede local, sem login (#213): a tela de entrar (só o Administrador passa)
+  const [entrar, setEntrar] = useState(false);
   useEffect(() => {
     void iniciarSessao().then((s) => {
       setIdentidade(s.identidade);
       setEspera(!!s.espera);
       setSemLogin(!!s.semLogin);
+      setEntrar(!!s.entrar);
       setAreas(s.areas);
       // a raiz abre na última área usada (a Designer é a própria fila)
       if (naRaiz() && ehAreaDosRoteiros(s.area)) {
@@ -588,6 +591,8 @@ export function App() {
   }, [receberArquivos]);
 
   if (!pronto) return <div className="pagina" />;
+  // a senha conferiu: recomeça do zero, já com a sessão (o mais simples e o que garante tudo lido como admin)
+  if (entrar) return <TelaDeEspera entrar aoLiberar={() => location.reload()} />;
   // o Convidado sem o OK (#203) vê só a espera; quando o acesso chega, a sessão recomeça com o papel novo
   if (espera && identidade)
     return (

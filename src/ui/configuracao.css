@@ -388,3 +388,16 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 @media (prefers-reduced-motion: reduce) {
   .cfg-papel, .cfg-permissoes li { animation: none; }
 }
+
+/* a senha da rede local do próprio administrador (#213) */
+.cfg-senha { display: grid; gap: 8px; margin-top: 6px; }
+.cfg-senha-estado { display: flex; align-items: center; gap: 9px; margin: 0; font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
+.cfg-senha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.cfg-senha-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; max-width: 720px; }
+.cfg-senha-form label { display: grid; gap: 4px; font: 500 12px var(--sans); color: var(--tinta2); }
+.cfg-senha-form input { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); outline: 0; transition: border-color var(--rapido) var(--suave); }
+.cfg-senha-form input:focus { border-color: var(--ultra); }
+.cfg-senha-dica, .cfg-senha-acoes { grid-column: 1 / -1; }
+.cfg-senha-dica { margin: 0; font: 400 12.5px var(--sans); color: var(--tinta3); }
+.cfg-senha-dica.falta { color: var(--falta); }
+.cfg-senha-feito { margin: 0; font: 400 13px var(--sans); color: var(--ultra-tinta); }

@@ -1,5 +1,5 @@
 import type { Pessoa } from '../modelo/tipos';
-import { conectar } from './armazenamento';
+import { conectar, sairDaRede, type Origem } from './armazenamento';
 import type { Area } from '../modelo/areas';
 
 /* Quem está usando o app. É o único ponto do código que sabe de onde vem a identidade:
@@ -7,8 +7,9 @@ import type { Area } from '../modelo/areas';
    Trocar o provedor de login (Microsoft 365 pelo Access, por exemplo) não muda mais nada no app. */
 
 export interface Identidade extends Pessoa {
-  /** "acesso" = veio do login na porta (Cloudflare Access); "local" = digitado neste navegador. */
-  origem: 'acesso' | 'local';
+  /** "acesso" = veio do login na porta (Cloudflare Access); "senha" = entrou pela rede local (#213); "local" =
+      digitado neste navegador. */
+  origem: Origem;
 }
 
 const CHAVE = 'roteirista.perfil';
@@ -59,6 +60,8 @@ export interface Sessao {
   area: Area;
   /** O Convidado sem o OK (#203): só a tela de espera. */
   espera?: boolean;
+  /** Veio direto pela rede local, sem login (#213): a tela de entrar (o elevador com e-mail e senha). */
+  entrar?: boolean;
 }
 
 /** Descobre quem está usando e onde os roteiros ficam guardados (servidor ou navegador). */
@@ -66,6 +69,7 @@ export async function iniciarSessao(): Promise<Sessao> {
   const perfil = local();
   const conexao = await conectar(perfil);
   if (conexao.eu) return { identidade: conexao.eu, pedePerfil: false, tourRevisao: conexao.tourRevisao, areas: conexao.areas ?? ['designer'], area: conexao.area ?? 'designer', espera: !!conexao.espera };
+  if (conexao.entrar) return { identidade: null, pedePerfil: false, entrar: true, areas: ['designer'], area: 'designer' };
   return { identidade: (await doAcesso()) ?? perfil, pedePerfil: conexao.pedePerfil, semLogin: conexao.semLogin, areas: ['designer'], area: 'designer' };
 }
 
@@ -81,3 +85,10 @@ export function salvarPerfilLocal(pessoa: Pessoa): Identidade {
 
 /** Endereço que encerra a sessão do Cloudflare Access. */
 export const SAIR_DO_ACESSO = '/cdn-cgi/access/logout';
+
+/** Sai: pelo Access, o logout dele; pela rede local (#213), a sessão encerrada e a tela de entrar de novo. */
+export async function sair(origem: Origem) {
+  if (origem !== 'senha') return void (location.href = SAIR_DO_ACESSO);
+  await sairDaRede();
+  location.reload();
+}

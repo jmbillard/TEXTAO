@@ -23,6 +23,18 @@ if (!backup.fora) console.log('[backup] sem BACKUP_FORA: o backup fica só no vo
 // variáveis que não são mais usadas (#205): a cópia do original no OneDrive saiu
 for (const antiga of ['SFTP_HOST', 'SFTP_USUARIO', 'SFTP_SENHA', 'SFTP_PASTA', 'SFTP_PORTA'])
   if (process.env[antiga]) console.log(`[config] ${antiga} não é mais usada: a cópia do original no OneDrive saiu (o original fica no banco). Pode apagar.`);
+/* O acesso (#213, ADR 0010): o modo de desenvolvimento (o cabeçalho do Access sem o JWT e o perfil local) só com
+   DESENVOLVIMENTO=1 e nunca na imagem de produção (NODE_ENV=production); ligado, o aviso é alto */
+const producao = process.env.NODE_ENV === 'production';
+const desenvolvimento = process.env.DESENVOLVIMENTO === '1' && !producao;
+if (process.env.DESENVOLVIMENTO === '1' && producao) console.error('[acesso] DESENVOLVIMENTO=1 ignorada: a imagem é de produção (NODE_ENV=production). Apague a variável.');
+if (desenvolvimento) {
+  const linha = '!'.repeat(78);
+  console.warn(`${linha}\n[acesso] MODO DE DESENVOLVIMENTO: o cabeçalho do Access vale sem o JWT e o PERFIL_LOCAL vale.\n[acesso] Qualquer um na rede entra como quiser. Nunca use isto num servidor de verdade.\n${linha}`);
+}
+if (process.env.PERFIL_LOCAL === '1' && !desenvolvimento) console.warn('[acesso] PERFIL_LOCAL=1 ignorada: o perfil local só vale nos testes e no desenvolvimento (#213). Pode apagar.');
+if (!desenvolvimento && !(process.env.ACCESS_TEAM_DOMAIN && process.env.ACCESS_AUD))
+  console.warn('[acesso] sem ACCESS_TEAM_DOMAIN e ACCESS_AUD, ninguém entra pelo Cloudflare Access: o cabeçalho de e-mail sozinho não vale (#213). Só o administrador entra, pela rede local, com a senha.');
 let app = null;
 const manutencao = () => {
   // a limpeza vem antes, para o backup sair enxuto
@@ -45,7 +57,7 @@ const cache = criarCache(process.env);
 // as prévias de filmes (aba Filmes): as imagens das páginas e dos pôsteres ficam junto dos dados. O app faz os módulos
 // da configuração (o Portainer com o que foi salvo no PROMeiro por cima) e os refaz quando ela muda
 const pasta = process.env.FILMES_PASTA ?? join(dados, 'previas');
-app = criarApp({ db, cache, backup, filmes: (env, deps) => criarFilmes(env, { ...deps, pasta }), estaticos: process.env.ESTATICOS ?? join(aqui, '..', 'dist') });
+app = criarApp({ db, cache, backup, teste: desenvolvimento, filmes: (env, deps) => criarFilmes(env, { ...deps, pasta }), estaticos: process.env.ESTATICOS ?? join(aqui, '..', 'dist') });
 manutencao();
 setInterval(manutencao, 60 * 60 * 1000).unref();
 const servidor = createServer(app);

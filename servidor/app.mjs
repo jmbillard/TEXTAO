@@ -104,6 +104,7 @@ import { VARIAVEIS_DO_CARD, cardDoPedido, conferirSecaoDoCard, mudancasDoCard, s
 import { cardDaConfiguracao } from '../src/modelo/ligarOCard.ts';
 import { conferirAVolta, descreverMudanca, secoesDe } from './configuracao-historico.mjs';
 import { CHAVE_DA_VIRADA, criarPautaNoTeable } from './pauta-no-teable.mjs';
+import { SENHA_MINIMA, confereSenha, cookieDaSessao, criarLimite, criarSessoes, hashDaSenha, sessaoDoPedido } from './acesso-local.mjs';
 import { VARIAVEIS_DOS_FILMES, conferirSecaoDosFilmes, filmesDoPedido, filmesSalvos, mudancasDosFilmes, secaoDosFilmes, sessoesDoCadastro } from './configuracao-filmes.mjs';
 
 const MSG_SINC = 0;
@@ -208,6 +209,8 @@ export function abrirBanco(caminho) {
   if (!tem('usuarios', 'cor')) db.exec('ALTER TABLE usuarios ADD COLUMN cor TEXT');
   // quando a pessoa viu o tour da revisão (terminou, pulou ou disse "Agora não"); vazio = ainda não viu
   if (!tem('usuarios', 'tour_revisao_em')) db.exec('ALTER TABLE usuarios ADD COLUMN tour_revisao_em TEXT');
+  // a senha da rede local (#213): só o hash scrypt com sal ("scrypt$N$r$p$sal$hash"); vazio = sem senha
+  if (!tem('usuarios', 'senha')) db.exec('ALTER TABLE usuarios ADD COLUMN senha TEXT');
   if (!tem('roteiros', 'revisado_email')) db.exec('ALTER TABLE roteiros ADD COLUMN revisado_email TEXT; ALTER TABLE roteiros ADD COLUMN revisado_nome TEXT');
   // acervo de artes: as artes novas de cada envio e a atração, para entrarem no acervo quando o card sair
   // o texto do original com o sublinhado do redator, trecho a trecho: é dele que sai o PDF do card sem o Stirling
@@ -269,11 +272,12 @@ async function validarJwt(token, dominio, aud) {
 }
 
 /** Para o diagnóstico: por que o login do Cloudflare Access foi aceito ou recusado (sem expor o token). */
-async function diagnosticarLogin(req, env) {
+async function diagnosticarLogin(req, env, opcoes) {
   const h = req.headers;
   const token = h['cf-access-jwt-assertion'] ? String(h['cf-access-jwt-assertion']) : '';
   const d = {
-    modo: env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD ? 'Access com assinatura (ACCESS_TEAM_DOMAIN + ACCESS_AUD)' : h['cf-access-authenticated-user-email'] ? 'cabeçalho do Access' : env.PERFIL_LOCAL === '1' ? 'perfil local' : 'nenhum',
+    // sem ACCESS_TEAM_DOMAIN e ACCESS_AUD, ninguém entra pelo Access (#213): o cabeçalho de e-mail sozinho não vale
+    modo: env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD ? 'Access com assinatura (ACCESS_TEAM_DOMAIN + ACCESS_AUD)' : opcoes?.teste ? 'modo de teste (cabeçalho e perfil local)' : 'sem o Access: só a senha da rede local',
     ACCESS_TEAM_DOMAIN: env.ACCESS_TEAM_DOMAIN || '(vazia)',
     ACCESS_AUD: env.ACCESS_AUD ? `${String(env.ACCESS_AUD).slice(0, 8)}… (${String(env.ACCESS_AUD).length} caracteres)` : '(vazia)',
     PERFIL_LOCAL: env.PERFIL_LOCAL ?? '(vazia)',
@@ -302,37 +306,41 @@ async function diagnosticarLogin(req, env) {
       d.assinatura = `erro ao conferir: ${e instanceof Error ? e.message : e}`;
     }
   }
-  d.reconhecido = (await identificar(req, env))?.email ?? null;
+  d.reconhecido = (await identificar(req, env, opcoes))?.email ?? null;
   return d;
 }
 
 /**
- * Ordem: 1) Cloudflare Access com assinatura conferida (ACCESS_TEAM_DOMAIN + ACCESS_AUD);
- * 2) cabeçalho do Access, confiando na rede (só o túnel chega ao container);
- * 3) perfil local informado pelo navegador, apenas se PERFIL_LOCAL=1 (demonstração).
+ * Quem pede (#213, ADR 0010). Ordem: 1) Cloudflare Access, só com a assinatura do JWT (`Cf-Access-Jwt-Assertion`)
+ * conferida (ACCESS_TEAM_DOMAIN + ACCESS_AUD): o cabeçalho de e-mail sozinho não vale, porque qualquer um na rede local
+ * pode forjá-lo; 2) a sessão local (o cookie de quem entrou com e-mail e senha); 3) só no modo de teste (NODE_ENV=test,
+ * os e2e ou DESENVOLVIMENTO=1 fora da produção): o cabeçalho do Access sem JWT e o perfil local (PERFIL_LOCAL=1).
+ * @param o.teste o modo de teste; o.sessoes as sessões locais (servidor/acesso-local.mjs)
  */
-async function identificar(req, env) {
+async function identificar(req, env, { teste = false, sessoes = null } = {}) {
   const h = req.headers;
-  let email = null;
-  if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
-    const token = h['cf-access-jwt-assertion'];
-    email = token ? await validarJwt(String(token), env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD).catch(() => null) : null;
-    if (!email) return null;
-  } else if (h['cf-access-authenticated-user-email']) {
-    email = String(h['cf-access-authenticated-user-email']);
-  } else if (env.PERFIL_LOCAL === '1') {
+  const token = h['cf-access-jwt-assertion'];
+  if (token && env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
+    const email = await validarJwt(String(token), env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD).catch(() => null);
+    // o JWT que não confere não cai para os outros caminhos
+    return email ? { email: email.toLowerCase(), nome: nomeDoEmail(email), origem: 'acesso' } : null;
+  }
+  const sessao = sessoes?.ler(sessaoDoPedido(req));
+  if (sessao) return { email: sessao.email, nome: nomeDoEmail(sessao.email), origem: 'senha', sessao: sessaoDoPedido(req), marca: sessao.marca };
+  if (!teste) return null;
+  if (h['cf-access-authenticated-user-email']) {
+    const email = String(h['cf-access-authenticated-user-email']).toLowerCase();
+    return { email, nome: nomeDoEmail(email), origem: 'acesso' };
+  }
+  if (env.PERFIL_LOCAL === '1') {
     // o WebSocket do navegador não envia cabeçalhos próprios; nesse caso o perfil vem na URL
     const url = new URL(req.url, 'http://x').searchParams;
-    const bruto = h['x-perfil-email'] ? decodeURIComponent(String(h['x-perfil-email'])) : url.get('email');
-    if (!bruto) return null;
-    email = bruto;
+    const email = h['x-perfil-email'] ? decodeURIComponent(String(h['x-perfil-email'])) : url.get('email');
+    if (!email || !/^[^@\s]+@[^@\s]+$/.test(email)) return null;
     const nome = h['x-perfil-nome'] ? decodeURIComponent(String(h['x-perfil-nome'])) : (url.get('nome') ?? '');
-    if (!/^[^@\s]+@[^@\s]+$/.test(email)) return null;
     return { email: email.toLowerCase(), nome: nome.trim() || nomeDoEmail(email), origem: 'local' };
   }
-  if (!email) return null;
-  email = email.toLowerCase();
-  return { email, nome: nomeDoEmail(email), origem: 'acesso' };
+  return null;
 }
 
 /* ---------- keys sem cadastro ---------- */
@@ -568,7 +576,7 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', ...modulos }) {
   const fabricas = { ...FABRICAS };
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
@@ -1139,6 +1147,94 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!papeis.semeado()) await semearOsPapeis();
     papeis.entrou(eu.email, eu.nome);
     return Object.assign(eu, papeis.daPessoa(eu.email));
+  }
+  /* ---------- o acesso pela rede local (#213, ADR 0010) ---------- */
+  // as sessões e o limite de tentativas ficam na memória: reiniciar desloga, e nada disso vai para o banco
+  const sessoes = criarSessoes();
+  const limite = criarLimite();
+  const senhaDe = db.prepare('SELECT senha FROM usuarios WHERE email = ?');
+  const gravarSenha = db.prepare("INSERT INTO usuarios (email, nome, visto_em, senha) VALUES (?, '', '', ?) ON CONFLICT (email) DO UPDATE SET senha = excluded.senha");
+  const ehAdministrador = (email) => papeis.daPessoa(email).papel.id === ADMIN;
+  /** Quem pede, com o papel. A sessão local de quem deixou de ser Administrador é fechada: volta à tela de entrar. */
+  async function quemPede(req) {
+    const eu = await identificar(req, env, { teste, sessoes });
+    if (!eu) return null;
+    // a sessão vale enquanto a pessoa é Administrador e a senha é a mesma com que entrou
+    if (eu.origem === 'senha' && (!ehAdministrador(eu.email) || senhaDe.get(eu.email)?.senha !== eu.marca)) {
+      sessoes.fechar(eu.sessao);
+      return null;
+    }
+    const sessao = eu.sessao;
+    delete eu.sessao;
+    delete eu.marca;
+    if (sessao) Object.defineProperty(eu, 'sessao', { value: sessao, enumerable: false });
+    if (eu.origem === 'senha') eu.nome = nomeDoUsuario.get(eu.email)?.nome || eu.nome;
+    return comPapel(eu);
+  }
+  const ERRO_DO_LOGIN = 'E-mail ou senha não conferem, ou essa conta não entra pela rede local.';
+  const ipDe = (req) => String(req.socket?.remoteAddress ?? '');
+  /** POST /api/entrar { email, senha } e POST /api/sair. */
+  async function rotaDoAcessoLocal(req, res, caminho, eu) {
+    if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+    if (caminho === '/api/sair') {
+      const id = sessaoDoPedido(req);
+      if (id) sessoes.fechar(id);
+      res.setHeader('set-cookie', cookieDaSessao(req, null));
+      return json(res, 200, { ok: true });
+    }
+    const corpo = (await lerCorpo(req).catch(() => ({}))) ?? {};
+    const email = String(corpo.email ?? '').trim().toLowerCase().slice(0, 200);
+    const senha = String(corpo.senha ?? '').slice(0, 500);
+    const chaves = [`ip:${ipDe(req)}`, `email:${email}`];
+    const falta = limite.falta(chaves);
+    if (falta > 0) {
+      const s = Math.ceil(falta / 1000);
+      res.setHeader('retry-after', String(s));
+      return json(res, 429, { erro: `Muitas tentativas. Tente de novo em ${s > 90 ? `${Math.ceil(s / 60)} minutos` : `${s} segundos`}.`, espera: s });
+    }
+    await semeadura;
+    // a tentativa conta antes da conta (os pedidos em paralelo não passam do limite); a certa zera
+    limite.errou(chaves);
+    // a conta é feita sempre (com ou sem senha guardada): a resposta e o tempo não dizem se o e-mail existe
+    const confere = await confereSenha(senha, email ? senhaDe.get(email)?.senha ?? null : null);
+    const guardada = email ? senhaDe.get(email)?.senha : null;
+    if (!confere || !ehAdministrador(email)) {
+      console.warn(`[acesso local] entrada recusada de ${ipDe(req) || 'IP desconhecido'}`);
+      return json(res, 401, { erro: ERRO_DO_LOGIN });
+    }
+    limite.acertou(chaves);
+    if (eu?.sessao) sessoes.fechar(eu.sessao);
+    const id = sessoes.abrir(email, guardada);
+    res.setHeader('set-cookie', cookieDaSessao(req, id, sessoes.prazo));
+    console.log(`[acesso local] ${email} entrou pela rede local`);
+    return json(res, 200, { ok: true });
+  }
+  /** A senha do próprio administrador (Configuração › Pessoas): GET se tem, PUT { atual, nova } define ou troca, DELETE apaga. */
+  async function rotaDaSenha(req, res, eu) {
+    const guardada = senhaDe.get(eu.email)?.senha ?? null;
+    if (req.method === 'GET') return json(res, 200, { tem: !!guardada, minimo: SENHA_MINIMA });
+    if (req.method !== 'PUT' && req.method !== 'DELETE') return json(res, 405, { erro: 'Método não permitido.' });
+    const corpo = (await lerCorpo(req).catch(() => ({}))) ?? {};
+    if (req.method === 'PUT') {
+      const nova = String(corpo.nova ?? '');
+      if (nova.length < SENHA_MINIMA) return json(res, 400, { erro: `A senha precisa de ${SENHA_MINIMA} caracteres ou mais.` });
+      if (nova.length > 200) return json(res, 400, { erro: 'A senha passa de 200 caracteres.' });
+      // trocar pede a senha atual (com o mesmo limite de tentativas do entrar)
+      if (guardada) {
+        const chaves = [`troca:${eu.email}`];
+        if (limite.falta(chaves) > 0) return json(res, 429, { erro: 'Muitas tentativas. Espere um pouco para tentar de novo.' });
+        if (!(await confereSenha(String(corpo.atual ?? ''), guardada))) {
+          limite.errou(chaves);
+          return json(res, 403, { erro: 'A senha atual não confere.' });
+        }
+        limite.acertou(chaves);
+      }
+      gravarSenha.run(eu.email, await hashDaSenha(nova));
+    } else gravarSenha.run(eu.email, null);
+    // as outras sessões desta conta saem (a desta tela fica)
+    sessoes.fecharDe(eu.email, eu.sessao ?? null);
+    console.log(`[acesso local] ${eu.email} ${req.method === 'PUT' ? (guardada ? 'trocou' : 'definiu') : 'apagou'} a senha da rede local`);
+    return json(res, 200, { tem: req.method === 'PUT', minimo: SENHA_MINIMA });
   }
   /** Por que a pessoa não pode mexer nesta Produção pela praça (#203: a praça fica na pessoa), ou null. */
   const pracaDaProducao = db.prepare('SELECT praca FROM producoes WHERE id = ?');
@@ -1855,18 +1951,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       const caminho = new URL(req.url, 'http://x').pathname;
       if (caminho === '/api/eventos') {
-        const eu = await identificar(req, env);
+        const eu = await quemPede(req);
         if (!eu) return recusar('401 Unauthorized');
         // o Convidado (#203) não recebe nada: a tela de espera lê o /api/eu de tempo em tempo
-        if (!pode(await comPapel(eu), 'ver')) return recusar('403 Forbidden');
+        if (!pode(eu, 'ver')) return recusar('403 Forbidden');
         const so = new URL(req.url, 'http://x').searchParams.get('so') === 'comentarios';
         return wss.handleUpgrade(req, socket, head, (ws) => entrarNaFila(ws, eu, so));
       }
       const m = /^\/api\/colab\/([\w-]{6,80})$/.exec(caminho);
       if (!m) return recusar('404 Not Found');
-      const eu = await identificar(req, env);
+      const eu = await quemPede(req);
       if (!eu) return recusar('401 Unauthorized');
-      if (!pode(await comPapel(eu), 'ver')) return recusar('403 Forbidden');
+      if (!pode(eu, 'ver')) return recusar('403 Forbidden');
       // a sala de um dia de montar a pauta (#131): só a coordenação, sempre editando
       const doDia = SALA_DO_DIA.exec(m[1]);
       if (doDia) {
@@ -3647,8 +3743,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   const relatosDoNavegador = [];
   async function api(req, res, caminho) {
-    const eu = await identificar(req, env);
-    if (eu) await comPapel(eu);
+    const eu = await quemPede(req);
+    if (caminho === '/api/entrar' || caminho === '/api/sair') return rotaDoAcessoLocal(req, res, caminho, eu);
     if (caminho === '/api/eu') {
       if (eu) {
         // quem entra passa a constar na lista de pessoas com quem se pode compartilhar
@@ -3667,8 +3763,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
         return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...dela });
       }
-      // sem login na porta: o navegador pode se apresentar com o perfil local, se a demonstração permitir
-      return json(res, 200, { email: null, perfilLocal: env.PERFIL_LOCAL === '1' });
+      // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
+      // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
+      const perfilLocal = teste && env.PERFIL_LOCAL === '1';
+      return json(res, 200, { email: null, perfilLocal, entrar: !perfilLocal && !req.headers['cf-access-jwt-assertion'] });
     }
     if (caminho === '/api/diagnostico/navegador' && req.method === 'POST') {
       // o navegador conta o que tinha quando um roteiro chegou sem atração (os últimos 10 ficam no diagnóstico)
@@ -3695,7 +3793,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       } catch {}
       return json(res, 200, {
         compilado,
-        login: await diagnosticarLogin(req, env),
+        login: await diagnosticarLogin(req, env, { teste, sessoes }),
         vocabulario: vocabulario.estado?.() ?? null,
         // o que o navegador acharia com a lista que recebe (vazio aqui = a lista não tem a key desta claquete)
         naListaDoNavegador: naLista,
@@ -4224,6 +4322,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/configuracao/pessoas') {
       if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam as pessoas.' });
       return rotaDasPessoas(req, res, eu);
+    }
+    if (caminho === '/api/configuracao/senha') {
+      if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores têm senha para a rede local.' });
+      return rotaDaSenha(req, res, eu);
     }
     if (caminho === '/api/configuracao/papeis') {
       if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam os papéis.' });

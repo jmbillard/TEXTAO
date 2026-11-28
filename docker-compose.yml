@@ -32,7 +32,6 @@ services:
       # ---- Acesso ----
       - ACCESS_TEAM_DOMAIN=${ACCESS_TEAM_DOMAIN:-}
       - ACCESS_AUD=${ACCESS_AUD:-}
-      - PERFIL_LOCAL=${PERFIL_LOCAL:-0}
       - ACESSO=${ACESSO:-aberto}
       - PROMEIRO_URL=${PROMEIRO_URL:-}
       # o pôster dos filmes aberto sem login, para o Padeiro (#90): /api/publico/poster/<filme>?t=<token>. Vazia: desligado

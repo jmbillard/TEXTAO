@@ -22,7 +22,7 @@ import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meu
 import { aplicarTema, temaSalvo, type Tema } from './tema';
 import { AnoNovoNaAgenda, Enfeites, useTemaDaData } from './Enfeites';
 import { enfeitesLigados, ligarEnfeites, ouvirEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
-import { SAIR_DO_ACESSO, type Identidade } from '../dados/identidade';
+import { sair, type Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
 import { Icone } from './icones';
@@ -292,13 +292,15 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
       </button>
       {aberto && (
         <div className="perfil-painel" role="dialog" aria-label="Seu perfil">
-          {identidade?.origem === 'acesso' ? (
+          {identidade?.origem === 'acesso' || identidade?.origem === 'senha' ? (
             <>
               <strong>{identidade.nome}</strong>
               <span className="suave">{identidade.email}</span>
               <AreasDoPerfil />
-              <p className="suave pequeno">Você entrou com a conta da empresa. Seus roteiros saem assinados com este nome.</p>
-              <a className="botao-texto" href={SAIR_DO_ACESSO}>Sair</a>
+              <p className="suave pequeno">{identidade.origem === 'senha' ? 'Você entrou pela rede local, com a sua senha de administrador.' : 'Você entrou com a conta da empresa.'} Seus roteiros saem assinados com este nome.</p>
+              <button type="button" className="botao-texto" onClick={() => void sair(identidade.origem)}>
+                Sair
+              </button>
             </>
           ) : (
             <form
