@@ -199,31 +199,35 @@
    vê), o papel amassado por cima (num recorte, giro e escala próprios de cada cartaz, leve, para não atrapalhar a leitura),
    às vezes uma fita fina, a rotação pequena e o selo "inédito". A sombra é fraca, só embaixo, e segue a forma rasgada (o
    drop-shadow na silhueta, nunca um box-shadow). Por data, a semana fica no fundo da Agenda; por sessão, a parede de
-   reboco, a tarja da data no cartaz e o nome em estêncil, sem sombra. Entra sendo colado: preso embaixo, a parte de cima
-   caída para frente, até esticar. No hover, endireita, estica e perde o amassado; só a silhueta do papel acende (a fita
-   fica de fora). Nada de faixa na borda esquerda. */
+   concreto pintado e descascado (#229), a tarja da data no cartaz e o nome em estêncil, sem sombra. Entra sendo
+   colado: preso embaixo, a parte de cima caída para frente, até esticar. No hover, endireita, estica e perde o
+   amassado; só a silhueta do papel acende (a fita fica de fora). Nada de faixa na borda esquerda. */
 .agenda-filmes {
-  --muro: #d6d0c4; --reboco: 0.75; --muro-tinta: rgb(40 34 26 / 55%);
+  --muro: #dcdcda; --descascado: 1; --muro-tinta: rgb(38 38 36 / 58%);
   --lambe-papel: #f4efe3; --papel-luz: none; --aceso: rgb(26 25 22 / 78%); --sombra-lambe: rgb(40 30 10 / 24%);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .agenda-filmes {
-    --muro: #2a2724; --reboco: 0.4; --muro-tinta: rgb(236 232 223 / 40%);
+    --muro: #313234; --descascado: 0.2; --muro-tinta: rgb(232 232 228 / 42%);
     --lambe-papel: #e6dfd0; --papel-luz: brightness(0.86) saturate(0.92); --aceso: rgb(236 232 223 / 85%); --sombra-lambe: rgb(0 0 0 / 50%);
   }
 }
 :root[data-theme='dark'] .agenda-filmes {
-  --muro: #2a2724; --reboco: 0.4; --muro-tinta: rgb(236 232 223 / 40%);
+  --muro: #313234; --descascado: 0.2; --muro-tinta: rgb(232 232 228 / 42%);
   --lambe-papel: #e6dfd0; --papel-luz: brightness(0.86) saturate(0.92); --aceso: rgb(236 232 223 / 85%); --sombra-lambe: rgb(0 0 0 / 50%);
 }
 @property --borda { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
-/* por sessão, a parede: o reboco gerado (o relevo em luz rasante, em soft-light sobre a cor do muro, que vale no claro e
-   no escuro) e umas manchas largas, bem fracas */
-.agenda-filmes-corpo.muro { position: relative; isolation: isolate; border-radius: 18px; padding: 22px 18px 26px; background-color: var(--muro);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .006' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .4 0 0 0 -.17'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E"); background-size: 900px 600px; }
+/* por sessão, a parede (#229): concreto pintado de cinza claro, com a tinta descascada. Tudo gerado num SVG (o
+   feTurbulence, os limiares e as camadas), sem imagem: umas áreas mais escuras de cimento à mostra; as lascas finas,
+   juntas onde o descascado é mais forte; as manchas grandes da tinta, de borda orgânica, em dois cinzas um pouco mais
+   claros; o poro do reboco e a granulação fina. Contraste baixo e sem luz rasante, para os cartazes e o nome da sessão
+   lerem por cima. O SVG só clareia e escurece (branco e preto com alfa) sobre a cor do muro, então vale no escuro
+   também, mais fraco (--descascado), no grafite. O ladrilho é grande (1400×1000) e emenda sem costura (stitchTiles);
+   como é vetor, o navegador desenha na densidade da tela, sem degrau no celular. */
+.agenda-filmes-corpo.muro { position: relative; isolation: isolate; border-radius: 18px; padding: 22px 18px 26px; background-color: var(--muro); }
 .agenda-filmes-corpo.muro::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='r' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.048' numOctaves='5' seed='5' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.9' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='225' elevation='55'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.8' intercept='-.92'/%3E%3CfeFuncG type='linear' slope='1.8' intercept='-.92'/%3E%3CfeFuncB type='linear' slope='1.8' intercept='-.92'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23r)'/%3E%3C/svg%3E"); background-size: 360px 360px; mix-blend-mode: soft-light; opacity: var(--reboco); }
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='1000'%3E%3Cfilter id='a' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='grande'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComposite in2='grande' operator='arithmetic' k2='.25' k3='1' result='n'/%3E%3CfeColorMatrix in='n' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 120 0 0 0 -84.6'/%3E%3CfeComponentTransfer result='tinta'%3E%3CfeFuncA type='linear' slope='.38'/%3E%3C/feComponentTransfer%3E%3CfeColorMatrix in='n' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 120 0 0 0 -89.4'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.18'/%3E%3C/feComponentTransfer%3E%3CfeMerge%3E%3CfeMergeNode in='tinta'/%3E%3CfeMergeNode/%3E%3C/feMerge%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='6' seed='19' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 200 0 0 0 -113'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.028'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='c' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='zona'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComposite in2='zona' operator='arithmetic' k2='.4' k3='.6'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 40 0 0 0 -24.4'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.4'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='m' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.14' numOctaves='3' seed='13' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 -1.4'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.03'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 .78'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.14'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); background-size: 1400px 1000px; opacity: var(--descascado); }
 /* por data, a semana da Agenda: as colunas de sempre, com mais ar entre os cartazes */
 .filmes-dias .coluna-corpo { padding: 12px 8px 14px; gap: 16px; }
 /* por sessão: o nome em estêncil na parede, sem sombra; os cartazes lado a lado, se tocando pouco (nenhum fica

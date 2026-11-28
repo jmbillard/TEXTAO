@@ -362,12 +362,22 @@ async function noComputador(navegador, s, video) {
   assert.match(colagem.origem, /px \d+(\.\d+)?px$/, 'presa embaixo');
   assert.ok(Number(colagem.origem.split(' ')[1].replace('px', '')) > 100, `a origem é a base do cartaz (${colagem.origem})`);
   await p.waitForTimeout(1600);
-  // a parede de reboco, a data só no pôster (a tarja; sem a data pequena embaixo), o nome da sessão sem sombra e a fita
+  // a parede de concreto pintado e descascado (#229: o SVG gerado, com as manchas de tinta por limiar, sem luz rasante
+  // nem soft-light, e um ladrilho grande), a data só no pôster (a tarja; sem a data pequena embaixo), o nome da sessão sem sombra e a fita
   // inteira, sem corte no topo
   const parede = await p.evaluate(() => {
     const corpo = document.querySelector('.agenda-filmes-corpo');
     return {
-      reboco: corpo.classList.contains('muro') && getComputedStyle(corpo, '::before').backgroundImage.includes('url(') && getComputedStyle(corpo, '::before').mixBlendMode === 'soft-light',
+      muro: (() => {
+        const antes = getComputedStyle(corpo, '::before');
+        const svg = decodeURIComponent(antes.backgroundImage);
+        return {
+          eh: corpo.classList.contains('muro'),
+          gerado: svg.includes('feTurbulence') && svg.includes('stitchTiles') && !svg.includes('feDiffuseLighting'),
+          tamanho: antes.backgroundSize,
+          mistura: antes.mixBlendMode,
+        };
+      })(),
       linhas: document.querySelectorAll('.faixa-sessao .poster-filme-linha').length,
       tarjas: document.querySelectorAll('.faixa-sessao .tarja').length,
       cartazes: document.querySelectorAll('.faixa-sessao .lambe').length,
@@ -375,7 +385,9 @@ async function noComputador(navegador, s, video) {
       sombraNoNome: [...document.querySelectorAll('.faixa-sessao h3')].some((h) => getComputedStyle(h).textShadow !== 'none'),
     };
   });
-  assert.ok(parede.reboco, 'por sessão, a parede de reboco');
+  assert.ok(parede.muro.eh && parede.muro.gerado, `por sessão, a parede descascada gerada (${JSON.stringify(parede.muro)})`);
+  assert.equal(parede.muro.mistura, 'normal', 'sem a luz rasante em soft-light do reboco antigo');
+  assert.equal(parede.muro.tamanho, '1400px 1000px', 'o ladrilho grande, para não se ver a repetição');
   assert.equal(parede.linhas, 0, 'por sessão, sem a data pequena embaixo');
   assert.equal(parede.tarjas, parede.cartazes, 'por sessão, a data no pôster');
   assert.ok(parede.hoje.some(([t, cor]) => /^HOJE · 22:30$/.test(t) && cor === 'rgb(226, 83, 43)'), `HOJE em destaque (${JSON.stringify(parede.hoje)})`);
