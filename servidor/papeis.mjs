@@ -64,6 +64,7 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
     devolver: db.prepare('UPDATE usuarios SET papel = ?, papel_por = NULL, papel_em = ? WHERE papel = ?'),
     darOk: db.prepare('UPDATE usuarios SET ok_por = ?, ok_em = ?, ignorada_em = NULL WHERE email = ?'),
     ignorar: db.prepare('UPDATE usuarios SET ignorada_em = ? WHERE email = ?'),
+    tirarOk: db.prepare('UPDATE usuarios SET ok_por = NULL, ok_em = NULL WHERE email = ?'),
     semear: db.prepare('UPDATE usuarios SET papel = ?, papel_por = ?, papel_em = ?, ok_por = ?, ok_em = ?, dica = ?, pracas = ? WHERE email = ?'),
     mudarPracas: db.prepare('UPDATE usuarios SET pracas = ? WHERE email = ?'),
   };
@@ -196,6 +197,13 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       const e = emailValido(email);
       if (!q.pessoa.get(e)) garantir(e, nome);
       q.darOk.run(minusculo(eu), agora(), e);
+      return { email: e };
+    },
+    /** Tira o OK do Convidado: ele volta a esperar (na tela de espera). */
+    tirarOk(email) {
+      const e = emailValido(email);
+      if (!q.pessoa.get(e)) garantir(e);
+      q.tirarOk.run(e);
       return { email: e };
     },
     /** Ignorar quem espera (sai dos grupos de espera, até desfazer); `desfazer` o traz de volta. */

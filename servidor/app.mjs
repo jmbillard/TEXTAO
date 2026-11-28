@@ -3300,8 +3300,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       try {
         if (acao === 'adicionar') {
           if (corpo.papel && corpo.papel !== CONVIDADO) anotarOPapel(eu, papeis.atribuir(email, String(corpo.papel), eu.email, String(corpo.nome ?? '')));
-          else if (corpo.ok) papeis.darOk(email, eu.email, String(corpo.nome ?? ''));
-          else papeis.atribuir(email, CONVIDADO, eu.email, String(corpo.nome ?? ''));
+          else {
+            // o Convidado, com o OK (vê tudo) ou sem ele (espera)
+            papeis.atribuir(email, CONVIDADO, eu.email, String(corpo.nome ?? ''));
+            if (corpo.ok) papeis.darOk(email, eu.email);
+            else papeis.tirarOk(email);
+          }
         }
         if (acao === 'pracas' || corpo.pracas !== undefined) {
           const feito = papeis.mudarPracas(email, corpo.pracas ?? null, String(corpo.nome ?? ''));
