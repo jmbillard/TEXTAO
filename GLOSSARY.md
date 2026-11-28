@@ -501,7 +501,13 @@ numerada, a feita riscada, o fogo), que se marcam, apagam (com desfazer) e inclu
 e a linha do tempo, fechada num link. A atração escolhida vai ao link `atracao` da linha do card na produção da arte
 do Teable (#173), não ao Trello (o card não tem o campo). Fica ao lado da agenda No Trello, que continua, com a mesma
 linha do logo, parada entre as telas (#159).
-_Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119)
+#210: cada praça rola sozinha (a área dos blocos só rola para o lado), e com espaço os cards de uma coluna ficam em
+grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as que a pessoa não recolheu e, com lugar
+sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **redator** e o **editor** do Roteiro ligado
+(a meta dele; sem o Roteiro, nada). O **prazo** do card é o escolhido no card aberto ou, sem ele, o dia da claquete;
+sem nenhum, nada escrito. A **exibição nunca é prazo**: a chamada sempre passa antes dela. O "Entreguei" e o "Voltar
+para a Entrada" são setas para os lados, na mesma linha; o "Peguei" continua escrito.
+_Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 
 **Campanha**:
 Um conjunto de **Produções** com um nome ("Lançamento Avenida Carona"), para ver junto as peças de um mesmo esforço

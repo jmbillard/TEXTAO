@@ -205,9 +205,10 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
 }
 
 /**
- * A rolagem da área dos blocos (#167), sem renderizar de novo: a área ganha `data-rolada` quando desceu (o "últimos
- * dias" do Entregue some e o cabeçalho das colunas baixa, pelo CSS), e cada coluna ganha `data-coberta` quando há card
- * passando por baixo do cabeçalho preso dela (a sombra da fenda). Na rolagem e quando a tela muda de tamanho.
+ * A rolagem de cada praça (#167, #210), sem renderizar de novo: cada praça rola sozinha (as colunas dela, `.prod-colunas`),
+ * e o bloco ganha `data-rolada` quando desceu (o "últimos dias" do Entregue some e o cabeçalho das colunas baixa, pelo
+ * CSS); cada coluna ganha `data-coberta` quando há card passando por baixo do cabeçalho preso dela (a sombra da fenda).
+ * Na rolagem (o evento não sobe: a área escuta na captura) e quando a tela muda de tamanho.
  */
 export function useRolagemDosBlocos(area: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -216,30 +217,31 @@ export function useRolagemDosBlocos(area: RefObject<HTMLElement | null>) {
     let quadro = 0;
     const medir = () => {
       quadro = 0;
-      const rolada = el.scrollTop > 2;
-      if (rolada) el.dataset.rolada = '';
-      else delete el.dataset.rolada;
-      for (const c of el.querySelectorAll<HTMLElement>('.prod-coluna')) {
-        const h3 = c.querySelector('h3');
-        const fim = h3?.getBoundingClientRect().bottom ?? 0;
-        // um card (ou a divisória do dia) começa acima do pé do cabeçalho e ainda aparece embaixo dele
-        const coberta = rolada && [...c.querySelectorAll('.prod-card, .prod-dia-nome')].some((x) => {
-          const r = x.getBoundingClientRect();
-          return r.top < fim - 1 && r.bottom > fim;
-        });
-        if (coberta) c.dataset.coberta = '';
-        else delete c.dataset.coberta;
+      for (const b of el.querySelectorAll<HTMLElement>(':scope > .prod-bloco')) {
+        const rolada = (b.querySelector<HTMLElement>(':scope > .prod-colunas')?.scrollTop ?? 0) > 2;
+        if (rolada) b.dataset.rolada = '';
+        else delete b.dataset.rolada;
+        for (const c of b.querySelectorAll<HTMLElement>('.prod-coluna')) {
+          const fim = c.querySelector('h3')?.getBoundingClientRect().bottom ?? 0;
+          // um card (ou a divisória do dia) começa acima do pé do cabeçalho e ainda aparece embaixo dele
+          const coberta = rolada && [...c.querySelectorAll('.prod-card, .prod-dia-nome')].some((x) => {
+            const r = x.getBoundingClientRect();
+            return r.top < fim - 1 && r.bottom > fim;
+          });
+          if (coberta) c.dataset.coberta = '';
+          else delete c.dataset.coberta;
+        }
       }
     };
     const pedir = () => {
       if (!quadro) quadro = requestAnimationFrame(medir);
     };
-    el.addEventListener('scroll', pedir, { passive: true });
+    el.addEventListener('scroll', pedir, { passive: true, capture: true });
     window.addEventListener('resize', pedir);
     medir();
     return () => {
       cancelAnimationFrame(quadro);
-      el.removeEventListener('scroll', pedir);
+      el.removeEventListener('scroll', pedir, { capture: true });
       window.removeEventListener('resize', pedir);
     };
   });

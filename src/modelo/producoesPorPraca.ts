@@ -31,8 +31,12 @@ export interface CardDaProducao {
   artes: { aProduzir: number | null; entregues: number };
   /** a prioridade ALTA da produção da arte (o marca-texto) */
   alta: boolean;
-  /** o prazo: a exibição (o dia, AAAA-MM-DD, ou o instante ISO) ou, sem ela, o dia da claquete; null sem nenhum */
+  /** o prazo: o escolhido no card aberto (o dia, AAAA-MM-DD, ou o instante ISO) ou, sem ele, o dia da claquete; null
+      sem nenhum. A exibição nunca é prazo (#210): a chamada passa antes dela */
   prazo: string | null;
+  /** o redator e o editor do Roteiro ligado (#210); ausentes sem ele (ou quando ele não diz) */
+  redator?: string;
+  editor?: string;
   /** sem card no Trello (a linha sem card, o filme sem card) */
   semCard: boolean;
   entregaEm: string | null;
@@ -148,10 +152,21 @@ export const recolhidosDe = (preferencias: Record<string, unknown> | undefined):
 /** Quantas praças ficam abertas ao mesmo tempo: abrir mais uma fecha a que foi aberta há mais tempo. */
 export const PRACAS_ABERTAS_NO_MAXIMO = 3;
 
-/** As praças abertas ao abrir a tela, da aberta há mais tempo para a mais nova: as que a pessoa não recolheu, na ordem
-    da tela, até o máximo (as de depois ficam fechadas). */
-export const abertasNoComeco = (pracas: readonly string[], recolhidos: readonly string[], maximo = PRACAS_ABERTAS_NO_MAXIMO): string[] =>
-  pracas.filter((p) => !recolhidos.includes(p)).slice(0, maximo);
+/** As praças abertas ao abrir a tela, da aberta há mais tempo para a mais nova, na ordem da tela: as que couberem (#210),
+    até o máximo. Primeiro as que a pessoa não recolheu; com lugar sobrando, as recolhidas também abrem (o recolher diz
+    quem fica de fora quando falta lugar, e a tela nunca abre toda fechada). Sem lugar nem para uma, uma abre assim mesmo.
+    @param cabem quantas abertas cabem na largura (`quantasCabem`); sem a medida, o máximo */
+export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO): string[] {
+  const n = Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO));
+  const escolhidas = new Set([...pracas.filter((p) => !recolhidos.includes(p)), ...pracas.filter((p) => recolhidos.includes(p))].slice(0, n));
+  return pracas.filter((p) => escolhidas.has(p));
+}
+
+/** Quantas praças abertas cabem na largura (#210), com as outras fechadas ao lado e os vãos entre todas. */
+export function quantasCabem(largura: number, total: number, { aberta, fechada, vao }: { aberta: number; fechada: number; vao: number }): number {
+  for (let n = total; n > 0; n--) if (n * aberta + (total - n) * fechada + (total - 1) * vao <= largura) return n;
+  return 0;
+}
 
 /** Abrir a praça: ela vira a mais nova; passando do máximo, fecha a aberta há mais tempo. */
 export function abrirAPraca(abertas: readonly string[], praca: string, maximo = PRACAS_ABERTAS_NO_MAXIMO): string[] {

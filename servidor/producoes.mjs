@@ -950,7 +950,8 @@ export function criarProducoes(db) {
   /**
    * As Produções da tela de produções (#109, src/modelo/producoesPorPraca.ts, CardDaProducao): as de Entrada e
    * Produzindo e as entregues desde `desde` (ISO), sem as arquivadas. As artes a produzir são a conta da agenda
-   * (`artesDaProducao`; sem a lista, a quantidade da coluna); o prazo é a exibição ou, sem ela, o dia da claquete. A
+   * (`artesDaProducao`; sem a lista, a quantidade da coluna); o prazo é o escolhido no card aberto ou o dia da claquete,
+   * nunca a exibição (#210); o redator e o editor são os do Roteiro ligado. A
    * atração vem do Roteiro ligado, do filme ou, sem os dois, de `atracaoDaClaquete`. Nada do Trello: o card só diz se
    * existe (sem o id).
    * @param atracaoDaClaquete (claquete) => nome, ou ''
@@ -1006,7 +1007,12 @@ export function criarProducoes(db) {
     }
   }
 
-  /** A linha de `naTela` como o card mostra. */
+  /** O redator e o editor do Roteiro ligado, para o card (#210): só os que ele diz. */
+  function pessoasDoRoteiro(l) {
+    const { redator, editor } = metaDaLinha(l);
+    return { ...(redator ? { redator } : {}), ...(editor ? { editor } : {}) };
+  }
+
   /** A atração da Produção: a escolhida no card aberto (#160; '' é a desligada) vale sobre as outras; depois a do
       Roteiro ligado, a do filme e, sem elas, `atracaoDaClaquete`. A mesma na tela de produções e na Pauta. */
   function atracaoDaLinha(l, atracaoDaClaquete) {
@@ -1033,11 +1039,14 @@ export function criarProducoes(db) {
         // a contagem da janela do After (#146): as artes feitas de cada uma vez, pela mesma regra
         artes: { aProduzir: artesAProduzir(l), entregues: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) }).filter((a) => a.feita).length },
         alta: ehAlta(l.prioridade),
-        // o prazo mudado no card aberto (#160) vale sobre a exibição
-        prazo: l.prazo_em || l.exibicao_em || daClaquete || null,
+        // o prazo (#210): o escolhido no card aberto (#160) ou o dia da claquete. A exibição nunca é prazo: a chamada
+        // passa antes dela
+        prazo: l.prazo_em || daClaquete || null,
         semCard: !l.card_id,
         entregaEm: l.entrega_em ?? null,
         ...comALetraEVersao(l),
+        // o redator e o editor do Roteiro ligado (#210), só quando ele diz
+        ...pessoasDoRoteiro(l),
       };
     };
   }

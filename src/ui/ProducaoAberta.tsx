@@ -324,7 +324,8 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
         <div className="pa-campo">
           <span className="pa-rotulo" id="pa-rotulo-prazo">Prazo</span>
           <button type="button" className={`pa-valor${passou ? ' passou' : ''}${trocou === 'prazo' ? ' trocou' : ''}`} aria-labelledby="pa-rotulo-prazo" aria-expanded={menu === 'prazo'} disabled={!podeMudar} onClick={() => alternar('prazo')}>
-            <span>{card.prazo ? prazoEscrito(card.prazo) : <span className="vazio">sem prazo</span>}</span>
+            {/* sem prazo, nada escrito (#210): o campo fica vazio, com a seta de escolher */}
+            <span>{card.prazo ? prazoEscrito(card.prazo) : ''}</span>
             {podeMudar && <Icone nome="baixo" tam={12} traco={2} />}
           </button>
           {menu === 'prazo' && (

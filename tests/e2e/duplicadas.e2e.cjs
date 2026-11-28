@@ -220,6 +220,12 @@ async function abrir(navegador, url, opcoes, { admin = true } = {}) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   await ctx.route((u) => u.pathname === '/api/cadastros', (r) => r.fulfill({ json: { ...CADASTROS, podeApagar: admin } }));
+  // desde os papéis (#203), a aba Duplicadas segue a permissão "manutencao" do papel (o /api/eu), não o podeApagar
+  if (!admin)
+    await ctx.route((u) => u.pathname === '/api/eu', async (r) => {
+      const eu = await (await r.fetch()).json();
+      r.fulfill({ json: { ...eu, admin: false, permissoes: (eu.permissoes ?? []).filter((x) => x !== 'manutencao' && x !== 'apagar') } });
+    });
   await ctx.route((u) => u.pathname === '/api/cadastros/sem-cadastro', (r) => r.fulfill({ json: { keys: [], reconhecidas: { total: 0, amostra: [] } } }));
   await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
   await ctx.route((u) => u.pathname === '/api/linha-do-tempo', (r) => {

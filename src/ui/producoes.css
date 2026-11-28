@@ -17,9 +17,15 @@
    #167, o acabamento: os topos presos têm o canto arredondado do bloco e da coluna (com a área rolada, a quina não fica
    pontuda); as contagens são números à mão, circulados à caneta; "hoje" e "ontem" nas divisórias e o "últimos dias" do
    Entregue à mão. Com a área rolada, o "últimos dias" some, o cabeçalho da coluna baixa, e uma sombra bem leve embaixo
-   dele (a fenda) aparece onde há card passando por baixo. */
+   dele (a fenda) aparece onde há card passando por baixo.
+   #210: cada praça rola sozinha: a área dos blocos só rola para o lado, e quem rola para baixo são as colunas de cada
+   bloco (.prod-colunas), com o nome de cada coluna preso em cima. A quina: o nome preso é quadrado, no fundo do bloco,
+   com a parte da coluna arredondada por cima (::before), e assim os cards que passam por baixo nunca aparecem no canto. Com
+   espaço, os cards de uma coluna ficam em grade (a largura de um card entre --card-min e o dobro; as vagas sobrando ficam
+   vazias, sem esticar). O "Entreguei" e o "Voltar para a Entrada" são setas na mesma linha, e o nome se abre ao lado no
+   hover e no foco (no celular, sempre à vista, com 44 px). */
 
-.pagina.producoes { --bloco-min: 448px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
+.pagina.producoes { --bloco-min: 420px; --card-min: 176px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
 /* a linha do logo é a da fila (#159): a mesma largura e as mesmas margens, para nada pular ao trocar de tela */
 .pagina.producoes .barra-topo { flex: none; box-sizing: border-box; width: 100%; }
 .prod-pagina { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 14px var(--margem) 0; }
@@ -52,9 +58,9 @@
 
 /* ---------- os blocos lado a lado ---------- */
 .prod-pagina > .prod-blocos {
-  flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior-x: contain;
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--bloco-min), 1fr); gap: 12px; align-items: stretch;
-  margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 24px; scroll-padding-inline: var(--margem);
+  flex: 1 1 auto; min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--bloco-min), 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch;
+  margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 16px; scroll-padding-inline: var(--margem);
   position: relative; transition: grid-template-columns var(--dur) var(--suave);
 }
 /* com a busca aberta (#161), a lista dos achados fica no lugar dos blocos; fechada, eles voltam subindo de leve */
@@ -65,14 +71,14 @@
 .prod-pagina > .prod-blocos.reordenando { transition: none; scroll-snap-type: none; }
 
 /* ---------- o bloco da praça ---------- */
-.prod-bloco { display: flex; flex-direction: column; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); transition: box-shadow var(--dur) var(--suave), border-color var(--medio) var(--suave); }
+.prod-bloco { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); transition: box-shadow var(--dur) var(--suave), border-color var(--medio) var(--suave); }
 /* a praça no ar (#159): por cima das outras, levantada */
 .prod-bloco.levantado { position: relative; z-index: 5; box-shadow: var(--sombra-menu); border-color: var(--regua-forte); }
 /* no computador, o miolo do bloco aberto não encolhe com a largura que desliza: ele se revela, sem quebrar as linhas */
 .prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: calc(var(--bloco-min) - 2px); }
-/* o topo do bloco fica em cima ao rolar para baixo (na área dos blocos) */
+/* o topo do bloco fica parado: quem rola são as colunas, embaixo dele (#210) */
 .prod-bloco-topo {
-  position: sticky; top: 0; z-index: 2; box-sizing: border-box; height: var(--topo-do-bloco);
+  position: relative; z-index: 2; flex: none; box-sizing: border-box; height: var(--topo-do-bloco);
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 14px 0;
   background: var(--cartao); cursor: grab; user-select: none; -webkit-user-select: none;
   /* preso em cima com a área rolada, o topo leva o canto do bloco (#167) */
@@ -121,8 +127,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-contas-recolhido .prod-conta { background: var(--neutro); }
 
 .prod-colunas {
-  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 0 8px 8px;
+  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px; padding: 0 6px 6px;
   transition: grid-template-columns var(--dur) var(--suave);
+  /* cada praça rola sozinha (#210): a rolagem não passa para a área nem para a página */
+  min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent;
 }
 /* a Produzindo vazia fica fina (#159): a mesma lista de larguras, com a fração zerada, para deslizar ao abrir */
 .prod-colunas.fina { grid-template-columns: minmax(0, 1fr) minmax(34px, 0fr) minmax(0, 1fr); }
@@ -140,16 +148,18 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-coluna.fina h3 i { order: -2; }
 .prod-coluna.fina .prod-coluna-nome { writing-mode: vertical-rl; transform: rotate(180deg); overflow: visible; }
 .prod-coluna.fina .prod-nada { display: none; }
-/* o nome da coluna também fica em cima, logo abaixo do topo do bloco */
+/* o nome da coluna fica em cima, ao rolar a praça */
 .prod-coluna h3 {
-  position: sticky; top: var(--topo-do-bloco); z-index: 1;
+  position: sticky; top: 0; z-index: 1;
   /* o nome e a contagem sempre na mesma linha (o nome encolhe com reticências se faltar lugar); o "últimos dias" embaixo */
   display: grid; grid-template-columns: 7px minmax(0, max-content) auto; justify-content: start; align-items: center; gap: 2px 6px;
-  margin: 0 -6px; padding: 9px 8px 8px; background: var(--neutro);
+  margin: 0 -6px; padding: 9px 6px 8px;
   font: 600 11.5px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta2);
-  /* o canto da coluna (#167): preso em cima, a quina continua redonda */
-  border-radius: 10px 10px 0 0; transition: padding var(--medio) var(--suave);
+  /* a quina (#167, #210): o nome é quadrado, no fundo do bloco, e a parte da coluna (o ::before) é arredondada por cima.
+     Preso em cima, com os cards passando por baixo, o canto continua redondo: nada aparece nele */
+  background: var(--cartao); transition: padding var(--medio) var(--suave);
 }
+.prod-coluna h3::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 10px 10px 0 0; background: var(--neutro); transition: background-color var(--rapido) var(--suave); }
 /* a fenda (#167): uma sombra bem leve embaixo do cabeçalho preso, só onde há card passando por baixo dele */
 .prod-coluna h3::after {
   content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; pointer-events: none;
@@ -157,7 +167,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 }
 .prod-coluna[data-coberta] h3::after { opacity: 1; }
 /* com a área rolada, o cabeçalho baixa */
-.prod-blocos[data-rolada] .prod-coluna h3 { padding-top: 6px; padding-bottom: 6px; }
+.prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 6px; padding-bottom: 6px; }
 .pagina.producoes { --fenda: rgb(26 25 22 / 9%); }
 :root[data-theme='dark'] .pagina.producoes { --fenda: rgb(0 0 0 / 42%); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pagina.producoes { --fenda: rgb(0 0 0 / 42%); } }
@@ -177,7 +187,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* "últimos 3 dias" à mão (#167); some com a área rolada (a altura fecha) e volta no topo */
 .prod-recente { grid-column: 1 / -1; display: grid; grid-template-rows: 1fr; font: 600 15px/1 Caveat, cursive; letter-spacing: 0; text-transform: none; color: var(--tinta3); transition: grid-template-rows 0.22s var(--suave), opacity 0.18s var(--suave); }
 .prod-recente > span { min-height: 0; overflow: hidden; display: block; line-height: 1.2; transform: rotate(-1.5deg); transform-origin: left; }
-.prod-blocos[data-rolada] .prod-recente { grid-template-rows: 0fr; opacity: 0; }
+.prod-bloco[data-rolada] .prod-recente { grid-template-rows: 0fr; opacity: 0; }
 .prod-nada { margin: 2px 4px; }
 /* as divisórias por dia no Entregue (#159): o dia curto e um fio até a borda */
 .prod-dia + .prod-dia { margin-top: 10px; }
@@ -191,7 +201,8 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 @keyframes pular-conta { 40% { transform: scale(1.22); background: var(--ultra-suave); color: var(--ultra-tinta); } }
 
 /* ---------- o card (como o da agenda), estreito para caber três colunas por bloco ---------- */
-.prod-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+/* #210: com espaço, em grade: cada card entre --card-min e o dobro; as vagas que sobram ficam vazias (auto-fill) */
+.prod-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr)); gap: 6px; align-items: start; }
 /* o card que chega na Produzindo enquanto ela se abre (#159) não se espreme na coluna fina: tem a largura de um card */
 .prod-coluna[data-coluna='produzindo'] .prod-cards { min-width: 116px; }
 .prod-card {
@@ -210,6 +221,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-card:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 /* a claquete quebra a linha onde precisar: nunca é cortada */
 .prod-claquete { font: 600 12.5px/1.3 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
+/* a folga do pincel do marca-texto (padding e margem de 4 px, em cada linha que quebra) fica dentro da claquete, como na
+   trilha da revisão: nada passa da borda, também no card estreito (#210) */
+.prod-claquete:has(> .marca-texto) { padding-inline: 4px; margin-inline: -4px; }
 .prod-atracao { font: 500 12px/1.3 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 /* a etiqueta da campanha (#178), embaixo da atração */
 .prod-card > .campanhas { display: flex; min-width: 0; }
@@ -220,6 +234,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-prazo.sem { font-style: italic; }
 .prod-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-top: 2px; font-size: 11.5px; color: var(--tinta2); }
 .prod-designers { font-weight: 500; }
+/* o redator e o editor do Roteiro ligado (#210): o lápis e a ilha, discretos, antes do nome */
+.prod-quem { display: flex; flex-wrap: wrap; gap: 1px 10px; font: 500 11.5px/1.35 var(--sans); color: var(--tinta2); }
+.prod-quem > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.prod-quem svg { flex: none; color: var(--tinta3); }
 .prod-marcador, .prod-sem-card { padding: 1px 6px; border-radius: 6px; font: 500 10.5px/15px var(--sans); }
 .prod-marcador { background: var(--ultra-suave); color: var(--ultra-tinta); }
 .prod-sem-card { box-shadow: inset 0 0 0 1px var(--regua-forte); color: var(--tinta3); white-space: nowrap; }
@@ -230,6 +248,26 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-mudar { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
 .prod-mudar.pegar, .prod-mudar.entregar { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
 .prod-mudar.pegar:hover, .prod-mudar.entregar:hover { opacity: 0.9; }
+/* #210: o "Entreguei" e o "Voltar para a Entrada" são setas para os lados, na mesma linha: a volta à esquerda, a entrega
+   à direita. Quietas (sem o preto); no hover e no foco, o nome se abre ao lado e a seta anda para o lado dela; o preto
+   só no hover da entrega */
+.prod-acoes.setas { flex-direction: row; align-items: center; gap: 6px; }
+.prod-mudar.seta {
+  display: inline-flex; align-items: center; flex: 0 1 auto; width: auto; min-width: 30px; height: 28px; min-height: 28px; padding: 0 7px;
+  border-color: transparent; background: var(--neutro); color: var(--tinta2); font-weight: 500; opacity: 1;
+  transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
+}
+.prod-mudar.seta svg { flex: none; transition: transform var(--medio) var(--suave); }
+.prod-mudar.voltar.seta { order: -1; }
+.prod-mudar.voltar.seta svg { transform: scaleX(-1); }
+.prod-mudar.entregar.seta { margin-left: auto; color: var(--tinta); }
+.prod-mudar-rotulo { display: grid; grid-template-columns: 0fr; min-width: 0; opacity: 0; transition: grid-template-columns var(--medio) var(--suave), opacity var(--rapido) var(--suave), margin var(--medio) var(--suave); }
+.prod-mudar-rotulo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prod-mudar.seta:is(:hover, :focus-visible):not(:disabled) .prod-mudar-rotulo { grid-template-columns: 1fr; opacity: 1; margin-left: 6px; }
+.prod-mudar.voltar.seta:is(:hover, :focus-visible):not(:disabled) { background: color-mix(in srgb, var(--tinta) 11%, var(--neutro)); color: var(--tinta); }
+.prod-mudar.voltar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: scaleX(-1) translateX(2px); }
+.prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) { background: var(--tinta); color: var(--papel); }
+.prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: translateX(2px); }
 /* o aviso de arte faltando (#111), no lugar dos botões */
 .prod-aviso { display: flex; flex-direction: column; gap: 6px; margin-top: 5px; padding: 8px 9px 9px; border-radius: 8px; background: var(--falta-fundo); color: var(--falta); font: 400 12px/1.35 var(--sans); }
 .prod-aviso-texto { margin: 0; font-weight: 600; }
@@ -252,7 +290,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-coluna::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 0 transparent; transition: box-shadow var(--rapido) var(--suave); }
 .prod-coluna.aceita::after { box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
 .prod-coluna.sobre::after { box-shadow: inset 0 0 0 2px var(--ultra); }
-.prod-coluna.sobre, .prod-coluna.sobre h3 { background: var(--ultra-suave); }
+.prod-coluna.sobre, .prod-coluna.sobre h3::before { background: var(--ultra-suave); }
 
 /* ---------- a busca no histórico (#161): a lista dos achados, no lugar dos blocos ---------- */
 .prod-pagina > .prod-busca {
@@ -418,7 +456,15 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-bloco-topo { position: static; height: auto; padding: 0; margin-bottom: 12px; }
   .prod-colunas { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
   .prod-coluna { padding: 10px 10px 12px; }
-  .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px; font-size: 12px; letter-spacing: 0.06em; }
+  .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px; font-size: 12px; letter-spacing: 0.06em; background: none; }
+  .prod-coluna h3::before { display: none; }
+  /* no celular, a página rola inteira: as colunas não rolam por dentro */
+  .prod-bloco { min-height: auto; }
+  .prod-colunas { overflow: visible; }
+  /* as setas no tamanho do dedo, com o nome sempre à vista */
+  .prod-mudar.seta { flex: 1 1 0; height: 44px; justify-content: center; }
+  .prod-mudar.seta .prod-mudar-rotulo { grid-template-columns: 1fr; opacity: 1; margin-left: 6px; }
+  .prod-mudar.entregar.seta { margin-left: 0; }
   .prod-cards { gap: 8px; }
   .prod-card { padding: 10px 12px 9px; }
   .prod-claquete { font-size: 14px; }
@@ -486,7 +532,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-card.saindo-do-filtro { animation: sumir 0.16s ease-out forwards; }
   /* #167: o "últimos dias" só esmaece; o cabeçalho não baixa; o círculo não se escreve */
   .prod-recente, .prod-coluna h3 { transition: opacity 0.18s ease-out !important; }
-  .prod-blocos[data-rolada] .prod-coluna h3 { padding-top: 9px; padding-bottom: 8px; }
+  .prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 9px; padding-bottom: 8px; }
+  .prod-mudar-rotulo, .prod-mudar.seta svg { transition: opacity 0.18s ease-out !important; }
+  .prod-mudar.seta:is(:hover, :focus-visible) svg { transform: none !important; }
+  .prod-mudar.voltar.seta svg, .prod-mudar.voltar.seta:is(:hover, :focus-visible) svg { transform: scaleX(-1) !important; }
   .prod-conta.mudou path { animation: none; }
 }
 @keyframes esmaecer { from { opacity: 0; } }

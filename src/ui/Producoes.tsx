@@ -2,7 +2,7 @@ import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { blocosRecolhidos, campanhaDoFiltro, lembrarFiltroDaCampanha, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas } from '../dados/armazenamento';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, ROTULO_DA_COLUNA, abertasNoComeco, abrirAPraca, comOCard, diaDoPrazo, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasNoComeco, quantasCabem, abrirAPraca, comOCard, diaDoPrazo, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
@@ -57,7 +57,11 @@ import { CASCATA_MS } from './cena';
    #179: o filtro por campanha. O botão "Campanha" na ponta da linha do título escolhe a (a etiqueta do card abre a página dela, #171)
    campanha, e as praças de sempre mostram só as Produções dela, com as contagens acompanhando; o nome fica ao lado do
    título ("só" e a etiqueta), e o × dele ou o Esc tiram o filtro. Os cards que saem esmaecem, os que ficam deslizam
-   (o FLIP) e os que chegam vêm em cascata, de coluna em coluna. A escolha fica lembrada por pessoa. */
+   (o FLIP) e os que chegam vêm em cascata, de coluna em coluna. A escolha fica lembrada por pessoa.
+   #210: com espaço, os cards de uma coluna ficam em grade; cada praça rola sozinha (a área só rola para o lado), e o
+   nome preso da coluna mantém a quina redonda com os cards passando por baixo; a tela abre com o que couber expandido;
+   o prazo é o escolhido no card aberto ou o dia da claquete (nunca a exibição) e, sem ele, nada; o "Entreguei" e o
+   "Voltar para a Entrada" são setas na mesma linha; o card mostra o redator e o editor do Roteiro ligado. */
 
 interface Props {
   /** a linha do logo: o caminho "PROMeiro / designer ▾", a agenda No Trello, a Pauta da edição e o perfil */
@@ -85,12 +89,32 @@ export function prazoEscrito(prazo: string, hoje = hojeEmSaoPaulo()) {
 /** "3 artes"; com arte marcada no checklist, "1 de 3 artes"; sem a lista, nada (a mesma da claquete da Pauta). */
 const artesEscritas = ({ aProduzir, entregues }: CardDaProducao['artes']) => artesNaClaquete(aProduzir, entregues);
 
-/** O que o botão diz e a classe dele, pela etapa para onde leva. */
-const DO_BOTAO: Record<ColunaDoBloco, { rotulo: string; classe: string }> = {
+/** O que o botão diz e a classe dele, pela etapa para onde leva. #210: no card, o "Entreguei" e o "Voltar para a
+    Entrada" são setas para os lados, na mesma linha (o nome se abre ao passar o mouse); o "Peguei" continua escrito. */
+const DO_BOTAO: Record<ColunaDoBloco, { rotulo: string; classe: string; seta?: boolean }> = {
   produzindo: { rotulo: 'Peguei', classe: 'pegar' },
-  entregue: { rotulo: 'Entreguei', classe: 'entregar' },
-  entrada: { rotulo: 'Voltar para a Entrada', classe: 'voltar' },
+  entregue: { rotulo: 'Entreguei', classe: 'entregar', seta: true },
+  entrada: { rotulo: 'Voltar para a Entrada', classe: 'voltar', seta: true },
 };
+
+/** O botão de mudar a etapa no card: o "Peguei" escrito; as setas (#210), com o nome que se abre ao lado. */
+function BotaoDeMudar({ etapa, acoes }: { etapa: ColunaDoBloco; acoes: Acoes }) {
+  const { rotulo, classe, seta } = DO_BOTAO[etapa];
+  return (
+    <button type="button" className={`botao prod-mudar ${classe}${seta ? ' seta' : ''}`} disabled={acoes.indo} onClick={() => acoes.fazer(etapa)} aria-label={seta ? rotulo : undefined} title={seta ? rotulo : undefined}>
+      {seta ? (
+        <>
+          <Icone nome="seta" tam={16} traco={2.1} />
+          <span className="prod-mudar-rotulo" aria-hidden="true">
+            <span>{rotulo}</span>
+          </span>
+        </>
+      ) : (
+        rotulo
+      )}
+    </button>
+  );
+}
 
 /** Os botões do card (para onde cada um leva), com a mudança a caminho, e o aviso de arte faltando aberto. */
 interface Acoes {
@@ -274,16 +298,34 @@ export function CardDaTela({ c, hoje, acoes, abrir, filtro, extra }: { c: CardDa
       {/* a etiqueta da campanha (#178): a primeira ligada e "+N" das outras; sempre montada, para a que chega carimbar.
           O clique abre a página da campanha, como em todas as telas (#171); o filtro é o botão "Campanha" do topo */}
       <EtiquetaDaCampanha campanhas={c.campanhas} />
-      <span className="prod-linha">
-        {artes && <span className="prod-artes">{artes}</span>}
-        {c.prazo ? (
-          <span className={`prod-prazo${passou ? ' passou' : ''}`} title="O prazo: a exibição">
-            ao ar <b>{prazoEscrito(c.prazo, hoje)}</b>
-          </span>
-        ) : (
-          <span className="prod-prazo sem">sem prazo</span>
-        )}
-      </span>
+      {/* sem prazo, nada (#210); o prazo nunca é a exibição */}
+      {(artes || c.prazo) && (
+        <span className="prod-linha">
+          {artes && <span className="prod-artes">{artes}</span>}
+          {c.prazo && (
+            <span className={`prod-prazo${passou ? ' passou' : ''}`} title="O prazo">
+              prazo <b>{prazoEscrito(c.prazo, hoje)}</b>
+            </span>
+          )}
+        </span>
+      )}
+      {/* o redator e o editor do Roteiro ligado (#210) */}
+      {(c.redator || c.editor) && (
+        <span className="prod-quem">
+          {c.redator && (
+            <span className="prod-redator" title="Redator" aria-label={`Redator: ${c.redator}`}>
+              <Icone nome="lapis" tam={12} traco={2} />
+              {c.redator}
+            </span>
+          )}
+          {c.editor && (
+            <span className="prod-editor" title="Editor" aria-label={`Editor: ${c.editor}`}>
+              <Icone nome="edicao" tam={12} traco={2} />
+              {c.editor}
+            </span>
+          )}
+        </span>
+      )}
       {(c.designers.length > 0 || c.marcador || c.semCard) && (
         <span className="prod-pe">
           {c.designers.length > 0 && <span className="prod-designers">{c.designers.join(', ')}</span>}
@@ -296,11 +338,9 @@ export function CardDaTela({ c, hoje, acoes, abrir, filtro, extra }: { c: CardDa
         <AvisoDeFalta aviso={acoes.aviso} indo={acoes.indo} />
       ) : (
         acoes && (
-          <span className="prod-acoes">
+          <span className={`prod-acoes${acoes.para.some((e) => DO_BOTAO[e].seta) ? ' setas' : ''}`}>
             {acoes.para.map((etapa) => (
-              <button key={etapa} type="button" className={`botao prod-mudar ${DO_BOTAO[etapa].classe}`} disabled={acoes.indo} onClick={() => acoes.fazer(etapa)}>
-                {DO_BOTAO[etapa].rotulo}
-              </button>
+              <BotaoDeMudar key={etapa} etapa={etapa} acoes={acoes} />
             ))}
           </span>
         )
@@ -405,7 +445,7 @@ function Bloco(props: PropsDoBloco) {
 /** A largura de leitura de uma coluna (#167): com menos que isso para cada uma das três, a Produzindo vazia fica fina. */
 const COLUNA_DE_LEITURA = 160;
 /** As margens do bloco por dentro (o padding das colunas e os dois vãos entre elas). */
-const POR_DENTRO_DO_BLOCO = 16 + 12 + 2;
+const POR_DENTRO_DO_BLOCO = 12 + 8 + 2;
 /** O bloco está apertado (#167): as três colunas não cabem na largura de leitura. Acompanha a largura do bloco (abrir e
     fechar praças, a janela). No celular, a coluna nunca fica fina por isso (uma embaixo da outra). */
 function useApertado(caixa: React.RefObject<HTMLElement | null>) {
@@ -727,8 +767,22 @@ export function Producoes({ topo }: Props) {
   const noFiltro: NoFiltro = { saindo: (c) => !!indoPara && !c.campanhas?.some((x) => x.id === indoPara.id) };
   const blocos = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocos.map((b) => b.praca);
+  /* #210: a tela abre com o que couber expandido. A medida é uma só, na chegada (antes de pintar): quantas praças abertas
+     cabem na largura da área, com as outras fechadas ao lado (as larguras vêm do CSS: --bloco-min, --bloco-recolhido e o
+     vão). No celular, uma embaixo da outra, o máximo. */
+  const [cabem, setCabem] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (cabem !== null || !el || !pracas.length || presenca.montado) return;
+    if (noCelular) return setCabem(PRACAS_ABERTAS_NO_MAXIMO);
+    const cs = getComputedStyle(el);
+    const largura = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    setCabem(quantasCabem(largura, pracas.length, { aberta: parseFloat(cs.getPropertyValue('--bloco-min')) || 0, fechada: parseFloat(cs.getPropertyValue('--bloco-recolhido')) || 0, vao: parseFloat(cs.columnGap) || 0 }));
+  });
+  // até a medida, nenhum bloco: eles chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
+  const aVista = cabem === null ? [] : blocos;
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
-  const abertasAgora = (abertas ?? abertasNoComeco(pracas, recolhidosLembrados)).filter((p) => pracas.includes(p));
+  const abertasAgora = (abertas ?? abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO)).filter((p) => pracas.includes(p));
   /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. Abrir a quarta fecha
       a aberta há mais tempo (#159); as fechadas são as recolhidas. */
   const alternar = (praca: string) => {
@@ -859,9 +913,9 @@ export function Producoes({ topo }: Props) {
               ref={area}
               hidden={presenca.montado}
               className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}${voltando ? ' voltando' : ''}`}
-              style={{ gridTemplateColumns: blocos.map((b) => (abertasAgora.includes(b.praca) ? 'minmax(var(--bloco-min), 1fr)' : 'minmax(var(--bloco-recolhido), 0fr)')).join(' ') }}
+              style={{ gridTemplateColumns: aVista.map((b) => (abertasAgora.includes(b.praca) ? 'minmax(var(--bloco-min), 1fr)' : 'minmax(var(--bloco-recolhido), 0fr)')).join(' ') }}
             >
-              {blocos.map((b, i) => (
+              {aVista.map((b, i) => (
                 <Bloco
                   key={b.praca || '—'}
                   b={b}

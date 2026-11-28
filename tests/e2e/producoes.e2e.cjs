@@ -195,7 +195,9 @@ const comecarAMedirOsIcones = (p) =>
     const inicio = performance.now();
     const medir = () => {
       const icones = [...document.querySelectorAll('.barra-topo nav.caminhos-do-topo .caminho-icone')];
-      quadros.push([Math.round(performance.now() - inicio), ...icones.map((i) => i.getBoundingClientRect().left)]); // [ms, x...]
+      // no celular, os caminhos rolam de lado na barra para mostrar o da tela (#209): a medida é dentro do nav, sem a rolagem
+      const rolou = document.querySelector('.barra-topo nav.caminhos-do-topo')?.scrollLeft ?? 0;
+      quadros.push([Math.round(performance.now() - inicio), ...icones.map((i) => i.getBoundingClientRect().left + rolou)]); // [ms, x...]
       if (performance.now() - inicio < 1200) requestAnimationFrame(medir);
     };
     medir();
@@ -258,7 +260,7 @@ const passamDaBorda = (p) =>
       return [...c.querySelectorAll('*')].filter((e) => {
         const q = e.getBoundingClientRect();
         return q.width > 0 && (q.left < r.left - 0.5 || q.right > r.right + 0.5 || e.scrollWidth > e.clientWidth + 1);
-      }).map((e) => `${c.querySelector('.prod-claquete').textContent} · ${e.className}`);
+      }).map((e) => `${c.querySelector('.prod-claquete').textContent} · ${e.className} ${JSON.stringify([r.left, r.right, e.getBoundingClientRect().left, e.getBoundingClientRect().right, e.scrollWidth, e.clientWidth])}`);
     }),
   );
 
@@ -322,61 +324,71 @@ async function blocosLadoALado(p, largura) {
     hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('i').getBoundingClientRect().top) < 12 })),
   );
   assert.ok(nomes.every((n) => !n.cortado && n.linha), `${largura}: o nome da coluna e a contagem na mesma linha (${JSON.stringify(nomes)})`);
-  if (largura >= 1920) {
-    assert.ok(m.rolaDeLado <= 1, `1920: os três abertos e o fechado cabem (${m.rolaDeLado}px a rolar)`);
-    assert.ok(m.blocos[0].left - m.area.left <= 1 && m.area.right - m.blocos.at(-1).right <= 1, `1920: os blocos usam a largura toda (${JSON.stringify(m.area)})`);
-  } else {
-    // três inteiros à vista; o quarto aparece rolando a área para o lado (a página não rola)
-    assert.ok(m.rolaDeLado > 0, `${largura}: a área dos blocos rola para o lado`);
-    assert.ok(m.blocos.slice(0, 3).every((b) => b.right <= m.area.right + 1), `${largura}: três blocos inteiros à vista`);
-    await p.locator('.prod-blocos').evaluate((a) => (a.scrollLeft = a.scrollWidth));
-    const fim = await medidasDosBlocos(p);
-    assert.ok(Math.abs(fim.blocos.at(-1).right - fim.area.right) <= 1, `${largura}: rolando para o lado, a última praça aparece inteira`);
-    await p.locator('.prod-blocos').evaluate((a) => (a.scrollLeft = 0));
-  }
+  // #210: a tela abre com o que cabe: a 1920 e a 1440 px, as três abertas e a fechada cabem e usam a largura toda (a
+  // área rola para o lado quando a pessoa abre mais do que cabe, como no tablet)
+  assert.ok(m.rolaDeLado <= 1, `${largura}: os três abertos e o fechado cabem (${m.rolaDeLado}px a rolar)`);
+  assert.ok(m.blocos[0].left - m.area.left <= 1 && m.area.right - m.blocos.at(-1).right <= 1, `${largura}: os blocos usam a largura toda (${JSON.stringify(m.area)})`);
 }
 
-/** Numa janela baixa, o topo do bloco e o das colunas ficam presos em cima ao rolar a área para baixo. */
+/** Numa janela baixa, cada praça rola sozinha (#210): as colunas do bloco rolam por dentro, com o topo do bloco parado e
+    o nome das colunas preso em cima; a área dos blocos e a página não rolam para baixo, e as outras praças ficam onde
+    estavam. A quina do nome preso continua redonda com os cards passando por baixo. */
 async function topoPreso(p, largura) {
   await p.setViewportSize({ width: largura, height: 560 });
+  await p.waitForTimeout(100);
   const area = p.locator('.prod-blocos');
-  const { rola, topo } = await area.evaluate((a) => ({ rola: a.scrollHeight - a.clientHeight, topo: a.getBoundingClientRect().top }));
-  assert.ok(rola > 80, `numa janela baixa, a área dos blocos rola para baixo (${rola}px)`);
-  await area.evaluate((a) => (a.scrollTop = a.scrollHeight));
-  const presos = await p.locator('.prod-bloco:not(.recolhido)').evaluateAll((bs) =>
-    bs.map((b) => ({ topo: b.querySelector('.prod-bloco-topo').getBoundingClientRect(), coluna: b.querySelector('.prod-coluna h3').getBoundingClientRect() })),
-  );
-  for (const b of presos) {
-    assert.ok(Math.abs(b.topo.top - topo) <= 1, `o topo do bloco fica em cima (${b.topo.top} e ${topo})`);
-    assert.ok(Math.abs(b.coluna.top - b.topo.bottom) <= 1, 'o nome da coluna fica logo abaixo do topo do bloco');
-  }
-  // #159 e #167, os cantos com a área rolando: os topos presos levam o canto arredondado do bloco e da coluna (a quina
-  // não fica pontuda), e o bloco e a coluna cortam sem criar rolagem (o topo continua preso)
-  const cantos = await p.locator('.prod-bloco:not(.recolhido)').first().evaluate((b) => {
-    const e = (s) => getComputedStyle(b.querySelector(s));
-    return { topo: e('.prod-bloco-topo').borderTopLeftRadius, nome: e('.prod-coluna h3').borderTopLeftRadius, coluna: e('.prod-coluna').borderTopLeftRadius, bloco: getComputedStyle(b).overflow, corte: e('.prod-coluna').overflow, raio: getComputedStyle(b).borderTopLeftRadius };
+  assert.ok(await area.evaluate((a) => a.scrollHeight <= a.clientHeight + 1), 'a área dos blocos não rola para baixo: cada praça rola sozinha');
+  // a praça que mais rola
+  const praca = await p.locator('.prod-bloco:not(.recolhido)').evaluateAll((bs) => {
+    const rola = (b) => { const c = b.querySelector(':scope > .prod-colunas'); return c.scrollHeight - c.clientHeight; };
+    return [...bs].sort((a, b) => rola(b) - rola(a))[0].dataset.praca;
   });
-  assert.deepEqual(cantos, { topo: '13px', nome: '10px', coluna: '10px', bloco: 'clip', corte: 'clip', raio: '14px' }, 'os cantos redondos com a área rolando');
+  const bloco = p.locator(`.prod-bloco[data-praca="${praca}"]`);
+  const colunas = bloco.locator(':scope > .prod-colunas');
+  const antes = await bloco.evaluate((b) => ({ topo: b.querySelector('.prod-bloco-topo').getBoundingClientRect().top, rola: b.querySelector(':scope > .prod-colunas').scrollHeight - b.querySelector(':scope > .prod-colunas').clientHeight }));
+  assert.ok(antes.rola > 40, `numa janela baixa, a praça ${praca} rola para baixo (${antes.rola}px)`);
+  await colunas.evaluate((c) => (c.scrollTop = c.scrollHeight));
+  await p.waitForTimeout(350);
+  const preso = await bloco.evaluate((b) => {
+    const c = b.querySelector(':scope > .prod-colunas');
+    const h3 = c.querySelector('.prod-coluna h3').getBoundingClientRect();
+    // a quina: o canto do nome preso é do nome (pintado com o fundo do bloco), nunca da coluna que rolou nem de um card
+    // passando por baixo (era o que deixava a quina reta)
+    const quinas = [...c.querySelectorAll('.prod-coluna:not(.fina) h3')].map((h) => {
+      const r = h.getBoundingClientRect();
+      return [document.elementFromPoint(r.left + 1, r.top + 1), document.elementFromPoint(r.right - 1, r.top + 1)].every((e) => e?.closest('h3') === h);
+    });
+    return { topo: b.querySelector('.prod-bloco-topo').getBoundingClientRect().top, colunasTopo: c.getBoundingClientRect().top, nome: h3.top, quinas, rolou: c.scrollTop };
+  });
+  assert.ok(preso.rolou > 40 && Math.abs(preso.topo - antes.topo) <= 1, `o topo do bloco fica parado (${JSON.stringify(preso)})`);
+  assert.ok(Math.abs(preso.nome - preso.colunasTopo) <= 1, 'o nome da coluna fica preso em cima, logo abaixo do topo do bloco');
+  assert.ok(preso.quinas.every(Boolean), `a quina do nome preso continua redonda: nenhum card nela (${JSON.stringify(preso.quinas)})`);
+  // as outras praças não rolaram
+  assert.deepEqual(await p.locator(`.prod-bloco:not(.recolhido):not([data-praca="${praca}"]) > .prod-colunas`).evaluateAll((cs) => cs.map((c) => c.scrollTop)).then((t) => t.filter((x) => x > 0)), [], 'cada praça rola sozinha');
+  const cantos = await bloco.evaluate((b) => {
+    const e = (s, q) => getComputedStyle(b.querySelector(s), q);
+    return { topo: e('.prod-bloco-topo').borderTopLeftRadius, nome: e('.prod-coluna h3', '::before').borderTopLeftRadius, fundo: e('.prod-coluna h3').backgroundColor === getComputedStyle(b).backgroundColor, coluna: e('.prod-coluna').borderTopLeftRadius, bloco: getComputedStyle(b).overflow, corte: e('.prod-coluna').overflow, raio: getComputedStyle(b).borderTopLeftRadius };
+  });
+  assert.deepEqual(cantos, { topo: '13px', nome: '10px', fundo: true, coluna: '10px', bloco: 'clip', corte: 'clip', raio: '14px' }, 'os cantos redondos com a praça rolando');
   // #167: rolada, o "últimos dias" some (a altura fecha), o cabeçalho da coluna baixa e a fenda aparece onde há card
   // passando por baixo; de volta ao topo, tudo volta
-  await p.waitForTimeout(350);
-  const rolada = await p.evaluate(() => {
-    const a = document.querySelector('.prod-blocos');
-    const recente = document.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente');
-    const cobertas = [...document.querySelectorAll('.prod-coluna[data-coberta]')];
+  const rolada = await bloco.evaluate((b) => {
+    const recente = b.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente');
+    const cobertas = [...b.querySelectorAll('.prod-coluna[data-coberta]')];
     return {
-      marcada: a.hasAttribute('data-rolada'),
+      marcada: b.hasAttribute('data-rolada'),
+      outras: document.querySelectorAll('.prod-bloco[data-rolada]').length,
       recente: recente.getBoundingClientRect().height,
-      cabeca: parseFloat(getComputedStyle(document.querySelector('.prod-coluna:not(.fina) h3')).paddingTop),
+      cabeca: parseFloat(getComputedStyle(b.querySelector('.prod-coluna:not(.fina) h3')).paddingTop),
       cobertas: cobertas.length,
       fenda: cobertas.map((c) => getComputedStyle(c.querySelector('h3'), '::after').opacity),
-      semFenda: [...document.querySelectorAll('.prod-coluna:not([data-coberta]) h3')].map((h) => getComputedStyle(h, '::after').opacity),
+      semFenda: [...b.querySelectorAll('.prod-coluna:not([data-coberta]) h3')].map((h) => getComputedStyle(h, '::after').opacity),
     };
   });
-  assert.ok(rolada.marcada && rolada.recente < 1 && rolada.cabeca === 6, `rolada: o "últimos dias" some e o cabeçalho baixa (${JSON.stringify(rolada)})`);
+  assert.ok(rolada.marcada && rolada.outras === 1 && rolada.recente < 1 && rolada.cabeca === 6, `rolada: o "últimos dias" some e o cabeçalho baixa, só nessa praça (${JSON.stringify(rolada)})`);
   assert.ok(rolada.cobertas > 0 && rolada.fenda.every((o) => o === '1') && rolada.semFenda.every((o) => o === '0'), `a fenda só onde há card por baixo (${JSON.stringify(rolada)})`);
   await capturar(p, `01b-producoes-${largura}-rolada`);
-  assert.ok(await p.evaluate(() => scrollY === 0), 'quem rola é a área dos blocos, não a página');
+  assert.ok(await p.evaluate(() => scrollY === 0), 'quem rola é a praça, não a página');
   // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra
   const card = p.locator('.prod-card').first();
   await card.hover();
@@ -384,9 +396,9 @@ async function topoPreso(p, largura) {
   const hover = await card.evaluate((c) => ({ transform: getComputedStyle(c).transform, sombra: getComputedStyle(c).boxShadow }));
   assert.deepEqual(hover, { transform: 'none', sombra: 'none' }, 'o hover não levanta o card');
   await p.mouse.move(2, 2);
-  await area.evaluate((a) => (a.scrollTop = 0));
+  await colunas.evaluate((c) => (c.scrollTop = 0));
   await p.waitForTimeout(350);
-  const noTopo = await p.evaluate(() => ({ marcada: document.querySelector('.prod-blocos').hasAttribute('data-rolada'), recente: document.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente').getBoundingClientRect().height, cobertas: document.querySelectorAll('.prod-coluna[data-coberta]').length }));
+  const noTopo = await bloco.evaluate((b) => ({ marcada: b.hasAttribute('data-rolada'), recente: b.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente').getBoundingClientRect().height, cobertas: b.querySelectorAll('.prod-coluna[data-coberta]').length }));
   assert.ok(!noTopo.marcada && noTopo.recente > 10 && noTopo.cobertas === 0, `no topo, o "últimos dias" volta e a fenda some (${JSON.stringify(noTopo)})`);
   await p.setViewportSize({ width: largura, height: 1000 });
 }
@@ -447,7 +459,11 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // o card: a atração (do Roteiro enviado), as artes, o prazo
   assert.equal((await festa.locator('.prod-atracao').textContent()).trim(), 'Festa na Praça');
   assert.equal((await festa.locator('.prod-artes').textContent()).trim(), '1 arte');
-  assert.equal((await festa.locator('.prod-prazo').textContent()).replace(/\s+/g, ' ').trim(), `ao ar ${prazo(3)}`);
+  assert.equal((await festa.locator('.prod-prazo').textContent()).replace(/\s+/g, ' ').trim(), `prazo ${prazo(3)}`);
+  // #210: o redator e o editor do Roteiro ligado; sem o Roteiro, nada. E nunca "sem prazo" nem "ao ar"
+  assert.deepEqual(await festa.locator('.prod-quem > span').evaluateAll((ss) => ss.map((x) => x.getAttribute('aria-label'))), ['Redator: Rita Sousa', 'Editor: Edu Lopes']);
+  assert.equal(await cardDe(p, 'Show da Noite').locator('.prod-quem').count(), 0, 'sem o Roteiro, sem redator nem editor');
+  assert.equal(await p.locator('.prod-card', { hasText: /sem prazo|ao ar/ }).count(), 0, 'nada de "sem prazo" nem de "ao ar"');
   assert.equal((await cardDe(p, 'Show da Noite').locator('.prod-artes').textContent()).trim(), '3 artes');
   // os designers e o marcador de Produzindo
   const novela = cardDe(p, 'Novela Sinfonia');
@@ -482,10 +498,10 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
     assert.ok(leituras.length > antes, 'a tela se lê de novo depois de um minuto');
   }
 
-  // os caminhos do topo (#156, #168): "No Trello · Produções · Pauta da edição", com as Produções abertas e a bolinha
-  // só antes da Pauta, sem o "De todo mundo"
+  // os caminhos do topo (#156, #168, #180, #189): "No Trello · Produções · Campanhas · Roteiros · Pauta da edição", com
+  // as Produções abertas e a bolinha só antes da Pauta, sem o "De todo mundo"
   const caminhos = p.locator('.barra-topo nav.caminhos-do-topo');
-  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 4), ['No Trello', 'Produções', 'Campanhas', 'Pauta da edição']);
+  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['No Trello', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
   assert.equal(await caminhos.locator('[aria-current="page"]').getAttribute('aria-label'), 'Produções', 'as Produções são o caminho atual');
   assert.equal(await caminhos.locator('.caminho-bolinha').count(), 1, 'uma bolinha só');
   assert.equal(await caminhos.locator('.caminho-bolinha + .topo-pauta').count(), 1, 'a bolinha antes da Pauta');
@@ -500,13 +516,19 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   assert.deepEqual(chamadasAoTrello, [], 'nenhum pedido ao Trello pelo servidor');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log(`ok: computador ${nome} (${largura}px): os blocos lado a lado${largura < 1920 ? ' (a área rola para o lado)' : ', na largura toda'}, o topo preso ao rolar, as colunas com a contagem, os cards na ordem do prazo, o Entregue recente`);
+  console.log(`ok: computador ${nome} (${largura}px): os blocos lado a lado, na largura toda, cada praça rolando sozinha (a quina redonda), as colunas com a contagem, os cards na ordem do prazo (sem "sem prazo"), o redator e o editor, o Entregue recente`);
 }
 
 async function noTablet(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPad Mini'], colorScheme: 'light' });
   await p.locator('.prod-bloco').first().waitFor();
   await quieta(p);
+  // #210: abre com o que cabe (uma praça); abrir outra faz a área rolar para o lado
+  assert.deepEqual(await recolhidos(p), ['RJ', 'SP', 'INTER'], 'tablet: abre com a praça que cabe');
+  await p.locator('.prod-bloco[data-praca="SP"]').click();
+  await p.waitForFunction(() => document.querySelectorAll('.prod-bloco:not(.recolhido)').length === 2);
+  await quieta(p);
+  await p.locator('.prod-blocos').evaluate((a) => (a.scrollLeft = 0));
   const m = await medidasDosBlocos(p);
   assert.equal(new Set(m.blocos.map((b) => b.top)).size, 1, 'tablet: os blocos lado a lado');
   assert.ok(m.blocos[0].right <= m.area.right + 1, `tablet: cabe um bloco inteiro (${m.blocos[0].width}px em ${m.largura}px)`);
@@ -520,6 +542,46 @@ async function noTablet(navegador, url) {
   assert.deepEqual(erros, []);
   await ctx.close();
   console.log('ok: tablet: um bloco inteiro à vista, a área rola para o lado entre as praças');
+}
+
+/**
+ * #210: a tela abre com o que couber expandido (nunca toda fechada: a recolhida também abre quando há lugar, e a não
+ * recolhida vem primeiro), e com espaço os cards de uma coluna ficam em grade, sem esticar.
+ */
+async function oQueCabeEAGrade(navegador, url, api) {
+  const preferir = (recolhidos) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': recolhidos, 'producoes.ordem': [] }) });
+  // todas recolhidas: abre com as três que cabem
+  await preferir(['G5', 'RJ', 'SP', 'INTER']);
+  let a = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
+  await a.p.locator('.prod-bloco').first().waitFor();
+  assert.deepEqual(await recolhidos(a.p), ['INTER'], 'todas recolhidas: a tela abre com o que cabe, nunca toda fechada');
+  await a.ctx.close();
+  // a 1100 px cabem duas; a não recolhida (o SP) vem primeiro
+  await preferir(['G5']);
+  a = await abrir(navegador, url, { viewport: { width: 1100, height: 1000 } });
+  await a.p.locator('.prod-bloco').first().waitFor();
+  assert.deepEqual(await recolhidos(a.p), ['G5', 'INTER'], '1100 px: as duas que cabem, a não recolhida primeiro');
+  assert.ok(await a.p.locator('.prod-blocos').evaluate((x) => x.scrollWidth <= x.clientWidth + 1), '1100 px: o que abriu cabe, sem rolar para o lado');
+  assert.deepEqual(a.erros, []);
+  await a.ctx.close();
+  // a grade: com o SP sozinho aberto a 1920 px, os cards da Entrada lado a lado, cada um entre o mínimo e o dobro
+  await preferir([]);
+  for (const tema of ['light', 'dark']) {
+    const nome = tema === 'dark' ? 'escuro' : 'claro';
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
+    await p.locator('.prod-bloco').first().waitFor();
+    for (const praca of ['G5', 'RJ']) if (!(await recolhidos(p)).includes(praca)) await p.locator(`.prod-bloco[data-praca="${praca}"] .prod-recolher`).click();
+    await p.waitForFunction(() => document.querySelectorAll('.prod-bloco:not(.recolhido)').length === 1);
+    await quieta(p);
+    const grade = await coluna(p, 'SP', 'entrada').locator('.prod-card').evaluateAll((cs) => cs.map((c) => ({ top: Math.round(c.getBoundingClientRect().top), w: Math.round(c.getBoundingClientRect().width) })));
+    assert.ok(grade[0].top === grade[1].top && grade.every((c) => c.w >= 176 && c.w <= 352), `com espaço, os cards em grade, nem apertados nem largos (${JSON.stringify(grade)})`);
+    assert.deepEqual(await passamDaBorda(p), [], 'na grade, nada passa da borda do card');
+    await capturar(p, `03-producoes-grade-${nome}`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  await preferir([]);
+  console.log('ok: #210: abre com o que cabe (nunca toda fechada, a não recolhida primeiro) e, com espaço, os cards em grade');
 }
 
 async function noCelular(navegador, url, tema, chamadasAoTrello) {
@@ -582,6 +644,22 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(await textos(coluna(p, 'SP', 'entrada').locator('.prod-mudar')), ['Peguei', 'Peguei', 'Peguei']);
   assert.deepEqual(await textos(coluna(p, 'G5', 'produzindo').locator('.prod-mudar')), ['Entreguei', 'Voltar para a Entrada']);
   assert.deepEqual(await textos(coluna(p, 'G5', 'entregue').locator('.prod-mudar')), ['Voltar para a Entrada']);
+  // #210: o "Entreguei" e o "Voltar para a Entrada" são setas na mesma linha (a volta à esquerda), sem o preto; o nome se
+  // abre ao lado no hover
+  const setas = async () =>
+    coluna(p, 'G5', 'produzindo').locator('.prod-card').first().evaluate((c) => {
+      const b = (k) => c.querySelector(`.prod-mudar.${k}`).getBoundingClientRect();
+      const [e, v] = [b('entregar'), b('voltar')];
+      return { linha: Math.abs(e.top - v.top) < 1, voltaAEsquerda: v.right <= e.left, larguras: [Math.round(v.width), Math.round(e.width)], preto: getComputedStyle(c.querySelector('.prod-mudar.entregar')).backgroundColor === getComputedStyle(document.body).color, nomes: [...c.querySelectorAll('.prod-mudar')].map((x) => x.getAttribute('aria-label')) };
+    });
+  const quietas = await setas();
+  assert.ok(quietas.linha && quietas.voltaAEsquerda && quietas.larguras.every((w) => w <= 44) && !quietas.preto, `as setas na mesma linha, pequenas e sem o preto (${JSON.stringify(quietas)})`);
+  assert.deepEqual(quietas.nomes, ['Entreguei', 'Voltar para a Entrada']);
+  await coluna(p, 'G5', 'produzindo').locator('.prod-mudar.entregar').first().hover();
+  await p.waitForTimeout(300);
+  assert.ok((await setas()).larguras[1] > 50, 'no hover, o nome se abre ao lado da seta');
+  await capturar(p, '40-setas-hover');
+  await p.mouse.move(2, 2);
 
   // "Peguei": o card vai para Produzindo com a Lia; no Trello, a Lia entra no card (o card fica na lista). A Produzindo,
   // fina, se abre deslizando (#159), e o card desliza para ela
@@ -909,10 +987,11 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   assert.ok(Math.abs(m.area.right - m.blocos.at(-1).right) <= 1 && largura('SP') > 448, `os abertos ficam com a largura (${largura('SP')}px)`);
   await capturar(p, '13-producoes-recolhidos');
 
-  // recarregada, os dois continuam recolhidos (o servidor guardou)
+  // recarregada (#210): a tela abre com o que cabe, e a 1440 px cabem três; o SP (o não recolhido) vem primeiro e o G5 e o
+  // RJ, recolhidos, abrem porque há lugar (o servidor guardou: o recolher diz quem fica de fora quando falta lugar)
   await p.reload();
   await p.locator('.prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(p), ['G5', 'RJ', 'INTER'], 'depois de recarregar, os blocos continuam recolhidos');
+  assert.deepEqual(await recolhidos(p), ['INTER'], 'depois de recarregar, abre com o que cabe');
   // a outra pessoa vê todos abertos
   const outra = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/designer/producoes', { email: RUI });
   await outra.p.locator('.prod-bloco').first().waitFor();
@@ -921,31 +1000,18 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   // no celular (outro aparelho), o recolhido é uma linha só, com a sigla e as contagens
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(cel.p), ['G5', 'RJ', 'INTER'], 'no celular, os mesmos recolhidos');
-  const linha = await cel.p.locator('.prod-bloco[data-praca="G5"]').evaluate((b) => b.getBoundingClientRect().height);
+  assert.deepEqual(await recolhidos(cel.p), ['INTER'], 'no celular, as três primeiras abertas');
+  const linha = await cel.p.locator('.prod-bloco[data-praca="INTER"]').evaluate((b) => b.getBoundingClientRect().height);
   assert.ok(linha < 80, `no celular, o recolhido é uma linha (${linha}px)`);
-  const toque = await cel.p.getByRole('button', { name: 'Mostrar o bloco G5' }).evaluate((b) => b.getBoundingClientRect().height);
+  const toque = await cel.p.getByRole('button', { name: 'Mostrar o bloco INTER' }).evaluate((b) => b.getBoundingClientRect().height);
   assert.ok(toque >= 44, 'no celular, o botão de mostrar tem 44px');
   await semRolagemDeLado(cel.p, 'celular com os recolhidos');
   await capturar(cel.p, '14-producoes-celular-recolhidos');
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
 
-  // mostrar o G5 de novo (um clique na coluna estreita): fica guardado também
-  gravou = guardou();
-  await p.locator('.prod-bloco[data-praca="G5"]').click();
-  await gravou;
-  await p.locator('.prod-bloco[data-praca="G5"] .prod-card').first().waitFor();
-  assert.deepEqual(await contas(p, 'G5'), g5);
-  await p.reload();
-  await p.locator('.prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'depois de recarregar, o RJ e o INTER recolhidos');
-
-  // #159, no máximo 3 abertas: com a G5 e o SP abertos, abrir o RJ deixa três; abrir o INTER fecha a aberta há mais
-  // tempo (a G5), com a largura deslizando
-  await p.locator('.prod-bloco[data-praca="RJ"]').click();
-  await p.locator('.prod-bloco[data-praca="RJ"]:not(.recolhido)').waitFor();
-  assert.deepEqual(await recolhidos(p), ['INTER']);
+  // #159, no máximo 3 abertas: com a G5, o RJ e o SP abertos, abrir o INTER fecha a aberta há mais tempo (a G5), com
+  // a largura deslizando
   const larguraDe = (praca) => p.locator(`.prod-bloco[data-praca="${praca}"]`).evaluate((b) => b.getBoundingClientRect().width);
   const antesDeFechar = await larguraDe('G5');
   gravou = guardou();
@@ -959,13 +1025,10 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   assert.ok(fechando.includes('transição grid-template-columns prod-blocos') && fechada < 100 && antesDeFechar > 400, `a mais antiga fecha deslizando (${antesDeFechar}px → ${fechada}px, ${fechando})`);
   assert.ok(await p.locator('.prod-bloco').evaluateAll((bs) => bs.filter((b) => !b.classList.contains('recolhido')).length === 3), 'nunca mais de 3 abertas');
   await capturar(p, '13b-producoes-tres-abertas');
-  // a G5 de volta (fecha o RJ) e o SP também, para o resto: abertas a G5, o SP e o INTER
+  // a G5 de volta fecha o RJ, o aberto há mais tempo; para o resto, abertas a G5, o SP e o INTER
   await p.locator('.prod-bloco[data-praca="G5"]').click();
   await p.locator('.prod-bloco[data-praca="G5"]:not(.recolhido)').waitFor();
-  assert.deepEqual(await recolhidos(p), ['SP'], 'a G5 de volta fecha o SP, o aberto há mais tempo');
-  await p.locator('.prod-bloco[data-praca="SP"]').click();
-  await p.locator('.prod-bloco[data-praca="SP"]:not(.recolhido)').waitFor();
-  assert.deepEqual(await recolhidos(p), ['RJ']);
+  assert.deepEqual(await recolhidos(p), ['RJ'], 'a G5 de volta fecha o RJ, o aberto há mais tempo');
   await p.waitForTimeout(300);
   console.log('ok: recolher: a coluna estreita com a sigla e as contagens, guardada por pessoa (recarregar, outro aparelho); no máximo 3 abertas, a mais antiga fecha deslizando');
 
@@ -1169,7 +1232,7 @@ async function topoEntreAsTelas(navegador, url) {
       await ir('.topo-filmes', '.pagina.filmes', 'Filmes');
       await capturar(p, '19-topo-filmes');
     }
-    await ir('.topo-pauta', '.pagina.pauta', 'Pauta');
+    await ir('.topo-pauta:not(.topo-montar)', '.pagina.pauta', 'Pauta');
     if (onde === 'computador') await capturar(p, '20-topo-pauta');
     await ir('.topo-producoes', '.prod-pagina', 'Produções de novo');
     await ir('.topo-agenda', '.barra-topo .topo-agenda[aria-current="page"]', 'a fila de novo');
@@ -1266,7 +1329,8 @@ async function arrumarAsPracas(navegador, url) {
   const g = tab.p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT');
   await arrastarPracaNoDedo(tab.p, 'RJ', sp.x + sp.width / 2 + 60 - alca.x, 0);
   assert.deepEqual(JSON.parse((await g).request().postData()), { 'producoes.ordem': ['SP', 'RJ', 'G5', 'INTER'] }, 'no dedo, pela alça');
-  assert.deepEqual(await recolhidos(tab.p), ['RJ'], 'o toque do arrasto não abre a fechada');
+  // (no tablet, a tela abre só com a praça que cabe, #210)
+  assert.deepEqual(await recolhidos(tab.p), ['RJ', 'G5', 'INTER'], 'o toque do arrasto não abre a fechada');
   await capturar(tab.p, '22-producoes-tablet-arrumada');
   assert.deepEqual(tab.erros, []);
   await tab.ctx.close();
@@ -1886,6 +1950,11 @@ async function produzindoComEspaco(navegador, url, db, api) {
     const tres = await abrir(navegador, url, { viewport: { width: 1280, height: 1000 }, colorScheme: tema });
     await tres.p.locator('.prod-bloco').first().waitFor();
     await quieta(tres.p);
+    // #210: a 1280 px, a tela abre com as duas que cabem; a terceira abre com o clique (e a área rola para o lado)
+    assert.deepEqual(await recolhidos(tres.p), ['SP', 'INTER'], '1280 px: abre com o que cabe');
+    await tres.p.locator('.prod-bloco[data-praca="SP"]').click();
+    await tres.p.waitForFunction(() => !document.querySelector('.prod-bloco[data-praca="SP"]').classList.contains('recolhido'));
+    await quieta(tres.p);
     const fina = await coluna(tres.p, 'RJ', 'produzindo').evaluate((c) => ({ w: c.getBoundingClientRect().width, fina: c.classList.contains('fina') }));
     assert.ok(fina.fina && fina.w < 50, `1280 px, três praças: a Produzindo vazia fina (${JSON.stringify(fina)})`);
     await capturar(tres.p, `31-producoes-1280-tres-pracas-${nome}`);
@@ -2052,8 +2121,14 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     assert.deepEqual(erros, [], `celular ${nome}: sem erros na página`);
     await ctx.close();
   }
-  // quem não tem o papel (o Rui: sem designer, sem redator, sem coordenação) vê as etiquetas, mas não liga nem tira
+  // quem não tem o papel (o Rui: sem designer, sem redator, sem coordenação) vê as etiquetas, mas não liga nem tira.
+  // Desde os papéis (#203), quem chega no e2e é Designer (que liga campanhas): o Rui passa a Convidado com o OK aqui
+  // (entra uma vez antes, para ter a linha dele)
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/designer/producoes', { email: RUI });
+  await p.locator('.prod-bloco').first().waitFor();
+  const papelDoRui = db.prepare('SELECT papel, ok_por, ok_em FROM usuarios WHERE email = ?').get(RUI);
+  db.prepare("UPDATE usuarios SET papel = 'convidado', ok_por = 'e2e', ok_em = ? WHERE email = ?").run(new Date().toISOString(), RUI);
+  await p.reload();
   const festa = cardDe(p, 'Festa na Praça');
   await festa.locator('.campanhas.compacta .campanha').waitFor();
   await festa.locator('.prod-atracao').click();
@@ -2077,6 +2152,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
   await p.locator('.prod-achado').first().waitFor({ state: 'detached' });
   assert.deepEqual(erros, [], 'sem erros na página');
   await ctx.close();
+  db.prepare('UPDATE usuarios SET papel = ?, ok_por = ?, ok_em = ? WHERE email = ?').run(papelDoRui.papel, papelDoRui.ok_por, papelDoRui.ok_em, RUI);
   console.log('ok: as campanhas (#178) e a busca pelo nome da campanha (#181)');
 }
 
@@ -2316,7 +2392,7 @@ async function principal() {
   await s.app.pessoasProntas;
   // o Roteiro (fictício) enviado para o card da Festa diz a atração
   const em = new Date().toISOString();
-  s.db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run('roteiro-festa-e2e', CHEFE, 'Chefe', JSON.stringify({ claquete: `Festa na Praça ${dm(3)} SP`, programa: 'Festa na Praça' }), '{}', em, em);
+  s.db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run('roteiro-festa-e2e', CHEFE, 'Chefe', JSON.stringify({ claquete: `Festa na Praça ${dm(3)} SP`, programa: 'Festa na Praça', redator: 'Rita Sousa', editor: 'Edu Lopes' }), '{}', em, em);
   // #121: as artes do Roteiro da Festa dizem "AMANHÃ" (as versões lidas, como o servidor guarda ao gravar)
   s.db.prepare('UPDATE roteiros SET versoes_lidas = ? WHERE id = ?').run(JSON.stringify([{ codigo: 'A', rotulo: 'amanhã', conhecida: true }]), 'roteiro-festa-e2e');
   s.db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'ok', ?, ?)").run('roteiro-festa-e2e', card(2), em);
@@ -2339,6 +2415,8 @@ async function principal() {
       await topoEntreAsTelas(navegador, s.url);
     }
     // SO=campanhas roda só as campanhas (#178)
+    // SO=tablet roda só o tablet
+    else if (process.env.SO === 'tablet') await noTablet(navegador, s.url);
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
@@ -2360,6 +2438,7 @@ async function principal() {
   async function tudo() {
     for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, tema, chamadasAoTrello);
     await noTablet(navegador, s.url);
+    await oQueCabeEAGrade(navegador, s.url, s.api);
     for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema, chamadasAoTrello);
     await entradaNoCelular(navegador, s.url);
     await osBotoes(navegador, s.url, chamadasAoTrello);

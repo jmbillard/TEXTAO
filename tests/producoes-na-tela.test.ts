@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, abertasNoComeco, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* A tela de produções (#159): no máximo 3 praças abertas, a ordem das praças arrumada arrastando e o Entregue com as
    divisórias por dia. A regra é pura; a tela só desenha. */
@@ -8,7 +8,28 @@ describe('no máximo 3 praças abertas', () => {
   it('ao abrir a tela: as não recolhidas, na ordem da tela, até 3', () => {
     expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], [])).toEqual(['G5', 'RJ', 'SP']);
     expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['RJ'])).toEqual(['G5', 'SP', 'INTER']);
-    expect(abertasNoComeco(['G5', 'RJ'], ['G5', 'RJ'])).toEqual([]);
+  });
+
+  it('#210: abre com o que couber; com lugar sobrando, as recolhidas também abrem (nunca tudo fechado)', () => {
+    expect(abertasNoComeco(['G5', 'RJ'], ['G5', 'RJ'])).toEqual(['G5', 'RJ']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5', 'RJ', 'SP', 'INTER'])).toEqual(['G5', 'RJ', 'SP']);
+    // com lugar para 2: as não recolhidas primeiro, e a ordem da tela
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5'], 2)).toEqual(['RJ', 'SP']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5', 'RJ', 'SP'], 2)).toEqual(['G5', 'INTER']);
+    // sem lugar nem para uma, uma abre assim mesmo (a área rola para o lado)
+    expect(abertasNoComeco(['G5', 'RJ'], [], 0)).toEqual(['G5']);
+    expect(abertasNoComeco([], [], 3)).toEqual([]);
+  });
+
+  it('#210: quantas praças abertas cabem na largura, com as outras fechadas ao lado', () => {
+    const medidas = { aberta: 420, fechada: 64, vao: 12 };
+    // 1392 px: 3 abertas e 1 fechada (3·420 + 64 + 3·12 = 1360)
+    expect(quantasCabem(1392, 4, medidas)).toBe(3);
+    // 1060 px: 2 abertas e 2 fechadas (840 + 128 + 36 = 1004); 3 não (1360)
+    expect(quantasCabem(1060, 4, medidas)).toBe(2);
+    expect(quantasCabem(1872, 4, medidas)).toBe(4);
+    expect(quantasCabem(300, 4, medidas)).toBe(0);
+    expect(quantasCabem(1000, 0, medidas)).toBe(0);
   });
 
   it('abrir a quarta fecha a aberta há mais tempo; abrir de novo uma aberta a faz a mais nova', () => {

@@ -310,6 +310,29 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(JSON.stringify(corpo)).not.toMatch(/c0ffee|recTela/);
   });
 
+  it('o card traz o redator e o editor do Roteiro ligado (#210); sem o Roteiro, nada', async () => {
+    const db = abrirBanco(':memory:');
+    const em = new Date(agora).toISOString();
+    db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run('roteiro-festa', 'ana@empresa.com', 'Ana', JSON.stringify({ claquete: `Festa na Praça ${dm(3)} SP`, redator: ' Rita Sousa ', editor: 'Edu Lopes' }), '{}', em, em);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'ok', ?, ?)").run('roteiro-festa', card(12), em);
+    const { corpo } = await tela(db);
+    const [cozinha, festa] = daPraca(corpo, 'SP').colunas.entrada;
+    expect(festa).toMatchObject({ redator: 'Rita Sousa', editor: 'Edu Lopes' });
+    expect(cozinha).not.toHaveProperty('redator');
+    expect(cozinha).not.toHaveProperty('editor');
+  });
+
+  it('a data de exibição não é prazo (#210): o prazo é o escolhido no card aberto ou o dia da claquete', async () => {
+    const db = abrirBanco(':memory:');
+    const s = await comServidor({ db, registros: { ARTE_producao: linhas(), exibicoes: [] } });
+    await s.app.releituraPronta;
+    // a exibição da Festa é depois de amanhã do dia da claquete: o card continua com o dia da claquete
+    db.prepare('UPDATE producoes SET exibicao_em = ? WHERE claquete = ?').run(diaIso(9), `Festa na Praça ${dm(3)} SP`);
+    const corpo = (await (await s.ana('/api/producoes/por-praca')).json()) as Tela;
+    const festa = daPraca(corpo, 'SP').colunas.entrada.find((c) => c.claquete.startsWith('Festa'))!;
+    expect(festa.prazo).toBe(diaIso(3));
+  });
+
   it('o card traz a letra e a versão do roteiro dela (#166), só quando não é o início', async () => {
     const db = abrirBanco(':memory:');
     const em = new Date(agora).toISOString();

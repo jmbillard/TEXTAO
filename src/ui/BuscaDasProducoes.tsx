@@ -142,7 +142,7 @@ export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abr
 export function AchadoDaProducao({ c, diaEscrito, prazoEscrito, aoClicar, escolhida, jaEsta }: { c: CardDaProducao; diaEscrito: (dia: string) => string; prazoEscrito: (prazo: string) => string; aoClicar: (el: HTMLElement) => void; escolhida?: boolean; jaEsta?: boolean }) {
   useApelidos();
   const apelido = apelidoDaProducao(c.id);
-  const quando = c.etapa === 'entregue' ? (c.entregaEm ? `entregue ${diaEscrito(diaDoPrazo(c.entregaEm))}` : 'entregue') : c.prazo ? `ao ar ${prazoEscrito(c.prazo)}` : 'sem prazo';
+  const quando = c.etapa === 'entregue' ? (c.entregaEm ? `entregue ${diaEscrito(diaDoPrazo(c.entregaEm))}` : 'entregue') : c.prazo ? `prazo ${prazoEscrito(c.prazo)}` : '';
   const escolhe = escolhida !== undefined;
   return (
     <button

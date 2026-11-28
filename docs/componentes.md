@@ -97,6 +97,7 @@ passa por todas as telas, no computador e no celular, e exige a mesma posição 
 | `useContagem`, `useEsmaeceAoMudar` | `topoDaAgenda.tsx` | A contagem até o valor novo e, com o movimento reduzido, o esmaecer no lugar dela. | Os contadores. |
 | `useTrocaDeSemana`, `useTrocaDaPauta` | `trocaDeSemana.ts`, `trocaDaPauta.ts` | A troca de semana ou de dia: o que sai esmaece e o que entra chega, com os tempos `TROCA_SAI_MS` e `TROCA_ENTRA_MS`. | A troca de período de uma agenda. |
 | `Conta` | `Producoes.tsx` | A contagem da coluna, que pula de leve quando muda. | As colunas por etapa. |
+| `BotaoDeMudar` | `Producoes.tsx` | O botão de mudar a etapa no card (#210): o "Peguei" escrito; o "Entreguei" e o "Voltar para a Entrada" como setas para os lados, na mesma linha, sem o preto, com o nome que se abre ao lado no hover e no foco (no celular, sempre à vista, 44 px). | O card da Produção (`CardDaTela`), nas Produções e na página da campanha. |
 
 ## Desfazer, convites e nomes
 
