@@ -12,12 +12,17 @@
 //   roteiro escrito (a autora vê pela API). O "Pauta" da barra volta à Pauta do mesmo dia.
 // - A chefe pela Pauta: o mesmo envio, com "O texto de agora", que leva à folha de escrita.
 // - No celular: a ficha e o envio, sem rolar para o lado. Claro e escuro, sem "unha" e sem ✓ verde.
+// - O roteiro anexado pela redação (#228), a Festa: o "Ver o roteiro" da ficha abre o roteiro só para ler, com a folha
+//   no centro (no computador, no tablet e no celular), o botão do original (Texto | Original, o mesmo da revisão) e a
+//   lateral à esquerda: a lista das artes que recolhe, os caminhos da arte (o copiar e a troca Windows / Mac) e os
+//   blocos de decupagem (cada timecode com o copiar; o clique leva à linha). O voltar diz "Pauta" e volta ao mesmo dia,
+//   na mesma visão e na mesma rolagem, com a ficha aberta. No celular, a lateral em seções recolhíveis acima da folha.
 //
 // Nomes, e-mails e ids fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:roteiro-pela-pauta
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) e o vídeo da Eva.
 const assert = require('node:assert/strict');
-const { mkdirSync, renameSync } = require('node:fs');
+const { mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
@@ -47,9 +52,15 @@ const COZINHA = `Cozinha de Vó ${diaMes(mais(hoje, 1))}`;
 const CAMINHO = '\\\\servidor\\promo\\sinfonia\\abertura_cidade.mov';
 
 const naPauta = (id, claquete) => ({ id, fields: { claquete, key: claquete.toUpperCase(), editor: { id: 'recEdEva', title: 'Eva Manhã' }, data: sp(hoje, '00:00'), expediente_inicio: sp(hoje, '06:00'), expediente_fim: sp(hoje, '15:00'), anotacao: null, alterado_em: sp(hoje, '08:00') } });
-const PAUTA = [naPauta('recPtSinfonia', SINFONIA), naPauta('recPtCozinha', COZINHA)];
+const FESTA = `Festa da Vila ${diaMes(mais(hoje, 1))}`;
+const ANEXADO = 'rot-festa-e2e';
+const CARD_DA_FESTA = 'cardfestavilae2e';
+const SAIDA_WIN = '\\\\servidor-falso\\SAIDA\\SHOWS\\FESTA DA VILA';
+// a Festa entre a Sinfonia e a Cozinha e mais linhas na pauta, para a página rolar
+const PAUTA = [naPauta('recPtSinfonia', SINFONIA), naPauta('recPtFesta', FESTA), naPauta('recPtCozinha', COZINHA)];
 const ARTE = [
   { id: 'recArteSinf', fields: { card_ID: '', claquete: SINFONIA, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'A SINFONIA | AMANHÃ, 21H', praca: null, filme: null, data_entrada: sp(mais(hoje, -1), '10:00') } },
+  { id: 'recArteFesta', fields: { card_ID: CARD_DA_FESTA, claquete: FESTA, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'FESTA DA VILA', praca: null, filme: null, data_entrada: sp(mais(hoje, -1), '10:00') } },
   { id: 'recArteCoz', fields: { card_ID: '', claquete: COZINHA, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA', praca: null, filme: null, data_entrada: sp(mais(hoje, -1), '10:00') } },
 ];
 
@@ -65,6 +76,25 @@ const ENVIADO = {
     par('TRILHA: cordas sobem', 'trilha'),
   ],
 };
+// o roteiro anexado pela redação (#228): as artes, a locução e as linhas da decupagem (o bloco e o timecode)
+const comArte = (texto, id) => ({ type: 'paragraph', content: [{ type: 'text', text: texto, marks: [{ type: 'arte', attrs: { id, subtipo: '', obs: '' } }] }] });
+const solto = (texto) => ({ type: 'paragraph', content: [{ type: 'text', text: texto }] });
+const DA_FESTA = {
+  type: 'doc',
+  content: [
+    comArte('FESTA DA VILA', 'f1'),
+    solto('NESTE DOMINGO, A VILA INTEIRA DANÇA NA PRAÇA.'),
+    solto('BL 01 - 00:08:23:18 - 00:08:29:20'),
+    solto('Sonora da dona Zélia, de Pelotas.'),
+    solto('BL 03 – 00:03:39:26 no palco'),
+    comArte('DOMINGO, DEPOIS DO ESPORTE', 'f2'),
+    ...Array.from({ length: 8 }, (_, i) => solto(`QUEM VAI SEGURAR O FORRÓ ATÉ O FIM? (${i + 1})`)),
+  ],
+};
+const PROJETOS = [{ id: 'recPjFesta', fields: { card_ID: CARD_DA_FESTA, atracao: 'FESTA DA VILA', tipo: 'SHOWS', designer_login: 'dora.lima', momento: 'criado', versao: '2.0', aep: '\\\\servidor-falso\\ARTE\\SHOWS\\FESTA DA VILA\\01_PROJETOS\\FESTA DA VILA.aep', output: SAIDA_WIN, data: sp(mais(hoje, -1), '11:00') } },
+  // aberto depois no Mac: o volume montado ensina o caminho do Mac
+  { id: 'recPjFestaMac', fields: { card_ID: CARD_DA_FESTA, atracao: 'FESTA DA VILA', tipo: 'SHOWS', designer_login: 'dora.lima', momento: 'aberto', versao: '2.0', aep: '/Volumes/ARTE/SHOWS/FESTA DA VILA/01_PROJETOS/FESTA DA VILA.aep', data: sp(hoje, '07:00') } },
+];
 const VIVO = { type: 'doc', content: [par('UM TEXTO NOVO, AINDA NÃO ENVIADO.', 'locucao')] };
 
 async function entrar(navegador, url, hash, email, opcoes = {}, nomeDoVideo = '') {
@@ -94,7 +124,7 @@ const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => doc
 const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
 async function semUnha(p, onde) {
   const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .pauta-ficha *')].filter((e) => {
+    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .pauta-ficha *, .roteiro-aberto *')].filter((e) => {
       const c = getComputedStyle(e);
       const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
       const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
@@ -274,12 +304,161 @@ async function noCelular(navegador, url, tema) {
   console.log(`ok (${nome}): no celular, a ficha e o envio sem rolar para o lado`);
 }
 
+/** O centro da folha e o da tela, no mesmo lugar (com a folha mais estreita que a tela, #228). */
+async function folhaNoCentro(p, onde) {
+  const [caixa, largura] = await Promise.all([p.locator('.folha-aberta').boundingBox(), p.evaluate(() => document.documentElement.clientWidth)]);
+  assert.ok(Math.abs(caixa.x + caixa.width / 2 - largura / 2) <= 2, `${onde}: a folha no centro (${caixa.x + caixa.width / 2} × ${largura / 2})`);
+}
+
+/** O roteiro anexado aberto pela ficha da Festa (#228), no computador: os quatro pontos e o voltar. */
+async function oAnexadoPelaPauta(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { colorScheme: tema, viewport: { width: 1440, height: 700 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const { p } = eva;
+  assert.equal(await fundoEscuro(p), tema === 'dark', `o tema ${nome}`);
+  // a ficha aberta com a página rolada: é para lá que o voltar leva
+  await p.locator('.pauta-colunas').waitFor({ timeout: 15000 });
+  await p.evaluate(() => window.scrollTo(0, 120));
+  const rolagem = await p.evaluate(() => window.scrollY);
+  const ficha = await abrirFicha(p, FESTA);
+  const link = ficha.getByRole('link', { name: 'Ver o roteiro' });
+  assert.equal(await link.getAttribute('href'), `#/editor/r/${ANEXADO}`);
+  await link.click();
+
+  // a folha no centro, só para ler, com o voltar que diz o destino
+  await p.locator('.folha-aberta .texto').waitFor({ timeout: 15000 });
+  assert.equal(await p.locator('.folha-aberta .texto').getAttribute('contenteditable'), 'false');
+  assert.equal((await p.locator('.aberto-voltar').innerText()).trim(), 'Pauta', 'o voltar diz o destino');
+  await folhaNoCentro(p, `computador ${nome}`);
+  // a lateral à esquerda da folha
+  const [lado, folha] = await Promise.all([p.locator('.aberto-lado').boundingBox(), p.locator('.folha-aberta').boundingBox()]);
+  assert.ok(lado.x + lado.width <= folha.x, 'a lateral à esquerda da folha');
+
+  // a lista das artes, a mesma da folha de escrita, que recolhe
+  const artes = p.locator('.aberto-lado .artes-da-escrita');
+  assert.deepEqual(await artes.locator('.arte-da-escrita .txt b').allInnerTexts(), ['FESTA DA VILA', 'DOMINGO, DEPOIS DO ESPORTE']);
+  // os caminhos da arte: a pasta de saída com o copiar e a troca Windows / Mac
+  const caminhos = p.locator('.aberto-lado .caminhos-da-arte');
+  await caminhos.waitFor();
+  await caminhos.getByRole('radio', { name: 'Windows' }).click();
+  assert.equal(await caminhos.locator('.cda-saida .cda-texto').innerText(), SAIDA_WIN);
+  await caminhos.locator('.cda-saida').getByRole('button', { name: /Copiar o caminho da pasta de saída/ }).click();
+  await p.waitForFunction(() => document.querySelector('.cda-saida .copiar-caminho')?.textContent?.includes('Copiado'));
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA_WIN);
+  await caminhos.getByRole('radio', { name: 'Mac' }).click();
+  assert.match(await caminhos.locator('.cda-saida .cda-texto').innerText(), /^\/Volumes\//, 'no Mac, o caminho do Mac');
+
+  // os blocos de decupagem, em ordem, com a entrada, a saída e a observação
+  const blocos = p.locator('.aberto-lado .blocos-da-decupagem');
+  const itens = await blocos.locator('.bdd-item').evaluateAll((li) => li.map((x) => [x.querySelector('.bdd-bloco').textContent, x.querySelector('.bdd-obs')?.textContent ?? '', [...x.querySelectorAll('.copiar-caminho')].map((b) => b.textContent.trim())]));
+  assert.deepEqual(itens, [
+    ['BL 01', '', ['00:08:23:18', '00:08:29:20']],
+    ['BL 03', 'no palco', ['00:03:39:26']],
+  ]);
+  await blocos.getByRole('button', { name: 'Copiar a saída do BL 01 (00:08:29:20)' }).click();
+  await p.waitForFunction(() => [...document.querySelectorAll('.bdd-item .copiar-caminho')].some((b) => b.textContent.includes('Copiado')));
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), '00:08:29:20', 'o copiar leva o timecode');
+  // o clique no bloco leva à linha dele na folha
+  await blocos.locator('.bdd-ir', { hasText: 'BL 03' }).click();
+  const realcada = p.locator('.folha-aberta .texto .linha-realcada');
+  await realcada.waitFor();
+  assert.match(await realcada.innerText(), /BL 03/);
+  await p.waitForTimeout(700);
+  const naTela = await realcada.boundingBox();
+  assert.ok(naTela.y >= 0 && naTela.y + naTela.height <= 700, 'a linha do bloco à vista');
+  await semUnha(p, `o roteiro aberto no ${nome}`);
+  await semCheckVerde(p, `o roteiro aberto no ${nome}`);
+  await semRolagemDeLado(p, `o roteiro aberto no ${nome}`);
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await capturar(p, `07-roteiro-anexado-${nome}`);
+
+  // a lista das artes recolhe e abre pelo cabeçalho, como na revisão
+  await artes.locator('.cab-que-recolhe').click();
+  await p.waitForFunction(() => document.querySelector('.aberto-lado .artes-da-escrita')?.hasAttribute('data-recolhida'));
+  await artes.locator('.cab-que-recolhe').click();
+  await p.waitForFunction(() => !document.querySelector('.aberto-lado .artes-da-escrita')?.hasAttribute('data-recolhida'));
+
+  // o botão do original: o mesmo Texto | Original da revisão
+  const seletor = p.locator('.folha-aberta .vista-folha');
+  await seletor.getByRole('radio', { name: 'Original' }).click();
+  await p.locator('.folha-aberta .corpo-original .visor-original').waitFor({ timeout: 15000 });
+  assert.equal(await p.locator('.folha-aberta .corpo').isHidden(), true, 'no original, o texto sai');
+  await p.waitForTimeout(600);
+  await capturar(p, `08-roteiro-anexado-original-${nome}`);
+  await seletor.getByRole('radio', { name: 'Texto' }).click();
+  await p.locator('.folha-aberta .corpo .texto').waitFor();
+
+  // o tablet: a folha no centro e a lateral em seções acima dela
+  await p.setViewportSize({ width: 900, height: 1100 });
+  await p.waitForTimeout(300);
+  await folhaNoCentro(p, `tablet ${nome}`);
+  const [ladoT, folhaT] = await Promise.all([p.locator('.aberto-lado').boundingBox(), p.locator('.folha-aberta').boundingBox()]);
+  assert.ok(ladoT.y + ladoT.height <= folhaT.y, 'no tablet, a lateral acima da folha');
+  await semRolagemDeLado(p, `o tablet no ${nome}`);
+  await capturar(p, `09-roteiro-anexado-tablet-${nome}`);
+  await p.setViewportSize({ width: 1440, height: 700 });
+
+  // o voltar: a Pauta no mesmo dia e na mesma visão, na mesma rolagem, com a ficha aberta
+  await p.locator('.aberto-voltar').click();
+  await p.locator('.pauta-colunas').waitFor();
+  assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`, 'o mesmo dia, no Dia');
+  await p.getByRole('dialog', { name: FESTA }).waitFor();
+  assert.ok(Math.abs((await p.evaluate(() => window.scrollY)) - rolagem) <= 2, 'a mesma rolagem');
+  await p.waitForTimeout(450);
+  await capturar(p, `10-de-volta-na-pauta-${nome}`);
+  assert.deepEqual(eva.erros, []);
+  await fechar(eva);
+  console.log(`ok (${nome}): o roteiro anexado pela Pauta no centro, com o original, as artes, os caminhos e a decupagem; o voltar volta à Pauta`);
+}
+
+/** O link direto (sem origem): o voltar cai em Roteiros. */
+async function oAnexadoPeloLink(navegador, url) {
+  const eva = await entrar(navegador, url, `#/editor/r/${ANEXADO}`, EVA, { colorScheme: 'light' });
+  const { p } = eva;
+  await p.locator('.folha-aberta .texto').waitFor({ timeout: 15000 });
+  assert.equal((await p.locator('.aberto-voltar').innerText()).trim(), 'Roteiros');
+  await p.locator('.aberto-voltar').click();
+  await p.waitForFunction(() => location.hash === '#/editor');
+  assert.deepEqual(eva.erros, []);
+  await fechar(eva);
+  console.log('ok: pelo link direto, o voltar cai em Roteiros');
+}
+
+/** No celular: a folha no centro e a lateral em seções recolhíveis acima dela. */
+async function oAnexadoNoCelular(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { ...iphone, colorScheme: tema });
+  const { p } = eva;
+  const ficha = await abrirFicha(p, FESTA);
+  await ficha.getByRole('link', { name: 'Ver o roteiro' }).click();
+  await p.locator('.folha-aberta .texto').waitFor({ timeout: 15000 });
+  await p.locator('.aberto-lado .caminhos-da-arte').waitFor({ state: 'attached' });
+  await folhaNoCentro(p, `celular ${nome}`);
+  const [lado, folha] = await Promise.all([p.locator('.aberto-lado').boundingBox(), p.locator('.folha-aberta').boundingBox()]);
+  assert.ok(lado.y + lado.height <= folha.y, 'no celular, a lateral acima da folha');
+  // os caminhos e a decupagem começam recolhidos; abrem pelo cabeçalho
+  for (const secao of ['.caminhos-do-roteiro', '.blocos-da-decupagem']) assert.equal(await p.locator(`.aberto-lado ${secao}`).getAttribute('data-recolhida'), 'true', `${secao} recolhida`);
+  await semRolagemDeLado(p, `o celular ${nome}`);
+  await semUnha(p, `o celular ${nome}`);
+  await capturar(p, `11-roteiro-anexado-celular-${nome}`);
+  await p.locator('.aberto-lado .blocos-da-decupagem .cab-que-recolhe').click();
+  await p.waitForFunction(() => !document.querySelector('.aberto-lado .blocos-da-decupagem')?.hasAttribute('data-recolhida'));
+  await p.waitForTimeout(450);
+  await semRolagemDeLado(p, `o celular ${nome}, com a decupagem aberta`);
+  await capturar(p, `12-decupagem-celular-${nome}`);
+  assert.equal((await p.locator('.aberto-voltar').innerText()).trim(), 'Pauta');
+  assert.deepEqual(eva.erros, []);
+  await fechar(eva);
+  console.log(`ok (${nome}): no celular, a folha no centro e a lateral em seções recolhíveis acima dela`);
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
-  const registros = { EDICAO_producao: PAUTA, ARTE_producao: ARTE, designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } }] };
-  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', designers: 'designers_e2e' }, { registros });
+  const registros = { EDICAO_producao: PAUTA, ARTE_producao: ARTE, projetos: PROJETOS, designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } }] };
+  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', designers: 'designers_e2e', projetos: 'projetos_e2e' }, { registros });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
   const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
   const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG };
@@ -302,6 +481,14 @@ async function principal() {
   assert.equal(enviou.status, 201, 'o Enviar');
   await salvar(VIVO);
   s.db.prepare("UPDATE producoes SET roteiro_id = 'envio-sinfonia-e2e' WHERE claquete = ?").run(SINFONIA);
+  // o roteiro anexado pela redação (#228): na fila, com o original, ligado à Produção da Festa
+  const agora = new Date().toISOString();
+  const metaDaFesta = { claquete: FESTA, titulo: '', programa: 'Festa da Vila', tipoPrograma: 'outro', dataExibicao: mais(hoje, 1), capitulo: null, edicao: '', praca: '', redator: 'Beatriz Lins', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: null };
+  assert.equal((await chefe(`/roteiros/${ANEXADO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: ANEXADO, meta: metaDaFesta, doc: DA_FESTA, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 2 }) })).status, 200);
+  s.db.prepare('UPDATE roteiros SET publico = 1 WHERE id = ?').run(ANEXADO);
+  const original = await chefe(`/roteiros/${ANEXADO}/original`, { method: 'PUT', headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'x-arquivo': 'Festa_da_Vila.docx' }, body: readFileSync(join(RAIZ, 'tests', 'fixtures', 'Ficticio_Bordas_Tabela.docx')) });
+  assert.equal(original.status, 200, 'o original');
+  s.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run(ANEXADO, FESTA);
 
   const navegador = await chromium.launch();
   let falhou = false;
@@ -309,6 +496,9 @@ async function principal() {
     for (const tema of ['light', 'dark']) await aEdicaoPelaPauta(navegador, s.url, s.api, tema);
     await aAutoraPelaPauta(navegador, s.url);
     for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    for (const tema of ['light', 'dark']) await oAnexadoPelaPauta(navegador, s.url, tema);
+    await oAnexadoPeloLink(navegador, s.url);
+    for (const tema of ['light', 'dark']) await oAnexadoNoCelular(navegador, s.url, tema);
   } catch (e) {
     falhou = true;
     console.error(e);

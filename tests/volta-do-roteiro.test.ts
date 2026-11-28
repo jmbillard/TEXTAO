@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { ehLeituraDoRoteiro, origemDaLeitura, rotuloDaVolta, type OrigemDaLeitura } from '../src/modelo/voltaDoRoteiro';
+
+/* O voltar do roteiro aberto (#228): leva de volta para de onde a pessoa veio (a Pauta no mesmo dia e na mesma visão,
+   as Produções, a campanha…), com o rótulo do destino; sem origem conhecida (o link direto), cai em Roteiros. */
+
+const daPauta: OrigemDaLeitura = { hash: '#/pauta/dia/2026-11-28', rolagem: 420, ficha: 'recPt1' };
+
+describe('o voltar do roteiro aberto (#228)', () => {
+  it('as telas que leem o roteiro: o roteiro aberto do Redator e do Editor e o último envio', () => {
+    expect(ehLeituraDoRoteiro('#/editor/r/rot-1')).toBe(true);
+    expect(ehLeituraDoRoteiro('#/redator/r/rot-1')).toBe(true);
+    expect(ehLeituraDoRoteiro('#/roteiros/esc-1/envio')).toBe(true);
+    for (const h of ['#/editor', '#/roteiros', '#/roteiros/esc-1', '#/pauta', '#/r/rot-1', '']) expect(ehLeituraDoRoteiro(h), h).toBe(false);
+  });
+
+  it('o rótulo diz o destino', () => {
+    expect(rotuloDaVolta('#/pauta')).toBe('Pauta');
+    expect(rotuloDaVolta('#/pauta/semana/2026-11-23')).toBe('Pauta');
+    expect(rotuloDaVolta('#/pauta/dia/2026-11-28')).toBe('Pauta');
+    expect(rotuloDaVolta('#/pauta/montar/2026-11-29')).toBe('Montar a pauta');
+    expect(rotuloDaVolta('#/designer/producoes')).toBe('Produções');
+    expect(rotuloDaVolta('#/campanhas')).toBe('Campanhas');
+    expect(rotuloDaVolta('#/campanhas/camp-1')).toBe('Campanha');
+    expect(rotuloDaVolta('#/editor')).toBe('Roteiros');
+    expect(rotuloDaVolta('#/redator')).toBe('Roteiros');
+    expect(rotuloDaVolta('#/roteiros')).toBe('Roteiros');
+    expect(rotuloDaVolta('#/filmes')).toBe('Filmes');
+    expect(rotuloDaVolta('')).toBe('Fila');
+    expect(rotuloDaVolta('#/designer')).toBe('Fila');
+  });
+
+  it('abrir o roteiro guarda de onde veio, com a rolagem e a ficha aberta', () => {
+    expect(origemDaLeitura(null, daPauta, '#/editor/r/rot-1')).toEqual(daPauta);
+  });
+
+  it('andar entre os roteiros (o anterior, o próximo) não troca a origem', () => {
+    expect(origemDaLeitura(daPauta, { hash: '#/editor/r/rot-1', rolagem: 900 }, '#/editor/r/rot-2')).toEqual(daPauta);
+  });
+
+  it('abrir de outra tela troca a origem; sair para outra tela a mantém (até abrir de novo)', () => {
+    const daProducao = { hash: '#/designer/producoes', rolagem: 0 };
+    expect(origemDaLeitura(daPauta, daProducao, '#/roteiros/esc-1/envio')).toEqual(daProducao);
+    expect(origemDaLeitura(daPauta, { hash: '#/editor/r/rot-1', rolagem: 0 }, '#/designer/producoes')).toEqual(daPauta);
+  });
+});

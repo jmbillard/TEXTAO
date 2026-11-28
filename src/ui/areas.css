@@ -263,7 +263,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 /* ---------- o roteiro aberto (#104): o texto só para leitura, o ciclo em pé e, no Editor, as artes ---------- */
 .ficha-minha, .cartao-meu, .linha-meu { cursor: pointer; }
 .ficha-minha:focus-visible, .cartao-meu:focus-visible, .linha-meu:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-.roteiro-aberto { max-width: 1120px; margin: 0 auto; padding: 18px 24px 96px; }
+.roteiro-aberto { max-width: 1400px; margin: 0 auto; padding: 18px 24px 96px; }
 .aberto-topo { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
 .aberto-voltar { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--tinta2); font: 500 14px var(--sans); padding: 6px 8px 6px 0; }
 .aberto-voltar:hover { color: var(--tinta); }
@@ -272,14 +272,40 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .aberto-posicao { min-width: 54px; text-align: center; white-space: nowrap; }
 .aberto-posicao b { color: var(--tinta); font-weight: 600; }
 .aberto-leitura { display: inline-flex; align-items: center; gap: 6px; font: 500 12px var(--sans); color: var(--tinta3); background: var(--neutro); border-radius: 999px; padding: 3px 10px; }
-.aberto-grade { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; margin-top: 10px; }
+.aberto-grade { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 760px) minmax(240px, 300px); justify-content: center; gap: 24px; align-items: start; margin-top: 10px; }
+.aberto-espelho { display: block; }
 .folha-aberta .cab { padding: 40px 52px 18px; }
 .folha-aberta .corpo { padding: 6px 52px 36px; }
 .folha-aberta .cab-titulo { font-size: 36px; }
 .folha-aberta .texto { min-height: 0; caret-color: transparent; }
 .aberto-claquete { font: 600 15px var(--mono); color: var(--tinta2); }
 .aberto-lendo { color: var(--tinta3); font-size: 14px; }
-.aberto-lado { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
+/* a lateral (#228): a mesma `.lado` da revisão, à esquerda da folha; a folha fica no centro (a coluna da direita é o
+   espelho dela). As seções que recolhem ficam à esquerda, e a pílula também */
+.aberto-grade > .aberto-lado { top: 16px; max-height: calc(100vh - 32px); }
+.aberto-lado .artes-que-recolhem { margin-left: 0; margin-right: auto; }
+.aberto-lado .caminhos-da-arte { margin: 0 0 10px; }
+
+/* os blocos de decupagem: o bloco e a observação levam à linha; cada timecode é o seu copiar */
+.bdd-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bdd-item { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--regua); animation: cda-entra 0.32s var(--suave) both; animation-delay: calc(var(--ordem, 0) * 40ms); }
+.bdd-item:first-child { border-top: 0; }
+.bdd-ir { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 4px 6px; margin: 0 -6px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.bdd-ir:hover { background: var(--neutro); }
+.bdd-ir:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.bdd-bloco { flex: none; font: 600 13px var(--mono); color: var(--tinta); }
+.bdd-obs { min-width: 0; font-size: 13px; color: var(--tinta2); overflow-wrap: anywhere; }
+.bdd-tcs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.bdd-tcs .copiar-caminho { height: 28px; padding: 0 9px; font: 500 12px var(--mono); }
+.bdd-ate { color: var(--tinta3); }
+/* a linha a que o bloco levou: o fundo tingido que esmaece */
+.folha-aberta .texto .linha-realcada { animation: linha-realcada 1.6s var(--suave); border-radius: 4px; }
+@keyframes linha-realcada { 0%, 35% { background: var(--ultra-suave); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .bdd-item, .folha-aberta .texto .linha-realcada { animation: none; }
+  .folha-aberta .texto .linha-realcada { background: var(--ultra-suave); }
+  .bdd-ir { transition: none; }
+}
 .cartao-lado { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 16px 16px 14px; }
 .cartao-lado h3 { margin: 0 0 10px; font: 400 20px var(--serifa); display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .cartao-lado h3 small { font: 400 12.5px var(--sans); color: var(--tinta3); }
@@ -323,9 +349,11 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .artes-pe { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--regua); font-size: 12px; color: var(--tinta3); }
 
 /* tablet e celular: o lado sobe para antes do texto */
-@media (max-width: 1000px) {
-  .aberto-grade { grid-template-columns: minmax(0, 1fr); }
-  .aberto-lado { position: static; order: -1; }
+@media (max-width: 1239px) {
+  /* a folha no centro, e a lateral em seções recolhíveis acima dela, na mesma largura */
+  .aberto-grade { grid-template-columns: minmax(0, 760px); }
+  .aberto-grade > .aberto-lado { position: static; max-height: none; overflow: visible; }
+  .aberto-espelho { display: none; }
 }
 @media (max-width: 600px) {
   .roteiro-aberto { padding: 8px 16px 64px; }
