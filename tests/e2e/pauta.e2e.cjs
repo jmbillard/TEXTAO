@@ -658,6 +658,15 @@ async function aInfoNoBalao(navegador, url) {
       // Esc fecha
       await p.keyboard.press('Escape');
       await card.locator('.balao-info-texto').waitFor({ state: 'detached' });
+      // na ficha, a info da claquete vai nos avisos (a observação do produtor do mock-up), mais clara e com um fio
+      await card.locator('.pauta-claquete-botao').click();
+      const info = p.locator('.pauta-ficha-avisos .pauta-ficha-info');
+      await info.waitFor();
+      assert.equal((await info.textContent()).replace(/\s+/g, ' ').trim(), 'info da coordenação · sobre esta claqueteTRANSFORMAR DA A B');
+      await info.scrollIntoViewIfNeeded();
+      await capturar(p, `08-info-na-ficha-${nome}`, false);
+      await p.keyboard.press('Escape');
+      await fechou(p);
       // a info sem claquete antes: no alto da posição
       const igor = celula(p, 'Igor Matos', DEPOIS);
       assert.equal(await igor.locator('.pauta-texto', { hasText: 'REDATOR' }).count(), 0);

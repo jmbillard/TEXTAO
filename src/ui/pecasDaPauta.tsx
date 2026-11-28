@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ArteDoCard } from '../dados/armazenamento';
 import { ArteDaProducao } from './ArteDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { ROTULO_DA_ETAPA, artesNaClaquete, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
+import { ROTULO_DA_ETAPA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
 import { LER_ANDAMENTO_MS } from './fila';
@@ -304,6 +304,14 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
   const linhas = todas.filter((l) => l.tipo === 'claquete' && (l.id === linha.id || (!!linha.chave && l.chave === linha.chave))).map(comApelidoNaPauta);
   const producoes = [...new Map(linhas.flatMap((l) => l.producoes ?? []).map((p) => [p.id, p])).values()].sort((a, b) => a.praca.localeCompare(b.praca));
   const avisos = todas.filter((l) => l.tipo === 'aviso' && l.dia === daPauta.dia && l.editor === daPauta.editor);
+  // a info da claquete (a observação do produtor do mock-up, que da planilha vem como info): no card fica no balão; aqui,
+  // nos avisos. A claquete aberta pela busca vem sem as infos: elas saem da posição, como na coluna
+  const infos =
+    daPauta.infos ??
+    colunasDoDia(todas.filter((l) => l.dia === daPauta.dia))
+      .flatMap((c) => c.itens)
+      .find((l) => l.id === daPauta.id)?.infos ??
+    [];
   const ligado = useCodigoDasVersoes();
   const resumo = resumoDaProducao(producoes);
   const podeMudar = armazenamento.tipo === 'servidor';
@@ -444,8 +452,14 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
       </table>
 
       <h3>Avisos</h3>
-      {avisos.length ? (
+      {avisos.length || infos.length ? (
         <ul className="pauta-ficha-avisos">
+          {infos.map((t, i) => (
+            <li key={`info-${i}`} className="pauta-ficha-info">
+              <small>info da coordenação · sobre esta claquete</small>
+              {t}
+            </li>
+          ))}
           {avisos.map((a) => (
             <li key={a.id}>
               <small>{a.editor ? 'para a posição' : 'recado do dia'}</small>
