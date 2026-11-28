@@ -13,7 +13,8 @@ import { semMovimento } from './util';
    - O vertical e o diagonal quase vertical não contam: o que andou de lado tem de ser mais do que o que andou para
      baixo.
    - Não rouba a rolagem: o gesto que começa num contêiner que ainda rola para o lado, na direção dele (as raias, a
-     grade larga, as abas no celular), é do contêiner até o fim.
+     grade larga, as abas no celular), é do contêiner até o fim. O dedo que começa numa peça que arrasta sozinha (a
+     alça do arrasto, com o `touch-action: none`) também não passa nada.
    - Enquanto o gesto anda, o que desliza na troca (`sinal`) acompanha de leve, até 8px; se o gesto para antes do
      limiar, volta. Com o movimento reduzido, nada acompanha: só passa.
    - O gesto de lado que é da agenda fica com a página (preventDefault): o navegador não volta a página por ele. */
@@ -51,6 +52,12 @@ function conteinerQueRola(alvo: EventTarget | null, raiz: HTMLElement, sentido: 
     if (max <= 1) continue;
     if (sentido > 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 1) return true;
   }
+  return false;
+}
+
+/** O dedo começou numa peça que arrasta sozinha (a alça do arrasto, com o `touch-action: none`): o arrasto é dela. */
+function arrastaSozinho(alvo: EventTarget | null, raiz: HTMLElement): boolean {
+  for (let el = alvo instanceof Element ? alvo : null; el && el !== raiz.parentElement; el = el.parentElement) if (getComputedStyle(el).touchAction === 'none') return true;
   return false;
 }
 
@@ -160,7 +167,7 @@ export function useGestoDaSemana(raiz: RefObject<HTMLElement | null>, andar: (se
 
     let dedo: { x: number; y: number } | null = null;
     const tocou = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || dentroDeDialogo(e.target)) {
+      if (e.touches.length !== 1 || dentroDeDialogo(e.target) || arrastaSozinho(e.target, el)) {
         dedo = null;
         return;
       }

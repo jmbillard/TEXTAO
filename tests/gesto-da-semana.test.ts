@@ -246,6 +246,12 @@ describe('o dedo na tela', () => {
     expect(passos).toEqual([]);
   });
 
+  it('o dedo que começa na alça do arrasto (touch-action: none) arrasta a peça, não a semana', () => {
+    $('.card').style.touchAction = 'none';
+    arrastar('.card', -LIMIAR_DO_DEDO * 4, 0);
+    expect(passos).toEqual([]);
+  });
+
   it('no contêiner que rola para o lado, o arrasto é dele', () => {
     medir(1000, 400, 100);
     arrastar('.dentro', -LIMIAR_DO_DEDO * 4, 0);
