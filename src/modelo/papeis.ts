@@ -34,7 +34,7 @@ export type Permissao = (typeof PERMISSOES)[number]['id'];
     em um tema só. */
 export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
   { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
-  { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'campanhas'] },
+  { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'campanhas'] },
   { nome: 'Pauta', permissoes: ['pauta', 'ilhas'] },
   { nome: 'Cadastros', permissoes: ['cadastrar', 'cadastros', 'acervo', 'apagar'] },
   { nome: 'Arquivo e manutenção', permissoes: ['ver-arquivo', 'excluir-arquivo', 'manutencao'] },
