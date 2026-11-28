@@ -442,7 +442,10 @@ trabalho, Produzindo; senão, Entrada. O status detalhado (aguardando material, 
 Com o aviso do Trello (desligado por padrão, ADR 0006), a lista para onde o card foi diz a etapa: as entradas (das
 praças, a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra
 lista do quadro, Produzindo.
-_Evitar_: status, coluna, lista (a lista é do Trello)
+Na **Pauta da edição** (a do dia, a da semana e a do Montar), a etapa Entregue se escreve **Arte OK** (#227): lá,
+"Entregue" fazia o editor achar que a chamada é que foi entregue. Produções, o card aberto da Produção e as outras telas
+continuam com Entregue.
+_Evitar_: status, coluna, lista (a lista é do Trello); "Entregue" na Pauta
 
 **Evento** (da Produção):
 O que aconteceu com a Produção, anotado no SQLite, com quando e, se a fonte diz, quem. A fonte, por enquanto, é a
@@ -709,7 +712,9 @@ aberta a qualquer pessoa logada, com a **Semana** (um editor por linha, um dia p
 coluna: você, o que sobrou sem editor e a equipe, na ordem de início do turno). No alto, o **Minha pauta** de quem é
 editor, com a **contagem do dia** (as claquetes com a arte entregue), ao lado do que sobrou e de quem está fora. No
 Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou um **aviso**; na tela, só a claquete que casa, a info
-e o aviso. O que sobrou sem editor aparece só para o **Produtor** e os editores.
+e o aviso. O que sobrou sem editor aparece só para o **Produtor** e os editores. Na Semana, o **horário da semana** de cada editor (o
+turno que mais se repete nos dias dele) fica na coluna do editor, embaixo do nome; a célula só mostra o horário quando o
+daquele dia é diferente (troca de turno, plantão), levemente destacado (#227).
 _Evitar_: escala (a escala é quem trabalha, não o que edita), grade da edição
 
 **Contagem do dia**:

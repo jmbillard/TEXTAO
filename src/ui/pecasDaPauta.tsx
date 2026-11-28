@@ -3,7 +3,7 @@ import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ArteDoC
 import { ArteDaProducao } from './ArteDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { BasesDaEdicao, CaminhosDaArte } from './CaminhosDaArte';
-import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
 import { LER_ANDAMENTO_MS } from './fila';
@@ -80,7 +80,7 @@ export function ProducaoDaClaquete({ linha }: { linha: LinhaDaPauta }) {
   const partes = [artesNaClaquete(r.artes, r.prontas), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean);
   return (
     <span className="pauta-producao" data-etapa={r.etapa}>
-      <span className="pauta-etapa">{ROTULO_DA_ETAPA[r.etapa]}</span>
+      <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[r.etapa]}</span>
       {partes.map((p, i) => (
         <span key={i}> · {p}</span>
       ))}
@@ -412,7 +412,7 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
       <div className="pauta-ficha-producao" data-etapa={resumo?.etapa ?? 'sem-card'}>
         <BolinhaDeEstado estado={resumo?.etapa ?? 'sem-card'} tam="ficha" className="pauta-ficha-ponto" />
         <div>
-          <div className="pauta-ficha-etapa">{resumo ? ROTULO_DA_ETAPA[resumo.etapa] : 'Sem card'}{resumo?.alta && ' · prioridade alta'}</div>
+          <div className="pauta-ficha-etapa">{resumo ? ROTULO_DA_ETAPA_NA_PAUTA[resumo.etapa] : 'Sem card'}{resumo?.alta && ' · prioridade alta'}</div>
           <div className="pauta-ficha-mais">{resumo ? [resumo.designers.join(', ') || 'sem designer', ...resumo.pracas].join(' · ') : 'nenhuma Produção achada pela claquete'}</div>
         </div>
         {/* as prontas do total (o mock-up: "2 artes prontas"), pelo checklist */}
@@ -444,7 +444,7 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
                 <td className="pauta-ficha-praca">{p.praca || '—'}</td>
                 <td>
                   <span className="pauta-producao" data-etapa={p.etapa}>
-                    <span className="pauta-etapa">{ROTULO_DA_ETAPA[p.etapa]}</span>
+                    <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[p.etapa]}</span>
                   </span>
                   {p.etapa === 'entregue' && p.entregaEm && <small className="pauta-ficha-quando">{instanteEscrito(p.entregaEm)}</small>}
                   {p.alta && <small className="pauta-ficha-quando">prioridade ALTA</small>}
