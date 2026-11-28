@@ -9,7 +9,7 @@ import { usePresenca } from './BuscaDasProducoes';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { RABISCO } from './cena';
 import { Icone } from './icones';
-import { lambeDe } from './lambe';
+import { BORDA_LISA, lambeDe } from './lambe';
 import { ListaDeAchados } from './ListaDeAchados';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { relativoA } from './pecasDaPauta';
@@ -29,11 +29,13 @@ import './agendaDeFilmes.css';
    em todas as semanas lidas, numa lista no lugar da agenda (ListaDeAchados, a mesma da busca de Produções). Os pôsteres
    chegam em cascata, pelo caminho com login (/api/filmes/poster); um clique abre o card no centro (CardAberto), que
    cresce a partir do pôster. O filme sem pôster ganha uma capa com o título, nunca a imagem quebrada.
-   O visual (#184) é o lambe-lambe colado no muro (a variação A aprovada, com os ajustes do usuário): o muro atrás da
-   agenda, cada pôster um cartaz de papel com textura leve e rasgadinhas, às vezes uma fita, a rotação pequena, a tarja
-   da data ("HOJE" em destaque), o selo "inédito" e o nome da sessão em estêncil. Sem dobra, sem sombra projetada (só
-   uma linha fraquinha embaixo), sem sombra na fita. O cartaz entra "sendo colado"; o hover só acende a borda, pela
-   silhueta do papel. */
+   O visual (#184, #208) é o lambe-lambe: cada pôster um cartaz de papel com a borda rasgada que se vê, o papel
+   amassado por cima (variando de um cartaz para o outro), às vezes uma fita fina, a rotação pequena e o selo
+   "inédito"; a sombra, fraca, só embaixo e pela forma rasgada. Por data, a semana fica no fundo da Agenda; por sessão,
+   os cartazes vão numa parede de reboco, com a tarja da data no cartaz e o nome da sessão em estêncil, sem sombra.
+   O cartaz entra sendo colado (preso embaixo, a parte de cima caída para frente, até esticar); no hover, endireita as
+   bordas, estica e perde o amassado, e só a silhueta do papel acende (a fita fica de fora). No card aberto, o pôster
+   normal, sem nenhuma intervenção. */
 
 const NOME_DA_FORMA: Record<FormaDaAgenda, string> = { data: 'por data', sessao: 'por sessão' };
 const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -132,11 +134,11 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const porData = forma === 'data';
 
   return (
-    <section className="agenda-filmes" aria-label="Agenda de filmes">
+    <section className="agenda-filmes" aria-label="Agenda">
       <div className="secao-trello-topo agenda-filmes-topo">
         <h2>
           <Icone nome="filme" tam={22} traco={1.7} />
-          Agenda de filmes
+          Agenda
         </h2>
         <span className="linha-criterio">
           <AbasDaForma forma={forma} mudar={mudar} />
@@ -187,7 +189,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           linha={(x) => <AchadoDoFilme x={x} hoje={hoje} abrir={abrir} />}
         />
       )}
-      <div className={`agenda-filmes-corpo${agenda ? ' muro' : ''}${voltando ? ' voltando' : ''}`} hidden={presenca.montado}>
+      <div className={`agenda-filmes-corpo${agenda && !porData ? ' muro' : ''}${voltando ? ' voltando' : ''}`} hidden={presenca.montado}>
         {falha ? (
           <p className="agenda-filmes-falha">Não deu para ler a agenda de filmes: {falha}</p>
         ) : !agenda ? (
@@ -225,10 +227,9 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
                   <span className="faixa-sessao-conta">{s.itens.length}</span>
                 </h3>
                 <ul>
-                  {s.itens.map((x, i) => {
-                    const marca = marcaDoDia(hoje, x.exibicao.dia);
-                    return <PosterNaAgenda key={x.exibicao.id} x={x} ordem={k * 2 + i} hoje={hoje} marca={marca} linha={[dataCurtaComDia(x.exibicao.dia), x.exibicao.hora].filter(Boolean).join(' · ')} abrir={abrir} />;
-                  })}
+                  {s.itens.map((x, i) => (
+                    <PosterNaAgenda key={x.exibicao.id} x={x} ordem={k * 2 + i} hoje={hoje} comData abrir={abrir} />
+                  ))}
                 </ul>
               </section>
             ))}
@@ -327,49 +328,44 @@ export function tarjaDaExibicao(e: ExibicaoDoFilme, marca: DiaDaSemana['marca'])
   return [dia.toUpperCase(), e.hora].filter(Boolean).join(' · ');
 }
 
-/** O cartaz lambe-lambe (#184): o papel rasgado com a capa (o pôster, ou a capa reserva no mesmo papel), a textura, o
-    selo "inédito", a fita e a tarja da data. Na agenda é o botão que abre o card (o card cresce dele); no card aberto,
-    `grande`, só o cartaz. O sorteio é pelo filme e pela exibição: o mesmo pôster é sempre o mesmo cartaz. */
-const CartazDoFilme = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; tarja?: string; hoje?: boolean; grande?: boolean; rotulo?: string; abrir?: (origem: HTMLElement) => void }>(function CartazDoFilme({ filme, exibicao, tarja, hoje = false, grande = false, rotulo, abrir }, ref) {
+/** O cartaz lambe-lambe (#184, #208): o papel rasgado com a capa (o pôster, ou a capa reserva no mesmo papel), o
+    amassado por cima (num recorte, giro e escala próprios), o selo "inédito", a fita e, por sessão, a tarja da data. A
+    silhueta leva a sombra fraca embaixo e a borda do hover, pela forma rasgada; a fita fica de fora das duas. É o botão
+    que abre o card (o card cresce dele). O sorteio é pelo filme e pela exibição: o mesmo pôster é sempre o mesmo cartaz. */
+const CartazDoFilme = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; tarja?: string; hoje?: boolean; rotulo: string; abrir: (origem: HTMLElement) => void }>(function CartazDoFilme({ filme, exibicao, tarja, hoje = false, rotulo, abrir }, ref) {
   const l = useMemo(() => lambeDe(`${filme.id}|${exibicao.id}`), [filme.id, exibicao.id]);
-  const estilo = { '--r': `${l.rot}deg`, '--y': `${grande ? 0 : l.y}px` } as React.CSSProperties;
-  const miolo = (
-    <>
-      <span className="papel" style={{ clipPath: l.clip }}>
-        <CapaDoFilme filme={filme} grande={grande} />
-        <span className="grao amassado" aria-hidden="true" />
-        <span className="grao fibras" aria-hidden="true" />
-        {exibicao.inedito && <span className="selo">inédito</span>}
-        {!grande && <span className="cola" aria-hidden="true" />}
+  const a = l.amassado;
+  const estilo = { '--r': `${l.rot}deg`, '--y': `${l.y}px`, '--rasgo': l.clip, '--liso': BORDA_LISA } as React.CSSProperties;
+  const amassado = { backgroundPosition: `${a.x}% ${a.y}%`, transform: `rotate(${a.giro}deg) scale(${a.escala})` };
+  return (
+    <button ref={ref} type="button" className="poster-filme-capa lambe" style={estilo} aria-label={rotulo} title={rotulo} onClick={(e) => abrir(e.currentTarget)}>
+      <span className="silhueta">
+        <span className="papel">
+          <CapaDoFilme filme={filme} />
+          <span className="grao amassado" style={amassado} aria-hidden="true" />
+          <span className="grao fibras" aria-hidden="true" />
+          {exibicao.inedito && <span className="selo">inédito</span>}
+        </span>
+        {tarja && <span className={`tarja${hoje ? ' hoje' : ''}`}>{tarja}</span>}
       </span>
       {l.fita && <span className={`fita ${l.fita}`} aria-hidden="true" />}
-      {tarja && <span className={`tarja${hoje ? ' hoje' : ''}`}>{tarja}</span>}
-    </>
-  );
-  if (grande) return <span className="lambe grande" style={estilo}>{miolo}</span>;
-  return (
-    <button ref={ref} type="button" className="poster-filme-capa lambe" style={estilo} aria-label={rotulo} title={rotulo} onClick={(e) => abrir?.(e.currentTarget)}>
-      {miolo}
     </button>
   );
 });
 
-/** Um pôster na agenda: o card de borda fina da agenda, com a capa, o título e a linha da sessão (ou do dia). O botão é a
-    capa (o card aberto cresce dela); o clique no resto do card também abre. O que já passou fica esmaecido; o que passa
-    hoje, em destaque (`quando`). */
-function PosterNaAgenda({ x, ordem, linha, marca = '', hoje, abrir }: { x: FilmeNaAgenda; ordem: number; linha: string; marca?: DiaDaSemana['marca']; hoje: string; abrir: (x: FilmeNaAgenda, origem: HTMLElement | null) => void }) {
+/** Um pôster na agenda: o cartaz, o título embaixo e, por data, a linha da sessão e da hora. Por sessão (`comData`), a
+    data vai só no cartaz, na tarja. O botão é o cartaz (o card aberto cresce dele); o clique no resto também abre. O que
+    já passou fica esmaecido; o que passa hoje, em destaque (`quando`). */
+function PosterNaAgenda({ x, ordem, linha, comData = false, hoje, abrir }: { x: FilmeNaAgenda; ordem: number; linha?: string; comData?: boolean; hoje: string; abrir: (x: FilmeNaAgenda, origem: HTMLElement | null) => void }) {
   const capa = useRef<HTMLButtonElement>(null);
   const { filme, exibicao } = x;
   const rotulo = `${filme.titulo}${filme.ano !== null ? ` (${filme.ano})` : ''}, ${dataPorExtenso(exibicao.dia)}${exibicao.sessao ? `, ${exibicao.sessao}` : ''}`;
   const quando = quandoPassa(exibicao.dia, hoje);
   return (
     <li className={`poster-filme ${quando}`} data-quando={quando} style={{ '--i': Math.min(ordem, CASCATA_MAX) } as React.CSSProperties} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
-      <CartazDoFilme ref={capa} filme={filme} exibicao={exibicao} tarja={tarjaDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia))} hoje={quando === 'hoje'} rotulo={rotulo} abrir={(origem) => abrir(x, origem)} />
+      <CartazDoFilme ref={capa} filme={filme} exibicao={exibicao} tarja={comData ? tarjaDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia)) : undefined} hoje={quando === 'hoje'} rotulo={rotulo} abrir={(origem) => abrir(x, origem)} />
       <span className="poster-filme-titulo">{filme.titulo}</span>
-      <span className="poster-filme-linha">
-        {marca && <span className="poster-filme-rel">{marca}</span>}
-        {linha}
-      </span>
+      {linha && <span className="poster-filme-linha">{linha}</span>}
     </li>
   );
 }
@@ -421,7 +417,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar }: { filme: FilmeDaAgenda;
       </div>
       <div className="ficha-filme-corpo">
         <div className="ficha-filme-capa">
-          <CartazDoFilme filme={filme} exibicao={exibicao} grande />
+          <CapaDoFilme filme={filme} grande />
         </div>
         <div className="ficha-filme-dados">
           <h2 id="ficha-filme-titulo">

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { RASGO_PX, lambeDe, rasgo, sorteio } from '../src/ui/lambe';
+import { BORDA_LISA, MORDIDA_PX, TRECHOS, lambeDe, rasgo, sorteio } from '../src/ui/lambe';
 
-/* O lambe-lambe da agenda de filmes (#184): o cartaz de cada pôster sai de um sorteio fixo, com rotação pequena,
-   rasgadinhas discretas e nenhum canto dobrado. */
+/* O lambe-lambe da agenda de filmes (#184, #208): o cartaz de cada pôster sai de um sorteio fixo, com rotação pequena,
+   a borda rasgada que se vê (pouca, só na borda), nenhum canto dobrado e o amassado num recorte próprio. */
 
-describe('o lambe-lambe da agenda de filmes (#184)', () => {
+const pontos = (clip: string) => clip.slice('polygon('.length, -1).split(',');
+const fundos = (clip: string) => [...clip.matchAll(/([\d.]+)px/g)].map((m) => Number(m[1]));
+
+describe('o lambe-lambe da agenda de filmes (#184, #208)', () => {
   it('o mesmo pôster é sempre o mesmo cartaz; outro pôster, outro cartaz', () => {
     expect(lambeDe('recFilmeFicticio1|recEx01')).toEqual(lambeDe('recFilmeFicticio1|recEx01'));
     expect(lambeDe('recFilmeFicticio1|recEx01').clip).not.toBe(lambeDe('recFilmeFicticio2|recEx02').clip);
@@ -19,13 +22,36 @@ describe('o lambe-lambe da agenda de filmes (#184)', () => {
     }
   });
 
-  it('a rasgadinha entra no máximo 2,2 px, nos quatro lados, sem canto cortado (sem dobra)', () => {
-    const clip = rasgo(sorteio('recFicticio'));
-    const px = [...clip.matchAll(/([\d.]+)px/g)].map((m) => Number(m[1]));
-    expect(px.length).toBe(14 * 4);
-    expect(Math.max(...px)).toBeLessThanOrEqual(RASGO_PX);
-    // os cantos de baixo existem, inteiros (a dobra cortava um deles)
-    expect(clip).toMatch(/calc\(100% - [\d.]+px\) 100%/);
-    expect(clip).toMatch(/0% calc\(100% - [\d.]+px\)/);
+  it('o rasgo é pouco e só na borda, mas se vê: o serrilhado e umas mordidas, sem canto cortado (sem dobra)', () => {
+    let comMordida = 0;
+    for (let k = 0; k < 200; k++) {
+      const clip = rasgo(sorteio(`recFicticio${k}`));
+      const px = fundos(clip);
+      expect(px.length).toBe(TRECHOS * 4);
+      expect(Math.max(...px)).toBeLessThanOrEqual(MORDIDA_PX);
+      // pouco: a maior parte da borda é o serrilhado fino
+      expect(px.filter((v) => v > 2).length).toBeLessThan(px.length / 4);
+      if (px.some((v) => v >= MORDIDA_PX / 2)) comMordida++;
+      expect(clip).toMatch(/^polygon\(0% [\d.]+px,/);
+    }
+    expect(comMordida).toBeGreaterThan(190);
+  });
+
+  it('a borda lisa tem os mesmos pontos da rasgada (o hover estica o papel numa transição), todos na beirada', () => {
+    expect(pontos(BORDA_LISA).length).toBe(pontos(rasgo(sorteio('recFicticio'))).length);
+    expect(fundos(BORDA_LISA).every((v) => v === 0)).toBe(true);
+  });
+
+  it('o amassado tem um recorte, um giro e uma escala próprios em cada cartaz', () => {
+    const vistos = new Set<string>();
+    for (let k = 0; k < 50; k++) {
+      const a = lambeDe(`recFicticio${k}|recEx${k}`).amassado;
+      expect(a.escala).toBeGreaterThanOrEqual(1);
+      expect(a.escala).toBeLessThanOrEqual(1.6);
+      expect(a.giro).toBeGreaterThanOrEqual(0);
+      expect(a.giro).toBeLessThanOrEqual(360);
+      vistos.add(JSON.stringify(a));
+    }
+    expect(vistos.size).toBe(50);
   });
 });
