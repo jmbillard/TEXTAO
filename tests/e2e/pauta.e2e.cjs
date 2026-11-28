@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, ehPedidoAoTrello, lugarDaLupa } = require('./coerencia.cjs');
+const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -1193,6 +1193,65 @@ async function oMovimento(navegador, url) {
   console.log(`ok: o movimento: a troca de semana e de dia desliza para o lado da navegação, a ficha cresce do card e volta; reduzido, só esmaece${VIDEO ? ` (vídeo em ${VIDEO})` : ''}`);
 }
 
+/** O gesto de lado passa a semana, como as setas (#230): dois dedos no trackpad passam uma semana só, com a inércia; o
+    de cima para baixo não passa; na grade larga (a tela estreita), a rolagem é da grade; no celular, o dedo fora da
+    grade passa a semana. */
+async function oGestoDeLado(navegador, url) {
+  const periodoNaTela = (p) => p.locator('.pauta-leitor').textContent();
+  const esperar = async (p, seg) => {
+    for (let i = 0; i < 40 && (await periodoNaTela(p)) !== periodoDaSemana(seg); i++) await p.waitForTimeout(100);
+    return periodoNaTela(p);
+  };
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, CARLA);
+    await p.locator('.pauta-grade').waitFor();
+    await p.waitForTimeout(600);
+    const ponto = await centroDe(p, '.pauta-grade tbody');
+    await gestoDeLado(p, ponto, 1);
+    assert.equal(await esperar(p, proxima), periodoDaSemana(proxima), 'gesto: para a direita, a próxima semana');
+    await p.waitForTimeout(800);
+    assert.equal(await periodoNaTela(p), periodoDaSemana(proxima), 'gesto: uma semana só, com a inércia');
+    await capturar(p, '230-pauta-gesto', false);
+    await gestoDeLado(p, await centroDe(p, '.pauta-cabeca h1'), -1);
+    assert.equal(await esperar(p, segunda), periodoDaSemana(segunda), 'gesto: para a esquerda, volta uma semana');
+    await p.waitForTimeout(600);
+    await gestoVertical(p, ponto);
+    await p.waitForTimeout(800);
+    assert.equal(await periodoNaTela(p), periodoDaSemana(segunda), 'gesto: de cima para baixo, a semana fica');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  {
+    // a grade mais larga que a tela: o gesto rola a grade e não passa a semana
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 700, height: 1000 } }, '#/pauta', null, CARLA);
+    await p.locator('.pauta-grade').waitFor();
+    await p.waitForTimeout(600);
+    const antes = await p.locator('.pauta-rolagem').evaluate((r) => ((r.scrollLeft = 0), r.scrollWidth - r.clientWidth));
+    assert.ok(antes > 40, `gesto: a grade rola de lado (${antes}px)`);
+    await gestoDeLado(p, await centroDe(p, '.pauta-rolagem'), 1, { inercia: false });
+    await p.waitForTimeout(800);
+    const rolou = await p.locator('.pauta-rolagem').evaluate((r) => r.scrollLeft);
+    assert.ok(rolou > 0, `gesto: a grade rolou (${rolou}px)`);
+    assert.equal(await periodoNaTela(p), periodoDaSemana(segunda), 'gesto: na grade que rola, a semana fica');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  {
+    // no celular, o dedo fora da grade passa a semana
+    const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'] }, '#/pauta', null, CARLA);
+    await p.locator('.pauta-grade').waitFor();
+    await p.waitForTimeout(600);
+    const c = await centroDe(p, '.pauta-cabeca h1');
+    await dedoDeLado(p, { x: 300, y: c.y }, { x: 80, y: c.y + 6 });
+    assert.equal(await esperar(p, proxima), periodoDaSemana(proxima), 'gesto: o dedo para a esquerda, no celular, vai para a próxima semana');
+    await dedoDeLado(p, { x: 80, y: c.y }, { x: 300, y: c.y });
+    assert.equal(await esperar(p, segunda), periodoDaSemana(segunda), 'gesto: o dedo para a direita volta');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log('ok   o gesto de lado passa a semana (#230)');
+}
+
 /** O período escrito da Semana, o mesmo da agenda (#171): "16 – 22 de novembro", "30 de novembro – 6 de dezembro". */
 const periodoDaSemana = (seg) => {
   const fim = mais(seg, 6);
@@ -1724,6 +1783,8 @@ async function principal() {
     if (process.env.SO === 'passaram') return void (await osDiasQuePassaram(navegador, s.url));
     // SO=caminhos roda só os caminhos da arte (#202)
     if (process.env.SO === 'caminhos') return void (await osCaminhosDaArte(navegador, s.url));
+    // SO=gesto roda só o gesto de lado que passa a semana (#230)
+    if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     await aSemanaNoSafari(navegador, s.url);
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);
@@ -1739,6 +1800,7 @@ async function principal() {
     await asVersoesAMaoSemRoteiro(navegador, s.url);
     await oMovimento(navegador, s.url);
     await osContadores(navegador, s.url);
+    await oGestoDeLado(navegador, s.url);
     await aCampanha(navegador, s.url, s.api);
     await osCaminhosDaArte(navegador, s.url);
     await osDiasQuePassaram(navegador, s.url);

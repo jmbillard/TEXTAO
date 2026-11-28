@@ -8,6 +8,7 @@ import { exportar, pendencias, TEXTO_SEM_REDATOR, travamTrello } from '../modelo
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import type { Meta, Roteiro } from '../modelo/tipos';
 import { useDeslize, Vagas } from './vagas';
+import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
 import { ApelidoDaClaquete, ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
@@ -943,6 +944,8 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '' }
   const deslizam = new Set(trocandoCriterio ? [...todos(agenda), ...(antes ? todos(antes.agenda) : [])] : mesmaVista ? mudancasDaSemana(antes.agenda, agenda).moveram.map((m) => m.id) : []);
   const disposicao = [...agenda.dias.map((d) => d.cards), agenda.semData].map((cs) => cs.map((c) => c.r.id).join(',')).join('|');
   useDeslize(secao, '.semana [data-card], .sem-data [data-card]', disposicao, mesmaVista);
+  // dois dedos no trackpad passam a semana, como as setas (#230); no celular, a faixa de dias é do dedo
+  useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: !celular && !aberto, sinal: '.coluna-corpo > *' });
   useLayoutEffect(() => {
     vista.current = { agenda, encolhida, criterio };
   });

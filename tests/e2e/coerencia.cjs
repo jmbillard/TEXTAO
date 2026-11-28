@@ -53,6 +53,46 @@ function foraDoLugar(lugares) {
     .map(([nome, l]) => `${nome} (${l.x},${l.y}) ≠ ${nome0} (${l0.x},${l0.y})`);
 }
 
+/* O gesto de lado do trackpad (#230), o mesmo em toda agenda: o arrasto de dois dedos e a inércia que o trackpad manda
+   depois, um evento da roda por quadro (o `wheel` de verdade, pelo CDP: o contêiner que rola rola mesmo). */
+const ARRASTO_DE_LADO = [3, 6, 12, 20, 28, 30, 30, 26];
+const INERCIA_DE_LADO = Array.from({ length: 70 }, (_, i) => Math.max(1, Math.round(24 * 0.95 ** i)));
+
+/** Dois dedos para o lado `sentido` (1: para a direita, a próxima semana) sobre `ponto`, com a inércia. Com `antes`,
+    chama-o no meio do arrasto, antes do limiar (para ver o sinal que acompanha o gesto). */
+async function gestoDeLado(p, ponto, sentido, { antes, inercia = true } = {}) {
+  await p.mouse.move(ponto.x, ponto.y);
+  for (const [i, d] of [...ARRASTO_DE_LADO, ...(inercia ? INERCIA_DE_LADO : [])].entries()) {
+    if (i === 2 && antes) await antes();
+    await p.mouse.wheel(d * sentido, i < ARRASTO_DE_LADO.length ? 1 : 0);
+    await p.waitForTimeout(16);
+  }
+}
+/** Dois dedos de cima para baixo (com um pouco de lado) sobre `ponto`. */
+async function gestoVertical(p, ponto) {
+  await p.mouse.move(ponto.x, ponto.y);
+  for (let i = 0; i < 30; i++) {
+    await p.mouse.wheel(6, 30);
+    await p.waitForTimeout(16);
+  }
+}
+/** O centro de `seletor` na tela (o primeiro que casar). */
+async function centroDe(p, seletor) {
+  const c = await p.locator(seletor).first().boundingBox();
+  return { x: c.x + c.width / 2, y: c.y + Math.min(c.height / 2, 120) };
+}
+/** O dedo na tela, de `de` até `ate` ({x, y}), em `n` passos de um quadro (o toque de verdade, pelo CDP). */
+async function dedoDeLado(p, de, ate, n = 14) {
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: de.x, y: de.y }] });
+  for (let k = 1; k <= n; k++) {
+    await p.waitForTimeout(16);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: de.x + ((ate.x - de.x) * k) / n, y: de.y + ((ate.y - de.y) * k) / n }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
 /** O pedido vai ao Trello: pelo endereço (o hostname), nunca pelo caminho; o módulo do Vite
     `/src/ui/TrelloEPracasDaConfiguracao.tsx` e as rotas da nossa API não contam. */
 const ehPedidoAoTrello = (url) => /(^|\.)trello\.com$/i.test(new URL(url).hostname);
@@ -64,4 +104,4 @@ function pedidosAoTrello(p) {
   return pedidos;
 }
 
-module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, ehPedidoAoTrello, pedidosAoTrello };
+module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
