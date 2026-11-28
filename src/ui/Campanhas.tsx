@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { apagarCampanha, buscarProducoes, criarCampanha, desfazerApagarCampanha, ligarNaCampanha, lerListaDasCampanhas, lerPaginaDaCampanha, lerProducaoAberta, renomearCampanha, type CardDaCampanha, type ClaqueteNaPautaDaCampanha, type PaginaDaCampanha as Pagina, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ETAPAS_DA_CAMPANHA, HASH_DAS_CAMPANHAS, campanhaCombina, hashDaCampanha, mexidaEscrita, tomDaCampanha, type CampanhaNaLista, type ContagensDaCampanha } from '../modelo/campanhas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
+import { ROTULO_DA_COLUNA, ordemDosCards, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { AchadoDaProducao } from './BuscaDasProducoes';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -13,6 +13,7 @@ import { useDeslize } from './movimentoDasProducoes';
 import { tracoDe, Vazio } from './pecas';
 import { ProducaoAberta } from './ProducaoAberta';
 import { CardDaTela, Conta, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from './Producoes';
+import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { NumeroQueConta, escrever } from './topoDaAgenda';
 import { plural, semMovimento } from './util';
 import './producoes.css';
@@ -276,9 +277,6 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false }:
 
 /* ---------- a página da campanha ---------- */
 
-/** A ordem dos cards em cada coluna: o prazo (sem prazo no fim) e, no mesmo prazo, a ALTA primeiro (como nas Produções). */
-const naOrdemDoPrazo = (a: CardDaProducao, b: CardDaProducao) => (a.prazo ?? '￿').localeCompare(b.prazo ?? '￿') || Number(b.alta) - Number(a.alta) || a.claquete.localeCompare(b.claquete, 'pt-BR');
-
 /** O card combina com a busca da página: a claquete, a atração e as pessoas, como a busca de Produções. */
 const cardCombina = (c: CardDaProducao, termo: string) => campanhaCombina([c.claquete, c.atracao, ...c.designers].join(' '), termo);
 
@@ -346,7 +344,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   }, [pagina]);
   const abertas = producoes.filter((c) => !c.arquivada);
   const arquivadas = producoes.filter((c) => c.arquivada);
-  const vistas = abertas.filter((c) => cardCombina(c, busca)).sort(naOrdemDoPrazo);
+  const vistas = abertas.filter((c) => cardCombina(c, busca)).sort(ordemDosCards);
   const colunas = ETAPAS_DA_CAMPANHA.map((k) => ({ k, cards: vistas.filter((c) => c.etapa === k) }));
   const sugestoes = (pagina?.sugestoes ?? []).filter((c) => cardCombina(c, busca));
   const naPauta = abertas.filter((c) => pautaDe.has(c.id)).length;
@@ -425,6 +423,8 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
       }),
     [],
   );
+  // o prazo no card (#222): o mesmo da tela de Produções, com a caixinha do desfazer
+  const prazo = useDefinirPrazo(mudouNoCard);
   const cardAberto = aberta && ([...producoes, ...(pagina?.sugestoes ?? [])].find((c) => c.id === aberta.card.id) ?? aberta.card);
   // o card aberto volta para o card da página: o que mudou de coluna é outro elemento, achado de novo
   useLayoutEffect(() => {
@@ -460,6 +460,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   );
 
   return (
+    <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes campanhas">
       {topo}
       <main className="prod-pagina camp-pagina">
@@ -541,10 +542,17 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 A Pauta da edição não respondeu agora: {pagina.pauta.erro}
               </p>
             )}
-            {recusa && (
+            {(recusa || prazo.recusa) && (
               <p className="prod-recusa" role="alert">
-                <span>{recusa}</span>
-                <button type="button" className="botao-texto" onClick={() => setRecusa('')}>
+                <span>{recusa || prazo.recusa}</span>
+                <button
+                  type="button"
+                  className="botao-texto"
+                  onClick={() => {
+                    setRecusa('');
+                    prazo.limparRecusa();
+                  }}
+                >
                   Fechar
                 </button>
               </p>
@@ -594,8 +602,10 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
           </>
         )}
         {desfazer.caixinha}
+        <CaixinhaDoDesfazer caixinha={prazo.desfazivel} />
       </main>
     </div>
+    </PrazoNaTela.Provider>
   );
 }
 

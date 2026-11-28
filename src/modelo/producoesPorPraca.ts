@@ -1,6 +1,6 @@
 /* A tela de produções (#109): as Produções abertas num bloco por praça (#119), com as colunas Entrada · Produzindo ·
    Entregue. Aqui fica o que é puro: o que o card mostra, o bloco de cada praça (na ordem das praças da Configuração) e
-   a ordem dos cards (o prazo e, no mesmo prazo, a prioridade ALTA primeiro). O servidor monta a lista a partir das
+   a ordem dos cards (o prazo e, no mesmo prazo, a prioridade ALTA primeiro; #222: o prazo é só o definido). O servidor monta a lista a partir das
    Produções do PROMeiro, sem ler o Trello; o navegador só desenha. O mesmo módulo serve aos dois: só sintaxe que o
    Node apaga. */
 import type { CampanhaDoCard } from './campanhas.ts';
@@ -31,9 +31,13 @@ export interface CardDaProducao {
   artes: { aProduzir: number | null; entregues: number };
   /** a prioridade ALTA da produção da arte (o marca-texto) */
   alta: boolean;
-  /** o prazo: o escolhido no card aberto (o dia, AAAA-MM-DD, ou o instante ISO) ou, sem ele, o dia da claquete; null
-      sem nenhum. A exibição nunca é prazo (#210): a chamada passa antes dela */
+  /** o prazo (#222): o deadline que alguém definiu, o instante ISO com dia e hora; null sem prazo. Nem a exibição nem a
+      claquete são prazo (a chamada passa antes dela), e o "atrasou" vem só dele (src/modelo/prazo.ts) */
   prazo: string | null;
+  /** o dia em que vai ao ar (AAAA-MM-DD; a exibição ligada ou a data da claquete), à parte e menor; null sem ele */
+  exibe?: string | null;
+  /** o e-mail de quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222) */
+  criadaPor?: string;
   /** o redator e o editor do Roteiro ligado (#210); ausentes sem ele (ou quando ele não diz) */
   redator?: string;
   editor?: string;
@@ -86,9 +90,17 @@ const SO_O_DIA = /^\d{4}-\d{2}-\d{2}$/;
 export const diaDoPrazo = (prazo: string) =>
   SO_O_DIA.test(prazo) ? prazo : new Date(prazo).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
-/** A ordem dos cards: o dia do prazo (sem prazo, no fim); no mesmo dia, a ALTA primeiro; depois a hora e a claquete. */
+/** A ordem dos cards: o dia do prazo (sem prazo, depois dos com prazo); no mesmo dia, a ALTA primeiro; depois a hora e
+    a claquete. Os sem prazo seguem o dia da exibição (sem ela, no fim), só para a ordem: a exibição não é prazo. */
 export function ordemDosCards(a: CardDaProducao, b: CardDaProducao): number {
-  if (!a.prazo || !b.prazo) return a.prazo ? -1 : b.prazo ? 1 : a.claquete.localeCompare(b.claquete, 'pt-BR');
+  if (!a.prazo || !b.prazo) {
+    if (a.prazo || b.prazo) return a.prazo ? -1 : 1;
+    const ea = a.exibe ?? '￿';
+    const eb = b.exibe ?? '￿';
+    if (ea !== eb) return ea.localeCompare(eb);
+    if (a.alta !== b.alta) return a.alta ? -1 : 1;
+    return a.claquete.localeCompare(b.claquete, 'pt-BR');
+  }
   const dia = diaDoPrazo(a.prazo).localeCompare(diaDoPrazo(b.prazo));
   if (dia) return dia;
   if (a.alta !== b.alta) return a.alta ? -1 : 1;

@@ -44,7 +44,7 @@ function naPauta(id: string, claquete: string, editor: string, dia: string) {
 const pauta = () => [naPauta('recPa1', `Novela Sinfonia ${D}`, 'Carla Noite', diaSP(3)), naPauta('recPa2', `Outra Coisa ${D}`, 'Beto Tarde', diaSP(3))];
 
 type Campanha = { id: string; nome: string };
-type Card = { id: string; claquete: string; etapa: string; designers: string[]; prazo: string | null; arquivada?: boolean; campanhas: Campanha[] };
+type Card = { id: string; claquete: string; etapa: string; designers: string[]; prazo: string | null; exibe?: string | null; arquivada?: boolean; campanhas: Campanha[] };
 type Pagina = {
   campanha: Campanha & { criadaEm: string; mexidaEm: string };
   contagens: Record<'entrada' | 'produzindo' | 'entregue', number>;
@@ -131,7 +131,9 @@ describe('a página da campanha (#180)', () => {
     const porId = new Map(pg.producoes.map((x) => [x.id, x]));
     expect([...porId.keys()].sort()).toEqual([p.novela, p.elenco, p.cozinha, p.antiga].sort());
     expect(porId.get(p.novela)).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'], arquivada: false });
-    expect(porId.get(p.novela)!.prazo).toBeTruthy();
+    // o prazo é só o definido (#222); a exibição vem à parte
+    expect(porId.get(p.novela)!.prazo).toBeNull();
+    expect(porId.get(p.novela)!.exibe).toBeTruthy();
     expect(porId.get(p.novela)!.campanhas).toEqual([{ id: c.id, nome: 'Lançamento Sinfonia' }]);
     expect(porId.get(p.antiga)).toMatchObject({ arquivada: true });
     // a claquete da Pauta pelo cruzamento da Pauta com a Produção (sem a praça no fim): o dia e o editor

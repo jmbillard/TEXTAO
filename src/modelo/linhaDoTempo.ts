@@ -4,6 +4,7 @@
    agenda mostra. O dia só aparece na primeira frase com hora e quando muda de uma frase para a outra. */
 import type { CampoDoEvento, TipoDoEvento } from './avisoDoTrello.ts';
 import type { Etapa } from './producao.ts';
+import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
 
 /** O evento como a linha do tempo lê (o que a rota devolve a qualquer pessoa: sem os ids do Trello). */
 export interface EventoDaLinha {
@@ -106,6 +107,10 @@ export function frasesDaLinhaDoTempo(p: ProducaoDaLinha, eventos: readonly Event
     else if (e.tipo === 'etapa' || e.tipo === 'arquivada') {
       const texto = daEtapa(e.antes, e.depois);
       if (texto) pedacos.push({ texto, quando });
+    } else if (e.tipo === 'campo' && e.campo === 'prazo') {
+      // o prazo da Produção (#222), com a hora; o de antes era só o dia
+      const prazo = e.depois && e.depois.includes('T') ? instante(e.depois) : null;
+      pedacos.push({ texto: prazo ? `prazo ${diaDe(prazo)} ${horaDe(prazo)}` : e.depois ? `prazo ${diaCurto(e.depois)}` : 'tirou o prazo', quando });
     } else if (e.tipo === 'campo' && e.campo === 'entrega') {
       const prazo = instante(e.depois);
       pedacos.push({ texto: prazo ? `prazo ${diaDe(prazo)} ${horaDe(prazo)}` : 'sem prazo', quando: null });
@@ -138,6 +143,15 @@ const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const diaCurto = (dia: string) => {
   const d = new Date(`${dia}T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? dia : `${DIAS_CURTOS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+};
+
+/** "seg 30/11 15h" (#222: o prazo com a hora de São Paulo); o prazo de antes, só o dia, "sex 4/12". */
+const prazoCurto = (prazo: string) => {
+  if (!prazo.includes('T')) return diaCurto(prazo);
+  const t = Date.parse(prazo);
+  if (Number.isNaN(t)) return prazo;
+  const { dia, hora } = diaEHoraDoPrazo(prazo);
+  return `${diaCurto(dia)} ${horaCurta(hora)}`;
 };
 
 /** A frase de um evento, com quem fez na frente quando se sabe; null para o que não se mostra. */
@@ -174,7 +188,7 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
     case 'fogo':
       return por(`mudou o fogo de ${e.campo ?? 'uma arte'} para ${NIVEL_DO_FOGO[String(e.depois)] ?? e.depois}`);
     case 'campo':
-      if (e.campo === 'prazo') return por(e.depois ? `mudou o prazo para ${diaCurto(e.depois)}` : 'tirou o prazo');
+      if (e.campo === 'prazo') return por(e.depois ? `${e.antes ? 'mudou o prazo para' : 'definiu o prazo:'} ${prazoCurto(e.depois)}` : 'tirou o prazo');
       if (e.campo === 'atracao') return por(e.depois ? `ligou a atração ${e.depois}` : 'desligou a atração');
       if (e.campo === 'entrega') {
         const prazo = instante(e.depois);

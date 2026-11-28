@@ -2,7 +2,9 @@
  * O card aberto da tela de produções (#160): o que se muda na Produção sem sair dela. Quem muda precisa estar ligado a
  * um designer (como no Peguei, servidor/etapa-da-producao.mjs), e qualquer designer muda qualquer card.
  *
- * - o prazo: o dia (AAAA-MM-DD), que vale sobre a exibição. No Trello, o prazo (due) do card, às 18h de São Paulo;
+ * - o prazo (#222): o deadline, com dia e hora (o instante ISO), ou nenhum (tirar). Só o PROMeiro guarda: nada vai ao
+ *   Trello nem ao Teable. Não pede o designer ligado: define quem tem a permissão do prazo (na praça da Produção) ou
+ *   quem criou a Produção (quem mandou o card pelo PROMeiro);
  * - a atração: uma do cadastro das atrações (o nome como o cadastro escreve) ou nenhuma (desligada). Vale sobre a do
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
@@ -20,7 +22,7 @@
  */
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
-import { diaDoPrazo } from '../src/modelo/producoesPorPraca.ts';
+import { ehPrazo } from '../src/modelo/prazo.ts';
 import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro } from './etapa-da-producao.mjs';
 
 const NAO_ESTA = { status: 404, corpo: { erro: 'Essa Produção não está mais na tela.' } };
@@ -30,8 +32,6 @@ export const ACOES_DA_ARTE = ['marcar', 'desmarcar', 'apagar', 'voltar', 'inclui
 /** O tamanho máximo do nome da arte incluída. */
 const NOME_DA_ARTE = 120;
 
-/** Um dia de verdade (AAAA-MM-DD)? */
-const ehDia = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
 
 /**
  * @param producoes o módulo das Produções (servidor/producoes.mjs)
@@ -62,16 +62,22 @@ export function criarCardDaProducao({ producoes }) {
     return { status: 200, corpo: { feito, producao: aTela(p.id) } };
   }
 
-  /** O prazo (#160): o dia, que vale sobre a exibição; no Trello, o due do card. */
-  async function prazo({ producao, prazo: dia }, ctx) {
-    const { p, recusa } = daTela(producao, ctx.designer);
-    if (recusa) return recusa;
-    if (!ehDia(dia)) return { status: 400, corpo: { erro: 'O prazo precisa ser um dia (AAAA-MM-DD).' } };
-    const naTela = ctx.aTela(p.id)?.prazo;
-    const antes = naTela ? diaDoPrazo(naTela) : null;
-    const mudancas = p.prazoEm === dia ? [] : [{ tipo: 'campo', campo: 'prazo', antes, depois: dia }];
-    const passos = [{ nome: 'prazo-mudou', fazer: () => ctx.trello.mudarPrazoDoCard(p.cardId, dia), desfazer: antes ? () => ctx.trello.mudarPrazoDoCard(p.cardId, antes) : null }];
-    return gravar(p, mudancas, passos, ctx);
+  /**
+   * O prazo (#222): o instante ISO (o dia e a hora de São Paulo, `prazoDe`) ou null (tirar). Só no PROMeiro: o evento
+   * "campo mudado: prazo" (antes → depois) muda a Produção na hora; nada vai ao Trello nem ao Teable.
+   * @param ctx.podePrazo (praca) => quem pede tem a permissão do prazo nessa praça
+   * @param ctx.nome o nome de quem pede (o do designer ligado, ou o da pessoa)
+   */
+  async function prazo({ producao, prazo: pedido }, ctx) {
+    const p = typeof producao === 'string' && producao ? producoes.uma(producao.trim().slice(0, 100)) : null;
+    if (!p || p.arquivada) return NAO_ESTA;
+    const criou = String(ctx.aTela(p.id)?.criadaPor ?? '') === String(ctx.email ?? '').trim().toLowerCase();
+    if (!ctx.podePrazo(p.praca) && !criou) return { status: 403, corpo: { erro: 'Definir o prazo é de quem tem a permissão do prazo (os Produtores e o administrador) ou de quem criou a Produção.' } };
+    if (pedido !== null && !ehPrazo(pedido)) return { status: 400, corpo: { erro: 'O prazo precisa ter o dia e a hora (o instante ISO), ou null para tirar.' } };
+    const depois = pedido === null ? null : new Date(pedido).toISOString();
+    const antes = p.prazoEm || null;
+    const mudancas = antes === depois ? [] : [{ tipo: 'campo', campo: 'prazo', antes, depois }];
+    return gravar(p, mudancas, [], { ...ctx, designer: { nome: ctx.nome } });
   }
 
   /**

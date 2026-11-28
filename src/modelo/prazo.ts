@@ -1,0 +1,90 @@
+/* O prazo da Produção (#222): o deadline de verdade, com dia e hora, que alguém define. Não é a exibição (o dia em que
+   vai ao ar) nem o dia da claquete: a chamada passa antes dela, e o "atrasou" vem só daqui. O PROMeiro guarda o prazo
+   (no SQLite, como o instante ISO); nada vai ao Trello nem ao Teable. As horas são as de São Paulo. O mesmo módulo
+   serve ao servidor e ao navegador: só sintaxe que o Node apaga. */
+
+/** As horas sugeridas no balão do prazo, na ordem; a "outra" é o campo de hora livre. */
+export const HORAS_DO_PRAZO = ['12:00', '15:00', '18:00', '20:00'] as const;
+/** A hora de quem escolhe o dia sem ter escolhido a hora (e a do prazo de antes, que era só o dia). */
+export const HORA_PADRAO = '18:00';
+/** Quantos dias o balão oferece, de hoje em diante, sem os domingos. */
+export const DIAS_DO_BALAO = 7;
+
+const FUSO = 'America/Sao_Paulo';
+/** São Paulo não tem horário de verão desde 2019: o deslocamento é sempre -03:00. */
+const DESLOCAMENTO = '-03:00';
+const SO_O_DIA = /^\d{4}-\d{2}-\d{2}$/;
+const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** Um dia de verdade (AAAA-MM-DD)? */
+export const ehDia = (v: unknown): v is string => typeof v === 'string' && SO_O_DIA.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
+/** Uma hora (HH:MM, de 00:00 a 23:59)? */
+export const ehHora = (v: unknown): v is string => typeof v === 'string' && HORA.test(v);
+
+/** O prazo (o instante ISO, em UTC) do dia e da hora em São Paulo; null quando o dia ou a hora não valem. */
+export function prazoDe(dia: string, hora: string): string | null {
+  if (!ehDia(dia) || !ehHora(hora)) return null;
+  return new Date(`${dia}T${hora}:00${DESLOCAMENTO}`).toISOString();
+}
+
+/** Um prazo guardado: o instante ISO com a data e a hora. O dia sozinho (o prazo de antes do #222) não é. */
+export const ehPrazo = (v: unknown): v is string => typeof v === 'string' && v.includes('T') && !Number.isNaN(Date.parse(v));
+
+/** O dia (AAAA-MM-DD) e a hora (HH:MM) do prazo, em São Paulo. */
+export function diaEHoraDoPrazo(prazo: string): { dia: string; hora: string } {
+  const d = new Date(prazo);
+  const dia = d.toLocaleDateString('en-CA', { timeZone: FUSO });
+  const hora = d.toLocaleTimeString('en-GB', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return { dia, hora };
+}
+
+/** "15h", "15h30", da hora HH:MM. */
+export function horaCurta(hora: string): string {
+  const [h, m] = hora.split(':');
+  return `${Number(h)}h${m && m !== '00' ? m : ''}`;
+}
+
+/** O prazo de antes do #222 (só o dia, AAAA-MM-DD) como o prazo de agora: o dia, às 18h de São Paulo (a hora do prazo
+    do card no Trello de antes). O que já é um prazo fica; o que não é nada vira null. */
+export function prazoDoDiaDeAntes(v: string | null | undefined): string | null {
+  if (!v) return null;
+  if (ehPrazo(v)) return new Date(v).toISOString();
+  return ehDia(v) ? prazoDe(v, HORA_PADRAO) : null;
+}
+
+/** A Produção atrasou: tem prazo, ele passou e ela não foi entregue. Só o prazo diz; sem ele, nunca atrasa (a exibição
+    e a claquete não contam). */
+export const atrasou = (c: { prazo?: string | null; etapa: string }, agora: number = Date.now()): boolean =>
+  !!c.prazo && c.etapa !== 'entregue' && ehPrazo(c.prazo) && Date.parse(c.prazo) < agora;
+
+/** Os dias do balão do prazo: de hoje em diante, sem os domingos. */
+export function diasDoBalao(hoje: string, n = DIAS_DO_BALAO): string[] {
+  const dias: string[] = [];
+  for (let t = Date.parse(`${hoje}T12:00:00Z`); dias.length < n; t += 86_400_000) {
+    const d = new Date(t);
+    if (d.getUTCDay() !== 0) dias.push(d.toISOString().slice(0, 10));
+  }
+  return dias;
+}
+
+/* ---------- como a tela escreve (o mesmo no card, na linha da busca e no card aberto) ---------- */
+
+const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+/** O dia de hoje (AAAA-MM-DD) em São Paulo. */
+export const hojeEmSaoPaulo = () => new Date().toLocaleDateString('en-CA', { timeZone: FUSO });
+const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** "qua 25/11", do dia AAAA-MM-DD. */
+export function diaComASemana(dia: string) {
+  const d = new Date(`${dia}T12:00:00Z`);
+  return `${DIAS_CURTOS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+}
+/** O dia como a tela escreve: "hoje", "amanhã", "ontem", "qua 25/11". */
+export function diaEscrito(dia: string, hoje: string) {
+  return dia === hoje ? 'hoje' : dia === vizinho(hoje, 1) ? 'amanhã' : dia === vizinho(hoje, -1) ? 'ontem' : diaComASemana(dia);
+}
+/** O prazo como a tela escreve (#222): "seg 30/11 · 15h", "hoje · 12h". O de antes, só o dia: "sex 4/12". */
+export function prazoEscrito(prazo: string, hoje = hojeEmSaoPaulo()) {
+  if (!ehPrazo(prazo)) return ehDia(prazo) ? diaEscrito(prazo, hoje) : prazo;
+  const { dia, hora } = diaEHoraDoPrazo(prazo);
+  return `${diaEscrito(dia, hoje)} · ${horaCurta(hora)}`;
+}

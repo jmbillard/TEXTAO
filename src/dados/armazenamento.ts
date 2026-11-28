@@ -328,6 +328,10 @@ let novidades = 0;
 let minhasPermissoes: string[] = [];
 let meuPapel: { id: string; nome: string } | null = null;
 let minhasPracas: string[] | null = null;
+/** O e-mail de quem está usando (sem caixa), como o /api/eu disse; vazio sem servidor. */
+let meuEmailDoServidor = '';
+/** É o e-mail de quem está usando? (Quem criou a Produção define o prazo dela, #222.) */
+export const souEu = (email: string | null | undefined) => !!email && !!meuEmailDoServidor && email.trim().toLowerCase() === meuEmailDoServidor;
 /** A pessoa pode? Com a praça, as permissões que mudam as coisas valem só nas praças dela (#203). Sem servidor (os
     roteiros só neste navegador), tudo é dela. */
 export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: minhasPermissoes, pracas: minhasPracas }, permissao, praca);
@@ -1266,6 +1270,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       filmesLigado = !!d.filmes;
       minhasPermissoes = (d.permissoes ?? []).filter((p): p is string => typeof p === 'string');
       meuPapel = d.papel ?? null;
+      meuEmailDoServidor = d.email.trim().toLowerCase();
       minhasPracas = Array.isArray(d.minhasPracas) ? d.minhasPracas.filter((p): p is string => typeof p === 'string') : null;
       novidades = Number(d.novidades ?? 0) || 0;
       // o Convidado sem o OK (#203) não lê nada: só a tela de espera, que pergunta de novo de tempo em tempo
@@ -1837,8 +1842,9 @@ export interface RespostaDoCardAberto {
   aberta: ProducaoAberta | null;
 }
 const noCardAberto = (o: string, corpo: object) => pedir<RespostaDoCardAberto>(`/api/producoes/${o}`, { method: 'POST', body: JSON.stringify(corpo) });
-/** O prazo (#160): o dia (AAAA-MM-DD); vai ao prazo do card no Trello. */
-export const mudarPrazoDaProducao = (producao: string, prazo: string) => noCardAberto('prazo', { producao, prazo });
+/** O prazo da Produção (#222): o instante ISO (o dia e a hora de São Paulo), ou null para tirar. Só no PROMeiro: nada
+    vai ao Trello. */
+export const mudarPrazoDaProducao = (producao: string, prazo: string | null) => noCardAberto('prazo', { producao, prazo });
 /** A atração (#160): o nome no cadastro, ou '' para desligar. */
 export const mudarAtracaoDaProducao = (producao: string, atracao: string) => noCardAberto('atracao', { producao, atracao });
 /** Atribuir (entra) ou tirar um designer (#160): o membro dele entra ou sai do card no Trello. */

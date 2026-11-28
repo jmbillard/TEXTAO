@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from './icones';
 import { Vazio } from './pecas';
@@ -6,7 +6,8 @@ import './configuracao.css';
 
 /* O balão de escolher da Configuração: a busca, o título e as opções, preso ao botão que abriu (no corpo da página).
    Com `varios`, marca várias (a caixa de marcar); sem ele, uma. É o mesmo nas ligações do quadro e nas Pessoas (o papel
-   e as praças de cada pessoa, #203). */
+   e as praças de cada pessoa, #203) e no prazo da Produção (#222), que usa as opções: sem a busca, o nome dela ao lado
+   do título (`subtitulo`), o que vem antes das opções (`antes`: as horas) e o pé (`pe`: tirar o prazo, a exibição). */
 
 /** Fecha o que está aberto ao tocar fora dele ou com o Esc. */
 export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
@@ -30,7 +31,43 @@ export interface OpcaoDoBalao {
   desligada: boolean;
 }
 
-export function BalaoDeEscolha({ titulo, ancora, opcoes, candidatos, atuais, escolher, fechar, varios = false, emOrdem = false }: { titulo: string; ancora: DOMRect; opcoes: OpcaoDoBalao[]; candidatos: string[]; atuais: string[]; escolher: (id: string) => void; fechar: () => void; varios?: boolean; emOrdem?: boolean }) {
+export function BalaoDeEscolha({
+  titulo,
+  ancora,
+  opcoes,
+  candidatos,
+  atuais,
+  escolher,
+  fechar,
+  varios = false,
+  emOrdem = false,
+  busca: comBusca = true,
+  subtitulo,
+  antes,
+  pe,
+  largura = 360,
+  className = '',
+}: {
+  titulo: string;
+  ancora: DOMRect;
+  opcoes: OpcaoDoBalao[];
+  candidatos: string[];
+  atuais: string[];
+  escolher: (id: string) => void;
+  fechar: () => void;
+  varios?: boolean;
+  emOrdem?: boolean;
+  /** a busca em cima (o padrão); sem ela, só o título e as opções */
+  busca?: boolean;
+  /** o nome do que se escolhe, à direita do título ("Prazo · Novela 20/12") */
+  subtitulo?: string;
+  /** o que vem entre o título e as opções */
+  antes?: ReactNode;
+  /** o pé, embaixo das opções */
+  pe?: ReactNode;
+  largura?: number;
+  className?: string;
+}) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
   useFecharFora(caixa, true, fechar);
@@ -41,17 +78,22 @@ export function BalaoDeEscolha({ titulo, ancora, opcoes, candidatos, atuais, esc
   // as opções de um campo ficam na ordem do campo (a 1ª, a 2ª…); listas e campos, pelo nome
   if (!emOrdem) vistas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   else vistas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)));
-  const largura = 360;
   const left = Math.max(12, Math.min(ancora.right - largura, window.innerWidth - largura - 12));
   const top = ancora.bottom + 6;
   // no corpo da página (fora da seção), na altura do botão que abriu
   return createPortal(
-    <div className="cfg-escolher" ref={caixa} role="dialog" aria-label={titulo} style={{ left, top: top + window.scrollY, width: largura }}>
-      <label className="cfg-escolher-busca">
-        <Icone nome="lupa" tam={15} />
-        <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar" />
-      </label>
-      <div className="cfg-escolher-titulo">{titulo}</div>
+    <div className={`cfg-escolher ${className}`.trim()} ref={caixa} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={{ left, top: top + window.scrollY, width: largura }}>
+      {comBusca && (
+        <label className="cfg-escolher-busca">
+          <Icone nome="lupa" tam={15} />
+          <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar" />
+        </label>
+      )}
+      <div className={`cfg-escolher-titulo${subtitulo ? ' com-sub' : ''}`}>
+        {titulo}
+        {subtitulo && <span>{subtitulo}</span>}
+      </div>
+      {antes}
       <ul>
         {vistas.map((o) => (
           <li key={o.id}>
@@ -68,6 +110,7 @@ export function BalaoDeEscolha({ titulo, ancora, opcoes, candidatos, atuais, esc
         ))}
         {!vistas.length && <Vazio como="li" pequeno className="cfg-escolher-vazio">ninguém com esse nome</Vazio>}
       </ul>
+      {pe}
     </div>,
     document.body,
   );

@@ -26,6 +26,8 @@ const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 export const QUEM_CHEGA = { papel: CONVIDADO };
 /** A migração do #218: as ilhas inteiras na permissão "ilhas" e as campanhas no Produtor da edição. */
 const MIGRACAO_DAS_ILHAS = 'ilhas-e-campanhas-218';
+/** A migração do #222: a permissão nova do prazo nos dois Produtores e em quem já mudava o prazo (a de atribuir arte). */
+const MIGRACAO_DO_PRAZO = 'prazo-222';
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -141,6 +143,25 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
         }
       }
       q.migrar.run(MIGRACAO_DAS_ILHAS, agora());
+    }
+    /* O prazo da Produção (#222), uma vez só: a permissão nova "prazo" nasce nos dois Produtores e no administrador (que
+       pode tudo). Ninguém perde acesso: antes, quem atribuía arte mudava o prazo no card aberto, e o papel que atribui arte
+       ganha o prazo também (o administrador desliga na Configuração, se quiser). No banco novo, os iniciais já vêm
+       certos: só marca. */
+    if (!q.migrou.get(MIGRACAO_DO_PRAZO)) {
+      if (!novo) {
+        for (const { id } of crus()) {
+          if (id === CONVIDADO) continue;
+          // relido a cada papel: o que herda de um que acabou de ganhar já tem
+          const todos = crus();
+          const p = todos.find((x) => x.id === id);
+          const tem = new Set(permissoesDoPapel(id, todos));
+          if (!p || tem.has('prazo') || !(tem.has('producoes') || [ADMIN, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN].includes(id))) continue;
+          q.mudarPermissoes.run(JSON.stringify(permissoesLimpas(id, [...p.permissoes, 'prazo'])), id);
+          console.log(`[papéis] ${p.nome} ganhou o prazo (#222: definir o prazo das Produções é uma permissão própria)`);
+        }
+      }
+      q.migrar.run(MIGRACAO_DO_PRAZO, agora());
     }
   });
 

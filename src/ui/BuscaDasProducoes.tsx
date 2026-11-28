@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { buscarProducoes } from '../dados/armazenamento';
 import { ROTULO_DA_COLUNA, diaDoPrazo, type CardDaProducao } from '../modelo/producoesPorPraca';
+import { atrasou } from '../modelo/prazo';
+import './prazoDaProducao.css';
 import { ListaDeAchados } from './ListaDeAchados';
 import { plural, semMovimento } from './util';
 import { BolinhaDeEstado } from './pecas';
 
 /* A busca da tela de produções (#161): o que a lupa do topo acha no histórico todo (também os entregues de mais de 3
    dias, que os blocos não mostram), pela claquete, pela atração e pelas pessoas, numa lista no lugar dos blocos. Cada
-   linha diz a etapa (na bolinha), a praça, os designers e o dia: o da entrega, para as entregues; o prazo, para as
+   linha diz a etapa (na bolinha), a praça, os designers e o dia: o da entrega, para as entregues; o prazo (#222: o
+   definido, ou "sem prazo", com a exibição à parte), para as
    outras. Um clique abre a Produção. A lista e os movimentos dela são os da ListaDeAchados (a mesma da agenda de filmes,
    #182). As páginas seguintes chegam pelo "Mais resultados". */
 
@@ -142,7 +145,9 @@ export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abr
 export function AchadoDaProducao({ c, diaEscrito, prazoEscrito, aoClicar, escolhida, jaEsta }: { c: CardDaProducao; diaEscrito: (dia: string) => string; prazoEscrito: (prazo: string) => string; aoClicar: (el: HTMLElement) => void; escolhida?: boolean; jaEsta?: boolean }) {
   useApelidos();
   const apelido = apelidoDaProducao(c.id);
-  const quando = c.etapa === 'entregue' ? (c.entregaEm ? `entregue ${diaEscrito(diaDoPrazo(c.entregaEm))}` : 'entregue') : c.prazo ? `prazo ${prazoEscrito(c.prazo)}` : '';
+  // o prazo de verdade (#222), ou "sem prazo"; a exibição à parte e menor, nunca o prazo
+  const quando = c.etapa === 'entregue' ? (c.entregaEm ? `entregue ${diaEscrito(diaDoPrazo(c.entregaEm))}` : 'entregue') : c.prazo ? `prazo ${prazoEscrito(c.prazo)}` : 'sem prazo';
+  const exibe = c.etapa !== 'entregue' && c.exibe && !jaEsta ? `exibe ${diaEscrito(c.exibe)}` : '';
   const escolhe = escolhida !== undefined;
   return (
     <button
@@ -165,7 +170,10 @@ export function AchadoDaProducao({ c, diaEscrito, prazoEscrito, aoClicar, escolh
       </span>
       <span className="prod-achado-praca">{c.praca || '—'}</span>
       <span className="prod-achado-designers">{c.designers.length ? c.designers.join(', ') : 'ninguém pegou'}</span>
-      <span className={`prod-achado-quando${c.etapa === 'entregue' ? ' entregue' : ''}`}>{jaEsta ? 'já está na campanha' : quando}</span>
+      <span className={`prod-achado-quando${c.etapa === 'entregue' ? ' entregue' : ''}${atrasou(c) ? ' passou' : ''}${!jaEsta && !c.prazo && c.etapa !== 'entregue' ? ' sem' : ''}`}>
+        {jaEsta ? 'já está na campanha' : quando}
+        {exibe && <small className="prazo-exibe">{exibe}</small>}
+      </span>
     </button>
   );
 }

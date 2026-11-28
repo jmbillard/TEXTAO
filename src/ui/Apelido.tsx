@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apelidoDaProducao, apelidoDoRoteiro, doAlvo, mudarApelido, mudarVersoes, useApelidos, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
-import { diaDoPrazo, type CardDaProducao } from '../modelo/producoesPorPraca';
+import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { codigoAMao, nomeSemOCodigo, sufixoDasVersoes, versoesDaChamada, type ConflitoDasVersoes, type FonteDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { AlvoDoApelido, Resumo } from '../dados/armazenamento';
@@ -28,9 +28,9 @@ export function versoesDoResumo(r: Pick<Resumo, 'id' | 'meta' | 'versoesLidas' |
 
 /** As versões que a claquete da Produção sabe, como o card da tela de produções mostra (#121, #154): pela mesma regra do
     servidor, com as versões lidas do roteiro que vêm no card, na hora em que o apelido da claquete muda. */
-export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'prazo' | 'versoesLidas' | 'versoesDaChamada'>): VersoesDaChamada | undefined {
+export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe' | 'versoesLidas' | 'versoesDaChamada'>): VersoesDaChamada | undefined {
   if (!c.versoesLidas) return c.versoesDaChamada;
-  return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.prazo ? diaDoPrazo(c.prazo) : '' });
+  return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.exibe ?? '' });
 }
 
 /** O nome da claquete com o sufixo das versões que ela sabe (#152), colado no fim: o código uma vez só, no padrão, com a

@@ -106,6 +106,14 @@ describe('a linha do tempo do card aberto (#160)', () => {
     expect(itens.map((i) => i.texto)).toEqual(['Caio Prates saiu', 'Ana Souza mudou o prazo para sex 4/12', 'Ana Souza ligou a atração Novela das Nove', 'Ana Souza atribuiu Caio Prates', 'Ana Souza pegou', 'entrou na Entrada']);
     expect(itens.map((i) => i.doPROMeiro)).toEqual([false, true, true, true, true, false]);
   });
+  it('o prazo da Produção (#222): definir, mudar (com a hora de São Paulo) e tirar', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('campo', '2026-11-26T14:00:00Z', { campo: 'prazo', antes: null, depois: '2026-11-30T18:00:00.000Z', quem: 'Pri Lima', origem: 'PROMeiro' }),
+      ev('campo', '2026-11-26T14:10:00Z', { campo: 'prazo', antes: '2026-11-30T18:00:00.000Z', depois: '2026-12-01T13:30:00.000Z', quem: 'Pri Lima', origem: 'PROMeiro' }),
+      ev('campo', '2026-11-26T14:20:00Z', { campo: 'prazo', antes: '2026-12-01T13:30:00.000Z', depois: null, quem: 'Pri Lima', origem: 'PROMeiro' }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual(['Pri Lima tirou o prazo', 'Pri Lima mudou o prazo para ter 1/12 10h30', 'Pri Lima definiu o prazo: seg 30/11 15h']);
+  });
   it('os itens da mesma arte de uma vez viram uma linha; apagar, devolver, incluir e o fogo', () => {
     const q = '2026-11-26T16:00:00Z';
     const itens = linhaDoTempoDoCard([

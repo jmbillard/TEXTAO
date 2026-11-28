@@ -905,13 +905,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const apelidos = criarApelidos(db, () => pracas);
   /** O card da tela de produções com as versões da chamada (#121), prontas: as à mão no apelido da claquete (#152, #154),
       ou o código do apelido ou da claquete (sem a praça no fim), ou as do roteiro dele; o dia das etiquetas sem data na
-      claquete é o do prazo. */
+      claquete é o da exibição (#222: o prazo é o deadline, não o dia em que vai ao ar). */
   const comAsVersoes = (card, campanhasDe = campanhas.daProducao) => {
     if (!card) return card;
     const doRoteiro = apelidos.roteiroDaProducao(card.id);
     // as versões lidas vão junto (#154): a Produção aberta edita as versões à mão e refaz a conta na hora; e as
     // campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta do card)
-    return { ...card, versoesLidas: doRoteiro.lidas, versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), dia: card.prazo ? diaDoPrazo(card.prazo) : '' }), campanhas: campanhasDe(card.id) };
+    return { ...card, versoesLidas: doRoteiro.lidas, versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), dia: card.exibe ?? '' }), campanhas: campanhasDe(card.id) };
   };
   /** O card da tela com as versões e as campanhas, para a lista inteira: as campanhas lidas de uma vez. */
   const comAsVersoesDeTodos = (cards) => {
@@ -954,7 +954,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * As claquetes da Pauta da edição das Produções (#180, a página da campanha): a mesma junção da Pauta (a do Teable e
    * a publicada no PROMeiro) e o mesmo cruzamento com a Produção (`cruzarComAProducao`). Os dias: da entrada mais velha
-   * ao prazo mais longe (no máximo os últimos 42). Com a Pauta fora do ar, só a publicada, e o motivo em `erro`.
+   * ao prazo ou à exibição mais longe (no máximo os últimos 42). Com a Pauta fora do ar, só a publicada, e o motivo em `erro`.
    * @returns { linhas: [{ producao, dia, editor, claquete, turno }], erro? }
    */
   async function pautaDasProducoes(cards) {
@@ -962,7 +962,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const naPauta = producoes.naPauta('').filter((p) => ids.has(p.id));
     const hoje = diaEmSaoPaulo(Date.now());
     const inicios = naPauta.map((p) => (p.entradaEm ? diaEmSaoPaulo(Date.parse(p.entradaEm)) : hoje));
-    const fins = cards.map((c) => (c.prazo ? diaDoPrazo(c.prazo) : hoje));
+    // o fim: o dia mais longe de cada card, entre o prazo e a exibição (#222: o prazo é só o definido; a Pauta é das exibições)
+    const fins = cards.map((c) => [c.prazo ? diaDoPrazo(c.prazo) : '', c.exibe ?? ''].sort().at(-1) || hoje);
     const ate = [...fins, ...inicios].sort().at(-1) ?? hoje;
     let de = [...inicios, ...fins].sort()[0] ?? hoje;
     if (Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`) >= DIAS_DA_PAUTA_DA_CAMPANHA * 86_400_000) de = diaVizinho(ate, 1 - DIAS_DA_PAUTA_DA_CAMPANHA);
@@ -4422,7 +4423,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe)) });
     }
     // pegar, entregar e mexer no card aberto das Produções pedem a permissão (#203), além do designer ligado
-    if (['/api/producoes/etapa', '/api/producoes/desfazer', '/api/producoes/prazo', '/api/producoes/atracao', '/api/producoes/designer', '/api/producoes/arte', '/api/producoes/fogo'].includes(caminho) && req.method === 'POST' && !pode(eu, 'producoes'))
+    if (['/api/producoes/etapa', '/api/producoes/desfazer', '/api/producoes/atracao', '/api/producoes/designer', '/api/producoes/arte', '/api/producoes/fogo'].includes(caminho) && req.method === 'POST' && !pode(eu, 'producoes'))
       return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
     if (caminho === '/api/producoes/etapa') {
       // pegar, voltar para a Entrada (#110) e entregar (#111), para quem está ligado a um designer: { producao, etapa
@@ -4489,11 +4490,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     const daCampanha = /^\/api\/campanhas\/([^/]+)(?:\/(nome|producoes|apagar|desfazer-apagar))?$/.exec(caminho);
     if (daCampanha) return rotaDaCampanha(req, res, eu, decodeURIComponent(daCampanha[1]), daCampanha[2] ?? '');
-    const doCardAberto = /^\/api\/producoes\/(prazo|atracao|designer|arte|fogo)$/.exec(caminho);
+    if (caminho === '/api/producoes/prazo') {
+      // o prazo da Produção (#222): { producao, prazo (o instante ISO, com dia e hora; null tira) }. Para quem tem a
+      // permissão do prazo (na praça da Produção) ou criou a Produção; não pede o designer ligado. Só o PROMeiro: nada
+      // vai ao Trello nem ao Teable. Responde como o card aberto: { feito, producao, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const r = await cardDaProducao.prazo(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, podePrazo: (praca) => pode(eu, 'prazo', praca), aTela });
+      if (r.status !== 200) return json(res, r.status, r.corpo);
+      return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
+    }
+    const doCardAberto = /^\/api\/producoes\/(atracao|designer|arte|fogo)$/.exec(caminho);
     if (doCardAberto) {
-      // o card aberto (#160), para quem está ligado a um designer: o prazo { producao, prazo }, a atração { producao,
+      // o card aberto (#160), para quem está ligado a um designer: a atração { producao,
       // atracao ('' desliga) }, o designer { producao, designer, entra }, a arte { producao, arte, acao (marcar,
-      // desmarcar, apagar, voltar, incluir) } e o fogo { producao, arte, nivel? }. Escreve no Trello (o prazo, o membro,
+      // desmarcar, apagar, voltar, incluir) } e o fogo { producao, arte, nivel? }. Escreve no Trello (o membro,
       // o checklist; a única leitura é a do checklist do card que muda), grava os eventos; só a atração vai ao Teable (#173,
       // o link da linha do card na produção da arte). Responde
       // { feito, producao (o card da tela), aberta (como /api/producoes/aberta) }
@@ -4507,8 +4520,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const ctx = { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela };
       const o = doCardAberto[1];
       let r;
-      if (o === 'prazo') r = await cardDaProducao.prazo(corpo, ctx);
-      else if (o === 'atracao')
+      if (o === 'atracao')
         r = await cardDaProducao.atracao(corpo, {
           ...ctx,
           atracoes: (await atracoesDoCadastro()).map((a) => ({ nome: a.nome, id: a.id })),
