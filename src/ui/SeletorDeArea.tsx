@@ -33,7 +33,7 @@ export function SeletorDeArea({ areas, atual, admin, trocar }: { areas: readonly
         {/* no celular, o ícone da área no lugar do nome, para os caminhos do topo caberem (#168) */}
         <span className="seletor-area-icone" aria-hidden="true"><Icone nome={ICONE[atual]} tam={20} /></span>
         <span className="seletor-area-nome">{atual}</span>
-        <Icone nome="baixo" tam={16} traco={2.2} />
+        <Icone nome="baixo" tam={14} traco={2.2} />
       </button>
       {aberto && (
         <div className="areas-menu" role="menu" aria-label="Áreas">
