@@ -34,6 +34,7 @@ import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
 import { criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
+import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
@@ -4065,6 +4066,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
       return json(res, 200, comAsCampanhasNaAgenda(dados, linhas.filter(enviado)));
+    }
+    if ((caminho === ROTA_DOS_POSTERES || caminho === `${ROTA_DOS_POSTERES}/conferir`) && req.method === 'POST') {
+      // os pôsteres das prévias postos à mão: o pacote sobe pela Configuração (a seção Filmes), em lotes, e cada pôster
+      // vira a cópia do PROMeiro (origem "previa"). /conferir é a prévia: quais já têm cópia. Só administradores
+      if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores sobem os pôsteres das prévias.' });
+      const conferir = caminho.endsWith('/conferir');
+      const corpo = await lerCorpo(req, conferir ? 256 * 1024 : LIMITE_DO_LOTE, 'Pacote');
+      const r = conferir ? conferirPosteres(anexos, corpo) : receberPosteres(anexos, corpo);
+      if (!r) return json(res, 400, { erro: conferir ? 'A lista dos filmes veio mal formada.' : `O lote veio vazio ou mal formado (até ${POSTERES_POR_LOTE} pôsteres por vez).` });
+      if (!conferir) console.log(`[pôster] ${eu.email} subiu ${r.gravados.length} pôster(es) das prévias${r.recusados.length ? `; ${r.recusados.length} recusado(s)` : ''}`);
+      return json(res, 200, r);
     }
     const posterDe = /^\/api\/filmes\/poster\/(rec[A-Za-z0-9]{6,32})$/.exec(caminho);
     if (posterDe && req.method === 'GET') {

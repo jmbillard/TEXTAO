@@ -17,6 +17,8 @@
 // etiqueta de todos, a de cada sessão e os números da leitura da prévia); a sessão nova no cadastro (Domingo Maior)
 // sem etiqueta é exceção, ligada à mão pelo "Escolher"; a praça trocada e a pausa mudada; conferir e salvar, que vale
 // na hora (a configuração viva tem a praça, a etiqueta da sessão e a pausa novas). No celular, só consulta.
+// Os pôsteres das prévias, claro e escuro: o pacote (.zip) aberto com a prévia (quantos, o que troca, o que ficou de
+// fora, a busca), gravado, e o pôster servido pela cópia do PROMeiro.
 // As Conexões (#76), claro e escuro: recolhida no fim (o quadro e a base numa linha), aberta (as tabelas do Teable
 // achadas pelo nome, com o nome no Postgres que o Teable deu), trocar o quadro com o nome digitado (o errado não deixa)
 // e o PROMeiro ligando tudo de novo pelo nome no quadro novo (a INTER, que lá não tem listas, vira exceção); e o aviso
@@ -708,6 +710,70 @@ async function secaoFilmes(navegador, url, app, tema) {
   assert.deepEqual(erros, [], `filmes ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, ver tudo) → sessão sem etiqueta é exceção → escolher → praça e pausa → conferir e salvar, vale na hora`);
+}
+
+/* ---------- os pôsteres das prévias (a seção Filmes) ---------- */
+/** Um PNG de 1 × 1 de verdade (a assinatura confere no servidor), com a cor de cada filme. */
+const pngDe = (cor) => {
+  const { deflateSync, crc32 } = require('node:zlib');
+  const pedaco = (tipo, dados) => {
+    const t = Buffer.concat([Buffer.from(tipo, 'latin1'), dados]);
+    const n = Buffer.alloc(4);
+    n.writeUInt32BE(dados.length);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc32(t) >>> 0);
+    return Buffer.concat([n, t, c]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pedaco('IHDR', ihdr), pedaco('IDAT', deflateSync(Buffer.from([0, ...cor]))), pedaco('IEND', Buffer.alloc(0))]);
+};
+/** O pacote: três filmes inventados e uma linha sem registro (fica de fora). */
+async function pacoteDePosteres() {
+  const JSZip = require(join(RAIZ, 'node_modules', 'jszip'));
+  const zip = new JSZip();
+  const filmes = [
+    ['recFilmeAzul001', 'O Céu Azul', 2019, [40, 90, 200]],
+    ['recFilmeVerde02', 'Mata Verde', 2021, [40, 160, 90]],
+    ['recFilmeOcre003', 'Areia Quente', null, [200, 150, 60]],
+  ];
+  zip.file('posteres.json', JSON.stringify([...filmes.map(([rec, titulo, ano]) => ({ rec, titulo, ano, arquivo: `posteres/${rec}.png`, previa: 'PREVIA_INVENTADA.pdf' })), { rec: '', titulo: 'Sem Registro', arquivo: 'posteres/x.png' }]));
+  for (const [rec, , , cor] of filmes) zip.file(`posteres/${rec}.png`, pngDe(cor));
+  return zip.generateAsync({ type: 'nodebuffer' });
+}
+async function posteresDaPrevia(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const bloco = p.locator(`${FILMES} .cfg-posteres`);
+  await bloco.waitFor();
+  // o mesmo filme já com pôster no PROMeiro (no tema escuro, o claro já gravou os três): a prévia diz que troca
+  await bloco.locator('input[type="file"]').setInputFiles({ name: 'pacote-posteres.zip', mimeType: 'application/zip', buffer: await pacoteDePosteres() });
+  await bloco.locator('.cfg-posteres-grade li').first().waitFor();
+  assert.equal(await bloco.locator('.cfg-posteres-grade li').count(), 3);
+  const resumo = (await bloco.locator('.cfg-posteres-resumo .cfg-teams-estado').textContent()).trim();
+  assert.equal(resumo, tema === 'dark' ? '3 pôsteres no pacote · 3 filmes já têm pôster no PROMeiro, que vão ser trocados · 1 linha ficou de fora' : '3 pôsteres no pacote · nenhum filme tem pôster no PROMeiro ainda · 1 linha ficou de fora');
+  // a busca do pacote (a BuscaNaLupa de todas as listas)
+  await bloco.getByLabel('Buscar filme no pacote').fill('ceu');
+  assert.deepEqual(await textos(bloco.locator('.cfg-posteres-nome')), ['O Céu Azul']);
+  await bloco.getByLabel('Buscar filme no pacote').fill('');
+  await semRolagemDeLado(p, `pôsteres ${nome}, prévia`);
+  await bloco.scrollIntoViewIfNeeded();
+  await capturar(p, `35-filmes-posteres-previa-${nome}`);
+  await bloco.locator('.botao.primario', { hasText: 'Gravar 3 pôsteres' }).click();
+  await bloco.locator('.cfg-teams-estado', { hasText: '3 pôsteres gravados no PROMeiro.' }).waitFor();
+  await capturar(p, `36-filmes-posteres-gravados-${nome}`);
+  // os Filmes passam a ler a cópia
+  const servido = await p.evaluate(async () => {
+    const r = await fetch('/api/filmes/poster/recFilmeVerde02');
+    return { status: r.status, tipo: r.headers.get('content-type') };
+  });
+  assert.deepEqual(servido, { status: 200, tipo: 'image/png' });
+  assert.deepEqual(erros, [], `pôsteres ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: pôsteres ${nome}: o pacote aberto com a prévia (o que troca, o que ficou de fora, a busca) → gravar → servido pelo PROMeiro`);
 }
 
 async function filmesNoCelular(navegador, url, tema) {
@@ -1525,6 +1591,7 @@ async function principal() {
     for (const tema of ['light', 'dark']) await cardNoCelular(navegador, s.url, tema);
     for (const tema of ['light', 'dark']) await secaoFilmes(navegador, s.url, s.app, tema);
     for (const tema of ['light', 'dark']) await filmesNoCelular(navegador, s.url, tema);
+    for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
     for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);
     for (const tema of ['light', 'dark']) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
     for (const tema of ['light', 'dark']) await conexoes(navegador, s.url, s.app, teable, tema);

@@ -125,7 +125,8 @@ function Duvida({ semente, rotulo, n = 3 }: { semente: string; rotulo: string; n
 
 /** O seletor de arquivos escondido do convite: `abrir` chama o diálogo do sistema e `escolher` recebe o que veio. Com
     `um`, um arquivo só, e só os de texto (o roteiro que começa a ser escrito, #195). */
-export function useSeletorDeArquivos(escolher?: (arquivos: File[]) => void, um = false) {
+/** `aceitar`: os tipos do seletor, quando não são os do roteiro (o pacote .zip dos pôsteres). */
+export function useSeletorDeArquivos(escolher?: (arquivos: File[]) => void, um = false, aceitar?: string) {
   const seletor = useRef<HTMLInputElement>(null);
   const abrir = () => seletor.current?.click();
   const elemento = escolher && (
@@ -134,7 +135,7 @@ export function useSeletorDeArquivos(escolher?: (arquivos: File[]) => void, um =
       type="file"
       multiple={!um}
       hidden
-      accept={um ? '.docx,.rtf,.pdf,.txt' : '.docx,.rtf,.pdf,.txt,.json'}
+      accept={aceitar ?? (um ? '.docx,.rtf,.pdf,.txt' : '.docx,.rtf,.pdf,.txt,.json')}
       onChange={(e) => {
         const arquivos = [...(e.target.files ?? [])];
         e.target.value = '';

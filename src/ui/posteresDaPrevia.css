@@ -1,0 +1,16 @@
+/* Os pôsteres das prévias na seção Filmes da Configuração: a prévia do pacote numa grade de miniaturas. O filme que
+   troca de pôster vai no fundo levemente tingido e no texto ("troca"), nunca numa faixa na borda. */
+.cfg-posteres { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--regua); display: grid; gap: 10px; }
+.cfg-posteres-topo { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.cfg-posteres-topo > span { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; font: 500 14px var(--sans); color: var(--tinta); }
+.cfg-posteres-resumo { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.cfg-posteres-resumo .cfg-teams-estado { margin: 0; }
+.cfg-posteres-fora summary { cursor: pointer; font: 500 13px var(--sans); color: var(--tinta2); }
+.cfg-posteres-avisos { margin: 6px 0 0; padding-left: 18px; font: 400 13px var(--sans); color: var(--tinta2); max-height: 180px; overflow: auto; }
+.cfg-posteres-grade { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; max-height: 420px; overflow: auto; }
+.cfg-posteres-grade li { display: grid; gap: 3px; align-content: start; padding: 4px; border-radius: 6px; min-width: 0; }
+.cfg-posteres-grade li.cfg-posteres-troca { background: color-mix(in srgb, var(--ultra) 10%, transparent); }
+.cfg-posteres-grade img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; background: var(--regua); }
+.cfg-posteres-nome { font: 500 12px var(--sans); color: var(--tinta); overflow-wrap: anywhere; line-height: 1.25; }
+.cfg-posteres-ano { font: 400 11px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
+.cfg-posteres-acoes { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

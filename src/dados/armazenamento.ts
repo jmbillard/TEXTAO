@@ -1953,3 +1953,9 @@ export const renomearCampanha = (id: string, nome: string) => postar<{ pagina: P
 export const ligarNaCampanha = (id: string, producoes: string[], liga: boolean) => postar<{ feito: { mudadas: string[] }; pagina: PaginaDaCampanha }>(daCampanha(id, 'producoes'), { producoes, liga });
 export const apagarCampanha = (id: string) => postar<{ apagada: CampanhaDoCard }>(daCampanha(id, 'apagar'));
 export const desfazerApagarCampanha = (id: string) => postar<{ pagina: PaginaDaCampanha }>(daCampanha(id, 'desfazer-apagar')).then((r) => r.pagina);
+
+/** Os pôsteres das prévias postos à mão no PROMeiro (pela Configuração, a seção Filmes): a prévia (quais já têm cópia)
+    e um lote gravado. Só administradores. */
+export const conferirPosteresDoPacote = (recs: string[]) => pedir<{ jaTem: string[]; invalidos: string[] }>('/api/filmes/posteres/conferir', { method: 'POST', body: JSON.stringify({ recs }) });
+export const gravarPosteresDoPacote = (posteres: { rec: string; mime: string; dados: string }[]) =>
+  pedir<{ gravados: string[]; recusados: { rec: string; motivo: string }[] }>('/api/filmes/posteres', { method: 'POST', body: JSON.stringify({ posteres }) });
