@@ -1,4 +1,4 @@
-// Ponta a ponta da agenda No Trello no celular (spec #37, #40 e as animações do #41) e das mesmas animações na semana do
+// Ponta a ponta da Agenda no celular (spec #37, #40 e as animações do #41) e das mesmas animações na semana do
 // computador, rodado à parte do vitest: `npm run e2e:agenda`.
 //
 // Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios, nada sai para a rede), abre a tela

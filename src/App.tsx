@@ -78,7 +78,7 @@ const telaDoHash = (): Tela => {
   // e o último envio, em leitura e nas colunas, que a edição abre pela Pauta (#197)
   const ro = /^#\/roteiros(?:\/([^/]+)(\/envio)?)?\/?$/.exec(location.hash);
   if (ro) return { t: 'roteiros', id: ro[1] ? decodeURIComponent(ro[1]) : undefined, ...(ro[1] && ro[2] ? { envio: true } : {}) };
-  // a tela de produções (#109): na área Designer, ao lado da agenda No Trello
+  // a tela de produções (#109): na área Designer, ao lado da Agenda
   if (/^#\/designer\/producoes\/?$/.test(location.hash)) return { t: 'producoes' };
   // as campanhas (#180): a lista e a página de cada uma, com o endereço próprio
   const camp = campanhaDoHash(location.hash);

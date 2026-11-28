@@ -265,7 +265,7 @@ describe('as Campanhas (#178)', () => {
   });
 });
 
-/* A etiqueta da campanha também na Pauta da edição e na agenda No Trello, e a busca de Produções pelo nome da campanha
+/* A etiqueta da campanha também na Pauta da edição e na Agenda, e a busca de Produções pelo nome da campanha
    (#181). Na Pauta, a campanha vem do cruzamento da claquete com a Produção (a claquete não guarda nada); na agenda, das
    Produções do card do roteiro enviado. */
 describe('a campanha na Pauta, na agenda e na busca (#181)', () => {
@@ -294,7 +294,7 @@ describe('a campanha na Pauta, na agenda e na busca (#181)', () => {
     expect(ls.find((l) => l.id === 'recPtNovela')!.producoes?.[0].campanhas).toEqual([]);
   });
 
-  it('na agenda No Trello: o andamento do roteiro enviado traz as campanhas das Produções do card dele', async () => {
+  it('na Agenda: o andamento do roteiro enviado traz as campanhas das Produções do card dele', async () => {
     const { db, naProducao, novela, ana } = await preparado();
     const lanc = (await (await naProducao({ producao: novela, nova: 'Lançamento' })).json()).feito.campanha;
     const em = new Date().toISOString();

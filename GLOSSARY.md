@@ -127,6 +127,13 @@ A forma da arte (cartão, rodapé, lettering, foto…), guardada no acervo pela 
 
 **Fila**:
 A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só roteiros: os filmes da grade não entram.
+É também o nome do caminho do topo que abre a tela (antes "No Trello"); na mesma tela, embaixo, fica a **Agenda**.
+
+**Agenda**:
+A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
+"No Trello" continua só onde diz o estado de verdade do card no Trello (o card aberto da Agenda, o lado do card que
+já existe na comparação, o link do card na revisão).
+_Evitar_: No Trello (como nome da tela ou da seção)
 
 **Próximo para revisar**:
 O roteiro que o Enviar do editor e a tecla R da fila abrem: o primeiro da fila que pede revisão, que ninguém revisou e
@@ -466,7 +473,7 @@ marcações de arte seguidas viram uma frase só, com a conta até ali (sem o to
 etapa é "voltou para a produção" ou "voltou para a entrada"; os campos são "prioridade alta", "sem prioridade",
 "praça SP", "prazo 27/11 18h00". A Produção que já estava lá antes do primeiro evento começa por "na produção desde
 20/11"; sem eventos, mostra só o estado atual (desde quando está na produção e, se saiu, a entrega), e sem nada, nada.
-Aparece, discreta e só de leitura, no card aberto da agenda No Trello e na linha "Linha do tempo" do caso aberto das
+Aparece, discreta e só de leitura, no card aberto da Agenda e na linha "Linha do tempo" do caso aberto das
 Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Os eventos vêm da releitura do Teable, sem
 quem (só o designer, que é o nome da coluna). Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
@@ -499,7 +506,7 @@ detalhe), o apelido pelo lápis, a atração (a busca do cadastro), o prazo e os
 na hora, vão ao Trello (o prazo do card, o membro) e viram evento; as artes no esquema da janela do After (a bolinha
 numerada, a feita riscada, o fogo), que se marcam, apagam (com desfazer) e incluem, com o checklist do card espelhando;
 e a linha do tempo, fechada num link. A atração escolhida vai ao link `atracao` da linha do card na produção da arte
-do Teable (#173), não ao Trello (o card não tem o campo). Fica ao lado da agenda No Trello, que continua, com a mesma
+do Teable (#173), não ao Trello (o card não tem o campo). Fica ao lado da Agenda (da tela da Fila), que continua, com a mesma
 linha do logo, parada entre as telas (#159).
 #210: cada praça rola sozinha (a área dos blocos só rola para o lado), e com espaço os cards de uma coluna ficam em
 grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as que a pessoa não recolheu e, com lugar
@@ -576,7 +583,7 @@ onde a carga tira as Produções do PROMeiro; cada linha dela vira uma Produçã
 _Evitar_: demanda
 
 **Critério da agenda**:
-O que decide o dia de cada card na agenda No Trello. É um de três; a escolha fica no navegador:
+O que decide o dia de cada card na Agenda. É um de três; a escolha fica no navegador:
 - **exibição** (o padrão): o dia em que vai ao ar;
 - **entrada**: o dia em que entrou na produção (data_entrada); a semana termina hoje;
 - **entrega**: o dia em que saiu (data_entrega); o card que ainda não saiu fica no dia da exibição, tracejado, como
@@ -695,8 +702,8 @@ _Evitar_: editada (sozinha, como se fosse certo), feita, concluída
 
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
-ocupa a tela toda. A ficha da claquete da Pauta da edição abre nele; a tela de Produções, os Filmes e o card da agenda
-No Trello também (#171).
+ocupa a tela toda. A ficha da claquete da Pauta da edição abre nele; a tela de Produções, os Filmes e o card da
+Agenda também (#171).
 
 **Caixinha do desfazer**:
 A caixinha preta embaixo, no meio da janela, depois de uma ação que dá para voltar: a frase do que aconteceu, o

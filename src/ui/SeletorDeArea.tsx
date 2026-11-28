@@ -153,7 +153,7 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
     return () => cancelAnimationFrame(q);
   }, [atual]);
   const caminhos: Caminho[] = [
-    ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'No Trello', icone: 'quadro' as const, ir: agenda }] : []),
+    ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'quadro' as const, ir: agenda }] : []),
     ...(producoes ? [{ id: 'producoes' as const, href: '#/designer/producoes', nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
     // as campanhas (#180), logo depois das Produções que elas juntam
     ...(campanhas ? [{ id: 'campanhas' as const, href: '#/campanhas', nome: 'Campanhas', icone: 'etiqueta' as const, ir: campanhas }] : []),

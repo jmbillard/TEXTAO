@@ -1,7 +1,7 @@
 // Ponta a ponta da busca no topo (#209), rodado à parte do vitest: `npm run e2e:busca-no-topo`.
 //
 // A ronda pelas telas, no computador, no tablet (escuro) e no celular: a lupa fica na barra do topo do app, à esquerda do perfil, e no
-// mesmo lugar (x e y, no máximo 1 px) na fila (com a agenda No Trello), nas Produções, nas Campanhas e na página de uma
+// mesmo lugar (x e y, no máximo 1 px) na fila (com a Agenda), nas Produções, nas Campanhas e na página de uma
 // campanha, nos Roteiros, na Pauta da edição, no Montar a pauta, nos Cadastros e na Configuração (as Pessoas). A tela
 // sem busca (a fila vazia) não mostra a lupa, mas guarda o lugar dela. Em cada tela, o "/" abre a lupa do topo, o texto
 // chega à tela (o resultado aparece nela, como antes) e o Esc limpa. No celular, a lupa aberta cobre a barra.

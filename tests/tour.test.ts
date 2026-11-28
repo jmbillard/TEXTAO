@@ -148,7 +148,7 @@ describe('tour da revisão: o envio simulado do exemplo', () => {
   const arm = comExemplo(base);
   const doExemplo = async () => (await arm.listar()).find((r) => r.id === ID_DO_EXEMPLO);
 
-  it('enviado, o exemplo some da fila a caminho e entra na agenda No Trello depois, sem ir ao servidor', async () => {
+  it('enviado, o exemplo some da fila a caminho e entra na Agenda depois, sem ir ao servidor', async () => {
     const r = roteiroDeExemplo();
     colocarExemplo(r);
     expect(noTrello((await doExemplo())!)).toBe(false);

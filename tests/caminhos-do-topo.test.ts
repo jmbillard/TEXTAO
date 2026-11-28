@@ -68,8 +68,8 @@ describe('os caminhos do topo', () => {
   it('cada caminho tem o nome na dica e no aria-label', async () => {
     await montar({ ...todos, atual: 'producoes' });
     const as = [...caixa.querySelectorAll('nav a')];
-    expect(as.map((a) => a.getAttribute('aria-label'))).toEqual(['No Trello', 'Produções', 'Filmes', 'Pauta da edição']);
-    expect(as.map((a) => a.getAttribute('data-dica'))).toEqual(['No Trello', 'Produções', 'Filmes', 'Pauta da edição']);
+    expect(as.map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
+    expect(as.map((a) => a.getAttribute('data-dica'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
   });
 
   it('o caminho que estava aberto na tela de antes se fecha, e o da tela nova se abre', async () => {

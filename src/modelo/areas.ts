@@ -7,7 +7,7 @@ export type AreaDosRoteiros = Exclude<Area, 'designer'>;
 
 /** As três, na ordem do seletor, cada uma com o que ela mostra. */
 export const AREAS: readonly { id: Area; nome: string; mostra: string }[] = [
-  { id: 'designer', nome: 'Designer', mostra: 'a fila, a agenda No Trello, os filmes e a revisão' },
+  { id: 'designer', nome: 'Designer', mostra: 'a fila, a agenda, os filmes e a revisão' },
   { id: 'redator', nome: 'Redator', mostra: 'os roteiros que você escreve, por dia, em quadro ou por estado' },
   { id: 'editor', nome: 'Editor', mostra: 'os roteiros que você edita, por dia, em quadro ou por estado' },
 ];

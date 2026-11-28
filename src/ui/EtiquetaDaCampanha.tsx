@@ -5,7 +5,7 @@ import { Vagas } from './vagas';
 import './etiquetaDaCampanha.css';
 
 /* A etiqueta da campanha (#178): o componente único da Campanha em todas as telas (o card de Produções e o card aberto
-   agora; a agenda No Trello e a Pauta da edição depois, #181). Uma pílula com a bolinha no tom da campanha (o mesmo
+   agora; a Agenda e a Pauta da edição depois, #181). Uma pílula com a bolinha no tom da campanha (o mesmo
    tom para a mesma campanha, em todas as telas) e o nome. Nada de faixa na borda: o tom vai na bolinha e no fundo
    levemente tingido.
    - compacta (o card): a primeira campanha ligada e "+N" das outras (o título diz quais);

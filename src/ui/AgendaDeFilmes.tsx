@@ -20,9 +20,9 @@ import { dataCurtaComDia, dataPorExtenso, ehMac, plural } from './util';
 import './fontes/bebas-neue/bebas-neue.css';
 import './agendaDeFilmes.css';
 
-/* A agenda de filmes da aba Filmes (#169), embaixo das prévias, no padrão da agenda No Trello (as colunas dos dias, o
+/* A agenda de filmes da aba Filmes (#169), embaixo das prévias, no padrão da Agenda (as colunas dos dias, o
    card de borda fina e o mesmo hover). Duas formas de ver, lembradas por pessoa: por data de exibição e por sessão ou
-   atração (uma faixa por sessão, de hoje em diante). Por data, é a semana da agenda No Trello (#182), com as peças dela:
+   atração (uma faixa por sessão, de hoje em diante). Por data, é a semana da Agenda (#182), com as peças dela:
    as setas e o período que conta, o "voltar para hoje", o resumo que conta ("12 exibições · 3 inéditas"), o cabeçalho
    do dia com o hoje circulado à mão e a troca de semana (useTrocaDeSemana). Os dias que já passaram ficam, com o que
    passou esmaecido; o que passa hoje fica em destaque. A lupa (BuscaNaLupa) acha pelo título, pelo ano e pela sessão,
@@ -107,7 +107,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
     return () => window.removeEventListener('keydown', tecla);
   }, [buscaAtiva, aberto]);
 
-  // a semana, como a agenda No Trello: as setas pedem, e a semana na tela chega lá quando a anterior sai
+  // a semana, como a Agenda: as setas pedem, e a semana na tela chega lá quando a anterior sai
   const hoje = agenda?.hoje ?? isoLocal(new Date());
   const [deslocamento, setDeslocamento] = useState(0);
   const grade = useRef<HTMLDivElement>(null);
@@ -196,7 +196,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           </div>
         ) : porData ? (
           // as sete colunas ficam no lugar quando a semana troca: os números contam e as marcas do dia (o hoje
-          // circulado) se escrevem quando a contagem termina, como na agenda No Trello
+          // circulado) se escrevem quando a contagem termina, como na Agenda
           <div className={`semana filmes-dias${trocou ? ' trocou' : ''}`} ref={grade} key="data">
             {semana.dias.map((d, k) => {
               const dia = diaDaSemana(hoje, d.dia);
@@ -277,7 +277,7 @@ function AchadoDoFilme({ x, hoje, abrir }: { x: FilmeNaAgenda; hoje: string; abr
   );
 }
 
-/** As abas da forma de ver ("por data · por sessão"), iguais às do critério da agenda No Trello. */
+/** As abas da forma de ver ("por data · por sessão"), iguais às do critério da Agenda. */
 function AbasDaForma({ forma, mudar }: { forma: FormaDaAgenda; mudar: (f: FormaDaAgenda) => void }) {
   const abas = useRef<HTMLSpanElement>(null);
   const tecla = (e: KeyboardEvent) => {

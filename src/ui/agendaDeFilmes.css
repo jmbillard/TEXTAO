@@ -1,5 +1,5 @@
 /* A aba Filmes (#169): a área de soltar a prévia, no padrão do convite da fila, e a agenda de filmes com os pôsteres, no
-   padrão da agenda No Trello (as colunas, o card de borda fina e o hover só da borda). Nada de faixa na borda esquerda:
+   padrão da Agenda (as colunas, o card de borda fina e o hover só da borda). Nada de faixa na borda esquerda:
    o estado vai na bolinha, na etiqueta ou no fundo tingido. */
 
 /* ---------- a área de soltar (o convite da fila, .fila-vazia) ---------- */
@@ -24,13 +24,13 @@
 @keyframes pousar-cartao { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
 
 /* ---------- a agenda de filmes ---------- */
-/* no computador, a agenda se abre além da coluna das prévias, até a largura da agenda No Trello */
+/* no computador, a agenda se abre além da coluna das prévias, até a largura da Agenda */
 @media (min-width: 601px) {
   .filmes-inicio { grid-template-columns: minmax(0, 1fr); }
   .filmes-inicio > .agenda-filmes { margin-inline: calc((100% - min(1616px, 100vw - 64px)) / 2); }
 }
 .agenda-filmes { position: relative; margin-top: 30px; padding-top: 26px; border-top: 1px solid var(--regua); min-width: 0; }
-/* o topo é o da agenda No Trello (.secao-trello-topo: o título, as abas com o resumo que conta, o "voltar para
+/* o topo é o da Agenda (.secao-trello-topo: o título, as abas com o resumo que conta, o "voltar para
    hoje" e as setas com o período), sem o fio de cima, que aqui é da seção */
 @media (min-width: 601px) { .agenda-filmes { container: agenda / inline-size; } }
 .agenda-filmes-topo.secao-trello-topo { padding-top: 0; border-top: 0; }
@@ -49,7 +49,7 @@
 .agenda-filmes-corpo.voltando { animation: voltar-agenda 0.32s var(--suave) both; }
 @keyframes voltar-agenda { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
 
-/* por data: a semana da agenda No Trello (.semana, as sete colunas; estreita, ela rola de lado). As colunas ficam no
+/* por data: a semana da Agenda (.semana, as sete colunas; estreita, ela rola de lado). As colunas ficam no
    lugar quando a semana troca (ui/trocaDeSemana.ts); depois da primeira troca, o pôster entra com ela, não em cascata */
 .filmes-dias .coluna-corpo { min-height: 300px; gap: 7px; }
 .filmes-dias.trocou .poster-filme, .filmes-dias.trocou .lambe, .filmes-dias.trocou .cola { animation: none; }

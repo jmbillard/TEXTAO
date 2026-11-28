@@ -976,7 +976,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * O andamento da agenda No Trello com as campanhas de cada card (#181): as das Produções do roteiro e do card dele, só
+   * O andamento da Agenda com as campanhas de cada card (#181): as das Produções do roteiro e do card dele, só
    * no PROMeiro. O andamento lido (guardado por 30 s pelo trello.mjs) não muda: sai uma cópia. O card sem o andamento da
    * produção da arte (o Teable fora do ar) ganha um andamento vazio, que não muda a etapa nem as datas.
    */

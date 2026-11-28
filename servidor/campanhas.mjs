@@ -93,7 +93,7 @@ export function criarCampanhas(db, { producoes }) {
     // a primeira ligada primeiro: é a que a etiqueta mostra, com o "+N" das outras
     daProducao: db.prepare('SELECT c.id, c.nome FROM campanhas_producoes l JOIN campanhas c ON c.id = l.campanha_id WHERE l.producao_id = ? AND c.apagada_em IS NULL ORDER BY l.ligada_em, c.nome'),
     todasAsLigacoes: db.prepare('SELECT l.producao_id, c.id, c.nome FROM campanhas_producoes l JOIN campanhas c ON c.id = l.campanha_id WHERE c.apagada_em IS NULL ORDER BY l.ligada_em, c.nome'),
-    // as campanhas de cada roteiro e de cada card (#181, a agenda No Trello): pelas Produções ligadas a eles
+    // as campanhas de cada roteiro e de cada card (#181, a Agenda): pelas Produções ligadas a eles
     doRoteiroEDoCard: db.prepare('SELECT p.roteiro_id, p.card_id, c.id, c.nome FROM campanhas_producoes l JOIN campanhas c ON c.id = l.campanha_id JOIN producoes p ON p.id = l.producao_id WHERE c.apagada_em IS NULL ORDER BY l.ligada_em, c.nome'),
     ligar: db.prepare('INSERT INTO campanhas_producoes (campanha_id, producao_id, ligada_por, ligada_em) VALUES (?, ?, ?, ?) ON CONFLICT (campanha_id, producao_id) DO NOTHING'),
     tirar: db.prepare('DELETE FROM campanhas_producoes WHERE campanha_id = ? AND producao_id = ?'),
@@ -162,7 +162,7 @@ export function criarCampanhas(db, { producoes }) {
   }
 
   /**
-   * As campanhas de cada card da agenda No Trello (#181), para a lista inteira de uma vez: as das Produções do roteiro
+   * As campanhas de cada card da Agenda (#181), para a lista inteira de uma vez: as das Produções do roteiro
    * (ligadas a ele) e as do card do Trello dele, sem repetir, a primeira ligada primeiro.
    * @returns (roteiro, card) => [{ id, nome }]
    */

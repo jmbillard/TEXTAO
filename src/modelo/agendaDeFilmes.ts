@@ -95,7 +95,7 @@ export interface SemanaDeFilmes {
 }
 
 /**
- * A semana da agenda de filmes, igual à semana da agenda No Trello (#182): sete dias a partir de `inicio` dias contados
+ * A semana da agenda de filmes, igual à semana da Agenda (#182): sete dias a partir de `inicio` dias contados
  * de hoje (o `inicioDaSemana` da agenda: a de agora começa ontem), todos, com filme ou sem. Os dias que já passaram
  * ficam, com o que passou neles; no dia, pela hora e pela sessão.
  */

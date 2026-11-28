@@ -765,7 +765,7 @@ async function caminhosDoTopo(navegador, url) {
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');
       const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
       // os Roteiros (#189) por último entre os da área
-      assert.deepEqual(nomes.slice(0, 6), ['No Trello', 'Produções', 'Campanhas', 'Filmes', 'Roteiros', 'Pauta da edição'], `${onde}: No Trello · Produções · Campanhas · Filmes · Roteiros · Pauta da edição`);
+      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Campanhas', 'Filmes', 'Roteiros', 'Pauta da edição'], `${onde}: Fila · Produções · Campanhas · Filmes · Roteiros · Pauta da edição`);
       // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora só antes da Pauta
       const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? e.className : `• ${e.className}`)));
       assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-campanhas', 'topo-filmes', 'topo-roteiros', '• caminho-bolinha', 'topo-pauta'], `${onde}: a bolinha só antes da Pauta`);
@@ -782,7 +782,7 @@ async function caminhosDoTopo(navegador, url) {
       assert.equal(await nav.locator('.topo-producoes .caminho-nome').evaluate((e) => e.getBoundingClientRect().width), 0, `${onde}: fechado, sem o nome`);
       if (onde === 'computador') {
         await p.waitForTimeout(700);
-        assert.ok((await largura('.topo-agenda')) > 80, `${onde}: o aberto com o nome`);
+        assert.ok((await largura('.topo-agenda')) > 60, `${onde}: o aberto com o nome ("Fila", #210)`);
         assert.ok(await nav.locator('.topo-agenda .caminho-nome').isVisible(), 'o nome do aberto');
         assert.equal(Math.round(await largura('.topo-producoes')), 36, 'o fechado, só o ícone');
       } else {
@@ -845,7 +845,7 @@ async function caminhosDoTopo(navegador, url) {
   const transicao = await p.locator('.barra-topo .topo-agenda .caminho-nome').evaluate((e) => { const c = getComputedStyle(e); return [c.transitionProperty, c.transitionDuration]; });
   assert.deepEqual(transicao, ['opacity', '0.3s'], 'sem movimento, o nome só esmaece');
   await ctx.close();
-  console.log('ok: o topo da Designer é "No Trello · Produções · Filmes · Pauta da edição", só os ícones com o atual aberto, a bolinha só antes da Pauta, o aviso no ícone dos Filmes e a dica no hover e no foco');
+  console.log('ok: o topo da Designer é "Fila · Produções · Filmes · Pauta da edição", só os ícones com o atual aberto, a bolinha só antes da Pauta, o aviso no ícone dos Filmes e a dica no hover e no foco');
 }
 
 async function principal() {

@@ -1,5 +1,5 @@
 /* A tela de produções (#109): um bloco por praça (#119), com as colunas Entrada · Produzindo · Entregue dentro. A
-   moldura é a do app (a linha do logo, a mesa e os cartões); o card segue o da agenda No Trello (a claquete em mono, o
+   moldura é a do app (a linha do logo, a mesa e os cartões); o card segue o da Agenda (a claquete em mono, o
    marca-texto da prioridade ALTA, as artes à mão). Claro e escuro pelas variáveis do tema.
    No computador e no tablet, a página tem a altura da janela e os blocos ficam lado a lado na largura toda: cada um tem
    ao menos --bloco-min de largura e cresce para ocupar a sobra. Quando não cabem, a área dos blocos rola para o lado (e

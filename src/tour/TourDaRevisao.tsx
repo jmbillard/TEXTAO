@@ -14,7 +14,7 @@ interface Props {
   trazerExemplo: () => void;
   /** Revisar no passo da fila: o editor do exemplo abre. */
   abrirExemplo: () => void;
-  /** Enviar no passo de enviar: a tela volta para a fila, e o card do exemplo entra na agenda No Trello. */
+  /** Enviar no passo de enviar: a tela volta para a fila, e o card do exemplo entra na Agenda. */
   levarAoTrello: () => void;
 }
 
@@ -69,7 +69,7 @@ const fogoEm = (n: 2 | 3) => fogoDaArteComplexa()?.getAttribute('aria-label') ==
 
 /** O Enviar do editor (o botão principal do topo). */
 const botaoEnviar = () => document.querySelector('.acao-principal .botao.primario');
-/** O card do exemplo na agenda No Trello. */
+/** O card do exemplo na Agenda. */
 const cardDoExemplo = () => document.querySelector(`.secao-trello [data-card="${ID_DO_EXEMPLO}"]`);
 
 /** Onde cada passo aponta. */

@@ -120,7 +120,7 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
   };
 }
 
-/** A agenda No Trello da semana, com cards fictícios de outra pessoa (de ontem a daqui a 5 dias). */
+/** A Agenda da semana, com cards fictícios de outra pessoa (de ontem a daqui a 5 dias). */
 async function semear(api) {
   const h = (email) => ({ 'content-type': 'application/json', 'cf-access-authenticated-user-email': email });
   const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, { type: 'text', text: 'HOJE', marks: [{ type: 'arte', attrs: { id: 'a0', subtipo: '', sugerido: false } }] }] }] };

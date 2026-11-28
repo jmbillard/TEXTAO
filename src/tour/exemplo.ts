@@ -69,7 +69,7 @@ export function roteiroDeExemplo(hoje = new Date()): Roteiro {
 /* ---------- o adaptador em memória ---------- */
 
 let exemplo: Roteiro | null = null;
-/** O envio simulado do exemplo: a caminho (saiu da fila e ainda não entrou na agenda) ou já na agenda No Trello. */
+/** O envio simulado do exemplo: a caminho (saiu da fila e ainda não entrou na agenda) ou já na Agenda. */
 let envio: { estado: 'a-caminho' | 'no-trello'; trello: EnvioTrello } | null = null;
 
 /** Põe o exemplo na fila deste navegador (ou tira, com null), sem envio. Devolve se havia um antes. */
@@ -90,7 +90,7 @@ export async function enviarExemplo(r: Roteiro): Promise<EnvioTrello> {
   return trello;
 }
 
-/** O exemplo enviado entra na agenda No Trello (com a fila já na tela, para a vaga abrir). Devolve se entrou. */
+/** O exemplo enviado entra na Agenda (com a fila já na tela, para a vaga abrir). Devolve se entrou. */
 export function exemploNoTrello(): boolean {
   if (!exemplo || envio?.estado !== 'a-caminho') return false;
   envio = { ...envio, estado: 'no-trello' };

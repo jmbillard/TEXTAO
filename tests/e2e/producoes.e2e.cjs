@@ -3,7 +3,7 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso
 // (tests/fixtures/teable-falso.mjs): a produção da arte, fictícia, carregada como Produções do PROMeiro. Quem abre não é
 // administrador (a tela é de todo mundo que entrou). No computador, claro e escuro: a entrada no topo da fila, ao lado
-// da agenda No Trello, e o endereço próprio na área Designer; um bloco por praça na ordem das praças (as de fábrica),
+// da Agenda, e o endereço próprio na área Designer; um bloco por praça na ordem das praças (as de fábrica),
 // com as colunas Entrada · Produzindo · Entregue lado a lado dentro dele e a contagem de cada uma; os cards na ordem do prazo (no
 // mesmo prazo, a ALTA primeiro, com o marca-texto da agenda), com a claquete, a atração, as artes, os designers e o
 // prazo; o Entregue só com os dos últimos 3 dias; a arquivada fora; as sem card (a linha sem card, o filme) no bloco
@@ -410,7 +410,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello, leituras } = await abrir(navegador, url, { viewport: { width: largura, height: 1000 }, colorScheme: tema }, '', { relogio: tema === 'light' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // a entrada no topo da fila, ao lado da agenda No Trello; o endereço próprio, na área Designer
+  // a entrada no topo da fila, ao lado da Agenda; o endereço próprio, na área Designer
   await p.locator('.barra-topo .perfil').waitFor();
   const naFila = await posicoesDoTopo(p);
   await p.locator('.barra-topo .topo-producoes').click();
@@ -498,15 +498,15 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
     assert.ok(leituras.length > antes, 'a tela se lê de novo depois de um minuto');
   }
 
-  // os caminhos do topo (#156, #168, #180, #189): "No Trello · Produções · Campanhas · Roteiros · Pauta da edição", com
+  // os caminhos do topo (#156, #168, #180, #189, #210): "Fila · Produções · Campanhas · Roteiros · Pauta da edição", com
   // as Produções abertas e a bolinha só antes da Pauta, sem o "De todo mundo"
   const caminhos = p.locator('.barra-topo nav.caminhos-do-topo');
-  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['No Trello', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
+  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
   assert.equal(await caminhos.locator('[aria-current="page"]').getAttribute('aria-label'), 'Produções', 'as Produções são o caminho atual');
   assert.equal(await caminhos.locator('.caminho-bolinha').count(), 1, 'uma bolinha só');
   assert.equal(await caminhos.locator('.caminho-bolinha + .topo-pauta').count(), 1, 'a bolinha antes da Pauta');
   assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, 'sem o "De todo mundo"');
-  // a volta para a agenda No Trello, com o topo parado
+  // a volta para a Agenda, com o topo parado
   await p.locator('.barra-topo .topo-agenda').click();
   await p.locator('.barra-topo .topo-agenda[aria-current="page"]').waitFor();
   await topoParado(p, naFila, `${largura}: das Produções para a fila`);

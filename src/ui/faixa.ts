@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { diasAVista } from './fila';
 import { ehCelular, semMovimento, TELA_DE_CELULAR } from './util';
 
-/* A faixa de dias do celular (a agenda No Trello até 600px): a rolagem, o encaixe por dia, a inércia e o gesto são
+/* A faixa de dias do celular (a Agenda até 600px): a rolagem, o encaixe por dia, a inércia e o gesto são
    os nativos do navegador (estilos.css). Este código não mexe na faixa durante o arrasto: ele só a põe em hoje antes
    de pintar, lê onde ela parou quando a rolagem termina e rola suave quando as setas ou o "voltar para hoje" pedem. */
 

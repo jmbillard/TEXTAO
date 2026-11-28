@@ -185,7 +185,7 @@ export function TelaDeEspera({ nome = '', email = '', entrar = false, aoLiberar 
                 </>
               ) : (
                 <>
-                  <p className="espera-texto">Assim que você tiver acesso, vai poder ver a fila dos roteiros, a agenda No Trello, as Produções, os Filmes e a Pauta da edição.</p>
+                  <p className="espera-texto">Assim que você tiver acesso, vai poder ver a Fila dos roteiros, a Agenda dos cards, as Produções, os Filmes e a Pauta da edição.</p>
                   <p className="espera-pedido" role="status">
                     <BolinhaDeEstado estado="produzindo" tam="ficha" className="espera-bolinha" />O seu pedido chegou ao administrador.
                   </p>

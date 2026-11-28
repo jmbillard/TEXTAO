@@ -165,7 +165,7 @@ async function noComputador(navegador, s, video) {
   const atrasos = await p.locator('.filmes-dias .poster-filme .lambe').evaluateAll((ls) => ls.map((l) => parseFloat(getComputedStyle(l).animationDelay)));
   assert.ok(atrasos.length >= 6, `os pôsteres de hoje em diante (${atrasos.length})`);
   assert.ok(atrasos[0] < atrasos[atrasos.length - 1], 'os pôsteres chegam em cascata');
-  // por data (#182): a semana da agenda No Trello, sete colunas a partir de ontem; ontem, com o que passou esmaecido; hoje
+  // por data (#182): a semana da Agenda, sete colunas a partir de ontem; ontem, com o que passou esmaecido; hoje
   // circulado, com o que passa hoje em destaque
   const colunas = p.locator('.filmes-dias .coluna');
   assert.equal(await colunas.count(), 7, 'a semana: sete dias, de ontem a daqui a 5 dias');
@@ -190,7 +190,7 @@ async function noComputador(navegador, s, video) {
   assert.equal(await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('.selo').count(), 1, 'o selo de inédito');
   await capturar(p, 'filmes-01-computador');
 
-  // a troca de semana (as setas), como a agenda No Trello: a semana que sai some, a nova chega e os números contam; o
+  // a troca de semana (as setas), como a Agenda: a semana que sai some, a nova chega e os números contam; o
   // "voltar para hoje" abre a vaga e traz de volta
   await p.getByRole('button', { name: 'Próxima semana' }).click();
   await p.locator('.filmes-dias .poster-filme', { hasText: 'Viagem ao Farol' }).waitFor();

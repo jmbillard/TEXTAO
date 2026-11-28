@@ -35,7 +35,7 @@ export const campanhasParaLigar = (todas: readonly CampanhaDoCard[], daProducao:
 
 /**
  * As campanhas de um conjunto de Produções (#181): a claquete da Pauta da edição (uma Produção por praça) e o card da
- * agenda No Trello. Sem repetir, na ordem: as da primeira Produção, depois as novas das outras.
+ * Agenda. Sem repetir, na ordem: as da primeira Produção, depois as novas das outras.
  */
 export function campanhasDasProducoes(producoes: readonly { campanhas?: readonly CampanhaDoCard[] }[] | undefined): CampanhaDoCard[] {
   const vistas = new Map<string, CampanhaDoCard>();

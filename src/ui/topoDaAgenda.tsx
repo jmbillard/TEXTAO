@@ -5,7 +5,7 @@ import { RABISCOS } from './pecas';
 import { semMovimento } from './util';
 import { AnoNovoNaAgenda } from './Enfeites';
 
-/* O topo da agenda No Trello, no celular (#41) e no computador: o período do seletor, o resumo dos dias à vista, o
+/* O topo da Agenda, no celular (#41) e no computador: o período do seletor, o resumo dos dias à vista, o
    "voltar para hoje" e, no computador, o cabeçalho de cada dia. Quando os dias à vista mudam, os números contam do
    valor antigo até o novo, a prioridade e as marcas do dia ("ontem", "hoje" com o círculo, "amanhã") se escrevem à mão
    e o "voltar para hoje" desliza no sentido em que a agenda andou. No celular, nada disso acontece no meio do arrasto:
@@ -207,7 +207,7 @@ function PrioridadeAMao({ n, escreverAoAparecer }: { n: number; escreverAoAparec
 
 /** As palavras do resumo: o primeiro número e o segundo (que só aparece quando não é zero), no singular e no plural. */
 export type PalavrasDoResumo = [[string, string], [string, string]];
-/** As palavras do resumo em cada critério da agenda No Trello. */
+/** As palavras do resumo em cada critério da Agenda. */
 const PALAVRAS: Record<CriterioDaAgenda, PalavrasDoResumo> = {
   exibicao: [['card', 'cards'], ['entregue', 'entregues']],
   entrada: [['entrou', 'entraram'], ['já saiu', 'já saíram']],

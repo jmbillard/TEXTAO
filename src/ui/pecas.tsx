@@ -35,7 +35,7 @@ export function Riscado({ children, traco = 0, className = '' }: { children: Rea
 export const tracoDe = (id: string) => [...id].reduce((h, c) => h + c.charCodeAt(0), 0);
 
 /**
- * A bolinha de estado (#172, #171): o pontinho cheio da etapa, a mesma em todas as telas (a agenda No Trello, a Pauta,
+ * A bolinha de estado (#172, #171): o pontinho cheio da etapa, a mesma em todas as telas (a Agenda, a Pauta,
  * as Produções, a busca, o card aberto e a ficha do filme). A cor vem do estado: a entrada neutra, produzindo em
  * --ultra, aprovação, entregue em --ok, arquivada; o resto é a bolinha neutra. Na ficha, o "card" e o "sem card" vêm
  * vazados. Fora das etapas, o estado "ok" (pronto, confere, pode) é a mesma bolinha em --ok: é ela, e nunca um ✓

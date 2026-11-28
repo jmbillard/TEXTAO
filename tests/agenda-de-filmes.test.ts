@@ -53,7 +53,7 @@ describe('a agenda de filmes (#169)', () => {
 });
 
 describe('a semana da agenda de filmes (#182)', () => {
-  it('sete dias a partir de ontem, como a agenda No Trello, com os dias sem filme e o que já passou', () => {
+  it('sete dias a partir de ontem, como a Agenda, com os dias sem filme e o que já passou', () => {
     const s = semanaDosFilmes(FILMES, HOJE, -1);
     expect(s.dias.map((d) => d.dia)).toEqual(['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);
     // ontem (já passou) fica, com o que passou

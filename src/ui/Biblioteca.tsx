@@ -979,7 +979,7 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '' }
   const titulo = (
     <h2>
       <Icone nome="quadro" tam={22} traco={1.7} />
-      No Trello
+      Agenda
     </h2>
   );
   // no celular: o título e o seletor de dois dias na primeira linha; o resumo dos dias à vista e o "voltar para hoje"
@@ -1037,7 +1037,7 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '' }
     </div>
   );
   return (
-    <section ref={secao} className={`secao-trello ${encolhida ? 'encolhida' : ''} por-${criterio}`} aria-label="No Trello">
+    <section ref={secao} className={`secao-trello ${encolhida ? 'encolhida' : ''} por-${criterio}`} aria-label="Agenda">
       {f ? topoDoCelular(f) : topoDoComputador}
       {/* a busca da lupa vale para a agenda (#171): sem nenhum card com o termo, a agenda fica e diz, à mão */}
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
@@ -1357,7 +1357,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   // durante o "desfazer" a fila já fica como vai ficar (sem trocar de tela de novo quando o prazo acaba)
   const vazio = roteiros !== null && !todos.length && !falhas.length && !lendo;
   // toda tela de lista ou agenda tem a lupa, no lugar de todas: a da barra do topo (#209). Ela busca na
-  // fila e na agenda No Trello
+  // fila e na Agenda
   const lupa = roteiros !== null && (todos.length > 0 || !!busca) && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} />;
   let ordem = 0;
 

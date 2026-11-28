@@ -21,7 +21,7 @@ import { ConflitoDoCard, NomeDaClaquete, versoesDoCard } from './Apelido';
 import './producoes.css';
 import { CASCATA_MS } from './cena';
 
-/* A tela de produções (#109), na área Designer, ao lado da agenda No Trello: um bloco por praça (na ordem das praças
+/* A tela de produções (#109), na área Designer, ao lado da Agenda: um bloco por praça (na ordem das praças
    da Configuração), cada um com as colunas Entrada · Produzindo · Entregue e a contagem de cada coluna. O card traz a
    claquete (com o marca-texto da prioridade ALTA, como na agenda), a atração, as artes, os designers e o prazo; a ordem
    é o prazo e, no mesmo prazo, a ALTA primeiro. O Entregue mostra só os entregues dos últimos dias. As Produções vêm
@@ -64,7 +64,7 @@ import { CASCATA_MS } from './cena';
    "Voltar para a Entrada" são setas na mesma linha; o card mostra o redator e o editor do Roteiro ligado. */
 
 interface Props {
-  /** a linha do logo: o caminho "PROMeiro / designer ▾", a agenda No Trello, a Pauta da edição e o perfil */
+  /** a linha do logo: o caminho "PROMeiro / designer ▾", a Agenda, a Pauta da edição e o perfil */
   topo: ReactNode;
 }
 
@@ -246,7 +246,7 @@ interface NoFiltro {
 /** O designer da pessoa logada (#171): o card em que ela é designer fica destacado, como a sua linha na Pauta. */
 const VoceNasProducoes = createContext<string | null>(null);
 
-/** O card da Produção (o da agenda No Trello), o mesmo na tela de Produções e na página da campanha (#180).
+/** O card da Produção (o da Agenda), o mesmo na tela de Produções e na página da campanha (#180).
     @param filtro o filtro por campanha da tela de Produções (#179); a etiqueta abre a página da campanha, aqui e em
       todas as telas (#171)
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180) */

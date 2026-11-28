@@ -225,7 +225,7 @@ kbd {
    ========================================================= */
 .biblioteca { max-width: 860px; margin: 0 auto; padding: 72px 24px 96px; display: flex; flex-direction: column; gap: 32px; }
 /* a barra fina no topo da fila: o logo no canto esquerdo; a lupa, quem está online e o perfil no direito.
-   Nas telas largas, os cantos acompanham as bordas da agenda No Trello (.secao-trello) */
+   Nas telas largas, os cantos acompanham as bordas da Agenda (.secao-trello) */
 .barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: 1680px; margin: 0 auto; padding: 0 32px; }
 .barra-topo .bib-marca { margin: 0; line-height: 1; }
 .barra-topo .bib-marca .logo-app { font-size: 28px; }
@@ -2830,7 +2830,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* a anotação à mão que marca o roteiro de exemplo, sempre dentro do seu elemento */
 .nota-exemplo { display: inline-block; align-self: center; margin-left: 4px; font: 600 18px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); transform-origin: left; white-space: nowrap; }
 .topo-esq .nota-exemplo { margin-left: 6px; }
-/* o card simulado do exemplo na agenda No Trello: borda tracejada e "só de exemplo" à mão, numa linha só dele */
+/* o card simulado do exemplo na Agenda: borda tracejada e "só de exemplo" à mão, numa linha só dele */
 .card-semana.exemplo { border-style: dashed; border-color: var(--regua-forte); background: var(--folha); }
 .card-semana.exemplo .nota-exemplo { display: block; width: max-content; margin: 4px 0 0; font-size: 16px; }
 .secao-trello.encolhida .card-semana.exemplo .nota-exemplo { margin-top: 2px; font-size: 15px; }
@@ -2935,7 +2935,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .seg { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
   .card-semana.caiu .card-semana-claquete .seg { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 
-  /* ---- a agenda No Trello (#40): a faixa de dias arrastada com o dedo, dois à vista, abrindo em hoje e amanhã ---- */
+  /* ---- a Agenda (#40): a faixa de dias arrastada com o dedo, dois à vista, abrindo em hoje e amanhã ---- */
   .biblioteca:has(+ .secao-trello) { padding-bottom: 16px; }
   /* a rolagem da página não se ancora na agenda; o que passa da largura (os alvos nas pontas) não alarga a página */
   .secao-trello { padding: 0 16px 64px; overflow-x: clip; overflow-anchor: none; }
