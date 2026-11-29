@@ -267,3 +267,21 @@ export function referenciasSobABase(base: string, caminhos: readonly string[]): 
   const debaixo = b ? caminhos.map(norm).filter((c) => c.toLocaleLowerCase('pt-BR').startsWith(`${b}/`)).map((c) => `/${c.slice(b.length + 1)}`) : [];
   return [...new Set([...debaixo, ...caminhos])];
 }
+
+/**
+ * O caminho numa linha só (#254), truncado no início: quantas partes do fim cabem na largura, com o "…" antes quando
+ * alguma ficou de fora. Corta sempre numa fronteira de parte; a última sempre aparece e, se nem ela cabe sozinha,
+ * `quebra` diz que ela quebra dentro da caixa. As larguras são medidas na tela (cada parte com o separador de antes).
+ * @returns desde: a primeira parte à vista (0: o caminho inteiro, sem o "…")
+ */
+export function partesQueCabem(larguras: readonly number[], reticencias: number, largura: number): { desde: number; quebra: boolean } {
+  const n = larguras.length;
+  if (!n) return { desde: 0, quebra: false };
+  const total = larguras.reduce((t, l) => t + l, 0);
+  if (total <= largura) return { desde: 0, quebra: false };
+  let desde = n - 1;
+  let soma = reticencias + larguras[desde];
+  if (soma > largura) return { desde, quebra: true };
+  while (desde > 1 && soma + larguras[desde - 1] <= largura) soma += larguras[--desde];
+  return { desde, quebra: false };
+}

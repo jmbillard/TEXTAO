@@ -678,7 +678,7 @@ function SubpastasDaFicha({ a, contexto, referencias, mudar }: { a: AtracaoCadas
         <span>embaixo do output; cada card pode ajustar</span>
       </div>
       {!c.subpastas.length && !mudar && <p className="cfg-nota">sem subpastas</p>}
-      <SubpastasEditaveis subpastas={a.subpastas ?? []} mostradas={c.subpastas} gravar={mudar} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} ordem={0} />
+      <SubpastasEditaveis subpastas={a.subpastas ?? []} mostradas={c.subpastas} gravar={mudar} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} />
     </div>
   );
 }
