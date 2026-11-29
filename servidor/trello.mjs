@@ -1305,8 +1305,9 @@ export function criarTrello(env, deps = {}) {
             OR "card_ID" = ANY($1::text[])`,
         [lidos.map((x) => String(x.id))],
       );
+      // a exibição cancelada (a etiqueta CANCELADO, como na fila) não liga card nenhum
       exibicoes = linhas
-        .filter((l) => !ignorarExibicao(l))
+        .filter((l) => !ignorarExibicao(l) && !/"CANCELADO"/i.test(typeof l.labels === 'string' ? l.labels : JSON.stringify(l.labels ?? [])))
         .map((l) => ({ card: String(l.card_ID ?? '').trim(), exibicao: String(l.exibicao ?? '').trim(), sessao: String(primeiroLigado(l.sessao)?.titulo ?? l.sessao ?? '').trim(), data: instante(l.data_de_exibicao), filme: primeiroLigado(l.filme) }));
     }
     const comExibicao = new Set(exibicoes.map((e) => e.card).filter(Boolean));
