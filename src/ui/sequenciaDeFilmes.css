@@ -21,7 +21,7 @@
 .card-celular > .cc-explica { margin: 0; font-size: 14px; line-height: 1.4; color: var(--tinta2); }
 
 .cc-opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
-.cc-opcoes button { flex: 1 1 0; min-width: 44px; min-height: 44px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 6px; border: 1px solid var(--regua-forte); border-radius: 10px; background: var(--mesa); color: var(--tinta); font: 600 14px/1.25 var(--sans); text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cc-opcoes button { flex: 1 1 0; min-width: 44px; min-height: 44px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 6px; border: 1px solid var(--regua-forte); border-radius: 10px; background: var(--cartao); color: var(--tinta); font: 600 14px/1.25 var(--sans); text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .cc-opcoes button:active { border-color: var(--ultra); transform: scale(0.98); }
 .cc-opcoes button:disabled { opacity: 0.55; }
 .cc-opcoes button small { color: var(--tinta2); font-weight: 500; font-variant-numeric: tabular-nums; }
