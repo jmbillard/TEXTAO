@@ -18,6 +18,8 @@ const D = {
   lupa: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M16 16l4.5 4.5',
   colar: 'M9 4h6v3H9z M15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3 M9 12h6 M9 16h4',
   seta: 'M5 12h14 M13 6l6 6-6 6',
+  // abrir o card completo (#241): as duas setas que alargam, para os cantos
+  expandir: 'M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7',
   baixo: 'M6 9l6 6 6-6',
   direita: 'M9 6l6 6-6 6',
   certo: 'M20 6L9 17l-5-5',

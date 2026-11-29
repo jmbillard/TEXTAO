@@ -879,44 +879,38 @@ async function filtroDasPrioridades(navegador, url, conferir) {
   }
 }
 
-/* ---------- A Linha do tempo da Produção no card aberto (#89) ---------- */
+/* ---------- O card resumido da Agenda (#241): o card universal reduzido ---------- */
 
-/** Um instante `n` dias depois de hoje, às `h`h`m` (ISO). */
-const as = (n, h, m = 0) => {
-  const d = diaMais(n);
-  d.setHours(h, m, 0, 0);
-  return d.toISOString();
-};
-const diaMes = (n) => `${diaMais(n).getDate()}/${diaMais(n).getMonth() + 1}`;
-// a rota de mentira (o servidor de verdade não tem Produções neste banco): o card das cinco artes com eventos, o
-// entregue da carga sem eventos (só o estado atual) e um card sem Produção
-const LINHAS_DO_TEMPO = {
-  agdhoje2: {
-    producao: { id: 'p-agdhoje2', claquete: 'CHAMADA_SERIE', etapa: 'produzindo', entradaEm: as(-1, 9, 40), entregaEm: null, artes: [], artesQuantidade: 5, arquivada: false },
-    eventos: [
-      { tipo: 'criada', antes: null, depois: 'entrada', quem: 'Pessoa Fictícia', quando: as(-1, 9, 40) },
-      { tipo: 'designer-entrou', antes: null, depois: 'Bia Arte', quem: 'Bia Arte', quando: as(-1, 10, 2) },
-      { tipo: 'etapa', antes: 'entrada', depois: 'produzindo', quem: 'Bia Arte', quando: as(-1, 10, 3) },
-      { tipo: 'arte-marcada', antes: null, depois: 'HOJE', quem: 'Bia Arte', quando: as(0, 8, 10) },
-      { tipo: 'arte-marcada', antes: null, depois: 'AMANHÃ', quem: 'Bia Arte', quando: as(0, 8, 30) },
-      { tipo: 'arte-marcada', antes: null, depois: 'SÁBADO', quem: 'Bia Arte', quando: as(0, 8, 50) },
-      { tipo: 'campo', campo: 'prioridade', antes: null, depois: 'ALTA', quem: 'Pessoa Fictícia', quando: as(0, 9, 5) },
-    ],
-  },
-  agdhoje1: { producao: { id: 'p-agdhoje1', claquete: 'CHAMADA_AUDITORIO', etapa: 'entregue', entradaEm: as(-3, 10), entregaEm: as(-1, 18, 0), artes: ['A', 'B'], artesQuantidade: 2, arquivada: false }, eventos: [] },
-  agdhoje3: { producao: null, eventos: [] },
-};
-const FRASES = {
-  agdhoje2: [`entrou ${diaMes(-1)} 9h40`, 'Bia Arte pegou 10h02', 'em produção 10h03', '3 de 5 artes', `prioridade alta ${diaMes(0)} 9h05`],
-  agdhoje1: [`na produção desde ${diaMes(-3)}`, `entregue ${diaMes(-1)} 18h00`],
-  agdhoje3: [],
-};
 const CAPTURAS = process.env.CAPTURAS || '';
 const CAPTURAS_SUFIXO = process.env.CAPTURAS_SUFIXO || '';
+/** A Produção do card das cinco artes (direto no SQLite): o "abrir o card completo" abre o card universal dela. */
+const PRODUCAO_DO_RESUMO = 'prod-e2e-resumo';
+// o andamento do card resumido (pela rota): o das cinco artes com a Produção e dois designers, o de amanhã com o prazo
+// daqui a dois dias e o produzindo de hoje com o prazo de ontem (atrasou)
+const ANDAMENTO_DO_RESUMO = {
+  ...ANDAMENTO,
+  agdhoje2: { ...ANDAMENTO.agdhoje2, designers: ['Bia Arte', 'Caio Traço'], producao: PRODUCAO_DO_RESUMO },
+  agdamanha: { ...ANDAMENTO.agdamanha, prazo: instante(2, 15) },
+  agdhoje3: { ...ANDAMENTO.agdhoje3, prazo: instante(-1, 15) },
+};
 
-/** Abrir o card mostra a linha do tempo, lida só então (nenhum pedido antes), discreta e sem passar da largura do
-    card; o card sem Produção não mostra nada. No computador e no celular, claro e escuro. */
-async function linhaDoTempo(navegador, url, conferir) {
+/** A Produção do card resumido e quem revisou cada roteiro: a Lia (quem olha: "rev. você") e o Jean. */
+function prepararOResumo(db) {
+  const agora = new Date().toISOString();
+  db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora);
+  db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('lia.moraes@exemplo.com', 'Lia Moraes', 'agdhoje1');
+  db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('jean.bastos@exemplo.com', 'Jean Bastos', 'agdhoje2');
+}
+
+/**
+ * O card resumido da Agenda (#241, a alternativa C do protótipo): o card universal reduzido, no computador e no celular,
+ * claro e escuro. Em cima, o estado e a prioridade; a claquete e, logo depois, a rubrica de quem revisou ("rev. você"
+ * quando foi quem olha); na linha da praça, quando entrou e quando foi entregue (o que não saiu não diz "entregue": com
+ * prazo, o prazo e quantos dias faltam, ou "atrasou"). As pessoas em três seções, no plural só com mais de uma, o
+ * Redator com o "Ver o roteiro"; o balão da pessoa; o Trello; o ícone de expandir, que abre o texto no hover e alarga o
+ * card no lugar até o card completo da Produção. Nada de unha.
+ */
+async function cardResumido(navegador, url, conferir) {
   const casos = [
     { nome: 'computador', tema: 'light' },
     { nome: 'computador', tema: 'dark' },
@@ -925,76 +919,112 @@ async function linhaDoTempo(navegador, url, conferir) {
   ];
   for (const { nome, tema } of casos) {
     const celular = nome !== 'computador';
-    const rotulo = (t) => `linha do tempo, ${nome}, ${tema === 'dark' ? 'escuro' : 'claro'}: ${t}`;
-    const pedidos = [];
-    const comRota = async (ctx) =>
-      ctx.route('**/api/linha-do-tempo?*', (r) => {
-        const card = new URL(r.request().url()).searchParams.get('card');
-        pedidos.push(card);
-        r.fulfill({ json: LINHAS_DO_TEMPO[card] ?? { producao: null, eventos: [] } });
-      });
+    const sufixo = `${celular ? 'celular' : 'computador'}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+    const rotulo = (t) => `card resumido, ${nome}, ${tema === 'dark' ? 'escuro' : 'claro'}: ${t}`;
     const opcoes = { colorScheme: tema, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) };
-    // as rotas antes de abrir a página (o abrirNoCelular já navegaria)
     const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...(celular ? aparelho(nome) : { viewport: { width: 1440, height: 900 } }), ...opcoes });
     try {
-      await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
-      await comRota(ctx);
+      await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_DO_RESUMO }));
       await p.goto(url);
       await p.waitForSelector('.secao-trello .semana .coluna');
       await p.waitForTimeout(1200);
       await levarAteAAgenda(p);
-      conferir(pedidos.length === 0, rotulo(`com os cards fechados, nenhuma linha do tempo é lida (${pedidos.length})`));
       const card = (id) => p.locator(`.secao-trello .semana [data-card="${id}"]`);
-      // #171: o card abre no centro (CardAberto); um por vez: o aberto fecha antes de abrir o outro
-      const ficha = p.locator('.card-trello-ficha');
+      const resumo = p.locator('.card-aberto .cr');
+      const tocar = async (l) => (celular ? l.tap() : l.click());
       const abrirCard = async (id) => {
-        if (await ficha.count()) {
+        if (await p.locator('.card-aberto').count()) {
           await p.keyboard.press('Escape');
-          await ficha.waitFor({ state: 'detached', timeout: 5000 });
+          await p.locator('.card-aberto-camada').waitFor({ state: 'detached', timeout: 5000 });
         }
         const b = card(id).locator('.card-semana-abrir');
-        if (celular) await b.tap();
-        else await b.click();
-        await ficha.waitFor({ timeout: 5000 });
-        await p.waitForTimeout(900);
+        await b.scrollIntoViewIfNeeded();
+        await tocar(b);
+        await resumo.waitFor({ timeout: 5000 });
+        await p.waitForTimeout(700);
       };
-      const frases = () => ficha.locator('.tempo-da-producao.chegou li').allTextContents();
+      const texto = async (sel) => (await resumo.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim();
+      const titulos = () => resumo.locator('.cu-secao .cu-rotulo h3').allInnerTexts();
 
-      await abrirCard('agdhoje2');
-      // (o modo estrito do React, no servidor do e2e, monta o card aberto duas vezes: vale que só ele foi lido)
-      conferir(JSON.stringify([...new Set(pedidos)]) === JSON.stringify(['agdhoje2']), rotulo(`abrir o card lê só a linha do tempo dele, pelo card (${pedidos.join(', ')})`));
-      const lidasAntes = pedidos.filter((c) => c === 'agdhoje2').length;
-      const vistas = await frases();
-      conferir(JSON.stringify(vistas) === JSON.stringify(FRASES.agdhoje2), rotulo(`as frases em ordem: "${vistas.join(' · ')}"`));
-      const medida = await ficha.evaluate((c) => {
-        const l = c.querySelector('.tempo-da-producao > div');
-        const li = c.querySelector('.tempo-da-producao li');
-        const st = getComputedStyle(li);
-        const r = l.getBoundingClientRect();
-        const rc = c.getBoundingClientRect();
-        return { cabe: l.scrollWidth <= l.clientWidth + 1 && r.right <= rc.right + 0.5, fonte: parseFloat(st.fontSize), cor: st.color, corDoNome: getComputedStyle(c.querySelector('.card-semana-dados dd')).color, visivel: r.height > 10 };
-      });
-      conferir(medida.visivel && medida.cabe, rotulo('a linha do tempo aparece dentro do card, sem passar da largura'));
-      conferir(medida.fonte <= 12 && medida.cor !== medida.corDoNome, rotulo(`discreta: letra pequena (${medida.fonte}px) e mais apagada que os nomes`));
-      conferir((await ficha.locator('.tempo-da-producao button, .tempo-da-producao a, .tempo-da-producao input').count()) === 0, rotulo('só leitura: nada para clicar'));
-      conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
-      if (CAPTURAS) {
-        const n = `${celular ? 'celular' : 'computador'}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-        await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/agenda-card-${n}.png` });
-        await p.screenshot({ path: `${CAPTURAS}/agenda-${n}.png` });
-      }
-
-      // só um card aberto por vez: abrir o entregue da carga, sem eventos, mostra só o estado atual
+      // o entregue, revisado por quem olha
       await abrirCard('agdhoje1');
-      const daCarga = await frases();
-      conferir(JSON.stringify(daCarga) === JSON.stringify(FRASES.agdhoje1), rotulo(`a Produção sem eventos mostra só o estado atual: "${daCarga.join(' · ')}"`));
-      // o card sem Produção não mostra nada (nem a vaga)
-      await abrirCard('agdhoje3');
-      const semProducao = await ficha.evaluate((c) => ({ frases: c.querySelectorAll('.tempo-da-producao li').length, altura: c.querySelector('.tempo-da-producao').getBoundingClientRect().height }));
-      conferir(semProducao.frases === 0 && semProducao.altura === 0, rotulo('o card sem Produção não mostra nada'));
-      // reabrir lê de novo, sem piscar: as frases continuam à vista enquanto a leitura chega
+      conferir((await texto('.cu-sobre')).toLowerCase().startsWith('entregue'), rotulo(`o estado em cima, com a bolinha (${await texto('.cu-sobre')})`));
+      conferir((await resumo.locator('.cu-sobre .bolinha-estado.entregue').count()) === 1, rotulo('a bolinha da etapa'));
+      conferir((await texto('.cr-rubrica')) === 'rev. você', rotulo(`quem revisou foi quem olha: "rev. você" (${await texto('.cr-rubrica')})`));
+      // os pedaços da linha (o "·" entre eles é do CSS)
+      const pedacos = async () => (await resumo.locator('.cu-linha > *').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join(' · ');
+      const linha = await pedacos();
+      conferir(/^RJ · entrou \S+ \d+\/\d+ · \d+h\d* · entregue \S+ \d+\/\d+ · \d+h\d*$/.test(linha), rotulo(`a praça, quando entrou e quando foi entregue (${linha})`));
+      conferir(JSON.stringify((await titulos()).map((t) => t.toLowerCase())) === JSON.stringify(['redator', 'editor', 'designer']), rotulo(`três seções, uma por papel, no singular (${(await titulos()).join(', ')})`));
+      conferir((await resumo.locator('.cu-secao[data-secao="roteiro"]').count()) === 0, rotulo('sem a seção Roteiro à parte'));
+      const redator = resumo.locator('.cu-secao[data-secao="redatores"]');
+      conferir((await redator.locator('.cu-pessoa').count()) === 1 && (await redator.getByRole('button', { name: 'Ver o roteiro' }).count()) === 1, rotulo('o Redator leva a pessoa e o "Ver o roteiro"'));
+      conferir((await resumo.locator('.cu-pessoa').count()) === 3, rotulo('o redator não aparece duas vezes: três pessoas, uma por seção'));
+      conferir((await resumo.getByRole('button', { name: 'Abrir o card completo' }).count()) === 0, rotulo('sem Produção, sem o "abrir o card completo"'));
+      conferir(!(await texto('.cu-titulo-linha')).includes('?'), rotulo('a claquete sem o "?"'));
+      // nada de unha
+      const unha = await resumo.evaluate((e) => [e, ...e.querySelectorAll('*')].some((x) => parseFloat(getComputedStyle(x).borderLeftWidth) > 1 || /inset/.test(getComputedStyle(x).boxShadow)));
+      conferir(!unha, rotulo('nada de unha'));
+      conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
+      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/01-entregue-${sufixo}.png` });
+
+      // o das cinco artes: dois designers (o plural), revisado por outra pessoa, com a Produção
       await abrirCard('agdhoje2');
-      conferir(pedidos.filter((c) => c === 'agdhoje2').length > lidasAntes && JSON.stringify(await frases()) === JSON.stringify(FRASES.agdhoje2), rotulo('reabrir lê de novo e mostra as mesmas frases'));
+      conferir((await texto('.cr-rubrica')) === 'rev. Jean B.', rotulo(`a rubrica de quem revisou (${await texto('.cr-rubrica')})`));
+      const tits = await titulos();
+      conferir(tits[2]?.toLowerCase() === 'designers' && tits[0]?.toLowerCase() === 'redator', rotulo(`o plural só com mais de uma pessoa (${tits.join(', ')})`));
+      conferir(!(await pedacos()).includes('entregue') && !(await pedacos()).includes('prazo'), rotulo(`não entregue e sem prazo: só o "entrou" (${await pedacos()})`));
+      // a pessoa: a bolinha das iniciais e o balão com o nome inteiro
+      const bia = resumo.locator('.cu-pessoa', { hasText: 'Bia' });
+      conferir((await bia.locator('.cu-bolinha').innerText()).trim() === 'BA', rotulo('a bolinha com as iniciais'));
+      await tocar(bia);
+      const balao = p.locator('.cu-balao-pessoa');
+      await balao.waitFor({ timeout: 5000 });
+      conferir((await balao.innerText()).includes('Bia Arte'), rotulo('o clique abre o balão com o nome completo'));
+      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/02-balao-da-pessoa-${sufixo}.png` });
+      await p.keyboard.press('Escape');
+      await balao.waitFor({ state: 'detached', timeout: 5000 });
+      conferir((await p.locator('.card-aberto').count()) === 1, rotulo('o Esc fecha o balão, não o card'));
+      // o expandir: só o ícone; o texto se abre no hover (no toque, à vista)
+      const expandir = resumo.getByRole('button', { name: 'Abrir o card completo' });
+      const largura = async () => (await expandir.locator('.botao-que-se-expande-texto').boundingBox())?.width ?? 0;
+      if (!celular) {
+        await p.mouse.move(5, 5);
+        await p.waitForTimeout(300);
+        const fechado = await largura();
+        await expandir.hover();
+        await p.waitForTimeout(450);
+        conferir(fechado < 10 && (await largura()) > 60, rotulo(`o expandir é só o ícone; o texto se abre no hover (${Math.round(fechado)} → ${Math.round(await largura())}px)`));
+        if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/03-expandir-no-hover-${sufixo}.png` });
+      } else conferir((await largura()) > 60, rotulo('no toque, o texto do expandir à vista'));
+      const antes = (await p.locator('.card-aberto').boundingBox()).width;
+      await tocar(expandir);
+      await p.locator('.card-aberto .cu-colunas').waitFor({ timeout: 5000 });
+      await p.waitForTimeout(600);
+      const depois = (await p.locator('.card-aberto').boundingBox()).width;
+      conferir(celular ? depois === antes : depois > antes + 300, rotulo(`o card se alarga no lugar até o completo (${Math.round(antes)} → ${Math.round(depois)}px)`));
+      conferir((await p.locator('.card-aberto').count()) === 1 && (await p.locator('.card-aberto .cr').count()) === 0, rotulo('o mesmo card aberto, agora com o card completo da Produção'));
+      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/04-card-completo-${sufixo}.png` });
+
+      // o de amanhã: não saiu, com o prazo daqui a dois dias
+      await abrirCard('agdamanha');
+      const comPrazo = await pedacos();
+      conferir(!/entregue/.test(comPrazo) && /prazo \S+ \d+\/\d+ · \d+h\d* · faltam 2 dias$/.test(comPrazo), rotulo(`some o "entregue"; o prazo e quantos dias faltam (${comPrazo})`));
+      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/05-prazo-${sufixo}.png` });
+      // o de hoje, com o prazo de ontem: atrasou, em vermelho
+      await abrirCard('agdhoje3');
+      const atrasado = resumo.locator('.cr-prazo');
+      conferir((await atrasado.innerText()).trim().endsWith('atrasou') && (await atrasado.getAttribute('class')).includes('passou'), rotulo(`o prazo que passou: "atrasou" (${(await atrasado.innerText()).trim()})`));
+      conferir((await resumo.locator('.cu-secao[data-secao="designers"] .vazio-a-mao').innerText()).trim() === 'sem designer', rotulo('sem designer, a falta à mão'));
+      if (CAPTURAS) await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/06-atrasou-${sufixo}.png` });
+
+      // o "Ver o roteiro" abre o roteiro
+      if (!celular && tema === 'light') {
+        await abrirCard('agdhoje1');
+        await resumo.getByRole('button', { name: 'Ver o roteiro' }).click();
+        const foi = await p.waitForFunction(() => !document.querySelector('.card-aberto') && /agdhoje1/.test(location.hash), null, { timeout: 5000 }).then(() => true, () => false);
+        conferir(foi, rotulo('o "Ver o roteiro" abre o roteiro'));
+      }
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
     } finally {
       await ctx.close();
@@ -1035,8 +1065,9 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     const nomeDe = async (c) => (await c.locator('.card-semana-claquete').innerText()).replace(/\s+/g, ' ').trim();
     const nome = () => nomeDe(card);
     // #171: o card abre no centro (CardAberto); a versão se lê no card aberto
-    const ficha = p.locator('.card-trello-ficha');
-    const versaoAberta = async () => (await ficha.locator('.card-semana-dados .card-semana-pessoa', { hasText: 'versão' }).locator('dd').textContent()).trim();
+    const ficha = p.locator('.card-aberto .cr');
+    // #241: a letra e a versão na pastilha do título, como no card universal (só a partir da V2 ou de uma letra)
+    const versaoAberta = async () => ((await ficha.locator('.cu-versao').count()) ? (await ficha.locator('.cu-versao').textContent()).trim() : '');
     const fecharFicha = async () => {
       await p.keyboard.press('Escape');
       await ficha.waitFor({ state: 'detached', timeout: 5000 });
@@ -1072,28 +1103,28 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     await card.locator('.card-semana-abrir').tap();
     await ficha.waitFor({ timeout: 5000 });
     await p.waitForTimeout(900);
-    // #156: a versão do roteiro no card aberto, V1 sem versão nova; "dar as versões" escondido; sem o link de texto
-    conferir((await versaoAberta()) === 'V1', rotulo(`o card aberto diz a versão do roteiro, V1 (${await versaoAberta()})`));
-    conferir((await ficha.locator('.apelido-claquete').count()) === 0, rotulo('sem apelido, o card aberto não tem a linha do apelido nem a das versões'));
+    // #241: a V1 não aparece no título, como no card universal; "dar as versões" escondido; sem o link de texto
+    conferir((await versaoAberta()) === '', rotulo(`a V1 sem a pastilha da versão (${await versaoAberta()})`));
+    conferir((await ficha.locator('.cu-original').count()) === 0, rotulo('sem apelido, o card aberto não tem a linha da claquete original'));
     conferir((await ficha.getByRole('button', { name: /dar as versões|Editar as versões|^dar um apelido$/ }).count()) === 0, rotulo('nem "dar as versões" nem o link "dar um apelido"'));
-    // no toque, o lápis fica sempre à vista no card aberto
-    const lapis = ficha.getByRole('button', { name: /^Dar um apelido:/ });
-    conferir(await lapis.isVisible(), rotulo('o lápis à vista no card aberto'));
-    await lapis.tap();
-    const apelido = ficha.locator('.apelido-claquete');
-    const campo = apelido.getByRole('textbox', { name: 'Apelido da claquete' });
+    // #241: o apelido se dá no título do card aberto, como no card universal (o toque no título abre o campo)
+    const titulo = ficha.locator('button.cu-titulo');
+    conferir((await titulo.getAttribute('title')) === 'Clique para dar um apelido', rotulo('o título do card aberto dá o apelido'));
+    await titulo.tap();
+    const campo = ficha.getByRole('textbox', { name: 'Apelido da claquete' });
     await campo.waitFor({ state: 'visible', timeout: 5000 });
     conferir((await campo.inputValue()) === claquete, rotulo('o campo abre com a claquete'));
     await campo.fill('SÉRIE FICTÍCIA, O FINAL');
-    await apelido.getByRole('button', { name: 'guardar' }).tap();
-    await apelido.locator('.apelido-nome').waitFor({ state: 'visible', timeout: 5000 });
+    await campo.press('Enter');
+    const apelido = ficha.locator('.cu-original');
+    await apelido.waitFor({ state: 'visible', timeout: 5000 });
     conferir((await nome()) === 'SÉRIE FICTÍCIA, O FINAL (H)', rotulo(`o apelido no lugar da claquete, com o código no fim (${await nome()})`));
     conferir((await card.locator('.card-semana-claquete').getAttribute('title')) === `Claquete: ${claquete}`, rotulo('a claquete original aparece ao passar o mouse'));
-    conferir(await ficha.getByRole('button', { name: /^Editar o apelido:/ }).isVisible(), rotulo('com apelido, o lápis edita'));
+    conferir((await titulo.getAttribute('title')).startsWith('Claquete: '), rotulo('com apelido, o título edita e diz a claquete original'));
     conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
     if (CAPTURAS) await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/agenda-apelido-celular.png` });
     await apelido.getByRole('button', { name: 'voltar ao original' }).tap();
-    await ficha.locator('.apelido-claquete').waitFor({ state: 'detached', timeout: 5000 });
+    await ficha.locator('.cu-original').waitFor({ state: 'detached', timeout: 5000 });
     conferir(!(await nome()).includes('FINAL') && (await nome()).includes('SERIE'), rotulo(`"voltar ao original" devolve a claquete (${await nome()})`));
     await fecharFicha();
     // "Mostrar o código das versões" desligado no menu do perfil: só o nome, em todos os cards (a V2 fica)
@@ -1137,8 +1168,8 @@ async function apelidoPeloLapis(navegador, url, conferir) {
     const caixaDaClaquete = await card.locator('.card-semana-claquete').boundingBox();
     conferir(Math.abs(caixaDoLapis.y - caixaDaClaquete.y) < 14, rotulo('o lápis na altura da claquete'));
     await lapis.click();
-    // #171: o lápis abre o card no centro (CardAberto), já no campo do apelido
-    const ficha = p.locator('.card-trello-ficha');
+    // #171: o lápis abre o card no centro (CardAberto), já no campo do apelido (#241: o do título)
+    const ficha = p.locator('.card-aberto .cr');
     const fecharFicha = async () => {
       await p.keyboard.press('Escape');
       await ficha.waitFor({ state: 'detached', timeout: 5000 });
@@ -1165,7 +1196,7 @@ async function apelidoPeloLapis(navegador, url, conferir) {
     await campo.waitFor({ state: 'visible', timeout: 5000 });
     await campo.fill('REALITY FICTÍCIO, A ESTREIA');
     await campo.press('Enter');
-    await ficha.locator('.apelido-nome').waitFor({ state: 'visible', timeout: 5000 });
+    await ficha.locator('.cu-original').waitFor({ state: 'visible', timeout: 5000 });
     conferir((await card.locator('.card-semana-claquete').innerText()).includes('REALITY FICTÍCIO, A ESTREIA'), rotulo('o apelido pelo menu no lugar da claquete'));
     await fecharFicha();
     await card.locator('.card-semana-claquete').click({ button: 'right' });
@@ -1173,7 +1204,7 @@ async function apelidoPeloLapis(navegador, url, conferir) {
     await p.keyboard.press('Escape');
     await card.locator('.card-semana-abrir').click();
     await ficha.getByRole('button', { name: 'voltar ao original' }).click();
-    await ficha.locator('.apelido-claquete').waitFor({ state: 'detached', timeout: 5000 });
+    await ficha.locator('.cu-original').waitFor({ state: 'detached', timeout: 5000 });
     conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
   } finally {
     await ctx.close();
@@ -1233,19 +1264,21 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await card.waitFor({ state: 'visible', timeout: 5000 });
     const nome = async () => (await card.locator('.card-semana-claquete').innerText()).replace(/\s+/g, ' ').trim();
     // #171: o card abre no centro (CardAberto)
-    const ficha = p.locator('.card-trello-ficha');
-    const dado = async (r) => (await ficha.locator('.card-semana-dados .card-semana-pessoa', { hasText: r }).locator('dd').textContent()).trim();
+    const ficha = p.locator('.card-aberto .cr');
+    // #241: a letra e a versão na pastilha do título, como no card universal
+    const pastilha = async () => ((await ficha.locator('.cu-versao').count()) ? (await ficha.locator('.cu-versao').textContent()).trim() : '');
     conferir((await nome()) === `${naAgenda} B`, rotulo(`a claquete da letra B termina em "B", sem a V1 (${await nome()})`));
     await card.scrollIntoViewIfNeeded();
     await card.locator('.card-semana-abrir').tap();
     await p.waitForTimeout(900);
-    conferir((await dado('letra')) === 'B' && (await dado('versão')) === 'V1', rotulo(`o card aberto diz a letra e a versão (${await dado('letra')} ${await dado('versão')})`));
+    conferir((await pastilha()) === 'B', rotulo(`o card aberto diz a letra, sem a V1 (${await pastilha()})`));
     const liberacao = ficha.getByRole('radiogroup', { name: 'A versão anterior já tinha sido liberada para exibição?' });
     conferir((await liberacao.getByRole('radio', { name: 'Sim' }).getAttribute('aria-checked')) === 'true', rotulo('a resposta guardada aparece marcada'));
     if (CAPTURAS) await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/agenda-letra-b.png` });
     await liberacao.getByRole('radio', { name: 'Não' }).tap();
     await p.waitForFunction(() => document.querySelector('.secao-trello .semana [data-card="agdletrab"] .marca-letra-versao')?.textContent?.trim() === 'V2', null, { timeout: 5000 });
-    conferir((await nome()) === `${naAgenda} V2` && (await dado('letra')) === 'A' && (await dado('versão')) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()})`));
+    await p.waitForTimeout(300);
+    conferir((await nome()) === `${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
     let mb = null;
     for (let i = 0; i < 30 && mb?.versao !== 2; i++) {
       await p.waitForTimeout(200);
@@ -1345,7 +1378,7 @@ async function campanhaNaAgenda(navegador, url, conferir) {
       const abre = card('agdhoje1').locator('.card-semana-abrir');
       if (rotulo.startsWith('celular')) await abre.tap();
       else await abre.click();
-      const ficha = p.getByRole('dialog').locator('.card-trello-ficha');
+      const ficha = p.getByRole('dialog').locator('.cr');
       await ficha.waitFor();
       conferir((await ficha.locator('.campanhas .campanha-nome').allTextContents()).join('|') === 'Lançamento Fictício|AESP Fictícia', `${rotulo}: o card aberto com todas as campanhas`);
       conferir((await p.locator('.card-aberto-camada').evaluate((c) => c.parentElement === document.body)) === true, `${rotulo}: o card aberto no centro, por cima da página`);
@@ -1490,6 +1523,7 @@ async function principal() {
   const medicao = {};
   try {
     await semearAgenda(amb.api);
+    prepararOResumo(amb.db);
     // SO=campanha roda só a etiqueta da campanha (#181)
     if (process.env.SO === 'campanha') {
       await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
@@ -1500,10 +1534,15 @@ async function principal() {
       await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
       return void (await gestoNaSemana(navegador, amb.url, conferir));
     }
+    // SO=resumo roda só o card resumido (#241)
+    if (process.env.SO === 'resumo') {
+      await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
+      return void (await cardResumido(navegador, amb.url, conferir));
+    }
     // SO=card roda só o card aberto no centro, a busca e o apelido (#171)
     if (process.env.SO === 'card') {
       await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
-      await linhaDoTempo(navegador, amb.url, conferir);
+      await cardResumido(navegador, amb.url, conferir);
       await campanhaNaAgenda(navegador, amb.url, conferir);
       await buscaNaAgenda(navegador, amb.url, conferir);
       await apelidoNaAgenda(navegador, amb.url, amb.api, conferir);
@@ -1518,7 +1557,7 @@ async function principal() {
     await gestoNaSemana(navegador, amb.url, conferir);
     await filtroDasPrioridades(navegador, amb.url, conferir);
     await criterio(navegador, amb.url, conferir);
-    await linhaDoTempo(navegador, amb.url, conferir);
+    await cardResumido(navegador, amb.url, conferir);
     await campanhaNaAgenda(navegador, amb.url, conferir);
     await buscaNaAgenda(navegador, amb.url, conferir);
     await semearRevisao(amb.api);
