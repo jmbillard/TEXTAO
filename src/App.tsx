@@ -38,6 +38,7 @@ import { CaixinhaDoDesfazer } from './ui/desfazer';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
 import { corDe } from './dados/colaboracao';
 import { TourDaRevisao } from './tour/TourDaRevisao';
+import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
 import { colocarExemplo, exemploNoTrello, ID_DO_EXEMPLO, roteiroDeExemplo } from './tour/exemplo';
@@ -707,6 +708,8 @@ export function App() {
 
   return (
     <ProvedorDaBuscaDaTela>
+      {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
+      <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoComum()}>
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'correcoes' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montarPauta={montarAPauta} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
@@ -762,6 +765,7 @@ export function App() {
       {tela.t === 'correcoes' && pode('manutencao') && <CorrecaoDeGrafia topo={topoComum()} voltar={() => ir({ t: 'biblioteca' })} />}
       {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'portainer' && <PortainerDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
+      </ProtecaoDaTela>
 
       <DesenhosDeCursor />
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}

@@ -1,3 +1,4 @@
+import { texto } from './texto';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
 import { MARCA_TODAS, alternativa, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, semPracaNoFim, type Praca } from './pracas.ts';
@@ -320,7 +321,8 @@ export function registrarVocabulario(v: VocabularioExterno | null) {
     .map((r) => (typeof r === 'string' ? { nome: r, keys: [], ativo: true } : { nome: String(r?.nome ?? ''), keys: (r?.keys ?? []).map(String), ativo: r?.ativo !== false }))
     .filter((r) => r.nome);
   editores = v?.editores ?? [];
-  pauta = new Map((v?.pauta ?? []).map((p) => [p.chave, { editor: p.editor, claquete: p.claquete ?? '' }]));
+  // #266: o editor que chega torto ({id, title}) vira texto
+  pauta = new Map((v?.pauta ?? []).map((p) => [p.chave, { editor: texto(p.editor), claquete: texto(p.claquete) }]));
 }
 
 /** Quantas atrações da casa o navegador tem agora (0 = a lista do Teable não chegou). */

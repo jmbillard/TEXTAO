@@ -5,6 +5,7 @@ import { exportar, travamTrello } from '../modelo/exportar';
 import { diferencasDeTexto, type PedacoDaFolha } from '../modelo/diferencas';
 import { versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
+import { texto } from '../modelo/texto';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao } from '../modelo/letraEVersao';
 import type { Roteiro } from '../modelo/tipos';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
@@ -88,7 +89,8 @@ function ConteudoDoEnviar({ escrito, ultimo, comentariosAbertos, sugestoesAberta
   const avisos = avisosDoEnvio({ claquete, programa, dataExibicao: data, versoes });
   const trava = avisos.some((a) => a.trava);
   const tipoPrograma = programasConhecidos().find((p) => p.nome === programa)?.tipo;
-  const editor = escrito.meta.editor || editorDaPauta(claquete);
+  // #266: o editor pode chegar torto (o vínculo {id, title} do Teable): sempre texto
+  const editor = texto(escrito.meta.editor) || texto(editorDaPauta(claquete));
   const conferida: ClaqueteConferida = { claquete, programa, dataExibicao: data, ...(tipoPrograma ? { tipoPrograma } : {}), ...(editor ? { editor } : {}) };
   // o que a fila vai ver: as pendências do roteiro como entra nela; as que seguram o envio automático "travam"
   const previa = useMemo(() => roteiroDoEnvio(escrito, conferida, 'previa'), [escrito, claquete, programa, data, editor]); // eslint-disable-line react-hooks/exhaustive-deps
