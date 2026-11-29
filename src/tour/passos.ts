@@ -57,9 +57,9 @@ export const convidar = (): Tour => ({ fase: 'convite' });
 
 /** Na entrada: o convite aparece para quem ainda não viu o tour (`vistoEm` null; undefined é "não se sabe", sem
     servidor). No celular, nada: o editor ainda não é de celular, então o tour não aparece e não conta como visto, e o
-    convite espera a primeira entrada pelo computador. */
-export const tourNaEntrada = (vistoEm: string | null | undefined, noCelular: boolean): Tour | null =>
-  vistoEm === null && !noCelular ? convidar() : null;
+    convite espera a primeira entrada pelo computador. Quem não revisa a arte (`revisa` falso, #266) também não o vê. */
+export const tourNaEntrada = (vistoEm: string | null | undefined, noCelular: boolean, revisa = true): Tour | null =>
+  vistoEm === null && !noCelular && revisa ? convidar() : null;
 
 /** "Começar" no convite: o primeiro passo. */
 export const comecar = (t: Tour): Tour => (t.fase === 'convite' ? { fase: 'passo', i: 0 } : t);

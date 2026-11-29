@@ -236,7 +236,9 @@ export function App() {
       }
       setPronto(true);
       setSessao((n) => n + 1);
-      setTour(tourNaEntrada(s.tourRevisao, noCelular));
+      // #266: o convite só para quem revisa a arte na Fila (a equipe da arte: revisar e as Produções); a Produtora da
+      // edição, o Editor e o Redator não o veem
+      setTour(tourNaEntrada(s.tourRevisao, noCelular, pode('revisar') && pode('producoes')));
     });
   }, [noCelular]);
   const mudarTour = useCallback((t: Tour) => {

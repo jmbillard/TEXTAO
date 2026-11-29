@@ -121,6 +121,11 @@ describe('tour da revisão: a sequência de passos', () => {
     expect(tourNaEntrada('2026-11-20T10:00:00.000Z', true)).toBeNull();
   });
 
+  it('#266: o convite só para quem revisa; quem não revisa (a Produtora da edição, o Redator) não o vê', () => {
+    expect(tourNaEntrada(null, false, true)).toEqual({ fase: 'convite' });
+    expect(tourNaEntrada(null, false, false)).toBeNull();
+  });
+
   it('recomeçado, o tour anda de novo até o fim', () => {
     const acoes: Acao[] = ['colar', 'revisar', 'escolher-redator', 'bolinha', 'fogo-alta', 'enviar', 'terminar'];
     let t = recomecar();
