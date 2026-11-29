@@ -9,8 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const previas = vi.hoisted(() => ({ lista: [] as { paginas: number; diasParaApagar: number | null }[] }));
 vi.mock('../src/dados/armazenamento', () => ({ listarPrevias: () => Promise.resolve(previas.lista) }));
 // os avisos de comentário (#192): os roteiros com aviso não visto da pessoa
-const avisos = vi.hoisted(() => ({ roteiros: {} as Record<string, { n: number; mencao: boolean }> }));
-vi.mock('../src/dados/comentarios', () => ({ lerAvisos: () => Promise.resolve(avisos.roteiros), ouvirComentarios: () => () => {} }));
+// e os da conversa do card (#246): os cards em que chamaram a pessoa
+const avisos = vi.hoisted(() => ({ roteiros: {} as Record<string, { n: number; mencao: boolean }>, cards: {} as Record<string, { n: number; claquete: string }> }));
+vi.mock('../src/dados/comentarios', () => ({ lerAvisos: () => Promise.resolve({ roteiros: avisos.roteiros, cards: avisos.cards }), ouvirComentarios: () => () => {} }));
+const pedidos = vi.hoisted(() => ({ conversa: [] as string[] }));
+vi.mock('../src/dados/conversaDoCard', () => ({ EVENTO_DOS_AVISOS: 'teste:avisos', pedirConversa: (id: string) => pedidos.conversa.push(id) }));
 
 import { CaminhosDoTopo } from '../src/ui/SeletorDeArea';
 
@@ -127,5 +130,19 @@ describe('os caminhos do topo', () => {
     const r = caixa.querySelector('a.topo-roteiros')!;
     expect(r.querySelector('.caminho-icone .caminho-aviso')).not.toBeNull();
     expect(r.getAttribute('aria-label')).toBe('Roteiros, com comentário novo para você');
+  });
+
+  it('a menção na conversa de um card (#246) acende a bolinha nas Produções, e o clique pede o card com a conversa aberta', async () => {
+    avisos.roteiros = {};
+    avisos.cards = { 'prod-1': { n: 2, claquete: 'Festa na Praça 02/12' } };
+    const ir = vi.fn();
+    await montar({ ...todos, producoes: ir, atual: 'agenda' });
+    await quadros(() => caixa.querySelector('.topo-producoes .caminho-aviso') !== null);
+    const a = caixa.querySelector<HTMLAnchorElement>('a.topo-producoes')!;
+    expect(a.getAttribute('aria-label')).toBe('Produções, chamaram você na conversa de Festa na Praça 02/12');
+    act(() => a.click());
+    expect(pedidos.conversa).toEqual(['prod-1']);
+    expect(ir).toHaveBeenCalled();
+    avisos.cards = {};
   });
 });
