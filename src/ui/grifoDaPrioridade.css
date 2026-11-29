@@ -20,3 +20,11 @@
 
 /* o lugar do menu e da caixinha no corpo da página: não ocupa espaço */
 .grifo-prioridade-fora { display: contents; }
+
+/* a passada do grifo (#247): ao aparecer, o marca-texto passa (a animação dele, estilos.css), em cascata curta; o que
+   já passou antes não passa de novo; ao desligar, apaga ao contrário, da direita para a esquerda */
+.marca-texto.passando { animation-delay: calc(0.15s + var(--atraso, 0ms)); }
+.marca-texto.parado { animation: none; }
+.marca-texto.apagando { animation: apagar-marca-texto 0.32s cubic-bezier(0.45, 0, 0.3, 1) forwards; }
+@keyframes apagar-marca-texto { to { background-size: 0% 58%; } }
+@media (prefers-reduced-motion: reduce) { .marca-texto.passando, .marca-texto.apagando { animation: none; } }

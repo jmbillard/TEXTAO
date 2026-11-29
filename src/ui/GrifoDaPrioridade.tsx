@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { armazenamento, mudarPrioridade, pode, type AlvoDaPrioridade } from '../dados/armazenamento';
 import { COM_PRIORIDADE, SEM_PRIORIDADE } from '../modelo/prioridade';
@@ -6,6 +6,8 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { SEGURAR_MS, gestoNaLista } from './gestoNaLista';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { MarcaTexto } from './pecas';
+import { passadas } from './passadaDoGrifo';
+import { semMovimento } from './util';
 import './grifoDaPrioridade.css';
 
 /* A prioridade na claquete (#247), a peça única: o grifo (o marca-texto) no título, em todo lugar onde a claquete
@@ -14,6 +16,9 @@ import './grifoDaPrioridade.css';
    (na praça), o clique direito no título (no toque, segurar o dedo nele) abre o menu "Com prioridade" / "Sem
    prioridade"; a mudança vale na hora em todas as peças da mesma claquete na tela, vai ao servidor (o PROMeiro grava,
    a linha do tempo ganha a frase e o card no Trello o campo Prioridade) e a CaixinhaDoDesfazer oferece voltar. */
+
+/** A fase do marca-texto: passando (a animação de entrada), parado (já passou antes) ou apagando (ao contrário). */
+type FaseDoGrifo = 'passando' | 'parado' | 'apagando';
 
 /** O que acontece no menu e na caixinha fica neles (veja o fim da peça). */
 const parar = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -60,6 +65,20 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
   useEffect(() => () => clearTimeout(dedo.current?.segurar), []);
 
   const chave = chaveDoAlvo(alvo);
+  // a passada do grifo (#247): ao aparecer, uma vez e em cascata curta (passadaDoGrifo.ts); ao ligar, passa já; ao
+  // desligar, apaga ao contrário e só então sai. Com o movimento reduzido, o CSS não anima e o desligar tira na hora
+  const [{ fase, atraso }, setPassada] = useState<{ fase: FaseDoGrifo | null; atraso: number }>(() => {
+    if (!alta) return { fase: null, atraso: 0 };
+    const p = passadas.aoAparecer(chave, performance.now());
+    return { fase: p.anima ? 'passando' : 'parado', atraso: p.atrasoMs };
+  });
+  const antes = useRef(alta);
+  useEffect(() => {
+    if (antes.current === alta) return;
+    antes.current = alta;
+    if (alta) setPassada({ fase: 'passando', atraso: passadas.aoLigar(chave, performance.now()).atrasoMs });
+    else setPassada({ fase: semMovimento() ? null : 'apagando', atraso: 0 });
+  }, [alta, chave]);
   const enviar = async (com: boolean, desfazendo: boolean) => {
     const antes = alta;
     mudadas.set(chave, { valor: com, base: daTela });
@@ -93,14 +112,22 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
   };
 
   const opcoes: ItemDoMenu[] = [
-    { nome: COM_PRIORIDADE, icone: 'estrela', fazer: () => escolher(true), marcado: alta },
+    // a opção da prioridade grifada no próprio menu, com o mesmo marca-texto
+    { nome: COM_PRIORIDADE, texto: <MarcaTexto traco={traco}>{COM_PRIORIDADE}</MarcaTexto>, icone: 'sirene', fazer: () => escolher(true), marcado: alta },
     { nome: SEM_PRIORIDADE, icone: 'borracha', fazer: () => escolher(false), marcado: !alta },
     ...itens,
   ];
-  const texto = alta ? <MarcaTexto traco={traco}>{children}</MarcaTexto> : children;
+  const texto =
+    fase !== null ? (
+      <MarcaTexto traco={traco} className={fase} style={fase === 'passando' && atraso ? ({ '--atraso': `${atraso}ms` } as CSSProperties) : undefined} onAnimationEnd={() => fase === 'apagando' && setPassada((x) => (x.fase === 'apagando' ? { fase: null, atraso: 0 } : x))}>
+        {children}
+      </MarcaTexto>
+    ) : (
+      children
+    );
   if (!podeMudar)
     return (
-      <span className="grifo-prioridade" data-prioridade={alta ? 'com' : 'sem'}>
+      <span className="grifo-prioridade" data-prioridade={alta ? 'com' : 'sem'} data-passada={fase ?? undefined}>
         {texto}
         {depois}
       </span>
@@ -109,7 +136,7 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
     <>
       <span
         className="grifo-prioridade pode-mudar"
-        data-prioridade={alta ? 'com' : 'sem'}
+        data-prioridade={alta ? 'com' : 'sem'} data-passada={fase ?? undefined}
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();

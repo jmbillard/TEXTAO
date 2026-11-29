@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone, type NomeIcone } from './icones';
 
@@ -7,6 +7,8 @@ export interface ItemDoMenu {
   nome: string;
   icone: NomeIcone;
   fazer: () => void;
+  /** o que o item mostra, quando não é só o nome (a opção grifada da prioridade, #247); o nome continua sendo o rótulo */
+  texto?: ReactNode;
   /** a opção que já vale, entre alternativas (a prioridade, #247): o item marcado */
   marcado?: boolean;
 }
@@ -60,7 +62,7 @@ export function MenuDeContexto({ x, y, rotulo, itens, fechar }: { x: number; y: 
           }}
         >
           <Icone nome={it.icone} tam={15} traco={1.9} />
-          <span className="menu-texto">{it.nome}</span>
+          <span className="menu-texto">{it.texto ?? it.nome}</span>
         </button>
       ))}
     </div>,
