@@ -9,7 +9,8 @@
 .cr-titulo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
 .cr-titulo > .cu-titulo-linha { flex: 0 1 auto; min-width: 0; }
 .cr-titulo > .cu-original, .cr-titulo > .apelido-erro { flex-basis: 100%; }
-.cr-rubrica { flex: none; max-width: 100%; }
+.cr-rubrica { flex: none; max-width: 100%; font-size: 23px; }
+.cr-rubrica small { font-size: 17px; }
 
 /* as datas: o valor em tinta, o rótulo discreto; o prazo vermelho quando atrasou */
 .cr .cu-linha b { font-weight: 500; color: var(--tinta); }
@@ -21,6 +22,9 @@
 /* as seções das pessoas: o fio entre o cabeçalho e a primeira, e entre elas, como no protótipo */
 .cr-secoes { display: flex; flex-direction: column; margin-top: 14px; }
 .cu-secao.fixa .cu-rotulo h3 { padding: 4px 0; }
+/* as seções do resumo, compactas como as linhas do protótipo, e o rótulo na coluna dele (112 px) */
+.cr:not(.cr-completo) .cr-secoes > .cu-secao { padding: 8px 0; }
+@media (min-width: 700px) { .cr:not(.cr-completo) .cr-secoes > .cu-secao { grid-template-columns: 112px minmax(0, 1fr); } }
 .cr-pessoas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 34px; }
 .cr-roteiro { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
 .cr-roteiro .cu-ver-roteiro { gap: 7px; margin-left: 0; }
