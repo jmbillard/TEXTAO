@@ -263,7 +263,7 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     // #217: o VT do Rio, no bloco dos VTs (não no do RJ)
     registro('recTela9', { card_ID: card(19), claquete: `RIO VT Convenção ${dm(5)}`, status: '[]', designers: null, data_entrada: ha(1) }),
   ];
-  type Card = { id: string; claquete: string; atracao: string; semCard: boolean; filme?: boolean; artes: { aProduzir: number | null; entregues: number }; designers: string[]; alta: boolean; prazo: string | null; exibe?: string | null; marcador: string };
+  type Card = { id: string; claquete: string; atracao: string; semCard: boolean; filme?: boolean; poster?: string; artes: { aProduzir: number | null; entregues: number }; designers: string[]; alta: boolean; prazo: string | null; exibe?: string | null; marcador: string };
   type Bloco = { praca: string; nome: string; colunas: Record<'entrada' | 'produzindo' | 'entregue', Card[]> };
   type Tela = { entregueDias: number; blocos: Bloco[] };
 
@@ -393,6 +393,9 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(filmes.colunas.entrada).toHaveLength(1);
     expect(filmes.colunas.entrada[0]).toMatchObject({ claquete: `Filme da Tarde ${dm(4)}`, filme: true, semCard: true, atracao: 'Filme da Tarde', prazo: null, exibe: diaIso(4) });
     expect(claquetes(daPraca(corpo, '+vts').colunas.entrada)).toEqual([`RIO VT Convenção ${dm(5)}`]);
+    // #223: o mini-pôster do filme, pelo caminho com login (o mesmo da agenda de filmes); sem filme, nenhum
+    expect(filmes.colunas.entrada[0].poster).toBe('/api/filmes/poster/recFilme9');
+    expect(JSON.stringify(daPraca(corpo, 'SP'))).not.toMatch(/poster/);
     const nasPracas = corpo.blocos.filter((b) => !b.praca.startsWith('+')).flatMap((b) => Object.values(b.colunas).flat());
     expect(JSON.stringify(nasPracas)).not.toMatch(/Filme da Tarde|VT Convenção/);
   });
@@ -1038,6 +1041,27 @@ describe('a tela de produções: os filtros "sem designer" e "meus cards", lembr
       const r = await filtrar(s, 'chefe', { [CHAVE]: valor });
       expect(r.status).toBe(400);
       expect((await r.json()).erro).toBe('Filtros das Produções inválidos: mande { semDesigner, meus }, os dois sim ou não.');
+    }
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+  });
+});
+
+/* A visão das Produções (#223): a Lista, Por designer ou Por atração, empilhada ou em raias, nas preferências da pessoa. */
+describe('a tela de produções: a visão e o layout, lembrados por pessoa', () => {
+  const CHAVE = 'producoes.visao';
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const escolher = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+
+  it('grava e lê a visão de cada pessoa; recusa o que não vale', async () => {
+    const s = await comServidor();
+    expect((await escolher(s, 'ana', { [CHAVE]: { visao: 'designer', layout: 'raias' } })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: { visao: 'designer', layout: 'raias' } });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+    for (const valor of [null, 'designer', { visao: 'designer' }, { visao: 'pessoa', layout: 'raias' }, { visao: 'lista', layout: 'grade' }]) {
+      const r = await escolher(s, 'chefe', { [CHAVE]: valor });
+      expect(r.status).toBe(400);
+      expect((await r.json()).erro).toMatch(/^Visão das Produções inválida/);
     }
     expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
   });

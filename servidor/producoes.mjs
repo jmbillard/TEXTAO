@@ -1062,6 +1062,8 @@ export function criarProducoes(db) {
         semCard: !l.card_id,
         // o card de filme (#217): a Produção ligada a um filme; sem designer, vai para o bloco dos filmes sem designer
         ...(l.filme_id || l.filme_titulo ? { filme: true } : {}),
+        // o mini-pôster do filme (#223): o caminho com login, o mesmo da agenda de filmes; sem pôster, a tela esconde
+        ...(/^rec[A-Za-z0-9]{6,32}$/.test(String(l.filme_id ?? '')) ? { poster: `/api/filmes/poster/${l.filme_id}` } : {}),
         entregaEm: l.entrega_em ?? null,
         ...comALetraEVersao(l),
         // o redator e o editor do Roteiro ligado (#210), só quando ele diz

@@ -87,6 +87,7 @@ import { criarCardDaProducao } from './card-da-producao.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
 import { pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
+import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanhas.mjs';
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
@@ -4048,6 +4049,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           // as seções do card aberto universal que a pessoa abriu ou fechou (#233), por função:
           // { 'card.secoes': { designer: { artes: false }, editor: { tempo: true } } }
           const recusa = recusaDasSecoesDoCard(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DA_VISAO) {
+          // a visão da tela de produções (#223), de todo mundo: { 'producoes.visao': { visao, layout } }
+          const recusa = recusaDaVisao(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

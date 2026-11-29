@@ -1,0 +1,158 @@
+import { useId, type ReactNode, type RefObject } from 'react';
+import { cargaDoGrupo, type GrupoDasProducoes, type LayoutDosGrupos } from '../modelo/visoesDasProducoes';
+import type { CardDaProducao } from '../modelo/producoesPorPraca';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { iniciais } from '../dados/colaboracao';
+import { Dobra } from './ArtesQueRecolhem';
+import { Icone } from './icones';
+import { BolinhaDeEstado, Conta, tracoDe, Vazio, VoceAMao } from './pecas';
+import { Vagas } from './vagas';
+import { plural } from './util';
+import type { FormaDoCard } from './Producoes';
+
+/* As visões por grupo das Produções (#223): Por designer e Por atração, empilhadas (os grupos um embaixo do outro, cada
+   um recolhível, com os cards em linhas densas) ou em raias (lado a lado, com a rolagem para o lado, os cards como os da
+   Lista). A cabeça de cada grupo: o nome, a contagem, "N em andamento", "N atrasadas" e a barrinha da carga. Os entregues
+   ficam recolhidos em "+ N entregues". O card é o da tela (CardDaTela), com a claquete primeiro e o status por último;
+   os cards entram e saem pelas Vagas (os filtros, como na Fila) e o recolher é a mesma dobra do cartão que recolhe. Os
+   grupos são puros (src/modelo/visoesDasProducoes.ts). */
+
+interface Props {
+  grupos: GrupoDasProducoes[];
+  layout: LayoutDosGrupos;
+  /** o designer da pessoa logada: o grupo dela leva o "você" à mão */
+  voce: string | null;
+  /** o instante das atrasadas (a releitura da tela) */
+  agora: number;
+  /** os cards que só mudaram de lugar: deslizam em vez de fechar e abrir a vaga (#217) */
+  deslizam: ReadonlySet<string>;
+  /** os grupos recolhidos (no empilhado) e os com os entregues abertos, pela chave */
+  recolhidos: ReadonlySet<string>;
+  alternar: (chave: string) => void;
+  entreguesAbertos: ReadonlySet<string>;
+  alternarEntregues: (chave: string) => void;
+  /** o card da tela, na forma do layout */
+  card: (c: CardDaProducao, forma: FormaDoCard) => ReactNode;
+  caixa: RefObject<HTMLDivElement | null>;
+  /** com a busca aberta, a lista dos achados fica no lugar (#161); fechada, os grupos voltam subindo de leve */
+  oculto: boolean;
+  voltando: boolean;
+}
+
+/** O que vai no retrato do grupo: as iniciais do designer, o "?" do Sem designer, "VT" e as duas letras da categoria. */
+function retrato(g: GrupoDasProducoes) {
+  if (g.tipo === 'sem-designer') return '?';
+  if (g.tipo === 'vts') return 'VT';
+  if (g.tipo === 'designer') return iniciais(g.nome).toUpperCase();
+  return g.nome.slice(0, 2);
+}
+
+/** A cabeça do grupo: o retrato, o nome (com o "você" à mão no seu grupo e a nota dos VTs), a contagem e a carga. */
+function Cabeca({ g, id, voce, agora }: { g: GrupoDasProducoes; id: string; voce: string | null; agora: number }) {
+  const carga = cargaDoGrupo(g, agora);
+  const seu = !!voce && !!g.designer && nomeComparavel(g.designer) === nomeComparavel(voce);
+  const parte = (n: number) => `${(100 * n) / Math.max(1, carga.andamento)}%`;
+  return (
+    <>
+      <span className={`prod-grupo-retrato ${g.tipo}`} aria-hidden="true">
+        {retrato(g)}
+      </span>
+      <h2 id={id} className="prod-grupo-nome">
+        <span>{g.nome}</span>
+        {seu && <VoceAMao />}
+        {g.nota && <small>{g.nota}</small>}
+      </h2>
+      <Conta n={carga.total} traco={tracoDe(g.chave)} rotulo={plural(carga.total, 'produção', 'produções')} />
+      <span className="prod-carga">
+        <span>
+          <b>{carga.andamento}</b> em andamento
+        </span>
+        {carga.atrasadas > 0 && (
+          <span className="tarde">
+            <BolinhaDeEstado estado="falta" />
+            <b>{carga.atrasadas}</b> {carga.atrasadas === 1 ? 'atrasada' : 'atrasadas'}
+          </span>
+        )}
+        {/* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada, nessa ordem */}
+        {carga.andamento > 0 && (
+          <span className="prod-barra" role="img" aria-label={`${plural(carga.atrasadas, 'atrasada', 'atrasadas')}, ${carga.produzindo} produzindo, ${carga.entrada} na Entrada`}>
+            <i className="atrasadas" style={{ width: parte(carga.atrasadas) }} />
+            <i className="produzindo" style={{ width: parte(carga.produzindo) }} />
+            <i className="entrada" style={{ width: parte(carga.entrada) }} />
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
+/** Um grupo: a cabeça e as partes (o título de cada parte só com card), e os entregues recolhidos. */
+function Grupo({ g, layout, voce, agora, deslizam, recolhido, alternar, entreguesAberto, alternarEntregues, card }: Omit<Props, 'grupos' | 'recolhidos' | 'entreguesAbertos' | 'caixa' | 'alternar' | 'alternarEntregues' | 'oculto' | 'voltando'> & { g: GrupoDasProducoes; recolhido: boolean; alternar: () => void; entreguesAberto: boolean; alternarEntregues: () => void }) {
+  const id = useId();
+  const forma: FormaDoCard = { forma: layout === 'raias' ? 'card' : 'linha', status: true, designerDoGrupo: g.designer };
+  const lista = (cs: CardDaProducao[], vazio?: ReactNode) => (
+    <ul className="prod-grupo-cards">
+      <Vagas como="li" itens={cs} chave={(c) => c.id} deslizam={deslizam} vazio={vazio}>
+        {(c) => card(c, forma)}
+      </Vagas>
+    </ul>
+  );
+  const nenhum = g.secoes.every((s) => !s.cards.length);
+  const raias = layout === 'raias';
+  const corpo = (
+    <div className="prod-grupo-corpo">
+      {g.secoes.map((s, i) => (
+        <div key={s.chave} className="prod-grupo-parte" data-parte={s.chave}>
+          {s.nome && s.cards.length > 0 && (
+            <h3>
+              {s.nome} <span>· {s.cards.length}</span>
+            </h3>
+          )}
+          {/* o "nada aqui" fica na última parte, numa vaga, para o último card que sai fechar a dele */}
+          {lista(s.cards, i === g.secoes.length - 1 && nenhum && !g.entregues.length ? <Vazio pequeno className="prod-nada">nada aqui</Vazio> : null)}
+        </div>
+      ))}
+      {g.entregues.length > 0 && (
+        <div className="prod-grupo-entregues">
+          <button type="button" className="prod-mais" aria-expanded={entreguesAberto} onClick={alternarEntregues}>
+            <Icone nome="baixo" tam={14} traco={2.2} />
+            + {plural(g.entregues.length, 'entregue', 'entregues')} nos últimos dias
+          </button>
+          <Dobra dobrada={!entreguesAberto}>{lista(g.entregues)}</Dobra>
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <section className={`prod-grupo tom-${g.tipo}`} data-grupo={g.chave} data-tipo={g.tipo} data-recolhido={(!raias && recolhido) || undefined} aria-labelledby={id}>
+      {raias ? (
+        <header className="prod-grupo-topo">
+          <Cabeca g={g} id={id} voce={voce} agora={agora} />
+        </header>
+      ) : (
+        // a cabeça toda recolhe e mostra (como o bloco recolhido da Lista); o botão da seta é o do teclado e do leitor
+        <header className="prod-grupo-topo recolhe" onClick={alternar} title={recolhido ? `Mostrar ${g.nome}` : `Recolher ${g.nome}`}>
+          <button type="button" className="prod-grupo-chev" aria-expanded={!recolhido} aria-controls={`${id}-corpo`} aria-label={`${recolhido ? 'Mostrar' : 'Recolher'} o grupo ${g.nome}`}>
+            <Icone nome="baixo" tam={16} traco={2.2} />
+          </button>
+          <Cabeca g={g} id={id} voce={voce} agora={agora} />
+        </header>
+      )}
+      {raias ? corpo : (
+        <Dobra id={`${id}-corpo`} dobrada={recolhido}>
+          {corpo}
+        </Dobra>
+      )}
+    </section>
+  );
+}
+
+export function GruposDasProducoes({ grupos, layout, recolhidos, alternar, entreguesAbertos, alternarEntregues, caixa, oculto, voltando, ...resto }: Props) {
+  return (
+    <div ref={caixa} hidden={oculto} className={`prod-grupos ${layout}${voltando ? ' voltando' : ''}`} data-layout={layout}>
+      {grupos.map((g) => (
+        <Grupo key={g.chave} g={g} layout={layout} recolhido={recolhidos.has(g.chave)} alternar={() => alternar(g.chave)} entreguesAberto={entreguesAbertos.has(g.chave)} alternarEntregues={() => alternarEntregues(g.chave)} {...resto} />
+      ))}
+    </div>
+  );
+}

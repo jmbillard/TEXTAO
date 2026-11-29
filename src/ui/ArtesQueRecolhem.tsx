@@ -79,9 +79,22 @@ export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', ro
           <Icone nome="baixo" tam={16} traco={2.2} />
         </span>
       </button>
-      <div className="artes-dobra" id={id} inert={recolhida || undefined}>
-        <div>{children}</div>
-      </div>
+      <Dobra id={id} dobrada={recolhida}>
+        {children}
+      </Dobra>
     </section>
+  );
+}
+
+/**
+ * A dobra do cartão que recolhe, sozinha: o corpo que dobra (as linhas da grade de 1fr a 0fr, a dobra do "Para revisar"
+ * do celular) e esmaece, e dobrado fica fora do foco. O mesmo abrir e fechar do `CartaoQueRecolhe`, para o que recolhe
+ * sem ser o cartão: os grupos das Produções e o "+ N entregues" (#223). Com o movimento reduzido, muda na hora.
+ */
+export function Dobra({ dobrada, id, className = '', children }: { dobrada: boolean; id?: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={`artes-dobra${className ? ` ${className}` : ''}`} id={id} data-dobrada={dobrada || undefined} inert={dobrada || undefined}>
+      <div>{children}</div>
+    </div>
   );
 }

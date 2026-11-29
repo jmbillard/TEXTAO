@@ -22,7 +22,7 @@ import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useTelaDeCelular } from './faixa';
 import { BolinhaDeEstado } from './pecas';
-import { IconeDoSeletor } from './IconeDoSeletor';
+import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, trocarComTransicao } from './util';
 import { Presentes } from './Filmes';
@@ -637,16 +637,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             </p>
             {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha, e o .docx à parte, igual à Folha */}
             <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">
-              <div className="segmento escrita-ver-seletor" role="radiogroup" aria-label="Ver o roteiro como">
-                {VER.map((o) => (
-                  <button key={o.id} type="button" role="radio" data-ver={o.id} aria-checked={vendo === o.id} aria-label={o.nome} title={o.id === 'folha' ? `${o.dica} (${atalho('Mod-Shift-l')})` : o.dica} onClick={() => ver(o.id)}>
-                    <IconeDoSeletor escolhido={vendo === o.id}>
-                      <Icone nome={o.icone} tam={14} traco={2} />
-                    </IconeDoSeletor>
-                    <span className="escrita-ver-nome">{o.nome}</span>
-                  </button>
-                ))}
-              </div>
+              <SeletorComIcones
+                className="escrita-ver-seletor"
+                rotulo="Ver o roteiro como"
+                dado="ver"
+                opcoes={VER.map((o) => ({ id: o.id, nome: o.nome, icone: <Icone nome={o.icone} tam={14} traco={2} />, dica: o.id === 'folha' ? `${o.dica} (${atalho('Mod-Shift-l')})` : o.dica }))}
+                escolhida={vendo}
+                escolher={ver}
+              />
               <button type="button" className="botao-texto escrita-ver-docx" onClick={() => void baixarDocx()} title={`Baixa o .docx igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}`}>
                 <Icone nome="baixar" tam={14} traco={2} /> .docx
               </button>

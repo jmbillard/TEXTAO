@@ -452,6 +452,97 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .pa-campo.direita .menu { left: 0; right: auto; }
 }
 
+/* ---------- as visões (#223): a Lista (os blocos), Por designer e Por atração, empilhadas ou em raias ---------- */
+/* o seletor da visão e o do layout: o SeletorComIcones (a que não está escolhida mostra só o ícone) */
+.prod-visoes { display: flex; align-items: center; gap: 6px; margin-right: 6px; }
+.prod-visoes .segmento button { height: 30px; }
+.prod-pagina > .prod-grupos { flex: 1 1 auto; min-height: 0; margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 16px; scroll-padding-inline: var(--margem); }
+.prod-pagina > .prod-grupos[hidden] { display: none; }
+.prod-pagina > .prod-grupos.voltando { animation: voltar-blocos 0.3s var(--suave) both; }
+.prod-grupos.empilhado { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior-y: contain; }
+.prod-grupos.raias { display: flex; gap: 12px; align-items: flex-start; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+.prod-grupo { flex: none; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
+/* o Sem designer pede atenção (o fundo levemente tingido de --falta); os VTs, à parte, no neutro. Nada de unha */
+.prod-grupo.tom-sem-designer { background: color-mix(in srgb, var(--falta-fundo) 55%, var(--cartao)); }
+.prod-grupo.tom-vts { background: color-mix(in srgb, var(--neutro) 55%, var(--cartao)); }
+/* a cabeça: o retrato, o nome, a contagem à mão e, na ponta, a carga */
+.prod-grupo-topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-width: 0; }
+.prod-grupo-topo.recolhe { cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color var(--rapido) var(--suave); }
+.prod-grupo-topo.recolhe:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.prod-grupo-chev { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -4px 0 -6px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; }
+.prod-grupo-chev:hover { background: var(--neutro); color: var(--tinta); }
+.prod-grupo-chev svg { transition: transform var(--medio) var(--suave); }
+.prod-grupo[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
+.prod-grupo-retrato { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11.5px/1 var(--sans); }
+.prod-grupo-retrato.sem-designer { background: var(--falta-fundo); color: var(--falta); }
+.prod-grupo-retrato:is(.vts, .categoria, .filmes, .sem-categoria) { border-radius: 8px; font-size: 10.5px; letter-spacing: 0.04em; }
+.prod-grupo-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; font: 400 22px/1.15 var(--serifa); color: var(--tinta); }
+.prod-grupo-nome > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a nota (a dos VTs) cede o lugar ao nome: ela é que se corta */
+.prod-grupo-nome small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
+.prod-grupo-nome:has(small) > span { flex: none; }
+.prod-grupo-nome .voce-a-mao { font-size: 17px; }
+.prod-carga { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font: 400 12px var(--sans); color: var(--tinta3); white-space: nowrap; }
+.prod-carga > span { display: inline-flex; align-items: center; gap: 5px; }
+.prod-carga b { font-weight: 600; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.prod-carga .tarde b { color: var(--falta); }
+/* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada */
+.prod-barra { display: flex; width: 80px; height: 4px; border-radius: 3px; overflow: hidden; background: var(--neutro); }
+.prod-barra i { display: block; height: 100%; transition: width var(--medio) var(--suave); }
+.prod-barra .atrasadas { background: var(--falta); }
+.prod-barra .produzindo { background: var(--ultra); }
+.prod-barra .entrada { background: var(--tinta3); opacity: 0.55; }
+/* o corpo: a dobra do cartão que recolhe (a mesma), sem a folga de lado dele */
+.prod-grupo .artes-dobra > div { margin-inline: 0; padding-inline: 0; }
+.prod-grupos.empilhado .prod-grupo-corpo { border-top: 1px solid var(--regua); }
+.prod-grupo-parte h3 { margin: 0; padding: 10px 14px 4px; font: 600 12px var(--sans); color: var(--tinta2); }
+.prod-grupo-parte h3 span { font-weight: 500; color: var(--tinta3); }
+.prod-grupo-cards { list-style: none; margin: 0; padding: 0; }
+.prod-grupo .prod-nada { padding: 10px 14px; }
+.prod-mais { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px 9px; border: 0; background: none; color: var(--tinta3); font: 400 12px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave); }
+.prod-mais:hover { color: var(--tinta); }
+.prod-mais svg { transform: rotate(-90deg); transition: transform var(--medio) var(--suave); }
+.prod-mais[aria-expanded='true'] svg { transform: none; }
+
+/* a linha densa (o empilhado): a claquete (com o pôster do filme) primeiro, os designers, as artes e o prazo, os botões
+   e o status por último. Sem a moldura do card: as linhas se separam por um fio, e o seu fica tingido */
+.prod-card.linha {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 200px) minmax(120px, 170px) auto 108px;
+  grid-template-areas: 'id pe linha acoes status' 'id quem linha acoes status'; align-items: center; gap: 2px 14px;
+  padding: 8px 14px; border: 0; border-radius: 0; background: transparent;
+}
+.prod-grupo-cards > li + li .prod-card.linha { box-shadow: 0 -1px 0 var(--regua); }
+.prod-card.linha:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+.prod-card.linha.seu { background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
+.prod-card.linha > .prod-identidade { grid-area: id; }
+.prod-card.linha > .prod-pe { grid-area: pe; margin: 0; }
+.prod-card.linha > .prod-quem { grid-area: quem; }
+.prod-card.linha > .prod-linha { grid-area: linha; flex-direction: column; align-items: flex-end; gap: 1px; }
+.prod-card.linha > .prod-acoes { grid-area: acoes; margin: 0; flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; }
+.prod-card.linha > .prod-acoes .prod-mudar { width: auto; }
+.prod-card.linha > .prod-aviso { grid-column: 1 / -1; }
+.prod-card.linha > .prod-status { grid-area: status; justify-self: end; margin: 0; }
+/* a claquete e a atração juntas, à direita do mini-pôster (a linha, e o card do filme) */
+.prod-identidade { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.prod-identidade-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 4px; }
+/* (a folga à direita é a do pincel do marca-texto da ALTA, que passa 4 px do nome) */
+.prod-identidade-texto > .campanhas { display: flex; min-width: 0; }
+.prod-poster { flex: none; width: 26px; height: 38px; border-radius: 3px; object-fit: cover; background: var(--neutro); box-shadow: 0 0 0 1px rgb(0 0 0 / 8%); }
+/* o status por último (a bolinha da etapa e o rótulo) */
+.prod-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font: 600 10.5px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta2); white-space: nowrap; }
+
+/* as raias: os grupos lado a lado, cada um com os cards da Lista, a claquete no topo e o status embaixo */
+.prod-grupos.raias .prod-grupo { flex: 0 0 300px; display: flex; flex-direction: column; max-height: 100%; scroll-snap-align: start; }
+.prod-grupos.raias .prod-grupo-topo { flex: none; flex-wrap: wrap; row-gap: 8px; padding: 12px 12px 10px; }
+.prod-grupos.raias .prod-grupo-nome { flex: 1; font-size: 19px; }
+.prod-grupos.raias .prod-carga { width: 100%; margin: 0; justify-content: flex-start; }
+.prod-grupos.raias .prod-barra { margin-left: auto; }
+.prod-grupos.raias .prod-grupo-corpo { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 0 8px 10px; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+.prod-grupos.raias .prod-grupo-parte h3 { padding: 6px 4px 4px; }
+.prod-grupos.raias .prod-grupo-cards { display: flex; flex-direction: column; gap: 6px; --vaga-gap: 6px; }
+.prod-grupos.raias .prod-mais { padding: 8px 4px 0; }
+.prod-grupos.raias .prod-grupo .prod-nada { padding: 6px 4px; }
+
 /* ---------- tablet: ao menos um bloco inteiro, e a área rola para o lado de praça em praça ---------- */
 @media (max-width: 900px) {
   .pagina.producoes { --margem: 16px; }
@@ -461,6 +552,11 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-achado-designers { display: none; }
   .prod-pagina > .prod-blocos { scroll-snap-type: x proximity; }
   .prod-bloco { scroll-snap-align: start; }
+  /* #223: as ferramentas descem quando não cabem; a linha densa em duas linhas */
+  .prod-cabeca { flex-wrap: wrap; row-gap: 8px; }
+  .prod-ferramentas { flex-wrap: wrap; }
+  .prod-card.linha { grid-template-columns: minmax(0, 1fr) auto 100px; grid-template-areas: 'id linha status' 'pe pe acoes' 'quem quem acoes'; }
+  .prod-grupo-topo .prod-barra { display: none; }
 }
 
 /* ---------- celular: como antes, as praças e as etapas uma embaixo da outra ---------- */
@@ -537,6 +633,21 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-achado-praca { font-size: 15px; text-align: right; }
   .prod-achado-designers { display: block; grid-column: 1 / -1; }
   .prod-achado-quando { grid-column: 1 / -1; text-align: left; }
+  /* #223: os seletores no tamanho do dedo; os grupos uma embaixo do outro, a página rolando inteira; as raias rolam
+     para o lado dentro delas, cada uma quase da largura da tela */
+  .prod-visoes { flex: 1 1 100%; flex-wrap: wrap; margin-right: 0; }
+  .prod-visoes .segmento button { height: 44px; min-width: 44px; justify-content: center; }
+  .prod-pagina > .prod-grupos { margin: 0; padding: 0; overflow: visible; }
+  .prod-grupos.raias { margin: 0 -16px; padding: 0 16px 14px; overflow-x: auto; scroll-padding-inline: 16px; }
+  .prod-grupos.raias .prod-grupo { flex-basis: calc(100vw - 48px); max-height: none; }
+  .prod-grupos.raias .prod-grupo-corpo { overflow: visible; }
+  .prod-grupo-topo { flex-wrap: wrap; row-gap: 4px; padding: 10px 12px; }
+  .prod-grupo-topo .prod-carga { width: 100%; margin-left: 28px; }
+  .prod-grupos.raias .prod-grupo-topo .prod-carga { margin-left: 0; }
+  .prod-grupo-chev { width: 44px; height: 44px; margin: -10px -10px -10px -12px; }
+  .prod-card.linha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'id linha' 'pe status' 'quem quem' 'acoes acoes'; gap: 4px 10px; padding: 10px 12px; }
+  .prod-card.linha > .prod-acoes .prod-mudar { flex: 1 1 0; }
+  .prod-grupo-parte h3 { padding: 10px 12px 4px; }
 }
 
 
@@ -560,6 +671,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-mudar.seta:is(:hover, :focus-visible) svg { transform: none !important; }
   .prod-mudar.voltar.seta svg, .prod-mudar.voltar.seta:is(:hover, :focus-visible) svg { transform: scaleX(-1) !important; }
   .prod-conta.mudou path { animation: none; }
+  /* #223: nas visões, nada anima: nem a volta da busca, nem a barrinha, nem as setas */
+  .pagina.producoes .prod-grupos.voltando { animation: none !important; }
+  .prod-barra i, .prod-grupo-chev svg, .prod-mais svg, .prod-grupo-topo.recolhe { transition: none !important; }
 }
 @keyframes esmaecer { from { opacity: 0; } }
 @keyframes sumir { to { opacity: 0; } }

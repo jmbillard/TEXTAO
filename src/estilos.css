@@ -868,7 +868,7 @@ kbd {
 /* o corpo não pesa na largura (a pílula encolhe até o número), e o realce das linhas vai de ponta a ponta do cartão */
 .artes-dobra { display: grid; grid-template-rows: 1fr; opacity: 1; contain: inline-size; transition: grid-template-rows var(--dobra) var(--suave), opacity var(--medio) var(--suave), visibility 0s; }
 .artes-dobra > div { min-height: 0; overflow: hidden; margin-inline: -16px; padding-inline: 16px; }
-.artes-que-recolhem[data-recolhida] .artes-dobra { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--dobra) var(--suave), opacity var(--rapido) var(--suave), visibility 0s var(--dobra); }
+.artes-dobra[data-dobrada], .artes-que-recolhem[data-recolhida] .artes-dobra { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--dobra) var(--suave), opacity var(--rapido) var(--suave), visibility 0s var(--dobra); }
 .artes-que-recolhem[data-recolhida] .cab-que-recolhe { margin-bottom: 0; }
 .artes-que-recolhem[data-recolhida] .cab-extra { opacity: 0; }
 .artes-que-recolhem[data-recolhida] .chev svg { transform: none; }
@@ -880,7 +880,7 @@ kbd {
 .artes-que-recolhem[data-recolhida]:not(.com-antes):hover { background: color-mix(in srgb, var(--papel) 60%, var(--neutro)); }
 .artes-que-recolhem[data-recolhida]:not(.com-antes):hover .chev { background: none; }
 @media (prefers-reduced-motion: reduce) {
-  .artes-que-recolhem, .cab-que-recolhe, .cab-que-recolhe b, .cab-que-recolhe .chev svg, .artes-dobra, .artes-que-recolhem[data-recolhida] .artes-dobra { transition: none; }
+  .artes-que-recolhem, .cab-que-recolhe, .cab-que-recolhe b, .cab-que-recolhe .chev svg, .artes-dobra, .artes-dobra[data-dobrada], .artes-que-recolhem[data-recolhida] .artes-dobra { transition: none; }
 }
 .artes { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
 .artes li { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 7px 6px; border-radius: 10px; min-width: 0; }
@@ -3594,6 +3594,14 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* O ícone de um seletor (#232, IconeDoSeletor): o caminho do topo, a página da coluna da Configuração e a aba com o
    rabisco. Ao virar o escolhido, o mesmo pulinho em todos (o de antes do caminho do topo); com o movimento reduzido,
    parado. */
+/* o seletor com ícones (SeletorComIcones): a opção que não está escolhida mostra só o ícone (o nome no title e no
+   aria-label); a escolhida, o ícone e o nome, que entra esmaecendo. A Escrita (#231) e as Produções (#223) */
+.seletor-com-icones button { display: inline-flex; align-items: center; gap: 6px; }
+.seletor-com-icones button[aria-checked='false'] .seletor-com-icones-nome { display: none; }
+/* a escolhida mostra o nome em toda largura (o segmento das telas estreitas esconde o texto de todas) */
+.seletor-com-icones button[aria-checked='true'] { font-size: 13px; gap: 6px; padding: 0 12px; }
+.seletor-com-icones button[aria-checked='true'] .seletor-com-icones-nome { animation: entrar-suave var(--medio) var(--suave) both; }
+@media (prefers-reduced-motion: reduce) { .seletor-com-icones .seletor-com-icones-nome { animation: none !important; } }
 .icone-do-seletor { display: inline-flex; flex: none; }
 .icone-do-seletor svg { transform-origin: 50% 60%; }
 .icone-do-seletor[data-escolhido] svg { animation: icone-escolhido 0.55s var(--suave); }

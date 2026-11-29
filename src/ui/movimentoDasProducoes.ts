@@ -24,13 +24,14 @@ const animacoes = new WeakMap<Element, Animation>();
  * @param maximo quantos animam de uma vez (padrão: 30); o filtro por campanha (#179), que é um gesto da pessoa, anima
  *   todos
  * @param atraso a espera de quem chega (a cascata do filtro por campanha, #179); sem ele, chegam juntos
+ * @param esmaecer com prefers-reduced-motion, o que mudou esmaece (padrão); sem ele, nada anima (a troca de visão, #223)
  */
 export function useDeslize(
   raiz: RefObject<HTMLElement | null>,
   seletor: string,
   atributo: string,
   disposicao: string,
-  { chegada = true, maximo = MAX_DESLIZANDO, atraso }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number } = {},
+  { chegada = true, maximo = MAX_DESLIZANDO, atraso, esmaecer = true }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number; esmaecer?: boolean } = {},
 ) {
   const ultima = useRef('');
   const fotografar = () => {
@@ -47,6 +48,7 @@ export function useDeslize(
     for (const e of agora) animacoes.get(e)?.cancel();
     // com prefers-reduced-motion, nada desliza: o que mudou de lugar ou chegou só esmaece no lugar novo
     const parado = semMovimento();
+    if (parado && !esmaecer) return;
     const mudancas = agora.flatMap((e): { e: HTMLElement; quadros: Keyframe[]; espera?: number }[] => {
       const de = antes.get(e.getAttribute(atributo) ?? '');
       const para = e.getBoundingClientRect();
