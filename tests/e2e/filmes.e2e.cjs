@@ -7,8 +7,9 @@
 // por sessão, a escolha lembrada depois de recarregar), o filme sem
 // pôster e o de pôster quebrado (a capa com o título, nunca a imagem quebrada), o card aberto no centro que cresce do
 // pôster (as exibições, a Produção ligada, o "Copiar caminho") e o movimento reduzido. No celular, a página não rola
-// para o lado e os alvos têm 44px. O lambe-lambe (#184, #208): a sombra pela forma rasgada, a fita fina e inteira, o
-// rasgo, o amassado variando entre os cartazes, o hover sem a fita, a parede por sessão e a colagem; o título "Agenda".
+// para o lado e os alvos têm 44px. O pôster na agenda (#264, um eco do lambe-lambe de #184, #208): o pôster no card do
+// app, a colagem e a etiqueta "inédito", sem a parede, a fita, o rasgo, a tarja e a Bebas Neue; por sessão, a data na
+// linha embaixo do título; o título "Agenda".
 // Editar o filme pela ficha (#216): o título ali mesmo, o Editar com o ano, o título original, o pôster colado e o
 // arrastado (o "Pode soltar" da ficha, sem o da prévia), a troca do filme da exibição pela busca no cadastro, o
 // desfazer de cada um e o histórico, no computador e no celular; as escritas vão ao Teable falso.
@@ -116,28 +117,6 @@ async function capturar(p, nome) {
   await p.emulateMedia({ colorScheme: 'light' });
 }
 
-/** A fita inteira: nenhuma é cortada pela caixa que rola (ou que corta) em volta do cartaz. */
-async function fitasInteiras(p, onde) {
-  // depois da colagem: no meio dela, o alto do cartaz ainda vem caído para frente (rotateX em perspectiva) e passa da
-  // caixa que rola; qual cartaz leva a fita e em que posição muda com a semana, e o e2e não depende do dia
-  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.target?.closest?.('.lambe')).map((a) => a.finished.catch(() => null))));
-  const cortadas = await p.evaluate(() =>
-    [...document.querySelectorAll('.lambe .fita')].flatMap((f) => {
-      const r = f.getBoundingClientRect();
-      for (let e = f.parentElement.parentElement; e && e !== document.body; e = e.parentElement) {
-        const c = getComputedStyle(e);
-        if (c.overflowX === 'visible' && c.overflowY === 'visible') continue;
-        const q = e.getBoundingClientRect();
-        // só conta a fita à vista na rolagem de lado (a que ficou fora, além da borda, aparece quando rola)
-        if (r.right < q.left || r.left > q.right) return [];
-        return r.top < q.top - 0.5 || (r.left < q.left - 0.5 && e.scrollLeft === 0) ? [f.closest('.lambe').getAttribute('aria-label')] : [];
-      }
-      return [];
-    }),
-  );
-  assert.deepEqual(cortadas, [], `${onde}: a fita inteira, sem corte no topo`);
-}
-
 async function semRolagemDeLado(p, onde) {
   const [largura, conteudo] = await p.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
   assert.ok(conteudo <= largura, `${onde}: a página rola para o lado (${conteudo} > ${largura})`);
@@ -193,7 +172,7 @@ async function noComputador(navegador, s, video) {
 
   // a agenda chega em cascata, os cartazes sendo colados (#184): o primeiro começa antes dos de depois
   await p.locator('.poster-filme').first().waitFor({ timeout: 15000 });
-  const atrasos = await p.locator('.filmes-dias .poster-filme .lambe').evaluateAll((ls) => ls.map((l) => parseFloat(getComputedStyle(l).animationDelay)));
+  const atrasos = await p.locator('.filmes-dias .poster-filme .cartaz').evaluateAll((ls) => ls.map((l) => parseFloat(getComputedStyle(l).animationDelay)));
   assert.ok(atrasos.length >= 6, `os pôsteres de hoje em diante (${atrasos.length})`);
   assert.ok(atrasos[0] < atrasos[atrasos.length - 1], 'os pôsteres chegam em cascata');
   // por data (#182): a semana da Agenda, sete colunas a partir de ontem; ontem, com o que passou esmaecido; hoje
@@ -207,7 +186,7 @@ async function noComputador(navegador, s, video) {
   assert.equal(await colunas.nth(0).getAttribute('class').then((c) => c.includes('passou')), true, 'ontem já passou');
   const passou = colunas.nth(0).locator('.poster-filme', { hasText: 'A Sala Escura' });
   assert.equal(await passou.getAttribute('data-quando'), 'passou');
-  assert.ok(Number(await passou.locator('.papel img').evaluate((c) => getComputedStyle(c).opacity)) < 0.8, 'o que passou fica esmaecido');
+  assert.ok(Number(await passou.locator('.cartaz img').evaluate((c) => getComputedStyle(c).opacity)) < 0.8, 'o que passou fica esmaecido');
   assert.equal(await colunas.nth(1).locator('.poster-filme.hoje').count(), 2, 'o que passa hoje, em destaque');
   // o topo da agenda: o período e o resumo que contam, sem o "voltar para hoje" na semana de agora
   assert.match(await p.locator('.agenda-filmes .semana-nav b').textContent(), /\d+.*–.*\d+/);
@@ -219,7 +198,7 @@ async function noComputador(navegador, s, video) {
   assert.match(await p.locator('.poster-filme', { hasText: 'A Casa de Vidro' }).locator('.capa-sem-poster').textContent(), /A Casa de Vidro/);
   assert.match(await p.locator('.poster-filme', { hasText: 'Noite Antiga' }).locator('.capa-sem-poster').textContent(), /Noite Antiga/);
   assert.equal(await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('img.carregou').count(), 1, 'o pôster guardado carrega');
-  assert.equal(await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('.selo').count(), 1, 'o selo de inédito');
+  assert.equal(await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('.etiqueta-inedito').count(), 1, 'o inédito na etiqueta do app (#264)');
   await capturar(p, 'filmes-01-computador');
 
   // a troca de semana (as setas), como a Agenda: a semana que sai some, a nova chega e os números contam; o
@@ -274,52 +253,38 @@ async function noComputador(navegador, s, video) {
   // o título é só "Agenda", igual à agenda da Fila (#208)
   assert.equal(await p.getByRole('region', { name: 'Agenda', exact: true }).locator('h2').textContent(), 'Agenda');
 
-  // o lambe-lambe (#184, #208), por data: o fundo da Agenda (sem a parede), o cartaz rasgado e sem dobra, sem a tarja
-  // da data (a coluna já diz o dia), a sombra fraca embaixo pela forma rasgada, a fita fina, sem sombra e inteira, e o
-  // amassado variando de um cartaz para o outro
-  const lambe = await p.evaluate(() => {
+  // o pôster na agenda (#264): um eco do lambe-lambe (#184, #208). O pôster no card do app (a borda fina), sem a parede,
+  // o papel rasgado, a fita, o amassado, a silhueta, a tarja e o selo próprio; nenhuma sombra no cartaz; e a Bebas Neue
+  // saiu (a agenda usa as fontes do app)
+  const eco = await p.evaluate(() => {
     const corpo = document.querySelector('.agenda-filmes-corpo');
-    const cartazes = [...document.querySelectorAll('.filmes-dias .lambe')];
-    const cartaz = document.querySelector('.filmes-dias .coluna.hoje .lambe');
-    const fitas = [...document.querySelectorAll('.lambe .fita')];
+    const cartaz = document.querySelector('.filmes-dias .coluna.hoje .cartaz');
+    const card = cartaz.closest('.poster-filme');
     return {
       semParede: !corpo.classList.contains('muro') && getComputedStyle(corpo).backgroundImage === 'none',
       colunaDaAgenda: getComputedStyle(cartaz.closest('.coluna-corpo')).backgroundColor !== 'rgba(0, 0, 0, 0)',
-      rasgo: getComputedStyle(cartaz.querySelector('.papel')).clipPath,
-      tarjas: document.querySelectorAll('.filmes-dias .tarja').length,
-      sombra: getComputedStyle(cartaz.querySelector('.silhueta')).filter,
-      caixas: cartazes.flatMap((c) => [c, c.querySelector('.silhueta'), c.querySelector('.papel')]).filter((e) => getComputedStyle(e).boxShadow !== 'none').length,
-      linhaEmbaixo: getComputedStyle(cartaz, '::after').content,
-      fitas: fitas.length,
-      fitaAlta: Math.max(...fitas.map((f) => f.offsetHeight)),
-      sombraNaFita: fitas.some((f) => getComputedStyle(f).boxShadow !== 'none' || getComputedStyle(f).filter !== 'none'),
-      amassados: new Set(cartazes.map((c) => { const a = getComputedStyle(c.querySelector('.amassado')); return `${a.transform}|${a.backgroundPosition}`; })).size,
-      cartazes: cartazes.length,
-      restos: document.querySelectorAll('.resto, .orelha, .cola').length,
-      letra: document.fonts.check('18px "Bebas Neue"'),
+      clip: getComputedStyle(cartaz).clipPath,
+      borda: getComputedStyle(card).borderTopWidth,
+      sombras: [...document.querySelectorAll('.filmes-dias .cartaz, .filmes-dias .poster-filme')].filter((e) => getComputedStyle(e).boxShadow !== 'none' || getComputedStyle(e).filter !== 'none').length,
+      restos: document.querySelectorAll('.lambe, .fita, .tarja, .selo, .amassado, .fibras, .silhueta, .papel, .resto, .orelha, .cola').length,
+      bebas: [...document.fonts].some((f) => /bebas/i.test(f.family)) || [...document.querySelectorAll('.agenda-filmes *')].some((e) => /bebas/i.test(getComputedStyle(e).fontFamily)),
     };
   });
-  assert.ok(lambe.semParede && lambe.colunaDaAgenda, 'por data, o fundo da Agenda, sem a parede');
-  // o rasgo se vê: um serrilhado e umas mordidas de até 4,5px, só na borda
-  const fundos = [...lambe.rasgo.matchAll(/([\d.]+)px/g)].map((m) => Number(m[1]));
-  assert.ok(lambe.rasgo.startsWith('polygon(') && Math.max(...fundos) >= 2 && Math.max(...fundos) <= 4.5, `o papel rasgado, e que se vê (${Math.max(...fundos)}px)`);
-  assert.equal(lambe.tarjas, 0, 'por data, sem a tarja da data em cima do pôster');
-  // a sombra pela forma: um drop-shadow na silhueta (que segue o clip-path rasgado), fraco e só embaixo; nenhum box-shadow
-  const sombras = [...lambe.sombra.matchAll(/drop-shadow\((?:rgba?\([^)]*\) )?(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)].map((m) => m.slice(1).map(Number));
-  assert.ok(sombras.some(([x, y, d]) => x === 0 && y > 0 && y <= 3 && d > 0 && d <= 3), `a sombra fraca, só embaixo, pela forma (${lambe.sombra})`);
-  assert.equal(lambe.caixas, 0, 'nenhuma sombra retangular (box-shadow) no cartaz');
-  assert.ok(['none', 'normal'].includes(lambe.linhaEmbaixo), 'sem a linha retangular embaixo');
-  assert.ok(lambe.fitas > 0 && !lambe.sombraNaFita && lambe.fitaAlta <= 13, `a fita, fina e sem sombra (${lambe.fitaAlta}px)`);
-  assert.equal(lambe.amassados, lambe.cartazes, 'o amassado varia de um cartaz para o outro');
-  assert.equal(lambe.restos, 0, 'sem dobra, sem restos de cartaz e sem o reflexo da cola');
-  assert.ok(lambe.letra, 'a letra do lambe (Bebas Neue) carregou');
-  await fitasInteiras(p, 'por data');
+  assert.ok(eco.semParede && eco.colunaDaAgenda, 'por data, o fundo da Agenda, sem a parede');
+  assert.equal(eco.clip, 'none', 'sem o papel rasgado');
+  assert.equal(eco.borda, '1px', 'o pôster no card do app, com a borda fina');
+  assert.equal(eco.sombras, 0, 'nenhuma sombra no cartaz nem no card');
+  assert.equal(eco.restos, 0, 'sem a fita, a tarja, o selo próprio, o amassado, a silhueta e os restos do lambe');
+  assert.equal(eco.bebas, false, 'sem a Bebas Neue');
   // nenhum pôster escondido: cada cartaz à vista na semana tem o centro dele por cima de tudo
+  // (depois da colagem: no meio dela, o alto do cartaz ainda vem caído para frente)
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.animationName === 'colar').map((a) => a.finished.catch(() => null))));
   const escondidos = await p.evaluate(() =>
-    [...document.querySelectorAll('.filmes-dias .lambe')]
+    [...document.querySelectorAll('.filmes-dias .cartaz')]
       .filter((l) => {
         const r = l.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > innerHeight) return false;
+        // o centro fora da janela não se mede (o elementFromPoint só vê o que está à vista)
+        if (r.top + r.height / 2 > innerHeight || r.top + r.height / 2 < 0) return false;
         const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return !l.contains(e);
       })
@@ -327,26 +292,21 @@ async function noComputador(navegador, s, video) {
   );
   assert.deepEqual(escondidos, [], 'nenhum pôster escondido');
 
-  // o hover: a silhueta do papel acende (a fita fica de fora dela), o cartaz endireita as bordas e estica, sem o amassado
+  // o hover: só a borda do card acende (o card do app), e o cartaz fica reto
   const card = p.locator('.poster-filme', { hasText: 'Ponte Sobre o Rio' });
   const estado = () =>
-    card.locator('.lambe').evaluate((c) => ({
-      borda: getComputedStyle(c.querySelector('.silhueta')).filter,
-      rasgo: Math.max(...[...getComputedStyle(c.querySelector('.papel')).clipPath.matchAll(/([\d.]+)px/g)].map((m) => Number(m[1]))),
-      amassado: Number(getComputedStyle(c.querySelector('.amassado')).opacity),
-      giro: new DOMMatrix(getComputedStyle(c).transform).b,
-    }));
+    card.evaluate((c) => {
+      const t = getComputedStyle(c.querySelector('.cartaz')).transform;
+      return { borda: getComputedStyle(c).borderTopColor, giro: t === 'none' ? 0 : new DOMMatrix(t).b };
+    });
   await p.mouse.move(5, 5);
   await p.waitForTimeout(300);
   const antes = await estado();
   await card.hover();
   await p.waitForTimeout(500);
   const durante = await estado();
-  assert.notEqual(durante.borda, antes.borda, 'o hover acende a borda do cartaz');
-  assert.equal(await p.locator('.lambe .silhueta .fita').count(), 0, 'o destaque do hover não inclui a fita');
-  assert.ok(antes.rasgo > 0 && durante.rasgo === 0, 'no hover, as bordas endireitam');
-  assert.ok(antes.amassado > 0 && durante.amassado === 0, 'no hover, sem o amassado');
-  assert.ok(Math.abs(durante.giro) < 0.001, 'no hover, o cartaz fica reto');
+  assert.notEqual(durante.borda, antes.borda, 'o hover acende a borda do card');
+  assert.ok(Math.abs(antes.giro) < 0.001 && Math.abs(durante.giro) < 0.001, 'o cartaz fica reto (sem a rotação do lambe)');
 
   // arrastar um arquivo pela janela: a camada "Pode soltar" da fila, para a prévia (e não a dos roteiros)
   await arrastarArquivo(p, 'dragenter');
@@ -363,8 +323,9 @@ async function noComputador(navegador, s, video) {
   await p.locator('.faixa-sessao').first().waitFor();
   const faixas = await p.locator('.faixa-sessao h3').evaluateAll((hs) => hs.map((h) => h.firstChild.textContent));
   assert.deepEqual(faixas, ['Sessão da Tarde', 'Tela Quente', 'Corujão', 'Temperatura Máxima', 'Supercine']);
-  // a colagem (#208): o cartaz preso embaixo, com a parte de cima caída para frente, sendo colado até esticar
-  const colagem = await p.locator('.faixa-sessao .lambe').first().evaluate((l) => {
+  // a colagem (#208), o eco do lambe que fica (#264): o cartaz preso embaixo, com a parte de cima caída para frente,
+  // sendo colado até esticar
+  const colagem = await p.locator('.faixa-sessao .cartaz').first().evaluate((l) => {
     const a = l.getAnimations().find((x) => x.animationName === 'colar');
     const quadros = a ? a.effect.getKeyframes() : [];
     return { origem: getComputedStyle(l).transformOrigin, inicio: String(quadros[0]?.transform ?? ''), fim: String(quadros[quadros.length - 1]?.transform ?? '') };
@@ -374,37 +335,27 @@ async function noComputador(navegador, s, video) {
   assert.match(colagem.origem, /px \d+(\.\d+)?px$/, 'presa embaixo');
   assert.ok(Number(colagem.origem.split(' ')[1].replace('px', '')) > 100, `a origem é a base do cartaz (${colagem.origem})`);
   await p.waitForTimeout(1600);
-  // a parede de concreto pintado e descascado (#229: o SVG gerado, com as manchas de tinta por limiar, sem luz rasante
-  // nem soft-light, e um ladrilho grande), a data só no pôster (a tarja; sem a data pequena embaixo), o nome da sessão sem sombra e a fita
-  // inteira, sem corte no topo
-  const parede = await p.evaluate(() => {
+  // por sessão (#264): sem a parede; a sessão é o título na serifa do app, sem sombra; a data vai na linha embaixo do
+  // título ("hoje · 22:30"), no lugar da tarja no cartaz, e a de hoje no tom de destaque
+  const sessoes = await p.evaluate(() => {
     const corpo = document.querySelector('.agenda-filmes-corpo');
     return {
-      muro: (() => {
-        const antes = getComputedStyle(corpo, '::before');
-        const svg = decodeURIComponent(antes.backgroundImage);
-        return {
-          eh: corpo.classList.contains('muro'),
-          gerado: svg.includes('feTurbulence') && svg.includes('stitchTiles') && !svg.includes('feDiffuseLighting'),
-          tamanho: antes.backgroundSize,
-          mistura: antes.mixBlendMode,
-        };
-      })(),
-      linhas: document.querySelectorAll('.faixa-sessao .poster-filme-linha').length,
+      semParede: !corpo.classList.contains('muro') && getComputedStyle(corpo, '::before').backgroundImage === 'none',
+      linhas: document.querySelectorAll('.faixa-sessao .poster-filme-linha.data').length,
       tarjas: document.querySelectorAll('.faixa-sessao .tarja').length,
-      cartazes: document.querySelectorAll('.faixa-sessao .lambe').length,
-      hoje: [...document.querySelectorAll('.faixa-sessao .tarja.hoje')].map((t) => [t.textContent, getComputedStyle(t).backgroundColor]),
+      cartazes: document.querySelectorAll('.faixa-sessao .cartaz').length,
+      hoje: [...document.querySelectorAll('.faixa-sessao .poster-filme.hoje .poster-filme-linha.data')].map((t) => [t.textContent, getComputedStyle(t).color]),
+      comum: getComputedStyle(document.querySelector('.faixa-sessao .poster-filme:not(.hoje) .poster-filme-linha.data')).color,
+      letraDoNome: [...document.querySelectorAll('.faixa-sessao h3')].map((h) => getComputedStyle(h).fontFamily),
       sombraNoNome: [...document.querySelectorAll('.faixa-sessao h3')].some((h) => getComputedStyle(h).textShadow !== 'none'),
     };
   });
-  assert.ok(parede.muro.eh && parede.muro.gerado, `por sessão, a parede descascada gerada (${JSON.stringify(parede.muro)})`);
-  assert.equal(parede.muro.mistura, 'normal', 'sem a luz rasante em soft-light do reboco antigo');
-  assert.equal(parede.muro.tamanho, '1400px 1000px', 'o ladrilho grande, para não se ver a repetição');
-  assert.equal(parede.linhas, 0, 'por sessão, sem a data pequena embaixo');
-  assert.equal(parede.tarjas, parede.cartazes, 'por sessão, a data no pôster');
-  assert.ok(parede.hoje.some(([t, cor]) => /^HOJE · 22:30$/.test(t) && cor === 'rgb(226, 83, 43)'), `HOJE em destaque (${JSON.stringify(parede.hoje)})`);
-  assert.equal(parede.sombraNoNome, false, 'nada de sombra no nome da sessão');
-  await fitasInteiras(p, 'por sessão');
+  assert.ok(sessoes.semParede, 'por sessão, sem a parede');
+  assert.equal(sessoes.tarjas, 0, 'sem a tarja no cartaz');
+  assert.equal(sessoes.linhas, sessoes.cartazes, 'por sessão, a data na linha de cada pôster');
+  assert.ok(sessoes.hoje.some(([t, cor]) => t === 'hoje · 22:30' && cor !== sessoes.comum), `a data de hoje na linha, em destaque (${JSON.stringify(sessoes.hoje)})`);
+  assert.ok(sessoes.letraDoNome.every((f) => /Newsreader/.test(f)), `a sessão na serifa dos títulos (${sessoes.letraDoNome[0]})`);
+  assert.equal(sessoes.sombraNoNome, false, 'nada de sombra no nome da sessão');
   await capturar(p, 'filmes-03-por-sessao');
   await p.waitForTimeout(400);
   await p.reload();
@@ -431,7 +382,7 @@ async function noComputador(navegador, s, video) {
   await p.waitForTimeout(500);
   assert.match(await painel.locator('#ficha-filme-titulo').textContent(), /Viagem ao Farol\s*2021/);
   // no card aberto, o pôster normal: sem papel, sem fita, sem rasgo (#208)
-  assert.deepEqual(await painel.locator('.ficha-filme-capa').evaluate((c) => [c.querySelectorAll('.lambe, .fita, .papel, .grao').length, !!c.querySelector('img')]), [0, true]);
+  assert.deepEqual(await painel.locator('.ficha-filme-capa').evaluate((c) => [c.querySelectorAll('.lambe, .cartaz, .fita, .papel, .grao').length, !!c.querySelector('img')]), [0, true]);
   const linhas = painel.locator('.ficha-filme-exibicoes li');
   assert.equal(await linhas.count(), 2);
   assert.match(await linhas.nth(0).textContent(), /hoje.*Sessão da Tarde.*Produzindo.*Rita Campos.*Trello/);
@@ -457,8 +408,8 @@ async function noComputador(navegador, s, video) {
   await p.reload();
   await p.locator('.poster-filme').first().waitFor({ timeout: 15000 });
   assert.equal(await p.locator('.poster-filme').first().evaluate((l) => getComputedStyle(l).animationName), 'none', 'sem cascata no movimento reduzido');
-  // o cartaz não é colado (nada se mexe) e a fita não chega
-  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.lambe, .lambe .fita')].map((l) => getComputedStyle(l).animationName).filter((n) => n !== 'none')), []);
+  // o cartaz não é colado (nada se mexe)
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.cartaz')].map((l) => getComputedStyle(l).animationName).filter((n) => n !== 'none')), []);
   await capturar(p, 'filmes-09-reduzido');
   await p.emulateMedia({ reducedMotion: 'no-preference' });
 
@@ -679,7 +630,7 @@ async function aEdicaoDoFilme(navegador, s) {
   await ficha.waitFor();
   await p.waitForTimeout(600);
   // fora da edição: o pôster normal (#208), o título original embaixo do título e o Editar no topo
-  assert.deepEqual(await painel.locator('.ficha-filme-capa').evaluate((c) => c.querySelectorAll('.lambe, .fita, .papel, .grao').length), 0, 'o pôster normal, sem o lambe-lambe');
+  assert.deepEqual(await painel.locator('.ficha-filme-capa').evaluate((c) => c.querySelectorAll('.lambe, .cartaz, .fita, .papel, .grao').length), 0, 'o pôster normal, sem o cartaz');
   await painel.locator('.ficha-filme-original', { hasText: 'Ice Race' }).waitFor();
   const editar = painel.getByRole('button', { name: 'Editar o filme' });
   await editar.waitFor();

@@ -312,7 +312,7 @@ _Evitar_: FilmeBOT (o site avulso que ela substitui)
 
 **Agenda de filmes**:
 A parte de baixo da aba Filmes, com o título só **Agenda** na tela (igual à agenda da Fila): os filmes com exibição de
-hoje em diante, com os pôsteres em lambe-lambe, por data de exibição ou por sessão (a escolha fica lembrada por pessoa).
+hoje em diante, com os pôsteres (no card do app, com um eco do cartaz colado, #264), por data de exibição ou por sessão (a escolha fica lembrada por pessoa).
 Lê as exibições e o cadastro de filmes, nunca o Trello; um clique abre o card do filme no centro, com o pôster normal,
 as exibições, as pastas e a Produção de cada card. Quem tem a permissão de filmes **edita o filme pela ficha** (#216):
 o título ali mesmo, e com o Editar o ano, o título original (quando o cadastro tem a coluna), o pôster (escolher, colar

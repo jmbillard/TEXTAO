@@ -52,7 +52,7 @@
 /* por data: a semana da Agenda (.semana, as sete colunas; estreita, ela rola de lado). As colunas ficam no
    lugar quando a semana troca (ui/trocaDeSemana.ts); depois da primeira troca, o pôster entra com ela, não em cascata */
 .filmes-dias .coluna-corpo { min-height: 300px; gap: 7px; }
-.filmes-dias.trocou .poster-filme, .filmes-dias.trocou .lambe, .filmes-dias.trocou .fita { animation: none; }
+.filmes-dias.trocou .poster-filme, .filmes-dias.trocou .cartaz { animation: none; }
 /* a busca (ui/ListaDeAchados.tsx, a mesma de Produções): no lugar da agenda; cada linha com a capa pequena, o título,
    a sessão, o dia e, na bolinha, se já passou, se passa hoje ou se vai passar */
 .agenda-filmes > .filmes-busca { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; animation: chegar-busca var(--dur) var(--suave) both; }
@@ -227,112 +227,31 @@
 @keyframes esmaecer-filmes { from { opacity: 0; } }
 @keyframes sumir-filmes { to { opacity: 0; } }
 
-/* ================= o lambe-lambe (#184, com os ajustes do #208) =================
-   Cada pôster é um cartaz de papel colado: a borda rasgada (o clip-path de ui/lambe.ts, pouca e só na borda, mas que se
-   vê), o papel amassado por cima (num recorte, giro e escala próprios de cada cartaz, leve, para não atrapalhar a leitura),
-   às vezes uma fita fina, a rotação pequena e o selo "inédito". A sombra é fraca, só embaixo, e segue a forma rasgada (o
-   drop-shadow na silhueta, nunca um box-shadow). Por data, a semana fica no fundo da Agenda; por sessão, a parede de
-   concreto pintado e descascado (#229), a tarja da data no cartaz e o nome em estêncil, sem sombra. Entra sendo
-   colado: preso embaixo, a parte de cima caída para frente, até esticar. No hover, endireita, estica e perde o
-   amassado; só a silhueta do papel acende (a fita fica de fora). Nada de faixa na borda esquerda. */
-.agenda-filmes {
-  --muro: #dcdcda; --descascado: 1; --muro-tinta: rgb(38 38 36 / 58%);
-  --lambe-papel: #f4efe3; --papel-luz: none; --aceso: rgb(26 25 22 / 78%); --sombra-lambe: rgb(40 30 10 / 24%);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .agenda-filmes {
-    --muro: #313234; --descascado: 0.2; --muro-tinta: rgb(232 232 228 / 42%);
-    --lambe-papel: #e6dfd0; --papel-luz: brightness(0.86) saturate(0.92); --aceso: rgb(236 232 223 / 85%); --sombra-lambe: rgb(0 0 0 / 50%);
-  }
-}
-:root[data-theme='dark'] .agenda-filmes {
-  --muro: #313234; --descascado: 0.2; --muro-tinta: rgb(232 232 228 / 42%);
-  --lambe-papel: #e6dfd0; --papel-luz: brightness(0.86) saturate(0.92); --aceso: rgb(236 232 223 / 85%); --sombra-lambe: rgb(0 0 0 / 50%);
-}
-@property --borda { syntax: '<color>'; inherits: true; initial-value: transparent; }
-
-/* por sessão, a parede (#229): concreto pintado de cinza claro, com a tinta descascada. Tudo gerado num SVG (o
-   feTurbulence, os limiares e as camadas), sem imagem: umas áreas mais escuras de cimento à mostra; as lascas finas,
-   juntas onde o descascado é mais forte; as manchas grandes da tinta, de borda orgânica, em dois cinzas um pouco mais
-   claros; o poro do reboco e a granulação fina. Contraste baixo e sem luz rasante, para os cartazes e o nome da sessão
-   lerem por cima. O SVG só clareia e escurece (branco e preto com alfa) sobre a cor do muro, então vale no escuro
-   também, mais fraco (--descascado), no grafite. O ladrilho é grande (1400×1000) e emenda sem costura (stitchTiles);
-   como é vetor, o navegador desenha na densidade da tela, sem degrau no celular. */
-.agenda-filmes-corpo.muro { position: relative; isolation: isolate; border-radius: 18px; padding: 22px 18px 26px; background-color: var(--muro); }
-.agenda-filmes-corpo.muro::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='1000'%3E%3Cfilter id='a' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='grande'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComposite in2='grande' operator='arithmetic' k2='.25' k3='1' result='n'/%3E%3CfeColorMatrix in='n' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 120 0 0 0 -84.6'/%3E%3CfeComponentTransfer result='tinta'%3E%3CfeFuncA type='linear' slope='.38'/%3E%3C/feComponentTransfer%3E%3CfeColorMatrix in='n' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 120 0 0 0 -89.4'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.18'/%3E%3C/feComponentTransfer%3E%3CfeMerge%3E%3CfeMergeNode in='tinta'/%3E%3CfeMergeNode/%3E%3C/feMerge%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='6' seed='19' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 200 0 0 0 -113'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.028'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='c' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='zona'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComposite in2='zona' operator='arithmetic' k2='.4' k3='.6'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 40 0 0 0 -24.4'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.4'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='m' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.14' numOctaves='3' seed='13' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 -1.4'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.03'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 .78'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.14'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); background-size: 1400px 1000px; opacity: var(--descascado); }
-/* por data, a semana da Agenda: as colunas de sempre, com mais ar entre os cartazes */
-.filmes-dias .coluna-corpo { padding: 12px 8px 14px; gap: 16px; }
-/* por sessão: o nome em estêncil na parede, sem sombra; os cartazes lado a lado, se tocando pouco (nenhum fica
-   escondido), com folga em cima e à esquerda para a fita não ser cortada pela rolagem */
-.muro .faixa-sessao h3 { margin: 0 0 2px 4px; font: 400 32px/0.95 'Bebas Neue', sans-serif; letter-spacing: 0.02em; color: var(--muro-tinta); }
-.muro .faixa-sessao-conta { font: 500 15px/1 var(--sans); letter-spacing: 0; color: var(--muro-tinta); }
-.muro .faixa-sessao ul { background: transparent; padding: 22px 10px 14px 14px; grid-auto-columns: 168px; gap: 0; }
-.muro .faixa-sessao li { margin-right: -6px; z-index: 1; }
-.muro .faixa-sessao li:hover, .muro .faixa-sessao li:focus-within { z-index: 3; }
-
-/* o cartaz na agenda: sem a moldura do card; o título (e, por data, a linha) embaixo */
-.agenda-filmes-corpo .poster-filme { padding: 0; border: 0; border-radius: 0; background: transparent; animation: none; }
-.agenda-filmes-corpo .poster-filme:hover { border-color: transparent; }
-.agenda-filmes-corpo .poster-filme-titulo { margin: 9px 4px 0; }
-.agenda-filmes-corpo .poster-filme-linha { margin: 0 4px; color: var(--tinta2); }
-.lambe { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; border-radius: 0; overflow: visible; background: none; cursor: pointer;
-  --borda: transparent; transform-origin: 50% 100%;
-  transform: translateY(var(--y, 0)) rotate(calc(var(--r, 0deg) * var(--torto, 1)));
-  transition: --borda var(--medio) var(--suave), transform var(--medio) var(--suave);
-  /* a colagem: preso embaixo, a parte de cima caída para frente, sendo colado até esticar */
-  animation: colar 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+/* ================= o pôster na agenda (#264): um eco do lambe-lambe (#184, #208, #229) =================
+   O pôster do filme é a imagem, no card do app (a borda fina; o hover só acende a borda). O eco do cartaz é a
+   colagem: entra preso embaixo, com a parte de cima caída para frente, até esticar. O resto é do app: a etiqueta
+   "inédito", a sessão no título em serifa e, por sessão, a data na linha embaixo. Nada de parede, fita, rasgo,
+   amassado, tarja, cor própria ou Bebas Neue; nada de faixa na borda esquerda. */
+.filmes-dias .coluna-corpo { padding: 10px 8px 12px; gap: 8px; }
+/* na agenda, a entrada é a colagem do cartaz (e não a subida do card) */
+.agenda-filmes-corpo .poster-filme { animation: none; }
+.cartaz { transform-origin: 50% 100%; animation: colar 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
 @keyframes colar {
-  0% { opacity: 0; transform: translateY(var(--y, 0)) rotate(calc(var(--r, 0deg) * var(--torto, 1))) perspective(520px) rotateX(-80deg); }
+  0% { opacity: 0; transform: perspective(520px) rotateX(-80deg); }
   14% { opacity: 1; }
-  62% { transform: translateY(var(--y, 0)) rotate(calc(var(--r, 0deg) * var(--torto, 1))) perspective(520px) rotateX(-9deg); }
-  82% { transform: translateY(var(--y, 0)) rotate(calc(var(--r, 0deg) * var(--torto, 1))) perspective(520px) rotateX(-2deg); }
-  100% { transform: translateY(var(--y, 0)) rotate(calc(var(--r, 0deg) * var(--torto, 1))) perspective(520px) rotateX(0deg); }
+  62% { transform: perspective(520px) rotateX(-9deg); }
+  82% { transform: perspective(520px) rotateX(-2deg); }
+  100% { transform: perspective(520px) rotateX(0deg); }
 }
-/* a silhueta: a borda do hover (quatro contornos de 1,2px) e a sombra fraca, só embaixo, as duas pela forma rasgada */
-.lambe .silhueta { position: absolute; inset: 0; display: block;
-  filter: drop-shadow(1.2px 0 0 var(--borda)) drop-shadow(-1.2px 0 0 var(--borda)) drop-shadow(0 1.2px 0 var(--borda)) drop-shadow(0 -1.2px 0 var(--borda)) drop-shadow(0 2px 1.5px var(--sombra-lambe)); }
-.poster-filme:hover .lambe { --borda: var(--aceso); --torto: 0; }
-.lambe:focus-visible { outline: none; --borda: var(--ultra); }
-.lambe .papel { position: absolute; inset: 0; overflow: hidden; background: var(--lambe-papel); filter: var(--papel-luz); clip-path: var(--rasgo); transition: clip-path var(--medio) var(--suave); }
-.poster-filme:hover .lambe .papel { clip-path: var(--liso); }
-.lambe .papel img { position: absolute; inset: 0; }
-/* as texturas do papel: o amassado (o papel colado, com os vincos em relevo, numa imagem só, maior que o cartaz, sem
-   emenda; o recorte, o giro e a escala vêm de cada cartaz) e as fibras. Somem no hover: o cartaz fica esticadinho */
-.lambe .grao { position: absolute; inset: 0; pointer-events: none; transition: opacity var(--medio) var(--suave); }
-.lambe .amassado { inset: -60%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='.022' numOctaves='3' seed='4' /%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 0 0 0 1'/%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3CfeDiffuseLighting surfaceScale='2.4' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='58'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.8' intercept='-.9'/%3E%3CfeFuncG type='linear' slope='1.8' intercept='-.9'/%3E%3CfeFuncB type='linear' slope='1.8' intercept='-.9'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E"); background-size: 120% 120%; background-repeat: no-repeat; mix-blend-mode: overlay; opacity: 0.42; }
-.lambe .fibras { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .2 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); mix-blend-mode: multiply; opacity: 0.4; }
-.poster-filme:hover .lambe .grao { opacity: 0; }
-/* a fita crepe, fina e sem sombra; chega quando o cartaz termina de ser colado */
-.lambe .fita { position: absolute; width: 52px; height: 12px; background: rgb(236 222 186 / 80%); clip-path: polygon(3% 0, 97% 6%, 100% 35%, 96% 60%, 100% 85%, 97% 100%, 2% 94%, 0 65%, 4% 40%, 0 15%); pointer-events: none; z-index: 2;
-  animation: chegar-fita 0.22s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 60ms + 0.62s); }
-@keyframes chegar-fita { from { opacity: 0; } }
-.lambe .fita::after { content: ''; position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, rgb(0 0 0 / 4%) 0 1px, transparent 1px 4px); }
-.lambe .fita.topo-meio { top: -5px; left: calc(50% - 26px); transform: rotate(-3deg); }
-.lambe .fita.topo-esq { top: 2px; left: -12px; width: 44px; transform: rotate(-36deg); }
-.lambe .fita.topo-dir { top: 2px; right: -12px; width: 44px; transform: rotate(34deg); }
-/* por sessão, a tarja da data colada por cima, como o lambe de evento; "HOJE" em laranja */
-.lambe .tarja { position: absolute; left: 8%; right: 8%; bottom: 6%; z-index: 2; padding: 4px 8px 3px; background: #f7f3ea; color: #1c1a17; font: 400 18px/1 'Bebas Neue', sans-serif; letter-spacing: 0.04em; text-align: center; clip-path: polygon(0 6%, 2% 0, 98% 5%, 100% 0, 99% 50%, 100% 100%, 1% 95%, 0 100%); filter: var(--papel-luz); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lambe .tarja.hoje { background: #e2532b; color: #fff; }
-/* o selo "inédito" no canto de cima, reto como todo texto (#262) */
-.lambe .selo { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 4px 7px 3px; border-radius: 3px; background: #e2532b; color: #fff; text-align: center; font: 400 14px/1 'Bebas Neue', sans-serif; letter-spacing: 0.12em; }
-/* sem pôster: a capa reserva no mesmo papel (o título em cima do papel, nunca a imagem quebrada) */
-.lambe .capa-sem-poster { background: none; padding-bottom: 22%; }
-.lambe .capa-sem-poster-titulo { font: 400 26px/0.95 'Bebas Neue', sans-serif; letter-spacing: 0.02em; color: #1c1a17; -webkit-line-clamp: 4; }
-.lambe .capa-sem-poster-ano { color: #5f5b53; }
-.lambe .capa-sem-poster svg { color: #77736a; }
-/* o que já passou: o cartaz esmaecido (o hover devolve); o título embaixo também */
-.poster-filme.passou .lambe .papel > :not(.grao), .poster-filme.passou .lambe .tarja { opacity: 0.55; filter: saturate(0.4); transition: opacity 0.25s var(--suave), filter 0.25s var(--suave); }
+/* o que passa hoje: o card com a borda no tom de destaque, e a data em laranja (por sessão) */
+.poster-filme.hoje { border-color: color-mix(in srgb, var(--ultra) 45%, var(--regua)); }
+.poster-filme.hoje:hover { border-color: var(--ultra); }
+.poster-filme.hoje .poster-filme-linha.data { color: var(--ultra-tinta); font-weight: 600; }
+/* o que já passou: a capa esmaecida (o hover devolve); o título também */
+.poster-filme.passou .cartaz > img, .poster-filme.passou .cartaz > .capa-sem-poster { opacity: 0.55; filter: saturate(0.4); transition: opacity 0.25s var(--suave), filter 0.25s var(--suave); }
 .poster-filme.passou .poster-filme-titulo { opacity: 0.6; }
-.poster-filme.passou:hover .lambe .papel > :not(.grao), .poster-filme.passou:hover .lambe .tarja { opacity: 1; filter: none; }
-
-@media (max-width: 600px) {
-  .agenda-filmes-corpo.muro { margin-inline: -8px; padding: 16px 10px 20px; border-radius: 14px; }
-  .muro .faixa-sessao ul { grid-auto-columns: 146px; }
-  .muro .faixa-sessao h3 { font-size: 28px; }
-  .lambe .tarja { font-size: 16px; }
-}
+.poster-filme.passou:hover .cartaz > img, .poster-filme.passou:hover .cartaz > .capa-sem-poster { opacity: 1; filter: none; }
 @media (prefers-reduced-motion: reduce) {
-  .lambe, .lambe .fita { animation: none !important; }
-  .lambe, .lambe .papel, .lambe .grao { transition: none; }
+  .cartaz { animation: none !important; }
 }
+

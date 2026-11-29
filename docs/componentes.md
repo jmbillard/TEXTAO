@@ -27,6 +27,8 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
 - **A mono é só para claquete, caminho e código** (#264). Título e aba vão na tipografia de título do app: o dia
   das abas da Pauta e do Montar como o `TopoDoDia` (o dia da semana pequeno e o número na serifa), o nome da prévia
   (`nomeDaPrevia`) e o resumo final da sequência na serifa.
+- **As fontes são as três do app** (#264): Inter, Newsreader (os títulos) e a mono. A Bebas Neue saiu com o lambe-lambe:
+  a agenda de filmes é o pôster no card do app (`.poster-filme`), com o eco do cartaz só na entrada (a colagem, `.cartaz`).
 - **O número do app** (#264): Inter, peso 600, algarismos tabulares (`font-variant-numeric: tabular-nums`), na cor do
   texto em volta. Nada de número em serifa nem em itálico (as contagens "3 artes", "1 envio", "1 roteiro na fila", os
   números da campanha, do placar da conferência e do Sistema); o `--ultra` só quando o número é estado ou é seu.
