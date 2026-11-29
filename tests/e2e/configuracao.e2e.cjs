@@ -2333,6 +2333,10 @@ async function andamento(navegador, url, github, tema) {
   assert.equal(await p.locator('.cad-topo, .voltar-cad').count(), 0, 'sem o "‹ Fila" e o logo no centro');
   assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').count(), 1, 'a coluna marca o Sistema');
   assert.match(await p.locator('.cfg-resumo').textContent(), /^4 esperando você · etapa 1, Espelho: 1 de 3 critérios feitos · 2 em andamento$/);
+  // o servidor guarda a leitura alguns minutos: numa rodada longa, a da página pode ter minutos. Para não depender do
+  // tempo da rodada, lê de novo antes de conferir o "agora há pouco"
+  await p.locator('.and-ler').click();
+  await p.locator('.and-lido', { hasText: 'agora há pouco' }).waitFor();
   assert.match(await p.locator('.and-lido').textContent(), /Lido do GitHub agora há pouco/);
 
   // 1. a meta: as seis etapas, a 1 atual (pronta sai dos critérios, não dos tickets)
