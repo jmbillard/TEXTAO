@@ -1831,6 +1831,9 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     await secao.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
     await campo.locator('li').last().click();
     await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
+    // o ProseMirror lê a seleção do clique no selectionchange, logo depois: a tecla no mesmo instante (só o robô é tão
+    // rápido) ainda acharia o cursor no começo
+    await p.waitForTimeout(150);
     await p.keyboard.press('End');
     await p.keyboard.press('Enter');
     await p.keyboard.type('corte no fim');

@@ -1,7 +1,8 @@
 /* A peça da Descrição do card (#253): o micro editor salva sozinho um instante depois da última tecla (e ao sair do
    campo), só quando o texto mudou; o texto que muda por fora entra; sem `salvar`, só lê. E a renderização de novo, com
-   outra função `salvar` (a do card aberto muda a cada vez), não mexe no editor: antes, ela refazia o "editável" e a
-   seleção do clique se perdia (o Enter ia para o começo do texto). Textos inventados. */
+   outra função `salvar` (a do card aberto muda a cada vez), não mexe no editor: antes, ela refazia o "editável" e as
+   opções do editor (o useEditor as compara a cada renderização), e a seleção do clique se perdia (o Enter ia para o
+   começo do texto). Textos inventados. */
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Editor } from '@tiptap/core';
@@ -57,10 +58,13 @@ describe('a peça da Descrição (#253)', () => {
     const e = oEditor();
     act(() => void e.commands.setTextSelection(4));
     const editavel = vi.spyOn(e, 'setEditable');
+    const opcoes = vi.spyOn(e, 'setOptions');
     const salvar = vi.fn();
     mostrar({ valor: '- um', salvar });
     mostrar({ valor: '- um', salvar: vi.fn() });
     expect(editavel).not.toHaveBeenCalled();
+    // o useEditor refaz as opções quando elas mudam (as extensões, o conteúdo, os editorProps): têm de ser as mesmas
+    expect(opcoes).not.toHaveBeenCalled();
     expect(e.state.selection.from).toBe(4);
     act(() => void vi.advanceTimersByTime(SALVA_DEPOIS_MS));
     expect(salvar).not.toHaveBeenCalled();

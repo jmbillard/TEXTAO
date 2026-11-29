@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { docParaMarkdown, extensoesDaDescricao, markdownParaDoc } from '../editor/descricao';
 
@@ -26,12 +26,17 @@ export function DescricaoDoCard({ valor, salvar, focar = false }: Props) {
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
   // o markdown de agora, guardado a cada tecla: ao fechar o card, o editor já pode ter ido embora
   const atual = useRef(valor);
-  const editor = useEditor({
+  // as opções do editor são as da primeira vez: o useEditor compara a cada renderização e, se mudam (outro array de
+  // extensões, outro conteúdo), refaz as opções do editor, e a seleção do clique se perdia (o Enter ia para o começo)
+  const [fixas] = useState(() => ({
     extensions: extensoesDaDescricao(),
     content: markdownParaDoc(valor),
     editable: !!salvar,
-    autofocus: focar && !!salvar ? 'end' : false,
+    autofocus: focar && !!salvar ? ('end' as const) : false,
     editorProps: { attributes: { class: 'cu-descricao-texto', 'aria-label': 'Descrição', ...(salvar ? { 'aria-multiline': 'true', role: 'textbox' } : {}) } },
+  }));
+  const editor = useEditor({
+    ...fixas,
     onUpdate: ({ editor: e }) => {
       atual.current = docParaMarkdown(e.getJSON());
       if (espera.current) clearTimeout(espera.current);

@@ -229,6 +229,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-descricao-texto p { margin: 0 0 6px; }
 .cu-descricao-texto p:last-child { margin-bottom: 0; }
 .cu-descricao-texto ul, .cu-descricao-texto ol { margin: 2px 0 6px; padding-left: 22px; }
+.cu-descricao-texto ul { list-style: disc; }
+.cu-descricao-texto ol { list-style: decimal; }
+.cu-descricao-texto li { display: list-item; }
 .cu-descricao-texto li > p { margin: 0; }
 .cu-descricao-texto code { font: 500 0.9em var(--mono); background: var(--neutro); padding: 1px 4px; border-radius: 4px; }
 .cu-descricao-texto a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
