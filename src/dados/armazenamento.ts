@@ -1,7 +1,7 @@
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { Comentario } from '../modelo/comentarios';
 import type { EtiquetaDaEdicao } from '../modelo/etiquetas';
-import type { PastasDaAtracao } from '../modelo/caminhosDoCard';
+import type { AjusteDosCaminhos, PastasDaAtracao, QualCaminho, SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CHAVE_DAS_SECOES, comASecao, funcaoNoCard, secoesAbertas, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
 import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguracao';
@@ -566,6 +566,8 @@ export interface AtracaoCadastro {
   keys: KeyCadastro[];
   caminhos: Record<string, string>;
   campos: Record<string, string>;
+  /** as subpastas da saída (#249), o padrão do card; ausente sem nenhuma */
+  subpastas?: SubpastaDaSaida[];
 }
 export interface RedatorCadastro {
   id: string;
@@ -654,6 +656,9 @@ export const mudarAcervo = (id: string, acervo: AcervoDaAtracao) =>
 /** Muda a atração na ficha (#220): o nome, a categoria ('' a deixa sem) e os campos das pastas da área de quem muda. */
 export const mudarAtracao = (id: string, mudanca: { nome?: string; categoria?: string; campos?: Record<string, string> }) =>
   pedir<{ id: string; nome: string; categoria: string }>(`/api/cadastros/atracoes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(mudanca) });
+/** As subpastas da saída da atração (#249): a lista inteira (a vazia tira todas), de quem muda o Output. */
+export const mudarSubpastasDaAtracao = (id: string, subpastas: SubpastaDaSaida[]) =>
+  pedir<{ id: string; subpastas: SubpastaDaSaida[] }>(`/api/cadastros/atracoes/${encodeURIComponent(id)}/subpastas`, { method: 'PUT', body: JSON.stringify({ subpastas }) });
 /** "Fica com" (#220): a key em conflito fica só nesta atração. */
 export const ficarComAKey = (key: string, atracao: string) =>
   pedir<{ key: string; ficou: string; sairam: string[] }>('/api/cadastros/atracoes/ficar-com', { method: 'POST', body: JSON.stringify({ key, atracao }) });
@@ -1888,6 +1893,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   /** #233: as pastas da atração no cadastro (null sem atração) e as raízes, para o caminho sem atração */
   pastas?: PastasDaAtracao | null;
   raizes?: PastasDaAtracao;
+  /** #249: os caminhos ajustados à mão neste card (valem sobre os da atração); null sem ajuste */
+  ajusteDosCaminhos?: AjusteDosCaminhos | null;
   /** #233: as linhas da Pauta em que a Produção está (a Edição e editor) */
   naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada'; etiquetas?: string[] }[];
   /** #233: as pessoas que o card mostra, com o e-mail (a cor da bolinha) e o papel (o balão da pessoa) */
@@ -1967,6 +1974,9 @@ const noCardAberto = (o: string, corpo: object) => pedir<RespostaDoCardAberto>(`
 /** O prazo da Produção (#222): o instante ISO (o dia e a hora de São Paulo), ou null para tirar. O PROMeiro grava, e o
     due do card no Trello recebe o mesmo (o aviso diz quando o Trello recusou). */
 export const mudarPrazoDaProducao = (producao: string, prazo: string | null) => noCardAberto('prazo', { producao, prazo });
+/** Um caminho do card ajustado à mão, só neste card (#249): o caminho com os tokens (nas subpastas, a lista), ou null
+    para voltar ao da atração. Só no PROMeiro. */
+export const mudarCaminhoDoCard = (producao: string, qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => noCardAberto('caminhos', { producao, qual, valor });
 /** O estado da edição da claquete daquela posição da Pauta (#233): na pauta (entrada), editando ou editada. Só no
     PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. */
 export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada') =>

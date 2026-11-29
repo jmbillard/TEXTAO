@@ -29,6 +29,7 @@ import { criarAcervo } from './acervo.mjs';
 import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs';
 import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
 import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.mjs';
+import { criarSubpastasDaSaida } from './subpastas-da-saida.mjs';
 import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
@@ -602,6 +603,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
   const regrasDaAtracao = criarRegrasDaAtracao(db);
+  // as subpastas da saída de cada atração (#249): o padrão que o card mostra embaixo da saída da arte
+  const subpastasDaSaida = criarSubpastasDaSaida(db);
+  /** As pastas da atração no card (#233), com as subpastas da saída dela (#249), só quando tem. */
+  const pastasDoCard = (a) => {
+    const subpastas = subpastasDaSaida.de(a.id);
+    return { ...pastasDaAtracao(a.caminhos ?? {}), ...(subpastas.length ? { subpastas } : {}) };
+  };
   // o registro da aba Duplicadas (#66) é do SQLite: o mesmo em todas as gerações da configuração
   const registroDasDuplicadas = criarRegistroDasDuplicadas(db);
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
@@ -3168,6 +3176,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const cuida = pode(eu, 'cadastros');
         return json(res, 200, {
           ...lido,
+          // as subpastas da saída de cada atração (#249), só na que tem
+          ...(lido.atracoes ? { atracoes: subpastasDaSaida.nasAtracoes(lido.atracoes) } : {}),
           podeApagar: pode(eu, 'apagar'),
           podeCuidar: cuida,
           podeCadastrar: pode(eu, 'cadastrar'),
@@ -3256,6 +3266,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, feito);
       }
       if (id && !REC.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+      if (tipo === 'atracoes' && id && sub === 'subpastas') {
+        // as subpastas da saída da atração (#249): PUT { subpastas: [{ rotulo, caminho, solta? }] } (a vazia tira todas),
+        // de quem muda o Output (o design e a edição, #220). No SQLite do PROMeiro: o Teable não tem o campo
+        if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+        if (!minhasPastas(eu).includes('output')) return json(res, 403, { erro: 'As subpastas da saída são de quem muda o Output da atração (o design e a edição).' });
+        const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};
+        if (!Array.isArray(corpo.subpastas)) return json(res, 400, { erro: 'As subpastas vão numa lista, com o rótulo e o caminho.' });
+        const lido = await cadastros.ler();
+        if (!(lido.atracoes ?? []).some((a) => a.id === id)) return json(res, 404, { erro: 'Essa atração não está no cadastro.' });
+        const subpastas = subpastasDaSaida.gravar(id, corpo.subpastas, eu.email);
+        console.log(`[cadastros] ${eu.email} mudou as subpastas da saída de ${id}: ${subpastas.map((x) => x.rotulo).join(', ') || '(nenhuma)'}`);
+        return json(res, 200, { id, subpastas });
+      }
       if (req.method === 'PATCH' && tipo === 'atracoes' && id && !sub) {
         const corpo = (await lerCorpo(req)) ?? {};
         if (!('acervo' in corpo)) {
@@ -4806,6 +4829,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
     }
+    if (caminho === '/api/producoes/caminhos') {
+      // os caminhos do card ajustados à mão, só neste card (#249): { producao, qual (bases, saida, projeto ou
+      // subpastas), valor (null volta ao da atração) }. Para quem mexe na Produção, na praça dela (o editor só lê). Só
+      // o PROMeiro: nada vai ao Trello nem ao Teable. Responde como o card aberto: { feito, producao, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const r = await cardDaProducao.caminhos(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => pode(eu, 'producoes', praca), aTela });
+      if (r.status !== 200) return json(res, r.status, r.corpo);
+      return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
+    }
     if (caminho === '/api/prioridade') {
       // a prioridade à mão (#247): { roteiro } ou { producoes: [ids] }, e { com: true | false }. Para quem tem a
       // permissão de atribuir arte e mudar a prioridade, na praça. O PROMeiro grava (e a linha do tempo), e o campo
@@ -5207,7 +5242,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const daAtracao = atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(atracao)) : null;
       return json(res, 200, {
         atracao,
-        pastas: daAtracao ? pastasDaAtracao(daAtracao.caminhos ?? {}) : null,
+        pastas: daAtracao ? pastasDoCard(daAtracao) : null,
         raizes: raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {}))),
         pessoas: await pessoasDosCards(),
       });
@@ -5933,7 +5968,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const naTela = comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
     const cadastro = await atracoesDoCadastro();
     const daAtracao = naTela?.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(naTela.atracao)) : null;
-    const pastas = daAtracao ? pastasDaAtracao(daAtracao.caminhos ?? {}) : null;
+    const pastas = daAtracao ? pastasDoCard(daAtracao) : null;
     const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
     let naPauta = [];
     if (naTela) {
@@ -5961,6 +5996,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ...(naTela ? { card: naTela } : {}),
       pastas,
       raizes,
+      // os caminhos ajustados à mão neste card (#249): valem sobre os da atração; null sem ajuste
+      ajusteDosCaminhos: producoes.uma(id)?.caminhosAMao ?? null,
       naPauta,
       diarias,
       // as notas das alterações (#234), pela chave da alteração
@@ -6325,7 +6362,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
     const desde = new Date(Date.now() - DIAS_DO_TRELLO * 86_400_000).toISOString();
     const lista = producoes.noIndice(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
-    return montarIndice({ teams: doTeable.teams, trello: doTrello(lista, lido.atracoes), atracoes: dasAtracoes(lido.atracoes), filmes: doTeable.filmes });
+    return montarIndice({ teams: doTeable.teams, trello: doTrello(lista, lido.atracoes), atracoes: dasAtracoes(subpastasDaSaida.nasAtracoes(lido.atracoes)), filmes: doTeable.filmes });
   }
 
   const app = async (req, res) => {

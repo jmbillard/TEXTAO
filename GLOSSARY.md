@@ -718,7 +718,18 @@ tingido), entre as bases e o projeto (o `.aep` da claquete, sem o código das ve
 Sem atração, o pedaço que falta aparece tracejado ("atração"), depois da pasta de cima mais comum entre as atrações, e o
 card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e a saída, não o projeto (não tem
 acesso à pasta).
+Desde o #249, a saída tem uma **base** (a pasta de saída) e, embaixo, **subpastas** com rótulo (SERVIÇO, CRÉDITOS…),
+cada uma com o caminho inteiro e o seu copiar; a **saída solta** é um caminho inteiramente diferente, com o rótulo. As
+subpastas vêm da atração, como padrão (Configuração › Atrações, guardadas no PROMeiro), e os tokens valem nelas. O
+índice do buscar do Padeiro manda a base no `out`, como sempre, e as subpastas inteiras em `outs`.
 _Evitar_: output, pasta de saída (no card universal)
+
+**Caminho ajustado à mão** (no card aberto universal, #249):
+A exceção de um card: as bases, a saída da arte, o projeto ou as subpastas da saída mudados só naquela Produção (o
+**ajuste**, guardado nela), valendo sobre os da atração, que não muda. O card mostra "ajustado à mão" e, para quem mexe
+na Produção, "voltar ao da atração"; a mudança tem o desfazer e entra na linha do tempo. O editor só lê. Nada vai ao
+Trello.
+_Evitar_: override, caminho personalizado
 
 **Chave do Padeiro**:
 O que identifica o Padeiro no PROMeiro: uma chave por usuário e por computador. O Padeiro se cadastra com o usuário do

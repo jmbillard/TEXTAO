@@ -6,6 +6,9 @@
  *   primeiro e depois manda ao Trello o prazo (due) do card, com o dia e a hora (tirar limpa o due); o Trello que falha
  *   não desfaz nada, só traz o aviso. Nada vai ao Teable. Não pede o designer ligado: define quem tem a permissão do
  *   prazo (na praça da Produção) ou quem criou a Produção (quem mandou o card pelo PROMeiro);
+ * - os caminhos (#249): as bases, a saída da arte, o projeto e as subpastas da saída ajustados à mão, só neste card (a
+ *   atração não muda), um por vez, ou de volta ao da atração (null). Só no PROMeiro: o caminho não tem equivalente no
+ *   Trello nem vai ao Teable. Para quem mexe na Produção (na praça dela); o editor só lê;
  * - a atração: uma do cadastro das atrações (o nome como o cadastro escreve) ou nenhuma (desligada). Vale sobre a do
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
@@ -24,6 +27,7 @@
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
+import { CAMINHOS_DO_AJUSTE, ajusteCom, lerSubpastas } from '../src/modelo/caminhosDoCard.ts';
 import { comOPrefixo, ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro } from './etapa-da-producao.mjs';
 
@@ -96,6 +100,27 @@ export function criarCardDaProducao({ producoes }) {
       g.corpo.aviso = `O prazo mudou só no PROMeiro: o Trello recusou (${motivo}).`;
     }
     return g;
+  }
+
+  /**
+   * Os caminhos do card (#249): { producao, qual (bases, saida, projeto ou subpastas), valor (o caminho com os tokens;
+   * nas subpastas, a lista [{ rotulo, caminho, solta? }]; null volta ao da atração) }. O evento "campo: caminhos" (o
+   * ajuste antes → depois, em JSON) muda a Produção na hora e entra na linha do tempo. Nada vai ao Trello.
+   * @param ctx.pode (praca) => quem pede mexe na Produção nessa praça
+   * @param ctx.nome o nome de quem pede
+   */
+  async function caminhos({ producao, qual, valor }, ctx) {
+    const p = typeof producao === 'string' && producao ? producoes.uma(producao.trim().slice(0, 100)) : null;
+    if (!p || p.arquivada) return NAO_ESTA;
+    if (!ctx.pode(p.praca)) return { status: 403, corpo: { erro: 'Ajustar os caminhos do card é de quem mexe na Produção: o seu papel só vê.' } };
+    if (!CAMINHOS_DO_AJUSTE.includes(qual)) return { status: 400, corpo: { erro: 'O caminho precisa ser as bases, a saída, o projeto ou as subpastas.' } };
+    const lista = qual === 'subpastas';
+    if (valor !== null && (lista ? !Array.isArray(valor) : typeof valor !== 'string')) return { status: 400, corpo: { erro: lista ? 'As subpastas vão numa lista, com o rótulo e o caminho.' : 'O caminho vai em texto, ou null para voltar ao da atração.' } };
+    const antes = p.caminhosAMao ?? null;
+    const depois = ajusteCom(antes, qual, lista && valor ? lerSubpastas(valor) : valor);
+    const a = antes ? JSON.stringify(antes) : null;
+    const d = depois ? JSON.stringify(depois) : null;
+    return gravar(p, a === d ? [] : [{ tipo: 'campo', campo: 'caminhos', antes: a, depois: d }], [], { ...ctx, designer: { nome: ctx.nome } });
   }
 
   /**
@@ -237,5 +262,5 @@ export function criarCardDaProducao({ producoes }) {
     });
   }
 
-  return { prazo, atracao, designer, arte };
+  return { prazo, caminhos, atracao, designer, arte };
 }

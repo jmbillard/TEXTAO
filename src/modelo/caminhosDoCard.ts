@@ -4,20 +4,46 @@
    dentro da pasta de projetos da atração. Sem atração (ou sem a pasta), o pedaço que falta aparece marcado ("atração"),
    depois da raiz conhecida (a pasta de cima mais comum entre as atrações), e o caminho não se copia.
    O caminho aparece no sistema de quem vê (o Windows sem saber); a pasta que só existe no outro fica nele.
+   Desde o #249, a saída tem uma base (a pasta de saída) e, embaixo, subpastas com rótulo (SERVIÇO, CRÉDITOS…) ou
+   saídas soltas (um caminho inteiro, com o rótulo); as subpastas vêm da atração, como padrão. E os caminhos do card se
+   ajustam à mão, só naquele card: o **ajuste** (a exceção guardada na Produção) vale sobre o da atração, um caminho por
+   vez (as bases, a saída, o projeto e a lista das subpastas), e "voltar ao da atração" tira só aquele.
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor usa as pastas e as raízes). */
 
-import { nomeDaPastaDaBase } from './basesDaEdicao.ts';
+import { baseDaEdicao, nomeDaPastaDaBase } from './basesDaEdicao.ts';
 import { nosDoisSistemas } from './caminhosDaArte.ts';
 import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
 import { preencherTokens, temTokens, type ContextoDosTokens } from './tokensDoCaminho.ts';
 
 export type Sistema = 'win' | 'mac';
 
-/** As pastas de uma atração (no jeito que o cadastro escreve, o do Windows); '' na que ela não tem. */
+/** Uma subpasta da saída (#249): o rótulo e o caminho embaixo da base (com os tokens), ou, `solta`, um caminho inteiro. */
+export interface SubpastaDaSaida {
+  rotulo: string;
+  caminho: string;
+  solta?: true;
+}
+
+/** As pastas de uma atração (no jeito que o cadastro escreve, o do Windows); '' na que ela não tem. As subpastas da
+    saída (#249) são o padrão da atração, guardado no PROMeiro. */
 export interface PastasDaAtracao {
   saida: string;
   projeto: string;
+  subpastas?: SubpastaDaSaida[];
 }
+
+/** O ajuste à mão dos caminhos de um card (#249), só nele: cada caminho presente vale sobre o da atração. As bases são
+    a regra com os tokens (ou um caminho inteiro); o projeto, a pasta (ganha o .aep da claquete) ou o .aep. */
+export interface AjusteDosCaminhos {
+  bases?: string;
+  saida?: string;
+  projeto?: string;
+  subpastas?: SubpastaDaSaida[];
+}
+export type QualCaminho = keyof AjusteDosCaminhos;
+export const CAMINHOS_DO_AJUSTE: readonly QualCaminho[] = ['bases', 'saida', 'projeto', 'subpastas'];
+/** Os limites do que se guarda: as subpastas de uma saída, o rótulo e o caminho. */
+export const LIMITES_DOS_CAMINHOS = { subpastas: 12, rotulo: 40, caminho: 400 };
 
 /** Uma parte do caminho: `fim` é a última, em destaque; `falta`, o pedaço que não se sabe (tracejado). */
 export interface ParteDoCaminho {
@@ -62,7 +88,7 @@ const pai = (caminho: string) => caminho.replace(/[\\/]+$/, '').replace(/[\\/][^
 
 /** As raízes da saída e do projeto: a pasta de cima mais comum entre as pastas das atrações ('' sem nenhuma). */
 export function raizesDasPastas(lista: readonly PastasDaAtracao[]): PastasDaAtracao {
-  const maisComum = (tipo: keyof PastasDaAtracao) => {
+  const maisComum = (tipo: 'saida' | 'projeto') => {
     const conta = new Map<string, number>();
     for (const p of lista) {
       // a pasta com tokens (#244): a de cima é a que vem antes do primeiro token
@@ -111,12 +137,112 @@ function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema:
 /** O nome do `.aep` da claquete: o nome da pasta (como nas bases), sem o código das versões. */
 export const nomeDoProjeto = (claquete: string) => `${nomeDaPastaDaBase(nomeSemOCodigo(claquete))}.aep`;
 
-/** A saída da arte e o projeto da claquete, pelas pastas da atração (null sem atração), no sistema de quem vê, com os
-    tokens das pastas (#244) já trocados pelo contexto (a atração, a categoria, a praça; a claquete entra sozinha). */
-export function caminhosDoCard({ claquete, pastas, raizes, sistema, contexto = {} }: { claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; sistema: Sistema; contexto?: ContextoDosTokens }) {
+const ABSOLUTO = /^(\\\\|\/|[A-Za-z]:)/;
+
+/** As bases do card: a regra das bases (#220) ou a ajustada (a regra com os tokens, ou um caminho inteiro). */
+function basesDoCard(claquete: string, regra: string | undefined, sistema: Sistema, ctx: ContextoDosTokens): CaminhoDoCard {
+  if (regra && ABSOLUTO.test(regra)) return caminho(regra, '', '', sistema, { ...ctx, claquete: nomeSemOCodigo(claquete) });
+  const b = baseDaEdicao({ praca: ctx.praca ?? '', atracao: ctx.atracao ?? '', categoria: ctx.tipo ?? '', claquete, agora: ctx.agora, ...(regra ? { regra } : {}) });
+  const partes: ParteDoCaminho[] = b.partes.map((p) => (p.falta ? { texto: p.texto === 'CATEGORIA?' ? 'categoria' : 'atração', falta: true } : p.claquete ? { texto: p.texto, fim: true } : { texto: p.texto }));
+  if (partes.length && !partes.some((p) => p.fim || p.falta)) partes[partes.length - 1] = { ...partes[partes.length - 1], fim: true };
+  return { partes, completo: b.completa, texto: b.completa ? b[sistema] : '', sistema };
+}
+
+/** O projeto: a pasta ganha o .aep da claquete; o caminho que já termina em .aep fica como está. */
+const doProjeto = (pasta: string, claquete: string) => (/\.aep$/i.test(pasta) ? '' : nomeDoProjeto(claquete));
+
+/** Uma subpasta da saída como o card mostra: o rótulo e o caminho inteiro (a base + a subpasta, ou a solta). */
+export interface SubpastaDoCard {
+  rotulo: string;
+  solta?: true;
+  caminho: CaminhoDoCard;
+}
+
+/** Os caminhos do card (#233, #249): as bases, a saída da arte, as subpastas e o projeto da claquete, pelas pastas da
+    atração (null sem atração) e pelo ajuste à mão deste card (que vale sobre elas), no sistema de quem vê, com os
+    tokens (#244) já trocados pelo contexto (a atração, a categoria, a praça; a claquete entra sozinha). `ajustados`
+    diz quais vêm do ajuste. */
+export function caminhosDoCard({ claquete, pastas, raizes, sistema, contexto = {}, ajuste = null }: { claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; sistema: Sistema; contexto?: ContextoDosTokens; ajuste?: AjusteDosCaminhos | null }) {
   const ctx = { claquete, ...contexto };
+  const saida = ajuste?.saida ?? pastas?.saida ?? '';
+  const projeto = ajuste?.projeto ?? pastas?.projeto ?? '';
+  const subpastas = ajuste?.subpastas ?? pastas?.subpastas ?? [];
   return {
-    saida: caminho(pastas?.saida ?? '', raizes.saida, '', sistema, ctx),
-    projeto: caminho(pastas?.projeto ?? '', raizes.projeto, nomeDoProjeto(claquete), sistema, ctx),
+    bases: basesDoCard(claquete, ajuste?.bases, sistema, ctx),
+    saida: caminho(saida, raizes.saida, '', sistema, ctx),
+    subpastas: subpastas.map((s): SubpastaDoCard => ({ rotulo: s.rotulo, ...(s.solta ? { solta: true as const } : {}), caminho: caminho(s.solta ? s.caminho : juntarNaBase(saida, s.caminho), s.solta ? '' : raizes.saida, '', sistema, ctx) })),
+    projeto: caminho(projeto, raizes.projeto, doProjeto(projeto, claquete), sistema, ctx),
+    ajustados: CAMINHOS_DO_AJUSTE.filter((q) => ajuste?.[q] !== undefined),
   };
+}
+
+const limpo = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max).trim() : '');
+
+/** As subpastas como se guardam: o rótulo e o caminho limpos (o rótulo vazio vira o fim do caminho), a sem caminho fora,
+    no máximo 12. */
+export function lerSubpastas(v: unknown): SubpastaDaSaida[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .flatMap((s): SubpastaDaSaida[] => {
+      if (!s || typeof s !== 'object') return [];
+      const o = s as Record<string, unknown>;
+      const caminho = limpo(o.caminho, LIMITES_DOS_CAMINHOS.caminho);
+      if (!caminho) return [];
+      const rotulo = limpo(o.rotulo, LIMITES_DOS_CAMINHOS.rotulo) || limpo(caminho.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1), LIMITES_DOS_CAMINHOS.rotulo);
+      return [{ rotulo, caminho, ...(o.solta === true ? { solta: true as const } : {}) }];
+    })
+    .slice(0, LIMITES_DOS_CAMINHOS.subpastas);
+}
+
+/** O ajuste lido do banco (o JSON) ou do pedido: só os caminhos que valem; null sem nenhum. */
+export function lerAjusteDosCaminhos(v: unknown): AjusteDosCaminhos | null {
+  let o: unknown = v;
+  if (typeof v === 'string') {
+    try {
+      o = JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const r = o as Record<string, unknown>;
+  const ajuste: AjusteDosCaminhos = {};
+  for (const qual of ['bases', 'saida', 'projeto'] as const) {
+    const t = limpo(r[qual], LIMITES_DOS_CAMINHOS.caminho);
+    if (t) ajuste[qual] = t;
+  }
+  if (Array.isArray(r.subpastas)) ajuste.subpastas = lerSubpastas(r.subpastas);
+  return Object.keys(ajuste).length ? ajuste : null;
+}
+
+/** O ajuste com um caminho mudado (`valor`) ou de volta ao da atração (null ou vazio); null sem nada ajustado. */
+export function ajusteCom(ajuste: AjusteDosCaminhos | null | undefined, qual: QualCaminho, valor: string | readonly SubpastaDaSaida[] | null): AjusteDosCaminhos | null {
+  const { [qual]: _fora, ...resto } = ajuste ?? {};
+  const novo = valor === null || valor === '' ? resto : { ...resto, [qual]: valor };
+  return lerAjusteDosCaminhos(novo);
+}
+
+/** A subpasta embaixo da base, no separador da base, sem barra repetida ('' sem base). */
+export function juntarNaBase(base: string, sub: string): string {
+  const b = base.trim().replace(/[\\/]+$/, '');
+  if (!b) return '';
+  const sep = b.startsWith('/') || (!b.includes('\\') && b.includes('/')) ? '/' : '\\';
+  const pedacos = sub.trim().split(/[\\/]+/).filter(Boolean);
+  return pedacos.length ? `${b}${sep}${pedacos.join(sep)}` : b;
+}
+
+const NOME_DO_CAMINHO: Record<QualCaminho, string> = { bases: 'as bases', saida: 'a saída da arte', projeto: 'o projeto', subpastas: 'as subpastas da saída' };
+
+/** A frase da linha do tempo do ajuste (o evento "campo: caminhos", antes → depois, em JSON). */
+export function fraseDoAjuste(antes: string | null, depois: string | null): string {
+  const a = lerAjusteDosCaminhos(antes) ?? {};
+  const d = lerAjusteDosCaminhos(depois) ?? {};
+  const igual = (q: QualCaminho) => JSON.stringify(a[q] ?? null) === JSON.stringify(d[q] ?? null);
+  const mudou = CAMINHOS_DO_AJUSTE.filter((q) => !igual(q));
+  const ajustou = mudou.filter((q) => d[q] !== undefined);
+  const voltou = mudou.filter((q) => d[q] === undefined);
+  const lista = (qs: QualCaminho[]) => qs.map((q) => NOME_DO_CAMINHO[q]).join(' e ');
+  if (ajustou.length) return `ajustou ${lista(ajustou)} deste card`;
+  if (voltou.length) return `voltou ${lista(voltou)} ao da atração`;
+  return 'ajustou os caminhos deste card';
 }

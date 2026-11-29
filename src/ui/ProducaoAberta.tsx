@@ -29,6 +29,7 @@ import {
   type ArteDoCard,
   type ProducaoAberta as Lida,
   type RespostaDoCardAberto,
+  mudarCaminhoDoCard,
 } from '../dados/armazenamento';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
@@ -54,6 +55,8 @@ import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
+import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
+import { ajusteCom, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { AnexosDoCard } from './AnexosDoCard';
 import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { lerVersoes } from '../modelo/pauta';
@@ -176,6 +179,8 @@ interface Desfazivel {
   edicao?: { linha: LinhaDoCardNaPauta; antes: EstadoDaEdicao };
   /** a etapa da arte mudada pelo estado do cabeçalho: o desfazer é o da etapa */
   etapa?: true;
+  /** um caminho do card ajustado (#249): o desfazer põe o de antes (null: o da atração) */
+  caminho?: { qual: QualCaminho; antes: string | SubpastaDaSaida[] | null };
 }
 /** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
 
@@ -418,6 +423,26 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       if (nome) setCaminhosNovos(true);
     });
   };
+  /** Um caminho do card ajustado à mão, só neste card (#249), ou de volta ao da atração (null): muda na hora, com a
+      caixinha do desfazer (que põe o de antes) e o evento na linha do tempo. */
+  const NOME_DO_CAMINHO: Record<QualCaminho, [string, boolean]> = { bases: ['As bases', true], saida: ['A saída da arte', false], projeto: ['O projeto', false], subpastas: ['As subpastas da saída', true] };
+  const mudarCaminho = (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null, desfazendo = false) => {
+    const antes = lida?.ajusteDosCaminhos?.[qual] ?? null;
+    setDesfazivel(
+      desfazendo
+        ? null
+        : {
+            texto: (
+              <>
+                {NOME_DO_CAMINHO[qual][0]} {NOME_DO_CAMINHO[qual][1] ? (valor === null ? 'voltaram às da atração' : 'mudaram só neste card') : valor === null ? 'voltou ao da atração' : 'mudou só neste card'}
+              </>
+            ),
+            caminho: { qual, antes },
+            vez: Date.now(),
+          },
+    );
+    void agir('ajustou o caminho', () => mudarCaminhoDoCard(card.id, qual, valor), (l) => ({ ...l, ajusteDosCaminhos: ajusteCom(l.ajusteDosCaminhos, qual, valor) })).then((ok) => !ok && setDesfazivel(null));
+  };
   /** Ligar (`entra`) ou tirar a Produção de uma campanha (#178): a etiqueta muda na hora; tirar abre a caixinha. */
   const campanha = (c: CampanhaDoCard, entra: boolean) => {
     fecharMenu();
@@ -649,7 +674,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     },
     caminhos: () => (
       <Secao id="caminhos" titulo="Caminhos" resumo={semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
-        <CaminhosDoCard praca={card.praca} atracao={card.atracao ?? ''} claquete={card.claquete} pastas={lida?.pastas ?? null} raizes={lida?.raizes ?? { saida: '', projeto: '' }} novo={caminhosNovos} projeto={daArte} />
+        <CaminhosDoCard
+          praca={card.praca}
+          atracao={card.atracao ?? ''}
+          claquete={card.claquete}
+          pastas={lida?.pastas ?? null}
+          raizes={lida?.raizes ?? { saida: '', projeto: '' }}
+          novo={caminhosNovos}
+          projeto={daArte}
+          ajuste={lida?.ajusteDosCaminhos ?? null}
+          mudar={podeMudar ? mudarCaminho : undefined}
+          referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES].filter((x): x is string => !!x)}
+        />
         {semAtracao && (
           <div className="cu-convite">
             <span>Ligue a atração para os caminhos ficarem completos.</span>
@@ -1088,7 +1124,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
+      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
     </div>
   );
 }
