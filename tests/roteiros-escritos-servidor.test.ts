@@ -171,6 +171,18 @@ describe('o Roteiro sendo escrito em "Roteiros" (#189)', () => {
     expect(daBia.roteiros.map((r) => r.id)).toContain('escrito-da-bia-1');
     expect(daBia.roteiros.map((r) => r.id)).not.toContain('escrito-meus-1');
   });
+  it('#266: o Novo roteiro em branco não entra nas listas até a pessoa escrever (título ou texto)', async () => {
+    await comecar(marina, { id: 'escrito-branco-1' });
+    const ids = async () => [
+      ...((await (await marina('/api/meus-roteiros?area=redator')).json()) as { roteiros: { id: string }[] }).roteiros.map((r) => r.id),
+      ...(await lista(marina)).roteiros.map((r) => r.id),
+    ];
+    expect(await ids()).not.toContain('escrito-branco-1');
+    // ela mesma ainda o abre (é a folha em que está)
+    expect((await ler(marina, 'escrito-branco-1')).status).toBe(200);
+    expect((await salvar(marina, 'escrito-branco-1', (r) => ({ ...r, doc: texto('Neste sábado.') }))).status).toBe(200);
+    expect((await ids()).filter((x) => x === 'escrito-branco-1')).toHaveLength(2);
+  });
   describe('descartar e apagar (#231)', () => {
     const apagar = (quem: Quem, id: string, emBranco = false) => quem(`/api/roteiros/${id}${emBranco ? '?embranco=1' : ''}`, { method: 'DELETE' });
     // o Enviar de verdade passa pelo Trello e pela claquete conferida: aqui, só o estado guardado

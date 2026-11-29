@@ -1815,7 +1815,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const forte = escritos ? coordenaOuAdministra(eu) : false;
     // os avisos de comentário ainda não vistos (#192): a bolinha na lista de "Roteiros"
     const avisos = escritos ? comentarios.naoVistos(eu.email) : {};
-    return linhasPara(eu, { escritos }).map((l) => {
+    // #266: o Novo roteiro em branco (sem título e sem texto) não entra nas listas até a pessoa escrever; quem o
+    // começou o tem aberto na folha, e ele some sozinho quando ela sai
+    const emBrancoAinda = (l) => l.escrito === 'sendo-escrito' && !tituloLimpo(JSON.parse(l.meta)?.titulo) && emBranco(JSON.parse(l.meta), JSON.parse(q.um.get(l.id)?.doc ?? 'null'));
+    return linhasPara(eu, { escritos }).filter((l) => !escritos || !emBrancoAinda(l)).map((l) => {
       const meta = JSON.parse(l.meta);
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
       return {
