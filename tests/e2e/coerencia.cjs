@@ -4,7 +4,9 @@
 //   y) em todas as telas, no computador e no celular. A tela sem busca guarda o lugar dela (.lupa-do-topo vazia);
 // - nada se sobrepõe (#199, #238): os blocos de uma região não se cruzam, os itens ficam dentro do bloco e o texto não
 //   sai cortado;
-// - os riscos à mão (#240): nenhum texto riscado com o line-through reto.
+// - os riscos à mão (#240): nenhum texto riscado com o line-through reto;
+// - a rolagem fora dos cantos (#254): nenhuma área que rola mostra a barra encostada num canto arredondado (o dela ou
+//   o de um bloco de fora), no espírito do check-scroll-corners do Padeiro.
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -157,4 +159,39 @@ function pedidosAoTrello(p) {
   return pedidos;
 }
 
-module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/**
+ * As barras de rolagem por cima de um canto arredondado (#254): cada elemento que rola de verdade (o conteúdo passa da
+ * altura, com overflow auto ou scroll e a barra à vista) e cuja borda direita encosta num bloco de raio (o próprio ou
+ * um de fora, até o raio de distância) tem que começar e terminar fora da curva. Devolve "classe: em cima (falta N px)";
+ * vazio é o certo. Os campos de texto ficam de fora (o raio deles é pequeno e a barra é do sistema).
+ */
+async function rolagemNosCantos(p) {
+  return p.evaluate(() => {
+    const fora = [];
+    for (const no of document.querySelectorAll('*')) {
+      const cs = getComputedStyle(no);
+      if (!/auto|scroll/.test(cs.overflowY) || no.tagName === 'TEXTAREA' || no.tagName === 'INPUT') continue;
+      if (cs.scrollbarWidth === 'none' || getComputedStyle(no, '::-webkit-scrollbar').display === 'none') continue;
+      if (no.scrollHeight <= no.clientHeight + 1) continue;
+      const caixa = no.getBoundingClientRect();
+      if (caixa.width < 2 || caixa.height < 2 || cs.visibility === 'hidden') continue;
+      for (let acima = no; acima && acima !== document.documentElement; acima = acima.parentElement) {
+        const as = getComputedStyle(acima);
+        const cima = parseFloat(as.borderTopRightRadius) || 0;
+        const baixo = parseFloat(as.borderBottomRightRadius) || 0;
+        if (cima < 6 && baixo < 6) continue;
+        const ab = acima.getBoundingClientRect();
+        const direita = ab.right - caixa.right;
+        if (direita < 0 || direita > Math.max(cima, baixo)) continue;
+        const precisa = (r) => (r > direita ? r - Math.sqrt(Math.max(0, r * r - (r - direita) * (r - direita))) : 0);
+        const nome = `${no.tagName.toLowerCase()}${typeof no.className === 'string' && no.className.trim() ? `.${no.className.trim().split(/\s+/).join('.')}` : ''}`;
+        if (cima >= 6 && caixa.top - ab.top < precisa(cima) - 1) fora.push(`${nome}: em cima (falta ${Math.round(precisa(cima) - (caixa.top - ab.top))}px)`);
+        if (baixo >= 6 && ab.bottom - caixa.bottom < precisa(baixo) - 1) fora.push(`${nome}: embaixo (falta ${Math.round(precisa(baixo) - (ab.bottom - caixa.bottom))}px)`);
+        break;
+      }
+    }
+    return fora;
+  });
+}
+
+module.exports = { rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };

@@ -75,7 +75,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, riscosRetos, sobreposicoes } = require('./coerencia.cjs');
+const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -1467,6 +1467,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
     const lugar = await lugarDaLupa(p);
     assert.ok(lugar.ok, `Produções: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'Produções: nenhum check verde de estado');
+    assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'Produções: nenhum check verde de estado'}`);
   }
   const lupa = p.getByRole('searchbox', { name: 'Buscar nas produções' });
 
@@ -2042,6 +2043,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso) {
         }
         assert.deepEqual(await unhas(painel), [], `${nome}: nada de unha`);
         assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+        assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
         await capturarOCard(p, `${n++}-producoes-${nome}`);
         assert.deepEqual(aoTrello, [], 'nada vai ao Trello pelo navegador');
         assert.deepEqual(erros, []);
@@ -3421,6 +3423,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
       assert.deepEqual(await sobreposicoes(p, regras), [], `${onde} (${tema}): nada se sobrepõe`);
       assert.deepEqual(await riscosRetos(p), [], `${onde} (${tema}): os riscos à mão`);
       assert.deepEqual(await checksVerdes(p), [], `${onde} (${tema}): nada de check verde`);
+      assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${onde} (${tema}): nada de check verde`}`);
       await semRolagemDeLado(p, `${onde} (${tema})`);
       if (!celular) {
         // o canto da folha: o cadeado (só o ícone) antes do Texto | Original com ícones (a não escolhida só com o ícone)
@@ -3713,11 +3716,12 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
 }
 
 /**
- * #249, os caminhos do card editáveis, só neste card. A designer (a Lia) edita a saída da arte da Festa (o campo de
- * caminho, com os tokens), vê "ajustado à mão", desfaz pela caixinha, edita de novo e põe duas subpastas com rótulo
- * (SERVIÇO e CRÉDITOS, com um token), cada uma com o caminho inteiro e o seu copiar; volta a saída ao da atração (as
- * subpastas seguem na base da atração); a linha do tempo conta. A atração não muda (o cadastro e o outro card ficam como
- * estavam). O editor (o Edu) vê o ajuste só para ler: sem o "editar", sem o "voltar". Com as capturas.
+ * #249, os caminhos do card editáveis, só neste card; #254, os ícones no canto, a subpasta por /nome + Enter e nada que
+ * vaze. A designer (a Lia) edita a saída da arte da Festa pelo lápis (o campo de caminho, com os tokens), vê "ajustado à
+ * mão", desfaz pela caixinha, edita de novo e põe duas subpastas pelo campo só (`/SERVIÇO` e `/{ano}/CRÉDITOS`, com o
+ * nome da pasta no rótulo), cada uma com o seu copiar; tira uma e desfaz; um caminho longo sem separador quebra dentro
+ * do cartão; volta a saída ao da atração; a linha do tempo conta. A atração não muda. O editor (o Edu) vê o ajuste só
+ * para ler: sem o lápis, sem o tirar, sem o campo. No claro e no escuro, no computador e no celular, com as capturas.
  */
 async function osCaminhosEditaveis(navegador, url, db) {
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
@@ -3726,6 +3730,8 @@ async function osCaminhosEditaveis(navegador, url, db) {
   const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
   const ano = String(new Date().getFullYear());
   const unhas = (painel) => painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
+  /** As partes de caminho que passam da borda do cartão delas (#254): vazio é o certo. */
+  const vazamentos = (secao) => secao.evaluate((raiz) => [...raiz.querySelectorAll('.cda-caminho')].flatMap((c) => { const b = c.getBoundingClientRect(); return [...c.querySelectorAll('.cdc-parte, .cdc-texto, .cdc-acoes')].filter((x) => { const r = x.getBoundingClientRect(); return r.right > b.right + 0.5 || r.left < b.left - 0.5; }).map((x) => `${c.dataset.caminho}: ${x.textContent.slice(0, 40)}`).concat(c.scrollWidth > c.clientWidth + 1 ? [`${c.dataset.caminho}: rola de lado`] : []); }));
   const abrirOsCaminhos = async (p, opcoes = {}) => {
     const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
@@ -3741,6 +3747,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await secao.scrollIntoViewIfNeeded();
     return { painel, secao };
   };
+  const ajusteAgora = (p) => p.evaluate(async (id) => (await (await fetch(`/api/producoes/aberta?producao=${id}`)).json()).ajusteDosCaminhos, festaId);
   const saidaDaAtracao = '\\\\arte-ficticia\\PROMO\\OUTPUT\\FESTA NA PRAÇA';
   const especial = '\\\\arte-ficticia\\PROMO\\ESPECIAIS\\FESTA NA PRACA';
   {
@@ -3748,8 +3755,18 @@ async function osCaminhosEditaveis(navegador, url, db) {
     const { painel, secao } = await abrirOsCaminhos(p);
     const saida = secao.locator('.cda-saida:not(.cdc-sub)');
     assert.equal((await saida.locator('.cdc-texto').textContent()).replace(/\s/g, ''), saidaDaAtracao.replace(/\s/g, ''));
+    // #254: o lápis e o copiar são ícones no canto do cartão, e o texto se abre no hover
+    const acoes = saida.locator('.cdc-acoes');
+    assert.deepEqual(await acoes.locator('button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label'))), ['Editar', 'Copiar']);
+    const [cartao, canto] = await Promise.all([saida.boundingBox(), acoes.boundingBox()]);
+    assert.ok(cartao.x + cartao.width - (canto.x + canto.width) < 16 && canto.y - cartao.y < 20, `os ícones no canto de cima (${JSON.stringify([cartao, canto])})`);
+    const textoDoCopiar = saida.locator('.copiar-caminho-icone .botao-que-se-expande-texto');
+    assert.equal(await textoDoCopiar.evaluate((e) => getComputedStyle(e).opacity), '0', 'o texto do copiar fechado');
+    await saida.locator('.copiar-caminho-icone').hover();
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('.cda-saida:not(.cdc-sub) .copiar-caminho-icone .botao-que-se-expande-texto')).opacity === '1');
+    await capturarOCard(p, '254-01-icones-no-canto');
     // editar a saída: o campo de caminho no lugar, com os tokens em pílulas
-    await secao.getByRole('button', { name: 'Editar o caminho: Saída da arte (só neste card)' }).click();
+    await saida.locator('.cdc-editar').click();
     const campo = secao.getByRole('combobox', { name: 'O caminho: Saída da arte' });
     await campo.waitFor();
     assert.equal(await campo.inputValue(), saidaDaAtracao, 'o campo começa com o caminho da atração');
@@ -3759,48 +3776,56 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await campo.waitFor({ state: 'detached' });
     assert.ok(await painel.isVisible(), 'o Esc no campo não fecha o card');
     assert.equal(await saida.getAttribute('data-ajustado'), null, 'desistir não ajusta');
-    await secao.getByRole('button', { name: 'Editar o caminho: Saída da arte (só neste card)' }).click();
+    await saida.locator('.cdc-editar').click();
     await campo.fill('\\\\arte-ficticia\\PROMO\\ESPECIAIS\\{atracao}');
     await secao.locator('.campo-caminho .pilula-token', { hasText: '{atracao}' }).waitFor();
-    await capturarOCard(p, '249-01-editando-a-saida');
+    await capturarOCard(p, '254-02-editando-a-saida');
     await p.keyboard.press('Enter');
     await secao.locator('.cda-saida[data-ajustado]').waitFor();
     assert.equal((await saida.locator('.cdc-texto').textContent()).replace(/\s/g, ''), especial.replace(/\s/g, ''), 'o token trocado pela atração');
     assert.match(await saida.locator('.cdc-ajustado').textContent(), /ajustado à mão.*voltar ao da atração/);
     await p.locator('.desfazer', { hasText: 'A saída da arte mudou só neste card' }).waitFor();
-    await capturarOCard(p, '249-02-saida-ajustada');
     // o desfazer volta ao de antes
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
-    await p.waitForFunction(async (id) => (await (await fetch(`/api/producoes/aberta?producao=${id}`)).json()).ajusteDosCaminhos === null, festaId);
-    // de novo, e as duas subpastas
-    await secao.getByRole('button', { name: 'Editar o caminho: Saída da arte (só neste card)' }).click();
+    for (let i = 0; i < 50 && (await ajusteAgora(p)) !== null; i++) await p.waitForTimeout(100);
+    assert.equal(await ajusteAgora(p), null, 'o desfazer tirou o ajuste');
+    // de novo, e as duas subpastas pelo campo só: /nome e Enter
+    await saida.locator('.cdc-editar').click();
     await campo.fill('\\\\arte-ficticia\\PROMO\\ESPECIAIS\\{atracao}');
     await p.keyboard.press('Enter');
     await secao.locator('.cda-saida[data-ajustado]').waitFor();
-    await secao.getByRole('button', { name: 'Editar as subpastas da saída (só neste card)' }).click();
-    const editor = secao.locator('.cdc-subpastas-editor');
-    await editor.getByRole('button', { name: '+ subpasta' }).click();
-    await editor.getByRole('textbox', { name: 'O rótulo da subpasta' }).last().fill('serviço');
-    await editor.getByRole('combobox', { name: 'O caminho da subpasta SERVIÇO' }).fill('SERVIÇO');
-    await editor.getByRole('combobox', { name: 'O caminho da subpasta SERVIÇO' }).press('Enter');
-    await p.waitForFunction(async (id) => ((await (await fetch(`/api/producoes/aberta?producao=${id}`)).json()).ajusteDosCaminhos?.subpastas ?? []).length === 1, festaId);
-    await editor.getByRole('button', { name: '+ subpasta' }).click();
-    await editor.getByRole('textbox', { name: 'O rótulo da subpasta' }).last().fill('créditos');
-    const credito = editor.getByRole('combobox', { name: 'O caminho da subpasta CRÉDITOS' });
-    await credito.fill('{ano}\\CRÉDITOS');
-    await capturarOCard(p, '249-03-editor-das-subpastas');
-    await credito.press('Enter');
-    await p.waitForFunction(async (id) => ((await (await fetch(`/api/producoes/aberta?producao=${id}`)).json()).ajusteDosCaminhos?.subpastas ?? []).length === 2, festaId);
-    await editor.getByRole('button', { name: 'pronto' }).click();
+    const nova = secao.getByRole('combobox', { name: 'A subpasta nova' });
     const subs = secao.locator('[data-caminho="subpasta"]');
+    await nova.fill('/SERVIÇO');
+    await capturarOCard(p, '254-03-subpasta-por-nome');
+    await nova.press('Enter');
+    await subs.first().waitFor();
+    assert.equal(await nova.inputValue(), '', 'o campo fica vazio para a próxima');
+    await nova.fill('/{ano}/CRÉDITOS');
+    await nova.press('Enter');
     await subs.nth(1).waitFor();
-    assert.deepEqual(await subs.evaluateAll((l) => l.map((e) => e.dataset.rotulo)), ['SERVIÇO', 'CRÉDITOS']);
+    assert.deepEqual(await subs.evaluateAll((l) => l.map((e) => e.dataset.rotulo)), ['SERVIÇO', 'CRÉDITOS'], 'o rótulo é o nome da pasta');
     assert.equal((await subs.nth(0).locator('.cdc-texto').textContent()).replace(/\s/g, ''), `${especial}\\SERVIÇO`.replace(/\s/g, ''));
     assert.equal((await subs.nth(1).locator('.cdc-texto').textContent()).replace(/\s/g, ''), `${especial}\\${ano}\\CRÉDITOS`.replace(/\s/g, ''), 'o token na subpasta');
-    assert.equal(await subs.locator('.copiar-caminho').count(), 2, 'cada subpasta com o seu copiar');
+    assert.equal(await subs.locator('.copiar-caminho-icone').count(), 2, 'cada subpasta com o seu copiar');
     assert.match(await secao.locator('.cdc-subpastas-cabeca .cdc-ajustado').textContent(), /ajustado à mão/);
-    await capturarOCard(p, '249-04-duas-subpastas');
+    // tirar tem o desfazer
+    await subs.nth(1).locator('.cdc-tirar').click();
+    await subs.nth(1).waitFor({ state: 'detached' });
+    await p.locator('.desfazer', { hasText: 'As subpastas da saída mudaram' }).getByRole('button', { name: 'Desfazer' }).click();
+    await subs.nth(1).waitFor();
+    for (let i = 0; i < 50 && ((await ajusteAgora(p))?.subpastas ?? []).length !== 2; i++) await p.waitForTimeout(100);
+    assert.deepEqual(((await ajusteAgora(p))?.subpastas ?? []).map((x) => x.rotulo), ['SERVIÇO', 'CRÉDITOS']);
+    assert.deepEqual(await vazamentos(secao), [], 'nada vaza');
+    await capturarOCard(p, '254-04-duas-subpastas');
+    // um caminho longo, sem separador (o "cdesign_…" do usuário), quebra dentro do cartão
+    await saida.locator('.cdc-editar').click();
+    await campo.fill('/Volumes/EDIT_IN_PLACE/PROMO/cdesign_promocional_longo_sem_separador_nenhum_0123456789_abcdefghijklmnopqrstuvwxyz/{atracao}');
+    await p.keyboard.press('Enter');
+    await saida.locator('.cdc-texto', { hasText: 'cdesign_' }).waitFor();
+    assert.deepEqual(await vazamentos(secao), [], 'o caminho longo não vaza');
+    await capturarOCard(p, '254-05-caminho-longo');
     // voltar a saída ao da atração: as subpastas seguem, agora embaixo da base da atração
     await saida.getByRole('button', { name: 'voltar ao da atração' }).click();
     await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
@@ -3810,24 +3835,30 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await abrirOTempo(painel);
     assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes ajustou as subpastas da saída deste card/);
     assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes voltou a saída da arte ao da atração/);
-    await capturarOCard(p, '249-05-linha-do-tempo');
     await painel.getByRole('button', { name: 'Linha do tempo' }).click();
     // só neste card: a atração não ganhou subpastas, e o ajuste está na Produção
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subpastas_da_saida").get().n, 0, 'a atração não muda');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM subpastas_da_saida').get().n, 0, 'a atração não muda');
     assert.deepEqual(JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao).subpastas.map((x) => x.rotulo), ['SERVIÇO', 'CRÉDITOS']);
     assert.deepEqual(await unhas(painel), [], 'nada de unha');
     assert.deepEqual(await checksVerdes(p), [], 'nada de check verde');
+    assert.deepEqual(await rolagemNosCantos(p), [], 'nenhuma barra por cima de um canto arredondado');
     assert.deepEqual(aoTrello, [], 'nada vai ao Trello pelo navegador');
     assert.deepEqual(erros, []);
     await ctx.close();
   }
-  // no escuro e no celular, as subpastas cabem no card
-  for (const [nome, opcoes] of [['escuro', { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' }], ['celular', { ...devices['iPhone 13'] }]]) {
+  // no escuro e no celular (claro e escuro), as subpastas cabem no card e nada vaza
+  for (const [nome, opcoes] of [
+    ['computador-escuro', { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' }],
+    ['celular-claro', { ...devices['iPhone 13'], colorScheme: 'light' }],
+    ['celular-escuro', { ...devices['iPhone 13'], colorScheme: 'dark' }],
+  ]) {
     const { ctx, p, erros } = await abrir(navegador, url, opcoes, '#/designer/producoes', { email: LIA });
-    await abrirOsCaminhos(p, { tocar: nome === 'celular' });
+    const { secao } = await abrirOsCaminhos(p, { tocar: nome.startsWith('celular') });
     await p.locator('[data-caminho="subpasta"]').nth(1).waitFor();
-    if (nome === 'celular') await semRolagemDeLado(p, '#249 no celular');
-    await capturarOCard(p, `249-06-subpastas-${nome}`);
+    if (nome.startsWith('celular')) await semRolagemDeLado(p, `#254 no ${nome}`);
+    assert.deepEqual(await vazamentos(secao), [], `${nome}: nada vaza`);
+    assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra no canto`);
+    await capturarOCard(p, `254-06-caminhos-${nome}`);
     assert.deepEqual(erros, []);
     await ctx.close();
   }
@@ -3837,14 +3868,16 @@ async function osCaminhosEditaveis(navegador, url, db) {
     const { secao } = await abrirOsCaminhos(p);
     await secao.locator('[data-caminho="subpasta"]').nth(1).waitFor();
     assert.equal(await secao.locator('.cdc-editar').count(), 0, 'o editor não edita');
+    assert.equal(await secao.locator('.cdc-tirar').count(), 0, 'nem tira subpasta');
+    assert.equal(await secao.getByRole('combobox', { name: 'A subpasta nova' }).count(), 0, 'nem inclui');
     assert.equal(await secao.getByRole('button', { name: 'voltar ao da atração' }).count(), 0, 'nem volta ao da atração');
     assert.equal(await secao.locator('.cda-projeto').count(), 0, 'o editor não vê o projeto');
-    await capturarOCard(p, '249-07-editor-so-le');
+    await capturarOCard(p, '254-07-editor-so-le');
     assert.deepEqual(erros, []);
     await ctx.close();
   }
   db.prepare('UPDATE producoes SET caminhos_a_mao = NULL WHERE id = ?').run(festaId);
-  console.log('ok: os caminhos do card editáveis, só neste card (#249): editar a saída com os tokens, o desfazer, duas subpastas com o copiar, o "voltar ao da atração", a linha do tempo e o editor só lendo');
+  console.log('ok: os caminhos do card (#249, #254): o lápis e o copiar no canto, editar a saída com os tokens, o desfazer, as subpastas por /nome + Enter com o copiar e o tirar com desfazer, o caminho longo sem vazar, o "voltar ao da atração", a linha do tempo e o editor só lendo');
 }
 
 /**
@@ -3878,6 +3911,17 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
       await sp.click();
       await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
     }
+  };
+  /** Abre o rascunho pelo "+ pedido" da Entrada do SP e espera o painel parar (o crescer do card e a leitura). */
+  const abrirOPedido = async (p) => {
+    // a tela relida depois do pedido anterior não troca o botão no meio do clique
+    await p.waitForLoadState('networkidle');
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
+    await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await p.waitForLoadState('networkidle');
+    return painel;
   };
   for (const tema of ['light', 'dark']) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
@@ -3931,8 +3975,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await capturar(p, `211-pedido-novo-na-entrada-${tema === 'light' ? 'claro' : 'escuro'}`);
 
     // 2. a Alteração juntada: a sugestão acha a Festa pelo nome; a escolhida vira o "Juntar a…"
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    await painel.locator('.pedido-avulso').waitFor();
+    await abrirOPedido(p);
     await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
     await claquete.fill('festa');
     const parecida = painel.locator('.pedido-parecida', { hasText: 'Festa na Praça' });
@@ -3961,8 +4004,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await p.getByRole('dialog').waitFor({ state: 'detached' });
 
     // 3. a claquete igual à de uma Produção aberta na mesma praça só pode ser juntada
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    await painel.locator('.pedido-avulso').waitFor();
+    await abrirOPedido(p);
     await claquete.fill(festa.toUpperCase());
     await painel.getByRole('button', { name: '+ arte' }).click();
     await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta');

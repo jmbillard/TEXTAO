@@ -14,8 +14,10 @@
   width: min(var(--card-aberto-largura), calc(100vw - 48px)); margin-left: calc(min(var(--card-aberto-largura), calc(100vw - 48px)) / -2);
   max-height: calc(100vh - 112px); display: flex; flex-direction: column;
   border-radius: 16px; background: var(--papel); color: var(--tinta); box-shadow: var(--sombra-menu); outline: none;
+  /* #254: a área que rola fica dentro do raio: o recuo do raio em cima e embaixo, e a barra nunca passa pela curva */
+  padding-block: 16px;
 }
-.card-aberto-rolar { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 22px 26px 24px; border-radius: inherit; }
+.card-aberto-rolar { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px 26px 8px; }
 .card-aberto-fechar { display: inline-grid; place-items: center; width: 34px; height: 34px; margin: -8px -10px -8px 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--tinta2); transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .card-aberto-fechar:hover { background: var(--neutro); color: var(--tinta); }
 .card-aberto-fechar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
@@ -32,7 +34,7 @@
 }
 
 @media (max-width: 600px) {
-  .card-aberto { left: 0; right: 0; top: 0; bottom: 0; width: 100vw; margin: 0; max-height: none; border-radius: 0; }
+  .card-aberto { left: 0; right: 0; top: 0; bottom: 0; width: 100vw; margin: 0; max-height: none; border-radius: 0; padding-block: 0; }
   .card-aberto-rolar { padding: 16px 16px 24px; }
   .card-aberto-fechar { width: 44px; height: 44px; }
 }

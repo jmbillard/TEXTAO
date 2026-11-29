@@ -43,7 +43,9 @@ const D = {
   filme: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M7.5 3.5v17 M16.5 3.5v17 M3.5 8h4 M3.5 12h4 M3.5 16h4 M16.5 8h4 M16.5 12h4 M16.5 16h4',
   // o lápis do apelido (#156)
   lapis: 'M4 20l1.1-4.6L15.6 4.9a2.1 2.1 0 0 1 3 3L8.1 18.4z M13.6 6.9l3 3',
-  // a etiqueta da campanha (#180)
+  // a campanha (#254): o megafone, a boca para a direita e o cabo embaixo
+  megafone: 'M3.5 10v4a1 1 0 0 0 1 1H7l7.6 4.3a.6.6 0 0 0 .9-.5V5.2a.6.6 0 0 0-.9-.5L7 9H4.5a1 1 0 0 0-1 1z M7 15l1.2 4.4a.8.8 0 0 0 .8.6h1.2a.8.8 0 0 0 .8-1L10.1 16.7 M19 9.5a3.5 3.5 0 0 1 0 5',
+  // as etiquetas do card (#237); a campanha é o megafone (#254)
   etiqueta: 'M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.4 7.4a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.4-7.4a1 1 0 0 1-.3-.7z M8 8h.01',
   // a atração (#220): a TV, o mesmo desenho da aba Atrações dos Cadastros de antes
   atracao: 'M4 7h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M8.5 3l3.5 4 3.5-4',
