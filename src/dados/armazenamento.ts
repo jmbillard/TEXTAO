@@ -1881,12 +1881,42 @@ export interface ProducaoAberta extends LinhaDoTempo {
   notas?: Record<string, Comentario[]>;
   /** #237: a lista das etiquetas da edição */
   etiquetasDaEdicao?: EtiquetaDaEdicao[];
+  /** #235: os anexos do card, guardados pelo PROMeiro, na ordem em que entraram */
+  anexos?: AnexoDoCard[];
   /** #233: o designer e o editor de quem pede (null sem a ligação) */
   voce?: string | null;
   voceEditor?: string | null;
   /** #233: o roteiro para ler pelo "Ver o roteiro": o escrito no PROMeiro (o último envio) ou o que chegou à fila */
   ler?: { escrito?: string; roteiro?: string };
 }
+/** Um anexo do card aberto (#235): guardado pelo PROMeiro (o endereço fixo em `caminho`) e espelhado nos anexos do card
+    no Trello (`noTrello`); `trelloFalhou` é o motivo quando o Trello não recebeu. */
+export interface AnexoDoCard {
+  id: string;
+  nome: string;
+  mime: string;
+  tamanho: number;
+  /** ISO */
+  em: string;
+  /** o nome de quem incluiu */
+  quem: string;
+  caminho: string;
+  noTrello?: boolean;
+  trelloFalhou?: string;
+}
+/** O que as ações dos anexos respondem: o anexo, a Produção aberta de novo e o aviso do Trello que falhou. */
+export interface RespostaDoAnexo {
+  anexo: AnexoDoCard;
+  aberta: ProducaoAberta | null;
+  aviso?: string;
+}
+/** Anexar um arquivo ao card (#235): o arquivo vai no corpo e o nome no cabeçalho. O PROMeiro guarda e o card do Trello
+    recebe a cópia; a recusa (o tipo, o tamanho, a permissão) vem com a mensagem. */
+export const anexarNoCard = (producao: string, arquivo: File, nome = arquivo.name) =>
+  pedir<RespostaDoAnexo>(`/api/producoes/anexo?producao=${encodeURIComponent(producao)}`, { method: 'POST', body: arquivo, headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome) } });
+/** Tirar o anexo (o espelho sai do Trello junto), devolver (o desfazer) ou tentar o Trello de novo (#235). */
+export const mudarAnexoDoCard = (producao: string, anexo: string, acao: 'tirar' | 'voltar' | 'trello') =>
+  pedir<RespostaDoAnexo>(`/api/producoes/anexo/${acao}`, { method: 'POST', body: JSON.stringify({ producao, anexo }) });
 /** Uma arte no card aberto (#160): o nome, os itens do checklist dela, se está feita e o fogo (1 a 3, com ou sem Roteiro, #174). */
 export interface ArteDoCard {
   nome: string;

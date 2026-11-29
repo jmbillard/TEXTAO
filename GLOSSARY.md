@@ -697,7 +697,10 @@ Um arquivo que o PROMeiro guarda no próprio banco (entra no backup) e serve por
 nem do Teable (#90): o **PDF do roteiro** que vai ao card no envio (ligado ao card da Produção, servido em
 `/api/anexos/<id>/<nome>.pdf`; nenhum link dele vai ao Teable) e o **pôster do filme** (`/api/filmes/poster/<filme>`, a cópia do que estava no Teable
 ou do que a prévia pôs no cadastro). O card do Trello continua recebendo o PDF, e o cadastro do filme, o pôster: o
-PROMeiro guarda a cópia. O **pôster público** (`/api/publico/poster/<filme>?t=<token>`) é o mesmo pôster aberto sem
+PROMeiro guarda a cópia. O **anexo do card aberto** (#235) é o arquivo colado (Ctrl+V) ou solto no card: a
+imagem, o PDF ou outro documento (até 30 MB, os tipos da regra em `src/modelo/anexosDoCard.ts`), ligado à Produção,
+com quem incluiu, servido no mesmo `/api/anexos/<id>/<nome>` e **espelhado** nos anexos do card no Trello (o Trello
+que falha deixa o anexo só no PROMeiro, com o "tentar de novo"; tirar tira o espelho junto). O **pôster público** (`/api/publico/poster/<filme>?t=<token>`) é o mesmo pôster aberto sem
 login, para o Padeiro.
 _Evitar_: anexo do card (é o do Trello), link temporário (o do Teable, que vence)
 
