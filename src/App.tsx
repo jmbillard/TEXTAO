@@ -378,15 +378,16 @@ export function App() {
       if (!o) return ir(padrao);
       const destino = telaDoHash(o.hash);
       ir(destino);
-      if (destino.t === 'pauta') setVolta({ rolagem: o.rolagem, ficha: o.ficha });
+      // a Pauta e as Produções (#252) refazem a rolagem e abrem a ficha (o card) de novo
+      if (destino.t === 'pauta' || destino.t === 'producoes') setVolta({ rolagem: o.rolagem, ficha: o.ficha });
       else rolarQuandoCouber(o.rolagem);
     },
     [ir],
   );
   const rotuloDaLeitura = origemDoRoteiro.current ? rotuloDaVolta(origemDoRoteiro.current.hash) : 'Roteiros';
-  // a volta vale para a Pauta que monta agora; fora dela, some
+  // a volta vale para a Pauta (ou as Produções) que monta agora; fora delas, some
   useEffect(() => {
-    if (tela.t !== 'pauta') setVolta(null);
+    if (tela.t !== 'pauta' && tela.t !== 'producoes') setVolta(null);
   }, [tela.t]);
   const abrirNaRevisao = useCallback((id: string) => ir({ t: 'editor', id }, { substituir: true }), [ir]);
   const abrirEscrito = useCallback((id: string) => ir({ t: 'roteiros', id }), [ir]);
@@ -738,7 +739,7 @@ export function App() {
         <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator') : topoDaDesigner('roteiros')} />
       )}
       {tela.t === 'producoes' && (
-        <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} topo={tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes')} />
+        <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} topo={tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes')} />
       )}
       {tela.t === 'campanhas' && !tela.id && <ListaDasCampanhas topo={topoDaDesigner('campanhas')} abrir={(id) => ir({ t: 'campanhas', id })} />}
       {tela.t === 'campanhas' && tela.id && <PaginaDaCampanha key={tela.id} id={tela.id} topo={topoDaDesigner('campanhas')} voltar={() => ir({ t: 'campanhas' })} />}

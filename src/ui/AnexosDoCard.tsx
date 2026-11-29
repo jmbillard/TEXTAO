@@ -12,7 +12,18 @@ import { ehMac } from './util';
    área "Cole uma imagem · Ctrl+V ou solte um documento aqui", que também abre o seletor de arquivos (no celular, é por
    ela que o anexo entra). Com o card aberto, o Ctrl+V fora dos campos e o arquivo solto em qualquer lugar da janela
    (com o "Pode soltar" de sempre) vão para os anexos: a marca `data-soltar-aqui` tira o soltar da janela (os roteiros
-   para a fila) do caminho. O Trello que não recebeu um anexo aparece embaixo, com o "tentar de novo". */
+   para a fila) do caminho. O Trello que não recebeu um anexo aparece embaixo, com o "tentar de novo". Com o `roteiro`
+   (#252), o roteiro ligado vem antes de todos, na miniatura dos documentos: um atalho para a tela do roteiro, não um
+   anexo de verdade (sem o ×, não conta nos anexos). */
+
+/** O roteiro ligado ao card, como o primeiro dos anexos: o nome ("Roteiro · claquete · V2"), o redator, o dia e o
+    link da tela do roteiro. */
+export interface RoteiroNosAnexos {
+  nome: string;
+  quem: string;
+  em: string;
+  href: string;
+}
 
 /** O arquivo colado (Ctrl+V) ou solto na janela, enquanto `ativo`: devolve se há um arquivo sendo arrastado. */
 export function useAnexarNaJanela(ativo: boolean, anexar: (arquivos: File[]) => void) {
@@ -77,16 +88,32 @@ interface Props {
   anexar?: (arquivos: File[]) => void;
   tirar?: (a: AnexoDoCard) => void;
   tentarDeNovo?: (a: AnexoDoCard) => void;
+  /** o roteiro ligado, antes de todos (#252); null sem roteiro */
+  roteiro?: RoteiroNosAnexos | null;
 }
 
-export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo }: Props) {
+export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, roteiro = null }: Props) {
   const seletor = useSeletorDeArquivos(anexar, false, ACEITAR_NO_SELETOR);
   const soltando = useAnexarNaJanela(!!anexar, (a) => anexar?.(a));
   const falhas = anexos.filter((a) => a.trelloFalhou);
   return (
     <>
-      {anexos.length || subindo.length || anexar ? (
+      {anexos.length || subindo.length || anexar || roteiro ? (
         <div className="cu-anexos">
+          {roteiro && (
+            <div className="cu-anexo roteiro" data-anexo={roteiro.nome}>
+              <a className="cu-anexo-abrir" href={roteiro.href} title="Ver o roteiro">
+                <span className="cu-anexo-miniatura roteiro">
+                  <Icone nome="texto" tam={30} />
+                  <b>ROTEIRO</b>
+                </span>
+                <span className="cu-anexo-legenda">
+                  <b>{roteiro.nome}</b>
+                  <span>{[roteiro.quem, roteiro.em ? quando(roteiro.em) : ''].filter(Boolean).join(' · ')}</span>
+                </span>
+              </a>
+            </div>
+          )}
           <Vagas itens={anexos} chave={(a) => a.id} eixo="x">
             {(a) => {
               const tipo = tipoAceito(a.nome)?.tipo ?? 'documento';

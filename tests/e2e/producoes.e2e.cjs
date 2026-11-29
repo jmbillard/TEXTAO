@@ -1701,6 +1701,7 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
     return;
   }
   assert.match(await soltar.innerText(), /Cole uma imagem/, `${nome}: o convite de colar`);
+  if (tema === 'light') await oRoteiroNosAnexos({ p, painel, secao, nome, capturar });
   // colar uma imagem (Ctrl+V fora dos campos): a área de transferência chama todas de image.png
   await p.evaluate(async () => {
     const tela = document.createElement('canvas');
@@ -1771,6 +1772,30 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
   // o tipo de fora é recusado com a mensagem clara, antes de subir
   await soltar.dispatchEvent('drop', { dataTransfer: await p.evaluateHandle(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'video.mp4', { type: 'video/mp4' })); return dt; }) });
   await painel.getByText(/video\.mp4 não é um tipo aceito/).waitFor();
+}
+
+/** #252: o roteiro ligado é o primeiro dos anexos, na miniatura dos documentos, sem o × e fora da conta; o clique
+    abre a tela do roteiro (a mesma do "Ver o roteiro"), e o voltar traz o card de volta. */
+async function oRoteiroNosAnexos({ p, painel, secao, nome, capturar }) {
+  const primeiro = secao.locator('.cu-anexo').first();
+  await primeiro.waitFor();
+  assert.ok(await primeiro.evaluate((e) => e.classList.contains('roteiro')), `${nome}: o roteiro é o primeiro dos anexos`);
+  assert.match(await primeiro.locator('.cu-anexo-legenda b').textContent(), /^Roteiro · .+/, `${nome}: o nome do roteiro`);
+  assert.equal(await primeiro.locator('.cu-anexo-tirar').count(), 0, `${nome}: o roteiro não tem o ×`);
+  const ver = await painel.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').getAttribute('href');
+  assert.equal(await primeiro.locator('a').getAttribute('href'), ver, `${nome}: o mesmo destino do "Ver o roteiro"`);
+  assert.match(await secao.locator('.cu-conta').textContent(), /roteiro$/, `${nome}: a conta diz o roteiro à parte`);
+  await capturar('roteiro-nos-anexos');
+  await primeiro.locator('a').click();
+  await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
+  const voltar = p.locator('.topo .aberto-voltar');
+  await voltar.waitFor();
+  assert.equal((await voltar.innerText()).trim(), 'Produções', `${nome}: o voltar diz o destino`);
+  await capturar('roteiro-aberto-pelo-anexo');
+  // o voltar traz as Produções com o card aberto de novo
+  await voltar.click();
+  await secao.locator('.cu-anexo.roteiro').waitFor({ timeout: 15000 });
+  await capturar('de-volta-ao-card');
 }
 
 async function capturarOCard(p, nome) {

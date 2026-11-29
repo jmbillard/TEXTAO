@@ -18,7 +18,7 @@ export const ehLeituraDoRoteiro = (hash: string) => /^#\/(redator|editor)\/r\/.+
 export function rotuloDaVolta(hash: string): string {
   if (/^#\/pauta\/montar(\/|$)/.test(hash)) return 'Montar a pauta';
   if (/^#\/pauta(\/|$)/.test(hash)) return 'Pauta';
-  if (/^#\/designer\/producoes\/?$/.test(hash)) return 'Produções';
+  if (/^#\/(designer|editor)\/producoes\/?$/.test(hash)) return 'Produções';
   if (/^#\/campanhas\/?$/.test(hash)) return 'Campanhas';
   if (/^#\/campanhas\//.test(hash)) return 'Campanha';
   if (/^#\/(redator|editor|roteiros)(\/|$)/.test(hash)) return 'Roteiros';
