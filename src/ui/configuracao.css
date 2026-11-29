@@ -738,14 +738,14 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-card-key .menu-ligar { position: static; width: auto; box-shadow: none; border: 1px solid var(--regua); }
 
 /* a barra do topo que volta (#232): no alto, rola com a página; rolando para cima, volta presa no alto, deslizando (a
-   coluna das páginas desce junto); rolando para baixo, sai. Com o movimento reduzido, troca sem deslizar. */
-.cfg-topo { position: relative; z-index: 30; background: var(--mesa); }
-.configuracao[data-topo='escondido'] .cfg-topo, .configuracao[data-topo='voltou'] .cfg-topo { position: sticky; top: 0; }
-.configuracao[data-topo='escondido'] .cfg-topo { transform: translateY(-100%); }
-.configuracao[data-topo='voltou'] .cfg-topo { transform: none; box-shadow: 0 1px 0 var(--regua), 0 6px 18px rgb(26 25 22 / 6%); }
-.cfg-topo.anima { transition: transform var(--medio) var(--suave), box-shadow var(--medio) var(--suave); }
+   coluna das páginas desce junto); rolando para baixo, sai. O fundo da barra vai de lado a lado da janela. Com o
+   movimento reduzido, troca sem deslizar. */
+.configuracao[data-topo='escondido'] > .barra-topo, .configuracao[data-topo='voltou'] > .barra-topo { position: sticky; top: 0; z-index: 30; background: var(--mesa); box-shadow: 0 0 0 100vmax var(--mesa); clip-path: inset(0 -100vmax); }
+.configuracao[data-topo='escondido'] > .barra-topo { transform: translateY(-100%); }
+.configuracao[data-topo='voltou'] > .barra-topo { transform: none; }
+.configuracao[data-topo-anima] > .barra-topo { transition: transform var(--medio) var(--suave); }
 .cfg-coluna { transition: top var(--medio) var(--suave); }
 .configuracao[data-topo='voltou'] .cfg-coluna { top: 88px; }
 @media (prefers-reduced-motion: reduce) {
-  .cfg-topo.anima, .cfg-coluna { transition: none; }
+  .configuracao[data-topo-anima] > .barra-topo, .cfg-coluna { transition: none; }
 }

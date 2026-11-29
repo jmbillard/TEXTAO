@@ -132,6 +132,8 @@ passa por todas as telas, no computador e no celular, e exige a mesma posição 
 
 | Peça | Onde mora | O que é | Quando usar |
 |---|---|---|---|
+| `IconeDoSeletor` | `IconeDoSeletor.tsx` | O ícone de uma opção de seletor (#232): quando ela vira a escolhida, o pulinho (sobe, gira de leve e volta), o mesmo de antes do caminho do topo; com o movimento reduzido, parado. | Todo seletor com ícone: os caminhos do topo, a coluna da Configuração (o nome continua à vista), a `AbaComRabisco` e o Texto · Colunas · Folha da escrita. |
+| `useTopoQueVolta` | `topoQueVolta.ts` | A barra do topo que volta (#232): rola com a página e, rolando para cima, volta presa no alto, deslizando; rolando para baixo, sai. A regra pura é `estadoDoTopo`. | A Configuração. |
 | `CaminhosDoTopo` | `SeletorDeArea.tsx` | Os caminhos da linha do logo, sempre na mesma ordem e no mesmo lugar: Fila, Produções, Filmes, Roteiros, Campanhas; a bolinha; Pauta e Montar (#231). | O topo de toda tela de área. |
 | `trocarComTransicao` | `util.ts` | A troca de exibição numa transição da página (o que sai esmaece, o que entra chega), direto com o movimento reduzido. | A Folha da escrita e a exibição da lista de "Roteiros" (#231). |
 | `Marca` | `pecas.tsx` | A marca do app. | O topo. |

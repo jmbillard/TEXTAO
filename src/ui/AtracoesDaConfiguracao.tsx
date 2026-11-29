@@ -593,7 +593,7 @@ function CardDaKey({ k, atracoes, podeMudar, ligar: ligarJa, nova: novaJa, ignor
       </header>
       <div className="campo-cad">
         <span>
-          Onde aparece <small>· {plural(k.roteiros, 'roteiro', 'roteiros')} começam com ela</small>
+          Onde aparece <small>· {k.roteiros === 1 ? '1 roteiro começa' : `${k.roteiros} roteiros começam`} com ela</small>
         </span>
         <ul className="cfg-key-onde">
           {k.exemplos.map((e) => (

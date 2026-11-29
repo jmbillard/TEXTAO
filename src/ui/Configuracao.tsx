@@ -94,8 +94,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
   }, [aberta]);
 
   return (
-    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={estadoDoTopo}>
-      <div className={`cfg-topo${animaOTopo ? ' anima' : ''}`}>{topo}</div>
+    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={estadoDoTopo} data-topo-anima={animaOTopo || undefined}>
+      {topo}
       <div className="cfg-casca">
         <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} />
         <main className="cfg" data-pagina={aberta} ref={principal}>
