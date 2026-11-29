@@ -70,6 +70,37 @@ export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligad
   );
 }
 
+/**
+ * O botão que se expande (#239, #240): à vista, só o ícone; no hover e no foco do teclado, o texto se abre ao lado dele,
+ * deslizando (a coluna da grade de 0fr a 1fr), como o botão do Trello do card aberto. No toque (sem hover), o texto fica
+ * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello).
+ * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregue →")
+ */
+export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string }) {
+  const classe = `botao-que-se-expande${lado === 'antes' ? ' texto-antes' : ''}${className ? ` ${className}` : ''}`;
+  const miolo = (
+    <>
+      {lado === 'antes' && <TextoQueSeExpande texto={texto} />}
+      {icone}
+      {lado === 'depois' && <TextoQueSeExpande texto={texto} />}
+    </>
+  );
+  return href ? (
+    <a className={classe} href={href} target="_blank" rel="noopener noreferrer" aria-label={texto} title={title}>
+      {miolo}
+    </a>
+  ) : (
+    <button type="button" className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
+      {miolo}
+    </button>
+  );
+}
+const TextoQueSeExpande = ({ texto }: { texto: string }) => (
+  <span className="botao-que-se-expande-texto" aria-hidden="true">
+    <span>{texto}</span>
+  </span>
+);
+
 /** Quanto dura o pulo da contagem. */
 const PULO_DA_CONTA_MS = 600;
 /** A contagem da coluna das Produções (#159): quando muda, o número pula de leve, para o olho ver onde o card foi; o

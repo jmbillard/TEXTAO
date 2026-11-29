@@ -1046,7 +1046,8 @@ describe('a tela de produções: os filtros "sem designer" e "meus cards", lembr
   });
 });
 
-/* A visão das Produções (#223): a Lista, Por designer ou Por atração, empilhada ou em raias, nas preferências da pessoa. */
+/* A visão das Produções (#223, #239): a visualização (Lista ou Kanban) e o agrupamento (praça, designer ou atração), nas
+   preferências da pessoa. */
 describe('a tela de produções: a visão e o layout, lembrados por pessoa', () => {
   const CHAVE = 'producoes.visao';
   type Servidor = Awaited<ReturnType<typeof comServidor>>;
@@ -1055,10 +1056,11 @@ describe('a tela de produções: a visão e o layout, lembrados por pessoa', () 
 
   it('grava e lê a visão de cada pessoa; recusa o que não vale', async () => {
     const s = await comServidor();
-    expect((await escolher(s, 'ana', { [CHAVE]: { visao: 'designer', layout: 'raias' } })).status).toBe(200);
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: { visao: 'designer', layout: 'raias' } });
+    expect((await escolher(s, 'ana', { [CHAVE]: { visualizacao: 'lista', agrupamento: 'designer' } })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: { visualizacao: 'lista', agrupamento: 'designer' } });
     expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
-    for (const valor of [null, 'designer', { visao: 'designer' }, { visao: 'pessoa', layout: 'raias' }, { visao: 'lista', layout: 'grade' }]) {
+    // #239: a escolha de antes ({ visao, layout }) não se grava mais (a tela migra a lembrada)
+    for (const valor of [null, 'designer', { visualizacao: 'lista' }, { visualizacao: 'quadro', agrupamento: 'praca' }, { visualizacao: 'lista', agrupamento: 'pessoa' }, { visao: 'designer', layout: 'raias' }]) {
       const r = await escolher(s, 'chefe', { [CHAVE]: valor });
       expect(r.status).toBe(400);
       expect((await r.json()).erro).toMatch(/^Visão das Produções inválida/);
