@@ -22,6 +22,12 @@ export const ehRegistroDeFilme = (rec) => REGISTRO.test(String(rec ?? ''));
 /** O motivo de recusar o pôster, ou '' quando ele pode ser guardado (também o pôster trocado na ficha, #216). */
 export function motivoDeRecusaDoPoster(rec, mime, dados) {
   if (!ehRegistroDeFilme(rec)) return 'não é o registro de um filme';
+  return motivoDeRecusaDaImagem(mime, dados);
+}
+
+/** O motivo de recusar a imagem de um pôster (o tipo, o tamanho e a assinatura), ou '': o do filme e o da campanha
+    (#256) passam pela mesma conferência. */
+export function motivoDeRecusaDaImagem(mime, dados) {
   const confere = ASSINATURAS[mime];
   if (!confere) return `o tipo ${mime || '(vazio)'} não é JPEG, PNG nem WebP`;
   if (!dados.length) return 'a imagem veio vazia';

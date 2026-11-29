@@ -1101,6 +1101,12 @@ export const visaoDasProducoes = (): EscolhaDaVisao => visaoDe(minhasPreferencia
 /** A pessoa trocou a visualização ou o agrupamento: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
 export const lembrarVisaoDasProducoes = (e: EscolhaDaVisao): Promise<boolean> => guardarPreferencia(CHAVE_DA_VISAO, { visualizacao: e.visualizacao, agrupamento: e.agrupamento });
 
+/** A escala e o agrupamento do Gantt da campanha (#256); sem escolha, o dia por praça. */
+export const escolhaDoGantt = (): EscolhaDoGantt => ganttDe(minhasPreferencias);
+
+/** A pessoa trocou a escala ou o agrupamento do Gantt: vale na hora e o servidor guarda, por pessoa. */
+export const lembrarEscolhaDoGantt = (e: EscolhaDoGantt): Promise<boolean> => guardarPreferencia(CHAVE_DO_GANTT, { escala: e.escala, agrupamento: e.agrupamento });
+
 /** As campanhas (#178), as mexidas por último primeiro, com quantas Produções cada uma tem; com o termo, só as que
     casam pelo nome (sem caixa e acento). */
 export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoes: number; mexidaEm: string })[]> =>
@@ -1368,6 +1374,7 @@ import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, filtroDe, ordemD
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';
+import { CHAVE_DO_GANTT, ganttDe, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };
@@ -2197,9 +2204,11 @@ export interface ClaqueteNaPautaDaCampanha {
   turno: { inicio: string; fim: string } | null;
 }
 /** O card da Produção na página da campanha: o da tela, com a arquivada (que fica de fora das contagens). */
-export type CardDaCampanha = CardDaProducao & { arquivada?: boolean };
+/** A Produção na página da campanha: o card da tela, a arquivada e a entrada (o começo da barra do Gantt, #256). */
+export type CardDaCampanha = CardDaProducao & { arquivada?: boolean; entradaEm?: string | null };
 export interface PaginaDaCampanha {
-  campanha: CampanhaDoCard & { criadaEm: string; mexidaEm: string };
+  /** o pôster (#256): o endereço da imagem; null sem ele (a tela mostra o megafone) */
+  campanha: CampanhaDoCard & { criadaEm: string; mexidaEm: string; poster?: string | null };
   contagens: ContagensDaCampanha;
   producoes: CardDaCampanha[];
   sugestoes: CardDaCampanha[];
@@ -2218,6 +2227,11 @@ export const renomearCampanha = (id: string, nome: string) => postar<{ pagina: P
 export const ligarNaCampanha = (id: string, producoes: string[], liga: boolean) => postar<{ feito: { mudadas: string[] }; pagina: PaginaDaCampanha }>(daCampanha(id, 'producoes'), { producoes, liga });
 export const apagarCampanha = (id: string) => postar<{ apagada: CampanhaDoCard }>(daCampanha(id, 'apagar'));
 export const desfazerApagarCampanha = (id: string) => postar<{ pagina: PaginaDaCampanha }>(daCampanha(id, 'desfazer-apagar')).then((r) => r.pagina);
+/** O pôster da campanha (#256): trocar (a imagem em base64), tirar e desfazer a última mudança; devolvem o endereço novo
+    (null sem pôster). */
+export const trocarPosterDaCampanha = (id: string, poster: { mime: string; dados: string }) => pedir<{ mudanca: string; poster: string | null }>(daCampanha(id, 'poster'), { method: 'PUT', body: JSON.stringify(poster) });
+export const tirarPosterDaCampanha = (id: string) => postar<{ mudanca: string; poster: null }>(daCampanha(id, 'poster/tirar'));
+export const desfazerPosterDaCampanha = (id: string, mudanca: string) => postar<{ poster: string | null }>(daCampanha(id, 'poster/desfazer'), { mudanca });
 
 /** Os pôsteres das prévias postos à mão no PROMeiro (pela Configuração, a seção Filmes): a prévia (quais já têm cópia)
     e um lote gravado. Só administradores. */

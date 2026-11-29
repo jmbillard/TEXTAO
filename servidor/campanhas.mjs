@@ -19,10 +19,15 @@
  * ligar ou tirar várias são dos mesmos papéis; apagar é só do administrador e de quem criou, e com desfazer: a campanha
  * apagada fica marcada (`apagada_em`) e some de tudo, com as ligações guardadas, até o desfazer ou até um dia depois
  * (aí sai de vez). O nome dela fica livre na hora: criar ou renomear com ele tira a apagada de vez.
+ *
+ * O pôster da campanha (#256): uma imagem (JPEG, PNG ou WebP, a mesma conferência do pôster do filme) que aparece no
+ * topo da página e como o ícone da campanha na lista; sem ele, o megafone. Trocar e tirar são dos mesmos papéis de
+ * ligar, e cada mudança guarda o de antes (`campanhas_posteres_mudancas`) para o desfazer, por um dia.
  */
 import { randomUUID } from 'node:crypto';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { campanhaCombina } from '../src/modelo/campanhas.ts';
+import { motivoDeRecusaDaImagem } from './posteres-da-previa.mjs';
 
 /** O tamanho máximo do nome da campanha. */
 export const NOME_DA_CAMPANHA = 80;
@@ -63,6 +68,25 @@ export function criarCampanhas(db, { producoes }) {
     );
     CREATE INDEX IF NOT EXISTS campanhas_producoes_producao ON campanhas_producoes (producao_id);
   `);
+  // o pôster (#256) e as mudanças dele, com o de antes para o desfazer
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS campanhas_posteres (
+      campanha_id TEXT PRIMARY KEY REFERENCES campanhas (id) ON DELETE CASCADE,
+      mime TEXT NOT NULL,
+      dados BLOB NOT NULL,
+      por TEXT,
+      em TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS campanhas_posteres_mudancas (
+      id TEXT PRIMARY KEY,
+      campanha_id TEXT NOT NULL,
+      mime TEXT,
+      dados BLOB,
+      antes_em TEXT,
+      por TEXT,
+      em TEXT NOT NULL
+    );
+  `);
   // apagar com desfazer (#180): a apagada fica marcada até o desfazer
   const colunas = db.prepare('PRAGMA table_info(campanhas)').all().map((c) => c.name);
   if (!colunas.includes('apagada_em')) db.exec('ALTER TABLE campanhas ADD COLUMN apagada_em TEXT; ALTER TABLE campanhas ADD COLUMN apagada_por TEXT');
@@ -97,16 +121,34 @@ export function criarCampanhas(db, { producoes }) {
     doRoteiroEDoCard: db.prepare('SELECT p.roteiro_id, p.card_id, c.id, c.nome FROM campanhas_producoes l JOIN campanhas c ON c.id = l.campanha_id JOIN producoes p ON p.id = l.producao_id WHERE c.apagada_em IS NULL ORDER BY l.ligada_em, c.nome'),
     ligar: db.prepare('INSERT INTO campanhas_producoes (campanha_id, producao_id, ligada_por, ligada_em) VALUES (?, ?, ?, ?) ON CONFLICT (campanha_id, producao_id) DO NOTHING'),
     tirar: db.prepare('DELETE FROM campanhas_producoes WHERE campanha_id = ? AND producao_id = ?'),
+    // o pôster (#256)
+    poster: db.prepare('SELECT mime, dados, em FROM campanhas_posteres WHERE campanha_id = ?'),
+    quandoDosPosteres: db.prepare('SELECT campanha_id, em FROM campanhas_posteres'),
+    gravarPoster: db.prepare('INSERT INTO campanhas_posteres (campanha_id, mime, dados, por, em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (campanha_id) DO UPDATE SET mime = excluded.mime, dados = excluded.dados, por = excluded.por, em = excluded.em'),
+    tirarPoster: db.prepare('DELETE FROM campanhas_posteres WHERE campanha_id = ?'),
+    anotarPoster: db.prepare('INSERT INTO campanhas_posteres_mudancas (id, campanha_id, mime, dados, antes_em, por, em) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    mudancaDoPoster: db.prepare('SELECT id, campanha_id, mime, dados, antes_em FROM campanhas_posteres_mudancas WHERE id = ?'),
+    esquecerMudanca: db.prepare('DELETE FROM campanhas_posteres_mudancas WHERE id = ?'),
+    mudancasVelhas: db.prepare('DELETE FROM campanhas_posteres_mudancas WHERE em < ?'),
   };
+
+  /** O endereço do pôster da campanha (com a marca da troca, para o navegador não mostrar o de antes); null sem ele. */
+  const enderecoDoPoster = (id, em) => (em ? `/api/campanhas/${encodeURIComponent(id)}/poster?v=${Date.parse(em) || 0}` : null);
+  /** Os endereços dos pôsteres de todas as campanhas: (id) => endereço ou null. */
+  function posteres() {
+    const mapa = new Map(q.quandoDosPosteres.all().map((l) => [l.campanha_id, l.em]));
+    return (id) => enderecoDoPoster(id, mapa.get(id));
+  }
 
   /** As campanhas, as mexidas por último primeiro, com quantas Produções (sem as arquivadas); com o termo, só as que
       têm todas as palavras dele no nome (cada uma pelo começo de uma palavra, sem caixa, acento e pontuação). */
   function lista(termo = '') {
     limpar();
+    const posterDe = posteres();
     return q
       .todas.all()
       .filter((c) => campanhaCombina(c.nome, termo))
-      .map((c) => ({ id: c.id, nome: c.nome, producoes: Number(c.producoes), etapas: { entrada: Number(c.entrada ?? 0), produzindo: Number(c.produzindo ?? 0), entregue: Number(c.entregue ?? 0) }, mexidaEm: c.mexida_em }));
+      .map((c) => ({ id: c.id, nome: c.nome, producoes: Number(c.producoes), etapas: { entrada: Number(c.entrada ?? 0), produzindo: Number(c.produzindo ?? 0), entregue: Number(c.entregue ?? 0) }, mexidaEm: c.mexida_em, poster: posterDe(c.id) }));
   }
 
   /** As apagadas há mais de um dia saem de vez (com as ligações). */
@@ -254,7 +296,7 @@ export function criarCampanhas(db, { producoes }) {
     const sugestoes = atracoes.size ? ctx.candidatas().filter((x) => !dentro.has(x.id) && atracoes.has(nomeComparavel(x.atracao ?? ''))).slice(0, SUGESTOES_DA_CAMPANHA) : [];
     const pauta = abertas.length ? await ctx.pautaDe(abertas) : { linhas: [] };
     return {
-      campanha: { id: c.id, nome: c.nome, criadaEm: c.criada_em, mexidaEm: c.mexida_em },
+      campanha: { id: c.id, nome: c.nome, criadaEm: c.criada_em, mexidaEm: c.mexida_em, poster: enderecoDoPoster(c.id, q.poster.get(c.id)?.em) },
       contagens,
       producoes: cards,
       sugestoes,
@@ -323,5 +365,65 @@ export function criarCampanhas(db, { producoes }) {
     return { status: 200, corpo: { pagina: await pagina(c.id, ctx) } };
   }
 
-  return { lista, criar, daProducao, porProducao, porRoteiroECard, naProducao, pagina, renomear, varias, apagar, desfazerApagar };
+  /* ---------- o pôster da campanha (#256) ---------- */
+
+  /** A imagem do pôster ({ mime, dados }), para servir; null sem a campanha ou sem o pôster. */
+  function poster(id) {
+    const c = typeof id === 'string' && id ? q.uma.get(id.slice(0, 100)) : null;
+    const l = c ? q.poster.get(c.id) : null;
+    return l ? { mime: l.mime, dados: Buffer.from(l.dados) } : null;
+  }
+
+  /** Guarda o pôster de agora como o de antes da mudança (para o desfazer) e esquece as mudanças de mais de um dia. */
+  function anotarAntes(c, quem, em) {
+    q.mudancasVelhas.run(new Date(Date.now() - GUARDA_DA_APAGADA_MS).toISOString());
+    const antes = q.poster.get(c.id);
+    const id = randomUUID();
+    q.anotarPoster.run(id, c.id, antes?.mime ?? null, antes ? Buffer.from(antes.dados) : null, antes?.em ?? null, quem.email, em);
+    return id;
+  }
+
+  /**
+   * Troca (ou põe) o pôster: { mime, dados (Buffer) }. Só quem mexe nas campanhas.
+   * @returns { status, corpo: { mudanca, poster (o endereço) } } ou a recusa
+   */
+  function trocarPoster(id, { mime, dados }, ctx) {
+    const { c, recusa } = paraMudar(id, ctx);
+    if (recusa) return recusa;
+    const motivo = motivoDeRecusaDaImagem(String(mime ?? '').toLowerCase(), dados ?? Buffer.alloc(0));
+    if (motivo) return { status: 400, corpo: { erro: `O pôster não entrou: ${motivo}.` } };
+    const em = new Date().toISOString();
+    const mudanca = anotarAntes(c, ctx.quem, em);
+    q.gravarPoster.run(c.id, String(mime).toLowerCase(), dados, ctx.quem.email, em);
+    q.mexer.run(ctx.quem.email, em, c.id);
+    return { status: 200, corpo: { mudanca, poster: enderecoDoPoster(c.id, em) } };
+  }
+
+  /** Tira o pôster (volta o megafone), com o desfazer. */
+  function tirarPoster(id, ctx) {
+    const { c, recusa } = paraMudar(id, ctx);
+    if (recusa) return recusa;
+    if (!q.poster.get(c.id)) return { status: 404, corpo: { erro: 'Essa campanha não tem pôster.' } };
+    const em = new Date().toISOString();
+    const mudanca = anotarAntes(c, ctx.quem, em);
+    q.tirarPoster.run(c.id);
+    q.mexer.run(ctx.quem.email, em, c.id);
+    return { status: 200, corpo: { mudanca, poster: null } };
+  }
+
+  /** O desfazer da troca ou do tirar: volta o pôster de antes (ou nenhum). */
+  function desfazerPoster(id, mudanca, ctx) {
+    const { c, recusa } = paraMudar(id, ctx);
+    if (recusa) return recusa;
+    const m = typeof mudanca === 'string' && mudanca ? q.mudancaDoPoster.get(mudanca.slice(0, 100)) : null;
+    if (!m || m.campanha_id !== c.id) return { status: 404, corpo: { erro: 'Não há o que desfazer no pôster.' } };
+    const em = m.antes_em ?? new Date().toISOString();
+    if (m.dados) q.gravarPoster.run(c.id, m.mime, Buffer.from(m.dados), ctx.quem.email, em);
+    else q.tirarPoster.run(c.id);
+    q.esquecerMudanca.run(m.id);
+    q.mexer.run(ctx.quem.email, new Date().toISOString(), c.id);
+    return { status: 200, corpo: { poster: m.dados ? enderecoDoPoster(c.id, em) : null } };
+  }
+
+  return { lista, criar, daProducao, porProducao, porRoteiroECard, naProducao, pagina, renomear, varias, apagar, desfazerApagar, poster, trocarPoster, tirarPoster, desfazerPoster };
 }

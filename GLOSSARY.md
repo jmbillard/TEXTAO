@@ -687,7 +687,13 @@ Produções, o **filtro por campanha** (#179): o botão "Campanha" na ponta da l
 aberto) escolhe a campanha, e as praças de sempre mostram só as Produções
 dela, com as contagens acompanhando; ao lado do título, "só" e a etiqueta, com o × que tira; o Esc também tira. Fica
 lembrado por pessoa, como as outras preferências.
-_Evitar_: grupo, pacote, projeto (o projeto é do After), tag
+A página da campanha tem o **Gantt das peças** (#256): cada Produção é uma barra da entrada à entrega, com o prazo, a
+exibição e a linha de hoje; a aberta vai cheia até hoje e tracejada até o prazo, e o atraso (depois do prazo) fica em
+vermelho, também na entregue. As **atrasadas** do topo da página são só as abertas com o prazo vencido. O Gantt agrupa
+por praça, por atração ou por pessoa (designer, redator e editor, com a **carga do dia**: quantas peças a pessoa tem
+em andamento em cada dia). A campanha pode ter um **pôster** (uma imagem), que aparece no topo da página e como o ícone
+dela na lista; sem pôster, o megafone.
+_Evitar_: grupo, pacote, projeto (o projeto é do After), tag; cronograma (é o Gantt das peças)
 
 **Aviso do Padeiro**:
 O Padeiro avisando o PROMeiro direto, sem o n8n, quando o designer abre ou cria o projeto pelo card, pela Produção ou
