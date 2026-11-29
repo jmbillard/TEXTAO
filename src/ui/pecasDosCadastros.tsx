@@ -32,6 +32,19 @@ export const atracaoDaClaquete = (claquete: string) =>
     semPracaNoFim(semPracaNoComeco(claquete.trimStart()).split(/\s*\(|\s+\d{1,2}\s*\/\s*\d{1,2}|\s+\d{1,2}[_ ]\d{1,2}\b/)[0]).trim(),
   );
 
+/** A atração sugerida pela claquete (#266), para ligar com um clique no card: a que tem o nome da claquete (o que vem
+    antes da data) ou, sem ela, a mais longa que começa a claquete (palavra inteira), sem caixa nem acento; '' sem
+    nenhuma parecida. */
+export function atracaoSugerida(claquete: string, atracoes: readonly string[]): string {
+  const chave = (s: string) => semAcento(s).toLowerCase().replace(/\s+/g, ' ').trim();
+  const nome = chave(atracaoDaClaquete(claquete));
+  if (!nome) return '';
+  const igual = atracoes.find((a) => chave(a) === nome);
+  if (igual) return igual;
+  const comeco = atracoes.filter((a) => chave(a) && `${nome} `.startsWith(`${chave(a)} `));
+  return comeco.sort((x, y) => chave(y).length - chave(x).length)[0] ?? '';
+}
+
 /** A atração nova que o "+ Nova atração" do balão manda para os cadastros: o nome inicial e a key a ligar. */
 export interface AtracaoNova {
   nome: string;

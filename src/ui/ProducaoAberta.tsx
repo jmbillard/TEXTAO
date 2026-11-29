@@ -41,7 +41,7 @@ import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
-import { MenuLigar } from './pecasDosCadastros';
+import { MenuLigar, atracaoSugerida } from './pecasDosCadastros';
 import { ArteDaProducao } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
@@ -578,6 +578,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   );
 
   /** A busca para ligar a atração (o MenuLigar do cadastro), na ficha e no convite dos caminhos. */
+  // #266: a atração que a claquete sugere, quando falta ligar uma
+  const sugerida = semAtracao ? atracaoSugerida(card.claquete, lida?.atracoes ?? []) : '';
   const menuDaAtracao = (
     <div className="pa-menu-atracao cu-menu-atracao">
       <MenuLigar atracoes={lida?.atracoes ?? []} ligar={ligarAtracao} fechar={fecharMenu} />
@@ -700,10 +702,16 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {semAtracao && (
           <div className="cu-convite">
             <span>Ligue a atração para os caminhos ficarem completos.</span>
+            {/* #266: a atração sugerida pela claquete, para ligar ali mesmo com um clique */}
+            {podeMudar && sugerida && (
+              <button type="button" className="botao cu-sugerida" onClick={() => ligarAtracao(sugerida)}>
+                Ligar {sugerida}
+              </button>
+            )}
             {podeMudar && (
               <span className="cu-pessoa-lugar">
                 <button type="button" className="botao" aria-expanded={menu === 'atracao-convite'} onClick={abrirMenu('atracao-convite')}>
-                  Ligar a atração
+                  {sugerida ? 'Outra atração' : 'Ligar a atração'}
                 </button>
                 {menu === 'atracao-convite' && menuDaAtracao}
               </span>

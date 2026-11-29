@@ -287,3 +287,11 @@ export function partesQueCabem(larguras: readonly number[], reticencias: number,
   while (desde > 1 && soma + larguras[desde - 1] <= largura) soma += larguras[--desde];
   return { desde, quebra: false };
 }
+
+/** O pedaço do caminho que já se conhece (#266): as partes até a primeira que falta (a atração, a categoria), com a
+    barra do sistema no fim, para copiar e completar no Explorer; sem nada faltando, o caminho inteiro. */
+export function pedacoConhecido(partes: readonly ParteDoCaminho[], sep: string): string {
+  const ate = partes.findIndex((p) => p.falta);
+  if (ate < 0) return partes.map((p) => p.texto).join(sep);
+  return ate === 0 ? '' : `${partes.slice(0, ate).map((p) => p.texto).join(sep)}${sep}`;
+}
