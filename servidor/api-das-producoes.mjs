@@ -98,9 +98,10 @@ export function diaNoAr(exibicaoEm, claquete, entradaEm) {
  * @param o.atracao a atração (a do card da tela de produções)
  * @param o.eventos a linha do tempo
  * @param o.campanhas as campanhas da Produção (#178), [{ id, nome }]
+ * @param o.diarias as diárias da peça (#225, src/modelo/diarias.ts), ou null quando não dá para contar
  * @param tempos os de `temposDaLinhaDoTempo` (quem já calculou passa, para não refazer)
  */
-export function producaoDaApi({ producao: p, meta = {}, artes, atracao, eventos, campanhas = [] }, tempos = temposDaLinhaDoTempo(p, eventos)) {
+export function producaoDaApi({ producao: p, meta = {}, artes, atracao, eventos, campanhas = [], diarias = null }, tempos = temposDaLinhaDoTempo(p, eventos)) {
   const lv = p.roteiroId ? letraEVersaoDoRoteiro(meta ?? {}) : null;
   const conta = (n) => artes.filter((a) => a.fogo === n).length;
   return {
@@ -121,17 +122,27 @@ export function producaoDaApi({ producao: p, meta = {}, artes, atracao, eventos,
     designers: [...p.designers],
     artes: { total: artes.length, feitas: artes.filter((a) => a.feita).length, fogo: { baixa: conta(1), media: conta(2), alta: conta(3) } },
     tempo_em_producao_min: tempoEmProducao(tempos),
+    // as diárias (#225): os dias trabalhados na peça pela escala da arte, do pegou ao entregue (na peça em andamento,
+    // até agora), com as pontas em fração; null sem pegou ou sem designer da peça na escala
+    diarias,
     trello: p.cardId ? `https://trello.com/c/${encodeURIComponent(p.cardId)}` : null,
   };
 }
 
-/** As Produções do período (as de `producaoDaApi` mais os tempos crus), das que entraram antes às de depois. */
-export function producoesDoPeriodo(itens, periodo) {
+/** Os designers da peça (#225): os de agora e os que já entraram e saíram (pela linha do tempo), sem repetir. */
+export function designersDaPeca(p, eventos) {
+  const nomes = [...(p.designers ?? []), ...eventos.filter((e) => e.tipo === 'designer-entrou' && e.depois).map((e) => e.depois)];
+  return [...new Set(nomes.map((n) => String(n).trim()).filter(Boolean))];
+}
+
+/** As Produções do período (as de `producaoDaApi` mais os tempos crus), das que entraram antes às de depois.
+    `diariasDe(item, tempos)` conta as diárias de cada uma (só as que ficam no período). */
+export function producoesDoPeriodo(itens, periodo, diariasDe = () => null) {
   return itens
     .map((i) => ({ i, tempos: temposDaLinhaDoTempo(i.producao, i.eventos) }))
     .filter(({ tempos }) => esteveNoPeriodo(tempos, periodo))
     .sort((a, b) => Date.parse(a.tempos.entrouEm) - Date.parse(b.tempos.entrouEm) || String(a.i.producao.id).localeCompare(String(b.i.producao.id)))
-    .map(({ i, tempos }) => producaoDaApi(i, tempos));
+    .map(({ i, tempos }) => producaoDaApi({ ...i, diarias: diariasDe(i, tempos) }, tempos));
 }
 
 /** A margem da consulta no SQLite (um dia de cada lado): a linha do tempo pode dizer outra hora que as colunas. */

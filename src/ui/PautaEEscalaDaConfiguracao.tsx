@@ -5,6 +5,7 @@ import { Vagas } from './vagas';
 import { DOS_TURNOS, oQueMudaNosTurnos, turnosArrumados, type QualTurno } from '../modelo/turnos';
 import type { TurnoDaEscala } from '../modelo/escala';
 import { ListaDosTurnos } from './TurnosDaConfiguracao';
+import { SecaoDaEscalaDaArte } from './EscalaDaArteDaConfiguracao';
 import { EstadoDoCartao, ListaDosHorarios } from './CartaoDoTeamsDaConfiguracao';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { FormDaIlha, ICONE_DAS_ILHAS, IlhasRepetidas, type EstadoDasIlhas } from './IlhasNosCadastros';
@@ -20,7 +21,7 @@ import './configuracao.css';
 const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
   edicao:
     'Os turnos da edição: os da escala, do Montar a pauta e da Pauta, na ordem da grade, cada um com o horário padrão de uma posição nova (a posição pode ter o seu). Sem nada salvo, valem os de fábrica. Tirar um turno não apaga nada: os dias já montados continuam com as posições dele.',
-  arte: 'Os turnos da arte, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). Por enquanto ficam só guardados: nenhuma tela usa ainda.',
+  arte: 'Os turnos da arte, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala da arte, logo abaixo.',
 };
 
 /** Quantas mudanças o rascunho de uma lista de turnos tem diante da salva (0: nenhuma). */
@@ -176,9 +177,11 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
 }
 
 /** A página Pauta e escala (#218), de quem monta a pauta: os turnos da edição e da arte, as ilhas (de quem cuida
-    delas) e o cartão do Teams. A busca da lupa acha o turno, a ilha ou o horário. */
-export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void } }) {
+    delas), a escala da arte (#224, de quem tem a escala da arte) e o cartão do Teams. A busca da lupa acha o turno, a
+    ilha, o horário ou a pessoa da arte. */
+export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos, escalaDaArte = false, avisar = () => {} }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; escalaDaArte?: boolean; avisar?: (texto: string) => void }) {
   const [busca, setBusca] = useBuscaDaTela();
+  const [achouNaArte, setAchouNaArte] = useState(true);
   const p = e.daPauta;
   const veTurnos = (lista: TurnoDaEscala[] | null, titulo: string) => !!lista && (casaComABusca(busca, titulo) || lista.some((t) => casaComABusca(busca, t.nome, t.horario)));
   const veEdicao = turnos && veTurnos(e.rascunhoTurnos, 'turnos da edição');
@@ -187,8 +190,8 @@ export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos }:
   const veTeams = turnos && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
   return (
     <>
-      <CabecaDaPagina titulo="Pauta e escala" quem="quem tem pauta" resumo={resumo} celular={celular} />
-      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha ou horário" rotulo="Buscar na Pauta e escala" />
+      <CabecaDaPagina titulo="Pauta e escala" quem="quem tem pauta ou escala" resumo={resumo} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha, horário ou designer" rotulo="Buscar na Pauta e escala" />
       {nomesNovos && !busca && <NomesQueAPautaNaoReconhece nomes={nomesNovos.nomes} teable={nomesNovos.teable} ignorar={celular ? undefined : nomesNovos.ignorar} />}
       {turnos && !p ? (
         <p className="cfg-lendo">Lendo…</p>
@@ -197,6 +200,7 @@ export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos }:
           {veEdicao && p && e.rascunhoTurnos && <SecaoDosTurnos qual="edicao" secao={p.turnos} rascunho={e.rascunhoTurnos} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoTurnos} />}
           {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoDaArte} />}
           {veIlhas && <SecaoDasIlhas estado={ilhas} busca={busca} podeMudar={!celular} />}
+          {escalaDaArte && <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />}
           {veTeams && p && e.rascunhoTeams && (
             <section className="cfg-secao" aria-labelledby="cfg-teams" data-secao="teams">
               <TopoDaSecao
@@ -214,7 +218,7 @@ export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos }:
               </div>
             </section>
           )}
-          {busca && !veEdicao && !veArte && !veIlhas && !veTeams && <NadaNaBusca termo={busca} onde="na Pauta e escala" />}
+          {busca && !(escalaDaArte && achouNaArte) && !veEdicao && !veArte && !veIlhas && !veTeams && <NadaNaBusca termo={busca} onde="na Pauta e escala" />}
         </div>
       )}
     </>

@@ -1,0 +1,153 @@
+/* A escala da arte (#224): quais dias e em que turno cada designer trabalha. Cada pessoa da arte tem um padrão fixo (um
+   turno da arte, da Configuração, e os dias da semana) e, por cima dele, as exceções por data: a folga, as férias (um
+   período), a troca de turno e o plantão (trabalhar num dia fora do padrão). Uma função só responde "trabalhou no dia D?
+   em que turno, de que hora a que hora?" (turnoDaArteNoDia): é ela que as diárias (#225) usam. A Noite (16h às 0h30)
+   vira o dia: começa no dia D e termina no seguinte, e conta no dia em que começou. As regras sem rede, as mesmas no
+   servidor e no navegador (só sintaxe que o Node apaga). */
+import { horarioEntendido, lerHorario, type TurnoDaEscala } from './escala.ts';
+import { basesDe } from './papeis.ts';
+
+export type TipoDeExcecaoDaArte = 'folga' | 'ferias' | 'troca' | 'plantao';
+/** Os tipos, na ordem da tela, com o nome escrito. */
+export const TIPOS_DE_EXCECAO_DA_ARTE: readonly { id: TipoDeExcecaoDaArte; nome: string }[] = [
+  { id: 'folga', nome: 'folga' },
+  { id: 'ferias', nome: 'férias' },
+  { id: 'troca', nome: 'troca de turno' },
+  { id: 'plantao', nome: 'plantão' },
+];
+export const ehTipoDeExcecaoDaArte = (x: unknown): x is TipoDeExcecaoDaArte => TIPOS_DE_EXCECAO_DA_ARTE.some((t) => t.id === x);
+export const nomeDaExcecao = (tipo: TipoDeExcecaoDaArte) => TIPOS_DE_EXCECAO_DA_ARTE.find((t) => t.id === tipo)?.nome ?? tipo;
+/** A troca e o plantão dizem em que turno a pessoa trabalha no dia. */
+export const temTurno = (tipo: TipoDeExcecaoDaArte) => tipo === 'troca' || tipo === 'plantao';
+
+/** O padrão de uma pessoa: o turno da arte (o id; null, sem turno) e os dias da semana (0 domingo … 6 sábado). */
+export interface PadraoDaArte {
+  email: string;
+  turno: string | null;
+  dias: number[];
+}
+
+/** Uma exceção por data: o período (AAAA-MM-DD, as duas pontas incluídas; fora as férias, um dia só) e, na troca e no
+    plantão, o turno. */
+export interface ExcecaoDaArte {
+  id: string;
+  email: string;
+  tipo: TipoDeExcecaoDaArte;
+  de: string;
+  ate: string;
+  turno: string | null;
+  observacao: string;
+}
+
+/** O padrão de todos e as exceções, na ordem em que foram marcadas (a última vale por cima das outras do mesmo dia). */
+export interface EscalaDaArte {
+  padroes: readonly PadraoDaArte[];
+  excecoes: readonly ExcecaoDaArte[];
+}
+
+/** A resposta: trabalhou (com o turno, o começo e o fim no relógio de São Paulo, "AAAA-MM-DDTHH:MM", e os minutos), ou
+    não, com o motivo. O turno que saiu da Configuração vem com o id e sem horário (inicio e fim null). */
+export type NoDiaDaArte =
+  | { trabalhou: true; motivo: 'padrao' | 'troca' | 'plantao'; turno: { id: string; nome: string }; inicio: string | null; fim: string | null; minutos: number; excecao: ExcecaoDaArte | null }
+  | { trabalhou: false; motivo: 'folga' | 'ferias' | 'fora-do-padrao' | 'sem-padrao'; excecao: ExcecaoDaArte | null };
+
+const minusculo = (email: string) => String(email ?? '').trim().toLowerCase();
+const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const diaDaSemana = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ehDia = (d: unknown): d is string => typeof d === 'string' && DIA_ISO.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+
+/** O turno trabalhado no dia: o começo no dia e o fim no mesmo dia ou, quando vira o dia, no seguinte. */
+function noTurno(id: string, dia: string, turnos: readonly TurnoDaEscala[]) {
+  const t = turnos.find((x) => x.id === id);
+  const h = t ? lerHorario(t.horario) : null;
+  if (!t || !horarioEntendido(h)) return { turno: { id, nome: t?.nome ?? id }, inicio: null, fim: null, minutos: 0 };
+  return { turno: { id: t.id, nome: t.nome }, inicio: `${dia}T${h.inicio}`, fim: `${h.viraODia ? somarDias(dia, 1) : dia}T${h.fim}`, minutos: h.minutos };
+}
+
+/**
+ * Trabalhou no dia? Em que turno, de que hora a que hora? A exceção de um dia (folga, troca ou plantão; a última marcada,
+ * quando há mais de uma) vale por cima das férias, e as férias por cima do padrão. Sem exceção, vale o padrão: no dia
+ * da semana dele, o turno dele.
+ * @param dia AAAA-MM-DD, o dia em que o turno começa
+ */
+export function turnoDaArteNoDia(email: string, dia: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]): NoDiaDaArte {
+  const e = minusculo(email);
+  const dela = escala.excecoes.filter((x) => minusculo(x.email) === e && x.de <= dia && dia <= x.ate);
+  const doDia = dela.filter((x) => x.tipo !== 'ferias').at(-1);
+  const excecao = doDia ?? dela.filter((x) => x.tipo === 'ferias').at(-1) ?? null;
+  const padrao = escala.padroes.find((p) => minusculo(p.email) === e);
+  if (excecao) {
+    if (excecao.tipo === 'folga' || excecao.tipo === 'ferias') return { trabalhou: false, motivo: excecao.tipo, excecao };
+    const turno = excecao.turno ?? padrao?.turno;
+    if (turno) return { trabalhou: true, motivo: excecao.tipo, ...noTurno(turno, dia, turnos), excecao };
+  }
+  if (!padrao?.turno) return { trabalhou: false, motivo: 'sem-padrao', excecao: null };
+  if (!padrao.dias.includes(diaDaSemana(dia))) return { trabalhou: false, motivo: 'fora-do-padrao', excecao: null };
+  return { trabalhou: true, motivo: 'padrao', ...noTurno(padrao.turno, dia, turnos), excecao: null };
+}
+
+/* ---------- o pedido ---------- */
+
+const LIMITES = { observacao: 200, dias: 366 };
+const turnoDaArte = (turno: unknown, turnos: readonly TurnoDaEscala[]) => typeof turno === 'string' && turnos.some((t) => t.id === turno);
+
+/** O padrão do pedido, conferido: o turno da arte (ou null) e os dias, sem repetir e na ordem. */
+export function padraoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[]): { padrao: Omit<PadraoDaArte, 'email'> } | { erro: string } {
+  const { turno, dias } = (corpo ?? {}) as { turno?: unknown; dias?: unknown };
+  if (turno !== null && turno !== undefined && turno !== '' && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos da arte.' };
+  if (!Array.isArray(dias) || dias.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) return { erro: 'Os dias vão de 0 (domingo) a 6 (sábado).' };
+  return { padrao: { turno: turno ? String(turno) : null, dias: [...new Set(dias as number[])].sort((a, b) => a - b) } };
+}
+
+/** A exceção do pedido, conferida: o tipo, o período (fora as férias, um dia só), o turno (na troca e no plantão) e a
+    observação. */
+export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[]): { excecao: Omit<ExcecaoDaArte, 'id' | 'email'> } | { erro: string } {
+  const { tipo, de, ate, turno, observacao } = (corpo ?? {}) as Record<string, unknown>;
+  if (!ehTipoDeExcecaoDaArte(tipo)) return { erro: 'Tipo de exceção desconhecido (folga, férias, troca ou plantão).' };
+  if (!ehDia(de)) return { erro: 'Falta o dia.' };
+  const fim = tipo === 'ferias' ? ate : de;
+  if (!ehDia(fim) || fim < de) return { erro: 'O "até" é o último dia de férias, a partir do "de".' };
+  if (Math.round((Date.parse(`${fim}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000) + 1 > LIMITES.dias) return { erro: `Férias longas demais (até ${LIMITES.dias} dias).` };
+  if (temTurno(tipo) && (turno === null || turno === undefined || turno === '')) return { erro: 'A troca e o plantão dizem o turno.' };
+  if (temTurno(tipo) && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos da arte.' };
+  if (observacao !== undefined && observacao !== null && typeof observacao !== 'string') return { erro: 'Observação inválida.' };
+  const obs = String(observacao ?? '').trim().replace(/\s+/g, ' ');
+  if (obs.length > LIMITES.observacao) return { erro: `Observação longa demais (até ${LIMITES.observacao} letras).` };
+  return { excecao: { tipo, de, ate: fim, turno: temTurno(tipo) ? String(turno) : null, observacao: obs } };
+}
+
+/* ---------- quem é da arte, os dias escritos e a semana ---------- */
+
+/** A pessoa da arte: o papel é o Designer ou herda dele (o Produtor do design, #215). */
+export const ehDaArte = (papel: string, papeis: readonly { id: string; herda?: string | null }[]) => papeis.some((p) => p.id === papel) && (papel === 'designer' || basesDe(papel, papeis).includes('designer'));
+
+/** Os dias da semana, curtos, de domingo (0) a sábado (6). */
+export const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'] as const;
+/** A ordem da tela: de segunda a domingo. */
+export const ORDEM_DOS_DIAS = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/** Os dias do padrão escritos: "seg a sex", "seg, qua e sex", "todos os dias". Três ou mais seguidos viram "a". */
+export function diasEscritos(dias: readonly number[]): string {
+  const tem = new Set(dias);
+  const ordem = ORDEM_DOS_DIAS.filter((d) => tem.has(d));
+  if (!ordem.length) return 'nenhum dia';
+  if (ordem.length === 7) return 'todos os dias';
+  const blocos: number[][] = [];
+  for (const d of ordem) {
+    const ultimo = blocos.at(-1);
+    if (ultimo && ORDEM_DOS_DIAS.indexOf(ultimo.at(-1) as never) + 1 === ORDEM_DOS_DIAS.indexOf(d as never)) ultimo.push(d);
+    else blocos.push([d]);
+  }
+  const partes = blocos.flatMap((b) => (b.length >= 3 ? [`${DIAS_CURTOS[b[0]]} a ${DIAS_CURTOS[b.at(-1)!]}`] : b.map((d) => DIAS_CURTOS[d])));
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}`;
+}
+
+/** Uma célula do calendário da semana: o dia e o que vale nele. */
+export type CelulaDaArte = NoDiaDaArte & { dia: string };
+
+/** A semana da arte (de segunda a domingo), para o calendário curto: uma linha por pessoa, uma célula por dia. */
+export function semanaDaArte<P extends { email: string }>(pessoas: readonly P[], segunda: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]) {
+  const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i));
+  return { dias, linhas: pessoas.map((pessoa) => ({ pessoa, celulas: dias.map((dia): CelulaDaArte => ({ ...turnoDaArteNoDia(pessoa.email, dia, escala, turnos), dia })) })) };
+}

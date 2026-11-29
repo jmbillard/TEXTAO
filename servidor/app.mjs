@@ -60,6 +60,8 @@ import { andamentoDaArte, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvi
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
 import { juntarODia } from '../src/modelo/juntarODia.ts';
 import { criarIlhas } from './ilhas.mjs';
+import { criarEscalaDaArte } from './escala-da-arte.mjs';
+import { diasEscritos, ehDaArte, excecaoDoPedido, nomeDaExcecao, padraoDoPedido, turnoDaArteNoDia } from '../src/modelo/escalaDaArte.ts';
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
@@ -90,7 +92,8 @@ import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuraca
 import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
-import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, emSaoPaulo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
+import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
+import { diariasDaPeca } from '../src/modelo/diarias.ts';
 import { LIMITE_DA_PREVIA, ROTA_DA_PREVIA, linkDaAbaFilmes, previaDoPedido } from './previa-por-email.mjs';
 import { diferencasDaFoto, lerAFoto } from '../src/modelo/fotoDaPlanilha.ts';
 import { escalaNaPauta, foraPelaPlanilha } from '../src/modelo/escalaNaPauta.ts';
@@ -1018,6 +1021,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const papeis = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: [env.CADASTRO_ADMINS, cadastros?.chaveMestra?.()].filter(Boolean).join(',') }), relogio });
   // o cadastro das ilhas (#124), também no SQLite: a montagem da pauta é quem usa
   const ilhas = criarIlhas(db);
+  // a escala da arte (#224): o padrão de cada designer e as exceções, também no SQLite
+  const escalaDaArte = criarEscalaDaArte(db, { relogio });
   // o caminho do Padeiro (#137): a chave do Padeiro (só o hash), no SQLite
   const padeiros = criarPadeiros(db);
   // o projeto criado, aberto ou alterado no Padeiro (#144), no lugar do fluxo "PROMO - PROJETO" do n8n
@@ -2789,6 +2794,83 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       escala.gravarDia(destino, posicoes, por, undefined);
       return { origem, destino, posicoes: posicoes.length, vagas };
     });
+  }
+
+  /**
+   * A escala da arte (#224), no SQLite do PROMeiro. GET ?semana= (qualquer dia dela; sem ele, hoje) para qualquer pessoa
+   * logada: as pessoas da arte (o papel Designer ou um que herda dele), os turnos da arte, o padrão de todos, as exceções
+   * que tocam a semana e se a pessoa pode mudar. GET /dia?email=&dia= responde, pela mesma função das diárias (#225),
+   * se a pessoa trabalhou no dia, em que turno e de que hora a que hora. Com a permissão "escala da arte": PUT /padrao
+   * { email, turno, dias }; POST /excecoes { email, tipo, de, ate?, turno?, observacao? } (a de um dia troca a do mesmo
+   * dia); DELETE /excecoes/:id tira e POST /excecoes/:id/voltar devolve (o desfazer). Vai ao histórico da Configuração.
+   */
+  async function rotaDaEscalaDaArte(req, res, eu, caminho) {
+    const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
+    const todosOsPapeis = papeis.papeis();
+    const daArte = () =>
+      papeis
+        .pessoas()
+        .filter((p) => ehDaArte(p.papel, todosOsPapeis))
+        .map((p) => ({ email: p.email, nome: nomeDaPessoa(p.email) === p.email ? p.nome || p.email : nomeDaPessoa(p.email) }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const podeMudar = pode(eu, 'escala-arte');
+    const busca = new URL(req.url, 'http://x').searchParams;
+    if (caminho === '/api/escala-da-arte') {
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const semana = segundaDaSemana(busca.get('semana') ?? '');
+      const dias = diasDaSemana(semana);
+      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArte.escala(dias[0], dias[6]), podeMudar });
+    }
+    if (caminho === '/api/escala-da-arte/dia') {
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const dia = busca.get('dia') ?? '';
+      if (diaOuHoje(dia, '') !== dia) return json(res, 400, { erro: 'Falta o dia (AAAA-MM-DD).' });
+      return json(res, 200, turnoDaArteNoDia(busca.get('email') ?? '', dia, escalaDaArte.escala(dia, dia), turnos));
+    }
+    if (!podeMudar) return json(res, 403, { erro: 'Quem não tem a permissão da escala da arte não muda a escala.' });
+    const daPessoaDaArte = (email) => daArte().find((p) => p.email === String(email ?? '').trim().toLowerCase());
+    const diaCurto = (d) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
+    const nomeDoTurno = (id) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
+    const escrita = (x) => `${nomeDaExcecao(x.tipo)}${x.turno ? ` (${nomeDoTurno(x.turno)})` : ''} ${x.de === x.ate ? diaCurto(x.de) : `${diaCurto(x.de)} a ${diaCurto(x.ate)}`}`;
+    if (caminho === '/api/escala-da-arte/padrao') {
+      if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const pessoa = daPessoaDaArte(corpo.email);
+      if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
+      const r = padraoDoPedido(corpo, turnos);
+      if ('erro' in r) return json(res, 400, { erro: r.erro });
+      const { antes, depois } = escalaDaArte.mudarPadrao(pessoa.email, r.padrao, eu.email);
+      const texto = (p) => (p?.turno ? `${nomeDoTurno(p.turno)}, ${diasEscritos(p.dias)}` : 'sem padrão');
+      if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
+      return json(res, 200, { padrao: depois, antes });
+    }
+    const daExcecao = /^\/api\/escala-da-arte\/excecoes(?:\/([\w-]{1,40})(\/voltar)?)?$/.exec(caminho);
+    if (!daExcecao) return json(res, 404, { erro: 'Não encontrado.' });
+    const [, id, voltar] = daExcecao;
+    if (!id) {
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const pessoa = daPessoaDaArte(corpo.email);
+      if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
+      const r = excecaoDoPedido(corpo, turnos);
+      if ('erro' in r) return json(res, 400, { erro: r.erro });
+      const feito = escalaDaArte.marcar(pessoa.email, r.excecao, eu.email);
+      configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: '—', depois: escrita(feito.excecao) }], { por: eu.email });
+      return json(res, 201, feito);
+    }
+    const x = escalaDaArte.uma(id);
+    if (!x) return json(res, 404, { erro: 'Essa exceção não existe.' });
+    const nome = daPessoaDaArte(x.email)?.nome ?? x.email;
+    if (voltar) {
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      escalaDaArte.voltar(id);
+      configuracao.anotar([{ oque: `Escala da arte · ${nome}`, antes: '—', depois: escrita(x) }], { por: eu.email });
+      return json(res, 200, { excecao: escalaDaArte.uma(id) });
+    }
+    if (req.method !== 'DELETE') return json(res, 405, { erro: 'Método não permitido.' });
+    escalaDaArte.apagar(id, eu.email);
+    configuracao.anotar([{ oque: `Escala da arte · ${nome}`, antes: escrita(x), depois: '—' }], { por: eu.email });
+    return json(res, 200, { ok: true });
   }
 
   /**
@@ -4601,6 +4683,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
+    if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);
     if (caminho === '/api/cadastros/padeiros' || caminho.startsWith('/api/cadastros/padeiros/')) return rotaDosPadeiros(req, res, eu, caminho);
     if (caminho === '/api/cadastros' || caminho.startsWith('/api/cadastros/')) return rotaDosCadastros(req, res, eu, caminho);
     if (caminho === '/api/pauta/semana' || caminho === '/api/pauta/dia') {
@@ -5081,6 +5164,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
+   * As diárias de cada Produção (#225), pela escala da arte de agora (mudou a escala, mudam as diárias): os designers da
+   * peça (pelo nome) viram os e-mails das pessoas da arte (o nome do designer na tabela designers, o de quem entrou ou o
+   * guardado nos papéis, sem caixa e sem acento); quem não é da arte não conta. A regra é src/modelo/diarias.ts.
+   * @returns (item, tempos) => as diárias, ou null
+   */
+  function diariasNaEscala(agora) {
+    const todos = papeis.papeis();
+    const emailDe = new Map();
+    for (const p of papeis.pessoas().filter((x) => ehDaArte(x.papel, todos)))
+      for (const nome of [pessoas.designerDoEmail(p.email)?.nome, nomeDaPessoa(p.email), p.nome]) if (nome && !emailDe.has(nomeComparavel(nome))) emailDe.set(nomeComparavel(nome), p.email);
+    const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
+    const umDia = (iso) => diaEmSaoPaulo(Date.parse(iso));
+    return ({ producao, eventos }, { pegouEm, entregueEm }) => {
+      const designers = [...new Set(designersDaPeca(producao, eventos).map((n) => emailDe.get(nomeComparavel(n))).filter(Boolean))];
+      if (!pegouEm || !designers.length) return null;
+      const ate = entregueEm ?? agora.toISOString();
+      return diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArte.escala(diaVizinho(umDia(pegouEm), -1), umDia(ate)), turnos });
+    };
+  }
+
+  /**
    * A API das Produções (#185): GET /api/publico/producoes?de=AAAA-MM-DD&ate=AAAA-MM-DD, só de leitura, com
    * `Authorization: Bearer <PRODUCOES_API_TOKEN>`, para o dashboard de um produtor da arte. Responde { periodo,
    * gerado_em, producoes } (servidor/api-das-producoes.mjs), em gzip para quem aceita. Sem o PRODUCOES_API_TOKEN, a
@@ -5117,7 +5221,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         },
       ];
     });
-    return jsonComprimido(req, res, 200, { periodo: { de: periodo.de, ate: periodo.ate }, gerado_em: emSaoPaulo(agora.toISOString()), producoes: producoesDoPeriodo(itens, periodo) });
+    return jsonComprimido(req, res, 200, { periodo: { de: periodo.de, ate: periodo.ate }, gerado_em: emSaoPaulo(agora.toISOString()), producoes: producoesDoPeriodo(itens, periodo, diariasNaEscala(agora)) });
   }
 
   /** O caminho do pôster com login (o mesmo da prévia, #90), para a agenda de filmes (#169); null com o id torto. */

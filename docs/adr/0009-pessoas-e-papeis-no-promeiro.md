@@ -48,3 +48,7 @@ permissão nova **prazo**, com praça como mexer nas Produções. Nasce nos dois
 Produção também define o dela, sem a permissão. A migração roda uma vez (`papeis_migracoes`) e não tira acesso de
 ninguém: antes, quem atribuía arte mudava o prazo no card aberto, e o papel que atribui arte (o Designer, no banco que já
 existia) ganha o prazo também, até o administrador desligar. O banco novo já nasce com o Designer sem o prazo.
+
+**A escala da arte (#224):** mudar o padrão e as exceções da escala da arte é a permissão nova **escala-arte**, sem
+praça (a escala é uma só). Nasce no Produtor do design e no administrador. A migração roda uma vez
+(`papeis_migracoes`) e não tira acesso de ninguém, porque antes ninguém mudava a escala da arte. Ver a escala é de todos.

@@ -167,6 +167,8 @@ describe('a API das Produções (#185)', () => {
       designers: ['Ana Souza'],
       artes: { total: 3, feitas: 2, fogo: { baixa: 1, media: 1, alta: 1 } },
       tempo_em_producao_min: 318,
+      // sem a Ana na escala da arte, não dá para contar as diárias (#225)
+      diarias: null,
       trello: `https://trello.com/c/${card(1)}`,
     });
     expect(producoes[0]).toMatchObject({
@@ -187,6 +189,20 @@ describe('a API das Produções (#185)', () => {
     expect(producoes[0].campanhas).toEqual([]);
     // a entregue na semana passada aparece no período que pega o dia dela
     expect((await ler('?de=2026-11-20&ate=2026-11-20')).producoes.map((p) => p.id)).toEqual(['p-jogo', 'p-festa']);
+  });
+
+  it('as diárias de cada Produção (#225): pela escala da arte, do pegou ao entregue; mudou a escala, mudam as diárias', async () => {
+    const { base, ler } = await subir();
+    const chefe = (caminho: string, corpo: object, method = 'POST') => fetch(`${base}${caminho}`, { method, headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+    // a Ana Souza é da arte (o papel Designer), na Manhã (7h às 16h) de segunda a sexta
+    expect((await chefe('/api/configuracao/pessoas', { acao: 'adicionar', email: 'ana.souza@empresa.com', nome: 'Ana Souza', papel: 'designer' })).status).toBe(200);
+    expect((await chefe('/api/escala-da-arte/padrao', { email: 'ana.souza@empresa.com', turno: 'manha', dias: [1, 2, 3, 4, 5] }, 'PUT')).status).toBe(200);
+    const diarias = async () => Object.fromEntries((await ler()).producoes.map((p) => [p.id, p.diarias]));
+    // a do Show: quinta, das 10h02 às 15h20, 5h18 de um turno de 9h; a da Festa, sem designer da arte; a da Entrada, sem pegou
+    expect(await diarias()).toEqual({ 'p-festa': null, 'p-show': 0.59, 'p-entrada': null });
+    // a folga da Ana na quinta: a peça não tem diária
+    expect((await chefe('/api/escala-da-arte/excecoes', { email: 'ana.souza@empresa.com', tipo: 'folga', de: '2026-11-26' })).status).toBe(201);
+    expect((await diarias())['p-show']).toBe(0);
   });
 
   it('responde em gzip para quem aceita', async () => {

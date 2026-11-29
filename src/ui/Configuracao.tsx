@@ -46,7 +46,7 @@ interface Props {
 export function Configuracao({ pagina, irPara, historico, portainer, avisar, topo, atracaoNova }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
-  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas'] as const).filter((p) => pode(p)), []);
+  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-arte'] as const).filter((p) => pode(p)), []);
   const paginas = paginasQueVe(permissoes);
   const aberta = paginaQueAbre(pagina, permissoes) ?? 'pauta';
   const e = useEstadoDaConfiguracao({ avisar, admin, pauta: permissoes.includes('pauta'), celular });
@@ -109,7 +109,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
               </button>
             </p>
           ) : aberta === 'pauta' ? (
-            <PaginaDaPauta e={e} ilhas={ilhas} resumo={resumos.pauta} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} />
+            <PaginaDaPauta e={e} ilhas={ilhas} resumo={resumos.pauta} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} escalaDaArte avisar={avisar} />
           ) : aberta === 'pessoas' ? (
             <PaginaDasPessoas e={e} resumo={resumos.pessoas} celular={celular} avisar={avisar} />
           ) : aberta === 'filmes' ? (

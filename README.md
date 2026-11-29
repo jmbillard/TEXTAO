@@ -403,6 +403,7 @@ A resposta (`200`):
       "designers": ["Ana Souza"],
       "artes": { "total": 3, "feitas": 2, "fogo": { "baixa": 1, "media": 1, "alta": 1 } },
       "tempo_em_producao_min": 318,
+      "diarias": 0.59,
       "trello": "https://trello.com/c/<id do card>"
     }
   ]
@@ -431,6 +432,11 @@ A resposta (`200`):
 - `artes`: `total` (cada arte uma vez), `feitas` (marcadas no checklist) e a contagem por `fogo` (`baixa`, `media`,
   `alta`: a complexidade da arte; sem marca, baixa).
 - `tempo_em_producao_min`: os minutos de `pegou_em` a `entregue_em`; `null` sem um dos dois.
+- `diarias`: os dias trabalhados na peça pela escala da arte, de `pegou_em` a `entregue_em` (na peça em andamento, até
+  agora), com duas casas. Conta por peça: no dia em que dois designers dela trabalharam, conta uma vez. O dia do começo
+  e o do fim contam só as horas dentro do turno (4h30 de um turno de 9h: 0,5); folga, férias e o dia fora da escala
+  não contam. `null` sem `pegou_em` ou sem designer da peça na escala da arte. Sai da escala de agora: se a escala
+  muda, as diárias mudam.
 - `trello`: o link do card no Trello; `null` sem card.
 - `campanhas`: as campanhas em que a Produção está (`id` e `nome`, a primeira ligada primeiro); `[]` sem nenhuma.
 
