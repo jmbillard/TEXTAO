@@ -1144,7 +1144,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   await calmo(p);
   await p.waitForTimeout(200);
   assert.equal(await p.getByRole('dialog').count(), 0, 'o botão e o arrasto não abrem a Produção');
-  assert.ok(chamadasAoTrello.every((c) => !c.startsWith('GET')), 'nada é lido do Trello');
+  assert.ok(chamadasAoTrello.every((c) => !c.startsWith('GET')), `nada é lido do Trello (${chamadasAoTrello.filter((c) => c.startsWith('GET')).join(' | ')})`);
   chamadasAoTrello.splice(0);
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
@@ -1984,7 +1984,9 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.deepEqual(await textos(balao.getByRole('radio')), ['12h', '15h', '18h', '20h']);
     assert.equal(await balao.getByRole('radio', { checked: true }).textContent(), '18h', 'sem prazo, a hora de sempre');
     assert.equal(await balao.locator('li button').count(), 7, 'os próximos sete dias');
-    assert.equal((await balao.locator('li button .n').first().textContent()).trim(), 'hoje');
+    // o primeiro dia é hoje; no domingo, que o balão pula, amanhã (o teste não depende do dia em que roda)
+    const domingo = new Date().toLocaleDateString('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }) === 'Sun';
+    assert.equal((await balao.locator('li button .n').first().textContent()).trim(), domingo ? 'amanhã' : 'hoje');
     assert.match(await balao.locator('.prazo-pe').textContent(), /Sem prazo, o card não atrasa\..*exibe/);
     // a outra hora em 24h, no padrão do app (nunca "06:00 PM", o seletor do navegador)
     const outra = balao.getByRole('textbox', { name: 'Outra hora (24h)' });
@@ -2200,7 +2202,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('.cx .fogo.n2').waitFor();
       await p.waitForTimeout(300);
       assert.deepEqual(JSON.parse(db.prepare("SELECT fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get().fogo_das_artes), { AMANHA: 2 }, 'o fogo da Novela fica na Produção');
-      const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET'));
+      // (as etiquetas automáticas do card, #237, também vão ao Trello quando as artes mudam: o espelho delas tem os testes dele)
+      const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET') && !c.includes('/idLabels'));
       assert.deepEqual(
         escritas.map((c) => c.replace(/item\d+/, 'item')),
         [`PUT /cards/${card(4)}/checkItem/item ?state=complete`, `DELETE /checklists/lista-${card(4)}/checkItems/item`, `POST /checklists/lista-${card(4)}/checkItems ?name=AMANHÃ&pos=bottom`, `POST /checklists/lista-${card(4)}/checkItems ?name=VINHETA 5"&pos=bottom`],
@@ -3204,7 +3207,8 @@ async function principal() {
   };
   const buscar = async (u, init = {}) => {
     const metodo = init.method ?? 'GET';
-    chamadasAoTrello.push(metodo === 'GET' ? `GET ${u}` : escrito(u, metodo));
+    // (a leitura do quadro, as listas, os campos e as etiquetas, #237, é a da Configuração, não a de um card: não conta)
+    if (!(metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields|labels))?$/.test(new URL(u).pathname))) chamadasAoTrello.push(metodo === 'GET' ? `GET ${u}` : escrito(u, metodo));
     const caminho = new URL(u).pathname;
     const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
     if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
@@ -3260,6 +3264,8 @@ async function principal() {
     // SO=campanhas roda só as campanhas (#178)
     // SO=tablet roda só o tablet
     else if (process.env.SO === 'tablet') await noTablet(navegador, s.url);
+    // SO=recolher roda só o recolher e o abrir a Produção (#113)
+    else if (process.env.SO === 'recolher') await recolherEAbrir(navegador, s.url, chamadasAoTrello);
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
