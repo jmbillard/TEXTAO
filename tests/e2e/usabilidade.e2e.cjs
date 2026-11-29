@@ -1,0 +1,311 @@
+// Ponta a ponta das correções rápidas de usabilidade (#266), rodado à parte do vitest: `npm run e2e:usabilidade`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello de
+// mentira e pessoas fictícias: a Lia (Designer), o Bruno (Editor), a Rita (Redatora) e a Bia (Produtora da edição).
+// Confere, no navegador:
+// 1. o topo com rótulo: no computador, todos os caminhos com o nome à vista; no celular, cada ícone com 44 px;
+// 2. "meus cards" abre a praça em que está o card da Lia (o SP, que ela deixou recolhido), e o card do pedido avulso
+//    nasce com o bloco dele aberto;
+// 3. entregar à vista: o pé do card aberto fica preso embaixo, o "Entregar assim mesmo" aparece nele com o foco, e o
+//    aviso não se repete no card do quadro atrás;
+// 4. o teclado: o Tab fica preso no card aberto; na folha de escrita, o Esc solta o texto e o Tab sai dele;
+// 6. o caminho sem atração: o copiar copia o pedaço conhecido, e a atração sugerida pela claquete se liga com um clique;
+// 7. a conversa abre com o foco no campo; o motivo do "Criar card novo" cinza fica junto dele; o aviso de pegar card e
+//    o convite do tour não aparecem para a Produtora da edição; o "Novo roteiro" em branco não entra na lista;
+// 8. a proteção de erro por tela: a tela que cai deixa a barra do topo;
+// 9. o "?" abre o painel de atalhos nas Produções.
+// (O 5, o contraste, é conferido nos tokens: tests/contraste-dos-tokens.test.ts.)
+//
+// Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:usabilidade
+const assert = require('node:assert/strict');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const RAIZ = join(__dirname, '..', '..');
+
+const CHEFE = 'chefe.ficticia@exemplo.com';
+const LIA = 'lia.moraes@exemplo.com';
+const BRUNO = 'bruno.teixeira@exemplo.com';
+const RITA = 'rita.sousa@exemplo.com';
+const BIA = 'bia.campos@exemplo.com';
+
+const DIA = 86_400_000;
+const agora = Date.now();
+const dm = (n) => new Date(agora + n * DIA).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+const diaSP = (n) => new Date(agora + n * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const ha = (n) => new Date(agora - n * DIA).toISOString();
+const sp = (dia, h) => new Date(`${dia}T${h}:00-03:00`).toISOString();
+const card = (n) => `c0ffee${String(n).padStart(18, '0')}`;
+const linha = (id, fields) => ({ id, fields: { status: '[]', designers: null, arquivado: false, entregue: false, praca: null, filme: null, ...fields } });
+
+const ARTE = [
+  linha('recU1', { card_ID: card(1), claquete: `Show da Noite ${dm(1)} SP`, artes: 'HOJE | AMANHÃ', data_entrada: ha(1) }),
+  linha('recU3', { card_ID: card(3), claquete: `Cozinha de Vó ${dm(0)} SP`, artes: 'HOJE | AMANHÃ', status: '["PRODUZINDO"]', designers: '["Lia Moraes"]', data_entrada: ha(2) }),
+  linha('recU4', { card_ID: card(4), claquete: `Novela Sinfonia ${dm(1)} (AH)`, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', artes: 'HOJE | AMANHÃ', data_entrada: ha(2) }),
+  linha('recU5', { card_ID: card(5), claquete: `Jogo Final ${dm(-1)}`, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', artes: 'HOJE', data_entrada: ha(3) }),
+  linha('recU7', { card_ID: card(7), claquete: `Rio Verão ${dm(3)}`, artes: 'VINHETA', data_entrada: ha(0.5) }),
+];
+const DESIGNERS = [
+  { id: 'recDesLia', fields: { designer: 'Lia Moraes', email: LIA, designer_ID: 'membroLia', status: 'ativo' } },
+  { id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', designer_ID: 'membroDora', status: 'ativo' } },
+];
+const ATRACOES = [
+  { id: 'recAtr1', fields: { atracao: 'Show da Noite', categoria: 'Variedades', output_win: '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOW DA NOITE' } },
+  { id: 'recAtr3', fields: { atracao: 'Cozinha de Vó', categoria: 'Variedades', output_win: '\\\\arte-ficticia\\PROMO\\OUTPUT\\COZINHA DE VO' } },
+];
+const PAUTA = [{ id: 'recPautaU1', fields: { claquete: `Cozinha de Vó ${dm(0)} SP`, key: `COZINHA DE VÓ ${dm(0)} SP`, editor: { id: 'recBruno', title: 'Bruno Teixeira' }, data: sp(diaSP(0), '00:00'), expediente_inicio: sp(diaSP(0), '14:00'), expediente_fim: sp(diaSP(0), '22:00'), anotacao: null, alterado_em: ha(0.1) } }];
+
+async function montar() {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests/fixtures/teable-falso.mjs'));
+  const { comTabelas } = await import(join(RAIZ, 'servidor/tabelas-do-teable.mjs'));
+  const { criarCadastros } = await import(join(RAIZ, 'servidor/cadastros.mjs'));
+  const registros = { ARTE_producao: ARTE, designers: DESIGNERS, atracoes: ATRACOES, EDICAO_producao: PAUTA, redatores: [{ id: 'recRedRita', fields: { redator: 'Rita Sousa', email: RITA } }], KEY_redatores: [], editores: [{ id: 'recEdBruno', fields: { editor: 'Bruno Teixeira', email: BRUNO } }], KEY_editores: [] };
+  const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e', EDICAO_producao: 'pauta_e2e', redatores: 'redatores_e2e', KEY_redatores: 'kred_e2e', editores: 'editores_e2e', KEY_editores: 'kedi_e2e' }, { registros });
+  const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+  const checklists = new Map();
+  let nItem = 0;
+  const itensDe = (id) => {
+    if (!checklists.has(id)) checklists.set(id, String(ARTE.find((l) => l.fields.card_ID === id)?.fields.artes ?? '').split('|').map((a) => a.trim()).filter(Boolean).map((name) => ({ id: `item${++nItem}`, name, state: 'incomplete' })));
+    return checklists.get(id);
+  };
+  const buscar = async (u, init = {}) => {
+    const metodo = init.method ?? 'GET';
+    const caminho = new URL(u).pathname;
+    const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
+    if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
+    if (metodo === 'POST' && caminho === '/1/cards') return Response.json({ id: `cafe${String(++nItem).padStart(20, '0')}`, shortUrl: 'https://trello.com/c/x' });
+    if (metodo === 'POST' && caminho === '/1/checklists') return Response.json({ id: `lista-${new URL(u).searchParams.get('idCard')}` });
+    if (metodo === 'GET' && /^\/1\/boards\/quadroU/.test(caminho)) return Response.json(caminho.endsWith('quadroU') ? { name: 'Quadro fictício' } : []);
+    return Response.json(metodo === 'GET' ? [] : {});
+  };
+  const listas = { TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_G5: 'entradaG5', TRELLO_SAIDA_G5: 'saidaG5', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ' };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroU' }, consultar: teable.consultar, buscar };
+  const envCad = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, TEABLE_REDATORES: 'tblFalso_bseFalso_redatores', TEABLE_KEY_REDATORES: 'tblFalso_bseFalso_KEY_redatores', TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' };
+  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: criarCadastros(envCad, { buscar: teable }), env: { ...envCad, ...listas, TRELLO_QUADRO: 'quadroU', PAPEL_DE_QUEM_CHEGA_NO_E2E: 'convidado' } });
+  await s.app.pessoasProntas;
+  const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
+  for (const e of [CHEFE, LIA, BRUNO, RITA, BIA]) await fetch(`${s.api}/eu`, { headers: h(e) });
+  // a Lia, o Bruno e a Rita já viram o tour; a Bia, não (o convite não pode aparecer para ela, que não revisa a arte)
+  for (const e of [LIA, BRUNO, RITA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(e) });
+  const papel = (email, nome, p) => fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: h(CHEFE), body: JSON.stringify({ acao: 'papel', email, nome, papel: p }) }).then((r) => r.status);
+  assert.deepEqual([await papel(LIA, 'Lia Moraes', 'designer'), await papel(BRUNO, 'Bruno Teixeira', 'editor'), await papel(RITA, 'Rita Sousa', 'redator'), await papel(BIA, 'Bia Campos', 'produtor-edicao')], [200, 200, 200, 200]);
+  assert.equal((await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h(CHEFE) })).status, 200);
+  // a Lia deixou o SP recolhido: é lá que está o card dela
+  assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'producoes.recolhidos': ['SP'] }) })).status, 200);
+  return s;
+}
+
+async function abrir(b, s, email, { largura = 1440, altura = 900, celular = false, hash = '#/' } = {}) {
+  const ctx = await b.newContext({ viewport: { width: largura, height: altura }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(s.url + hash);
+  await p.locator('.barra-topo .perfil').first().waitFor({ timeout: 10000 });
+  await p.waitForTimeout(500);
+  return { ctx, p, erros };
+}
+const ok = (t) => console.log(`  ✓ ${t}`);
+const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]'));
+
+(async () => {
+  const { chromium } = require('playwright');
+  const s = await montar();
+  const b = await chromium.launch();
+  try {
+    /* ---------- 1. o topo com rótulo ---------- */
+    {
+      const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
+      await p.locator('.prod-card').first().waitFor();
+      const rotulos = await p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.map((a) => ({ nome: a.querySelector('.caminho-texto')?.textContent?.trim(), largura: a.querySelector('.caminho-nome').getBoundingClientRect().width, opacidade: getComputedStyle(a.querySelector('.caminho-nome')).opacity })));
+      assert.ok(rotulos.length >= 4, 'os caminhos da designer');
+      for (const r of rotulos) assert.ok(r.largura > 20 && r.opacidade === '1', `o rótulo ${r.nome} à vista`);
+      const caixa = await p.locator('.barra-topo .perfil').boundingBox();
+      assert.ok(caixa.x + caixa.width <= 1440, 'o perfil cabe na barra');
+      ok(`1. no computador, os ${rotulos.length} caminhos com o rótulo à vista (${rotulos.map((r) => r.nome).join(', ')})`);
+      await ctx.close();
+      const cel = await abrir(b, s, LIA, { largura: 390, altura: 844, celular: true, hash: '#/designer/producoes' });
+      const tamanhos = await cel.p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.map((a) => [a.getBoundingClientRect().width, a.getBoundingClientRect().height]));
+      for (const [w, h] of tamanhos) assert.ok(w >= 44 && h >= 44, `ícone do topo com ${w}×${h}`);
+      assert.equal(await cel.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'sem rolar de lado');
+      ok('1. no celular, os ícones do topo com 44×44');
+      await cel.ctx.close();
+    }
+
+    /* ---------- 2. "meus cards" e o card do pedido ---------- */
+    {
+      const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
+      await p.locator('.prod-card').first().waitFor();
+      assert.equal(await p.locator('.prod-bloco.recolhido[data-praca="SP"]').count(), 1, 'o SP começa recolhido');
+      await p.locator('button.cfg-filtro', { hasText: 'meus cards' }).click();
+      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor({ timeout: 3000 });
+      assert.ok(await p.locator('.prod-card', { hasText: 'Cozinha de Vó' }).isVisible(), 'o card dela à vista');
+      ok('2. "meus cards" abre o SP, onde está o card da Lia');
+      await p.locator('button.cfg-filtro', { hasText: 'meus cards' }).click();
+      await p.locator('.prod-bloco.recolhido[data-praca="SP"]').waitFor({ timeout: 3000 });
+      ok('2. desligado, o SP volta a ficar como ela deixou');
+      // o atalho: o "?" abre o painel com a seção das Produções (9)
+      await p.locator('body').click({ position: { x: 5, y: 600 } });
+      await p.keyboard.press('?');
+      await p.locator('.atalhos-cartao', { hasText: 'Produções' }).waitFor({ timeout: 2000 });
+      await p.keyboard.press('Escape');
+      ok('9. o "?" abre o painel de atalhos das Produções');
+      // o pedido avulso nasce à vista
+      await p.locator('.prod-bloco[data-praca="G5"] button.prod-pedir, button.prod-pedir-topo').first().click();
+      await p.getByLabel('A claquete do pedido').click();
+      const falta = p.locator('section.card-aberto .pedido-botoes .pedido-falta');
+      await falta.waitFor();
+      assert.equal(await p.locator('section.card-aberto .pedido-criar').getAttribute('aria-describedby'), 'pedido-falta');
+      ok(`7. o motivo do "Criar card novo" cinza fica junto do botão ("${(await falta.textContent()).trim()}")`);
+      await p.keyboard.type(`Vinheta Natal ${dm(5)} SP`);
+      const praca = p.getByRole('radio', { name: 'SP' });
+      if (await praca.count()) await praca.click();
+      await p.locator('section.card-aberto').getByRole('button', { name: /^\+ (alteração|arte)$/ }).click();
+      await p.keyboard.type('VINHETA');
+      await p.keyboard.press('Enter');
+      await p.locator('button.pedido-criar').click();
+      await p.locator('section.card-aberto').waitFor({ state: 'detached', timeout: 5000 });
+      await p.locator('.prod-card', { hasText: 'Vinheta Natal' }).waitFor({ timeout: 4000 });
+      assert.ok(await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').count(), 'o SP abriu');
+      ok('2. o card do pedido avulso nasce com o bloco dele aberto');
+      await ctx.close();
+    }
+
+    /* ---------- 3, 4, 6 e 7: o card aberto ---------- */
+    {
+      const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
+      await p.locator('.prod-card').first().waitFor();
+      await p.locator('button.cfg-filtro', { hasText: 'meus cards' }).click();
+      const cartao = p.locator('.prod-card', { hasText: 'Cozinha de Vó' });
+      await cartao.waitFor();
+      await cartao.locator('.prod-claquete, b, strong').first().click();
+      const modal = p.locator('section.card-aberto');
+      await modal.waitFor();
+      await p.waitForTimeout(500);
+      // 4: o Tab fica preso no card aberto
+      let fora = 0;
+      for (let i = 0; i < 60; i++) {
+        await p.keyboard.press('Tab');
+        if (!(await dentroDoModal(p))) fora++;
+      }
+      for (let i = 0; i < 10; i++) {
+        await p.keyboard.press('Shift+Tab');
+        if (!(await dentroDoModal(p))) fora++;
+      }
+      assert.equal(fora, 0, 'nenhum Tab foi para a página de trás');
+      ok('4. o Tab e o Shift+Tab ficam presos no card aberto (70 de 70)');
+      // 6: o copiar copia o pedaço conhecido; a atração sugerida se liga com um clique
+      const copiar = modal.locator('.cda-saida .cdc-acao[aria-label^="Copiar"]');
+      assert.equal(await copiar.isDisabled(), false, 'o copiar da Saída não trava');
+      await copiar.click();
+      assert.equal(await p.evaluate(() => navigator.clipboard.readText()), '\\\\arte-ficticia\\PROMO\\OUTPUT\\');
+      ok('6. sem a atração, o copiar da Saída copia o pedaço conhecido');
+      const sugerida = modal.locator('button.cu-sugerida');
+      assert.equal((await sugerida.textContent()).trim(), 'Ligar Cozinha de Vó');
+      await sugerida.click();
+      await modal.locator('.cda-saida[data-completo]').waitFor({ timeout: 4000 });
+      await modal.locator('.cda-saida .cdc-acao[aria-label^="Copiar o caminho"]').click();
+      assert.match(await p.evaluate(() => navigator.clipboard.readText()), /OUTPUT\\COZINHA DE VO/);
+      ok('6. a atração sugerida pela claquete se liga com um clique, e o caminho fica completo');
+      // 3: o pé fixo, a confirmação nele com o foco, e nada repetido no card atrás
+      const entreguei = modal.locator('button.entregar');
+      const pe = await modal.locator('.cu-pe').boundingBox();
+      const painel = await modal.boundingBox();
+      assert.ok(pe.y + pe.height <= painel.y + painel.height + 1 && pe.y >= painel.y, 'o pé à vista, dentro do card');
+      await entreguei.click();
+      const assim = modal.locator('.cu-pe').getByRole('button', { name: 'Entregar assim mesmo' });
+      await assim.waitFor();
+      const ba = await assim.boundingBox();
+      assert.ok(ba.y + ba.height <= painel.y + painel.height, 'a confirmação à vista');
+      assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Entregar assim mesmo', 'o foco na confirmação');
+      assert.equal(await p.locator('.prod-card .prod-aviso').count(), 0, 'o aviso não se repete no card do quadro');
+      ok('3. "Falta marcar 2 artes · Entregar assim mesmo" no pé fixo, com o foco, sem cópia no card atrás');
+      await modal.locator('.cu-pe').getByRole('button', { name: 'Voltar' }).click();
+      // 7: a conversa abre com o foco no campo
+      await modal.locator('button.cu-conversa').click();
+      await p.getByPlaceholder(/Comentar/).waitFor();
+      await p.waitForTimeout(300);
+      assert.equal(await p.evaluate(() => document.activeElement?.tagName), 'TEXTAREA', 'o foco no Comentar');
+      ok('7. a conversa abre com o foco no campo');
+      await ctx.close();
+    }
+
+    /* ---------- 7: a Produtora da edição ---------- */
+    {
+      const { ctx, p } = await abrir(b, s, BIA);
+      await p.waitForTimeout(800);
+      assert.equal(await p.getByRole('button', { name: 'Agora não' }).count(), 0, 'sem o convite do tour');
+      ok('7. a Produtora da edição não recebe o convite do tour da revisão');
+      await p.goto(s.url + '#/designer/producoes');
+      await p.locator('.prod-card').first().waitFor();
+      assert.equal(await p.locator('.prod-sem-ligacao').count(), 0, 'sem o aviso de pegar card');
+      ok('7. nem o aviso de como pegar um card');
+      await ctx.close();
+    }
+
+    /* ---------- 4 e 7: a folha de escrita ---------- */
+    {
+      const { ctx, p } = await abrir(b, s, RITA, { hash: '#/redator' });
+      await p.locator('.meus-roteiros').waitFor();
+      const antes = await p.locator('.meus-roteiros .ficha').count();
+      await p.getByRole('button', { name: 'Novo roteiro' }).click();
+      const texto = p.locator('.ProseMirror');
+      await texto.waitFor();
+      await texto.click();
+      await p.keyboard.type('Hoje tem show.');
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('Tab');
+      assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.ProseMirror')), false, 'o Tab saiu do texto');
+      await texto.click();
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('Shift+Tab');
+      assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.ProseMirror')), false, 'o Shift+Tab saiu do texto');
+      ok('4. na folha, o Esc solta o texto e o Tab e o Shift+Tab saem dele');
+      await ctx.close();
+      // o em branco: começar e desistir não deixa item a mais
+      const r = await abrir(b, s, RITA, { hash: '#/redator' });
+      await r.p.locator('.meus-roteiros').waitFor();
+      const comUm = await r.p.locator('.meus-roteiros .ficha').count();
+      assert.equal(comUm, antes + 1, 'o escrito entrou');
+      await r.ctx.close();
+      const novo = await (await fetch(`${s.api}/roteiros-escritos`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': RITA, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'escrito-e2e-branco', titulo: '' }) })).json();
+      assert.equal(novo.id, 'escrito-e2e-branco');
+      const depois = await abrir(b, s, RITA, { hash: '#/redator' });
+      await depois.p.locator('.meus-roteiros').waitFor();
+      await depois.p.waitForTimeout(500);
+      assert.equal(await depois.p.locator('.meus-roteiros .ficha').count(), comUm, 'o em branco não entra');
+      ok('7. o "Novo roteiro" em branco não entra na lista');
+      await depois.ctx.close();
+    }
+
+    /* ---------- 8: a proteção de erro por tela ---------- */
+    {
+      const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
+      await p.locator('.prod-card').first().waitFor();
+      // um dado torto na resposta das Produções: a claquete como objeto
+      await p.route('**/api/producoes/por-praca', async (rota) => {
+        const r = await rota.fetch();
+        const corpo = await r.json();
+        const cozinha = corpo.blocos.flatMap((x) => Object.values(x.colunas).flat()).find((c) => String(c.claquete).startsWith('Cozinha'));
+        cozinha.claquete = { id: 'recX', title: 'torto' };
+        await rota.fulfill({ response: r, json: corpo });
+      });
+      await p.reload();
+      await p.locator('.protecao-da-tela').waitFor({ timeout: 8000 });
+      assert.ok(await p.locator('.barra-topo .perfil').isVisible(), 'a barra do topo fica');
+      await p.unroute('**/api/producoes/por-praca');
+      await p.locator('.caminhos-do-topo a.topo-pauta').click();
+      await p.locator('.pauta-cabeca').waitFor({ timeout: 6000 });
+      ok('8. a tela que cai deixa a barra do topo, e as outras telas seguem');
+      await ctx.close();
+    }
+    console.log('ok');
+  } finally {
+    await b.close();
+    await s.descer();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
