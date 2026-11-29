@@ -80,6 +80,12 @@ envio depende (as listas, os campos, as opções e as etiquetas do quadro; o car
 filme de onde o card novo copia membros e campos) e, até o Teable ter o dado, o andamento dos cards de filme e o
 checklist das prévias (os cards de filme não entram na produção da arte, ADR 0001).
 
+#255: o checklist do card também é lido, porque a equipe corrige e marca as artes ali enquanto usa o Trello e o
+PROMeiro juntos: o nome e a marca de cada item seguem para as artes da Produção, ao abrir o card e numa releitura de
+5 em 5 minutos (`servidor/checklist-do-card.mjs`). Só o que mudou no Trello desde a última leitura vale, com a origem
+Trello; o que foi feito no PROMeiro (ou no Padeiro) não volta atrás, e quando os dois lados mudam a mesma arte vale a
+ação mais recente. Nada novo é criado no Trello por isso.
+
 ## Os anexos (#90): o PROMeiro guarda o PDF e os pôsteres
 
 O PDF do roteiro que vai ao card e os pôsteres dos filmes ficam no SQLite do PROMeiro (no backup) e são servidos por

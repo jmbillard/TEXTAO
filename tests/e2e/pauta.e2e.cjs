@@ -345,7 +345,8 @@ async function noComputador(navegador, url, tema) {
 
   // a claquete com a produção da arte (#96): a etapa, as artes, o designer, a praça e o marca-texto da prioridade ALTA
   const show = itemDo(`Show da Tarde ${diaMes(hoje)}`).first();
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 artes · Dora Lima · G5');
+  // #255: o card Entregue (Arte OK) conta como tudo pronto: "2 de 2"
+  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 de 2 artes · Dora Lima · G5');
   assert.equal(await show.locator('.marca-texto').count(), 1);
   const novela = cardDe(celula(p, 'Ana Ribeiro', hoje), 'Novela Sol');
   assert.equal((await novela.locator('.pauta-producao').textContent()).trim(), 'Entrada');
@@ -840,7 +841,7 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal(await doBruno.locator('.pauta-tarefa').count(), 0, 'no Dia, nenhuma tarefa');
   assert.equal(await doBruno.locator('.pauta-item', { hasText: 'Filme Sem Card' }).count(), 0, 'nem a claquete sem Produção');
   const show = doBruno.locator('.pauta-claquete', { has: p.locator('.pauta-texto', { hasText: new RegExp(`^Show da Tarde ${diaMes(hoje)}$`) }) });
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 artes · Dora Lima · G5');
+  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 de 2 artes · Dora Lima · G5');
   assert.equal(await p.locator('.pauta-colunas .pauta-item', { hasText: 'Redator vem acompanhar' }).count(), 0);
   await capturar(p, `08-dia-${nome}`);
 
@@ -1499,7 +1500,10 @@ const unhas = (l) =>
     [raiz, ...raiz.querySelectorAll('*')]
       .filter((e) => {
         const c = getComputedStyle(e);
-        return parseFloat(c.borderLeftWidth) > 1 || /inset/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1;
+        // a sombra de dentro que é faixa na borda (deslocada para o lado); o anel em volta da bolinha (0 0 0 Npx) não é
+        // unha: é a arte pronta (#255: o card Entregue mostra todas assim)
+        const faixa = [...c.boxShadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px [\d.]+px [\d.]+px inset/g)].some((m) => Math.abs(parseFloat(m[1])) > 1 && parseFloat(m[2]) === 0);
+        return parseFloat(c.borderLeftWidth) > 1 || faixa || parseFloat(c.borderInlineStartWidth) > 1;
       })
       .map((e) => e.className),
   );
