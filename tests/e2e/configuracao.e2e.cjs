@@ -1282,6 +1282,14 @@ async function espera(navegador, url, tema, celular) {
   assert.equal(await fundoEscuro(p), tema === 'dark');
   assert.equal((await p.locator('.espera-frase .mao').textContent()).trim(), 'Oi, Vera!');
   assert.match(await p.locator('.espera-pedido').textContent(), /O seu pedido chegou ao administrador\./);
+  // #264: o mostrador do elevador fica escuro nos dois temas, e o número em laranja à vista
+  const luz = await p.locator('.espera-mostrador').evaluate((m) => {
+    const [r, g, b] = getComputedStyle(m).backgroundColor.match(/\d+/g).map(Number);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  });
+  assert.ok(luz < 0.2, `o mostrador escuro no ${nome} (${luz.toFixed(2)})`);
+  // #264: a musiquinha é o botão secundário do app (o contorno), não um laranja cheio
+  assert.ok(await p.locator('.espera-musica').evaluate((b) => b.classList.contains('botao')), 'a musiquinha é um .botao');
   // a musiquinha: o botão lembra a escolha (o WebAudio do navegador sem som toca em silêncio)
   await p.locator('.espera-musica').click();
   assert.equal(await p.locator('.espera-musica').getAttribute('aria-pressed'), 'true');

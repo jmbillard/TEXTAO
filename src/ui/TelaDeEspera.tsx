@@ -195,7 +195,7 @@ export function TelaDeEspera({ nome = '', email = '', entrar = false, aoLiberar 
             </div>
           </div>
           <div className="espera-painel">
-            <button type="button" className="espera-musica" aria-pressed={tocando} onClick={() => tocar(!tocando)}>
+            <button type="button" className="botao espera-musica" aria-pressed={tocando} onClick={() => tocar(!tocando)}>
               <span className="espera-notas" aria-hidden="true">
                 <i>♪</i>
                 <i>♫</i>

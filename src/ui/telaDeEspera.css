@@ -9,8 +9,9 @@
 .espera-elevador { position: relative; width: min(460px, 100%); padding: 18px 18px 14px; border-radius: 22px; background: var(--papel); box-shadow: var(--sombra-folha), 0 0 0 1px var(--regua); animation: espera-chegar 0.6s var(--suave) both; }
 @keyframes espera-chegar { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
 
-/* o mostrador: a seta e o número do andar, em laranja, como num visor de elevador */
-.espera-mostrador { display: flex; align-items: center; justify-content: center; gap: 8px; width: 92px; height: 34px; margin: 0 auto 14px; border-radius: 10px; background: var(--tinta); color: var(--ultra); font: 600 18px/1 var(--mono); letter-spacing: 0.04em; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ultra) 22%, transparent); }
+/* o mostrador: a seta e o número do andar, em laranja, como num visor de elevador; o fundo é o preto da claquete,
+   fixo nos dois temas (#264: com o var(--tinta), no escuro ele ficava claro e o número sumia) */
+.espera-mostrador { display: flex; align-items: center; justify-content: center; gap: 8px; width: 92px; height: 34px; margin: 0 auto 14px; border-radius: 10px; background: #171614; box-shadow: var(--claquete-borda); color: var(--ultra); font: 600 18px/1 var(--mono); letter-spacing: 0.04em; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ultra) 22%, transparent); }
 .espera-seta { font-size: 11px; animation: espera-subir 2.6s var(--suave) infinite; }
 .espera-andar { display: inline-block; min-width: 1ch; animation: espera-andar 0.45s var(--suave); }
 @keyframes espera-subir { 0%, 100% { transform: translateY(1px); opacity: 0.55; } 50% { transform: translateY(-2px); opacity: 1; } }
@@ -44,11 +45,10 @@
 
 /* o painel de baixo: o botão da musiquinha, com as notas que sobem enquanto toca */
 .espera-painel { display: flex; justify-content: center; margin-top: 14px; }
-.espera-musica { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 14px; border: 0; border-radius: 99px; background: var(--neutro); color: var(--tinta); font: 600 14px var(--sans); cursor: pointer; transition: background-color var(--medio) var(--suave), color var(--medio) var(--suave), transform var(--rapido) var(--suave); }
-.espera-musica:hover { background: color-mix(in srgb, var(--neutro) 70%, var(--ultra) 12%); }
-.espera-musica:active { transform: scale(0.97); }
+/* #264: o botão secundário do app (o contorno), e não um laranja cheio; tocando, o fundo tingido de destaque */
+.espera-musica { position: relative; height: auto; min-height: 44px; gap: 10px; padding: 0 16px 0 14px; color: var(--tinta); font: 600 14px var(--sans); cursor: pointer; }
 .espera-musica:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-.espera-musica[aria-pressed='true'] { background: var(--ultra); color: var(--no-ultra); }
+.espera-musica[aria-pressed='true'] { background: var(--ultra-suave); border-color: color-mix(in srgb, var(--ultra) 40%, var(--regua-forte)); color: var(--ultra-tinta); }
 .espera-musica-rotulo { font: 500 15px/1 var(--sans); }
 .espera-musica-estado { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font: 500 11.5px var(--sans); letter-spacing: 0.02em; }
 .espera-notas { position: absolute; left: 18px; top: 0; width: 0; height: 0; pointer-events: none; }

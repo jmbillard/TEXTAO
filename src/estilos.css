@@ -203,6 +203,8 @@ kbd {
 .botao.primario { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
 .botao.primario:hover { opacity: 0.9; }
 .botao:disabled { opacity: 0.5; cursor: default; }
+/* o primário desabilitado é o desabilitado de todos (#264): o contorno esmaecido, e não um bloco cinza chapado */
+.botao.primario:disabled { background: var(--cartao); border-color: var(--regua-forte); color: var(--tinta); font-weight: 600; }
 .botao-icone {
   width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--tinta2);
   display: inline-flex; align-items: center; justify-content: center; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave);
