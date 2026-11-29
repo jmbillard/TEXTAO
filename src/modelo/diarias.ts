@@ -1,0 +1,47 @@
+/* As diárias de cada Produção (#225): os dias trabalhados na peça, do pegou ao entregue (ou até agora, na peça em
+   andamento), pela escala da arte (#224, turnoDaArteNoDia). Contadas por peça, não por pessoa: em cada dia de turno,
+   vale a maior fração entre os designers da peça (dois designers no mesmo dia contam uma vez). A fração de um dia é a
+   parte do turno que cai dentro do período da peça: os dias inteiros do meio contam 1, e o dia do começo e o do fim,
+   só as horas dentro do turno (4h30 de um turno de 9h: 0,5). A folga, as férias e o dia fora do padrão não contam; o
+   plantão conta. A Noite (16h às 0h30) conta no dia em que começou. Regra sem rede (só sintaxe que o Node apaga). */
+import { turnoDaArteNoDia, type EscalaDaArte } from './escalaDaArte.ts';
+import type { TurnoDaEscala } from './escala.ts';
+
+/** São Paulo não tem horário de verão desde 2019: o deslocamento é sempre -03:00. */
+const SP = '-03:00';
+const DIA = 86_400_000;
+const instante = (local: string) => Date.parse(`${local}:00${SP}`);
+const diaEmSP = (t: number) => new Date(t - 3 * 3_600_000).toISOString().slice(0, 10);
+const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
+
+/** A parte do intervalo [de, ate) que cai dentro de [inicio, fim), de 0 a 1. */
+const fracao = (de: number, ate: number, inicio: number, fim: number) => (ate > de ? Math.max(0, Math.min(ate, fim) - Math.max(de, inicio)) / (ate - de) : 0);
+
+/**
+ * As diárias da peça.
+ * @param o.pegouEm quando um designer pegou (ISO); sem ele, null
+ * @param o.entregueEm quando foi entregue (ISO); sem ele, conta até `agora`
+ * @param o.designers os e-mails dos designers da peça que estão na escala da arte; sem nenhum, null
+ * @param o.escala o padrão e as exceções (ao menos as que tocam o período)
+ * @returns as diárias com duas casas, ou null quando não dá para contar
+ */
+export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, turnos }: { pegouEm: string | null; entregueEm: string | null; agora: string; designers: readonly string[]; escala: EscalaDaArte; turnos: readonly TurnoDaEscala[] }): number | null {
+  const inicio = pegouEm ? Date.parse(pegouEm) : NaN;
+  const fim = Date.parse(entregueEm ?? agora);
+  if (Number.isNaN(inicio) || Number.isNaN(fim) || !designers.length) return null;
+  if (fim <= inicio) return 0;
+  let soma = 0;
+  // desde a véspera do pegou: a Noite da véspera ainda corre de madrugada
+  for (let dia = somarDias(diaEmSP(inicio), -1); dia <= diaEmSP(fim); dia = somarDias(dia, 1)) {
+    let maior = 0;
+    for (const email of designers) {
+      const r = turnoDaArteNoDia(email, dia, escala, turnos);
+      if (!r.trabalhou) continue;
+      // o turno sem horário legível (saiu da Configuração) vale o dia inteiro
+      const [de, ate] = r.inicio && r.fim ? [instante(r.inicio), instante(r.fim)] : [instante(`${dia}T00:00`), instante(`${somarDias(dia, 1)}T00:00`)];
+      maior = Math.max(maior, fracao(de, ate, inicio, fim));
+    }
+    soma += maior;
+  }
+  return Math.round(soma * 100) / 100;
+}

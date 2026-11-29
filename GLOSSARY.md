@@ -565,8 +565,19 @@ entraram, estiveram em produção ou foram entregues no período, sem as arquiva
 **prazo** (#222, com a hora de São Paulo; separado do `ao_ar`, que é a exibição). Os tempos
 saem da **linha do tempo**: **entrou** (o card que entrou; sem ele, a entrada da produção da arte), **pegou** (o primeiro
 designer, ou a primeira ida para Produzindo) e **entregue** (a última ida para Entregue, só na Entregue); o **tempo em
-produção** é de pegou a entregue, em minutos. As horas vão no fuso de São Paulo.
+produção** é de pegou a entregue, em minutos. Cada Produção traz também as **diárias** (#225), contadas na hora do
+pedido pela escala da arte de agora. As horas vão no fuso de São Paulo.
 _Evitar_: exportação, relatório (não é um arquivo; é a rota que o dashboard puxa)
+
+**Diárias** (de uma Produção):
+Os dias trabalhados na peça (#225), do **pegou** ao **entregue** (na peça em andamento, até agora), pela **escala da
+arte**. Conta por peça, não por pessoa: em cada dia, vale a maior fração entre os designers da peça (os de agora e os
+que já passaram por ela), e dois designers no mesmo dia contam uma vez. A fração de um dia é a parte do turno que cai
+dentro do período da peça: os dias inteiros do meio contam 1; o do começo e o do fim, só as horas dentro do turno
+(pegou e entregou no mesmo dia, com 4h30 dentro de um turno de 9h: 0,5). A folga, as férias e o dia fora do padrão não
+contam; o plantão conta. A Noite conta no dia em que começou. Sai com duas casas, e é null sem pegou ou sem designer da
+peça na escala. Não fica guardada: mudou a escala, mudam as diárias. A regra é `diariasDaPeca` (`src/modelo/diarias.ts`).
+_Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
 **Tela de produções**:
 A tela das Produções abertas por etapa, para qualquer designer (ADR 0006, interrogatório de 27/11): um **bloco da

@@ -1,0 +1,66 @@
+/* As diárias de cada Produção (#225): os dias trabalhados na peça, do pegou ao entregue, pela escala da arte (#224).
+   Contadas por peça (dois designers no mesmo dia contam uma vez); o dia do começo e o do fim contam só as horas dentro
+   do turno. E-mails inventados. */
+import { describe, expect, it } from 'vitest';
+import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
+import { diariasDaPeca } from '../src/modelo/diarias';
+import type { EscalaDaArte } from '../src/modelo/escalaDaArte';
+
+const turnos = TURNOS_DA_ARTE_DE_FABRICA; // Manhã 7h–16h (9h), Noite 16h–0h30 (8h30)
+const ANA = 'ana.lima@empresa.com';
+const RUI = 'rui.rocha@empresa.com';
+const sp = (local: string) => `${local}:00-03:00`;
+// 30/11/2026 é uma segunda
+const escala: EscalaDaArte = {
+  padroes: [
+    { email: ANA, turno: 'manha', dias: [1, 2, 3, 4, 5] },
+    { email: RUI, turno: 'noite', dias: [1, 2, 3, 4, 5] },
+  ],
+  excecoes: [],
+};
+const conta = (o: Partial<Parameters<typeof diariasDaPeca>[0]>) => diariasDaPeca({ pegouEm: null, entregueEm: null, agora: sp('2026-12-20T12:00'), designers: [ANA], escala, turnos, ...o });
+
+describe('as diárias da peça (#225)', () => {
+  it('a peça do mesmo dia conta a fração do turno: 4h30 dentro de 9h é meia diária', () => {
+    expect(conta({ pegouEm: sp('2026-11-30T09:00'), entregueEm: sp('2026-11-30T13:30') })).toBe(0.5);
+    // o que fica fora do turno não conta: das 6h às 8h é 1h dentro (7h–8h)
+    expect(conta({ pegouEm: sp('2026-11-30T06:00'), entregueEm: sp('2026-11-30T08:00') })).toBe(0.11);
+  });
+
+  it('vários dias: as pontas em fração, os do meio inteiros; a folga no meio não conta', () => {
+    // seg 11h30 (4h30 de 9h) … qui 11h30 (4h30 de 9h): 0,5 + 1 + 1 + 0,5
+    expect(conta({ pegouEm: sp('2026-11-30T11:30'), entregueEm: sp('2026-12-03T11:30') })).toBe(3);
+    const comFolga: EscalaDaArte = { ...escala, excecoes: [{ id: 'f', email: ANA, tipo: 'folga', de: '2026-12-01', ate: '2026-12-01', turno: null, observacao: '' }] };
+    expect(conta({ pegouEm: sp('2026-11-30T11:30'), entregueEm: sp('2026-12-03T11:30'), escala: comFolga })).toBe(2);
+    // o fim de semana não conta (fora do padrão)
+    expect(conta({ pegouEm: sp('2026-12-04T07:00'), entregueEm: sp('2026-12-07T16:00') })).toBe(2);
+  });
+
+  it('a Noite vira o dia: a peça pega às 23h e entregue à 0h30 conta 1h30 do turno de 8h30, no dia em que começou', () => {
+    expect(conta({ designers: [RUI], pegouEm: sp('2026-11-30T23:00'), entregueEm: sp('2026-12-01T00:30') })).toBe(0.18);
+    // da 0h às 0h30 de sábado ainda é a Noite de sexta
+    expect(conta({ designers: [RUI], pegouEm: sp('2026-12-05T00:00'), entregueEm: sp('2026-12-05T00:30') })).toBe(0.06);
+    // a Noite inteira: das 16h de segunda à 0h30 de terça
+    expect(conta({ designers: [RUI], pegouEm: sp('2026-11-30T16:00'), entregueEm: sp('2026-12-01T00:30') })).toBe(1);
+  });
+
+  it('dois designers com escalas diferentes: o dia conta uma vez, pela maior fração', () => {
+    // seg 12h–20h: a Ana tem 4h de 9h (0,44); o Rui, 4h de 8h30 (0,47): conta 0,47, nunca a soma
+    expect(conta({ designers: [ANA, RUI], pegouEm: sp('2026-11-30T12:00'), entregueEm: sp('2026-11-30T20:00') })).toBe(0.47);
+    // a Ana de folga na terça e o Rui na escala: a terça conta
+    const folgaDaAna: EscalaDaArte = { ...escala, excecoes: [{ id: 'f', email: ANA, tipo: 'folga', de: '2026-12-01', ate: '2026-12-01', turno: null, observacao: '' }] };
+    expect(conta({ designers: [ANA, RUI], escala: folgaDaAna, pegouEm: sp('2026-11-30T07:00'), entregueEm: sp('2026-12-02T16:00') })).toBe(3);
+    expect(conta({ designers: [ANA], escala: folgaDaAna, pegouEm: sp('2026-11-30T07:00'), entregueEm: sp('2026-12-02T16:00') })).toBe(2);
+  });
+
+  it('a peça em andamento conta até agora', () => {
+    expect(conta({ pegouEm: sp('2026-11-30T07:00'), agora: sp('2026-12-01T11:30') })).toBe(1.5);
+  });
+
+  it('sem pegou, ou sem designer, não tem diárias; o plantão conta', () => {
+    expect(conta({ pegouEm: null, entregueEm: sp('2026-11-30T12:00') })).toBeNull();
+    expect(conta({ designers: [], pegouEm: sp('2026-11-30T07:00'), entregueEm: sp('2026-11-30T16:00') })).toBeNull();
+    const plantao: EscalaDaArte = { ...escala, excecoes: [{ id: 'p', email: ANA, tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: 'manha', observacao: '' }] };
+    expect(conta({ escala: plantao, pegouEm: sp('2026-12-04T07:00'), entregueEm: sp('2026-12-07T16:00') })).toBe(3);
+  });
+});
