@@ -9,6 +9,9 @@
  * - os caminhos (#249): as bases, a saída da arte, o projeto e as subpastas da saída ajustados à mão, só neste card (a
  *   atração não muda), um por vez, ou de volta ao da atração (null). Só no PROMeiro: o caminho não tem equivalente no
  *   Trello nem vai ao Teable. Para quem mexe na Produção (na praça dela); o editor só lê;
+ * - a Descrição (#253): o texto livre do card, em markdown, só no PROMeiro (não espelha no Trello, nem lá para cá).
+ *   Escreve quem mexe na Produção e quem edita as chamadas (o editor também), na praça dela; o evento "editou a
+ *   descrição" vai à linha do tempo, e o desfazer é escrever o texto de antes;
  * - a atração: uma do cadastro das atrações (o nome como o cadastro escreve) ou nenhuma (desligada). Vale sobre a do
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
@@ -31,6 +34,8 @@ import { CAMINHOS_DO_AJUSTE, ajusteCom, lerSubpastas } from '../src/modelo/camin
 import { comOPrefixo, ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro } from './etapa-da-producao.mjs';
 
+/** O tamanho máximo da Descrição (#253), em letras do markdown. */
+export const DESCRICAO_MAXIMA = 20_000;
 const NAO_ESTA = { status: 404, corpo: { erro: 'Essa Produção não está mais na tela.' } };
 const SEM_TRELLO = { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
 /** As ações das artes no card aberto. */
@@ -121,6 +126,22 @@ export function criarCardDaProducao({ producoes }) {
     const a = antes ? JSON.stringify(antes) : null;
     const d = depois ? JSON.stringify(depois) : null;
     return gravar(p, a === d ? [] : [{ tipo: 'campo', campo: 'caminhos', antes: a, depois: d }], [], { ...ctx, designer: { nome: ctx.nome } });
+  }
+
+  /**
+   * A Descrição (#253): o markdown inteiro de uma vez (o editor salva sozinho), aparado; '' tira. Só no PROMeiro.
+   * @param ctx.pode (praca) => quem pede mexe na Produção ou edita as chamadas, nessa praça
+   */
+  async function descricao({ producao, descricao: texto }, ctx) {
+    const p = typeof producao === 'string' && producao ? producoes.uma(producao.trim().slice(0, 100)) : null;
+    if (!p || p.arquivada) return NAO_ESTA;
+    if (!ctx.pode(p.praca)) return { status: 403, corpo: { erro: 'A descrição do card é de quem mexe na Produção ou edita as chamadas: o seu papel só vê.' } };
+    if (typeof texto !== 'string') return { status: 400, corpo: { erro: 'A descrição vai em texto (markdown), ou "" para tirar.' } };
+    const depois = texto.trim();
+    if (depois.length > DESCRICAO_MAXIMA) return { status: 400, corpo: { erro: `A descrição tem no máximo ${DESCRICAO_MAXIMA} letras.` } };
+    const antes = p.descricao ?? '';
+    const r = await gravar(p, antes === depois ? [] : [{ tipo: 'campo', campo: 'descricao', antes, depois }], [], { ...ctx, designer: { nome: ctx.nome } });
+    return r.status === 200 ? { ...r, corpo: { ...r.corpo, antes } } : r;
   }
 
   /**
@@ -262,5 +283,5 @@ export function criarCardDaProducao({ producoes }) {
     });
   }
 
-  return { prazo, caminhos, atracao, designer, arte };
+  return { prazo, caminhos, descricao, atracao, designer, arte };
 }

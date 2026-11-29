@@ -2009,21 +2009,24 @@ async function atracoes(navegador, url, tema) {
     await nova.fill('/{ano}/SERVIÇO');
     await nova.press('Enter');
     await subs.locator('[data-caminho="subpasta"][data-rotulo="SERVIÇO"]').waitFor();
-    assert.equal((await subs.locator('[data-rotulo="SERVIÇO"] .cdc-texto').textContent()).replace(/\s/g, ''), `\\\\arte\\OUTPUT\\ADONADOSITIO\\${hoje.getFullYear()}\\SERVIÇO`, 'a base + a subpasta, com o token');
+    // #254: a listinha: o nome, e o caminho inteiro (a base + a subpasta, com o token) só no title
+    assert.equal((await subs.locator('[data-rotulo="SERVIÇO"] .cdc-subpasta-nome').getAttribute('title')).replace(/\s/g, ''), `\\\\arte\\OUTPUT\\ADONADOSITIO\\${hoje.getFullYear()}\\SERVIÇO`, 'a base + a subpasta, com o token');
+    assert.equal(await subs.locator('.cdc-texto, .cda-caminho, .cdc-ajustado, .cda-so').count(), 0, 'sem cartão, sem o caminho à vista e sem etiqueta');
     await nova.fill('\\\\arte\\SOCIAL\\REDES');
     await nova.press('Enter');
-    await subs.locator('[data-caminho="subpasta"][data-rotulo="REDES · solta"]').waitFor();
-    assert.equal((await subs.locator('[data-rotulo="REDES · solta"] .cdc-texto').textContent()).replace(/\s/g, ''), '\\\\arte\\SOCIAL\\REDES');
+    await subs.locator('[data-caminho="subpasta"][data-rotulo="REDES"]').waitFor();
+    assert.equal((await subs.locator('[data-rotulo="REDES"] .cdc-subpasta-nome').textContent()).trim(), 'REDES · solta');
+    assert.equal(await subs.locator('[data-rotulo="REDES"] .cdc-subpasta-nome').getAttribute('title'), '\\\\arte\\SOCIAL\\REDES');
     assert.equal(await subs.locator('[data-caminho="subpasta"] .copiar-caminho-icone').count(), 2, 'cada uma com o seu copiar');
     assert.deepEqual(await rolagemNosCantos(p), [], 'a ficha: a barra fora dos cantos');
     await capturar(p, `96f-subpastas-da-saida-${nome}`);
     // tirar a solta e desfazer; depois tirar as duas (a próxima rodada começa do zero)
-    await subs.locator('[data-rotulo="REDES · solta"] .cdc-tirar').click();
-    await subs.locator('[data-rotulo="REDES · solta"]').waitFor({ state: 'detached' });
+    await subs.locator('[data-rotulo="REDES"] .cdc-tirar').click();
+    await subs.locator('[data-rotulo="REDES"]').waitFor({ state: 'detached' });
     await p.locator('.desfazer', { hasText: 'Subpastas da saída' }).getByRole('button', { name: 'Desfazer' }).click();
-    await subs.locator('[data-rotulo="REDES · solta"]').waitFor();
-    await subs.locator('[data-rotulo="REDES · solta"] .cdc-tirar').click();
-    await subs.locator('[data-rotulo="REDES · solta"]').waitFor({ state: 'detached' });
+    await subs.locator('[data-rotulo="REDES"]').waitFor();
+    await subs.locator('[data-rotulo="REDES"] .cdc-tirar').click();
+    await subs.locator('[data-rotulo="REDES"]').waitFor({ state: 'detached' });
     await subs.locator('[data-rotulo="SERVIÇO"] .cdc-tirar').click();
     await subs.locator('[data-caminho="subpasta"]').first().waitFor({ state: 'detached' });
     await p.keyboard.press('Escape');

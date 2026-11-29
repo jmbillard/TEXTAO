@@ -130,6 +130,8 @@ export function producaoDaApi({ producao: p, meta = {}, artes: todas, atracao, e
     // até agora), com as pontas em fração; null sem pegou ou sem designer da peça na escala
     diarias,
     trello: p.cardId ? `https://trello.com/c/${encodeURIComponent(p.cardId)}` : null,
+    // a Descrição do card (#253), em markdown, só do PROMeiro; '' sem ela
+    descricao: p.descricao ?? '',
   };
 }
 

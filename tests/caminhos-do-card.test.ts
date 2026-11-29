@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ajusteCom, caminhosDoCard, fraseDoAjuste, juntarNaBase, lerAjusteDosCaminhos, lerSubpastas, pastasDaAtracao, raizesDasPastas, referenciasSobABase, subpastaDoTexto } from '../src/modelo/caminhosDoCard';
+import { ajusteCom, caminhosDoCard, fraseDoAjuste, juntarNaBase, lerAjusteDosCaminhos, lerSubpastas, pastasDaAtracao, raizesDasPastas, partesQueCabem, referenciasSobABase, subpastaDoTexto } from '../src/modelo/caminhosDoCard';
 import { baseDaEdicao } from '../src/modelo/basesDaEdicao';
 import { linhaDoTempoDoCard } from '../src/modelo/linhaDoTempo';
 
@@ -254,5 +254,20 @@ describe('a subpasta por /nome + Enter (#254)', () => {
     const refs = referenciasSobABase('\\\\arte-srv\\PROMO\\OUTPUT\\VEM', ['//arte-srv/PROMO/OUTPUT/VEM/SERVIÇO/HOJE', '\\\\arte-srv\\PROMO\\OUTPUT\\VEM\\CRÉDITOS', '\\\\arte-srv\\PROMO\\OUTPUT\\OUTRA\\X']);
     expect(refs.slice(0, 2)).toEqual(['/SERVIÇO/HOJE', '/CRÉDITOS']);
     expect(refs).toContain('\\\\arte-srv\\PROMO\\OUTPUT\\OUTRA\\X');
+  });
+});
+
+describe('o caminho numa linha só, truncado no início (#254)', () => {
+  it('cabe inteiro: sem o "…"', () => {
+    expect(partesQueCabem([50, 40, 30], 10, 120)).toEqual({ desde: 0, quebra: false });
+  });
+  it('não cabe: as últimas partes que couberem, depois do "…", cortando na fronteira', () => {
+    expect(partesQueCabem([50, 40, 30], 10, 85)).toEqual({ desde: 1, quebra: false });
+    expect(partesQueCabem([50, 40, 30], 10, 60)).toEqual({ desde: 2, quebra: false });
+    // a primeira nunca fica sozinha atrás do "…": se só faltava ela, o "…" a troca
+    expect(partesQueCabem([50, 40, 30], 10, 119)).toEqual({ desde: 1, quebra: false });
+  });
+  it('nem a última cabe sozinha: ela aparece e quebra dentro da caixa', () => {
+    expect(partesQueCabem([50, 40, 300], 10, 120)).toEqual({ desde: 2, quebra: true });
   });
 });

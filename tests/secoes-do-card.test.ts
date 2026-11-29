@@ -28,11 +28,12 @@ describe('a função pelo papel', () => {
 describe('a ordem das seções', () => {
   it('o designer: Artes, Alterações e Anexos na coluna larga; Caminhos, Roteiro e Edição ao lado', () => {
     expect(PRINCIPAL.designer).toEqual(['artes', 'alteracoes', 'anexos']);
-    expect(LADO.designer).toEqual(['caminhos', 'roteiro', 'edicao']);
+    // a Descrição (#253), a mesma nas duas funções, é a última do lado
+    expect(LADO.designer).toEqual(['caminhos', 'roteiro', 'edicao', 'descricao']);
   });
   it('o editor: Edição e editor, Caminhos e Roteiro na larga; Artes, Alterações e Anexos ao lado', () => {
     expect(PRINCIPAL.editor).toEqual(['edicao', 'caminhos', 'roteiro']);
-    expect(LADO.editor).toEqual(['artes', 'alteracoes', 'anexos']);
+    expect(LADO.editor).toEqual(['artes', 'alteracoes', 'anexos', 'descricao']);
   });
 });
 

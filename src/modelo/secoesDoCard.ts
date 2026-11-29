@@ -4,9 +4,9 @@
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor confere a preferência com ela). */
 
 export type FuncaoNoCard = 'designer' | 'editor';
-export type SecaoDoCard = 'artes' | 'alteracoes' | 'anexos' | 'caminhos' | 'roteiro' | 'edicao' | 'tempo';
+export type SecaoDoCard = 'artes' | 'alteracoes' | 'anexos' | 'caminhos' | 'roteiro' | 'edicao' | 'descricao' | 'tempo';
 
-export const SECOES_DO_CARD: readonly SecaoDoCard[] = ['artes', 'alteracoes', 'anexos', 'caminhos', 'roteiro', 'edicao', 'tempo'];
+export const SECOES_DO_CARD: readonly SecaoDoCard[] = ['artes', 'alteracoes', 'anexos', 'caminhos', 'roteiro', 'edicao', 'descricao', 'tempo'];
 const FUNCOES: readonly FuncaoNoCard[] = ['designer', 'editor'];
 
 /** A preferência da pessoa: { designer: { artes: false, … }, editor: { … } }. */
@@ -33,10 +33,11 @@ export const PRINCIPAL: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
   designer: ['artes', 'alteracoes', 'anexos'],
   editor: ['edicao', 'caminhos', 'roteiro'],
 };
-/** O resto, na coluna estreita, embaixo da ficha (no celular, depois das principais). */
+/** O resto, na coluna estreita, embaixo da ficha (no celular, depois das principais). A Descrição (#253) é a mesma
+    para as duas funções: a última do lado, recolhida de início (não está nas abertas). */
 export const LADO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['caminhos', 'roteiro', 'edicao'],
-  editor: ['artes', 'alteracoes', 'anexos'],
+  designer: ['caminhos', 'roteiro', 'edicao', 'descricao'],
+  editor: ['artes', 'alteracoes', 'anexos', 'descricao'],
 };
 
 /** As abertas de início: as principais; para o designer, também os caminhos. A linha do tempo começa fechada. */
