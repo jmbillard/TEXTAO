@@ -6,16 +6,16 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { GITHUB_FALSO, githubFalso, pomar } from './fixtures/github-falso.mjs';
 
-/* A rota do Andamento (#92), pela API, com um GitHub de mentira: só administradores; lê as specs, as sub-issues e os
-   commits com o token (só leitura) e guarda a resposta por alguns minutos ("ler de novo" vai ao GitHub); sem token, diz
-   o que falta; com o GitHub fora, mostra a última leitura guardada no SQLite (também depois de reiniciar). */
+/* A rota do Andamento (#92), o painel da meta (#242), pela API, com um GitHub de mentira: só administradores; lê a
+   lista de issues com o token (só leitura) e guarda a resposta por alguns minutos ("ler de novo" vai ao GitHub); sem
+   token, diz o que falta; com o GitHub fora, mostra a última leitura guardada no SQLite (também depois de reiniciar). */
 
 const CHEFE = 'chefe@empresa.com';
 const ANA = 'ana@empresa.com';
 
 type Resposta = {
   etapas: { etapa: string; situacao: string }[];
-  andamento: { frentes: { spec: number; nome: string; feitos: number; total: number; situacao: string; tickets: { numero: number; situacao: string }[] }[]; avulsos: { numero: number; situacao: string }[]; resumo: { feitos: number; total: number } } | null;
+  painel: { atual: number | null; etapas: { ordem: number; pronta: boolean; criterios: { feitos: number; total: number } }[]; criterios: { n: number; feito: boolean; tickets: { numero: number }[] }[]; esperando: { numero: number }[]; emAndamento: { numero: number; situacao: string }[]; semEtapa: { numero: number }[]; fechadosNaSemana: { numero: number }[] } | null;
   lidoEm: string | null;
   falta: string[];
   foraDoAr: { motivo: string; desde: string } | null;
@@ -56,27 +56,38 @@ describe('a rota do Andamento', () => {
     expect(github.estado.pedidos).toEqual([]);
   });
 
-  it('com o token: as frentes das specs da lista e das novas, os avulsos e a trilha; o token não volta', async () => {
-    const { ler } = await comServidor();
+  it('com o token: o painel da meta lido da lista de issues (abertas e fechadas); o token e os corpos não voltam', async () => {
+    const { ler, github } = await comServidor();
     const r = await ler();
     expect(r.falta).toEqual([]);
     expect(r.foraDoAr).toBeNull();
     expect(Date.parse(r.lidoEm!)).not.toBeNaN();
     expect(r.repo).toBe('exemplo/pomar');
     expect(r.etapas.map((e) => e.etapa)[0]).toBe('Espelho');
-    // a ordem da lista fixa, e depois a spec nova (93); a antiga (33) não entra
-    expect(r.andamento!.frentes.map((f) => [f.spec, f.feitos, f.total, f.situacao])).toEqual([
-      [56, 2, 2, 'concluída'],
-      [64, 2, 3, 'em andamento'],
-      [69, 1, 2, 'em andamento'],
-      [55, 0, 1, 'planejada'],
-      [85, 0, 2, 'planejada'],
-      [93, 0, 1, 'planejada'],
+    const p = r.painel!;
+    expect(p.atual).toBe(1);
+    expect(p.etapas[0]).toMatchObject({ pronta: false, criterios: { feitos: 1, total: 3 } });
+    expect(p.criterios.map((c) => [c.n, c.feito, c.tickets.map((t) => t.numero)])).toEqual([
+      [1, true, [301, 311]],
+      [2, false, [303, 302, 305]],
+      [3, false, [303, 304]],
     ]);
-    expect(r.andamento!.frentes.at(-1)!.nome).toBe('Pomar novo');
-    expect(r.andamento!.frentes[1].tickets.map((t) => t.situacao)).toEqual(['fechada', 'pronta no código', 'aberta']);
-    expect(r.andamento!.avulsos).toEqual([expect.objectContaining({ numero: 92, situacao: 'pronta no código' })]);
+    expect(p.esperando.map((t) => t.numero)).toEqual([243, 306, 307, 311]);
+    expect(p.emAndamento.map((t) => t.numero)).toEqual([301, 303, 302, 311]);
+    expect(p.semEtapa.map((t) => t.numero)).toEqual([307, 308]);
+    expect(p.fechadosNaSemana.map((t) => t.numero)).toEqual([309, 304]);
+    expect(github.estado.pedidos.every((x: string) => x.startsWith('/repos/exemplo/pomar/issues?state=all'))).toBe(true);
     expect(JSON.stringify(r)).not.toContain(GITHUB_FALSO.GITHUB_TOKEN);
+    expect(JSON.stringify(r)).not.toContain('toda fruta colhida vai para a cesta.\\n');
+  });
+
+  it('lê todas as páginas da lista de issues', async () => {
+    const dados = pomar();
+    for (let n = 1000; n < 1150; n++) dados.issues.set(n, { number: n, title: `Pomar: a muda ${n}`, state: 'open', html_url: `https://github.com/exemplo/pomar/issues/${n}`, closed_at: null, labels: [{ name: 'etapa:espelho' }], body: '' });
+    const { ler, github } = await comServidor({ github: githubFalso(dados) });
+    const r = await ler();
+    expect(github.estado.pedidos.length).toBe(2);
+    expect(r.painel!.emAndamento.length).toBe(154);
   });
 
   it('guarda a resposta por alguns minutos; "ler de novo" vai ao GitHub', async () => {
@@ -93,17 +104,11 @@ describe('a rota do Andamento', () => {
     expect(Date.parse(deNovo.lidoEm!)).toBeGreaterThan(Date.parse(primeira.lidoEm!));
   });
 
-  it('com a branch configurada, os commits vêm dela', async () => {
-    const { ler, github } = await comServidor({ env: { ...GITHUB_FALSO, GITHUB_BRANCH: 'desenvolvimento' } });
-    await ler();
-    expect(github.estado.pedidos.filter((p: string) => p.includes('/commits')).every((p: string) => p.includes('sha=desenvolvimento'))).toBe(true);
-  });
-
   it('sem token: diz o que falta e não vai ao GitHub', async () => {
     const { ler, github } = await comServidor({ env: { GITHUB_REPO: 'exemplo/pomar' } });
     const r = await ler();
     expect(r.falta).toEqual(['GITHUB_TOKEN']);
-    expect(r.andamento).toBeNull();
+    expect(r.painel).toBeNull();
     expect(github.estado.pedidos).toEqual([]);
     const sem = await comServidor({ env: {} });
     expect((await sem.ler()).falta).toEqual(['GITHUB_TOKEN', 'GITHUB_REPO']);
@@ -122,7 +127,7 @@ describe('a rota do Andamento', () => {
     expect(r.foraDoAr).toMatchObject({ motivo: expect.stringContaining('503') });
     expect(Date.parse(r.foraDoAr!.desde)).not.toBeNaN();
     expect(r.lidoEm).toBe(boa.lidoEm);
-    expect(r.andamento).toEqual(boa.andamento);
+    expect(r.painel).toEqual(boa.painel);
 
     // voltou: "ler de novo" lê de novo e o aviso some
     github.estado.fora = false;
@@ -153,7 +158,7 @@ describe('a rota do Andamento', () => {
     const { ler } = await comServidor({ db: primeiro.db, env: { GITHUB_REPO: 'exemplo/pomar' } });
     const r = await ler();
     expect(r.falta).toEqual(['GITHUB_TOKEN']);
-    expect(r.andamento).toEqual(boa.andamento);
+    expect(r.painel).toEqual(boa.painel);
     expect(r.lidoEm).toBe(boa.lidoEm);
   });
 
@@ -173,7 +178,7 @@ describe('a rota do Andamento', () => {
     github.estado.fora = true;
     const { ler } = await comServidor({ db: primeiro.db, env: { ...GITHUB_FALSO, GITHUB_REPO: 'exemplo/outro' }, github });
     const r = await ler();
-    expect(r.andamento).toBeNull();
+    expect(r.painel).toBeNull();
     expect(r.foraDoAr).not.toBeNull();
   });
 });

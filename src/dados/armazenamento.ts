@@ -1334,7 +1334,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 /* ---------- aba Duplicadas dos Cadastros (só administradores) ---------- */
 
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
-import type { Andamento as FrentesDoAndamento, Etapa } from '../modelo/andamento';
+import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -1814,11 +1814,11 @@ export interface ListaDoPortainer {
 }
 export const lerListaDoPortainer = () => pedir<ListaDoPortainer>('/api/configuracao/portainer');
 
-/** O Andamento do projeto (#92), só administradores: a trilha, as frentes (a leitura do GitHub) e de quando é. */
+/** O Andamento (#92), o painel da meta (#242), só o admin: a trilha, o painel (a leitura do GitHub) e de quando é. */
 export interface AndamentoDoProjeto {
   etapas: Etapa[];
-  /** a leitura de agora ou a última guardada; null quando nunca houve uma */
-  andamento: FrentesDoAndamento | null;
+  /** o painel da meta (#242): a leitura de agora ou a última guardada; null quando nunca houve uma */
+  painel: PainelDaMeta | null;
   lidoEm: string | null;
   /** as variáveis que faltam no Portainer (GITHUB_TOKEN, GITHUB_REPO) */
   falta: string[];

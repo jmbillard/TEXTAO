@@ -76,7 +76,6 @@ services:
       # ---- GitHub: o Andamento do projeto (opcional; o token é segredo, só leitura) ----
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       - GITHUB_REPO=${GITHUB_REPO:-}
-      - GITHUB_BRANCH=${GITHUB_BRANCH:-}
       - TEAMS_PAUTA_URL=${TEAMS_PAUTA_URL:-}
 
       # ---- Opcionais: pode ficar vazia: a Configuração do app guarda ----

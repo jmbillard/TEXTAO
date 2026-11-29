@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
 
-type Tela = 'fila' | 'revisao' | 'escrita' | 'leitura' | 'cadastros' | 'comparar' | 'filmes' | 'configuracao' | 'andamento' | 'correcoes' | 'pauta' | 'montar';
+type Tela = 'fila' | 'revisao' | 'escrita' | 'leitura' | 'cadastros' | 'comparar' | 'filmes' | 'configuracao' | 'correcoes' | 'pauta' | 'montar';
 type Linha = [tecla: string, oque: string];
 
 const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
@@ -71,7 +71,6 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     linhas: [['Esc', 'Fecha menus e balões']],
   },
   comparar: { titulo: 'Comparar', linhas: [['Esc', 'Fecha menus e balões']] },
-  andamento: { titulo: 'Andamento', linhas: [['Esc', 'Fecha menus e balões']] },
   correcoes: { titulo: 'Correção de grafia', linhas: [['Esc', 'Fecha menus e balões']] },
   pauta: {
     titulo: 'Pauta da edição',

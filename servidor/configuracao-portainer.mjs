@@ -13,8 +13,8 @@ const SEGREDOS = ['TEABLE_TOKEN', 'TEABLE_PG_URL', 'TRELLO_KEY', 'TRELLO_TOKEN',
 const INFRAESTRUTURA = [
   'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACESSO', 'PROMEIRO_URL', 'PORTA', 'BACKUPS', 'BACKUP_FORA', 'REDE_TEABLE', 'REDE_N8N',
   'REDIS_URL', 'COMPOSE_PROFILES', 'TEABLE_URL', 'TEABLE_LINK', 'STIRLING_URL', 'N8N_FILMES_LER', 'FILMES_PASTA',
-  // o Andamento do projeto (#92): o repositório e a branch lidos no GitHub
-  'GITHUB_REPO', 'GITHUB_BRANCH',
+  // o Andamento (#92, #242): o repositório lido no GitHub
+  'GITHUB_REPO',
   // o aviso do Trello (#87), desligado por padrão (ADR 0006: o PROMeiro só escreve no Trello; lê do Teable)
   'TRELLO_AVISO',
   // só no código, com padrão (aparecem se alguém pôs no Portainer)
@@ -32,6 +32,7 @@ function naoLidaMais(nome, portainer) {
   if (/^TEABLE_PG_/.test(nome) && nome !== 'TEABLE_PG_URL' && nome !== 'TEABLE_PG_ESQUEMA') return 'o PROMeiro não lê mais: o nome no Postgres vem do Teable';
   if (/^SFTP_(HOST|USUARIO|SENHA|PASTA|PORTA)$/.test(nome)) return 'o PROMeiro não lê mais: a cópia do original no OneDrive saiu (o original fica no banco)';
   if (nome === 'PERFIL_LOCAL') return 'o PROMeiro não lê mais em produção: o perfil local só vale nos testes (#213)';
+  if (nome === 'GITHUB_BRANCH') return 'o PROMeiro não lê mais: o painel da meta (#242) lê só as issues, não os commits';
   if (nome === 'TEABLE_PAUTA_VISAO') return 'o PROMeiro não lê mais: a pauta é lida dos últimos 45 dias';
   if (nome === 'TEABLE_TOKEN_ESCRITA') return limpo(portainer.TEABLE_TOKEN) ? 'o PROMeiro não lê mais: o TEABLE_TOKEN lê e grava' : null;
   return null;

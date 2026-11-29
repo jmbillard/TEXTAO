@@ -7,6 +7,7 @@ import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone } from './icones';
 import { quandoFoi } from './HistoricoDaConfiguracao';
+import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { Ajuda, CabecaDaPagina, LinhaForaDoAr, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
@@ -254,6 +255,35 @@ function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: { id: st
   );
 }
 
+/** O Andamento (#242), o painel da meta, numa linha: a etapa atual, o que espera o usuário; "Abrir" leva ao painel. */
+function AndamentoCurto({ abrir }: { abrir: () => void }) {
+  const { dados, falha } = useAndamento();
+  const r = resumoDoAndamento(dados, falha);
+  const e = dados?.painel?.etapas.find((x) => x.atual);
+  return (
+    <SecaoCurta
+      id="andamento"
+      titulo="Andamento"
+      ajuda="O painel da meta (ADR 0006), lido do GitHub: as etapas, os critérios de saída da etapa atual, o que espera você, o que está em andamento e o que fechou na semana."
+      cor={r.cor}
+      resumo={falha ? 'não consegui ler' : !dados ? 'lendo…' : r.destaque || (e ? `etapa ${e.ordem}, ${e.etapa}` : 'tudo pronto')}
+      acao={
+        <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
+          Abrir
+        </button>
+      }
+    >
+      {falha && <p className="cfg-falha">{falha}</p>}
+      {dados && (
+        <p className="cfg-nota">
+          {r.partes.join(' · ')}
+          {dados.lidoEm && ` · lido do GitHub ${lidoHa(dados.lidoEm)}`}
+        </p>
+      )}
+    </SecaoCurta>
+  );
+}
+
 /** "Pode apagar do Portainer" (#79) em três números; "Abrir" leva à página inteira. */
 function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
   const [lista, setLista] = useState<ListaDoPortainer | null>(null);
@@ -336,7 +366,7 @@ function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) 
 
 /** A página Sistema (#218), só do administrador: fica fora do caminho, no pé da coluna, e só chama atenção (o aviso
     do topo e a bolinha da coluna) quando algo está errado. */
-export function PaginaDoSistema({ e, resumo, celular, historico, portainer }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; historico: () => void; portainer: () => void }) {
+export function PaginaDoSistema({ e, resumo, celular, historico, portainer, andamento }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; historico: () => void; portainer: () => void; andamento: () => void }) {
   const [verTudoBanco, setVerTudoBanco] = useState(false);
   const [conexoesAbertas, setConexoesAbertas] = useState(true);
   const [busca, setBusca] = useBuscaDaTela();
@@ -349,6 +379,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer }: { 
         virada: !!secoes.virada && ve('pauta no teable virada'),
         portainer: ve('pode apagar do portainer variáveis'),
         senha: ve('senha da rede local'),
+        andamento: ve('andamento meta etapas critérios de saída github'),
       }
     : null;
   return (
@@ -386,6 +417,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer }: { 
               </div>
             </section>
           )}
+          {vistas.andamento && <AndamentoCurto abrir={andamento} />}
           {vistas.portainer && <PortainerEmNumeros abrir={portainer} />}
           {vistas.senha && (
             <SecaoCurta id="senha" titulo="Senha da rede local" ajuda="A sua senha para entrar pelo IP ou pelo nome da máquina, sem o Cloudflare Access. O servidor guarda só o hash." cor="ok" resumo="só para o acesso pela rede">

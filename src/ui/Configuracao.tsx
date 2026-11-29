@@ -16,6 +16,7 @@ import { PaginaDosFilmes } from './FilmesDaConfiguracao';
 import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
 import { PaginaDoSistema, errosDoSistema } from './SistemaDaConfiguracao';
 import { PaginaDasPessoas } from './PessoasDaConfiguracao';
+import { PaginaDoAndamento } from './Andamento';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
 import type { AtracaoNova } from './pecasDosCadastros';
 import './configuracao.css';
@@ -29,13 +30,16 @@ import './configuracao.css';
    coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. */
 
 interface Props {
-  /** a página pedida no endereço (#/configuracao/pauta); sem ela, a primeira que a pessoa vê */
-  pagina?: IdDaPagina;
+  /** a página pedida no endereço (#/configuracao/pauta); sem ela, a primeira que a pessoa vê. O Andamento (#242,
+      #/configuracao/andamento) é uma página do Sistema, só do admin */
+  pagina?: IdDaPagina | 'andamento';
   irPara: (pagina: IdDaPagina) => void;
   /** abre o Histórico (#78), a página inteira */
   historico: () => void;
   /** abre "Pode apagar do Portainer" (#79), a página inteira */
   portainer: () => void;
+  /** abre o Andamento (#242), o painel da meta, dentro do Sistema */
+  andamento: () => void;
   avisar: (texto: string) => void;
   /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
   topo?: ReactNode;
@@ -43,12 +47,14 @@ interface Props {
   atracaoNova?: Partial<AtracaoNova> & { claquete?: string };
 }
 
-export function Configuracao({ pagina, irPara, historico, portainer, avisar, topo, atracaoNova }: Props) {
+export function Configuracao({ pagina, irPara, historico, portainer, andamento, avisar, topo, atracaoNova }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
   const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-arte'] as const).filter((p) => pode(p)), []);
   const paginas = paginasQueVe(permissoes);
-  const aberta = paginaQueAbre(pagina, permissoes) ?? 'pauta';
+  // o Andamento (#242) mora no Sistema: a coluna marca o Sistema
+  const noAndamento = pagina === 'andamento' && admin;
+  const aberta = (noAndamento ? 'sistema' : paginaQueAbre(pagina, permissoes)) ?? 'pauta';
   const e = useEstadoDaConfiguracao({ avisar, admin, pauta: permissoes.includes('pauta'), celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'pauta'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
@@ -83,23 +89,26 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
   const principal = useRef<HTMLElement>(null);
-  const paginaAntes = useRef(aberta);
+  const vista = noAndamento ? 'andamento' : aberta;
+  const paginaAntes = useRef(vista);
   useLayoutEffect(() => {
-    if (paginaAntes.current === aberta) return;
-    paginaAntes.current = aberta;
+    if (paginaAntes.current === vista) return;
+    paginaAntes.current = vista;
     const el = principal.current;
     if (!el || typeof el.animate !== 'function' || semMovimento()) return;
     const a = el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: SUAVE });
     return () => a.cancel();
-  }, [aberta]);
+  }, [vista]);
 
   return (
     <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={estadoDoTopo} data-topo-anima={animaOTopo || undefined}>
       {topo}
       <div className="cfg-casca">
         <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} />
-        <main className="cfg" data-pagina={aberta} ref={principal}>
-          {aberta === 'atracoes' ? (
+        <main className="cfg" data-pagina={vista} ref={principal}>
+          {noAndamento ? (
+            <PaginaDoAndamento celular={celular} />
+          ) : aberta === 'atracoes' ? (
             <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
           ) : e.falha ? (
             <p className="cfg-falha" role="alert">
@@ -117,7 +126,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
           ) : aberta === 'trello' ? (
             <PaginaDoTrello e={e} resumo={resumos.trello} celular={celular} />
           ) : (
-            <PaginaDoSistema e={e} resumo={resumos.sistema} celular={celular} historico={historico} portainer={portainer} />
+            <PaginaDoSistema e={e} resumo={resumos.sistema} celular={celular} historico={historico} portainer={portainer} andamento={andamento} />
           )}
         </main>
       </div>
