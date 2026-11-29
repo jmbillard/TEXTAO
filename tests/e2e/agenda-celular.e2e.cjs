@@ -995,7 +995,7 @@ async function cardResumido(navegador, url, conferir) {
       if (!celular) conferir((await p.locator('.card-aberto').boundingBox()).width > 900, rotulo('o card se alarga até o completo'));
       if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/01b-completo-sem-producao-${sufixo}.png` });
       // os caminhos quebram nos separadores e nunca passam da borda do cartão; só o rótulo, o caminho e o copiar
-      const vaza = await completo.locator('.cda-caminho').evaluateAll((cs) => cs.some((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('.cdc-parte')].some((x) => x.getBoundingClientRect().right > r.right + 0.5); }));
+      const vaza = await completo.locator('.cda-caminho').evaluateAll((cs) => cs.some((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('.cdc-linha .cdc-parte')].some((x) => x.getBoundingClientRect().right > r.right + 0.5); }));
       conferir(!vaza, rotulo('nenhum caminho passa da borda do cartão'));
       conferir((await completo.locator('.caminhos-do-card .cda-dica').count()) === 0, rotulo('os caminhos sem o texto de ajuda'));
       // o encolher: o mesmo lugar, "Voltar ao resumo", e o card volta à largura do resumo

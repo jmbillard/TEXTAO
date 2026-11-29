@@ -184,8 +184,17 @@ button.cu-titulo:hover { background: var(--neutro); }
 .caminhos-do-card { display: grid; gap: 8px; }
 .cdc-texto { font-size: 13px; }
 .cdc-texto { min-width: 0; }
-/* #254: nenhuma parte vaza: o nome longo sem separador ("cdesign_…") quebra por dentro, até no meio, dentro da caixa */
-.cdc-parte { white-space: normal; overflow-wrap: anywhere; word-break: normal; }
+/* #254: o caminho numa linha só, truncado no início ("… \ FESTA NA PRAÇA \ FESTA NA PRAÇA 02-12 SP.aep"), cortado na
+   fronteira de uma parte (CaminhoNumaLinha); a última sempre aparece e, se nem ela cabe, quebra dentro da caixa. A
+   cópia escondida que mede as partes não tem largura: não vaza nem rola */
+.cdc-texto { position: relative; display: block; }
+.cdc-linha { display: block; white-space: nowrap; }
+.cdc-linha .cdc-parte, .cdc-medida .cdc-parte { white-space: nowrap; }
+.cdc-texto.quebra .cdc-linha, .cdc-texto.quebra .cdc-linha .cdc-parte { white-space: normal; overflow-wrap: anywhere; }
+.cdc-reticencias { color: var(--tinta3); }
+.cdc-medida { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.cdc-medida > span { display: inline-block; white-space: nowrap; }
+.cdc-medida .cdc-parte, .cdc-medida [data-reticencias] { display: inline-block; }
 .cdc-sem-pasta { grid-area: texto; margin: 0; font-size: 12.5px; color: var(--falta); }
 .cdc-sem-pasta a { color: inherit; text-underline-offset: 3px; }
 .cdc-sep { margin: 0 6px; color: var(--tinta3); }
@@ -197,31 +206,39 @@ button.cu-titulo:hover { background: var(--neutro); }
 @keyframes cdc-tinge { 0%, 35% { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); } }
 
 /* os caminhos ajustados à mão, só neste card (#249): a marca discreta (a etiqueta, nunca uma faixa na borda) com o
-   "voltar ao da atração", o campo de caminho no lugar do caminho e as subpastas da saída, embaixo da base.
-   #254: o cartão é uma coluna só (o cabeçalho e o caminho); o editar (o lápis), o copiar e o tirar são ícones no canto,
-   com o texto que se abre no hover e no foco (o BotaoQueSeExpande) */
+   "voltar ao da atração" e o campo de caminho no lugar do caminho.
+   #254: o cartão é uma coluna só. No cabeçalho, só o rótulo e os ícones (o lápis e o copiar) na mesma linha, os ícones
+   fixos na quina de cima à direita, sem expandir (o nome no title). Nada de etiqueta: o "voltar ao da atração" fica
+   no modo de edição */
 .cda-caminho.cdc-caminho { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cabeca' 'texto'; }
-.cdc-caminho > .cda-cabeca-do-caminho { flex-wrap: nowrap; align-items: flex-start; }
-.cdc-cabeca-texto { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 18px; }
-.cdc-acoes { flex: none; display: inline-flex; align-items: center; gap: 2px; margin: -5px -6px -5px auto; }
-.cdc-acao { height: 28px; padding: 0 7px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font: 500 12px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.cdc-acao:hover:not(:disabled) { background: var(--neutro); color: var(--tinta); }
+.cda-cabeca-do-caminho.cdc-cabeca { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'rotulo acoes'; align-items: center; gap: 4px 8px; }
+.cdc-cabeca > .cda-rotulo { grid-area: rotulo; min-width: 0; overflow-wrap: anywhere; }
+.cdc-cabeca > .cdc-acoes { grid-area: acoes; }
+.cdc-acoes { flex: none; display: inline-flex; align-items: center; gap: 2px; margin: -5px -6px; }
+.cdc-acao { flex: none; padding: 0; }
+.cdc-acao svg { display: block; }
 .cdc-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.cda-saida:not(.cdc-sub) .copiar-caminho-icone { color: var(--ultra); }
-.copiar-caminho-icone.copiado { color: var(--ultra); }
+.cdc-acao:disabled { opacity: 0.45; cursor: default; }
+.cda-saida .cdc-cabeca .copiar-caminho-icone { color: var(--ultra); }
+.copiar-caminho-icone.copiado { color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); }
 .copiar-caminho-icone.falhou { color: var(--falta); }
-.copiar-caminho-icone.copiado .botao-que-se-expande-texto, .copiar-caminho-icone.falhou .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
 .copiar-caminho-icone.copiado svg { animation: copiou 0.36s var(--suave); }
-.cdc-ajustado { display: inline-flex; align-items: baseline; gap: 6px; padding: 1px 8px; border-radius: 999px; font: 400 11.5px var(--sans); color: var(--tinta2); background: color-mix(in srgb, var(--tinta) 6%, transparent); }
-.cdc-ajustado .botao-texto { font-size: 11.5px; }
 .cdc-editando { grid-area: texto; display: block; min-width: 0; }
 .cdc-editando .campo-caminho { width: 100%; }
+.cdc-voltar { justify-self: start; margin-top: 6px; font-size: 12px; }
+.cdc-editando > .cdc-voltar { display: inline-block; }
+/* as subpastas da saída (#254): uma listinha, sem cartão e sem o caminho inteiro à vista: o ícone da pasta, o nome e os
+   ícones fixos à direita (renomear, copiar, tirar) */
 .cdc-subpastas-bloco { display: grid; gap: 6px; padding-left: 14px; }
-.cdc-subpastas-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.cdc-subpastas { display: grid; gap: 6px; }
-.cda-caminho.cdc-sub { padding: 8px 12px; background: var(--cartao); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ultra) 14%, var(--regua)); }
-.cda-caminho.cdc-sub .cda-rotulo { color: var(--tinta2); }
-.cdc-sub .cdc-texto { font-size: 12.5px; }
+.cdc-subpastas-titulo { margin-top: 2px; }
+.cdc-subpastas { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.cdc-subpasta { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 34px; padding: 2px 6px 2px 0; color: var(--tinta2); }
+.cdc-subpasta + .cdc-subpasta { border-top: 1px solid var(--regua); }
+.cdc-subpasta > svg { color: var(--tinta3); }
+.cdc-subpasta-nome { min-width: 0; font: 500 13px/1.35 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
+.cdc-subpasta-nome small { font: 400 11.5px var(--sans); color: var(--tinta3); }
+.cdc-subpasta .cdc-acoes { margin: 0; }
+.cdc-subpasta > .cdc-editando { grid-area: auto / 2 / auto / -1; }
 /* a subpasta nova (#254): um campo só, "/NOME DA PASTA" e Enter; a dica fica no lugar do texto enquanto está vazio */
 .cdc-subpasta-nova { position: relative; display: block; min-width: 0; }
 .cdc-subpasta-nova .campo-caminho { width: 100%; }
