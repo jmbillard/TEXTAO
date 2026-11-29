@@ -570,11 +570,12 @@ async function administradora(navegador, url) {
   assert.deepEqual(erros, [], 'administradora: erros na página');
   assert.deepEqual(aoTrello, [], 'nada é lido do Trello');
   await ctx.close();
-  console.log('ok: Cadastros e Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
+  console.log('ok: as Duplicadas e Padeiros e a Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
 }
 
 async function soOsSeus(navegador, url) {
-  // quem não é administrador vê só os seus, sem o filtro; no perfil, Cadastros fora das áreas, sem a Configuração
+  // quem não é administrador vê só os seus, sem o filtro; no perfil, a Configuração (só as Atrações, #220), sem as
+  // Duplicadas e os Padeiros
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 } });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   // o Redator é "Roteiros" (#189)
@@ -583,7 +584,8 @@ async function soOsSeus(navegador, url) {
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta:not(.topo-montar)').isVisible());
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Redação e edição']);
-  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 0);
+  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
+  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Duplicadas' }).count(), 0);
   // a rota recusa "de todos" para quem não é administrador
   const r = await p.evaluate(async () => (await fetch('/api/meus-roteiros?area=redator&de=todos')).status);
   assert.equal(r, 403);
