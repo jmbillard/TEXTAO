@@ -137,7 +137,7 @@ export function gruposDasColunas(tipos: readonly TipoDoTrecho[]): GrupoDasColuna
 }
 
 /** Onde o trecho fica na grade da folha: a linha (de 1), a coluna, quantas linhas ele ocupa e se abre ou fecha a
-    coluna dele no grupo (o fio de cima e o de baixo da tabela do modo limpo). */
+    coluna dele no grupo (o fio de cima e o de baixo da tabela da Folha). */
 export interface LugarNaGrade {
   linha: number;
   coluna: ColunaDoTrecho;

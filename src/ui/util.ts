@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import type { Meta } from '../modelo/tipos';
 import { semAcento } from '../modelo/vocabularios';
 
@@ -113,6 +114,16 @@ export const ATALHO_DAS_ARTES = ehMac ? '⌃⌥A' : 'Ctrl+Alt+A';
 
 /** A pessoa pediu ao sistema para reduzir o movimento: as animações viram só a troca. */
 export const semMovimento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A troca de exibição numa transição da página (#193, #231): o que sai esmaece e o que entra chega no lugar, sem pulo
+    seco. A mudança vai de uma vez (`flushSync`), para a transição fotografar o depois; com o movimento reduzido, ou sem
+    a transição no navegador, direto. */
+export function trocarComTransicao(trocar: () => void) {
+  const feito = () => flushSync(trocar);
+  const doc = typeof document === 'undefined' ? null : (document as Document & { startViewTransition?: (f: () => void) => unknown });
+  if (doc?.startViewTransition && !semMovimento()) doc.startViewTransition(feito);
+  else feito();
+}
 
 /** A versão de celular: até 600px de largura (o mesmo corte das regras de tela em estilos.css). */
 export const TELA_DE_CELULAR = '(max-width: 600px)';

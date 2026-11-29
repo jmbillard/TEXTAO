@@ -6,7 +6,7 @@
 //
 // A lista das artes (a folha de escrita): o cabeçalho "N artes" recolhe e abre; recolhida, sobra a pílula com o número e
 // a folha ganha a largura. O Ctrl+Alt+A também. Ao recarregar, continua como a pessoa deixou (as preferências). O modo
-// limpo esconde a lista. A revisão (um roteiro da Marina na fila) usa a mesma peça e a mesma escolha: chega recolhida e
+// Folha esconde a lista. A revisão (um roteiro da Marina na fila) usa a mesma peça e a mesma escolha: chega recolhida e
 // abre do mesmo jeito. No celular, a lista desce para baixo da folha e recolhe também. No escuro e com o movimento
 // reduzido, sem "unha" e sem ✓ verde.
 //
@@ -188,14 +188,14 @@ async function recolherNaFolha(navegador, s) {
   await assentar(p);
   assert.equal((await comoEsta(p)).recolhida, true, 'depois de recarregar, continua recolhida');
 
-  // o modo limpo esconde a lista (recolhida ou aberta)
+  // a Folha esconde a lista (recolhida ou aberta)
   await p.locator('.texto-escrita p').first().click();
   await p.keyboard.press('Control+Shift+l');
-  await p.waitForSelector('.pagina-escrita.limpo');
+  await p.waitForSelector('.pagina-escrita.modo-folha');
   await assentar(p);
-  assert.equal(await p.locator('.artes-da-escrita').isVisible(), false, 'o modo limpo esconde a lista');
+  assert.equal(await p.locator('.artes-da-escrita').isVisible(), false, 'a Folha esconde a lista');
   await p.keyboard.press('Control+Shift+l');
-  await p.waitForSelector('.pagina-escrita:not(.limpo)');
+  await p.waitForSelector('.pagina-escrita:not(.modo-folha)');
 
   // o "/comentario" pergunta qual dos dois
   await perguntaQualDosDois(p);
@@ -427,7 +427,7 @@ async function noCelular(navegador, s, id) {
   try {
     for (const email of [LIA, MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
     const id = await recolherNaFolha(navegador, s);
-    console.log('✔ a folha: recolher e abrir pelo cabeçalho e pelo Ctrl+Alt+A, a pílula, a folha mais larga, o "?", recarregar e o modo limpo');
+    console.log('✔ a folha: recolher e abrir pelo cabeçalho e pelo Ctrl+Alt+A, a pílula, a folha mais larga, o "?", recarregar e a Folha');
     console.log('✔ o "/comentario": recado para a edição, a produção e a arte, o Esc e o comentário sobre o texto (o fio)');
     await recolherNaRevisao(navegador, s);
     console.log('✔ a revisão: a mesma pílula e a mesma escolha, abre e recolhe igual');

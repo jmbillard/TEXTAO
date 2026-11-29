@@ -1,7 +1,7 @@
 /* As regras puras do Roteiro escrito no PROMeiro (#189): quem lê e quem escreve, as abas da lista de "Roteiros" e a
    busca. Nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { bateComABusca, escritosDaAba, metaDoNovo, podeComecar, regraDoEscrito, tituloLimpo, tituloParaMostrar } from '../src/modelo/escrito';
+import { ABAS_DOS_ROTEIROS, abaDosRoteiros, bateComABusca, descarteDoEscrito, emBranco, ehEscritoNoPromeiro, metaDoNovo, podeComecar, regraDoEscrito, tituloLimpo, tituloParaMostrar } from '../src/modelo/escrito';
 
 const quem = (q: Partial<Parameters<typeof regraDoEscrito>[0]> = {}) => ({ autor: false, convite: null, visivel: true, coordenaOuAdministra: false, ...q });
 
@@ -37,15 +37,26 @@ describe('quem lê e quem escreve o roteiro sendo escrito', () => {
 });
 
 describe('a lista de "Roteiros"', () => {
-  const lista = [
-    { id: 'a', escrito: 'sendo-escrito' as const, meu: true },
-    { id: 'b', escrito: 'sendo-escrito' as const, meu: false },
-    { id: 'c', escrito: 'enviado' as const, meu: false },
-  ];
-  it('da equipe são os dos outros; sendo escritos e enviados, pelo estado, de todo mundo', () => {
-    expect(escritosDaAba(lista, 'equipe').map((r) => r.id)).toEqual(['b', 'c']);
-    expect(escritosDaAba(lista, 'sendo').map((r) => r.id)).toEqual(['a', 'b']);
-    expect(escritosDaAba(lista, 'enviados').map((r) => r.id)).toEqual(['c']);
+  it('duas abas só (#231): Meus e Todos', () => {
+    expect(ABAS_DOS_ROTEIROS.map((a) => a.id)).toEqual(['meus', 'todos']);
+  });
+
+  it('Todos só para quem vê os roteiros de todos; as abas que saíram (e os links antigos) levam à certa', () => {
+    expect(abaDosRoteiros('meus', true)).toBe('meus');
+    expect(abaDosRoteiros('todos', true)).toBe('todos');
+    expect(abaDosRoteiros('todos', false)).toBe('meus');
+    for (const velha of ['equipe', 'sendo', 'enviados']) {
+      expect(abaDosRoteiros(velha, true)).toBe('todos');
+      expect(abaDosRoteiros(velha, false)).toBe('meus');
+    }
+    expect(abaDosRoteiros(undefined, true)).toBe('meus');
+    expect(abaDosRoteiros('qualquer', true)).toBe('meus');
+  });
+
+  it('o filtro discreto dos escritos no PROMeiro: o sendo escrito e o envio de um escrito; o de fora, não', () => {
+    expect(ehEscritoNoPromeiro({ escrito: 'sendo-escrito' })).toBe(true);
+    expect(ehEscritoNoPromeiro({ escritoDe: 'x' })).toBe(true);
+    expect(ehEscritoNoPromeiro({})).toBe(false);
   });
 
   it('a busca acha pelo título, pela claquete, pela atração e por quem escreve, sem caixa nem acento', () => {
@@ -56,5 +67,32 @@ describe('a lista de "Roteiros"', () => {
     expect(bateComABusca(r, 'futuro')).toBe(true);
     expect(bateComABusca(r, 'teles júlio')).toBe(false);
     expect(bateComABusca({ meta: { titulo: 'Ação' } }, 'acao')).toBe(true);
+  });
+});
+
+describe('descartar o roteiro (#231)', () => {
+  it('o autor descarta o próprio enquanto não foi enviado; depois do Enviar, não', () => {
+    expect(descarteDoEscrito({ autor: true, estado: 'sendo-escrito', apaga: false })).toBe('descartar');
+    expect(descarteDoEscrito({ autor: true, estado: 'enviado', apaga: false })).toBeNull();
+  });
+
+  it('o administrador (quem apaga o Roteiro de outra pessoa) apaga qualquer um; os outros, nenhum', () => {
+    expect(descarteDoEscrito({ autor: false, estado: 'sendo-escrito', apaga: true })).toBe('apagar');
+    expect(descarteDoEscrito({ autor: false, estado: 'enviado', apaga: true })).toBe('apagar');
+    expect(descarteDoEscrito({ autor: true, estado: 'enviado', apaga: true })).toBe('apagar');
+    // o próprio, antes do Enviar, é sempre o descartar
+    expect(descarteDoEscrito({ autor: true, estado: 'sendo-escrito', apaga: true })).toBe('descartar');
+    expect(descarteDoEscrito({ autor: false, estado: 'sendo-escrito', apaga: false })).toBeNull();
+  });
+
+  it('em branco: sem título e sem texto nenhum (os espaços não contam)', () => {
+    const doc = (...textos: string[]) => ({ type: 'doc', content: textos.map((t) => ({ type: 'paragraph', ...(t ? { content: [{ type: 'text', text: t }] } : {}) })) });
+    expect(emBranco({ titulo: '' }, { type: 'doc', content: [{ type: 'paragraph' }] })).toBe(true);
+    expect(emBranco({ titulo: '   ' }, doc('', '  \n ', ''))).toBe(true);
+    expect(emBranco({}, undefined)).toBe(true);
+    expect(emBranco({ titulo: 'Festival' }, doc(''))).toBe(false);
+    expect(emBranco({ titulo: '' }, doc('', 'NESTE SÁBADO'))).toBe(false);
+    // o texto dentro de uma marca (a arte) também conta
+    expect(emBranco({ titulo: '' }, { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOGO', marks: [{ type: 'arte' }] }] }] })).toBe(false);
   });
 });

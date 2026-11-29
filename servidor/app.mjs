@@ -51,7 +51,7 @@ import { criarPreferencias } from './preferencias.mjs';
 import { criarApelidos } from './apelidos.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
-import { metaDoNovo, regraDoEscrito, tituloLimpo } from '../src/modelo/escrito.ts';
+import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, tituloLimpo } from '../src/modelo/escrito.ts';
 import { ancoraValida, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
@@ -4738,9 +4738,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, fora);
     }
     if (req.method === 'DELETE') {
-      // no modo aberto qualquer pessoa apaga; no privado, só quem é dono. O Roteiro escrito no PROMeiro (#189), só o autor
-      // e o administrador
-      if (!atual || !(atual.escrito ? meu || pode(eu, 'apagar') : (meu || aberto) && pode(eu, 'revisar'))) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      // no modo aberto qualquer pessoa apaga; no privado, só quem é dono. O Roteiro escrito no PROMeiro (#231): o autor
+      // descarta o próprio enquanto ele não foi enviado, e quem apaga o de outra pessoa (o administrador) apaga qualquer um
+      const descarte = atual?.escrito ? descarteDoEscrito({ autor: meu, estado: atual.escrito, apaga: pode(eu, 'apagar') }) : null;
+      if (atual?.escrito && !descarte && meu) return json(res, 403, { erro: 'O roteiro já foi enviado: ele está na fila e na pauta. Quem apaga agora é o administrador.' });
+      if (!atual || !(atual.escrito ? descarte : (meu || aberto) && pode(eu, 'revisar'))) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      // o em branco que some sozinho quando a pessoa sai dele (#231): só se não há texto nenhum (o da sala, se está aberta,
+      // que é o mais novo); o que alguém acabou de escrever não se perde
+      if (new URL(req.url, 'http://x').searchParams.get('embranco') === '1') {
+        const sala = salas.get(id);
+        const agoraNaSala = sala && salaPreenchida(sala.doc) ? { meta: { ...JSON.parse(atual.meta), ...sala.doc.getMap('meta').toJSON() }, doc: docDaSala(sala.doc) } : null;
+        const visto = agoraNaSala ?? { meta: JSON.parse(atual.meta), doc: JSON.parse(atual.doc) };
+        if (!emBranco(visto.meta, visto.doc)) return json(res, 409, { erro: 'O roteiro não está em branco: ficou.' });
+      }
       db.exec('BEGIN');
       try {
         const leitores = [atual.dono_email, ...q.compartilhadoCom.all(id).map((c) => c.email)];

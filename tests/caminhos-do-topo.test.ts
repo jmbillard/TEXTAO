@@ -109,6 +109,12 @@ describe('os caminhos do topo', () => {
     expect(caixa.querySelector('nav a.topo-roteiros')!.getAttribute('href')).toBe('#/redator');
   });
 
+  it('a ordem (#231): Fila, Produções, Filmes, Roteiros, Campanhas; depois a bolinha e a Pauta', async () => {
+    await montar({ ...todos, campanhas: nada, roteiros: nada, montar: nada, atual: 'campanhas' });
+    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-roteiros', 'topo-campanhas', '•', 'topo-pauta', 'topo-montar']);
+    expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Roteiros', 'Campanhas', 'Pauta da edição', 'Montar a pauta']);
+  });
+
   it('o comentário novo para a pessoa (#192) acende a mesma bolinha no ícone dos Roteiros', async () => {
     avisos.roteiros = { 'roteiro-1': { n: 1, mencao: true } };
     await montar({ ...todos, roteiros: nada, atual: 'agenda' });

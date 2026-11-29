@@ -269,7 +269,7 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
 
   // as colunas viram linhas empilhadas: vídeo em cima, áudio embaixo
   await p.evaluate(() => scrollTo(0, 0));
-  await p.tap('.escrita-ver [role="radio"]:has-text("Colunas")');
+  await p.tap('.escrita-ver [data-ver="colunas"]');
   await p.waitForSelector('.texto-escrita[data-visao="colunas"]');
   await p.waitForTimeout(500);
   const linhas = await p.locator('.texto-escrita > p').evaluateAll((ps) =>
@@ -282,7 +282,7 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await semRolagemDeLado(p, `as colunas (${sufixo})`);
   await semUnha(p, `as colunas (${sufixo})`);
   await capturar(p, `06-colunas-${sufixo}`);
-  await p.tap('.escrita-ver [role="radio"]:has-text("Texto")');
+  await p.tap('.escrita-ver [data-ver="texto"]');
   await p.waitForSelector('.texto-escrita[data-visao="texto"]');
 
   // o Enviar, ao lado na barra, abre o painel do #194 em tela cheia

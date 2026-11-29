@@ -12,15 +12,15 @@ import { gruposDasColunas, tipoDoTrecho, type TipoDoTrecho } from '../modelo/tre
    - um XML próprio (customXml, urn:promeiro:roteiro:1) com o roteiro e a lista de artes,
      que o Word guarda intacto quando alguém edita e salva.
 
-   O modo limpo do Roteiro escrito no PROMeiro (#193) sai pelo mesmo gerador, com a cara dos .docx de hoje e igual ao
+   A Folha (#231, antes o modo limpo) do Roteiro escrito no PROMeiro (#193) sai pelo mesmo gerador, com a cara dos .docx de hoje e igual ao
    que a folha mostra: Arial 11, o título em caixa alta e negrito; a locução em caixa alta (aqui no texto do arquivo,
    não só na aparência); a arte sublinhada em negrito; a sonora em negrito; a locação sublinhada. Em texto corrido ou,
    nas colunas, numa tabela de bordas pretas (a regra dos grupos, `gruposDasColunas`). Sem o cabeçalho da revisão e
    sem a lista de artes anexa; os dados (os autores, os comentários das artes e o XML) continuam indo. */
 
-/** Como o .docx sai: o da revisão (o padrão) ou o do modo limpo da folha de escrita, em texto ou em colunas. */
+/** Como o .docx sai: o da revisão (o padrão) ou o da Folha da folha de escrita (#231), em texto ou em colunas. */
 export interface ComoSai {
-  limpo?: 'texto' | 'colunas';
+  folha?: 'texto' | 'colunas';
 }
 
 const FONTE = 'Arial';
@@ -43,9 +43,9 @@ interface Comentarios {
   usados: Set<string>;
 }
 
-/** A cara de cada tipo do trecho no modo limpo (a mesma do CSS da folha, `.folha-escrita.limpo`); o resto sai como foi
+/** A cara de cada tipo do trecho na Folha (a mesma do CSS da folha, `.folha-escrita.modo-folha`); o resto sai como foi
     escrito. */
-const NO_LIMPO: Partial<Record<TipoDoTrecho, { caixaAlta?: boolean; negrito?: boolean; sublinhado?: boolean; italico?: boolean }>> = {
+const NA_FOLHA: Partial<Record<TipoDoTrecho, { caixaAlta?: boolean; negrito?: boolean; sublinhado?: boolean; italico?: boolean }>> = {
   locucao: { caixaAlta: true },
   sonora: { negrito: true },
   locacao: { sublinhado: true },
@@ -53,8 +53,8 @@ const NO_LIMPO: Partial<Record<TipoDoTrecho, { caixaAlta?: boolean; negrito?: bo
 };
 const caixaAlta = (s: string) => s.toLocaleUpperCase('pt-BR');
 
-function paragrafo(p: NoJSON, comentarios: Comentarios = { ids: new Map(), usados: new Set() }, limpo = false): Paragraph {
-  const cara = limpo ? (NO_LIMPO[tipoDoTrecho(p).tipo] ?? {}) : {};
+function paragrafo(p: NoJSON, comentarios: Comentarios = { ids: new Map(), usados: new Set() }, folha = false): Paragraph {
+  const cara = folha ? (NA_FOLHA[tipoDoTrecho(p).tipo] ?? {}) : {};
   const filhos: (TextRun | CommentRangeStart | CommentRangeEnd)[] = [];
   let etqAnterior: unknown = null;
   const nos = (p.content ?? []).filter((n) => n.type === 'hardBreak' || (n.type === 'text' && n.text));
@@ -76,8 +76,8 @@ function paragrafo(p: NoJSON, comentarios: Comentarios = { ids: new Map(), usado
     const arte = n.marks?.find((m) => m.type === 'arte');
     const etq = n.marks?.find((m) => m.type === 'etiqueta')?.attrs;
     const negrito = !!n.marks?.some((m) => m.type === 'bold');
-    if (limpo) {
-      // no limpo, as etiquetas da revisão não aparecem: quem dá a cara é o tipo do trecho
+    if (folha) {
+      // na Folha, as etiquetas da revisão não aparecem: quem dá a cara é o tipo do trecho
       filhos.push(
         texto(cara.caixaAlta ? caixaAlta(n.text) : n.text, {
           bold: negrito || !!arte || !!cara.negrito,
@@ -108,7 +108,7 @@ function paragrafo(p: NoJSON, comentarios: Comentarios = { ids: new Map(), usado
       abertos.delete(id);
     }
   }
-  return new Paragraph({ children: filhos, spacing: limpo ? { after: 160, line: 276 } : { after: 140, line: 320 } });
+  return new Paragraph({ children: filhos, spacing: folha ? { after: 160, line: 276 } : { after: 140, line: 320 } });
 }
 
 const celula = (filhos: (Paragraph | Table)[], largura: number, fundo?: string) =>
@@ -198,9 +198,9 @@ const celulaLimpa = (filhos: Paragraph[], largura: number, juntas = 1) =>
     margins: { top: 80, bottom: 80, left: 120, right: 120 },
   });
 
-/** O corpo do modo limpo: o título e os trechos, em texto corrido ou na tabela de bordas pretas das colunas (a locação
+/** O corpo da Folha: o título e os trechos, em texto corrido ou na tabela de bordas pretas das colunas (a locação
     na linha inteira; cada grupo numa linha, o vídeo à esquerda e o áudio à direita). */
-function corpoLimpo(saida: Saida, visao: 'texto' | 'colunas', comentarios: Comentarios): (Paragraph | Table)[] {
+function corpoDaFolha(saida: Saida, visao: 'texto' | 'colunas', comentarios: Comentarios): (Paragraph | Table)[] {
   const trechos = (saida.blocos.content ?? []).filter((n) => n.type === 'paragraph');
   const titulo = saida.roteiro.titulo || saida.roteiro.claquete || 'Roteiro';
   const cabeca = new Paragraph({ children: [texto(caixaAlta(titulo), { bold: true })], spacing: { after: 240, line: 276 } });
@@ -300,10 +300,10 @@ export async function gerarDocx(saida: Saida, como: ComoSai = {}): Promise<Blob>
     },
     sections: [
       {
-        // o modo limpo (#193): a página do Word de sempre, só o roteiro (os comentários das artes se prendem de novo nele)
-        properties: { page: { margin: como.limpo ? { top: 1440, bottom: 1440, left: 1440, right: 1440 } : { top: 1000, bottom: 1000, left: 1100, right: 1100 } } },
-        children: como.limpo
-          ? corpoLimpo(saida, como.limpo, { ids: comentarios.ids, usados: new Set() })
+        // a Folha (#193, #231): a página do Word de sempre, só o roteiro (os comentários das artes se prendem de novo nele)
+        properties: { page: { margin: como.folha ? { top: 1440, bottom: 1440, left: 1440, right: 1440 } : { top: 1000, bottom: 1000, left: 1100, right: 1100 } } },
+        children: como.folha
+          ? corpoDaFolha(saida, como.folha, { ids: comentarios.ids, usados: new Set() })
           : [
           new Paragraph({ children: [rotulo([r.programa, data].filter(Boolean).join(' · '))], spacing: { after: 80 } }),
           new Paragraph({ children: [new TextRun({ text: r.titulo || 'Roteiro', font: FONTE, size: 40, bold: true })], spacing: { after: 240 } }),
