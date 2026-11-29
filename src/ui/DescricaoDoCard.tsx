@@ -3,7 +3,8 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { docParaMarkdown, extensoesDaDescricao, markdownParaDoc } from '../editor/descricao';
 
 /* A Descrição do card aberto universal (#253): o micro editor (o editor da escrita, enxuto: src/editor/descricao.ts),
-   guardado em markdown e só no PROMeiro. Salva sozinho, um instante depois de parar de digitar (e ao sair do campo);
+   guardado em markdown e só no PROMeiro. Salva sozinho, um instante depois de parar de digitar (e ao sair do campo),
+   sem texto à vista (o "salvando…" e o "salvo" só no aria-live);
    quem só lê vê o texto, com os links abrindo em outra aba. O texto que muda por fora (o desfazer, outra pessoa) entra
    no editor quando ele não está com o foco. */
 
@@ -24,6 +25,7 @@ export function DescricaoDoCard({ valor, salvar, focar = false }: Props) {
   const salvarAgora = useRef(salvar);
   salvarAgora.current = salvar;
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [estado, setEstado] = useState<'' | 'salvando…' | 'salvo'>('');
   // o markdown de agora, guardado a cada tecla: ao fechar o card, o editor já pode ter ido embora
   const atual = useRef(valor);
   // as opções do editor são as da primeira vez: o useEditor compara a cada renderização e, se mudam (outro array de
@@ -41,6 +43,7 @@ export function DescricaoDoCard({ valor, salvar, focar = false }: Props) {
       atual.current = docParaMarkdown(e.getJSON());
       if (espera.current) clearTimeout(espera.current);
       espera.current = setTimeout(enviar, SALVA_DEPOIS_MS);
+      setEstado('salvando…');
     },
     onBlur: () => enviar(),
   });
@@ -52,6 +55,7 @@ export function DescricaoDoCard({ valor, salvar, focar = false }: Props) {
     if (!salvarAgora.current || md === guardado.current) return;
     guardado.current = md;
     salvarAgora.current(md);
+    setEstado('salvo');
   }
   // o que mudou por fora entra no editor sem o foco (quem digita não perde o que escreve)
   useEffect(() => {
@@ -74,7 +78,12 @@ export function DescricaoDoCard({ valor, salvar, focar = false }: Props) {
   return (
     <div className={`cu-descricao${salvar ? ' editavel' : ''}`}>
       <EditorContent editor={editor} />
-      {salvar && <p className="cu-descricao-dica">Salva sozinha · **negrito**, _itálico_, - lista, 1. lista, [texto](link) e `código`</p>}
+      {/* sem texto à vista: o "salvando…" e o "salvo" só para o leitor de tela */}
+      {salvar && (
+        <span className="cu-descricao-estado" aria-live="polite">
+          {estado}
+        </span>
+      )}
     </div>
   );
 }

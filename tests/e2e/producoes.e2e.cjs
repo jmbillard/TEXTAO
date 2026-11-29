@@ -1844,6 +1844,30 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
   assert.deepEqual(chamadasAoTrello.slice(trelloAntes), [], `${nome}: a descrição não vai ao Trello`);
 }
 
+/** #253: a caixa da Descrição fica na coluna, alinhada com o rótulo das seções e sem passar da borda (nada vaza), e
+    sem texto explicativo à vista. Com a Descrição escrita (a designer escreve no computador claro, antes). */
+async function aDescricaoNaColuna({ p, painel, nome, tela, tocar, capturar }) {
+  const secao = painel.locator('.cu-secao[data-secao="descricao"]');
+  if (!(await secao.count())) return;
+  if (await secao.evaluate((e) => e.classList.contains('fechada'))) await tocar(secao.locator('.cu-rotulo button'));
+  await secao.locator('.cu-dobra:not(.fechada)').waitFor();
+  await secao.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
+  const caixa = await secao.locator('.cu-descricao-texto').boundingBox();
+  // o corpo da seção é onde o conteúdo de todas começa (embaixo do rótulo na coluna estreita, ao lado dele na larga)
+  const corpo = await secao.locator('.cu-corpo').boundingBox();
+  const anexos = await painel.locator('.cu-secao[data-secao="anexos"] .cu-corpo').boundingBox();
+  assert.ok(Math.abs(caixa.x - corpo.x) <= 1, `${nome}: a caixa da Descrição alinhada com o conteúdo da seção (${caixa.x} e ${corpo.x})`);
+  assert.ok(caixa.x + caixa.width <= corpo.x + corpo.width + 0.5, `${nome}: a caixa da Descrição não passa da coluna`);
+  if (anexos && Math.abs(anexos.width - corpo.width) <= 1) assert.ok(Math.abs(caixa.x - anexos.x) <= 1, `${nome}: alinhada com os Anexos`);
+  assert.equal((await secao.locator('.cu-descricao').innerText()).includes('Salva sozinha'), false, `${nome}: sem texto explicativo`);
+  assert.ok((await secao.locator('.cu-descricao ul li').count()) >= 1, `${nome}: a lista, com o marcador`);
+  assert.equal(await secao.locator('.cu-descricao ul').evaluate((e) => getComputedStyle(e).listStyleType), 'disc', `${nome}: o marcador da lista`);
+  if (tela !== 'tablet') {
+    await secao.scrollIntoViewIfNeeded();
+    if (capturar) await capturar('descricao');
+  }
+}
+
 /** #252: o roteiro ligado é o primeiro dos anexos, na miniatura dos documentos, sem o × e fora da conta; o clique
     abre a tela do roteiro (a mesma do "Ver o roteiro"), e o voltar traz o card de volta. */
 async function oRoteiroNosAnexos({ p, painel, secao, nome, capturar }) {
@@ -2105,6 +2129,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         }
         await osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
         if (tela === 'computador' && tema === 'light') await aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
+        await aDescricaoNaColuna({ p, painel, nome, tela, tocar, capturar: tela === 'tablet' ? null : (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
         if (celular) {
           await semRolagemDeLado(p, `${nome}: o card`);
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
