@@ -779,7 +779,9 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-arte-dia.hoje, .cfg-arte-dia.hoje .cfg-arte-dia-sem { color: var(--ultra-tinta); }
 .cfg-arte-dia-rel { display: inline-block; font: 600 16px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); }
 .cfg-arte-dia.hoje, .cfg-arte-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
-.cfg-arte-celula { display: flex; min-width: 0; border-left: 1px solid var(--regua); }
+.cfg-arte-celula { display: flex; min-width: 0; }
+/* as colunas da grade separadas por um fio neutro à direita de cada uma (nunca uma faixa na esquerda) */
+.cfg-arte-quem, .cfg-arte-celula:not(:last-child) { border-right: 1px solid var(--regua); }
 .cfg-arte-celula > button, .cfg-arte-celula > span { flex: 1; display: flex; min-width: 0; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .cfg-arte-celula > button { cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-arte-celula > button:hover { background: color-mix(in srgb, var(--neutro) 50%, transparent); }
