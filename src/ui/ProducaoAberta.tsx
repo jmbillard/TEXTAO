@@ -48,7 +48,7 @@ import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../mo
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
-import { Vagas } from './vagas';
+import { useDeslize, Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
@@ -301,6 +301,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     }
   };
   const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
+  // a linha do tempo é uma grade: o item novo entra no começo e os outros deslizam (o FLIP das vagas, #261); antes da
+  // volta sem o card, para os ganchos serem sempre os mesmos
+  const listaDoTempo = useRef<HTMLOListElement>(null);
+  useDeslize(listaDoTempo, '[data-card]', lida ? linhaDoTempoDoCard(lida.eventos).map((i) => `${i.quando}|${i.texto}`).join('\n') : '', abertas.has('tempo'));
 
   if (!card)
     return (
@@ -1125,13 +1129,16 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <div className="cu-tempo pa-tempo">
         <Secao id="tempo" titulo="Linha do tempo" resumo={resumoDoTempo || 'nada ainda'} aberta={tempoAberto} alternar={() => alternar('tempo')}>
           {itensDoTempo.length ? (
-            <ol className="pa-tempo-lista cu-tempo-lista">
-              {[...itensDoTempo].reverse().map((i) => (
-                <li key={`${i.quando}|${i.texto}`} className={i.doPROMeiro ? 'promeiro' : undefined}>
-                  <span>{i.texto}</span>
-                  <time dateTime={i.quando}>{instanteCurto(i.quando)}</time>
-                </li>
-              ))}
+            // o que acontece com o card aberto entra no começo abrindo a vaga, e os outros deslizam para o lugar novo (#261)
+            <ol className="pa-tempo-lista cu-tempo-lista" ref={listaDoTempo}>
+              <Vagas como="li" itens={[...itensDoTempo].reverse()} chave={(i) => `${i.quando}|${i.texto}`}>
+                {(i) => (
+                  <div className={`cu-tempo-item${i.doPROMeiro ? ' promeiro' : ''}`} data-card={`${i.quando}|${i.texto}`}>
+                    <span>{i.texto}</span>
+                    <time dateTime={i.quando}>{instanteCurto(i.quando)}</time>
+                  </div>
+                )}
+              </Vagas>
             </ol>
           ) : (
             <Vazio pequeno>nada ainda</Vazio>

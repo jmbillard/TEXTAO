@@ -155,8 +155,10 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
               );
             }}
           </Vagas>
-          {subindo.map((n, i) => (
-            <div key={`${n}-${i}`} className="cu-anexo subindo" aria-busy="true">
+          {/* o que está subindo abre a vaga ao lado dos anexos e a fecha quando vira anexo (#261) */}
+          <Vagas itens={subindo} chave={(n) => n} eixo={lista ? 'y' : 'x'}>
+            {(n) => (
+            <div className="cu-anexo subindo" aria-busy="true">
               <span className="cu-anexo-miniatura documento">
                 <Icone nome="subir" tam={lista ? 16 : 24} />
               </span>
@@ -165,7 +167,8 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
                 <span>guardando…</span>
               </span>
             </div>
-          ))}
+            )}
+          </Vagas>
           {anexar && (
             <button type="button" className={`cu-soltar${soltando ? ' sobre' : ''}`} data-soltar-aqui="" aria-label={conviteDeSoltar()} title={conviteDeSoltar()} onClick={seletor.abrir}>
               <Icone nome="mais" tam={lista ? 16 : 22} traco={2} />
@@ -176,8 +179,9 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
         <Vazio pequeno>nenhum anexo</Vazio>
       )}
       {seletor.elemento}
-      {falhas.map((a) => (
-        <p key={a.id} className="cu-anexo-falha" role="status" title={a.trelloFalhou}>
+      <Vagas itens={falhas} chave={(a) => a.id}>
+        {(a) => (
+        <p className="cu-anexo-falha" role="status" title={a.trelloFalhou}>
           <BolinhaDeEstado estado="falta" />
           <span>
             o Trello não recebeu <b>{a.nome}</b>; ficou só no PROMeiro
@@ -191,7 +195,8 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
             </>
           )}
         </p>
-      ))}
+        )}
+      </Vagas>
       {soltando && createPortal(<AvisoDeSoltar texto="Vai para os anexos do card: imagem, PDF ou documento" />, document.body)}
     </>
   );

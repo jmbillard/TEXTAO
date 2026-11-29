@@ -10,6 +10,7 @@ import { Icone } from './icones';
 import { BotaoDeVoltar } from './pecas';
 import { BalaoDaPessoa, Bolinha } from './pecasDoCard';
 import { plural, semMovimento } from './util';
+import { Vagas } from './vagas';
 import './comentarios.css';
 import './conversaDoCard.css';
 
@@ -296,14 +297,18 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
           </p>
         )}
         {!lida && <p className="conversa-lendo">Lendo a conversa…</p>}
-        {fios.map((f) => (
-          <article key={f.id} className={`conversa-fio${destacados.has(f.id) ? ' novo' : ''}`} data-comentario={f.id}>
+        {/* o comentário que chega, o apagado e o que volta pelo desfazer abrem e fecham a vaga (#261) */}
+        <Vagas itens={fios} chave={(f) => f.id}>
+          {(f) => (
+          <article className={`conversa-fio${destacados.has(f.id) ? ' novo' : ''}`} data-comentario={f.id}>
             {item(f)}
-            {f.respostas.map((r) => (
-              <div key={r.id} className={`conversa-resposta${destacados.has(r.id) ? ' novo' : ''}`} data-comentario={r.id}>
-                {item(r)}
-              </div>
-            ))}
+            <Vagas itens={f.respostas} chave={(r) => r.id}>
+              {(r) => (
+                <div className={`conversa-resposta${destacados.has(r.id) ? ' novo' : ''}`} data-comentario={r.id}>
+                  {item(r)}
+                </div>
+              )}
+            </Vagas>
             {lida?.escreve &&
               (respondendo === f.id ? (
                 <div className="conversa-responder-caixa">
@@ -326,7 +331,8 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
                 </button>
               ))}
           </article>
-        ))}
+          )}
+        </Vagas>
       </div>
       <footer className="conversa-pe">
         {lida?.escreve ? (

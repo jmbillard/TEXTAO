@@ -1497,27 +1497,30 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
               </div>
               {colando && colar}
 
-              {(lendo || falhas.length > 0) && (
-                <ul className="fichas">
-                  {lendo && (
-                    <li className="ficha lendo" aria-live="polite">
-                      <span className="ficha-marca lendo" aria-hidden="true" />
-                      <span className="ficha-claquete">
-                        <b>{lendo.nome.replace(/\.[^.]+$/, '')}</b>
-                        <span>{lendo.detalhe}</span>
-                      </span>
-                    </li>
-                  )}
-                  {falhas.map((f) => (
-                    <li key={f.nome} className="ficha erro montada" data-ancora={`falha:${f.nome}`}>
-                      <span className="ficha-marca erro" aria-hidden="true"><Icone nome="fechar" tam={11} traco={3} /></span>
-                      <span className="ficha-claquete"><b>{f.nome.replace(/\.[^.]+$/, '')}</b><span>Não consegui ler este arquivo</span></span>
-                      <span className="ficha-acoes"><button className="botao" onClick={() => tirarFalha(f.nome)}>Tirar da fila</button></span>
-                      <span className="ficha-pendencias"><span className="pendencia erro">{f.motivo}</span></span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {/* o arquivo que está sendo lido e o que não deu para ler abrem a vaga no alto da fila, e fecham ao sair (#261);
+                  a lista fica montada (vazia, some pelo CSS) para a última fechar a dela */}
+              <ul className="fichas fichas-de-chegada">
+                <Vagas como="li" itens={[...(lendo ? [{ lendo }] : []), ...falhas.map((f) => ({ f }))]} chave={(x) => ('lendo' in x ? 'lendo' : `falha:${x.f.nome}`)}>
+                  {(x) =>
+                    'lendo' in x ? (
+                      <div className="ficha lendo" aria-live="polite">
+                        <span className="ficha-marca lendo" aria-hidden="true" />
+                        <span className="ficha-claquete">
+                          <b>{x.lendo.nome.replace(/\.[^.]+$/, '')}</b>
+                          <span>{x.lendo.detalhe}</span>
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="ficha erro montada" data-ancora={`falha:${x.f.nome}`}>
+                        <span className="ficha-marca erro" aria-hidden="true"><Icone nome="fechar" tam={11} traco={3} /></span>
+                        <span className="ficha-claquete"><b>{x.f.nome.replace(/\.[^.]+$/, '')}</b><span>Não consegui ler este arquivo</span></span>
+                        <span className="ficha-acoes"><button className="botao" onClick={() => tirarFalha(x.f.nome)}>Tirar da fila</button></span>
+                        <span className="ficha-pendencias"><span className="pendencia erro">{x.f.motivo}</span></span>
+                      </div>
+                    )
+                  }
+                </Vagas>
+              </ul>
 
               <div className="dias">
               <Vagas itens={proximos} chave={(g) => g.chave}>

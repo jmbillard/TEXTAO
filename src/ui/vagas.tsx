@@ -19,7 +19,7 @@ export interface ItemVaga<T> {
 
 /** deslizam: as chaves que só mudaram de lista (vieram de outra ou foram para outra): não abrem nem fecham a vaga,
     porque deslizam de um lugar para o outro (useDeslize). */
-export function useVagas<T>(itens: T[], chave: (x: T) => string, deslizam?: ReadonlySet<string>): ItemVaga<T>[] {
+export function useVagas<T>(itens: readonly T[], chave: (x: T) => string, deslizam?: ReadonlySet<string>): ItemVaga<T>[] {
   const [, tique] = useReducer((n: number) => n + 1, 0);
   const exibidos = useRef<{ k: string; item: T }[]>([]);
   const saindoDesde = useRef(new Map<string, number>());
@@ -82,7 +82,7 @@ export function useVagas<T>(itens: T[], chave: (x: T) => string, deslizam?: Read
 
 /** Lista com vagas animadas. eixo "y" para linhas (a altura abre e fecha), "x" para chips lado a lado (a largura).
     vazio: o que aparece com a lista vazia. Só entra depois que a última vaga fecha, abrindo a vaga dele. */
-export function Vagas<T>({ itens, chave, children, eixo = 'y', como, deslizam, vazio }: { itens: T[]; chave: (x: T) => string; children: (x: T) => ReactNode; eixo?: 'x' | 'y'; como?: 'li' | 'div' | 'span'; deslizam?: ReadonlySet<string>; vazio?: ReactNode }) {
+export function Vagas<T>({ itens, chave, children, eixo = 'y', como, deslizam, vazio }: { itens: readonly T[]; chave: (x: T) => string; children: (x: T) => ReactNode; eixo?: 'x' | 'y'; como?: 'li' | 'div' | 'span'; deslizam?: ReadonlySet<string>; vazio?: ReactNode }) {
   const lista = useVagas(itens, chave, deslizam);
   const Tag = como ?? (eixo === 'x' ? 'span' : 'div');
   return (

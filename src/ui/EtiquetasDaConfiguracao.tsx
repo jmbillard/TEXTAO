@@ -5,6 +5,7 @@ import { EtiquetaDoCard } from './Etiquetas';
 import { TopoDaSecao, casaComABusca } from './pecasDaConfiguracao';
 import { Icone } from './icones';
 import { plural } from './util';
+import { Vagas } from './vagas';
 
 /* A lista das etiquetas da edição (#237), na Configuração › Pauta e escala: quem monta a pauta (a permissão "pauta")
    inclui, renomeia, tira e escolhe a cor de cada uma, de um dos seis tons da paleta do app. As automáticas (Aguardando
@@ -58,8 +59,10 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
       <div className="cfg-secao-corpo">
         {falha && <p className="cfg-falha">{falha}</p>}
         <ul className="cfg-etiquetas">
-          {(rascunho ?? []).map((e, i) => (
-            <li key={e.id} className="cfg-etiqueta" data-etiqueta={e.id}>
+          {/* a etiqueta nova abre a vaga e a tirada fecha (#261) */}
+          <Vagas como="li" itens={(rascunho ?? []).map((e, i) => ({ e, i }))} chave={(x) => x.e.id}>
+            {({ e, i }) => (
+            <div className="cfg-etiqueta" data-etiqueta={e.id}>
               <EtiquetaDoCard e={{ nome: e.nome || '…', automatica: !!e.automatica, tom: e.cor }} />
               {podeMudar ? (
                 <>
@@ -80,8 +83,9 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
               ) : (
                 e.automatica && <span className="cfg-etiqueta-auto">automática</span>
               )}
-            </li>
-          ))}
+            </div>
+            )}
+          </Vagas>
         </ul>
         {podeMudar && rascunho && (
           <div className="cfg-mais cfg-etiquetas-acoes">

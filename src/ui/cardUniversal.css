@@ -77,9 +77,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-conta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tinta3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cu-conta b { font-weight: 600; color: var(--tinta2); }
 /* as artes que saíram do texto do roteiro (#255): o fundo tingido, sem unha; a pergunta em cada uma */
-.cu-fora-do-texto { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-.cu-fora-do-texto li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border-radius: 8px; background: var(--falta-fundo); font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
-.cu-fora-do-texto li > span { flex: 1 1 auto; min-width: 0; }
+.cu-fora-do-texto { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; --vaga-gap: 4px; }
+.cu-fora-do-texto:empty { display: none; }
+.cu-fora-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border-radius: 8px; background: var(--falta-fundo); font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
+.cu-fora-item > span { flex: 1 1 auto; min-width: 0; }
 .cu-fora-do-texto b { font-weight: 600; color: var(--tinta); }
 /* "N no texto" (#255), ao lado do contador das artes, os dois juntos */
 .cu-contas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
@@ -181,9 +182,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-tempo { margin-top: 6px; }
 .cu-tempo > .cu-secao { border-top: 1px solid var(--regua); }
 .cu-tempo-lista { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; margin: 2px 0 0; padding: 0; font-size: 13px; color: var(--tinta2); }
-.cu-tempo-lista li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.cu-tempo-lista li::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
-.cu-tempo-lista li:last-child::before { background: var(--ultra); }
+.cu-tempo-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.cu-tempo-item::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
+.cu-tempo-lista > li:last-child .cu-tempo-item::before { background: var(--ultra); }
 .cu-tempo-lista time { font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
 
 /* ---------- o pé: a etapa e o Trello (o ícone; o texto no hover e no foco) ---------- */
@@ -242,8 +243,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-subpastas-bloco { display: grid; gap: 6px; padding-left: 14px; }
 .cdc-subpastas-titulo { margin-top: 2px; }
 .cdc-subpastas { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.cdc-subpastas:empty { display: none; }
 .cdc-subpasta { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 34px; padding: 2px 6px 2px 0; color: var(--tinta2); }
-.cdc-subpasta + .cdc-subpasta { border-top: 1px solid var(--regua); }
+.cdc-subpastas > .vaga-y + .vaga-y .cdc-subpasta { border-top: 1px solid var(--regua); }
 .cdc-subpasta > svg { color: var(--tinta3); }
 .cdc-subpasta-nome { min-width: 0; font: 500 13px/1.35 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .cdc-subpasta-nome small { font: 400 11.5px var(--sans); color: var(--tinta3); }

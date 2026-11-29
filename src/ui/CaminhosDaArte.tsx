@@ -7,6 +7,7 @@ import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { Icone, type NomeIcone } from './icones';
 import { copiarTexto, ehMac } from './util';
+import { Vagas } from './vagas';
 import './caminhosDaArte.css';
 
 /* Os caminhos da arte (#202): a pasta de saída (em destaque: é de onde a edição pega o render) e o projeto (o `.aep`)
@@ -388,7 +389,7 @@ function LinhaDaSubpasta({ s, mostrada, mudar, tirar, referencias, contexto }: {
   const [editando, setEditando] = useState(false);
   const texto = mostrada.caminho.texto;
   return (
-    <li className="cdc-subpasta" data-caminho="subpasta" data-rotulo={s.rotulo} data-solta={s.solta || undefined} data-completo={!!texto || undefined}>
+    <div className="cdc-subpasta" data-caminho="subpasta" data-rotulo={s.rotulo} data-solta={s.solta || undefined} data-completo={!!texto || undefined}>
       <Icone nome="pasta" tam={15} traco={1.8} />
       {editando && mudar ? (
         <CaminhoEmEdicao
@@ -409,8 +410,19 @@ function LinhaDaSubpasta({ s, mostrada, mudar, tirar, referencias, contexto }: {
           {tirar && <AcaoDeIcone icone="fechar" tam={14} nome={`Tirar a subpasta ${s.rotulo}`} onClick={tirar} className="cdc-tirar" />}
         </span>
       )}
-    </li>
+    </div>
   );
+}
+
+/** A chave de cada subpasta na lista (#261): o rótulo e o caminho, com o número da repetição quando há duas iguais. */
+function comChave(subpastas: readonly SubpastaDaSaida[], mostradas: readonly SubpastaDoCard[]) {
+  const vistas = new Map<string, number>();
+  return subpastas.map((s, i) => {
+    const base = `${s.rotulo}|${s.caminho}`;
+    const n = vistas.get(base) ?? 0;
+    vistas.set(base, n + 1);
+    return { s, i, mostrada: mostradas[i], k: n ? `${base}#${n}` : base };
+  });
 }
 
 /** As subpastas da saída (#249) como uma listinha (#254): uma linha por subpasta, sem cartão nem o caminho inteiro à
@@ -419,21 +431,22 @@ function LinhaDaSubpasta({ s, mostrada, mudar, tirar, referencias, contexto }: {
 export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, referencias, contexto }: { subpastas: readonly SubpastaDaSaida[]; mostradas: readonly SubpastaDoCard[]; gravar?: (l: SubpastaDaSaida[]) => void; /** as subpastas ajustadas à mão no card voltam às da atração (#254: junto do campo, que é a edição da lista) */ voltar?: () => void; referencias: readonly string[]; contexto: ContextoDosTokens }) {
   return (
     <>
-      {subpastas.length > 0 && (
-        <ul className="cdc-subpastas" aria-label="Subpastas da saída">
-          {subpastas.map((s, i) => (
+      {/* a subpasta incluída abre a vaga e a tirada fecha (#261); a lista fica montada vazia (e some pelo CSS) para a última
+          que sai fechar a dela */}
+      <ul className="cdc-subpastas" aria-label="Subpastas da saída">
+        <Vagas como="li" itens={comChave(subpastas, mostradas)} chave={(x) => x.k}>
+          {({ s, i, mostrada }) => (
             <LinhaDaSubpasta
-              key={`${i}-${s.rotulo}`}
               s={s}
-              mostrada={mostradas[i]}
+              mostrada={mostrada}
               mudar={gravar ? (nova) => gravar(subpastas.map((x, k) => (k === i ? nova : x))) : undefined}
               tirar={gravar ? () => gravar(subpastas.filter((_, k) => k !== i)) : undefined}
               referencias={referencias}
               contexto={contexto}
             />
-          ))}
-        </ul>
-      )}
+          )}
+        </Vagas>
+      </ul>
       {gravar && <CampoDaSubpasta incluir={(s) => gravar([...subpastas, s])} referencias={referencias} contexto={contexto} />}
       {gravar && voltar && (
         <button type="button" className="botao-texto cdc-voltar" onClick={voltar}>

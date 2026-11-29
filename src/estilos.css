@@ -2483,6 +2483,7 @@ html.com-cursor-meu { min-height: 100%; }
 }
 /* fila: fichas e dias abrem e fecham a vaga (o gap fecha junto) */
 .fichas { --vaga-gap: 8px; }
+.fichas-de-chegada:empty { display: none; }
 .dias { display: flex; flex-direction: column; gap: 22px; margin-top: 22px; --vaga-gap: 22px; }
 .dias .dia { margin-top: 0; }
 .dias:empty { display: none; }

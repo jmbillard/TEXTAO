@@ -85,7 +85,7 @@ function Coluna({ c, dia, agora, voce, escala, abrir, i }: { c: ColunaDoDia; dia
         <IlhaDividida escala={naIlha} />
       </header>
       <div className="pauta-coluna-corpo">
-        <ListaDaPauta itens={c.itens} abrir={abrir} vazio={sobra ? 'nada sobrando' : 'fila vazia'} />
+        <ListaDaPauta key={dia} itens={c.itens} abrir={abrir} vazio={sobra ? 'nada sobrando' : 'fila vazia'} />
       </div>
     </section>
   );

@@ -75,7 +75,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes } = require('./coerencia.cjs');
+const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -97,6 +97,8 @@ const CHEFE = 'chefe.ficticia@exemplo.com';
 const EDU = 'edu.lopes@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VIDEO = process.env.VIDEO || '';
+// #261: com GRAVACOES=pasta, a sequência de quadros das vagas (o filtro das Produções, a conversa do card)
+const GRAVACOES = process.env.GRAVACOES || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
 /* ---------- as datas, sempre em São Paulo ---------- */
@@ -3039,10 +3041,22 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
 
     // "meus cards": a Produção com dois designers aparece para a Lia; o resto fecha a vaga
     let gravou = guardou(p);
-    await pilula(p, 'meus cards').click();
     if (tema === 'light') {
-      await p.waitForFunction(() => document.querySelectorAll('.prod-cards > .vaga-y.saindo').length > 0);
-    }
+      // #261, as vagas: o card que sai com o filtro fecha o espaço aos poucos (a Festa, na Entrada do SP), e o vizinho
+      // de baixo não pula
+      await p.evaluate(() => {
+        const festa = [...document.querySelectorAll('.prod-card')].find((c) => /Festa na Praça/.test(c.textContent));
+        festa.setAttribute('data-medir', 'sai');
+      });
+      const medida = await movimentoDaVaga(p, {
+        item: '[data-medir="sai"]',
+        vizinho: '.prod-bloco[data-praca="+vts"] .prod-bloco-topo',
+        acao: () => pilula(p, 'meus cards').click(),
+        ms: 200,
+        filmar: GRAVACOES ? join(GRAVACOES, 'producoes-filtro') : '',
+      });
+      assert.deepEqual(vagaSemSalto(medida), [], '#261, o filtro das Produções');
+    } else await pilula(p, 'meus cards').click();
     assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.filtros': { semDesigner: false, meus: true } });
     await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
     assert.equal(await ligado(p, 'meus cards'), true);
@@ -3660,9 +3674,9 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   comTexto(['HOJE NA PRAÇA', 'f1'], ['SÁBADO, DEPOIS DO JORNAL', 'f2']);
   assert.deepEqual((await lerAberta()).foraDoTexto, ['O CORAL'], 'a que saiu do texto espera a confirmação');
   await recarregar();
-  const pergunta = blocoDasArtes.locator('.cu-fora-do-texto li', { hasText: 'O CORAL' });
+  const pergunta = blocoDasArtes.locator('.cu-fora-item', { hasText: 'O CORAL' });
   await pergunta.waitFor({ timeout: 10000 });
-  assert.deepEqual(await sobreposicoes(p, [{ onde: 'a pergunta', filhos: '.cu-fora-do-texto li' }]), [], 'a pergunta não se sobrepõe');
+  assert.deepEqual(await sobreposicoes(p, [{ onde: 'a pergunta', filhos: '.cu-fora-do-texto' }]), [], 'a pergunta não se sobrepõe');
   await capturar(p, 'revisao-255-saiu-do-texto');
   await pergunta.getByRole('button', { name: 'manter' }).click();
   await pergunta.waitFor({ state: 'detached', timeout: 5000 });
@@ -4417,10 +4431,21 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   await meu.locator('> .comentario-item .comentario-editado').waitFor();
   assert.match(await meu.locator('> .comentario-item .comentario-texto').textContent(), /vinheta/);
   // apagar: a caixinha do desfazer devolve
-  await meu.locator('> .comentario-item').getByRole('button', { name: 'Apagar o comentário' }).click();
+  // #261, as vagas: o comentário apagado fecha o espaço aos poucos; o desfazer o abre de novo
+  const apagou = await movimentoDaVaga(lia.p, {
+    item: '.conversa-fio',
+    acao: () => meu.locator('> .comentario-item').getByRole('button', { name: 'Apagar o comentário' }).click(),
+    filmar: GRAVACOES ? join(GRAVACOES, 'card-conversa-apagar') : '',
+  });
+  assert.deepEqual(vagaSemSalto(apagou), [], '#261, o comentário apagado na conversa do card');
   await painel.locator('.conversa-fio').waitFor({ state: 'detached' });
   await lia.p.locator('.desfazer', { hasText: 'Apagou o comentário' }).waitFor();
-  await lia.p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  const voltou = await movimentoDaVaga(lia.p, {
+    item: '.conversa-fio',
+    acao: () => lia.p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click(),
+    filmar: GRAVACOES ? join(GRAVACOES, 'card-conversa-desfazer') : '',
+  });
+  assert.deepEqual(vagaSemSalto(voltou), [], '#261, o comentário que volta pelo desfazer');
   await painel.locator('.conversa-resposta', { hasText: 'Já estão' }).waitFor();
   await capturar(lia.p, '246-editado-e-desfeito-computador-claro');
   assert.deepEqual(lia.aoTrello, [], 'nada vai ao Trello pelo navegador (a Lia)');

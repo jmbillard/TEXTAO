@@ -179,7 +179,7 @@ const nomeDoLapis = (linha: LinhaDaPauta) => (apelidoDaClaquete(linha.texto) ? '
 export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true, i = 0 }: { linha: LinhaDaPauta; abrir: AbrirClaquete; compacta?: boolean; comProducao?: boolean; i?: number }) {
   useApelidos();
   const l = comApelidoNaPauta(linha);
-  const card = useRef<HTMLLIElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
   const claquete = l.tipo === 'claquete';
@@ -188,7 +188,7 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
   const resumo = claquete ? resumoDaProducao(l.producoes) : null;
   const etapa = claquete ? (resumo?.etapa ?? 'sem-card') : 'tarefa';
   return (
-    <li
+    <div
       ref={card}
       className={`pauta-item pauta-${l.tipo}${compacta ? ' compacta' : ''}`}
       data-linha={linha.id}
@@ -232,7 +232,7 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
         </button>
       )}
       {menu && <MenuDeContexto x={menu.x} y={menu.y} rotulo={`A claquete ${l.semVersao}`} itens={[{ nome: lapis, icone: 'lapis', fazer: () => abrir(linha, card.current, true) }]} fechar={fecharMenu} />}
-    </li>
+    </div>
   );
 }
 

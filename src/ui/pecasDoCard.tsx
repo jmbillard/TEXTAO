@@ -382,11 +382,12 @@ export function ArtesNoTexto({ n }: { n: number | null | undefined }) {
  * card aberto; sem quem possa mexer, só avisa.
  */
 export function ForaDoTexto({ artes, tirar, manter }: { artes: readonly string[]; tirar?: (nome: string) => void; manter?: (nome: string) => void }) {
-  if (!artes.length) return null;
+  // a pergunta respondida fecha a vaga (#261); a lista fica montada para a última fechar a dela (vazia, some pelo CSS)
   return (
     <ul className="cu-fora-do-texto" aria-label="Saíram do texto do roteiro">
-      {artes.map((nome) => (
-        <li key={nome}>
+      <Vagas como="li" itens={[...artes]} chave={(nome) => nome}>
+        {(nome) => (
+        <div className="cu-fora-item">
           <span>
             <b>{nome}</b> saiu do texto
           </span>
@@ -400,8 +401,9 @@ export function ForaDoTexto({ artes, tirar, manter }: { artes: readonly string[]
               manter
             </button>
           )}
-        </li>
-      ))}
+        </div>
+        )}
+      </Vagas>
     </ul>
   );
 }

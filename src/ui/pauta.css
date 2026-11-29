@@ -83,8 +83,8 @@
 .pauta-fora-pessoa .pauta-etiqueta { margin-left: auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- a claquete: o card da agenda ---------- */
-.pauta-lista { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.pauta-lista.compacta { gap: 2px; }
+.pauta-lista { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; }
+.pauta-lista.compacta { gap: 2px; --vaga-gap: 2px; }
 .pauta-item {
   position: relative; border-radius: 10px; background: var(--cartao); box-shadow: var(--claquete-borda), 0 1px 2px rgb(26 25 22 / 6%);
   transition: box-shadow var(--medio) var(--suave), background-color var(--medio) var(--suave), transform var(--medio) var(--suave);
@@ -242,7 +242,8 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-achados-data { display: inline-flex; align-items: baseline; gap: 6px; margin-bottom: 6px; font: 600 12px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta2); text-decoration: none; }
 .pauta-achados-data:hover { color: var(--ultra-tinta); }
 .pauta-achados-data .pauta-dia-rel { letter-spacing: 0; text-transform: none; }
-.pauta-achados-linhas { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pauta-achados-linhas { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; }
+.pauta-achados-dias > .vaga-y { min-width: 0; }
 .pauta-achado-editor { display: block; margin: 0 0 3px 2px; font: 500 11.5px var(--sans); color: var(--tinta3); }
 
 /* ---------- a claquete sem Produção, no card aberto do centro (#233: com Produção, o card aberto universal) ---------- */

@@ -4,6 +4,7 @@ import { BalaoDeInfo } from './BalaoDeInfo';
 import { Avisos, DIAS_DA_SEMANA, IlhaDividida, ItemDaPauta, MESES, partes, relativoA, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { NumeroCirculado, Vazio } from './pecas';
+import { Vagas } from './vagas';
 
 /* A mesa do dia da Pauta da edição (#162, o mock-up aprovado): o recado do dia e, no alto, o "Minha pauta" de quem é
    editor (o turno, os avisos ⚑ e a contagem do dia), com o que sobrou sem editor e quem está fora ao lado. Quem não é
@@ -57,14 +58,17 @@ export function ContaDoDia({ itens, rotulo = true, sua = false }: { itens: reado
   );
 }
 
-/** Uma lista de cards da pauta, com a cascata na entrada; vazia, a anotação à mão. */
+/** Uma lista de cards da pauta, com a cascata na entrada; vazia, a anotação à mão. A linha que chega na releitura (a
+    coordenação mexeu) abre a vaga e a que sai fecha (#261); quem chama troca a `key` com o dia, para a troca de dia não
+    contar como vagas. */
 export function ListaDaPauta({ itens, abrir, vazio, compacta = false, comProducao = true }: { itens: readonly LinhaDaPauta[]; abrir: AbrirClaquete; vazio?: string; compacta?: boolean; comProducao?: boolean }) {
-  if (!itens.length) return vazio ? <Vazio className="pauta-nada">{vazio}</Vazio> : null;
+  if (!itens.length && !vazio) return null;
+  const ordem = new Map(itens.map((l, i) => [l.id, i]));
   return (
     <ul className={`pauta-lista${compacta ? ' compacta' : ''}`}>
-      {itens.map((l, i) => (
-        <ItemDaPauta key={l.id} linha={l} abrir={abrir} compacta={compacta} comProducao={comProducao} i={i} />
-      ))}
+      <Vagas como="li" itens={[...itens]} chave={(l) => l.id} vazio={vazio ? <Vazio className="pauta-nada">{vazio}</Vazio> : undefined}>
+        {(l) => <ItemDaPauta linha={l} abrir={abrir} compacta={compacta} comProducao={comProducao} i={ordem.get(l.id) ?? 0} />}
+      </Vagas>
     </ul>
   );
 }
@@ -88,7 +92,7 @@ export function MesaDaPauta({ linhas, dia, hoje, voce, fora, escala, abrir, comS
               Sobrou · sem editor <span className="pauta-qtd">{sobrou.length}</span>
             </span>
           </div>
-          <ListaDaPauta itens={sobrou} abrir={abrir} vazio="nada sobrando" />
+          <ListaDaPauta key={dia} itens={sobrou} abrir={abrir} vazio="nada sobrando" />
         </section>
       )}
       <ForaNaPautaTela fora={fora} dia={dia} />
@@ -118,7 +122,7 @@ export function MesaDaPauta({ linhas, dia, hoje, voce, fora, escala, abrir, comS
           </div>
           {minha && <ContaDoDia itens={minha.itens} sua />}
         </div>
-        {estaFora ? <Vazio className="pauta-nada">você está fora neste dia</Vazio> : minha ? <ListaDaPauta itens={minha.itens} abrir={abrir} vazio="nada na sua fila" /> : <Vazio className="pauta-nada">você não está na pauta deste dia</Vazio>}
+        {estaFora ? <Vazio className="pauta-nada">você está fora neste dia</Vazio> : minha ? <ListaDaPauta key={dia} itens={minha.itens} abrir={abrir} vazio="nada na sua fila" /> : <Vazio className="pauta-nada">você não está na pauta deste dia</Vazio>}
       </section>
       {lateral}
     </div>

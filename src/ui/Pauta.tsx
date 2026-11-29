@@ -11,6 +11,7 @@ import { Icone } from './icones';
 import { ListaDaPauta, MesaDaPauta, RecadoDoDia } from './MesaDaPauta';
 import { ColunasDoDia, FitaDosDias } from './PautaDoDia';
 import { Interruptor, Marca, NadaNaBusca, NumeroCirculado, useSaida, Vazio, VoceAMao } from './pecas';
+import { useDeslize, Vagas } from './vagas';
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { escrever, Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { dataPorExtenso, semMovimento } from './util';
@@ -268,8 +269,11 @@ function AchadosDaBusca({ termo, linhas, hoje, irPara, abrir }: { termo: string;
   if (limpo && limpo !== ultimo) setUltimo(limpo);
   const mostrado = limpo || ultimo;
   const achados = useMemo(() => buscarNaPauta(linhas, mostrado, (l) => (l.tipo === 'claquete' ? apelidoDaClaquete(l.texto) : '')), [linhas, mostrado]);
-  if (!limpo && !saindo) return null;
   const porDia = [...new Set(achados.map((l) => l.dia))].sort();
+  // a cada letra, o achado que entra abre a vaga e o que sai fecha; os dias são uma grade: os que ficam deslizam (#261)
+  const dias = useRef<HTMLOListElement>(null);
+  useDeslize(dias, ':scope > li > .vaga-dentro > [data-card]', achados.map((l) => l.id).join(','), true);
+  if (!limpo && !saindo) return null;
   return (
     <section className={`pauta-achados${saindo ? ' saindo' : ''}`} aria-label="Achados da busca" aria-live="polite">
       <div className="pauta-achados-dentro">
@@ -281,25 +285,27 @@ function AchadosDaBusca({ termo, linhas, hoje, irPara, abrir }: { termo: string;
             <span className="pauta-achados-onde">na semana à vista e nas vizinhas</span>
           </div>
           {porDia.length ? (
-            <ol className="pauta-achados-dias">
-              {porDia.map((d, i) => (
-                <li key={d} className="pauta-achados-dia" style={{ '--i': i } as CSSProperties}>
+            <ol className="pauta-achados-dias" ref={dias}>
+              <Vagas como="li" itens={porDia} chave={(d) => d}>
+                {(d) => (
+                <div className="pauta-achados-dia" data-card={d} style={{ '--i': porDia.indexOf(d) } as CSSProperties}>
                   <a className="pauta-achados-data" href={hashDaPauta({ dia: d })} onClick={(e) => (e.preventDefault(), irPara({ dia: d }))}>
                     {diaEscrito(d)}
                     {relativoA(hoje, d) && <span className="pauta-dia-rel"> {relativoA(hoje, d)}</span>}
                   </a>
                   <ul className="pauta-achados-linhas">
-                    {achados
-                      .filter((l) => l.dia === d)
-                      .map((l) => (
-                        <li key={l.id} className="pauta-achado">
+                    <Vagas como="li" itens={achados.filter((l) => l.dia === d)} chave={(l) => l.id}>
+                      {(l) => (
+                        <div className="pauta-achado">
                           <span className="pauta-achado-editor">{l.editor || <em>sem editor</em>}</span>
                           <ListaDaPauta itens={[l]} abrir={abrir} />
-                        </li>
-                      ))}
+                        </div>
+                      )}
+                    </Vagas>
                   </ul>
-                </li>
-              ))}
+                </div>
+                )}
+              </Vagas>
             </ol>
           ) : (
             <NadaNaBusca termo={mostrado} onde="por aqui" className="pauta-nada" />

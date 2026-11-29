@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { useDeslize } from './movimentoDasProducoes';
 import { Vazio } from './pecas';
+import { Vagas } from './vagas';
 import './listaDeAchados.css';
 import { CASCATA_MS, NA_CASCATA } from './cena';
 
@@ -51,11 +52,14 @@ export function ListaDeAchados<T>({ itens, chave, linha, dados, titulo, dica, na
       </header>
       {nada != null && <Vazio className="prod-busca-nada">{nada}</Vazio>}
       <ol ref={lista} className="prod-achados">
-        {itens.map((x, i) => (
-          <li key={ids[i]} className="prod-achado" data-achado={ids[i]} {...dados?.(x)} style={{ '--atraso': `${atrasos.current.get(ids[i]) ?? 0}ms` } as CSSProperties}>
-            {linha(x)}
-          </li>
-        ))}
+        {/* ao refinar, o achado que sai fecha a vaga e o que entra abre (#261) */}
+        <Vagas como="li" itens={itens} chave={chave}>
+          {(x) => (
+            <div className="prod-achado" data-achado={chave(x)} {...dados?.(x)} style={{ '--atraso': `${atrasos.current.get(chave(x)) ?? 0}ms` } as CSSProperties}>
+              {linha(x)}
+            </div>
+          )}
+        </Vagas>
       </ol>
       {mais}
     </section>

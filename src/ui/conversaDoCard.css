@@ -39,7 +39,7 @@
 .conversa-desde.tem { font: 500 13px var(--sans); color: var(--tinta); }
 .conversa-lendo { color: var(--tinta3); font-size: 13px; }
 .conversa-fio { padding: 12px 8px; margin: 0 -8px; border-radius: 10px; }
-.conversa-fio + .conversa-fio { border-top: 1px solid var(--regua); border-top-left-radius: 0; border-top-right-radius: 0; }
+.conversa-lista > .vaga-y + .vaga-y > .vaga-dentro > .conversa-fio { border-top: 1px solid var(--regua); border-top-left-radius: 0; border-top-right-radius: 0; }
 /* o novo: o fundo levemente tingido */
 .conversa-fio.novo, .conversa-resposta.novo { background: var(--neutro); }
 .conversa-resposta { margin: 10px 0 0 38px; padding: 6px; border-radius: 8px; }

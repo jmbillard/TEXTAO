@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
+const { checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -50,6 +50,8 @@ const RUI = 'rui.costa@exemplo.com';
 // a coordenação (#123), marcada no e2e por um administrador: vê o que sobrou (#172)
 const COORD = 'cora.nunes@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
+// #261: com GRAVACOES=pasta, a sequência de quadros das vagas (a busca refinando)
+const GRAVACOES = process.env.GRAVACOES || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
 /* ---------- as datas, sempre em São Paulo ---------- */
@@ -435,10 +437,41 @@ async function noComputador(navegador, url, tema) {
   await p.keyboard.type('esporte antigo');
   const achados = p.locator('.pauta-achados');
   await achados.waitFor();
+  // os achados das letras de antes fecham a vaga (#261): lê depois que saem
+  await p.waitForFunction(() => document.querySelector('.pauta-achados .pauta-texto') && !document.querySelector('.pauta-achados .saindo'));
   assert.deepEqual(await textos(achados.locator('.pauta-texto')), [`Esporte Antigo ${diaMes(mais(anterior, 3))}`], 'achou na semana anterior');
   assert.deepEqual(await textos(achados.locator('.pauta-achado-editor')), ['Ana Ribeiro']);
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('carla');
   await p.waitForFunction(() => document.querySelectorAll('.pauta-achados .pauta-item').length === 7);
+  // #261, as vagas: refinando a busca, o achado que sai fecha o espaço aos poucos e o que fica não pula; com o
+  // movimento reduzido, vai direto (no claro; o escuro é o mesmo movimento)
+  const vagaDaBusca = async (reduzido) => {
+    await p.waitForTimeout(400);
+    await p.evaluate(() => {
+      for (const e of document.querySelectorAll('[data-medir]')) e.removeAttribute('data-medir');
+      const achados = [...document.querySelectorAll('.pauta-achados .pauta-achado')];
+      const fica = achados.find((a) => /show da tarde/i.test(a.textContent) && /\bSP\b/.test(a.textContent));
+      const sai = achados.find((a) => a !== fica && a.closest('.pauta-achados-dia') === fica?.closest('.pauta-achados-dia')) ?? achados.find((a) => a !== fica);
+      sai.setAttribute('data-medir', 'sai');
+      fica?.setAttribute('data-medir', 'fica');
+      return achados.map((a) => a.textContent);
+    });
+    const medida = await movimentoDaVaga(p, {
+      item: '[data-medir="sai"]',
+      vizinho: '[data-medir="fica"]',
+      acao: () => p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('show tarde sp'),
+      filmar: GRAVACOES && nome === 'claro' ? join(GRAVACOES, `pauta-busca${reduzido ? '-reduzido' : ''}`) : '',
+    });
+    assert.deepEqual(vagaSemSalto(medida, { reduzido }), [], `#261, a busca da Pauta${reduzido ? ' (movimento reduzido)' : ''}`);
+  };
+  if (nome === 'claro') {
+    await vagaDaBusca(false);
+    await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('carla');
+    await p.waitForFunction(() => document.querySelectorAll('.pauta-achados .pauta-item').length === 7);
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await vagaDaBusca(true);
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+  }
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('show tarde sp');
   await p.waitForFunction(() => document.querySelectorAll('.pauta-achados .pauta-item').length === 1);
   await capturar(p, `04-busca-${nome}`, false);
@@ -1848,6 +1881,8 @@ async function principal() {
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     // SO=sobrou roda só quem vê o que sobrou sem editor (#172)
     if (process.env.SO === 'sobrou') return void (await oSobrouPorPerfil(navegador, s.url, s.api));
+    // SO=vagas roda só o computador claro, com as vagas da busca (#261)
+    if (process.env.SO === 'vagas') return void (await noComputador(navegador, s.url, 'light'));
     await aSemanaNoSafari(navegador, s.url);
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);

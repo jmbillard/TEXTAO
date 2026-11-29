@@ -6,7 +6,9 @@
 //   sai cortado;
 // - os riscos à mão (#240): nenhum texto riscado com o line-through reto;
 // - a rolagem fora dos cantos (#254): nenhuma área que rola mostra a barra encostada num canto arredondado (o dela ou
-//   o de um bloco de fora), no espírito do check-scroll-corners do Padeiro.
+//   o de um bloco de fora), no espírito do check-scroll-corners do Padeiro;
+// - as vagas (#261): o item que entra numa lista abre o espaço e o que sai fecha, a altura passando por valores
+//   intermediários, sem o vizinho pular; com o movimento reduzido, nada anima.
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -195,4 +197,90 @@ async function rolagemNosCantos(p) {
   });
 }
 
-module.exports = { rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/**
+ * O movimento de uma vaga (#261), medido a cada quadro enquanto `acao` roda: o tamanho da vaga do `item` (a altura, ou
+ * a largura com `eixo: 'x'`; a vaga é o `.vaga-y`/`.vaga-x` em volta do primeiro que casar; sem ele na tela, 0) e o
+ * topo (ou a esquerda) do `vizinho`, o primeiro que casar com o seletor (o que vem logo depois e tem que acompanhar).
+ * Devolve `{ tamanhos, vizinho }`, um número por quadro, para `vagaSemSalto` julgar. Com `filmar` (uma pasta), grava
+ * também os quadros da tela (o screencast do Chromium) nela, para a gravação curta do movimento.
+ */
+async function movimentoDaVaga(p, { item, vizinho, acao, eixo = 'y', ms = 700, filmar = '' }) {
+  const filme = filmar ? await filmarQuadros(p, filmar) : null;
+  await p.evaluate(
+    ({ item, vizinho, eixo }) => {
+      const medida = { tamanhos: [], vizinho: [], ligado: true };
+      window.__vaga = medida;
+      const lado = (r) => (eixo === 'x' ? r.width : r.height);
+      const inicio = (r) => (eixo === 'x' ? r.left : r.top);
+      const quadro = () => {
+        if (!medida.ligado) return;
+        const el = document.querySelector(item);
+        const vaga = el?.closest('.vaga-y, .vaga-x') ?? el;
+        medida.tamanhos.push(vaga ? Math.round(lado(vaga.getBoundingClientRect()) * 10) / 10 : 0);
+        const v = vizinho ? document.querySelector(vizinho) : null;
+        medida.vizinho.push(v ? Math.round(inicio(v.getBoundingClientRect()) * 10) / 10 : null);
+        requestAnimationFrame(quadro);
+      };
+      requestAnimationFrame(quadro);
+    },
+    { item, vizinho, eixo },
+  );
+  await acao();
+  await p.waitForTimeout(ms);
+  await filme?.parar();
+  return p.evaluate(() => {
+    const m = window.__vaga;
+    m.ligado = false;
+    delete window.__vaga;
+    return { tamanhos: m.tamanhos, vizinho: m.vizinho };
+  });
+}
+
+/** Grava os quadros da tela em `pasta` (000.png, 001.png…) até `parar()`: o screencast do Chromium, pelo CDP. */
+async function filmarQuadros(p, pasta) {
+  const { mkdirSync, writeFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  mkdirSync(pasta, { recursive: true });
+  const cdp = await p.context().newCDPSession(p);
+  let n = 0;
+  cdp.on('Page.screencastFrame', (f) => {
+    writeFileSync(join(pasta, `${String(n++).padStart(3, '0')}.png`), Buffer.from(f.data, 'base64'));
+    cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+  });
+  await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+  await p.waitForTimeout(200);
+  return {
+    async parar() {
+      await cdp.send('Page.stopScreencast').catch(() => {});
+      await cdp.detach().catch(() => {});
+    },
+  };
+}
+
+/**
+ * O que está errado no movimento medido por `movimentoDaVaga` (vazio é o certo). Com movimento: o tamanho muda e passa
+ * por pelo menos dois valores intermediários (abre ou fecha aos poucos), e o vizinho, quando anda, anda aos poucos (um
+ * quadro nunca leva mais de 70% do caminho dele). Com `reduzido`, o contrário: o tamanho vai direto, sem intermediários.
+ */
+function vagaSemSalto({ tamanhos, vizinho }, { reduzido = false } = {}) {
+  const ruins = [];
+  const min = Math.min(...tamanhos);
+  const max = Math.max(...tamanhos);
+  if (max - min < 4) return [`a vaga não mudou de tamanho (${min} → ${max})`];
+  const meio = tamanhos.filter((t) => t > min + 1 && t < max - 1).length;
+  if (reduzido) {
+    if (meio > 0) ruins.push(`com o movimento reduzido, a vaga animou (${meio} quadros no meio: ${tamanhos.join(' ')})`);
+    return ruins;
+  }
+  if (meio < 2) ruins.push(`a vaga pulou de ${min} para ${max} sem passar pelo meio (${tamanhos.join(' ')})`);
+  const vs = vizinho.filter((v) => v !== null);
+  if (vs.length > 1) {
+    const caminho = Math.max(...vs) - Math.min(...vs);
+    const passos = vs.slice(1).map((v, i) => Math.abs(v - vs[i]));
+    const maior = Math.max(...passos);
+    if (caminho > 4 && maior > caminho * 0.7) ruins.push(`o vizinho pulou ${maior}px de ${caminho}px num quadro (${vs.join(' ')})`);
+  }
+  return ruins;
+}
+
+module.exports = { movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
