@@ -184,6 +184,31 @@ button.cu-titulo:hover { background: var(--neutro); }
 @keyframes cdc-entra { from { opacity: 0; transform: translateY(5px); } }
 @keyframes cdc-tinge { 0%, 35% { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); } }
 
+/* os caminhos ajustados à mão, só neste card (#249): o "editar", a marca discreta (a etiqueta, nunca uma faixa na borda)
+   com o "voltar ao da atração", o campo de caminho no lugar do caminho e as subpastas da saída, embaixo da base */
+.cdc-editar { margin-left: auto; font-size: 12px; }
+.cdc-ajustado { display: inline-flex; align-items: baseline; gap: 6px; padding: 1px 8px; border-radius: 999px; font: 400 11.5px var(--sans); color: var(--tinta2); background: color-mix(in srgb, var(--tinta) 6%, transparent); }
+.cdc-ajustado .botao-texto { font-size: 11.5px; }
+.cdc-editando { grid-column: 1 / -1; grid-row: 2; display: block; min-width: 0; }
+.cdc-editando .campo-caminho { width: 100%; }
+.cdc-subpastas-bloco { display: grid; gap: 6px; padding-left: 14px; }
+.cdc-subpastas-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.cdc-subpastas { display: grid; gap: 6px; }
+.cda-caminho.cdc-sub { padding: 8px 12px; background: var(--cartao); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ultra) 14%, var(--regua)); }
+.cda-caminho.cdc-sub .cda-rotulo { color: var(--tinta2); }
+.cdc-sub .cdc-texto { font-size: 12.5px; }
+.cdc-subpastas-editor { display: grid; gap: 8px; }
+.cdc-subpasta-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'rotulo onde tirar' 'caminho caminho caminho'; align-items: center; gap: 6px 8px; }
+.cdc-subpasta-linha > .cdc-subpasta-rotulo { grid-area: rotulo; }
+.cdc-subpasta-linha > .cdc-subpasta-onde { grid-area: onde; }
+.cdc-subpasta-linha > .cdc-subpasta-caminho { grid-area: caminho; width: 100%; }
+.cdc-subpasta-linha > .botao-texto { grid-area: tirar; }
+.cdc-subpasta-linha + .cdc-subpasta-linha { padding-top: 8px; border-top: 1px solid var(--regua); }
+.cdc-subpasta-rotulo { min-width: 0; font: 600 12px var(--sans); letter-spacing: 0.04em; }
+.cdc-subpasta-onde { font: 400 12px var(--sans); color: var(--tinta3); }
+.cdc-subpastas-mais { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
+.cdc-subpastas-mais .cdc-pronto { margin-left: auto; }
+
 /* ---------- tablet e computador: a grade única (o rótulo à esquerda) ---------- */
 @media (min-width: 700px) {
   .cu-secao { grid-template-columns: 128px minmax(0, 1fr); column-gap: 18px; }

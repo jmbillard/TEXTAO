@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { abrirPg as abrirPgPadrao, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { SEM_CAMINHO } from './trello.mjs';
+import { juntarNaBase } from '../src/modelo/caminhosDoCard.ts';
 import { preencherTokens } from '../src/modelo/tokensDoCaminho.ts';
 import { nomeSemArtigos } from '../src/modelo/correcaoDeGrafia.ts';
 
@@ -130,6 +131,11 @@ export function dasAtracoes(cadastro, agora = new Date()) {
         pattern: (a.keys ?? []).map((k) => texto(k.key)).filter(Boolean),
         proj: resolver(a, campo(a.caminhos, /^projeto/i)),
         out: resolver(a, campo(a.caminhos, /^output/i)),
+        // as subpastas da saída (#249): a base continua no `out`, como sempre; cada subpasta (ou saída solta) vai
+        // inteira e resolvida em `outs`, com o rótulo (o Padeiro de antes não lê e segue com o `out`)
+        outs: (a.subpastas ?? [])
+          .map((s) => ({ name: texto(s.rotulo), out: resolver(a, pastaLimpa(s.solta ? s.caminho : juntarNaBase(campo(a.caminhos, /^output/i), s.caminho))) }))
+          .filter((s) => s.name && s.out),
       }),
     )
     .filter((a) => a.name && (a.proj || a.out))

@@ -7,6 +7,7 @@ import type { CampoDoEvento, TipoDoEvento } from './avisoDoTrello.ts';
 import type { Etapa } from './producao.ts';
 import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
 import { nivelDaPrioridade } from './prioridade.ts';
+import { fraseDoAjuste } from './caminhosDoCard.ts';
 
 /** O evento como a linha do tempo lê (o que a rota devolve a qualquer pessoa: sem os ids do Trello). */
 export interface EventoDaLinha {
@@ -212,6 +213,8 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
     case 'campo':
       if (e.campo === 'prazo') return por(e.depois ? `${e.antes ? 'mudou o prazo para' : 'definiu o prazo:'} ${prazoCurto(e.depois)}` : 'tirou o prazo');
       if (e.campo === 'atracao') return por(e.depois ? `ligou a atração ${e.depois}` : 'desligou a atração');
+      // os caminhos ajustados à mão, só neste card (#249)
+      if (e.campo === 'caminhos') return por(fraseDoAjuste(e.antes, e.depois));
       if (e.campo === 'entrega') {
         const prazo = instante(e.depois);
         return prazo ? `prazo do card ${diaDe(prazo)} ${horaDe(prazo)}` : 'sem prazo no card';

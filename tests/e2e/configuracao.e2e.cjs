@@ -1998,6 +1998,30 @@ async function atracoes(navegador, url, tema) {
     // a ficha mostra o caminho já resolvido
     await ficha(p).locator('[data-pasta="projeto"] .cfg-atr-caminho .cda-texto', { hasText: `NOVELAS\\A DONA DO SITIO\\${hoje.getFullYear()}` }).waitFor();
     await capturar(p, `96e-caminho-resolvido-${nome}`);
+    // as subpastas da saída (#249): o padrão da atração, embaixo do output; cada uma com o caminho inteiro e o copiar,
+    // e a saída solta com o caminho dela; o desfazer volta a lista de antes
+    const subs = ficha(p).locator('[data-pasta="subpastas"]');
+    await subs.scrollIntoViewIfNeeded();
+    await subs.getByRole('button', { name: '+ subpasta' }).click();
+    await subs.getByRole('textbox', { name: 'O rótulo da subpasta' }).last().fill('serviço');
+    await subs.getByRole('combobox', { name: 'O caminho da subpasta SERVIÇO' }).fill('{ano}\\SERVIÇO');
+    await subs.getByRole('combobox', { name: 'O caminho da subpasta SERVIÇO' }).press('Enter');
+    await subs.locator('[data-caminho="subpasta"][data-rotulo="SERVIÇO"]').waitFor();
+    assert.equal((await subs.locator('[data-rotulo="SERVIÇO"] .cdc-texto').textContent()).replace(/\s/g, ''), `\\\\arte\\OUTPUT\\ADONADOSITIO\\${hoje.getFullYear()}\\SERVIÇO`, 'a base + a subpasta, com o token');
+    await subs.getByRole('button', { name: '+ saída solta' }).click();
+    await subs.getByRole('textbox', { name: 'O rótulo da subpasta' }).last().fill('redes');
+    await subs.getByRole('combobox', { name: 'O caminho da subpasta REDES' }).fill('\\\\arte\\SOCIAL\\{atracao}');
+    await subs.getByRole('combobox', { name: 'O caminho da subpasta REDES' }).press('Enter');
+    await subs.locator('[data-caminho="subpasta"][data-rotulo="REDES · solta"]').waitFor();
+    assert.equal((await subs.locator('[data-rotulo="REDES · solta"] .cdc-texto').textContent()).replace(/\s/g, ''), '\\\\arte\\SOCIAL\\ADONADOSITIO');
+    assert.equal(await subs.locator('[data-caminho="subpasta"] .copiar-caminho').count(), 2, 'cada uma com o seu copiar');
+    await capturar(p, `96f-subpastas-da-saida-${nome}`);
+    // o desfazer tira a solta (a lista de antes)
+    await p.locator('.desfazer', { hasText: 'Subpastas da saída' }).getByRole('button', { name: 'Desfazer' }).click();
+    await subs.locator('[data-caminho="subpasta"][data-rotulo="REDES · solta"]').waitFor({ state: 'detached' });
+    // e tirar a última deixa a atração sem subpastas (a próxima rodada começa do zero)
+    await subs.getByRole('button', { name: 'Tirar a subpasta SERVIÇO' }).click();
+    await subs.locator('[data-caminho="subpasta"]').first().waitFor({ state: 'detached' });
     await p.keyboard.press('Escape');
     await ficha(p).waitFor({ state: 'detached' });
 

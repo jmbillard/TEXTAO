@@ -45,6 +45,7 @@ import { diaNoAr } from './api-das-producoes.mjs';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { fogoNoNivel } from './artes.mjs';
 import { ehAlta, lerAjuste, prioridadeQueVale } from '../src/modelo/prioridade.ts';
+import { lerAjusteDosCaminhos } from '../src/modelo/caminhosDoCard.ts';
 
 export function criarTabelaDasProducoes(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS producoes (
@@ -121,6 +122,9 @@ export function criarTabelaDasProducoes(db) {
   // prazo (#222: o instante ISO, com dia e hora; null: sem prazo, e a exibição nunca é prazo) e as artes apagadas e incluídas (os itens do checklist, em JSON)
   if (!tem('producoes', 'atracao')) db.exec('ALTER TABLE producoes ADD COLUMN atracao TEXT');
   if (!tem('producoes', 'prazo_em')) db.exec('ALTER TABLE producoes ADD COLUMN prazo_em TEXT');
+  // os caminhos do card ajustados à mão (#249), só nesta Produção: { bases?, saida?, projeto?, subpastas? } em JSON
+  // (src/modelo/caminhosDoCard.ts); null sem ajuste (tudo vem da atração)
+  if (!tem('producoes', 'caminhos_a_mao')) db.exec('ALTER TABLE producoes ADD COLUMN caminhos_a_mao TEXT');
   // o prazo de verdade (#222): o instante, com dia e hora. O de antes era só o dia (e ia ao Trello às 18h): vira o dia às
   // 18h de São Paulo. Roda em toda partida e só acha o que ainda é só o dia
   for (const l of db.prepare("SELECT id, prazo_em FROM producoes WHERE prazo_em IS NOT NULL AND prazo_em NOT LIKE '%T%'").all())
@@ -316,6 +320,8 @@ const daLinha = (l) => ({
   // a prioridade (#247): a da produção da arte (só a ALTA) e o ajuste à mão
   naLista: ehAlta(l.prioridade),
   prioridadeAMao: lerAjuste(l.prioridade_a_mao),
+  // os caminhos ajustados à mão neste card (#249)
+  caminhosAMao: lerAjusteDosCaminhos(l.caminhos_a_mao ?? null),
   arquivada: !!l.arquivada,
   criadaEm: l.criada_em,
   atualizadaEm: l.atualizada_em,
@@ -417,6 +423,7 @@ export function criarProducoes(db) {
     mudarArtesDoCard: db.prepare('UPDATE producoes SET artes_novas = ?, artes_apagadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarAtracao: db.prepare('UPDATE producoes SET atracao = ?, atualizada_em = ? WHERE id = ?'),
     mudarPrazo: db.prepare('UPDATE producoes SET prazo_em = ?, atualizada_em = ? WHERE id = ?'),
+    mudarCaminhos: db.prepare('UPDATE producoes SET caminhos_a_mao = ?, atualizada_em = ? WHERE id = ?'),
     // o desfazer do apagar (#160): o último "arte-apagada" do item, que o evento da volta marca como desfeito
     ultimaApagada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada' AND antes = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     roteiroDaProducao: db.prepare('SELECT r.meta, r.criado_em FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
@@ -579,6 +586,7 @@ export function criarProducoes(db) {
       q.mudarArtesDoCard.run(novas, apagadas, em, id);
     } else if (ev.tipo === 'campo' && ev.campo === 'atracao') q.mudarAtracao.run(ev.depois ?? '', em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'prazo') q.mudarPrazo.run(ev.depois || null, em, id);
+    else if (ev.tipo === 'campo' && ev.campo === 'caminhos') q.mudarCaminhos.run(ev.depois || null, em, id);
     // a praça vazia no card não apaga a da Produção (a claquete ainda diz qual é)
     else if (ev.tipo === 'campo' && ev.campo === 'praca' && ev.depois) {
       // só a opção que é uma das praças (pela sigla ou pelo "também lida como"): a desconhecida não vira a padrão

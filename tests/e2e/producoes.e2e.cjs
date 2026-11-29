@@ -3681,6 +3681,141 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
 }
 
 /**
+ * #249, os caminhos do card editáveis, só neste card. A designer (a Lia) edita a saída da arte da Festa (o campo de
+ * caminho, com os tokens), vê "ajustado à mão", desfaz pela caixinha, edita de novo e põe duas subpastas com rótulo
+ * (SERVIÇO e CRÉDITOS, com um token), cada uma com o caminho inteiro e o seu copiar; volta a saída ao da atração (as
+ * subpastas seguem na base da atração); a linha do tempo conta. A atração não muda (o cadastro e o outro card ficam como
+ * estavam). O editor (o Edu) vê o ajuste só para ler: sem o "editar", sem o "voltar". Com as capturas.
+ */
+async function osCaminhosEditaveis(navegador, url, db) {
+  db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
+  db.prepare("UPDATE producoes SET atracao = 'Festa na Praça', caminhos_a_mao = NULL WHERE claquete LIKE 'Festa na Praça%'").run();
+  const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+  const ano = String(new Date().getFullYear());
+  const unhas = (painel) => painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
+  const abrirOsCaminhos = async (p, opcoes = {}) => {
+    const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    await p.locator('.prod-bloco').first().waitFor();
+    if (await sp.count()) await sp.click();
+    await festa.scrollIntoViewIfNeeded();
+    await (opcoes.tocar ? festa.tap() : festa.click());
+    const painel = p.getByRole('dialog');
+    await painel.locator('.cu-colunas').waitFor();
+    const secao = painel.locator('.cu-secao[data-secao="caminhos"]');
+    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+    await secao.locator('.cu-dobra:not(.fechada)').waitFor();
+    await secao.scrollIntoViewIfNeeded();
+    return { painel, secao };
+  };
+  const saidaDaAtracao = '\\\\arte-ficticia\\PROMO\\OUTPUT\\FESTA NA PRAÇA';
+  const especial = '\\\\arte-ficticia\\PROMO\\ESPECIAIS\\FESTA NA PRACA';
+  {
+    const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/designer/producoes', { email: LIA });
+    const { painel, secao } = await abrirOsCaminhos(p);
+    const saida = secao.locator('.cda-saida:not(.cdc-sub)');
+    assert.equal((await saida.locator('.cdc-texto').textContent()).replace(/\s/g, ''), saidaDaAtracao.replace(/\s/g, ''));
+    // editar a saída: o campo de caminho no lugar, com os tokens em pílulas
+    await secao.getByRole('button', { name: 'Editar o caminho: Saída da arte (só neste card)' }).click();
+    const campo = secao.getByRole('combobox', { name: 'O caminho: Saída da arte' });
+    await campo.waitFor();
+    assert.equal(await campo.inputValue(), saidaDaAtracao, 'o campo começa com o caminho da atração');
+    // o Esc desiste, sem gravar e sem fechar o card
+    await campo.fill('Z:\\NADA');
+    await p.keyboard.press('Escape');
+    await campo.waitFor({ state: 'detached' });
+    assert.ok(await painel.isVisible(), 'o Esc no campo não fecha o card');
+    assert.equal(await saida.getAttribute('data-ajustado'), null, 'desistir não ajusta');
+    await secao.getByRole('button', { name: 'Editar o caminho: Saída da arte (só neste card)' }).click();
+    await campo.fill('\\\\arte-ficticia\\PROMO\\ESPECIAIS\\{atracao}');
+    await secao.locator('.campo-caminho .pilula-token', { hasText: '{atracao}' }).waitFor();
+    await capturarOCard(p, '249-01-editando-a-saida');
+    await p.keyboard.press('Enter');
+    await secao.locator('.cda-saida[data-ajustado]').waitFor();
+    assert.equal((await saida.locator('.cdc-texto').textContent()).replace(/\s/g, ''), especial.replace(/\s/g, ''), 'o token trocado pela atração');
+    assert.match(await saida.locator('.cdc-ajustado').textContent(), /ajustado à mão.*voltar ao da atração/);
+    await p.locator('.desfazer', { hasText: 'A saída da arte mudou só neste card' }).waitFor();
+    await capturarOCard(p, '249-02-saida-ajustada');
+    // o desfazer volta ao de antes
+    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+    await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
+    await p.waitForFunction(async (id) => (await (await fetch(`/api/producoes/aberta?producao=${id}`)).json()).ajusteDosCaminhos === null, festaId);
+    // de novo, e as duas subpastas
+    await secao.getByRole('button', { name: 'Editar o caminho: Saída da arte (só neste card)' }).click();
+    await campo.fill('\\\\arte-ficticia\\PROMO\\ESPECIAIS\\{atracao}');
+    await p.keyboard.press('Enter');
+    await secao.locator('.cda-saida[data-ajustado]').waitFor();
+    await secao.getByRole('button', { name: 'Editar as subpastas da saída (só neste card)' }).click();
+    const editor = secao.locator('.cdc-subpastas-editor');
+    await editor.getByRole('button', { name: '+ subpasta' }).click();
+    await editor.getByRole('textbox', { name: 'O rótulo da subpasta' }).last().fill('serviço');
+    await editor.getByRole('combobox', { name: 'O caminho da subpasta SERVIÇO' }).fill('SERVIÇO');
+    await editor.getByRole('combobox', { name: 'O caminho da subpasta SERVIÇO' }).press('Enter');
+    await p.waitForFunction(async (id) => ((await (await fetch(`/api/producoes/aberta?producao=${id}`)).json()).ajusteDosCaminhos?.subpastas ?? []).length === 1, festaId);
+    await editor.getByRole('button', { name: '+ subpasta' }).click();
+    await editor.getByRole('textbox', { name: 'O rótulo da subpasta' }).last().fill('créditos');
+    const credito = editor.getByRole('combobox', { name: 'O caminho da subpasta CRÉDITOS' });
+    await credito.fill('{ano}\\CRÉDITOS');
+    await capturarOCard(p, '249-03-editor-das-subpastas');
+    await credito.press('Enter');
+    await p.waitForFunction(async (id) => ((await (await fetch(`/api/producoes/aberta?producao=${id}`)).json()).ajusteDosCaminhos?.subpastas ?? []).length === 2, festaId);
+    await editor.getByRole('button', { name: 'pronto' }).click();
+    const subs = secao.locator('[data-caminho="subpasta"]');
+    await subs.nth(1).waitFor();
+    assert.deepEqual(await subs.evaluateAll((l) => l.map((e) => e.dataset.rotulo)), ['SERVIÇO', 'CRÉDITOS']);
+    assert.equal((await subs.nth(0).locator('.cdc-texto').textContent()).replace(/\s/g, ''), `${especial}\\SERVIÇO`.replace(/\s/g, ''));
+    assert.equal((await subs.nth(1).locator('.cdc-texto').textContent()).replace(/\s/g, ''), `${especial}\\${ano}\\CRÉDITOS`.replace(/\s/g, ''), 'o token na subpasta');
+    assert.equal(await subs.locator('.copiar-caminho').count(), 2, 'cada subpasta com o seu copiar');
+    assert.match(await secao.locator('.cdc-subpastas-cabeca .cdc-ajustado').textContent(), /ajustado à mão/);
+    await capturarOCard(p, '249-04-duas-subpastas');
+    // voltar a saída ao da atração: as subpastas seguem, agora embaixo da base da atração
+    await saida.getByRole('button', { name: 'voltar ao da atração' }).click();
+    await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
+    await p.waitForFunction(() => document.querySelector('[data-caminho="subpasta"] .cdc-texto')?.textContent?.replace(/\s/g, '').includes('OUTPUT'));
+    assert.equal((await subs.nth(0).locator('.cdc-texto').textContent()).replace(/\s/g, ''), `${saidaDaAtracao}\\SERVIÇO`.replace(/\s/g, ''));
+    // a linha do tempo conta
+    await abrirOTempo(painel);
+    assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes ajustou as subpastas da saída deste card/);
+    assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes voltou a saída da arte ao da atração/);
+    await capturarOCard(p, '249-05-linha-do-tempo');
+    await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+    // só neste card: a atração não ganhou subpastas, e o ajuste está na Produção
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subpastas_da_saida").get().n, 0, 'a atração não muda');
+    assert.deepEqual(JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao).subpastas.map((x) => x.rotulo), ['SERVIÇO', 'CRÉDITOS']);
+    assert.deepEqual(await unhas(painel), [], 'nada de unha');
+    assert.deepEqual(await checksVerdes(p), [], 'nada de check verde');
+    assert.deepEqual(aoTrello, [], 'nada vai ao Trello pelo navegador');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  // no escuro e no celular, as subpastas cabem no card
+  for (const [nome, opcoes] of [['escuro', { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' }], ['celular', { ...devices['iPhone 13'] }]]) {
+    const { ctx, p, erros } = await abrir(navegador, url, opcoes, '#/designer/producoes', { email: LIA });
+    await abrirOsCaminhos(p, { tocar: nome === 'celular' });
+    await p.locator('[data-caminho="subpasta"]').nth(1).waitFor();
+    if (nome === 'celular') await semRolagemDeLado(p, '#249 no celular');
+    await capturarOCard(p, `249-06-subpastas-${nome}`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  // o editor vê o ajuste só para ler
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/designer/producoes', { email: EDU });
+    const { secao } = await abrirOsCaminhos(p);
+    await secao.locator('[data-caminho="subpasta"]').nth(1).waitFor();
+    assert.equal(await secao.locator('.cdc-editar').count(), 0, 'o editor não edita');
+    assert.equal(await secao.getByRole('button', { name: 'voltar ao da atração' }).count(), 0, 'nem volta ao da atração');
+    assert.equal(await secao.locator('.cda-projeto').count(), 0, 'o editor não vê o projeto');
+    await capturarOCard(p, '249-07-editor-so-le');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  db.prepare('UPDATE producoes SET caminhos_a_mao = NULL WHERE id = ?').run(festaId);
+  console.log('ok: os caminhos do card editáveis, só neste card (#249): editar a saída com os tokens, o desfazer, duas subpastas com o copiar, o "voltar ao da atração", a linha do tempo e o editor só lendo');
+}
+
+/**
  * #246, a conversa do card aberto universal: a designer (a Lia) e o editor (o Edu) conversam no mesmo card. O balão do
  * cabeçalho abre o painel ao lado do card (360 px no computador, a metade direita no tablet, a tela toda no celular,
  * com o voltar). A Lia chama o Edu com @ (o autocompletar); o Edu ganha a bolinha nas Produções do topo, que leva ao
@@ -3949,8 +4084,11 @@ async function principal() {
     // SO=universal roda só o card aberto universal (#233)
     else if (process.env.SO === 'universal') {
       await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+      await osCaminhosEditaveis(navegador, s.url, s.db);
       await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     }
+    // SO=caminhos roda só os caminhos do card editáveis (#249)
+    else if (process.env.SO === 'caminhos') await osCaminhosEditaveis(navegador, s.url, s.db);
     // SO=conversa roda só a conversa do card (#246)
     else if (process.env.SO === 'conversa') await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     // SO=revisao roda só a revisão informativa (#240)
@@ -4002,6 +4140,7 @@ async function principal() {
     await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+    await osCaminhosEditaveis(navegador, s.url, s.db);
     await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     await aPrioridadeAMao(navegador, s.url, s.db, naPrioridade);

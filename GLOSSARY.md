@@ -718,7 +718,18 @@ tingido), entre as bases e o projeto (o `.aep` da claquete, sem o código das ve
 Sem atração, o pedaço que falta aparece tracejado ("atração"), depois da pasta de cima mais comum entre as atrações, e o
 card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e a saída, não o projeto (não tem
 acesso à pasta).
+Desde o #249, a saída tem uma **base** (a pasta de saída) e, embaixo, **subpastas** com rótulo (SERVIÇO, CRÉDITOS…),
+cada uma com o caminho inteiro e o seu copiar; a **saída solta** é um caminho inteiramente diferente, com o rótulo. As
+subpastas vêm da atração, como padrão (Configuração › Atrações, guardadas no PROMeiro), e os tokens valem nelas. O
+índice do buscar do Padeiro manda a base no `out`, como sempre, e as subpastas inteiras em `outs`.
 _Evitar_: output, pasta de saída (no card universal)
+
+**Caminho ajustado à mão** (no card aberto universal, #249):
+A exceção de um card: as bases, a saída da arte, o projeto ou as subpastas da saída mudados só naquela Produção (o
+**ajuste**, guardado nela), valendo sobre os da atração, que não muda. O card mostra "ajustado à mão" e, para quem mexe
+na Produção, "voltar ao da atração"; a mudança tem o desfazer e entra na linha do tempo. O editor só lê. Nada vai ao
+Trello.
+_Evitar_: override, caminho personalizado
 
 **Chave do Padeiro**:
 O que identifica o Padeiro no PROMeiro: uma chave por usuário e por computador. O Padeiro se cadastra com o usuário do
@@ -887,13 +898,21 @@ enquanto alguma alteração não está pronta; **Em aprovação** (arte) com tod
 Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não está marcada. Não se põe nem se tira à mão;
 na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu.
 
+**Pedido avulso** (#211):
+O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas
+de uma atração, um ajuste pedido pela edição). Começa como rascunho, com a claquete, a praça e ao menos uma arte, e é
+**Nova** ou **Alteração**. Ao salvar, ou é **juntado a uma Produção** que já existe, da mesma atração e da mesma praça
+(a Nova vai para as artes do pedido, a Alteração para a lista de Alterações; a entregue volta para a Entrada), ou vira
+uma Produção nova, com o card no Trello. A claquete igual à de uma Produção aberta na mesma praça só pode ser juntada.
+_Evitar_: pedido na Entrada, demanda, correção
+
 **Alteração** (no card aberto universal, #234):
 O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador
 ("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
 Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
 No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
-_Evitar_: refação, arte nova (a arte do pedido é outra coisa)
+_Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
 **Editada** (na Pauta, #233):
 A claquete daquela posição da Pauta (o dia e a claquete) que quem editou marcou no card aberto universal, pelo "Editei"
