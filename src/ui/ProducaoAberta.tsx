@@ -371,6 +371,8 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
   };
   const ehVoce = (nome: string, quem?: string | null) => !!quem && nomeComparavel(nome) === nomeComparavel(quem);
   const voceEditor = daPauta?.voce !== undefined ? daPauta.voce : (lida?.voceEditor ?? null);
+  /** O editor não vê o próprio turno (a arte e a coordenação, que monta a pauta, veem). */
+  const semTurno = (l: LinhaDoCardNaPauta) => ehVoce(l.editor, voceEditor) && !pode('pauta');
   /** Uma pessoa do card: a bolinha e o primeiro nome; o clique abre o balão. */
   const pessoa = (nome: string, papel: string, tirar?: () => void, voceAqui = false) => {
     const p = pessoaDe(nome, papel);
@@ -556,11 +558,11 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
       <Secao
         id="edicao"
         titulo="Edição e editor"
-        resumo={linhasDaPauta.length ? linhasDaPauta.map((l) => [l.editor.split(/\s+/)[0] || 'sem editor', diaComASemana(l.dia), versaoDaLinha(l), ehVoce(l.editor, voceEditor) && !pode('pauta') ? '' : turnoEscrito(l.turno)].filter(Boolean).join(' · ')).join('; ') : 'fora da Pauta'}
+        resumo={linhasDaPauta.length ? linhasDaPauta.map((l) => [l.editor.split(/\s+/)[0] || 'sem editor', diaComASemana(l.dia), versaoDaLinha(l), semTurno(l) ? '' : turnoEscrito(l.turno)].filter(Boolean).join(' · ')).join('; ') : 'fora da Pauta'}
         aberta={abertas.has('edicao')}
         alternar={() => alternar('edicao')}
       >
-        <EdicaoEEditor linhas={linhasDaPauta} hoje={hoje} pessoa={(nome) => pessoa(nome, 'Editor', undefined, ehVoce(nome, voceEditor))} semTurno={(l) => ehVoce(l.editor, voceEditor) && !pode('pauta')} />
+        <EdicaoEEditor linhas={linhasDaPauta} hoje={hoje} pessoa={(nome) => pessoa(nome, 'Editor', undefined, ehVoce(nome, voceEditor))} semTurno={semTurno} />
         {daPauta?.extra}
       </Secao>
     ),
@@ -969,7 +971,11 @@ function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRoteiro, edi
             spellCheck={false}
             maxLength={200}
             onChange={(e) => setEditando(e.target.value)}
-            onBlur={() => void guardar(editando)}
+            onBlur={(e) => {
+              // o card aberto, ao abrir, pega o foco para ele (o lápis da Pauta abre o card já no campo): não é sair
+              if ((e.relatedTarget as Element | null)?.classList.contains('card-aberto')) return void requestAnimationFrame(() => e.target.focus());
+              void guardar(editando);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();

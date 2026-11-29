@@ -343,7 +343,9 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fech
   const daPauta = todas.find((l) => l.id === aberta.linha.id) ?? aberta.linha;
   const linhas = todas.filter((l) => l.tipo === 'claquete' && (l.id === daPauta.id || (!!daPauta.chave && l.chave === daPauta.chave)));
   const producoes = [...new Map([daPauta, ...linhas].flatMap((l) => l.producoes ?? []).map((p) => [p.id, p])).values()].sort((a, b) => a.praca.localeCompare(b.praca));
-  const daPraca = reconhecerPraca(daPauta.texto);
+  // a Produção da praça da claquete: a escrita no fim dela ("… 28/11 SP (H)") ou a que a regra das praças reconhece
+  const semCodigo = daPauta.texto.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  const daPraca = producoes.find((p) => p.praca && semCodigo.endsWith(` ${p.praca.toUpperCase()}`))?.praca ?? reconhecerPraca(daPauta.texto);
   const [escolhida, setEscolhida] = useState(() => (producoes.find((p) => daPraca && p.praca === daPraca) ?? producoes[0])?.id ?? '');
   // lida antes (até um instante), para o painel crescer do card já com a altura dela, como nas Produções
   const [inicial, setInicial] = useState<{ id: string; lida: ProducaoAbertaLida | null } | null>(null);

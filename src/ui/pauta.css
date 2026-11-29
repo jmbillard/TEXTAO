@@ -245,45 +245,13 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-achados-linhas { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pauta-achado-editor { display: block; margin: 0 0 3px 2px; font: 500 11.5px var(--sans); color: var(--tinta3); }
 
-/* ---------- a ficha da claquete, no card aberto do centro (CardAberto) ---------- */
+/* ---------- a claquete sem Produção, no card aberto do centro (#233: com Produção, o card aberto universal) ---------- */
 .pauta-ficha { display: flex; flex-direction: column; }
 .pauta-ficha-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pauta-ficha-rel { font: 600 17px/1 Caveat, cursive; letter-spacing: 0; text-transform: none; color: var(--ultra); }
 .pauta-ficha h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 10px 0 6px; font: 600 24px/1.25 var(--mono); letter-spacing: -0.02em; color: var(--tinta); overflow-wrap: anywhere; }
-.pauta-ficha-lapis { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--tinta3); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.pauta-ficha-lapis:hover { background: var(--neutro); color: var(--tinta); }
-.pauta-ficha-onde { margin: 0 0 4px; font: 400 13.5px var(--sans); color: var(--tinta2); }
-.pauta-ficha-onde b { font-weight: 600; color: var(--tinta); }
 .pauta-ficha .apelido-claquete { color: var(--tinta2); }
 .pauta-ficha h3 { margin: 22px 0 8px; font: 600 11px var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
-.pauta-ficha-producao { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); }
-.pauta-ficha-ponto { margin-top: 5px; }
-.pauta-ficha-etapa { font: 600 14px var(--sans); color: var(--tinta); }
-.pauta-ficha-producao[data-etapa='entregue'] .pauta-ficha-etapa { color: var(--ok); }
-.pauta-ficha-producao[data-etapa='produzindo'] .pauta-ficha-etapa { color: var(--ultra-tinta); }
-.pauta-ficha-mais { font: 400 13px var(--sans); color: var(--tinta3); }
-.pauta-ficha-artes { margin-left: auto; text-align: right; font: 400 24px/1 var(--serifa); font-variant-numeric: tabular-nums; color: var(--tinta); }
-.pauta-ficha-artes small { display: block; font: 400 11.5px var(--sans); color: var(--tinta3); }
-.pauta-ficha-producao + .pauta-ficha-tabela, .pauta-ficha-campanhas + .pauta-ficha-tabela { margin-top: 10px; }
-.pauta-ficha-campanhas { margin: 10px 0 0; }
-/* o roteiro escrito no PROMeiro (#197): o mesmo cartão da produção da arte, com o link que abre o último envio */
-.pauta-ficha-roteiros { display: flex; flex-direction: column; gap: 8px; }
-.pauta-ficha-roteiro { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); }
-.pauta-ficha-roteiro > svg { flex: none; color: var(--tinta3); }
-.pauta-ficha-roteiro > div { min-width: 0; }
-.pauta-ficha-abrir { flex: none; margin-left: auto; text-decoration: none; }
-.pauta-ficha-abrir:not(.primario) { color: var(--tinta); }
-@media (max-width: 520px) { .pauta-ficha-roteiro { flex-wrap: wrap; } .pauta-ficha-abrir { margin-left: 30px; } }
-.pauta-ficha-tabela { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); font: 400 14px/1.4 var(--sans); overflow: hidden; }
-.pauta-ficha-tabela th { padding: 9px 14px; text-align: left; font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); border-bottom: 1px solid var(--regua); }
-.pauta-ficha-tabela td { padding: 9px 14px; vertical-align: top; border-bottom: 1px solid var(--regua); }
-.pauta-ficha-tabela tbody tr:last-child td { border-bottom: 0; }
-.pauta-ficha-tabela tr.hoje td { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
-.pauta-ficha-tabela .pauta-turno { font-size: 12.5px; color: var(--tinta2); }
-.pauta-ficha-versao { font-family: var(--mono); cursor: help; }
-.pauta-ficha-tabela .pauta-producao { padding: 0; font-size: 13.5px; }
-.pauta-ficha-praca { font-family: var(--mono); }
-.pauta-ficha-quando { display: block; color: var(--tinta3); font-size: 12px; }
+/* os avisos da posição, no card aberto universal (#233, na Edição e editor) */
 .pauta-ficha-avisos { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pauta-ficha-avisos li { padding: 9px 13px 10px; border-radius: 10px; background: var(--ultra-suave); color: var(--ultra-tinta); font: italic 400 15px/1.4 var(--serifa); white-space: pre-line; }
 .pauta-ficha-avisos small { display: block; margin-bottom: 2px; font: normal 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }
@@ -359,18 +327,6 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 @media (prefers-reduced-motion: reduce) { .pauta-ilha-dividida { animation: none; } }
 
 /* a atração da claquete na ficha (o mock-up): o nome na serifa e, embaixo, quando vai ao ar */
-.pauta-ficha-atracao { margin: 0; font: 400 21px/1.2 var(--serifa); color: var(--tinta); }
-.pauta-ficha-ar { margin: 0; font: 400 14px var(--sans); color: var(--tinta2); }
-.pauta-ficha-atracao small { display: block; margin-top: 3px; font: 400 13px var(--sans); color: var(--tinta3); }
-
-/* as artes da claquete na ficha (o mock-up): a lista do card aberto de Produções (ArteDaProducao), só para ler, que
-   entra esmaecendo */
-.pauta-ficha-artes-lista { animation: pauta-ficha-artes-entra 0.28s var(--suave, ease-out) both; }
-.pauta-ficha-artes-lista h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.pauta-ficha-artes-lista h3 small { font: 600 16px/1 Caveat, cursive; letter-spacing: 0; text-transform: none; color: var(--tinta2); }
-.pauta-ficha-artes-praca { margin: 8px 0 2px; font: 600 11px var(--sans); letter-spacing: 0.1em; color: var(--tinta3); }
-@keyframes pauta-ficha-artes-entra { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pauta-ficha-artes-lista { animation: none; } }
 
 /* a info da claquete nos avisos da ficha (a observação do produtor do mock-up): o mesmo balão, mais claro e com um fio */
 .pauta-ficha-avisos li.pauta-ficha-info { background: color-mix(in srgb, var(--ultra-suave) 55%, var(--papel)); outline: 1px solid color-mix(in srgb, var(--ultra) 30%, transparent); outline-offset: -1px; }

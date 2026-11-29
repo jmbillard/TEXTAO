@@ -433,7 +433,8 @@ async function noComputador(navegador, url, tema) {
   await capturar(p, `04-busca-${nome}`, false);
   // o achado abre a ficha, como o card
   await achados.locator('.pauta-claquete-botao').click();
-  await p.getByRole('dialog').locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
+  // a claquete do SP abre a Produção do SP (a praça marcada na troca ou, com uma só, na linha do cabeçalho)
+  await p.getByRole('dialog').locator('.cu-pracas [role="radio"][aria-checked="true"], .cu-linha .cu-praca').filter({ hasText: 'SP' }).waitFor();
   await p.keyboard.press('Escape');
   await fechou(p);
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).press('Escape');

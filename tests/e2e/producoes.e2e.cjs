@@ -183,6 +183,12 @@ const claquetes = (p, praca, k) =>
     .locator('.prod-claquete')
     .evaluateAll((es) => es.map((e) => [...e.querySelectorAll('.prod-claquete-texto')].map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('sufixo-versoes')).map((n) => n.textContent).join('')).join('').replace(/\s+/g, ' ').trim()));
 const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entregue'].map(async (k) => Number(await coluna(p, praca, k).locator('.prod-conta').textContent())));
+/** Abre a linha do tempo do card aberto (#233: o card guarda, por pessoa, se ela ficou aberta), e espera os itens. */
+async function abrirOTempo(painel, tocar = false) {
+  const botao = painel.getByRole('button', { name: 'Linha do tempo' });
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await (tocar ? botao.tap() : botao.click());
+  await painel.locator('.pa-tempo .cu-dobra:not(.fechada)').waitFor();
+}
 const cardDe = (p, claquete) => p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) });
 
 /* ---------- #159: o topo parado ---------- */
@@ -1088,11 +1094,16 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   const painel = p.getByRole('dialog');
   await painel.locator('.pa-arte').first().waitFor();
   assert.equal((await painel.locator('h2').textContent()).trim(), `Novela Sinfonia ${dm(2)} (AH)`);
-  assert.equal((await painel.locator('.pa-etapa').textContent()).replace(/\s+/g, ' ').trim(), 'G5 · Entrada');
-  assert.equal(await painel.locator('.pa-tempo-lista').count(), 0, 'a linha do tempo começa fechada');
-  await painel.getByRole('button', { name: 'linha do tempo' }).click();
+  // #233: o estado em cima e a praça na linha do cabeçalho
+  assert.match(await painel.locator('.cu-sobre').textContent(), /Entrada/);
+  assert.equal(await painel.locator('.cu-linha .cu-praca').textContent(), 'G5');
+  assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+  await painel.getByRole('button', { name: 'Linha do tempo' }).click();
   const frases = await textos(painel.locator('.pa-tempo-lista li span'));
   assert.ok(frases.includes('Lia Moraes pegou') && frases.includes('Lia Moraes entregou'), `a linha do tempo diz o que a Lia fez (${frases.join(' · ')})`);
+  // o card guarda a seção aberta, por pessoa (#233): fechada de novo, para os passos seguintes
+  await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+  await painel.locator('.pa-tempo .cu-dobra.fechada').waitFor();
   assert.deepEqual(await textos(painel.locator('.pa-arte .txt')), ['HOJE', 'AMANHÃ']);
   assert.equal(await painel.locator('.pa-arte.marcada').count(), 0, 'nenhuma feita');
   const link = painel.getByRole('link', { name: 'Abrir no Trello' });
@@ -1111,8 +1122,8 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   await painel.waitFor({ state: 'detached' });
   // a sem card: sem o link
   await cardDe(p, 'Cozinha de Vó').locator('.prod-claquete').click();
-  await painel.locator('.pa-detalhe', { hasText: 'sem card no Trello' }).waitFor();
-  assert.equal(await painel.getByRole('link').count(), 0);
+  await painel.locator('.cu-colunas').waitFor();
+  assert.equal(await painel.locator('.cu-trello').count(), 0, 'a sem card: sem o ícone do Trello');
   await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
   await painel.waitFor({ state: 'detached' });
 
@@ -1210,8 +1221,9 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   // #156: sem versão, a Produção aberta não mostra a linha das versões nem as dá; o apelido continua
   assert.equal(await apelido.locator('small', { hasText: 'versões' }).count(), 0, 'a Produção aberta sem a seção das versões');
   assert.equal(await aberta.getByRole('button', { name: /Editar as versões|dar as versões/ }).count(), 0, '"dar as versões" escondido');
-  // #160: o apelido se dá pelo lápis, ao lado da versão
-  assert.ok(await aberta.getByRole('button', { name: /^Dar um apelido/ }).isVisible(), 'o apelido continua na Produção aberta, pelo lápis');
+  // #233: o apelido se dá pelo clique no título
+  await aberta.locator('.cu-colunas').waitFor();
+  assert.ok(await aberta.locator('button.cu-titulo').isVisible(), 'o apelido continua na Produção aberta, pelo título');
   // as versões à mão guardadas pela rota, como antes (a Produção do card)
   const producao = await show.getAttribute('data-producao');
   const guardar = (versoes) => p.evaluate(async ([id, v]) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ producao: id, versoes: v }) })).status, [producao, versoes]);
@@ -1225,7 +1237,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await aberta.waitFor();
   await aberta.locator('#prod-aberta-titulo .sufixo-versoes').waitFor();
   assert.equal((await aberta.locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' ').trim(), `Show da Noite ${dm(3)} SP (PN)`, 'a Produção aberta: o código no fim do nome');
-  assert.equal(await aberta.locator('.pa-topo').evaluate((e) => getComputedStyle(e).borderLeftWidth), '0px', 'sem unha');
+  assert.equal(await aberta.locator('.cu-cabeca').evaluate((e) => getComputedStyle(e).borderLeftWidth), '0px', 'sem unha');
   await capturar(p, '18-producao-aberta-versoes-a-mao');
   // tiradas: o nome volta sem código
   assert.equal(await guardar(''), 200);
@@ -1810,8 +1822,7 @@ async function oCardUniversal(navegador, url, db) {
             await painel.getByRole('button', { name: 'Artes' }).click();
             await painel.locator('.cu-secao[data-secao="artes"]:not(.fechada)').waitFor();
             // a linha do tempo aberta, na largura toda
-            await painel.getByRole('button', { name: 'Linha do tempo' }).click();
-            await painel.locator('.cu-tempo .cu-dobra:not(.fechada)').waitFor();
+            await abrirOTempo(painel);
             await capturarOCard(p, `${n++}-linha-do-tempo-${nome}`);
             await painel.getByRole('button', { name: 'Linha do tempo' }).click();
           }
@@ -1897,8 +1908,9 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     };
     await abrirOCard();
     const painel = p.locator('.card-aberto');
-    assert.equal((await painel.locator('.prazo-exibe').textContent()).replace(/\s+/g, ' ').trim(), `exibe ${prazo(3)}`, 'a exibição à parte, no card aberto');
-    await painel.getByRole('button', { name: 'Prazo' }).click();
+    // #233: na linha do cabeçalho, "vai ao ar", à parte do prazo; sem prazo, quem define vê "definir o prazo"
+    assert.equal((await painel.locator('.cu-linha .prazo-exibe').textContent()).replace(/\s+/g, ' ').trim(), `vai ao ar ${prazo(3)}`, 'a exibição à parte, no card aberto');
+    await painel.getByRole('button', { name: 'definir o prazo' }).click();
     const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
     await balao.waitFor();
     assert.equal(await balao.locator('.cfg-escolher-busca').count(), 0, 'o balão do prazo não tem a busca');
@@ -1924,7 +1936,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await festa.locator('.prod-prazo').waitFor({ state: 'detached' });
     // de novo, às 18h (a hora de sempre), no card aberto; recarregar mantém
-    await painel.getByRole('button', { name: 'Prazo' }).click();
+    await painel.getByRole('button', { name: 'definir o prazo' }).click();
     await balao.locator('li button').nth(1).click();
     await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
     await fecharOCard();
@@ -2161,7 +2173,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     await semRolagemDeLado(cel.p, `celular ${nome} com o card aberto`);
     const fechar = await painel.getByRole('button', { name: 'Fechar a Produção' }).boundingBox();
     assert.ok(fechar.width >= 44 && fechar.height >= 44, 'o X no tamanho do dedo');
-    await painel.getByRole('button', { name: 'Linha do tempo' }).tap();
+    await abrirOTempo(painel, true);
     await painel.locator('.pa-tempo-lista li').first().waitFor();
     await cel.p.waitForTimeout(400);
     if (CAPTURAS) await painel.screenshot({ path: join(CAPTURAS, `24-card-aberto-celular-${nome}.png`) });
@@ -2384,7 +2396,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await painel.waitFor({ state: 'detached' });
       await festa.locator('.prod-atracao').click();
       await painel.locator('.pa-arte').first().waitFor();
-      await painel.getByRole('button', { name: 'linha do tempo' }).click();
+      await abrirOTempo(painel);
       const frases = await textos(painel.locator('.pa-tempo-lista li span'));
       for (const f of ['Lia Moraes ligou à campanha Lançamento Domingo', 'Lia Moraes tirou da campanha AESP Verão', 'Lia Moraes ligou à campanha AESP Verão']) assert.ok(frases.includes(f), `a linha do tempo diz "${f}" (${frases.join(' · ')})`);
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
