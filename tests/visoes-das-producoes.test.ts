@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DA_VISAO, VISAO_DE_FABRICA, cargaDoGrupo, comQuem, gruposPorAtracao, gruposPorDesigner, recusaDaVisao, todosOsCards, visaoDe, type GrupoDasProducoes } from '../src/modelo/visoesDasProducoes.ts';
-import { blocosDasProducoes, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DA_VISAO, VISAO_DE_FABRICA, blocosDosGrupos, cargaDoGrupo, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, recusaDaVisao, todosOsCards, visaoDe, type GrupoDasProducoes } from '../src/modelo/visoesDasProducoes.ts';
+import { blocosDasProducoes, siglaDoBloco, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 import { PRACAS_DE_FABRICA } from '../src/modelo/pracas.ts';
 
 /* #223: as Produções vistas também por designer e por atração, em grupos empilhados ou em raias. As regras são puras: os
@@ -12,19 +12,61 @@ const card = (id: string, over: Partial<CardDaProducao> = {}): CardDaProducao =>
 const ids = (g: GrupoDasProducoes) => g.secoes.map((s) => [s.nome, s.cards.map((c) => c.id)]);
 const AGORA = Date.parse('2026-11-29T15:00:00Z');
 
-describe('a escolha da visão, guardada por pessoa', () => {
-  it('sem escolha, a Lista empilhada', () => {
+describe('a escolha da visão, guardada por pessoa (#239: a visualização e o agrupamento, independentes)', () => {
+  it('sem escolha, o Kanban por praça (a tela de sempre)', () => {
     expect(visaoDe(undefined)).toEqual(VISAO_DE_FABRICA);
-    expect(VISAO_DE_FABRICA).toEqual({ visao: 'lista', layout: 'empilhado' });
-    expect(visaoDe({ [CHAVE_DA_VISAO]: { visao: 'designer', layout: 'raias' } })).toEqual({ visao: 'designer', layout: 'raias' });
+    expect(VISAO_DE_FABRICA).toEqual({ visualizacao: 'kanban', agrupamento: 'praca' });
+    expect(visaoDe({ [CHAVE_DA_VISAO]: { visualizacao: 'lista', agrupamento: 'designer' } })).toEqual({ visualizacao: 'lista', agrupamento: 'designer' });
   });
 
-  it('a lembrada que não vale conta como nenhuma; a recusa diz o que mandar', () => {
-    for (const ruim of [null, 'designer', { visao: 'designer' }, { visao: 'pessoa', layout: 'raias' }, { visao: 'atracao', layout: 'grade' }, { visao: 'lista', layout: 'raias', mais: 1 }, []]) {
+  it('as 6 combinações valem', () => {
+    for (const visualizacao of ['lista', 'kanban']) for (const agrupamento of ['praca', 'designer', 'atracao']) {
+      expect(recusaDaVisao({ visualizacao, agrupamento })).toBe('');
+      expect(visaoDe({ [CHAVE_DA_VISAO]: { visualizacao, agrupamento } })).toEqual({ visualizacao, agrupamento });
+    }
+  });
+
+  it('a escolha antiga do #223 vira a nova: a Lista de antes era o Kanban por praça; o empilhado, a Lista; as raias, o Kanban', () => {
+    const de = (visao: string, layout: string) => visaoDe({ [CHAVE_DA_VISAO]: { visao, layout } });
+    expect(de('lista', 'empilhado')).toEqual({ visualizacao: 'kanban', agrupamento: 'praca' });
+    expect(de('lista', 'raias')).toEqual({ visualizacao: 'kanban', agrupamento: 'praca' });
+    expect(de('designer', 'empilhado')).toEqual({ visualizacao: 'lista', agrupamento: 'designer' });
+    expect(de('atracao', 'raias')).toEqual({ visualizacao: 'kanban', agrupamento: 'atracao' });
+  });
+
+  it('a lembrada que não vale conta como nenhuma; a recusa diz o que mandar (a antiga não se grava mais)', () => {
+    for (const ruim of [null, 'designer', { visualizacao: 'lista' }, { visualizacao: 'quadro', agrupamento: 'praca' }, { visualizacao: 'lista', agrupamento: 'pessoa' }, { visualizacao: 'lista', agrupamento: 'praca', mais: 1 }, [], { visao: 'pessoa', layout: 'raias' }]) {
       expect(visaoDe({ [CHAVE_DA_VISAO]: ruim }), JSON.stringify(ruim)).toEqual(VISAO_DE_FABRICA);
       expect(recusaDaVisao(ruim), JSON.stringify(ruim)).not.toBe('');
     }
-    for (const visao of ['lista', 'designer', 'atracao']) for (const layout of ['empilhado', 'raias']) expect(recusaDaVisao({ visao, layout })).toBe('');
+    expect(recusaDaVisao({ visao: 'designer', layout: 'raias' })).not.toBe('');
+  });
+});
+
+describe('por praça (#239): os blocos de hoje como grupos, para a Lista', () => {
+  it('um grupo por bloco, na ordem dos blocos (a da pessoa), com os Filmes sem designer e os VTs; os entregues à parte', () => {
+    const blocos = blocosDasProducoes([card('a', { praca: 'SP' }), card('b', { praca: 'SP', etapa: 'produzindo', prazo: '2026-11-30T15:00:00.000Z' }), card('e', { praca: 'SP', etapa: 'entregue', entregaEm: '2026-11-28T12:00:00.000Z' }), card('f', { filme: true }), card('vt', { claquete: 'VT Festa' })], PRACAS_DE_FABRICA);
+    const g = gruposPorPraca(blocos);
+    expect(g.map((x) => [x.chave, x.tipo, x.nome, x.nota ?? ''])).toEqual(blocos.map((b) => [b.praca, b.tipo === 'filmes' ? 'filmes' : b.tipo === 'vts' ? 'vts' : 'praca', siglaDoBloco(b), b.nome === siglaDoBloco(b) ? '' : b.nome]));
+    const sp = g.find((x) => x.chave === 'SP')!;
+    expect(ids(sp)).toEqual([['', ['b', 'a']]]);
+    expect(sp.entregues.map((c) => c.id)).toEqual(['e']);
+    expect(ids(g.find((x) => x.tipo === 'filmes')!)).toEqual([['', ['f']]]);
+  });
+});
+
+describe('o Kanban por designer e por atração (#239): uma faixa de colunas por grupo', () => {
+  it('cada grupo vira um bloco com as colunas da etapa, na ordem dos grupos; o título e a nota do grupo', () => {
+    const g = gruposPorDesigner([card('a', { designers: ['Dora Lima'] }), card('b', { designers: ['Dora Lima'], etapa: 'produzindo' }), card('e', { designers: ['Dora Lima'], etapa: 'entregue', entregaEm: '2026-11-28T12:00:00.000Z' }), card('s'), card('vt', { claquete: 'VT Festa' })], null, PRACAS_DE_FABRICA);
+    const b = blocosDosGrupos(g);
+    expect(b.map((x) => [x.praca, siglaDoBloco(x), x.nome])).toEqual([
+      ['sem-designer', 'Sem designer', 'Sem designer'],
+      ['designer:DORA LIMA', 'Dora Lima', 'Dora Lima'],
+      ['vts', 'VTs', 'acionistas, reuniões e eventos'],
+    ]);
+    const dora = b[1];
+    expect([dora.colunas.entrada, dora.colunas.produzindo, dora.colunas.entregue].map((cs) => cs.map((c) => c.id))).toEqual([['a'], ['b'], ['e']]);
+    expect(b[0].colunas.entrada.map((c) => c.id)).toEqual(['s']);
   });
 });
 

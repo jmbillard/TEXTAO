@@ -3594,6 +3594,15 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* O ícone de um seletor (#232, IconeDoSeletor): o caminho do topo, a página da coluna da Configuração e a aba com o
    rabisco. Ao virar o escolhido, o mesmo pulinho em todos (o de antes do caminho do topo); com o movimento reduzido,
    parado. */
+/* o botão que se expande (BotaoQueSeExpande, #239): só o ícone; no hover e no foco, o texto se abre ao lado, deslizando.
+   No toque (sem hover), o texto fica à vista */
+.botao-que-se-expande { display: inline-flex; align-items: center; }
+.botao-que-se-expande-texto { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns var(--medio) var(--suave), opacity var(--medio) var(--suave); }
+.botao-que-se-expande-texto > span { min-width: 0; overflow: hidden; padding-left: 6px; white-space: nowrap; }
+.botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span { padding: 0 6px 0 0; }
+.botao-que-se-expande:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
+@media (hover: none) { .botao-que-se-expande .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .botao-que-se-expande-texto { transition: none !important; } }
 /* o seletor com ícones (SeletorComIcones): a opção que não está escolhida mostra só o ícone (o nome no title e no
    aria-label); a escolhida, o ícone e o nome, que entra esmaecendo. A Escrita (#231) e as Produções (#223) */
 .seletor-com-icones button { display: inline-flex; align-items: center; gap: 6px; }

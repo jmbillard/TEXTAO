@@ -10,7 +10,7 @@ import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from '.
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, comOCard, siglaDoBloco, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contasDosFiltros, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
-import { comQuem, gruposPorAtracao, gruposPorDesigner, todosOsCards, type EscolhaDaVisao, type LayoutDosGrupos, type VisaoDasProducoes } from '../modelo/visoesDasProducoes';
+import { blocosDosGrupos, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { GruposDasProducoes } from './GruposDasProducoes';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
@@ -18,7 +18,7 @@ import { Vagas } from './vagas';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
-import { BolinhaDeEstado, Conta, MarcaTexto, PilulaDeFiltro, tracoDe, Vazio, VoceAMao } from './pecas';
+import { BolinhaDeEstado, BotaoQueSeExpande, Conta, MarcaTexto, PilulaDeFiltro, tracoDe, Vazio, VoceAMao } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -83,21 +83,23 @@ import { CASCATA_MS } from './cena';
    "sem designer" e "meus cards", na ponta da linha do título, ao lado do da campanha, valem na tela inteira e ficam
    lembrados por pessoa. Com qualquer filtro (também o da campanha), os cards que saem e os que voltam fecham e abrem
    a vaga (as Vagas, como a Fila), e os que ficam deslizam para o lugar novo.
-   #223: as visões. Os blocos por praça são a Lista; Por designer e Por atração mostram os mesmos cards em grupos,
-   empilhados (recolhíveis, em linhas densas) ou em raias (lado a lado), com a carga de cada grupo
-   (src/ui/GruposDasProducoes.tsx). A escolha fica nas preferências da pessoa. Os filtros, a campanha e a busca valem em
-   todas; ao trocar de visão ou de layout, os cards deslizam do lugar de antes para o novo (com o movimento reduzido,
-   nada anima). */
+   #223, #239: as visões, em duas escolhas independentes. A visualização: o Kanban (os blocos com as colunas da etapa) ou
+   a Lista (os grupos recolhíveis com as linhas densas, src/ui/GruposDasProducoes.tsx). O agrupamento: por praça (os
+   blocos de sempre, com os filmes e os VTs), por designer ou por atração; no Kanban, cada grupo é um bloco. A escolha
+   fica nas preferências da pessoa. Os filtros, a campanha e a busca valem em todas; ao trocar, os cards deslizam do
+   lugar de antes para o novo (com o movimento reduzido, nada anima). Toda coluna vazia fica fina (#239), e o mínimo de
+   cada bloco vem das colunas dele: passou da largura, a área rola para o lado. */
 
-/** As opções do seletor da visão e do layout (#223): a que não está escolhida mostra só o ícone. */
-const OPCOES_DA_VISAO: readonly OpcaoDoSeletor<VisaoDasProducoes>[] = [
-  { id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} />, dica: 'Lista: os blocos por praça' },
-  { id: 'designer', nome: 'Por designer', icone: <Icone nome="pessoa" tam={14} traco={2} /> },
-  { id: 'atracao', nome: 'Por atração', icone: <Icone nome="atracao" tam={14} traco={2} /> },
+/** As opções dos dois seletores (#239), independentes: a visualização e o agrupamento. A que não está escolhida mostra
+    só o ícone. */
+const OPCOES_DA_VISUALIZACAO: readonly OpcaoDoSeletor<Visualizacao>[] = [
+  { id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} />, dica: 'Lista: as linhas, em grupos' },
+  { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} />, dica: 'Kanban: as colunas Entrada, Produzindo e Entregue' },
 ];
-const OPCOES_DO_LAYOUT: readonly OpcaoDoSeletor<LayoutDosGrupos>[] = [
-  { id: 'empilhado', nome: 'Empilhado', icone: <Icone nome="corrido" tam={14} traco={2} />, dica: 'Empilhado: os grupos um embaixo do outro' },
-  { id: 'raias', nome: 'Raias', icone: <Icone nome="quadro" tam={14} traco={2} />, dica: 'Raias: os grupos lado a lado' },
+const OPCOES_DO_AGRUPAMENTO: readonly OpcaoDoSeletor<Agrupamento>[] = [
+  { id: 'praca', nome: 'Praça', icone: <Icone nome="pino" tam={14} traco={2} />, dica: 'Por praça' },
+  { id: 'designer', nome: 'Designer', icone: <Icone nome="pessoa" tam={14} traco={2} />, dica: 'Por designer' },
+  { id: 'atracao', nome: 'Atração', icone: <Icone nome="atracao" tam={14} traco={2} />, dica: 'Por atração' },
 ];
 
 interface Props {
@@ -115,8 +117,8 @@ interface PautaDaEdicao {
   escala: EscalaNaPauta[];
 }
 
-/** Nas Produções da edição, as visões que fazem sentido (#236): a Lista e Por atração (sem designer para agrupar). */
-const OPCOES_DA_VISAO_NA_EDICAO = OPCOES_DA_VISAO.filter((o) => o.id !== 'designer');
+/** Nas Produções da edição, os agrupamentos que fazem sentido (#236, #239): por praça e por atração (sem designer). */
+const OPCOES_DO_AGRUPAMENTO_NA_EDICAO = OPCOES_DO_AGRUPAMENTO.filter((o) => o.id !== 'designer');
 
 /** Lê as Produções da edição (#236): as semanas da pauta que cobrem a tela, na regra pura, com as versões da claquete
     da Pauta no card (as mesmas do card da Pauta). */
@@ -148,21 +150,26 @@ const DO_BOTAO: Record<ColunaDoBloco, { rotulo: string; classe: string; seta?: {
   entrada: { rotulo: 'Voltar para a Entrada', classe: 'voltar', seta: { destino: 'Entrada', lado: 'antes' } },
 };
 
-/** O botão de mudar a etapa no card: o "Peguei" escrito; a volta e a entrega (#217), o destino com a seta. */
+/** O botão de mudar a etapa no card: o "Peguei" escrito; a volta e a entrega (#217), o destino com a seta. #239: só a
+    seta à vista, e o destino se abre ao lado dela no hover e no foco (o BotaoQueSeExpande, o mesmo do Trello). */
 function BotaoDeMudar({ etapa, acoes }: { etapa: ColunaDoBloco; acoes: Acoes }) {
   const { rotulo, classe, seta } = DO_BOTAO[etapa];
-  const icone = seta && <Icone nome="seta" tam={12} traco={2.2} />;
+  if (seta)
+    return (
+      <BotaoQueSeExpande
+        className={`botao prod-mudar ${classe} seta`}
+        icone={<Icone nome="seta" tam={12} traco={2.2} />}
+        texto={seta.destino}
+        // "← Entrada": o nome se abre depois da seta; "Entregue →", antes dela
+        lado={seta.lado === 'antes' ? 'depois' : 'antes'}
+        disabled={acoes.indo}
+        onClick={() => acoes.fazer(etapa)}
+        title={rotulo}
+      />
+    );
   return (
-    <button type="button" className={`botao prod-mudar ${classe}${seta ? ' seta' : ''}`} disabled={acoes.indo} onClick={() => acoes.fazer(etapa)} title={seta ? rotulo : undefined}>
-      {seta ? (
-        <>
-          {seta.lado === 'antes' && icone}
-          <span className="prod-mudar-rotulo">{seta.destino}</span>
-          {seta.lado === 'depois' && icone}
-        </>
-      ) : (
-        rotulo
-      )}
+    <button type="button" className={`botao prod-mudar ${classe}`} disabled={acoes.indo} onClick={() => acoes.fazer(etapa)}>
+      {rotulo}
     </button>
   );
 }
@@ -436,6 +443,8 @@ function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
 /** O que a coluna faz com o arrasto em curso (#112): aceita o card (do mesmo bloco, para onde ele pode ir) e solta. */
 interface Soltar {
   arrasto: Arrasto | null;
+  /** o bloco do card no agrupamento à vista (#239): a praça (`blocoDoCard`) ou o grupo */
+  blocoDe: (c: CardDaProducao) => string;
   sobre: (k: ColunaDoBloco | null) => void;
   soltar: (k: ColunaDoBloco) => void;
 }
@@ -452,6 +461,8 @@ interface DoBloco {
   cascata: number;
   /** os cards que só mudaram de lugar na tela (outra coluna, outro bloco): deslizam, sem fechar e abrir a vaga (#217) */
   deslizam: ReadonlySet<string>;
+  /** a ordem se arruma arrastando (#159): só as praças; os grupos do Kanban (#239) seguem a ordem deles, sem a alça */
+  ordenavel: boolean;
 }
 
 /** O bloco recolhido (#113): uma coluna estreita com a sigla e o nome na vertical (#159) e a contagem de cada coluna;
@@ -461,8 +472,8 @@ function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: 
   const chegando = useChegando();
   return (
     <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-tipo={b.tipo} aria-labelledby={id} onClick={bloco.alternar} title={`Mostrar ${b.tipo ? `${sigla} ${b.nome}` : b.nome}`}>
-      <div className="prod-recolhido" onPointerDown={bloco.arrastar}>
-        <Alca />
+      <div className="prod-recolhido" onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
+        {bloco.ordenavel && <Alca />}
         <button type="button" className="prod-mostrar" aria-expanded={false} aria-label={`Mostrar o bloco ${sigla}`}>
           <Icone nome="direita" tam={16} traco={2.2} />
         </button>
@@ -491,47 +502,36 @@ interface PropsDoBloco {
   solta: Soltar;
   bloco: DoBloco;
 }
-const idDoBloco = (b: BlocoDaPraca) => `bloco-${b.tipo ?? (b.praca || 'sem-praca')}`;
+const idDoBloco = (b: BlocoDaPraca) => `bloco-${(b.tipo ?? (b.praca || 'sem-praca')).replace(/[^\w-]+/g, '-')}`;
 
 /** O bloco da praça: o recolhido ou o aberto (cada um com a chegada dele, #159). */
 function Bloco(props: PropsDoBloco) {
   return props.bloco.recolhido ? <BlocoRecolhido b={props.b} id={idDoBloco(props.b)} bloco={props.bloco} /> : <BlocoAberto {...props} />;
 }
 
-/** A largura de leitura de uma coluna (#167): com menos que isso para cada uma das três, a Produzindo vazia fica fina. */
-const COLUNA_DE_LEITURA = 160;
-/** As margens do bloco por dentro (o padding das colunas e os dois vãos entre elas). */
-const POR_DENTRO_DO_BLOCO = 12 + 8 + 2;
-/** O bloco está apertado (#167): as três colunas não cabem na largura de leitura. Acompanha a largura do bloco (abrir e
-    fechar praças, a janela). No celular, a coluna nunca fica fina por isso (uma embaixo da outra). */
-function useApertado(caixa: React.RefObject<HTMLElement | null>) {
-  const [apertado, setApertado] = useState(true);
-  useLayoutEffect(() => {
-    const el = caixa.current;
-    if (!el) return;
-    const medir = () => setApertado((el.clientWidth - POR_DENTRO_DO_BLOCO) / 3 < COLUNA_DE_LEITURA);
-    medir();
-    if (typeof ResizeObserver !== 'function') return;
-    const ro = new ResizeObserver(medir);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [caixa]);
-  return apertado;
+/** As colunas finas do bloco (#159, #239): toda coluna da etapa vazia fica estreita, na vertical, com o nome e o zero; a
+    que pode receber o card no ar se abre (o arrasto, o "Peguei"). A mesma peça e o mesmo movimento da Produzindo fina de
+    antes, agora para as três. */
+function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto' | 'blocoDe'>): ColunaDoBloco[] {
+  const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
+  return COLUNAS_DO_BLOCO.filter((k) => !b.colunas[k].length && !(arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k)));
 }
+/** As larguras das colunas (a mesma lista, com a fração zerada na fina, para deslizar ao abrir e fechar). */
+const larguraDasColunas = (finas: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.map((k) => (finas.includes(k) ? 'minmax(var(--coluna-fina), 0fr)' : 'minmax(0, 1fr)')).join(' ');
+/** O mínimo do bloco aberto (#239): a largura de leitura de cada coluna larga (--coluna-min), a fina e as margens; acima
+    disso, a área rola para o lado. */
+export const minimoDoBloco = (finas: readonly ColunaDoBloco[]) => `calc(${COLUNAS_DO_BLOCO.length - finas.length} * var(--coluna-min) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
 
 function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco }: PropsDoBloco) {
   // o card arrastado muda de coluna só no bloco dele (o filme sem designer no dos filmes, o VT no dos VTs, #217)
-  const arrasto = solta.arrasto && blocoDoCard(solta.arrasto.card) === b.praca ? solta.arrasto : null;
+  const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
   const sigla = siglaDoBloco(b);
   const aceita = (k: ColunaDoBloco) => !!arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k);
   const total = COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0);
   const id = idDoBloco(b);
   const chegando = useChegando();
-  // a Produzindo vazia fica fina (#159), e se abre quando um card do bloco que pode ir para ela está no ar
-  // #167: só quando falta largura (as três colunas não cabem na largura de leitura); com espaço, ela divide com as outras
-  const caixa = useRef<HTMLElement>(null);
-  const apertado = useApertado(caixa);
-  const fina = apertado && !b.colunas.produzindo.length && !aceita('produzindo');
+  // a coluna vazia fica fina (#159; #239: as três, sempre), e se abre quando o card no ar pode ir para ela
+  const finas = colunasFinas(b, solta);
   // os cards nas vagas (#217): o que entra ou sai com um filtro abre ou fecha a vaga, como na Fila; o que só mudou de
   // coluna ou de bloco desliza (useDeslize da tela)
   // (a lista fica montada também vazia, com o "nada aqui" numa vaga, para o último card que sai fechar a dele)
@@ -543,9 +543,9 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco }: PropsDoBloc
     </ul>
   );
   return (
-    <section ref={caixa} className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-tipo={b.tipo} aria-labelledby={id}>
-      <header className="prod-bloco-topo" onPointerDown={bloco.arrastar}>
-        <Alca />
+    <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-tipo={b.tipo} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas) } as CSSProperties}>
+      <header className={`prod-bloco-topo${bloco.ordenavel ? '' : ' fixo'}`} onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
+        {bloco.ordenavel && <Alca />}
         <h2 id={id}>
           <span className="prod-sigla">{sigla}</span>
           {b.nome !== sigla && <span className="prod-nome">{b.nome}</span>}
@@ -555,12 +555,12 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco }: PropsDoBloc
           <Icone nome="voltar" tam={16} traco={2.2} />
         </button>
       </header>
-      <div className={`prod-colunas${fina ? ' fina' : ''}`}>
+      <div className="prod-colunas" style={{ '--colunas': larguraDasColunas(finas) } as CSSProperties}>
         {COLUNAS_DO_BLOCO.map((k, i) => (
           <section
             key={k}
             style={{ '--atraso': `${(bloco.cascata + i) * CASCATA_MS}ms` } as CSSProperties}
-            className={`prod-coluna${k === 'produzindo' && fina ? ' fina' : ''}${aceita(k) ? ' aceita' : ''}${aceita(k) && arrasto?.sobre === k ? ' sobre' : ''}`}
+            className={`prod-coluna${finas.includes(k) ? ' fina' : ''}${aceita(k) ? ' aceita' : ''}${aceita(k) && arrasto?.sobre === k ? ' sobre' : ''}`}
             data-coluna={k}
             aria-label={`${sigla} · ${ROTULO_DA_COLUNA[k]}`}
             onDragOver={(e) => {
@@ -675,18 +675,20 @@ export function Producoes({ topo, edicao = false }: Props) {
     setRefiltrou(true);
     void lembrarFiltrosDasProducoes(novos);
   };
-  // a visão e o layout (#223), lembrados por pessoa; os grupos recolhidos e os entregues abertos, só nesta visita
+  // a visualização e o agrupamento (#223, #239), lembrados por pessoa. Os grupos recolhidos (na Lista e no Kanban por
+  // grupo) e os entregues abertos ficam só nesta visita; as praças começam como a pessoa as deixou recolhidas
   const [escolhaLembrada, setEscolha] = useState<EscolhaDaVisao>(visaoDasProducoes);
-  // na edição, sem o Por designer (#236): a lembrada nele vale como a Lista
-  const escolha: EscolhaDaVisao = edicao && escolhaLembrada.visao === 'designer' ? { ...escolhaLembrada, visao: 'lista' } : escolhaLembrada;
-  const porGrupo = escolha.visao !== 'lista';
+  // na edição, sem o agrupamento por designer (#236): o lembrado nele vale como por praça
+  const escolha: EscolhaDaVisao = edicao && escolhaLembrada.agrupamento === 'designer' ? { ...escolhaLembrada, agrupamento: 'praca' } : escolhaLembrada;
+  const kanban = escolha.visualizacao === 'kanban';
+  const porPraca = escolha.agrupamento === 'praca';
   const escolher = (mudanca: Partial<EscolhaDaVisao>) => {
     const nova = { ...escolha, ...mudanca };
-    if (nova.visao === escolha.visao && nova.layout === escolha.layout) return;
+    if (nova.visualizacao === escolha.visualizacao && nova.agrupamento === escolha.agrupamento) return;
     setEscolha(nova);
     void lembrarVisaoDasProducoes(nova);
   };
-  const [gruposRecolhidos, setGruposRecolhidos] = useState<ReadonlySet<string>>(new Set());
+  const [gruposRecolhidos, setGruposRecolhidos] = useState<ReadonlySet<string>>(() => new Set(recolhidosLembrados));
   const [entreguesAbertos, setEntreguesAbertos] = useState<ReadonlySet<string>>(new Set());
   const alternarNo = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void) => (chave: string) =>
     set((s) => {
@@ -888,11 +890,17 @@ export function Producoes({ topo, edicao = false }: Props) {
   // na edição (#236), só o "meus cards": as claquetes do próprio editor na pauta
   const vista = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
   const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
-  const blocos = vista ? naOrdem(vista.blocos, ordem) : [];
-  const pracas = blocos.map((b) => b.praca);
-  // as visões por grupo (#223): os mesmos cards (com os filtros e a campanha), arrumados por designer ou por atração
-  const cardsAVista = vista && porGrupo ? todosOsCards(vista) : [];
-  const grupos = !porGrupo ? [] : escolha.visao === 'designer' ? gruposPorDesigner(cardsAVista, designer) : gruposPorAtracao(cardsAVista, categoriaDaAtracao);
+  const blocosDasPracas = vista ? naOrdem(vista.blocos, ordem) : [];
+  const pracas = blocosDasPracas.map((b) => b.praca);
+  // os agrupamentos (#223, #239): por praça, os blocos de sempre (na ordem da pessoa, com os filmes e os VTs, #217); por
+  // designer e por atração, os mesmos cards (com os filtros e a campanha) em grupos. No Kanban, cada grupo é um bloco com
+  // as colunas da etapa; na Lista, um grupo com as linhas
+  const cardsAVista = vista && !porPraca ? todosOsCards(vista) : [];
+  const grupos = porPraca ? gruposPorPraca(blocosDasPracas) : escolha.agrupamento === 'designer' ? gruposPorDesigner(cardsAVista, designer) : gruposPorAtracao(cardsAVista, categoriaDaAtracao);
+  const blocos = porPraca ? blocosDasPracas : blocosDosGrupos(grupos);
+  /** O bloco do card no agrupamento à vista: a praça dele (o filme sem designer e o VT nos deles, #217) ou o grupo. */
+  const grupoDoCard = new Map(porPraca ? [] : grupos.flatMap((g) => [...g.secoes.flatMap((x) => x.cards), ...g.entregues].map((c) => [c.id, g.chave] as const)));
+  const blocoDe = (c: CardDaProducao) => (porPraca ? blocoDoCard(c) : (grupoDoCard.get(c.id) ?? ''));
   const caixaDosGrupos = useRef<HTMLDivElement>(null);
   const pagina = useRef<HTMLElement>(null);
   /* #210: a tela abre com o que couber expandido. A medida é uma só, na chegada (antes de pintar): quantas praças abertas
@@ -907,10 +915,12 @@ export function Producoes({ topo, edicao = false }: Props) {
     const largura = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     setCabem(quantasCabem(largura, pracas.length, { aberta: parseFloat(cs.getPropertyValue('--bloco-min')) || 0, fechada: parseFloat(cs.getPropertyValue('--bloco-recolhido')) || 0, vao: parseFloat(cs.columnGap) || 0 }));
   });
-  // até a medida, nenhum bloco: eles chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
-  const aVista = cabem === null ? [] : blocos;
+  // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
+  const aVista = porPraca && cabem === null ? [] : blocos;
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
   const abertasAgora = (abertas ?? abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO)).filter((p) => pracas.includes(p));
+  /** O bloco do Kanban aberto: a praça (no máximo 3, #159) ou o grupo (todos, menos os que a pessoa recolheu, #239). */
+  const aberto = (chave: string) => (porPraca ? abertasAgora.includes(chave) : !gruposRecolhidos.has(chave));
   /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. Abrir a quarta fecha
       a aberta há mais tempo (#159); as fechadas são as recolhidas. */
   const alternar = (praca: string) => {
@@ -929,8 +939,8 @@ export function Producoes({ topo, edicao = false }: Props) {
   useDeslize(area, ':scope > .prod-bloco:not(.levantado)', 'data-praca', pracas.join('\n'));
   // o card que muda de coluna (ou de bloco: o filme que ganhou designer, #217) desliza; o que entra ou sai da tela abre ou
   // fecha a vaga (as Vagas da coluna), sem a chegada daqui. #179: num filtro, que é um gesto da pessoa, todos deslizam
-  // (nos grupos, todos os cards estão na tela, também os dos recolhidos, dentro da dobra)
-  const aVistaAgora = new Set(porGrupo ? cardsAVista.map((c) => c.id) : blocos.flatMap((b) => (abertasAgora.includes(b.praca) ? COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id)) : [])));
+  // (na Lista, todos os cards estão na tela, também os dos recolhidos, dentro da dobra)
+  const aVistaAgora = new Set(blocos.flatMap((b) => (!kanban || aberto(b.praca) ? COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id)) : [])));
   const aVistaAntes = useRef<ReadonlySet<string>>(new Set());
   const deslizam = new Set([...aVistaAgora].filter((id) => aVistaAntes.current.has(id)));
   useLayoutEffect(() => {
@@ -940,10 +950,10 @@ export function Producoes({ topo, edicao = false }: Props) {
     area,
     '.vaga-y:not(.saindo) > .vaga-dentro > .prod-card',
     'data-producao',
-    blocos.map((b) => (abertasAgora.includes(b.praca) ? COLUNAS_DO_BLOCO.map((k) => b.colunas[k].map((c) => c.id).join(',')).join('/') : '')).join('|'),
+    blocos.map((b) => (aberto(b.praca) ? COLUNAS_DO_BLOCO.map((k) => b.colunas[k].map((c) => c.id).join(',')).join('/') : '')).join('|'),
     { chegada: false, ...(refiltrou ? { maximo: Infinity } : {}) },
   );
-  // #223: nos grupos, o mesmo: o card que muda de grupo ou de parte desliza; o que entra ou sai abre ou fecha a vaga
+  // #223: na Lista, o mesmo: o card que muda de grupo ou de parte desliza; o que entra ou sai abre ou fecha a vaga
   useDeslize(
     caixaDosGrupos,
     '.vaga-y:not(.saindo) > .vaga-dentro > .prod-card',
@@ -951,9 +961,9 @@ export function Producoes({ topo, edicao = false }: Props) {
     grupos.map((g) => `${g.chave}:${[...g.secoes.map((x) => x.cards), g.entregues].map((cs) => cs.map((c) => c.id).join(',')).join('/')}`).join('|'),
     { chegada: false, esmaecer: false, ...(refiltrou ? { maximo: Infinity } : {}) },
   );
-  // #223: trocar de visão ou de layout leva cada card do lugar de antes para o novo (o que não estava à vista chega
-  // subindo); com o movimento reduzido, nada anima
-  useDeslize(pagina, '.prod-card[data-producao]', 'data-producao', `${escolha.visao}/${escolha.layout}`, { maximo: Infinity, esmaecer: false });
+  // #223, #239: trocar a visualização ou o agrupamento leva cada card do lugar de antes para o novo (o que não estava à
+  // vista chega subindo); com o movimento reduzido, nada anima
+  useDeslize(pagina, '.prod-card[data-producao]', 'data-producao', `${escolha.visualizacao}/${escolha.agrupamento}`, { maximo: Infinity, esmaecer: false });
   // a Produção aberta acompanha a tela (a mudança e a releitura); a que saiu da tela fica como estava
   const cardAberto = aberta && (lido?.blocos.flatMap((b) => COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k])).find((c) => c.id === aberta.card.id) ?? aberta.card);
   // o card aberto volta para o card da tela (#160): o que mudou de coluna é outro elemento, achado de novo
@@ -1028,6 +1038,7 @@ export function Producoes({ topo, edicao = false }: Props) {
   };
   const solta: Soltar = {
     arrasto,
+    blocoDe,
     sobre: (k) => setArrasto((a) => a && { ...a, sobre: k }),
     soltar: (k) => {
       const a = arrasto;
@@ -1052,8 +1063,8 @@ export function Producoes({ topo, edicao = false }: Props) {
             <span className="prod-ferramentas">
               {/* a visão e o layout (#223): a opção que não está escolhida mostra só o ícone */}
               <span className="prod-visoes">
-                <SeletorComIcones className="prod-visao" rotulo="Ver as produções" dado="visao" opcoes={edicao ? OPCOES_DA_VISAO_NA_EDICAO : OPCOES_DA_VISAO} escolhida={escolha.visao} escolher={(visao) => escolher({ visao })} />
-                {porGrupo && <SeletorComIcones className="prod-layout" rotulo="Os grupos" dado="layout" opcoes={OPCOES_DO_LAYOUT} escolhida={escolha.layout} escolher={(layout) => escolher({ layout })} />}
+                <SeletorComIcones className="prod-visualizacao" rotulo="Visualização" dado="visualizacao" opcoes={OPCOES_DA_VISUALIZACAO} escolhida={escolha.visualizacao} escolher={(visualizacao) => escolher({ visualizacao })} />
+                <SeletorComIcones className="prod-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={edicao ? OPCOES_DO_AGRUPAMENTO_NA_EDICAO : OPCOES_DO_AGRUPAMENTO} escolhida={escolha.agrupamento} escolher={(agrupamento) => escolher({ agrupamento })} />
               </span>
               {/* os filtros da tela inteira (#217): a pílula dos filtros, a mesma das Pessoas; "meus cards" só para quem
                   está ligado a um designer */}
@@ -1107,13 +1118,12 @@ export function Producoes({ topo, edicao = false }: Props) {
             {/* a largura de cada bloco: o aberto cresce para ocupar a sobra; o recolhido, uma coluna estreita (#113). As
                 duas formas têm o mesmo jeito (o mínimo e a fração), para a largura deslizar ao abrir e fechar (#159) */}
             {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} {...(edicao ? { fonte: buscarNaEdicao } : {})} />}
-            {porGrupo && (
+            {!kanban && (
               <GruposDasProducoes
                 caixa={caixaDosGrupos}
                 oculto={presenca.montado}
                 voltando={voltando}
                 grupos={grupos}
-                layout={escolha.layout}
                 voce={edicao ? null : designer}
                 agora={Date.now()}
                 deslizam={deslizam}
@@ -1124,12 +1134,13 @@ export function Producoes({ topo, edicao = false }: Props) {
                 card={(c, forma) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesNosGrupos(c)} abrir={(el) => abrirAProducao(c, el)} forma={forma} />}
               />
             )}
-            {!porGrupo && (
+            {kanban && (
             <div
               ref={area}
               hidden={presenca.montado}
               className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}${voltando ? ' voltando' : ''}`}
-              style={{ gridTemplateColumns: aVista.map((b) => (abertasAgora.includes(b.praca) ? 'minmax(var(--bloco-min), 1fr)' : 'minmax(var(--bloco-recolhido), 0fr)')).join(' ') }}
+              // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola
+              style={{ gridTemplateColumns: aVista.map((b) => (aberto(b.praca) ? `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)` : 'minmax(var(--bloco-recolhido), 0fr)')).join(' ') }}
             >
               {aVista.map((b, i) => (
                 <Bloco
@@ -1139,7 +1150,7 @@ export function Producoes({ topo, edicao = false }: Props) {
                   hoje={hoje}
                   acoes={acoes}
                   solta={solta}
-                  bloco={{ recolhido: !abertasAgora.includes(b.praca), alternar: () => alternar(b.praca), abrir: abrirAProducao, levantado: reordenar.levantada === b.praca, arrastar: reordenar.iniciar(b.praca), cascata: chegando ? i : 0, deslizam }}
+                  bloco={{ recolhido: !aberto(b.praca), alternar: () => (porPraca ? alternar(b.praca) : alternarNo(setGruposRecolhidos)(b.praca)), abrir: abrirAProducao, levantado: porPraca && reordenar.levantada === b.praca, arrastar: reordenar.iniciar(b.praca), cascata: chegando ? i : 0, deslizam, ordenavel: porPraca }}
                 />
               ))}
             </div>

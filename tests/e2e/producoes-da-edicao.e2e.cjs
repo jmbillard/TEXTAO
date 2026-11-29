@@ -98,8 +98,9 @@ async function aEditora(navegador, url, api) {
   assert.deepEqual(await pracas(p), ['SP']);
   assert.deepEqual(await naColuna(p, 'SP', 'entrada'), [SHOW, NOVELA].map((c) => c.replace(/ SP$/, ' SP')).sort());
   assert.deepEqual(await naColuna(p, 'SP', 'entregue'), [COZINHA]);
-  // as visões: a Lista e Por atração (sem o Por designer)
-  assert.deepEqual(await p.locator('.prod-visao [data-visao]').evaluateAll((l) => l.map((e) => e.dataset.visao)), ['lista', 'atracao']);
+  // as visões (#239): a Lista e o Kanban; os agrupamentos por praça e por atração (sem o por designer)
+  assert.deepEqual(await p.locator('.prod-visualizacao [data-visualizacao]').evaluateAll((l) => l.map((e) => e.dataset.visualizacao)), ['lista', 'kanban']);
+  assert.deepEqual(await p.locator('.prod-agrupamento [data-agrupamento]').evaluateAll((l) => l.map((e) => e.dataset.agrupamento)), ['praca', 'atracao']);
   await coerente(p, 'a editora');
   await capturar(p, '01-editora-computador-claro');
 
