@@ -619,6 +619,8 @@ export interface Cadastros {
   minhasPastas?: PastaDaArea[];
   /** onde abrir a tabela dos editores no Teable ('' sem o endereço) */
   teableEditores?: string;
+  /** as pastas dos projetos que o Padeiro registrou (#244): as referências do autocompletar dos caminhos */
+  pastasDoPadeiro?: string[];
 }
 /** Um editor que a coordenação escreveu na pauta e não está nos Cadastros (#132), pendente de um administrador. */
 export interface NomeNovoDaPauta {

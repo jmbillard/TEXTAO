@@ -1,28 +1,17 @@
 /* A regra das bases da edição (#220): a pasta por onde a edição manda as bases para o design trabalhar é
-   `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE`. A praça da claquete decide RJ ou SP (só a SP vai para EDIT SP). O
-   PROMeiro só mostra o caminho certo para copiar (na ficha da atração, na Pauta e no card da Produção): não cria
-   pastas, e as antigas ficam como estão. Sem categoria (ou sem atração), a parte que falta aparece marcada e o caminho
-   não se copia. Regra pura, sem rede; só sintaxe que o Node apaga. */
+   `EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE`. Desde o #244, a regra é escrita com os tokens dos caminhos, os mesmos do
+   Padeiro (tokensDoCaminho.ts): `{edit}\{categoria}\{atracao}\{claquete}`. A praça da claquete decide RJ ou SP (só a
+   SP vai para EDIT SP); a atração e a categoria saem como o Padeiro escreve as pastas (sem acento). O PROMeiro só
+   mostra o caminho certo para copiar (na ficha da atração, na Pauta e no card da Produção): não cria pastas, e as
+   antigas ficam como estão. Sem categoria (ou sem atração), a parte que falta aparece marcada e o caminho não se copia.
+   Regra pura, sem rede; só sintaxe que o Node apaga. */
 
-import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
+import { nomeDaPastaDaBase, pastaDaEdicao, preencherTokens, tokensQueFaltam, type PastaDaEdicao } from './tokensDoCaminho.ts';
 
-export type PastaDaEdicao = 'EDIT RJ' | 'EDIT SP';
+export { nomeDaPastaDaBase, pastaDaEdicao, type PastaDaEdicao };
 
-/** A pasta da edição pela praça: só a SP vai para EDIT SP; as outras (e a claquete sem praça), para EDIT RJ. */
-export const pastaDaEdicao = (praca: string): PastaDaEdicao => (praca.trim().toUpperCase() === 'SP' ? 'EDIT SP' : 'EDIT RJ');
-
-/** O nome de uma pasta da base: em maiúsculas, com o acento, sem o que o Windows recusa no nome (a barra da data vira
-    hífen; aspas, dois-pontos, asterisco, interrogação, sinais de maior e menor e a barra vertical saem), sem espaço
-    repetido e sem ponto ou espaço no fim. */
-export function nomeDaPastaDaBase(texto: string): string {
-  return texto
-    .toUpperCase()
-    .replace(/[/\\]/g, '-')
-    .replace(/[:*?"<>|]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.\s]+$/, '');
-}
+/** A regra das bases, com os tokens: a pasta da edição, a categoria, a atração e a claquete. */
+export const REGRA_DAS_BASES = '{edit}\\{categoria}\\{atracao}\\{claquete}';
 
 /** Uma parte do caminho: `falta` é a que não se sabe ("CATEGORIA?"); `claquete`, a última, em destaque. */
 export interface ParteDaBase {
@@ -40,11 +29,23 @@ export interface BaseDaEdicao {
   mac: string;
 }
 
-/** A base da edição de uma claquete: EDIT RJ (ou SP) / CATEGORIA / ATRAÇÃO / CLAQUETE, a claquete sem o código das
-    versões (#233: igual em todo lugar). */
-export function baseDaEdicao({ praca, categoria, atracao, claquete }: { praca: string; categoria: string; atracao: string; claquete: string }): BaseDaEdicao {
-  const parte = (valor: string, faltando: string): ParteDaBase => (nomeDaPastaDaBase(valor) ? { texto: nomeDaPastaDaBase(valor) } : { texto: faltando, falta: true });
-  const partes: ParteDaBase[] = [{ texto: pastaDaEdicao(praca) }, parte(categoria, 'CATEGORIA?'), parte(atracao, 'ATRAÇÃO?'), { texto: nomeDaPastaDaBase(nomeSemOCodigo(claquete)), claquete: true }];
+/** Como a parte que falta aparece, pelo token dela. */
+const FALTANDO: Record<string, string> = { categoria: 'CATEGORIA?', tipo: 'CATEGORIA?', atracao: 'ATRAÇÃO?', letra: 'ATRAÇÃO?', claquete: 'CLAQUETE?' };
+
+/** A base da edição de uma claquete, pela regra (a do #220, com os tokens): a claquete sem o código das versões (#233:
+    igual em todo lugar). */
+export function baseDaEdicao({ praca, categoria, atracao, claquete, regra = REGRA_DAS_BASES, agora }: { praca: string; categoria: string; atracao: string; claquete: string; regra?: string; agora?: Date }): BaseDaEdicao {
+  const ctx = { praca, tipo: categoria, atracao, claquete, agora };
+  const partes: ParteDaBase[] = regra
+    .split(/[\\/]+/)
+    .filter(Boolean)
+    .map((seg) => {
+      const texto = preencherTokens(seg, ctx);
+      const falta = tokensQueFaltam(texto);
+      const ehClaquete = seg.includes('{claquete}') || undefined;
+      if (falta.length) return { texto: FALTANDO[falta[0]] ?? `${falta[0].toUpperCase()}?`, falta: true as const };
+      return ehClaquete ? { texto, claquete: true as const } : { texto };
+    });
   const completa = partes.every((p) => !p.falta && p.texto);
   const textos = partes.map((p) => p.texto);
   return { partes, completa, win: completa ? textos.join('\\') : '', mac: completa ? textos.join('/') : '' };

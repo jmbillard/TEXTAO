@@ -51,6 +51,17 @@ export function criarCaminhosDaArte(env, { abrirPg = abrirPgPadrao, agora = () =
         return {};
       }
     },
+    /** As pastas dos projetos registrados (#244: as referências do autocompletar dos caminhos): a pasta de cada `.aep`
+        e a de saída, dos registros mais novos, cada uma uma vez. [] sem a tabela ou com o Postgres fora (nunca lança). */
+    async pastasConhecidas() {
+      if (!tabela) return [];
+      try {
+        const pastas = (await conhecidos()).map((c) => (/\.aep$/i.test(c) ? c.replace(/[\\/][^\\/]*$/, '') : c));
+        return [...new Set(pastas.filter(Boolean))];
+      } catch {
+        return [];
+      }
+    },
     parar: () => banco?.end?.().catch(() => {}),
   };
 }

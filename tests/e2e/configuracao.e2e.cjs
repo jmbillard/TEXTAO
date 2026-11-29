@@ -1858,7 +1858,8 @@ async function paginasPorAssunto(navegador, url, tema) {
 /* ---------- as Atrações (#220): o Teable falso das atrações e das keys (nomes inventados) ---------- */
 // A Dona da Casa e A Dona do Sítio dividem a key DONA (o conflito); o Festival das Luzes não tem categoria
 const ATRACOES = [
-  { id: 'recDonaCasa', fields: { atracao: 'Dona da Casa', categoria: 'Novela', acervo: 'próprio', pasta: 'DONA DA CASA', saida: 'DONA DA CASA' } },
+  // a pasta da Dona da Casa é uma regra com token (#244): é dela que o autocompletar tira o {atracao} depois de NOVELAS\\
+  { id: 'recDonaCasa', fields: { atracao: 'Dona da Casa', categoria: 'Novela', acervo: 'próprio', pasta: 'NOVELAS\\{atracao}', saida: 'DONA DA CASA' } },
   { id: 'recDonaSitio', fields: { atracao: 'A Dona do Sítio', categoria: 'Novela', acervo: 'próprio', pasta: 'A DONA DO SITIO', saida: 'A DONA DO SITIO' } },
   { id: 'recArena', fields: { atracao: 'Arena Domingo', categoria: 'Esporte', acervo: 'próprio', pasta: 'ARENA' } },
   { id: 'recFestival', fields: { atracao: 'Festival das Luzes', acervo: 'próprio' } },
@@ -1944,7 +1945,9 @@ async function atracoes(navegador, url, tema) {
     await linha(p, 'A Dona do Sítio').click();
     await ficha(p).waitFor();
     await p.waitForTimeout(400);
-    assert.equal(await base(p), `EDIT RJ / NOVELA / A DONA DO SÍTIO / DONASITIO ${dm}`);
+    // a regra das bases com os tokens do Padeiro (#244): a atração como o Padeiro escreve a pasta, sem acento
+    assert.equal(await base(p), `EDIT RJ / NOVELA / A DONA DO SITIO / DONASITIO ${dm}`);
+    assert.deepEqual(await textos(ficha(p).locator('[data-pasta="edicao"] .caminho-em-pilulas .pilula-token')), ['{edit}', '{categoria}', '{atracao}', '{claquete}']);
     assert.match(await ficha(p).locator('.key', { hasText: 'DONA ·' }).textContent(), /também em Dona da Casa/);
     await ficha(p).locator('.bde-praca button', { hasText: 'EDIT SP' }).click();
     assert.match(await base(p), /^EDIT SP \//);
@@ -1956,6 +1959,45 @@ async function atracoes(navegador, url, tema) {
     await p.locator('.aviso', { hasText: 'pasta gravado' }).waitFor();
     assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.pasta, `A DONA DO SITIO ${nome.toUpperCase()}`);
     await ficha(p).locator('[data-pasta="projeto"] .cda-texto', { hasText: nome.toUpperCase() }).waitFor();
+
+    // o caminho com o autocompletar e os tokens (#244): depois da barra, as pastas que o PROMeiro já conhece (aqui, a
+    // regra da Dona da Casa, com o valor de exemplo para a atração aberta); depois da chave, os tokens; pelo teclado
+    const lista = ficha(p).locator('[data-pasta="projeto"] .campo-caminho-lista');
+    await pasta.fill('');
+    await pasta.pressSequentially('NOVELAS\\');
+    await lista.locator('[role="option"]').first().waitFor();
+    assert.equal(await lista.getAttribute('data-tipo'), 'pastas');
+    assert.equal((await lista.locator('[role="option"]').first().textContent()).replace(/\s+/g, ' ').trim(), '{atracao}A DONA DO SITIO');
+    await capturar(p, `96c-caminho-pastas-${nome}`);
+    await pasta.press('Enter');
+    assert.equal(await pasta.inputValue(), 'NOVELAS\\{atracao}');
+    assert.equal(await lista.count(), 0, 'a escolha fecha a lista');
+    await pasta.pressSequentially('\\{an');
+    await lista.locator('[role="option"]').first().waitFor();
+    assert.equal(await lista.getAttribute('data-tipo'), 'tokens');
+    assert.deepEqual((await textos(lista.locator('[role="option"] .pilula-token'))).slice(0, 3), ['{ano}', '{ano_proximo_mes}', '{ano_producao}']);
+    await pasta.press('ArrowDown');
+    await pasta.press('ArrowUp');
+    assert.equal(await lista.locator('[aria-selected="true"] .pilula-token').textContent(), '{ano}');
+    await capturar(p, `96d-caminho-tokens-${nome}`);
+    await pasta.press('Tab');
+    assert.equal(await pasta.inputValue(), 'NOVELAS\\{atracao}\\{ano}');
+    // as pílulas por cima do texto
+    assert.deepEqual(await textos(ficha(p).locator('[data-pasta="projeto"] .campo-caminho-espelho .pilula-token')), ['{atracao}', '{ano}']);
+    // o Esc fecha só a lista, não o card
+    await pasta.pressSequentially('\\{');
+    await lista.waitFor();
+    await pasta.press('Escape');
+    assert.equal(await lista.count(), 0);
+    await ficha(p).waitFor();
+    await pasta.press('Backspace');
+    await pasta.press('Backspace');
+    await pasta.press('Enter');
+    for (let i = 0; i < 50 && ATRACOES.find((a) => a.id === 'recDonaSitio').fields.pasta !== 'NOVELAS\\{atracao}\\{ano}'; i++) await p.waitForTimeout(100);
+    assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.pasta, 'NOVELAS\\{atracao}\\{ano}', 'gravado no Teable com os tokens');
+    // a ficha mostra o caminho já resolvido
+    await ficha(p).locator('[data-pasta="projeto"] .cfg-atr-caminho .cda-texto', { hasText: `NOVELAS\\A DONA DO SITIO\\${hoje.getFullYear()}` }).waitFor();
+    await capturar(p, `96e-caminho-resolvido-${nome}`);
     await p.keyboard.press('Escape');
     await ficha(p).waitFor({ state: 'detached' });
 
