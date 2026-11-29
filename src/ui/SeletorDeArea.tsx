@@ -5,6 +5,7 @@ import { haFilmeParaRevisar } from '../filmes/andamento';
 import { AREAS, type Area } from '../modelo/areas';
 import { RABISCO } from './cena';
 import { Icone, type NomeIcone } from './icones';
+import { IconeDoSeletor } from './IconeDoSeletor';
 import './areas.css';
 
 const ICONE: Record<Area, NomeIcone> = { designer: 'arte', redator: 'arquivo', editor: 'edicao' };
@@ -189,7 +190,9 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
               }}
             >
               <span className="caminho-icone">
-                <Icone nome={c.icone} tam={17} traco={1.7} />
+                <IconeDoSeletor escolhido={c.id === aberto}>
+                  <Icone nome={c.icone} tam={17} traco={1.7} />
+                </IconeDoSeletor>
                 {aviso && <i className="caminho-aviso" aria-hidden="true" />}
               </span>
               <span className="caminho-nome" aria-hidden="true">

@@ -41,7 +41,7 @@ import { Icone } from './icones';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
 import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
-import { ACERVOS, ChipKey, Chips, EscolhaDoAcervo, LinhaSemCadastro, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
+import { ACERVOS, ChipKey, Chips, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
 import { Vagas } from './vagas';
 import './configuracao.css';
 
@@ -199,6 +199,8 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
   const [busca, setBusca] = useBuscaDaTela();
   const [filtro, setFiltro] = useState<string | null>(null);
   const [semAberto, setSemAberto] = useState(false);
+  // a key sem atração aberta no card, no contexto (#232), e a linha de onde ele cresce
+  const [keyAberta, setKeyAberta] = useState<{ key: string; origem: HTMLElement | null } | null>(null);
   const [recem, setRecem] = useState<string[]>([]);
   const { escondidos, desfazer, comDesfazer } = useDesfazerAdiado();
   const { dados, sem } = a;
@@ -250,19 +252,23 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
       await a.carregar(true);
     });
 
-  const ligarKey = async (key: string, nome: string) => {
+  /** Liga a key a uma atração (#232): a linha some na hora e a caixinha do desfazer espera; só no fim do prazo a key vai
+      para o Teable (o mesmo desfazer adiado do ignorar). */
+  const ligarKey = (key: string, nome: string) => {
     const x = dados?.atracoes.find((y) => y.nome === nome);
     if (!x) return avisar(`${nome} não está nas atrações.`);
-    try {
-      await darKey('atracoes', x.id, key);
-      a.setSem((l) => l?.filter((k) => k.key !== key) ?? l);
-      await a.carregar(true);
-      marcarRecem([x.id]);
-      const n = await reconhecerNaFila(x.nome);
-      avisar(`${key} agora é de ${x.nome}.${n ? ` ${plural(n, 'roteiro reconhecido', 'roteiros reconhecidos')} na fila.` : ''}`);
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : 'Não consegui ligar a key.');
-    }
+    comDesfazer(`sem:${key}`, <><b>{key}</b> agora é de {x.nome}.</>, async () => {
+      try {
+        await darKey('atracoes', x.id, key);
+        a.setSem((l) => l?.filter((k) => k.key !== key) ?? l);
+        await a.carregar(true);
+        marcarRecem([x.id]);
+        const n = await reconhecerNaFila(x.nome);
+        if (n) avisar(`${x.nome}: ${plural(n, 'roteiro reconhecido', 'roteiros reconhecidos')} na fila.`);
+      } catch (e) {
+        avisar(e instanceof Error ? e.message : 'Não consegui ligar a key.');
+      }
+    });
   };
   const ignorar = (key: string) =>
     comDesfazer(`sem:${key}`, <><b>{key}</b> ignorada.</>, async () => {
@@ -398,13 +404,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
                   <div className="cfg-atr-sem-lista">
                     <Vagas itens={semVisiveis} chave={(k) => k.key}>
                       {(k) => (
-                        <LinhaSemCadastro
-                          k={k}
-                          atracoes={nomes}
-                          ligar={(n) => void ligarKey(k.key, n)}
-                          nova={(b) => abrirNova(null, { nome: nomeDaAtracaoNova(b, k.key, k.exemplos, nomes), keys: [comoKey(k.key)] })}
-                          ignorar={() => ignorar(k.key)}
-                        />
+                        <LinhaSemCadastro k={k} abrir={(origem) => setKeyAberta({ key: k.key, origem })} ligar={(n) => ligarKey(k.key, n)} ignorar={() => ignorar(k.key)} />
                       )}
                     </Vagas>
                   </div>
@@ -540,6 +540,22 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
         </CardAberto>
       )}
 
+      {keyAberta && (sem ?? []).some((k) => k.key === keyAberta.key) && (
+        <CardAberto origem={keyAberta.origem} titulo="cfg-key-titulo" fechar={() => setKeyAberta(null)}>
+          <CardDaKey
+            k={(sem ?? []).find((k) => k.key === keyAberta.key)!}
+            atracoes={nomes}
+            podeMudar={pode.mudar}
+            ligar={(n) => ligarKey(keyAberta.key, n)}
+            nova={(b) => {
+              const k = (sem ?? []).find((x) => x.key === keyAberta.key)!;
+              abrirNova(null, { nome: nomeDaAtracaoNova(b, k.key, k.exemplos, nomes), keys: [comoKey(k.key)] });
+            }}
+            ignorar={() => ignorar(keyAberta.key)}
+          />
+        </CardAberto>
+      )}
+
       <CaixinhaDoDesfazer
         className={!desfazer && caixinha ? 'caixinha-importacao' : ''}
         caixinha={
@@ -553,6 +569,68 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
         }
       />
     </>
+  );
+}
+
+/** A key sem atração no card aberto (#232): onde ela aparece (as claquetes, quantos roteiros), a atração parecida e,
+    ali mesmo, ligar a uma atração (a busca de ligar, com o "+ Nova atração") ou ignorar. Sem `podeMudar`, só consulta. */
+function CardDaKey({ k, atracoes, podeMudar, ligar: ligarJa, nova: novaJa, ignorar: ignorarJa }: { k: KeySemCadastro; atracoes: string[]; podeMudar: boolean; ligar: (nome: string) => void; nova: (busca: string) => void; ignorar: () => void }) {
+  const fechar = useFecharCardAberto();
+  // o card volta para a linha e a ação segue (a linha some com a caixinha do desfazer)
+  const ligar = (nome: string) => (fechar(), ligarJa(nome));
+  const nova = (busca: string) => (fechar(), novaJa(busca));
+  const ignorar = () => (fechar(), ignorarJa());
+  return (
+    <div className="cfg-ficha-atracao cfg-card-key">
+      <header className="cfg-ficha-topo">
+        <div>
+          <p className="cfg-ficha-sobre">key de claquete sem atração</p>
+          <h2 id="cfg-key-titulo">
+            <code>{k.key}</code>
+          </h2>
+        </div>
+        <FecharOCardAberto />
+      </header>
+      <div className="campo-cad">
+        <span>
+          Onde aparece <small>· {k.roteiros === 1 ? '1 roteiro começa' : `${k.roteiros} roteiros começam`} com ela</small>
+        </span>
+        <ul className="cfg-key-onde">
+          {k.exemplos.map((e) => (
+            <li key={e}>
+              <code>{e}</code>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {podeMudar ? (
+        <>
+          {k.sugestao && (
+            <div className="campo-cad">
+              <span>Parece</span>
+              <div>
+                <button type="button" className="botao" onClick={() => ligar(k.sugestao)}>
+                  Ligar a {k.sugestao}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="campo-cad">
+            <span>Ligar a uma atração</span>
+            <MenuLigar dentro atracoes={atracoes} ligar={ligar} nova={nova} fechar={fechar} />
+          </div>
+          <div className="rodape-ficha">
+            <span className="cfg-nota">Não é atração? Ignorada, a key sai daqui e não volta.</span>
+            <span className="espaco" />
+            <button type="button" className="botao-texto perigo" onClick={ignorar}>
+              Ignorar {k.key}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="cfg-nota">No celular, só consulta. Ligar é no computador.</p>
+      )}
+    </div>
   );
 }
 

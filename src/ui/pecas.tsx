@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
+import { IconeDoSeletor } from './IconeDoSeletor';
 import { atracoesDaKeyEmConflito, claquetePadrao, editoresConhecidos, seloCurto, programasConhecidos, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
@@ -822,7 +823,7 @@ export type AbaDaLista = { ativa: boolean; total: number; abrir: () => void };
 export function AbaComRabisco({ nome, icone, aba, classe, mostrarNome = false }: { nome: string; icone?: React.ReactNode; aba: AbaDaLista; classe?: string; mostrarNome?: boolean }) {
   return (
     <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} onClick={aba.abrir}>
-      {icone}
+      {icone && <IconeDoSeletor escolhido={aba.ativa}>{icone}</IconeDoSeletor>}
       {aba.ativa ? (
         <span className="rot">
           {nome} <b>{aba.total}</b>

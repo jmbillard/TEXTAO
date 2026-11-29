@@ -165,14 +165,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .caminhos-do-topo > a[aria-current='page'] { cursor: default; }
 .caminhos-do-topo > a[aria-current='page']:hover { background: none; }
 .caminho-icone { position: relative; display: inline-flex; flex: none; }
-.caminho-icone svg { transform-origin: 50% 60%; }
-.caminhos-do-topo > a.aberto .caminho-icone svg { animation: caminho-abre 0.55s var(--suave); }
-@keyframes caminho-abre {
-  0% { transform: none; }
-  35% { transform: translateY(-2px) rotate(-9deg) scale(1.12); }
-  70% { transform: translateY(0.5px) rotate(3deg) scale(0.98); }
-  100% { transform: none; }
-}
+/* o pulinho do ícone do caminho aberto é o de todo seletor com ícone (IconeDoSeletor, #232, em estilos.css) */
 /* o nome: a coluna cresce de 0 até a largura do texto; o texto esmaece junto, um pouco depois ao abrir. Abrir e fechar
    têm a mesma duração, para os ícones depois dos dois deslizarem num movimento só */
 .caminho-nome {

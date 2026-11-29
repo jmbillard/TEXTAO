@@ -242,16 +242,24 @@ export function estadoDosFilmes(c: LigacoesDosFilmes, quadro: QuadroLido, pracas
   const praca: Ligacao = { chave: CHAVE_DA_PRACA, id: c.praca, nome: daPraca?.sigla ?? '', como: c.praca ? 'nome' : '', problema: !c.praca ? 'nenhum' : daPraca ? '' : 'sumiu', candidatos: [] };
   const listaL = montar(CHAVE_DA_LISTA, c.lista ? [c.lista] : [], acharListaDosFilmes(quadro), lerLista);
   const etiqueta = montar(CHAVE_DA_ETIQUETA, c.etiquetas, acharEtiqueta(quadro, ETIQUETA_DOS_FILMES), lerEtiqueta);
-  const sessoes = c.sessoes.map((s) => ({ ...montar(chaveDaEtiquetaDaSessao(s.nome), s.etiqueta ? [s.etiqueta] : [], acharEtiqueta(quadro, s.nome), lerEtiqueta), sessao: s.nome }));
+  // #232: a sessão sem etiqueta própria (nenhuma com o nome dela) não pede nada: o card dela sai só com a de todos. Só a
+  // em dobro e a que sumiu pedem você
+  const daSessao = (l: Ligacao): Ligacao => (l.problema === 'nenhum' ? { ...l, problema: '' } : l);
+  const sessoes = c.sessoes.map((s) => ({ ...daSessao(montar(chaveDaEtiquetaDaSessao(s.nome), s.etiqueta ? [s.etiqueta] : [], acharEtiqueta(quadro, s.nome), lerEtiqueta)), sessao: s.nome }));
+  const semEtiqueta = sessoes.filter(semEtiquetaPropria).length;
   const ligadas = [listaL, etiqueta, ...sessoes];
   const excecoes = [...(praca.problema ? [praca] : []), ...ligadas.filter((l) => l.problema || l.como === 'mao')];
   const resumo = [
     `${c.sessoes.length} ${c.sessoes.length === 1 ? 'sessão' : 'sessões'}`,
     ...(praca.problema ? ['sem a praça dos cards'] : []),
     ...resumoDasLigacoes(ligadas).filter((x) => !(praca.problema && x === 'tudo ligado')),
+    ...(semEtiqueta ? [`${semEtiqueta} sem etiqueta própria`] : []),
   ];
   return { praca, lista: listaL, etiqueta, sessoes, pausa: msDe(c.pausaMs, PAUSA_PADRAO_MS), espera: msDe(c.esperaMs, ESPERA_PADRAO_MS), excecoes, resumo: resumo.join(' · ') };
 }
+
+/** A sessão sem etiqueta própria (#232): nada ligado e nada pedindo você; o card dela sai só com a etiqueta de todos. */
+export const semEtiquetaPropria = (l: Ligacao) => !l.id && !l.problema && l.como !== 'mao';
 
 /** "2,5 s", "4 min", "1 min 30 s" */
 export function duracao(ms: number): string {

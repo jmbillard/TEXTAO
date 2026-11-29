@@ -231,7 +231,9 @@ _Evitar_: pasta da edição (sozinho), material, bruto
 
 **Sessão de filme**:
 A atração que exibe filmes da grade (Tela Quente, Supercine, Corujão…). A arte dela é do filme daquele dia: o acervo
-dela é "do filme".
+dela é "do filme". A sessão sem etiqueta própria no quadro (nenhuma com o nome dela) não pede nada na Configuração: o
+card de filme dela sai só com a etiqueta de todos (#232). O card que só separa as sessões na lista dos filmes (a
+etiqueta IGNORAR, ou só o nome da sessão, sem a data) não entra em lugar nenhum.
 
 **Identidade própria do filme**:
 A arte feita para aquele filme (título, cartão…), com um card para cada exibição. É o caso das sessões de filme, menos a

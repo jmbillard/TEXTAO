@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PosteresDaPrevia } from './PosteresDaPrevia';
 import { type SecaoFilmes } from '../dados/armazenamento';
 import { type Ligacao, type QuadroLido } from '../modelo/ligarPeloNome';
-import { CHAVE_DA_ETIQUETA, CHAVE_DA_LISTA, ESPERA_PADRAO_MS, PAUSA_PADRAO_MS, duracao, etiquetasQueLigam, type EstadoDosFilmes, type LigacoesDosFilmes, type NumeroDosFilmes } from '../modelo/ligarOsFilmes';
+import { CHAVE_DA_ETIQUETA, CHAVE_DA_LISTA, ESPERA_PADRAO_MS, PAUSA_PADRAO_MS, duracao, etiquetasQueLigam, semEtiquetaPropria, type EstadoDosFilmes, type LigacoesDosFilmes, type NumeroDosFilmes } from '../modelo/ligarOsFilmes';
 import { type Praca } from '../modelo/pracas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BolinhaDeEstado } from './pecas';
@@ -162,13 +162,15 @@ export function gruposDasSessoes(sessoes: readonly (Ligacao & { sessao: string }
   for (const s of sessoes) {
     if (s.problema) continue;
     const mao = s.como === 'mao';
-    const chave = mao ? `mao:${s.id}` : 'nome';
+    // #232: a sem etiqueta própria fica num grupo à parte, no fim, sem pedir nada
+    const chave = mao ? `mao:${s.id}` : semEtiquetaPropria(s) ? 'sem' : 'nome';
     const g = grupos.get(chave) ?? { chave, etiqueta: mao ? s.nome : '', mao, sessoes: [] };
     g.sessoes.push(s);
     grupos.set(chave, g);
   }
-  // as à mão primeiro, a maior antes; as do nome no fim
-  return [...grupos.values()].sort((a, b) => Number(b.mao) - Number(a.mao) || b.sessoes.length - a.sessoes.length);
+  // as à mão primeiro, a maior antes; as do nome depois; as sem etiqueta própria no fim
+  const peso = (g: { chave: string; mao: boolean }) => (g.mao ? 0 : g.chave === 'nome' ? 1 : 2);
+  return [...grupos.values()].sort((a, b) => peso(a) - peso(b) || b.sessoes.length - a.sessoes.length);
 }
 
 function SecaoDasSessoes({ estado, podeMudar, escolher, desfazer, busca }: PropsDosFilmes & { estado: EstadoDosFilmes; busca: string }) {
@@ -204,11 +206,15 @@ function SecaoDasSessoes({ estado, podeMudar, escolher, desfazer, busca }: Props
       <div className="cfg-secao-corpo">
         {!estado.sessoes.length && <p className="cfg-nota">Nenhuma sessão de filme no cadastro de atrações.</p>}
         {grupos.map((g) => (
-          <div key={g.chave} className="cfg-grupo-sessoes" data-grupo={g.mao ? g.etiqueta : 'pelo nome'}>
+          <div key={g.chave} className="cfg-grupo-sessoes" data-grupo={g.mao ? g.etiqueta : g.chave === 'sem' ? 'sem etiqueta própria' : 'pelo nome'}>
             <div className="cfg-grupo-sessoes-eti">
-              <span className={`cfg-eti ${g.mao ? '' : 'pelo-nome'}`}>{g.mao ? g.etiqueta || '(sem nome)' : 'pelo nome'}</span>
+              <span className={`cfg-eti ${g.mao ? '' : 'pelo-nome'}`}>{g.mao ? g.etiqueta || '(sem nome)' : g.chave === 'sem' ? 'sem etiqueta própria' : 'pelo nome'}</span>
               <small>
-                {g.mao ? `${plural(g.sessoes.length, 'sessão', 'sessões')} · à mão` : `${plural(g.sessoes.length, 'etiqueta', 'etiquetas')} com o nome da sessão`}
+                {g.mao
+                  ? `${plural(g.sessoes.length, 'sessão', 'sessões')} · à mão`
+                  : g.chave === 'sem'
+                    ? `${plural(g.sessoes.length, 'sessão', 'sessões')}: o card vai só com a etiqueta de todos`
+                    : `${plural(g.sessoes.length, 'etiqueta', 'etiquetas')} com o nome da sessão`}
                 {g.mao && podeMudar && (
                   <>
                     {' · '}
@@ -219,7 +225,7 @@ function SecaoDasSessoes({ estado, podeMudar, escolher, desfazer, busca }: Props
                 )}
               </small>
             </div>
-            <div className="cfg-sessoes">{g.sessoes.map((s) => pill(s, !g.mao))}</div>
+            <div className="cfg-sessoes">{g.sessoes.map((s) => pill(s, g.chave === 'nome'))}</div>
           </div>
         ))}
       </div>

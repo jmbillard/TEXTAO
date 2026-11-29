@@ -146,13 +146,15 @@ export const hojeCurto = () => {
   return `${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 
-/** Uma key sem cadastro: quantos roteiros, as claquetes de exemplo, a atração parecida, ligar, nova e ignorar. */
-export function LinhaSemCadastro({ k, atracoes, ligar, nova, ignorar }: { k: KeySemCadastro; atracoes: string[]; ligar: (nome: string) => void; nova: (busca: string) => void; ignorar: () => void }) {
-  const [menu, setMenu] = useState(false);
+/** Uma key sem atração (#232): a key e "N roteiros" (um clique abre o card no contexto, com onde ela aparece), as
+    claquetes de exemplo, a atração parecida, o "Ligar…" (o mesmo card) e o ignorar. */
+export function LinhaSemCadastro({ k, abrir, ligar, ignorar }: { k: KeySemCadastro; abrir: (origem: HTMLElement) => void; ligar: (nome: string) => void; ignorar: () => void }) {
   return (
-    <div className="item-cad sem-cad">
+    <div className="item-cad sem-cad" data-key={k.key}>
       <div className="nome">
-        <span className="key grande">{k.key}</span>
+        <button type="button" className="key grande abrir-key" title={`Onde ${k.key} aparece, e ligar`} onClick={(e) => abrir(e.currentTarget)}>
+          {k.key}
+        </button>
         <span className="qtd">{plural(k.roteiros, 'roteiro', 'roteiros')}</span>
       </div>
       <div className="lado-cad">
@@ -161,17 +163,9 @@ export function LinhaSemCadastro({ k, atracoes, ligar, nova, ignorar }: { k: Key
             {k.sugestao}?
           </button>
         )}
-        <span className="ligar-a">
-          <button type="button" className="ligar-icone" aria-label={`Ligar ${k.key} a uma atração`} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
-            <span className="ligar-texto" aria-hidden="true">Ligar a…</span>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path className="curva" d="M5.6 16.6 C 6 6, 18 18, 18.4 7.4" />
-              <circle cx="4" cy="19" r="2.6" />
-              <circle cx="20" cy="5" r="2.6" />
-            </svg>
-          </button>
-          {menu && <MenuLigar atracoes={atracoes} ligar={(n) => (setMenu(false), ligar(n))} nova={(busca) => (setMenu(false), nova(busca))} fechar={() => setMenu(false)} />}
-        </span>
+        <button type="button" className="botao ligar-key" aria-label={`Ligar ${k.key} a uma atração`} onClick={(e) => abrir(e.currentTarget)}>
+          Ligar…
+        </button>
       </div>
       <div className="exemplos">{k.exemplos.map((e) => <span key={e}>{e}</span>)}</div>
       <button type="button" className="ignorar-key" title="Ignorar: não é atração" aria-label={`Ignorar ${k.key}`} onClick={ignorar}>

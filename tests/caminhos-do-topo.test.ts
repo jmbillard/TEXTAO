@@ -80,6 +80,8 @@ describe('os caminhos do topo', () => {
     expect(abertos()).toEqual(['topo-producoes']);
     await quadros(() => abertos()[0] === 'topo-pauta');
     expect(abertos()).toEqual(['topo-pauta']);
+    // #232: o ícone do aberto é o escolhido do seletor (o pulinho, a mesma peça da coluna da Configuração e das abas)
+    expect([...caixa.querySelectorAll('nav a .icone-do-seletor[data-escolhido]')].map((e) => e.closest('a')!.classList[0])).toEqual(['topo-pauta']);
   });
 
   it('o aviso de filme para revisar fica no ícone dos Filmes', async () => {

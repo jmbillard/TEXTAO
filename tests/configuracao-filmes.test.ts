@@ -186,9 +186,9 @@ describe('a seção Filmes: o estado', () => {
     ]);
     expect(s.estado.excecoes.map((l) => [l.chave, l.problema, l.candidatos.join(',')])).toEqual([
       ['filmes.sessao.TELA QUENTE', 'dobro', 'eTQ,eTQ2'],
-      ['filmes.sessao.DOMINGO MAIOR', 'nenhum', ''],
     ]);
-    expect(s.estado.resumo).toBe('3 sessões · 1 não achado · 1 em dobro');
+    // #232: a sessão sem etiqueta própria não pede nada (o card vai só com a de todos)
+    expect(s.estado.resumo).toBe('3 sessões · 1 em dobro · 1 sem etiqueta própria');
   });
 
   it('só administradores', async () => {
@@ -280,7 +280,7 @@ describe('a seção Filmes: conferir e salvar', () => {
     const salvo = await lerFilmes(chefe);
     expect(salvo.primeiraVez).toBe(false);
     expect(salvo.salvo.aMao).toEqual(['filmes.lista', 'filmes.sessao.TELA QUENTE']);
-    expect(salvo.estado.excecoes.map((l) => `${l.chave}:${l.como}:${l.problema}`)).toEqual(['filmes.lista:mao:', 'filmes.sessao.TELA QUENTE:mao:', 'filmes.sessao.DOMINGO MAIOR::nenhum']);
+    expect(salvo.estado.excecoes.map((l) => `${l.chave}:${l.como}:${l.problema}`)).toEqual(['filmes.lista:mao:', 'filmes.sessao.TELA QUENTE:mao:']);
   });
 
   it('salvar os filmes não desfaz o ligado à mão das praças nem o do card', async () => {

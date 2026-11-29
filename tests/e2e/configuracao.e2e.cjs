@@ -253,14 +253,15 @@ const fundoEscuro = (p) =>
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
     return r + g + b < 200;
   });
-const capturar = async (p, nome) => {
+const capturar = async (p, nome, inteira = true) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
   await p.evaluate(() => document.fonts.ready);
-  // a página inteira, vista do topo: o que é sticky (a coluna da Configuração) fica no lugar dele, e não onde a rolagem o deixou
-  await p.evaluate(() => window.scrollTo(0, 0));
+  // a página inteira, vista do topo: o que é sticky (a coluna da Configuração) fica no lugar dele, e não onde a rolagem o deixou;
+  // sem `inteira`, só o que está à vista, onde a rolagem está (a barra do topo que volta, #232)
+  if (inteira) await p.evaluate(() => window.scrollTo(0, 0));
   await p.waitForTimeout(300);
-  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
 };
 const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
 // a seção Praças e a seção Card (#74)
@@ -680,19 +681,21 @@ async function secaoFilmes(navegador, url, app, tema) {
   await p.keyboard.press('Escape');
   assert.equal((await gruposDasSessoes(p))['pelo nome'].length, 4);
 
-  // a sessão nova no cadastro, sem etiqueta com o nome dela: é exceção
+  // a sessão nova no cadastro, sem etiqueta com o nome dela (#232): não pede nada nem conta na bolinha; fica no grupo
+  // "sem etiqueta própria" (o card dela vai só com a de todos)
   await recomecarFilmes(app, { excecao: true });
   await p.reload();
-  await filmes.locator('.cfg-exc').first().waitFor();
-  assert.equal(await resumo(p, FILMES), '5 sessões · 1 não achado');
-  assert.deepEqual(await excecoes(p, FILMES), ['Domingo Maior: sem etiqueta']);
-  assert.deepEqual(await textos(filmes.locator('.cfg-exc .cfg-exc-texto span')), ['nenhuma etiqueta "Domingo Maior" no quadro: o card sai só com a de todos']);
+  await p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes[data-grupo="sem etiqueta própria"]`).waitFor();
+  assert.equal(await resumo(p, FILMES), '5 sessões · tudo ligado · 1 sem etiqueta própria');
+  assert.deepEqual(await excecoes(p, FILMES), []);
+  assert.deepEqual((await gruposDasSessoes(p))['sem etiqueta própria'], ['Domingo Maior']);
+  assert.equal(await p.locator('.cfg-pag[data-pagina="filmes"] .cfg-pag-n').count(), 0, 'a bolinha dos Filmes não conta a sessão sem etiqueta');
   await semRolagemDeLado(p, `filmes ${nome}, sessão sem etiqueta`);
-  await filmes.scrollIntoViewIfNeeded();
+  await p.locator(SESSOES_DOS_FILMES).scrollIntoViewIfNeeded();
   await capturar(p, `32-filmes-sessao-sem-etiqueta-${nome}`);
 
-  // Escolher: as etiquetas do quadro, cada uma com a cor e de quem já é
-  await filmes.locator('.cfg-exc .botao', { hasText: 'Escolher' }).click();
+  // Escolher (pela pílula da sessão): as etiquetas do quadro, cada uma com a cor e de quem já é
+  await p.locator(`${SESSOES_DOS_FILMES} .cfg-sessao`, { hasText: 'Domingo Maior' }).click();
   const escolher = p.locator('.cfg-escolher');
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'Etiqueta de Domingo Maior');
@@ -740,7 +743,7 @@ async function secaoFilmes(navegador, url, app, tema) {
 
   assert.deepEqual(erros, [], `filmes ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, as sessões agrupadas, a lupa) → sessão sem etiqueta é exceção → escolher (vai para o grupo da etiqueta) → praça e pausa → conferir e salvar, vale na hora`);
+  console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, as sessões agrupadas, a lupa) → sessão sem etiqueta própria não conta (#232) → escolher (vai para o grupo da etiqueta) → praça e pausa → conferir e salvar, vale na hora`);
 }
 
 /* ---------- os pôsteres das prévias (a seção Filmes) ---------- */
@@ -1975,6 +1978,38 @@ async function atracoes(navegador, url, tema) {
     await p.locator('.lupa-do-topo input').press('Escape');
     await p.locator('.cfg-ta-linha[data-atracao="Dona da Casa"]').waitFor();
 
+    // a key sem atração no contexto (#232): a key abre o card com onde ela aparece; ligar (claro) ou ignorar (escuro)
+    // ali mesmo, com a caixinha do desfazer
+    await p.locator('.cfg-atr-sem-topo').click();
+    const keySem = tema === 'dark' ? 'BAILE' : 'JOGO';
+    const linhaSem = p.locator(`.sem-cad[data-key="${keySem}"]`);
+    await linhaSem.waitFor();
+    assert.equal(await linhaSem.locator('.ligar-key').textContent(), 'Ligar…', 'o "Ligar…" escrito no lugar do ícone');
+    assert.equal(await linhaSem.locator('svg .curva').count(), 0);
+    await linhaSem.locator('.abrir-key').click();
+    const cardKey = p.locator('.card-aberto .cfg-card-key');
+    await cardKey.waitFor();
+    await p.waitForTimeout(350);
+    assert.equal((await cardKey.locator('h2').textContent()).trim(), keySem);
+    assert.ok((await textos(cardKey.locator('.cfg-key-onde code'))).some((c) => c.toUpperCase().startsWith(keySem)), 'onde a key aparece');
+    await capturar(p, `95b-key-no-contexto-${nome}`);
+    if (tema === 'dark') {
+      await cardKey.locator('.botao-texto.perigo', { hasText: `Ignorar ${keySem}` }).click();
+      await p.locator('.desfazer', { hasText: `${keySem} ignorada` }).waitFor();
+    } else {
+      await cardKey.locator('.menu-ligar input').fill('arena');
+      await cardKey.locator('.menu-ligar li', { hasText: 'Arena Domingo' }).click();
+      await p.locator('.desfazer', { hasText: `${keySem} agora é de Arena Domingo` }).waitFor();
+    }
+    await cardKey.waitFor({ state: 'detached' });
+    await linhaSem.waitFor({ state: 'detached' });
+    // o × da caixinha conclui na hora (sem ele, no fim do prazo)
+    await p.locator('.desfazer .desfazer-fechar').click();
+    if (tema !== 'dark') await p.waitForFunction(() => true).then(async () => {
+      for (let i = 0; i < 40 && !KEYS_DAS_ATRACOES.some((k) => k.fields.key === 'JOGO'); i++) await p.waitForTimeout(100);
+      assert.deepEqual(KEYS_DAS_ATRACOES.filter((k) => k.fields.key === 'JOGO').map((k) => k.fields.atracoes[0].id), ['recArena'], 'a key ligada no Teable');
+    });
+
     // "fica com": a key sai da outra atração (o registro da key), com a caixinha do desfazer
     await conflito.locator('.cfg-conflito-acoes .botao', { hasText: 'A Dona do Sítio' }).click();
     await p.locator('.desfazer', { hasText: 'fica só com A Dona do Sítio' }).waitFor();
@@ -2035,6 +2070,52 @@ async function atracoes(navegador, url, tema) {
   console.log(`ok: Atrações ${nome}: a linha de resumo, o conflito da key com o "fica com", os grupos e o filtro da categoria, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
 }
 const EDITORA = 'eva.editora@exemplo.com';
+
+/* ---------- as transições (#232): a troca de página, a barra do topo que volta e o ícone do seletor ---------- */
+async function transicoes(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  for (const reduzido of [false, true]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 560 }, colorScheme: tema, ...(reduzido ? { reducedMotion: 'reduce' } : {}) }, { hash: '#/configuracao/sistema' });
+    await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
+    // a troca de página: a página nova sobe de leve, e o ícone da escolhida dá o pulinho (o mesmo do caminho do topo)
+    await p.locator('.cfg-pag[data-pagina="trello"]').click();
+    await p.locator('.cfg-cabeca h1', { hasText: 'Trello e praças' }).waitFor();
+    await p.locator(PRACAS).waitFor();
+    const naPagina = await p.locator('main.cfg').evaluate((m) => m.getAnimations().length);
+    const noIcone = await p.locator('.cfg-pag[data-pagina="trello"] .icone-do-seletor[data-escolhido] svg').evaluate((s) => s.getAnimations().length);
+    if (reduzido) {
+      assert.equal(naPagina, 0, 'com o movimento reduzido, a página troca sem animar');
+      assert.equal(noIcone, 0, 'com o movimento reduzido, o ícone fica parado');
+    } else {
+      assert.ok(naPagina > 0, 'a página nova chega animando');
+      assert.ok(noIcone > 0, 'o ícone da página escolhida anima');
+    }
+    assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"] .icone-do-seletor[data-escolhido]').count(), 0);
+    assert.equal(await p.locator('.cfg-pag[data-pagina="trello"] .cfg-pag-nome').isVisible(), true, 'na coluna, o nome continua');
+    // a barra do topo: rolando para baixo, sai; para cima, volta presa no alto
+    const topo = () => p.locator('.pagina.configuracao').getAttribute('data-topo');
+    assert.equal(await topo(), 'no-lugar');
+    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await p.waitForFunction(() => document.querySelector('.pagina.configuracao').dataset.topo === 'escondido');
+    const fundo = await p.evaluate(() => window.scrollY);
+    assert.ok(fundo > 140, `a página rola o bastante (${fundo})`);
+    await p.evaluate(() => window.scrollBy(0, -50));
+    await p.waitForFunction(() => document.querySelector('.pagina.configuracao').dataset.topo === 'voltou');
+    await p.waitForTimeout(350);
+    const barra = await p.locator('.configuracao > .barra-topo').evaluate((b) => ({ topo: Math.round(b.getBoundingClientRect().top), transicao: getComputedStyle(b).transitionDuration }));
+    assert.equal(barra.topo, 0, 'a barra voltou presa no alto');
+    const duracao = parseFloat(barra.transicao.split(',')[0]);
+    if (reduzido) assert.ok(duracao < 0.01, `com o movimento reduzido, a barra troca sem deslizar (${barra.transicao})`);
+    else assert.equal(duracao, 0.2, 'a barra desliza');
+    assert.ok(await p.locator('.lupa-do-topo').isVisible(), 'a lupa volta com a barra');
+    if (!reduzido) await capturar(p, `100-topo-voltou-${nome}`, false);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForFunction(() => document.querySelector('.pagina.configuracao').dataset.topo === 'no-lugar');
+    assert.deepEqual(erros, [], `transições ${nome}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: transições ${nome}: a página nova sobe, o ícone da escolhida pula, a barra do topo sai e volta presa no alto; com o movimento reduzido, nada anima`);
+}
 
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
@@ -2108,6 +2189,7 @@ async function principal() {
     if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema);
     if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema, true);
     if (rodar('atracoes')) for (const tema of ['light', 'dark']) await atracoes(navegador, s.url, tema);
+    if (rodar('transicoes')) for (const tema of ['light', 'dark']) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
   } finally {
     await navegador.close();

@@ -3590,3 +3590,19 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .interruptor-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .interruptor-descricao { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
 @media (prefers-reduced-motion: reduce) { .interruptor-trilho, .interruptor-trilho::after { transition: none; } }
+
+/* O ícone de um seletor (#232, IconeDoSeletor): o caminho do topo, a página da coluna da Configuração e a aba com o
+   rabisco. Ao virar o escolhido, o mesmo pulinho em todos (o de antes do caminho do topo); com o movimento reduzido,
+   parado. */
+.icone-do-seletor { display: inline-flex; flex: none; }
+.icone-do-seletor svg { transform-origin: 50% 60%; }
+.icone-do-seletor[data-escolhido] svg { animation: icone-escolhido 0.55s var(--suave); }
+@keyframes icone-escolhido {
+  0% { transform: none; }
+  35% { transform: translateY(-2px) rotate(-9deg) scale(1.12); }
+  70% { transform: translateY(0.5px) rotate(3deg) scale(0.98); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icone-do-seletor[data-escolhido] svg { animation: none; }
+}

@@ -40,11 +40,12 @@ describe('ligar os filmes pelo nome', () => {
     expect(c.aMao).toEqual([]);
   });
 
-  it('a sessão sem etiqueta com o nome dela é exceção, e a linha de estado conta as sessões', () => {
+  it('#232: a sessão sem etiqueta com o nome dela não é exceção: o card sai só com a de todos, e ela fica no grupo "sem etiqueta própria"', () => {
     const c = ligarOsFilmesPeloNome({ ...vazio(), praca: 'G5' }, QUADRO, { primeiraVez: false });
     const e = estadoDosFilmes(c, QUADRO, PRACAS);
-    expect(e.excecoes.map((l) => `${l.chave}:${l.problema}`)).toEqual(['filmes.sessao.TELA QUENTE:nenhum']);
-    expect(e.resumo).toBe('4 sessões · 1 não achado');
+    expect(e.excecoes).toEqual([]);
+    expect(e.sessoes.find((s) => s.sessao === 'Tela Quente')).toMatchObject({ como: '', problema: '', id: '' });
+    expect(e.resumo).toBe('4 sessões · tudo ligado · 1 sem etiqueta própria');
   });
 });
 
@@ -61,9 +62,8 @@ describe('ligar os filmes: em dobro, à mão e na primeira vez', () => {
     expect(e.excecoes.map((l) => [l.chave, l.problema, l.candidatos.join(',')])).toEqual([
       ['filmes.lista', 'dobro', 'lFilmes,lFilmes2'],
       ['filmes.sessao.SUPERCINE', 'dobro', 'eSuper,eSuper2'],
-      ['filmes.sessao.TELA QUENTE', 'nenhum', ''],
     ]);
-    expect(e.resumo).toBe('4 sessões · 1 não achado · 2 em dobro');
+    expect(e.resumo).toBe('4 sessões · 2 em dobro · 1 sem etiqueta própria');
   });
 
   it('na primeira vez, o Portainer vale: a praça pela opção do campo Praça, a sessão escrita de outro jeito, e o id que o nome não acharia fica à mão', () => {
@@ -77,7 +77,7 @@ describe('ligar os filmes: em dobro, à mão e na primeira vez', () => {
     expect(c.aMao).toEqual(['filmes.lista', 'filmes.sessao.CORUJAO', 'filmes.sessao.INTERCINE']);
     const e = estadoDosFilmes(c, QUADRO, pracas);
     expect(e.praca).toMatchObject({ nome: 'RJ', problema: '' });
-    expect(e.resumo).toBe('5 sessões · 1 não achado · 3 à mão');
+    expect(e.resumo).toBe('5 sessões · tudo ligado · 3 à mão · 1 sem etiqueta própria');
   });
 
   it('desfazer o à mão volta o que o nome acha; ligar à mão marca', () => {

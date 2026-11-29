@@ -1,4 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { SUAVE } from './cena';
+import { semMovimento } from './util';
+import { useTopoQueVolta } from './topoQueVolta';
 import { ignorarNomeNovo, pode, souAdministrador } from '../dados/armazenamento';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
@@ -72,12 +75,30 @@ export function Configuracao({ pagina, irPara, historico, portainer, avisar, top
     pauta: nNomes ? { ...base.pauta, n: base.pauta.n + nNomes, cor: base.pauta.cor === 'falta' ? 'falta' : 'tem', destaque: [base.pauta.destaque, plural(nNomes, 'nome que a pauta não reconhece', 'nomes que a pauta não reconhece')].filter(Boolean).join(' · ') } : base.pauta,
   } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
+  // a barra do topo que volta (#232): rolando para cima, ela reaparece presa no alto, deslizando
+  const estadoDoTopo = useTopoQueVolta();
+  const topoAntes = useRef(estadoDoTopo);
+  const animaOTopo = estadoDoTopo === 'voltou' || topoAntes.current === 'voltou';
+  topoAntes.current = estadoDoTopo;
+  // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
+  // troca sem animar
+  const principal = useRef<HTMLElement>(null);
+  const paginaAntes = useRef(aberta);
+  useLayoutEffect(() => {
+    if (paginaAntes.current === aberta) return;
+    paginaAntes.current = aberta;
+    const el = principal.current;
+    if (!el || typeof el.animate !== 'function' || semMovimento()) return;
+    const a = el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: SUAVE });
+    return () => a.cancel();
+  }, [aberta]);
+
   return (
-    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`}>
+    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={estadoDoTopo} data-topo-anima={animaOTopo || undefined}>
       {topo}
       <div className="cfg-casca">
         <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} />
-        <main className="cfg" data-pagina={aberta}>
+        <main className="cfg" data-pagina={aberta} ref={principal}>
           {aberta === 'atracoes' ? (
             <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
           ) : e.falha ? (
