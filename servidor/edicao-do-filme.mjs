@@ -14,6 +14,8 @@ import { anoDoFilme, tituloDoFilme } from '../src/modelo/edicaoDoFilme.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const REGISTRO = /^rec[A-Za-z0-9]{6,32}$/;
+/** O registro da exibição (vai como parâmetro do SQL e no caminho da API). */
+const DA_EXIBICAO = /^rec[A-Za-z0-9]{1,40}$/;
 /** O cadastro inteiro (alguns milhares) para a busca do filme da exibição, guardado por 1 min. */
 const MEMO_DO_CADASTRO = 60_000;
 
@@ -225,7 +227,7 @@ export function criarEdicaoDoFilme(env, { abrirPg = abrirPgPadrao, consultar = n
   async function trocarFilmeDaExibicao(exibicaoId, filmeId, eu) {
     ligado();
     if (!t.exibicoes || !teable.exibicoes) throw new RecusaDoFilme(503, 'O PROMeiro está sem a tabela exibicoes do Teable.');
-    if (!REGISTRO.test(String(exibicaoId ?? ''))) throw new RecusaDoFilme(404, 'Esta exibição não está no Teable.');
+    if (!DA_EXIBICAO.test(String(exibicaoId ?? ''))) throw new RecusaDoFilme(404, 'Esta exibição não está no Teable.');
     const e = (await sql(`SELECT "__id", "filme", "card_ID", "link" FROM ${t.exibicoes} WHERE "__id" = $1`, [exibicaoId])).find((x) => String(x.__id) === exibicaoId);
     if (!e) throw new RecusaDoFilme(404, 'Esta exibição não está no Teable.');
     const novo = await umFilme(filmeId).catch(() => {

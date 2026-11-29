@@ -9,6 +9,9 @@
 // pôster (as exibições, a Produção ligada, o "Copiar caminho") e o movimento reduzido. No celular, a página não rola
 // para o lado e os alvos têm 44px. O lambe-lambe (#184, #208): a sombra pela forma rasgada, a fita fina e inteira, o
 // rasgo, o amassado variando entre os cartazes, o hover sem a fita, a parede por sessão e a colagem; o título "Agenda".
+// Editar o filme pela ficha (#216): o título ali mesmo, o Editar com o ano, o título original, o pôster colado e o
+// arrastado (o "Pode soltar" da ficha, sem o da prévia), a troca do filme da exibição pela busca no cadastro, o
+// desfazer de cada um e o histórico, no computador e no celular; as escritas vão ao Teable falso.
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro, um vídeo curto e o vídeo da colagem.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:filmes-agenda
@@ -73,7 +76,11 @@ const EXIBICOES = [
   exibicao('recEx08', 'recGeloFic01', 4, 'Sessão da Tarde'),
   exibicao('recEx09', 'recSalaFic01', -1, 'Corujão'),
 ];
-const consultar = async (sql) => (sql.includes('"filmes_teste"') ? FILMES : sql.includes('"exibicoes_teste"') ? EXIBICOES : []);
+// o Corrida no Gelo tem o título original no cadastro (a coluna, quando o cadastro tem, #216)
+FILMES[1].titulo_original = 'Ice Race';
+/** As linhas como registros do Teable falso: a ficha (#216) escreve nelas pela API, e o Postgres de mentira lê delas. */
+const REGISTROS = { filmes: FILMES.map(({ __id, ...fields }) => ({ id: __id, fields })), exibicoes: EXIBICOES.map(({ __id, ...fields }) => ({ id: __id, fields })) };
+const doTeable = (tabela, id) => REGISTROS[tabela].find((r) => r.id === id).fields;
 
 /** Um PNG de pôster fictício: um degradê vertical de uma cor, com uma faixa clara (a "cara" de pôster). */
 function png(w, h, [r, g, b]) {
@@ -621,12 +628,172 @@ async function oGestoDeLado(navegador, s) {
   console.log('ok   o gesto de lado passa a semana (#230)');
 }
 
+/** Espera a caixinha do desfazer com o texto, e devolve ela. */
+async function caixinhaCom(p, texto) {
+  const c = p.locator('.desfazer:not(.saindo)', { hasText: texto });
+  await c.waitFor({ timeout: 8000 }).catch(async (e) => {
+    // o que a tela disse no lugar (o aviso), para saber por que a caixinha não veio
+    throw new Error(`${e.message}\nna tela: ${(await p.locator('[role="status"], [role="alert"]').allTextContents()).join(' | ')}`);
+  });
+  return c;
+}
+/** Espera o Teable falso chegar ao valor. */
+async function noTeable(ler, esperado, onde) {
+  for (let i = 0; i < 50 && JSON.stringify(ler()) !== JSON.stringify(esperado); i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.deepEqual(ler(), esperado, onde);
+}
+/** Um PNG colado na janela (o Ctrl+V de uma imagem copiada). */
+const colarImagem = (p, base64) =>
+  p.evaluate((b) => {
+    const bytes = Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], 'poster.png', { type: 'image/png' }));
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
+  }, base64);
+/** Arrasta uma imagem pela janela, sem soltar (o tipo do evento: dragenter, dragleave). */
+const arrastarImagem = (p, tipo) =>
+  p.evaluate((t) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['x'], 'poster.png', { type: 'image/png' }));
+    window.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true }));
+  }, tipo);
+
+/** Editar o filme pela ficha (#216): o título, o ano, o título original, o pôster e o filme da exibição, cada um com o
+    desfazer, e o histórico; no computador e no celular. */
+async function aEdicaoDoFilme(navegador, s) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${s.url}#/filmes`);
+  const gelo = p.locator('.filmes-dias .poster-filme', { hasText: 'Corrida no Gelo' }).first();
+  await gelo.waitFor({ timeout: 15000 });
+  await gelo.locator('.poster-filme-capa').click();
+  const painel = p.locator('.card-aberto');
+  const ficha = painel.locator('.ficha-filme');
+  await ficha.waitFor();
+  await p.waitForTimeout(600);
+  // fora da edição: o pôster normal (#208), o título original embaixo do título e o Editar no topo
+  assert.deepEqual(await painel.locator('.ficha-filme-capa').evaluate((c) => c.querySelectorAll('.lambe, .fita, .papel, .grao').length), 0, 'o pôster normal, sem o lambe-lambe');
+  await painel.locator('.ficha-filme-original', { hasText: 'Ice Race' }).waitFor();
+  const editar = painel.getByRole('button', { name: 'Editar o filme' });
+  await editar.waitFor();
+
+  // o título ali mesmo, como no card universal: o clique abre o campo, o Enter guarda; o desfazer volta
+  await painel.locator('button.cu-titulo').click();
+  const campo = painel.getByRole('textbox', { name: 'Título do filme' });
+  await campo.fill('Corrida no Gelo Fino');
+  await campo.press('Enter');
+  let c = await caixinhaCom(p, 'Título mudado para');
+  await noTeable(() => doTeable('filmes', 'recGeloFic01').titulo, 'Corrida no Gelo Fino', 'o título novo no Teable');
+  assert.match(await painel.locator('#ficha-filme-titulo').textContent(), /Corrida no Gelo Fino/);
+  await p.locator('.filmes-dias .poster-filme-titulo', { hasText: 'Corrida no Gelo Fino' }).first().waitFor();
+  await c.getByRole('button', { name: 'Desfazer' }).click();
+  await noTeable(() => doTeable('filmes', 'recGeloFic01').titulo, 'Corrida no Gelo', 'o desfazer do título');
+  await p.locator('.desfazer').waitFor({ state: 'detached' });
+  assert.match(await painel.locator('#ficha-filme-titulo').textContent(), /^Corrida no Gelo\s*2019$/);
+
+  // o Editar: o ano e o título original, o soltar do pôster, a troca do filme de cada exibição
+  await editar.click();
+  await painel.locator('.ficha-filme.editando').waitFor();
+  assert.equal(await painel.getByRole('button', { name: 'Terminar a edição' }).getAttribute('aria-pressed'), 'true');
+  await p.waitForTimeout(400);
+  await capturar(p, 'filmes-20-editando');
+  const ano = painel.getByRole('textbox', { name: 'Ano' });
+  await ano.fill('2018');
+  await ano.press('Enter');
+  c = await caixinhaCom(p, 'Ano mudado para');
+  await noTeable(() => doTeable('filmes', 'recGeloFic01').ano_de_producao, 2018, 'o ano novo no Teable');
+  assert.match(await painel.locator('#ficha-filme-titulo').textContent(), /2018/);
+  await c.getByRole('button', { name: 'Desfazer' }).click();
+  await noTeable(() => doTeable('filmes', 'recGeloFic01').ano_de_producao, 2019, 'o desfazer do ano');
+  const original = painel.getByRole('textbox', { name: 'Título original' });
+  assert.equal(await original.inputValue(), 'Ice Race');
+  await original.fill('Race on Ice');
+  await original.press('Enter');
+  await caixinhaCom(p, 'Título original mudado para');
+  await noTeable(() => doTeable('filmes', 'recGeloFic01').titulo_original, 'Race on Ice', 'o título original no Teable');
+
+  // o pôster: arrastar acende o "Pode soltar" da ficha (sem o da prévia); colar troca, nos dois lugares
+  await arrastarImagem(p, 'dragenter');
+  await p.locator('.soltar', { hasText: 'Vira o pôster do filme' }).waitFor();
+  await p.waitForTimeout(500);
+  assert.equal(await p.locator('.soltar.da-previa').count(), 0, 'com a ficha em edição, a prévia não pega o arquivo');
+  await capturar(p, 'filmes-21-soltar-o-poster');
+  await arrastarImagem(p, 'dragleave');
+  await p.locator('.soltar').waitFor({ state: 'detached' });
+  await colarImagem(p, png(200, 300, [200, 160, 40]).toString('base64'));
+  c = await caixinhaCom(p, 'Pôster trocado');
+  await noTeable(() => (doTeable('filmes', 'recGeloFic01').poster ?? []).map((a) => a.name), ['Corrida no Gelo.png'], 'o pôster novo no Teable, no lugar');
+  await p.waitForFunction(() => /\?v=\d+$/.test(document.querySelector('.card-aberto .ficha-filme-capa img')?.getAttribute('src') ?? ''));
+  await semImagemQuebrada(p, 'o pôster novo');
+  await capturar(p, 'filmes-22-poster-trocado');
+  await c.getByRole('button', { name: 'Desfazer' }).click();
+  await p.locator('.desfazer').waitFor({ state: 'detached' });
+  await semImagemQuebrada(p, 'o pôster de antes');
+
+  // o filme da exibição: a busca no cadastro, sem acento; a ficha passa ao filme novo; o desfazer volta
+  await painel.locator('.ficha-filme-exibicoes li', { hasText: 'Tela Quente' }).getByRole('button', { name: 'Trocar o filme desta exibição' }).click();
+  const balao = p.getByRole('dialog', { name: /Ligar a exibição a outro filme/ });
+  await balao.waitFor();
+  await balao.getByRole('textbox', { name: 'Buscar' }).fill('viagem farol');
+  await balao.getByRole('button', { name: /Viagem ao Farol/ }).waitFor();
+  assert.equal(await balao.locator('li button').count(), 1, 'a busca acha o Farol pelas duas palavras');
+  await capturar(p, 'filmes-23-trocar-o-filme');
+  await balao.getByRole('button', { name: /Viagem ao Farol/ }).click();
+  c = await caixinhaCom(p, 'foi para Viagem ao Farol (2021)');
+  await noTeable(() => doTeable('exibicoes', 'recEx03').filme, { id: 'recFarolFic1' }, 'o vínculo novo da exibição no Teable');
+  assert.match(await painel.locator('#ficha-filme-titulo').textContent(), /Viagem ao Farol/);
+  assert.equal(await painel.locator('.ficha-filme-exibicoes li', { hasText: 'Tela Quente' }).count(), 1, 'a exibição agora é do Farol');
+  await c.getByRole('button', { name: 'Desfazer' }).click();
+  await noTeable(() => doTeable('exibicoes', 'recEx03').filme, { id: 'recGeloFic01' }, 'o desfazer da exibição');
+  await p.locator('.desfazer').waitFor({ state: 'detached' });
+  assert.match(await painel.locator('#ficha-filme-titulo').textContent(), /Corrida no Gelo/);
+
+  // o histórico: cada mudança, com quem e quando
+  await painel.locator('.ficha-filme-historico li').first().waitFor();
+  assert.ok((await painel.locator('.ficha-filme-historico li').count()) >= 6, 'o histórico guarda cada mudança');
+  assert.match(await painel.locator('.ficha-filme-historico').textContent(), /mudou o título original: Ice Race → Race on Ice/);
+  await painel.locator('.ficha-filme-historico').scrollIntoViewIfNeeded();
+  await capturar(p, 'filmes-24-historico');
+  assert.deepEqual(await checksVerdes(p), [], 'a ficha em edição: nenhum check verde');
+  // o título original volta, para a próxima vez
+  await original.fill('Ice Race');
+  await original.press('Enter');
+  await noTeable(() => doTeable('filmes', 'recGeloFic01').titulo_original, 'Ice Race', 'o título original de volta');
+  assert.deepEqual(erros, [], 'sem erros na página (a edição do filme)');
+  await ctx.close();
+
+  // no celular: o Editar, os campos e o soltar com 44px, sem rolar para o lado
+  const cel = await navegador.newContext({ ...devices['iPhone 13'], extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+  const q = await cel.newPage();
+  q.on('pageerror', (e) => erros.push(String(e)));
+  await q.goto(`${s.url}#/filmes`);
+  const noCel = q.locator('.filmes-dias .poster-filme', { hasText: 'Corrida no Gelo' }).first();
+  await noCel.waitFor({ timeout: 15000 });
+  await noCel.locator('.poster-filme-capa').tap();
+  await q.locator('.card-aberto .ficha-filme').waitFor();
+  await q.waitForTimeout(600);
+  await q.getByRole('button', { name: 'Editar o filme' }).tap();
+  await q.locator('.ficha-filme.editando').waitFor();
+  await q.waitForTimeout(400);
+  await semRolagemDeLado(q, 'celular, a ficha em edição');
+  await alvosDe44(q, 'celular, a ficha em edição', '.card-aberto button, .card-aberto input');
+  await capturar(q, 'filmes-25-celular-editando');
+  assert.deepEqual(erros, [], 'sem erros na página (a edição no celular)');
+  await cel.close();
+  console.log('ok   editar o filme pela ficha (#216)');
+}
+
 (async () => {
   if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-agenda-de-filmes-'));
   const { criarFilmes } = await import(join(RAIZ, 'servidor', 'filmes.mjs'));
   const { teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
-  const s = await subir({ env: ENV, trello: { viva: true, env: ENV, consultar }, teable: teableFalso(NO_POSTGRES, { base: 'bse_teste' }), filmes: (env, deps) => criarFilmes(env, { ...deps, pasta, consultar }) });
+  const teable = teableFalso(NO_POSTGRES, { base: 'bse_teste', registros: REGISTROS, campos: { filmes: [{ name: 'titulo_original', type: 'singleLineText' }] } });
+  const consultar = teable.consultar;
+  const buscar = async (url, init) => (String(url).startsWith(PG.TEABLE_URL) ? teable(url, init) : Promise.reject(new Error(`sem rede no e2e: ${url}`)));
+  const s = await subir({ env: ENV, trello: { viva: true, env: ENV, consultar, buscar }, teable, pg: teable.abrirPg, filmes: (env, deps) => criarFilmes(env, { ...deps, pasta, consultar }) });
   // os pôsteres guardados pelo PROMeiro (os da prévia) e a Produção do card do Farol
   const agora = new Date().toISOString();
   for (const [rec, cor] of Object.entries(POSTERES))
@@ -638,11 +805,14 @@ async function oGestoDeLado(navegador, s) {
   try {
     // SO=gesto roda só o gesto de lado que passa a semana (#230)
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s));
+    // SO=editar roda só a edição do filme pela ficha (#216)
+    if (process.env.SO === 'editar') return void (await aEdicaoDoFilme(navegador, s));
     await noComputador(navegador, s);
     await oGestoDeLado(navegador, s);
     await noCelular(navegador, s);
     if (CAPTURAS) await gravarVideo(navegador, s);
     if (CAPTURAS) await gravarColagem(navegador, s);
+    await aEdicaoDoFilme(navegador, s);
     console.log('ok: a aba Filmes (#169), no computador e no celular');
   } finally {
     await navegador.close();

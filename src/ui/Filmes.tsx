@@ -246,7 +246,8 @@ function ListaDePrevias({
   subirAgora.current = subir;
   useEffect(() => {
     let dentro = 0;
-    const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    // o card aberto com o soltar dele (o pôster na ficha do filme, #216) fica com o arquivo: a prévia sai do caminho
+    const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files") && !document.querySelector(".card-aberto [data-soltar-aqui]");
     const entrar = (e: DragEvent) => {
       if (!temArquivo(e)) return;
       dentro++;

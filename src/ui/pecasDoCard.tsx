@@ -86,16 +86,28 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
  * partir da V2 ou de uma letra. O clique no título edita o apelido ali mesmo (Enter ou sair do campo guarda; Esc
  * desiste); com apelido, a claquete original vem embaixo, com "voltar ao original".
  */
-export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRoteiro, editar = false, id = 'prod-aberta-titulo', compacto = false, children }: { alvo: AlvoDoApelido; claquete: string; apelido: string; podeMudar: boolean; versaoDoRoteiro: string; editar?: boolean; /** o id do título (o card aberto o usa como o nome do diálogo) */ id?: string; /** numa linha só (o topo da revisão, #240): a claquete original vai na dica, e o campo vazio volta ao original */ compacto?: boolean; children: ReactNode }) {
+export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRoteiro, editar = false, id = 'prod-aberta-titulo', compacto = false, mudar, rotulo, children }: { alvo?: AlvoDoApelido; claquete: string; apelido: string; podeMudar: boolean; versaoDoRoteiro: string; editar?: boolean; /** o id do título (o card aberto o usa como o nome do diálogo) */ id?: string; /** numa linha só (o topo da revisão, #240): a claquete original vai na dica, e o campo vazio volta ao original */ compacto?: boolean; /** o título que se muda de verdade, sem apelido (o título do filme na ficha, #216): o valor novo, nunca vazio, vai para cá */ mudar?: (valor: string) => Promise<void>; /** o nome do que se muda, com `mudar` ("Título do filme") */ rotulo?: string; children: ReactNode }) {
   const [editando, setEditando] = useState<string | null>(editar && podeMudar && claquete.trim() ? apelido || claquete : null);
   const [erro, setErro] = useState('');
   const guardar = async (novo: string) => {
-    const valor = novo.trim() === claquete.trim() ? '' : novo.trim();
     setEditando(null);
+    if (mudar) {
+      // o título de verdade: o vazio e o mesmo não mudam nada
+      const valor = novo.trim();
+      if (!valor || valor === claquete.trim()) return;
+      setErro('');
+      try {
+        await mudar(valor);
+      } catch (e) {
+        setErro(`Não guardou o ${(rotulo ?? 'título').toLowerCase()}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      }
+      return;
+    }
+    const valor = novo.trim() === claquete.trim() ? '' : novo.trim();
     if (valor === apelido) return;
     setErro('');
     try {
-      await mudarApelido(alvo, valor);
+      if (alvo) await mudarApelido(alvo, valor);
     } catch (e) {
       setErro(`Não guardou o apelido: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
     }
@@ -109,8 +121,8 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
             autoFocus
             className="cu-titulo-campo"
             value={editando}
-            aria-label="Apelido da claquete"
-            placeholder={compacto ? `${claquete} (vazio volta ao original)` : claquete}
+            aria-label={rotulo ?? 'Apelido da claquete'}
+            placeholder={mudar ? claquete : compacto ? `${claquete} (vazio volta ao original)` : claquete}
             autoComplete="off"
             spellCheck={false}
             maxLength={200}
@@ -135,7 +147,7 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
         ) : (
           <h2 id={id} className="cu-titulo-h">
             {podeEditar ? (
-              <button type="button" className="cu-titulo" title={apelido ? `Claquete: ${claquete} · clique para mudar o apelido` : 'Clique para dar um apelido'} aria-describedby={`${id}-dica`} onClick={() => setEditando(apelido || claquete)}>
+              <button type="button" className="cu-titulo" title={mudar ? `Clique para mudar o ${(rotulo ?? 'título').toLowerCase()}` : apelido ? `Claquete: ${claquete} · clique para mudar o apelido` : 'Clique para dar um apelido'} aria-describedby={`${id}-dica`} onClick={() => setEditando(apelido || claquete)}>
                 {children}
               </button>
             ) : (
@@ -145,7 +157,7 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
         )}
         {podeEditar && (
           <span id={`${id}-dica`} hidden>
-            {apelido ? 'Editar o apelido' : 'Dar um apelido'}
+            {mudar ? `Editar o ${(rotulo ?? 'título').toLowerCase()}` : apelido ? 'Editar o apelido' : 'Dar um apelido'}
           </span>
         )}
         {versaoDoRoteiro && (

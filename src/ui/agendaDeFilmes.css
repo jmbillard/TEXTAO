@@ -146,6 +146,32 @@
 .ficha-filme-caminho-rotulo { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .ficha-filme-caminho code { min-width: 0; font: 500 12.5px/1.4 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .ficha-filme-vazio { font-size: 13px; color: var(--tinta3); }
+/* editar o filme pela ficha (#216): o Editar no topo, o título que edita ali mesmo (o TituloDoCard, na letra da
+   ficha), o ano e o título original, o soltar do pôster embaixo da capa, a troca do filme da exibição e o histórico */
+.ficha-filme-acoes { display: inline-flex; align-items: center; gap: 6px; }
+.ficha-filme-editar { height: 32px; padding: 0 9px; border: 0; border-radius: 999px; background: none; color: var(--tinta2); font: 600 12.5px var(--sans); cursor: pointer; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.ficha-filme-editar:hover, .ficha-filme-editar:focus-visible { background: var(--neutro); color: var(--tinta); }
+.ficha-filme-editar.ligado { background: var(--tinta); color: var(--papel); }
+.ficha-filme-editar.ligado .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
+.ficha-filme-lado { display: flex; flex-direction: column; gap: 10px; align-self: start; min-width: 0; }
+.ficha-filme-capa.subindo { opacity: 0.55; transition: opacity var(--medio) var(--suave); }
+.ficha-filme-soltar.cu-soltar { width: 100%; min-height: 86px; }
+.ficha-filme .cu-titulo-linha { min-height: 0; margin: 0 0 4px; }
+.ficha-filme .cu-titulo-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
+.ficha-filme .cu-titulo { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; }
+.ficha-filme .cu-titulo-campo { height: 42px; font: 400 26px/1.15 var(--serifa); }
+.ficha-filme-original { margin: 0 0 4px; font: italic 400 15px var(--serifa); color: var(--tinta2); }
+.ficha-filme-campos { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; }
+.ficha-filme-campo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; min-width: 0; }
+.ficha-filme-campo:first-child { flex: 0 0 96px; }
+.ficha-filme-campo > span:first-child { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.ficha-filme-campo input { height: 36px; min-width: 0; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 500 14px var(--sans); outline: none; }
+.ficha-filme-campo input:focus { border-color: var(--tinta3); }
+.ficha-filme-trocar { grid-column: 1 / -1; justify-self: start; font-size: 12.5px; }
+.ficha-filme-historico { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--tinta2); }
+.ficha-filme-historico li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.ficha-filme-historico time { font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
+.ficha-filme-balao .cfg-escolher-titulo span { font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   .poster-filme, .poster-esperando, .soltar.da-previa .soltar-cartao, .soltar.da-previa .fila-vazia-icone, .soltar-formiga rect, .convite-previa.subindo .fila-vazia-icone svg { animation: none !important; }
@@ -161,7 +187,11 @@
   .agenda-filmes-topo h2 { font-size: 26px; }
   .filmes-dias { grid-auto-columns: 152px; margin: 0 -16px; padding: 0 16px 12px; scroll-padding: 0 16px; }
   .faixa-sessao ul { grid-auto-columns: 132px; }
-  .ficha-filme h2 { font-size: 24px; }
+  .ficha-filme h2, .ficha-filme .cu-titulo { font-size: 24px; }
+  .ficha-filme button.cu-titulo { min-height: 44px; }
+  .ficha-filme-editar { min-height: 44px; }
+  .ficha-filme-campo input { height: 44px; }
+  .ficha-filme-trocar { min-height: 44px; }
   .ficha-filme-exibicoes li { grid-template-columns: minmax(0, 1fr); }
   .ficha-filme-sessao { justify-self: start; text-align: left; }
   .ficha-filme-caminho { grid-template-columns: minmax(0, 1fr) auto; }
@@ -169,11 +199,15 @@
 }
 /* no celular, a capa pequena ao lado do título; as exibições embaixo, na largura toda */
 @media (max-width: 600px) {
-  .ficha-filme-corpo { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: 'capa titulo' 'capa pasta' 'rotulo rotulo' 'lista lista'; gap: 0 14px; }
+  .ficha-filme-corpo { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: 'capa titulo' 'capa original' 'capa pasta' 'capa campos' 'rotulo rotulo' 'lista lista'; grid-template-rows: auto auto auto 1fr auto auto; gap: 0 14px; }
   .ficha-filme-dados { display: contents; }
-  .ficha-filme-capa { grid-area: capa; }
-  .ficha-filme-dados h2 { grid-area: titulo; align-self: end; }
+  .ficha-filme-lado { grid-area: capa; }
+  .ficha-filme-dados > .cu-titulo-linha { grid-area: titulo; align-self: end; }
+  .ficha-filme-dados > .apelido-erro { grid-column: 1 / -1; }
+  .ficha-filme-original { grid-area: original; }
   .ficha-filme-pasta { grid-area: pasta; align-self: start; }
+  .ficha-filme-campos { grid-area: campos; align-self: start; }
+  .ficha-filme-soltar.cu-soltar { min-height: 64px; padding: 6px; font-size: 11.5px; }
   .ficha-filme-dados h3 { grid-area: rotulo; }
   .ficha-filme-exibicoes { grid-area: lista; }
 }
