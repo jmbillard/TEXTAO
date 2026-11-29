@@ -134,6 +134,19 @@ describe('lerVersoes: o resto da claquete', () => {
   });
 });
 
+describe('lerVersoes: o ano entre parênteses não é código (#217)', () => {
+  it('"(2027)", "(1998)" e "( 2026 )" são o ano: nenhuma versão, e o nome fica inteiro', () => {
+    for (const claquete of ['VEM AI (2027)', 'Retrospectiva (1998)', 'Festival ( 2026 )']) {
+      expect(lerVersoes(claquete, '2026-11-26')).toEqual({ versoes: [], semVersao: claquete });
+    }
+  });
+
+  it('o que não forma um ano plausível continua código cru', () => {
+    expect(lerVersoes('Show (2827)', '2026-11-26').versoes).toEqual([{ codigo: '2827', rotulo: '2827', conhecida: false }]);
+    expect(lerVersoes('Show (202)', '2026-11-26').versoes).toEqual([{ codigo: '202', rotulo: '202', conhecida: false }]);
+  });
+});
+
 describe('lerVersoes: o código desconhecido aparece cru', () => {
   it('entre parênteses no fim, vira uma versão crua, sem quebrar', () => {
     expect(lerVersoes('Show da Tarde 28/11 (XYZ)', '2026-11-26')).toEqual({ versoes: [{ codigo: 'XYZ', rotulo: 'XYZ', conhecida: false }], semVersao: 'Show da Tarde 28/11' });

@@ -365,7 +365,11 @@ function rotuloDaVersao(codigo: string, data: Date | null): string {
  *   (#114). DIA (= D), MES/MÊS (= M) e MNT (manutenção da grade) são inteiros. Em qualquer caixa, com ou sem acento.
  * - O dia da semana, o número e o mês saem da data escrita na claquete; sem ela, do dia da linha da pauta.
  * - Um código entre parênteses que não é nada disso aparece cru (conhecida: false).
+ * - O ano entre parênteses ("VEM AI (2027)": quatro dígitos, 19xx ou 20xx) não é código (#217): nenhuma versão.
  */
+/** Um ano plausível (19xx ou 20xx): entre parênteses no fim, é o ano da atração, não o código das versões. */
+const ANO = /^(?:19|20)\d{2}$/;
+
 export function lerVersoes(claquete: string, diaDaLinha: string): { versoes: Versao[]; semVersao: string } {
   const texto = claquete.trim();
   const data = lerDataDaClaquete(texto);
@@ -374,7 +378,7 @@ export function lerVersoes(claquete: string, diaDaLinha: string): { versoes: Ver
   const solto = /(?<=\s)(\p{L}+)$/u.exec(texto);
   let achado: RegExpExecArray | null = null;
   if (entreParenteses) {
-    if (entreParenteses[1] && depoisDaData(entreParenteses.index)) achado = entreParenteses;
+    if (entreParenteses[1] && !ANO.test(entreParenteses[1]) && depoisDaData(entreParenteses.index)) achado = entreParenteses;
   } else if (solto && data && depoisDaData(solto.index) && conhecido(solto[1])) achado = solto;
   if (!achado) return { versoes: [], semVersao: texto };
   const bruto = achado[1];

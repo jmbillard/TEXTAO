@@ -196,22 +196,20 @@ function useTrocou(valor: string) {
 }
 
 /**
- * O prazo no card: "prazo seg 30/11 · 15h" (em vermelho quando atrasou) ou "sem prazo", discreto. Para quem define, é
- * um botão que abre o balão. A Entregue não mostra prazo.
+ * O prazo no card: "prazo seg 30/11 · 15h" (em vermelho quando atrasou). Para quem define, é um botão que abre o balão.
+ * #217: só aparece quando existe (sem prazo, nada: define-se no card aberto). A Entregue não mostra prazo.
  * @param definir o definir da tela; sem ele (ou sem a permissão), só se mostra
  */
 export function PrazoDoCard({ c, hoje, definir }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const trocou = useTrocou(c.prazo ?? '');
-  if (c.etapa === 'entregue') return null;
+  if (c.etapa === 'entregue' || !c.prazo) return null;
   const podeMudar = !!definir && podeDefinirPrazo(c);
-  const classe = `prod-prazo${c.prazo ? '' : ' sem'}${atrasou(c) ? ' passou' : ''}${trocou ? ' trocou' : ''}`;
-  const texto = c.prazo ? (
+  const classe = `prod-prazo${atrasou(c) ? ' passou' : ''}${trocou ? ' trocou' : ''}`;
+  const texto = (
     <>
       prazo <b>{prazoEscrito(c.prazo, hoje)}</b>
     </>
-  ) : (
-    'sem prazo'
   );
   if (!podeMudar) return <span className={classe}>{texto}</span>;
   return (
@@ -221,7 +219,7 @@ export function PrazoDoCard({ c, hoje, definir }: { c: CardDaProducao; hoje: str
         className={`${classe} definir`}
         aria-expanded={!!ancora}
         aria-haspopup="dialog"
-        title={c.prazo ? 'Mudar o prazo' : 'Definir o prazo'}
+        title="Mudar o prazo"
         onClick={(e) => {
           e.stopPropagation();
           const r = e.currentTarget.getBoundingClientRect();

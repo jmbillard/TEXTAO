@@ -52,8 +52,8 @@
 .prod-menu-campanha .escolha-nome-menu { position: static; width: 300px; max-width: calc(100vw - 32px); }
 .prod-menu-lendo { display: block; padding: 12px 14px; color: var(--tinta3); font: 400 13.5px var(--sans); }
 /* o card de fora da campanha escolhida esmaece antes de o filtro valer; os que ficam deslizam (o FLIP) */
-.prod-card.saindo-do-filtro { animation: sair-do-filtro 0.16s var(--suave) forwards; pointer-events: none; }
-@keyframes sair-do-filtro { to { opacity: 0; transform: scale(0.96); } }
+/* os filtros "sem designer" e "meus cards" (#217): as pílulas das Pessoas (a PilulaDeFiltro), ao lado da campanha */
+.prod-filtros { display: flex; align-items: center; gap: 6px; margin-right: 4px; }
 .prod-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
 
 /* ---------- os blocos lado a lado ---------- */
@@ -153,7 +153,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   position: sticky; top: 0; z-index: 1;
   /* o nome e a contagem sempre na mesma linha (o nome encolhe com reticências se faltar lugar); o "últimos dias" embaixo */
   display: grid; grid-template-columns: 7px minmax(0, max-content) auto; justify-content: start; align-items: center; gap: 2px 6px;
-  margin: 0 -6px; padding: 9px 6px 8px;
+  /* #217: o nome começa onde começa o texto do card (6 px da coluna, a borda de 1 px e os 9 px de dentro do card): a
+     bolinha fica antes, pendurada */
+  margin: 0 -6px; padding: 9px 6px 8px 3px;
   font: 600 11.5px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta2);
   /* a quina (#167, #210): o nome é quadrado, no fundo do bloco, e a parte da coluna (o ::before) é arredondada por cima.
      Preso em cima, com os cards passando por baixo, o canto continua redondo: nada aparece nele */
@@ -161,9 +163,12 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 }
 .prod-coluna h3::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 10px 10px 0 0; background: var(--neutro); transition: background-color var(--rapido) var(--suave); }
 /* a fenda (#167): uma sombra bem leve embaixo do cabeçalho preso, só onde há card passando por baixo dele */
+/* #217: só na largura dos cards (o cabeçalho passa 6 px de cada lado), afinando nas pontas, sem chegar às bordas */
 .prod-coluna h3::after {
-  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; pointer-events: none;
+  content: ''; position: absolute; left: 6px; right: 6px; top: 100%; height: 10px; pointer-events: none;
   background: linear-gradient(var(--fenda), transparent); opacity: 0; transition: opacity var(--medio) var(--suave);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
 .prod-coluna[data-coberta] h3::after { opacity: 1; }
 /* com a área rolada, o cabeçalho baixa */
@@ -186,12 +191,15 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 @keyframes circular { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 /* "últimos 3 dias" à mão (#167); some com a área rolada (a altura fecha) e volta no topo */
 .prod-recente { grid-column: 1 / -1; display: grid; grid-template-rows: 1fr; font: 600 15px/1 Caveat, cursive; letter-spacing: 0; text-transform: none; color: var(--tinta3); transition: grid-template-rows 0.22s var(--suave), opacity 0.18s var(--suave); }
+.prod-recente { padding-left: 13px; }
 .prod-recente > span { min-height: 0; overflow: hidden; display: block; line-height: 1.2; transform: rotate(-1.5deg); transform-origin: left; }
 .prod-bloco[data-rolada] .prod-recente { grid-template-rows: 0fr; opacity: 0; }
 .prod-nada { margin: 2px 4px; }
+/* o "nada aqui" na vaga da lista (#217) ocupa a linha toda da grade */
+.prod-cards > .vaga-y:has(> .vaga-dentro > .prod-nada) { grid-column: 1 / -1; }
 /* as divisórias por dia no Entregue (#159): o dia curto e um fio até a borda */
 .prod-dia + .prod-dia { margin-top: 10px; }
-.prod-dia-nome { display: flex; align-items: center; gap: 8px; margin: 2px 2px 6px; font: 600 11px var(--sans); color: var(--tinta3); }
+.prod-dia-nome { display: flex; align-items: center; gap: 8px; margin: 2px 2px 6px 10px; font: 600 11px var(--sans); color: var(--tinta3); }
 .prod-dia-nome::after { content: ''; flex: 1; height: 1px; background: var(--regua-forte); }
 /* "hoje" e "ontem" à mão (#167); o hoje na cor de destaque, como na agenda */
 .prod-dia-nome.mao { font: 600 17px/1 Caveat, cursive; color: var(--tinta2); }
@@ -202,7 +210,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 
 /* ---------- o card (como o da agenda), estreito para caber três colunas por bloco ---------- */
 /* #210: com espaço, em grade: cada card entre --card-min e o dobro; as vagas que sobram ficam vazias (auto-fill) */
-.prod-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr)); gap: 6px; align-items: start; }
+.prod-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr)); gap: 6px; align-items: start; --vaga-gap: 6px; }
 /* o card que chega na Produzindo enquanto ela se abre (#159) não se espreme na coluna fina: tem a largura de um card */
 .prod-coluna[data-coluna='produzindo'] .prod-cards { min-width: 116px; }
 .prod-card {
@@ -234,7 +242,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* o prazo e a exibição (#222), um sobre o outro à direita das artes */
 .prod-quando { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin-left: auto; text-align: right; }
 .prod-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-top: 2px; font-size: 11.5px; color: var(--tinta2); }
-.prod-designers { font-weight: 500; }
+.prod-designers { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-weight: 500; }
+.prod-designers svg { flex: none; color: var(--tinta3); }
+.prod-designers-nomes { min-width: 0; overflow-wrap: anywhere; }
 /* o redator e o editor do Roteiro ligado (#210): o lápis e a ilha, discretos, antes do nome */
 .prod-quem { display: flex; flex-wrap: wrap; gap: 1px 10px; font: 500 11.5px/1.35 var(--sans); color: var(--tinta2); }
 .prod-quem > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
@@ -249,25 +259,26 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-mudar { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
 .prod-mudar.pegar, .prod-mudar.entregar { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
 .prod-mudar.pegar:hover, .prod-mudar.entregar:hover { opacity: 0.9; }
-/* #210: o "Entreguei" e o "Voltar para a Entrada" são setas para os lados, na mesma linha: a volta à esquerda, a entrega
-   à direita. Quietas (sem o preto); no hover e no foco, o nome se abre ao lado e a seta anda para o lado dela; o preto
-   só no hover da entrega */
-.prod-acoes.setas { flex-direction: row; align-items: center; gap: 6px; }
+/* #217: a volta e a entrega são o nome do destino com a seta: "← Entrada" à esquerda, na borda do card, e "Entregue →"
+   à direita, na outra borda; os dois na mesma linha e na mesma altura. Quietos (sem o preto); no hover e no foco, a seta
+   anda para o lado dela; o preto só no hover da entrega */
+.prod-acoes.setas { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+/* os dois juntos dividem a linha, de borda a borda do card; no card estreito, um embaixo do outro, cada um na largura toda */
+.prod-acoes.setas:has(> .prod-mudar.seta + .prod-mudar.seta) > .prod-mudar.seta { flex: 1 0 auto; }
 .prod-mudar.seta {
-  display: inline-flex; align-items: center; flex: 0 1 auto; width: auto; min-width: 30px; height: 28px; min-height: 28px; padding: 0 7px;
-  border-color: transparent; background: var(--neutro); color: var(--tinta2); font-weight: 500; opacity: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 0 0 auto; min-width: 0; width: auto; height: 28px; min-height: 28px; padding: 0 6px;
+  margin: 0; border: 1px solid transparent; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; opacity: 1;
   transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
 }
-.prod-mudar.seta svg { flex: none; transition: transform var(--medio) var(--suave); }
+.prod-mudar.seta svg { flex: none; display: block; transition: transform var(--medio) var(--suave); }
 .prod-mudar.voltar.seta { order: -1; }
 .prod-mudar.voltar.seta svg { transform: scaleX(-1); }
+/* sozinha (no Entregue, só a volta), a volta fica à esquerda; a entrega, sempre à direita */
 .prod-mudar.entregar.seta { margin-left: auto; color: var(--tinta); }
-.prod-mudar-rotulo { display: grid; grid-template-columns: 0fr; min-width: 0; opacity: 0; transition: grid-template-columns var(--medio) var(--suave), opacity var(--rapido) var(--suave), margin var(--medio) var(--suave); }
-.prod-mudar-rotulo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prod-mudar.seta:is(:hover, :focus-visible):not(:disabled) .prod-mudar-rotulo { grid-template-columns: 1fr; opacity: 1; margin-left: 6px; }
+.prod-mudar-rotulo { display: block; }
 .prod-mudar.voltar.seta:is(:hover, :focus-visible):not(:disabled) { background: color-mix(in srgb, var(--tinta) 11%, var(--neutro)); color: var(--tinta); }
 .prod-mudar.voltar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: scaleX(-1) translateX(2px); }
-.prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) { background: var(--tinta); color: var(--papel); }
+.prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: translateX(2px); }
 /* o aviso de arte faltando (#111), no lugar dos botões */
 .prod-aviso { display: flex; flex-direction: column; gap: 6px; margin-top: 5px; padding: 8px 9px 9px; border-radius: 8px; background: var(--falta-fundo); color: var(--falta); font: 400 12px/1.35 var(--sans); }
@@ -461,16 +472,18 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-bloco-topo { position: static; height: auto; padding: 0; margin-bottom: 12px; }
   .prod-colunas { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
   .prod-coluna { padding: 10px 10px 12px; }
-  .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px; font-size: 12px; letter-spacing: 0.06em; background: none; }
+  /* #217: o nome alinhado com o texto do card (10 px da coluna, a borda e os 12 px de dentro do card) */
+  .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px -1px; font-size: 12px; letter-spacing: 0.06em; background: none; }
+  .prod-recente { padding-left: 14px; }
+  .prod-dia-nome { margin-left: 13px; }
   .prod-coluna h3::before { display: none; }
   /* no celular, a página rola inteira: as colunas não rolam por dentro */
   .prod-bloco { min-height: auto; }
   .prod-colunas { overflow: visible; }
   /* as setas no tamanho do dedo, com o nome sempre à vista */
   .prod-mudar.seta { flex: 1 1 0; height: 44px; justify-content: center; }
-  .prod-mudar.seta .prod-mudar-rotulo { grid-template-columns: 1fr; opacity: 1; margin-left: 6px; }
   .prod-mudar.entregar.seta { margin-left: 0; }
-  .prod-cards { gap: 8px; }
+  .prod-cards { gap: 8px; --vaga-gap: 8px; }
   .prod-card { padding: 10px 12px 9px; }
   .prod-claquete { font-size: 14px; }
   .prod-atracao { font-size: 12.5px; }
@@ -508,6 +521,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-campanha-botao { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; }
   .prod-campanha-botao > span, .prod-campanha-botao svg { display: none; }
   .prod-campanha-bolinhas { margin-right: 5px; }
+  /* #217: os filtros no tamanho do dedo; a linha das ferramentas quebra se faltar lugar */
+  .prod-ferramentas { flex-wrap: wrap; justify-content: flex-end; }
+  .prod-filtros .cfg-filtro { height: 44px; }
   .prod-filtro .campanha { height: 32px; }
   .prod-filtro .campanha-tirar { width: 28px; height: 28px; }
   .prod-pagina > .prod-busca { overflow: visible; margin: 0; padding: 0; }
@@ -534,11 +550,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .pagina.producoes .prod-conta.mudou { animation: none !important; }
   .prod-card:hover { transform: none; }
   .prod-filtro-so { animation: esmaecer 0.18s ease-out both; }
-  .prod-card.saindo-do-filtro { animation: sumir 0.16s ease-out forwards; }
   /* #167: o "últimos dias" só esmaece; o cabeçalho não baixa; o círculo não se escreve */
   .prod-recente, .prod-coluna h3 { transition: opacity 0.18s ease-out !important; }
   .prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 9px; padding-bottom: 8px; }
-  .prod-mudar-rotulo, .prod-mudar.seta svg { transition: opacity 0.18s ease-out !important; }
+  .prod-mudar.seta svg { transition: none !important; }
   .prod-mudar.seta:is(:hover, :focus-visible) svg { transform: none !important; }
   .prod-mudar.voltar.seta svg, .prod-mudar.voltar.seta:is(:hover, :focus-visible) svg { transform: scaleX(-1) !important; }
   .prod-conta.mudou path { animation: none; }

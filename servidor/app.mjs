@@ -82,6 +82,7 @@ import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/pagina
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
+import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanhas.mjs';
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
@@ -3996,6 +3997,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DO_FILTRO) {
           // a campanha que filtra a tela de produções (#179), de todo mundo: { 'producoes.campanha': { id, nome } | null }
           const recusa = recusaDoFiltro(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DOS_FILTROS) {
+          // os filtros "sem designer" e "meus cards" da tela de produções (#217), de todo mundo:
+          // { 'producoes.filtros': { semDesigner, meus } }
+          const recusa = recusaDosFiltros(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

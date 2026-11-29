@@ -7,7 +7,7 @@ import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { TabelaDosPapeis } from './PapeisDaConfiguracao';
-import { AbaComRabisco, BolinhaDeAviso, Interruptor, NadaNaBusca, Vazio, useSaida } from './pecas';
+import { AbaComRabisco, BolinhaDeAviso, Interruptor, NadaNaBusca, PilulaDeFiltro, Vazio, useSaida } from './pecas';
 import { CabecaDaPagina, LinhaForaDoAr, plural } from './pecasDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
@@ -285,10 +285,9 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasD
   };
 
   const chip = (ativo: boolean, rotulo: string, n: number | null, aoClicar: () => void, chave: string) => (
-    <button key={chave} type="button" className="cfg-filtro" aria-pressed={ativo} onClick={aoClicar}>
+    <PilulaDeFiltro key={chave} ligado={ativo} n={n} alternar={aoClicar}>
       {rotulo}
-      {n !== null && <b>{n}</b>}
-    </button>
+    </PilulaDeFiltro>
   );
   const pracasComGente = [...(pessoas.pracas ?? []), ...Object.keys(contagens.porPraca).filter((s) => s !== 'todas' && !(pessoas.pracas ?? []).includes(s))].filter((s) => contagens.porPraca[s]);
 

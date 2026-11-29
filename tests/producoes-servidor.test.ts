@@ -260,8 +260,10 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     registro('recTela8', { card_ID: '', claquete: `Filme da Tarde ${dm(4)}`, status: '["FILME"]', designers: null, filme: [{ id: 'recFilme9', title: 'Filme da Tarde' }], data_entrada: ha(1) }),
     // RJ: arquivada (sai)
     registro('recTela7', { card_ID: card(17), claquete: `RIO Show ${dm(2)}`, status: '["PRODUZINDO"]', designers: '["Designer Um"]', arquivado: true, data_entrada: ha(2) }),
+    // #217: o VT do Rio, no bloco dos VTs (não no do RJ)
+    registro('recTela9', { card_ID: card(19), claquete: `RIO VT Convenção ${dm(5)}`, status: '[]', designers: null, data_entrada: ha(1) }),
   ];
-  type Card = { id: string; claquete: string; atracao: string; semCard: boolean; artes: { aProduzir: number | null; entregues: number }; designers: string[]; alta: boolean; prazo: string | null; exibe?: string | null; marcador: string };
+  type Card = { id: string; claquete: string; atracao: string; semCard: boolean; filme?: boolean; artes: { aProduzir: number | null; entregues: number }; designers: string[]; alta: boolean; prazo: string | null; exibe?: string | null; marcador: string };
   type Bloco = { praca: string; nome: string; colunas: Record<'entrada' | 'produzindo' | 'entregue', Card[]> };
   type Tela = { entregueDias: number; blocos: Bloco[] };
 
@@ -283,6 +285,9 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
       ['RJ', 'Rio'],
       ['SP', 'São Paulo'],
       ['INTER', 'Internacional'],
+      // #217: os filmes sem designer e os VTs, no fim, como uma praça a mais
+      ['+filmes', 'sem designer'],
+      ['+vts', 'acionistas, reuniões e eventos'],
     ]);
     // a praça sem nada também tem o bloco, com as colunas vazias
     expect(daPraca(corpo, 'INTER').colunas).toEqual({ entrada: [], produzindo: [], entregue: [] });
@@ -375,12 +380,21 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(JSON.stringify(corpo)).not.toMatch(/Jogo Antigo|RIO Show/);
   });
 
-  it('as Produções sem card (a linha sem card, o filme) ficam no bloco da praça delas', async () => {
+  it('as Produções sem card (a linha sem card) ficam no bloco da praça delas', async () => {
     const { corpo } = await tela();
     const [cozinha] = daPraca(corpo, 'SP').colunas.entrada;
     expect(cozinha).toMatchObject({ claquete: `Cozinha de Vó ${dm(1)} SP`, semCard: true });
-    const filme = daPraca(corpo, 'G5').colunas.entrada.find((c) => c.claquete.startsWith('Filme da Tarde'));
-    expect(filme).toMatchObject({ semCard: true, atracao: 'Filme da Tarde', prazo: null, exibe: diaIso(4) });
+    expect(cozinha).not.toHaveProperty('filme');
+  });
+
+  it('#217: o filme sem designer fica no bloco dos filmes, e o VT no dos VTs, nunca repetidos na praça', async () => {
+    const { corpo } = await tela();
+    const filmes = daPraca(corpo, '+filmes');
+    expect(filmes.colunas.entrada).toHaveLength(1);
+    expect(filmes.colunas.entrada[0]).toMatchObject({ claquete: `Filme da Tarde ${dm(4)}`, filme: true, semCard: true, atracao: 'Filme da Tarde', prazo: null, exibe: diaIso(4) });
+    expect(claquetes(daPraca(corpo, '+vts').colunas.entrada)).toEqual([`RIO VT Convenção ${dm(5)}`]);
+    const nasPracas = corpo.blocos.filter((b) => !b.praca.startsWith('+')).flatMap((b) => Object.values(b.colunas).flat());
+    expect(JSON.stringify(nasPracas)).not.toMatch(/Filme da Tarde|VT Convenção/);
   });
 
   it('só GET', async () => {
@@ -1005,6 +1019,27 @@ describe('a tela de produções: o filtro por campanha, lembrado por pessoa', ()
       expect((await r.json()).erro).toBe('Filtro da campanha inválido: mande a campanha ({ id, nome }) ou null.');
     }
     expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
+  });
+});
+
+/* Os filtros "sem designer" e "meus cards" (#217): ficam nas preferências da pessoa, com a chave `producoes.filtros`. */
+describe('a tela de produções: os filtros "sem designer" e "meus cards", lembrados por pessoa', () => {
+  const CHAVE = 'producoes.filtros';
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const filtrar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+
+  it('grava e lê os filtros de cada pessoa; recusa o que não vale', async () => {
+    const s = await comServidor();
+    expect((await filtrar(s, 'ana', { [CHAVE]: { semDesigner: true, meus: false } })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: { semDesigner: true, meus: false } });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+    for (const valor of [null, 'meus', { semDesigner: true }, { semDesigner: 'sim', meus: false }]) {
+      const r = await filtrar(s, 'chefe', { [CHAVE]: valor });
+      expect(r.status).toBe(400);
+      expect((await r.json()).erro).toBe('Filtros das Produções inválidos: mande { semDesigner, meus }, os dois sim ou não.');
+    }
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
   });
 });
 

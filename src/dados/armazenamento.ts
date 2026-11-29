@@ -1068,6 +1068,12 @@ export const campanhaDoFiltro = (): CampanhaDoCard | null => filtroDe(minhasPref
     pessoa, para qualquer aparelho. Devolve se ficou guardada. */
 export const lembrarFiltroDaCampanha = (c: CampanhaDoCard | null): Promise<boolean> => guardarPreferencia(CHAVE_DO_FILTRO, c && { id: c.id, nome: c.nome });
 
+/** Os filtros "sem designer" e "meus cards" da tela de produções (#217); sem escolha, nenhum. */
+export const filtrosDasProducoes = (): FiltrosDasProducoes => filtrosDe(minhasPreferencias);
+
+/** A pessoa ligou ou desligou um dos filtros: como a campanha, vale na hora e o servidor guarda, por pessoa. */
+export const lembrarFiltrosDasProducoes = (f: FiltrosDasProducoes): Promise<boolean> => guardarPreferencia(CHAVE_DOS_FILTROS, { semDesigner: f.semDesigner, meus: f.meus });
+
 /** As campanhas (#178), as mexidas por último primeiro, com quantas Produções cada uma tem; com o termo, só as que
     casam pelo nome (sem caixa e acento). */
 export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoes: number; mexidaEm: string })[]> =>
@@ -1310,6 +1316,7 @@ import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, filtroDe, ordemDe, recolhidosDe, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
+import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 export type { SecaoDaDuplicada };
 /** Um caso na lista: as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça e versão. */

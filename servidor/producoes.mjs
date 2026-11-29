@@ -233,7 +233,7 @@ const ehAlta = (prioridade) => String(prioridade ?? '').normalize('NFD').replace
 const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (lista(l.artes_apagadas).length || lista(l.artes_novas).length ? null : l.artes_quantidade) ?? null;
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_titulo, r.meta AS roteiro_meta,
+const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta,
   (SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1) AS criada_por
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
@@ -1060,6 +1060,8 @@ export function criarProducoes(db) {
         // quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222)
         ...(l.criada_por ? { criadaPor: String(l.criada_por).trim().toLowerCase() } : {}),
         semCard: !l.card_id,
+        // o card de filme (#217): a Produção ligada a um filme; sem designer, vai para o bloco dos filmes sem designer
+        ...(l.filme_id || l.filme_titulo ? { filme: true } : {}),
         entregaEm: l.entrega_em ?? null,
         ...comALetraEVersao(l),
         // o redator e o editor do Roteiro ligado (#210), só quando ele diz

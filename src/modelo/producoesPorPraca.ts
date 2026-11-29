@@ -4,7 +4,8 @@
    Produções do PROMeiro, sem ler o Trello; o navegador só desenha. O mesmo módulo serve aos dois: só sintaxe que o
    Node apaga. */
 import type { CampanhaDoCard } from './campanhas.ts';
-import type { Praca } from './pracas.ts';
+import { ehVT, filmeSemDesigner } from './filmesEVts.ts';
+import { pracasRegistradas, type Praca } from './pracas.ts';
 import type { VersoesDaChamada } from './versoesDoRoteiro.ts';
 import type { Versao } from './pauta.ts';
 
@@ -43,6 +44,8 @@ export interface CardDaProducao {
   editor?: string;
   /** sem card no Trello (a linha sem card, o filme sem card) */
   semCard: boolean;
+  /** a Produção ligada a um filme (o card de filme, #217); ausente nas outras */
+  filme?: boolean;
   entregaEm: string | null;
   /** as versões da chamada (#121), prontas: as do roteiro dela, ou o código do apelido ou da claquete */
   versoesDaChamada?: VersoesDaChamada;
@@ -56,8 +59,12 @@ export interface CardDaProducao {
 }
 
 export interface BlocoDaPraca {
+  /** a sigla da praça; nos blocos dos filmes sem designer e dos VTs (#217), a chave deles (`BLOCO_DOS_FILMES`,
+      `BLOCO_DOS_VTS`), que vale como a sigla nos recolhidos e na ordem */
   praca: string;
   nome: string;
+  /** os blocos que não são praça (#217): os filmes sem designer e os VTs; ausente na praça */
+  tipo?: 'filmes' | 'vts';
   colunas: Record<ColunaDoBloco, CardDaProducao[]>;
 }
 
@@ -109,31 +116,57 @@ export function ordemDosCards(a: CardDaProducao, b: CardDaProducao): number {
 
 const vazias = (): Record<ColunaDoBloco, CardDaProducao[]> => ({ entrada: [], produzindo: [], entregue: [] });
 
+/* ---------- os blocos dos filmes sem designer e dos VTs (#217) ---------- */
+
+/** As chaves dos dois blocos que não são praça: começam com "+", que nenhuma sigla de praça tem. */
+export const BLOCO_DOS_FILMES = '+filmes';
+export const BLOCO_DOS_VTS = '+vts';
+const BLOCOS_A_MAIS: readonly BlocoDaPraca[] = [
+  { praca: BLOCO_DOS_FILMES, nome: 'sem designer', tipo: 'filmes', colunas: vazias() },
+  { praca: BLOCO_DOS_VTS, nome: 'acionistas, reuniões e eventos', tipo: 'vts', colunas: vazias() },
+];
+
+/** O bloco do card (a chave): o VT no dos VTs; o filme sem designer no dos filmes; o resto, na praça dele. Um card fica
+    num bloco só, nunca repetido na praça. O VT vem antes do filme (um filme nunca é VT). */
+export function blocoDoCard(c: CardDaProducao, pracas: readonly Praca[] = pracasRegistradas()): string {
+  if (ehVT(c.claquete, pracas)) return BLOCO_DOS_VTS;
+  if (filmeSemDesigner(c)) return BLOCO_DOS_FILMES;
+  return c.praca;
+}
+
+/** O que o bloco mostra como sigla: a da praça ("—" sem praça), "Filmes" ou "VTs". */
+export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'tipo'>) => (b.tipo === 'filmes' ? 'Filmes' : b.tipo === 'vts' ? 'VTs' : b.praca || '—');
+
 /**
- * Os blocos da tela: um por praça, na ordem das praças (também a praça sem nenhuma Produção), e, no fim, um para cada
- * praça que a Produção diz e a Configuração não tem mais ("sem praça" para a vazia). Cada card vai para a coluna da
+ * Os blocos da tela: um por praça, na ordem das praças (também a praça sem nenhuma Produção), um para cada praça que a
+ * Produção diz e a Configuração não tem mais ("sem praça" para a vazia) e, no fim, os blocos dos filmes sem designer e
+ * dos VTs (#217), sempre, como uma praça a mais. Cada card vai para o bloco dele (`blocoDoCard`) e para a coluna da
  * etapa dele, na ordem do prazo. Quem chama já tirou as arquivadas e os entregues antigos.
  */
 export function blocosDasProducoes(cards: readonly CardDaProducao[], pracas: readonly Praca[]): BlocoDaPraca[] {
   const blocos = new Map<string, BlocoDaPraca>(pracas.map((p) => [p.sigla, { praca: p.sigla, nome: p.nome, colunas: vazias() }]));
+  const aMais = new Map(BLOCOS_A_MAIS.map((b) => [b.praca, { ...b, colunas: vazias() }]));
   for (const c of cards) {
     if (!COLUNAS_DO_BLOCO.includes(c.etapa)) continue;
-    if (!blocos.has(c.praca)) blocos.set(c.praca, { praca: c.praca, nome: c.praca || 'sem praça', colunas: vazias() });
-    blocos.get(c.praca)!.colunas[c.etapa].push(c);
+    const chave = blocoDoCard(c, pracas);
+    if (!aMais.has(chave) && !blocos.has(chave)) blocos.set(chave, { praca: chave, nome: chave || 'sem praça', colunas: vazias() });
+    (aMais.get(chave) ?? blocos.get(chave)!).colunas[c.etapa].push(c);
   }
-  for (const b of blocos.values()) for (const k of COLUNAS_DO_BLOCO) b.colunas[k].sort(ordemDosCards);
-  return [...blocos.values()];
+  const todos = [...blocos.values(), ...aMais.values()];
+  for (const b of todos) for (const k of COLUNAS_DO_BLOCO) b.colunas[k].sort(ordemDosCards);
+  return todos;
 }
 
 /**
  * A tela com o card no lugar da etapa dele (#110): tirado de onde estava (em qualquer bloco) e posto na coluna da etapa,
- * no bloco da praça, na ordem do prazo. Serve para mostrar a mudança na hora e para voltar atrás. Sem o bloco da praça,
- * o card só sai de onde estava.
+ * no bloco dele (`blocoDoCard`: o filme que ganha designer vai para a praça, #217), na ordem do prazo. Serve para
+ * mostrar a mudança na hora e para voltar atrás. Sem o bloco, o card só sai de onde estava.
  */
-export function comOCard(tela: TelaDeProducoes, card: CardDaProducao): TelaDeProducoes {
+export function comOCard(tela: TelaDeProducoes, card: CardDaProducao, pracas: readonly Praca[] = pracasRegistradas()): TelaDeProducoes {
+  const chave = blocoDoCard(card, pracas);
   const blocos = tela.blocos.map((b) => {
     const colunas = Object.fromEntries(COLUNAS_DO_BLOCO.map((k) => [k, b.colunas[k].filter((c) => c.id !== card.id)])) as Record<ColunaDoBloco, CardDaProducao[]>;
-    if (b.praca === card.praca && COLUNAS_DO_BLOCO.includes(card.etapa)) colunas[card.etapa] = [...colunas[card.etapa], card].sort(ordemDosCards);
+    if (b.praca === chave && COLUNAS_DO_BLOCO.includes(card.etapa)) colunas[card.etapa] = [...colunas[card.etapa], card].sort(ordemDosCards);
     return { ...b, colunas };
   });
   return { ...tela, blocos };

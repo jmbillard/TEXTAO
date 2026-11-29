@@ -150,10 +150,8 @@ async function naPagina(navegador, url, ids, video = '') {
     // o card da agenda: os designers e o prazo; a Pauta da edição no pé (o dia à mão e o editor)
     const elenco = cardDe(p, 'Novela Aurora Elenco');
     assert.match(await elenco.locator('.prod-designers').textContent(), /Lia Moraes/);
-    // #222: o prazo é só o definido ("sem prazo", e a Designer não define: é texto); a exibição vem à parte
-    assert.equal((await elenco.locator('.prod-prazo').textContent()).trim(), 'sem prazo');
-    assert.equal(await elenco.locator('button.prod-prazo').count(), 0, 'a Designer não define o prazo');
-    assert.match(await elenco.locator('.prazo-exibe').textContent(), /^exibe /);
+    // #222: o prazo é só o definido; #217: sem ele, o card não mostra prazo nem a exibição (ficam no card aberto)
+    assert.equal(await elenco.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada de prazo nem de exibição no card');
     assert.equal(await elenco.locator('.camp-na-pauta li').count(), 1, 'uma claquete na Pauta');
     assert.equal(await p.locator('.camp-na-pauta li').count(), 1, 'só o Elenco está na Pauta');
     assert.match(await elenco.locator('.camp-na-pauta-editor').textContent(), /Carla Noite/);

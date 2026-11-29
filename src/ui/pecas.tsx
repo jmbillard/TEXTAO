@@ -56,6 +56,20 @@ export function BolinhaDeAviso({ rotulo, className = '' }: { rotulo?: string; cl
 }
 
 /**
+ * A pílula de filtro (#219, #217): o nome e o número pequeno; ligada, preta (`aria-pressed`). Um clique liga e desliga.
+ * A mesma nos filtros das Pessoas (por papel, por praça) e nos das Produções ("sem designer", "meus cards").
+ * @param n o número (quantos o filtro mostra); null sem número
+ */
+export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligado: boolean; n?: number | null; alternar: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" className="cfg-filtro" aria-pressed={ligado} onClick={alternar}>
+      {children}
+      {n !== null && <b>{n}</b>}
+    </button>
+  );
+}
+
+/**
  * O vazio à mão (#171): o texto curto em Caveat, meio torto, no lugar de uma lista, de uma coluna ou de uma busca que
  * não tem nada ("nada aqui", "ninguém", "nada com “x”"). Um só desenho em todas as telas; os vazios que explicam
  * (os de formulário) ficam no texto comum.
