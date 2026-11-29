@@ -67,6 +67,8 @@ export interface BlocoDaPraca {
   nome: string;
   /** os blocos que não são praça (#217): os filmes sem designer e os VTs; ausente na praça */
   tipo?: 'filmes' | 'vts';
+  /** o título do bloco do Kanban por grupo (#239): o nome do designer, da categoria; ausente na praça */
+  titulo?: string;
   colunas: Record<ColunaDoBloco, CardDaProducao[]>;
 }
 
@@ -137,7 +139,7 @@ export function blocoDoCard(c: CardDaProducao, pracas: readonly Praca[] = pracas
 }
 
 /** O que o bloco mostra como sigla: a da praça ("—" sem praça), "Filmes" ou "VTs". */
-export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'tipo'>) => (b.tipo === 'filmes' ? 'Filmes' : b.tipo === 'vts' ? 'VTs' : b.praca || '—');
+export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'tipo' | 'titulo'>) => b.titulo ?? (b.tipo === 'filmes' ? 'Filmes' : b.tipo === 'vts' ? 'VTs' : b.praca || '—');
 
 /**
  * Os blocos da tela: um por praça, na ordem das praças (também a praça sem nenhuma Produção), um para cada praça que a

@@ -1,43 +1,54 @@
-/* As visões das Produções (#223): a Lista (os blocos por praça, a de sempre), Por designer e Por atração, cada uma das
-   duas por grupo em dois layouts: empilhado (os grupos um embaixo do outro, recolhíveis) e raias (lado a lado). Aqui fica
-   o que é puro: a escolha de cada pessoa (nas preferências), os grupos e a carga de cada grupo. Os filtros e a campanha
-   já vieram aplicados na tela (src/modelo/filmesEVts.ts); os grupos só arrumam o que sobrou. O mesmo módulo serve ao
-   servidor (a recusa da preferência) e ao navegador: só sintaxe que o Node apaga. */
+/* As visões das Produções (#223, #239): duas escolhas independentes, a visualização (a Lista, com as linhas densas, ou o
+   Kanban, com as colunas Entrada · Produzindo · Entregue) e o agrupamento (por praça, por designer ou por atração); as
+   seis combinações valem. Aqui fica o que é puro: a escolha de cada pessoa (nas preferências, com a de antes migrada), os
+   grupos, os blocos do Kanban por grupo e a carga de cada grupo. Os filtros e a campanha já vieram aplicados na tela
+   (src/modelo/filmesEVts.ts); os grupos só arrumam o que sobrou. O mesmo módulo serve ao servidor (a recusa da
+   preferência) e ao navegador: só sintaxe que o Node apaga. */
 import { ehFilme, ehVT, semDesigner } from './filmesEVts.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { pracasRegistradas, type Praca } from './pracas.ts';
 import { atrasou } from './prazo.ts';
-import { COLUNAS_DO_BLOCO, ordemDosCards, type CardDaProducao, type TelaDeProducoes } from './producoesPorPraca.ts';
+import { COLUNAS_DO_BLOCO, ordemDosCards, siglaDoBloco, type BlocoDaPraca, type CardDaProducao, type TelaDeProducoes } from './producoesPorPraca.ts';
 
 /* ---------- a escolha de cada pessoa ---------- */
 
-export const VISOES = ['lista', 'designer', 'atracao'] as const;
-export type VisaoDasProducoes = (typeof VISOES)[number];
-export const LAYOUTS = ['empilhado', 'raias'] as const;
-export type LayoutDosGrupos = (typeof LAYOUTS)[number];
+export const VISUALIZACOES = ['lista', 'kanban'] as const;
+export type Visualizacao = (typeof VISUALIZACOES)[number];
+export const AGRUPAMENTOS = ['praca', 'designer', 'atracao'] as const;
+export type Agrupamento = (typeof AGRUPAMENTOS)[number];
 export interface EscolhaDaVisao {
-  visao: VisaoDasProducoes;
-  /** o layout das visões por grupo (a Lista não usa, mas guarda: voltar a um grupo volta ao layout de antes) */
-  layout: LayoutDosGrupos;
+  visualizacao: Visualizacao;
+  agrupamento: Agrupamento;
 }
-export const VISAO_DE_FABRICA: EscolhaDaVisao = Object.freeze({ visao: 'lista', layout: 'empilhado' });
+/** Sem escolha, a tela de sempre: o Kanban por praça. */
+export const VISAO_DE_FABRICA: EscolhaDaVisao = Object.freeze({ visualizacao: 'kanban', agrupamento: 'praca' });
 
-/** A chave das preferências da pessoa com a visão e o layout ({ visao, layout }); sem ela, a Lista empilhada. */
+/** A chave das preferências da pessoa com a escolha ({ visualizacao, agrupamento }); sem ela, a de fábrica. */
 export const CHAVE_DA_VISAO = 'producoes.visao';
 
+const objeto = (valor: unknown): Record<string, unknown> | null => (valor && typeof valor === 'object' && !Array.isArray(valor) ? (valor as Record<string, unknown>) : null);
 const ehEscolha = (valor: unknown): valor is EscolhaDaVisao => {
-  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return false;
-  const v = valor as Record<string, unknown>;
-  return Object.keys(v).length === 2 && (VISOES as readonly unknown[]).includes(v.visao) && (LAYOUTS as readonly unknown[]).includes(v.layout);
+  const v = objeto(valor);
+  return !!v && Object.keys(v).length === 2 && (VISUALIZACOES as readonly unknown[]).includes(v.visualizacao) && (AGRUPAMENTOS as readonly unknown[]).includes(v.agrupamento);
 };
 
-/** A recusa da escolha: '' quando vale. */
-export const recusaDaVisao = (valor: unknown): string => (ehEscolha(valor) ? '' : 'Visão das Produções inválida: mande { visao: lista | designer | atracao, layout: empilhado | raias }.');
+/** A escolha do #223 ({ visao: lista | designer | atracao, layout: empilhado | raias }), migrada: a "Lista" de antes era
+    o Kanban por praça; nos grupos, o empilhado vira a Lista e as raias, o Kanban. Não é a de antes: null. */
+function migrada(valor: unknown): EscolhaDaVisao | null {
+  const v = objeto(valor);
+  if (!v || Object.keys(v).length !== 2 || !['lista', 'designer', 'atracao'].includes(v.visao as string) || !['empilhado', 'raias'].includes(v.layout as string)) return null;
+  if (v.visao === 'lista') return { ...VISAO_DE_FABRICA };
+  return { visualizacao: v.layout === 'raias' ? 'kanban' : 'lista', agrupamento: v.visao as Agrupamento };
+}
 
-/** A visão que a pessoa deixou; a lembrada que já não vale conta como nenhuma. */
+/** A recusa da escolha: '' quando vale (só a nova se grava). */
+export const recusaDaVisao = (valor: unknown): string => (ehEscolha(valor) ? '' : 'Visão das Produções inválida: mande { visualizacao: lista | kanban, agrupamento: praca | designer | atracao }.');
+
+/** A escolha que a pessoa deixou (a de antes, migrada); a lembrada que já não vale conta como nenhuma. */
 export const visaoDe = (preferencias: Record<string, unknown> | undefined): EscolhaDaVisao => {
   const lembrada = preferencias?.[CHAVE_DA_VISAO];
-  return ehEscolha(lembrada) ? { visao: lembrada.visao, layout: lembrada.layout } : { ...VISAO_DE_FABRICA };
+  if (ehEscolha(lembrada)) return { visualizacao: lembrada.visualizacao, agrupamento: lembrada.agrupamento };
+  return migrada(lembrada) ?? { ...VISAO_DE_FABRICA };
 };
 
 /* ---------- os grupos ---------- */
@@ -53,9 +64,9 @@ export interface SecaoDoGrupo {
 export interface GrupoDasProducoes {
   /** a chave estável do grupo (recolher, o deslize) */
   chave: string;
-  tipo: 'sem-designer' | 'designer' | 'vts' | 'categoria' | 'filmes' | 'sem-categoria';
+  tipo: 'praca' | 'sem-designer' | 'designer' | 'vts' | 'categoria' | 'filmes' | 'sem-categoria';
   nome: string;
-  /** o que vem ao lado do nome (os VTs: "acionistas, reuniões e eventos", o mesmo do bloco do #217) */
+  /** o que vem ao lado do nome (os VTs: "acionistas, reuniões e eventos", o mesmo do bloco do #217; a praça, o nome dela) */
   nota?: string;
   /** o designer do grupo (Por designer): o card mostra só os outros, "com Fulano" */
   designer?: string;
@@ -163,6 +174,27 @@ export function gruposPorAtracao(cards: readonly CardDaProducao[], categoriaDe: 
     emOrdem(montar({ chave: 'sem-categoria', tipo: 'sem-categoria', nome: 'Sem categoria' }, semCategoria, pelaAtracao)),
     emOrdem(montar({ chave: 'vts', tipo: 'vts', ...VTS }, vts, pelaAtracao)),
   ].filter((g) => g.tipo === 'vts' || comCards(g));
+}
+
+/** Por praça (#239), para a Lista: um grupo por bloco do Kanban, na ordem dos blocos (a da pessoa, #159), com os blocos
+    dos filmes sem designer e dos VTs (#217); a sigla é o nome e o nome da praça, a nota. */
+export function gruposPorPraca(blocos: readonly BlocoDaPraca[]): GrupoDasProducoes[] {
+  return blocos.map((b) => {
+    const sigla = siglaDoBloco(b);
+    const tipo = b.tipo === 'filmes' ? 'filmes' : b.tipo === 'vts' ? 'vts' : 'praca';
+    return montar({ chave: b.praca, tipo, nome: sigla, ...(b.nome !== sigla ? { nota: b.nome } : {}) }, COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k]), () => UNICA);
+  });
+}
+
+/** O Kanban por designer e por atração (#239): cada grupo vira um bloco com as colunas da etapa (uma faixa de colunas por
+    grupo), na ordem dos grupos. A chave do bloco é a do grupo; o título (a sigla) é o nome, e a nota fica ao lado. */
+export function blocosDosGrupos(grupos: readonly GrupoDasProducoes[]): BlocoDaPraca[] {
+  return grupos.map((g) => {
+    const colunas: BlocoDaPraca['colunas'] = { entrada: [], produzindo: [], entregue: [] };
+    for (const c of [...g.secoes.flatMap((s) => s.cards), ...g.entregues]) colunas[c.etapa].push(c);
+    for (const k of COLUNAS_DO_BLOCO) colunas[k].sort(ordemDosCards);
+    return { praca: g.chave, titulo: g.nome, nome: g.nota ?? g.nome, colunas };
+  });
 }
 
 /* ---------- a cabeça de cada grupo ---------- */
