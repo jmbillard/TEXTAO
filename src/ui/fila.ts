@@ -502,8 +502,3 @@ const ETIQUETAS: Record<string, string> = {
 /** O nome de uma etiqueta do card ("EM APROVAÇÃO" → "Em aprovação"); a que não conhece vira só minúscula. */
 export const nomeDaEtiqueta = (st: string) => ETIQUETAS[st.toUpperCase()] ?? st[0] + st.slice(1).toLowerCase();
 
-/** A rubrica de quem revisou, à mão no pé do card: "Clara Vieira" → "Clara V.". */
-export function rubrica(nome: string): string {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
-  return partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1][0].toUpperCase()}.` : partes[0] ?? '';
-}

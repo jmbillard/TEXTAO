@@ -323,6 +323,18 @@ describe('a campanha na Pauta, na agenda e na busca (#181)', () => {
     expect(andamento.rotSemProducao?.prazo).toBeUndefined();
   });
 
+  it('na Agenda (#241): o andamento do roteiro enviado traz o id da Produção do card (o "abrir o card completo"); sem Produção, nada', async () => {
+    const { db, novela, ana } = await preparado();
+    const em = new Date().toISOString();
+    const meta = JSON.stringify({ claquete: 'Novela Sinfonia 20/12 SP', praca: 'SP' });
+    for (const id of ['rotNovela', 'rotSemProducao'])
+      db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, 1, ?, ?, ?, ?)').run(id, 'ana@empresa.com', 'Ana Souza', meta, '{}', em, em);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES ('rotNovela', 'enviado', ?, ?), ('rotSemProducao', 'enviado', ?, ?)").run(card(41), em, card(99), em);
+    const andamento = (await (await ana('/api/andamento')).json()) as Record<string, { producao?: string }>;
+    expect(andamento.rotNovela?.producao).toBe(novela);
+    expect(andamento.rotSemProducao?.producao).toBeUndefined();
+  });
+
   it('a busca de Produções acha pelo nome da campanha, sem diferença de caixa e acento, cada palavra pelo começo', async () => {
     const { naProducao, novela, cozinha, ana } = await preparado();
     const lanc = (await (await naProducao({ producao: novela, nova: 'Lançamento Avenida Carona' })).json()).feito.campanha;

@@ -1053,7 +1053,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /**
    * O andamento da Agenda com as campanhas de cada card (#181): as das Produções do roteiro e do card dele, só
-   * no PROMeiro; e o prazo da Produção do card (#222). O andamento lido (guardado por 30 s pelo trello.mjs) não
+   * no PROMeiro; e o prazo e o id da Produção do card (#222, #241). O andamento lido (guardado por 30 s pelo trello.mjs) não
    * muda: sai uma cópia. O card sem o andamento da produção da arte (o Teable fora do ar) ganha um andamento vazio, que
    * não muda a etapa nem as datas.
    */
@@ -1066,8 +1066,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (daqui.length) saida[l.id] = { ...(saida[l.id] ?? vazio), campanhas: daqui };
       // o prazo da Produção do card (#222), pela ligação de sempre (o card do envio ou o Roteiro): por entrega, o card
       // que não saiu fica no dia dele
-      const prazo = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card })?.prazoEm;
-      if (prazo) saida[l.id] = { ...(saida[l.id] ?? vazio), prazo };
+      // e o id dela (#241): o "abrir o card completo" do card resumido abre o card universal da Produção
+      const producao = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card });
+      if (producao?.prazoEm) saida[l.id] = { ...(saida[l.id] ?? vazio), prazo: producao.prazoEm };
+      if (producao?.id) saida[l.id] = { ...(saida[l.id] ?? vazio), producao: producao.id };
     }
     return saida;
   }

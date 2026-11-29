@@ -575,7 +575,7 @@ describe('No Trello: a agenda ao vivo', () => {
 
 describe('No Trello: o card aberto', () => {
   it('a rubrica de quem revisou: o primeiro nome e a inicial do último', async () => {
-    const { rubrica } = await import('../src/ui/fila');
+    const { rubricaDoNome: rubrica } = await import('../src/modelo/cardResumido');
     expect(rubrica('Clara Vieira')).toBe('Clara V.');
     expect(rubrica('  Ana Maria da Costa ')).toBe('Ana C.');
     expect(rubrica('Bruno')).toBe('Bruno');
