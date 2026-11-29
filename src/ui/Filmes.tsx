@@ -25,7 +25,7 @@ import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
 import { Icone } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
-import { BolinhaDeEstado, Duvida, Marca, RABISCOS, Riscado, TituloQueSeEscreve } from "./pecas";
+import { BolinhaDeEstado, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
 import { Vagas } from "./vagas";
 
@@ -181,13 +181,6 @@ export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
 }
 
 /** As frases da área de soltar a prévia, que se escrevem sozinhas como as do convite da fila. */
-const CONVITES_DA_PREVIA = [
-  "Solte aqui a prévia",
-  "Chegou a prévia?",
-  "Prévia nova do mês?",
-  "Bora ler os filmes?",
-  "Tem correção da prévia?",
-];
 
 /** "em 38 dias", "amanhã" ou "hoje": quando a prévia toda enviada é apagada. */
 export const quandoSome = (dias: number) =>
@@ -301,7 +294,7 @@ function ListaDePrevias({
           </>
         ) : (
           <>
-            <h2 className="titulo-serifa"><TituloQueSeEscreve frases={CONVITES_DA_PREVIA} /></h2>
+            <h2 className="titulo-serifa">Solte aqui a prévia</h2>
             <p className="suave">
               <Riscado className="formatos-riscados">o PDF da prévia</Riscado>
               <span className="formatos-resto">, a do mês ou a correção.</span>

@@ -332,14 +332,15 @@ export function ConviteDeArrastar({ frases, extra, className = '', escolher }: {
   );
 }
 
-/** O mesmo convite, deitado numa linha ao lado do título da fila: ícone, frase, formatos e os dois botões dentro. */
-export function ConviteCompacto({ frases, escolher, colar, colando }: { frases: string[]; escolher: (arquivos: File[]) => void; colar: () => void; colando: boolean }) {
+/** O mesmo convite, deitado numa linha ao lado do título da fila: ícone, frase, formatos e os dois botões dentro. A
+    frase fica parada (#264: o título que se escreve sozinho é só da fila vazia e da tela de espera). */
+export function ConviteCompacto({ titulo, escolher, colar, colando }: { titulo: string; escolher: (arquivos: File[]) => void; colar: () => void; colando: boolean }) {
   const seletor = useSeletorDeArquivos(escolher);
   return (
     <section className="convite-compacto" aria-label="Mandar roteiros" onClick={seletor.clicarNaArea}>
       <span className="fila-vazia-icone"><Icone nome="importar" tam={21} /></span>
       <span className="convite-compacto-texto">
-        <span className="titulo-serifa"><TituloQueSeEscreve frases={frases} /></span>
+        <span className="titulo-serifa">{titulo}</span>
         <span className="suave"><Formatos /></span>
       </span>
       <span className="convite-compacto-acoes">
@@ -364,17 +365,10 @@ export const CONVITES_FILA_VAZIA = [
   'Pode mandar',
 ];
 
-export const CONVITES = [
-  'Fila em dia!',
-  'Tem novidade por aí?',
-  'Bora pra próxima leva?',
-  'Chegou roteiro novo?',
-  'Mais textos para a arte?',
-  'Tudo no ar. E agora?',
-  'Pode mandar mais',
-  'Vamos revisar o que vem aí?',
-];
-
+/**
+ * O título que se escreve sozinho (#264, no catálogo): digita a frase letra a letra, com o cursor laranja, espera,
+ * seleciona e apaga, e passa à próxima. Só na fila vazia e na tela de espera; nos outros convites o título fica parado.
+ */
 export function TituloQueSeEscreve({ frases }: { frases: string[] }) {
   const [i, setI] = useState(() => Math.floor(Math.random() * frases.length));
   const [n, setN] = useState(0);
