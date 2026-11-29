@@ -50,6 +50,8 @@ import { criarNomesNovos, nomeNovoDoPedido } from './nomes-novos.mjs';
 import { criarPreferencias } from './preferencias.mjs';
 import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs';
 import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
+import { criarEtiquetas } from './etiquetas.mjs';
+import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { criarApelidos } from './apelidos.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
@@ -916,6 +918,61 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const editadas = criarEditadas(db);
   // as notas das alterações do card aberto (#234)
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
+  // as etiquetas do card (#237): as da arte (postas e tiradas no PROMeiro, e as automáticas) e as da edição
+  const etiquetas = criarEtiquetas(db);
+  /** As etiquetas da arte da Produção no card: as do Trello (o status lido), as postas e tiradas no PROMeiro e as
+      automáticas pela regra (src/modelo/etiquetas.ts). */
+  const etiquetasDaProducao = (card) => {
+    const j = producoes.naJanela(card.id);
+    const automaticas = j ? automaticasDaArte({ artes: j.artes, etapa: j.producao.etapa }) : [];
+    return etiquetasDaArte({ status: String(card.marcador ?? '').split(', ').filter(Boolean), ...etiquetas.daArte(card.id), automaticas });
+  };
+  /**
+   * As automáticas da arte, de novo, depois de uma mudança (as artes, a etapa): a que entrou e a que saiu viram eventos
+   * do sistema na linha do tempo e vão ao card do Trello quando a etiqueta existe no quadro (sem criar nada; sem ela,
+   * ficam só no PROMeiro). O Trello que falha não muda nada aqui.
+   */
+  /** As etiquetas do quadro do Trello (#237: as escolhas da arte e o id de cada uma), lidas no máximo a cada 10 minutos;
+      sem o Trello, as da última leitura do quadro (as Conexões), ou nenhuma. Não marca o Trello fora do ar. */
+  let etiquetasLidas = { em: 0, lista: [] };
+  async function etiquetasDoQuadro() {
+    if (Date.now() - etiquetasLidas.em < 600_000) return etiquetasLidas.lista;
+    let lista = conhecidos.quadro?.etiquetas ?? null;
+    try {
+      if (trello?.config?.chave && trello?.config?.token) {
+        const { quadro } = await lerOQuadro(trello, env);
+        if (quadro) lista = conhecerQuadro({ quadro }).quadro.etiquetas;
+      }
+    } catch (e) {
+      console.warn(`[etiquetas] não li as etiquetas do quadro: ${e instanceof Error ? e.message : e}`);
+    }
+    etiquetasLidas = { em: Date.now(), lista: lista ?? [] };
+    return etiquetasLidas.lista;
+  }
+  async function sincronizarAutomaticas(id) {
+    const j = producoes.naJanela(id);
+    if (!j) return;
+    const agora = automaticasDaArte({ artes: j.artes, etapa: j.producao.etapa });
+    const antes = etiquetas.automaticas(id) ?? [];
+    const entraram = agora.filter((n) => !antes.includes(n));
+    const sairam = antes.filter((n) => !agora.includes(n));
+    etiquetas.guardarAutomaticas(id, agora);
+    if (!entraram.length && !sairam.length) return;
+    producoes.doPROMeiro(id, [...entraram.map((n) => ({ tipo: 'etiqueta', campo: n, antes: null, depois: 'automatica' })), ...sairam.map((n) => ({ tipo: 'etiqueta', campo: n, antes: 'automatica', depois: null }))], { email: '', nome: '' });
+    const cardId = j.producao.cardId;
+    if (!cardId || !trello?.config?.chave || !trello?.config?.token) return;
+    const doQuadro = (await etiquetasDoQuadro());
+    const idDe = (n) => doQuadro.find((e) => etiquetaComparavel(e.nome) === etiquetaComparavel(n))?.id;
+    for (const [n, poe] of [...entraram.map((n) => [n, true]), ...sairam.map((n) => [n, false])]) {
+      const e = idDe(n);
+      if (!e) continue;
+      try {
+        await (poe ? trello.porEtiquetaNoCard(cardId, e) : trello.tirarEtiquetaDoCard(cardId, e));
+      } catch (erro) {
+        console.warn(`[etiquetas] a automática ${n} não foi ao Trello: ${erro instanceof Error ? erro.message : erro}`);
+      }
+    }
+  }
   // o apelido da claquete (#120), um por claquete (#154), no SQLite: só para mostrar, o envio continua com a claquete
   // original; a chave tira a praça do fim, com as praças de agora
   const apelidos = criarApelidos(db, () => pracas);
@@ -927,7 +984,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doRoteiro = apelidos.roteiroDaProducao(card.id);
     // as versões lidas vão junto (#154): a Produção aberta edita as versões à mão e refaz a conta na hora; e as
     // campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta do card)
-    return { ...card, versoesLidas: doRoteiro.lidas, versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), dia: card.exibe ?? '' }), campanhas: campanhasDe(card.id) };
+    return { ...card, versoesLidas: doRoteiro.lidas, versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), dia: card.exibe ?? '' }), campanhas: campanhasDe(card.id), etiquetas: etiquetasDaProducao(card) };
   };
   /** O card da tela com as versões e as campanhas, para a lista inteira: as campanhas lidas de uma vez. */
   const comAsVersoesDeTodos = (cards) => {
@@ -4643,6 +4700,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa, assimMesmo: corpo.assimMesmo === true }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
+      // as automáticas da arte (#237): a Entregue tira o "Em aprovação"
+      if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
       return json(res, r.status, r.corpo);
     }
     if (caminho === '/api/producoes/desfazer') {
@@ -4656,6 +4715,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       const r = await etapaDaProducao.desfazer({ producao: corpo.producao }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
+      if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
       return json(res, r.status, r.corpo);
     }
     if (caminho === '/api/producoes/aberta') {
@@ -4744,6 +4804,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       else if (o === 'arte') r = await cardDaProducao.arte(corpo, ctx);
       else r = fogoNaTela(corpo, ctx);
       if (r.status !== 200) return json(res, r.status, r.corpo);
+      // as automáticas da arte (#237): marcar a última arte põe o "Em aprovação"; a alteração, a "Alteração"
+      if (o === 'arte') await sincronizarAutomaticas(r.corpo.producao?.id ?? String(corpo.producao));
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
     }
     if (caminho === '/api/producoes' || caminho === '/api/producoes/recarregar') return rotaDasProducoes(req, res, eu, caminho);
@@ -4801,9 +4863,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Teable, fora da tela; a info e o aviso (e o recado do dia) ficam. Os editores saem do que ficou
       // a claquete marcada como editada no card (#233) vai com a marca: ela vale mais que a estimativa da tela
       const marcadas = editadas.doPeriodo(dias[0], dias.at(-1));
+      // as etiquetas da edição da claquete (#237), pela posição
+      const daEdicao = etiquetas.daEdicaoNoPeriodo(dias[0], dias.at(-1));
       const linhas = soAsQueCasam(cruzadas).linhas.map((l) => {
         const estado = l.tipo === 'claquete' ? marcadas.get(`${l.dia}|${chaveDaEditada(l.texto)}`) : null;
-        return estado === 'editada' ? { ...l, editada: true } : estado === 'editando' ? { ...l, editando: true } : l;
+        const postas = l.tipo === 'claquete' ? daEdicao.get(`${l.dia}|${chaveDaEditada(l.texto)}`) : null;
+        const comEtiquetas = postas ? { ...l, etiquetas: postas } : l;
+        return estado === 'editada' ? { ...comEtiquetas, editada: true } : estado === 'editando' ? { ...comEtiquetas, editando: true } : comEtiquetas;
       });
       const naTela = { ...s, editores: ehDia ? colunasDoDia(linhas).map((c) => c.editor) : ordemDosEditores(linhas) };
       // os filtros pessoais (#99): "Só as minhas" pelo editor ligado ao e-mail (#106), "Com arte minha" pelo designer
@@ -4820,6 +4886,77 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, pode(eu, 'pauta')), daEscala.foraDaPlanilha);
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
+    }
+    if (caminho === '/api/producoes/etiqueta') {
+      // a etiqueta da arte (#237): { producao, etiqueta (o nome, uma do quadro do Trello), poe }. Quem atribui arte (na
+      // praça). O PROMeiro grava primeiro; o card do Trello recebe a etiqueta do quadro (sem criar nenhuma), e o Trello
+      // que falha só traz o aviso. As automáticas e o IGNORAR não se escolhem. Responde { feito, producao, aberta, aviso? }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'As etiquetas da arte são de quem atribui arte.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
+      const p = typeof corpo.producao === 'string' ? producoes.uma(corpo.producao.trim().slice(0, 100)) : null;
+      if (!p || p.arquivada) return json(res, 404, { erro: 'Essa Produção não está mais na tela.' });
+      if (typeof corpo.poe !== 'boolean') return json(res, 400, { erro: 'Falta dizer se a etiqueta entra (true) ou sai (false).' });
+      const doQuadro = (await etiquetasDoQuadro());
+      const escolha = escolhasDaArte(doQuadro).find((e) => etiquetaComparavel(e.nome) === etiquetaComparavel(String(corpo.etiqueta ?? '')));
+      if (!escolha) return json(res, 400, { erro: 'Essa etiqueta não é uma escolha: só as do quadro do Trello, sem as automáticas.' });
+      const quem = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
+      etiquetas.mudarArte(p.id, escolha.nome, corpo.poe, eu.email);
+      producoes.doPROMeiro(p.id, [{ tipo: 'etiqueta', campo: escolha.nome, antes: corpo.poe ? null : 'posta', depois: corpo.poe ? 'posta' : null }], quem);
+      let aviso = '';
+      const trelloFeito = [];
+      if (p.cardId) {
+        try {
+          if (!trello?.config?.chave || !trello?.config?.token) throw new Error('o Trello não está configurado');
+          await (corpo.poe ? trello.porEtiquetaNoCard(p.cardId, escolha.id) : trello.tirarEtiquetaDoCard(p.cardId, escolha.id));
+          trelloFeito.push(corpo.poe ? 'etiqueta-posta' : 'etiqueta-tirada');
+        } catch (e) {
+          aviso = `A etiqueta mudou só no PROMeiro: o Trello recusou (${e instanceof Error ? e.message : e}).`;
+        }
+      }
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      return json(res, 200, { feito: { eventos: ['etiqueta'], trello: trelloFeito }, producao: comAsVersoes(producoes.umaNaTela(p.id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))), aberta: await abertaNaTela(p.id, eu), ...(aviso ? { aviso } : {}) });
+    }
+    if (caminho === '/api/pauta/etiqueta') {
+      // a etiqueta da edição (#237), na claquete daquela posição da Pauta: { producao, dia, claquete, etiqueta (o id na
+      // lista), poe }. Quem edita chamadas; as automáticas não se põem à mão. Só no PROMeiro, com a linha do tempo da
+      // Produção. Responde { ok, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'editar')) return json(res, 403, { erro: 'As etiquetas da edição são de quem edita as chamadas.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
+      const claquete = typeof corpo.claquete === 'string' ? corpo.claquete.trim().slice(0, 300) : '';
+      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      const etiqueta = etiquetas.listaDaEdicao().find((e) => e.id === corpo.etiqueta);
+      if (!dia || !claquete || typeof corpo.poe !== 'boolean') return json(res, 400, { erro: 'Falta o dia, a claquete ou se a etiqueta entra.' });
+      if (!etiqueta || etiqueta.automatica) return json(res, 400, { erro: 'Essa etiqueta não é uma escolha da edição.' });
+      if (producao && !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      etiquetas.mudarEdicao({ dia, claquete, etiqueta: etiqueta.id, poe: corpo.poe, email: eu.email });
+      const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
+      if (producao) producoes.doPROMeiro(producao, [{ tipo: 'etiqueta-da-edicao', campo: etiqueta.nome, antes: corpo.poe ? null : dia, depois: corpo.poe ? dia : null }], { email: eu.email, nome });
+      return json(res, 200, { ok: true, aberta: producao ? await abertaNaTela(producao, eu) : null });
+    }
+    if (caminho === '/api/etiquetas-da-arte') {
+      // as escolhas das etiquetas da arte (#237): as do quadro do Trello (lidas no máximo a cada 10 minutos), sem o
+      // IGNORAR, sem as da etapa e sem as automáticas, com o tom da cor na paleta do app
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      return json(res, 200, { escolhas: escolhasDaArte(await etiquetasDoQuadro()).map((e) => ({ nome: e.nome, tom: tomDaCorDoTrello(e.cor) })) });
+    }
+    if (caminho === '/api/etiquetas-da-edicao') {
+      // a lista das etiquetas da edição (#237): GET para quem está logado; PUT { lista } para quem monta a pauta
+      if (req.method === 'GET') return json(res, 200, { lista: etiquetas.listaDaEdicao() });
+      if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'A lista das etiquetas da edição é de quem monta a pauta.' });
+      const corpo = (await lerCorpo(req, 16384, 'Pedido')) ?? {};
+      const lista = Array.isArray(corpo.lista) ? corpo.lista.map((e) => ({ id: String(e?.id ?? '').slice(0, 60), nome: String(e?.nome ?? '').trim(), cor: e?.cor, ...(e?.automatica ? { automatica: true } : {}) })) : null;
+      const recusa = lista ? recusaDaListaDaEdicao(lista) : 'Falta a lista.';
+      if (recusa) return json(res, 400, { erro: recusa });
+      // as automáticas continuam automáticas (a regra depende delas), quem quer que mande
+      const iniciais = new Map(etiquetas.listaDaEdicao().filter((e) => e.automatica).map((e) => [e.id, true]));
+      etiquetas.salvarListaDaEdicao(lista.map((e) => ({ ...e, ...(iniciais.has(e.id) ? { automatica: true } : {}) })));
+      return json(res, 200, { lista: etiquetas.listaDaEdicao() });
     }
     if (caminho === '/api/producoes/nota') {
       // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o
@@ -5487,9 +5624,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       try {
         const lidas = (await pautaDasProducoes([naTela])).linhas;
         const marcadas = lidas.length ? editadas.doPeriodo(lidas.map((l) => l.dia).sort()[0], lidas.map((l) => l.dia).sort().at(-1)) : new Map();
+        const daEdicao = lidas.length ? etiquetas.daEdicaoNoPeriodo(lidas.map((l) => l.dia).sort()[0], lidas.map((l) => l.dia).sort().at(-1)) : new Map();
         naPauta = lidas.map(({ dia, editor, claquete, turno }) => {
           const edicao = marcadas.get(`${dia}|${chaveDaEditada(claquete)}`);
-          return { dia, editor, claquete, turno, ...(edicao ? { edicao } : {}) };
+          const postas = daEdicao.get(`${dia}|${chaveDaEditada(claquete)}`);
+          return { dia, editor, claquete, turno, ...(edicao ? { edicao } : {}), ...(postas ? { etiquetas: postas } : {}) };
         });
       } catch (e) {
         console.warn(`[pauta] não li a pauta da Produção: ${e instanceof Error ? e.message : e}`);
@@ -5515,6 +5654,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       diarias,
       // as notas das alterações (#234), pela chave da alteração
       notas: notasDasAlteracoes.daProducao(id),
+      // a lista das etiquetas da edição (#237); as escolhas da arte são lidas do quadro só quando o balão abre
+      etiquetasDaEdicao: etiquetas.listaDaEdicao(),
       pessoas: pessoasDoCard,
       // o designer e o editor de quem pede (#233: a Pauta abre o card sem a tela de Produções, que já sabia)
       voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,
