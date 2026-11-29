@@ -3912,6 +3912,17 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
       await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
     }
   };
+  /** Abre o rascunho pelo "+ pedido" da Entrada do SP e espera o painel parar (o crescer do card e a leitura). */
+  const abrirOPedido = async (p) => {
+    // a tela relida depois do pedido anterior não troca o botão no meio do clique
+    await p.waitForLoadState('networkidle');
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
+    await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await p.waitForLoadState('networkidle');
+    return painel;
+  };
   for (const tema of ['light', 'dark']) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     await abrirOSP(p);
@@ -3964,8 +3975,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await capturar(p, `211-pedido-novo-na-entrada-${tema === 'light' ? 'claro' : 'escuro'}`);
 
     // 2. a Alteração juntada: a sugestão acha a Festa pelo nome; a escolhida vira o "Juntar a…"
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    await painel.locator('.pedido-avulso').waitFor();
+    await abrirOPedido(p);
     await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
     await claquete.fill('festa');
     const parecida = painel.locator('.pedido-parecida', { hasText: 'Festa na Praça' });
@@ -3994,8 +4004,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await p.getByRole('dialog').waitFor({ state: 'detached' });
 
     // 3. a claquete igual à de uma Produção aberta na mesma praça só pode ser juntada
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    await painel.locator('.pedido-avulso').waitFor();
+    await abrirOPedido(p);
     await claquete.fill(festa.toUpperCase());
     await painel.getByRole('button', { name: '+ arte' }).click();
     await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta');
