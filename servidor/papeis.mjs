@@ -14,7 +14,7 @@
    duas ou mais ganha só o OK, com a dica das tabelas, para o administrador escolher o papel. Depois dela, o Teable nunca
    mais é lido para pessoas ou papéis. O SQL é portável (vale também no Postgres): sem INSERT OR REPLACE, sem
    json_extract. */
-import { ADMIN, CONVIDADO, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, basesDe, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
 import { chaveMestra } from '../src/modelo/pessoas.ts';
 
 const EMAIL = /^[^\s@,;"]+@[^\s@,;"]+$/;
@@ -30,6 +30,8 @@ const MIGRACAO_DAS_ILHAS = 'ilhas-e-campanhas-218';
 const MIGRACAO_DO_PRAZO = 'prazo-222';
 /** A migração do #224: a permissão nova da escala da arte no Produtor do design e no administrador. */
 const MIGRACAO_DA_ESCALA_DA_ARTE = 'escala-arte-224';
+/** A migração do #211: a permissão nova de pedir arte (o pedido avulso) em quem atribui arte, em quem edita e no administrador. */
+const MIGRACAO_DO_PEDIDO = 'pedir-arte-211';
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -179,6 +181,28 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
         }
       }
       q.migrar.run(MIGRACAO_DA_ESCALA_DA_ARTE, agora());
+    }
+    /* O pedido avulso (#211), uma vez só: a permissão nova "pedir arte" nasce no Designer, no Editor (e por isso nos dois
+       Produtores, que herdam deles) e no administrador. Ninguém perde acesso: antes, ninguém pedia arte sem roteiro. No
+       banco que já existia, ganha quem atribui arte ou edita chamadas (o Designer, o Editor e os papéis que o
+       administrador criou com essas permissões) e o administrador; o Redator continua pela Fila. No banco novo, os
+       iniciais já vêm certos: só marca. */
+    if (!q.migrou.get(MIGRACAO_DO_PEDIDO)) {
+      if (!novo) {
+        // as bases antes de quem herda delas: o Produtor que herda do Editor já ganha pela base, sem repetir
+        const ordem = crus().sort((a, b) => basesDe(a.id, crus()).length - basesDe(b.id, crus()).length);
+        for (const { id } of ordem) {
+          if (id === CONVIDADO) continue;
+          // relido a cada papel: o que herda de um que acabou de ganhar já tem
+          const todos = crus();
+          const p = todos.find((x) => x.id === id);
+          const tem = new Set(permissoesDoPapel(id, todos));
+          if (!p || tem.has('pedir-arte') || !(id === ADMIN || tem.has('producoes') || tem.has('editar'))) continue;
+          q.mudarPermissoes.run(JSON.stringify(permissoesLimpas(id, [...p.permissoes, 'pedir-arte'])), id);
+          console.log(`[papéis] ${p.nome} ganhou o pedir arte (#211: o pedido avulso na Entrada das Produções)`);
+        }
+      }
+      q.migrar.run(MIGRACAO_DO_PEDIDO, agora());
     }
   });
 

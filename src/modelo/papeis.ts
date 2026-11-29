@@ -14,6 +14,7 @@ export const PERMISSOES = [
   { id: 'comentar', nome: 'Comentar', oque: 'comentar nos Roteiros escritos no PROMeiro' },
   { id: 'producoes', nome: 'Atribuir arte e mudar a prioridade', oque: 'pegar, entregar e mexer no card aberto das Produções (com o designer ligado)' },
   { id: 'prazo', nome: 'Definir o prazo', oque: 'definir, mudar e tirar o prazo das Produções (quem criou a Produção também define o dela)' },
+  { id: 'pedir-arte', nome: 'Pedir arte', oque: 'o pedido avulso na Entrada das Produções: juntar a uma Produção ou criar o card novo, sem roteiro' },
   { id: 'campanhas', nome: 'Campanhas', oque: 'criar, renomear, ligar e tirar Produções das campanhas' },
   { id: 'cadastrar', nome: 'Cadastrar', oque: 'atrações, redatores, editores e keys' },
   { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar, mudar, juntar e remover as ilhas' },
@@ -35,7 +36,7 @@ export type Permissao = (typeof PERMISSOES)[number]['id'];
     em um tema só. */
 export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
   { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
-  { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'campanhas'] },
+  { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'pedir-arte', 'campanhas'] },
   { nome: 'Pauta e escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
   { nome: 'Cadastros', permissoes: ['cadastrar', 'cadastros', 'acervo', 'apagar'] },
   { nome: 'Arquivo e manutenção', permissoes: ['ver-arquivo', 'excluir-arquivo', 'manutencao'] },
@@ -75,16 +76,17 @@ const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 
  * Os papéis iniciais. O administrador pode tudo (também o prazo, #222); o designer, o redator e o editor têm a base e o que o cadastro de cada
  * um dava; o Convidado, nada. Os dois Produtores (#215) são incrementais: o da edição é o Editor e mais a pauta, as
  * ilhas (cadastrar, juntar e remover, #218), as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos; os dois definem o prazo das Produções (#222); o do design é o Designer e mais a escala da arte (#224), os filmes,
- * os cadastros, o acervo, a manutenção, apagar, excluir do arquivo e os roteiros de todos. "Cadastrar" e "revisar e
+ * os cadastros, o acervo, a manutenção, apagar, excluir do arquivo e os roteiros de todos. Pedir arte (#211) nasce no
+ * Designer e no Editor (e por isso nos dois Produtores, que herdam deles). "Cadastrar" e "revisar e
  * enviar filmes" já vêm da base: ficam na lista do usuário, mas o papel não os guarda (vêm herdados).
  */
 export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'admin', nome: 'Administrador', permissoes: [...TODAS] },
   { id: PRODUTOR_DA_EDICAO, nome: 'Produtor da edição', herda: 'editor', permissoes: ['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos'] },
   { id: PRODUTOR_DO_DESIGN, nome: 'Produtor do design', herda: 'designer', permissoes: ['prazo', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'] },
-  { id: 'designer', nome: 'Designer', permissoes: [...BASE, 'producoes', 'campanhas'] },
+  { id: 'designer', nome: 'Designer', permissoes: [...BASE, 'producoes', 'pedir-arte', 'campanhas'] },
   { id: 'redator', nome: 'Redator', permissoes: [...BASE, 'escrever', 'campanhas'] },
-  { id: 'editor', nome: 'Editor', permissoes: [...BASE, 'editar'] },
+  { id: 'editor', nome: 'Editor', permissoes: [...BASE, 'editar', 'pedir-arte'] },
   { id: 'convidado', nome: 'Convidado', permissoes: [] },
 ];
 
@@ -202,8 +204,8 @@ export function papelDaSemeadura(r: ReconhecidaAntes): { papel: string; ok: bool
 /* ---------- a praça (#203): fica na pessoa, e limita só o que muda as coisas ---------- */
 
 /** As permissões que valem só na praça da pessoa: montar e publicar a pauta, mexer nas Produções (etapa, designer,
-    artes), definir o prazo (#222) e ligar a Produção a uma campanha. As outras valem igual para todos. Ver nunca se limita. */
-export const PERMISSOES_COM_PRACA: readonly Permissao[] = ['pauta', 'producoes', 'prazo', 'campanhas'];
+    artes), definir o prazo (#222), pedir arte (#211) e ligar a Produção a uma campanha. As outras valem igual para todos. Ver nunca se limita. */
+export const PERMISSOES_COM_PRACA: readonly Permissao[] = ['pauta', 'producoes', 'prazo', 'pedir-arte', 'campanhas'];
 
 /** As praças de uma pessoa: null é "todas"; senão, a lista (sem caixa, sem repetir). */
 export function pracasLimpas(pracas: unknown): string[] | null {
