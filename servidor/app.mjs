@@ -34,6 +34,7 @@ import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
+import { criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
@@ -1437,6 +1438,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   });
   const releitura = agendar(() => relerAProducao(), UM_MINUTO);
   releitura?.unref?.();
+
+  /* ---------- o checklist do card (#255): as artes da Produção seguem o nome e a marca do Trello ---------- */
+  // ao abrir o card e a cada 5 minutos, as Produções abertas com card (e as entregues há pouco), uma por vez: só leitura
+  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello });
+  const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
+  leituraDosChecklists?.unref?.();
 
   /* ---------- os cards de filme (#239): o PROMeiro grava a Produção de cada card de filme do Trello ---------- */
   // os cards de filme não entram na produção da arte (ADR 0001), e o n8n só registrava lá a claquete das atrações com
@@ -4783,10 +4790,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/producoes/aberta') {
       // abrir a Produção na tela de produções (#113): a linha do tempo, as artes do checklist e o link do card no Trello,
-      // para qualquer pessoa logada (é o trabalho que a equipe toda vê no card). Só o que o PROMeiro guarda: nada do Trello
+      // para qualquer pessoa logada (é o trabalho que a equipe toda vê no card). Antes, o checklist do card é lido (#255):
+      // o nome e a marca das artes seguem o Trello
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const id = (new URL(req.url, 'http://x').searchParams.get('producao') ?? '').trim().slice(0, 100);
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
+      await checklistDoCard.sincronizar(id);
       const aberta = await abertaNaTela(id, eu);
       return aberta ? json(res, 200, aberta) : json(res, 404, { erro: 'Essa Produção não existe mais.' });
     }
@@ -6498,6 +6507,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.recuperarOQueFaltou = recuperarOQueFaltou;
   /** A primeira releitura da produção da arte (depois da carga inicial), e reler de novo. */
   app.releituraPronta = releituraPronta;
+  // #255: a releitura dos checklists dos cards, sem esperar os 5 minutos (os testes)
+  app.releituraDosChecklists = () => checklistDoCard.releitura();
   app.relerAProducao = relerAProducao;
   /** A primeira leitura dos cards de filme (#239), e ler de novo; a última, para conferir. */
   app.cardsDeFilmeProntos = cardsDeFilmeProntos;
@@ -6518,6 +6529,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.fechar = async () => {
     clearInterval(releitura);
     clearInterval(leituraDosFilmes);
+    clearInterval(leituraDosChecklists);
     clearInterval(batimento);
     clearInterval(verificacaoDiaria);
     clearInterval(conferenciaDoAviso);

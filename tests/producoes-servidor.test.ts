@@ -676,7 +676,8 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ feito: { antes: 'produzindo', depois: 'entregue', semCard: false }, producao: { id, etapa: 'entregue', designers: ['Ana Souza'] } });
     // só a escrita: o card vai para a lista de saída da praça (a da Configuração)
-    expect(trello.pedidos).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP' } }]);
+    // #255: entregar também lê o checklist do card para marcar o que falta (aqui, o card sem checklist)
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP' } }]);
     const naTela = await daClaquete('Novela Sinfonia');
     expect(naTela).toMatchObject({ etapa: 'entregue' });
     const evs = await linhaDoTempo(id);
@@ -707,9 +708,15 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     const r = await mudar(id, 'entregue', undefined, { assimMesmo: true });
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ feito: { antes: 'produzindo', depois: 'entregue' }, producao: { etapa: 'entregue' } });
-    expect(trello.pedidos).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP' } }]);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP' } }]);
     expect(await daClaquete('Novela Sinfonia')).toMatchObject({ etapa: 'entregue' });
-    expect(resumo(await linhaDoTempo(id))).toEqual([['etapa', 'produzindo', 'entregue', 'Ana Souza', 'PROMeiro']]);
+    // #255: entregar quer dizer tudo pronto: as que faltavam ficam marcadas
+    expect(resumo(await linhaDoTempo(id))).toEqual([
+      ['etapa', 'produzindo', 'entregue', 'Ana Souza', 'PROMeiro'],
+      ['arte-marcada', null, 'HOJE (RDP)', 'Ana Souza', 'PROMeiro'],
+      ['arte-marcada', null, 'HOJE (CRT)', 'Ana Souza', 'PROMeiro'],
+      ['arte-marcada', null, 'AMANHÃ', 'Ana Souza', 'PROMeiro'],
+    ]);
   });
 
   it('a Produção sem card é entregue só no PROMeiro, sem erro', async () => {
@@ -813,11 +820,18 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect((await mudar(id, 'entregue', undefined, { assimMesmo: true })).status).toBe(200);
     trello.pedidos.length = 0;
     expect((await desfazer(id)).status).toBe(200);
-    expect(trello.pedidos).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'entradaSP' } }]);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'entradaSP' } }]);
     expect(await daClaquete('Novela Sinfonia')).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
+    // #255: a entrega marcou o que faltava; o desfazer devolve essas marcas
     expect(comDesfeito(await linhaDoTempo(id))).toEqual([
       ['etapa', 'produzindo', 'entregue', ''],
+      ['arte-marcada', null, 'HOJE (RDP)', ''],
+      ['arte-marcada', null, 'HOJE (CRT)', ''],
+      ['arte-marcada', null, 'AMANHÃ', ''],
       ['etapa', 'entregue', 'produzindo', 'desfez'],
+      ['arte-desmarcada', 'HOJE (RDP)', null, 'desfez'],
+      ['arte-desmarcada', 'HOJE (CRT)', null, 'desfez'],
+      ['arte-desmarcada', 'AMANHÃ', null, 'desfez'],
     ]);
   });
 
@@ -916,8 +930,8 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     // a sem card: sem o link, e sem a lista de artes
     const cozinha = await (await ana(`/api/producoes/aberta?producao=${await idDe('Cozinha de Vó')}`)).json();
     expect(cozinha).toMatchObject({ producao: { claquete: 'Cozinha de Vó 20/12 SP' }, artes: [], trello: null, eventos: [] });
-    // abrir não pede nada ao Trello
-    expect(trello.pedidos).toEqual([]);
+    // abrir só lê o checklist do card (#255: o nome e a marca das artes seguem o Trello); nada é escrito
+    expect(trello.pedidos.filter((p: { metodo: string; caminho: string }) => p.metodo !== 'GET' || !p.caminho.endsWith('/checklists'))).toEqual([]);
   });
 
   it('abrir a Produção mal pedida: sem login, sem a Produção, a que não existe e o método', async () => {

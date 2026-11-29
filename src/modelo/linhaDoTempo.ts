@@ -186,6 +186,9 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       return por(`desmarcou ${itens}`);
     case 'arte-apagada':
       return por(`apagou ${itens}`);
+    case 'arte-renomeada':
+      // #255: o nome mudado no checklist do card (ou no texto do roteiro)
+      return por(`renomeou ${e.antes ?? ''} para ${e.depois ?? ''}`);
     case 'arte-incluida':
       return por(e.desfez ? `devolveu ${itens} ao checklist` : `incluiu ${itens}`);
     case 'campanha-ligada':

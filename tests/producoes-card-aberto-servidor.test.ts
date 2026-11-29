@@ -132,8 +132,8 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(a.designersAtivos).toEqual(['Ana Souza', 'Caio Prates', 'Duda Reis']);
     expect(a.atracoes).toEqual(['Novela das Nove', 'Show da Noite']);
     expect(a.roteiro).toBeNull();
-    // abrir não pede nada ao Trello
-    expect(trello.pedidos).toEqual([]);
+    // abrir só lê o checklist do card (#255: o nome e a marca das artes seguem o Trello); nada é escrito
+    expect(trello.pedidos.map((p) => `${p.metodo} ${p.caminho}`)).toEqual([`GET /cards/${card(31)}/checklists`]);
   });
 
   it('o card aberto universal (#233): a Produção como o card da tela, as pastas da atração e as raízes, a Pauta e as pessoas com o e-mail e o papel', async () => {
@@ -373,8 +373,8 @@ describe('o card aberto da tela de produções (#160)', () => {
       ['campo', 'atracao', null, 'Novela das Nove'],
       ['campo', 'atracao', 'Novela das Nove', null],
     ]);
-    // o card do Trello não tem o campo da atração
-    expect(trello.pedidos).toEqual([]);
+    // o card do Trello não tem o campo da atração (abrir só lê o checklist, #255)
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([]);
   });
 
   describe('a atração no Teable (#173): o link `atracao` da linha do card na produção da arte', () => {

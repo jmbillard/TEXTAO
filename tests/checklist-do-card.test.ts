@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { casarArtes, mudancasDoChecklist, type ItemDoChecklist } from '../src/modelo/checklistDoCard';
+
+/* #255: a regra de casar a arte velha com a nova (pela posição e pela semelhança) e o que o checklist do card no Trello
+   muda nas artes da Produção (o nome e a marca), lido ao abrir o card e na releitura periódica. */
+
+describe('casarArtes: a arte velha com a nova', () => {
+  it('o mesmo nome (sem caixa, acento e pontuação) casa, em qualquer posição', () => {
+    expect(casarArtes(['HOJE', 'Amanhã!'], ['AMANHA', 'hoje'])).toEqual({ pares: [[0, 1], [1, 0]], sairam: [], entraram: [] });
+  });
+
+  it('a letra que faltava casa pela semelhança: "ON SECADA" vira "JON SECADA"', () => {
+    expect(casarArtes(['ON SECADA', 'MARINA ELALI'], ['JON SECADA', 'MARINA ELALI'])).toEqual({ pares: [[0, 0], [1, 1]], sairam: [], entraram: [] });
+  });
+
+  it('a parecida vence a da mesma posição; a sem semelhança é arte nova e a velha saiu', () => {
+    expect(casarArtes(['VINHETA', 'CHAMADA DO DIA'], ['CHAMADA DO DIAS', 'RODAPE NOVO'])).toEqual({ pares: [[1, 0]], sairam: [0], entraram: [1] });
+  });
+
+  it('na mesma posição, um pouco de semelhança basta (o texto reescrito em parte)', () => {
+    expect(casarArtes(['A', 'ELIANA AO VIVO', 'C'], ['A', 'ELIANA HOJE', 'C'])).toEqual({ pares: [[0, 0], [1, 1], [2, 2]], sairam: [], entraram: [] });
+  });
+
+  it('nas parecidas em disputa, vence a mais parecida', () => {
+    expect(casarArtes(['JOAO', 'JOANA'], ['JOANA S'])).toEqual({ pares: [[1, 0]], sairam: [0], entraram: [] });
+  });
+
+  it('a arte só nova entra; a só velha sai', () => {
+    expect(casarArtes([], ['HOJE'])).toEqual({ pares: [], sairam: [], entraram: [0] });
+    expect(casarArtes(['HOJE'], [])).toEqual({ pares: [], sairam: [0], entraram: [] });
+  });
+});
+
+const item = (id: string, nome: string, feito = false): ItemDoChecklist => ({ id, nome, feito });
+
+describe('mudancasDoChecklist: o checklist do card muda as artes da Produção', () => {
+  it('a primeira leitura (o caso do usuário): o nome corrigido e as marcas do Trello entram', () => {
+    expect(
+      mudancasDoChecklist({
+        artes: ['ON SECADA', 'MARINA ELALI'],
+        marcadas: [],
+        visto: null,
+        trello: [item('i1', 'JON SECADA', true), item('i2', 'MARINA ELALI', true)],
+        comEvento: () => false,
+      }),
+    ).toEqual([
+      { tipo: 'arte-renomeada', antes: 'ON SECADA', depois: 'JON SECADA', item: 'i1' },
+      { tipo: 'arte-marcada', antes: null, depois: 'JON SECADA', item: 'i1' },
+      { tipo: 'arte-marcada', antes: null, depois: 'MARINA ELALI', item: 'i2' },
+    ]);
+  });
+
+  it('a primeira leitura não desfaz a marca que o PROMeiro (ou o Padeiro) já mudou: o PROMeiro é dono do que foi feito nele', () => {
+    expect(
+      mudancasDoChecklist({ artes: ['HOJE', 'AMANHA'], marcadas: ['HOJE'], visto: null, trello: [item('i1', 'HOJE'), item('i2', 'AMANHA', true)], comEvento: (a) => a === 'HOJE' }),
+    ).toEqual([{ tipo: 'arte-marcada', antes: null, depois: 'AMANHA', item: 'i2' }]);
+  });
+
+  it('a primeira leitura traz o item que só o Trello tem e deixa a arte que só o PROMeiro tem', () => {
+    expect(mudancasDoChecklist({ artes: ['HOJE', 'SÓ AQUI'], marcadas: [], visto: null, trello: [item('i1', 'HOJE'), item('i9', 'RODAPE NOVO', true)], comEvento: () => false })).toEqual([
+      { tipo: 'arte-incluida', antes: null, depois: 'RODAPE NOVO', item: 'i9' },
+      { tipo: 'arte-marcada', antes: null, depois: 'RODAPE NOVO', item: 'i9' },
+    ]);
+  });
+
+  it('o checklist vazio (ou o card sem checklist) não apaga nada', () => {
+    expect(mudancasDoChecklist({ artes: ['HOJE'], marcadas: [], visto: null, trello: [], comEvento: () => false })).toEqual([]);
+  });
+
+  it('depois da primeira: só o que mudou no Trello desde a última leitura vale (a marca do Padeiro que o Trello não tem fica)', () => {
+    const visto = { em: '2026-11-29T10:00:00.000Z', itens: [item('i1', 'HOJE'), item('i2', 'AMANHA')] };
+    expect(mudancasDoChecklist({ artes: ['HOJE', 'AMANHA'], marcadas: ['HOJE'], visto, trello: [item('i1', 'HOJE'), item('i2', 'AMANHA')], comEvento: () => true })).toEqual([]);
+  });
+
+  it('depois da primeira: renomeado, marcado, desmarcado, incluído e apagado no Trello', () => {
+    const visto = { em: '2026-11-29T10:00:00.000Z', itens: [item('i1', 'HOJE'), item('i2', 'AMANHA', true), item('i3', 'DOMINGO'), item('i4', 'SABADO')] };
+    expect(
+      mudancasDoChecklist({
+        artes: ['HOJE', 'AMANHA', 'DOMINGO', 'SABADO'],
+        marcadas: ['AMANHA'],
+        visto,
+        trello: [item('i1', 'HOJE AO VIVO', true), item('i2', 'AMANHA'), item('i3', 'DOMINGO'), item('i5', 'SEGUNDA')],
+        comEvento: () => true,
+      }),
+    ).toEqual([
+      { tipo: 'arte-renomeada', antes: 'HOJE', depois: 'HOJE AO VIVO', item: 'i1' },
+      { tipo: 'arte-marcada', antes: null, depois: 'HOJE AO VIVO', item: 'i1' },
+      { tipo: 'arte-desmarcada', antes: 'AMANHA', depois: null, item: 'i2' },
+      { tipo: 'arte-incluida', antes: null, depois: 'SEGUNDA', item: 'i5' },
+      { tipo: 'arte-apagada', antes: 'SABADO', depois: null, item: 'i4' },
+    ]);
+  });
+
+  it('o que o próprio PROMeiro já espelhou no Trello não volta como mudança (a Produção já está assim)', () => {
+    const visto = { em: '2026-11-29T10:00:00.000Z', itens: [item('i1', 'HOJE'), item('i2', 'AMANHA')] };
+    expect(
+      mudancasDoChecklist({ artes: ['HOJE AO VIVO', 'ALTERAÇÃO: COR'], marcadas: ['HOJE AO VIVO'], visto, trello: [item('i1', 'HOJE AO VIVO', true), item('i7', 'ALTERAÇÃO: COR')], comEvento: () => true }),
+    ).toEqual([]);
+  });
+});
