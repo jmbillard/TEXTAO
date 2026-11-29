@@ -1,7 +1,12 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas } from '../dados/armazenamento';
+import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode } from '../dados/armazenamento';
+import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
+import { pracasRegistradas } from '../modelo/pracas';
+import type { LinhaDaPauta } from '../modelo/pauta';
+import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
+import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, comOCard, siglaDoBloco, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contasDosFiltros, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -98,6 +103,33 @@ const OPCOES_DO_LAYOUT: readonly OpcaoDoSeletor<LayoutDosGrupos>[] = [
 interface Props {
   /** a linha do logo: o caminho "PROMeiro / designer ▾", a Agenda, a Pauta da edição e o perfil */
   topo: ReactNode;
+  /** as Produções da edição (#236): a mesma tela, com as claquetes da pauta da praça de quem edita e o estado da edição
+      (src/modelo/producoesDaEdicao.ts); o card abre o card aberto universal da Pauta, no ponto de vista do editor */
+  edicao?: boolean;
+}
+
+/** A pauta lida para as Produções da edição: as linhas (o card aberto acha nelas a claquete), quem é a pessoa e a escala. */
+interface PautaDaEdicao {
+  linhas: LinhaDaPauta[];
+  editor: string | null;
+  escala: EscalaNaPauta[];
+}
+
+/** Nas Produções da edição, as visões que fazem sentido (#236): a Lista e Por atração (sem designer para agrupar). */
+const OPCOES_DA_VISAO_NA_EDICAO = OPCOES_DA_VISAO.filter((o) => o.id !== 'designer');
+
+/** Lê as Produções da edição (#236): as semanas da pauta que cobrem a tela, na regra pura, com as versões da claquete
+    da Pauta no card (as mesmas do card da Pauta). */
+async function lerAsDaEdicao(): Promise<{ tela: TelaDeProducoes; pauta: PautaDaEdicao }> {
+  const hoje = hojeEmSaoPaulo();
+  const lida = await lerPautaDaEdicao(semanasDaEdicao(hoje));
+  const tela = telaDaEdicao(lida.linhas, { hoje, pracas: pracasRegistradas(), minhasPracas: minhasPracasNoPapel(), todas: pode('pauta') });
+  const porId = new Map(lida.linhas.map((l) => [l.id, l]));
+  const comVersoes = (c: CardDaProducao): CardDaProducao => {
+    const l = porId.get(c.id);
+    return l ? { ...c, versoesDaChamada: versoesDaClaqueteNaPauta(l) } : c;
+  };
+  return { tela: { ...tela, blocos: tela.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.map(comVersoes), produzindo: b.colunas.produzindo.map(comVersoes), entregue: b.colunas.entregue.map(comVersoes) } })) }, pauta: { linhas: lida.linhas, editor: lida.voce.editor, escala: lida.escala } };
 }
 
 // o dia e o prazo como a tela escreve: no modelo do prazo (#222), o mesmo no card, na busca e no card aberto
@@ -231,8 +263,9 @@ const Alca = () => (
 /** O clique que abre a Produção (#113): no card, fora dos botões, do link e do aviso de arte faltando. */
 const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).closest('button, a, input, .prod-aviso, .cfg-escolher');
 
-/** O designer da pessoa logada (#171): o card em que ela é designer fica destacado, como a sua linha na Pauta. */
-const VoceNasProducoes = createContext<string | null>(null);
+/** O designer da pessoa logada (#171): o card em que ela é designer fica destacado, como a sua linha na Pauta. Nas
+    Produções da edição (#236), o editor: o card da claquete dela na pauta. */
+const VoceNasProducoes = createContext<{ nome: string; papel: 'designer' | 'editor' } | null>(null);
 
 /** A forma do card nas visões (#223): o card (a Lista, as raias e a página da campanha) ou a linha densa (os grupos
     empilhados); com o status, a bolinha e o rótulo da etapa no fim (nos grupos, onde a coluna não diz); com o designer
@@ -256,7 +289,7 @@ function MiniPoster({ src }: { src: string }) {
 export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
-  const apelido = apelidoDaProducao(c.id);
+  const apelido = apelidoDaProducao(c.producao ?? c.id);
   // as versões refeitas com o apelido de agora (#154): a edição à mão na Produção aberta vale na hora
   const versoes = versoesDoCard(c);
   const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete'}</span>;
@@ -264,7 +297,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   const arrastar = acoes?.arrastar ?? null;
   // o seu card (#171): o fundo levemente tingido e o "você" à mão, como a sua linha na Pauta
   const voce = useContext(VoceNasProducoes);
-  const seu = !!voce && c.designers.some((d) => nomeComparavel(d) === nomeComparavel(voce));
+  const seu = !!voce && (voce.papel === 'editor' ? nomeComparavel(c.editor ?? '') === nomeComparavel(voce.nome) : c.designers.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome)));
   // nos grupos por designer (#223), o designer do grupo já está no título: o card diz só os outros, "com Fulano"
   const designers = designerDoGrupo ? comQuem(c, designerDoGrupo) : c.designers;
   const linha = forma === 'linha';
@@ -343,9 +376,11 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
               {c.editor}
             </span>
           )}
+          {/* nas Produções da edição (#236), o seu card é o da sua claquete na pauta: o "você" ao lado do editor */}
+          {seu && voce?.papel === 'editor' && <VoceAMao />}
         </span>
       )}
-      {(designers.length > 0 || seu || c.marcador || c.semCard) && (
+      {(designers.length > 0 || (seu && voce?.papel === 'designer') || c.marcador || !!c.etiquetas?.length || c.semCard) && (
         <span className="prod-pe">
           {/* os designers (#217): o ícone de pessoa antes do nome, como o lápis do redator e a claquete do editor */}
           {designers.length > 0 && (
@@ -354,7 +389,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
               <span className="prod-designers-nomes">{designerDoGrupo ? `com ${designers.join(', ')}` : designers.join(', ')}</span>
             </span>
           )}
-          {seu && <VoceAMao />}
+          {seu && voce?.papel === 'designer' && <VoceAMao />}
           {/* as etiquetas da arte (#237); sem a lista (a tela de antes), o marcador */}
           {c.etiquetas ? <EtiquetasDoCard lista={c.etiquetas} /> : c.marcador && <span className="prod-marcador">{c.marcador}</span>}
           {c.semCard && <span className="prod-sem-card">sem card</span>}
@@ -573,7 +608,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco }: PropsDoBloc
   );
 }
 
-export function Producoes({ topo }: Props) {
+export function Producoes({ topo, edicao = false }: Props) {
   const [lido, setLido] = useState<TelaDeProducoes | null>(null);
   const [erro, setErro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
@@ -590,12 +625,23 @@ export function Producoes({ topo }: Props) {
   const [recolhidosLembrados] = useState(blocosRecolhidos);
   const [abertas, setAbertas] = useState<readonly string[] | null>(null);
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
+  // as Produções da edição (#236): a pauta lida e a claquete aberta (o card aberto da Pauta, que lê a Produção dela)
+  const [pauta, setPauta] = useState<PautaDaEdicao | null>(null);
+  const [naPauta, setNaPauta] = useState<ClaqueteNaTela | null>(null);
+  const pautaAgora = useRef(pauta);
+  pautaAgora.current = pauta;
   /** Abrir a Produção (#160): lida antes (até um instante), para o painel crescer do card já com a altura dele. */
   const abrirAProducao = useCallback((card: CardDaProducao, origem: HTMLElement) => {
+    if (edicao) {
+      const linha = pautaAgora.current?.linhas.find((l) => l.id === card.id);
+      if (linha) setNaPauta({ linha, origem, peloLapis: false });
+      return;
+    }
     let inicial: ProducaoLida | null = null;
     const pedido = lerProducaoAberta(card.id).then((l) => (inicial = l), () => null);
     void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => setAberta({ card, origem, inicial }));
-  }, []);
+  }, [edicao]);
+  const algumAberto = !!aberta || !!naPauta;
   // a ordem das praças, arrumada arrastando (#159) e lembrada por pessoa
   const [ordem, setOrdem] = useState<readonly string[]>(ordemDasPracas);
   // a busca no histórico (#161): com o termo, a lista dos achados fica no lugar dos blocos (e sai animando)
@@ -630,7 +676,9 @@ export function Producoes({ topo }: Props) {
     void lembrarFiltrosDasProducoes(novos);
   };
   // a visão e o layout (#223), lembrados por pessoa; os grupos recolhidos e os entregues abertos, só nesta visita
-  const [escolha, setEscolha] = useState<EscolhaDaVisao>(visaoDasProducoes);
+  const [escolhaLembrada, setEscolha] = useState<EscolhaDaVisao>(visaoDasProducoes);
+  // na edição, sem o Por designer (#236): a lembrada nele vale como a Lista
+  const escolha: EscolhaDaVisao = edicao && escolhaLembrada.visao === 'designer' ? { ...escolhaLembrada, visao: 'lista' } : escolhaLembrada;
   const porGrupo = escolha.visao !== 'lista';
   const escolher = (mudanca: Partial<EscolhaDaVisao>) => {
     const nova = { ...escolha, ...mudanca };
@@ -688,7 +736,7 @@ export function Producoes({ topo }: Props) {
   useEffect(() => {
     let vivo = true;
     const ler = (primeira: boolean) =>
-      lerProducoesPorPraca().then(
+      (edicao ? lerAsDaEdicao().then((d) => (vivo && setPauta(d.pauta), d.tela)) : lerProducoesPorPraca()).then(
         (d) => {
           if (!vivo) return;
           setLido(d);
@@ -713,9 +761,13 @@ export function Producoes({ topo }: Props) {
       document.removeEventListener('visibilitychange', deNovo);
       window.removeEventListener('focus', deNovo);
     };
-  }, []);
+  }, [edicao]);
 
   const designer = lido?.voce.designer ?? null;
+  // na edição (#236): o editor ligado à pessoa (o "meus cards" e o seu card) e quem muda o estado da edição
+  const editor = edicao ? (pauta?.editor ?? null) : null;
+  const mexe = edicao ? armazenamento.tipo === 'servidor' && pode('editar') : !!designer;
+  const voce = edicao ? editor && { nome: editor, papel: 'editor' as const } : designer && { nome: designer, papel: 'designer' as const };
   const comAviso = (id: string, faltam: string[] | null) =>
     setAvisos((m) => {
       const n = new Map(m);
@@ -735,6 +787,7 @@ export function Producoes({ topo }: Props) {
       caixinha de desfazer abre com ela (#112). */
   const mudar = useCallback(
     (c: CardDaProducao, etapa: ColunaDoBloco, assimMesmo = false) => {
+      if (edicao) return mudarAEdicao(c, etapa);
       if (!designer) return;
       const eu = nomeComparavel(designer);
       const outros = c.designers.filter((d) => nomeComparavel(d) !== eu);
@@ -768,11 +821,37 @@ export function Producoes({ topo }: Props) {
         )
         .finally(() => comIndo(c.id, false));
     },
-    [designer],
+    [designer, edicao],
   );
+  /** O estado da edição da claquete (#236), pelo card da tela: o mesmo do "Editei" e do estado do cabeçalho do card aberto
+      (a rota do #233). Muda na hora, com a caixinha do desfazer; recusado, volta atrás e diz o motivo. Depois, a pauta é
+      relida (o card aberto e a Pauta dizem o mesmo). */
+  function mudarAEdicao(c: CardDaProducao, etapa: ColunaDoBloco, desfazendo?: Desfazivel) {
+    const linha = pautaAgora.current?.linhas.find((l) => l.id === c.id);
+    if (!linha || !c.producao) return;
+    const naHora: CardDaProducao = { ...c, etapa };
+    setRecusa('');
+    setDesfazivel(null);
+    comIndo(c.id, true);
+    setLido((t) => t && comOCard(t, naHora));
+    mudarEdicaoDaClaquete(c.producao, linha.dia, linha.texto, EDICAO_DA_COLUNA[etapa])
+      .then(
+        () => {
+          if (!desfazendo) setDesfazivel({ antes: c, depois: naHora, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
+          reler.current();
+        },
+        (e) => {
+          setLido((t) => t && comOCard(t, c));
+          setRecusa(`${desfazendo ? 'Não desfez' : 'Não mudou'} ${c.claquete || 'a claquete'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+          reler.current();
+        },
+      )
+      .finally(() => comIndo(c.id, false));
+  }
   /** Desfazer (#112): o card volta na hora para onde estava; o servidor faz a ação contrária. Recusado, o card fica
       como estava depois da mudança, e a tela diz o motivo. */
   const desfazer = (d: Desfazivel) => {
+    if (edicao) return mudarAEdicao(d.depois, d.antes.etapa, d);
     setDesfazivel(null);
     setRecusa('');
     comIndo(d.antes.id, true);
@@ -789,7 +868,7 @@ export function Producoes({ topo }: Props) {
       .finally(() => comIndo(d.antes.id, false));
   };
   const acoes = (c: CardDaProducao): Acoes | null => {
-    if (!designer) return null;
+    if (!mexe) return null;
     // o aviso fica só enquanto o card não foi entregue (a releitura pode trazer a entrega feita por outra pessoa)
     const faltam = c.etapa === 'entregue' ? undefined : avisos.get(c.id);
     const vai = indo.has(c.id);
@@ -806,8 +885,9 @@ export function Producoes({ topo }: Props) {
   const daCampanha = lido && soDaCampanha(lido, filtro?.id ?? null);
   const filtroVisto = filtro && { id: filtro.id, nome: nomeDoFiltro(filtro, lido) };
   // os filtros "sem designer" e "meus cards" (#217) sobre o da campanha; o número de cada um conta o que ele mostra
-  const vista = daCampanha && soComOsFiltros(daCampanha, filtros, designer);
-  const contas = daCampanha && contasDosFiltros(daCampanha, designer);
+  // na edição (#236), só o "meus cards": as claquetes do próprio editor na pauta
+  const vista = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
+  const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
   const blocos = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocos.map((b) => b.praca);
   // as visões por grupo (#223): os mesmos cards (com os filtros e a campanha), arrumados por designer ou por atração
@@ -884,6 +964,21 @@ export function Producoes({ topo }: Props) {
   });
   // o foco volta para o card que abriu (o CardAberto devolve)
   const fecharAberta = useCallback(() => setAberta(null), []);
+  const fecharNaPauta = useCallback(() => setNaPauta(null), []);
+  // o card aberto da edição volta para o card da tela, também o que mudou de coluna (outro elemento)
+  useLayoutEffect(() => {
+    if (!naPauta || naPauta.origem?.isConnected) return;
+    const el = document.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(naPauta.linha.id)}"]`);
+    if (el) setNaPauta((a) => a && { ...a, origem: el });
+  });
+  const relerAPauta = useCallback(() => reler.current(), []);
+  /** A busca da edição (#236): nas claquetes lidas (a pauta dos dias da tela), pela claquete, pela atração e pelas
+      pessoas, sem ir ao servidor. */
+  const buscarNaEdicao = (termo: string) => {
+    const t = nomeComparavel(termo);
+    const cards = (lido?.blocos ?? []).flatMap((b) => COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k])).filter((c) => [c.claquete, apelidoDaProducao(c.producao ?? c.id), c.atracao, c.editor ?? '', ...c.designers].some((x) => nomeComparavel(x).includes(t)));
+    return { cards, total: cards.length };
+  };
   /** O card mudado no card aberto (#160): a tela mostra na hora. */
   const mudouNoCard = useCallback((c: CardDaProducao) => setLido((t) => t && comOCard(t, c)), []);
   // o prazo no card (#222): muda na hora, com a caixinha do desfazer
@@ -914,18 +1009,18 @@ export function Producoes({ topo }: Props) {
   // com o filtro por campanha (#179), o Esc fora de um campo tira o filtro (com a busca aberta, o Esc é dela; com a
   // Produção aberta, só fecha ela)
   useEffect(() => {
-    if (!filtro || buscaAtiva || aberta) return;
+    if (!filtro || buscaAtiva || algumAberto) return;
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !emCampo(e) && filtrar(null);
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [filtro, buscaAtiva, aberta, filtrar]);
+  }, [filtro, buscaAtiva, algumAberto, filtrar]);
   // com a busca aberta, o Esc fora do campo também limpa (o do campo já limpa, e o da Produção aberta só fecha ela)
   useEffect(() => {
-    if (!buscaAtiva || aberta) return;
+    if (!buscaAtiva || algumAberto) return;
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !emCampo(e) && setBusca('');
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [buscaAtiva, aberta]);
+  }, [buscaAtiva, algumAberto]);
   /** Nos grupos (#223), os mesmos botões, sem arrastar: não há colunas para soltar. */
   const acoesNosGrupos = (c: CardDaProducao): Acoes | null => {
     const a = acoes(c);
@@ -942,7 +1037,7 @@ export function Producoes({ topo }: Props) {
   };
 
   return (
-    <VoceNasProducoes.Provider value={designer}>
+    <VoceNasProducoes.Provider value={voce || null}>
       <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes">
       {topo}
@@ -957,17 +1052,19 @@ export function Producoes({ topo }: Props) {
             <span className="prod-ferramentas">
               {/* a visão e o layout (#223): a opção que não está escolhida mostra só o ícone */}
               <span className="prod-visoes">
-                <SeletorComIcones className="prod-visao" rotulo="Ver as produções" dado="visao" opcoes={OPCOES_DA_VISAO} escolhida={escolha.visao} escolher={(visao) => escolher({ visao })} />
+                <SeletorComIcones className="prod-visao" rotulo="Ver as produções" dado="visao" opcoes={edicao ? OPCOES_DA_VISAO_NA_EDICAO : OPCOES_DA_VISAO} escolhida={escolha.visao} escolher={(visao) => escolher({ visao })} />
                 {porGrupo && <SeletorComIcones className="prod-layout" rotulo="Os grupos" dado="layout" opcoes={OPCOES_DO_LAYOUT} escolhida={escolha.layout} escolher={(layout) => escolher({ layout })} />}
               </span>
               {/* os filtros da tela inteira (#217): a pílula dos filtros, a mesma das Pessoas; "meus cards" só para quem
                   está ligado a um designer */}
               {contas && (
                 <span className="prod-filtros" role="group" aria-label="Filtrar as produções">
-                  <PilulaDeFiltro ligado={filtros.semDesigner} n={contas.semDesigner} alternar={() => alternarFiltro('semDesigner')}>
-                    sem designer
-                  </PilulaDeFiltro>
-                  {designer && (
+                  {!edicao && (
+                    <PilulaDeFiltro ligado={filtros.semDesigner} n={contas.semDesigner} alternar={() => alternarFiltro('semDesigner')}>
+                      sem designer
+                    </PilulaDeFiltro>
+                  )}
+                  {(edicao ? editor : designer) && (
                     <PilulaDeFiltro ligado={filtros.meus} n={contas.meus} alternar={() => alternarFiltro('meus')}>
                       meus cards
                     </PilulaDeFiltro>
@@ -975,7 +1072,7 @@ export function Producoes({ topo }: Props) {
                 </span>
               )}
               <EscolherCampanha filtro={filtroVisto} filtrar={filtrar} />
-              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar nas produções" />
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!algumAberto} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar nas produções" />
             </span>
           )}
         </div>
@@ -987,7 +1084,7 @@ export function Producoes({ topo }: Props) {
           <p className="prod-lendo">Lendo as produções…</p>
         ) : (
           <>
-            {!designer && lido.voce.porQue && (
+            {!edicao && !designer && lido.voce.porQue && (
               <p className="prod-sem-ligacao" role="note">
                 {lido.voce.porQue}
               </p>
@@ -1009,7 +1106,7 @@ export function Producoes({ topo }: Props) {
             )}
             {/* a largura de cada bloco: o aberto cresce para ocupar a sobra; o recolhido, uma coluna estreita (#113). As
                 duas formas têm o mesmo jeito (o mínimo e a fração), para a largura deslizar ao abrir e fechar (#159) */}
-            {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} />}
+            {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} {...(edicao ? { fonte: buscarNaEdicao } : {})} />}
             {porGrupo && (
               <GruposDasProducoes
                 caixa={caixaDosGrupos}
@@ -1017,7 +1114,7 @@ export function Producoes({ topo }: Props) {
                 voltando={voltando}
                 grupos={grupos}
                 layout={escolha.layout}
-                voce={designer}
+                voce={edicao ? null : designer}
                 agora={Date.now()}
                 deslizam={deslizam}
                 recolhidos={gruposRecolhidos}
@@ -1061,6 +1158,7 @@ export function Producoes({ topo }: Props) {
                 fechar={fecharAberta}
               />
             )}
+            {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} escala={pauta.escala} fechar={fecharNaPauta} reler={relerAPauta} />}
             <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) })} />
           </>
         )}

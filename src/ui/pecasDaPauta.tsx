@@ -35,7 +35,7 @@ export const partes = (iso: string) => {
 };
 
 /** As versões que a claquete da Pauta sabe (#152, #154), as mesmas do card dela: o título do card aberto as mostra. */
-const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
+export const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
   const producoes = l.producoes ?? [];
   const apelido = apelidoDaClaquete(l.texto) || (producoes.map((p) => apelidoDaProducao(p.id)).find(Boolean) ?? '');
   const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');

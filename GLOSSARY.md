@@ -618,6 +618,14 @@ filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) v
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
 card, a volta e a entrega são "← Entrada" e "Entregue →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
+#236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela, com as claquetes da pauta da
+edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
+de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é
+um card. As colunas são o **estado da edição** da claquete naquela posição: na pauta é a Entrada (de hoje em diante),
+editando é Produzindo, editada é Entregue (os últimos 3 dias). "Peguei", "← Entrada" e "Entregue →" mudam o estado
+(o "Entregue →" é o "Editei" do card aberto); "meus cards" são as claquetes do próprio editor; as visões são a Lista e
+Por atração; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
+regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 
 **Campanha**:
