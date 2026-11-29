@@ -49,6 +49,8 @@ Apresente a divisão proposta como uma lista numerada. Para cada ticket, mostre:
 
 Pergunte ao usuário:
 
+Pergunte sempre em múltipla escolha, com a ferramenta de perguntas (`AskUserQuestion`), como manda a skill `grilling`.
+
 - A granularidade parece certa? (grossa demais / fina demais)
 - As arestas de bloqueio estão corretas: cada ticket depende só de tickets que realmente o condicionam?
 - Algum ticket deveria ser juntado ou dividido mais?

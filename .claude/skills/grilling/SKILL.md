@@ -7,21 +7,23 @@ Entreviste o usuário de forma implacável até chegarem a um entendimento compa
 
 Percorra a árvore em **rodadas**. A **fronteira** é toda decisão cujos pré-requisitos já estão resolvidos: as perguntas que você pode fazer _agora_ sem chutar respostas que você ainda não ouviu. Faça a fronteira inteira em uma rodada: numere cada pergunta e dê a resposta que você recomenda. Depois espere as respostas do usuário antes da próxima rodada.
 
-Formate uma rodada assim:
+Faça cada rodada **sempre como múltipla escolha**, com a ferramenta de perguntas (`AskUserQuestion`), nunca como texto corrido que o usuário tenha de responder digitando (pedido do usuário, 29/11/2026):
+
+- uma pergunta por decisão, cada uma de pé sozinha (o usuário pode ver só a caixa da pergunta);
+- de 2 a 4 opções curtas e mutuamente exclusivas, cada uma com a descrição do que acontece se for escolhida; a recomendada vem primeiro, com "(Recomendado)" no fim do rótulo;
+- no máximo 4 perguntas por chamada: se a fronteira tiver mais, faça várias chamadas seguidas na mesma rodada;
+- quando ajudar a comparar, ponha uma prévia (`preview`) na opção;
+- a opção "Outro" já vem sozinha: não crie uma.
+
+Se a ferramenta não estiver disponível, use o formato abaixo como reserva, numerando as perguntas e dando a resposta recomendada:
 
 ```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+❓ **Q1** - **<título da pergunta>**: <corpo da pergunta, com as opções>
 
-➡️ <your recommended answer>
-
----
-
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
-
-➡️ <your recommended answer>
+➡️ <a resposta recomendada>
 ```
 
-Formule cada pergunta de modo que "sim" aceite a resposta que você recomenda.
+Formule cada pergunta de modo que a primeira opção seja a que você recomenda.
 
 Cada rodada que o usuário responde remodela a árvore: decisões resolvidas empurram a fronteira para fora e destravam as perguntas que dependiam delas. Recalcule a fronteira e faça a próxima rodada. Uma pergunta cuja resposta depende de outra pergunta ainda aberta nesta rodada pertence a uma rodada _posterior_, não a esta.
 
