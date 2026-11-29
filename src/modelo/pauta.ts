@@ -44,6 +44,10 @@ export interface LinhaDaPauta {
   infos?: string[];
   /** só na info (#199): ela vinha depois de uma tarefa, que saiu da Pauta; fica na posição, como antes */
   naPosicao?: true;
+  /** só na claquete (#233): marcada como editada por quem editou, no card aberto */
+  editada?: true;
+  /** só na claquete (#233): marcada como editando, no card aberto */
+  editando?: true;
 }
 
 /** O que a pauta mostra de uma Produção (#96). */
@@ -943,7 +947,8 @@ export function buscarNaPauta(linhas: readonly LinhaDaPauta[], termo: string, ap
 export const DIAS_PARA_VOLTAR = 7;
 
 /** A estimativa da claquete de um dia que passou (#207): provavelmente editada, ou voltou na pauta de outro dia. */
-export type ReaparicaoNaPauta = { tipo: 'editada' } | { tipo: 'voltou'; dia: string; editor: string };
+/** A estimativa (#207) ou, com `aMao`, a claquete marcada como editada por quem editou (#233), que vale mais. */
+export type ReaparicaoNaPauta = { tipo: 'editada'; aMao?: true } | { tipo: 'voltou'; dia: string; editor: string };
 
 /** A letra da chamada da claquete (#166), pela Produção que o cruzamento achou: "B" em "B V2"; sem letra, a A. */
 const letraDaClaquete = (l: LinhaDaPauta): string => {
@@ -965,7 +970,8 @@ const mesmasVersoes = (a: LinhaDaPauta, b: LinhaDaPauta): boolean => {
  * versões e sem a praça), com a mesma letra da chamada (a letra nova é outra chamada, não conta) e as versões da
  * chamada em comum; a versão nova do roteiro (V2) conta, é a mesma chamada repassada. Hoje e os dias futuros ficam sem
  * marca. Sem todos os dias seguintes lidos, a "editada" não é estimada (a pauta de algum deles ainda não chegou).
- * Nada é marcado à mão: a contagem do dia continua contando a arte entregue.
+ * A claquete marcada como editada no card (#233, `editada`) fica editada, à mão, em qualquer dia: vale mais que a
+ * estimativa. A contagem do dia continua contando a arte entregue.
  * @param diasLidos os dias das semanas que a tela já leu
  * @returns a estimativa pelo id da linha; a claquete sem estimativa não está no mapa
  */
@@ -975,6 +981,11 @@ export function reaparicoesNaPauta(linhas: readonly LinhaDaPauta[], { hoje, dias
   for (const lista of porChave.values()) lista.sort((a, b) => a.dia.localeCompare(b.dia));
   const marcas = new Map<string, ReaparicaoNaPauta>();
   for (const l of linhas) {
+    // a editada marcada à mão (#233) vale mais que a estimativa, em qualquer dia
+    if (l.tipo === 'claquete' && l.editada) {
+      marcas.set(l.id, { tipo: 'editada', aMao: true });
+      continue;
+    }
     if (l.tipo !== 'claquete' || !l.chave || l.dia >= hoje) continue;
     const ate = somarDias(l.dia, DIAS_PARA_VOLTAR);
     const letra = letraDaClaquete(l);

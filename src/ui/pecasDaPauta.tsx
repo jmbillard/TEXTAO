@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ArteDoCard } from '../dados/armazenamento';
-import { ArteDaProducao } from './ArteDaProducao';
+import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
+import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { BasesDaEdicao, CaminhosDaArte } from './CaminhosDaArte';
-import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, diaQueVaiAoAr, ehDaPessoa, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ProducaoNaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto } from './MenuDeContexto';
 import { LER_ANDAMENTO_MS } from './fila';
@@ -14,23 +13,33 @@ import { BolinhaDeEstado, MarcaTexto, tracoDe } from './pecas';
 import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos, versoesAMaoDaClaquete, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
-import { ApelidoDaClaquete, MarcaDaLetraEVersao } from './Apelido';
-import { DE_ONDE, dicaDasVersoes, SufixoDasVersoes, useCodigoDasVersoes } from './CodigoDasVersoes';
-import { sufixoDasVersoes, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
+import { MarcaDaLetraEVersao } from './Apelido';
+import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
+import { versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { reconhecerPraca } from '../modelo/pracas';
-import { acharPrograma } from '../modelo/vocabularios';
 
 /* As peças da Pauta da edição que a Semana (#94) e o Dia (#97) usam igual: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
    comportamento dos cards da agenda, #162), a ficha da claquete no card aberto do centro (#160) e, do #99, o aviso da
    cópia de reserva, o resumo do administrador e a releitura. */
 
+/** O instante que a Pauta espera a leitura da Produção antes de abrir o card (o mesmo das Produções). */
+const ESPERA_PARA_ABRIR_MS = 350;
+
 export const DIAS_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const partes = (iso: string) => {
   const d = new Date(`${iso}T12:00:00Z`);
   return { dia: d.getUTCDate(), mes: d.getUTCMonth(), semana: d.getUTCDay() };
+};
+
+/** As versões que a claquete da Pauta sabe (#152, #154), as mesmas do card dela: o título do card aberto as mostra. */
+const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
+  const producoes = l.producoes ?? [];
+  const apelido = apelidoDaClaquete(l.texto) || (producoes.map((p) => apelidoDaProducao(p.id)).find(Boolean) ?? '');
+  const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');
+  return versoesDaChamada({ lidas: lidasDaLinha(l), claquete: l.texto, apelido, mao, dia: l.dia });
 };
 
 /** A linha da pauta como a tela mostra: com o apelido e a origem das versões que a claquete sabe (#120, #152). */
@@ -117,7 +126,8 @@ const diaCurto = (iso: string) => `${DIAS_DA_SEMANA[partes(iso).semana]} ${parte
 /**
  * A estimativa da claquete de um dia que passou (#207), em texto que diz que é estimativa: "provavelmente editada" (não
  * voltou na pauta dos dias seguintes) ou "voltou na pauta de ter 1/12" (foi repassada), com a bolinha `falta`. Entra
- * esmaecendo (ela chega com a semana seguinte lida). Hoje, nos dias futuros e sem estimativa, nada.
+ * esmaecendo (ela chega com a semana seguinte lida). Hoje, nos dias futuros e sem estimativa, nada. A claquete marcada
+ * como editada no card (#233) diz "editada", sem o "provavelmente": a marca vale mais que a estimativa.
  * @param naFicha a frase inteira, com o editor e o porquê, na ficha
  */
 export function ReaparicaoDaClaquete({ linha, naFicha = false }: { linha: LinhaDaPauta; naFicha?: boolean }) {
@@ -125,16 +135,20 @@ export function ReaparicaoDaClaquete({ linha, naFicha = false }: { linha: LinhaD
   if (!r) return null;
   const com = r.tipo === 'voltou' ? (r.editor ? `, com ${r.editor}` : ', sem editor') : '';
   const frase =
-    r.tipo === 'editada'
+    r.tipo === 'editada' && r.aMao
+      ? naFicha
+        ? 'Editada: marcada por quem editou.'
+        : 'editada'
+      : r.tipo === 'editada'
       ? naFicha
         ? `Provavelmente editada neste dia: a claquete não voltou na pauta dos ${DIAS_PARA_VOLTAR} dias seguintes (uma estimativa).`
         : 'provavelmente editada'
       : naFicha
         ? `Voltou na pauta de ${diaCurto(r.dia)}${com}: provavelmente repassada (uma estimativa).`
         : `voltou na pauta de ${diaCurto(r.dia)}`;
-  const dica = r.tipo === 'editada' ? `Estimativa: a claquete não voltou na pauta dos ${DIAS_PARA_VOLTAR} dias seguintes` : `Estimativa: a claquete voltou na pauta de ${diaEscrito(r.dia)}${com}; provavelmente foi repassada`;
+  const dica = r.tipo === 'editada' && r.aMao ? 'Marcada como editada por quem editou' : r.tipo === 'editada' ? `Estimativa: a claquete não voltou na pauta dos ${DIAS_PARA_VOLTAR} dias seguintes` : `Estimativa: a claquete voltou na pauta de ${diaEscrito(r.dia)}${com}; provavelmente foi repassada`;
   return (
-    <span className={`pauta-reaparicao${naFicha ? ' na-ficha' : ''}`} data-reaparicao={r.tipo} title={naFicha ? undefined : dica}>
+    <span className={`pauta-reaparicao${naFicha ? ' na-ficha' : ''}`} data-reaparicao={r.tipo === 'editada' && r.aMao ? 'editada-a-mao' : r.tipo} title={naFicha ? undefined : dica}>
       {r.tipo === 'voltou' && <BolinhaDeEstado estado="falta" />}
       <span>{frase}</span>
     </span>
@@ -305,8 +319,6 @@ export function diaEscrito(iso: string) {
   return `${DIAS_DA_SEMANA[p.semana]}, ${String(p.dia).padStart(2, '0')}/${String(p.mes + 1).padStart(2, '0')}`;
 }
 export const DIAS_POR_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-/** "24/11 21:46", no fuso de São Paulo. */
-const instanteEscrito = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** "hoje", "ontem", "amanhã" ou ''. */
 export const relativoA = (hoje: string, d: string) => (d === hoje ? 'hoje' : d === vizinho(hoje, -1) ? 'ontem' : d === vizinho(hoje, 1) ? 'amanhã' : '');
@@ -320,189 +332,60 @@ export interface ClaqueteNaTela {
 }
 
 /**
- * Onde a claquete abre (#160, alternativa A, escolhida pelo usuário): o card aberto no centro (CardAberto), que cresce
- * do card clicado e volta para ele ao fechar; no celular, a tela toda. Dentro, a ficha da claquete.
+ * Onde a claquete abre (#160, alternativa A, escolhida pelo usuário; #233, o card aberto universal): o mesmo card das
+ * Produções, crescendo do card clicado e voltando para ele ao fechar (no celular, a tela toda), com a Produção da
+ * claquete (a da praça dela; com uma Produção por praça, a troca na linha do cabeçalho) e o que a Pauta sabe: as linhas
+ * da mesma claquete (os dias, o editor, a versão e o turno), a ilha dividida, a estimativa dos dias que passaram e os
+ * avisos da posição. O lápis do card da Pauta abre o título já no apelido.
  */
-export function ClaqueteAberta({ aberta, linhas, hoje, voce, escala, fechar }: { aberta: ClaqueteNaTela; linhas: readonly LinhaDaPauta[]; hoje: string; voce: string | null | undefined; escala?: readonly EscalaNaPauta[]; fechar: () => void }) {
-  return (
-    <CardAberto origem={aberta.origem} titulo="pauta-ficha-titulo" fechar={fechar}>
-      <FichaDaClaquete linha={aberta.linha} linhas={linhas} hoje={hoje} voce={voce} escala={escala} peloLapis={aberta.peloLapis} />
-    </CardAberto>
-  );
-}
-
-/**
- * A ficha da claquete (#96), no card aberto: onde ela está na pauta, a etapa, o apelido (pelo lápis ao lado do nome,
- * #156), as linhas da mesma atração com versões diferentes juntas (a mesma chave), os dias em que ela aparece na pauta
- * lida, a produção da arte de cada praça e os avisos da posição naquele dia.
- */
-export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, escala, peloLapis = false }: { linha: LinhaDaPauta; linhas: readonly LinhaDaPauta[]; hoje: string; voce?: string | null; escala?: readonly EscalaNaPauta[]; peloLapis?: boolean }) {
-  // a ilha do editor no dia (da planilha), como no mock-up: "Na pauta de X · AVID 22 · 14:00–22:53"
-  const naIlha = naEscala(escala, daPauta.dia, daPauta.editor);
-  useApelidos();
-  const linha = comApelidoNaPauta(daPauta);
-  const linhas = todas.filter((l) => l.tipo === 'claquete' && (l.id === linha.id || (!!linha.chave && l.chave === linha.chave))).map(comApelidoNaPauta);
-  const producoes = [...new Map(linhas.flatMap((l) => l.producoes ?? []).map((p) => [p.id, p])).values()].sort((a, b) => a.praca.localeCompare(b.praca));
+export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fechar, reler }: { aberta: ClaqueteNaTela; linhas: readonly LinhaDaPauta[]; hoje: string; voce: string | null | undefined; escala?: readonly EscalaNaPauta[]; fechar: () => void; reler?: () => void }) {
+  // a linha como a pauta relida a tem agora (a marca de editada muda depois de abrir)
+  const daPauta = todas.find((l) => l.id === aberta.linha.id) ?? aberta.linha;
+  const linhas = todas.filter((l) => l.tipo === 'claquete' && (l.id === daPauta.id || (!!daPauta.chave && l.chave === daPauta.chave)));
+  const producoes = [...new Map([daPauta, ...linhas].flatMap((l) => l.producoes ?? []).map((p) => [p.id, p])).values()].sort((a, b) => a.praca.localeCompare(b.praca));
+  const daPraca = reconhecerPraca(daPauta.texto);
+  const [escolhida, setEscolhida] = useState(() => (producoes.find((p) => daPraca && p.praca === daPraca) ?? producoes[0])?.id ?? '');
+  // lida antes (até um instante), para o painel crescer do card já com a altura dela, como nas Produções
+  const [inicial, setInicial] = useState<{ id: string; lida: ProducaoAbertaLida | null } | null>(null);
+  useEffect(() => {
+    if (!escolhida || inicial) return;
+    let vivo = true;
+    let lida: ProducaoAbertaLida | null = null;
+    const pedido = lerProducaoAberta(escolhida).then((l) => (lida = l), () => null);
+    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => vivo && setInicial({ id: escolhida, lida }));
+    return () => {
+      vivo = false;
+    };
+  }, [escolhida, inicial]);
   const avisos = todas.filter((l) => l.tipo === 'aviso' && l.dia === daPauta.dia && l.editor === daPauta.editor);
-  // a info da claquete (a observação do produtor do mock-up, que da planilha vem como info): no card fica no balão; aqui,
-  // nos avisos. A claquete aberta pela busca vem sem as infos: elas saem da posição, como na coluna
+  // a info da claquete (a observação do produtor): a claquete aberta pela busca vem sem as infos, que saem da posição
   const infos =
     daPauta.infos ??
     colunasDoDia(todas.filter((l) => l.dia === daPauta.dia))
       .flatMap((c) => c.itens)
       .find((l) => l.id === daPauta.id)?.infos ??
     [];
-  const ligado = useCodigoDasVersoes();
-  const resumo = resumoDaProducao(producoes);
-  const podeMudar = armazenamento.tipo === 'servidor';
-  // o lápis (o do card ou o daqui) pede o campo do apelido aberto
-  const [pedidoDoLapis, setPedidoDoLapis] = useState(peloLapis ? 1 : 0);
-  const relativo = (d: string) => relativoA(hoje, d);
-  const rel = relativo(daPauta.dia);
-  // o código das versões no fim do nome, uma vez só (#152), se a pessoa liga
-  const titulo = (
-    <span>
-      {linha.semVersao}
-      <Versoes linha={linha} />
-      <MarcaDaLetraEVersao marca={resumo?.letraEVersao ?? ''} nome={linha.semVersao} />
-    </span>
-  );
-  const lapis = nomeDoLapis(daPauta);
-  return (
-    <div className="pauta-ficha">
-      <div className="pauta-ficha-topo">
-        <span className="rotulo">
-          Claquete · {dataPorExtenso(daPauta.dia)}
-          {rel && <span className="pauta-ficha-rel"> {rel}</span>}
-        </span>
-        <FecharOCardAberto rotulo="Fechar a ficha" />
-      </div>
-      <h2 id="pauta-ficha-titulo">
-        {resumo?.alta ? <MarcaTexto traco={tracoDe(linha.chave ?? linha.id)}>{titulo}</MarcaTexto> : titulo}
-        {podeMudar && (
-          <button type="button" className="pauta-ficha-lapis" title={lapis} aria-label={lapis} onClick={() => setPedidoDoLapis((n) => n + 1)}>
-            <Icone nome="lapis" tam={14} traco={1.9} />
-          </button>
-        )}
-      </h2>
-      <p className="pauta-ficha-onde">
-        {!daPauta.editor ? (
-          <>
-            Sobrou, <b>sem editor</b>
-          </>
-        ) : ehDaPessoa(daPauta.editor, voce) ? (
-          <b>Na sua pauta</b>
-        ) : (
-          <>
-            Na pauta de <b>{daPauta.editor}</b>
-          </>
-        )}
-        {naIlha?.ilha && <> · {naIlha.ilha}</>}
-        {daPauta.turno && <> · {turnoEscrito(daPauta.turno)}</>}
-      </p>
+  const naIlha = naEscala(escala, daPauta.dia, daPauta.editor);
+  if (!producoes.length)
+    return (
+      <CardAberto origem={aberta.origem} titulo="pauta-ficha-titulo" fechar={fechar}>
+        <div className="pauta-ficha">
+          <div className="pauta-ficha-topo">
+            <span className="rotulo">Claquete · {dataPorExtenso(daPauta.dia)}</span>
+            <FecharOCardAberto rotulo="Fechar a ficha" />
+          </div>
+          <h2 id="pauta-ficha-titulo">{daPauta.texto}</h2>
+          <p className="pauta-nenhum">nenhuma Produção achada pela claquete</p>
+        </div>
+      </CardAberto>
+    );
+  if (!inicial) return null;
+  const extra = (
+    <>
       <IlhaDividida escala={naIlha} />
       {/* a estimativa dos dias que passaram (#207): provavelmente editada ou voltou na pauta de outro dia */}
       <ReaparicaoDaClaquete linha={daPauta} naFicha />
-      {/* o apelido da claquete (#154), com ou sem roteiro no PROMeiro; o lápis abre o campo (#156) */}
-      <ApelidoDaClaquete alvo={{ claquete: daPauta.texto }} claquete={daPauta.texto} versoes={lidasDaLinha(daPauta)} dia={daPauta.dia} podeMudar={podeMudar} pedidoDoLapis={pedidoDoLapis} />
-
-      {/* a atração (a da Produção) e quando vai ao ar (a data da claquete), como no mock-up */}
-      <AtracaoDaClaquete producoes={producoes} claquete={daPauta.texto} dia={daPauta.dia} hoje={hoje} />
-
-      <h3>Produção da arte</h3>
-      <div className="pauta-ficha-producao" data-etapa={resumo?.etapa ?? 'sem-card'}>
-        <BolinhaDeEstado estado={resumo?.etapa ?? 'sem-card'} tam="ficha" className="pauta-ficha-ponto" />
-        <div>
-          <div className="pauta-ficha-etapa">{resumo ? ROTULO_DA_ETAPA_NA_PAUTA[resumo.etapa] : 'Sem card'}{resumo?.alta && ' · prioridade alta'}</div>
-          <div className="pauta-ficha-mais">{resumo ? [resumo.designers.join(', ') || 'sem designer', ...resumo.pracas].join(' · ') : 'nenhuma Produção achada pela claquete'}</div>
-        </div>
-        {/* as prontas do total (o mock-up: "2 artes prontas"), pelo checklist */}
-        <div className="pauta-ficha-artes">
-          {resumo?.artes == null ? '–' : resumo.prontas}
-          <small>{resumo?.artes == null ? 'artes' : `de ${resumo.artes} ${resumo.prontas === 1 ? 'pronta' : 'prontas'}`}</small>
-        </div>
-      </div>
-      {/* as campanhas das Produções da claquete (#181): todas, como no card aberto de Produções, sem o tirar (é lá que
-          se liga e tira) */}
-      {!!resumo?.campanhas.length && (
-        <div className="pauta-ficha-campanhas" role="group" aria-label="Campanhas">
-          <EtiquetaDaCampanha modo="todas" campanhas={resumo.campanhas} />
-        </div>
-      )}
-      {producoes.length > 1 || producoes.some((p) => p.praca) ? (
-        <table className="pauta-ficha-tabela">
-          <thead>
-            <tr>
-              <th scope="col">Praça</th>
-              <th scope="col">Etapa</th>
-              <th scope="col">Artes</th>
-              <th scope="col">Designer</th>
-            </tr>
-          </thead>
-          <tbody>
-            {producoes.map((p: ProducaoNaPauta) => (
-              <tr key={p.id} data-praca={p.praca}>
-                <td className="pauta-ficha-praca">{p.praca || '—'}</td>
-                <td>
-                  <span className="pauta-producao" data-etapa={p.etapa}>
-                    <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[p.etapa]}</span>
-                  </span>
-                  {p.etapa === 'entregue' && p.entregaEm && <small className="pauta-ficha-quando">{instanteEscrito(p.entregaEm)}</small>}
-                  {p.alta && <small className="pauta-ficha-quando">prioridade ALTA</small>}
-                </td>
-                <td>{p.artes === null ? '—' : p.prontas ? `${Math.min(p.prontas, p.artes)} de ${p.artes}` : p.artes}</td>
-                <td>{p.designers.join(', ') || '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-      {/* as artes de cada Produção (o mock-up), a mesma peça do card aberto de Produções, com o fogo (#174), só para ler */}
-      <ArtesDaClaquete producoes={producoes} />
-      {/* os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção com projeto do Padeiro (a praça no
-          título, com mais de uma); sem projeto, nada */}
-      {producoes
-        .filter((p) => p.caminhos)
-        .map((p) => (
-          <CaminhosDaArte key={p.id} caminhos={p.caminhos!} titulo={producoes.length > 1 ? p.praca || undefined : undefined} />
-        ))}
-      {/* as bases da edição (#220): EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, pela praça da claquete; o PROMeiro não cria a pasta */}
-      <BasesDaEdicao praca={reconhecerPraca(daPauta.texto)} atracao={producoes.map((p) => p.atracao).find(Boolean) ?? acharPrograma(daPauta.texto)?.nome ?? ''} claquete={daPauta.texto} />
-
-      {/* o roteiro escrito no PROMeiro (#197), pela Produção: abre o último envio, em leitura e nas colunas */}
-      <RoteiroDaClaquete producoes={producoes} />
-
-      <h3>Na pauta</h3>
-      <table className="pauta-ficha-tabela">
-        <thead>
-          <tr>
-            <th scope="col">Dia</th>
-            {ligado && <th scope="col">Versão</th>}
-            <th scope="col">Turno</th>
-            <th scope="col">Editor</th>
-          </tr>
-        </thead>
-        <tbody>
-          {linhas.map((l) => (
-            <tr key={l.id} className={l.dia === hoje ? 'hoje' : ''}>
-              <td>
-                {diaEscrito(l.dia)} {relativo(l.dia) && <span className="pauta-dia-rel">{relativo(l.dia)}</span>}
-              </td>
-              {/* as linhas da mesma atração com versões diferentes: o código de cada uma, só com a opção ligada */}
-              {ligado && (
-                <td className="pauta-ficha-versao" title={l.versoes.length ? dicaDasVersoes(l.versoes, deOndeNaLinha(l)) : undefined}>
-                  {sufixoDasVersoes(l.versoes) || '—'}
-                </td>
-              )}
-              <td className="pauta-turno">{turnoEscrito(l.turno) || '—'}</td>
-              <td>{l.editor || <em>sem editor</em>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <h3>Avisos</h3>
-      {avisos.length || infos.length ? (
+      {(avisos.length > 0 || infos.length > 0) && (
         <ul className="pauta-ficha-avisos">
           {infos.map((t, i) => (
             <li key={`info-${i}`} className="pauta-ficha-info">
@@ -517,136 +400,24 @@ export function FichaDaClaquete({ linha: daPauta, linhas: todas, hoje, voce, esc
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="pauta-nenhum">nenhum aviso</p>
-      )}
-    </div>
-  );
-}
-
-/**
- * As artes da claquete (o mock-up): as de cada Produção, lidas como o card aberto de Produções as lê, na mesma peça
- * (ArteDaProducao: a bolinha numerada, a feita riscada e o fogo da complexidade, #174), só para ler. Com mais de uma
- * praça, uma lista por praça. Enquanto lê, ou sem artes, nada.
- */
-function ArtesDaClaquete({ producoes }: { producoes: readonly ProducaoNaPauta[] }) {
-  const chave = producoes.map((p) => p.id).join('|');
-  const [lidas, setLidas] = useState<{ chave: string; artes: { praca: string; id: string; artes: ArteDoCard[] }[] } | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    void Promise.all(producoes.map((p) => lerProducaoAberta(p.id).then((l) => ({ praca: p.praca, id: p.id, artes: l.artesDoCard ?? [] }), () => ({ praca: p.praca, id: p.id, artes: [] })))).then((artes) => vivo && setLidas({ chave, artes }));
-    return () => {
-      vivo = false;
-    };
-  }, [chave]); // eslint-disable-line react-hooks/exhaustive-deps
-  const comArtes = lidas?.chave === chave ? lidas.artes.filter((p) => p.artes.length) : [];
-  if (!comArtes.length) return null;
-  const todas = comArtes.flatMap((p) => p.artes);
-  const feitas = todas.filter((a) => a.feita).length;
-  return (
-    <section className="pauta-ficha-artes-lista" aria-label="Artes">
-      <h3>
-        Artes{' '}
-        <small>
-          {feitas} de {todas.length} {todas.length === 1 ? 'feita' : 'feitas'}
-        </small>
-      </h3>
-      {comArtes.map((p) => (
-        <div key={p.id}>
-          {comArtes.length > 1 && p.praca && <p className="pauta-ficha-artes-praca">{p.praca}</p>}
-          <ol className="artes so-lista pa-artes">
-            {p.artes.map((a, i) => (
-              <ArteDaProducao key={a.nome} arte={a} n={i + 1} />
-            ))}
-          </ol>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-/** A atração da claquete e quando vai ao ar (o mock-up: "Avenida Brasil · vai ao ar sáb 5/12 (amanhã)"): a atração da
-    Produção (a primeira que diz) e a data escrita na claquete. Sem as duas, nada. */
-function AtracaoDaClaquete({ producoes, claquete, dia, hoje }: { producoes: readonly ProducaoNaPauta[]; claquete: string; dia: string; hoje: string }) {
-  const atracao = producoes.map((p) => p.atracao).find(Boolean) ?? '';
-  const ar = diaQueVaiAoAr(claquete, dia);
-  if (!atracao && !ar) return null;
-  const rel = ar ? relativoA(hoje, ar) : '';
-  const quando = ar && (
-    <>
-      {`vai ao ar ${DIAS_DA_SEMANA[partes(ar).semana]} ${partes(ar).dia}/${partes(ar).mes + 1}`}
-      {rel && ' '}
-      {rel && <span className="pauta-dia-rel">{rel}</span>}
-    </>
-  );
-  // sem a atração, só quando vai ao ar (sem um "sem atração" barulhento)
-  return (
-    <>
-      <h3>{atracao ? 'Atração' : 'Vai ao ar'}</h3>
-      {atracao ? (
-        <p className="pauta-ficha-atracao">
-          {atracao}
-          <small>{quando || 'sem data na claquete'}</small>
-        </p>
-      ) : (
-        <p className="pauta-ficha-ar">{quando}</p>
       )}
     </>
   );
-}
-
-/** O endereço do último envio de um Roteiro escrito no PROMeiro, em leitura e nas colunas (#197). */
-export const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent(escrito)}/envio`;
-
-/**
- * O roteiro da claquete escrito no PROMeiro (#197): a Produção liga a claquete à cópia do envio na fila, e a cópia ao
- * escrito. Um link por roteiro (as praças do mesmo roteiro juntas); sem roteiro escrito, nada. O link abre o último
- * envio, a versão que vale para a edição, já nas colunas, com os timecodes, os caminhos e o comentar.
- */
-function RoteiroDaClaquete({ producoes }: { producoes: readonly ProducaoNaPauta[] }) {
-  const porEscrito = new Map<string, string[]>();
-  for (const p of producoes) if (p.escrito) porEscrito.set(p.escrito, [...(porEscrito.get(p.escrito) ?? []), p.praca].filter(Boolean));
-  // o roteiro que chegou à fila sem ter sido escrito no PROMeiro (o .docx da redação, o mock-up: "anexado pela redação"):
-  // o Roteiro aberto do Editor, o texto revisado com as artes, só para ler
-  const porRoteiro = new Map<string, string[]>();
-  for (const p of producoes) if (!p.escrito && p.roteiro) porRoteiro.set(p.roteiro, [...(porRoteiro.get(p.roteiro) ?? []), p.praca].filter(Boolean));
-  if (!porEscrito.size && !porRoteiro.size) return null;
-  const varios = porEscrito.size + porRoteiro.size > 1;
   return (
-    <>
-      <h3>Roteiro</h3>
-      <div className="pauta-ficha-roteiros">
-        {[...porEscrito].map(([escrito, pracas]) => (
-          <div key={escrito} className="pauta-ficha-roteiro">
-            <Icone nome="colunas" tam={18} traco={1.8} />
-            <div>
-              <div className="pauta-ficha-etapa">Escrito no PROMeiro{varios && pracas.length ? ` · ${pracas.join(' · ')}` : ''}</div>
-              <div className="pauta-ficha-mais">o último envio, em colunas, com os timecodes e os arquivos</div>
-            </div>
-            <a className="botao primario pauta-ficha-abrir" href={hashDoEnvio(escrito)}>
-              Abrir o roteiro
-            </a>
-          </div>
-        ))}
-        {[...porRoteiro].map(([roteiro, pracas]) => (
-          <div key={roteiro} className="pauta-ficha-roteiro">
-            <Icone nome="arquivo" tam={18} traco={1.8} />
-            <div>
-              <div className="pauta-ficha-etapa">Anexado pela redação{varios && pracas.length ? ` · ${pracas.join(' · ')}` : ''}</div>
-              <div className="pauta-ficha-mais">o texto revisado, com as artes, só para ler</div>
-            </div>
-            <a className="botao pauta-ficha-abrir" href={hashDoRoteiroAnexado(roteiro)}>
-              Ver o roteiro
-            </a>
-          </div>
-        ))}
-      </div>
-    </>
+    <ProducaoAberta
+      producao={escolhida}
+      origem={aberta.origem}
+      inicial={inicial.id === escolhida ? inicial.lida : null}
+      hoje={hoje}
+      fechar={fechar}
+      alvoDoApelido={{ claquete: daPauta.texto }}
+      versoes={versoesDaClaqueteNaPauta(daPauta)}
+      editarApelido={aberta.peloLapis}
+      daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto }, mudou: reler }}
+      pracas={producoes.length > 1 ? { atual: escolhida, opcoes: producoes.map((p) => ({ id: p.id, praca: p.praca })), trocar: setEscolhida } : undefined}
+    />
   );
 }
-
-/** O endereço do roteiro anexado pela redação (o que chegou à fila), no Roteiro aberto do Editor: só para ler. */
-export const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
 
 /** O endereço da Pauta: a Semana (a segunda-feira; sem ela, a de hoje) ou, com `dia`, o Dia ('' é hoje). */
 export interface EnderecoDaPauta {

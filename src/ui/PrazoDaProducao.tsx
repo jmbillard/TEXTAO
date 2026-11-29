@@ -172,11 +172,12 @@ export function BalaoDoPrazo({ c, ancora, hoje, definir, fechar }: { c: CardDaPr
 }
 
 /** A exibição, à parte do prazo e menor: "exibe qua 2/12". Nada sem ela, e nada na entregue. */
-export function Exibe({ c, hoje }: { c: Pick<CardDaProducao, 'exibe' | 'etapa'>; hoje: string }) {
-  if (!c.exibe || c.etapa === 'entregue') return null;
+export function Exibe({ c, hoje, vaiAoAr = false }: { c: Pick<CardDaProducao, 'exibe' | 'etapa'>; hoje: string; vaiAoAr?: boolean }) {
+  if (!c.exibe || (c.etapa === 'entregue' && !vaiAoAr)) return null;
   return (
     <span className="prazo-exibe" title="O dia em que vai ao ar (não é o prazo)">
-      exibe <b>{diaEscrito(c.exibe, hoje)}</b>
+      {/* no cabeçalho do card aberto universal (#233), "vai ao ar", na linha da praça e do prazo */}
+      {vaiAoAr ? 'vai ao ar' : 'exibe'} <b>{diaEscrito(c.exibe, hoje)}</b>
     </span>
   );
 }
@@ -199,17 +200,21 @@ function useTrocou(valor: string) {
  * O prazo no card: "prazo seg 30/11 · 15h" (em vermelho quando atrasou). Para quem define, é um botão que abre o balão.
  * #217: só aparece quando existe (sem prazo, nada: define-se no card aberto). A Entregue não mostra prazo.
  * @param definir o definir da tela; sem ele (ou sem a permissão), só se mostra
+ * @param convidar sem prazo, quem define vê "definir o prazo" (o cabeçalho do card aberto universal, #233)
  */
-export function PrazoDoCard({ c, hoje, definir }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null }) {
+export function PrazoDoCard({ c, hoje, definir, convidar = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const trocou = useTrocou(c.prazo ?? '');
-  if (c.etapa === 'entregue' || !c.prazo) return null;
   const podeMudar = !!definir && podeDefinirPrazo(c);
-  const classe = `prod-prazo${atrasou(c) ? ' passou' : ''}${trocou ? ' trocou' : ''}`;
-  const texto = (
+  // com `convidar` (o card aberto universal, #233), quem define vê "definir o prazo" quando ainda não há
+  if (c.etapa === 'entregue' || (!c.prazo && !(convidar && podeMudar))) return null;
+  const classe = `prod-prazo${atrasou(c) ? ' passou' : ''}${trocou ? ' trocou' : ''}${c.prazo ? '' : ' sem'}`;
+  const texto = c.prazo ? (
     <>
       prazo <b>{prazoEscrito(c.prazo, hoje)}</b>
     </>
+  ) : (
+    'definir o prazo'
   );
   if (!podeMudar) return <span className={classe}>{texto}</span>;
   return (

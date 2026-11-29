@@ -597,7 +597,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
               )}
             </div>
             {cardAberto && aberta && (
-              <ProducaoAberta card={cardAberto} origem={aberta.origem} inicial={aberta.inicial} hoje={hoje} prazoEscrito={(p) => prazoEscrito(p, hoje)} voce={voce?.designer ?? null} mudou={mudouNoCard} fechar={fecharAberta} />
+              <ProducaoAberta producao={cardAberto.id} card={cardAberto} origem={aberta.origem} inicial={aberta.inicial} hoje={hoje} voce={voce?.designer ?? null} mudou={mudouNoCard} fechar={fecharAberta} />
             )}
           </>
         )}

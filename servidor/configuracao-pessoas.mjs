@@ -142,8 +142,9 @@ export function criarPessoas({ db, copia, buscar = fetch }) {
       const d = (e && ativos.find((x) => x.email === e)) || (chave && ativos.find((x) => `entrou:${nomeComparavel(x.nome)}` === chave));
       return d ? { nome: d.nome, membro: d.idNoTrello || '' } : null;
     },
-    /** Os designers ativos (a última verificação guardada), para atribuir no card aberto (#160): [{ nome, membro }]. */
-    designersAtivos: () => (copia.ler(GUARDADA)?.dados?.designers ?? []).filter((d) => d.ativo !== false && d.nome).map((d) => ({ nome: d.nome, membro: d.idNoTrello || '' })),
+    /** Os designers ativos (a última verificação guardada), para atribuir no card aberto (#160): [{ nome, membro, email }]
+        (o e-mail, para o balão da pessoa no card aberto universal, #233). */
+    designersAtivos: () => (copia.ler(GUARDADA)?.dados?.designers ?? []).filter((d) => d.ativo !== false && d.nome).map((d) => ({ nome: d.nome, membro: d.idNoTrello || '', email: d.email || '' })),
     /** Lembra o e-mail digitado para quem entrou, pela chave da novidade. */
     lembrarEmail(chave, email) {
       if (!chave) return;

@@ -1,4 +1,6 @@
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
+import type { PastasDaAtracao } from '../modelo/caminhosDoCard';
+import { CHAVE_DAS_SECOES, comASecao, funcaoNoCard, secoesAbertas, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
 import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguracao';
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
@@ -1085,6 +1087,16 @@ export const lembrarFiltrosDasProducoes = (f: FiltrosDasProducoes): Promise<bool
 export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoes: number; mexidaEm: string })[]> =>
   (await pedir<{ campanhas: (CampanhaDoCard & { producoes: number; mexidaEm: string })[] }>(`/api/campanhas${q ? `?q=${encodeURIComponent(q)}` : ''}`)).campanhas;
 
+/** A função de quem olha no card aberto universal (#233): pelo papel (as permissões) e, quando ele não decide, pela
+    área de trabalho em que a pessoa está. Sem servidor, pela área. */
+export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? minhasPermissoes : [], area: areaLembrada });
+
+/** As seções do card aberto universal (#233) abertas para a função: as de início, com as que a pessoa abriu ou fechou. */
+export const secoesDoCardAbertas = (funcao: FuncaoNoCard): Set<SecaoDoCard> => secoesAbertas(minhasPreferencias, funcao);
+
+/** A pessoa abriu ou fechou uma seção do card: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
+export const lembrarSecaoDoCard = (funcao: FuncaoNoCard, secao: SecaoDoCard, aberta: boolean): Promise<boolean> => guardarPreferencia(CHAVE_DAS_SECOES, comASecao(minhasPreferencias[CHAVE_DAS_SECOES], funcao, secao, aberta));
+
 /** A forma de ver a agenda de filmes da aba Filmes (#169): por data de exibição (sem escolha) ou por sessão. */
 export const formaDaAgendaDeFilmes = (): FormaDaAgenda => formaDaAgenda(minhasPreferencias);
 
@@ -1832,7 +1844,7 @@ export interface ProducaoAberta extends LinhaDoTempo {
   /** #160: as artes como a janela do After mostra (a de vários tipos é uma só), com o fogo (o do Roteiro ou, sem ele, o da Produção, #174) */
   artesDoCard?: ArteDoCard[];
   /** #160: a versão do Roteiro ligado (V1 sem versão nova) e quando ele chegou; null sem Roteiro */
-  roteiro?: { versao: number; em: string } | null;
+  roteiro?: { versao: number; em: string; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
   /** #160: para escolher no card aberto: os designers ativos e as atrações do cadastro */
   designersAtivos?: string[];
   atracoes?: string[];
@@ -1842,6 +1854,20 @@ export interface ProducaoAberta extends LinhaDoTempo {
   podeLigarCampanhas?: boolean;
   /** #202: a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
   caminhos?: CaminhosDaArte;
+  /** #233, o card aberto universal: a Produção como o card da tela (a Pauta abre o card só pelo id) */
+  card?: CardDaProducao;
+  /** #233: as pastas da atração no cadastro (null sem atração) e as raízes, para o caminho sem atração */
+  pastas?: PastasDaAtracao | null;
+  raizes?: PastasDaAtracao;
+  /** #233: as linhas da Pauta em que a Produção está (a Edição e editor) */
+  naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada' }[];
+  /** #233: as pessoas que o card mostra, com o e-mail (a cor da bolinha) e o papel (o balão da pessoa) */
+  pessoas?: { nome: string; email: string; papel: string }[];
+  /** #233: o designer e o editor de quem pede (null sem a ligação) */
+  voce?: string | null;
+  voceEditor?: string | null;
+  /** #233: o roteiro para ler pelo "Ver o roteiro": o escrito no PROMeiro (o último envio) ou o que chegou à fila */
+  ler?: { escrito?: string; roteiro?: string };
 }
 /** Uma arte no card aberto (#160): o nome, os itens do checklist dela, se está feita e o fogo (1 a 3, com ou sem Roteiro, #174). */
 export interface ArteDoCard {
@@ -1865,6 +1891,10 @@ const noCardAberto = (o: string, corpo: object) => pedir<RespostaDoCardAberto>(`
 /** O prazo da Produção (#222): o instante ISO (o dia e a hora de São Paulo), ou null para tirar. O PROMeiro grava, e o
     due do card no Trello recebe o mesmo (o aviso diz quando o Trello recusou). */
 export const mudarPrazoDaProducao = (producao: string, prazo: string | null) => noCardAberto('prazo', { producao, prazo });
+/** O estado da edição da claquete daquela posição da Pauta (#233): na pauta (entrada), editando ou editada. Só no
+    PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. */
+export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada') =>
+  pedir<{ ok: true; antes: string; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado }) });
 /** A atração (#160): o nome no cadastro, ou '' para desligar. */
 export const mudarAtracaoDaProducao = (producao: string, atracao: string) => noCardAberto('atracao', { producao, atracao });
 /** Atribuir (entra) ou tirar um designer (#160): o membro dele entra ou sai do card no Trello. */

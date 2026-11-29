@@ -4,6 +4,8 @@
    pastas, e as antigas ficam como estão. Sem categoria (ou sem atração), a parte que falta aparece marcada e o caminho
    não se copia. Regra pura, sem rede; só sintaxe que o Node apaga. */
 
+import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
+
 export type PastaDaEdicao = 'EDIT RJ' | 'EDIT SP';
 
 /** A pasta da edição pela praça: só a SP vai para EDIT SP; as outras (e a claquete sem praça), para EDIT RJ. */
@@ -38,10 +40,11 @@ export interface BaseDaEdicao {
   mac: string;
 }
 
-/** A base da edição de uma claquete: EDIT RJ (ou SP) / CATEGORIA / ATRAÇÃO / CLAQUETE. */
+/** A base da edição de uma claquete: EDIT RJ (ou SP) / CATEGORIA / ATRAÇÃO / CLAQUETE, a claquete sem o código das
+    versões (#233: igual em todo lugar). */
 export function baseDaEdicao({ praca, categoria, atracao, claquete }: { praca: string; categoria: string; atracao: string; claquete: string }): BaseDaEdicao {
   const parte = (valor: string, faltando: string): ParteDaBase => (nomeDaPastaDaBase(valor) ? { texto: nomeDaPastaDaBase(valor) } : { texto: faltando, falta: true });
-  const partes: ParteDaBase[] = [{ texto: pastaDaEdicao(praca) }, parte(categoria, 'CATEGORIA?'), parte(atracao, 'ATRAÇÃO?'), { texto: nomeDaPastaDaBase(claquete), claquete: true }];
+  const partes: ParteDaBase[] = [{ texto: pastaDaEdicao(praca) }, parte(categoria, 'CATEGORIA?'), parte(atracao, 'ATRAÇÃO?'), { texto: nomeDaPastaDaBase(nomeSemOCodigo(claquete)), claquete: true }];
   const completa = partes.every((p) => !p.falta && p.texto);
   const textos = partes.map((p) => p.texto);
   return { partes, completa, win: completa ? textos.join('\\') : '', mac: completa ? textos.join('/') : '' };

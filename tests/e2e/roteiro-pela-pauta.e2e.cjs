@@ -124,7 +124,7 @@ const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => doc
 const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
 async function semUnha(p, onde) {
   const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .pauta-ficha *, .roteiro-aberto *')].filter((e) => {
+    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *')].filter((e) => {
       const c = getComputedStyle(e);
       const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
       const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
@@ -161,8 +161,9 @@ async function selecionar(p, trecho) {
 async function abrirFicha(p, claquete) {
   await p.locator('.pauta-colunas').waitFor({ timeout: 15000 });
   await cardDe(p, claquete).locator('.pauta-claquete-botao').click();
-  const ficha = p.getByRole('dialog', { name: claquete });
-  await ficha.waitFor();
+  // #233: o card aberto universal, com a Produção da claquete
+  const ficha = p.getByRole('dialog');
+  await ficha.locator('.cu-colunas').waitFor();
   await p.waitForTimeout(450);
   return ficha;
 }
@@ -175,16 +176,16 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   assert.equal(await fundoEscuro(p), tema === 'dark', `o tema ${nome}`);
   // a Cozinha não tem roteiro escrito: a ficha não tem o link
   const cozinha = await abrirFicha(p, COZINHA);
-  assert.equal(await cozinha.locator('.pauta-ficha-roteiro').count(), 0, 'sem roteiro escrito, sem o link');
+  assert.equal(await cozinha.locator('.cu-ver-roteiro').count(), 0, 'sem roteiro, sem o link');
   await p.keyboard.press('Escape');
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
 
   // a Sinfonia tem: o "Roteiro", antes da produção da arte
   const ficha = await abrirFicha(p, SINFONIA);
-  const roteiro = ficha.locator('.pauta-ficha-roteiro');
+  // #233: o "Ver o roteiro" da seção Roteiro, à vista mesmo com ela fechada: o escrito no PROMeiro abre o último envio
+  const roteiro = ficha.locator('.cu-secao[data-secao="roteiro"]');
   await roteiro.waitFor();
-  assert.match(await roteiro.innerText(), /Escrito no PROMeiro[\s\S]*o último envio, em colunas/);
-  const link = roteiro.getByRole('link', { name: 'Abrir o roteiro' });
+  const link = roteiro.getByRole('link', { name: 'Ver o roteiro' });
   assert.equal(await link.getAttribute('href'), `#/roteiros/${ID}/envio`);
   await semUnha(p, `a ficha no ${nome}`);
   await semCheckVerde(p, `a ficha no ${nome}`);
@@ -271,7 +272,7 @@ async function aAutoraPelaPauta(navegador, url) {
   const chefe = await entrar(navegador, url, `#/pauta/dia/${hoje}`, CHEFE, { colorScheme: 'light' });
   const { p } = chefe;
   const ficha = await abrirFicha(p, SINFONIA);
-  await ficha.getByRole('link', { name: 'Abrir o roteiro' }).click();
+  await ficha.getByRole('link', { name: 'Ver o roteiro' }).click();
   await noEnvio(p);
   assert.doesNotMatch(await p.locator('.texto-escrita').innerText(), /AINDA NÃO ENVIADO/, 'a autora também lê o envio');
   // quem escreve tem o caminho para o texto de agora
@@ -290,10 +291,10 @@ async function noCelular(navegador, url, tema) {
   const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { ...iphone, colorScheme: tema });
   const { p } = eva;
   const ficha = await abrirFicha(p, SINFONIA);
-  await ficha.locator('.pauta-ficha-roteiro').scrollIntoViewIfNeeded();
+  await ficha.locator('.cu-secao[data-secao="roteiro"]').scrollIntoViewIfNeeded();
   await semRolagemDeLado(p, `a ficha no celular ${nome}`);
   await capturar(p, `05-ficha-celular-${nome}`);
-  await ficha.getByRole('link', { name: 'Abrir o roteiro' }).click();
+  await ficha.getByRole('link', { name: 'Ver o roteiro' }).click();
   await noEnvio(p);
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'colunas');
   await semRolagemDeLado(p, `o envio no celular ${nome}`);
@@ -339,16 +340,15 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   // a lista das artes, a mesma da folha de escrita, que recolhe
   const artes = p.locator('.aberto-lado .artes-da-escrita');
   assert.deepEqual(await artes.locator('.arte-da-escrita .txt b').allInnerTexts(), ['FESTA DA VILA', 'DOMINGO, DEPOIS DO ESPORTE']);
-  // os caminhos da arte: a pasta de saída com o copiar e a troca Windows / Mac
+  // os caminhos da arte: a pasta de saída com o copiar, no sistema de quem vê (#233: sem a troca; o Chromium do e2e no
+  // Linux, o Windows)
   const caminhos = p.locator('.aberto-lado .caminhos-da-arte');
   await caminhos.waitFor();
-  await caminhos.getByRole('radio', { name: 'Windows' }).click();
+  assert.equal(await caminhos.locator('.cda-sistema').count(), 0, 'sem a troca Windows / Mac');
   assert.equal(await caminhos.locator('.cda-saida .cda-texto').innerText(), SAIDA_WIN);
   await caminhos.locator('.cda-saida').getByRole('button', { name: /Copiar o caminho da pasta de saída/ }).click();
   await p.waitForFunction(() => document.querySelector('.cda-saida .copiar-caminho')?.textContent?.includes('Copiado'));
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA_WIN);
-  await caminhos.getByRole('radio', { name: 'Mac' }).click();
-  assert.match(await caminhos.locator('.cda-saida .cda-texto').innerText(), /^\/Volumes\//, 'no Mac, o caminho do Mac');
 
   // os blocos de decupagem, em ordem, com a entrada, a saída e a observação
   const blocos = p.locator('.aberto-lado .blocos-da-decupagem');

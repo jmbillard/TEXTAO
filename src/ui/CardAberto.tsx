@@ -34,8 +34,9 @@ export function FecharOCardAberto({ rotulo = 'Fechar' }: { rotulo?: string }) {
  * @param origem o card clicado: o painel cresce dele e volta para ele (e o foco também); sem ele, só esmaece
  * @param titulo o id do título do painel, para o leitor de tela
  * @param fechar chamado depois que o painel voltou ao card
+ * @param largura a largura do painel no computador (o card aberto universal, #233, em duas colunas); sem ela, 720 px
  */
-export function CardAberto({ origem, titulo, fechar, children }: { origem: HTMLElement | null; titulo: string; fechar: () => void; children: ReactNode }) {
+export function CardAberto({ origem, titulo, fechar, largura, children }: { origem: HTMLElement | null; titulo: string; fechar: () => void; largura?: number; children: ReactNode }) {
   const painel = useRef<HTMLElement>(null);
   const veu = useRef<HTMLDivElement>(null);
   const fechando = useRef(false);
@@ -111,7 +112,7 @@ export function CardAberto({ origem, titulo, fechar, children }: { origem: HTMLE
     <FecharCardAberto.Provider value={pedirParaFechar}>
       <div className="card-aberto-camada">
         <div className="card-aberto-veu" ref={veu} onClick={pedirParaFechar} />
-        <section className="card-aberto" role="dialog" aria-modal="true" aria-labelledby={titulo} tabIndex={-1} ref={painel}>
+        <section className="card-aberto" role="dialog" aria-modal="true" aria-labelledby={titulo} tabIndex={-1} ref={painel} style={largura ? ({ '--card-aberto-largura': `${largura}px` } as React.CSSProperties) : undefined}>
           <div className="card-aberto-rolar">{children}</div>
         </section>
       </div>

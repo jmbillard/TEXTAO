@@ -98,3 +98,19 @@ describe('a claquete provavelmente editada (#207)', () => {
     expect(m.size).toBe(0);
   });
 });
+
+describe('a claquete editada, marcada à mão (#233)', () => {
+  it('vale mais que a dedução: a que voltou na pauta, marcada, fica editada (à mão)', () => {
+    const a = { ...linha('2026-11-24', 'SHOW 1 12'), editada: true as const };
+    const b = linha('2026-11-26', 'SHOW 1 12');
+    expect(marcas([a, b]).get(a.id)).toEqual({ tipo: 'editada', aMao: true });
+  });
+  it('hoje também (quem editou marca no mesmo dia), e sem os dias seguintes lidos', () => {
+    const a = { ...linha(HOJE, 'SHOW 28 11'), editada: true as const };
+    expect(marcas([a], new Set()).get(a.id)).toEqual({ tipo: 'editada', aMao: true });
+  });
+  it('a sem a marca continua com a estimativa', () => {
+    const a = linha('2026-11-25', 'NOVELA LUA 26 11');
+    expect(marcas([a]).get(a.id)).toEqual({ tipo: 'editada' });
+  });
+});

@@ -48,6 +48,7 @@ import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
 import { criarNomesNovos, nomeNovoDoPedido } from './nomes-novos.mjs';
 import { criarPreferencias } from './preferencias.mjs';
+import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs';
 import { criarApelidos } from './apelidos.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
@@ -84,6 +85,8 @@ import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
+import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
+import { pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanhas.mjs';
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
@@ -902,6 +905,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   });
   // as preferências de cada pessoa (#101), no SQLite: a última área usada, o arranjo da Pauta da edição…
   const preferencias = criarPreferencias(db);
+  // a claquete editada, marcada por quem editou no card aberto (#233)
+  const editadas = criarEditadas(db);
   // o apelido da claquete (#120), um por claquete (#154), no SQLite: só para mostrar, o envio continua com a claquete
   // original; a chave tira a praça do fim, com as praças de agora
   const apelidos = criarApelidos(db, () => pracas);
@@ -4039,6 +4044,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
+        if (chave === CHAVE_DAS_SECOES) {
+          // as seções do card aberto universal que a pessoa abriu ou fechou (#233), por função:
+          // { 'card.secoes': { designer: { artes: false }, editor: { tempo: true } } }
+          const recusa = recusaDasSecoesDoCard(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
         if (chave === CHAVE_DOS_RECOLHIDOS || chave === CHAVE_DA_ORDEM) {
           const recusa = chave === CHAVE_DA_ORDEM ? recusaDaOrdem(valor) : recusaDosRecolhidos(valor);
           if (recusa) return json(res, 400, { erro: recusa });
@@ -4559,6 +4571,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // { feito, producao (o card da tela), aberta (como /api/producoes/aberta) }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      // a atração, os designers e as artes são de quem mexe nas Produções (#233: o editor vê o card só para ler)
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer no card da Produção é de quem atribui arte: o seu papel só vê.' });
       // a praça (#203): mexer na Produção vale só nas praças da pessoa
       const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
@@ -4632,7 +4646,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const cruzadas = cruzarComAProducao(s.linhas, comAsLidas, semPraca);
       // só as claquetes que casam com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no
       // Teable, fora da tela; a info e o aviso (e o recado do dia) ficam. Os editores saem do que ficou
-      const linhas = soAsQueCasam(cruzadas).linhas;
+      // a claquete marcada como editada no card (#233) vai com a marca: ela vale mais que a estimativa da tela
+      const marcadas = editadas.doPeriodo(dias[0], dias.at(-1));
+      const linhas = soAsQueCasam(cruzadas).linhas.map((l) => {
+        const estado = l.tipo === 'claquete' ? marcadas.get(`${l.dia}|${chaveDaEditada(l.texto)}`) : null;
+        return estado === 'editada' ? { ...l, editada: true } : estado === 'editando' ? { ...l, editando: true } : l;
+      });
       const naTela = { ...s, editores: ehDia ? colunasDoDia(linhas).map((c) => c.editor) : ordemDosEditores(linhas) };
       // os filtros pessoais (#99): "Só as minhas" pelo editor ligado ao e-mail (#106), "Com arte minha" pelo designer
       // do e-mail (#110); o resumo, da pauta inteira, só para administradores
@@ -4648,6 +4667,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, pode(eu, 'pauta')), daEscala.foraDaPlanilha);
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
+    }
+    if (caminho === '/api/pauta/editada') {
+      // o estado da edição da claquete (#233): quem edita chamadas muda, no card aberto, o da claquete daquela posição da
+      // Pauta: { producao, dia, claquete, estado: 'entrada' | 'editando' | 'editada' } (ou, o "Editei", editada: true |
+      // false). Fica no PROMeiro (nada vai ao Trello nem ao Teable) e entra na linha do tempo da Produção. Responde
+      // { ok, antes, aberta } (o estado de antes, para o desfazer, e a Produção aberta, com a linha do tempo)
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'editar')) return json(res, 403, { erro: 'Marcar a claquete como editada é de quem edita as chamadas.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
+      const claquete = typeof corpo.claquete === 'string' ? corpo.claquete.trim().slice(0, 300) : '';
+      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      const estado = ESTADOS_DA_EDICAO.includes(corpo.estado) ? corpo.estado : typeof corpo.editada === 'boolean' ? (corpo.editada ? 'editada' : 'entrada') : '';
+      if (!dia || !claquete || !estado) return json(res, 400, { erro: 'Falta o dia, a claquete ou o estado da edição.' });
+      if (producao && !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      const antes = editadas.mudar({ dia, claquete, producao: producao || null, email: eu.email, estado });
+      const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
+      if (producao && antes !== estado) producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes, depois: estado }], { email: eu.email, nome });
+      return json(res, 200, { ok: true, antes, aberta: producao ? await abertaNaTela(producao, eu) : null });
     }
     if (caminho === '/api/montar-pauta') return rotaDeMontarAPauta(req, res, eu);
     if (caminho === '/api/montar-pauta/foto') return rotaDaFotoDoDia(req, res, eu);
@@ -5240,12 +5278,62 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // os caminhos da arte (#202): a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card
     const card = producoes.cardsDe([id])[id];
     const caminhos = card ? (await geracao.caminhosDaArte.dosCards([card]))[card] : null;
+    // o card aberto universal (#233): a Produção como o card da tela (a Pauta abre o mesmo card só pelo id), as pastas
+    // da atração (a saída e o projeto, por enquanto só pelo cadastro) e as raízes (para o caminho sem atração), as
+    // linhas da Pauta em que ela está (a Edição e editor) e as pessoas (o e-mail e o papel do balão de cada uma)
+    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+    const naTela = comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+    const cadastro = await atracoesDoCadastro();
+    const daAtracao = naTela?.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(naTela.atracao)) : null;
+    const pastas = daAtracao ? pastasDaAtracao(daAtracao.caminhos ?? {}) : null;
+    const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
+    let naPauta = [];
+    if (naTela) {
+      try {
+        const lidas = (await pautaDasProducoes([naTela])).linhas;
+        const marcadas = lidas.length ? editadas.doPeriodo(lidas.map((l) => l.dia).sort()[0], lidas.map((l) => l.dia).sort().at(-1)) : new Map();
+        naPauta = lidas.map(({ dia, editor, claquete, turno }) => {
+          const edicao = marcadas.get(`${dia}|${chaveDaEditada(claquete)}`);
+          return { dia, editor, claquete, turno, ...(edicao ? { edicao } : {}) };
+        });
+      } catch (e) {
+        console.warn(`[pauta] não li a pauta da Produção: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    const lidos = await cadastros.ler().catch(() => null);
+    const pessoasDoCard = [
+      ...pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '', papel: 'Designer' })),
+      ...(lidos?.editores ?? []).map((e) => ({ nome: e.nome, email: e.email ?? '', papel: 'Editor' })),
+      ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
+    ];
     return {
       ...aberta,
       ...(caminhos ? { caminhos } : {}),
+      ...(naTela ? { card: naTela } : {}),
+      pastas,
+      raizes,
+      naPauta,
+      pessoas: pessoasDoCard,
+      // o designer e o editor de quem pede (#233: a Pauta abre o card sem a tela de Produções, que já sabia)
+      voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,
+      voceEditor: eu?.email ? ((await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome ?? null) : null,
+      // o roteiro para ler (#233, o "Ver o roteiro"): o escrito no PROMeiro (o último envio) ou o que chegou à fila
+      ...(() => {
+        const daPauta = producoes.naPauta('').find((p) => p.id === id);
+        return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
+      })(),
       artesDoCard: (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })),
       // a versão do Roteiro, pela regra de versaoDoRoteiro (src/modelo/versoes.ts): V1 sem versão nova
-      roteiro: roteiro ? { versao: Math.max(Number(roteiro.meta.versao) || 1, roteiro.meta.v2De ? 2 : 1), em: roteiro.criadoEm } : null,
+      roteiro: roteiro
+        ? {
+            versao: Math.max(Number(roteiro.meta.versao) || 1, roteiro.meta.v2De ? 2 : 1),
+            em: roteiro.criadoEm,
+            // #233: o selo e o tempo, para quem fecha a chamada (só os que o roteiro diz)
+            ...(typeof roteiro.meta.selo === 'string' && roteiro.meta.selo.trim() ? { selo: roteiro.meta.selo.trim() } : {}),
+            ...(Number(roteiro.meta.duracaoAlvoSeg) > 0 ? { duracaoAlvoSeg: Number(roteiro.meta.duracaoAlvoSeg), duracaoModo: roteiro.meta.duracaoModo === 'max' ? 'max' : 'fechar' } : {}),
+            ...(Number(roteiro.meta.duracaoEstimadaSeg) > 0 ? { duracaoEstimadaSeg: Number(roteiro.meta.duracaoEstimadaSeg) } : {}),
+          }
+        : null,
       designersAtivos: pessoas.designersAtivos().map((d) => d.nome),
       atracoes: (await atracoesDoCadastro()).map((a) => a.nome),
       campanhas: campanhas.daProducao(id),

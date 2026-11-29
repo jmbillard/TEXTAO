@@ -223,9 +223,10 @@ _Evitar_: tipo da atração, gênero (no código)
 **Base da edição**:
 A pasta por onde a edição manda as bases para o design trabalhar, pela regra `EDIT RJ / CATEGORIA / ATRAÇÃO /
 CLAQUETE` (#220): a praça da claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); os nomes em maiúsculas, sem o que
-o Windows recusa (a barra da data vira hífen). O PROMeiro mostra o caminho certo para copiar, em "Bases da edição", na
-ficha da claquete da Pauta e no card aberto de Produções (e um exemplo na ficha da atração, com a troca EDIT RJ / EDIT
-SP); não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
+o Windows recusa (a barra da data vira hífen); a claquete sem o **código das versões** (#233: igual em todo lugar).
+O PROMeiro mostra o caminho certo para copiar, em "Bases da edição", na
+**card aberto universal** ("Bases · EDIT RJ": o editor põe, o designer pega) e um exemplo na ficha da atração, com a troca
+EDIT RJ / EDIT SP; não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
 acessa: o Projeto é só do design, o Output do design e da edição, e cada área muda só as dela.
 _Evitar_: pasta da edição (sozinho), material, bruto
 
@@ -634,11 +635,21 @@ chave ligada), que também cadastra a atração nova, liga o card a ela e põe o
 _Evitar_: log do projeto
 
 **Caminhos da arte**:
-A **pasta de saída** (o output, de onde a edição pega o render) e o **projeto** (o `.aep`) de uma Produção, em Windows e
-Mac, mostrados com o copiar na ficha da claquete da Pauta e no card aberto de Produções. Saem do **registro do projeto**
-pelo card da Produção; com vários registros, vale o mais novo de cada caminho. O caminho que chegou do Mac ganha o do
-Windows pelo servidor do mesmo volume visto em outro registro. Sem projeto registrado, nada aparece.
+A **pasta de saída** (o output, de onde a edição pega o render) e o **projeto** (o `.aep`) de uma Produção, no sistema
+de quem vê (#233: sem a troca Windows / Mac; sem saber o sistema, o Windows), com o copiar, no roteiro aberto. Saem do
+**registro do projeto** pelo card da Produção; com vários registros, vale o mais novo de cada caminho. O caminho que
+chegou do Mac ganha o do Windows pelo servidor do mesmo volume visto em outro registro. Sem projeto registrado, nada
+aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto) e vêm, por
+enquanto, só das pastas da atração no cadastro.
 _Evitar_: path, output (na tela, é a pasta de saída)
+
+**Saída da arte** (no card aberto universal, #233):
+A pasta onde a arte fica e de onde a edição pega: a pasta de output da atração no cadastro. Vem em destaque (o fundo
+tingido), entre as bases e o projeto (o `.aep` da claquete, sem o código das versões, na pasta de projetos da atração).
+Sem atração, o pedaço que falta aparece tracejado ("atração"), depois da pasta de cima mais comum entre as atrações, e o
+card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e a saída, não o projeto (não tem
+acesso à pasta).
+_Evitar_: output, pasta de saída (no card universal)
 
 **Chave do Padeiro**:
 O que identifica o Padeiro no PROMeiro: uma chave por usuário e por computador. O Padeiro se cadastra com o usuário do
@@ -779,21 +790,39 @@ _Evitar_: escala (a escala é quem trabalha, não o que edita), grade da ediçã
 O "N de M" do editor na Pauta da edição: quantas das claquetes dele naquele dia já têm a arte entregue (ou
 arquivada), com uma bolinha por claquete. Só contam as claquetes que casam com uma Produção (as que estão na tela); a
 tarefa e o aviso não contam.
-_Evitar_: editadas (o PROMeiro não sabe o que já foi editado)
+_Evitar_: editadas (a contagem é da arte entregue; a **editada** é outra marca)
 
 **Provavelmente editada** (na Pauta, #207):
 A estimativa de cada claquete dos dias que passaram (nunca hoje nem os dias futuros), pela pauta lida: a que volta na
 pauta de um dos 7 dias seguintes foi repassada ("voltou na pauta de ter 1/12"); a que não volta provavelmente foi
 editada. É a mesma claquete pela chave da Pauta (sem as versões e sem a praça), com a mesma **letra da chamada** (a letra
 nova é outra chamada e não conta) e alguma versão da chamada em comum; a **versão do roteiro** nova (V2) conta, é a mesma
-chamada repassada. Sem todos os dias seguintes lidos, a tela não estima a editada. Nada é marcado à mão, e a
-**contagem do dia** continua contando a arte entregue. O texto diz sempre que é estimativa.
+chamada repassada. Sem todos os dias seguintes lidos, a tela não estima a editada. A **editada** marcada à mão vale mais
+que a estimativa, e a **contagem do dia** continua contando a arte entregue. O texto diz sempre que é estimativa.
 _Evitar_: editada (sozinha, como se fosse certo), feita, concluída
+
+**Editada** (na Pauta, #233):
+A claquete daquela posição da Pauta (o dia e a claquete) que quem editou marcou no card aberto universal, pelo "Editei"
+(com a caixinha do desfazer; depois, "Desmarcar editada"). Fica no PROMeiro e entra na linha do tempo da Produção; na
+Pauta, a claquete diz "editada", sem o "provavelmente": a marca vale mais que a estimativa. Marca quem edita chamadas;
+o servidor confere.
+_Evitar_: provavelmente editada (é a estimativa), feita, concluída
 
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
-ocupa a tela toda. A ficha da claquete da Pauta da edição abre nele; a tela de Produções, os Filmes e o card da
-Agenda também (#171).
+ocupa a tela toda. A tela de Produções, a Pauta da edição, os Filmes e o card da Agenda abrem nele (#171).
+
+**Card aberto universal** (#233):
+O card aberto de uma Produção, o mesmo na Pauta (a claquete abre a Produção dela; com uma por praça, a troca de praça no
+cabeçalho) e nas Produções, no lugar da ficha da claquete e do card aberto de antes. No computador, 1060 px em duas
+colunas: a larga leva as seções da **função** de quem olha (o designer: Artes, Alterações e Anexos; o editor: Edição e
+editor, Caminhos e Roteiro) e a estreita, a ficha (Atração, Campanhas, Designers) e o resto; no tablet e no celular, uma
+coluna. A função sai do papel (quem edita chamadas e não atribui arte é da edição; quem atribui e não edita, da arte;
+quem faz os dois, pela área em que está), e o card guarda, por pessoa e por função, as seções abertas e fechadas. Em
+cima, o estado, a prioridade, a claquete (o clique edita o **apelido**), a versão só a partir da V2 ou de uma letra, e
+numa linha a praça, o prazo, "vai ao ar", o tempo e o selo do roteiro. O editor vê a ficha só para ler, sem o fogo, sem
+o projeto, sem o Trello, sem o próprio turno, e tem o "Editei" no lugar do Entreguei.
+_Evitar_: ficha da claquete (a de antes), modal
 
 **Caixinha do desfazer**:
 A caixinha preta embaixo, no meio da janela, depois de uma ação que dá para voltar: a frase do que aconteceu, o
@@ -963,7 +992,8 @@ Como no mock-up aprovado, a ficha diz também onde a claquete está ("Na pauta d
 prontas, as **artes** de cada Produção (a mesma peça do card aberto de Produções, com o fogo, só para ler), os caminhos
 da arte, o roteiro (o escrito no PROMeiro abre o último envio; o anexado pela redação, o que chegou à fila, abre o
 Roteiro aberto do Editor) e, nos avisos, a info da claquete ("info da coordenação"), que no card fica no balão. Na
-claquete, as artes com as prontas no texto do card de Produções ("1 de 3 artes").
+claquete, as artes com as prontas no texto do card de Produções ("1 de 3 artes"). Desde o #233, o clique abre o **card
+aberto universal**.
 _Evitar_: detalhe, modal
 
 **Ligação pelo e-mail** (pessoa e cadastro):

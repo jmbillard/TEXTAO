@@ -6,7 +6,8 @@ import './configuracao.css';
 
 /* O balão de escolher da Configuração: a busca, o título e as opções, preso ao botão que abriu (no corpo da página).
    Com `varios`, marca várias (a caixa de marcar); sem ele, uma. É o mesmo nas ligações do quadro e nas Pessoas (o papel
-   e as praças de cada pessoa, #203) e no prazo da Produção (#222), que usa as opções: sem a busca, o nome dela ao lado
+   e as praças de cada pessoa, #203), no prazo da Produção (#222) e, no card aberto (#233), no "+" dos designers e no
+   balão da pessoa (`semLista`). O prazo usa as opções: sem a busca, o nome dela ao lado
    do título (`subtitulo`), o que vem antes das opções (`antes`: as horas) e o pé (`pe`: tirar o prazo, a exibição). */
 
 /** Fecha o que está aberto ao tocar fora dele ou com o Esc. */
@@ -47,6 +48,7 @@ export function BalaoDeEscolha({
   pe,
   largura = 360,
   className = '',
+  semLista = false,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -67,6 +69,8 @@ export function BalaoDeEscolha({
   pe?: ReactNode;
   largura?: number;
   className?: string;
+  /** só o que vem antes e o pé, sem as opções (o balão da pessoa do card aberto, #233); sem o subtítulo, sem título */
+  semLista?: boolean;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -89,12 +93,14 @@ export function BalaoDeEscolha({
           <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar" />
         </label>
       )}
-      <div className={`cfg-escolher-titulo${subtitulo ? ' com-sub' : ''}`}>
-        {titulo}
-        {subtitulo && <span>{subtitulo}</span>}
-      </div>
+      {(!semLista || subtitulo) && (
+        <div className={`cfg-escolher-titulo${subtitulo ? ' com-sub' : ''}`}>
+          {titulo}
+          {subtitulo && <span>{subtitulo}</span>}
+        </div>
+      )}
       {antes}
-      <ul>
+      <ul hidden={semLista}>
         {vistas.map((o) => (
           <li key={o.id}>
             <button type="button" disabled={o.desligada} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>

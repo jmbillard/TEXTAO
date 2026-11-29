@@ -137,6 +137,8 @@ export interface ItemDaLinhaDoTempo {
   doPROMeiro: boolean;
 }
 
+/** O estado da edição da claquete (#233), como a linha do tempo conta. */
+const ACAO_DA_EDICAO: Record<string, string> = { editada: 'marcou como editada', editando: 'começou a editar', entrada: 'voltou a edição para a Pauta' };
 const NIVEL_DO_FOGO: Record<string, string> = { '1': 'baixa', '2': 'média', '3': 'alta' };
 const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** "sex 4/12", do dia AAAA-MM-DD. */
@@ -185,6 +187,9 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       return por(`ligou à campanha ${e.depois ?? ''}`.trim());
     case 'campanha-tirada':
       return por(`tirou da campanha ${e.antes ?? ''}`.trim());
+    case 'editada':
+      // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
+      return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);
     case 'fogo':
       return por(`mudou o fogo de ${e.campo ?? 'uma arte'} para ${NIVEL_DO_FOGO[String(e.depois)] ?? e.depois}`);
     case 'campo':

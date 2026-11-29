@@ -384,4 +384,14 @@ export function contagemDoTexto(doc: NoJSON): { palavras: number; locucao: numbe
 }
 
 /** O tempo como o rodapé mostra: "12s", "1min", "1min15s". */
+/**
+ * O tempo do roteiro no card aberto (#233), como a ficha escreve ("30''"): o alvo ("até 30''" no modo no máximo) e, sem
+ * ele, a leitura estimada ("≈ 28''", discreta). Sem nenhum dos dois, null.
+ */
+export function tempoDoRoteiro({ alvo, modo, estimada }: { alvo?: number | null; modo?: 'fechar' | 'max' | null; estimada?: number | null }): { texto: string; estimada: boolean } | null {
+  if (alvo != null && alvo > 0) return { texto: `${modo === 'max' ? 'até ' : ''}${alvo}''`, estimada: false };
+  if (estimada != null && estimada > 0) return { texto: `≈ ${Math.round(estimada)}''`, estimada: true };
+  return null;
+}
+
 export const duracaoLegivel = (seg: number) => (seg < 60 ? `${seg}s` : `${Math.floor(seg / 60)}min${seg % 60 ? `${String(seg % 60).padStart(2, '0')}s` : ''}`);
