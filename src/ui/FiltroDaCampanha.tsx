@@ -43,7 +43,9 @@ export function EscolherCampanha({ filtro, filtrar }: { filtro: CampanhaDoCard |
   return (
     <span className="prod-escolher-campanha" ref={caixa}>
       <button type="button" className={`prod-campanha-botao${filtro ? ' com-filtro' : ''}`} aria-expanded={aberto} aria-haspopup="listbox" title="Filtrar por uma campanha" onClick={() => setAberto((a) => !a)}>
-        <i className="prod-campanha-bolinhas" aria-hidden="true" />
+        <span className="prod-campanha-icone" aria-hidden="true">
+          <Icone nome="megafone" tam={15} traco={1.9} />
+        </span>
         <span>{filtro ? 'Trocar a campanha' : 'Campanha'}</span>
         <Icone nome="baixo" tam={14} traco={2.2} />
       </button>

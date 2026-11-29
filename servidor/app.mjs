@@ -6075,6 +6075,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ajusteDosCaminhos: producoes.uma(id)?.caminhosAMao ?? null,
       // a Descrição do card (#253), em markdown; '' sem ela
       descricao: producoes.uma(id)?.descricao ?? '',
+      // as referências do autocompletar dos caminhos do card (#254): os das atrações, as subpastas delas e as pastas dos
+      // projetos que o Padeiro registrou (lidas com cache)
+      caminhosConhecidos: [...new Set([...cadastro.flatMap((a) => Object.values(a.caminhos ?? {})), ...(await geracao.caminhosDaArte.pastasConhecidas())].map((c) => String(c ?? '').trim()).filter(Boolean))].slice(0, 2000),
       naPauta,
       diarias,
       // as notas das alterações (#234), pela chave da alteração

@@ -671,7 +671,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           projeto={daArte}
           ajuste={lida?.ajusteDosCaminhos ?? null}
           mudar={podeMudar ? mudarCaminho : undefined}
-          referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES].filter((x): x is string => !!x)}
+          referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x)}
         />
         {semAtracao && (
           <div className="cu-convite">
@@ -884,7 +884,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         <EtiquetaDaCampanha modo="todas" campanhas={campanhasDoCard} tirar={podeCampanhas ? (c) => campanha(c, false) : undefined} />
         {podeCampanhas ? (
           <button type="button" className="cu-mais-texto" aria-expanded={menu === 'campanha'} aria-label="Ligar a uma campanha" title="Ligar a uma campanha" onClick={() => setMenu(menu === 'campanha' ? null : 'campanha')}>
-            + campanha
+            <Icone nome="megafone" tam={13} traco={2} /> + campanha
           </button>
         ) : (
           !campanhasDoCard.length && <Vazio pequeno como="span">nenhuma</Vazio>

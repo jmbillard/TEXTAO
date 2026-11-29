@@ -100,7 +100,10 @@ function Pilula({ c, chegou, tirar, abrir, rotuloDoTirar, rotuloDoAbrir }: { c: 
   const classe = `campanha${chegou ? ' chegou' : ''}${tirar ? ' com-tirar' : ''}`;
   const dentro = (
     <>
-      <i className="campanha-bolinha" aria-hidden="true" />
+      {/* #254: a campanha é o megafone, na cor dela */}
+      <span className="campanha-bolinha campanha-icone" aria-hidden="true">
+        <Icone nome="megafone" tam={12} traco={2.1} />
+      </span>
       <span className="campanha-nome">{c.nome}</span>
     </>
   );

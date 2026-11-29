@@ -33,8 +33,8 @@ import {
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { SEM_CATEGORIA, areaDaPasta, camposQuePodeMudar, conflitosDasKeys, contagemPorCategoria, gruposPorCategoria, keyComparavel, type ConflitoDeKey, type PastaDaArea } from '../modelo/atracoesDaConfiguracao';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { BasesDaEdicao, BotaoDeCopiar, EditorDeSubpastas, SISTEMA_DE_QUEM_VE, SubpastasDaSaida } from './CaminhosDaArte';
-import { caminhosDoCard, pastasDaAtracao, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
+import { BasesDaEdicao, BotaoDeCopiar, SISTEMA_DE_QUEM_VE, SubpastasEditaveis } from './CaminhosDaArte';
+import { caminhosDoCard, pastasDaAtracao, referenciasSobABase, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CaminhoEmPilulas, CampoDeCaminho } from './CampoDeCaminho';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { preencherTokens, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
@@ -667,7 +667,7 @@ function PastaDaFicha({ pasta, a, campos, salvar, contexto, referencias }: { pas
 
 /** As subpastas da saída da atração (#249), o padrão do card aberto: cada uma com o caminho inteiro (a pasta de saída +
     a subpasta, com os tokens pela atração e pela claquete de exemplo) e o copiar; para quem muda o Output, o editor
-    (o mesmo do card), que grava a lista inteira. */
+    (o mesmo do card, #254: `/NOME` e Enter), que grava a lista inteira, com o desfazer. */
 function SubpastasDaFicha({ a, contexto, referencias, mudar }: { a: AtracaoCadastro; contexto: ContextoDosTokens; referencias: readonly string[]; mudar?: (l: SubpastaDaSaida[]) => void }) {
   const pastas = { ...pastasDaAtracao(a.caminhos), subpastas: a.subpastas ?? [] };
   const c = caminhosDoCard({ claquete: contexto.claquete ?? '', pastas, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto });
@@ -677,8 +677,8 @@ function SubpastasDaFicha({ a, contexto, referencias, mudar }: { a: AtracaoCadas
         <b>Subpastas da saída</b>
         <span>embaixo do output; cada card pode ajustar</span>
       </div>
-      {c.subpastas.length ? <SubpastasDaSaida subpastas={c.subpastas} ordem={0} /> : !mudar && <p className="cfg-nota">sem subpastas</p>}
-      {mudar && <EditorDeSubpastas subpastas={a.subpastas ?? []} gravar={mudar} referencias={referencias} contexto={contexto} />}
+      {!c.subpastas.length && !mudar && <p className="cfg-nota">sem subpastas</p>}
+      <SubpastasEditaveis subpastas={a.subpastas ?? []} mostradas={c.subpastas} gravar={mudar} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} ordem={0} />
     </div>
   );
 }

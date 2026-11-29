@@ -1897,6 +1897,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   ajusteDosCaminhos?: AjusteDosCaminhos | null;
   /** a Descrição do card (#253), em markdown; '' sem ela */
   descricao?: string;
+  /** #254: os caminhos que o PROMeiro conhece (as atrações e os projetos do Padeiro), para o autocompletar */
+  caminhosConhecidos?: string[];
   /** #233: as linhas da Pauta em que a Produção está (a Edição e editor) */
   naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada'; etiquetas?: string[] }[];
   /** #233: as pessoas que o card mostra, com o e-mail (a cor da bolinha) e o papel (o balão da pessoa) */
