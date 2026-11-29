@@ -385,7 +385,7 @@ export function ForaDoTexto({ artes, tirar, manter }: { artes: readonly string[]
   // a pergunta respondida fecha a vaga (#261); a lista fica montada para a última fechar a dela (vazia, some pelo CSS)
   return (
     <ul className="cu-fora-do-texto" aria-label="Saíram do texto do roteiro">
-      <Vagas como="li" itens={[...artes]} chave={(nome) => nome}>
+      <Vagas como="li" itens={artes} chave={(nome) => nome}>
         {(nome) => (
         <div className="cu-fora-item">
           <span>

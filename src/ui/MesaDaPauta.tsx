@@ -66,7 +66,7 @@ export function ListaDaPauta({ itens, abrir, vazio, compacta = false, comProduca
   const ordem = new Map(itens.map((l, i) => [l.id, i]));
   return (
     <ul className={`pauta-lista${compacta ? ' compacta' : ''}`}>
-      <Vagas como="li" itens={[...itens]} chave={(l) => l.id} vazio={vazio ? <Vazio className="pauta-nada">{vazio}</Vazio> : undefined}>
+      <Vagas como="li" itens={itens} chave={(l) => l.id} vazio={vazio ? <Vazio className="pauta-nada">{vazio}</Vazio> : undefined}>
         {(l) => <ItemDaPauta linha={l} abrir={abrir} compacta={compacta} comProducao={comProducao} i={ordem.get(l.id) ?? 0} />}
       </Vagas>
     </ul>

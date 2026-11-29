@@ -156,8 +156,8 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
             }}
           </Vagas>
           {/* o que está subindo abre a vaga ao lado dos anexos e a fecha quando vira anexo (#261) */}
-          <Vagas itens={subindo} chave={(n) => n} eixo={lista ? 'y' : 'x'}>
-            {(n) => (
+          <Vagas itens={subindo.map((n, i) => ({ n, k: `${n}#${subindo.slice(0, i).filter((x) => x === n).length}` }))} chave={(x) => x.k} eixo={lista ? 'y' : 'x'}>
+            {({ n }) => (
             <div className="cu-anexo subindo" aria-busy="true">
               <span className="cu-anexo-miniatura documento">
                 <Icone nome="subir" tam={lista ? 16 : 24} />
