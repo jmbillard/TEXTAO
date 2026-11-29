@@ -1798,7 +1798,7 @@ async function capturarOCard(p, nome) {
  * sem o Entreguei; a atração, as campanhas e os designers só para ler. No computador, no tablet e no celular, no claro
  * e no escuro, com as capturas.
  */
-async function oCardUniversal(navegador, url, db, api, trelloFalso = { recusar: false }) {
+async function oCardUniversal(navegador, url, db, api, trelloFalso) {
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
   db.prepare("UPDATE producoes SET atracao = NULL, designers = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
@@ -3424,7 +3424,7 @@ async function principal() {
     await filmarOCardAberto(navegador, s.url, s.db);
     await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
-    await oCardUniversal(navegador, s.url, s.db, s.api);
+    await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
     await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
     await asVisoes(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);

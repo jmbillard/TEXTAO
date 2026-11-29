@@ -171,6 +171,9 @@ async function abrir(navegador, url, opcoes, hash = '#/pauta', agora = null, que
   p.on('request', (r) => ehPedidoAoTrello(r.url()) && aoTrello.push(r.url()));
   // o relógio do navegador parado (os timers andam): o "agora" do Dia
   if (agora) await p.clock.setFixedTime(agora);
+  // sem um relógio pedido, o relógio andando a partir do meio-dia de hoje: da meia-noite às 6h, o dia da pauta ainda é o
+  // de ontem, e o e2e não depende da hora em que roda
+  else if (!relogio) await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
   // o relógio do navegador nas mãos do teste, a partir de `relogio`: o minuto da releitura passa na hora (#99)
   if (relogio) await p.clock.install({ time: relogio });
   await p.goto(`${url}${hash}`);
@@ -232,10 +235,15 @@ const animando = (l) =>
 /** A Fora no dia (#128) da semana, pela rota: uma pessoa fictícia fora hoje (o e2e não tem a coordenação para marcar). */
 async function comFora(ctx) {
   await ctx.route(/\/api\/pauta\/semana/, async (r) => {
-    const res = await r.fetch();
-    const j = await res.json();
-    if (j.dias?.includes(hoje)) j.fora = [...(j.fora ?? []), { dia: hoje, editor: 'Elis Furtado' }];
-    await r.fulfill({ response: res, json: j });
+    try {
+      const res = await r.fetch();
+      const j = await res.json();
+      if (j.dias?.includes(hoje)) j.fora = [...(j.fora ?? []), { dia: hoje, editor: 'Elis Furtado' }];
+      await r.fulfill({ response: res, json: j });
+    } catch (e) {
+      // a página fechou com a releitura no caminho: a resposta já foi descartada, não há mais quem a leia
+      if (!/disposed|closed/i.test(String(e))) throw e;
+    }
   });
 }
 
@@ -1367,15 +1375,18 @@ async function osContadores(navegador, url) {
   assert.equal(dia.at(-1).periodo, porExtenso(mais(hoje, 1)));
   await capturar(p, '14-contadores-dia', false);
   await devagar(500);
-  // a fita: ir para a segunda e voltar um dia troca de semana; os números da fita contam
-  await p.locator(`.pauta-fita [data-dia="${segunda}"]`).click();
-  await p.waitForFunction((t) => document.querySelector('.pauta-periodo')?.textContent.replace(/\s+/g, ' ').trim() === t, porExtenso(segunda));
+  // a fita: ir para a segunda (a da semana de amanhã: no domingo, amanhã já é a semana seguinte) e voltar um dia troca
+  // de semana; os números da fita contam
+  const daSemana = segundaDe(mais(hoje, 1));
+  const daAnterior = mais(daSemana, -7);
+  await p.locator(`.pauta-fita [data-dia="${daSemana}"]`).click();
+  await p.waitForFunction((t) => document.querySelector('.pauta-periodo')?.textContent.replace(/\s+/g, ' ').trim() === t, porExtenso(daSemana));
   await devagar(500);
-  const fita = await quadrosDaTroca(p, () => p.getByRole('button', { name: 'Dia anterior' }).click(), porExtenso(mais(segunda, -1)));
-  assert.equal(fita.at(-1).periodo, porExtenso(mais(segunda, -1)));
+  const fita = await quadrosDaTroca(p, () => p.getByRole('button', { name: 'Dia anterior' }).click(), porExtenso(mais(daSemana, -1)));
+  assert.equal(fita.at(-1).periodo, porExtenso(mais(daSemana, -1)));
   const daFita = [...new Set(fita.map((q) => q.dias.split('|')[0]))];
   assert.ok(daFita.length >= 3, `a fita conta (${daFita})`);
-  assert.equal(daFita.at(-1), `${anterior.slice(8)}/${anterior.slice(5, 7)}`);
+  assert.equal(daFita.at(-1), `${daAnterior.slice(8)}/${daAnterior.slice(5, 7)}`);
   await devagar(900);
   assert.deepEqual(erros, [], 'os contadores: erros na página');
   await ctx.close();
@@ -1822,6 +1833,8 @@ async function principal() {
     if (process.env.SO === 'universal') return void (await oCardNaPauta(navegador, s.url, s.db));
     // SO=gesto roda só o gesto de lado que passa a semana (#230)
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
+    // SO=sobrou roda só quem vê o que sobrou sem editor (#172)
+    if (process.env.SO === 'sobrou') return void (await oSobrouPorPerfil(navegador, s.url, s.api));
     await aSemanaNoSafari(navegador, s.url);
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);
