@@ -2112,6 +2112,8 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           assert.ok(caixa.x <= 1 && Math.abs(caixa.width - 390) <= 1, `${nome}: a tela toda (${JSON.stringify(caixa)})`);
         }
         assert.deepEqual(await unhas(painel), [], `${nome}: nada de unha`);
+        // #255: nenhum texto explicativo no lugar da lista vazia: sem alteração, só o "+ alteração"
+        assert.doesNotMatch(await painel.innerText(), /nenhuma altera/i, `${nome}: sem o "nenhuma alteração"`);
         assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
         assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
         await capturarOCard(p, `${n++}-producoes-${nome}`);
@@ -3398,7 +3400,7 @@ async function asVisoes(navegador, url, db, api) {
  * canto da folha não se sobrepõem, nada se cruza e nenhum risco é reto. No computador e no celular, no claro e no escuro,
  * com as capturas.
  */
-async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
+async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, itensDe = null) {
   const ID = 'roteiro-festa-e2e';
   const P = (...partes) => ({ type: 'paragraph', content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', sugerido: false } }] })) });
   const doc = { type: 'doc', content: [P('LOC: A FESTA ESTÁ CHEGANDO.'), P({ a: 'HOJE', id: 'f1' }), P('LOC: NA PRAÇA, COM A BANDA.'), P({ a: 'SÁBADO, DEPOIS DO JORNAL', id: 'f2' })] };
@@ -3545,6 +3547,9 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
   // na rodada inteira, o card aberto universal já deixou alterações na Festa: a conta cresce uma
   const alteracoes = blocoDasArtes.locator('[data-parte="alteracoes"]');
   const jaTinha = await alteracoes.locator('.cu-alteracoes li').count();
+  // #255: sem alteração, só o "+ alteração" (sai o "nenhuma alteração"); e o "N no texto" ao lado do contador
+  if (!jaTinha) assert.doesNotMatch(await alteracoes.innerText(), /nenhuma altera/, 'sem o "nenhuma alteração"');
+  assert.match(await blocoDasArtes.locator('.cu-no-texto').innerText(), /^\d+ no texto$/, 'o "N no texto"');
   await alteracoes.getByRole('button', { name: '+ alteração' }).click();
   await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placa do patrocinador');
   await p.keyboard.press('Enter');
@@ -3556,9 +3561,75 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
   const lida = await (await fetch(`${api}/producoes/aberta?producao=${producao}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
   assert.ok(lida.artesDoCard.some((a) => a.nome === 'ALTERAÇÃO: PLACA DO PATROCINADOR'), 'a alteração na Produção');
   await capturar(p, 'revisao-computador-claro-alteracao');
+  if (itensDe) await oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, producao, blocoDasArtes });
   assert.deepEqual(erros, [], 'a revisão: erros na página');
   await ctx.close();
   console.log('ok: a revisão informativa (#240)');
+}
+
+/**
+ * #255, na revisão da Festa: as artes seguem o checklist do card no Trello (o nome corrigido e a marca, lidos ao abrir);
+ * a arte mudada no texto do roteiro renomeia no card e no item do checklist, a nova entra nos dois, e a apagada do
+ * texto pergunta antes de sair ("manter" fica); o "N no texto"; e entregar marca tudo, no card e no Trello, com tudo
+ * riscado.
+ */
+async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, producao, blocoDasArtes }) {
+  const lerAberta = async () => (await fetch(`${api}/producoes/aberta?producao=${producao}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
+  const doPedido = () => blocoDasArtes.locator('[data-parte="pedido"] .pa-artes li');
+  const semAlteracoes = (l) => l.artesDoCard.filter((a) => !a.nome.startsWith('ALTERAÇÃO')).map((a) => [a.nome, a.feita]);
+  const recarregar = async () => {
+    await p.reload();
+    await blocoDasArtes.waitFor({ timeout: 30000 });
+  };
+  const P = (...partes) => ({ type: 'paragraph', content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', sugerido: false } }] })) });
+  const comTexto = (...artes) => db.prepare('UPDATE roteiros SET doc = ?, ydoc = NULL WHERE id = ?').run(JSON.stringify({ type: 'doc', content: [P('LOC: A FESTA ESTÁ CHEGANDO.'), ...artes.map(([a, id]) => P({ a, id }))] }), ID);
+
+  // o texto do roteiro muda depois do envio (a leitura de antes guardou as artes do texto como estavam): a primeira
+  // arte cresce e entra uma arte nova; o card e o checklist do Trello acompanham
+  comTexto(['HOJE NA PRAÇA', 'f1'], ['SÁBADO, DEPOIS DO JORNAL', 'f2'], ['O CORAL', 'f3']);
+  let antes = chamadasAoTrello.length;
+  const depoisDoTexto = await lerAberta();
+  const escritas = chamadasAoTrello.slice(antes).filter((c) => !c.startsWith('GET')).map((c) => decodeURIComponent(c));
+  assert.ok(escritas.some((c) => /checkItem\/\S+ \?name=HOJE NA PRAÇA$/.test(c)), `o item do checklist renomeado: ${escritas.join(' | ')}`);
+  assert.ok(escritas.some((c) => c.includes('name=O CORAL')), `a arte nova no checklist: ${escritas.join(' | ')}`);
+  assert.deepEqual(semAlteracoes(depoisDoTexto), [['HOJE NA PRAÇA', false], ['O CORAL', false]], 'renomeada e a nova');
+  assert.ok(depoisDoTexto.eventos.some((e) => e.tipo === 'arte-renomeada' && e.antes === 'HOJE' && e.depois === 'HOJE NA PRAÇA'), 'a renomeada na linha do tempo');
+
+  // no Trello, a equipe corrige o nome e marca (o caso do usuário: "ON SECADA" virou "JON SECADA", 100%); o card lido
+  // há pouco espera a vez de ler o Trello de novo
+  await p.waitForTimeout(10_500);
+  const item = itensDe(card(2)).find((i) => i.name === 'HOJE NA PRAÇA');
+  assert.ok(item, `o item no checklist da Festa (${itensDe(card(2)).map((i) => i.name).join(', ')})`);
+  item.name = 'HOJE NA PRAÇA DA MATRIZ';
+  item.state = 'complete';
+  await recarregar();
+  await blocoDasArtes.locator('[data-parte="pedido"] li', { hasText: 'HOJE NA PRAÇA DA MATRIZ' }).waitFor({ timeout: 10000 });
+  const lida = await lerAberta();
+  assert.deepEqual(semAlteracoes(lida), [['HOJE NA PRAÇA DA MATRIZ', true], ['O CORAL', false]], 'o nome e a marca do Trello');
+  assert.ok(lida.eventos.some((e) => e.tipo === 'arte-renomeada' && e.origem === 'Trello'), 'a linha do tempo diz que veio do Trello');
+  assert.match(await blocoDasArtes.locator('.cu-no-texto').innerText(), /^\d+ no texto$/);
+  await capturar(p, 'revisao-255-checklist-do-trello');
+
+  // a arte apagada do texto pede confirmação antes de sair do card
+  comTexto(['HOJE NA PRAÇA', 'f1'], ['SÁBADO, DEPOIS DO JORNAL', 'f2']);
+  assert.deepEqual((await lerAberta()).foraDoTexto, ['O CORAL'], 'a que saiu do texto espera a confirmação');
+  await recarregar();
+  const pergunta = blocoDasArtes.locator('.cu-fora-do-texto li', { hasText: 'O CORAL' });
+  await pergunta.waitFor({ timeout: 10000 });
+  assert.deepEqual(await sobreposicoes(p, [{ onde: 'a pergunta', filhos: '.cu-fora-do-texto li' }]), [], 'a pergunta não se sobrepõe');
+  await capturar(p, 'revisao-255-saiu-do-texto');
+  await pergunta.getByRole('button', { name: 'manter' }).click();
+  await pergunta.waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal(await doPedido().filter({ hasText: 'O CORAL' }).count(), 1, '"manter" deixa a arte no card');
+
+  // entregar quer dizer tudo pronto: no card e no checklist do Trello
+  antes = chamadasAoTrello.length;
+  const r = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entregue', assimMesmo: true }) });
+  assert.equal(r.status, 200, `entregar: ${await r.text()}`);
+  assert.ok(itensDe(card(2)).every((i) => i.state === 'complete'), `o checklist todo marcado: ${itensDe(card(2)).map((i) => `${i.name}=${i.state}`).join(', ')}`);
+  await recarregar();
+  await p.waitForFunction(() => /^(\d+) de \1 prontas?$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
+  await capturar(p, 'revisao-255-entregue-tudo-riscado');
 }
 
 /* ---------- #247: a prioridade à mão ---------- */
@@ -4227,7 +4298,8 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   await capturar(lia.p, '246-editado-e-desfeito-computador-claro');
   assert.deepEqual(lia.aoTrello, [], 'nada vai ao Trello pelo navegador (a Lia)');
   assert.deepEqual(edu.aoTrello, [], 'nada vai ao Trello pelo navegador (o Edu)');
-  assert.deepEqual(chamadasAoTrello.slice(antesNoTrello), [], 'nada vai ao Trello pelo servidor');
+  // (abrir o card só lê o checklist dele, #255)
+  assert.deepEqual(chamadasAoTrello.slice(antesNoTrello).filter((c) => !c.startsWith('GET ') || !/\/checklists\?/.test(c)), [], 'nada vai ao Trello pelo servidor');
   assert.deepEqual(lia.erros, []);
   assert.deepEqual(edu.erros, []);
   await lia.ctx.close();
@@ -4335,6 +4407,15 @@ async function principal() {
       return Response.json({ id, shortUrl: `https://trello.com/c/${id}` });
     }
     if (metodo === 'POST' && caminho === '/1/checklists') return Response.json({ id: `lista-${new URL(u).searchParams.get('idCard')}` });
+    // #255: o item do checklist marcado, desmarcado ou renomeado muda de verdade (a leitura seguinte vê)
+    const noItem = /^\/1\/cards\/([^/]+)\/checkItem\/([^/]+)$/.exec(caminho);
+    if (noItem && metodo === 'PUT' && !trelloFalso.recusar && !caminho.includes(card(1))) {
+      const i = itensDe(noItem[1]).find((x) => x.id === noItem[2]);
+      const q = new URL(u).searchParams;
+      if (i && q.get('state')) i.state = q.get('state');
+      if (i && q.get('name')) i.name = q.get('name');
+      return Response.json({});
+    }
     if (metodo === 'GET' || !caminho.startsWith('/1/cards/')) throw new Error(`o teste não sai para a rede: ${u}`);
     if (trelloFalso.recusar) return new Response('recusado pelo Trello falso', { status: 400 });
     // #235: o anexo espelhado nos anexos do card devolve o id dele lá
@@ -4394,7 +4475,7 @@ async function principal() {
     // SO=conversa roda só a conversa do card (#246)
     else if (process.env.SO === 'conversa') await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     // SO=revisao roda só a revisão informativa (#240)
-    else if (process.env.SO === 'revisao') await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
+    else if (process.env.SO === 'revisao') await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello, itensDe);
     // SO=prioridade roda só a prioridade à mão (#247): o menu do clique direito (e do segurar) nas Produções, no card
     // aberto, na Fila e na revisão
     else if (process.env.SO === 'prioridade') await aPrioridadeAMao(navegador, s.url, s.db, naPrioridade);

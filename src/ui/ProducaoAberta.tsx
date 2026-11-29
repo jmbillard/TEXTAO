@@ -593,11 +593,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         titulo="Artes"
         extra={
           artes.length || lida?.roteiro?.artesNoTexto != null ? (
-            <>
+            <span className="cu-contas">
               {/* #255: quantas o texto do roteiro tem, para comparar com o card */}
               <ArtesNoTexto n={lida?.roteiro?.artesNoTexto} />
               {artes.length ? contador(feitas, artes.length) : null}
-            </>
+            </span>
           ) : undefined
         } resumo={artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
         {!lida ? (

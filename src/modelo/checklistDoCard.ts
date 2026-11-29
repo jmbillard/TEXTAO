@@ -45,9 +45,15 @@ function distancia(a: string, b: string): number {
 export function semelhancaDaArte(a: string, b: string): number {
   const [x, y] = [chaveDeArte(a), chaveDeArte(b)];
   if (!x || !y) return 0;
-  return 1 - distancia(x, y) / Math.max(x.length, y.length);
+  const pelaDistancia = 1 - distancia(x, y) / Math.max(x.length, y.length);
+  // a arte que cresceu ou encolheu no texto ("HOJE" virou "HOJE NA PRAÇA"): uma contém a outra, palavra inteira
+  const [curta, longa] = x.length <= y.length ? [x, y] : [y, x];
+  const contem = curta.length >= 3 && ` ${longa} `.includes(` ${curta} `);
+  return contem ? Math.max(pelaDistancia, CONTIDA) : pelaDistancia;
 }
 
+/** A semelhança da arte contida na outra, palavra inteira. */
+const CONTIDA = 0.6;
 /** A semelhança que casa duas artes em qualquer posição. */
 const PARECIDA = 0.5;
 /** Na mesma posição, basta menos: o texto reescrito em parte. */

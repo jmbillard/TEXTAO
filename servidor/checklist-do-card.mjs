@@ -15,8 +15,8 @@ import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
 import { itensDoTexto } from './artes.mjs';
 
-/** O card aberto de novo logo depois não lê o Trello outra vez. */
-export const MEMO_MS = 20_000;
+/** O card aberto de novo logo depois (o passar do mouse que já lê o card, o abrir) não lê o Trello outra vez. */
+export const MEMO_MS = 10_000;
 /** As entregues que a releitura periódica ainda acompanha. */
 export const DIAS_DAS_ENTREGUES = 3;
 
@@ -97,11 +97,22 @@ export function criarChecklistDoCard({ producoes, trello, relogio = () => new Da
       if (!t || !p.cardId || (!m.renomear.length && !m.incluir.length)) return;
       const itens = await t.itensDoCard(p.cardId);
       const k = chaveDeArte;
+      // o checklist visto acompanha o que o próprio PROMeiro escreveu: a leitura seguinte não toma isso por mudança
+      // do Trello, e a mudança do Trello depois dela acha a arte pelo nome novo
+      const visto = producoes.checklistVisto(p.id);
       for (const r of m.renomear) {
         const item = itens.find((i) => k(i.nome) === k(r.antes));
-        if (item && t.renomearItemDoCard) await t.renomearItemDoCard(p.cardId, item.id, r.depois);
+        if (!item || !t.renomearItemDoCard) continue;
+        await t.renomearItemDoCard(p.cardId, item.id, r.depois);
+        const v = visto?.itens.find((i) => i.id === item.id);
+        if (v) v.nome = r.depois;
       }
-      for (const a of m.incluir) if (!itens.some((i) => k(i.nome) === k(a)) && t.incluirItemNoCard) await t.incluirItemNoCard(p.cardId, itens[0]?.lista ?? null, a);
+      for (const a of m.incluir) {
+        if (itens.some((i) => k(i.nome) === k(a)) || !t.incluirItemNoCard) continue;
+        const posto = await t.incluirItemNoCard(p.cardId, itens[0]?.lista ?? null, a);
+        if (visto && posto?.id) visto.itens.push({ id: String(posto.id), nome: a, feito: false });
+      }
+      if (visto) producoes.guardarChecklistVisto(p.id, visto);
     } catch (e) {
       console.warn(`[checklist] o texto do roteiro de ${p.id} não foi ao card: ${e instanceof Error ? e.message : e}`);
     }

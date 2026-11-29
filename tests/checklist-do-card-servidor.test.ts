@@ -164,7 +164,7 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     ]);
     // a revisão corrige a arte, apaga a outra e sublinha uma nova
     texto(docCom(P('E AQUI NO PALCO, ', ['JON SECADA', 'a1'], ' E ', ['O CORAL', 'a3'])));
-    andar('2026-11-29T10:05:00.000Z');
+    // logo depois (o Trello não é lido de novo; o texto, sim)
     await checklist.sincronizar(id);
     expect(estado.escritas).toEqual(['renomeou i1 para JON SECADA', 'incluiu O CORAL']);
     expect(artes()).toEqual([
@@ -173,8 +173,18 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
       ['O CORAL', false],
     ]);
     expect(producoes.foraDoTexto(id)).toEqual(['MARINA ELALI']);
+    // a equipe corrige no Trello o nome que o texto deu, e marca: a leitura acha a arte pelo nome novo
+    estado.itens.find((i) => i.nome === 'JON SECADA')!.nome = 'JON SECADA E BANDA';
+    estado.itens.find((i) => i.nome === 'O CORAL')!.feito = true;
+    andar('2026-11-29T10:20:00.000Z');
+    await checklist.sincronizar(id);
+    expect(artes()).toEqual([
+      ['JON SECADA E BANDA', true],
+      ['MARINA ELALI', false],
+      ['O CORAL', true],
+    ]);
     // ler de novo não repete nada (nem o Trello, que já está assim, volta como mudança)
-    andar('2026-11-29T10:10:00.000Z');
+    andar('2026-11-29T10:30:00.000Z');
     await checklist.sincronizar(id);
     expect(estado.escritas).toHaveLength(2);
     expect(artes()).toHaveLength(3);

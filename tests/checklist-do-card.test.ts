@@ -21,6 +21,12 @@ describe('casarArtes: a arte velha com a nova', () => {
     expect(casarArtes(['A', 'ELIANA AO VIVO', 'C'], ['A', 'ELIANA HOJE', 'C'])).toEqual({ pares: [[0, 0], [1, 1], [2, 2]], sairam: [], entraram: [] });
   });
 
+  it('a arte que cresceu no texto, com a velha inteira dentro, casa em qualquer posição', () => {
+    expect(casarArtes(['HOJE', 'SABADO'], ['SABADO', 'HOJE NA PRAÇA DA MATRIZ'])).toEqual({ pares: [[0, 1], [1, 0]], sairam: [], entraram: [] });
+    // pedaço de palavra não conta
+    expect(casarArtes(['SAB'], ['SABADO A NOITE NA PRAÇA'])).toEqual({ pares: [], sairam: [0], entraram: [0] });
+  });
+
   it('nas parecidas em disputa, vence a mais parecida', () => {
     expect(casarArtes(['JOAO', 'JOANA'], ['JOANA S'])).toEqual({ pares: [[1, 0]], sairam: [0], entraram: [] });
   });

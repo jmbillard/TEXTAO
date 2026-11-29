@@ -1444,6 +1444,8 @@ export function criarProducoes(db) {
     doChecklist,
     checklistVisto,
     doTexto,
+    /** Guarda o checklist do card como o PROMeiro o deixou (#255: o espelho do texto do roteiro). */
+    guardarChecklistVisto: (id, visto) => void q.mudarChecklistVisto.run(JSON.stringify(visto), id),
     textoDe,
     foraDoTexto,
     semPerguntar,
