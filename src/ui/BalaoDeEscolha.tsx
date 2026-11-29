@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from './icones';
+import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
 import './configuracao.css';
 
@@ -8,7 +9,9 @@ import './configuracao.css';
    Com `varios`, marca várias (a caixa de marcar); sem ele, uma. É o mesmo nas ligações do quadro e nas Pessoas (o papel
    e as praças de cada pessoa, #203), no prazo da Produção (#222) e, no card aberto (#233), no "+" dos designers e no
    balão da pessoa (`semLista`). O prazo usa as opções: sem a busca, o nome dela ao lado
-   do título (`subtitulo`), o que vem antes das opções (`antes`: as horas) e o pé (`pe`: tirar o prazo, a exibição). */
+   do título (`subtitulo`), o que vem antes das opções (`antes`: as horas) e o pé (`pe`: tirar o prazo, a exibição).
+   A busca acha sem caixa nem acento, cada palavra no nome ou na nota ("grinch 2018"). Na troca do filme da exibição
+   (#216), o cadastro inteiro: só as primeiras `limite` à vista, e o vazio diz `vazio`. */
 
 /** Fecha o que está aberto ao tocar fora dele ou com o Esc. */
 export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
@@ -49,6 +52,8 @@ export function BalaoDeEscolha({
   largura = 360,
   className = '',
   semLista = false,
+  limite,
+  vazio = 'ninguém com esse nome',
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -71,17 +76,26 @@ export function BalaoDeEscolha({
   className?: string;
   /** só o que vem antes e o pé, sem as opções (o balão da pessoa do card aberto, #233); sem o subtítulo, sem título */
   semLista?: boolean;
+  /** quantas opções ficam à vista (as outras esperam a busca), para as listas longas (o cadastro dos filmes) */
+  limite?: number;
+  /** o que diz a busca sem nada */
+  vazio?: string;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
   useFecharFora(caixa, true, fechar);
   const doNome = new Set(candidatos);
   const atual = new Set(atuais);
-  const termo = busca.trim().toLowerCase();
-  const vistas = opcoes.filter((o) => !termo || o.nome.toLowerCase().includes(termo));
+  const palavras = semAcento(busca.trim().toLowerCase()).split(/\s+/).filter(Boolean);
+  const achou = (o: OpcaoDoBalao) => {
+    const onde = semAcento(`${o.nome} ${o.nota}`.toLowerCase());
+    return palavras.every((p) => onde.includes(p));
+  };
+  const todas = opcoes.filter((o) => !palavras.length || achou(o));
   // as opções de um campo ficam na ordem do campo (a 1ª, a 2ª…); listas e campos, pelo nome
-  if (!emOrdem) vistas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  else vistas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)));
+  if (!emOrdem) todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  else todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)));
+  const vistas = limite ? todas.slice(0, limite) : todas;
   const left = Math.max(12, Math.min(ancora.right - largura, window.innerWidth - largura - 12));
   const top = ancora.bottom + 6;
   // no corpo da página (fora da seção), na altura do botão que abriu
@@ -114,7 +128,12 @@ export function BalaoDeEscolha({
             </button>
           </li>
         ))}
-        {!vistas.length && <Vazio como="li" pequeno className="cfg-escolher-vazio">ninguém com esse nome</Vazio>}
+        {!vistas.length && <Vazio como="li" pequeno className="cfg-escolher-vazio">{vazio}</Vazio>}
+        {todas.length > vistas.length && (
+          <li className="cfg-escolher-mais" aria-live="polite">
+            mais {todas.length - vistas.length}: escreva para achar
+          </li>
+        )}
       </ul>
       {pe}
     </div>,

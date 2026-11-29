@@ -1121,6 +1121,18 @@ export const lembrarFormaDaAgendaDeFilmes = (forma: FormaDaAgenda): Promise<bool
 /** A agenda de filmes (#169): os filmes com exibição perto de hoje, com todas as exibições, o pôster e a Produção. */
 export const lerAgendaDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/agenda');
 
+/* Editar o filme pela ficha (#216): o filme do cadastro com o histórico, o cadastro inteiro (a busca do filme da
+   exibição), a mudança do título, do ano e do título original, a troca do pôster (e o desfazer) e o filme da exibição. */
+const doFilme = (id: string) => `/api/filmes/cadastro/${encodeURIComponent(id)}`;
+export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] }>(doFilme(id));
+export const lerCadastroDosFilmes = () => pedir<FilmeNaBusca[]>('/api/filmes/cadastro');
+export const mudarOFilmeDoCadastro = (id: string, campos: Partial<Record<CampoDoFilme, string | number | null>>) =>
+  pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>> }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
+export const trocarPosterDoFilme = (id: string, poster: { mime: string; dados: string }) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster`, { method: 'PUT', body: JSON.stringify(poster) });
+export const desfazerPosterDoFilme = (id: string, mudanca: string) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca }) });
+export const trocarFilmeDaExibicao = (exibicao: string, filme: string) =>
+  pedir<{ exibicao: string; filme: FilmeDoCadastro; antes: string }>(`/api/filmes/exibicoes/${encodeURIComponent(exibicao)}`, { method: 'PATCH', body: JSON.stringify({ filme }) });
+
 /** Guarda uma preferência da pessoa: vale na hora (também fora do servidor, até recarregar) e o servidor grava. Devolve
     se ficou guardada; a que não ficou volta à de antes na próxima visita (se nenhuma escolha mais nova passou na frente). */
 async function guardarPreferencia(chave: string, valor: unknown): Promise<boolean> {
@@ -1352,6 +1364,7 @@ import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../mo
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
+import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };
 /** Um caso na lista: as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça e versão. */
 export interface ResumoDaDuplicada {

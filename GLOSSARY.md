@@ -308,7 +308,11 @@ _Evitar_: FilmeBOT (o site avulso que ela substitui)
 A parte de baixo da aba Filmes, com o título só **Agenda** na tela (igual à agenda da Fila): os filmes com exibição de
 hoje em diante, com os pôsteres em lambe-lambe, por data de exibição ou por sessão (a escolha fica lembrada por pessoa).
 Lê as exibições e o cadastro de filmes, nunca o Trello; um clique abre o card do filme no centro, com o pôster normal,
-as exibições, as pastas e a Produção de cada card.
+as exibições, as pastas e a Produção de cada card. Quem tem a permissão de filmes **edita o filme pela ficha** (#216):
+o título ali mesmo, e com o Editar o ano, o título original (quando o cadastro tem a coluna), o pôster (escolher, colar
+ou soltar) e o filme de cada exibição (buscado no cadastro, para o cadastro repetido). Os dados vão para o Teable, onde
+mora o cadastro dos filmes; o pôster vai também para a cópia do PROMeiro; cada mudança tem o desfazer e fica no
+**histórico do filme**, com quem mudou e quando.
 _Evitar_: grade (a grade é a programação da emissora; a agenda é o recorte dela que a arte acompanha)
 
 ## Produção e acervo

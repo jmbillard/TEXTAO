@@ -375,6 +375,9 @@ export function criarProducoes(db) {
        WHERE COALESCE(p.entrada_em, p.criada_em) >= ? ORDER BY COALESCE(p.entrada_em, p.criada_em) DESC, p.criada_em DESC`,
     ),
     // o aviso do Padeiro (#139) pelo filme: a Produção mais recente dele, sem as arquivadas
+    // editar o filme pela ficha (#216): o título novo do cadastro e o filme trocado da exibição chegam às Produções
+    renomearFilme: db.prepare('UPDATE producoes SET filme_titulo = ?, atualizada_em = ? WHERE filme_id = ?'),
+    trocarFilmeDoCard: db.prepare('UPDATE producoes SET filme_id = ?, filme_titulo = ?, atualizada_em = ? WHERE card_id = ?'),
     daUltimaDoFilme: db.prepare('SELECT id FROM producoes WHERE filme_id = ? AND arquivada = 0 ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
     // a busca da tela de produções (#161): o histórico todo, também os entregues antigos, sem as arquivadas, das mais
     // recentes (pela entrega ou, sem ela, pela entrada) para as mais antigas
@@ -1223,6 +1226,10 @@ export function criarProducoes(db) {
     linhaDoTempo,
     aberta,
     dosCardsDeFilme,
+    /** O título do filme mudou no cadastro (#216): as Produções dele ficam com o novo. */
+    renomearFilme: (filme, titulo) => void q.renomearFilme.run(titulo, new Date().toISOString(), filme),
+    /** A exibição do card passou a outro filme (#216): as Produções do card ficam com ele. */
+    trocarFilmeDoCard: (card, filme, titulo) => void (card && q.trocarFilmeDoCard.run(filme, titulo, new Date().toISOString(), card)),
     /** Os cards das Produções de filme que o PROMeiro mantém (#239) e que ainda estão na tela (abertas ou entregues
         desde `desde`): os que saíram da lista dos filmes são lidos um a um. */
     cardsDeFilmeAbertos: (desde) => q.cardsDeFilmeAbertos.all(desde).map((l) => l.card_id),

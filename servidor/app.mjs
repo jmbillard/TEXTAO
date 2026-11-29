@@ -35,6 +35,7 @@ import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
 import { criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
+import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso } from '../src/modelo/avisoDoTrello.ts';
@@ -562,7 +563,7 @@ const FABRICAS = {
   filmes: (env, { db, trello, abrirPg, anexos }) => criarFilmes(env, { db, pasta: env.FILMES_PASTA, trello, abrirPg, anexos }),
 };
 /** Os módulos que são refeitos quando a configuração muda (e fechados, os antigos, quando terminam o que faziam). */
-const RECRIADOS = ['trello', 'acervo', 'vocabulario', 'pauta', 'cadastros', 'redatorProvavel', 'duplicadas', 'correcoes', 'juntarAtracoes', 'indiceDoBuscar', 'caminhosDaArte'];
+const RECRIADOS = ['edicaoDoFilme', 'trello', 'acervo', 'vocabulario', 'pauta', 'cadastros', 'redatorProvavel', 'duplicadas', 'correcoes', 'juntarAtracoes', 'indiceDoBuscar', 'caminhosDaArte'];
 const fazer = (f, env, deps) => (typeof f === 'function' ? f(env, deps) : f);
 /** O modo só olhar das Duplicadas (#67): ligado até alguém desligar (DUPLICADAS_SO_OLHAR=0), para os primeiros dias
     da comparação com o relatório do n8n. */
@@ -617,6 +618,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const comentarios = criarComentarios(db);
   // os anexos guardados pelo PROMeiro (#90): o PDF do roteiro do envio e os pôsteres dos filmes, no SQLite (no backup)
   const anexos = criarAnexos(db, { buscar: buscarNoTeable });
+  // o histórico das mudanças dos filmes pela ficha (#216): quem mudou o quê e quando, e o pôster de antes
+  const historicoDosFilmes = criarHistoricoDosFilmes(db);
   /* O que o PROMeiro guarda de um card, para apagar uma duplicada (#67): a cópia leva os envios dos roteiros, a lista
      dos anexos (o PDF continua guardado, pelo id) e as Produções com a linha do tempo; o envio do roteiro passa ao card
      que fica (e volta, se o apagar parar antes do DELETE). Recriar da cópia (#68) desfaz isso: o envio e o PDF guardado
@@ -694,6 +697,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.indiceDoBuscar = criarIndiceDoBuscar(env, { abrirPg: abrir });
     // os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
     g.caminhosDaArte = criarCaminhosDaArte(env, { abrirPg: abrir });
+    // editar o filme pela ficha (#216): o Teable (o cadastro dos filmes e o vínculo da exibição) e a cópia do PROMeiro
+    g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas });
@@ -4612,6 +4617,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return res.end(pdf.dados);
     }
     if (caminho.startsWith('/api/filmes/previas')) return previas(req, res, caminho, eu);
+    if (caminho === '/api/filmes/cadastro' || caminho.startsWith('/api/filmes/cadastro/') || caminho.startsWith('/api/filmes/exibicoes/')) return rotaDaEdicaoDoFilme(req, res, caminho, eu);
     if (caminho === '/api/filmes/agenda' && req.method === 'GET') {
       // a agenda de filmes da aba Filmes (#169): a leitura dos filmes recentes do Padeiro (#142), com todas as exibições
       // de cada filme, o pôster pelo caminho com login e a Produção do card da exibição. Nada do Trello. Com o Postgres
@@ -5736,6 +5742,52 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ];
     });
     return jsonComprimido(req, res, 200, { periodo: { de: periodo.de, ate: periodo.ate }, gerado_em: emSaoPaulo(agora.toISOString()), producoes: producoesDoPeriodo(itens, periodo, diariasNaEscala(agora)) });
+  }
+
+  /**
+   * Editar o filme pela ficha (#216). Para quem está logado: GET /api/filmes/cadastro (o cadastro inteiro, para a busca
+   * do filme da exibição: [{ id, titulo, ano }]) e GET /api/filmes/cadastro/<filme> ({ filme: { id, titulo, ano,
+   * tituloOriginal (null sem a coluna) }, historico }). Para quem tem a permissão `filmes`: PATCH /api/filmes/cadastro/
+   * <filme> { titulo?, ano?, tituloOriginal? } ({ filme, antes }), PUT /api/filmes/cadastro/<filme>/poster { mime,
+   * dados (base64) } ({ mudanca, aviso }), POST /api/filmes/cadastro/<filme>/poster/desfazer { mudanca } e PATCH
+   * /api/filmes/exibicoes/<exibição> { filme } ({ exibicao, filme, antes }).
+   */
+  async function rotaDaEdicaoDoFilme(req, res, caminho, eu) {
+    const edicao = geracao.edicaoDoFilme;
+    const m = /^\/api\/filmes\/(cadastro|exibicoes)(?:\/([^/]+))?(\/poster(?:\/desfazer)?)?$/.exec(caminho);
+    if (!m || (m[1] === 'exibicoes' && (!m[2] || m[3]))) return json(res, 404, { erro: 'Não encontrado.' });
+    const [, onde, id, poster] = m;
+    const metodo = req.method;
+    const esperado = onde === 'exibicoes' ? 'PATCH' : !id ? 'GET' : poster === '/poster' ? 'PUT' : poster ? 'POST' : null;
+    if (esperado ? metodo !== esperado : metodo !== 'GET' && metodo !== 'PATCH') return json(res, 405, { erro: 'Método não permitido.' });
+    if (metodo !== 'GET' && !pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não muda o cadastro dos filmes.' });
+    const quem = { email: eu.email, nome: nomeDaPessoa(eu.email) || eu.nome || '' };
+    try {
+      if (onde === 'cadastro' && !id) return json(res, 200, await edicao.cadastro());
+      if (onde === 'exibicoes') {
+        const { filme } = (await lerCorpo(req, 4096, 'Pedido').catch(() => ({}))) ?? {};
+        const r = await edicao.trocarFilmeDaExibicao(id, String(filme ?? ''), quem);
+        console.log(`[filmes] ${eu.email} ligou a exibição ${id} ao filme ${r.filme.id} (antes ${r.antes || 'nenhum'})`);
+        return json(res, 200, r);
+      }
+      if (metodo === 'GET') return json(res, 200, await edicao.ler(id));
+      if (poster === '/poster') {
+        const corpo = (await lerCorpo(req, 8 * 1024 * 1024, 'Pôster')) ?? {};
+        const dados = typeof corpo.dados === 'string' ? Buffer.from(corpo.dados, 'base64') : Buffer.alloc(0);
+        return json(res, 200, await edicao.trocarPoster(id, { mime: String(corpo.mime ?? '').toLowerCase(), dados }, quem));
+      }
+      if (poster) {
+        const { mudanca } = (await lerCorpo(req, 4096, 'Pedido').catch(() => ({}))) ?? {};
+        return json(res, 200, await edicao.desfazerPoster(id, mudanca, quem));
+      }
+      const corpo = (await lerCorpo(req, 16 * 1024, 'Pedido').catch(() => null)) ?? {};
+      return json(res, 200, await edicao.mudar(id, corpo, quem));
+    } catch (e) {
+      if (e instanceof RecusaDoFilme) return json(res, e.status, { erro: e.message });
+      if (e?.status) return json(res, e.status, { erro: e.message });
+      console.warn(`[filmes] a edição do filme falhou: ${e instanceof Error ? e.message : e}`);
+      return json(res, 503, { erro: 'O PROMeiro não conseguiu ler o cadastro dos filmes agora.' });
+    }
   }
 
   /** O caminho do pôster com login (o mesmo da prévia, #90), para a agenda de filmes (#169); null com o id torto. */

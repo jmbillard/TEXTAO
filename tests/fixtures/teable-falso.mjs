@@ -7,7 +7,8 @@
    pode ter a hora da última mudança (`lastModifiedTime`): a API devolve, o PATCH renova (com a hora de agora) e o
    Postgres de mentira mostra como "__last_modified_time" (a conferência da correção de grafia, #115). O PATCH de
    vários registros de uma vez (`records`) também vale, e `estado.falhar(metodo, caminho, corpo)` faz um pedido
-   responder 500 (juntar atrações, #117: a falha no meio). */
+   responder 500 (juntar atrações, #117: a falha no meio). A subida de um anexo (`uploadAttachment`, o pôster do filme,
+   #216) põe o arquivo no fim do campo, com um token novo. */
 import { TABELAS_DO_TEABLE } from '../../src/modelo/tabelasDoTeable.ts';
 
 /** O endereço e o token do Teable falso (vão no env do teste). */
@@ -44,7 +45,22 @@ export function teableFalso(nomes, opcoes = {}) {
     const metodo = init.method ?? 'GET';
     estado.pedidos.push(`${metodo} ${url.pathname}`);
     if (estado.fora) throw new Error('fetch failed (Teable fora do ar)');
-    if (estado.falhar?.(metodo, url.pathname, init.body ? JSON.parse(String(init.body)) : null)) return resposta(500, { message: 'falha de mentira' });
+    if (estado.falhar?.(metodo, url.pathname, typeof init.body === 'string' ? JSON.parse(init.body) : null)) return resposta(500, { message: 'falha de mentira' });
+    // a subida de um anexo (o pôster do filme, #216): o arquivo do FormData entra no fim do campo, com um token novo
+    const doAnexo = /^\/api\/table\/([^/]+)\/record\/([^/]+)\/([^/]+)\/uploadAttachment$/.exec(url.pathname);
+    if (doAnexo && metodo === 'POST') {
+      const id = decodeURIComponent(doAnexo[1]);
+      const nome = Object.entries(bases).flatMap(([b, base]) => Object.keys(base.nomes).filter((n) => idDe(b, n) === id))[0];
+      const linha = nome && opcoes.registros?.[nome]?.find((l) => l.id === decodeURIComponent(doAnexo[2]));
+      if (!linha) return resposta(404, { message: 'registro não encontrado' });
+      const t = TABELAS_DO_TEABLE.find((x) => x.nome === nome);
+      const colunas = [...new Set([...(t?.api ?? []), ...(t?.pg ?? [])])];
+      const campo = colunas[Number(/^fld(\d+)$/.exec(doAnexo[3])?.[1] ?? -1)] ?? doAnexo[3];
+      const arquivo = init.body?.get?.('file');
+      const anexo = { name: arquivo?.name ?? 'arquivo', token: `tokFalso${++criados}`, mimetype: arquivo?.type ?? '', size: arquivo?.size ?? 0 };
+      linha.fields[campo] = [...(Array.isArray(linha.fields[campo]) ? linha.fields[campo] : []), anexo];
+      return resposta(200, structuredClone(linha));
+    }
     const deRegistros = /^\/api\/table\/([^/]+)\/record(?:\/([^/]+))?$/.exec(url.pathname);
     if (deRegistros) {
       const id = decodeURIComponent(deRegistros[1]);

@@ -31,6 +31,8 @@ export function envDosModulos(valores, descoberta) {
   if (descoberta?.poster) env.TEABLE_FILMES_POSTER = descoberta.poster;
   // #176: onde a produção da arte tem os designers (a lista e o texto de reserva); sem descoberta, o texto, como antes
   if (descoberta?.designers) env.colunasDosDesigners = Object.freeze({ ...descoberta.designers });
+  // #216: o título original do filme, quando o cadastro tem a coluna (o PROMeiro não cria)
+  if (descoberta?.tituloOriginal) env.colunaDoTituloOriginal = Object.freeze({ ...descoberta.tituloOriginal });
   env.tabelas = Object.freeze(tabelas);
   return Object.freeze(env);
 }
@@ -101,13 +103,16 @@ export function criarDescoberta({ copia, buscar = fetch }) {
         const poster = doPoster.find((c) => c.id === limpo(valores.TEABLE_FILMES_POSTER))?.id ?? posterPeloNome;
         // #176: os designers da produção da arte, pelo campo de lista ou de link (o texto juntado fica de reserva)
         const designers = colunasDosDesigners(campos.ARTE_producao, tabelas.find((t) => t.nome === 'designers')?.id ?? '');
+        // #216: a coluna do título original do filme, se o cadastro tiver ("titulo_original", "Título original")
+        const doOriginal = (campos.filmes ?? []).find((c) => c.type !== 'attachment' && [c.name, c.dbFieldName].some((n) => nomeComparavel(n) === 'TITULO ORIGINAL'));
+        const tituloOriginal = doOriginal ? { nome: doOriginal.name, pg: doOriginal.dbFieldName || doOriginal.name } : null;
         let nomeDaBase = antes?.nomeDaBase ?? '';
         try {
           nomeDaBase = (await pedir(valores, `/base/${encodeURIComponent(base)}`))?.name ?? nomeDaBase;
         } catch {
           // o nome da base é só para a tela
         }
-        const feita = { base, nomeDaBase: String(nomeDaBase), tabelas, avisos: avisosDasTabelas(tabelas, campos), poster, posterPeloNome, designers, em: new Date().toISOString() };
+        const feita = { base, nomeDaBase: String(nomeDaBase), tabelas, avisos: avisosDasTabelas(tabelas, campos), poster, posterPeloNome, designers, tituloOriginal, em: new Date().toISOString() };
         for (const t of tabelas) if (t.variavelFora) console.warn(`[tabelas] ${TABELAS_DO_TEABLE.find((x) => x.nome === t.nome).variavel} aponta para uma tabela que não está na base: ${t.id ? 'achei pelo nome' : 'não achei'} a ${t.nome}.`);
         copia?.guardar(GUARDADA, feita);
         return feita;
@@ -121,5 +126,5 @@ export function criarDescoberta({ copia, buscar = fetch }) {
 }
 
 /** A mesma descoberta (os mesmos ids e nomes no Postgres)? Então a geração dos módulos não precisa ser refeita. */
-const doQueOsModulosUsam = (d) => JSON.stringify((d?.tabelas ?? []).map((t) => [t.nome, t.id, t.pg]).concat([[d?.poster ?? ''], [d?.designers?.lista ?? '', d?.designers?.texto ?? '']]));
+const doQueOsModulosUsam = (d) => JSON.stringify((d?.tabelas ?? []).map((t) => [t.nome, t.id, t.pg]).concat([[d?.poster ?? ''], [d?.designers?.lista ?? '', d?.designers?.texto ?? ''], [d?.tituloOriginal?.nome ?? '', d?.tituloOriginal?.pg ?? '']]));
 export const mesmasTabelas = (a, b) => doQueOsModulosUsam(a) === doQueOsModulosUsam(b);

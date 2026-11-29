@@ -1,5 +1,6 @@
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes } from '../dados/armazenamento';
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
+import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
 import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FilmeNaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
@@ -7,11 +8,16 @@ import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { usePresenca } from './BuscaDasProducoes';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
+import { createPortal } from 'react-dom';
+import { quando as quandoNoCard, useAnexarNaJanela } from './AnexosDoCard';
+import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
+import { TituloDoCard } from './pecasDoCard';
 import { RABISCO } from './cena';
 import { Icone } from './icones';
 import { BORDA_LISA, lambeDe } from './lambe';
 import { ListaDeAchados } from './ListaDeAchados';
-import { BolinhaDeEstado, BotaoDoTrello, Vazio } from './pecas';
+import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio, useSeletorDeArquivos } from './pecas';
 import { relativoA } from './pecasDaPauta';
 import { ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
@@ -85,6 +91,20 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   };
   const abrir = useCallback((x: FilmeNaAgenda, origem: HTMLElement | null) => setAberto({ ...x, origem }), []);
   const fechar = useCallback(() => setAberto(null), []);
+  // editar o filme pela ficha (#216): o que mudou vale na agenda e no card aberto, sem reler
+  const mudouOFilme = useCallback((id: string, campos: Partial<FilmeDaAgenda>) => {
+    const junto = (f: FilmeDaAgenda) => (f.id === id ? { ...f, ...campos } : f);
+    setAgenda((a) => a && { ...a, filmes: a.filmes.map(junto) });
+    setAberto((x) => x && { ...x, filme: junto(x.filme) });
+  }, []);
+  // a exibição passou a outro filme: a agenda é relida e o card mostra o filme novo, com a mesma exibição
+  const trocouAExibicao = useCallback(async (exibicao: string) => {
+    const lida = await lerAgendaDeFilmes();
+    setAgenda(lida);
+    const filme = lida.filmes.find((f) => f.exibicoes.some((e) => e.id === exibicao));
+    const e = filme?.exibicoes.find((x) => x.id === exibicao);
+    setAberto((x) => (x && filme && e ? { ...x, filme, exibicao: e } : x));
+  }, []);
 
   // a busca (#182): com o termo, os achados ficam no lugar da agenda (e saem animando); fechada, a agenda volta subindo
   const [busca, setBusca] = useBuscaDaTela();
@@ -243,7 +263,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
       </div>
       {aberto && (
         <CardAberto origem={aberto.origem} titulo="ficha-filme-titulo" fechar={fechar}>
-          <FichaDoFilme filme={aberto.filme} exibicao={aberto.exibicao} hoje={hoje} avisar={avisar} />
+          <FichaDoFilme filme={aberto.filme} exibicao={aberto.exibicao} hoje={hoje} avisar={avisar} mudou={mudouOFilme} trocouAExibicao={trocouAExibicao} />
         </CardAberto>
       )}
     </section>
@@ -410,24 +430,221 @@ function Caminho({ rotulo, caminho, avisar }: { rotulo: string; caminho: string;
   );
 }
 
-/** O card aberto do filme: o pôster, o título e o ano, as exibições (a clicada em destaque), as pastas e a Produção. */
-function FichaDoFilme({ filme, exibicao, hoje, avisar }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; hoje: string; avisar: (t: string) => void }) {
+/** O nome de cada campo na caixinha do desfazer. */
+const NOME_DO_CAMPO: Record<CampoDoFilme, string> = { titulo: 'Título', ano: 'Ano', tituloOriginal: 'Título original' };
+/** Os tipos de imagem que viram pôster (os mesmos que o servidor confere). */
+const TIPOS_DO_POSTER = ['image/jpeg', 'image/png', 'image/webp'];
+/** O pôster com a marca da troca: o endereço é o mesmo, e o navegador guardaria o de antes. */
+const posterNovo = (id: string) => `${posterDoFilme(id)}?v=${Date.now()}`;
+
+/** O arquivo em base64, sem o "data:…," da frente. */
+const emBase64 = (arquivo: File) =>
+  new Promise<string>((ok, falhou) => {
+    const leitor = new FileReader();
+    leitor.onload = () => ok(String(leitor.result).replace(/^data:[^,]*,/, ''));
+    leitor.onerror = () => falhou(leitor.error ?? new Error('não li o arquivo'));
+    leitor.readAsDataURL(arquivo);
+  });
+
+/** Um campo do cadastro na edição (o ano, o título original): Enter ou sair do campo guarda; Esc desiste. */
+function CampoDoCadastro({ rotulo, valor, guardar, numero = false, placeholder }: { rotulo: string; valor: string; guardar: (v: string) => Promise<void>; numero?: boolean; placeholder?: string }) {
+  const [texto, setTexto] = useState(valor);
+  const [erro, setErro] = useState('');
+  useEffect(() => setTexto(valor), [valor]);
+  const salvar = async () => {
+    if (texto.trim() === valor.trim()) return setTexto(valor);
+    setErro('');
+    try {
+      await guardar(texto.trim());
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'o servidor não respondeu.');
+      setTexto(valor);
+    }
+  };
   return (
-    <div className="ficha-filme">
+    <label className="ficha-filme-campo">
+      <span>{rotulo}</span>
+      <input
+        value={texto}
+        inputMode={numero ? 'numeric' : undefined}
+        maxLength={numero ? 4 : 200}
+        placeholder={placeholder}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => setTexto(numero ? e.target.value.replace(/\D/g, '') : e.target.value)}
+        onBlur={() => void salvar()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.preventDefault(), (e.target as HTMLInputElement).blur());
+          if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setTexto(valor));
+        }}
+      />
+      {erro && (
+        <span className="apelido-erro" role="alert">
+          Não guardou: {erro}
+        </span>
+      )}
+    </label>
+  );
+}
+
+/** O card aberto do filme: o pôster, o título e o ano, as exibições (a clicada em destaque), as pastas e a Produção.
+    Quem tem a permissão de filmes (#216) muda o título ali mesmo (o TituloDoCard, como no card universal) e, com o
+    Editar, o ano, o título original (quando o cadastro tem), o pôster (escolher, colar ou soltar) e o filme de cada
+    exibição (a busca no cadastro); cada mudança vale na hora, com a CaixinhaDoDesfazer, e fica no histórico. */
+function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; hoje: string; avisar: (t: string) => void; mudou: (id: string, campos: Partial<FilmeDaAgenda>) => void; trocouAExibicao: (exibicao: string) => Promise<void> }) {
+  const podeEditar = armazenamento.tipo === 'servidor' && pode('filmes');
+  const [editando, setEditando] = useState(false);
+  const [cadastro, setCadastro] = useState<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] } | null>(null);
+  const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
+  const [subindo, setSubindo] = useState(false);
+  const [trocando, setTrocando] = useState<{ e: ExibicaoDoFilme; ancora: DOMRect } | null>(null);
+  const [filmes, setFilmes] = useState<FilmeNaBusca[] | null>(null);
+  const reler = useCallback(() => {
+    if (armazenamento.tipo !== 'servidor') return;
+    lerFichaDoFilme(filme.id).then(setCadastro, () => {});
+  }, [filme.id]);
+  useEffect(reler, [reler]);
+  const fecharCaixinha = useCallback(() => setCaixinha(null), []);
+  const oferecer = (texto: ReactNode, desfazer: () => Promise<void>) => {
+    const id = Date.now();
+    setCaixinha({
+      id,
+      texto,
+      fechar: fecharCaixinha,
+      desfazer: () => {
+        setCaixinha((c) => c && { ...c, ocupado: true });
+        desfazer().then(
+          () => (setCaixinha(null), reler()),
+          (e: Error) => (setCaixinha((c) => c && { ...c, ocupado: false }), avisar(`Não deu para desfazer: ${e.message}`)),
+        );
+      },
+    });
+  };
+
+  // o título, o ano e o título original: o Teable recebe, a agenda acompanha
+  const aplicar = (f: FilmeDoCadastro) => {
+    mudou(f.id, { titulo: f.titulo, ano: f.ano });
+    reler();
+  };
+  const mudarCampo = async (campo: CampoDoFilme, valor: string) => {
+    const r = await mudarOFilmeDoCadastro(filme.id, { [campo]: valor });
+    if (!(campo in r.antes)) return;
+    aplicar(r.filme);
+    const antes = r.antes[campo];
+    const depois = r.filme[campo];
+    oferecer(
+      <>
+        {NOME_DO_CAMPO[campo]} {depois === null || depois === '' ? 'tirado' : <>mudado para <b>{String(depois)}</b></>}
+      </>,
+      async () => aplicar((await mudarOFilmeDoCadastro(filme.id, { [campo]: antes ?? '' })).filme),
+    );
+  };
+
+  // o pôster: escolhido, colado ou solto na janela durante a edição
+  const trocarPoster = async (arquivos: File[]) => {
+    const arquivo = arquivos.find((a) => TIPOS_DO_POSTER.includes(a.type));
+    if (!arquivo) return avisar('O pôster é uma imagem JPEG, PNG ou WebP.');
+    if (subindo) return;
+    const tinha = filme.poster;
+    setSubindo(true);
+    try {
+      const r = await trocarPosterDoFilme(filme.id, { mime: arquivo.type, dados: await emBase64(arquivo) });
+      mudou(filme.id, { poster: posterNovo(filme.id) });
+      reler();
+      if (r.aviso) avisar(r.aviso);
+      oferecer('Pôster trocado', async () => {
+        const d = await desfazerPosterDoFilme(filme.id, r.mudanca);
+        mudou(filme.id, { poster: tinha ? posterNovo(filme.id) : null });
+        if (d.aviso) avisar(d.aviso);
+      });
+    } catch (e) {
+      avisar(`Não trocou o pôster: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+    } finally {
+      setSubindo(false);
+    }
+  };
+  const seletor = useSeletorDeArquivos(trocarPoster, true, TIPOS_DO_POSTER.join(','));
+  const soltando = useAnexarNaJanela(podeEditar && editando, (a) => void trocarPoster(a));
+
+  // o filme da exibição: a busca no cadastro inteiro, os do mesmo título primeiro (o cadastro repetido)
+  const abrirTroca = (e: ExibicaoDoFilme, botao: HTMLElement) => {
+    setTrocando({ e, ancora: botao.getBoundingClientRect() });
+    if (!filmes) lerCadastroDosFilmes().then(setFilmes, (x: Error) => (setTrocando(null), avisar(`Não li o cadastro dos filmes: ${x.message}`)));
+  };
+  const trocarFilme = async (e: ExibicaoDoFilme, para: string) => {
+    setTrocando(null);
+    if (para === filme.id) return;
+    try {
+      const r = await trocarFilmeDaExibicao(e.id, para);
+      await trocouAExibicao(e.id);
+      oferecer(
+        <>
+          A exibição de {dataCurtaComDia(e.dia)} foi para <b>{tituloComAno(r.filme)}</b>
+        </>,
+        async () => {
+          await trocarFilmeDaExibicao(e.id, r.antes);
+          await trocouAExibicao(e.id);
+        },
+      );
+    } catch (x) {
+      avisar(`Não trocou o filme da exibição: ${x instanceof Error ? x.message : 'o servidor não respondeu.'}`);
+    }
+  };
+
+  const original = cadastro?.filme.id === filme.id ? cadastro.filme.tituloOriginal : null;
+  const historico = cadastro?.filme.id === filme.id ? cadastro.historico : [];
+  return (
+    <div className={`ficha-filme${editando ? ' editando' : ''}`}>
       <div className="pauta-ficha-topo">
         <span className="rotulo">Filme{exibicao.sessao ? ` · ${exibicao.sessao}` : ''}</span>
-        <FecharOCardAberto rotulo="Fechar o filme" />
+        <span className="ficha-filme-acoes">
+          {podeEditar && (
+            <BotaoQueSeExpande
+              icone={<Icone nome="lapis" tam={15} traco={2} />}
+              texto={editando ? 'Terminar a edição' : 'Editar o filme'}
+              lado="antes"
+              className={`ficha-filme-editar${editando ? ' ligado' : ''}`}
+              botao={{ 'aria-pressed': editando }}
+              onClick={() => setEditando((x) => !x)}
+            />
+          )}
+          <FecharOCardAberto rotulo="Fechar o filme" />
+        </span>
       </div>
       <div className="ficha-filme-corpo">
-        <div className="ficha-filme-capa">
-          <CapaDoFilme filme={filme} grande />
+        <div className="ficha-filme-lado">
+          <div className={`ficha-filme-capa${subindo ? ' subindo' : ''}`} aria-busy={subindo || undefined}>
+            <CapaDoFilme key={filme.poster ?? ''} filme={filme} grande />
+          </div>
+          {podeEditar && editando && (
+            <button type="button" className={`cu-soltar ficha-filme-soltar${soltando ? ' sobre' : ''}`} data-soltar-aqui="" onClick={seletor.abrir} disabled={subindo}>
+              <span className="no-computador">
+                <b>{subindo ? 'Guardando o pôster…' : 'Trocar o pôster'}</b>
+                <span>
+                  cole (<kbd>{ehMac ? '⌘' : 'Ctrl'}</kbd>+<kbd>V</kbd>) ou solte a imagem aqui
+                </span>
+              </span>
+              <span className="no-celular">
+                <b>{subindo ? 'Guardando o pôster…' : 'Trocar o pôster'}</b>
+                <span>JPEG, PNG ou WebP</span>
+              </span>
+            </button>
+          )}
+          {seletor.elemento}
         </div>
         <div className="ficha-filme-dados">
-          <h2 id="ficha-filme-titulo">
+          <TituloDoCard id="ficha-filme-titulo" claquete={filme.titulo} apelido="" podeMudar={podeEditar} versaoDoRoteiro="" rotulo="Título do filme" mudar={(v) => mudarCampo('titulo', v)}>
             {filme.titulo}
             {filme.ano !== null && <span className="ficha-filme-ano">{filme.ano}</span>}
-          </h2>
+          </TituloDoCard>
+          {original && !editando && <p className="ficha-filme-original">{original}</p>}
           {filme.pasta && <p className="ficha-filme-pasta">{filme.pasta}</p>}
+          {podeEditar && editando && (
+            <div className="ficha-filme-campos">
+              <CampoDoCadastro rotulo="Ano" numero valor={filme.ano !== null ? String(filme.ano) : ''} placeholder="sem ano" guardar={(v) => mudarCampo('ano', v)} />
+              {original !== null && <CampoDoCadastro rotulo="Título original" valor={original} placeholder="sem título original" guardar={(v) => mudarCampo('tituloOriginal', v)} />}
+            </div>
+          )}
           <h3>Exibições</h3>
           <ul className="ficha-filme-exibicoes">
             {filme.exibicoes.map((e) => {
@@ -444,6 +661,11 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar }: { filme: FilmeDaAgenda;
                     {e.inedito && <span className="etiqueta-inedito">inédito</span>}
                   </span>
                   <ProducaoDaExibicao e={e} />
+                  {podeEditar && editando && (
+                    <button type="button" className="botao-texto ficha-filme-trocar" aria-haspopup="dialog" onClick={(x) => abrirTroca(e, x.currentTarget)}>
+                      Trocar o filme desta exibição
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -455,6 +677,37 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar }: { filme: FilmeDaAgenda;
         <Caminho rotulo="Projeto" caminho={caminhoNoSistema(filme.projeto, ehMac)} avisar={avisar} />
         <Caminho rotulo="Output" caminho={caminhoNoSistema(filme.output, ehMac)} avisar={avisar} />
       </div>
+      {historico.length > 0 && (
+        <>
+          <h3>Histórico</h3>
+          <ol className="ficha-filme-historico" aria-label="Histórico do filme">
+            {historico.map((m) => (
+              <li key={m.id}>
+                <span>{fraseDaMudanca(m)}</span>
+                <time dateTime={m.em}>{quandoNoCard(m.em)}</time>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {trocando && (
+        <BalaoDeEscolha
+          className="ficha-filme-balao"
+          titulo="Ligar a exibição a outro filme"
+          subtitulo={dataCurtaComDia(trocando.e.dia)}
+          ancora={trocando.ancora}
+          largura={380}
+          limite={60}
+          vazio={filmes ? 'nenhum filme com esse nome no cadastro' : 'lendo o cadastro…'}
+          opcoes={(filmes ?? []).map((f) => ({ id: f.id, nome: f.titulo, nota: f.ano !== null ? String(f.ano) : '', desligada: false }))}
+          candidatos={filmesParecidos(filmes ?? [], filme.titulo, filme.id)}
+          atuais={[filme.id]}
+          escolher={(id) => void trocarFilme(trocando.e, id)}
+          fechar={() => setTrocando(null)}
+        />
+      )}
+      {soltando && createPortal(<AvisoDeSoltar texto="Vira o pôster do filme: JPEG, PNG ou WebP" />, document.body)}
+      <CaixinhaDoDesfazer caixinha={caixinha} />
     </div>
   );
 }

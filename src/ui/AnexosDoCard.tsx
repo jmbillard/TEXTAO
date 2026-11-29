@@ -66,8 +66,8 @@ export function useAnexarNaJanela(ativo: boolean, anexar: (arquivos: File[]) => 
   return soltando;
 }
 
-/** "29/11 14:05". */
-const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+/** "29/11 14:05", no fuso de Brasília (também o histórico do filme, #216). */
+export const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
 interface Props {
   anexos: AnexoDoCard[];
