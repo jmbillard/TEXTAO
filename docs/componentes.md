@@ -111,6 +111,7 @@ passa por todas as telas, no computador e no celular, e exige a mesma posição 
 |---|---|---|---|
 | `CaixinhaDoDesfazer` | `desfazer.tsx` | A caixinha preta embaixo: a frase, o "Desfazer" sublinhado, o × e o trilho do tempo. Fica 8 s (`PRAZO_DO_DESFAZER`). | Toda ação que se pode desfazer. |
 | `useDesfazerAdiado` | `desfazer.tsx` | O desfazer adiado: some na hora e só vai ao servidor no fim do prazo. | Apagar, remover ou ignorar nas Atrações (o "fica com", a key, a atração) e nas Pessoas. |
+| `useDescarteDosRoteiros` | `descartarRoteiro.tsx` | O descartar do Roteiro escrito (#231): o `useDesfazerAdiado` no App (a caixinha continua à vista quando a folha volta à lista), o apagado fora da lista, o recusado de volta com o aviso, e fechar a página conclui. A lixeira do item é a `ficha-lixo` da fila (no celular, apagar não aparece); na folha, o "···" (o `mais-acoes` da revisão). | O descartar e o apagar do Roteiro escrito, na lista de "Roteiros" e na folha. |
 | `ConviteDeArrastar`, `ConviteCompacto` | `pecas.tsx` | A área de soltar: o quadro tracejado com o título que se escreve e a versão deitada ao lado do título da fila. | Toda área de soltar arquivo (a fila, os Filmes). |
 | `useSeletorDeArquivos`, `AvisoDeSoltar` | `pecas.tsx` | O seletor de arquivos escondido (`um`: um arquivo só, só os de texto; `aceitar`: outros tipos, como o .zip do pacote de pôsteres) e o cartão "Pode soltar" de quando um arquivo é arrastado sobre a tela. | Todo botão que abre arquivo e toda tela que aceita o arquivo solto (a fila, "Roteiros" e a folha vazia, #195). |
 | `useComecoDeFora`, `ComecarNaFolha` | `ComecarDeFora.tsx` | Começar o Roteiro de um .docx, RTF, PDF ou colado, pela leitura da fila: o seletor, o soltar na tela, o Ctrl+V e o "Lendo…"; na folha vazia, o convite e o colado do roteiro inteiro. | A lista de "Roteiros" e a folha de escrita vazia. |
@@ -131,7 +132,8 @@ passa por todas as telas, no computador e no celular, e exige a mesma posição 
 
 | Peça | Onde mora | O que é | Quando usar |
 |---|---|---|---|
-| `CaminhosDoTopo` | `SeletorDeArea.tsx` | Os caminhos da linha do logo, sempre na mesma ordem e no mesmo lugar. | O topo de toda tela de área. |
+| `CaminhosDoTopo` | `SeletorDeArea.tsx` | Os caminhos da linha do logo, sempre na mesma ordem e no mesmo lugar: Fila, Produções, Filmes, Roteiros, Campanhas; a bolinha; Pauta e Montar (#231). | O topo de toda tela de área. |
+| `trocarComTransicao` | `util.ts` | A troca de exibição numa transição da página (o que sai esmaece, o que entra chega), direto com o movimento reduzido. | A Folha da escrita e a exibição da lista de "Roteiros" (#231). |
 | `Marca` | `pecas.tsx` | A marca do app. | O topo. |
 | `criarPalco`, `FraseAMao` | `cena.tsx` | O palco das cenas (anima, marca prazos, desfaz tudo e para sozinho com o movimento reduzido) e a frase à mão com o risco. | As cenas: a fila zerada e a comemoração. |
 | `Icone` | `icones.tsx` | Os ícones de traço fino. | Todo ícone. O `certo` (✓) só marca a opção escolhida. |

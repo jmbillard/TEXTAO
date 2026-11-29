@@ -156,11 +156,12 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
   const caminhos: Caminho[] = [
     ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'quadro' as const, ir: agenda }] : []),
     ...(producoes ? [{ id: 'producoes' as const, href: '#/designer/producoes', nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
-    // as campanhas (#180), logo depois das Produções que elas juntam
-    ...(campanhas ? [{ id: 'campanhas' as const, href: '#/campanhas', nome: 'Campanhas', icone: 'etiqueta' as const, ir: campanhas }] : []),
+    // a ordem (#231), uma regra só para todas as áreas: Fila, Produções, Filmes, Roteiros, Campanhas; depois da bolinha, o resto
     ...(filmes ? [{ id: 'filmes' as const, href: '#/filmes', nome: 'Filmes', icone: 'filme' as const, ir: filmes }] : []),
     // os Roteiros escritos no PROMeiro (#189)
     ...(roteiros ? [{ id: 'roteiros' as const, href: roteirosEm, nome: 'Roteiros', icone: 'lapis' as const, ir: roteiros }] : []),
+    // as campanhas (#180)
+    ...(campanhas ? [{ id: 'campanhas' as const, href: '#/campanhas', nome: 'Campanhas', icone: 'etiqueta' as const, ir: campanhas }] : []),
     ...(pauta ? [{ id: 'pauta' as const, href: '#/pauta', nome: 'Pauta da edição', icone: 'edicao' as const, ir: pauta }] : []),
     ...(montar ? [{ id: 'montar' as const, href: '#/pauta/montar', nome: 'Montar a pauta', icone: 'ajustes' as const, ir: montar }] : []),
   ];

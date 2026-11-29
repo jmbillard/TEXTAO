@@ -5,13 +5,16 @@
 // administradora). Nomes e e-mails fictícios.
 //
 // No computador (claro): a Marina entra no Redator, que é "Roteiros" — o título, o Novo roteiro e a lupa na linha do
-// título, e as abas meus, da equipe, sendo escritos e enviados. O Novo roteiro abre a folha com o cursor no texto e o
+// título; sem a permissão de ver os de todos, a aba Meus só (sem a barra de abas, #231). O Novo roteiro abre a folha com o cursor no texto e o
 // título no topo, sem claquete; ela digita o texto e o título, a bolinha laranja diz "salvo" (nunca um ✓ verde) e, ao
-// recarregar, está tudo lá. Na lista, o roteiro aparece em "meus" (no Escrevendo) e em "sendo escritos", e a busca
-// acha pelo título. Ela fecha o roteiro (só ela e convidados): o Davi não abre mais; reaberto, ele abre de novo.
+// recarregar, está tudo lá. Na lista, o roteiro aparece em Meus (no Escrevendo), o filtro discreto dos escritos no
+// PROMeiro o mantém, e a busca acha pelo título. Ela fecha o roteiro (só ela e convidados): o Davi não abre mais; reaberto, ele abre de novo.
 //
-// O Davi (designer, escuro): o caminho "Roteiros" está na linha do logo da fila; ele cai em "sendo escritos", abre o
-// roteiro da Marina e vê que está só lendo (a faixa, o texto que não aceita digitar). O roteiro sendo escrito não está
+// A Lia (administradora, #231): as duas abas, Meus e Todos; Meus conta só os dela, Todos traz os de todo mundo, com o
+// "de quem" (que Meus não tem).
+//
+// O Davi (designer, escuro): o caminho "Roteiros" está na linha do logo da fila; sem os de todos, ele vê Meus (vazio) e
+// abre o roteiro da Marina pelo link e vê que está só lendo (a faixa, o texto que não aceita digitar). O roteiro sendo escrito não está
 // na fila dele. A Bia (coordenação) escreve no roteiro visível, sem a faixa.
 //
 // No celular (claro e escuro): a lista e a folha cabem, sem rolar para o lado.
@@ -103,8 +106,8 @@ async function oDaMarina(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...video });
   await p.waitForSelector('.roteiros-escritos');
   assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
-  const abas = await p.locator('.abas-roteiros [role="tab"]').evaluateAll((as) => as.map((a) => a.textContent.replace(/\d+/g, '').trim()));
-  assert.deepEqual(abas, ['Meus', 'Da equipe', 'Sendo escritos', 'Enviados']);
+  // a redatora não vê os de todos: só os dela, sem a barra de abas (#231)
+  assert.equal(await p.locator('.abas-roteiros').count(), 0, 'sem a aba Todos, nenhuma barra de abas');
   const lupa = await lugarDaLupa(p);
   assert.ok(lupa.ok, `a lupa na barra do topo, à esquerda do perfil: ${lupa.motivo}`);
   assert.ok(await p.locator('.caminhos-do-topo a.topo-roteiros[aria-current="page"]').count(), 'no Redator, "Roteiros" é o caminho da tela');
@@ -148,20 +151,21 @@ async function oDaMarina(navegador, url) {
   const paragrafos = await p.locator('.texto-escrita p').allInnerTexts();
   assert.deepEqual(paragrafos, ['NESTE SÁBADO, A BRASA DECIDE.', 'Dona Zélia, de Pelotas: aqui ninguém leva carne crua pra casa.']);
 
-  // de volta à lista: em "meus" (no Escrevendo) e em "sendo escritos"; a busca acha pelo título
+  // de volta à lista: em Meus (no Escrevendo); o filtro discreto dos escritos no PROMeiro o mantém; a busca acha pelo título
   await p.click('.escrita-voltar');
   await p.waitForSelector('.roteiros-escritos .ficha');
   assert.match(await p.locator('.roteiros-escritos .ficha').first().innerText(), /Desafio da Brasa, a final[\s\S]*Escrevendo/);
-  await p.click('.abas-roteiros .aba-sendo');
-  await p.waitForSelector('.fichas-escritas .ficha-escrita');
-  assert.match(await p.locator('.fichas-escritas').innerText(), /Desafio da Brasa, a final[\s\S]*por Marina Teles[\s\S]*Sendo escrito[\s\S]*visível para a equipe/);
+  await p.click('.filtro-escritos');
+  assert.equal(await p.locator('.filtro-escritos').getAttribute('aria-pressed'), 'true');
+  assert.match(await p.locator('.roteiros-escritos .ficha').first().innerText(), /Desafio da Brasa, a final/);
+  await p.click('.filtro-escritos');
   await p.keyboard.press('/');
   await p.keyboard.type('brasa final');
-  assert.equal(await p.locator('.fichas-escritas .ficha-escrita').count(), 1);
+  await p.waitForFunction(() => document.querySelectorAll('.roteiros-escritos .ficha').length === 1);
   await p.keyboard.type(' xyz');
   await p.waitForSelector('.nada-na-busca');
   await p.keyboard.press('Escape');
-  await capturar(p, '03-sendo-escritos-claro');
+  await capturar(p, '03-meus-claro');
   await semCheckVerde(p, 'a lista');
   await semUnha(p, 'a lista');
   assert.deepEqual(erros, []);
@@ -203,13 +207,14 @@ async function oDoDavi(navegador, url, id) {
   await p.waitForTimeout(600);
   assert.ok(!(await p.locator('main').innerText()).includes('Desafio da Brasa'), 'o sendo escrito fora da fila');
   await p.click('.caminhos-do-topo a.topo-roteiros');
-  await p.waitForSelector('.fichas-escritas .ficha-escrita');
+  await p.waitForSelector('.meus-vazio');
   assert.match(p.url(), /#\/roteiros$/);
-  assert.equal(await p.locator('.abas-roteiros [aria-selected="true"]').getAttribute('class'), 'aba-sendo', 'quem não escreve cai em "sendo escritos"');
+  // sem os de todos (#231): Meus, só os dele (nenhum), sem as abas que saíram
+  assert.equal(await p.locator('.abas-roteiros').count(), 0, 'o designer não tem a aba Todos');
   assert.equal(await p.locator('.novo-roteiro').count(), 0, 'o designer não começa roteiro');
-  assert.match(await p.locator('.fichas-escritas').innerText(), /Desafio da Brasa[\s\S]*você lê/);
+  assert.ok(!(await p.locator('main').innerText()).includes('Desafio da Brasa'), 'o da Marina não está nos meus do designer');
   await capturar(p, '05-roteiros-designer-escuro');
-  await p.click('.fichas-escritas .ficha-escrita');
+  await p.goto(`${url}#/roteiros/${id}`);
   await p.waitForSelector('.escrita-so-lendo');
   assert.match(await p.locator('.escrita-so-lendo').innerText(), /só lendo[\s\S]*Marina Teles/);
   assert.equal(await p.locator('.texto-escrita').getAttribute('contenteditable'), 'false');
@@ -223,6 +228,38 @@ async function oDoDavi(navegador, url, id) {
   assert.equal(p.url().endsWith(`#/roteiros/${id}`), true);
   assert.deepEqual(erros, []);
   await ctx.close();
+}
+
+async function asAbasDaLia(navegador, url) {
+  // um roteiro da Lia: Meus conta só ele; Todos traz também o da Marina, com o "de quem"
+  const r = await fetch(`${url.replace(/\/$/, '')}/api/roteiros-escritos`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'da-lia-1', titulo: 'Recado da administração' }) });
+  assert.equal(r.status, 201);
+  for (const [tema, sufixo, opcoes] of [['light', 'claro', { viewport: { width: 1280, height: 800 } }], ['dark', 'escuro', devices['iPhone 13']]]) {
+    const { ctx, p, erros } = await entrar(navegador, url, '#/roteiros', LIA, { ...opcoes, colorScheme: tema });
+    await p.waitForSelector('.abas-roteiros [role="tab"]');
+    const abas = () => p.locator('.abas-roteiros [role="tab"]').evaluateAll((as) => as.map((a) => ({ classe: a.className, ativa: a.getAttribute('aria-selected') === 'true', texto: a.textContent.trim(), dica: a.getAttribute('title'), total: Number(a.querySelector('b, sup')?.textContent) })));
+    const antes = await abas();
+    assert.deepEqual(antes.map((a) => a.classe), ['aba-meus', 'aba-todos'], 'duas abas só: Meus e Todos');
+    // a regra do ícone: a fechada só com o ícone e o número (o nome na dica); a ativa com o nome
+    assert.deepEqual(antes.map((a) => [a.ativa, a.texto.replace(/\d+/g, '').trim(), a.dica]), [[true, 'Meus', null], [false, '', 'Todos']]);
+    await p.waitForSelector('.roteiros-escritos .ficha');
+    assert.equal(antes[0].total, 1, 'Meus conta só os da pessoa');
+    assert.deepEqual(await p.locator('.roteiros-escritos .ficha .ficha-claquete b').allInnerTexts(), ['Recado da administração']);
+    assert.equal(await p.locator('.de-quem').count(), 0, 'Meus sem o "de quem"');
+    await semRolagemDeLado(p, `as abas (${sufixo})`);
+    await capturar(p, `11-abas-meus-${sufixo}`);
+    await p.click('.abas-roteiros .aba-todos');
+    await p.waitForSelector('.de-quem');
+    await p.waitForFunction(() => [...document.querySelectorAll('.roteiros-escritos .ficha .ficha-claquete b')].some((b) => b.textContent.includes('Desafio da Brasa')));
+    const depois = await abas();
+    assert.ok(depois[1].ativa && depois[1].total >= 2, `Todos traz os de todo mundo (${depois[1].total})`);
+    assert.equal(depois[0].total, 1, 'Meus continua contando só os dela');
+    await semCheckVerde(p, `as abas (${sufixo})`);
+    await semRolagemDeLado(p, `Todos (${sufixo})`);
+    await capturar(p, `12-abas-todos-${sufixo}`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
 }
 
 async function aDaBia(navegador, url, id) {
@@ -300,6 +337,8 @@ async function noComputadorEscuro(navegador, url, id) {
     console.log('✔ fechado, o designer não abre; reaberto, abre');
     await oDoDavi(navegador, s.url, id);
     console.log('✔ o designer vê "Roteiros" no topo, só lê, e o sendo escrito não está na fila');
+    await asAbasDaLia(navegador, s.url);
+    console.log('✔ as duas abas: Meus só com os da pessoa, Todos com os de todo mundo e o "de quem"');
     await aDaBia(navegador, s.url, id);
     console.log('✔ a coordenação escreve no roteiro visível');
     await noCelular(navegador, s.url, id);

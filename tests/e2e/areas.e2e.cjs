@@ -279,6 +279,12 @@ async function exibir(p, id) {
   await p.locator(`.exibir button[data-exibir="${id}"]`).click();
   await p.locator(`.meus-roteiros.exibe-${id}`).waitFor();
 }
+/** A troca não diz "lembrado" (#231): a escolha fica guardada em silêncio (o tempo do pedido ao servidor). */
+async function semLembrado(p) {
+  assert.equal(await p.locator('.exibir-lembrado').count(), 0, 'sem o "lembrado"');
+  assert.ok(!(await p.locator('.lista-meus-topo').innerText()).toLowerCase().includes('lembrado'), 'sem o "lembrado"');
+  await p.waitForTimeout(400);
+}
 const coluna = (p, nome) => p.locator('.coluna-meus', { has: p.locator('h4', { hasText: nome }) });
 const cartoesDa = async (p, nome) => (await coluna(p, nome).locator('.cartao-meu b').allInnerTexts()).map((t) => t.trim());
 const exibicoesGuardadas = async (url) => {
@@ -291,11 +297,16 @@ async function tresExibicoes(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'dia', 'sem escolha, a lista é por dia');
-  assert.deepEqual((await p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['por dia', 'quadro', 'por estado']);
+  // a regra do ícone (#231): a não escolhida só com o ícone, o nome no title e no aria-label
+  assert.deepEqual((await p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['por dia', '', '']);
+  assert.deepEqual(await p.locator('.exibir button').evaluateAll((bs) => bs.map((b) => [b.getAttribute('aria-label'), b.getAttribute('title')])), [['por dia', 'por dia'], ['quadro', 'quadro'], ['por estado', 'por estado']]);
 
   // quadro: uma coluna por estado do ciclo; no Redator, o Escrevendo (#189) primeiro e os passos da aprovação, "em
   // breve", numa coluna apagada antes da revisão
-  await exibir(p, 'quadro');
+  await p.locator('.exibir button[data-exibir="quadro"]').click();
+  // a troca de exibição anda na transição da página (#231), sem pulo seco
+  assert.ok(await p.evaluate(() => document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? '').startsWith('::view-transition'))), 'a troca de exibição anima');
+  await p.locator('.meus-roteiros.exibe-quadro').waitFor();
   assert.deepEqual((await p.locator('.coluna-meus h4').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase()), ['escrevendo', 'aprovação', 'em revisão', 'produzindo', 'entregue', 'exibido']);
   assert.deepEqual(await cartoesDa(p, 'Em revisão'), ['NOVELA7_CAP SP']);
   assert.deepEqual(await cartoesDa(p, 'Entregue'), ['CHEF_FUTURO SP']);
@@ -304,7 +315,7 @@ async function tresExibicoes(navegador, url) {
   assert.match(await coluna(p, 'Entregue').locator('.com-quem').innerText(), /com Tânia Arruda/);
   assert.deepEqual(await cartoesDa(p, 'Escrevendo'), []);
   assert.match(await coluna(p, 'Aprovação').innerText(), /Em aprovação[\s\S]*Aprovado[\s\S]*em breve/);
-  await p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(p);
   assert.equal((await exibicoesGuardadas(url)).redator, 'quadro', 'o servidor guardou o quadro do Redator');
   await semRolagemDeLado(p, 'quadro no computador');
   await capturar(p, '10-exibir-em-quadro-claro');
@@ -329,11 +340,11 @@ async function tresExibicoes(navegador, url) {
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'dia', 'o Editor tem a sua exibição');
   await exibir(p, 'estado');
-  await p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(p);
   await escolherArea(p, 'Redator');
   await p.locator('.meus-roteiros.exibe-estado').waitFor();
   await exibir(p, 'quadro');
-  await p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(p);
   assert.deepEqual(await exibicoesGuardadas(url), { redator: 'quadro', editor: 'estado' });
 
   // recarregada, cada área volta na sua exibição; em outro navegador (outro aparelho), também
@@ -366,14 +377,14 @@ async function tresExibicoes(navegador, url) {
   assert.ok(entregue.y > revisao.y + revisao.height - 1, 'no celular, as colunas do quadro ficam umas embaixo das outras');
   assert.deepEqual((await cel.p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['', 'quadro', ''], 'no celular, só o nome da escolhida');
   await exibir(cel.p, 'estado');
-  await cel.p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(cel.p);
   await semRolagemDeLado(cel.p, 'por estado no celular');
   await capturar(cel.p, '12-exibir-por-estado-no-celular-escuro');
   await cel.p.reload();
   await cel.p.locator('.meus-roteiros.exibe-estado .linha-meu').first().waitFor();
   assert.equal(await exibicaoAtual(cel.p), 'estado');
   await exibir(cel.p, 'dia');
-  await cel.p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(cel.p);
   await semRolagemDeLado(cel.p, 'por dia no celular');
   assert.deepEqual(cel.erros, [], 'exibições no celular: erros na página');
   await cel.ctx.close();
@@ -496,6 +507,12 @@ async function escolherDeQuem(p, nome) {
 async function administradora(navegador, url) {
   // a administradora sem cadastro: as três áreas, e no Redator os roteiros de todos
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', LIA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  // em "Roteiros" (#231), Meus é só dela (nenhum) e sem o "de quem"; os de todos ficam na aba Todos
+  await p.locator('.abas-roteiros .aba-meus[aria-selected="true"]').waitFor();
+  await p.locator('.meus-roteiros[aria-busy="false"]').waitFor();
+  assert.equal(await p.locator('.de-quem').count(), 0, 'Meus sem o "de quem"');
+  assert.equal(await p.locator('.meus-roteiros .ficha').count(), 0, 'Meus: nenhum roteiro dela');
+  await p.locator('.abas-roteiros .aba-todos').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
   assert.match(await p.locator('.meus-roteiros .fila-conta').innerText(), /de todos os redatores/);
@@ -658,10 +675,10 @@ async function caminhosDoTopo(navegador, url) {
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');
       const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
       // os Roteiros (#189) por último entre os da área
-      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Campanhas', 'Filmes', 'Roteiros', 'Pauta da edição'], `${onde}: Fila · Produções · Campanhas · Filmes · Roteiros · Pauta da edição`);
+      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Filmes', 'Roteiros', 'Campanhas', 'Pauta da edição'], `${onde}: Fila · Produções · Filmes · Roteiros · Campanhas · Pauta da edição (#231)`);
       // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora só antes da Pauta
       const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? e.className : `• ${e.className}`)));
-      assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-campanhas', 'topo-filmes', 'topo-roteiros', '• caminho-bolinha', 'topo-pauta'], `${onde}: a bolinha só antes da Pauta`);
+      assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-roteiros', 'topo-campanhas', '• caminho-bolinha', 'topo-pauta'], `${onde}: a bolinha só antes da Pauta`);
       assert.equal(await nav.locator('[aria-current="page"]').getAttribute('class'), 'topo-agenda aberto', `${onde}: o caminho da fila é o atual`);
       assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, `${onde}: sem o "De todo mundo"`);
       assert.equal(await nav.evaluate((n) => getComputedStyle(n).borderLeftWidth), '0px', `${onde}: sem a linha vertical`);

@@ -35,6 +35,28 @@ export function regraDoEscrito(q: QuemDiante): { ler: boolean; escrever: boolean
 /** Quem pode começar um Roteiro novo: quem é redator (pelo cadastro), a coordenação e o administrador. */
 export const podeComecar = (q: { redator: boolean; coordenacao: boolean; admin: boolean }) => q.redator || q.coordenacao || q.admin;
 
+/** O descartar do roteiro (#231): o autor descarta o próprio enquanto ele não foi enviado; quem apaga o Roteiro de outra
+    pessoa (o administrador, a permissão "apagar") apaga qualquer um, também depois do Enviar. */
+export type DescarteDoEscrito = 'descartar' | 'apagar';
+
+/** Quem descarta ou apaga o Roteiro escrito no PROMeiro: 'descartar' (o autor, antes do Enviar), 'apagar' (quem apaga o
+    de outra pessoa) ou null. O servidor decide com ela; a tela só oferece o que ela diz. */
+export function descarteDoEscrito(q: { autor: boolean; estado: EstadoDoEscrito; apaga: boolean }): DescarteDoEscrito | null {
+  if (q.autor && q.estado === 'sendo-escrito') return 'descartar';
+  return q.apaga ? 'apagar' : null;
+}
+
+/** Algum texto de verdade num nó do documento (ProseMirror JSON), em qualquer fundura. */
+const temTexto = (no: unknown): boolean => {
+  if (!no || typeof no !== 'object') return false;
+  const n = no as { text?: unknown; content?: unknown };
+  if (typeof n.text === 'string' && n.text.trim()) return true;
+  return Array.isArray(n.content) && n.content.some(temTexto);
+};
+
+/** O roteiro em branco (#231): sem título e sem texto nenhum. Ele some sozinho quando a pessoa sai dele. */
+export const emBranco = (meta: { titulo?: unknown } | null | undefined, doc: unknown) => !tituloLimpo(meta?.titulo) && !temTexto(doc);
+
 /** O título do Roteiro novo: o que a pessoa deu, sem espaços sobrando, até 200 letras. */
 export const tituloLimpo = (t: unknown) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 200) : '');
 
@@ -85,28 +107,28 @@ export const tituloParaMostrar = (meta: Pick<Meta, 'titulo' | 'claquete'> | unde
 
 /* ---------- a lista de "Roteiros" (#189) ---------- */
 
-/** As abas da lista de "Roteiros": os meus (o ciclo dos roteiros em que a pessoa é o redator, com os que ela escreve), os
-    da equipe (escritos no PROMeiro por outras pessoas), os sendo escritos e os enviados (do Enviar, #194). */
+/** As abas da lista de "Roteiros" (#231): Meus (só os roteiros da pessoa: os que ela escreve e aqueles em que é a
+    redatora) e Todos (o ciclo de todo mundo, com o filtro "de quem"; só para quem vê os roteiros de todos). O que as
+    abas de antes mostravam (da equipe, sendo escritos, enviados) vem dos estados do ciclo e do filtro dos escritos no
+    PROMeiro. */
 export const ABAS_DOS_ROTEIROS = [
   { id: 'meus', nome: 'Meus' },
-  { id: 'equipe', nome: 'Da equipe' },
-  { id: 'sendo', nome: 'Sendo escritos' },
-  { id: 'enviados', nome: 'Enviados' },
+  { id: 'todos', nome: 'Todos' },
 ] as const;
 export type AbaDosRoteiros = (typeof ABAS_DOS_ROTEIROS)[number]['id'];
 
-/** O que a lista lê de um Roteiro escrito no PROMeiro. */
-export interface EscritoNaLista {
-  escrito: EstadoDoEscrito;
-  meu: boolean;
+/** As abas que saíram (#231): o link ou a preferência antiga que aponta para uma delas leva a Todos (ou a Meus, para
+    quem não vê os de todos). */
+const ABAS_QUE_SAIRAM = ['equipe', 'sendo', 'enviados'];
+
+/** A aba que vale para o pedido (o link, a preferência, a entrada): Todos só para quem vê os roteiros de todos. */
+export function abaDosRoteiros(pedida: unknown, podeTodos: boolean): AbaDosRoteiros {
+  if (pedida === 'todos' || ABAS_QUE_SAIRAM.includes(pedida as string)) return podeTodos ? 'todos' : 'meus';
+  return 'meus';
 }
 
-/** Os escritos de uma aba (fora a "meus", que é a lista do ciclo): da equipe, os de outras pessoas; sendo escritos e
-    enviados, pelo estado, de todo mundo. */
-export function escritosDaAba<T extends EscritoNaLista>(escritos: readonly T[], aba: Exclude<AbaDosRoteiros, 'meus'>): T[] {
-  if (aba === 'equipe') return escritos.filter((r) => !r.meu);
-  return escritos.filter((r) => r.escrito === (aba === 'sendo' ? 'sendo-escrito' : 'enviado'));
-}
+/** O roteiro escrito no PROMeiro (o filtro discreto da lista, #231): o sendo escrito e o envio de um escrito. */
+export const ehEscritoNoPromeiro = (r: { escrito?: unknown; escritoDe?: unknown }) => !!r.escrito || !!r.escritoDe;
 
 /** Sem caixa e sem acento, para a busca. */
 const comparavel = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

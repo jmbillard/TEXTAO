@@ -38,6 +38,7 @@ const texto = (t: string) => ({ type: 'doc', content: [{ type: 'paragraph', attr
 describe('o Roteiro sendo escrito em "Roteiros" (#189)', () => {
   let servidor: Server;
   let base = '';
+  let banco: { prepare: (sql: string) => { run: (...a: unknown[]) => unknown } };
   const como = (email: string) => (caminho: string, init: RequestInit = {}) =>
     fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const marina = como('marina.teles@empresa.com'); // redatora, a autora
@@ -58,7 +59,8 @@ describe('o Roteiro sendo escrito em "Roteiros" (#189)', () => {
 
   beforeAll(async () => {
     // o servidor aberto (o padrão): para o roteiro sendo escrito, a regra dele vale mesmo assim
-    const app = criarApp({ db: abrirBanco(':memory:'), env: {}, cadastros: criarCadastros(ENV, { buscar }) });
+    banco = abrirBanco(':memory:');
+    const app = criarApp({ db: banco, env: {}, cadastros: criarCadastros(ENV, { buscar }) });
     servidor = createServer(app);
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
@@ -168,5 +170,57 @@ describe('o Roteiro sendo escrito em "Roteiros" (#189)', () => {
     expect(daBia.nome).toBeNull();
     expect(daBia.roteiros.map((r) => r.id)).toContain('escrito-da-bia-1');
     expect(daBia.roteiros.map((r) => r.id)).not.toContain('escrito-meus-1');
+  });
+  describe('descartar e apagar (#231)', () => {
+    const apagar = (quem: Quem, id: string, emBranco = false) => quem(`/api/roteiros/${id}${emBranco ? '?embranco=1' : ''}`, { method: 'DELETE' });
+    // o Enviar de verdade passa pelo Trello e pela claquete conferida: aqui, só o estado guardado
+    const comoEnviado = (id: string) => banco.prepare("UPDATE roteiros SET escrito = 'enviado' WHERE id = ?").run(id);
+
+    it('a autora descarta o próprio roteiro sendo escrito; ele sai da lista dela', async () => {
+      await comecar(marina, { id: 'descartar-1', titulo: 'Para descartar' });
+      expect((await apagar(marina, 'descartar-1')).status).toBe(200);
+      expect((await ler(marina, 'descartar-1')).status).toBe(410);
+      expect((await lista(marina)).roteiros.map((r) => r.id)).not.toContain('descartar-1');
+    });
+
+    it('depois do Enviar, a autora não descarta mais: 403, com o porquê, e o roteiro fica', async () => {
+      await comecar(marina, { id: 'descartar-enviado-1', titulo: 'Já foi' });
+      comoEnviado('descartar-enviado-1');
+      const r = await apagar(marina, 'descartar-enviado-1');
+      expect(r.status).toBe(403);
+      expect((await r.json()).erro).toMatch(/enviado/i);
+      expect((await ler(marina, 'descartar-enviado-1')).status).toBe(200);
+    });
+
+    it('o administrador apaga qualquer roteiro: o sendo escrito e o enviado, de outra pessoa', async () => {
+      await comecar(marina, { id: 'apagar-admin-1', titulo: 'Da Marina' });
+      await comecar(marina, { id: 'apagar-admin-2', titulo: 'Da Marina, enviado' });
+      comoEnviado('apagar-admin-2');
+      expect((await apagar(chefe, 'apagar-admin-1')).status).toBe(200);
+      expect((await apagar(chefe, 'apagar-admin-2')).status).toBe(200);
+      expect((await ler(marina, 'apagar-admin-2')).status).toBe(410);
+    });
+
+    it('quem escreve junto sem ser a autora (a coordenação, o convidado) e quem só lê não descartam', async () => {
+      await comecar(marina, { id: 'descartar-outros-1', titulo: 'Junto' });
+      for (const quem of [bia, julio, davi, caio]) expect((await apagar(quem, 'descartar-outros-1')).status).toBe(404);
+      expect((await ler(marina, 'descartar-outros-1')).status).toBe(200);
+    });
+
+    it('em branco: o que some sozinho ao sair só é apagado se o servidor confere que não há texto nenhum', async () => {
+      await comecar(marina, { id: 'em-branco-1' });
+      expect((await apagar(marina, 'em-branco-1', true)).status).toBe(200);
+      expect((await ler(marina, 'em-branco-1')).status).toBe(410);
+      // com título, ou com texto, não está em branco: nada é apagado
+      await comecar(marina, { id: 'em-branco-2', titulo: 'Só o título' });
+      expect((await apagar(marina, 'em-branco-2', true)).status).toBe(409);
+      await comecar(marina, { id: 'em-branco-3' });
+      expect((await salvar(marina, 'em-branco-3', (x) => ({ ...x, doc: texto('UMA LINHA.') }))).status).toBe(200);
+      expect((await apagar(marina, 'em-branco-3', true)).status).toBe(409);
+      for (const id of ['em-branco-2', 'em-branco-3']) expect((await ler(marina, id)).status).toBe(200);
+      // o em branco de outra pessoa continua sendo dela
+      await comecar(marina, { id: 'em-branco-4' });
+      expect((await apagar(bia, 'em-branco-4', true)).status).toBe(404);
+    });
   });
 });

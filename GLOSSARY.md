@@ -36,8 +36,17 @@ _Evitar_: script, documento, rascunho
 **Sendo escrito**:
 O Roteiro escrito no PROMeiro antes do primeiro **Enviar**: ainda não está na fila nem na pauta. Pode ser visto pela
 equipe ou só por quem escreve, à escolha do redator. Cada Enviar seguinte do mesmo Roteiro é uma **versão do roteiro**
-nova (ou uma **letra** nova, se a chamada já foi liberada para exibição).
-_Evitar_: rascunho, documento novo
+nova (ou uma **letra** nova, se a chamada já foi liberada para exibição). O autor **descarta** o próprio Roteiro sendo
+escrito (na lixeira do item em "Roteiros" e no menu do roteiro, na folha), com o desfazer; depois do Enviar, quem o
+apaga é o administrador (quem apaga o Roteiro de outra pessoa), que apaga qualquer um. O Roteiro **em branco** (sem
+título e sem texto nenhum) some sozinho quando o autor sai dele; o servidor confere que ainda está em branco.
+_Evitar_: rascunho, documento novo, excluir (o Roteiro sendo escrito se descarta)
+
+**Folha** (a exibição da escrita):
+Uma das três exibições do Roteiro escrito no PROMeiro, no seletor da folha de escrita (**Texto · Colunas · Folha**):
+só a folha, com a cara dos .docx de hoje, na visão de agora (em colunas, a tabela de bordas pretas). O .docx baixado
+sai igual a ela. Não confundir com a **folha de escrita**, que é a tela inteira.
+_Evitar_: modo limpo, limpo (o nome de antes)
 
 **Enviar** (o roteiro):
 O momento em que o Roteiro escrito no PROMeiro ganha a **claquete** conferida e entra na fila, para a arte revisar, e na
@@ -960,9 +969,14 @@ administrador tem as três. Não é permissão: qualquer pessoa logada abre qual
 logo, como o caminho **"PROMeiro / designer ▾"** (o **seletor de área**), que some para quem tem uma área só. Cada área
 tem o seu endereço; a raiz abre a última usada. No Redator e no Editor, a pessoa escolhe no topo da lista a
 **exibição** de "meus roteiros": **por dia** (pela data de exibição), **quadro** (uma coluna por estado do ciclo) ou
-**por estado** (uma lista agrupada, boa no celular), lembrada por pessoa e por área. O administrador vê no Redator e no
-Editor os roteiros **de todos**, com o filtro **"de quem"** (uma pessoa, pelo nome do cadastro). Na linha do logo, os
-**caminhos do topo**, separados por bolinhas: na Designer, **Produções · Filmes · Pauta da edição** (a bolinha de
+**por estado** (uma lista agrupada, boa no celular), lembrada por pessoa e por área, sem aviso. O administrador vê no
+Editor os roteiros **de todos**, com o filtro **"de quem"** (uma pessoa, pelo nome do cadastro). Em **"Roteiros"** (o
+Redator), as abas são duas: **Meus** (só os roteiros da pessoa: os que ela escreve e aqueles em que é a redatora, sem o
+"de quem") e **Todos** (o ciclo de todo mundo, com o "de quem"; só para quem vê os roteiros de todos). O que antes eram
+as abas "da equipe", "sendo escritos" e "enviados" vem dos estados do ciclo (que filtram ao toque) e do filtro
+**escritos no PROMeiro**. Na linha do logo, os
+**caminhos do topo**, na mesma ordem em todas as áreas (#231): **Fila · Produções · Filmes · Roteiros · Campanhas**,
+a bolinha e o resto (**Pauta da edição**, Montar a pauta) (a bolinha de
 depois de Filmes fica laranja quando há filme esperando revisão na aba Filmes ou prévia por preparar); no Redator e no Editor, a Pauta da
 edição. A Configuração (e as Duplicadas e os Padeiros) ficam no menu do perfil, **fora das áreas**.
 _Evitar_: perfil, papel, permissão, De todo mundo (o grupo que virou os caminhos do topo)

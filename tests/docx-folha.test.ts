@@ -4,8 +4,8 @@ import { exportar } from '../src/modelo/exportar';
 import { gerarDocx } from '../src/ui/exportarDocx';
 import { metaVazia, type NoJSON, type Roteiro } from '../src/modelo/tipos';
 
-/* O .docx do modo limpo (#193): o Roteiro escrito no PROMeiro sai com a cara dos .docx de hoje, igual ao que a folha
-   mostra no modo limpo, em texto corrido ou na tabela de bordas pretas das colunas. Arial 11; a locução em caixa alta
+/* O .docx da Folha (#193): o Roteiro escrito no PROMeiro sai com a cara dos .docx de hoje, igual ao que a folha
+   mostra na Folha, em texto corrido ou na tabela de bordas pretas das colunas. Arial 11; a locução em caixa alta
    (no arquivo, não só na tela); a arte sublinhada em negrito; a sonora em negrito; a locação sublinhada. Dados
    inventados. */
 
@@ -59,14 +59,14 @@ const runs = (el: Element): Run[] =>
 const textoDe = (el: Element) => runs(el).map((r) => r.texto).join('');
 
 async function abrir(visao: 'texto' | 'colunas') {
-  const zip = await JSZip.loadAsync(await (await gerarDocx(exportar(roteiro, new Date('2026-11-20T12:00:00Z')), { limpo: visao })).arrayBuffer());
+  const zip = await JSZip.loadAsync(await (await gerarDocx(exportar(roteiro, new Date('2026-11-20T12:00:00Z')), { folha: visao })).arrayBuffer());
   const xml = await zip.file('word/document.xml')!.async('string');
   return { zip, xml, d: new DOMParser().parseFromString(xml, 'application/xml') };
 }
 const corpo = (d: Document) => d.getElementsByTagNameNS(W, 'body')[0];
 const run = (d: Document, texto: string) => runs(corpo(d)).find((r) => r.texto === texto);
 
-describe('o .docx do modo limpo, em texto', () => {
+describe('o .docx da Folha, em texto', () => {
   it('Arial 11 em todo o texto, com o título em caixa alta e negrito, sem a lista de artes nem o cabeçalho da revisão', async () => {
     const { d } = await abrir('texto');
     const todos = runs(corpo(d));
@@ -110,7 +110,7 @@ describe('o .docx do modo limpo, em texto', () => {
   });
 });
 
-describe('o .docx do modo limpo, em colunas', () => {
+describe('o .docx da Folha, em colunas', () => {
   it('uma tabela de bordas pretas: a locação na linha inteira e cada grupo numa linha, vídeo | áudio', async () => {
     const { d } = await abrir('colunas');
     const tabelas = d.getElementsByTagNameNS(W, 'tbl');
@@ -148,7 +148,7 @@ describe('o .docx do modo limpo, em colunas', () => {
 
   it('o grupo sem vídeo leva a célula do vídeo vazia', async () => {
     const r: Roteiro = { ...roteiro, doc: { type: 'doc', content: [p('locucao', t('só a locução.')), p('arte', t('E A ARTE', arte('a9')))] } };
-    const zip = await JSZip.loadAsync(await (await gerarDocx(exportar(r), { limpo: 'colunas' })).arrayBuffer());
+    const zip = await JSZip.loadAsync(await (await gerarDocx(exportar(r), { folha: 'colunas' })).arrayBuffer());
     const d = new DOMParser().parseFromString(await zip.file('word/document.xml')!.async('string'), 'application/xml');
     const linhas = [...d.getElementsByTagNameNS(W, 'tr')].map((tr) => [...tr.getElementsByTagNameNS(W, 'tc')].map(textoDe));
     expect(linhas).toEqual([
