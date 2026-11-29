@@ -133,7 +133,6 @@ function ResumoDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar,
         <span className="cu-sobre" data-etapa={estado}>
           {estado !== 'caiu' && <BolinhaDeEstado estado={estado} tam="ficha" />}
           <span>{ETAPA_ESCRITA[estado]}</span>
-          {c.prioridade && <span className="cu-prioridade">prioridade alta</span>}
           {/* as campanhas (#181): todas, cada uma abre a página dela */}
           {!!andamento?.campanhas?.length && <EtiquetaDaCampanha campanhas={andamento.campanhas} modo="todas" />}
         </span>

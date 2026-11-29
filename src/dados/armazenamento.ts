@@ -1949,6 +1949,13 @@ export const mudarPrazoDaProducao = (producao: string, prazo: string | null) => 
     PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. */
 export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada') =>
   pedir<{ ok: true; antes: string; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado }) });
+/** De quem é a prioridade que muda (#247): o Roteiro (a Fila, a revisão) ou as Produções da claquete (uma por praça
+    na Pauta). */
+export type AlvoDaPrioridade = { roteiro: string } | { producoes: string[] };
+/** Pôr (`com`) ou tirar a prioridade à mão (#247): o PROMeiro grava, e o campo Prioridade do card no Trello recebe a
+    ALTA ou vazio (a falha dele vem no `aviso`). */
+export const mudarPrioridade = (alvo: AlvoDaPrioridade, com: boolean) =>
+  pedir<{ alta: boolean; feito: { producoes: string[]; trello: string[] }; aviso?: string }>('/api/prioridade', { method: 'POST', body: JSON.stringify({ ...alvo, com }) });
 /** A atração (#160): o nome no cadastro, ou '' para desligar. */
 export const mudarAtracaoDaProducao = (producao: string, atracao: string) => noCardAberto('atracao', { producao, atracao });
 /** Atribuir (entra) ou tirar um designer (#160): o membro dele entra ou sai do card no Trello. */

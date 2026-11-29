@@ -4,12 +4,13 @@ import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
-import { MenuDeContexto } from './MenuDeContexto';
+import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
+import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { dataPorExtenso } from './util';
 import { BalaoDeInfo } from './BalaoDeInfo';
-import { BolinhaDeEstado, MarcaTexto, tracoDe } from './pecas';
+import { BolinhaDeEstado, tracoDe } from './pecas';
 import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos, versoesAMaoDaClaquete, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
@@ -97,10 +98,12 @@ export function ProducaoDaClaquete({ linha }: { linha: LinhaDaPauta }) {
   );
 }
 
-/** O texto da claquete, com o marca-texto da prioridade ALTA da produção da arte (como na agenda). */
-export function TextoDaClaquete({ linha }: { linha: LinhaNaTela }) {
+/** O texto da claquete, com a prioridade (#247): o grifo e o menu do clique direito das Produções da claquete, a peça
+    única (como na agenda). Sem Produção, só o texto. `itens`: os outros itens do menu (o apelido). */
+export function TextoDaClaquete({ linha, itens }: { linha: LinhaNaTela; itens?: ItemDoMenu[] }) {
   const resumo = resumoDaProducao(linha.producoes);
   const alta = !!resumo?.alta;
+  const abertas = (linha.producoes ?? []).filter((p) => p.etapa !== 'arquivada');
   // com o apelido da claquete (#120, #154), a claquete da pauta aparece ao passar o mouse
   const texto = <span className="pauta-texto" title={linha.original ? `Claquete: ${linha.original}` : undefined}>{linha.semVersao}</span>;
   // o código das versões colado no fim do nome (#152), fora do marca-texto
@@ -108,7 +111,13 @@ export function TextoDaClaquete({ linha }: { linha: LinhaNaTela }) {
     <span className="pauta-nome-com-versoes">
       {/* a etapa da produção da arte na bolinha da agenda (#172); sem card, a neutra */}
       <BolinhaDeEstado estado={resumo?.etapa ?? 'sem-card'} className="pauta-bolinha" />
-      {alta ? <MarcaTexto traco={tracoDe(linha.chave ?? linha.id)}>{texto}</MarcaTexto> : texto}
+      {abertas.length ? (
+        <GrifoDaPrioridade alvo={{ producoes: abertas.map((p) => p.id) }} alta={alta} praca={resumo?.pracas.length === 1 ? resumo.pracas[0] : null} traco={tracoDe(linha.chave ?? linha.id)} nome={linha.semVersao} itens={itens}>
+          {texto}
+        </GrifoDaPrioridade>
+      ) : (
+        texto
+      )}
       <Versoes linha={linha} />
       {/* a letra e a versão do roteiro da Produção (#166), só o que não é o início */}
       <MarcaDaLetraEVersao marca={resumo?.letraEVersao ?? ''} nome={linha.semVersao} />
@@ -197,7 +206,7 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
     >
       {claquete ? (
         <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)}>
-          <TextoDaClaquete linha={l} />
+          <TextoDaClaquete linha={l} itens={podeApelidar ? [{ nome: lapis, icone: 'lapis', fazer: () => abrir(linha, card.current, true) }] : undefined} />
           {comProducao && <ProducaoDaClaquete linha={l} />}
           {/* a estimativa dos dias que passaram (#207) */}
           <ReaparicaoDaClaquete linha={linha} />

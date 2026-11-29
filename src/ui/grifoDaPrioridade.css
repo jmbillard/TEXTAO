@@ -1,0 +1,22 @@
+/* A prioridade na claquete (#247): o grifo é o .marca-texto (estilos.css); aqui, só o que a peça soma. */
+
+/* no toque, segurar o dedo no título abre o menu da prioridade: nada de lupa, seleção ou balão do sistema */
+@media (pointer: coarse) {
+  .grifo-prioridade.pode-mudar {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* o item que já vale, entre "Com prioridade" e "Sem prioridade" */
+.menu-de-contexto .menu-item.marcado .menu-texto {
+  font-weight: 600;
+}
+
+.grifo-aviso {
+  color: var(--tinta3, inherit);
+}
+
+/* o lugar do menu e da caixinha no corpo da página: não ocupa espaço */
+.grifo-prioridade-fora { display: contents; }

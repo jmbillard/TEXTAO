@@ -6,6 +6,7 @@ import { itensDaLinhaDoTempo } from './alteracoes.ts';
 import type { CampoDoEvento, TipoDoEvento } from './avisoDoTrello.ts';
 import type { Etapa } from './producao.ts';
 import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
+import { nivelDaPrioridade } from './prioridade.ts';
 
 /** O evento como a linha do tempo lê (o que a rota devolve a qualquer pessoa: sem os ids do Trello). */
 export interface EventoDaLinha {
@@ -56,7 +57,9 @@ function daEtapa(antes: string | null, depois: string | null): string | null {
 function doCampo(campo: EventoDaLinha['campo'], depois: string | null): string | null {
   const valor = String(depois ?? '').trim();
   if (campo === 'praca') return valor ? `praça ${valor}` : 'sem praça';
-  if (campo === 'prioridade' || campo === 'complexidade') return valor ? `${campo} ${valor.toLowerCase()}` : `sem ${campo}`;
+  // a prioridade é com ou sem (#247): a MÉDIA que chegou é "sem prioridade"
+  if (campo === 'prioridade') return nivelDaPrioridade(valor) ? 'prioridade alta' : 'sem prioridade';
+  if (campo === 'complexidade') return valor ?`${campo} ${valor.toLowerCase()}` : `sem ${campo}`;
   return null;
 }
 

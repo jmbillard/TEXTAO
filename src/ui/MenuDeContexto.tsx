@@ -7,6 +7,8 @@ export interface ItemDoMenu {
   nome: string;
   icone: NomeIcone;
   fazer: () => void;
+  /** a opção que já vale, entre alternativas (a prioridade, #247): o item marcado */
+  marcado?: boolean;
 }
 
 /** A folga do menu até a borda da janela. */
@@ -25,7 +27,7 @@ export function MenuDeContexto({ x, y, rotulo, itens, fechar }: { x: number; y: 
     if (!e) return;
     const { width, height } = e.getBoundingClientRect();
     setLugar({ left: Math.max(FOLGA, Math.min(x, innerWidth - width - FOLGA)), top: Math.max(FOLGA, Math.min(y, innerHeight - height - FOLGA)) });
-    e.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    e.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
   }, [x, y]);
   useEffect(() => {
     const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && fechar();
@@ -49,8 +51,9 @@ export function MenuDeContexto({ x, y, rotulo, itens, fechar }: { x: number; y: 
         <button
           key={it.nome}
           type="button"
-          role="menuitem"
-          className="menu-item"
+          role={it.marcado === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={it.marcado}
+          className={`menu-item${it.marcado ? ' marcado' : ''}`}
           onClick={() => {
             fechar();
             it.fazer();

@@ -44,9 +44,10 @@ import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { ListaDeAlteracoes, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
@@ -925,7 +926,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               fechar={fecharMenu}
             />
           )}
-          {card.alta && <span className="cu-prioridade">prioridade alta</span>}
           {/* as etiquetas da arte (#237), junto do estado; quem atribui arte põe e tira pelo balão */}
           <EtiquetasDoCard lista={etiquetasDaArte} className="cu-etiquetas" />
           {podeMudar && (
@@ -980,7 +980,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         </span>
         <FecharOCardAberto rotulo="Fechar a Produção" />
         <TituloDoCard alvo={alvo} claquete={card.claquete} apelido={apelido} podeMudar={armazenamento.tipo === 'servidor'} versaoDoRoteiro={versaoDoRoteiro} editar={editarApelido}>
-          {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} /> : 'Sem claquete'}
+          {/* a prioridade (#247): só o grifo no título, e o menu do clique direito */}
+          <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'}>
+            {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} /> : 'Sem claquete'}
+          </GrifoDaPrioridade>
         </TituloDoCard>
         <p className="cu-linha">
           {pracas && pracas.opcoes.length > 1 ? (

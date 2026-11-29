@@ -29,7 +29,7 @@ import { chaveDeArte } from '../modelo/diferencas';
 import {
   ETIQUETAS, juntarTipos, metaVazia, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
 } from '../modelo/tipos';
-import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, Marca, MarcaTexto, MenuDeOpcoes, NA_PRIORIDADE, Miniatura, PalpiteAMao, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
+import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, Marca, MenuDeOpcoes, Miniatura, PalpiteAMao, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useTelaDeCelular } from './faixa';
 import { Icone, Selo, type NomeIcone } from './icones';
@@ -52,6 +52,7 @@ import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
 import { InformacoesDaRevisao } from './InformacoesDaRevisao';
 import { TituloDoCard } from './pecasDoCard';
+import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
 import { novoRastro } from '../editor/sugestoes';
@@ -457,7 +458,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
     return true;
   };
   // na lista de prioridade? O mesmo andamento que marca a ficha da fila e o card da agenda (o servidor guarda por 30 s):
-  // a claquete do topo ganha o marca-texto e a palavra ao lado. O mesmo andamento traz o nome de hoje na produção da
+  // a claquete do topo ganha o grifo (#247). O mesmo andamento traz o nome de hoje na produção da
   // arte (o card no Trello): o topo mostra esse, como a agenda, para o roteiro não aparecer com dois nomes
   const [prioridade, setPrioridade] = useState(false);
   const [nomeNaProducao, setNomeNaProducao] = useState<string | undefined>();
@@ -1373,13 +1374,15 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
     </>
   ) : null;
   // o título do topo (#240): como o do card aberto, o clique dá ou muda o apelido ali mesmo; com apelido, a claquete
-  // original aparece ao passar o mouse. A prioridade fica no marca-texto do nome; a palavra vai na claquete preta.
+  // original aparece ao passar o mouse. A prioridade (#247) é só o grifo do nome, com o menu do clique direito.
   const tituloNoTopo = (
     <span className="trilha">
       <TituloDoCard alvo={{ roteiro: inicial.id }} claquete={meta.claquete} apelido={apelidoDoRoteiro(inicial.id)} podeMudar={comServidor && !leitura && !doTour} versaoDoRoteiro="" id="revisao-titulo" compacto>
         <strong>
-          {prioridade ? (
-            <MarcaTexto traco={tracoDe(inicial.id)}>{celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}</MarcaTexto>
+          {comServidor && !doTour ? (
+            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo}>
+              {celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}
+            </GrifoDaPrioridade>
           ) : celular ? (
             <TextoDaClaquete texto={claqueteNoTopo} />
           ) : (
@@ -1421,8 +1424,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
           : undefined
       }
       recolhivel={celular ? { aberta: fichaAberta, mudar: setFichaAberta } : undefined}
-      // a prioridade logo depois do nome, dentro da claquete (#240); o aviso das versões embaixo dele
-      depoisDoNome={prioridade ? <span className="prio-nota" title={NA_PRIORIDADE}>prioridade</span> : undefined}
+      // o aviso das versões embaixo do nome (a prioridade é só o grifo do título, #247)
       embaixoDoNome={<ConflitoDoCard versoes={versoesNoTopo} />}
       pracaTravada={pracaNaRevisao(inicial).motivo}
     />

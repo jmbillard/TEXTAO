@@ -204,10 +204,7 @@ export function NadaNaBusca({ termo, onde, className = '' }: { termo: string; on
   );
 }
 
-/** A dica da palavra "prioridade" ao lado da claquete marcada (a ficha da fila e o topo da revisão). */
-export const NA_PRIORIDADE = 'Na lista de prioridade: vai para o Trello com prioridade ALTA';
-
-/** A passada de marca-texto da claquete na lista de prioridade (a agenda, a fila e o topo da revisão): em linha, uma
+/** A passada de marca-texto da claquete com prioridade (o grifo do `GrifoDaPrioridade`, #247): em linha, uma
  *  passada por linha que quebra; `traco` escolhe qual das três formas do pincel (veja `.marca-texto` em estilos.css). */
 export function MarcaTexto({ children, traco = 0 }: { children: React.ReactNode; traco?: number }) {
   return <span className={`marca-texto forma-${traco % 3}`}>{children}</span>;
@@ -487,14 +484,13 @@ function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: 
 }
 
 /**
- * A claquete preta da revisão: o nome (e, logo depois dele, a prioridade, #240), a exibição, o locutor, o selo, o tempo
+ * A claquete preta da revisão: o nome (a prioridade é só o grifo do título do topo, #247), a exibição, o locutor, o selo, o tempo
  * e a atração com a praça. As pessoas (o redator e o editor) não moram mais aqui (#240): vão nas informações da revisão,
  * com as bolinhas, como no card aberto. O apelido se dá clicando no título do topo.
- * @param depoisDoNome o que vem logo depois do nome (a prioridade)
  * @param embaixoDoNome o que vem embaixo do nome (o aviso das versões)
  * @param pracaTravada o porquê de a praça não mudar (o roteiro da redação, `pracaNaRevisao`); sem ele, escolhe
  */
-export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, depoisDoNome, embaixoDoNome, pracaTravada }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; depoisDoNome?: React.ReactNode; embaixoDoNome?: React.ReactNode; pracaTravada?: string }) {
+export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, embaixoDoNome, pracaTravada }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; embaixoDoNome?: React.ReactNode; pracaTravada?: string }) {
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
   const campo = (rotulo: string, chave: 'claquete', vazio: string) =>
@@ -521,7 +517,6 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
           <small>Claquete</small>
           <span className="nome-e-depois">
             {campo('Claquete', 'claquete', 'NOME DA CHAMADA')}
-            {depoisDoNome}
           </span>
           {embaixoDoNome}
         </label>
