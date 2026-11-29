@@ -194,7 +194,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-pe .pa-espaco { flex: 1; }
 /* #266: no card aberto, o pé é a barra de ações fixa: fica preso embaixo enquanto o card rola, com o Peguei, o Entreguei e
    a confirmação do "Entregar assim mesmo" sempre à vista (o fundo é o do papel, para o que rola passar por baixo) */
-.card-aberto .cu-pe { position: sticky; bottom: calc(-1 * var(--rolar-pe, 0px)); z-index: 3; margin-bottom: calc(-1 * var(--rolar-pe, 0px)); padding-bottom: calc(var(--rolar-pe, 0px) + 2px); background: var(--papel); }
+/* (de ponta a ponta da área que rola, para nada do que passa por baixo aparecer nos lados) */
+.card-aberto .cu-pe { position: sticky; bottom: calc(-1 * var(--rolar-pe, 0px)); z-index: 3; margin: 14px calc(-1 * var(--rolar-lado, 0px)) calc(-1 * var(--rolar-pe, 0px)); padding: 16px var(--rolar-lado, 0px) calc(var(--rolar-pe, 0px) + 2px); border-top: 0;
+  background: linear-gradient(var(--regua), var(--regua)) var(--rolar-lado, 0px) 0 / calc(100% - 2 * var(--rolar-lado, 0px)) 1px no-repeat, var(--papel); }
 .card-aberto .cu-pe .prod-aviso { flex-flow: row wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 8px 10px; }
 .card-aberto .cu-pe .prod-aviso-texto { flex: none; }
 .card-aberto .cu-pe .prod-aviso-artes { display: flex; flex-wrap: wrap; gap: 0 10px; flex: 1 1 auto; padding: 0; list-style: none; }

@@ -18,7 +18,7 @@
   padding-block: 16px;
 }
 /* --rolar-pe: o recuo de baixo da área que rola, que a barra de ações fixa do pé (#266) cobre */
-.card-aberto-rolar { --rolar-pe: 8px; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px 26px var(--rolar-pe); }
+.card-aberto-rolar { --rolar-pe: 8px; --rolar-lado: 26px; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px var(--rolar-lado) var(--rolar-pe); }
 .card-aberto-fechar { display: inline-grid; place-items: center; width: 34px; height: 34px; margin: -8px -10px -8px 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--tinta2); transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .card-aberto-fechar:hover { background: var(--neutro); color: var(--tinta); }
 .card-aberto-fechar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
@@ -36,6 +36,6 @@
 
 @media (max-width: 600px) {
   .card-aberto { left: 0; right: 0; top: 0; bottom: 0; width: 100vw; margin: 0; max-height: none; border-radius: 0; padding-block: 0; }
-  .card-aberto-rolar { --rolar-pe: 24px; padding: 16px 16px var(--rolar-pe); }
+  .card-aberto-rolar { --rolar-pe: 24px; --rolar-lado: 16px; padding: 16px var(--rolar-lado) var(--rolar-pe); }
   .card-aberto-fechar { width: 44px; height: 44px; }
 }
