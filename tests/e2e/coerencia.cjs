@@ -314,7 +314,7 @@ async function letraAMao(p) {
 
 /**
  * Os textos à vista inclinados (#262): o elemento que tem o texto, girado pelo próprio `transform` (ou pelo `rotate`)
- * em mais de meio grau, parado (a animação que passa, como o pulinho do ícone, não conta: só o que fica). Os desenhos
+ * em mais de meio grau (fora dos múltiplos de 90°, o texto de pé), parado (a animação que passa, como o pulinho do ícone, não conta: só o que fica). Os desenhos
  * (o texto dentro de um SVG) ficam de fora. Vazio é o certo.
  */
 async function textosInclinados(p) {
@@ -330,9 +330,14 @@ async function textosInclinados(p) {
         const c = getComputedStyle(x);
         if (c.animationName !== 'none' && c.animationPlayState === 'running' && x.getAnimations().some((a) => a.playState === 'running')) continue;
         const m = c.transform === 'none' ? null : new DOMMatrixReadOnly(c.transform);
-        const giro = m ? Math.abs((Math.atan2(m.b, m.a) * 180) / Math.PI) : 0;
-        const proprio = c.rotate && c.rotate !== 'none' ? Math.abs(parseFloat(c.rotate)) : 0;
-        if (giro > 0.5 || proprio > 0.5) {
+        // o texto deitado de pé (o nome da coluna fina: writing-mode com o giro de 180°) é um múltiplo de 90°, não torto
+        const torto = (graus) => {
+          const resto = Math.abs(graus) % 90;
+          return Math.min(resto, 90 - resto) > 0.5;
+        };
+        const giro = m ? (Math.atan2(m.b, m.a) * 180) / Math.PI : 0;
+        const proprio = c.rotate && c.rotate !== 'none' ? parseFloat(c.rotate) : 0;
+        if (torto(giro) || torto(proprio)) {
           fora.add(`${x.tagName.toLowerCase()}.${[...x.classList].join('.')}${x === e ? '' : ` (de ${e.tagName.toLowerCase()}.${[...e.classList].join('.')})`}`);
           break;
         }
