@@ -893,13 +893,14 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
 /** Uma aba das listas com abas (os Cadastros, os Roteiros, #189). */
 export type AbaDaLista = { ativa: boolean; total: number; abrir: () => void };
 /**
- * A aba com o rabisco (#171): fechada, o ícone e o número pequeno; ativa, o nome com o número em laranja e o rabisco
- * que se escreve embaixo (`abas-cad`). A mesma nos Cadastros e nos Roteiros (#189).
+ * A aba com o rabisco (#171): fechada, o ícone e o número pequeno (o nome no title e no aria-label, #226); ativa, o
+ * nome com o número em laranja e o rabisco que se escreve embaixo (`abas-cad`). A mesma nos Cadastros e nos Roteiros
+ * (#189).
  * @param mostrarNome o nome também com a aba fechada (as abas com texto, sem ícone que as diga)
  */
 export function AbaComRabisco({ nome, icone, aba, classe, mostrarNome = false }: { nome: string; icone?: React.ReactNode; aba: AbaDaLista; classe?: string; mostrarNome?: boolean }) {
   return (
-    <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} onClick={aba.abrir}>
+    <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} aria-label={aba.ativa || mostrarNome ? undefined : `${nome} ${aba.total}`} onClick={aba.abrir}>
       {icone && <IconeDoSeletor escolhido={aba.ativa}>{icone}</IconeDoSeletor>}
       {aba.ativa ? (
         <span className="rot">

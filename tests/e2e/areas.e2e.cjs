@@ -274,7 +274,7 @@ async function cicloNaLista(navegador, url, db) {
 
 /* ---------- as três exibições (#103) ---------- */
 
-const exibicaoAtual = async (p) => (await p.locator('.exibir button[aria-pressed="true"]').getAttribute('data-exibir'));
+const exibicaoAtual = async (p) => (await p.locator('.exibir button[aria-checked="true"]').getAttribute('data-exibir'));
 async function exibir(p, id) {
   await p.locator(`.exibir button[data-exibir="${id}"]`).click();
   await p.locator(`.meus-roteiros.exibe-${id}`).waitFor();
@@ -300,6 +300,9 @@ async function tresExibicoes(navegador, url) {
   // a regra do ícone (#231): a não escolhida só com o ícone, o nome no title e no aria-label
   assert.deepEqual((await p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['por dia', '', '']);
   assert.deepEqual(await p.locator('.exibir button').evaluateAll((bs) => bs.map((b) => [b.getAttribute('aria-label'), b.getAttribute('title')])), [['por dia', 'por dia'], ['quadro', 'quadro'], ['por estado', 'por estado']]);
+  // #226: é a peça dos seletores com ícone (o SeletorComIcones, no segmento), sem o "exibir" escrito ao lado
+  assert.equal(await p.locator('.exibir.seletor-com-icones[role="radiogroup"][aria-label="Exibir"]').count(), 1, 'a exibição é o SeletorComIcones');
+  assert.ok(!(await p.locator('.lista-meus-topo').innerText()).toLowerCase().includes('exibir'), 'sem o texto "exibir"');
 
   // quadro: uma coluna por estado do ciclo; no Redator, o Escrevendo (#189) primeiro e os passos da aprovação, "em
   // breve", numa coluna apagada antes da revisão
@@ -491,6 +494,10 @@ async function administradora(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', LIA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   // em "Roteiros" (#231), Meus é só dela (nenhum) e sem o "de quem"; os de todos ficam na aba Todos
   await p.locator('.abas-roteiros .aba-meus[aria-selected="true"]').waitFor();
+  // #226: a aba fechada mostra só o ícone e o número, com o nome no title e no aria-label
+  const abaTodos = p.locator('.abas-roteiros .aba-todos');
+  assert.equal(await abaTodos.getAttribute('title'), 'Todos');
+  assert.match(await abaTodos.getAttribute('aria-label'), /^Todos \d+$/);
   await p.locator('.meus-roteiros[aria-busy="false"]').waitFor();
   assert.equal(await p.locator('.de-quem').count(), 0, 'Meus sem o "de quem"');
   assert.equal(await p.locator('.meus-roteiros .ficha').count(), 0, 'Meus: nenhum roteiro dela');

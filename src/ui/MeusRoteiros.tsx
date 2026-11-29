@@ -14,6 +14,7 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { abaDosRoteiros, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { Vagas } from './vagas';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { fraseDoLendo, useComecoDeFora, type ComecoLido } from './ComecarDeFora';
 
 /* "Meus roteiros" do Redator e do Editor (#101): a lista simples, por dia, dos roteiros guardados no PROMeiro em que a
@@ -143,6 +144,7 @@ const ANTES = CICLO.filter((c) => c.antes);
 const estadoDe = (r: MeuRoteiro): Estado => r.ciclo?.estado ?? 'revisao';
 
 const ICONE_DA_EXIBICAO: Record<Exibicao, NomeIcone> = { dia: 'calendario', quadro: 'quadro', estado: 'lista' };
+const OPCOES_DA_EXIBICAO: readonly OpcaoDoSeletor<Exibicao>[] = EXIBICOES.map((e) => ({ id: e.id, nome: e.nome, icone: <Icone nome={ICONE_DA_EXIBICAO[e.id]} tam={14} traco={2} /> }));
 const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** A data de exibição curta: "qui, 3/12"; sem data completa, "sem data". */
 function diaCurto(iso: string | undefined) {
@@ -156,20 +158,10 @@ function doEstado(roteiros: MeuRoteiro[], estado: Estado) {
   return estado === 'exibido' ? deles.reverse() : deles;
 }
 
-/** A escolha da exibição, no topo da lista: a opção não escolhida só com o ícone (o nome no title e no aria-label), a
-    escolhida com o ícone e o nome. O PROMeiro guarda a escolha, sem aviso (#231). */
+/** A escolha da exibição, no topo da lista: o `SeletorComIcones` (#226), a opção não escolhida só com o ícone (o nome
+    no title e no aria-label), a escolhida com o ícone e o nome. O PROMeiro guarda a escolha, sem aviso (#231). */
 function EscolhaDaExibicao({ atual, escolher }: { atual: Exibicao; escolher: (e: Exibicao) => void }) {
-  return (
-    <span className="exibir" role="group" aria-label="Exibir" title="O PROMeiro lembra a sua escolha">
-      <span className="exibir-rotulo">exibir</span>
-      {EXIBICOES.map((e) => (
-        <button key={e.id} type="button" data-exibir={e.id} aria-pressed={atual === e.id} aria-label={e.nome} title={e.nome} onClick={() => escolher(e.id)}>
-          <Icone nome={ICONE_DA_EXIBICAO[e.id]} tam={14} />
-          <span className="exibir-nome">{e.nome}</span>
-        </button>
-      ))}
-    </span>
-  );
+  return <SeletorComIcones className="exibir" rotulo="Exibir" dado="exibir" opcoes={OPCOES_DA_EXIBICAO} escolhida={atual} escolher={escolher} />;
 }
 
 /** O filtro "de quem" do administrador (#105): "de todos" ou de uma pessoa, com quantos roteiros cada uma tem. */

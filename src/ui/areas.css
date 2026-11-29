@@ -64,15 +64,8 @@
 .biblioteca.meus-roteiros.exibe-quadro { max-width: 1240px; }
 .lista-meus { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .lista-meus-topo { display: flex; align-items: center; justify-content: flex-end; gap: 8px 16px; flex-wrap: wrap; padding: 0 0 10px; border-bottom: 1px solid var(--regua); margin-top: -12px; }
-.exibir { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; color: var(--tinta3); }
-.exibir-rotulo { margin-right: 4px; }
-.exibir button {
-  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: none;
-  color: var(--tinta3); font: 500 12.5px var(--sans); transition: background 0.12s var(--suave), color 0.12s var(--suave);
-}
-.exibir button:hover { color: var(--tinta); }
-.exibir button[aria-pressed='true'] { background: var(--neutro); color: var(--tinta); font-weight: 600; }
-.exibir button[aria-pressed='false'] .exibir-nome { display: none; }
+/* a escolha da exibição é o SeletorComIcones (#226), na altura dos outros do topo da lista */
+.lista-meus-topo .exibir button { height: 30px; }
 /* o filtro discreto dos escritos no PROMeiro (#231), ao lado da exibição: o texto apagado; ligado, o fundo neutro */
 .filtro-escritos {
   display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none;
@@ -246,10 +239,9 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .ficha.ficha-minha .ficha-claquete { grid-area: claquete; min-height: 0; }
   .ficha.ficha-minha .ficha-ciclo { grid-area: ciclo; }
   .ficha.ficha-minha .ficha-artes-minha { grid-area: artes; align-self: start; }
-  /* a escolha da exibição: só os ícones, e o nome da escolhida */
+  /* a escolha da exibição: só os ícones, e o nome da escolhida, no tamanho do dedo (como nas Produções) */
   .lista-meus-topo { margin-top: -4px; }
-  .exibir-rotulo { display: none; }
-  .exibir button { height: 36px; padding: 0 9px; }
+  .lista-meus-topo .exibir button { height: 44px; min-width: 44px; justify-content: center; }
   /* o quadro vira colunas umas embaixo das outras, sem rolar para o lado */
   .quadro-rolar { overflow: visible; margin: 0; padding: 0; }
   .quadro-meus { display: flex; flex-direction: column; min-width: 0; }
