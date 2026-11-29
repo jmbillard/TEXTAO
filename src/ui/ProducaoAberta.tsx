@@ -32,6 +32,7 @@ import {
   type ProducaoAberta as Lida,
   type RespostaDoCardAberto,
   mudarCaminhoDoCard,
+  mudarDescricaoDoCard,
 } from '../dados/armazenamento';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
@@ -60,6 +61,8 @@ import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { AnexosDoCard } from './AnexosDoCard';
+import { DescricaoDoCard } from './DescricaoDoCard';
+import { primeiraLinha } from '../editor/descricao';
 import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { lerVersoes } from '../modelo/pauta';
 import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -183,6 +186,8 @@ interface Desfazivel {
   etapa?: true;
   /** um caminho do card ajustado (#249): o desfazer põe o de antes (null: o da atração) */
   caminho?: { qual: QualCaminho; antes: string | SubpastaDaSaida[] | null };
+  /** a Descrição salva (#253): o desfazer põe o texto de antes de começar a escrever */
+  descricao?: string;
 }
 /** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
 
@@ -202,6 +207,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [trocou, setTrocou] = useState<string | null>(null);
   const [apagada, setApagada] = useState<{ arte: ArteDoCard; lugar: number; vez: number } | null>(null);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
+  // a Descrição (#253): o "+ descrição" abre o campo; o texto de antes de começar a escrever é o do desfazer
+  const [escrevendoDescricao, setEscrevendoDescricao] = useState(false);
+  const descricaoDeAntes = useRef<string | null>(null);
   // os anexos subindo agora (#235), pelo nome
   const [subindo, setSubindo] = useState<string[]>([]);
   const [caminhosNovos, setCaminhosNovos] = useState(false);
@@ -442,6 +450,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           },
     );
     void agir('ajustou o caminho', () => mudarCaminhoDoCard(card.id, qual, valor), (l) => ({ ...l, ajusteDosCaminhos: ajusteCom(l.ajusteDosCaminhos, qual, valor) })).then((ok) => !ok && setDesfazivel(null));
+  };
+  /** A Descrição (#253): salva sozinha; a caixinha desfaz o texto inteiro de uma vez (volta ao de antes de começar a
+      escrever, até a caixinha fechar). */
+  const comecarDescricao = () => {
+    setEscrevendoDescricao(true);
+    if (!abertas.has('descricao')) alternar('descricao');
+  };
+  const salvarDescricao = (md: string, desfazendo = false) => {
+    if (!desfazendo) descricaoDeAntes.current ??= lida?.descricao ?? '';
+    const antes = descricaoDeAntes.current ?? '';
+    if (desfazendo) descricaoDeAntes.current = null;
+    setDesfazivel(desfazendo ? null : { texto: md ? 'Descrição salva' : 'Descrição apagada', descricao: antes, vez: Date.now() });
+    void agir('salvou a descrição', () => mudarDescricaoDoCard(card.id, md), (l) => ({ ...l, descricao: md })).then((ok) => !ok && setDesfazivel(null));
   };
   /** Ligar (`entra`) ou tirar a Produção de uma campanha (#178): a etiqueta muda na hora; tirar abre a caixinha. */
   const campanha = (c: CampanhaDoCard, entra: boolean) => {
@@ -721,6 +742,23 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {daPauta?.extra}
       </Secao>
     ),
+    // a Descrição (#253): só no PROMeiro, em markdown, recolhida de início com a primeira linha; vazia, só o "+ descrição"
+    descricao: () => {
+      const texto = lida?.descricao ?? '';
+      if (!texto && !escrevendoDescricao)
+        return podeAlteracao ? (
+          <div className="cu-mais-descricao">
+            <button type="button" className="botao-texto" onClick={comecarDescricao}>
+              + descrição
+            </button>
+          </div>
+        ) : null;
+      return (
+        <Secao id="descricao" titulo="Descrição" resumo={primeiraLinha(texto) || 'sem descrição'} aberta={abertas.has('descricao')} alternar={() => alternar('descricao')}>
+          <DescricaoDoCard valor={texto} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} />
+        </Secao>
+      );
+    },
   };
 
   /* o estado da edição da claquete (#233): quem é da edição muda o da claquete daquela posição da Pauta (a aberta na
@@ -1109,7 +1147,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
+      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }

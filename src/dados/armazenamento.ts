@@ -1897,6 +1897,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   raizes?: PastasDaAtracao;
   /** #249: os caminhos ajustados à mão neste card (valem sobre os da atração); null sem ajuste */
   ajusteDosCaminhos?: AjusteDosCaminhos | null;
+  /** a Descrição do card (#253), em markdown; '' sem ela */
+  descricao?: string;
   /** #254: os caminhos que o PROMeiro conhece (as atrações e os projetos do Padeiro), para o autocompletar */
   caminhosConhecidos?: string[];
   /** #233: as linhas da Pauta em que a Produção está (a Edição e editor) */
@@ -2006,6 +2008,8 @@ export const mudarPrazoDaProducao = (producao: string, prazo: string | null) => 
 /** Um caminho do card ajustado à mão, só neste card (#249): o caminho com os tokens (nas subpastas, a lista), ou null
     para voltar ao da atração. Só no PROMeiro. */
 export const mudarCaminhoDoCard = (producao: string, qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => noCardAberto('caminhos', { producao, qual, valor });
+/** A Descrição do card (#253), em markdown ('' tira): só no PROMeiro, nada vai ao Trello. Devolve o texto de antes. */
+export const mudarDescricaoDoCard = (producao: string, descricao: string) => noCardAberto('descricao', { producao, descricao }) as Promise<RespostaDoCardAberto & { antes: string }>;
 /** O estado da edição da claquete daquela posição da Pauta (#233): na pauta (entrada), editando ou editada. Só no
     PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. */
 export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada') =>

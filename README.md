@@ -404,7 +404,8 @@ A resposta (`200`):
       "artes": { "total": 3, "feitas": 2, "fogo": { "baixa": 1, "media": 1, "alta": 1 } },
       "tempo_em_producao_min": 318,
       "diarias": 0.59,
-      "trello": "https://trello.com/c/<id do card>"
+      "trello": "https://trello.com/c/<id do card>",
+      "descricao": "Atenção ao **logo novo**\n\n- usar a versão clara"
     }
   ]
 }
@@ -438,6 +439,8 @@ A resposta (`200`):
   não contam. `null` sem `pegou_em` ou sem designer da peça na escala da arte. Sai da escala de agora: se a escala
   muda, as diárias mudam.
 - `trello`: o link do card no Trello; `null` sem card.
+- `descricao`: a Descrição do card (#253), em markdown, escrita no PROMeiro (não é a descrição do card no Trello);
+  `""` sem descrição.
 - `campanhas`: as campanhas em que a Produção está (`id` e `nome`, a primeira ligada primeiro); `[]` sem nenhuma.
 
 As horas vão em ISO, no fuso de São Paulo (`-03:00`).

@@ -191,7 +191,12 @@ export const Celula = Node.create({
 /** O documento do Roteiro: o mesmo schema na revisão (TelaEditor), no roteiro aberto do Redator e do Editor
     (RoteiroAberto) e na escrita (#189, TelaDeEscrita). Quem usa acrescenta o comportamento dela (a trava, o teclado, a
     sala ou o histórico). */
-export const extensoesDoRoteiro = () => [Document, Paragraph, Text, Bold, Italic, HardBreak, Arte, Etiqueta, Imagem, Linha, Celula, TipoDoTrecho];
+export const extensoesDoRoteiro = () => [...extensoesDoTexto(), Arte, Etiqueta, Imagem, Linha, Celula, TipoDoTrecho];
+/** O texto de base da escrita (o parágrafo, o negrito, o itálico e a quebra de linha), sem o que é do roteiro: a versão
+    enxuta do editor (a Descrição do card, #253, src/editor/descricao.ts) parte dele. */
+export function extensoesDoTexto() {
+  return [Document, Paragraph, Text, Bold, Italic, HardBreak];
+}
 
 const linhaVazia = (): NoJSON => ({
   type: 'linha',
