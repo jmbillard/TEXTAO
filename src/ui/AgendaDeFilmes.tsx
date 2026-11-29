@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
-import { filmesParecidos, fraseDaMudanca, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
+import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
 import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FilmeNaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
@@ -9,7 +9,7 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { usePresenca } from './BuscaDasProducoes';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { createPortal } from 'react-dom';
-import { useAnexarNaJanela } from './AnexosDoCard';
+import { quando as quandoNoCard, useAnexarNaJanela } from './AnexosDoCard';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { TituloDoCard } from './pecasDoCard';
@@ -430,10 +430,8 @@ function Caminho({ rotulo, caminho, avisar }: { rotulo: string; caminho: string;
   );
 }
 
-/** "29/11 14:05", no fuso de Brasília. */
-const quandoMudou = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
-/** "O Grinch (2018)". */
-const comAno = (f: { titulo: string; ano: number | null }) => `${f.titulo}${f.ano !== null ? ` (${f.ano})` : ''}`;
+/** O nome de cada campo na caixinha do desfazer. */
+const NOME_DO_CAMPO: Record<CampoDoFilme, string> = { titulo: 'Título', ano: 'Ano', tituloOriginal: 'Título original' };
 /** Os tipos de imagem que viram pôster (os mesmos que o servidor confere). */
 const TIPOS_DO_POSTER = ['image/jpeg', 'image/png', 'image/webp'];
 /** O pôster com a marca da troca: o endereço é o mesmo, e o navegador guardaria o de antes. */
@@ -528,7 +526,6 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     mudou(f.id, { titulo: f.titulo, ano: f.ano });
     reler();
   };
-  const NOME: Record<CampoDoFilme, string> = { titulo: 'Título', ano: 'Ano', tituloOriginal: 'Título original' };
   const mudarCampo = async (campo: CampoDoFilme, valor: string) => {
     const r = await mudarOFilmeDoCadastro(filme.id, { [campo]: valor });
     if (!(campo in r.antes)) return;
@@ -537,7 +534,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     const depois = r.filme[campo];
     oferecer(
       <>
-        {NOME[campo]} {depois === null || depois === '' ? 'tirado' : <>mudado para <b>{String(depois)}</b></>}
+        {NOME_DO_CAMPO[campo]} {depois === null || depois === '' ? 'tirado' : <>mudado para <b>{String(depois)}</b></>}
       </>,
       async () => aplicar((await mudarOFilmeDoCadastro(filme.id, { [campo]: antes ?? '' })).filme),
     );
@@ -582,7 +579,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       await trocouAExibicao(e.id);
       oferecer(
         <>
-          A exibição de {dataCurtaComDia(e.dia)} foi para <b>{comAno(r.filme)}</b>
+          A exibição de {dataCurtaComDia(e.dia)} foi para <b>{tituloComAno(r.filme)}</b>
         </>,
         async () => {
           await trocarFilmeDaExibicao(e.id, r.antes);
@@ -687,7 +684,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
             {historico.map((m) => (
               <li key={m.id}>
                 <span>{fraseDaMudanca(m)}</span>
-                <time dateTime={m.em}>{quandoMudou(m.em)}</time>
+                <time dateTime={m.em}>{quandoNoCard(m.em)}</time>
               </li>
             ))}
           </ol>

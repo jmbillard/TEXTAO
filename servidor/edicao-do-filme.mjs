@@ -10,7 +10,7 @@ import { abrirPg as abrirPgPadrao, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { vinculos } from './acervo.mjs';
 import { motivoDeRecusaDoPoster } from './posteres-da-previa.mjs';
-import { anoDoFilme, tituloDoFilme } from '../src/modelo/edicaoDoFilme.ts';
+import { anoDoFilme, tituloComAno, tituloDoFilme } from '../src/modelo/edicaoDoFilme.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const REGISTRO = /^rec[A-Za-z0-9]{6,32}$/;
@@ -64,8 +64,7 @@ export function criarHistoricoDosFilmes(db) {
   };
 }
 
-/** O título com o ano, como a ficha e o histórico mostram: "O Grinch (2018)". */
-const comAno = (f) => (f ? `${f.titulo}${f.ano !== null ? ` (${f.ano})` : ''}` : '');
+const comAno = (f) => (f ? tituloComAno(f) : '');
 const anoDe = (v) => {
   const n = Number.parseInt(String(v ?? ''), 10);
   return Number.isInteger(n) ? n : null;

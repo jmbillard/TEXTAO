@@ -62,13 +62,16 @@ export function anoDoFilme(valor: unknown, hoje = new Date()): { valor: number |
 /** O nome que o histórico dá a cada campo. */
 const NOME_DO_CAMPO: Record<CampoDoHistorico, string> = { titulo: 'o título', ano: 'o ano', tituloOriginal: 'o título original', poster: 'o pôster', exibicao: 'o filme da exibição' };
 
-/** A frase de uma mudança: "Ana mudou o ano: 2019 → 2018". O pôster só diz que trocou. */
+/** A frase de uma mudança: "Ana mudou o ano: 2019 → 2018". O pôster só diz que pôs, trocou ou tirou. */
 export function fraseDaMudanca(m: Pick<MudancaDoFilme, 'campo' | 'antes' | 'depois' | 'porNome' | 'por'>): string {
   const quem = m.porNome || m.por || 'Alguém';
-  if (m.campo === 'poster') return `${quem} ${m.antes ? 'trocou' : 'pôs'} ${NOME_DO_CAMPO.poster}`;
+  if (m.campo === 'poster') return `${quem} ${!m.depois ? 'tirou' : m.antes ? 'trocou' : 'pôs'} ${NOME_DO_CAMPO.poster}`;
   const vazio = (v: string) => v || 'vazio';
   return `${quem} mudou ${NOME_DO_CAMPO[m.campo]}: ${vazio(m.antes)} → ${vazio(m.depois)}`;
 }
+
+/** O título com o ano, como a ficha e o histórico mostram: "O Grinch (2018)". */
+export const tituloComAno = (f: { titulo: string; ano: number | null }) => `${f.titulo}${f.ano !== null ? ` (${f.ano})` : ''}`;
 
 /** A chave do título para achar o mesmo filme em outro cadastro (sem caixa, acento nem pontuação). */
 export const chaveDoTituloDoFilme = (t: string) => nomeComparavel(t).trim();
