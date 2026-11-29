@@ -130,6 +130,8 @@ interface Caminho {
   id: IdDoCaminho;
   href: string;
   nome: string;
+  /** o rótulo à vista no computador (#266), quando o nome é longo: "Pauta", "Montar" (o nome fica no aria-label) */
+  curto?: string;
   icone: NomeIcone;
   ir: () => void;
 }
@@ -183,8 +185,8 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
     ...(campanhas ? [{ id: 'campanhas' as const, href: '#/campanhas', nome: 'Campanhas', icone: 'megafone' as const, ir: campanhas }] : []),
     // depois da bolinha, as telas de todo mundo: os Roteiros escritos no PROMeiro (#189), a Pauta e o Montar
     ...(roteiros ? [{ id: 'roteiros' as const, href: roteirosEm, nome: 'Roteiros', icone: 'lapis' as const, ir: roteiros }] : []),
-    ...(pauta ? [{ id: 'pauta' as const, href: '#/pauta', nome: 'Pauta da edição', icone: 'edicao' as const, ir: pauta }] : []),
-    ...(montar ? [{ id: 'montar' as const, href: '#/pauta/montar', nome: 'Montar a pauta', icone: 'ajustes' as const, ir: montar }] : []),
+    ...(pauta ? [{ id: 'pauta' as const, href: '#/pauta', nome: 'Pauta da edição', curto: 'Pauta', icone: 'edicao' as const, ir: pauta }] : []),
+    ...(montar ? [{ id: 'montar' as const, href: '#/pauta/montar', nome: 'Montar a pauta', curto: 'Montar', icone: 'ajustes' as const, ir: montar }] : []),
   ];
   if (!caminhos.length) return null;
   const primeiraComum = caminhos.find((c) => COMUNS.includes(c.id))?.id;
@@ -227,7 +229,7 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
               <span className="caminho-nome" aria-hidden="true">
                 <span>
                   <span className="caminho-texto">
-                    {c.nome}
+                    {c.curto ?? c.nome}
                     {c.id === aberto && (
                       <svg className="sub" viewBox="0 0 100 14" preserveAspectRatio="none">
                         <path pathLength={1} d={RABISCO} />

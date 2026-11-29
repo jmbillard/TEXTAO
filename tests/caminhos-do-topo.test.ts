@@ -5,6 +5,8 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const previas = vi.hoisted(() => ({ lista: [] as { paginas: number; diasParaApagar: number | null }[] }));
 vi.mock('../src/dados/armazenamento', () => ({ listarPrevias: () => Promise.resolve(previas.lista) }));
@@ -121,6 +123,23 @@ describe('os caminhos do topo', () => {
     await montar({ ...todos, campanhas: nada, roteiros: nada, montar: nada, atual: 'campanhas' });
     expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
     expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta da edição', 'Montar a pauta']);
+  });
+
+  it('#266: todo caminho leva o rótulo curto (não só o aberto), que cabe no nome acessível', async () => {
+    await montar({ ...todos, campanhas: nada, roteiros: nada, montar: nada, atual: 'campanhas' });
+    const as = [...caixa.querySelectorAll('nav a')];
+    const rotulos = as.map((a) => a.querySelector('.caminho-texto')?.firstChild?.textContent);
+    expect(rotulos).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta', 'Montar']);
+    // o texto à vista faz parte do nome acessível (o axe: label-content-name-mismatch)
+    as.forEach((a, i) => expect(a.getAttribute('aria-label')).toContain(rotulos[i]));
+  });
+
+  it('#266: no computador, o rótulo fica sempre à vista; no tablet e no celular, o ícone tem 44 px de toque', () => {
+    const css = readFileSync(join(__dirname, '..', 'src', 'ui', 'areas.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/@media \(min-width: 1001px\) \{[^@]*\.caminhos-do-topo > a \.caminho-nome \{[^}]*grid-template-columns: 1fr;[^}]*opacity: 1;/);
+    const blocos = [...css.matchAll(/@media [^{]*max-width: (?:600|1000)px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((c) => c.includes('.caminhos-do-topo > a {'));
+    expect(blocos).toHaveLength(2);
+    for (const corpo of blocos) expect(corpo).toMatch(/\.caminhos-do-topo > a \{[^}]*width: 44px; height: 44px;/);
   });
 
   it('o comentário novo para a pessoa (#192) acende a mesma bolinha no ícone dos Roteiros', async () => {
