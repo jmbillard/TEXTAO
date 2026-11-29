@@ -54,4 +54,20 @@ describe('o roteiro nos Anexos do card (#252)', () => {
     expect(caixa.querySelectorAll('.cu-anexo.roteiro')).toHaveLength(0);
     expect(caixa.querySelectorAll('.cu-anexo')).toHaveLength(1);
   });
+
+  it('#260: a zona de soltar é só o ícone de mais, com o texto no title e no aria-label (nenhum texto à vista)', () => {
+    act(() => raiz.render(createElement(AnexosDoCard, { anexos: [PDF], subindo: [], roteiro: ROTEIRO, anexar: nada })));
+    const soltar = caixa.querySelector<HTMLButtonElement>('.cu-soltar')!;
+    expect(soltar.textContent).toBe('');
+    expect(soltar.querySelector('svg')).not.toBeNull();
+    expect(soltar.getAttribute('aria-label')).toMatch(/Cole uma imagem|Escolher um arquivo/);
+    expect(soltar.title).toBe(soltar.getAttribute('aria-label'));
+  });
+
+  it('#260: em lista (a coluna estreita), uma linha por anexo, o roteiro primeiro e a zona de soltar no fim', () => {
+    act(() => raiz.render(createElement(AnexosDoCard, { anexos: [PDF], subindo: [], roteiro: ROTEIRO, anexar: nada, tirar: nada, lista: true })));
+    const lista = caixa.querySelector('.cu-anexos')!;
+    expect(lista.classList.contains('lista')).toBe(true);
+    expect([...lista.children].map((e) => (e.classList.contains('cu-soltar') ? 'soltar' : (e as HTMLElement).dataset.anexo ?? e.querySelector<HTMLElement>('[data-anexo]')?.dataset.anexo))).toEqual([ROTEIRO.nome, 'regulamento.pdf', 'soltar']);
+  });
 });

@@ -14,7 +14,16 @@ import { ehMac } from './util';
    (com o "Pode soltar" de sempre) vão para os anexos: a marca `data-soltar-aqui` tira o soltar da janela (os roteiros
    para a fila) do caminho. O Trello que não recebeu um anexo aparece embaixo, com o "tentar de novo". Com o `roteiro`
    (#252), o roteiro ligado vem antes de todos, na miniatura dos documentos: um atalho para a tela do roteiro, não um
-   anexo de verdade (sem o ×, não conta nos anexos). */
+   anexo de verdade (sem o ×, não conta nos anexos).
+   #260: a zona de soltar é só o ícone de mais no cartão tracejado (o convite no `title` e no `aria-label`); com `lista`
+   (a coluna estreita do card), os anexos são linhas (o ícone, o nome e quem mandou), o roteiro primeiro e a zona de
+   soltar no fim. */
+
+/** O convite da zona de soltar, no title e no aria-label (#260: nada de texto à vista): no toque, escolher o arquivo. */
+function conviteDeSoltar(): string {
+  const toque = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+  return toque ? 'Escolher um arquivo: imagem, PDF ou documento' : `Cole uma imagem (${ehMac ? '⌘' : 'Ctrl'} + V) ou solte um documento aqui`;
+}
 
 /** O roteiro ligado ao card, como o primeiro dos anexos: o nome ("Roteiro · claquete · V2"), o redator, o dia e o
     link da tela do roteiro. */
@@ -90,22 +99,24 @@ interface Props {
   tentarDeNovo?: (a: AnexoDoCard) => void;
   /** o roteiro ligado, antes de todos (#252); null sem roteiro */
   roteiro?: RoteiroNosAnexos | null;
+  /** em lista, uma linha por anexo (#260: a coluna estreita do card); sem isso, a grade das miniaturas */
+  lista?: boolean;
 }
 
-export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, roteiro = null }: Props) {
+export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, roteiro = null, lista = false }: Props) {
   const seletor = useSeletorDeArquivos(anexar, false, ACEITAR_NO_SELETOR);
   const soltando = useAnexarNaJanela(!!anexar, (a) => anexar?.(a));
   const falhas = anexos.filter((a) => a.trelloFalhou);
   return (
     <>
       {anexos.length || subindo.length || anexar || roteiro ? (
-        <div className="cu-anexos">
+        <div className={`cu-anexos${lista ? ' lista' : ''}`}>
           {roteiro && (
             <div className="cu-anexo roteiro" data-anexo={roteiro.nome}>
               <a className="cu-anexo-abrir" href={roteiro.href} title="Ver o roteiro">
                 <span className="cu-anexo-miniatura roteiro">
-                  <Icone nome="texto" tam={30} />
-                  <b>ROTEIRO</b>
+                  <Icone nome="texto" tam={lista ? 16 : 30} />
+                  {!lista && <b>ROTEIRO</b>}
                 </span>
                 <span className="cu-anexo-legenda">
                   <b>{roteiro.nome}</b>
@@ -114,7 +125,7 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
               </a>
             </div>
           )}
-          <Vagas itens={anexos} chave={(a) => a.id} eixo="x">
+          <Vagas itens={anexos} chave={(a) => a.id} eixo={lista ? 'y' : 'x'}>
             {(a) => {
               const tipo = tipoAceito(a.nome)?.tipo ?? 'documento';
               return (
@@ -126,8 +137,8 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
                       </span>
                     ) : (
                       <span className={`cu-anexo-miniatura ${tipo}`}>
-                        <Icone nome="arquivo" tam={30} />
-                        <b>{tipo === 'pdf' ? 'PDF' : (/\.(\w+)$/.exec(a.nome)?.[1] ?? '').toUpperCase()}</b>
+                        <Icone nome="arquivo" tam={lista ? 16 : 30} />
+                        {!lista && <b>{tipo === 'pdf' ? 'PDF' : (/\.(\w+)$/.exec(a.nome)?.[1] ?? '').toUpperCase()}</b>}
                       </span>
                     )}
                     <span className="cu-anexo-legenda">
@@ -147,7 +158,7 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
           {subindo.map((n, i) => (
             <div key={`${n}-${i}`} className="cu-anexo subindo" aria-busy="true">
               <span className="cu-anexo-miniatura documento">
-                <Icone nome="subir" tam={24} />
+                <Icone nome="subir" tam={lista ? 16 : 24} />
               </span>
               <span className="cu-anexo-legenda">
                 <b>{n}</b>
@@ -156,24 +167,15 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
             </div>
           ))}
           {anexar && (
-            <button type="button" className={`cu-soltar${soltando ? ' sobre' : ''}`} data-soltar-aqui="" onClick={seletor.abrir}>
-              <span className="no-computador">
-                <b>Cole uma imagem</b>
-                <span>
-                  <kbd>{ehMac ? '⌘' : 'Ctrl'}</kbd>+<kbd>V</kbd> ou solte um documento aqui
-                </span>
-              </span>
-              <span className="no-celular">
-                <b>Escolher um arquivo</b>
-                <span>imagem, PDF ou documento</span>
-              </span>
+            <button type="button" className={`cu-soltar${soltando ? ' sobre' : ''}`} data-soltar-aqui="" aria-label={conviteDeSoltar()} title={conviteDeSoltar()} onClick={seletor.abrir}>
+              <Icone nome="mais" tam={lista ? 16 : 22} traco={2} />
             </button>
           )}
-          {seletor.elemento}
         </div>
       ) : (
         <Vazio pequeno>nenhum anexo</Vazio>
       )}
+      {seletor.elemento}
       {falhas.map((a) => (
         <p key={a.id} className="cu-anexo-falha" role="status" title={a.trelloFalhou}>
           <BolinhaDeEstado estado="falta" />

@@ -278,7 +278,8 @@ function CaminhoNumaLinha({ partes, sep, inteiro }: { partes: ParteDoCaminho[]; 
       // arredondamento de cada parte
       const larguras = [...m.querySelectorAll<HTMLElement>('[data-parte]')].map((e) => e.offsetWidth + 1);
       const reticencias = (m.querySelector<HTMLElement>('[data-reticencias]')?.offsetWidth ?? 0) + 1;
-      const novo = partesQueCabem(larguras, reticencias, c.clientWidth - 1);
+      // #260: a raiz (o servidor e o volume) vira sempre o "…", como nos outros caminhos do card
+      const novo = partesQueCabem(larguras, reticencias, c.clientWidth - 1, { raiz: true });
       setCorte((x) => (x.desde === novo.desde && x.quebra === novo.quebra ? x : novo));
     };
     medir();
@@ -317,10 +318,11 @@ function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, se
           o "voltar ao da atração" fica no modo de edição, só no caminho ajustado à mão */}
       <div className="cda-cabeca-do-caminho cdc-cabeca">
         <span className="cda-rotulo">{rotulo}</span>
-        {!editando && (editar || texto) && (
+        {/* #260: o copiar sempre no mesmo lugar, em todos os caminhos; travado enquanto falta um pedaço (o tracejado) */}
+        {!editando && (
           <span className="cdc-acoes">
             {editar && <AcaoDeIcone icone="lapis" nome={`Editar o caminho: ${rotulo} (só neste card)`} onClick={() => setEditando(true)} className="cdc-editar" />}
-            {texto && <BotaoDeCopiar icone texto={texto} rotulo="Copiar" descricao={`Copiar o caminho ${tipo === 'saida' ? 'da saída da arte' : tipo === 'projeto' ? 'do projeto' : 'das bases da edição'} (${NOME_DO_SISTEMA[sistema]})`} />}
+            <BotaoDeCopiar icone texto={texto} rotulo="Copiar" descricao={texto ? `Copiar o caminho ${tipo === 'saida' ? 'da saída da arte' : tipo === 'projeto' ? 'do projeto' : 'das bases da edição'} (${NOME_DO_SISTEMA[sistema]})` : `Falta ${partes.filter((p) => p.falta).map((p) => p.texto).join(' e ') || 'um pedaço'}: sem ele, não dá para copiar`} />
           </span>
         )}
       </div>
@@ -455,7 +457,8 @@ export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, refer
  */
 export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, raizes, novo = false, projeto = true, ajuste = null, mudar, referencias = [] }: { praca: string; atracao: string; categoria?: string; claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; novo?: boolean; projeto?: boolean; ajuste?: AjusteDosCaminhos | null; mudar?: (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => void; referencias?: readonly string[] }) {
   const sistema = SISTEMA_DE_QUEM_VE;
-  const tipo = categoria ?? categoriaDaAtracao(atracao);
+  // #260: a categoria vem do cadastro pelo servidor (a leitura do card); o vocabulário da tela só quando ela não veio
+  const tipo = categoria || categoriaDaAtracao(atracao);
   const contexto: ContextoDosTokens = { atracao, tipo, praca, claquete };
   const daAtracao = atracao ? pastas : null;
   const c = caminhosDoCard({ claquete, pastas: daAtracao, raizes, sistema, contexto: { atracao, tipo, praca }, ajuste });

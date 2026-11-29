@@ -13,7 +13,7 @@ const COLUNAS_BAIXO = [60, 250, 440, 630, 820];
 
 async function paginaDePrevia(): Promise<Uint8Array> {
   // @ts-expect-error pdfkit sem tipos
-  const { default: PDFDocument } = await import('../servidor/node_modules/pdfkit/js/pdfkit.js');
+  const { default: PDFDocument } = await import('pdfkit');
   const doc = new PDFDocument({ size: [1000, 600], margin: 0 });
   const partes: Buffer[] = [];
   doc.on('data', (p: Buffer) => partes.push(p));

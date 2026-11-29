@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esticarRisco, linhasDoTrecho, meioDasLetras, tracarRiscos } from '../src/ui/riscos';
+import { esticarRisco, linhasDoTrecho, meioDasLetras, naEscalaDoBloco, tracarRiscos } from '../src/ui/riscos';
 
 const caixa = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 
@@ -18,6 +18,17 @@ describe('as linhas de um trecho riscado (a partir dos retângulos do navegador)
 
   it('as linhas saem de cima para baixo, mesmo fora de ordem', () => {
     expect(linhasDoTrecho([caixa(0, 30, 80, 50), caixa(10, 0, 200, 20)]).map((l) => l.top)).toEqual([0, 30]);
+  });
+});
+
+describe('as linhas na escala do bloco (#260: o card aberto cresce do card clicado com a escala)', () => {
+  it('voltam às medidas do layout, a partir do canto da camada: o risco cobre o texto todo depois de crescer', () => {
+    // o bloco pela metade na largura e a 80% na altura, a camada em (100, 50) na tela
+    const [l] = naEscalaDoBloco([{ left: 110, top: 58, right: 160, bottom: 74 }], { x: 100, y: 50 }, { x: 0.5, y: 0.8 });
+    expect(l).toEqual({ left: 20, top: 10, right: 120, bottom: 30 });
+  });
+  it('sem escala, só a origem', () => {
+    expect(naEscalaDoBloco([{ left: 110, top: 60, right: 150, bottom: 80 }], { x: 100, y: 50 }, { x: 1, y: 1 })).toEqual([{ left: 10, top: 10, right: 50, bottom: 30 }]);
   });
 });
 

@@ -320,7 +320,7 @@ export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, altern
   const atracao = lida ? (lida.card?.atracao ?? '') : (semProducao?.atracao ?? '');
   return (
     <CartaoQueRecolhe n={daArte ? 3 : 2} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" recolhida={recolhida} alternar={alternar}>
-      <CaminhosDoCard praca={lida?.card?.praca || praca} atracao={atracao} claquete={lida?.card?.claquete || claquete} pastas={pastas} raizes={raizes} projeto={daArte} ajuste={lida?.ajusteDosCaminhos ?? null} />
+      <CaminhosDoCard praca={lida?.card?.praca || praca} atracao={atracao} claquete={lida?.card?.claquete || claquete} categoria={lida ? lida.categoria : semProducao?.categoria} pastas={pastas} raizes={raizes} projeto={daArte} ajuste={lida?.ajusteDosCaminhos ?? null} />
     </CartaoQueRecolhe>
   );
 }

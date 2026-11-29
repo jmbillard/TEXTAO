@@ -55,7 +55,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
-import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
+import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
@@ -76,8 +76,8 @@ import './cardUniversal.css';
 
 /* O card aberto universal (#233; o protótipo aprovado na rodada 2): um card só para a claquete da Pauta e para a
    Produção, no CardAberto (cresce do card clicado e volta para ele). No computador, duas colunas: a larga leva as seções
-   da função de quem olha (o designer: Artes, Alterações e Anexos; o editor: Edição e editor, Caminhos e Roteiro) e a
-   estreita, a ficha (Atração, Campanhas, Designers) e o resto; no tablet e no celular, uma coluna só. Cada seção tem o
+   da função de quem olha (o designer: Artes, Alterações e Caminhos; o editor: Edição e editor, Caminhos e Roteiro) e a
+   estreita, a ficha (Atração, Campanhas, Designers) e o resto (os Anexos em lista, o roteiro primeiro, #260); no tablet e no celular, uma coluna só. Cada seção tem o
    rótulo à esquerda (com o contador junto) e recolhe; o card guarda, por pessoa e por função, as que ela abriu ou
    fechou. A linha do tempo vem embaixo, na largura toda.
    Em cima, o estado com a bolinha e a etiqueta da prioridade; o título é a claquete (o código das versões segue a
@@ -674,7 +674,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           aberta={abertas.has('anexos')}
           alternar={() => alternar('anexos')}
         >
-          <AnexosDoCard anexos={lista} subindo={subindo} roteiro={roteiro} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
+          <AnexosDoCard lista={LADO[funcao].includes('anexos')} anexos={lista} subindo={subindo} roteiro={roteiro} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
         </Secao>
       );
     },
@@ -683,6 +683,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         <CaminhosDoCard
           praca={card.praca}
           atracao={card.atracao ?? ''}
+          categoria={lida?.categoria}
           claquete={card.claquete}
           pastas={lida?.pastas ?? null}
           raizes={lida?.raizes ?? { saida: '', projeto: '' }}
@@ -730,24 +731,28 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         </Secao>
       );
     },
-    edicao: () => (
-      <Secao
-        id="edicao"
-        titulo="Edição e editor"
-        resumo={linhasDaPauta.length ? linhasDaPauta.map((l) => [l.editor.split(/\s+/)[0] || 'sem editor', diaComASemana(l.dia), versaoDaLinha(l), semTurno(l) ? '' : turnoEscrito(l.turno)].filter(Boolean).join(' · ')).join('; ') : 'fora da Pauta'}
-        aberta={abertas.has('edicao')}
-        alternar={() => alternar('edicao')}
-      >
-        <EdicaoEEditor linhas={linhasDaPauta} hoje={hoje} pessoa={(nome) => pessoa(nome, 'Editor', undefined, ehVoce(nome, voceEditor))} semTurno={semTurno} />
-        {daPauta?.extra}
-      </Secao>
-    ),
+    // #260: fora da Pauta (ninguém põe a claquete na Pauta pelo card), a seção some: nada de "fora da Pauta" à mão
+    edicao: () =>
+      !linhasDaPauta.length && !daPauta?.extra ? null : (
+        <Secao
+          id="edicao"
+          titulo="Edição e editor"
+          resumo={linhasDaPauta.length ? linhasDaPauta.map((l) => [l.editor.split(/\s+/)[0] || 'sem editor', diaComASemana(l.dia), versaoDaLinha(l), semTurno(l) ? '' : turnoEscrito(l.turno)].filter(Boolean).join(' · ')).join('; ') : 'fora da Pauta'}
+          aberta={abertas.has('edicao')}
+          alternar={() => alternar('edicao')}
+        >
+          <EdicaoEEditor linhas={linhasDaPauta} hoje={hoje} pessoa={(nome) => pessoa(nome, 'Editor', undefined, ehVoce(nome, voceEditor))} semTurno={semTurno} />
+          {daPauta?.extra}
+        </Secao>
+      ),
     // a Descrição (#253): só no PROMeiro, em markdown, recolhida de início com a primeira linha; vazia, só o "+ descrição"
     descricao: () => {
       const texto = lida?.descricao ?? '';
       if (!texto && !escrevendoDescricao)
+        // #260: o "+ descrição" na coluna do conteúdo, como o "+ arte" e o "+ alteração"
         return podeAlteracao ? (
           <div className="cu-mais-descricao">
+            <span aria-hidden="true" />
             <button type="button" className="botao-texto" onClick={comecarDescricao}>
               + descrição
             </button>
@@ -835,7 +840,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /* as etiquetas (#237): as da arte (as do Trello, as postas no PROMeiro e as automáticas, com o tom do quadro) e as da
      edição (as postas na claquete da posição e as automáticas, pela lista da Configuração). Pôr e tirar tem o desfazer */
   const tomDe = (nome: string) => escolhasDaArte?.find((e) => etiquetaComparavel(e.nome) === etiquetaComparavel(nome))?.tom ?? null;
-  const etiquetasDaArte: EtiquetaComTom[] = (card.etiquetas ?? []).map((e) => ({ ...e, tom: tomDe(e.nome) }));
+  /* #260: as automáticas pela regra, com as artes lidas agora (o checklist que o card aberto acabou de ler); as do card
+     da tela vinham da leitura de antes, e a "Alteração" sumia na primeira abertura depois de uma mudança no checklist */
+  const automaticasDaArteAgora = lida?.artesDoCard ? automaticasDaArte({ artes: todasAsArtes, etapa: card.etapa }) : null;
+  const etiquetasDoCard = automaticasDaArteAgora
+    ? [...(card.etiquetas ?? []).filter((e) => !e.automatica && !automaticasDaArteAgora.some((n) => etiquetaComparavel(n) === etiquetaComparavel(e.nome))), ...automaticasDaArteAgora.map((nome) => ({ nome, automatica: true }))]
+    : (card.etiquetas ?? []);
+  const etiquetasDaArte: EtiquetaComTom[] = etiquetasDoCard.map((e) => ({ ...e, tom: tomDe(e.nome) }));
   const listaDaEdicao = lida?.etiquetasDaEdicao ?? [];
   const chaveDaPosicao = posicao ? `${posicao.dia}|${posicao.claquete}` : '';
   const postasNaEdicao = posicao ? (etiquetasMudadas.get(chaveDaPosicao) ?? posicao.etiquetas ?? []) : [];
@@ -885,6 +896,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   // o Trello é de quem é da arte e da coordenação (o editor não tem acesso ao Trello dos designers)
   const veOTrello = pode('producoes') || pode('pauta');
+  const temPe = !!comecoDoPe || (daArte && !!etapa) || (podeEditada && !!posicao) || (veOTrello && !!lida?.trello);
 
   const fichaDaProducao = (
     <dl className="cu-ficha">
@@ -898,58 +910,63 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         </span>
         {menu === 'atracao' && menuDaAtracao}
       </dd>
-      <dt id="pa-rotulo-campanhas">Campanhas</dt>
-      <dd className="campanhas-do-card" role="group" aria-labelledby="pa-rotulo-campanhas">
-        <EtiquetaDaCampanha modo="todas" campanhas={campanhasDoCard} tirar={podeCampanhas ? (c) => campanha(c, false) : undefined} />
-        {podeCampanhas ? (
-          <button type="button" className="cu-mais-texto" aria-expanded={menu === 'campanha'} aria-label="Ligar a uma campanha" title="Ligar a uma campanha" onClick={() => setMenu(menu === 'campanha' ? null : 'campanha')}>
-            <Icone nome="megafone" tam={13} traco={2} /> + campanha
-          </button>
-        ) : (
-          !campanhasDoCard.length && <Vazio pequeno como="span">nenhuma</Vazio>
-        )}
-        {menu === 'campanha' && (
-          <div className="pa-menu-campanha">
-            <MenuLigar
-              atracoes={paraLigar.map((c) => c.nome)}
-              ligar={(nome) => {
-                const c = paraLigar.find((x) => x.nome === nome);
-                if (c) campanha(c, true);
-              }}
-              nova={novaCampanha}
-              fechar={fecharMenu}
-              dica="Buscar campanha"
-              rotuloDaNova="+ Nova campanha"
-            />
-          </div>
-        )}
-      </dd>
-      <dt>Designers</dt>
-      <dd className="cu-pessoas">
-        <Vagas eixo="x" itens={card.designers} chave={(d) => d}>
-          {(d) => pessoa(d, 'Designer', () => designer(d, false), ehVoce(d, voce))}
-        </Vagas>
-        {podeMudar ? (
-          <button type="button" className="cu-mais" aria-expanded={menu === 'designer'} aria-label="Atribuir um designer" title="Atribuir um designer" onClick={abrirMenu('designer')}>
-            <Icone nome="mais" tam={14} traco={2.2} />
-          </button>
-        ) : (
-          !card.designers.length && <Vazio pequeno como="span">ninguém</Vazio>
-        )}
-        {menu === 'designer' && ancora && (
-          <BalaoDeEscolha
-            className="cu-balao-designer"
-            titulo="Atribuir um designer"
-            largura={300}
-            ancora={ancora}
-            opcoes={livres.map((d) => ({ id: d, nome: d, nota: ehVoce(d, voce) ? 'você' : '', desligada: false }))}
-            candidatos={[]}
-            atuais={[]}
-            escolher={(d) => designer(d, true)}
-            fechar={fecharMenu}
-          />
-        )}
-      </dd>
+      {/* #260: o vazio é só o "+" para quem liga; para quem só lê, a linha vazia some */}
+      {(podeCampanhas || campanhasDoCard.length > 0) && (
+        <>
+          <dt id="pa-rotulo-campanhas">Campanhas</dt>
+          <dd className="campanhas-do-card" role="group" aria-labelledby="pa-rotulo-campanhas">
+            <EtiquetaDaCampanha modo="todas" campanhas={campanhasDoCard} tirar={podeCampanhas ? (c) => campanha(c, false) : undefined} />
+            {podeCampanhas && (
+              <button type="button" className="cu-mais" aria-expanded={menu === 'campanha'} aria-label="Ligar a uma campanha" title="Ligar a uma campanha" onClick={() => setMenu(menu === 'campanha' ? null : 'campanha')}>
+                <Icone nome="mais" tam={14} traco={2.2} />
+              </button>
+            )}
+            {menu === 'campanha' && (
+              <div className="pa-menu-campanha">
+                <MenuLigar
+                  atracoes={paraLigar.map((c) => c.nome)}
+                  ligar={(nome) => {
+                    const c = paraLigar.find((x) => x.nome === nome);
+                    if (c) campanha(c, true);
+                  }}
+                  nova={novaCampanha}
+                  fechar={fecharMenu}
+                  dica="Buscar campanha"
+                  rotuloDaNova="+ Nova campanha"
+                />
+              </div>
+            )}
+          </dd>
+        </>
+      )}
+      {(podeMudar || card.designers.length > 0) && (
+        <>
+          <dt>Designers</dt>
+          <dd className="cu-pessoas">
+            <Vagas eixo="x" itens={card.designers} chave={(d) => d}>
+              {(d) => pessoa(d, 'Designer', () => designer(d, false), ehVoce(d, voce))}
+            </Vagas>
+            {podeMudar && (
+              <button type="button" className="cu-mais" aria-expanded={menu === 'designer'} aria-label="Atribuir um designer" title="Atribuir um designer" onClick={abrirMenu('designer')}>
+                <Icone nome="mais" tam={14} traco={2.2} />
+              </button>
+            )}
+            {menu === 'designer' && ancora && (
+              <BalaoDeEscolha
+                className="cu-balao-designer"
+                titulo="Atribuir um designer"
+                largura={300}
+                ancora={ancora}
+                opcoes={livres.map((d) => ({ id: d, nome: d, nota: ehVoce(d, voce) ? 'você' : '', desligada: false }))}
+                candidatos={[]}
+                atuais={[]}
+                escolher={(d) => designer(d, true)}
+                fechar={fecharMenu}
+              />
+            )}
+          </dd>
+        </>
+      )}
     </dl>
   );
 
@@ -1070,14 +1087,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           {/* as diárias da peça (#225), discretas, para a arte e a coordenação */}
           {(daArte || pode('pauta')) && lida?.diarias && <span className="cu-diarias">{diariasEscritas(lida.diarias)}</span>}
           {/* o tempo e o selo do roteiro (#233), à vista de todos: é o editor quem fecha a chamada no tempo */}
-          {tempo && (
-            <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
-              {tempo.texto}
-            </span>
-          )}
-          {selo && (
-            <span className="cu-selo" title={`Selo: ${selo}`}>
-              {seloCurto(selo)}
+          {/* #260: o tempo e o selo juntos, um item só da linha: o selo nunca cai sozinho na linha de baixo */}
+          {(tempo || selo) && (
+            <span className="cu-tempo-e-selo">
+              {tempo && (
+                <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
+                  {tempo.texto}
+                </span>
+              )}
+              {selo && (
+                <span className="cu-selo" title={`Selo: ${selo}`}>
+                  {seloCurto(selo)}
+                </span>
+              )}
             </span>
           )}
         </p>
@@ -1117,20 +1139,23 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         </Secao>
       </div>
 
-      <footer className="pa-pe cu-pe">
-        {comecoDoPe}
-        {/* o Entreguei e o Voltar são da arte; quem é da edição tem o "Editei" */}
-        {daArte && etapa}
-        {podeEditada && posicao && (
-          <button type="button" className={`botao cu-editei${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
-            {editadaAgora ? 'Desmarcar editada' : 'Editei'}
-          </button>
-        )}
-        <span className="pa-espaco" />
-        {veOTrello && lida?.trello && (
-          <BotaoDoTrello href={lida.trello} className="cu-trello" />
-        )}
-      </footer>
+      {/* #260: o pé só com o que tem (o editor fora da Pauta não tem nada: sem a linha solta) */}
+      {temPe && (
+        <footer className="pa-pe cu-pe">
+          {comecoDoPe}
+          {/* o Entreguei e o Voltar são da arte; quem é da edição tem o "Editei" */}
+          {daArte && etapa}
+          {podeEditada && posicao && (
+            <button type="button" className={`botao cu-editei${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
+              {editadaAgora ? 'Desmarcar editada' : 'Editei'}
+            </button>
+          )}
+          <span className="pa-espaco" />
+          {veOTrello && lida?.trello && (
+            <BotaoDoTrello href={lida.trello} className="cu-trello" />
+          )}
+        </footer>
+      )}
 
       <PainelDaConversa
         conversa={conversa}
@@ -1189,9 +1214,10 @@ export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alt
         {extra}
       </div>
       <div className="cu-corpo">
-        {(!aberta || acao) && (
+        {/* #260: fechada e sem resumo (as Alterações vazias), nenhuma linha em branco */}
+        {((!aberta && resumo) || acao) && (
           <div className="cu-resumo-linha">
-            {!aberta && (
+            {!aberta && resumo && (
               <button type="button" className="cu-resumo" tabIndex={-1} onClick={alternar}>
                 {resumo}
               </button>
@@ -1212,7 +1238,7 @@ export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alt
     veem). Fora da Pauta, o vazio. */
 function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly LinhaDoCardNaPauta[]; hoje: string; pessoa: (nome: string) => ReactNode; semTurno: (l: LinhaDoCardNaPauta) => boolean }) {
   const ligado = useCodigoDasVersoes();
-  if (!linhas.length) return <Vazio pequeno>fora da Pauta</Vazio>;
+  if (!linhas.length) return null;
   return (
     <div className="cu-edicao">
       {linhas.map((l) => {

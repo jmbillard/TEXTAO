@@ -41,6 +41,25 @@ export function linhasDoTrecho(rects: Caixa[]): Caixa[] {
   return linhas;
 }
 
+/** As linhas medidas na tela de volta às medidas do layout, a partir do canto da camada (`origem`, na tela). Com o
+ *  bloco numa escala (#260: o card aberto cresce do card clicado), a tela mede menor; a camada desenha no layout e a
+ *  escala vale de novo por cima, então o risco medido no meio do crescimento ficava curto. */
+export function naEscalaDoBloco(linhas: Caixa[], origem: { x: number; y: number }, escala: { x: number; y: number }): Caixa[] {
+  const kx = escala.x || 1;
+  const ky = escala.y || 1;
+  return linhas.map((l) => ({ left: (l.left - origem.x) / kx, top: (l.top - origem.y) / ky, right: (l.right - origem.x) / kx, bottom: (l.bottom - origem.y) / ky }));
+}
+
+/** A escala da tela sobre o layout do bloco em volta da camada (1 sem transform). */
+function escalaDe(el: Element | null): { x: number; y: number } {
+  const b = blocoDe(el) as HTMLElement | null;
+  if (!b || !(b.offsetWidth > 0) || !(b.offsetHeight > 0)) return { x: 1, y: 1 };
+  const r = b.getBoundingClientRect();
+  const x = r.width / b.offsetWidth;
+  const y = r.height / b.offsetHeight;
+  return { x: Number.isFinite(x) && x > 0 ? x : 1, y: Number.isFinite(y) && y > 0 ? y : 1 };
+}
+
 /** Do alto da caixa da linha ao meio das letras: o meio das maiúsculas (a arte em caixa alta) ou, com minúsculas no
  *  texto, o meio da altura do x. `ascent` é o da fonte (o alto da caixa até a linha de base). */
 export function meioDasLetras(m: { ascent: number; cap: number; xAltura: number }, texto: string): number {
@@ -112,11 +131,12 @@ function medirFonte(fonte: string) {
 /** Desenha na camada os riscos dos trechos. A origem é o canto da própria camada (posta em left 0, top 0 do bloco). */
 export function desenharRiscos(svg: SVGSVGElement, trechos: TrechoRiscado[], agora = performance.now()) {
   const o = svg.getBoundingClientRect();
+  const escala = escalaDe(svg.parentElement);
   const paths: string[] = [];
   for (const t of trechos) {
     const el = t.elementos[0];
     if (!el) continue;
-    const linhas = linhasDoTrecho(t.elementos.flatMap((e) => [...e.getClientRects()]));
+    const linhas = naEscalaDoBloco(linhasDoTrecho(t.elementos.flatMap((e) => [...e.getClientRects()])), { x: o.left, y: o.top }, escala);
     if (!linhas.length) continue;
     const cs = getComputedStyle(el);
     const fs = parseFloat(cs.fontSize) || 16;
@@ -126,7 +146,7 @@ export function desenharRiscos(svg: SVGSVGElement, trechos: TrechoRiscado[], ago
     const meio = m ? meioDasLetras(m, texto) : (linhas[0].bottom - linhas[0].top) / 2 - fs * 0.16;
     const decorrido = t.desde === undefined ? undefined : (agora - t.desde) / 1000;
     const escrever = decorrido !== undefined && decorrido < DURACAO_DO_RISCO;
-    for (const r of tracarRiscos(linhas, { origem: { x: o.left, y: o.top }, meio, fs, tracos: RISCOS_DE_LINHA, semente: t.semente, decorrido: escrever ? decorrido : undefined }))
+    for (const r of tracarRiscos(linhas, { origem: { x: 0, y: 0 }, meio, fs, tracos: RISCOS_DE_LINHA, semente: t.semente, decorrido: escrever ? decorrido : undefined }))
       paths.push(
         escrever
           ? `<path pathLength="1" class="escrever" style="--dur:${r.dur.toFixed(3)}s;--atraso:${r.atraso.toFixed(3)}s" d="${r.d}"/>`

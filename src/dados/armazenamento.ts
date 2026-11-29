@@ -1902,6 +1902,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   /** #233: as pastas da atração no cadastro (null sem atração) e as raízes, para o caminho sem atração */
   pastas?: PastasDaAtracao | null;
   raizes?: PastasDaAtracao;
+  /** #260: a categoria da atração no cadastro (o {categoria} das bases); '' sem ela */
+  categoria?: string;
   /** #249: os caminhos ajustados à mão neste card (valem sobre os da atração); null sem ajuste */
   ajusteDosCaminhos?: AjusteDosCaminhos | null;
   /** a Descrição do card (#253), em markdown; '' sem ela */
@@ -1970,6 +1972,8 @@ export const lerProducoesDoRoteiro = (roteiro: string) => pedir<{ producoes: { i
 export interface CardSemProducao {
   atracao: string;
   pastas: PastasDaAtracao | null;
+  /** #260: a categoria da atração no cadastro; '' sem ela */
+  categoria?: string;
   raizes: PastasDaAtracao;
   pessoas: { nome: string; email: string; papel: string }[];
 }

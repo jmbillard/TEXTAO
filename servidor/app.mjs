@@ -5368,6 +5368,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, {
         atracao,
         pastas: daAtracao ? pastasDoCard(daAtracao) : null,
+        categoria: daAtracao?.categoria ?? '',
         raizes: raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {}))),
         pessoas: await pessoasDosCards(),
       });
@@ -6121,6 +6122,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ...(naTela ? { card: naTela } : {}),
       pastas,
       raizes,
+      // a categoria da atração no cadastro (#260: o {categoria} das bases); '' sem atração ou sem categoria
+      categoria: daAtracao?.categoria ?? '',
       // os caminhos ajustados à mão neste card (#249): valem sobre os da atração; null sem ajuste
       ajusteDosCaminhos: producoes.uma(id)?.caminhosAMao ?? null,
       // a Descrição do card (#253), em markdown; '' sem ela

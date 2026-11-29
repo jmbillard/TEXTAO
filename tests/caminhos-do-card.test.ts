@@ -270,4 +270,10 @@ describe('o caminho numa linha só, truncado no início (#254)', () => {
   it('nem a última cabe sozinha: ela aparece e quebra dentro da caixa', () => {
     expect(partesQueCabem([50, 40, 300], 10, 120)).toEqual({ desde: 2, quebra: true });
   });
+  it('#260: com a raiz (o servidor e o volume) na primeira parte, ela vira sempre o "…", mesmo cabendo tudo', () => {
+    expect(partesQueCabem([50, 40, 30], 10, 500, { raiz: true })).toEqual({ desde: 1, quebra: false });
+    expect(partesQueCabem([50, 40, 30], 10, 60, { raiz: true })).toEqual({ desde: 2, quebra: false });
+    // só a raiz: ela aparece (não há o que mostrar depois do "…")
+    expect(partesQueCabem([50], 10, 500, { raiz: true })).toEqual({ desde: 0, quebra: false });
+  });
 });

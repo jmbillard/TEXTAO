@@ -26,9 +26,9 @@ describe('a função pelo papel', () => {
 });
 
 describe('a ordem das seções', () => {
-  it('o designer: a Descrição no topo, Artes, Alterações e Anexos na coluna larga; Caminhos, Roteiro e Edição ao lado', () => {
-    expect(PRINCIPAL.designer).toEqual(['descricao', 'artes', 'alteracoes', 'anexos']);
-    expect(LADO.designer).toEqual(['caminhos', 'roteiro', 'edicao']);
+  it('o designer (#260): a Descrição no topo, Artes, Alterações e Caminhos na coluna larga; Anexos, Roteiro e Edição ao lado', () => {
+    expect(PRINCIPAL.designer).toEqual(['descricao', 'artes', 'alteracoes', 'caminhos']);
+    expect(LADO.designer).toEqual(['anexos', 'roteiro', 'edicao']);
   });
   it('o editor: a Descrição no topo, Edição e editor, Caminhos e Roteiro na larga; Artes, Alterações e Anexos ao lado', () => {
     expect(PRINCIPAL.editor).toEqual(['descricao', 'edicao', 'caminhos', 'roteiro']);

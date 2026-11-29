@@ -30,18 +30,20 @@ export function funcaoNoCard({ permissoes, area }: { permissoes: readonly string
 
 /** O que vai na coluna larga, na ordem: o que importa para quem olha. */
 export const PRINCIPAL: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  // a Descrição (#253) no topo da coluna larga, a mesma nas duas funções (no celular, a primeira seção)
-  designer: ['descricao', 'artes', 'alteracoes', 'anexos'],
+  // a Descrição (#253) no topo da coluna larga, a mesma nas duas funções (no celular, a primeira seção); os Caminhos na
+  // larga também para o designer, como no editor (#260)
+  designer: ['descricao', 'artes', 'alteracoes', 'caminhos'],
   editor: ['descricao', 'edicao', 'caminhos', 'roteiro'],
 };
 /** O resto, na coluna estreita, embaixo da ficha (no celular, depois das principais). */
 export const LADO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['caminhos', 'roteiro', 'edicao'],
+  // #260: os Anexos na estreita, em lista (o roteiro primeiro), nas duas funções
+  designer: ['anexos', 'roteiro', 'edicao'],
   editor: ['artes', 'alteracoes', 'anexos'],
 };
 
 /** As abertas de início: as principais (a Descrição também: no topo, com texto, aparece inteira; vazia, é só o
-    "+ descrição"); para o designer, também os caminhos. A linha do tempo começa fechada. */
+    "+ descrição"); para o designer, também os anexos (na coluna estreita, #260). A linha do tempo começa fechada. */
 const DE_INICIO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
   designer: ['descricao', 'artes', 'alteracoes', 'anexos', 'caminhos'],
   editor: ['descricao', 'edicao', 'caminhos', 'roteiro'],

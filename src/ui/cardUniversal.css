@@ -38,8 +38,12 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-versao { padding: 1px 7px; border-radius: 6px; background: var(--neutro); font: 600 12px var(--mono); color: var(--tinta2); }
 .cu-original { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--tinta3); }
 .cu-original .botao-texto { font-size: 12px; }
-.cu-linha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 2px 0 0; font-size: 13px; color: var(--tinta2); }
-.cu-linha > * + *::before { content: '·'; margin: 0 8px; color: var(--tinta3); font-weight: 400; }
+/* #260: o "·" vem antes de cada item, numa largura fixa; a linha começa 16px para a esquerda e esses 16px ficam cortados:
+   o item que abre uma linha (a primeira ou a que quebrou) começa no alinhamento, sem o "·" e sem recuo */
+.cu-linha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 2px 0 0 -16px; font-size: 13px; color: var(--tinta2); clip-path: inset(-12px -12px -12px 16px); }
+.cu-linha > *::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--tinta3); font-weight: 400; }
+.cu-tempo-e-selo { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.cu-tempo-e-selo::before { margin-right: -8px; }
 .cu-praca { font: 600 12.5px var(--mono); color: var(--tinta); }
 .cu-linha .prod-prazo { font-size: 13px; }
 .cu-linha .prod-prazo.sem { font-style: italic; color: var(--tinta3); }
@@ -48,8 +52,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-diarias { font-size: 12.5px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
 .cu-tempo-da-chamada { font: 600 13px var(--mono); color: var(--tinta); }
 .cu-tempo-da-chamada.estimada { font-weight: 500; color: var(--tinta3); }
-.cu-linha > .cu-selo { margin-left: 8px; }
-.cu-linha > .cu-selo::before { content: none; }
 .cu-selo { padding: 1px 7px; border-radius: 6px; background: var(--neutro); font: 600 11.5px var(--sans); color: var(--tinta2); }
 .segmento.cu-pracas button { height: 26px; padding: 0 10px; font: 600 12px var(--mono); }
 
@@ -95,7 +97,12 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-dobra.fechada { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.36s var(--suave), opacity var(--rapido) var(--suave), visibility 0s 0.36s; }
 
 /* ---------- a ficha ---------- */
-.cu-secao-ficha { padding-top: 4px; border-top: 0; }
+.cu-secao-ficha { padding-top: 12px; }
+/* #260: os valores da ficha começam no mesmo x (o do texto da Atração): a bolinha da pessoa e o "+" vazio também */
+.cu-ficha dd.cu-pessoas { margin-left: -3px; }
+.cu-ficha .campanhas.todas:empty { display: none; }
+.cu-ficha dd > .cu-mais:first-child, .cu-ficha .campanhas.todas:empty + .cu-mais { margin-left: -7px; }
+.cu-ficha dd.cu-pessoas > .cu-mais:first-child { margin-left: -4px; }
 .cu-ficha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
 .cu-ficha dt { margin-top: 8px; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
 .cu-ficha dt:first-child { margin-top: 0; }
@@ -252,12 +259,16 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-secao-ficha { grid-template-columns: minmax(0, 1fr); }
   .cu-ficha { grid-template-columns: 128px minmax(0, 1fr); column-gap: 18px; row-gap: 6px; }
   .cu-ficha dt { display: flex; align-items: flex-start; min-height: 30px; margin: 0; padding-top: 8px; }
+  .cu .cu-mais-descricao { grid-template-columns: 128px minmax(0, 1fr); column-gap: 18px; }
+  .cu .cu-mais-descricao > span { display: block; }
 }
 
 /* ---------- os anexos (#235; o protótipo aprovado) ---------- */
 /* a Descrição (#253): o micro editor, em markdown; vazia, só o "+ descrição" discreto */
-.cu-mais-descricao { padding: 4px 0 2px; }
-.cu-mais-descricao .botao-texto { color: var(--tinta3); font-size: 13.5px; }
+/* #260: o "+ descrição" na coluna do conteúdo (a grade das seções), como o "+ arte" e o "+ alteração" */
+.cu-mais-descricao { display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 0 2px; }
+.cu-mais-descricao > span { display: none; }
+.cu-mais-descricao .botao-texto { justify-self: start; }
 .cu-descricao-texto { font: 400 14.5px/1.55 var(--sans); color: var(--tinta); outline: none; overflow-wrap: anywhere; }
 /* a caixa fica na coluna, alinhada com as outras seções (nada vaza): o recuo é por dentro */
 .cu-descricao { min-width: 0; max-width: 100%; }
@@ -299,6 +310,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 @media (hover: none) { .cu-anexo-tirar { opacity: 1; } }
 .cu-soltar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 156px; min-height: 124px; padding: 10px; border: 1.5px dashed var(--regua-forte); border-radius: 12px; background: none; color: var(--tinta3); font: inherit; font-size: 12.5px; text-align: center; cursor: pointer; transition: background var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .cu-soltar:hover, .cu-soltar.sobre { border-color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); color: var(--tinta2); }
+/* o convite escrito fica só na troca do pôster dos Filmes (o card tem só o ícone, #260) */
 .cu-soltar > span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cu-soltar b { font-weight: 600; color: var(--tinta2); }
 .cu-soltar kbd { font: 500 11px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--neutro); }
@@ -311,16 +323,39 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-anexo-falha b { font-weight: 600; }
 .cu-anexo-falha .botao-texto { font-size: 11.5px; color: var(--falta); }
 @media (max-width: 600px) {
-  .cu-anexos > .vaga-x, .cu-anexos > .cu-anexo, .cu-soltar { width: calc(50% - 5px); }
+  .cu-anexos:not(.lista) > .vaga-x, .cu-anexos:not(.lista) > .cu-anexo, .cu-anexos:not(.lista) > .cu-soltar { width: calc(50% - 5px); }
+  .cu-anexos.lista .cu-anexo-tirar { width: 40px; height: 40px; }
+  .cu-anexos.lista .cu-soltar { min-height: 44px; }
   .cu-anexos .vaga-x .cu-anexo { width: 100%; }
   .cu-soltar { min-height: 124px; }
 }
+
+/* #260: a zona de soltar é só o ícone de mais, no centro do cartão tracejado (o convite no title) */
+.cu-soltar svg { display: block; flex: none; }
+
+/* ---------- os anexos em lista (#260: a coluna estreita): o ícone, o nome e quem mandou; o roteiro primeiro e a zona
+   de soltar no fim, numa linha só com o ícone ---------- */
+.cu-anexos.lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0 -8px; }
+.cu-anexos.lista > .vaga-y, .cu-anexos.lista .cu-anexo, .cu-anexos.lista .cu-soltar { width: auto; min-width: 0; }
+.cu-anexos.lista .cu-anexo { flex-direction: row; align-items: center; border-radius: 8px; background: none; box-shadow: none; overflow: visible; transition: background-color var(--rapido) var(--suave); }
+.cu-anexos.lista .cu-anexo:hover { box-shadow: none; background: var(--neutro); }
+.cu-anexos.lista .cu-anexo-abrir { flex: 1; min-width: 0; display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
+.cu-anexos.lista .cu-anexo-abrir:focus-visible { border-radius: 8px; }
+.cu-anexos.lista .cu-anexo-miniatura { width: 28px; height: 28px; border-radius: 6px; overflow: hidden; }
+.cu-anexos.lista .cu-anexo.subindo { padding: 6px 8px; gap: 10px; }
+.cu-anexos.lista .cu-anexo-legenda { padding: 0; }
+.cu-anexos.lista .cu-anexo-legenda b { font-size: 13px; }
+.cu-anexos.lista .cu-anexo-legenda > span { font-size: 11.5px; color: var(--tinta3); }
+.cu-anexos.lista .cu-anexo-tirar { position: static; flex: none; width: 28px; height: 28px; margin-right: 4px; background: none; }
+.cu-anexos.lista .cu-anexo-tirar:hover { background: color-mix(in srgb, var(--tinta) 8%, transparent); }
+.cu-anexos.lista .cu-soltar { display: grid; place-items: center; min-height: 40px; margin: 4px 8px 0; padding: 0; border-radius: 8px; }
 
 /* ---------- computador: as duas colunas ---------- */
 @media (min-width: 1000px) {
   .cu-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0 32px; align-items: start; }
   .cu-colunas > div { display: flex; flex-direction: column; }
   .cu-lado { padding-left: 28px; border-left: 1px solid var(--regua); }
+  .cu-lado > .cu-secao-ficha { padding-top: 4px; border-top: 0; }
   .cu-lado .cu-secao { grid-template-columns: minmax(0, 1fr); }
   .cu-lado .cu-rotulo { flex-direction: row; align-items: center; justify-content: space-between; }
   .cu-lado .cu-ficha { grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; }
@@ -337,6 +372,8 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-pe .botao { height: 44px; }
   .cu-pessoa { height: 36px; }
   .cu-mais { width: 36px; height: 36px; }
+  .cu-ficha dd > .cu-mais:first-child, .cu-ficha .campanhas.todas:empty + .cu-mais { margin-left: -11px; }
+  .cu-ficha dd.cu-pessoas > .cu-mais:first-child { margin-left: -8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
