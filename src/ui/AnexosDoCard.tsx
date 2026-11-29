@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { AnexoDoCard } from '../dados/armazenamento';
+import { ACEITAR_NO_SELETOR, tipoAceito } from '../modelo/anexosDoCard';
+import { AvisoDeSoltar, BolinhaDeEstado, Vazio, useSeletorDeArquivos } from './pecas';
+import { Icone } from './icones';
+import { Vagas } from './vagas';
+import { ehMac } from './util';
+
+/* Os anexos do card aberto universal (#235; o protótipo aprovado): a imagem com a miniatura, o PDF e os outros
+   documentos com o ícone, o nome e quem incluiu; o clique abre o arquivo (guardado pelo PROMeiro). No fim da grade, a
+   área "Cole uma imagem · Ctrl+V ou solte um documento aqui", que também abre o seletor de arquivos (no celular, é por
+   ela que o anexo entra). Com o card aberto, o Ctrl+V fora dos campos e o arquivo solto em qualquer lugar da janela
+   (com o "Pode soltar" de sempre) vão para os anexos: a marca `data-soltar-aqui` tira o soltar da janela (os roteiros
+   para a fila) do caminho. O Trello que não recebeu um anexo aparece embaixo, com o "tentar de novo". */
+
+/** O arquivo colado (Ctrl+V) ou solto na janela, enquanto `ativo`: devolve se há um arquivo sendo arrastado. */
+export function useAnexarNaJanela(ativo: boolean, anexar: (arquivos: File[]) => void) {
+  const [soltando, setSoltando] = useState(false);
+  const agora = useRef(anexar);
+  agora.current = anexar;
+  useEffect(() => {
+    if (!ativo) return;
+    const emCampo = (alvo: EventTarget | null) => !!(alvo as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+    const colar = (e: ClipboardEvent) => {
+      if (emCampo(e.target) || emCampo(document.activeElement)) return;
+      const arquivos = [...(e.clipboardData?.files ?? [])];
+      if (!arquivos.length) return;
+      e.preventDefault();
+      agora.current(arquivos);
+    };
+    let dentro = 0;
+    const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    const entrar = (e: DragEvent) => {
+      if (!temArquivo(e)) return;
+      dentro++;
+      setSoltando(true);
+    };
+    const sair = () => {
+      dentro = Math.max(0, dentro - 1);
+      if (!dentro) setSoltando(false);
+    };
+    const sobre = (e: DragEvent) => temArquivo(e) && e.preventDefault();
+    const soltar = (e: DragEvent) => {
+      if (!temArquivo(e)) return;
+      e.preventDefault();
+      dentro = 0;
+      setSoltando(false);
+      const arquivos = [...(e.dataTransfer?.files ?? [])];
+      if (arquivos.length) agora.current(arquivos);
+    };
+    window.addEventListener('paste', colar);
+    window.addEventListener('dragenter', entrar);
+    window.addEventListener('dragleave', sair);
+    window.addEventListener('dragover', sobre);
+    window.addEventListener('drop', soltar);
+    return () => {
+      window.removeEventListener('paste', colar);
+      window.removeEventListener('dragenter', entrar);
+      window.removeEventListener('dragleave', sair);
+      window.removeEventListener('dragover', sobre);
+      window.removeEventListener('drop', soltar);
+      setSoltando(false);
+    };
+  }, [ativo]);
+  return soltando;
+}
+
+/** "29/11 14:05". */
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+
+interface Props {
+  anexos: AnexoDoCard[];
+  /** os nomes dos que estão subindo agora */
+  subindo: readonly string[];
+  /** quem mexe na Produção: anexa e tira (sem isso, só abre) */
+  anexar?: (arquivos: File[]) => void;
+  tirar?: (a: AnexoDoCard) => void;
+  tentarDeNovo?: (a: AnexoDoCard) => void;
+}
+
+export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo }: Props) {
+  const seletor = useSeletorDeArquivos(anexar, false, ACEITAR_NO_SELETOR);
+  const soltando = useAnexarNaJanela(!!anexar, (a) => anexar?.(a));
+  const falhas = anexos.filter((a) => a.trelloFalhou);
+  return (
+    <>
+      {anexos.length || subindo.length || anexar ? (
+        <div className="cu-anexos">
+          <Vagas itens={anexos} chave={(a) => a.id} eixo="x">
+            {(a) => {
+              const tipo = tipoAceito(a.nome)?.tipo ?? 'documento';
+              return (
+                <div className="cu-anexo" data-anexo={a.nome}>
+                  <a className="cu-anexo-abrir" href={a.caminho} target="_blank" rel="noopener" title={`Abrir ${a.nome}`}>
+                    {tipo === 'imagem' ? (
+                      <span className="cu-anexo-miniatura imagem">
+                        <img src={a.caminho} alt="" loading="lazy" />
+                      </span>
+                    ) : (
+                      <span className={`cu-anexo-miniatura ${tipo}`}>
+                        <Icone nome="arquivo" tam={30} />
+                        <b>{tipo === 'pdf' ? 'PDF' : (/\.(\w+)$/.exec(a.nome)?.[1] ?? '').toUpperCase()}</b>
+                      </span>
+                    )}
+                    <span className="cu-anexo-legenda">
+                      <b>{a.nome}</b>
+                      <span>{[a.quem, quando(a.em)].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </a>
+                  {tirar && (
+                    <button type="button" className="cu-anexo-tirar" aria-label={`Tirar o anexo ${a.nome}`} title="Tirar o anexo" onClick={() => tirar(a)}>
+                      <Icone nome="fechar" tam={13} traco={2} />
+                    </button>
+                  )}
+                </div>
+              );
+            }}
+          </Vagas>
+          {subindo.map((n, i) => (
+            <div key={`${n}-${i}`} className="cu-anexo subindo" aria-busy="true">
+              <span className="cu-anexo-miniatura documento">
+                <Icone nome="subir" tam={24} />
+              </span>
+              <span className="cu-anexo-legenda">
+                <b>{n}</b>
+                <span>guardando…</span>
+              </span>
+            </div>
+          ))}
+          {anexar && (
+            <button type="button" className={`cu-soltar${soltando ? ' sobre' : ''}`} data-soltar-aqui="" onClick={seletor.abrir}>
+              <span className="no-computador">
+                <b>Cole uma imagem</b>
+                <span>
+                  <kbd>{ehMac ? '⌘' : 'Ctrl'}</kbd>+<kbd>V</kbd> ou solte um documento aqui
+                </span>
+              </span>
+              <span className="no-celular">
+                <b>Escolher um arquivo</b>
+                <span>imagem, PDF ou documento</span>
+              </span>
+            </button>
+          )}
+          {seletor.elemento}
+        </div>
+      ) : (
+        <Vazio pequeno>nenhum anexo</Vazio>
+      )}
+      {falhas.map((a) => (
+        <p key={a.id} className="cu-anexo-falha" role="status" title={a.trelloFalhou}>
+          <BolinhaDeEstado estado="falta" />
+          <span>
+            o Trello não recebeu <b>{a.nome}</b>; ficou só no PROMeiro
+          </span>
+          {tentarDeNovo && (
+            <>
+              <span aria-hidden="true">·</span>
+              <button type="button" className="botao-texto" onClick={() => tentarDeNovo(a)}>
+                tentar de novo
+              </button>
+            </>
+          )}
+        </p>
+      ))}
+      {soltando && createPortal(<AvisoDeSoltar texto="Vai para os anexos do card: imagem, PDF ou documento" />, document.body)}
+    </>
+  );
+}

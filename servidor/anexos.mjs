@@ -77,6 +77,10 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
   // a ligação com a Produção (o card) veio depois da tabela: o banco que já tem a tabela ganha a coluna
   if (!db.prepare('PRAGMA table_info(anexos)').all().some((c) => c.name === 'card')) db.exec('ALTER TABLE anexos ADD COLUMN card TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS anexos_card ON anexos (tipo, card)');
+  // os anexos do card aberto (#235, tipo 'card', chave: a Produção): quem incluiu, o anexo espelhado no card do Trello
+  // (o id dele lá), o motivo do Trello que falhou e quando foi tirado (o desfazer devolve; some de vez depois de um dia)
+  for (const [coluna, tipo] of [['quem', 'TEXT'], ['trello', 'TEXT'], ['trello_falha', 'TEXT'], ['tirado_em', 'TEXT'], ['tamanho', 'INTEGER']])
+    if (!db.prepare('PRAGMA table_info(anexos)').all().some((c) => c.name === coluna)) db.exec(`ALTER TABLE anexos ADD COLUMN ${coluna} ${tipo}`);
   const q = {
     guardar: db.prepare('INSERT INTO anexos (id, tipo, chave, nome, mime, dados, origem, em, conferido_em, card) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     pdf: db.prepare("SELECT nome, mime, dados FROM anexos WHERE id = ? AND tipo = 'roteiro'"),
@@ -86,6 +90,14 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     temPoster: db.prepare("SELECT 1 AS tem FROM anexos WHERE tipo = 'poster' AND chave = ? LIMIT 1"),
     tirarPoster: db.prepare("DELETE FROM anexos WHERE tipo = 'poster' AND chave = ?"),
     conferido: db.prepare('UPDATE anexos SET conferido_em = ? WHERE id = ?'),
+    guardarDoCard: db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, origem, em, conferido_em, card, quem, tamanho) VALUES (?, 'card', ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?)"),
+    doCard: db.prepare("SELECT id, nome, mime, em, quem, tamanho, trello, trello_falha FROM anexos WHERE tipo = 'card' AND chave = ? AND tirado_em IS NULL ORDER BY em, rowid"),
+    umDoCard: db.prepare("SELECT id, chave, card, nome, mime, em, quem, tamanho, trello, trello_falha, tirado_em FROM anexos WHERE tipo = 'card' AND id = ?"),
+    dadosDoCard: db.prepare("SELECT nome, mime, dados FROM anexos WHERE tipo = 'card' AND id = ? AND tirado_em IS NULL"),
+    tirarDoCard: db.prepare("UPDATE anexos SET tirado_em = ? WHERE tipo = 'card' AND id = ?"),
+    voltarDoCard: db.prepare("UPDATE anexos SET tirado_em = NULL WHERE tipo = 'card' AND id = ?"),
+    noTrello: db.prepare("UPDATE anexos SET trello = ?, trello_falha = ? WHERE tipo = 'card' AND id = ?"),
+    esquecerTirados: db.prepare("DELETE FROM anexos WHERE tipo = 'card' AND tirado_em IS NOT NULL AND tirado_em < ?"),
   };
   const iso = () => new Date(agora()).toISOString();
   // os pôsteres que o Teable não tem (rec → até quando não perguntar de novo) e as conferências em curso
@@ -237,9 +249,55 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     return null;
   }
 
+  /**
+   * Os anexos do card aberto (#235): o arquivo colado ou solto no card, guardado aqui (entra no backup) e ligado à
+   * Produção. A regra do que entra (o tamanho, os tipos) é de src/modelo/anexosDoCard.ts, conferida antes.
+   * @returns o anexo como o card mostra
+   */
+  function guardarDoCard({ producao, card = null, nome, mime, dados, quem = '' }) {
+    const id = randomUUID();
+    const b = Buffer.from(dados);
+    q.guardarDoCard.run(id, String(producao).slice(0, 100), nome, mime, b, iso(), card ? String(card).slice(0, 64) : null, String(quem ?? '').slice(0, 200), b.length);
+    return umDoCard(id);
+  }
+  /** O anexo do card como o card mostra (sem o arquivo): o endereço, quem incluiu e o espelho no Trello. */
+  const comoOCardMostra = (l) => ({
+    id: l.id,
+    nome: l.nome,
+    mime: l.mime,
+    tamanho: l.tamanho ?? 0,
+    em: l.em,
+    quem: l.quem ?? '',
+    caminho: `${ROTA_DOS_ANEXOS}/${l.id}/${encodeURIComponent(l.nome)}`,
+    ...(l.trello ? { noTrello: true } : {}),
+    ...(l.trello_falha ? { trelloFalhou: l.trello_falha } : {}),
+  });
+  /** Um anexo do card, mesmo tirado (o desfazer), com a Produção, o card e o id do espelho; null se não existe. */
+  function umDoCard(id) {
+    const l = q.umDoCard.get(String(id ?? ''));
+    return l ? { ...comoOCardMostra(l), producao: l.chave, card: l.card, trello: l.trello ?? null, tirado: !!l.tirado_em } : null;
+  }
+
   return {
     guardarPdf,
     pdf,
+    guardarDoCard,
+    umDoCard,
+    /** Os anexos da Produção no card, na ordem em que entraram (sem os tirados). */
+    doCard: (producao) => q.doCard.all(String(producao ?? '')).map(comoOCardMostra),
+    /** O arquivo de um anexo do card (não tirado), para abrir; null se não existe. */
+    arquivoDoCard: (id) => {
+      const l = q.dadosDoCard.get(String(id ?? ''));
+      return l ? { nome: l.nome, mime: l.mime, dados: Buffer.from(l.dados) } : null;
+    },
+    /** Tira o anexo do card (o desfazer devolve); o tirado há mais de um dia some de vez. */
+    tirarDoCard: (id) => {
+      q.esquecerTirados.run(new Date(agora() - 86_400_000).toISOString());
+      q.tirarDoCard.run(iso(), id);
+    },
+    voltarDoCard: (id) => q.voltarDoCard.run(id),
+    /** O espelho no Trello: o id do anexo lá (null quando saiu), ou o motivo da falha. */
+    noTrello: (id, { trello = null, falha = null } = {}) => q.noTrello.run(trello, falha ? String(falha).slice(0, 300) : null, id),
     /** O PDF mais recente guardado para o card da Produção (a V2 vale no lugar da anterior), ou null. */
     pdfDoCard: (card) => {
       const l = card ? q.pdfDoCard.get(String(card)) : null;
