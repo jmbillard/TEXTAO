@@ -192,6 +192,11 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       // as etiquetas da arte (#237): a automática é do sistema; as outras, de quem pôs ou tirou
       if (e.depois === 'automatica' || e.antes === 'automatica') return `a etiqueta ${e.campo ?? ''} ${e.depois ? 'entrou' : 'saiu'} (automática)`;
       return por(`${e.depois ? 'pôs' : 'tirou'} a etiqueta ${e.campo ?? ''}`.trim());
+    case 'anexo-incluido':
+      // os anexos do card (#235): o nome do arquivo
+      return por(e.desfez ? `devolveu o anexo ${e.depois ?? e.campo ?? ''}` : `anexou ${e.depois ?? e.campo ?? ''}`.trim());
+    case 'anexo-tirado':
+      return por(`tirou o anexo ${e.antes ?? e.campo ?? ''}`.trim());
     case 'etiqueta-da-edicao': {
       const dia = e.depois ?? e.antes;
       return por(`${e.depois ? 'pôs' : 'tirou'} a etiqueta da edição ${e.campo ?? ''}${dia ? ` (a da Pauta de ${diaCurto(dia)})` : ''}`);
