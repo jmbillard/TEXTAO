@@ -71,6 +71,13 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-rotulo h3 button[aria-expanded='false'] svg { transform: rotate(-90deg); }
 .cu-conta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tinta3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cu-conta b { font-weight: 600; color: var(--tinta2); }
+/* as artes que saíram do texto do roteiro (#255): o fundo tingido, sem unha; a pergunta em cada uma */
+.cu-fora-do-texto { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.cu-fora-do-texto li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border-radius: 8px; background: var(--falta-fundo); font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
+.cu-fora-do-texto li > span { flex: 1 1 auto; min-width: 0; }
+.cu-fora-do-texto b { font-weight: 600; color: var(--tinta); }
+/* "N no texto" (#255), ao lado do contador das artes */
+.cu-no-texto { font: 500 12px var(--sans); color: var(--tinta3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cu-corpo { min-width: 0; }
 .cu-resumo-linha { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cu-resumo { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; text-align: left; font-size: 13px; color: var(--tinta3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

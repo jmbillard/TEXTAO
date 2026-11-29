@@ -171,3 +171,33 @@ export function mudancasDoChecklist({
   }
   return mudancas;
 }
+
+/**
+ * O texto do roteiro mudado depois do envio (#255): as artes do texto de agora casadas com as da última leitura
+ * (`casarArtes`). A arte mudada no texto ("ON SECADA" vira "JON SECADA") é renomeada no card (e no checklist do
+ * Trello, o espelho), e a marca continua; a arte nova no texto entra como arte nova; a apagada do texto pede
+ * confirmação antes de sair do card. Só o que o card ainda não tem igual: o que já está assim não muda de novo.
+ * @param visto os itens das artes do texto na última leitura
+ * @param agora os itens das artes do texto de agora
+ * @param artes os itens das artes da Produção como valem agora
+ */
+export function mudancasDoTexto({ visto, agora, artes }: { visto: readonly string[]; agora: readonly string[]; artes: readonly string[] }): {
+  renomear: { antes: string; depois: string }[];
+  incluir: string[];
+  sairam: string[];
+} {
+  const k = chaveDeArte;
+  const nomes = [...artes];
+  const tem = (nome: string) => nomes.some((a) => k(a) === k(nome));
+  const { pares, sairam, entraram } = casarArtes(visto, agora);
+  const renomear: { antes: string; depois: string }[] = [];
+  for (const [i, j] of pares) {
+    const [de, para] = [visto[i], agora[j]];
+    if (k(de) === k(para) || !tem(de) || tem(para)) continue;
+    const antes = nomes.find((a) => k(a) === k(de))!;
+    renomear.push({ antes, depois: para });
+    nomes[nomes.indexOf(antes)] = para;
+  }
+  const incluir = entraram.map((j) => agora[j]).filter((a) => !tem(a));
+  return { renomear, incluir, sairam: sairam.map((i) => visto[i]).filter(tem).map((a) => nomes.find((x) => k(x) === k(a))!) };
+}

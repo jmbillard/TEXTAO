@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
+import { chaveDeArte } from '../modelo/diferencas';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import {
   funcaoDeQuemUsa,
   armazenamento,
   lembrarSecaoDoCard,
   lerProducaoAberta,
+  manterForaDoTexto,
   mudarArteDaProducao,
   incluirAlteracao,
   escreverNotaDaAlteracao,
@@ -49,7 +51,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -565,7 +567,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /* ---------- as seções ---------- */
   const secoes: Record<Exclude<SecaoDoCard, 'tempo'>, () => ReactNode> = {
     artes: () => (
-      <Secao id="artes" titulo="Artes" extra={artes.length ? contador(feitas, artes.length) : undefined} resumo={artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
+      <Secao
+        id="artes"
+        titulo="Artes"
+        extra={
+          artes.length || lida?.roteiro?.artesNoTexto != null ? (
+            <>
+              {/* #255: quantas o texto do roteiro tem, para comparar com o card */}
+              <ArtesNoTexto n={lida?.roteiro?.artesNoTexto} />
+              {artes.length ? contador(feitas, artes.length) : null}
+            </>
+          ) : undefined
+        } resumo={artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
         {!lida ? (
           <p className="pa-lendo">Lendo as artes…</p>
         ) : artes.length || apagada ? (
@@ -590,6 +603,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         ) : (
           <Vazio pequeno>sem a lista de artes</Vazio>
         )}
+        {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
+        <ForaDoTexto
+          artes={lida?.foraDoTexto ?? []}
+          tirar={podeMudar ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
+          manter={podeMudar ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
+        />
         {podeMudar && daArte && <MaisArte incluir={incluir} />}
       </Secao>
     ),

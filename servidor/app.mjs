@@ -5208,6 +5208,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // a conversa do card aberto universal (#246)
     const daConversa = /^\/api\/producoes\/([^/]+)\/conversa(?:\/(visto)|\/([\w-]{6,80})\/(editar|apagar|voltar))?$/.exec(caminho);
     if (daConversa) return rotaDaConversa(req, res, eu, decodeURIComponent(daConversa[1]), daConversa[2] ?? daConversa[4], daConversa[3]);
+    if (caminho === '/api/producoes/fora-do-texto') {
+      // a arte que saiu do texto do roteiro e fica no card (#255, o "manter"): { producao, arte }. Quem tira usa o apagar
+      // das artes; os dois são de quem mexe nas Produções. Só no PROMeiro. Responde { ok, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      producoes.semPerguntar(producao, typeof corpo.arte === 'string' ? corpo.arte : '');
+      return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
+    }
     if (caminho === '/api/producoes/nota') {
       // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o
       // prefixo), texto }. Escreve quem atribui arte e quem edita chamadas. Só no PROMeiro. Responde { ok, aberta }
@@ -6090,11 +6101,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
       })(),
       artesDoCard: (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })),
+      // as artes que saíram do texto do roteiro e esperam a confirmação para sair do card (#255)
+      foraDoTexto: producoes.foraDoTexto(id),
       // a versão do Roteiro, pela regra de versaoDoRoteiro (src/modelo/versoes.ts): V1 sem versão nova
       roteiro: roteiro
         ? {
             versao: Math.max(Number(roteiro.meta.versao) || 1, roteiro.meta.v2De ? 2 : 1),
             em: roteiro.criadoEm,
+            // #255: as artes do texto (a conta do checklist), o "N no texto" do card
+            ...(Number.isInteger(roteiro.nArtes) ? { artesNoTexto: roteiro.nArtes } : {}),
             // #233: o selo e o tempo, para quem fecha a chamada (só os que o roteiro diz)
             ...(typeof roteiro.meta.selo === 'string' && roteiro.meta.selo.trim() ? { selo: roteiro.meta.selo.trim() } : {}),
             ...(Number(roteiro.meta.duracaoAlvoSeg) > 0 ? { duracaoAlvoSeg: Number(roteiro.meta.duracaoAlvoSeg), duracaoModo: roteiro.meta.duracaoModo === 'max' ? 'max' : 'fechar' } : {}),

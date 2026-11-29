@@ -11,7 +11,9 @@
  * recente: quando a mesma arte também foi marcada aqui depois da última leitura, a hora da marca no Trello vem das ações
  * do card.
  */
-import { mudancasDoChecklist } from '../src/modelo/checklistDoCard.ts';
+import { chaveDeArte } from '../src/modelo/diferencas.ts';
+import { mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
+import { itensDoTexto } from './artes.mjs';
 
 /** O card aberto de novo logo depois não lê o Trello outra vez. */
 export const MEMO_MS = 20_000;
@@ -27,17 +29,24 @@ export function criarChecklistDoCard({ producoes, trello, relogio = () => new Da
   const lidas = new Map();
 
   /**
-   * Lê o checklist do card da Produção e traz o que mudou nele. Nunca lança.
+   * Traz o que mudou no texto do roteiro ligado (`peloTexto`) e no checklist do card da Produção. Nunca lança.
    * @param o.forcar lê mesmo que tenha lido há pouco
    * @returns quantas mudanças valeram, ou null quando não leu (sem card, sem Trello, o Trello fora)
    */
   async function sincronizar(id, { forcar = false } = {}) {
     const t = trello();
-    const p = typeof id === 'string' && id ? producoes.uma(id) : null;
-    if (!p?.cardId || p.arquivada || !t?.itensDoCard || !t.config?.chave || !t.config?.token) return null;
+    let p = typeof id === 'string' && id ? producoes.uma(id) : null;
+    if (!p || p.arquivada) return null;
+    const comTrello = !!(p.cardId && t?.itensDoCard && t.config?.chave && t.config?.token);
+    const texto = producoes.textoDe(id);
+    if (!comTrello && !texto) return null;
+    // o texto do roteiro é do PROMeiro: lido sempre (a revisão relê a lateral quando as artes do texto mudam)
+    if (texto) await peloTexto(p, texto, comTrello ? t : null);
+    if (!comTrello) return 0;
     const agora = relogio();
     if (!forcar && agora.getTime() - (lidas.get(id) ?? 0) < MEMO_MS) return null;
     lidas.set(id, agora.getTime());
+    p = producoes.uma(id);
     try {
       const itens = await t.itensDoCard(p.cardId);
       // o card sem checklist (ou o Trello que não devolveu lista) não muda nada nem vira o "visto"
@@ -70,6 +79,31 @@ export function criarChecklistDoCard({ producoes, trello, relogio = () => new Da
     } catch (e) {
       console.warn(`[checklist] não li o checklist do card de ${id}: ${e instanceof Error ? e.message : e}`);
       return null;
+    }
+  }
+
+  /**
+   * O texto do roteiro mudado depois do envio (#255): a arte mudada no texto é renomeada no card e no checklist do
+   * Trello (o espelho), a nova entra nos dois, e a que saiu do texto espera a confirmação (não sai sozinha). A primeira
+   * leitura só guarda as artes do texto. Nunca lança: o Trello que recusa fica no log (o PROMeiro já gravou).
+   */
+  async function peloTexto(p, texto, t) {
+    try {
+      const agora = itensDoTexto(texto.meta, texto.doc);
+      if (!texto.visto) return producoes.doTexto(p.id, {}, agora);
+      if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return;
+      const m = mudancasDoTexto({ visto: texto.visto, agora, artes: p.artes });
+      producoes.doTexto(p.id, m, agora);
+      if (!t || !p.cardId || (!m.renomear.length && !m.incluir.length)) return;
+      const itens = await t.itensDoCard(p.cardId);
+      const k = chaveDeArte;
+      for (const r of m.renomear) {
+        const item = itens.find((i) => k(i.nome) === k(r.antes));
+        if (item && t.renomearItemDoCard) await t.renomearItemDoCard(p.cardId, item.id, r.depois);
+      }
+      for (const a of m.incluir) if (!itens.some((i) => k(i.nome) === k(a)) && t.incluirItemNoCard) await t.incluirItemNoCard(p.cardId, itens[0]?.lista ?? null, a);
+    } catch (e) {
+      console.warn(`[checklist] o texto do roteiro de ${p.id} não foi ao card: ${e instanceof Error ? e.message : e}`);
     }
   }
 

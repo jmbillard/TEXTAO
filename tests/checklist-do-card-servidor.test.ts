@@ -14,13 +14,28 @@ import { criarChecklistDoCard } from '../servidor/checklist-do-card.mjs';
 type Item = { id: string; nome: string; feito: boolean };
 const CARD = 'c0ffee000000000000000255';
 
+const P = (...partes: (string | [string, string])[]) => ({
+  type: 'paragraph',
+  content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x[0], marks: [{ type: 'arte', attrs: { id: x[1], subtipo: '' } }] })),
+});
+const docCom = (...ps: ReturnType<typeof P>[]) => ({ type: 'doc', content: ps });
+
 function montado(itens: Item[]) {
   const db = abrirBanco(':memory:');
   const producoes = criarProducoes(db);
   const id = producoes.criarDoPedido({ claquete: 'Encontro 30/11', praca: 'RJ', artes: ['ON SECADA', 'MARINA ELALI'], cardId: CARD, classificacao: 'arte-nova', quem: { email: 'ana@empresa.com', nome: 'Ana' } });
-  const estado = { itens, acoes: [] as { date: string; data: { checkItem: { id: string } } }[], lidas: 0 };
+  const estado = { itens, acoes: [] as { date: string; data: { checkItem: { id: string } } }[], lidas: 0, escritas: [] as string[] };
   const trello = {
     config: { chave: 'k', token: 't' },
+    renomearItemDoCard: async (_card: string, item: string, nome: string) => {
+      estado.escritas.push(`renomeou ${item} para ${nome}`);
+      estado.itens.find((i) => i.id === item)!.nome = nome;
+    },
+    incluirItemNoCard: async (_card: string, _lista: string | null, nome: string) => {
+      estado.escritas.push(`incluiu ${nome}`);
+      estado.itens.push({ id: `i${estado.itens.length + 1}`, nome, feito: false });
+      return { lista: 'l', id: `i${estado.itens.length}` };
+    },
     itensDoCard: async () => {
       estado.lidas++;
       return estado.itens.map((i) => ({ lista: 'l', ...i }));
@@ -31,7 +46,13 @@ function montado(itens: Item[]) {
   const checklist = criarChecklistDoCard({ producoes, trello: () => trello, relogio: () => agora });
   const andar = (iso: string) => (agora = new Date(iso));
   const artes = () => producoes.naJanela(id).artes.map((a: { nome: string; feita: boolean }) => [a.nome, a.feita]);
-  return { producoes, id, estado, checklist, andar, artes };
+  /** Liga um roteiro à Produção, com o texto dado, ou troca o texto dele. */
+  const texto = (doc: ReturnType<typeof docCom>) => {
+    const em = agora.toISOString();
+    db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES ('rot1', 'r@empresa.com', 'R', ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET doc = excluded.doc").run(JSON.stringify({ claquete: 'Encontro 30/11' }), JSON.stringify(doc), em, em);
+    db.prepare("UPDATE producoes SET roteiro_id = 'rot1' WHERE id = ?").run(id);
+  };
+  return { producoes, id, estado, checklist, andar, artes, texto };
 }
 
 describe('o checklist do card nas Produções (#255)', () => {
@@ -126,5 +147,53 @@ describe('o checklist do card nas Produções (#255)', () => {
     expect(await fora.sincronizar(id)).toBeNull();
     expect(await checklist.sincronizar(id)).toBe(0);
     expect(producoes.checklistVisto(id)).toBeNull();
+  });
+});
+
+describe('o texto do roteiro mudado depois do envio (#255)', () => {
+  it('a arte mudada no texto é renomeada no card e no checklist do Trello, com a marca; a nova entra; a apagada pede confirmação', async () => {
+    const { checklist, id, producoes, estado, andar, artes, texto } = montado([
+      { id: 'i1', nome: 'ON SECADA', feito: true },
+      { id: 'i2', nome: 'MARINA ELALI', feito: false },
+    ]);
+    texto(docCom(P('E AQUI NO PALCO, J', ['ON SECADA', 'a1'], ' E ', ['MARINA ELALI', 'a2'])));
+    await checklist.sincronizar(id);
+    expect(artes()).toEqual([
+      ['ON SECADA', true],
+      ['MARINA ELALI', false],
+    ]);
+    // a revisão corrige a arte, apaga a outra e sublinha uma nova
+    texto(docCom(P('E AQUI NO PALCO, ', ['JON SECADA', 'a1'], ' E ', ['O CORAL', 'a3'])));
+    andar('2026-11-29T10:05:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual(['renomeou i1 para JON SECADA', 'incluiu O CORAL']);
+    expect(artes()).toEqual([
+      ['JON SECADA', true],
+      ['MARINA ELALI', false],
+      ['O CORAL', false],
+    ]);
+    expect(producoes.foraDoTexto(id)).toEqual(['MARINA ELALI']);
+    // ler de novo não repete nada (nem o Trello, que já está assim, volta como mudança)
+    andar('2026-11-29T10:10:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toHaveLength(2);
+    expect(artes()).toHaveLength(3);
+    // manter: não pergunta mais
+    producoes.semPerguntar(id, 'MARINA ELALI');
+    expect(producoes.foraDoTexto(id)).toEqual([]);
+  });
+
+  it('a primeira leitura só guarda as artes do texto: o nome corrigido no Trello não volta para o do texto', async () => {
+    const { checklist, id, artes, texto, estado } = montado([
+      { id: 'i1', nome: 'JON SECADA', feito: true },
+      { id: 'i2', nome: 'MARINA ELALI', feito: true },
+    ]);
+    texto(docCom(P('E AQUI NO PALCO, J', ['ON SECADA', 'a1'], ' E ', ['MARINA ELALI', 'a2'])));
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual([]);
+    expect(artes()).toEqual([
+      ['JON SECADA', true],
+      ['MARINA ELALI', true],
+    ]);
   });
 });
