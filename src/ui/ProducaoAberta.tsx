@@ -8,6 +8,8 @@ import {
   lembrarSecaoDoCard,
   lerProducaoAberta,
   mudarArteDaProducao,
+  incluirAlteracao,
+  escreverNotaDaAlteracao,
   desfazerEtapaDaProducao,
   mudarEdicaoDaClaquete,
   mudarEtapaDaProducao,
@@ -38,6 +40,9 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, RelativoAMao, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { BalaoDaNota } from './ComentariosDaFolha';
+import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
+import { chaveDeArte } from '../modelo/diferencas';
 import { corDe, iniciais } from '../dados/colaboracao';
 import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { lerVersoes } from '../modelo/pauta';
@@ -142,6 +147,8 @@ interface Desfazivel {
   vez: number;
   arte?: { arte: ArteDoCard; lugar: number; vez: number };
   campanha?: CampanhaDoCard;
+  /** a alteração marcada (ou desmarcada) pronta: o desfazer marca de novo, ao contrário */
+  alteracao?: ArteDoCard;
   /** o estado da edição mudado: o desfazer volta ao de antes */
   edicao?: { linha: LinhaDoCardNaPauta; antes: EstadoDaEdicao };
   /** a etapa da arte mudada pelo estado do cabeçalho: o desfazer é o da etapa */
@@ -169,6 +176,9 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
   const [trocou, setTrocou] = useState<string | null>(null);
   const [apagada, setApagada] = useState<{ arte: ArteDoCard; lugar: number; vez: number } | null>(null);
   const [novaArte, setNovaArte] = useState<string | null>(null);
+  // a alteração sendo escrita (#234) e a nota aberta (o nome da alteração)
+  const [novaAlteracao, setNovaAlteracao] = useState<string | null>(null);
+  const [notaAberta, setNotaAberta] = useState<string | null>(null);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
   const [caminhosNovos, setCaminhosNovos] = useState(false);
   // o estado da edição mudado aqui, antes de a leitura voltar ("dia|claquete" → estado)
@@ -221,9 +231,11 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
     return () => clearTimeout(t);
   }, [caminhosNovos]);
 
-  const artes = lida?.artesDoCard ?? [];
+  const todasAsArtes = lida?.artesDoCard ?? [];
+  // as artes do pedido e as alterações (#234: o item do checklist com "ALTERAÇÃO: "), cada uma na lista dela
+  const { artes, alteracoes } = separarAsAlteracoes(todasAsArtes);
   // o risco se escreve só na arte que acabou de ser marcada (a que abre já feita vem riscada, parada)
-  const desde = useDesdeDaMarca(artes.filter((a) => a.feita).map((a) => a.nome));
+  const desde = useDesdeDaMarca(todasAsArtes.filter((a) => a.feita).map((a) => a.nome));
   const prazo = useDefinirPrazo(mudou, (r) => r.aberta && setLida(r.aberta));
 
   /** Uma mudança: na hora (`naHora`), e com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. O
@@ -267,7 +279,7 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
   const marcar = (a: ArteDoCard) =>
     void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), comArtes((l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x))));
   const apagar = (a: ArteDoCard) => {
-    const lugar = artes.findIndex((x) => x.nome === a.nome);
+    const lugar = todasAsArtes.findIndex((x) => x.nome === a.nome);
     const d = { arte: a, lugar, vez: Date.now() };
     setApagada(d);
     setDesfazivel({
@@ -293,6 +305,33 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
     if (!n) return void setNovaArte(null);
     setNovaArte(null);
     void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]));
+  };
+  /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
+     comentário da escrita */
+  const incluirAAlteracao = (texto: string) => {
+    const t = texto.trim();
+    setNovaAlteracao(null);
+    if (!t) return;
+    const nome = comOPrefixo(t);
+    void agir('incluiu a alteração', () => incluirAlteracao(card.id, t), comArtes((l) => [...l, { nome, itens: [nome], feita: false, fogo: 1 }]));
+  };
+  const marcarAAlteracao = (a: ArteDoCard, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else
+      setDesfazivel({
+        texto: (
+          <>
+            {a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b>
+          </>
+        ),
+        alteracao: { ...a, feita: !a.feita },
+        vez: Date.now(),
+      });
+    marcar(a);
+  };
+  const escreverANota = (a: ArteDoCard) => async (texto: string) => {
+    const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
+    if (r.aberta) setLida(r.aberta);
   };
   const ligarAtracao = (nome: string) => {
     fecharMenu();
@@ -394,6 +433,8 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
   const apelido = ('claquete' in alvo && alvo.claquete ? apelidoDaClaquete(alvo.claquete) : '') || apelidoDaProducao(card.id);
   const versoes = versoesDaPauta ?? versoesDoCard(card);
   const feitas = artes.filter((a) => a.feita).length;
+  // a alteração é também de quem edita (#234): o servidor confere
+  const podeAlteracao = armazenamento.tipo === 'servidor' && (podeMudar || pode('editar'));
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
   const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos) : [];
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
@@ -503,10 +544,93 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
           ))}
       </Secao>
     ),
-    // as Alterações (#234) e os Anexos (#235) vêm nos tickets seguintes: aqui, só o lugar deles
+    // as Alterações (#234): a lista própria, com o contador, a nota no balão de comentário da escrita e o "+ alteração"
+    // (também de quem edita); os Anexos (#235) vêm no ticket seguinte
     alteracoes: () => (
-      <Secao id="alteracoes" titulo="Alterações" resumo="nenhuma alteração" aberta={abertas.has('alteracoes')} alternar={() => alternar('alteracoes')}>
-        <Vazio pequeno>nenhuma alteração</Vazio>
+      <Secao
+        id="alteracoes"
+        titulo="Alterações"
+        extra={alteracoes.length ? contador(alteracoes.filter((a) => a.feita).length, alteracoes.length) : undefined}
+        resumo={alteracoes.map((a) => semOPrefixo(a.nome)).join(' · ') || 'nenhuma alteração'}
+        aberta={abertas.has('alteracoes')}
+        alternar={() => alternar('alteracoes')}
+      >
+        {alteracoes.length ? (
+          <ol className={`artes so-lista pa-artes cu-artes cu-alteracoes${daArte ? '' : ' sem-fogo'}`}>
+            <Vagas itens={alteracoes} chave={(a) => a.nome}>
+              {(a) => {
+                const n = artes.length + alteracoes.findIndex((x) => x.nome === a.nome) + 1;
+                const notas = lida?.notas?.[chaveDeArte(a.nome)] ?? [];
+                const aberta = notaAberta === a.nome;
+                return (
+                  <>
+                    <ArteDaProducao
+                      arte={a}
+                      n={n}
+                      alteracao
+                      rotulo={semOPrefixo(a.nome)}
+                      desde={desde.get(a.nome)}
+                      fogo={daArte}
+                      marcar={podeMudar ? () => marcarAAlteracao(a) : undefined}
+                      subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
+                      apagar={podeMudar && daArte ? () => apagar(a) : undefined}
+                      extra={
+                        <button
+                          type="button"
+                          className={`cu-nota${notas.length ? ' tem' : ''}`}
+                          aria-expanded={aberta}
+                          aria-label={`${notas.length ? 'A nota' : 'Escrever uma nota'}: ${semOPrefixo(a.nome)}`}
+                          title={notas.length ? 'O que muda nesta alteração' : 'Sem nota (opcional)'}
+                          onClick={() => setNotaAberta(aberta ? null : a.nome)}
+                        >
+                          <Icone nome="comentario" tam={15} traco={2} />
+                        </button>
+                      }
+                    />
+                    {aberta && <BalaoDaNota notas={notas} escrever={podeAlteracao ? escreverANota(a) : undefined} fechar={() => setNotaAberta(null)} avisar={setRecusa} />}
+                  </>
+                );
+              }}
+            </Vagas>
+          </ol>
+        ) : (
+          <Vazio pequeno>nenhuma alteração</Vazio>
+        )}
+        {podeAlteracao &&
+          (novaAlteracao === null ? (
+            <button type="button" className="botao-texto pa-nova-arte cu-nova-alteracao" onClick={() => setNovaAlteracao('')}>
+              + alteração
+            </button>
+          ) : (
+            <form
+              className="pa-nova-arte-campo"
+              onSubmit={(e) => {
+                e.preventDefault();
+                incluirAAlteracao(novaAlteracao);
+              }}
+            >
+              <input
+                autoFocus
+                value={novaAlteracao}
+                maxLength={100}
+                placeholder="o texto da alteração"
+                aria-label="O texto da alteração nova"
+                onChange={(e) => setNovaAlteracao(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape') return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setNovaAlteracao(null);
+                }}
+              />
+              <button type="submit" className="botao">
+                incluir
+              </button>
+              <button type="button" className="botao-texto" onClick={() => setNovaAlteracao(null)}>
+                cancelar
+              </button>
+            </form>
+          ))}
       </Secao>
     ),
     anexos: () => (
@@ -840,7 +964,7 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
         )}
       </footer>
 
-      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
+      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
     </div>
   );
 }

@@ -49,6 +49,8 @@ import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs
 import { criarNomesNovos, nomeNovoDoPedido } from './nomes-novos.mjs';
 import { criarPreferencias } from './preferencias.mjs';
 import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs';
+import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
+import { ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { criarApelidos } from './apelidos.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
@@ -912,6 +914,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const preferencias = criarPreferencias(db);
   // a claquete editada, marcada por quem editou no card aberto (#233)
   const editadas = criarEditadas(db);
+  // as notas das alterações do card aberto (#234)
+  const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // o apelido da claquete (#120), um por claquete (#154), no SQLite: só para mostrar, o envio continua com a claquete
   // original; a chave tira a praça do fim, com as praças de agora
   const apelidos = criarApelidos(db, () => pracas);
@@ -4623,8 +4627,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe });
       return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe)) });
     }
-    // pegar, entregar e mexer no card aberto das Produções pedem a permissão (#203), além do designer ligado
-    if (['/api/producoes/etapa', '/api/producoes/desfazer', '/api/producoes/atracao', '/api/producoes/designer', '/api/producoes/arte', '/api/producoes/fogo'].includes(caminho) && req.method === 'POST' && !pode(eu, 'producoes'))
+    // pegar, entregar e mexer no card aberto das Produções pedem a permissão (#203), além do designer ligado; a arte
+    // também é de quem edita chamadas, só para incluir a alteração (#234: a rota confere)
+    if (['/api/producoes/etapa', '/api/producoes/desfazer', '/api/producoes/atracao', '/api/producoes/designer', '/api/producoes/arte', '/api/producoes/fogo'].includes(caminho) && req.method === 'POST' && !pode(eu, 'producoes') && !(caminho === '/api/producoes/arte' && pode(eu, 'editar')))
       return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
     if (caminho === '/api/producoes/etapa') {
       // pegar, voltar para a Entrada (#110) e entregar (#111), para quem está ligado a um designer: { producao, etapa
@@ -4714,14 +4719,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // { feito, producao (o card da tela), aberta (como /api/producoes/aberta) }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      // a atração, os designers e as artes são de quem mexe nas Produções (#233: o editor vê o card só para ler)
-      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer no card da Produção é de quem atribui arte: o seu papel só vê.' });
+      // a atração, os designers e as artes são de quem mexe nas Produções (#233: o editor vê o card só para ler); quem
+      // edita chamadas inclui alteração (#234), e só isso
+      const soAlteracao = !pode(eu, 'producoes') && pode(eu, 'editar') && doCardAberto[1] === 'arte';
+      if (!pode(eu, 'producoes') && !soAlteracao) return json(res, 403, { erro: 'Mexer no card da Produção é de quem atribui arte: o seu papel só vê.' });
       // a praça (#203): mexer na Produção vale só nas praças da pessoa
       const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const ctx = { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela };
+      // quem só inclui alteração (o editor) assina com o nome do cadastro de editor, sem a ligação de designer
+      const comoEditor = soAlteracao ? { nome: (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email, membro: '' } : null;
+      const ctx = { trello, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email), aTela, soAlteracao };
       const o = doCardAberto[1];
       let r;
       if (o === 'atracao')
@@ -4811,6 +4820,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, pode(eu, 'pauta')), daEscala.foraDaPlanilha);
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
+    }
+    if (caminho === '/api/producoes/nota') {
+      // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o
+      // prefixo), texto }. Escreve quem atribui arte e quem edita chamadas. Só no PROMeiro. Responde { ok, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'producoes') && !pode(eu, 'editar')) return json(res, 403, { erro: 'A nota da alteração é de quem atribui arte ou edita as chamadas.' });
+      const corpo = (await lerCorpo(req, 8192, 'Pedido')) ?? {};
+      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      const arte = typeof corpo.arte === 'string' ? corpo.arte.trim() : '';
+      const texto = typeof corpo.texto === 'string' ? corpo.texto.trim() : '';
+      if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      if (!ehAlteracao(arte)) return json(res, 400, { erro: 'A nota é de uma alteração.' });
+      if (!(producoes.naJanela(producao)?.artes ?? []).some((a) => chaveDeArte(a.nome) === chaveDeArte(arte))) return json(res, 404, { erro: 'Essa alteração não está na Produção.' });
+      if (!texto) return json(res, 400, { erro: 'A nota está vazia.' });
+      if (texto.length > NOTA_MAXIMA) return json(res, 400, { erro: `A nota tem no máximo ${NOTA_MAXIMA} letras.` });
+      const quem = await areas.quemE(eu.email, cadastros).catch(() => null);
+      const designer = pessoas.designerDoEmail(eu.email);
+      const nome = designer?.nome || quem?.editor?.nome || eu.nome || eu.email;
+      const papel = pode(eu, 'producoes') ? 'arte' : 'edição';
+      notasDasAlteracoes.escrever({ producao, arte, autor: { email: eu.email, nome }, papel, texto });
+      return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
     }
     if (caminho === '/api/pauta/editada') {
       // o estado da edição da claquete (#233): quem edita chamadas muda, no card aberto, o da claquete daquela posição da
@@ -5305,7 +5335,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         {
           producao: j.producao,
           meta: j.meta,
-          artes: j.artes.map((a) => ({ feita: a.feita, fogo: fogo(a) })),
+          artes: j.artes.map((a) => ({ nome: a.nome, feita: a.feita, fogo: fogo(a) })),
           atracao: producoes.umaNaTela(id, atracaoDaClaquete)?.atracao ?? '',
           eventos: producoes.linhaDoTempo({ producao: id }).eventos,
           // as campanhas da Produção (#178), a primeira ligada primeiro
@@ -5483,6 +5513,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       raizes,
       naPauta,
       diarias,
+      // as notas das alterações (#234), pela chave da alteração
+      notas: notasDasAlteracoes.daProducao(id),
       pessoas: pessoasDoCard,
       // o designer e o editor de quem pede (#233: a Pauta abre o card sem a tela de Produções, que já sabia)
       voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,

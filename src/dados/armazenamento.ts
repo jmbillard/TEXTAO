@@ -1,4 +1,5 @@
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
+import type { Comentario } from '../modelo/comentarios';
 import type { PastasDaAtracao } from '../modelo/caminhosDoCard';
 import { CHAVE_DAS_SECOES, comASecao, funcaoNoCard, secoesAbertas, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
@@ -1875,6 +1876,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   pessoas?: { nome: string; email: string; papel: string }[];
   /** #233: as diárias da peça (#225, a conta da API das Produções), com "até agora" na em andamento; null sem conta */
   diarias?: { valor: number; ateAgora: boolean } | null;
+  /** #234: as notas das alterações, pela chave da alteração, no formato dos comentários da escrita */
+  notas?: Record<string, Comentario[]>;
   /** #233: o designer e o editor de quem pede (null sem a ligação) */
   voce?: string | null;
   voceEditor?: string | null;
@@ -1917,6 +1920,11 @@ export const mudarArteDaProducao = (producao: string, arte: string, acao: 'marca
 export const mudarCampanhaDaProducao = (producao: string, campanha: string, liga: boolean) => noCardAberto('campanha', { producao, campanha, liga });
 /** Criar uma campanha e ligar a Produção a ela (#178); o nome que já existe liga a que existe. */
 export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome });
+/** Incluir uma alteração (#234): o checklist recebe "ALTERAÇÃO: " na frente; o Trello que falha traz o aviso. */
+export const incluirAlteracao = (producao: string, texto: string) => noCardAberto('arte', { producao, arte: texto, acao: 'incluir', alteracao: true });
+/** Escrever a nota de uma alteração (#234), no fio dela; devolve a Produção aberta de novo. */
+export const escreverNotaDaAlteracao = (producao: string, arte: string, texto: string) =>
+  pedir<{ ok: true; aberta: ProducaoAberta | null }>('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao, arte, texto }) });
 /** Subir o fogo de uma arte (#160): no Roteiro ligado ou, sem ele, na Produção (#174). */
 export const subirFogoDaProducao = (producao: string, arte: string) => noCardAberto('fogo', { producao, arte });
 /** O pedido da pauta com o filtro pessoal (#99), quando há. */

@@ -6,11 +6,12 @@
    sem ser o separador de sessão (#232) nem o "DIA N" (#214), não arquivado, na Entrada ou em Produzindo, e de um filme
    que ainda não passou (a exibição de ontem em diante). A Produção leva a etapa (pela regra de sempre, etapaDaProducao,
    com as etiquetas de status do card), os designers (os membros, pelo nome do cadastro), as artes (o checklist), as
-   marcadas, o prazo (o due), a praça (o campo Praça do card ou, sem ele, a praça dos filmes da Configuração), o filme
-   e a prioridade.
+   marcadas, a praça (o campo Praça do card ou, sem ele, a praça dos filmes da Configuração), o filme
+   e a prioridade. O due do card não é prazo (decisão do usuário): o filme fica sem prazo até alguém definir no card
+   aberto, e daí o prazo vai ao due, como nas outras Produções.
 
-   Depois de criada, a Produção acompanha o card: a etapa, os designers, as artes marcadas e o prazo que mudaram no
-   Trello viram eventos, como na releitura do Teable. Pura: serve ao servidor e ao navegador. */
+   Depois de criada, a Produção acompanha o card: a etapa, os designers e as artes marcadas que mudaram no
+   Trello viram eventos (o prazo não: o due que muda no Trello não é prazo), como na releitura do Teable. Pura: serve ao servidor e ao navegador. */
 import { eSeparadorDeSessao, ignorarCard } from './ignorarCard.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { etapaDaProducao, type Etapa } from './producao.ts';
@@ -66,8 +67,6 @@ export interface ProducaoDoCardDeFilme {
   designers: string[];
   artes: string[];
   artesMarcadas: string[];
-  /** o due do card (ISO) */
-  prazo: string | null;
   /** quando o card foi criado (o id do Trello traz o instante) */
   entradaEm: string | null;
   exibicaoEm: string | null;
@@ -126,7 +125,6 @@ export function producaoDoCardDeFilme(card: CardDeFilmeLido, exibicao: ExibicaoD
     designers,
     artes: itens.map((i) => i.nome),
     artesMarcadas: itens.filter((i) => i.feita).map((i) => i.nome),
-    prazo: card.due && !Number.isNaN(Date.parse(card.due)) ? new Date(card.due).toISOString() : null,
     entradaEm: criadoEm(card.id),
     exibicaoEm: exibicao?.data ?? null,
     filmeId: exibicao?.filme?.id || null,
@@ -224,12 +222,10 @@ export interface GuardadoDoCardDeFilme {
   etapa: Etapa;
   designers: readonly string[];
   artesMarcadas: readonly string[];
-  prazo: string | null;
 }
 
 export interface EventoDoCardDeFilme {
-  tipo: 'etapa' | 'arquivada' | 'desarquivada' | 'designer-entrou' | 'designer-saiu' | 'arte-marcada' | 'arte-desmarcada' | 'campo';
-  campo?: 'prazo';
+  tipo: 'etapa' | 'arquivada' | 'desarquivada' | 'designer-entrou' | 'designer-saiu' | 'arte-marcada' | 'arte-desmarcada';
   antes: string | null;
   depois: string | null;
   quando: string;
@@ -239,16 +235,15 @@ export interface EventoDoCardDeFilme {
 
 /**
  * O que mudou no card desde a Produção guardada, em eventos (como a releitura do Teable): a etapa, os designers que
- * entraram e os que saíram, as artes marcadas e desmarcadas e o prazo. `quando` é o instante da leitura do Trello.
+ * entraram e os que saíram e as artes marcadas e desmarcadas. O due não é prazo e não vira evento. `quando` é o instante da leitura do Trello.
  */
 export function eventosDoCardDeFilme(antes: GuardadoDoCardDeFilme, p: ProducaoDoCardDeFilme, quando: string): EventoDoCardDeFilme[] {
-  const evento = (tipo: EventoDoCardDeFilme['tipo'], a: string | null, d: string | null, campo?: 'prazo'): EventoDoCardDeFilme => ({
+  const evento = (tipo: EventoDoCardDeFilme['tipo'], a: string | null, d: string | null): EventoDoCardDeFilme => ({
     tipo,
-    ...(campo ? { campo } : {}),
     antes: a,
     depois: d,
     quando,
-    chave: `trello-filme:${p.cardId}:${tipo}:${campo ?? ''}:${d ?? a ?? ''}:${quando}`,
+    chave: `trello-filme:${p.cardId}:${tipo}::${d ?? a ?? ''}:${quando}`,
   });
   const evs: EventoDoCardDeFilme[] = [];
   if (p.etapa !== antes.etapa) evs.push(evento(p.etapa === 'arquivada' ? 'arquivada' : antes.etapa === 'arquivada' ? 'desarquivada' : 'etapa', antes.etapa, p.etapa));
@@ -258,6 +253,5 @@ export function eventosDoCardDeFilme(antes: GuardadoDoCardDeFilme, p: ProducaoDo
   for (const a of p.artesMarcadas) if (!tem(antes.artesMarcadas, a)) evs.push(evento('arte-marcada', null, a));
   // a desmarcada só se o item ainda está no checklist (o apagado no card aberto sai das artes, não é desmarcado)
   for (const a of antes.artesMarcadas) if (!tem(p.artesMarcadas, a) && tem(p.artes, a)) evs.push(evento('arte-desmarcada', a, null));
-  if ((antes.prazo ?? null) !== (p.prazo ?? null)) evs.push(evento('campo', antes.prazo, p.prazo, 'prazo'));
   return evs;
 }

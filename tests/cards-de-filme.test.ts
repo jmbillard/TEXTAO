@@ -35,7 +35,7 @@ const cardDe = (o: Partial<CardDeFilmeLido> = {}): CardDeFilmeLido => ({
 });
 
 describe('a Produção do card de filme', () => {
-  it('leva a etapa, os designers (pelo cadastro), as artes do checklist, o prazo, a praça, o filme e a entrada', () => {
+  it('leva a etapa, os designers (pelo cadastro), as artes do checklist, a praça, o filme e a entrada; o due não é prazo', () => {
     expect(producaoDoCardDeFilme(cardDe(), exibicao, regras)).toEqual({
       cardId: idDoCard(1),
       claquete: 'CINEMA ESPECIAL 25/12 - FILME ESPACIAL (2022) INÉDITO',
@@ -45,7 +45,6 @@ describe('a Produção do card de filme', () => {
       designers: ['Ana Souza'],
       artes: ['TÍTULO', 'CARTÃO', 'HOJE', 'AMANHÃ', 'DOMINGO'],
       artesMarcadas: ['TÍTULO'],
-      prazo: '2026-12-25T12:00:00.000Z',
       entradaEm: '2026-12-01T12:00:00.000Z',
       exibicaoEm: '2026-12-25T23:00:00.000Z',
       filmeId: 'recFilmeLy',
@@ -101,15 +100,14 @@ describe('quais cards de filme viram Produção', () => {
 });
 
 describe('o que mudou no card de filme', () => {
-  const guardado = { etapa: 'entrada' as const, designers: [] as string[], artesMarcadas: [] as string[], prazo: '2026-12-25T12:00:00.000Z' };
+  const guardado = { etapa: 'entrada' as const, designers: [] as string[], artesMarcadas: [] as string[] };
   const quando = '2026-12-20T10:00:00.000Z';
-  it('a etapa, o designer que entrou, a arte marcada e o prazo viram eventos com chave', () => {
+  it('a etapa, o designer que entrou e a arte marcada viram eventos com chave; o due mudado no Trello não vira prazo', () => {
     const p = producaoDoCardDeFilme(cardDe({ due: '2026-12-24T12:00:00.000Z' }), exibicao, regras);
-    expect(eventosDoCardDeFilme(guardado, p, quando).map((e) => [e.tipo, e.campo ?? '', e.antes, e.depois])).toEqual([
-      ['etapa', '', 'entrada', 'produzindo'],
-      ['designer-entrou', '', null, 'Ana Souza'],
-      ['arte-marcada', '', null, 'TÍTULO'],
-      ['campo', 'prazo', '2026-12-25T12:00:00.000Z', '2026-12-24T12:00:00.000Z'],
+    expect(eventosDoCardDeFilme(guardado, p, quando).map((e) => [e.tipo, e.antes, e.depois])).toEqual([
+      ['etapa', 'entrada', 'produzindo'],
+      ['designer-entrou', null, 'Ana Souza'],
+      ['arte-marcada', null, 'TÍTULO'],
     ]);
     expect(eventosDoCardDeFilme(guardado, p, quando)[0].chave).toBe(`trello-filme:${idDoCard(1)}:etapa::produzindo:${quando}`);
   });

@@ -9,6 +9,7 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
+import { darPapel } from './fixtures/papeis';
 
 /* #239: o card de filme em produção no Trello aparece nas Produções. Os cards de filme não entram na produção da arte
    do Teable: o PROMeiro lê a lista dos filmes (o Trello de mentira) e grava a Produção de cada card ativo, ligado à
@@ -102,6 +103,7 @@ function trelloFalso(cards: CardFalso[]) {
     if (membro && p.metodo === 'DELETE') doId(membro[1])!.members = doId(membro[1])!.members.filter((m) => m.id !== membro[2]);
     const mover = /^\/cards\/([^/]+)$/.exec(p.caminho);
     if (mover && p.metodo === 'PUT' && consulta.idList) doId(mover[1])!.idList = consulta.idList;
+    if (mover && p.metodo === 'PUT' && 'due' in consulta) doId(mover[1])!.due = consulta.due || null;
     if (p.metodo === 'GET' && /\/checklists$/.test(p.caminho)) return Response.json(doId(p.caminho.split('/')[2])?.checklists ?? []);
     return Response.json({});
   };
@@ -141,10 +143,10 @@ async function preparado(c = cenario()) {
 }
 
 describe('os cards de filme nas Produções (#239)', () => {
-  it('o card de filme com designer em produção aparece como Produção da praça, com as artes, o prazo, o filme e o pôster', async () => {
-    const { doCard, cards } = await preparado();
+  it('o card de filme com designer em produção aparece como Produção da praça, com as artes, o filme e o pôster, sem prazo (o due não é prazo)', async () => {
+    const { doCard } = await preparado();
     const [espacial] = await doCard('CINEMA ESPECIAL');
-    expect(espacial).toMatchObject({ claquete: ESPACIAL, praca: 'SP', etapa: 'produzindo', designers: ['Ana Souza'], filme: true, poster: '/api/filmes/poster/recFilmeEspacial', prazo: cards[0].due, artes: { aProduzir: 5, entregues: 0 }, semCard: false });
+    expect(espacial).toMatchObject({ claquete: ESPACIAL, praca: 'SP', etapa: 'produzindo', designers: ['Ana Souza'], filme: true, poster: '/api/filmes/poster/recFilmeEspacial', prazo: null, artes: { aProduzir: 5, entregues: 0 }, semCard: false });
   });
 
   it('o card legado do FilmeBOT (a exibição sem o card) casa pelo nome e, sem designer, fica na Entrada (o bloco dos filmes sem designer)', async () => {
@@ -161,7 +163,7 @@ describe('os cards de filme nas Produções (#239)', () => {
     expect(claquetes.filter((x) => x.startsWith('CINEMA ESPECIAL'))).toHaveLength(2);
   });
 
-  it('ler de novo não duplica; o que mudou no Trello (o membro, a arte marcada, o due) vira evento e muda a Produção', async () => {
+  it('ler de novo não duplica; o que mudou no Trello (o membro, a arte marcada) vira evento e muda a Produção; o due não vira prazo', async () => {
     const { app, cards, doCard, ana } = await preparado();
     const mago = cards[1];
     mago.members.push({ id: 'membroCaio', fullName: 'Caio P.' });
@@ -171,9 +173,10 @@ describe('os cards de filme nas Produções (#239)', () => {
     expect(r).toMatchObject({ novas: 0 });
     const lidos = await doCard(MAGO.slice(0, 30));
     expect(lidos).toHaveLength(1);
-    expect(lidos[0]).toMatchObject({ etapa: 'produzindo', designers: ['Caio Prates'], artes: { entregues: 1 }, prazo: mago.due });
+    expect(lidos[0]).toMatchObject({ etapa: 'produzindo', designers: ['Caio Prates'], artes: { entregues: 1 }, prazo: null });
     const aberta = (await (await ana(`/api/producoes/aberta?producao=${lidos[0].id}`)).json()) as { eventos: { tipo: string; depois: string | null }[] };
-    expect(aberta.eventos.map((e) => e.tipo)).toEqual(expect.arrayContaining(['criada', 'etapa', 'designer-entrou', 'arte-marcada', 'campo']));
+    expect(aberta.eventos.map((e) => e.tipo)).toEqual(expect.arrayContaining(['criada', 'etapa', 'designer-entrou', 'arte-marcada']));
+    expect(aberta.eventos.map((e) => e.tipo)).not.toContain('campo');
     expect(await app.lerOsCardsDeFilme()).toMatchObject({ novas: 0, anotados: 0 });
   });
 
@@ -200,5 +203,19 @@ describe('os cards de filme nas Produções (#239)', () => {
     await app.lerOsCardsDeFilme();
     expect((await doCard(ESPACIAL))[0]).toMatchObject({ etapa: 'entregue' });
     expect(await doCard(MAGO.slice(0, 30))).toEqual([]);
+  });
+
+  it('o prazo definido no card aberto vai ao due do card, e a próxima leitura não o muda', async () => {
+    const { app, db, cards, ana, doCard, trello } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'produtor');
+    const [mago] = await doCard(MAGO.slice(0, 30));
+    const prazo = '2026-12-04T18:00:00.000Z';
+    const r = await ana('/api/producoes/prazo', { method: 'POST', body: JSON.stringify({ producao: mago.id, prazo }) });
+    expect(r.status).toBe(200);
+    expect(trello.pedidos.some((p) => p.metodo === 'PUT' && p.caminho === `/cards/${cards[1].id}` && p.consulta.due === prazo)).toBe(true);
+    // o due mudado depois no Trello não vira prazo
+    cards[1].due = daqui(20);
+    expect(await app.lerOsCardsDeFilme()).toMatchObject({ anotados: 0 });
+    expect((await doCard(MAGO.slice(0, 30)))[0].prazo).toBe(prazo);
   });
 });

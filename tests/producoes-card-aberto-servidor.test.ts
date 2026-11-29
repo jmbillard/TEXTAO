@@ -182,6 +182,47 @@ describe('o card aberto da tela de produções (#160)', () => {
     ]);
   });
 
+  it('a alteração (#234): incluída com "ALTERAÇÃO: " no checklist, na lista dela; o Trello que falha não impede, traz o aviso', async () => {
+    const { db, pedir, novela, aberta, trello, doPROMeiro } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    const r = await pedir('arte', { producao: novela, arte: 'sorteio dia 13', acao: 'incluir', alteracao: true });
+    expect(r.status).toBe(200);
+    expect(trello.pedidos.filter((x) => x.metodo === 'POST').map((x) => x.consulta.name)).toEqual(['ALTERAÇÃO: SORTEIO DIA 13']);
+    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: SORTEIO DIA 13');
+    // a leitura de volta: o item do checklist com o prefixo continua alteração (a marca é pelo nome inteiro)
+    expect((await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: SORTEIO DIA 13', acao: 'marcar' })).status).toBe(200);
+    expect(trello.estado.itens.find((i) => i.name === 'ALTERAÇÃO: SORTEIO DIA 13')?.state).toBe('complete');
+    // o Trello recusa: a alteração fica no PROMeiro, com o aviso; a arte do pedido continua não mudando
+    trello.estado.recusar = (x) => x.metodo !== 'GET';
+    const falhou = (await (await pedir('arte', { producao: novela, arte: 'selo a12', acao: 'incluir', alteracao: true })).json()) as { aviso?: string };
+    expect(falhou.aviso).toMatch(/^A alteração ficou só no PROMeiro/);
+    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: SELO A12');
+    expect((await pedir('arte', { producao: novela, arte: 'vinheta', acao: 'incluir' })).status).toBe(502);
+    expect((await doPROMeiro(novela)).map((e) => e.slice(0, 4))).toEqual([
+      ['arte-incluida', '', null, 'ALTERAÇÃO: SORTEIO DIA 13'],
+      ['arte-marcada', '', null, 'ALTERAÇÃO: SORTEIO DIA 13'],
+      ['arte-incluida', '', null, 'ALTERAÇÃO: SELO A12'],
+    ]);
+  });
+
+  it('o editor (#234) inclui alteração e escreve a nota; as artes do pedido continuam fora do alcance dele', async () => {
+    const { db, pedir, novela, aberta, ana } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'editor');
+    const r0 = await pedir('arte', { producao: novela, arte: 'dia 13', acao: 'incluir', alteracao: true });
+    expect(r0.status, await r0.clone().text()).toBe(200);
+    expect((await pedir('arte', { producao: novela, arte: 'vinheta', acao: 'incluir' })).status).toBe(403);
+    expect((await pedir('arte', { producao: novela, arte: 'HOJE', acao: 'marcar' })).status).toBe(403);
+    expect((await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: DIA 13', acao: 'marcar' })).status).toBe(403);
+    const nota = (texto: string, arte = 'ALTERAÇÃO: DIA 13') => ana('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao: novela, arte, texto }) });
+    expect((await nota('Era dia 12; só troca a data.')).status).toBe(200);
+    expect((await nota('', 'ALTERAÇÃO: DIA 13')).status).toBe(400);
+    expect((await nota('nada', 'HOJE')).status).toBe(400);
+    const notas = ((await aberta(novela)) as unknown as { notas: Record<string, { texto: string; papel: string; autor: { email: string } }[]> }).notas;
+    expect(notas['ALTERACAO DIA 13']).toMatchObject([{ texto: 'Era dia 12; só troca a data.', papel: 'edição', autor: { email: 'ana@empresa.com' } }]);
+    darPapel(db, 'ana@empresa.com', 'convidado');
+    expect((await nota('de fora')).status).toBe(403);
+  });
+
   it('o prazo (#222): dia e hora no PROMeiro, com o evento; o due do card no Trello recebe o mesmo; tirar limpa', async () => {
     const { db, pedir, novela, cozinha, daClaquete, doPROMeiro, escritas, trello } = await preparado();
     darPapel(db, 'ana@empresa.com', 'produtor');
