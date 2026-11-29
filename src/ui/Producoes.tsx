@@ -230,8 +230,12 @@ function useNoCelular() {
 }
 
 /** O aviso ao entregar (#111): as artes do checklist que não estão marcadas, e as duas saídas. */
-function AvisoDeFalta({ aviso, indo }: { aviso: NonNullable<Acoes['aviso']>; indo: boolean }) {
+function AvisoDeFalta({ aviso, indo, focar = false }: { aviso: NonNullable<Acoes['aviso']>; indo: boolean; /** no card aberto (#266): o foco vai para o "Entregar assim mesmo" */ focar?: boolean }) {
   const n = aviso.faltam.length;
+  const assim = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focar) assim.current?.focus({ preventScroll: true });
+  }, [focar]);
   return (
     <div className="prod-aviso" role="alert" aria-label="Arte faltando no checklist">
       <p className="prod-aviso-texto">
@@ -243,7 +247,7 @@ function AvisoDeFalta({ aviso, indo }: { aviso: NonNullable<Acoes['aviso']>; ind
         ))}
       </ul>
       <span className="prod-aviso-botoes">
-        <button type="button" className="botao prod-aviso-botao assim-mesmo" disabled={indo} onClick={aviso.entregar}>
+        <button type="button" ref={assim} className="botao prod-aviso-botao assim-mesmo" disabled={indo} onClick={aviso.entregar}>
           Entregar assim mesmo
         </button>
         <button type="button" className="botao prod-aviso-botao" disabled={indo} onClick={aviso.voltar}>
@@ -442,7 +446,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
 /** Os botões da etapa no card aberto (#160): os mesmos do card, com o aviso de arte faltando. */
 function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
   if (!acoes) return null;
-  if (acoes.aviso) return <AvisoDeFalta aviso={acoes.aviso} indo={acoes.indo} />;
+  if (acoes.aviso) return <AvisoDeFalta aviso={acoes.aviso} indo={acoes.indo} focar />;
   return (
     <span className="prod-acoes pa-acoes">
       {acoes.para.map((etapa, i) => (
@@ -974,10 +978,11 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         reler.current();
       });
   };
-  const acoes = (c: CardDaProducao): Acoes | null => {
+  const acoes = (c: CardDaProducao, noCardAberto = false): Acoes | null => {
     if (!mexe) return null;
-    // o aviso fica só enquanto o card não foi entregue (a releitura pode trazer a entrega feita por outra pessoa)
-    const faltam = c.etapa === 'entregue' ? undefined : avisos.get(c.id);
+    // o aviso fica só enquanto o card não foi entregue (a releitura pode trazer a entrega feita por outra pessoa); com o
+    // card aberto, só no pé dele, não também no card do quadro atrás do véu (#266)
+    const faltam = c.etapa === 'entregue' || (!noCardAberto && aberta?.card.id === c.id) ? undefined : avisos.get(c.id);
     const vai = indo.has(c.id);
     return {
       para: BOTOES_DO_CARD[c.etapa],
@@ -1278,7 +1283,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                 hoje={hoje}
                 voce={designer}
                 recusa={recusa}
-                etapa={<BotoesDaEtapa acoes={acoes(cardAberto)} />}
+                etapa={<BotoesDaEtapa acoes={acoes(cardAberto, true)} />}
                 mudou={mudouNoCard}
                 fechar={fecharAberta}
               />

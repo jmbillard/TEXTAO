@@ -192,6 +192,14 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* ---------- o pé: a etapa e o Trello (o ícone; o texto no hover e no foco) ---------- */
 .cu-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--regua); }
 .cu-pe .pa-espaco { flex: 1; }
+/* #266: no card aberto, o pé é a barra de ações fixa: fica preso embaixo enquanto o card rola, com o Peguei, o Entreguei e
+   a confirmação do "Entregar assim mesmo" sempre à vista (o fundo é o do papel, para o que rola passar por baixo) */
+.card-aberto .cu-pe { position: sticky; bottom: 0; z-index: 3; padding-bottom: 2px; background: var(--papel); }
+.card-aberto .cu-pe .prod-aviso { flex-flow: row wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 8px 10px; }
+.card-aberto .cu-pe .prod-aviso-texto { flex: none; }
+.card-aberto .cu-pe .prod-aviso-artes { display: flex; flex-wrap: wrap; gap: 0 10px; flex: 1 1 auto; padding: 0; list-style: none; }
+.card-aberto .cu-pe .prod-aviso-botoes { flex-direction: row; gap: 8px; margin-left: auto; }
+.card-aberto .cu-pe .prod-aviso-botao { width: auto; min-height: 32px; padding: 4px 12px; }
 
 /* ---------- os caminhos do card (CaminhosDoCard) ---------- */
 .caminhos-do-card { display: grid; gap: 8px; }
