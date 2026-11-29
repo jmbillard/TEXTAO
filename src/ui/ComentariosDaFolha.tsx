@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { comentar, decidirSugestao, lerComentarios, marcarVisto, ouvirComentarios, refazerAncoras, resolverComentario, responder, type ComentariosLidos } from '../dados/comentarios';
@@ -427,25 +427,33 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
 }
 
 /** Um comentário (ou resposta) do fio: a bolinha com as iniciais na cor da pessoa, o nome, o papel e a hora, e o texto
-    com as menções destacadas. */
-export function ItemDoFio({ c, pessoas, novo }: { c: Comentario; pessoas: Quem[]; novo?: boolean }) {
+    com as menções destacadas. As opções da conversa do card (#246): `avatar` (a bolinha que abre o balão da pessoa, no
+    lugar da bolinha simples), `editado` (a marca depois da hora), `acoes` (editar e apagar, ao lado do nome) e
+    `editando` (a caixa de escrever no lugar do texto). */
+export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando }: { c: Comentario; pessoas: Quem[]; novo?: boolean; avatar?: ReactNode; editado?: boolean; acoes?: ReactNode; editando?: ReactNode }) {
   return (
     <div className="comentario-item">
-      <span className="comentario-avatar" style={{ background: corDe(c.autor.email) }} aria-hidden="true">
-        {iniciais(c.autor.nome)}
-      </span>
+      {avatar ?? (
+        <span className="comentario-avatar" style={{ background: corDe(c.autor.email) }} aria-hidden="true">
+          {iniciais(c.autor.nome)}
+        </span>
+      )}
       <div className="comentario-corpo">
         <p className="comentario-quem">
           <b>{c.autor.nome}</b>
           {novo && <BolinhaDeAviso rotulo="novo para você" />}
+          {acoes}
         </p>
         <p className="comentario-papel">
           {c.papel && `${c.papel} · `}
           <time dateTime={c.criadoEm} title={new Date(c.criadoEm).toLocaleString('pt-BR')}>
             {haQuantoTempo(c.criadoEm)}
           </time>
+          {editado && <span className="comentario-editado"> · editado</span>}
         </p>
-        {c.sugestao && c.ancora ? (
+        {editando ? (
+          editando
+        ) : c.sugestao && c.ancora ? (
           <p className="sugestao-troca">
             <span className="sugestao-rotulo">Sugere, na revisão:</span>{' '}
             <del>{c.ancora.trecho}</del>
@@ -581,6 +589,7 @@ export function CaixaDeComentario({
   cancelar,
   foco,
   avisar,
+  inicial = '',
 }: {
   pessoas: Quem[];
   rotulo: string;
@@ -589,9 +598,11 @@ export function CaixaDeComentario({
   cancelar?: () => void;
   foco?: boolean;
   avisar: (t: string) => void;
+  /** o texto que a caixa já traz (editar o comentário da conversa do card, #246) */
+  inicial?: string;
 }) {
-  const [texto, setTexto] = useState('');
-  const [cursor, setCursor] = useState(0);
+  const [texto, setTexto] = useState(inicial);
+  const [cursor, setCursor] = useState(inicial.length);
   const [escolha, setEscolha] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const caixa = useRef<HTMLTextAreaElement>(null);
@@ -608,7 +619,10 @@ export function CaixaDeComentario({
     }
   }, [texto]);
   useEffect(() => {
-    if (foco) caixa.current?.focus({ preventScroll: true });
+    if (!foco) return;
+    caixa.current?.focus({ preventScroll: true });
+    // o texto que já veio (editar): o cursor no fim
+    caixa.current?.setSelectionRange(caixa.current.value.length, caixa.current.value.length);
   }, [foco]);
   const digitado = mencaoSendoDigitada(texto.slice(0, cursor));
   const sugestoes = digitado === null ? [] : quemCombina(digitado, pessoas);
@@ -665,7 +679,7 @@ export function CaixaDeComentario({
         rows={1}
         value={texto}
         placeholder={dica}
-        aria-label={rotulo === 'Comentar' ? 'O seu comentário' : 'A sua resposta'}
+        aria-label={rotulo === 'Comentar' ? 'O seu comentário' : rotulo === 'Guardar' ? 'O comentário editado' : 'A sua resposta'}
         disabled={enviando}
         onChange={(e) => {
           setTexto(e.target.value);
