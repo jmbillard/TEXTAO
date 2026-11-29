@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Riscado } from './Riscado';
 import { lerPadeiros, ligarPadeiro, revogarPadeiro, type DesignerDoPadeiro, type EstadoDaChave, type Padeiro } from '../dados/armazenamento';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import './padeiros.css';
 import { NadaNaBusca } from './pecas';
@@ -128,17 +129,10 @@ function LinhaDoPadeiro({ p, antes, designers, ligar, revogar }: { p: Padeiro; a
         </div>
       ) : (
         <div className="acoes-pad">
-          <label className="escolha-pad">
-            <span>Designer</span>
-            <select value={escolhido} onChange={(e) => setEscolhido(e.target.value)} disabled={indo} aria-label={`Designer de ${p.usuario} em ${p.computador}`}>
-              {!escolhido && <option value="">Escolha…</option>}
-              {opcoes.map((d) => (
-                <option key={d.registro} value={d.registro}>
-                  {d.nome}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="escolha-pad">
+            <span aria-hidden="true">Designer</span>
+            <EscolhaNoBalao valor={escolhido} opcoes={opcoes.map((d) => ({ id: d.registro, nome: d.nome }))} escolher={setEscolhido} disabled={indo} rotulo={`Designer de ${p.usuario} em ${p.computador}`} titulo="Designer" />
+          </div>
           {p.estado === 'pendente' && p.sugestao && escolhido === p.sugestao.registro && <span className="sugestao-pad">{p.pedidoNovo ? 'o de agora' : 'pela sigla'}</span>}
           <button type="button" className="botao primario pequeno-pad" disabled={!mudou || indo} onClick={com(() => ligar(escolhido))}>
             {p.pedidoNovo ? 'Aprovar' : p.estado === 'pendente' ? 'Ligar' : 'Trocar'}

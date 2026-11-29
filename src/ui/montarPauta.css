@@ -114,8 +114,7 @@
 .coluna-de { color: var(--tinta2); }
 .coluna-acoes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; }
 .coluna-acoes .botao-texto { font-size: 11.5px; }
-.coluna-destino { max-width: 112px; height: 24px; padding: 0 4px; border: 1px solid var(--regua); border-radius: 6px; background: var(--cartao); color: var(--tinta2); font: 500 11.5px var(--sans); cursor: pointer; }
-.coluna-destino:hover, .coluna-destino:focus { border-color: var(--regua-forte); color: var(--tinta); }
+.coluna-destino .escolha-no-balao { height: 26px; padding: 0 9px 0 10px; font-size: 12px; }
 .coluna-claquete.indo, .coluna-pessoa.indo, .montar-demanda.indo { opacity: 0.4; }
 /* quem recebe o que está sendo arrastado: o fundo tingido */
 .coluna-distribuir.recebe { background: color-mix(in srgb, var(--ultra-suave) 35%, var(--papel)); }
@@ -136,9 +135,10 @@
 /* o "Mover para…" (⇄, #163): nas claquetes atribuídas e nas de "Para distribuir", em qualquer largura. Discreto: sem
    borda e sem fundo, em cinza claro; acende no mouse e no foco. A área de toque é de 44 px, no meio da claquete, à
    direita (o texto deixa o lugar dele). */
-.coluna-destino.mover-menu { position: absolute; top: 50%; right: 0; z-index: 1; width: 44px; max-width: 44px; height: 44px; padding: 0; transform: translateY(-50%); border: 0; border-radius: 10px; background: transparent; color: var(--tinta3); opacity: 0.5; font: 400 15px/1 var(--sans); text-align: center; text-align-last: center; appearance: none; -webkit-appearance: none; cursor: pointer; transition: opacity var(--rapido) var(--suave), background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.coluna-claquete:hover > .mover-menu, .montar-demanda:hover > .mover-menu, .coluna-destino.mover-menu:focus-visible { opacity: 1; }
-.coluna-destino.mover-menu:hover, .coluna-destino.mover-menu:focus { border: 0; background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
+.coluna-destino.mover-menu { position: absolute; top: 50%; right: 0; z-index: 1; width: 44px; height: 44px; transform: translateY(-50%); opacity: 0.5; transition: opacity var(--rapido) var(--suave); }
+.coluna-destino.mover-menu .escolha-no-balao { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: transparent; color: var(--tinta3); font: 400 15px/1 var(--sans); }
+.coluna-claquete:hover > .mover-menu, .montar-demanda:hover > .mover-menu, .coluna-destino.mover-menu:focus-within { opacity: 1; }
+.coluna-destino.mover-menu .escolha-no-balao:hover, .coluna-destino.mover-menu .escolha-no-balao[aria-expanded='true'] { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
 @media (hover: none) { .coluna-destino.mover-menu { opacity: 0.7; } }
 .coluna-claquete { padding-right: 44px; }
 .montar-demanda.arrastavel .montar-in { width: calc(100% - 44px); }

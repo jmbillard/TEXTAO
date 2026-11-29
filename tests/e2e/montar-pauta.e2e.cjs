@@ -88,7 +88,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
+const { escolherNoBalao, letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -318,7 +318,7 @@ async function montarPeloTeclado(navegador, url) {
   await p.keyboard.press('/');
   await lupaDoDia.fill('mundo animal 30/11');
   await ate(async () => assert.equal(await dasProducoes.locator('.coluna-producao').count(), 1));
-  await dasProducoes.getByLabel('Pôr Mundo Animal 30/11 (P) em…').selectOption(`posicao:${await tarde.getAttribute('data-posicao-id')}`);
+  await escolherNoBalao(dasProducoes.getByLabel('Pôr Mundo Animal 30/11 (P) em…'), `posicao:${await tarde.getAttribute('data-posicao-id')}`);
   await tarde.locator('.montar-claquete', { hasText: 'Mundo Animal 30/11 (P)' }).waitFor();
   await lupaDoDia.press('Escape');
 
@@ -926,7 +926,7 @@ async function colunaEArrastar(navegador, url) {
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => [x.turno, x.editor, x.horario]), [['Madrugada', 'Rui Teixeira', '22h às 6h']]));
   assert.deepEqual(await nomes(semEscala), ['Bia Campos', 'Gil Moura'], 'escalado, o Rui sai de "Sem escala"');
   // o Gil, pelo "Escalar na…", numa posição nova da Tarde
-  await semEscala.getByLabel('Escalar Gil Moura na…').selectOption('turno:tarde');
+  await escolherNoBalao(semEscala.getByLabel('Escalar Gil Moura na…'), 'turno:tarde');
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => x.editor), ['Rui Teixeira', 'Gil Moura']));
 
   // "Para distribuir": três claquetes escolhidas das Produções pelo "+" (#199: nada se escreve ali)
@@ -958,17 +958,17 @@ async function colunaEArrastar(navegador, url) {
   await trocar.waitFor();
   // a claquete e as posições deslizam para o lugar novo (#261): mede depois que param
   await p.waitForFunction(() => !document.querySelector('.montar-grade .deslizando'));
-  const estilo = (el) => el.evaluate((x) => { const c = getComputedStyle(x); const r = x.getBoundingClientRect(); const li = x.closest('li').getBoundingClientRect(); return { largura: r.width, altura: r.height, meio: Math.abs(r.top + r.height / 2 - (li.top + li.height / 2)) < 1.5, borda: c.borderTopWidth, fundo: c.backgroundColor, cor: c.color, texto: x.selectedOptions[0].textContent, unha: parseFloat(getComputedStyle(x.closest('li')).borderLeftWidth) > 1 }; });
+  const estilo = (el) => el.evaluate((x) => { const c = getComputedStyle(x); const r = x.getBoundingClientRect(); const li = x.closest('li').getBoundingClientRect(); return { largura: r.width, altura: r.height, meio: Math.abs(r.top + r.height / 2 - (li.top + li.height / 2)) < 1.5, borda: c.borderTopWidth, fundo: c.backgroundColor, cor: c.color, texto: x.textContent.trim(), unha: parseFloat(getComputedStyle(x.closest('li')).borderLeftWidth) > 1 }; });
   const daGrade = await estilo(trocar);
   assert.deepEqual(daGrade, { largura: 44, altura: 44, meio: true, borda: '0px', fundo: 'rgba(0, 0, 0, 0)', cor: daGrade.cor, texto: '⇄', unha: false });
   assert.deepEqual(await estilo(naLista), daGrade, 'o mesmo ⇄ na lista "Para distribuir"');
   await p.mouse.move(2, 2);
-  assert.ok(parseFloat(await trocar.evaluate((x) => getComputedStyle(x).opacity)) < 1, 'discreto até o mouse passar');
+  assert.ok(parseFloat(await trocar.evaluate((x) => getComputedStyle(x.closest('.mover-menu')).opacity)) < 1, 'discreto até o mouse passar');
   await celula(gil).locator('.montar-demanda.arrastavel').first().hover();
-  await ate(async () => assert.equal(await trocar.evaluate((x) => getComputedStyle(x).opacity), '1', 'acende com o mouse'));
+  await ate(async () => assert.equal(await trocar.evaluate((x) => getComputedStyle(x.closest('.mover-menu')).opacity), '1', 'acende com o mouse'));
   await capturar(p, '14a-mover-computador');
   // movida pelo ⇄ do Gil para o Rui: a caixinha diz para onde foi; Desfazer a põe de volta no Gil
-  await trocar.selectOption(`posicao:${rui}`);
+  await escolherNoBalao(trocar, `posicao:${rui}`);
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => x.demandas), [[gala], []]));
   const movida = p.locator('.desfazer', { hasText: 'foi para' });
   assert.equal(await movida.innerText().then((t) => t.split('\n')[0]), `${gala} foi para Rui Teixeira`);
@@ -1014,15 +1014,15 @@ async function colunaEArrastar(navegador, url) {
   await cSem.locator('.coluna-pessoa').first().waitFor();
   const embaixo = await c.evaluate(() => document.querySelector('.montar-coluna').getBoundingClientRect().top > document.querySelector('.montar-grade').getBoundingClientRect().bottom - 1);
   assert.ok(embaixo, 'no celular, a coluna fica embaixo da grade');
-  await cSem.getByLabel('Escalar Bia Campos na…').selectOption('turno:noite');
+  await escolherNoBalao(cSem.getByLabel('Escalar Bia Campos na…'), 'turno:noite');
   await ate(async () => assert.deepEqual((await aGrade(c)).map((x) => [x.turno, x.editor]), [['Madrugada', 'Rui Teixeira'], ['Tarde', 'Gil Moura'], ['Noite', 'Bia Campos']]));
   // a Bia fecha a vaga (#261) e o "todos escalados" entra depois
   await cSem.getByText('todos escalados').waitFor();
   assert.equal(await cSem.locator('.coluna-pessoa').count(), 0);
   const bia = (await aGrade(c))[2].id;
-  await c.getByLabel(`Mover Terra Viva ${diaMes(depois)} (A) para…`).selectOption(`posicao:${rui}`);
+  await escolherNoBalao(c.getByLabel(`Mover Terra Viva ${diaMes(depois)} (A) para…`), `posicao:${rui}`);
   await ate(async () => assert.deepEqual((await aGrade(c)).find((x) => x.id === rui).demandas, [`Mundo Animal ${diaMes(depois)} (P)`, `Terra Viva ${diaMes(depois)} (A)`]));
-  await c.getByLabel(`Mover Noite de Gala ${diaMes(depois)} (DP) para…`).selectOption(`posicao:${bia}`);
+  await escolherNoBalao(c.getByLabel(`Mover Noite de Gala ${diaMes(depois)} (DP) para…`), `posicao:${bia}`);
   await ate(async () => assert.deepEqual((await aGrade(c)).map((x) => x.demandas.length), [2, 0, 1]));
   await c.getByRole('region', { name: 'Para distribuir' }).getByText('escolha as claquetes nas Produções', { exact: false }).waitFor();
   await semRolagemDeLado(c, 'coluna no celular');

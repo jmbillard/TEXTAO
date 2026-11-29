@@ -42,6 +42,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const { escolherNoBalao } = require('./coerencia.cjs');
 const { subir } = require('./tour.e2e.cjs');
 
 let chromium, devices;
@@ -384,7 +385,7 @@ const linhasDaConferencia = (p) =>
     ls.map((l) => {
       const t = (s) => l.querySelector(s)?.textContent.trim() ?? '';
       const arte = l.querySelector('input.arte')?.value ?? t('.arte');
-      const tipo = l.querySelector('.tipo select')?.value ?? '';
+      const tipo = l.querySelector('.tipo .escolha-no-balao')?.dataset.valor ?? '';
       return `${l.querySelector('.arq').lastChild.textContent} → ${t('.etq')} ${arte}${tipo ? ` (${tipo})` : ''}`;
     }),
   );
@@ -607,7 +608,7 @@ async function decidirNoComputador(navegador, url, tema, { gravar }) {
   const pe = conf.locator('.conf-pe');
   // pelo nome do arquivo (o texto da linha inteira tem as opções do tipo)
   const da = (arquivo) => conf.locator('.conf-linha', { has: p.locator('.arq', { hasText: arquivo }) });
-  const estado = async (arquivo) => `${(await da(arquivo).locator('.etq').textContent()).trim()} ${await da(arquivo).locator('input.arte').inputValue()} (${await da(arquivo).locator('.tipo select').inputValue()})`;
+  const estado = async (arquivo) => `${(await da(arquivo).locator('.etq').textContent()).trim()} ${await da(arquivo).locator('input.arte').inputValue()} (${await da(arquivo).locator('.tipo .escolha-no-balao').getAttribute('data-valor')})`;
   assert.equal(await placar(p), '6 novas · 0 completam o acervo · 0 já no acervo · 0 ficam de fora · 8 para decidir');
   // as "para decidir" vêm primeiro, cada uma com a pergunta na linha
   assert.deepEqual((await linhasDaConferencia(p)).slice(0, 8), [
@@ -659,7 +660,7 @@ async function decidirNoComputador(navegador, url, tema, { gravar }) {
   await da('CRT - HOJ.mov').locator('input.arte').fill('hoje');
   await da('CRT - HOJ.mov').locator('input.arte').press('Enter');
   assert.equal(await estado('CRT - HOJ.mov'), 'já no acervo HOJE (CRT)');
-  await da('CRT - PLATEIA').locator('.tipo select').selectOption('LETT');
+  await escolherNoBalao(da('CRT - PLATEIA').locator('.tipo'), 'LETT');
   assert.equal(await estado('CRT - PLATEIA'), 'já no acervo PLATEIA (LETT)');
 
   // em lote: marcar linhas, dar o tipo, tirar; aceitar os acentos; as de uma sigla ficam fora
@@ -669,7 +670,7 @@ async function decidirNoComputador(navegador, url, tema, { gravar }) {
   assert.deepEqual(await lote.locator('.pilula').allTextContents(), ['Aceitar os 2 acentos sugeridos', 'As 2 com COMP ficam fora', 'não importar']);
   assert.equal((await lote.locator('span').nth(1).textContent()).replace(/\s+/g, ' ').trim(), '2 marcadas:');
   await capturar(p, `decidir-lote-${nome}`);
-  await lote.locator('select').selectOption('LETT');
+  await escolherNoBalao(lote, 'LETT');
   assert.equal(await estado('CRT - DOMINGO'), 'nova DOMINGO (LETT)');
   assert.equal(await estado('CRT - SEGUNDA'), 'nova SEGUNDA (LETT)');
   await da('VINHETA 1').locator('.marcar').check();

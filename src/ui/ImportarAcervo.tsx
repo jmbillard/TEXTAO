@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Riscado } from './Riscado';
 import { conferir, emLote } from '../../servidor/importacao-do-acervo.mjs';
 import {
@@ -445,12 +446,7 @@ export function ConferenciaDaImportacao({
               <span>
                 <b>{marcadas.size}</b> {marcadas.size === 1 ? 'marcada' : 'marcadas'}:
               </span>
-              <select aria-label="Dar o tipo às marcadas" value="" disabled={gravando} onChange={(e) => e.target.value && emLoteAgora({ tipo: e.target.value, ns: [...marcadas] })}>
-                <option value="">dar o tipo…</option>
-                {previa.tipos.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+              <EscolhaNoBalao rotulo="Dar o tipo às marcadas" valor="" fixo vazio="dar o tipo…" disabled={gravando} opcoes={previa.tipos.map((t) => ({ id: t, nome: t }))} escolher={(t) => emLoteAgora({ tipo: t, ns: [...marcadas] })} />
               <button type="button" className="pilula" disabled={gravando} onClick={() => emLoteAgora({ tirar: true, ns: [...marcadas] })}>
                 não importar
               </button>
@@ -498,12 +494,7 @@ export function ConferenciaDaImportacao({
             </span>
             <span className="tipo">
               {!fixa && (
-                <select className={l.tipo ? '' : 'vazio'} value={l.tipo} disabled={gravando || tirada} aria-label={`Tipo da linha ${l.n}`} onChange={(ev) => escolher(l.n, (x) => ({ ...x, tipo: ev.target.value }))}>
-                  {!l.tipo && <option value="">sem tipo</option>}
-                  {opcoes.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
+                <EscolhaNoBalao rotulo={`Tipo da linha ${l.n}`} titulo="Tipo" valor={l.tipo} vazio="sem tipo" disabled={gravando || tirada} opcoes={opcoes.map((t) => ({ id: t, nome: t }))} escolher={(t) => escolher(l.n, (x) => ({ ...x, tipo: t }))} />
               )}
             </span>
             <span className="est">

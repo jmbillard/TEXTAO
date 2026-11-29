@@ -347,6 +347,16 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-pracas-da-pessoa { background: transparent; box-shadow: inset 0 0 0 1px var(--regua-forte); color: var(--tinta2); font-weight: 500; }
 .cfg-pracas-da-pessoa.limitada { background: var(--ultra-suave); box-shadow: none; color: var(--ultra-tinta); font-weight: 600; }
 .cfg-papel-da-pessoa:focus-visible, .cfg-pracas-da-pessoa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+/* a EscolhaNoBalao (#264), no lugar do <select> do navegador: a mesma pílula do papel da pessoa, com a setinha */
+.escolha-no-balao-caixa { display: inline-flex; min-width: 0; max-width: 100%; }
+.escolha-no-balao { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 30px; padding: 0 11px 0 12px; border: 0; border-radius: 99px; background: var(--neutro); color: var(--tinta); font: 600 12.5px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.escolha-no-balao-valor { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.escolha-no-balao svg { flex: none; color: var(--tinta3); }
+.escolha-no-balao.vazia { color: var(--tinta2); font-weight: 500; }
+.escolha-no-balao:hover:not(:disabled), .escolha-no-balao[aria-expanded='true'] { background: color-mix(in srgb, var(--neutro) 70%, var(--ultra) 14%); }
+.escolha-no-balao:disabled { cursor: default; opacity: 0.55; }
+.escolha-no-balao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.escolha-no-balao-lista li button .nota { margin-left: auto; }
 .cfg-ignoradas { margin-top: 6px; font: 400 13px var(--sans); color: var(--tinta2); }
 .cfg-ignoradas summary { cursor: pointer; color: var(--tinta3); }
 

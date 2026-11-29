@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { armazenamento } from '../dados/armazenamento';
 import type { Pessoa } from '../modelo/tipos';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone, Selo } from './icones';
 
 export type Convite = { email: string; editar: boolean };
@@ -77,11 +78,15 @@ export function Compartilhar({ publico, pessoas, mudar, escrito = false }: { pub
                   <span className="quem-nome">{u.nome}</span>
                   <span className="suave pequeno">{u.email}</span>
                 </span>
-                <select className="quem-papel" data-valor={valor} value={valor} aria-label={`Acesso de ${u.nome}`} onChange={(e) => definir(u.email, e.target.value as 'nao' | 'ver' | 'editar')}>
-                  <option value="nao">{t.nao(publico)}</option>
-                  {!publico && <option value="ver">{t.ver}</option>}
-                  <option value="editar">{t.editar}</option>
-                </select>
+                <EscolhaNoBalao
+                  className="quem-papel"
+                  valor={valor}
+                  rotulo={`Acesso de ${u.nome}`}
+                  titulo="Acesso"
+                  largura={220}
+                  opcoes={[{ id: 'nao', nome: t.nao(publico) }, ...(publico ? [] : [{ id: 'ver', nome: t.ver }]), { id: 'editar', nome: t.editar }]}
+                  escolher={(v) => definir(u.email, v as 'nao' | 'ver' | 'editar')}
+                />
               </li>
             );
           })}

@@ -117,7 +117,7 @@ export function BalaoDeEscolha({
       <ul hidden={semLista}>
         {vistas.map((o) => (
           <li key={o.id}>
-            <button type="button" disabled={o.desligada} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>
+            <button type="button" data-valor={o.id} disabled={o.desligada} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>
               {varios && (
                 <span className="cfg-marcar" aria-hidden>
                   {atual.has(o.id) && <Icone nome="certo" tam={12} traco={2.6} />}
@@ -138,5 +138,77 @@ export function BalaoDeEscolha({
       {pe}
     </div>,
     document.body,
+  );
+}
+
+/** Uma opção da `EscolhaNoBalao`: o valor, o nome e, se quiser, a nota (o grupo, o horário) e o desligada. */
+export interface OpcaoDaEscolha {
+  id: string;
+  nome: string;
+  nota?: string;
+  desligada?: boolean;
+}
+
+/**
+ * A escolha de uma opção no lugar do `<select>` do navegador (#264): a pílula com o valor e a setinha (a mesma do papel
+ * da pessoa nas Pessoas) que abre o `BalaoDeEscolha`, preso a ela, com as opções; escolher fecha o balão. A busca só
+ * aparece com muitas opções. Os toques no balão não sobem para quem está em volta (o card que arrasta, a linha que
+ * abre).
+ * @param rotulo o nome para o leitor de tela e o título do balão ("Designer de eprado")
+ * @param vazio o texto da pílula sem nada escolhido ("Escolha…")
+ * @param fixo a pílula diz sempre `vazio` (a escolha que age e não guarda, como o "Mover para…")
+ * @param icone no lugar da pílula, só o ícone (o "⇄" do Mover para… do Montar a pauta), sem a setinha
+ */
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean }) {
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  const fechouEm = useRef(0);
+  const atual = fixo ? undefined : opcoes.find((o) => o.id === valor);
+  const fechar = () => {
+    fechouEm.current = performance.now();
+    setAncora(null);
+  };
+  const parar = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <span className={`escolha-no-balao-caixa ${className}`.trim()} onPointerDown={parar} onClick={parar}>
+      <button
+        type="button"
+        className={`escolha-no-balao${atual ? '' : ' vazia'}${icone ? ' so-icone' : ''}`}
+        aria-haspopup="dialog"
+        aria-expanded={!!ancora}
+        aria-label={rotulo}
+        title={rotulo}
+        data-valor={atual?.id ?? ''}
+        disabled={disabled}
+        onClick={(e) => {
+          if (ancora || performance.now() - fechouEm.current < 250) return;
+          setAncora(e.currentTarget.getBoundingClientRect());
+        }}
+      >
+        {icone ?? (
+          <>
+            <span className="escolha-no-balao-valor">{atual?.nome ?? vazio}</span>
+            <Icone nome="baixo" tam={11} />
+          </>
+        )}
+      </button>
+      {ancora && (
+        <BalaoDeEscolha
+          titulo={titulo ?? rotulo}
+          ancora={ancora}
+          opcoes={opcoes.map((o) => ({ id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: !!o.desligada }))}
+          candidatos={[]}
+          atuais={atual ? [atual.id] : []}
+          escolher={(id) => {
+            fechar();
+            escolher(id);
+          }}
+          fechar={fechar}
+          busca={opcoes.length > 8}
+          emOrdem={emOrdem}
+          largura={Math.min(largura, window.innerWidth - 24)}
+          className="escolha-no-balao-lista"
+        />
+      )}
+    </span>
   );
 }

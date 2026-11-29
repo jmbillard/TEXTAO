@@ -1,5 +1,6 @@
 import { DIAS_DA_SEMANA, ORDEM_NA_TELA, horaNoPadrao, type HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { CartaoDoTeamsDaConfiguracao } from '../dados/armazenamento';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import './cartaoDoTeamsDaConfiguracao.css';
 
@@ -9,6 +10,11 @@ import './cartaoDoTeamsDaConfiguracao.css';
    até "Conferir e salvar". No celular, só consulta. */
 
 const LETRA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+/** As duas pautas que o cartão pode mandar (#264: na EscolhaNoBalao, no lugar do <select>). */
+const PAUTAS_DO_CARTAO = [
+  { id: 'hoje', nome: 'a pauta de hoje' },
+  { id: 'amanha', nome: 'a pauta de amanhã' },
+];
 
 /** "27/11 às 7h29" (no relógio de quem olha: a equipe está em São Paulo). */
 function quando(iso: string) {
@@ -72,10 +78,7 @@ export function ListaDosHorarios({ horarios, podeMudar, mudar }: Props) {
                       </button>
                     ))}
                   </span>
-                  <select className="entrada-cad cfg-teams-pauta" aria-label={`Pauta das ${h.hora || 'horas'}`} value={h.pauta} onChange={(e) => trocar(i, { pauta: e.target.value === 'amanha' ? 'amanha' : 'hoje' })}>
-                    <option value="hoje">a pauta de hoje</option>
-                    <option value="amanha">a pauta de amanhã</option>
-                  </select>
+                  <EscolhaNoBalao className="cfg-teams-pauta" rotulo={`Pauta das ${h.hora || 'horas'}`} titulo="Pauta do cartão" valor={h.pauta} opcoes={PAUTAS_DO_CARTAO} escolher={(v) => trocar(i, { pauta: v === 'amanha' ? 'amanha' : 'hoje' })} />
                   <button type="button" className="botao-icone pequeno" aria-label={`Tirar as ${h.hora || 'horas'}`} onClick={() => mudar(horarios.filter((_, k) => k !== i))}>
                     <Icone nome="fechar" tam={13} />
                   </button>

@@ -479,7 +479,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const caixaDoPainel = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!compartilhando) return;
-    const fora = (e: PointerEvent) => !caixaDoPainel.current?.contains(e.target as Node) && setCompartilhando(false);
+    // o balão de escolher (a EscolhaNoBalao do acesso, #264) mora no corpo da página, fora do painel
+    const fora = (e: PointerEvent) => !caixaDoPainel.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.cfg-escolher') && setCompartilhando(false);
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setCompartilhando(false);
     window.addEventListener('pointerdown', fora, true);
     window.addEventListener('keydown', tecla);

@@ -1174,7 +1174,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
     };
     const fora = (e: PointerEvent) => {
       const alvo = e.target as HTMLElement;
-      if (alvo.closest('.menu, .popover, .exportar, .compartilhar')) return;
+      // o balão de escolher (a EscolhaNoBalao do acesso, #264) mora no corpo da página, fora do painel
+      if (alvo.closest('.menu, .popover, .exportar, .compartilhar, .cfg-escolher')) return;
       setMenu(null);
       setExportando(false);
       setCompartilhando(false);

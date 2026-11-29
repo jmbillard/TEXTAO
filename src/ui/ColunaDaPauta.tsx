@@ -7,6 +7,7 @@ import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type DeForaDaPauta
 import type { ItemArrastado } from './arrastar';
 import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { motivoDaClaquete } from '../dados/armazenamento';
 import { Vagas } from './vagas';
 
@@ -30,7 +31,7 @@ export const batemNaBusca = (termo: string, textos: readonly string[]) => textos
 
 /* Montar a pauta, a coluna lateral (#126): as caixas "Para distribuir" e "Sem escala" (a "Fora" é a das ausências,
    AusenciasDaPauta.tsx). Cada item arrasta (no mouse, o item inteiro; no dedo, pela alça ⠿) e tem também o seu
-   "Mover para…" ou "Escalar na…", uma lista do próprio aparelho: é o caminho no celular e pelo teclado. */
+   "Mover para…" ou "Escalar na…", a EscolhaNoBalao (#264): é o caminho no celular e pelo teclado. */
 
 /** Um destino do "Mover para…" e do "Escalar na…": o valor ("posicao:id", "turno:id" ou "lista"), o grupo e o nome. */
 export interface Destino {
@@ -39,24 +40,21 @@ export interface Destino {
   rotulo: string;
 }
 
-/** A lista do aparelho com os destinos, agrupados (o turno), que age ao escolher. */
+/** Os destinos, agrupados (o turno ao lado), na `EscolhaNoBalao` (#264: no lugar da lista do aparelho), que age ao
+    escolher. Com o `rotulo` "⇄", só o ícone (o Mover para… sobre a claquete). */
 export function EscolherDestino({ rotulo, titulo, destinos, escolher, className = '' }: { rotulo: string; titulo: string; destinos: readonly Destino[]; escolher: (valor: string) => void; className?: string }) {
-  const grupos = [...new Set(destinos.map((d) => d.grupo))];
   return (
-    <select className={`coluna-destino ${className}`} aria-label={titulo} title={titulo} value="" onChange={(e) => e.target.value && escolher(e.target.value)}>
-      <option value="">{rotulo}</option>
-      {grupos.map((g) => (
-        <optgroup key={g} label={g}>
-          {destinos
-            .filter((d) => d.grupo === g)
-            .map((d) => (
-              <option key={d.valor} value={d.valor}>
-                {d.rotulo}
-              </option>
-            ))}
-        </optgroup>
-      ))}
-    </select>
+    <EscolhaNoBalao
+      className={`coluna-destino ${className}`.trim()}
+      valor=""
+      fixo
+      vazio={rotulo}
+      icone={rotulo === '⇄' ? <span aria-hidden="true">⇄</span> : undefined}
+      rotulo={titulo}
+      opcoes={destinos.map((d) => ({ id: d.valor, nome: d.rotulo, nota: d.grupo }))}
+      escolher={escolher}
+      largura={300}
+    />
   );
 }
 

@@ -16,6 +16,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const { escolherNoBalao } = require('./coerencia.cjs');
 const { subir } = require('./tour.e2e.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -157,7 +158,7 @@ async function principal() {
     await mundoDaBia.getByRole('button', { name: '+ info' }).click();
     await bia.p.keyboard.type('VIRA');
     await ana.p.locator('[data-campo="recado"]').fill('reunião de pauta às 15h');
-    await ana.p.getByLabel('Escalar Gil Moura na…').selectOption('posicao:pos-vaga');
+    await escolherNoBalao(ana.p.getByLabel('Escalar Gil Moura na…'), 'posicao:pos-vaga');
     await bia.p.keyboard.type(' B');
     await esperarValor(bia.p, '[data-campo="recado"]', 'reunião de pauta às 15h', 'a Bia vê o recado da Ana');
     await esperarValor(ana.p, '[data-posicao="pos-vaga"][data-campo="editor"]', 'Gil Moura', 'a Ana vê o Gil que escalou');

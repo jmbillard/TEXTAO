@@ -14,6 +14,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const { escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
 const { subir } = require('./tour.e2e.cjs');
 
 let chromium, devices;
@@ -103,13 +104,13 @@ async function noComputador(navegador, s, tema, chaves) {
   const dora = linha(p, 'dora.lima');
   assert.match(await texto(dora), /dora\.lima em MAC-ARTE-07 pendente nenhum aviso ainda sigla DORA macOS 15\.1 pediu a chave/i);
   // a sugestão pela sigla já vem escolhida; o computador emprestado não tem sugestão
-  assert.equal(await dora.locator('select option:checked').textContent(), 'Dora Lima');
+  assert.equal(await valorDoBalao(dora), 'Dora Lima');
   assert.equal(await dora.locator('.sugestao-pad').textContent(), 'pela sigla');
-  assert.equal(await linha(p, 'eprado').locator('select option:checked').textContent(), 'Enzo Prado');
-  assert.equal(await linha(p, 'visita').locator('select option:checked').textContent(), 'Escolha…');
+  assert.equal(await valorDoBalao(linha(p, 'eprado')), 'Enzo Prado');
+  assert.equal(await valorDoBalao(linha(p, 'visita')), 'Escolha…');
   assert.equal(await linha(p, 'visita').getByRole('button', { name: 'Ligar' }).isDisabled(), true);
-  // o designer inativo não está na escolha
-  assert.deepEqual(await dora.locator('select option').allTextContents(), ['Dora Lima', 'Enzo Prado']);
+  // o designer inativo não está na escolha (#264: a EscolhaNoBalao, no lugar do <select> do navegador)
+  assert.deepEqual(await opcoesDoBalao(dora), ['Dora Lima', 'Enzo Prado']);
   // a chave nunca vem ao navegador
   assert.ok(!(await p.content()).includes(chaves[0]), 'a chave não aparece na tela');
   // o painel da direita
@@ -142,15 +143,15 @@ async function ligarERevogar(navegador, s, chaves) {
   assert.equal((await p.locator('.abas-cad .aba-pad .rot').textContent()).trim(), 'Padeiros 2');
   assert.deepEqual(await quemSou(s.api, chaves[0]), { estado: 'ligada', usuario: 'dora.lima', computador: 'MAC-ARTE-07', sigla: 'DORA', designer: { nome: 'Dora Lima' } });
   // ligar o computador emprestado escolhendo à mão
-  await linha(p, 'visita').locator('select').selectOption({ label: 'Enzo Prado' });
+  await escolherNoBalao(linha(p, 'visita'), { label: 'Enzo Prado' });
   await linha(p, 'visita').getByRole('button', { name: 'Ligar' }).click();
   await linha(p, 'visita').locator('.estado-pad.ligada').waitFor();
   // trocar o designer da ligada
   const visita = linha(p, 'visita');
   assert.equal(await visita.getByRole('button', { name: 'Trocar' }).isDisabled(), true, 'sem mudar a escolha, não troca');
-  await visita.locator('select').selectOption({ label: 'Dora Lima' });
+  await escolherNoBalao(visita, { label: 'Dora Lima' });
   await visita.getByRole('button', { name: 'Trocar' }).click();
-  await p.waitForFunction(() => [...document.querySelectorAll('.item-pad')].some((l) => l.textContent.includes('visita') && l.querySelector('select option:checked')?.textContent === 'Dora Lima' && l.querySelector('button.primario')?.disabled));
+  await p.waitForFunction(() => [...document.querySelectorAll('.item-pad')].some((l) => l.textContent.includes('visita') && l.querySelector('.escolha-no-balao-valor')?.textContent === 'Dora Lima' && l.querySelector('button.primario')?.disabled));
   assert.equal((await quemSou(s.api, chaves[2])).designer.nome, 'Dora Lima');
   await capturar(p, '02-padeiros-ligados');
   // revogar a Dora: pede a confirmação; cancelar não revoga
@@ -164,7 +165,7 @@ async function ligarERevogar(navegador, s, chaves) {
   assert.equal((await quemSou(s.api, chaves[0])).estado, 'revogada');
   // a revogada não oferece ligar de novo: o Padeiro pede outra chave
   const revogada = linha(p, 'dora.lima');
-  assert.equal(await revogada.locator('select').count(), 0);
+  assert.equal(await revogada.locator('.escolha-no-balao').count(), 0);
   assert.match(await texto(revogada), /era de Dora Lima .*o Padeiro pede outra chave/);
   assert.match(await texto(p.locator('.painel-pad')), /1 pendente 1 ligada 1 revogada/);
   await capturar(p, '03-padeiro-revogado');
@@ -197,7 +198,7 @@ async function recadastroDoLigado(navegador, s, chaves) {
   const pedido = visitas.nth(0);
   assert.match(await texto(pedido), /visita em MAC-EMPRESTADO pendente pedido novo do mesmo computador .*macOS 15\.0/i);
   assert.match(await texto(pedido), /Aprovar troca a chave: a de agora, ligada a Dora Lima, deixa de valer\. Recusar mantém a de agora\./);
-  assert.equal(await pedido.locator('select option:checked').textContent(), 'Dora Lima');
+  assert.equal(await valorDoBalao(pedido), 'Dora Lima');
   assert.equal(await pedido.locator('.sugestao-pad').textContent(), 'o de agora');
   assert.match(await texto(visitas.nth(1)), /visita em MAC-EMPRESTADO ligada/i);
   await capturar(p, '05-pedido-novo');

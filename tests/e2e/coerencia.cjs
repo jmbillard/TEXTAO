@@ -349,4 +349,39 @@ async function textosInclinados(p) {
   });
 }
 
-module.exports = { letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/** A EscolhaNoBalao (#264, no lugar do <select> do navegador): `alvo` é a pílula (pelo rótulo) ou algo em volta dela;
+    abre o balão e escolhe a opção pelo valor (`data-valor`) ou, com `{ label }`, pelo nome. */
+async function escolherNoBalao(alvo, opcao) {
+  const botao = (await alvo.evaluate((e) => e.matches('.escolha-no-balao'))) ? alvo : alvo.locator('.escolha-no-balao').first();
+  const balao = botao.page().locator('.escolha-no-balao-lista');
+  // a linha que acabou de mudar de lugar (a vaga que fecha e a que abre) pode trocar de nó no meio do clique: tenta de novo
+  for (let vez = 0; ; vez++) {
+    await botao.click();
+    try {
+      await balao.waitFor({ timeout: 2000 });
+      break;
+    } catch (e) {
+      if (vez >= 3) throw e;
+    }
+  }
+  const item = typeof opcao === 'string' ? balao.locator(`button[data-valor="${opcao}"]`) : balao.locator('li button').filter({ has: botao.page().locator('.n', { hasText: new RegExp(`^${opcao.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
+  await item.first().click();
+  await balao.waitFor({ state: 'detached' });
+}
+/** O nome à vista na pílula da EscolhaNoBalao ("Escolha…" sem nada) e as opções do balão (abre e fecha). */
+async function valorDoBalao(alvo) {
+  const botao = (await alvo.evaluate((e) => e.matches('.escolha-no-balao'))) ? alvo : alvo.locator('.escolha-no-balao').first();
+  return (await botao.locator('.escolha-no-balao-valor').textContent()).trim();
+}
+async function opcoesDoBalao(alvo) {
+  const botao = (await alvo.evaluate((e) => e.matches('.escolha-no-balao'))) ? alvo : alvo.locator('.escolha-no-balao').first();
+  await botao.click();
+  const balao = botao.page().locator('.escolha-no-balao-lista');
+  await balao.waitFor();
+  const nomes = await balao.locator('li button .n').allTextContents();
+  await botao.page().keyboard.press('Escape');
+  await balao.waitFor({ state: 'detached' });
+  return nomes;
+}
+
+module.exports = { escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
