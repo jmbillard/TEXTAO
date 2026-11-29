@@ -43,6 +43,10 @@ A entrega está conferida quando:
   `rec…`), nomes de servidor e endereços de webhook;
 - **as capturas batem com o que o usuário aprovou**, quando há tela. Um desvio pequeno o gestor corrige e commita;
   um grande volta para o subagente.
+- **o card tem atenção redobrada** (decisão do usuário, 29/11/2026): é a parte da UI que os designers e editores
+  mais usam. Toda entrega que mexe no card aberto (`CardAberto`, `ProducaoAberta` e as seções) traz a captura
+  **da designer e do editor**, lado a lado, no computador e no celular. O gestor confere as duas visões com
+  cuidado e **manda as duas para o usuário** antes de fechar.
 
 Depois, conte ao usuário: o que entrou, as decisões que o subagente tomou sozinho (para ele confirmar), as
 pendências e as variáveis novas. Depois de conferir a entrega, feche a issue com um comentário que aponta os commits (o usuário prefere avançar e
