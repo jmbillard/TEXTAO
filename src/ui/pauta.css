@@ -85,7 +85,7 @@
 .pauta-lista { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; }
 .pauta-lista.compacta { gap: 2px; --vaga-gap: 2px; }
 .pauta-item {
-  position: relative; border-radius: 10px; background: var(--cartao); box-shadow: var(--claquete-borda), 0 1px 2px rgb(26 25 22 / 6%);
+  position: relative; border-radius: 10px; background: var(--cartao); box-shadow: var(--claquete-borda), var(--sombra-leve);
   transition: box-shadow var(--medio) var(--suave), background-color var(--medio) var(--suave), transform var(--medio) var(--suave);
 }
 /* a cascata da estreia (a pauta que chega, a troca de visão) e dos achados da busca; na troca de dia ou de semana,

@@ -16,6 +16,10 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
   escolhida num menu ou seletor, e nunca em `--ok`.
 - **Toda tela de lista ou agenda tem a busca na lupa do topo, no lugar de todas** (veja abaixo).
 - **O laranja `--ultra` é o destaque**: o que é seu, o que é agora, o número da sua tarefa.
+- **As sombras são três tokens** (#264): `--sombra-folha` (a folha, o cartão que sobe no hover, o pôster),
+  `--sombra-menu` (o que flutua: menus, balões) e `--sombra-leve` (o que se ergue um pouco: a opção escolhida do
+  segmento, a bolinha do interruptor, a página ativa da coluna). Nada de `box-shadow` com cor própria; o contorno
+  de foco e as linhas desenhadas com `box-shadow` (1px de régua) não são sombra.
 - **O número do app** (#264): Inter, peso 600, algarismos tabulares (`font-variant-numeric: tabular-nums`), na cor do
   texto em volta. Nada de número em serifa nem em itálico (as contagens "3 artes", "1 envio", "1 roteiro na fila", os
   números da campanha, do placar da conferência e do Sistema); o `--ultra` só quando o número é estado ou é seu.

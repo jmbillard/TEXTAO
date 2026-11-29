@@ -33,7 +33,7 @@
 .camp-icone[data-tom='3'] { --tom: var(--campanha-3); }
 .camp-icone[data-tom='4'] { --tom: var(--campanha-4); }
 .camp-icone[data-tom='5'] { --tom: var(--campanha-5); }
-.camp-icone.com-poster { width: 48px; height: 64px; border-radius: 8px; background: var(--neutro); box-shadow: 0 0 0 1px var(--regua), 0 4px 12px rgb(26 25 22 / 12%); }
+.camp-icone.com-poster { width: 48px; height: 64px; border-radius: 8px; background: var(--neutro); box-shadow: 0 0 0 1px var(--regua), var(--sombra-folha); }
 .camp-icone img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .camp-icone.tam-lista { width: 30px; height: 30px; border-radius: 9px; }
 .camp-icone.tam-lista.com-poster { width: 28px; height: 38px; border-radius: 6px; }
@@ -87,7 +87,7 @@
   background: var(--papel); color: var(--tinta); text-decoration: none;
   transition: border-color var(--medio) var(--suave), box-shadow 0.24s var(--suave), transform 0.24s var(--suave), background-color var(--medio) var(--suave);
 }
-.camp-cartao-abrir:hover { border-color: var(--regua-forte); transform: translateY(-1px); box-shadow: 0 1px 2px rgb(26 25 22 / 6%), 0 6px 14px rgb(26 25 22 / 8%); }
+.camp-cartao-abrir:hover { border-color: var(--regua-forte); transform: translateY(-1px); box-shadow: var(--sombra-folha); }
 .camp-cartao-abrir:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .camp-cartao-abrir:active { transform: scale(0.99); }
 .camp-cartao-nome { display: flex; align-items: center; gap: 10px; font: 400 22px/1.15 var(--serifa); overflow-wrap: anywhere; }

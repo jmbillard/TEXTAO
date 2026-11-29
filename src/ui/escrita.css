@@ -30,11 +30,9 @@
 .escrita { max-width: 980px; margin: 0 auto; padding: 0 32px 120px; }
 .folha-escrita {
   background: var(--folha-fibras), var(--folha-grao), var(--papel); border: 1px solid var(--regua); border-radius: 4px;
-  box-shadow: 0 1px 2px rgb(26 25 22 / 6%), 0 4px 14px rgb(26 25 22 / 4%); min-height: 70vh;
+  box-shadow: var(--sombra-folha); min-height: 70vh;
   padding: 44px 64px 80px; animation: pousar-folha 0.45s var(--suave) both;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .folha-escrita { box-shadow: 0 1px 2px rgb(0 0 0 / 30%); } }
-:root[data-theme='dark'] .folha-escrita { box-shadow: 0 1px 2px rgb(0 0 0 / 30%); }
 
 .folha-escrita-cabeca { padding-left: var(--margem-dos-tipos); margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--regua); }
 .folha-escrita-sobre { margin: 0 0 6px; font: 600 11.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); }
@@ -285,7 +283,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .sair-da-folha .botao, .sair-da-folha .botao-texto { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .sair-da-folha kbd { font: 600 10.5px var(--mono); padding: 1px 5px; }
 
-.folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 10px 30px rgb(0 0 0 / 6%); padding: 72px 88px 96px; animation: none; }
+.folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: var(--sombra-folha); padding: 72px 88px 96px; animation: none; }
 .folha-escrita.modo-folha .folha-escrita-cabeca { padding: 0; margin: 0 0 18px; border: 0; }
 .folha-escrita.modo-folha :is(.folha-escrita-sobre, .folha-escrita-quem, .escrita-ver, .margem-dos-tipos, .cabeca-das-colunas) { display: none; }
 .folha-escrita.modo-folha .folha-escrita-titulo { font: 700 11pt/1.4 Arial, 'Helvetica Neue', Helvetica, sans-serif; text-transform: uppercase; color: var(--folha-tinta); animation: none; }
@@ -375,11 +373,9 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   position: fixed; left: 0; right: 0; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); z-index: 35;
   display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 6px max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px));
   background: color-mix(in srgb, var(--cartao) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border-top: 1px solid var(--regua); box-shadow: 0 -6px 18px rgb(26 25 22 / 6%); font-family: var(--sans);
+  border-top: 1px solid var(--regua); font-family: var(--sans);
   animation: polegar-sobe 0.32s var(--suave) both; transition: bottom 0.2s var(--suave);
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .barra-do-polegar { box-shadow: 0 -6px 18px rgb(0 0 0 / 28%); } }
-:root[data-theme='dark'] .barra-do-polegar { box-shadow: 0 -6px 18px rgb(0 0 0 / 28%); }
 :root[data-teclado] .rodape-da-escrita { display: none; }
 @keyframes polegar-sobe { from { opacity: 0; transform: translateY(100%); } }
 
