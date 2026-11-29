@@ -121,6 +121,9 @@ interface Caminho {
   ir: () => void;
 }
 
+/** As telas de todo mundo, depois da bolinha (#238). */
+const COMUNS: IdDoCaminho[] = ['roteiros', 'pauta', 'montar'];
+
 /** O caminho aberto na última linha do logo montada: a tela nova abre com ele e anima a troca (#168). Cada tela monta o
     próprio topo, então a memória fica fora do componente. */
 let abertoAntes: IdDoCaminho | undefined;
@@ -130,10 +133,11 @@ let abertoAntes: IdDoCaminho | undefined;
  * "No Trello · Produções · Campanhas (#180) · Filmes · Pauta da edição"; no Redator e no Editor, só a Pauta. O da tela atual não some: se
  * abre com o texto, como as abas dos Cadastros, e a largura anima (a tela nova começa com o caminho da anterior aberto e
  * troca no quadro seguinte). Só para a coordenação, "Montar a pauta" (#123) vem depois da Pauta. A única bolinha
- * separadora fica antes da Pauta, que é de todo mundo. O aviso de filme para revisar é uma bolinha laranja no ícone dos
- * Filmes. O nome de cada um vai na dica (hover e foco) e no `aria-label`. No celular, só os ícones. Os Roteiros (#189),
- * os escritos no PROMeiro, vêm por último entre os da área: na Designer (a equipe toda e a coordenação) em #/roteiros e,
- * no Redator, a própria área (`roteirosEm` "#/redator").
+ * separadora abre as telas de todo mundo (#238): Roteiros, Pauta e Montar, nesta ordem; ela vem mesmo sem nada antes
+ * (o redator vê "· Roteiros, Pauta"). O aviso de filme para revisar é uma bolinha laranja no ícone dos Filmes. O nome
+ * de cada um vai na dica (hover e foco) e no `aria-label`. No celular, só os ícones. Os Roteiros (#189), os escritos no
+ * PROMeiro: na Designer (a equipe toda e a coordenação) em #/roteiros e, no Redator, a própria área (`roteirosEm`
+ * "#/redator").
  */
 export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros, roteirosEm = '#/roteiros', pauta, montar, atual }: { agenda?: () => void; producoes?: () => void; campanhas?: () => void; filmes?: () => void; roteiros?: () => void; roteirosEm?: string; pauta?: () => void; montar?: () => void; atual?: IdDoCaminho }) {
   const revisar = useFilmesParaRevisar(!!filmes);
@@ -156,19 +160,20 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
   const caminhos: Caminho[] = [
     ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'quadro' as const, ir: agenda }] : []),
     ...(producoes ? [{ id: 'producoes' as const, href: '#/designer/producoes', nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
-    // a ordem (#231), uma regra só para todas as áreas: Fila, Produções, Filmes, Roteiros, Campanhas; depois da bolinha, o resto
+    // a ordem (#238), uma regra só para todas as áreas: Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros, Pauta e Montar
     ...(filmes ? [{ id: 'filmes' as const, href: '#/filmes', nome: 'Filmes', icone: 'filme' as const, ir: filmes }] : []),
-    // os Roteiros escritos no PROMeiro (#189)
-    ...(roteiros ? [{ id: 'roteiros' as const, href: roteirosEm, nome: 'Roteiros', icone: 'lapis' as const, ir: roteiros }] : []),
     // as campanhas (#180)
     ...(campanhas ? [{ id: 'campanhas' as const, href: '#/campanhas', nome: 'Campanhas', icone: 'etiqueta' as const, ir: campanhas }] : []),
+    // depois da bolinha, as telas de todo mundo: os Roteiros escritos no PROMeiro (#189), a Pauta e o Montar
+    ...(roteiros ? [{ id: 'roteiros' as const, href: roteirosEm, nome: 'Roteiros', icone: 'lapis' as const, ir: roteiros }] : []),
     ...(pauta ? [{ id: 'pauta' as const, href: '#/pauta', nome: 'Pauta da edição', icone: 'edicao' as const, ir: pauta }] : []),
     ...(montar ? [{ id: 'montar' as const, href: '#/pauta/montar', nome: 'Montar a pauta', icone: 'ajustes' as const, ir: montar }] : []),
   ];
   if (!caminhos.length) return null;
+  const primeiraComum = caminhos.find((c) => COMUNS.includes(c.id))?.id;
   return (
     <nav className="caminhos-do-topo" aria-label="Caminhos" ref={mostrarOAtual}>
-      {caminhos.map((c, i) => {
+      {caminhos.map((c) => {
         // a mesma bolinha: o filme para revisar (#156) e o comentário novo para a pessoa (#192)
         const aviso = (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado);
         const textoDoAviso = c.id === 'filmes' ? ['Filmes, com filme para revisar', 'Filmes: há filme esperando revisão'] : ['Roteiros, com comentário novo para você', 'Roteiros: há comentário novo para você'];
@@ -176,8 +181,8 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
         const classe = c.id === 'montar' ? 'topo-montar topo-pauta' : `topo-${c.id}`;
         return (
           <Fragment key={c.id}>
-            {/* a Pauta é de todo mundo: a bolinha a separa dos caminhos da área */}
-            {c.id === 'pauta' && i > 0 && <i className="caminho-bolinha" aria-hidden="true" />}
+            {/* as telas de todo mundo (#238): a bolinha abre o grupo, mesmo sem nada antes ("· Roteiros, Pauta") */}
+            {c.id === primeiraComum && <i className="caminho-bolinha" aria-hidden="true" />}
             <a
               className={`${classe}${c.id === aberto ? ' aberto' : ''}`}
               href={c.href}

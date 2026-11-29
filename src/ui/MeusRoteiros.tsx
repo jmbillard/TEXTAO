@@ -318,12 +318,12 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar
 
   if (aberto) return <RoteiroAberto area={area} id={aberto} lido={lido} topo={topo} abrir={abrir} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} />;
 
-  // a busca (#189) vale para a lista inteira, em qualquer exibição
+  // a busca (#189) vale para a lista inteira, em qualquer exibição e em toda área (#238)
   // os descartados (#231) saem na hora, esperando o desfazer
   const fora = descarte?.fora;
   const lidos = (lido?.roteiros ?? []).filter((r) => !fora?.has(r.id));
   // o filtro discreto (#231): só os escritos no PROMeiro (o que as abas de antes mostravam e nenhum estado diz)
-  const naLista = (r: Resumo) => !comEscrita || (bateComABusca(r, busca) && (!soEscritos || ehEscritoNoPromeiro(r)));
+  const naLista = (r: Resumo) => bateComABusca(r, busca) && (!comEscrita || !soEscritos || ehEscritoNoPromeiro(r));
   const vistos = lidos.filter(naLista);
   const { proximos, exibidos } = agruparPorDia(vistos);
   // cada roteiro, em qualquer exibição, abre com um toque ou com Enter; o escrito no PROMeiro abre na folha de escrita
@@ -459,6 +459,8 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar
   );
   const porEstado = (
     <>
+      {/* a faixa e a frase de ajuda num bloco só (#238): a frase embaixo, com espaço, sem nada por cima */}
+      <div className="faixa-do-ciclo">
       <div className={`faixa-ciclo${area === 'redator' ? ' com-escrevendo' : ''}`}>
         <span className="seg-ciclo antes" aria-hidden="true">
           <b>—</b>
@@ -472,6 +474,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar
         ))}
       </div>
       <p className="faixa-nota">O ciclo de um roteiro, da esquerda para a direita. Toque num estado para ver só ele.</p>
+      </div>
       {estadosDaArea.filter((c) => !soEstado || soEstado === c.id).map((c) => {
         const deles = doEstado(roteiros, c.id);
         if (!deles.length) return soEstado ? <Vazio key={c.id} pequeno className="coluna-vazia">nenhum roteiro {c.nome.toLowerCase()} agora</Vazio> : null;
@@ -571,6 +574,8 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar
               <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />
             </span>
           )}
+          {/* a lupa em toda área (#238): no Editor, a mesma busca dos Roteiros */}
+          {!escrita && <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />}
         </div>
         {abasDaEscrita}
         {deFora.lendo && <p className="aviso-meus lendo-de-fora" role="status">{fraseDoLendo(deFora.lendo)}</p>}
@@ -588,7 +593,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar
     return (
       <>
         {vazioDaEscrita && <Vazio className="meus-vazio">{escritos?.podeComecar ? 'nenhum roteiro seu ainda: aperte “Novo roteiro” e saia escrevendo' : 'nenhum roteiro seu por aqui'}</Vazio>}
-        {escrita && lido && total > 0 && !roteiros.length && busca.trim() && <NadaNaBusca termo={busca.trim()} onde={vendoTodos ? 'nos roteiros' : 'nos seus roteiros'} />}
+        {lido && total > 0 && !roteiros.length && busca.trim() && <NadaNaBusca termo={busca.trim()} onde={vendoTodos ? 'nos roteiros' : 'nos seus roteiros'} />}
         {semCadastro && !escrita && (
           <p className="aviso-meus" role="status">
             O seu e-mail ainda não está ligado a um cadastro de {papel}. Quando um administrador puser o seu e-mail nos Cadastros, os seus roteiros como {papel} aparecem aqui.
