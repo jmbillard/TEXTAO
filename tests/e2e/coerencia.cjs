@@ -1,7 +1,9 @@
 // As conferências de coerência entre as telas (#171), para os e2e de cada tela usarem as mesmas:
 // - nada de check verde: o estado vai na bolinha (BolinhaDeEstado), nunca num ✓ em --ok;
 // - a lupa no lugar de todas (#209): na barra do topo do app (.barra-topo), à esquerda do perfil, na mesma posição (x e
-//   y) em todas as telas, no computador e no celular. A tela sem busca guarda o lugar dela (.lupa-do-topo vazia).
+//   y) em todas as telas, no computador e no celular. A tela sem busca guarda o lugar dela (.lupa-do-topo vazia);
+// - nada se sobrepõe (#199, #238): os blocos de uma região não se cruzam, os itens ficam dentro do bloco e o texto não
+//   sai cortado.
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -51,6 +53,41 @@ function foraDoLugar(lugares) {
   return Object.entries(lugares)
     .filter(([, l]) => Math.abs(l.x - l0.x) > 1 || Math.abs(l.y - l0.y) > 1 || Math.abs(l.largura - l0.largura) > 1)
     .map(([nome, l]) => `${nome} (${l.x},${l.y}) ≠ ${nome0} (${l0.x},${l0.y})`);
+}
+
+/**
+ * Nada se sobrepõe (#199; geral no #238). Cada regra diz o que conferir, pelo seletor:
+ * - `{ onde, filhos, exceto? }`: os filhos à vista de cada `filhos` não se cruzam (os de classe `exceto` ficam de fora);
+ * - `{ onde, itens, bloco }`: em cada `bloco`, os `itens` não se cruzam e não saem dele;
+ * - `{ onde, inteiros }`: o texto de cada `inteiros` cabe nele, sem corte nem reticências.
+ * Devolve a lista do que está errado (vazia é o certo).
+ */
+function sobreposicoes(p, regras) {
+  return p.evaluate((regras) => {
+    const r = (e) => e.getBoundingClientRect();
+    const visivel = (e) => r(e).width > 0 && r(e).height > 0;
+    const cruza = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    const dentro = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+    const nome = (e) => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`;
+    const ruins = [];
+    const pares = (els, onde) => {
+      const vs = els.filter(visivel);
+      for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) if (cruza(r(vs[i]), r(vs[j]))) ruins.push(`${onde}: ${nome(vs[i])} × ${nome(vs[j])}`);
+    };
+    for (const g of regras) {
+      if (g.filhos) for (const pai of document.querySelectorAll(g.filhos)) pares([...pai.children].filter((e) => !g.exceto || !e.classList.contains(g.exceto)), g.onde);
+      if (g.bloco)
+        for (const b of document.querySelectorAll(g.bloco)) {
+          const its = [...b.querySelectorAll(g.itens)];
+          pares(its, g.onde);
+          for (const c of its) if (visivel(c) && !dentro(r(c), r(b))) ruins.push(`${g.onde}: ${nome(c)} sai do bloco`);
+        }
+      if (g.inteiros)
+        for (const e of document.querySelectorAll(g.inteiros))
+          if (visivel(e) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) ruins.push(`${g.onde}: ${nome(e)} cortado ("${e.textContent}")`);
+    }
+    return ruins;
+  }, regras);
 }
 
 /* O gesto de lado do trackpad (#230), o mesmo em toda agenda: o arrasto de dois dedos e a inércia que o trackpad manda
@@ -104,4 +141,4 @@ function pedidosAoTrello(p) {
   return pedidos;
 }
 
-module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };

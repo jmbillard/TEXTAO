@@ -114,7 +114,7 @@ function useSemanas(segunda: string) {
     pedidas.current.delete(segunda);
     carregar();
   }, [segunda, carregar]);
-  return { semanas, falha, tentar };
+  return { semanas, falha, tentar, reler: useCallback(() => carregar(true), [carregar]) };
 }
 
 /** A célula da Semana: o ⚑ dos avisos e as claquetes compactas (a produção só em hoje); fora, "fora". O horário fica na
@@ -372,7 +372,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
   const segunda = visao === 'dia' ? segundaDaSemana(diaOuHoje(dia ?? '', hoje), hoje) : segundaDaSemana(semana ?? '', hojeDaGrade);
   const qual = visao === 'dia' ? diaOuHoje(dia ?? '', hoje) : segunda;
   const desta = segundaDaSemana(hojeDaGrade, hojeDaGrade);
-  const { semanas, falha, tentar } = useSemanas(segunda);
+  const { semanas, falha, tentar, reler } = useSemanas(segunda);
   const [busca, setBusca] = useBuscaDaTela();
   const [aberta, setAberta] = useState<ClaqueteNaTela | null>(null);
   const fecharFicha = useCallback(() => setAberta(null), []);
@@ -490,7 +490,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
             )}
           </ContagemDaSemana>
         </main>
-        {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} escala={escalas} fechar={fecharFicha} />}
+        {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} escala={escalas} fechar={fecharFicha} reler={reler} />}
       </div>
     </ReaparicoesDaPauta.Provider>
   );

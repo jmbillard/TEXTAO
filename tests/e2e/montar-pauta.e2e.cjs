@@ -88,7 +88,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
+const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -658,34 +658,16 @@ async function conferirEPublicar(navegador, url, teable) {
 
 /**
  * Nada se sobrepõe no Montar (#199): os blocos da página (a cabeça, as abas, as faixas, o recado e o corpo) uns sobre os
- * outros; as caixas da coluna entre si; e, em cada turno, as posições dentro do bloco e sem se cruzarem. Devolve a lista
- * do que se cruza (vazia é o certo).
+ * outros; as caixas da coluna entre si; e, em cada turno, as posições dentro do bloco e sem se cruzarem. A checagem é a
+ * de `coerencia.cjs` (#238). Devolve a lista do que se cruza (vazia é o certo).
  */
 const sobreposicoes = (p) =>
-  p.evaluate(() => {
-    const r = (e) => e.getBoundingClientRect();
-    const visivel = (e) => r(e).width > 0 && r(e).height > 0;
-    const cruza = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-    const dentro = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
-    const nome = (e) => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`;
-    const ruins = [];
-    const pares = (els, onde) => {
-      const vs = els.filter(visivel);
-      for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) if (cruza(r(vs[i]), r(vs[j]))) ruins.push(`${onde}: ${nome(vs[i])} × ${nome(vs[j])}`);
-    };
-    const pagina = document.querySelector('.montar-pagina');
-    pares([...pagina.children].filter((e) => !e.classList.contains('marca-do-outro')), 'página');
-    const coluna = document.querySelector('.montar-coluna');
-    if (coluna) pares([...coluna.children], 'coluna');
-    const corpo = document.querySelector('.montar-corpo');
-    if (corpo) pares([...corpo.children], 'corpo');
-    for (const t of document.querySelectorAll('.montar-turno')) {
-      const cel = [...t.querySelectorAll('.montar-celula')];
-      pares(cel, 'turno');
-      for (const c of cel) if (!dentro(r(c), r(t))) ruins.push(`turno: ${nome(c)} sai do bloco`);
-    }
-    return ruins;
-  });
+  sobreposicoesEm(p, [
+    { onde: 'página', filhos: '.montar-pagina', exceto: 'marca-do-outro' },
+    { onde: 'coluna', filhos: '.montar-coluna' },
+    { onde: 'corpo', filhos: '.montar-corpo' },
+    { onde: 'turno', bloco: '.montar-turno', itens: '.montar-celula' },
+  ]);
 
 /* ---------- as capturas do #199 (só com CAPTURAS): o Montar só com claquetes, no computador e no celular ---------- */
 async function capturasDasClaquetes(navegador, url) {

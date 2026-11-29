@@ -126,4 +126,12 @@ describe('a linha do tempo do card aberto (#160)', () => {
     ]);
     expect(itens.map((i) => i.texto).reverse()).toEqual(['Ana marcou HOJE (RDP), HOJE (CRT)', 'Ana apagou AMANHÃ', 'Ana devolveu AMANHÃ ao checklist', 'Ana incluiu VINHETA', 'Ana mudou o fogo de HOJE para alta']);
   });
+  it('o estado da edição da claquete (#233): editando, editada e de volta à Pauta, com o dia da posição', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('editada', '2026-11-27T19:00:00Z', { campo: '2026-11-27', antes: 'entrada', depois: 'editando', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('editada', '2026-11-27T20:00:00Z', { campo: '2026-11-27', antes: 'editando', depois: 'editada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('editada', '2026-11-27T20:05:00Z', { campo: '2026-11-27', antes: 'editada', depois: 'entrada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual(['Bruno Valença voltou a edição para a Pauta (a da Pauta de sex 27/11)', 'Bruno Valença marcou como editada (a da Pauta de sex 27/11)', 'Bruno Valença começou a editar (a da Pauta de sex 27/11)']);
+  });
 });

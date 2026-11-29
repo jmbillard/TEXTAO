@@ -35,7 +35,7 @@ const designers = () => [
   registro('recDesignerCaio', { designer: 'Caio Prates', email: 'caio@empresa.com', designer_ID: 'membroCaio', status: 'ativo' }),
   registro('recDesignerDuda', { designer: 'Duda Reis', email: 'duda@empresa.com', status: 'ativo' }),
 ];
-const atracoes = () => [registro('recAtrNovela', { atracao: 'Novela das Nove', categoria: 'Novelas' }), registro('recAtrShow', { atracao: 'Show da Noite', categoria: 'Variedades' })];
+const atracoes = () => [registro('recAtrNovela', { atracao: 'Novela das Nove', categoria: 'Novelas', projeto_win: '\\\\arte-srv\\PROMO\\PROJETOS\\NOVELA DAS NOVE', output_win: '\\\\arte-srv\\PROMO\\OUTPUT\\NOVELA DAS NOVE' }), registro('recAtrShow', { atracao: 'Show da Noite', categoria: 'Variedades' })];
 
 type Pedido = { metodo: string; caminho: string; consulta: Record<string, string> };
 type Item = { id: string; name: string; state: 'complete' | 'incomplete' };
@@ -77,7 +77,7 @@ type Card = { id: string; claquete: string; atracao: string; prazo: string | nul
 type Evento = { tipo: string; campo?: string; antes: string | null; depois: string | null; quem: string | null; origem?: string; desfez?: boolean };
 type ArteDoCard = { nome: string; itens: string[]; feita: boolean; fogo: number | null };
 type Linha = { fogo_das_artes: string };
-type Banco = { prepare: (sql: string) => { run: (...a: unknown[]) => unknown; get: (...a: unknown[]) => unknown } };
+type Banco = { prepare: (sql: string) => { run: (...a: unknown[]) => unknown; get: (...a: unknown[]) => unknown; all: (...a: unknown[]) => unknown[] } };
 type Aberta = { eventos: Evento[]; artesDoCard: ArteDoCard[]; designersAtivos: string[]; atracoes: string[]; roteiro: { versao: number; em: string } | null };
 
 async function preparado() {
@@ -125,6 +125,61 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(a.roteiro).toBeNull();
     // abrir não pede nada ao Trello
     expect(trello.pedidos).toEqual([]);
+  });
+
+  it('o card aberto universal (#233): a Produção como o card da tela, as pastas da atração e as raízes, a Pauta e as pessoas com o e-mail e o papel', async () => {
+    const { db, pedir, novela, ana } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'produtor');
+    type Universal = { card: Card; pastas: { saida: string; projeto: string } | null; raizes: { saida: string; projeto: string }; naPauta: unknown[]; pessoas: { nome: string; email: string; papel: string }[] };
+    const ler = async () => (await (await ana(`/api/producoes/aberta?producao=${novela}`)).json()) as Universal;
+    const antes = await ler();
+    expect(antes.card.id).toBe(novela);
+    expect(antes.card.claquete).toBe('Novela Sinfonia 20/12 SP');
+    // a raiz sai das pastas de todas as atrações: é ela que aparece antes do "atração" que falta
+    expect(antes.raizes).toEqual({ saida: '\\\\arte-srv\\PROMO\\OUTPUT', projeto: '\\\\arte-srv\\PROMO\\PROJETOS' });
+    expect(Array.isArray(antes.naPauta)).toBe(true);
+    expect(antes.pessoas).toContainEqual({ nome: 'Ana Souza', email: 'ana@empresa.com', papel: 'Designer' });
+    expect((await pedir('atracao', { producao: novela, atracao: 'Novela das Nove' })).status).toBe(200);
+    const depois = await ler();
+    expect(depois.card.atracao).toBe('Novela das Nove');
+    expect(depois.pastas).toEqual({ saida: '\\\\arte-srv\\PROMO\\OUTPUT\\NOVELA DAS NOVE', projeto: '\\\\arte-srv\\PROMO\\PROJETOS\\NOVELA DAS NOVE' });
+  });
+
+  it('o editor (#233) vê o card só para ler: sem a permissão de atribuir arte, a atração, os designers e as artes são recusados', async () => {
+    const { db, pedir, novela, doPROMeiro } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'editor');
+    for (const [o, corpo] of [
+      ['atracao', { producao: novela, atracao: 'Novela das Nove' }],
+      ['designer', { producao: novela, designer: 'Caio Prates', entra: true }],
+      ['arte', { producao: novela, arte: 'HOJE', acao: 'marcar' }],
+      ['fogo', { producao: novela, arte: 'HOJE' }],
+    ] as const) {
+      const r = await pedir(o, corpo);
+      expect(r.status, o).toBe(403);
+    }
+    expect(await doPROMeiro(novela)).toEqual([]);
+  });
+
+  it('a claquete editada (#233): quem edita chamadas marca e desmarca, com o evento na linha do tempo; quem não edita é recusado', async () => {
+    const { db, novela, ana, doPROMeiro } = await preparado();
+    const marcar = (editada: boolean) => ana('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao: novela, dia: '2026-11-27', claquete: 'Novela Sinfonia 20/12 SP (H)', editada }) });
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await marcar(true)).status).toBe(403);
+    darPapel(db, 'ana@empresa.com', 'editor');
+    expect((await marcar(true)).status).toBe(200);
+    expect(db.prepare('SELECT dia, claquete FROM editadas').all()).toEqual([{ dia: '2026-11-27', claquete: 'NOVELA SINFONIA 20/12 SP (H)' }]);
+    expect((await marcar(false)).status).toBe(200);
+    expect(db.prepare('SELECT * FROM editadas').all()).toEqual([]);
+    // o estado: editando, depois editada; a Entrada tira a marca
+    const estado = (e: string) => ana('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao: novela, dia: '2026-11-27', claquete: 'Novela Sinfonia 20/12 SP (H)', estado: e }) });
+    expect(await (await estado('editando')).json()).toMatchObject({ ok: true, antes: 'entrada' });
+    expect(db.prepare('SELECT estado FROM editadas').all()).toEqual([{ estado: 'editando' }]);
+    expect((await estado('pronta')).status).toBe(400);
+    expect(await doPROMeiro(novela)).toEqual([
+      ['editada', '2026-11-27', 'entrada', 'editada', ''],
+      ['editada', '2026-11-27', 'editada', 'entrada', ''],
+      ['editada', '2026-11-27', 'entrada', 'editando', ''],
+    ]);
   });
 
   it('o prazo (#222): dia e hora no PROMeiro, com o evento; o due do card no Trello recebe o mesmo; tirar limpa', async () => {

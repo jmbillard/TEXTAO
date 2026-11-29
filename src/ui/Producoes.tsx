@@ -1047,11 +1047,11 @@ export function Producoes({ topo }: Props) {
             )}
             {cardAberto && aberta && (
               <ProducaoAberta
+                producao={cardAberto.id}
                 card={cardAberto}
                 origem={aberta.origem}
                 inicial={aberta.inicial}
                 hoje={hoje}
-                prazoEscrito={(p) => prazoEscrito(p, hoje)}
                 voce={designer}
                 recusa={recusa}
                 etapa={<BotoesDaEtapa acoes={acoes(cardAberto)} />}

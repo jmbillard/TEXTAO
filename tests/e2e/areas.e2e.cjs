@@ -49,7 +49,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { ehPedidoAoTrello } = require('./coerencia.cjs');
+const { ehPedidoAoTrello, sobreposicoes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -669,6 +669,65 @@ async function comFilmes(navegador, url, opcoes, estado) {
   return { ctx, p, erros };
 }
 
+/* ---------- a faixa dos estados e o topo das áreas (#238) ---------- */
+
+/** A faixa dos estados (por estado) sem nada por cima de nada: os estados entre si e dentro da faixa, a frase de ajuda
+    embaixo dela, os rótulos inteiros. */
+const naFaixa = (p) =>
+  sobreposicoes(p, [
+    { onde: 'faixa e frase', filhos: '.faixa-do-ciclo' },
+    { onde: 'faixa e lista', filhos: '.meus-roteiros' },
+    { onde: 'estados', bloco: '.faixa-ciclo', itens: ':scope > .seg-ciclo' },
+    { onde: 'número e rótulo', bloco: '.seg-ciclo', itens: ':scope > *' },
+    { onde: 'rótulos', inteiros: '.seg-ciclo > span, .seg-ciclo > b, .faixa-nota' },
+  ]);
+
+/** No Redator e no Editor, em todos os tamanhos e nos dois temas: a faixa sem sobreposição e sem corte; os caminhos
+    "· Roteiros, Pauta" (o Roteiros depois da bolinha) e a lupa no topo. A exibição volta à de antes no fim. */
+async function faixaDosEstados(navegador, url) {
+  const antes = await exibicoesGuardadas(url);
+  const tamanhos = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['estreito', { viewport: { width: 1024, height: 768 } }],
+    ['tablet', { ...devices['iPad Mini'] }],
+    ['celular', { ...devices['iPhone 13'] }],
+  ];
+  for (const area of ['redator', 'editor'])
+    for (const [onde, opcoes] of tamanhos)
+      for (const tema of ['light', 'dark']) {
+        const sufixo = `${area}, ${onde}, ${tema === 'light' ? 'claro' : 'escuro'}`;
+        const { ctx, p, erros } = await entrar(navegador, url, `#/${area}`, CAIO, { ...opcoes, colorScheme: tema });
+        await p.locator('.meus-roteiros .exibir').waitFor();
+        if ((await exibicaoAtual(p)) !== 'estado') await exibir(p, 'estado');
+        await p.locator('.faixa-ciclo .seg-ciclo').first().waitFor();
+        await p.locator('.meus-roteiros .linha-meu').first().waitFor();
+        await p.waitForTimeout(150);
+        assert.deepEqual(await naFaixa(p), [], `${sufixo}: a faixa dos estados sem sobreposição e sem corte`);
+        // "Em aprovação · Aprovado (em breve)" inteiro
+        assert.match(await p.locator('.seg-ciclo.antes span').innerText(), /^Em aprovação · Aprovado \(em breve\)$/, `${sufixo}: o rótulo inteiro`);
+        // os caminhos: a bolinha e as telas de todo mundo; no Redator, "· Roteiros, Pauta"
+        const caminhos = await p.evaluate(() => [...document.querySelectorAll('.caminhos-do-topo > *')].map((e) => (e.tagName === 'A' ? e.classList[0] : '•')));
+        assert.deepEqual(caminhos.slice(0, area === 'redator' ? 3 : 2), area === 'redator' ? ['•', 'topo-roteiros', 'topo-pauta'] : ['•', 'topo-pauta'], `${sufixo}: os caminhos (${caminhos.join(' ')})`);
+        // a lupa no topo, em toda área
+        assert.ok(await p.locator('.barra-topo .lupa-do-topo .busca.lupa').isVisible(), `${sufixo}: a lupa no topo`);
+        if (tema === 'light' || onde !== 'estreito') await capturar(p, `24-faixa-${area}-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`);
+        assert.deepEqual(erros, [], `${sufixo}: erros na página`);
+        await ctx.close();
+      }
+  // a exibição de cada área volta à de antes
+  const h = { 'cf-access-authenticated-user-email': CAIO };
+  const { ctx, p } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, extraHTTPHeaders: h });
+  for (const area of ['redator', 'editor']) {
+    if (!antes[area] || antes[area] === 'estado') continue;
+    await p.goto(`${url}#/${area}`);
+    await p.locator('.meus-roteiros .exibir').waitFor();
+    await exibir(p, antes[area]);
+    await p.waitForTimeout(400);
+  }
+  await ctx.close();
+  console.log('ok: no Redator e no Editor, a faixa dos estados sem sobreposição e sem corte (computador, tablet e celular, claro e escuro), "· Roteiros, Pauta" e a lupa no topo');
+}
+
 async function caminhosDoTopo(navegador, url) {
   for (const [onde, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', { ...devices['iPhone 13'] }]])
     for (const tema of ['light', 'dark']) {
@@ -676,11 +735,11 @@ async function caminhosDoTopo(navegador, url) {
       const { ctx, p, erros } = await comFilmes(navegador, url, { ...opcoes, colorScheme: tema }, estado);
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');
       const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
-      // os Roteiros (#189) por último entre os da área
-      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Filmes', 'Roteiros', 'Campanhas', 'Pauta da edição'], `${onde}: Fila · Produções · Filmes · Roteiros · Campanhas · Pauta da edição (#231)`);
-      // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora só antes da Pauta
+      // os Roteiros (#238) depois da bolinha, com as telas de todo mundo, logo antes da Pauta
+      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta da edição'], `${onde}: Fila · Produções · Filmes · Campanhas · Roteiros · Pauta da edição (#238)`);
+      // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora abre as telas de todo mundo (#238)
       const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? e.className : `• ${e.className}`)));
-      assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-roteiros', 'topo-campanhas', '• caminho-bolinha', 'topo-pauta'], `${onde}: a bolinha só antes da Pauta`);
+      assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '• caminho-bolinha', 'topo-roteiros', 'topo-pauta'], `${onde}: a bolinha antes dos Roteiros e da Pauta`);
       assert.equal(await nav.locator('[aria-current="page"]').getAttribute('class'), 'topo-agenda aberto', `${onde}: o caminho da fila é o atual`);
       assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, `${onde}: sem o "De todo mundo"`);
       assert.equal(await nav.evaluate((n) => getComputedStyle(n).borderLeftWidth), '0px', `${onde}: sem a linha vertical`);
@@ -787,6 +846,7 @@ async function principal() {
     await administradoraNoCelular(navegador, s.url);
     await areasNoCelular(navegador, s.url);
     await caminhosDoTopo(navegador, s.url);
+    await faixaDosEstados(navegador, s.url);
     assert.ok(pedidosAoTeable.every((x) => /^(GET|PATCH) /.test(x)), 'no Teable, só leitura e o e-mail');
   } finally {
     await navegador.close();

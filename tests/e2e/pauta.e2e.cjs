@@ -150,8 +150,6 @@ const PROJETOS = [
   { id: 'recPjE2e2', fields: { card_ID: CARD_G5, aep: `/Volumes/ARTE/${PASTA_DO_SHOW}/01_PROJETOS/SHOW DA TARDE CHAMADA V2.aep`, atracao: 'SHOW DA TARDE', momento: 'aberto', data: sp(mais(hoje, -2), '09:30') } },
   { id: 'recPjE2e3', fields: { card_ID: CARD_SP, aep: `/Volumes/ARTE-2/${PASTA_DO_SHOW}/SP/01_PROJETOS/SHOW DA TARDE SP.aep`, output: '/Volumes/SAIDA/SHOWS/SHOW DA TARDE/SP', atracao: 'SHOW DA TARDE', momento: 'criado', data: sp(mais(hoje, -2), '10:00') } },
 ];
-const SAIDA_G5 = { win: '\\\\servidor-ficticio\\SAIDA\\SHOWS\\SHOW DA TARDE', mac: '/Volumes/SAIDA/SHOWS/SHOW DA TARDE' };
-const PROJETO_G5 = { win: `\\\\servidor-ficticio\\ARTE\\SHOWS\\SHOW DA TARDE\\2026\\01_PROJETOS\\SHOW DA TARDE CHAMADA V2.aep`, mac: `/Volumes/ARTE/${PASTA_DO_SHOW}/01_PROJETOS/SHOW DA TARDE CHAMADA V2.aep` };
 
 /** A produção da arte (fictícia) do Show da Tarde de hoje: a G5 entregue, com prioridade ALTA, e a de SP produzindo. */
 const ARTE = [
@@ -213,6 +211,13 @@ const hash = (p) => new URL(p.url()).hash;
 const cardDe = (l, texto) => l.locator('.pauta-item', { has: l.page().locator('.pauta-texto', { hasText: texto }) });
 /** O card aberto do centro (#160, alternativa A): o painel e a camada. */
 const painel = (p) => p.locator('.card-aberto');
+/** Abre a seção do card aberto universal (#233), se ela está fechada para a função de quem olha. */
+async function abrirASecao(p, secao) {
+  const s = p.locator(`.card-aberto .cu-secao[data-secao="${secao}"]`);
+  await s.waitFor();
+  if (await s.evaluate((e) => e.classList.contains('fechada'))) await s.locator('.cu-rotulo button').click();
+  await p.locator(`.card-aberto .cu-secao[data-secao="${secao}"]:not(.fechada)`).waitFor();
+}
 /** Espera o card aberto voltar ao card e sair da página. */
 const fechou = (p) => p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
 /** As animações em andamento do elemento: as propriedades que cada uma mexe. */
@@ -355,59 +360,56 @@ async function noComputador(navegador, url, tema) {
   assert.equal(await show.evaluate((e) => getComputedStyle(e).borderLeftWidth), '0px', 'sem unha');
   await capturar(p, `02-semana-hover-${nome}`, false);
 
-  // um clique abre a ficha no card aberto do centro: 720 px, crescendo do card
+  // um clique abre o card aberto universal (#233), o mesmo das Produções, crescendo do card: a Produção da claquete
   await show.locator('.pauta-claquete-botao').click();
-  const ficha = p.getByRole('dialog', { name: `Show da Tarde ${diaMes(hoje)}` });
+  const ficha = p.getByRole('dialog', { name: new RegExp(`^Show da Tarde ${diaMes(hoje)}`) });
   await ficha.waitFor();
-  const largura = await painel(p).evaluate((e) => e.getBoundingClientRect().width);
+  await ficha.locator('.cu-colunas').waitFor();
   await p.waitForTimeout(400);
-  assert.ok(Math.abs((await painel(p).evaluate((e) => e.getBoundingClientRect().width)) - 720) <= 1, `o painel tem 720 px (${largura})`);
-  assert.match(await ficha.locator('.pauta-ficha-onde').textContent(), /Na pauta de Bruno Teixeira · AVID 30 · 14:00–22:53/);
-  // a atração da Produção e quando a claquete vai ao ar (o mock-up)
-  assert.equal((await ficha.locator('.pauta-ficha-atracao').evaluate((e) => e.firstChild.textContent)).trim(), 'Show da Tarde');
-  assert.equal((await ficha.locator('.pauta-ficha-atracao small').textContent()).replace(/\s+/g, ' ').trim(), `vai ao ar ${SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()]} ${diaMes(hoje)} hoje`);
-  // as artes de cada Produção (o mock-up), a peça do card aberto de Produções (ArteDaProducao), só para ler, com o fogo
-  const artesDaFicha = ficha.locator('.pauta-ficha-artes-lista');
-  await artesDaFicha.waitFor();
-  assert.ok((await artesDaFicha.locator('li.pa-arte').count()) >= 2, 'as artes das praças');
-  assert.equal(await artesDaFicha.locator('.cx .fogo').count(), await artesDaFicha.locator('li.pa-arte').count(), 'o fogo em toda arte');
-  assert.ok(await artesDaFicha.locator('.arte-linha').first().isDisabled(), 'só para ler');
-  assert.equal(await artesDaFicha.locator('.tirar-arte').count(), 0);
-  assert.match(await artesDaFicha.locator('h3 small').textContent(), /^0 de \d+ feitas$/);
-  // a coerência (coerencia.cjs): a ficha completa sem check verde e sem "unha"
-  assert.deepEqual(await checksVerdes(p), [], 'a ficha completa: nenhum check verde');
-  assert.deepEqual(await unhas(ficha), [], 'a ficha completa: sem unha');
-  // o roteiro anexado pela redação (o que chegou à fila): abre o Roteiro aberto, só para ler
+  assert.ok(Math.abs((await painel(p).evaluate((e) => e.getBoundingClientRect().width)) - Math.min(1060, 1280 - 48)) <= 1 || (await painel(p).evaluate((e) => e.getBoundingClientRect().width)) > 720, 'o card universal, largo');
+  // a claquete com uma Produção por praça: a troca de praça no cabeçalho (G5 e SP)
+  assert.deepEqual(await textos(ficha.locator('.cu-pracas [role="radio"]')), ['G5', 'SP']);
+  // a Edição e editor: as linhas da mesma claquete na Pauta, com o editor (a bolinha), o dia, a versão e o turno
+  const edicao = ficha.locator('.cu-secao[data-secao="edicao"]');
+  assert.deepEqual((await textos(edicao.locator('.cu-np-editor .cu-nome'))).sort(), ['Ana', 'Bruno']);
+  assert.match(await edicao.textContent(), /14:00–22:53/);
+  assert.match(await edicao.textContent(), /\(H\)/);
+  // a atração da Produção na ficha e quando vai ao ar, na linha do cabeçalho
+  assert.equal((await ficha.locator('.cu-ficha .pa-valor').textContent()).trim(), 'Show da Tarde');
+  assert.match(await ficha.locator('.cu-linha').textContent(), /vai ao ar/);
+  // as artes, a peça do card das Produções (ArteDaProducao)
+  const artesDaFicha = ficha.locator('.cu-secao[data-secao="artes"]');
+  await artesDaFicha.locator('li.pa-arte').first().waitFor();
+  assert.match(await artesDaFicha.locator('.cu-conta').textContent(), /\d de \d/);
+  // a coerência (coerencia.cjs): o card sem check verde e sem "unha"
+  assert.deepEqual(await checksVerdes(p), [], 'o card: nenhum check verde');
+  assert.deepEqual(await unhas(ficha), [], 'o card: sem unha');
+  // o roteiro anexado pela redação (o que chegou à fila): o "Ver o roteiro" abre o Roteiro aberto, só para ler
   assert.equal(await ficha.getByRole('link', { name: 'Ver o roteiro' }).getAttribute('href'), '#/editor/r/rot-e2e-show');
-  const tabelas = ficha.locator('.pauta-ficha-tabela');
-  // a produção de cada praça e, embaixo, as linhas da atração (versões diferentes) na pauta
-  assert.deepEqual(await tabelas.nth(0).locator('tbody tr').evaluateAll((trs) => trs.map((t) => t.dataset.praca)), ['G5', 'SP']);
-  assert.match(await tabelas.nth(0).locator('tr[data-praca="SP"]').textContent(), /Produzindo.*1.*Enzo Prado/);
-  assert.match(await tabelas.nth(0).locator('tr[data-praca="G5"]').textContent(), /Arte OK.*2.*Dora Lima/);
-  assert.equal(await tabelas.nth(1).locator('tbody tr').count(), 2);
-  assert.deepEqual((await textos(tabelas.nth(1).locator('tbody td:last-child'))).sort(), ['Ana Ribeiro', 'Bruno Teixeira']);
-  assert.deepEqual((await textos(tabelas.nth(1).locator('tbody td.pauta-ficha-versao'))).sort(), ['(H)', '—']);
-  assert.equal(await ficha.locator('.pauta-ficha-versoes').count(), 0);
-  assert.match(await ficha.locator('.pauta-nenhum').textContent(), /nenhum aviso/);
+  // a outra praça: a troca leva à Produção do SP
+  await ficha.locator('.cu-pracas [role="radio"]', { hasText: 'SP' }).click();
+  await ficha.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
+  await ficha.locator('.cu-secao[data-secao="artes"] li.pa-arte').first().waitFor();
   await capturar(p, `03-ficha-${nome}`, false);
   // Esc fecha: o painel volta para o card e o foco também
   await p.keyboard.press('Escape');
   await fechou(p);
   assert.equal(await p.evaluate(() => document.activeElement?.className), 'pauta-claquete-botao');
 
-  // o clique direito: "Dar um apelido" abre a ficha com o campo do apelido aberto
+  // o clique direito: "Dar um apelido" abre o card com o título já no campo do apelido
   await show.click({ button: 'right' });
   const menu = p.getByRole('menu', { name: `A claquete Show da Tarde ${diaMes(hoje)}` });
   await menu.waitFor();
   await menu.getByRole('menuitem', { name: 'Dar um apelido' }).click();
-  await ficha.waitFor();
-  await ficha.locator('.apelido-claquete input').waitFor();
-  await ficha.getByRole('button', { name: 'Fechar a ficha' }).click();
+  const comCampo = p.getByRole('dialog');
+  await comCampo.getByRole('textbox', { name: 'Apelido da claquete' }).waitFor();
+  await comCampo.getByRole('textbox', { name: 'Apelido da claquete' }).press('Escape');
+  await comCampo.getByRole('button', { name: 'Fechar a Produção' }).click();
   await fechou(p);
   // o lápis faz o mesmo
   await show.hover();
   await lapis.click();
-  await ficha.locator('.apelido-claquete input').waitFor();
+  await comCampo.getByRole('textbox', { name: 'Apelido da claquete' }).waitFor();
   await p.locator('.card-aberto-veu').click({ position: { x: 20, y: 500 } });
   await fechou(p);
 
@@ -431,7 +433,8 @@ async function noComputador(navegador, url, tema) {
   await capturar(p, `04-busca-${nome}`, false);
   // o achado abre a ficha, como o card
   await achados.locator('.pauta-claquete-botao').click();
-  await p.getByRole('dialog', { name: `Show da Tarde ${diaMes(hoje)} SP` }).waitFor();
+  // a claquete do SP abre a Produção do SP (a praça marcada na troca ou, com uma só, na linha do cabeçalho)
+  await p.getByRole('dialog').locator('.cu-pracas [role="radio"][aria-checked="true"], .cu-linha .cu-praca').filter({ hasText: 'SP' }).waitFor();
   await p.keyboard.press('Escape');
   await fechou(p);
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).press('Escape');
@@ -535,7 +538,7 @@ async function naTelaPequena(navegador, url, aparelho, rotulo, tema) {
   assert.ok(r.cabe, `${nome}: a ficha cabe na tela`);
   if (rotulo === 'celular') assert.ok(Math.abs(r.largura - r.tela) <= 1, `${nome}: a ficha ocupa a tela toda (${JSON.stringify(r)})`);
   await capturar(p, `06-ficha-${nome}`, false);
-  await p.getByRole('button', { name: 'Fechar a ficha' }).tap();
+  await p.getByRole('button', { name: 'Fechar a Produção' }).tap();
   await fechou(p);
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
@@ -706,6 +709,7 @@ async function aInfoNoBalao(navegador, url) {
       await card.locator('.balao-info-texto').waitFor({ state: 'detached' });
       // na ficha, a info da claquete vai nos avisos (a observação do produtor do mock-up), mais clara e com um fio
       await card.locator('.pauta-claquete-botao').click();
+      await abrirASecao(p, 'edicao');
       const info = p.locator('.pauta-ficha-avisos .pauta-ficha-info');
       await info.waitFor();
       assert.equal((await info.textContent()).replace(/\s+/g, ' ').trim(), 'info da coordenação · sobre esta claqueteTRANSFORMAR DA A B');
@@ -837,9 +841,9 @@ async function oDia(navegador, url, tema, teable, api) {
   await fechou(p);
   const festa = cardDe(coluna(p, 'Carla Duarte'), 'Festa da Vila');
   await festa.locator('.pauta-claquete-botao').click();
-  await p.locator('.pauta-ficha-onde', { hasText: 'Na sua pauta' }).waitFor();
-  // na ficha, a ilha do dia (da planilha): "Na sua pauta · VDI 5 · 22:00–06:00"
-  assert.match((await p.locator('.pauta-ficha-onde').textContent()).replace(/\s+/g, ' '), /Na sua pauta · VDI 5 · 22:00–06:00/);
+  await abrirASecao(p, 'edicao');
+  // no card (#233), a Edição e editor: a Carla é você; e os avisos da posição
+  await p.locator('.cu-secao[data-secao="edicao"] .cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
   assert.match(await p.locator('.pauta-ficha-avisos').textContent(), /para a posição.*Redator vem acompanhar a edição/);
   await p.keyboard.press('Escape');
   await fechou(p);
@@ -919,7 +923,7 @@ async function oDiaNoCelular(navegador, url, tema) {
   await painel(p).waitFor();
   await p.waitForTimeout(400);
   await capturar(p, `10-ficha-dia-${nome}`, false);
-  await p.getByRole('button', { name: 'Fechar a ficha' }).tap();
+  await p.getByRole('button', { name: 'Fechar a Produção' }).tap();
   await fechou(p);
   assert.deepEqual(erros, [], `dia ${nome}: erros na página`);
   await ctx.close();
@@ -1032,9 +1036,10 @@ async function oCodigoDasVersoes(navegador, url) {
   assert.equal(await p.locator('.sufixo-versoes, .codigo-versoes, .pauta-versoes').count(), 0, 'desligada: nenhum código na Semana');
   // a ficha: o nome sem o código e a tabela sem a coluna da versão
   await celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao').first().click();
-  const ficha = p.locator('.pauta-ficha');
-  await ficha.waitFor();
-  assert.equal(await ficha.locator('.sufixo-versoes, .pauta-ficha-versao').count(), 0, 'desligada: a ficha sem código');
+  const ficha = p.locator('.cu');
+  await ficha.locator('.cu-colunas').waitFor();
+  await abrirASecao(p, 'edicao');
+  assert.equal(await ficha.locator('#prod-aberta-titulo .sufixo-versoes, .cu-napauta dt:text-is("Versão")').count(), 0, 'desligada: o card sem código');
   await p.keyboard.press('Escape');
   await fechou(p);
   await p.reload();
@@ -1072,13 +1077,13 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   const item = cardDe(celula(p, 'Ana Ribeiro', hoje), novela);
   assert.deepEqual(await nomesComVersoes(item), [novela], 'antes: sem código no nome');
   await item.locator('.pauta-claquete-botao').click();
-  const ficha = p.locator('.pauta-ficha');
-  await ficha.waitFor();
+  const ficha = p.locator('.cu');
+  await ficha.locator('.cu-colunas').waitFor();
   assert.equal(await ficha.getByRole('button', { name: /Editar as versões|dar as versões/ }).count(), 0, '"dar as versões" escondido');
-  // o apelido pelo lápis ao lado do nome
-  await ficha.getByRole('button', { name: 'Dar um apelido' }).click();
-  await ficha.locator('.apelido-claquete input').waitFor();
-  await ficha.getByRole('button', { name: 'Fechar a ficha' }).click();
+  // o apelido pelo clique no título (#233)
+  await ficha.locator('button.cu-titulo').click();
+  await ficha.getByRole('textbox', { name: 'Apelido da claquete' }).press('Escape');
+  await ficha.getByRole('button', { name: 'Fechar a Produção' }).click();
   await fechou(p);
   const guardar = (versoes) => p.evaluate(async ([claquete, v]) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ claquete, versoes: v }) })).status, [novela, versoes]);
   assert.equal(await guardar('AH'), 200, 'gravou pela claquete, sem roteiro');
@@ -1087,10 +1092,9 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   assert.deepEqual(await nomesComVersoes(item), [`${novela} (AH)`], 'a Semana: o código no fim do nome');
   assert.match((await dicas(item))[0], /feitas à mão/, 'a Semana: a dica diz à mão');
   await item.locator('.pauta-claquete-botao').click();
-  await ficha.waitFor();
-  await ficha.locator('#pauta-ficha-titulo .sufixo-versoes').waitFor();
-  assert.equal((await ficha.locator('#pauta-ficha-titulo').textContent()).replace(/\s+/g, ' ').trim(), `${novela} (AH)`, 'a ficha: o código no fim do nome');
-  assert.match(await ficha.locator('#pauta-ficha-titulo .sufixo-versoes').getAttribute('title'), /feitas à mão/, 'a dica: à mão');
+  await ficha.locator('#prod-aberta-titulo .sufixo-versoes').waitFor();
+  assert.match((await ficha.locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' ').trim(), new RegExp(`^${novela}.*\\(AH\\)$`), 'o card: o código no fim do nome');
+  assert.match(await ficha.locator('#prod-aberta-titulo .sufixo-versoes').getAttribute('title'), /feitas à mão/, 'a dica: à mão');
   await capturar(p, 'ficha-versoes-a-mao-sem-roteiro', false);
   await p.keyboard.press('Escape');
   await fechou(p);
@@ -1433,10 +1437,10 @@ async function aCampanha(navegador, url, api) {
       await capturar(p, `60-campanha-semana-${nome}`);
       // a ficha: todas as campanhas das Produções da claquete, sem o tirar (é no card aberto de Produções)
       await show.locator('.pauta-claquete-botao').click();
-      const ficha = p.getByRole('dialog', { name: `Show da Tarde ${diaMes(hoje)}` });
-      await ficha.waitFor();
-      assert.deepEqual(await textos(ficha.locator('.pauta-ficha-campanhas .campanha-nome')), ['Lançamento da Tarde', 'AESP Verão']);
-      assert.equal(await ficha.getByRole('button', { name: /^Tirar da campanha/ }).count(), 0, 'a ficha não tira');
+      const ficha = p.getByRole('dialog');
+      await ficha.locator('.cu-ficha').waitFor();
+      // #233: o card universal mostra as campanhas da Produção aberta (a troca de praça mostra as da outra)
+      await ficha.locator('.cu-ficha .campanha-nome', { hasText: 'Lançamento da Tarde' }).first().waitFor();
       await p.waitForTimeout(450);
       await capturar(p, `61-campanha-ficha-${nome}`, false);
       await p.keyboard.press('Escape');
@@ -1486,122 +1490,139 @@ const unhas = (l) =>
       .map((e) => e.className),
   );
 
+/** O card aberto inteiro na captura: a janela cresce até caber o painel (ele rola por dentro). */
+async function capturarOCard(p, nome) {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  const { width, height } = p.viewportSize();
+  const alto = await p.evaluate(() => (document.querySelector('.card-aberto-rolar')?.scrollHeight ?? 0) + (innerWidth > 600 ? 140 : 0));
+  await p.setViewportSize({ width, height: Math.max(height, Math.ceil(alto)) });
+  await p.waitForTimeout(450);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
+  await p.setViewportSize({ width, height });
+}
+
 /**
- * Os caminhos da arte (#202) na ficha da claquete: a pasta de saída em destaque e o projeto de cada Produção com projeto
- * do Padeiro (a G5 e a SP do Show da Tarde), com o copiar, em Windows e Mac; a claquete sem projeto não mostra nada. No
- * computador e no celular, claro e escuro; com o movimento reduzido, nada anima.
+ * #233, o card aberto universal na Pauta: a claquete abre o mesmo card das Produções, com a Produção dela, nos dois
+ * papéis. A designer (a Dora) vê as Artes na coluna larga, o fogo, os três caminhos (as bases sem o código das versões,
+ * a saída da arte e o projeto pela atração do cadastro) e o ícone do Trello. A editora (a Carla) vê a Edição e editor
+ * primeiro, com ela mesma (sem o próprio turno), as Bases e a Saída da arte (sem o Projeto), sem o fogo, sem o Trello,
+ * sem o Entreguei, a ficha só para ler, o tempo e o selo do roteiro no cabeçalho, e o "Editei": marca a claquete como
+ * editada (com a caixinha do desfazer), a Pauta mostra "editada" no lugar do "provavelmente editada", e o botão vira
+ * "Desmarcar editada". No computador, no tablet e no celular, no claro e no escuro, com as capturas.
  */
-async function osCaminhosDaArte(navegador, url) {
-  // a atração do Show da Tarde no cadastro, com a categoria (#220: a base da edição)
+async function oCardNaPauta(navegador, url, db) {
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Dora Lima', '', 'designer', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'designer'").run(DORA, new Date().toISOString());
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Carla Duarte', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(CARLA, new Date().toISOString());
+  // a atração do Show da Tarde com a categoria (as bases da edição, #220)
   VOCAB.programas.push({ nome: 'Show da Tarde', chaves: ['SHOW DA TARDE'], categoria: 'Variedades' });
-  const tela = async (rotulo, opcoes, tema) => {
-    const nome = `${rotulo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-    const celular = rotulo === 'celular';
-    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
-    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
-    await p.locator('.pauta-grade').waitFor();
-    // a claquete sem projeto do Padeiro (a Festa da Carla, sem card): nada dos caminhos
-    const festa = celula(p, 'Carla Duarte', hoje).locator('.pauta-claquete-botao').first();
-    await festa.scrollIntoViewIfNeeded();
-    await (celular ? festa.tap() : festa.click());
-    await painel(p).waitFor();
-    await p.locator('.pauta-ficha-producao').waitFor();
-    assert.equal(await painel(p).locator('.caminhos-da-arte').count(), 0, `${nome}: sem projeto, nada aparece`);
-    assert.doesNotMatch(await painel(p).textContent(), /sem caminho|Caminhos da arte/i, `${nome}: nem o "sem caminho"`);
-    await p.keyboard.press('Escape');
-    await fechou(p);
-
-    const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first();
-    await show.scrollIntoViewIfNeeded();
-    await (celular ? show.tap() : show.click());
-    const blocos = painel(p).locator('.caminhos-da-arte');
-    await blocos.first().waitFor();
-    await p.waitForTimeout(450);
-    // um bloco por Produção com projeto, com a praça no título (a claquete tem duas)
-    assert.deepEqual(await blocos.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Caminhos da arte · G5', 'Caminhos da arte · SP']);
-    const g5 = blocos.nth(0);
-    // a pasta de saída primeiro, em destaque (o fundo tingido, não a borda), e o projeto embaixo
-    assert.deepEqual(await g5.locator('.cda-caminho').evaluateAll((cs) => cs.map((c) => c.dataset.caminho)), ['saida', 'projeto']);
-    const fundo = (l) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
-    assert.notEqual(await fundo(g5.locator('.cda-saida')), await fundo(g5.locator('.cda-projeto')), `${nome}: a pasta de saída tem o fundo dela`);
-    assert.match(await g5.locator('.cda-saida').textContent(), /Pasta de saída.*a edição pega o render aqui/);
-    assert.deepEqual(await unhas(painel(p).locator('.caminhos-da-arte').first()), [], `${nome}: sem unha`);
-    assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
-    // o sistema começa no do navegador (o Chromium do e2e no Linux: Windows) e a troca leva os dois caminhos
-    const texto = async (l, tipo) => (await l.locator(`.cda-${tipo} .cda-texto`).textContent()).trim();
-    assert.equal(await g5.locator('.cda-sistema [aria-checked="true"]').textContent(), 'Windows');
-    assert.equal(await texto(g5, 'saida'), SAIDA_G5.win);
-    assert.equal(await texto(g5, 'projeto'), PROJETO_G5.win, 'o .aep mais novo, no Windows pelo servidor do volume');
-    assert.equal(await g5.locator('.cda-projeto .cda-texto b').textContent(), 'SHOW DA TARDE CHAMADA V2.aep', 'o nome do .aep em negrito');
-    const mac = g5.getByRole('radio', { name: 'Mac' });
-    await (celular ? mac.tap() : mac.click());
-    await p.waitForTimeout(260);
-    assert.equal(await texto(g5, 'saida'), SAIDA_G5.mac);
-    assert.equal(await texto(g5, 'projeto'), PROJETO_G5.mac);
-    // a pastilha deslizou para o Mac
-    const pastilha = await g5.locator('.cda-pastilha').evaluate((e) => e.getBoundingClientRect().left);
-    const doMac = await mac.evaluate((e) => e.getBoundingClientRect().left);
-    assert.ok(Math.abs(pastilha - doMac) <= 3, `${nome}: a pastilha no Mac (${pastilha} × ${doMac})`);
-    // a escolha vale para todos os caminhos à vista: a SP também no Mac. Ela veio do Mac, com o volume montado de novo:
-    // sem o -2; e, no Windows, pelo servidor que os outros registros dão
-    assert.equal(await blocos.nth(1).locator('.cda-sistema [aria-checked="true"]').textContent(), 'Mac');
-    assert.equal(await texto(blocos.nth(1), 'projeto'), `/Volumes/ARTE/${PASTA_DO_SHOW}/SP/01_PROJETOS/SHOW DA TARDE SP.aep`);
-    // copiar: o caminho no sistema escolhido vai para a área de transferência, e o botão diz "Copiado"
-    const copiar = g5.locator('.cda-saida .copiar-caminho');
-    await (celular ? copiar.tap() : copiar.click());
-    await g5.locator('.cda-saida .copiar-caminho.copiado').waitFor();
-    assert.equal((await copiar.textContent()).trim(), 'Copiado');
-    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA_G5.mac);
-    assert.deepEqual(await checksVerdes(p), [], `${nome}: o copiado também sem check verde`);
-    if (celular) {
-      // os alvos de 44 px: o copiar e a troca do sistema
-      const alvos = await painel(p).locator('.caminhos-da-arte .copiar-caminho, .caminhos-da-arte .cda-sistema button').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)));
-      assert.ok(alvos.every((h) => h >= 44), `${nome}: os alvos de 44 px (${alvos})`);
-      assert.ok(await painel(p).evaluate((e) => e.scrollWidth <= innerWidth + 1), `${nome}: a ficha não rola para o lado`);
-    }
-    // as bases da edição (#220): EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, pela praça da claquete, com o copiar no
-    // sistema escolhido; a categoria vem do cadastro da atração
-    const bases = painel(p).locator('.bases-da-edicao');
-    assert.equal(await bases.count(), 1, `${nome}: uma base por claquete`);
-    const caminhoDaBase = (await bases.locator('.bde-texto').textContent()).replace(/\s+/g, ' ').trim();
-    assert.equal(caminhoDaBase, `EDIT RJ / VARIEDADES / SHOW DA TARDE / SHOW DA TARDE ${diaMes(hoje).replace('/', '-')}`, `${nome}: a base da edição`);
-    assert.deepEqual(await unhas(bases), [], `${nome}: a base sem unha`);
-    const copiarBase = bases.locator('.copiar-caminho');
-    await (celular ? copiarBase.tap() : copiarBase.click());
-    await bases.locator('.copiar-caminho.copiado').waitFor();
-    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), `EDIT RJ/VARIEDADES/SHOW DA TARDE/SHOW DA TARDE ${diaMes(hoje).replace('/', '-')}`, `${nome}: a base copiada no Mac (a escolha dos caminhos)`);
-    await bases.scrollIntoViewIfNeeded();
-    await p.waitForTimeout(250);
-    await capturar(p, `71-bases-da-edicao-${nome}`, false);
-    await blocos.first().scrollIntoViewIfNeeded();
-    await p.waitForTimeout(250);
-    await capturar(p, `70-caminhos-da-arte-${nome}`, false);
-    assert.deepEqual(erros, []);
-    await ctx.close();
-  };
-  for (const tema of ['light', 'dark']) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
-  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
-
-  // o movimento: o bloco entra subindo, um caminho depois do outro; com o movimento reduzido, nada anima
-  for (const reduzido of [false, true]) {
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, ...(reduzido ? { reducedMotion: 'reduce' } : {}) });
-    await p.locator('.pauta-grade').waitFor();
-    await celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first().click();
-    const saida = painel(p).locator('.caminhos-da-arte .cda-saida').first();
-    await saida.waitFor();
-    const anima = await saida.evaluate((e) => e.getAnimations().length);
-    if (reduzido) assert.equal(anima, 0, 'com o movimento reduzido, o caminho não anima');
-    else assert.ok(anima > 0, 'o caminho entra animando');
-    const atraso = await painel(p).locator('.caminhos-da-arte').first().locator('.cda-caminho').evaluateAll((cs) => cs.map((c) => getComputedStyle(c).animationDelay));
-    if (!reduzido) assert.deepEqual(atraso, ['0s', '0.06s'], 'um caminho depois do outro');
-    const transicao = await painel(p).locator('.cda-pastilha').first().evaluate((e) => getComputedStyle(e).transitionDuration);
-    assert.equal(transicao, reduzido ? '0s' : '0.2s', 'a pastilha desliza (parada com o movimento reduzido)');
-    assert.deepEqual(erros, []);
-    await ctx.close();
-  }
+  // o tempo e o selo do roteiro do Show da Tarde (o editor fecha a chamada no tempo)
+  db.prepare("UPDATE roteiros SET meta = ? WHERE id = 'rot-e2e-show'").run(JSON.stringify({ selo: 'A14', duracaoAlvoSeg: 30, duracaoModo: 'fechar' }));
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['tablet', devices['iPad Mini']],
+    ['celular', devices['iPhone 13']],
+  ];
+  let n = 70;
+  for (const [funcao, quem] of [['designer', DORA], ['editor', CARLA]])
+    for (const [tela, opcoes] of TELAS)
+      for (const tema of ['light', 'dark']) {
+        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const toque = tela !== 'computador';
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, quem);
+        const tocar = (l) => (toque ? l.tap() : l.click());
+        await p.locator('.pauta-grade').waitFor();
+        const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first();
+        await show.scrollIntoViewIfNeeded();
+        await tocar(show);
+        const card = painel(p).locator('.cu');
+        await card.locator('.cu-colunas').waitFor();
+        await card.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor({ state: 'attached' });
+        assert.equal(await card.getAttribute('data-funcao'), funcao, `${nome}: a função pelo papel`);
+        assert.deepEqual(await card.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao)), funcao === 'designer' ? ['artes', 'alteracoes', 'anexos'] : ['edicao', 'caminhos', 'roteiro'], `${nome}: a coluna larga`);
+        // o tempo e o selo do roteiro, à vista no cabeçalho
+        assert.equal(await card.locator('.cu-linha .cu-tempo-da-chamada').textContent(), "30''");
+        assert.equal(await card.locator('.cu-linha .cu-selo').textContent(), 'A14');
+        // os caminhos: as bases sem o código das versões, a saída e (só para a arte) o projeto, pela atração
+        await abrirASecao(p, 'caminhos');
+        assert.deepEqual(await card.locator('.caminhos-do-card .cda-caminho').evaluateAll((l) => l.map((e) => e.dataset.caminho)), funcao === 'designer' ? ['base', 'saida', 'projeto'] : ['base', 'saida'], `${nome}: o projeto só para a arte`);
+        assert.equal((await card.locator('.cda-base .cdc-texto').textContent()).replace(/\s+/g, ''), `EDITRJ\\VARIEDADES\\SHOWDATARDE\\SHOWDATARDE${diaMes(hoje).replace('/', '-')}`, `${nome}: as bases`);
+        assert.equal((await card.locator('.cda-saida .cdc-texto').textContent()).replace(/\s+/g, ''), '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOWDATARDE');
+        assert.equal(await card.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
+        assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').count() > 0, funcao === 'designer', `${nome}: o fogo só para a arte`);
+        assert.equal(await card.locator('.cu-trello').count(), funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte`);
+        assert.equal(await card.getByRole('button', { name: 'Atribuir um designer' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+" dos designers`);
+        assert.equal(await card.locator('.cu-ficha .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);
+        assert.equal(await card.locator('.cu-editei').count(), funcao === 'editor' ? 1 : 0, `${nome}: o "Editei" só para a edição`);
+        // o "Ver o roteiro", à vista com a seção aberta ou fechada
+        await card.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').waitFor();
+        await semRolagemDeLado(p, `${nome}: o card`);
+        assert.deepEqual(await unhas(card), [], `${nome}: nada de unha`);
+        assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+        await capturarOCard(p, `${n++}-pauta-${nome}`);
+        if (funcao === 'editor' && tela === 'computador') {
+          await p.keyboard.press('Escape');
+          await fechou(p);
+          // a claquete da própria Carla: ela mesma na Edição e editor, sem o próprio turno; o "Editei"
+          const festa = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+          await festa.scrollIntoViewIfNeeded();
+          await festa.locator('.pauta-claquete-botao').click();
+          await card.locator('.cu-colunas').waitFor();
+          const edicao = card.locator('.cu-secao[data-secao="edicao"]');
+          await edicao.locator('.cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
+          assert.equal(await edicao.locator('dt', { hasText: 'Turno' }).count(), 0, `${nome}: a editora não vê o próprio turno`);
+          // o estado do cabeçalho é o da edição (#233): Produzindo é "editando", com a caixinha do desfazer
+          const status = card.locator('.cu-status');
+          assert.equal((await status.textContent()).trim(), 'Entrada');
+          await status.click();
+          const balao = p.locator('.cu-balao-status');
+          await balao.waitFor();
+          assert.deepEqual(await textos(balao.locator('li .nota')), ['na pauta', 'editando', 'editada']);
+          await balao.locator('li button', { hasText: 'Produzindo' }).click();
+          await card.locator('.cu-status', { hasText: 'Produzindo' }).waitFor();
+          await p.locator('.desfazer', { hasText: 'editando' }).waitFor();
+          await capturarOCard(p, `${n++}-pauta-editando-${nome}`);
+          await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+          await card.locator('.cu-status', { hasText: 'Entrada' }).waitFor();
+          const editei = card.getByRole('button', { name: 'Editei' });
+          await editei.click();
+          await p.locator('.desfazer', { hasText: 'como editada' }).waitFor();
+          await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
+          await card.locator('.cu-status', { hasText: 'Entregue' }).waitFor();
+          await capturarOCard(p, `${n++}-pauta-editei-${nome}`);
+          // o desfazer desmarca; marcar de novo fica
+          await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+          await card.getByRole('button', { name: 'Editei' }).waitFor();
+          await card.getByRole('button', { name: 'Editei' }).click();
+          await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
+          await p.waitForTimeout(400);
+          await p.keyboard.press('Escape');
+          await fechou(p);
+          // a Pauta: "editada" (a marca), no lugar do "provavelmente editada" (a estimativa)
+          await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]', { hasText: /^editada$/ }).waitFor();
+          await p.reload();
+          await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]').waitFor();
+          await capturar(p, `${n++}-pauta-editada-${nome}`, false);
+          // desmarca, para os outros passos
+          await festa.locator('.pauta-claquete-botao').click();
+          await card.getByRole('button', { name: 'Desmarcar editada' }).click();
+          await card.getByRole('button', { name: 'Editei' }).waitFor();
+          await p.waitForTimeout(400);
+        }
+        assert.deepEqual(erros, [], `${nome}: erros na página`);
+        await ctx.close();
+      }
+  // com o movimento reduzido, nada anima
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' }, '#/pauta', null, DORA);
+  await p.locator('.pauta-grade').waitFor();
+  await celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first().click();
+  await painel(p).locator('.cda-saida').waitFor();
+  assert.equal(await painel(p).locator('.cda-saida').evaluate((e) => e.getAnimations().length), 0, 'com o movimento reduzido, o caminho não anima');
+  assert.equal(await painel(p).locator('.cu-dobra').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s');
+  assert.deepEqual(erros, []);
+  await ctx.close();
   VOCAB.programas.length = 0;
-  console.log('ok: os caminhos da arte na ficha da Pauta (#202) e as bases da edição (#220)');
+  console.log('ok: o card aberto universal na Pauta (#233): o mesmo das Produções, nos dois papéis; os caminhos pela atração, o editor sem projeto, sem fogo, sem Trello e sem o próprio turno; o tempo e o selo; o "Editei" e a "editada" na Pauta');
 }
 
 /**
@@ -1756,13 +1777,15 @@ async function principal() {
     KEY_editores: [],
     designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: DORA, status: 'ativo' } }],
     projetos: PROJETOS,
+    // #233: a atração do Show da Tarde no cadastro, com as pastas (a saída e o projeto do card aberto universal)
+    atracoes: [{ id: 'recAtrShow', fields: { atracao: 'Show da Tarde', categoria: 'Variedades', output_win: '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOW DA TARDE', projeto_win: '\\\\arte-ficticia\\PROMO\\PROJETOS\\SHOW DA TARDE' } }],
   };
-  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', editores: 'editores_e2e', KEY_editores: 'key_editores_e2e', designers: 'designers_e2e', projetos: 'projetos_e2e' }, { registros });
+  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', editores: 'editores_e2e', KEY_editores: 'key_editores_e2e', designers: 'designers_e2e', projetos: 'projetos_e2e', atracoes: 'atracoes_e2e' }, { registros });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
   // a produção da arte do mesmo Teable falso, para a carga das Produções (#96)
   const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
   const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, EDICAO_FOTO_TOKEN: TOKEN_DA_FOTO };
-  const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores' }, { buscar: teable });
+  const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' }, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
   const carga = await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
   assert.equal(carga.status, 200, 'a carga das Produções');
@@ -1781,8 +1804,8 @@ async function principal() {
     if (process.env.SO === 'campanha') return void (await aCampanha(navegador, s.url, s.api));
     // SO=passaram roda só a claquete provavelmente editada (#207)
     if (process.env.SO === 'passaram') return void (await osDiasQuePassaram(navegador, s.url));
-    // SO=caminhos roda só os caminhos da arte (#202)
-    if (process.env.SO === 'caminhos') return void (await osCaminhosDaArte(navegador, s.url));
+    // SO=universal roda só o card aberto universal (#233)
+    if (process.env.SO === 'universal') return void (await oCardNaPauta(navegador, s.url, s.db));
     // SO=gesto roda só o gesto de lado que passa a semana (#230)
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     await aSemanaNoSafari(navegador, s.url);
@@ -1802,7 +1825,7 @@ async function principal() {
     await osContadores(navegador, s.url);
     await oGestoDeLado(navegador, s.url);
     await aCampanha(navegador, s.url, s.api);
-    await osCaminhosDaArte(navegador, s.url);
+    await oCardNaPauta(navegador, s.url, s.db);
     await osDiasQuePassaram(navegador, s.url);
   } catch (e) {
     falhou = true;

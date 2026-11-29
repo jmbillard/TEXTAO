@@ -1,20 +1,28 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { BasesDaEdicao, CaminhosDaArte } from './CaminhosDaArte';
+import { apelidoDaClaquete, apelidoDaProducao, mudarApelido, useApelidos } from '../dados/apelidos';
+import type { AlvoDoApelido } from '../dados/armazenamento';
+import { CaminhosDoCard } from './CaminhosDaArte';
 import {
+  funcaoDeQuemUsa,
   armazenamento,
+  lembrarSecaoDoCard,
   lerProducaoAberta,
   mudarArteDaProducao,
+  desfazerEtapaDaProducao,
+  mudarEdicaoDaClaquete,
+  mudarEtapaDaProducao,
   mudarAtracaoDaProducao,
   mudarCampanhaDaProducao,
   mudarDesignerDaProducao,
   novaCampanhaNaProducao,
+  pode,
+  secoesDoCardAbertas,
   subirFogoDaProducao,
   type ArteDoCard,
   type ProducaoAberta as Lida,
   type RespostaDoCardAberto,
 } from '../dados/armazenamento';
-import { ApelidoDaClaquete, NomeDaClaquete, versoesDoCard } from './Apelido';
+import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -22,53 +30,98 @@ import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar } from './pecasDosCadastros';
 import { ArteDaProducao } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
-import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
-import { atrasou } from '../modelo/prazo';
-import { BalaoDoPrazo, Exibe, podeDefinirPrazo, useDefinirPrazo } from './PrazoDaProducao';
-import { semPracaNoFim } from '../modelo/pracas';
+import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
+import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { BolinhaDeEstado } from './pecas';
+import { BolinhaDeEstado, RelativoAMao, Vazio } from './pecas';
+import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { corDe, iniciais } from '../dados/colaboracao';
+import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
+import { lerVersoes } from '../modelo/pauta';
+import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { useCodigoDasVersoes } from './CodigoDasVersoes';
+import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
+import { tempoDoRoteiro } from '../modelo/trecho';
+import { diariasEscritas } from '../modelo/diarias';
+import { seloCurto } from '../modelo/vocabularios';
+import './cardUniversal.css';
 
-/* O card aberto da tela de produções (#113; #160, a alternativa A escolhida pelo usuário): um clique no card abre a
-   Produção no CardAberto, o painel de 720 px no centro, que cresce do card clicado e volta para ele (Esc, o X ou o
-   clique fora); no celular, a tela toda.
-   Em cima, a claquete (o apelido, se tem), a praça e a etapa; no detalhe, a versão do Roteiro (V1 sem versão nova; não
-   vai para o título), com o lápis do apelido (#156), quando o Roteiro chegou e o link do card no Trello. Quem está
-   ligado a um designer muda ali: a atração (a busca do cadastro), o prazo e os designers (atribuir e tirar). As artes
-   seguem a janela do After: a bolinha laranja numerada, a feita riscada (o risco se escreve na hora), o fogo da
-   complexidade (o clique sobe um nível), apagar com desfazer e "+ arte". A linha do tempo começa fechada, num link.
-   As campanhas (#178): as etiquetas (EtiquetaDaCampanha, a mesma do card), a busca para ligar (o MenuLigar da atração)
-   com "+ Nova campanha", e tirar com a caixinha de desfazer (a CaixinhaDoDesfazer, a mesma do apagar a arte). Mudam
-   o administrador, a coordenação, os designers e os redatores (o servidor diz em `podeLigarCampanhas`).
-   Cada mudança aparece na hora e vai ao servidor (o Trello e o evento); recusada, volta atrás e diz o motivo. */
+/* O card aberto universal (#233; o protótipo aprovado na rodada 2): um card só para a claquete da Pauta e para a
+   Produção, no CardAberto (cresce do card clicado e volta para ele). No computador, duas colunas: a larga leva as seções
+   da função de quem olha (o designer: Artes, Alterações e Anexos; o editor: Edição e editor, Caminhos e Roteiro) e a
+   estreita, a ficha (Atração, Campanhas, Designers) e o resto; no tablet e no celular, uma coluna só. Cada seção tem o
+   rótulo à esquerda (com o contador junto) e recolhe; o card guarda, por pessoa e por função, as que ela abriu ou
+   fechou. A linha do tempo vem embaixo, na largura toda.
+   Em cima, o estado com a bolinha e a etiqueta da prioridade; o título é a claquete (o código das versões segue a
+   preferência), e o clique nele edita o apelido; a versão só a partir da V2 (ou de uma letra); numa linha, a praça, o
+   prazo (só se existe; quem define vê "definir o prazo") e "vai ao ar". As pessoas são a bolinha das iniciais na cor
+   fixa de cada uma; o clique abre o balão com o nome, o lugar da foto, o papel, o e-mail e, nos designers, "Tirar". O
+   editor vem da Pauta (ninguém atribui) e o redator fica no Roteiro.
+   Cada mudança aparece na hora e vai ao servidor (o Trello e o evento); recusada, volta atrás e diz o motivo. O espelho
+   no Trello não aparece: só o aviso quando ele falha. As Alterações e os Anexos são dos tickets seguintes (#234, #235):
+   aqui, só o lugar deles. */
+
+/** A linha da Pauta em que a claquete está, como a Edição e editor mostra. */
+export interface LinhaDoCardNaPauta {
+  dia: string;
+  editor: string;
+  claquete: string;
+  turno: { inicio: string; fim?: string } | null;
+  /** o estado da edição (#233), quando não é a Entrada (na pauta) */
+  edicao?: 'editando' | 'editada';
+}
 
 interface Props {
-  card: CardDaProducao;
+  /** a Produção */
+  producao: string;
+  /** o card como a tela de Produções o tem (a Pauta abre só pelo id: o card vem com a leitura) */
+  card?: CardDaProducao;
   /** o card clicado: o painel cresce dele e volta para ele */
   origem: HTMLElement | null;
   /** a Produção já lida antes de abrir (o painel cresce já com a altura certa); sem ela, lê ao abrir */
   inicial?: Lida | null;
   hoje: string;
-  /** o prazo como o card escreve ("sex 20/11") */
-  prazoEscrito: (prazo: string) => string;
-  /** o designer de quem está logado; null sem a ligação (só olha) */
-  voce: string | null;
-  /** os botões da etapa (Peguei, Entreguei, Voltar), os mesmos do card */
+  /** o designer de quem está logado; sem ele, o da leitura (null: só olha) */
+  voce?: string | null;
+  /** os botões da etapa (Peguei, Entreguei, Voltar), os mesmos do card da tela */
   etapa?: ReactNode;
   /** a recusa da mudança de etapa, para aparecer aqui também */
   recusa?: string;
   /** o card mudou no servidor: a tela mostra o novo */
-  mudou: (c: CardDaProducao) => void;
+  mudou?: (c: CardDaProducao) => void;
   fechar: () => void;
+  /** da Pauta: as linhas da claquete (sem elas, as que a leitura achou) e o que mais a edição sabe (a ilha dividida, a
+      estimativa dos dias que passaram, os avisos) */
+  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string }; mudou?: () => void };
+  /** da Pauta, com uma Produção por praça: a troca de praça na linha do cabeçalho */
+  pracas?: { atual: string; opcoes: { id: string; praca: string }[]; trocar: (id: string) => void };
+  /** o apelido da claquete da Pauta (com ou sem roteiro); sem ele, o da Produção */
+  alvoDoApelido?: AlvoDoApelido;
+  /** abre com o título já no campo do apelido (o lápis do card da Pauta) */
+  editarApelido?: boolean;
+  /** as versões da claquete da Pauta (as à mão da claquete, sem roteiro); sem elas, as da Produção */
+  versoes?: VersoesDaChamada;
 }
+
+/** O estado da edição da claquete na posição da Pauta (#233): na pauta (a Entrada), editando ou editada. */
+type EstadoDaEdicao = 'entrada' | 'editando' | 'editada';
+const COLUNAS: readonly ColunaDoBloco[] = ['entrada', 'produzindo', 'entregue'];
+/** O estado da edição mostrado com as mesmas etapas da arte: na pauta é a Entrada; editando, Produzindo; editada, Entregue. */
+const ETAPA_DA_EDICAO: Record<EstadoDaEdicao, ColunaDoBloco> = { entrada: 'entrada', editando: 'produzindo', editada: 'entregue' };
+const EDICAO_DA_ETAPA: Record<ColunaDoBloco, EstadoDaEdicao> = { entrada: 'entrada', produzindo: 'editando', entregue: 'editada' };
+const NOTA_DA_EDICAO: Record<EstadoDaEdicao, string> = { entrada: 'na pauta', editando: 'editando', editada: 'editada' };
+const FRASE_DA_EDICAO: Record<EstadoDaEdicao, string> = { entrada: 'de volta à Pauta', editando: 'editando', editada: 'marcada como editada' };
+
+/** A largura do card aberto universal no computador: as duas colunas. */
+const LARGURA = 1060;
 
 export function ProducaoAberta(props: Props) {
   return (
-    <CardAberto origem={props.origem} titulo="prod-aberta-titulo" fechar={props.fechar}>
-      <ConteudoDaProducao {...props} />
+    <CardAberto origem={props.origem} titulo="prod-aberta-titulo" fechar={props.fechar} largura={LARGURA}>
+      <ConteudoDaProducao key={props.producao} {...props} />
     </CardAberto>
   );
 }
@@ -78,37 +131,68 @@ const instanteCurto = (iso: string) => new Date(iso).toLocaleString('pt-BR', { t
 const diaCurto = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 /** O campo que acabou de mudar pisca de leve (a troca), esse tempo. */
 const TROCA_MS = 450;
+/** Os caminhos entram animados depois de ligar a atração, por esse tempo. */
+const CAMINHOS_NOVOS_MS = 1600;
 
-type Menu = 'atracao' | 'designer' | 'campanha' | null;
+/** O balão aberto: a atração, o "+" dos designers, a campanha ou o balão de uma pessoa (o nome). */
+type Menu = 'status' | 'atracao' | 'atracao-convite' | 'designer' | 'campanha' | `pessoa:${string}` | null;
 /** O que a caixinha de desfazer do card aberto oferece agora (o apagar da arte, o tirar da campanha). */
 interface Desfazivel {
   texto: ReactNode;
   vez: number;
-  /** o que volta: a arte apagada (com o lugar dela) ou a campanha tirada */
   arte?: { arte: ArteDoCard; lugar: number; vez: number };
   campanha?: CampanhaDoCard;
+  /** o estado da edição mudado: o desfazer volta ao de antes */
+  edicao?: { linha: LinhaDoCardNaPauta; antes: EstadoDaEdicao };
+  /** a etapa da arte mudada pelo estado do cabeçalho: o desfazer é o da etapa */
+  etapa?: true;
+}
+/** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
+interface PessoaDoCard {
+  nome: string;
+  email: string;
+  papel: string;
 }
 
-function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, etapa, recusa: recusaDaTela, mudou }: Props) {
+const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent(escrito)}/envio`;
+const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
+
+function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta }: Props) {
   useApelidos();
   const [lida, setLida] = useState<Lida | null>(inicial);
+  const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
+  const card = cardLocal ?? daTela ?? lida?.card ?? null;
   const [erro, setErro] = useState('');
   const [recusa, setRecusa] = useState('');
   const [menu, setMenu] = useState<Menu>(null);
-  const [tempo, setTempo] = useState(false);
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
   const [trocou, setTrocou] = useState<string | null>(null);
   const [apagada, setApagada] = useState<{ arte: ArteDoCard; lugar: number; vez: number } | null>(null);
   const [novaArte, setNovaArte] = useState<string | null>(null);
-  const [pedidoDoLapis, setPedidoDoLapis] = useState(0);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
+  const [caminhosNovos, setCaminhosNovos] = useState(false);
+  // o estado da edição mudado aqui, antes de a leitura voltar ("dia|claquete" → estado)
+  const [marcadas, setMarcadas] = useState<ReadonlyMap<string, EstadoDaEdicao>>(new Map());
+  const funcao: FuncaoNoCard = funcaoDeQuemUsa();
+  const [abertas, setAbertas] = useState(() => secoesDoCardAbertas(funcao));
   const cardAgora = useRef(card);
   cardAgora.current = card;
-  const podeMudar = !!voce && armazenamento.tipo === 'servidor';
+  const mudou = (c: CardDaProducao) => {
+    setCardLocal(c);
+    mudouNaTela?.(c);
+  };
+  // o card da tela (o da releitura) vale de novo quando muda lá
+  useEffect(() => setCardLocal(null), [daTela]);
+  const voce = voceDaTela !== undefined ? voceDaTela : (lida?.voce ?? null);
+  // mexer na atração, nos designers e nas artes é de quem atribui arte (a permissão "producoes"; o servidor confere):
+  // o editor vê esses campos só para ler
+  const podeMudar = !!voce && armazenamento.tipo === 'servidor' && pode('producoes', card?.praca);
+  const daArte = funcao === 'designer';
   // lida de novo quando a mudança da tela (ou a releitura) traz outra etapa ou outros designers: há eventos novos
-  const versao = `${card.id}|${card.etapa}|${card.designers.join('|')}`;
+  const versao = `${producao}|${card?.etapa ?? ''}|${card?.designers.join('|') ?? ''}`;
   useEffect(() => {
     let vivo = true;
-    lerProducaoAberta(card.id).then(
+    lerProducaoAberta(producao).then(
       (l) => {
         if (!vivo) return;
         setLida(l);
@@ -131,12 +215,19 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
     const t = setTimeout(() => setTrocou(null), TROCA_MS);
     return () => clearTimeout(t);
   }, [trocou]);
+  useEffect(() => {
+    if (!caminhosNovos) return;
+    const t = setTimeout(() => setCaminhosNovos(false), CAMINHOS_NOVOS_MS);
+    return () => clearTimeout(t);
+  }, [caminhosNovos]);
 
   const artes = lida?.artesDoCard ?? [];
   // o risco se escreve só na arte que acabou de ser marcada (a que abre já feita vem riscada, parada)
   const desde = useDesdeDaMarca(artes.filter((a) => a.feita).map((a) => a.nome));
+  const prazo = useDefinirPrazo(mudou, (r) => r.aberta && setLida(r.aberta));
 
-  /** Uma mudança: na hora (`naHora`), e com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. */
+  /** Uma mudança: na hora (`naHora`), e com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. O
+      Trello que falhou (a ação ficou só no PROMeiro) aparece no aviso de sempre. */
   const agir = async (oQue: string, pedir: () => Promise<RespostaDoCardAberto>, naHora?: (l: Lida) => Lida) => {
     const antes = lida;
     setRecusa('');
@@ -145,6 +236,7 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
       const r = await pedir();
       if (r.aberta) setLida(r.aberta);
       if (r.producao) mudou(r.producao);
+      if (r.aviso) setRecusa(r.aviso);
       return true;
     } catch (e) {
       if (antes) setLida(antes);
@@ -153,6 +245,24 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
     }
   };
   const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
+
+  if (!card)
+    return (
+      <div className="pa cu" data-producao={producao}>
+        <header className="cu-cabeca">
+          <span className="cu-sobre" />
+          <FecharOCardAberto rotulo="Fechar a Produção" />
+          <h2 id="prod-aberta-titulo" className="cu-titulo-lendo">
+            {erro ? 'Não deu para abrir' : 'Lendo a Produção…'}
+          </h2>
+        </header>
+        {erro && (
+          <p className="pa-falha" role="alert">
+            {erro}
+          </p>
+        )}
+      </div>
+    );
 
   const marcar = (a: ArteDoCard) =>
     void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), comArtes((l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x))));
@@ -185,27 +295,20 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
     void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]));
   };
   const ligarAtracao = (nome: string) => {
-    setMenu(null);
+    fecharMenu();
     if (nome === card.atracao) return;
     mudou({ ...card, atracao: nome });
-    void agir(nome ? 'ligou a atração' : 'desligou a atração', () => mudarAtracaoDaProducao(card.id, nome)).then((ok) => (ok ? setTrocou('atracao') : mudou(card)));
+    void agir(nome ? 'ligou a atração' : 'desligou a atração', () => mudarAtracaoDaProducao(card.id, nome)).then((ok) => {
+      if (!ok) return mudou(card);
+      setTrocou('atracao');
+      // depois de ligar, os caminhos entram animados
+      if (nome) setCaminhosNovos(true);
+    });
   };
-  // o prazo (#222): o balão do prazo (o mesmo do card), quem tem a permissão do prazo ou criou a Produção; muda na hora,
-  // com a caixinha do desfazer, e a linha do tempo relida com a resposta
-  const prazo = useDefinirPrazo(mudou, (r) => r.aberta && setLida(r.aberta));
-  const [ancoraDoPrazo, setAncoraDoPrazo] = useState<DOMRect | null>(null);
-  const podePrazo = podeDefinirPrazo(card);
-  const prazoAntes = useRef(card.prazo);
-  useEffect(() => {
-    if (prazoAntes.current === card.prazo) return;
-    prazoAntes.current = card.prazo;
-    setTrocou('prazo');
-  }, [card.prazo]);
   /** Ligar (`entra`) ou tirar a Produção de uma campanha (#178): a etiqueta muda na hora; tirar abre a caixinha. */
   const campanha = (c: CampanhaDoCard, entra: boolean) => {
-    setMenu(null);
-    // o card de agora: o desfazer da caixinha chega depois de o card ter mudado
-    const atual = cardAgora.current;
+    fecharMenu();
+    const atual = cardAgora.current ?? card;
     const antes = atual.campanhas ?? [];
     if (entra === antes.some((x) => x.id === c.id)) return;
     mudou({ ...atual, campanhas: entra ? [...antes, c] : antes.filter((x) => x.id !== c.id) });
@@ -222,357 +325,754 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
     else setDesfazivel(null);
     void agir(entra ? `ligou à campanha ${c.nome}` : `tirou da campanha ${c.nome}`, () => mudarCampanhaDaProducao(card.id, c.id, entra)).then((ok) => {
       if (ok) return;
-      mudou({ ...cardAgora.current, campanhas: antes });
+      mudou({ ...(cardAgora.current ?? card), campanhas: antes });
       setDesfazivel(null);
     });
   };
-  /** "+ Nova campanha" (#178): cria com o nome buscado e liga (o nome que já existe liga a que existe). */
   const novaCampanha = (nome: string) => {
     const n = nome.trim().replace(/\s+/g, ' ');
     if (!n) return;
-    setMenu(null);
+    fecharMenu();
     void agir(`criou a campanha ${n}`, () => novaCampanhaNaProducao(card.id, n));
   };
   const designer = (nome: string, entra: boolean) => {
-    setMenu(null);
+    fecharMenu();
     const designers = entra ? [...card.designers, nome] : card.designers.filter((d) => d !== nome);
     mudou({ ...card, designers });
     void agir(entra ? `atribuiu ${nome}` : `tirou ${nome}`, () => mudarDesignerDaProducao(card.id, nome, entra)).then((ok) => !ok && mudou(card));
   };
 
-  const apelido = apelidoDaProducao(card.id);
-  const versoes = versoesDoCard(card);
+  function fecharMenu() {
+    setMenu(null);
+    setAncora(null);
+  }
+  /** Abre (ou fecha, se já está aberto) o balão preso ao botão. */
+  const abrirMenu = (m: Exclude<Menu, null>) => (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (menu === m) return fecharMenu();
+    setMenu(m);
+    setAncora(r);
+  };
+  const alternar = (s: SecaoDoCard) => {
+    const aberta = !abertas.has(s);
+    setAbertas((a) => {
+      const n = new Set(a);
+      if (aberta) n.add(s);
+      else n.delete(s);
+      return n;
+    });
+    void lembrarSecaoDoCard(funcao, s, aberta);
+  };
+
+  const pessoas = lida?.pessoas ?? [];
+  /** A pessoa pelo nome (o e-mail e o papel, quando o PROMeiro sabe). */
+  const pessoaDe = (nome: string, papel: string): PessoaDoCard => {
+    const p = pessoas.find((x) => nomeComparavel(x.nome) === nomeComparavel(nome) && (!x.papel || x.papel === papel)) ?? pessoas.find((x) => nomeComparavel(x.nome) === nomeComparavel(nome));
+    return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel ?? papel };
+  };
+  const ehVoce = (nome: string, quem?: string | null) => !!quem && nomeComparavel(nome) === nomeComparavel(quem);
+  const voceEditor = daPauta?.voce !== undefined ? daPauta.voce : (lida?.voceEditor ?? null);
+  /** O editor não vê o próprio turno (a arte e a coordenação, que monta a pauta, veem). */
+  const semTurno = (l: LinhaDoCardNaPauta) => ehVoce(l.editor, voceEditor) && !pode('pauta');
+  /** Uma pessoa do card: a bolinha e o primeiro nome; o clique abre o balão. */
+  const pessoa = (nome: string, papel: string, tirar?: () => void, voceAqui = false) => {
+    const p = pessoaDe(nome, papel);
+    const m: Menu = `pessoa:${papel}:${nome}`;
+    return (
+      <span className="cu-pessoa-lugar">
+        <button type="button" className={`cu-pessoa${voceAqui ? ' voce' : ''}`} aria-expanded={menu === m} aria-haspopup="dialog" title={p.nome} onClick={abrirMenu(m)}>
+          <Bolinha p={p} />
+          <span className="cu-nome">{p.nome.split(/\s+/)[0]}</span>
+          {voceAqui && <span className="cu-voce"> (você)</span>}
+        </button>
+        {menu === m && ancora && <BalaoDaPessoa p={p} ancora={ancora} tirar={tirar && podeMudar ? () => tirar() : undefined} fechar={fecharMenu} />}
+      </span>
+    );
+  };
+
+  const alvo: AlvoDoApelido = alvoDoApelido ?? { producao: card.id };
+  const apelido = ('claquete' in alvo && alvo.claquete ? apelidoDaClaquete(alvo.claquete) : '') || apelidoDaProducao(card.id);
+  const versoes = versoesDaPauta ?? versoesDoCard(card);
   const feitas = artes.filter((a) => a.feita).length;
-  const passou = atrasou(card);
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
   const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos) : [];
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
   const campanhasDoCard = card.campanhas ?? [];
   const paraLigar = campanhasParaLigar(lida?.todasAsCampanhas ?? [], campanhasDoCard);
-  const nomeDoLapis = apelido ? 'Editar o apelido' : 'Dar um apelido';
-  /** O menu aberto fecha no Esc antes do card aberto (que fecha no Esc seguinte). */
+  const linhasDaPauta = daPauta?.linhas ?? lida?.naPauta ?? [];
+  // a versão do roteiro só a partir da V2 ou de uma letra (a letra e a versão do roteiro; sem elas, a versão lida)
+  const versaoDoRoteiro = card.letraEVersao || ((lida?.roteiro?.versao ?? 1) >= 2 ? `V${lida!.roteiro!.versao}` : '');
+  const ler = lida?.ler ?? null;
+  const hashDoRoteiro = ler?.escrito ? hashDoEnvio(ler.escrito) : ler?.roteiro ? hashDoRoteiroAnexado(ler.roteiro) : '';
+  const semAtracao = !card.atracao;
+  const tempo = tempoDoRoteiro({ alvo: lida?.roteiro?.duracaoAlvoSeg, modo: lida?.roteiro?.duracaoModo, estimada: lida?.roteiro?.duracaoEstimadaSeg });
+  const selo = lida?.roteiro?.selo ?? '';
+  const caminhosAbertos = abertas.has('caminhos') || semAtracao;
+  /** O Esc fecha primeiro o balão ou o campo aberto, depois o card. */
   const escDoMenu = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape' && ancoraDoPrazo) {
-      // o balão do prazo fecha no Esc antes do card aberto
-      e.preventDefault();
-      e.stopPropagation();
-      return setAncoraDoPrazo(null);
-    }
     if (e.key !== 'Escape' || !menu) return;
     e.preventDefault();
     e.stopPropagation();
-    setMenu(null);
+    fecharMenu();
   };
-  const alternar = (m: Exclude<Menu, null>) => setMenu((x) => (x === m ? null : m));
-  useFecharFora(menu !== null && menu !== 'atracao' && menu !== 'campanha', () => setMenu(null));
+
+  const contador = (n: number, de: number) => (
+    <span className="cu-conta">
+      <BolinhaDeEstado estado={de && n === de ? 'ok' : 'produzindo'} />
+      <span>
+        <b>{n}</b> de {de}
+      </span>
+    </span>
+  );
+
+  /** A busca para ligar a atração (o MenuLigar do cadastro), na ficha e no convite dos caminhos. */
+  const menuDaAtracao = (
+    <div className="pa-menu-atracao cu-menu-atracao">
+      <MenuLigar atracoes={lida?.atracoes ?? []} ligar={ligarAtracao} fechar={fecharMenu} />
+      {card.atracao && (
+        <button type="button" className="pa-desligar" onMouseDown={(e) => e.preventDefault()} onClick={() => ligarAtracao('')}>
+          Desligar a atração
+        </button>
+      )}
+    </div>
+  );
+
+  /* ---------- as seções ---------- */
+  const secoes: Record<Exclude<SecaoDoCard, 'tempo'>, () => ReactNode> = {
+    artes: () => (
+      <Secao id="artes" titulo="Artes" extra={artes.length ? contador(feitas, artes.length) : undefined} resumo={artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
+        {!lida ? (
+          <p className="pa-lendo">Lendo as artes…</p>
+        ) : artes.length || apagada ? (
+          <ol className={`artes so-lista pa-artes cu-artes${daArte ? '' : ' sem-fogo'}`}>
+            <Vagas itens={artes} chave={(a) => a.nome}>
+              {(a) => {
+                const n = artes.findIndex((x) => x.nome === a.nome) + 1;
+                return (
+                  <ArteDaProducao
+                    arte={a}
+                    n={n}
+                    desde={desde.get(a.nome)}
+                    fogo={daArte}
+                    marcar={podeMudar ? () => marcar(a) : undefined}
+                    subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
+                    apagar={podeMudar && daArte ? () => apagar(a) : undefined}
+                  />
+                );
+              }}
+            </Vagas>
+          </ol>
+        ) : (
+          <Vazio pequeno>sem a lista de artes</Vazio>
+        )}
+        {podeMudar &&
+          daArte &&
+          (novaArte === null ? (
+            <button type="button" className="botao-texto pa-nova-arte" onClick={() => setNovaArte('')}>
+              + arte
+            </button>
+          ) : (
+            <form
+              className="pa-nova-arte-campo"
+              onSubmit={(e) => {
+                e.preventDefault();
+                incluir(novaArte);
+              }}
+            >
+              <input
+                autoFocus
+                value={novaArte}
+                maxLength={120}
+                placeholder="o nome da arte"
+                aria-label="O nome da arte nova"
+                onChange={(e) => setNovaArte(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape') return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setNovaArte(null);
+                }}
+              />
+              <button type="submit" className="botao">
+                incluir
+              </button>
+              <button type="button" className="botao-texto" onClick={() => setNovaArte(null)}>
+                cancelar
+              </button>
+            </form>
+          ))}
+      </Secao>
+    ),
+    // as Alterações (#234) e os Anexos (#235) vêm nos tickets seguintes: aqui, só o lugar deles
+    alteracoes: () => (
+      <Secao id="alteracoes" titulo="Alterações" resumo="nenhuma alteração" aberta={abertas.has('alteracoes')} alternar={() => alternar('alteracoes')}>
+        <Vazio pequeno>nenhuma alteração</Vazio>
+      </Secao>
+    ),
+    anexos: () => (
+      <Secao id="anexos" titulo="Anexos" resumo="nenhum anexo" aberta={abertas.has('anexos')} alternar={() => alternar('anexos')}>
+        <Vazio pequeno>nenhum anexo</Vazio>
+      </Secao>
+    ),
+    caminhos: () => (
+      <Secao id="caminhos" titulo="Caminhos" resumo={semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
+        <CaminhosDoCard praca={card.praca} atracao={card.atracao ?? ''} claquete={card.claquete} pastas={lida?.pastas ?? null} raizes={lida?.raizes ?? { saida: '', projeto: '' }} novo={caminhosNovos} projeto={daArte} />
+        {semAtracao && (
+          <div className="cu-convite">
+            <span>Ligue a atração para os caminhos ficarem completos.</span>
+            {podeMudar && (
+              <span className="cu-pessoa-lugar">
+                <button type="button" className="botao" aria-expanded={menu === 'atracao-convite'} onClick={abrirMenu('atracao-convite')}>
+                  Ligar a atração
+                </button>
+                {menu === 'atracao-convite' && menuDaAtracao}
+              </span>
+            )}
+          </div>
+        )}
+      </Secao>
+    ),
+    roteiro: () => {
+      const verORoteiro = hashDoRoteiro ? (
+        <a className="botao cu-ver-roteiro" href={hashDoRoteiro}>
+          Ver o roteiro
+        </a>
+      ) : null;
+      const quando = lida?.roteiro ? `roteiro de ${diaCurto(lida.roteiro.em)}${versaoDoRoteiro ? ` · ${versaoDoRoteiro}` : ''}` : '';
+      return (
+        <Secao
+          id="roteiro"
+          titulo="Roteiro"
+          resumo={[card.redator ? `de ${card.redator}` : '', quando.replace(/^roteiro de /, '')].filter(Boolean).join(' · ') || 'sem roteiro no PROMeiro'}
+          acao={verORoteiro}
+          aberta={abertas.has('roteiro')}
+          alternar={() => alternar('roteiro')}
+        >
+          <div className="cu-roteiro">
+            {card.redator ? <span className="cu-pessoas">{pessoa(card.redator, 'Redator')}</span> : <Vazio pequeno como="span">sem redator</Vazio>}
+            {quando && <span className="cu-suave">{quando}</span>}
+          </div>
+        </Secao>
+      );
+    },
+    edicao: () => (
+      <Secao
+        id="edicao"
+        titulo="Edição e editor"
+        resumo={linhasDaPauta.length ? linhasDaPauta.map((l) => [l.editor.split(/\s+/)[0] || 'sem editor', diaComASemana(l.dia), versaoDaLinha(l), semTurno(l) ? '' : turnoEscrito(l.turno)].filter(Boolean).join(' · ')).join('; ') : 'fora da Pauta'}
+        aberta={abertas.has('edicao')}
+        alternar={() => alternar('edicao')}
+      >
+        <EdicaoEEditor linhas={linhasDaPauta} hoje={hoje} pessoa={(nome) => pessoa(nome, 'Editor', undefined, ehVoce(nome, voceEditor))} semTurno={semTurno} />
+        {daPauta?.extra}
+      </Secao>
+    ),
+  };
+
+  /* o estado da edição da claquete (#233): quem é da edição muda o da claquete daquela posição da Pauta (a aberta na
+     Pauta; nas Produções, a do dia mais recente até hoje): na pauta (a Entrada), editando ou editada. O "Editei" do pé
+     é o atalho da editada (depois, "Desmarcar editada"); o desfazer volta ao de antes */
+  const posicao = daPauta?.posicao
+    ? linhasDaPauta.find((l) => l.dia === daPauta.posicao!.dia && l.claquete === daPauta.posicao!.claquete)
+    : ([...linhasDaPauta].filter((l) => l.dia <= hoje).sort((a, b) => b.dia.localeCompare(a.dia))[0] ?? linhasDaPauta[0]);
+  const edicaoAgora: EstadoDaEdicao = posicao ? (marcadas.get(`${posicao.dia}|${posicao.claquete}`) ?? posicao.edicao ?? 'entrada') : 'entrada';
+  const editadaAgora = edicaoAgora === 'editada';
+  const podeEditada = !daArte && !!posicao && armazenamento.tipo === 'servidor' && pode('editar');
+  const mudarAEdicao = (l: LinhaDoCardNaPauta, estado: EstadoDaEdicao, desfazendo = false) => {
+    const chave = `${l.dia}|${l.claquete}`;
+    const antes = marcadas.get(chave) ?? l.edicao ?? 'entrada';
+    if (antes === estado) return;
+    setMarcadas((m) => new Map(m).set(chave, estado));
+    setRecusa('');
+    if (desfazendo) setDesfazivel(null);
+    else
+      setDesfazivel({
+        texto: (
+          <>
+            <b>{l.claquete}</b>: {FRASE_DA_EDICAO[estado]}
+          </>
+        ),
+        edicao: { linha: l, antes },
+        vez: Date.now(),
+      });
+    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado).then(
+      (r) => {
+        if (r.aberta) setLida(r.aberta);
+        daPauta?.mudou?.();
+      },
+      (e) => {
+        setMarcadas((m) => new Map(m).set(chave, antes));
+        setDesfazivel(null);
+        setRecusa(`Não mudou a edição: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      },
+    );
+  };
+  /* a etapa da arte pelo estado do cabeçalho (#233): o mesmo dos botões do pé (o card muda de lista no Trello), com o
+     desfazer; a entrega com arte faltando fica para o "Entreguei" do pé, que pergunta */
+  const mudarAEtapa = (etapa: ColunaDoBloco) => {
+    if (etapa === card.etapa) return;
+    const antes = card;
+    mudou({ ...card, etapa });
+    setRecusa('');
+    mudarEtapaDaProducao(card.id, etapa).then(
+      (r) => {
+        if (r.faltam?.length) {
+          mudou(antes);
+          return setRecusa(`Faltam artes para entregar (${r.faltam.join(', ')}): entregue pelo "Entreguei", que pergunta.`);
+        }
+        if (r.producao) mudou(r.producao);
+        setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b></>, etapa: true, vez: Date.now() });
+      },
+      (e) => {
+        mudou(antes);
+        setRecusa(`Não mudou a etapa: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      },
+    );
+  };
+  const desfazerAEtapa = () => {
+    setDesfazivel(null);
+    desfazerEtapaDaProducao(card.id).then(
+      (r) => r.producao && mudou(r.producao),
+      (e) => setRecusa(`Não desfez: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`),
+    );
+  };
+  /** O estado do cabeçalho: para a arte, a etapa da Produção; para a edição, o da claquete na posição da Pauta. */
+  const status = daArte || !posicao
+    ? { etapa: card.etapa, pode: podeMudar, titulo: 'A etapa da arte', mudar: mudarAEtapa }
+    : { etapa: ETAPA_DA_EDICAO[edicaoAgora], pode: podeEditada, titulo: 'A edição', mudar: (e: ColunaDoBloco) => mudarAEdicao(posicao, EDICAO_DA_ETAPA[e]) };
+  // o Trello é de quem é da arte e da coordenação (o editor não tem acesso ao Trello dos designers)
+  const veOTrello = pode('producoes') || pode('pauta');
+
+  const fichaDaProducao = (
+    <dl className="cu-ficha">
+      <dt id="pa-rotulo-atracao">Atração</dt>
+      <dd>
+        <span className="cu-pessoa-lugar">
+          <button type="button" className={`cu-valor pa-valor${semAtracao ? ' vazio' : ''}${trocou === 'atracao' ? ' trocou' : ''}`} aria-labelledby="pa-rotulo-atracao" aria-expanded={menu === 'atracao'} disabled={!podeMudar || !lida} onClick={abrirMenu('atracao')}>
+            <span>{card.atracao || (podeMudar ? 'ligar uma atração' : 'sem atração')}</span>
+            {podeMudar && <Icone nome="baixo" tam={12} traco={2} />}
+          </button>
+        </span>
+        {menu === 'atracao' && menuDaAtracao}
+      </dd>
+      <dt id="pa-rotulo-campanhas">Campanhas</dt>
+      <dd className="campanhas-do-card" role="group" aria-labelledby="pa-rotulo-campanhas">
+        <EtiquetaDaCampanha modo="todas" campanhas={campanhasDoCard} tirar={podeCampanhas ? (c) => campanha(c, false) : undefined} />
+        {podeCampanhas ? (
+          <button type="button" className="cu-mais-texto" aria-expanded={menu === 'campanha'} aria-label="Ligar a uma campanha" title="Ligar a uma campanha" onClick={() => setMenu(menu === 'campanha' ? null : 'campanha')}>
+            + campanha
+          </button>
+        ) : (
+          !campanhasDoCard.length && <Vazio pequeno como="span">nenhuma</Vazio>
+        )}
+        {menu === 'campanha' && (
+          <div className="pa-menu-campanha">
+            <MenuLigar
+              atracoes={paraLigar.map((c) => c.nome)}
+              ligar={(nome) => {
+                const c = paraLigar.find((x) => x.nome === nome);
+                if (c) campanha(c, true);
+              }}
+              nova={novaCampanha}
+              fechar={fecharMenu}
+              dica="Buscar campanha"
+              rotuloDaNova="+ Nova campanha"
+            />
+          </div>
+        )}
+      </dd>
+      <dt>Designers</dt>
+      <dd className="cu-pessoas">
+        <Vagas eixo="x" itens={card.designers} chave={(d) => d}>
+          {(d) => pessoa(d, 'Designer', () => designer(d, false), ehVoce(d, voce))}
+        </Vagas>
+        {podeMudar ? (
+          <button type="button" className="cu-mais" aria-expanded={menu === 'designer'} aria-label="Atribuir um designer" title="Atribuir um designer" onClick={abrirMenu('designer')}>
+            <Icone nome="mais" tam={14} traco={2.2} />
+          </button>
+        ) : (
+          !card.designers.length && <Vazio pequeno como="span">ninguém</Vazio>
+        )}
+        {menu === 'designer' && ancora && (
+          <BalaoDeEscolha
+            className="cu-balao-designer"
+            titulo="Atribuir um designer"
+            largura={300}
+            ancora={ancora}
+            opcoes={livres.map((d) => ({ id: d, nome: d, nota: ehVoce(d, voce) ? 'você' : '', desligada: false }))}
+            candidatos={[]}
+            atuais={[]}
+            escolher={(d) => designer(d, true)}
+            fechar={fecharMenu}
+          />
+        )}
+      </dd>
+    </dl>
+  );
+
+  const tempoAberto = abertas.has('tempo');
+  const resumoDoTempo = [...itensDoTempo]
+    .reverse()
+    .map((i) => `${i.texto} ${instanteCurto(i.quando)}`)
+    .join(' · ');
 
   return (
-    <div className="pa" data-producao={card.id} onKeyDown={escDoMenu}>
-      <header className="pa-topo">
-        <span className="pa-etapa" data-etapa={card.etapa}>
-          <BolinhaDeEstado estado={card.etapa} />
-          {card.praca || 'sem praça'} · {ROTULO_DA_COLUNA[card.etapa]}
+    <div className="pa cu" data-producao={card.id} data-funcao={funcao} onKeyDown={escDoMenu}>
+      <header className="cu-cabeca">
+        <span className="cu-sobre" data-etapa={status.etapa}>
+          {status.pode ? (
+            <button type="button" className="cu-status" aria-haspopup="dialog" aria-expanded={menu === 'status'} aria-label={`${status.titulo}: ${ROTULO_DA_COLUNA[status.etapa]}`} onClick={abrirMenu('status')}>
+              <BolinhaDeEstado estado={status.etapa} tam="ficha" />
+              <span>{ROTULO_DA_COLUNA[status.etapa]}</span>
+              <Icone nome="baixo" tam={11} traco={2.2} />
+            </button>
+          ) : (
+            <>
+              <BolinhaDeEstado estado={status.etapa} tam="ficha" />
+              <span>{ROTULO_DA_COLUNA[status.etapa]}</span>
+            </>
+          )}
+          {menu === 'status' && ancora && (
+            <BalaoDeEscolha
+              className="cu-balao-status"
+              titulo={status.titulo}
+              busca={false}
+              emOrdem
+              largura={240}
+              ancora={ancora}
+              opcoes={COLUNAS.map((e) => ({ id: e, nome: ROTULO_DA_COLUNA[e], nota: daArte || !posicao ? '' : NOTA_DA_EDICAO[EDICAO_DA_ETAPA[e]], desligada: false }))}
+              candidatos={[]}
+              atuais={[status.etapa]}
+              escolher={(e) => {
+                fecharMenu();
+                status.mudar(e as ColunaDoBloco);
+              }}
+              fechar={fecharMenu}
+            />
+          )}
+          {card.alta && <span className="cu-prioridade">prioridade alta</span>}
+          {card.marcador && <span className="cu-marcador">{card.marcador}</span>}
         </span>
         <FecharOCardAberto rotulo="Fechar a Produção" />
-        <h2 id="prod-aberta-titulo" title={apelido ? `Claquete: ${card.claquete}` : undefined}>
-          {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} marca={card.letraEVersao} /> : 'Sem claquete'}
-        </h2>
-        <p className="pa-detalhe">
-          {/* a versão do Roteiro (#156): sempre aqui, V1 sem versão nova; nunca no título */}
-          <span className="pa-versao" title={lida?.roteiro ? 'A versão do roteiro' : 'Sem roteiro no PROMeiro: vale a V1'}>
-            V{lida?.roteiro?.versao ?? 1}
-            {podeMudar && !!card.claquete.trim() && (
-              <button type="button" className="pa-lapis" title={nomeDoLapis} aria-label={`${nomeDoLapis}: ${card.claquete}`} onClick={() => setPedidoDoLapis((n) => n + 1)}>
-                <Icone nome="lapis" tam={12} traco={1.9} />
-              </button>
-            )}
-          </span>
-          {lida?.roteiro?.em && <span>roteiro de {diaCurto(lida.roteiro.em)}</span>}
-          {lida?.trello ? (
-            <a href={lida.trello} target="_blank" rel="noopener noreferrer">
-              card no Trello
-            </a>
+        <TituloDoCard alvo={alvo} claquete={card.claquete} apelido={apelido} podeMudar={armazenamento.tipo === 'servidor'} versaoDoRoteiro={versaoDoRoteiro} editar={editarApelido}>
+          {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} /> : 'Sem claquete'}
+        </TituloDoCard>
+        <p className="cu-linha">
+          {pracas && pracas.opcoes.length > 1 ? (
+            <span className="segmento cu-pracas" role="radiogroup" aria-label="A Produção de cada praça">
+              {pracas.opcoes.map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={o.id === card.id} onClick={() => o.id !== card.id && pracas.trocar(o.id)}>
+                  {o.praca || 'sem praça'}
+                </button>
+              ))}
+            </span>
           ) : (
-            card.semCard && <span>sem card no Trello</span>
+            <span className="cu-praca">{card.praca || 'sem praça'}</span>
           )}
-          {card.marcador && <span className="prod-marcador">{card.marcador}</span>}
+          <PrazoDoCard c={card} hoje={hoje} definir={prazo.definir} convidar />
+          <Exibe c={card} hoje={hoje} vaiAoAr />
+          {/* as diárias da peça (#225), discretas, para a arte e a coordenação */}
+          {(daArte || pode('pauta')) && lida?.diarias && <span className="cu-diarias">{diariasEscritas(lida.diarias)}</span>}
+          {/* o tempo e o selo do roteiro (#233), à vista de todos: é o editor quem fecha a chamada no tempo */}
+          {tempo && (
+            <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
+              {tempo.texto}
+            </span>
+          )}
+          {selo && (
+            <span className="cu-selo" title={`Selo: ${selo}`}>
+              {seloCurto(selo)}
+            </span>
+          )}
         </p>
-        {/* o apelido da claquete (#154), pelo lápis (#156); "dar as versões" fica escondido (DAR_AS_VERSOES) */}
-        <ApelidoDaClaquete alvo={{ producao: card.id }} claquete={semPracaNoFim(card.claquete)} versoes={card.versoesLidas ?? []} dia={card.exibe ?? ''} podeMudar={armazenamento.tipo === 'servidor'} pedidoDoLapis={pedidoDoLapis} />
       </header>
 
       {(recusa || prazo.recusa || recusaDaTela) && (
-        <p className="pa-recusa" role="alert">
+        <p className="pa-recusa cu-aviso" role="alert">
+          <BolinhaDeEstado estado="falta" />
           {recusa || prazo.recusa || recusaDaTela}
         </p>
       )}
 
-      <div className="pa-campos">
-        <div className="pa-campo">
-          <span className="pa-rotulo" id="pa-rotulo-atracao">Atração</span>
-          <button type="button" className={`pa-valor${trocou === 'atracao' ? ' trocou' : ''}`} aria-labelledby="pa-rotulo-atracao" aria-expanded={menu === 'atracao'} disabled={!podeMudar || !lida} onClick={() => alternar('atracao')}>
-            <span>{card.atracao || <span className="vazio">{podeMudar ? 'ligar uma atração' : 'sem atração'}</span>}</span>
-            {podeMudar && <Icone nome="baixo" tam={12} traco={2} />}
-          </button>
-          {menu === 'atracao' && (
-            <div className="pa-menu-atracao">
-              <MenuLigar atracoes={lida?.atracoes ?? []} ligar={ligarAtracao} fechar={() => setMenu(null)} />
-              {card.atracao && (
-                <button type="button" className="pa-desligar" onMouseDown={(e) => e.preventDefault()} onClick={() => ligarAtracao('')}>
-                  Desligar a atração
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="pa-campo">
-          <span className="pa-rotulo" id="pa-rotulo-prazo">Prazo</span>
-          <button
-            type="button"
-            className={`pa-valor${passou ? ' passou' : ''}${trocou === 'prazo' ? ' trocou' : ''}`}
-            aria-labelledby="pa-rotulo-prazo"
-            aria-expanded={!!ancoraDoPrazo}
-            aria-haspopup="dialog"
-            disabled={!podePrazo}
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              setAncoraDoPrazo((a) => (a ? null : r));
-            }}
-          >
-            {/* o prazo de verdade (#222), com dia e hora; sem ele, "sem prazo", discreto */}
-            <span>{card.prazo ? prazoEscrito(card.prazo) : <span className="vazio">sem prazo</span>}</span>
-            {podePrazo && <Icone nome="baixo" tam={12} traco={2} />}
-          </button>
-          {/* a exibição à parte e menor: nunca é o prazo */}
-          <Exibe c={card} hoje={hoje} />
-          {ancoraDoPrazo && <BalaoDoPrazo c={card} ancora={ancoraDoPrazo} hoje={hoje} definir={(p) => prazo.definir(card, p)} fechar={() => setAncoraDoPrazo(null)} />}
-        </div>
-        <div className="pa-campo direita">
-          <span className="pa-rotulo">Designers</span>
-          <span className="pa-chips">
-            <Vagas eixo="x" itens={card.designers} chave={(d) => d}>
-              {(d) => (
-                <span className={`pa-chip${voce && nomeComparavel(d) === nomeComparavel(voce) ? ' voce' : ''}`}>
-                  <span className="pa-av" aria-hidden="true">
-                    {iniciais(d)}
-                  </span>
-                  {d.split(' ')[0]}
-                  {podeMudar && (
-                    <button type="button" aria-label={`Tirar ${d}`} title={`Tirar ${d}`} onClick={() => designer(d, false)}>
-                      <Icone nome="fechar" tam={11} traco={2.2} />
-                    </button>
-                  )}
-                </span>
-              )}
-            </Vagas>
-            {podeMudar ? (
-              <button type="button" className="pa-mais" aria-expanded={menu === 'designer'} aria-label="Atribuir um designer" title="Atribuir um designer" onClick={() => alternar('designer')}>
-                <Icone nome="mais" tam={11} traco={2.2} />
-                {!card.designers.length && 'atribuir'}
-              </button>
-            ) : (
-              !card.designers.length && <span className="vazio">ninguém</span>
-            )}
-          </span>
-          {menu === 'designer' && (
-            <div className="menu pa-menu" data-menu-do-card>
-              <div className="pa-menu-lista">
-                {livres.length ? (
-                  livres.map((d) => (
-                    <button key={d} type="button" className="menu-item" onClick={() => designer(d, true)}>
-                      <span className="pa-av" aria-hidden="true">
-                        {iniciais(d)}
-                      </span>
-                      {d}
-                      {voce && nomeComparavel(d) === nomeComparavel(voce) && <small>você</small>}
-                    </button>
-                  ))
-                ) : (
-                  <p className="pa-menu-vazio">todo mundo já está</p>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="pa-campo campanhas-do-card">
-          <span className="pa-rotulo" id="pa-rotulo-campanhas">
-            Campanhas
-          </span>
-          <span className="pa-chips" role="group" aria-labelledby="pa-rotulo-campanhas">
-            <EtiquetaDaCampanha modo="todas" campanhas={campanhasDoCard} tirar={podeCampanhas ? (c) => campanha(c, false) : undefined} />
-            {podeCampanhas ? (
-              <button type="button" className="pa-mais" aria-expanded={menu === 'campanha'} aria-label="Ligar a uma campanha" title="Ligar a uma campanha" onClick={() => setMenu('campanha')}>
-                <Icone nome="mais" tam={11} traco={2.2} />
-                {!campanhasDoCard.length && 'ligar a uma campanha'}
-              </button>
-            ) : (
-              !campanhasDoCard.length && <span className="vazio">nenhuma</span>
-            )}
-          </span>
-          {menu === 'campanha' && (
-            <div className="pa-menu-campanha">
-              <MenuLigar
-                atracoes={paraLigar.map((c) => c.nome)}
-                ligar={(nome) => {
-                  const c = paraLigar.find((x) => x.nome === nome);
-                  if (c) campanha(c, true);
-                }}
-                nova={novaCampanha}
-                fechar={() => setMenu(null)}
-                dica="Buscar campanha"
-                rotuloDaNova="+ Nova campanha"
-              />
-            </div>
-          )}
+      <div className="cu-colunas">
+        <div className="cu-principal">{PRINCIPAL[funcao].map((s) => <SecaoNaOrdem key={s}>{secoes[s as Exclude<SecaoDoCard, 'tempo'>]()}</SecaoNaOrdem>)}</div>
+        <div className="cu-lado">
+          <div className="cu-secao cu-secao-ficha">{fichaDaProducao}</div>
+          {LADO[funcao].map((s) => (
+            <SecaoNaOrdem key={s}>{secoes[s as Exclude<SecaoDoCard, 'tempo'>]()}</SecaoNaOrdem>
+          ))}
         </div>
       </div>
 
-      {erro ? (
-        <p className="pa-falha" role="alert">
-          {erro}
-        </p>
-      ) : !lida ? (
-        <p className="pa-lendo">Lendo a Produção…</p>
-      ) : (
-        <>
-          <section className="pa-parte" aria-labelledby="pa-artes-titulo">
-            <h3 id="pa-artes-titulo">
-              Artes
-              {artes.length > 0 && (
-                <small>
-                  {feitas} de {artes.length} {artes.length === 1 ? 'feita' : 'feitas'}
-                </small>
-              )}
-            </h3>
-            {artes.length || apagada ? (
-              <ol className="artes so-lista pa-artes">
-                <Vagas itens={artes} chave={(a) => a.nome}>
-                  {(a) => {
-                    const n = artes.findIndex((x) => x.nome === a.nome) + 1;
-                    return (
-                      <ArteDaProducao
-                        arte={a}
-                        n={n}
-                        desde={desde.get(a.nome)}
-                        marcar={podeMudar ? () => marcar(a) : undefined}
-                        subirFogo={podeMudar && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
-                        apagar={podeMudar ? () => apagar(a) : undefined}
-                      />
-                    );
-                  }}
-                </Vagas>
-              </ol>
-            ) : (
-              <p className="pa-nada">sem a lista de artes</p>
-            )}
-            {podeMudar &&
-              (novaArte === null ? (
-                <button type="button" className="botao-texto pa-nova-arte" onClick={() => setNovaArte('')}>
-                  + arte
-                </button>
-              ) : (
-                <form
-                  className="pa-nova-arte-campo"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    incluir(novaArte);
-                  }}
-                >
-                  <input
-                    autoFocus
-                    value={novaArte}
-                    maxLength={120}
-                    placeholder="o nome da arte"
-                    aria-label="O nome da arte nova"
-                    onChange={(e) => setNovaArte(e.target.value.toUpperCase())}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Escape') return;
-                      e.preventDefault();
-                      setNovaArte(null);
-                    }}
-                  />
-                  <button type="submit" className="botao">
-                    incluir
-                  </button>
-                  <button type="button" className="botao-texto" onClick={() => setNovaArte(null)}>
-                    cancelar
-                  </button>
-                </form>
+      <div className="cu-tempo pa-tempo">
+        <Secao id="tempo" titulo="Linha do tempo" resumo={resumoDoTempo || 'nada ainda'} aberta={tempoAberto} alternar={() => alternar('tempo')}>
+          {itensDoTempo.length ? (
+            <ol className="pa-tempo-lista cu-tempo-lista">
+              {[...itensDoTempo].reverse().map((i) => (
+                <li key={`${i.quando}|${i.texto}`} className={i.doPROMeiro ? 'promeiro' : undefined}>
+                  <span>{i.texto}</span>
+                  <time dateTime={i.quando}>{instanteCurto(i.quando)}</time>
+                </li>
               ))}
-          </section>
+            </ol>
+          ) : (
+            <Vazio pequeno>nada ainda</Vazio>
+          )}
+        </Secao>
+      </div>
 
-          {/* os caminhos da arte (#202): a mesma peça da ficha da Pauta; sem projeto do Padeiro, nada */}
-          {lida.caminhos && <CaminhosDaArte caminhos={lida.caminhos} />}
-          {/* as bases da edição (#220): a regra EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, a mesma peça da ficha da Pauta */}
-          <BasesDaEdicao praca={card.praca} atracao={card.atracao ?? ''} claquete={card.claquete} />
-
-          <section className="pa-tempo">
-            <button type="button" className="botao-texto pa-tempo-link" aria-expanded={tempo} aria-controls="pa-tempo-lista" onClick={() => setTempo((t) => !t)}>
-              linha do tempo
-              <Icone nome="baixo" tam={12} traco={2} />
-            </button>
-            <Vagas itens={tempo ? ['tempo'] : []} chave={(k) => k}>
-              {() =>
-                itensDoTempo.length ? (
-                  <ol className="pa-tempo-lista" id="pa-tempo-lista">
-                    <Vagas itens={itensDoTempo} chave={(i) => `${i.quando}|${i.texto}`}>
-                      {(i) => (
-                        <li className={i.doPROMeiro ? 'promeiro' : undefined}>
-                          <i aria-hidden="true" />
-                          <time dateTime={i.quando}>{instanteCurto(i.quando)}</time>
-                          <span>{i.texto}</span>
-                        </li>
-                      )}
-                    </Vagas>
-                  </ol>
-                ) : (
-                  <p className="pa-nada" id="pa-tempo-lista">
-                    nada ainda
-                  </p>
-                )
-              }
-            </Vagas>
-          </section>
-        </>
-      )}
-
-      <footer className="pa-pe">
-        {etapa}
+      <footer className="pa-pe cu-pe">
+        {/* o Entreguei e o Voltar são da arte; quem é da edição tem o "Editei" */}
+        {daArte && etapa}
+        {podeEditada && posicao && (
+          <button type="button" className={`botao cu-editei${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
+            {editadaAgora ? 'Desmarcar editada' : 'Editei'}
+          </button>
+        )}
         <span className="pa-espaco" />
-        {lida?.trello && (
-          <a className="botao-texto pa-trello" href={lida.trello} target="_blank" rel="noopener noreferrer">
-            Abrir no Trello
-            <Icone nome="seta" tam={13} />
+        {veOTrello && lida?.trello && (
+          <a className="cu-trello" href={lida.trello} target="_blank" rel="noopener noreferrer" aria-label="Abrir no Trello">
+            <Icone nome="quadro" tam={16} traco={1.8} />
+            <span className="cu-trello-texto" aria-hidden="true">
+              <span>Abrir no Trello</span>
+            </span>
           </a>
         )}
       </footer>
 
-      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
+      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
     </div>
   );
 }
 
-/** As iniciais do nome ("Ana Souza" → "AS"). */
-const iniciais = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+/** Só para a lista das seções ter a chave certa. */
+const SecaoNaOrdem = ({ children }: { children: ReactNode }) => <>{children}</>;
 
-/** Fecha o menu do card (o do prazo e o dos designers) com o clique fora dele. */
-function useFecharFora(aberto: boolean, fechar: () => void) {
-  const f = useRef(fechar);
-  f.current = fechar;
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: MouseEvent) => {
-      const alvo = e.target as Element;
-      if (!alvo.closest('[data-menu-do-card], .pa-valor, .pa-mais')) f.current();
-    };
-    document.addEventListener('mousedown', fora);
-    return () => document.removeEventListener('mousedown', fora);
-  }, [aberto]);
+/** O turno como a Pauta escreve: "14:00–22:53". */
+const turnoEscrito = (t: LinhaDoCardNaPauta['turno']) => (t ? `${t.inicio}${t.fim ? `–${t.fim}` : ''}` : '');
+/** O código das versões da linha da Pauta ("(H)"), pela claquete e pelo dia. */
+const versaoDaLinha = (l: LinhaDoCardNaPauta) => sufixoDasVersoes(lerVersoes(l.claquete, l.dia).versoes);
+
+/**
+ * Uma seção do card: o rótulo (o título que recolhe e abre, e o contador junto) à esquerda e o corpo à direita, na
+ * grade única; fechada, o corpo vira a linha do resumo (o clique abre). A `acao` fica à vista mesmo fechada (o "Ver o
+ * roteiro"). O corpo dobra (a altura que desliza); com o movimento reduzido, só troca.
+ */
+function Secao({ id, titulo, extra, resumo, acao, aberta, alternar, children }: { id: SecaoDoCard; titulo: string; extra?: ReactNode; resumo: string; acao?: ReactNode; aberta: boolean; alternar: () => void; children: ReactNode }) {
+  const corpo = `cu-corpo-${id}`;
+  return (
+    <section className={`cu-secao${aberta ? '' : ' fechada'}`} data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
+      <div className="cu-rotulo">
+        <h3>
+          <button type="button" id={`cu-rotulo-${id}`} aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
+            {titulo}
+            <Icone nome="baixo" tam={13} traco={2} />
+          </button>
+        </h3>
+        {extra}
+      </div>
+      <div className="cu-corpo">
+        {(!aberta || acao) && (
+          <div className="cu-resumo-linha">
+            {!aberta && (
+              <button type="button" className="cu-resumo" tabIndex={-1} onClick={alternar}>
+                {resumo}
+              </button>
+            )}
+            {acao}
+          </div>
+        )}
+        <div className={`cu-dobra${aberta ? '' : ' fechada'}`} id={corpo} inert={!aberta}>
+          <div>{children}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** A bolinha das iniciais na cor fixa da pessoa (a que ela escolheu ou a sorteada pelo e-mail; sem ele, pelo nome). */
+function Bolinha({ p, grande = false }: { p: PessoaDoCard; grande?: boolean }) {
+  return (
+    <span className={`cu-bolinha${grande ? ' grande' : ''}`} style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties} aria-hidden="true">
+      {iniciais(p.nome).toUpperCase()}
+    </span>
+  );
+}
+
+/** O balão da pessoa: o lugar da foto (a que virá do Microsoft 365), o nome completo, o papel, o e-mail e, para quem
+    tira (os designers), "Tirar da Produção". O BalaoDeEscolha sem a lista. */
+function BalaoDaPessoa({ p, ancora, tirar, fechar }: { p: PessoaDoCard; ancora: DOMRect; tirar?: () => void; fechar: () => void }) {
+  return (
+    <BalaoDeEscolha
+      className="cu-balao-pessoa"
+      titulo={p.nome}
+      semLista
+      busca={false}
+      largura={300}
+      ancora={ancora}
+      opcoes={[]}
+      candidatos={[]}
+      atuais={[]}
+      escolher={() => {}}
+      fechar={fechar}
+      antes={
+        <div className="cu-cartao-pessoa" style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties}>
+          <span className="cu-foto" aria-hidden="true">
+            {iniciais(p.nome).toUpperCase()}
+            <Icone nome="camera" tam={12} traco={1.8} />
+          </span>
+          <strong>{p.nome}</strong>
+          <span>{p.papel}</span>
+          {p.email && <span className="cu-email">{p.email}</span>}
+          <p className="cu-foto-nota">a foto virá do Microsoft 365</p>
+        </div>
+      }
+      pe={
+        tirar && (
+          <div className="cu-balao-pe">
+            <button type="button" className="botao-texto cu-tirar" onClick={tirar} aria-label={`Tirar ${p.nome}`}>
+              Tirar da Produção
+            </button>
+          </div>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * O título do card: a claquete (ou o apelido), com o código das versões pela preferência, e a versão do roteiro só a
+ * partir da V2 ou de uma letra. O clique no título edita o apelido ali mesmo (Enter ou sair do campo guarda; Esc
+ * desiste); com apelido, a claquete original vem embaixo, com "voltar ao original".
+ */
+function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRoteiro, editar, children }: { alvo: AlvoDoApelido; claquete: string; apelido: string; podeMudar: boolean; versaoDoRoteiro: string; editar: boolean; children: ReactNode }) {
+  const [editando, setEditando] = useState<string | null>(editar && podeMudar && claquete.trim() ? apelido || claquete : null);
+  const [erro, setErro] = useState('');
+  const guardar = async (novo: string) => {
+    const valor = novo.trim() === claquete.trim() ? '' : novo.trim();
+    setEditando(null);
+    if (valor === apelido) return;
+    setErro('');
+    try {
+      await mudarApelido(alvo, valor);
+    } catch (e) {
+      setErro(`Não guardou o apelido: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+    }
+  };
+  const podeEditar = podeMudar && !!claquete.trim();
+  return (
+    <>
+      <div className="cu-titulo-linha">
+        {editando !== null ? (
+          <input
+            autoFocus
+            className="cu-titulo-campo"
+            value={editando}
+            aria-label="Apelido da claquete"
+            placeholder={claquete}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={200}
+            onChange={(e) => setEditando(e.target.value)}
+            onBlur={(e) => {
+              // o card aberto, ao abrir, pega o foco para ele (o lápis da Pauta abre o card já no campo): não é sair
+              if ((e.relatedTarget as Element | null)?.classList.contains('card-aberto')) return void requestAnimationFrame(() => e.target.focus());
+              void guardar(editando);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void guardar(editando);
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                setEditando(null);
+              }
+            }}
+          />
+        ) : (
+          <h2 id="prod-aberta-titulo" className="cu-titulo-h">
+            {podeEditar ? (
+              <button type="button" className="cu-titulo" title={apelido ? `Claquete: ${claquete} · clique para mudar o apelido` : 'Clique para dar um apelido'} aria-describedby="cu-dica-do-titulo" onClick={() => setEditando(apelido || claquete)}>
+                {children}
+              </button>
+            ) : (
+              <span className="cu-titulo">{children}</span>
+            )}
+          </h2>
+        )}
+        {podeEditar && (
+          <span id="cu-dica-do-titulo" hidden>
+            {apelido ? 'Editar o apelido' : 'Dar um apelido'}
+          </span>
+        )}
+        {versaoDoRoteiro && (
+          <span className="cu-versao pa-versao" title="A versão do roteiro (a V1 não aparece)">
+            {versaoDoRoteiro}
+          </span>
+        )}
+      </div>
+      {apelido && editando === null && (
+        <p className="cu-original">
+          claquete {claquete}
+          {podeMudar && (
+            <>
+              {' · '}
+              <button type="button" className="botao-texto" onClick={() => void guardar('')}>
+                voltar ao original
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {erro && (
+        <p className="apelido-erro" role="alert">
+          {erro}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** A Edição e editor: o editor (vem da Pauta: ninguém atribui), o dia, a versão (pela preferência do código) e o turno
+    de cada linha da Pauta em que a claquete está; o editor não vê o próprio turno (`semTurno`: a arte e a coordenação
+    veem). Fora da Pauta, o vazio. */
+function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly LinhaDoCardNaPauta[]; hoje: string; pessoa: (nome: string) => ReactNode; semTurno: (l: LinhaDoCardNaPauta) => boolean }) {
+  const ligado = useCodigoDasVersoes();
+  if (!linhas.length) return <Vazio pequeno>fora da Pauta</Vazio>;
+  return (
+    <div className="cu-edicao">
+      {linhas.map((l) => {
+        const rel = diaRelativo(l.dia, hoje);
+        return (
+          <dl key={`${l.dia}|${l.editor}|${l.claquete}`} className="cu-napauta">
+            <div className="cu-np-editor">
+              <dt>Editor</dt>
+              <dd className="cu-pessoas">{l.editor ? pessoa(l.editor) : <Vazio pequeno como="span">sem editor</Vazio>}</dd>
+            </div>
+            <div>
+              <dt>Dia</dt>
+              <dd>
+                {diaComASemana(l.dia)}
+                {['hoje', 'amanhã', 'ontem'].includes(rel) && <RelativoAMao rel={rel} />}
+              </dd>
+            </div>
+            {ligado && (
+              <div>
+                <dt>Versão</dt>
+                <dd className="mono">{versaoDaLinha(l) || '—'}</dd>
+              </div>
+            )}
+            {!semTurno(l) && (
+              <div>
+                <dt>Turno</dt>
+                <dd className="mono">{turnoEscrito(l.turno) || '—'}</dd>
+              </div>
+            )}
+          </dl>
+        );
+      })}
+    </div>
+  );
 }
