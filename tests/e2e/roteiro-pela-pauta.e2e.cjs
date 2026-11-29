@@ -305,13 +305,8 @@ async function noCelular(navegador, url, tema) {
   console.log(`ok (${nome}): no celular, a ficha e o envio sem rolar para o lado`);
 }
 
-/** O centro da folha e o da tela, no mesmo lugar (com a folha mais estreita que a tela, #228). */
-async function folhaNoCentro(p, onde) {
-  const [caixa, largura] = await Promise.all([p.locator('.folha-aberta').boundingBox(), p.evaluate(() => document.documentElement.clientWidth)]);
-  assert.ok(Math.abs(caixa.x + caixa.width / 2 - largura / 2) <= 2, `${onde}: a folha no centro (${caixa.x + caixa.width / 2} × ${largura / 2})`);
-}
-
-/** O roteiro anexado aberto pela ficha da Festa (#228), no computador: os quatro pontos e o voltar. */
+/** O roteiro anexado aberto pela ficha da Festa (#228, #248): a mesma tela da revisão, só para ler, com a lateral à
+    direita (a claquete preta, as pessoas, as Artes, os caminhos e a decupagem), o original e o voltar. */
 async function oAnexadoPelaPauta(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { colorScheme: tema, viewport: { width: 1440, height: 700 }, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -326,32 +321,34 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   assert.equal(await link.getAttribute('href'), `#/editor/r/${ANEXADO}`);
   await link.click();
 
-  // a folha no centro, só para ler, com o voltar que diz o destino
-  await p.locator('.folha-aberta .texto').waitFor({ timeout: 15000 });
-  assert.equal(await p.locator('.folha-aberta .texto').getAttribute('contenteditable'), 'false');
-  assert.equal((await p.locator('.aberto-voltar').innerText()).trim(), 'Pauta', 'o voltar diz o destino');
-  await folhaNoCentro(p, `computador ${nome}`);
-  await p.locator('.aberto-lado .caminhos-da-arte').waitFor();
+  // a mesma tela da revisão (#248), com o que quem olha pode fazer (quem revisa edita), e o voltar que diz o destino
+  const folha = p.locator('article.folha');
+  await folha.locator('.texto').waitFor({ timeout: 15000 });
+  assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Pauta', 'o voltar diz o destino');
+  await p.locator('.topo .salvo').waitFor();
+  // o título inteiro, com o código das versões, sem "…"
+  const titulo = p.locator('.topo .trilha strong');
+  assert.ok(await titulo.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis'), 'o título inteiro, sem cortar');
+  // a lateral à direita da folha, com a claquete preta em cima
+  const lado = p.locator('aside.lado');
+  await lado.locator('.claquete').waitFor();
+  const [caixaLado, caixaFolha] = await Promise.all([lado.boundingBox(), folha.boundingBox()]);
+  assert.ok(caixaLado.x >= caixaFolha.x + caixaFolha.width, 'a lateral à direita da folha');
+  await lado.locator('.info-da-revisao').waitFor();
+  await lado.locator('.caminhos-da-revisao').waitFor();
   await capturar(p, `07-roteiro-anexado-${nome}`);
-  // a lateral à esquerda da folha
-  const [lado, folha] = await Promise.all([p.locator('.aberto-lado').boundingBox(), p.locator('.folha-aberta').boundingBox()]);
-  assert.ok(lado.x + lado.width <= folha.x, 'a lateral à esquerda da folha');
 
-  // a lista das artes, a mesma da folha de escrita, que recolhe
-  const artes = p.locator('.aberto-lado .artes-da-escrita');
-  assert.deepEqual(await artes.locator('.arte-da-escrita .txt b').allInnerTexts(), ['FESTA DA VILA', 'DOMINGO, DEPOIS DO ESPORTE']);
-  // os caminhos da arte: a pasta de saída com o copiar, no sistema de quem vê (#233: sem a troca; o Chromium do e2e no
-  // Linux, o Windows)
-  const caminhos = p.locator('.aberto-lado .caminhos-da-arte');
-  await caminhos.waitFor();
-  assert.equal(await caminhos.locator('.cda-sistema').count(), 0, 'sem a troca Windows / Mac');
+  // as Artes num bloco só (#248)
+  await lado.locator('section[aria-label="Artes"]').waitFor();
+  // os caminhos da arte: os que o Padeiro registrou, com o copiar, no sistema de quem vê
+  const caminhos = lado.locator('.caminhos-da-revisao');
   assert.equal(await caminhos.locator('.cda-saida .cda-texto').innerText(), SAIDA_WIN);
   await caminhos.locator('.cda-saida').getByRole('button', { name: /Copiar o caminho da pasta de saída/ }).click();
   await p.waitForFunction(() => document.querySelector('.cda-saida .copiar-caminho')?.textContent?.includes('Copiado'));
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA_WIN);
 
   // os blocos de decupagem, em ordem, com a entrada, a saída e a observação
-  const blocos = p.locator('.aberto-lado .blocos-da-decupagem');
+  const blocos = lado.locator('.blocos-da-decupagem');
   const itens = await blocos.locator('.bdd-item').evaluateAll((li) => li.map((x) => [x.querySelector('.bdd-bloco').textContent, x.querySelector('.bdd-obs')?.textContent ?? '', [...x.querySelectorAll('.copiar-caminho')].map((b) => b.textContent.trim())]));
   assert.deepEqual(itens, [
     ['BL 01', '', ['00:08:23:18', '00:08:29:20']],
@@ -362,45 +359,43 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), '00:08:29:20', 'o copiar leva o timecode');
   // o clique no bloco leva à linha dele na folha
   await blocos.locator('.bdd-ir', { hasText: 'BL 03' }).click();
-  const realcada = p.locator('.folha-aberta .texto .linha-realcada');
+  const realcada = folha.locator('.linha-realcada');
   await realcada.waitFor();
-  assert.match(await realcada.innerText(), /BL 03/);
   await p.waitForTimeout(700);
   const naTela = await realcada.boundingBox();
+  // a marca está em cima da linha do bloco
+  const debaixo = await p.evaluate(({ x, y }) => document.elementsFromPoint(x, y).find((e) => e.closest('.texto') && e.textContent.includes('BL'))?.textContent ?? '', { x: naTela.x + 20, y: naTela.y + naTela.height / 2 });
+  assert.match(debaixo, /BL 03/, 'o realce na linha do bloco');
   assert.ok(naTela.y >= 0 && naTela.y + naTela.height <= 700, 'a linha do bloco à vista');
   await semUnha(p, `o roteiro aberto no ${nome}`);
   await semCheckVerde(p, `o roteiro aberto no ${nome}`);
   await semRolagemDeLado(p, `o roteiro aberto no ${nome}`);
   await capturar(p, `07b-bloco-levou-a-linha-${nome}`);
 
-  // a lista das artes recolhe e abre pelo cabeçalho, como na revisão
-  await artes.locator('.cab-que-recolhe').click();
-  await p.waitForFunction(() => document.querySelector('.aberto-lado .artes-da-escrita')?.hasAttribute('data-recolhida'));
-  await artes.locator('.cab-que-recolhe').click();
-  await p.waitForFunction(() => !document.querySelector('.aberto-lado .artes-da-escrita')?.hasAttribute('data-recolhida'));
+  // os caminhos recolhem e abrem pelo cabeçalho, como a lista das artes
+  await caminhos.locator('.cab-que-recolhe').click();
+  await p.waitForFunction(() => document.querySelector('.caminhos-da-revisao')?.hasAttribute('data-recolhida'));
+  await caminhos.locator('.cab-que-recolhe').click();
+  await p.waitForFunction(() => !document.querySelector('.caminhos-da-revisao')?.hasAttribute('data-recolhida'));
 
   // o botão do original: o mesmo Texto | Original da revisão
-  const seletor = p.locator('.folha-aberta .vista-folha');
+  const seletor = p.locator('.vista-folha');
   await seletor.getByRole('radio', { name: 'Original' }).click();
-  await p.locator('.folha-aberta .corpo-original .visor-original').waitFor({ timeout: 15000 });
-  assert.equal(await p.locator('.folha-aberta .corpo').isHidden(), true, 'no original, o texto sai');
+  await p.locator('.corpo-original .visor-original').waitFor({ timeout: 15000 });
   await p.waitForTimeout(600);
   await capturar(p, `08-roteiro-anexado-original-${nome}`);
   await seletor.getByRole('radio', { name: 'Texto' }).click();
-  await p.locator('.folha-aberta .corpo .texto').waitFor();
+  await folha.locator('.corpo .texto').waitFor();
 
-  // o tablet: a folha no centro e a lateral em seções acima dela
+  // o tablet: sem rolar para o lado
   await p.setViewportSize({ width: 900, height: 1100 });
   await p.waitForTimeout(300);
-  await folhaNoCentro(p, `tablet ${nome}`);
-  const [ladoT, folhaT] = await Promise.all([p.locator('.aberto-lado').boundingBox(), p.locator('.folha-aberta').boundingBox()]);
-  assert.ok(ladoT.y + ladoT.height <= folhaT.y, 'no tablet, a lateral acima da folha');
   await semRolagemDeLado(p, `o tablet no ${nome}`);
   await capturar(p, `09-roteiro-anexado-tablet-${nome}`);
   await p.setViewportSize({ width: 1440, height: 700 });
 
   // o voltar: a Pauta no mesmo dia e na mesma visão, na mesma rolagem, com a ficha aberta
-  await p.locator('.aberto-voltar').click();
+  await p.locator('.topo .aberto-voltar').click();
   await p.locator('.pauta-colunas').waitFor();
   assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`, 'o mesmo dia, no Dia');
   await p.getByRole('dialog', { name: FESTA }).waitFor();
@@ -410,23 +405,24 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   await capturar(p, `10-de-volta-na-pauta-${nome}`);
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
-  console.log(`ok (${nome}): o roteiro anexado pela Pauta no centro, com o original, as artes, os caminhos e a decupagem; o voltar volta à Pauta`);
+  console.log(`ok (${nome}): o roteiro anexado pela Pauta na tela da revisão, com a lateral à direita (as Artes, os caminhos e a decupagem), o original e o voltar à Pauta`);
 }
 
 /** O link direto (sem origem): o voltar cai em Roteiros. */
 async function oAnexadoPeloLink(navegador, url) {
   const eva = await entrar(navegador, url, `#/editor/r/${ANEXADO}`, EVA, { colorScheme: 'light' });
   const { p } = eva;
-  await p.locator('.folha-aberta .texto').waitFor({ timeout: 15000 });
-  assert.equal((await p.locator('.aberto-voltar').innerText()).trim(), 'Roteiros');
-  await p.locator('.aberto-voltar').click();
+  await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
+  assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Roteiros');
+  await p.locator('.topo .aberto-voltar').click();
   await p.waitForFunction(() => location.hash === '#/editor');
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
   console.log('ok: pelo link direto, o voltar cai em Roteiros');
 }
 
-/** No celular: a folha no centro e a lateral em seções recolhíveis acima dela. */
+/** No celular: a mesma tela da revisão; a claquete e as pessoas antes do texto, as Artes, os caminhos e a decupagem
+    depois dele. */
 async function oAnexadoNoCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
@@ -434,25 +430,22 @@ async function oAnexadoNoCelular(navegador, url, tema) {
   const { p } = eva;
   const ficha = await abrirFicha(p, FESTA);
   await ficha.getByRole('link', { name: 'Ver o roteiro' }).click();
-  await p.locator('.folha-aberta .texto').waitFor({ timeout: 15000 });
-  await p.locator('.aberto-lado .caminhos-da-arte').waitFor({ state: 'attached' });
-  await folhaNoCentro(p, `celular ${nome}`);
-  const [lado, folha] = await Promise.all([p.locator('.aberto-lado').boundingBox(), p.locator('.folha-aberta').boundingBox()]);
-  assert.ok(lado.y + lado.height <= folha.y, 'no celular, a lateral acima da folha');
-  // os caminhos e a decupagem começam recolhidos; abrem pelo cabeçalho
-  for (const secao of ['.caminhos-do-roteiro', '.blocos-da-decupagem']) assert.equal(await p.locator(`.aberto-lado ${secao}`).getAttribute('data-recolhida'), 'true', `${secao} recolhida`);
+  await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
+  const depois = p.locator('.depois-do-texto');
+  await depois.locator('.caminhos-da-revisao').waitFor();
+  await depois.locator('.blocos-da-decupagem').waitFor();
+  const [folha, lado] = await Promise.all([p.locator('article.folha').boundingBox(), depois.boundingBox()]);
+  assert.ok(folha.y + folha.height <= lado.y + 1, 'no celular, as Artes, os caminhos e a decupagem depois do texto');
   await semRolagemDeLado(p, `o celular ${nome}`);
   await semUnha(p, `o celular ${nome}`);
   await capturar(p, `11-roteiro-anexado-celular-${nome}`);
-  await p.locator('.aberto-lado .blocos-da-decupagem .cab-que-recolhe').click();
-  await p.waitForFunction(() => !document.querySelector('.aberto-lado .blocos-da-decupagem')?.hasAttribute('data-recolhida'));
-  await p.waitForTimeout(450);
-  await semRolagemDeLado(p, `o celular ${nome}, com a decupagem aberta`);
+  await depois.locator('.blocos-da-decupagem').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(300);
   await capturar(p, `12-decupagem-celular-${nome}`);
-  assert.equal((await p.locator('.aberto-voltar').innerText()).trim(), 'Pauta');
+  assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Pauta');
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
-  console.log(`ok (${nome}): no celular, a folha no centro e a lateral em seções recolhíveis acima dela`);
+  console.log(`ok (${nome}): no celular, a mesma tela, com as Artes, os caminhos e a decupagem depois do texto`);
 }
 
 async function principal() {

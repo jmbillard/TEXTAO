@@ -375,6 +375,14 @@ kbd {
 .topo-esq { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .trilha { display: flex; gap: 8px; color: var(--tinta2); min-width: 0; white-space: nowrap; }
 .trilha strong { font-weight: 500; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; }
+/* o título da tela do roteiro (#248): a claquete inteira, com o código das versões ("(PNAH)"), sem cortar com "…"; se
+   não couber, quebra a linha (o topo cresce), e o lado direito fica só com o que precisa */
+.topo:has(.topo-esq .trilha) { height: auto; min-height: 60px; grid-template-columns: minmax(0, 1fr) 0 auto; padding-block: 8px; }
+.topo-esq:has(.trilha) { flex-wrap: wrap; row-gap: 2px; }
+.topo-esq .trilha { white-space: normal; }
+.topo-esq .trilha strong { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.salvo.so-leitura { gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--neutro); font-weight: 500; }
+.salvo.so-leitura svg { opacity: 1; transform: none; }
 .trilha-sep { color: var(--tinta3); }
 .salvo { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 12px; color: var(--tinta3); transition: color 0.3s var(--suave); }
 .salvo svg { opacity: 0; transform: scale(0.5); transition: opacity 0.25s var(--suave), transform 0.35s var(--suave); }

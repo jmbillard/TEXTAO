@@ -1,0 +1,20 @@
+/* A lateral da tela do roteiro (#248, InformacoesDaRevisao.tsx e DecupagemDoRoteiro.tsx): a mesma na revisão e na
+   leitura, à direita. As Artes num bloco só, com as duas partes (Do pedido e Alterações) e o contador de todas; os
+   caminhos em pé, para caber na coluna. Nada de unha. */
+
+/* a claquete preta: o invólucro só trava o que se muda, sem mudar o arranjo */
+.lado-ficha { display: contents; }
+
+/* as Artes: o contador de todas ao lado do número, e cada parte com o rótulo e o contador dela */
+.ar-conta { display: inline-flex; align-items: center; gap: 6px; font: 500 12px var(--sans); color: var(--tinta2); white-space: nowrap; }
+.ar-parte + .ar-parte { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--regua); }
+.ar-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 6px; }
+.ar-cab > b { font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.artes-da-revisao .pa-artes { margin: 0; }
+
+/* os caminhos: o rótulo, o caminho e o copiar, um embaixo do outro */
+.caminhos-da-revisao .cda-caminho { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cabeca' 'texto' 'botao'; }
+.caminhos-da-revisao .cda-caminho .copiar-caminho { justify-self: start; margin-top: 4px; }
+
+/* no celular, depois do texto: as Artes, os caminhos e a decupagem, um embaixo do outro */
+.depois-do-texto { display: flex; flex-direction: column; gap: 14px; }

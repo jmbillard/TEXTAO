@@ -1,26 +1,84 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
-import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
+import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { frasesDaLinhaDoTempo } from '../modelo/linhaDoTempo';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { ListaDeAlteracoes, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArteDaProducao } from './ArteDaProducao';
+import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
+import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
+import { CartaoQueRecolhe } from './ArtesQueRecolhem';
+import { Vagas } from './vagas';
+import './lateralDoRoteiro.css';
 import { useDesdeDaMarca } from './riscos';
 import { dataCurtaComDia } from './util';
 
-/* A revisão informativa (#240): "temos os dados, não tem por que não usar". Ao lado da claquete, como o card aberto
-   mostra: o status (a etapa da Produção, com a bolinha), o andamento (a linha do tempo), as pessoas (o redator, o
-   editor, que vem da Pauta, e os designers, com as bolinhas e o balão) e as Alterações (#234), com a mesma lista e a
-   mesma regra do card aberto (o espelho no Trello com "ALTERAÇÃO: "). Antes de ir para a produção da arte, sem
-   Produção: "na revisão" e as pessoas que o roteiro já diz. */
+/* A lateral do roteiro (#240, #248): a mesma na revisão e na leitura, à direita, com a claquete preta em cima. Aqui moram
+   as peças que vêm da Produção do roteiro (lida uma vez, `useProducaoDoRoteiro`): as informações (o status, o andamento e
+   as pessoas, com as bolinhas e o balão), as Artes num bloco só, "Do pedido" e "Alterações" (a arte pronta riscada, o
+   contador "3 de 4 prontas", a mesma regra do card aberto, com o espelho no Trello), e os caminhos (`CaminhosDoCard`,
+   pela atração). Antes de ir para a produção da arte, sem Produção: "na revisão", as pessoas que o roteiro já diz, a
+   lista das artes da revisão e os caminhos pela atração da claquete. */
+
+/** A Produção do roteiro (a da praça da claquete) e, sem ela, o que o servidor sabe para os caminhos. */
+export interface ProducaoDoRoteiro {
+  lida: Lida | null;
+  setLida: (l: Lida | null) => void;
+  semProducao: CardSemProducao | null;
+  /** os caminhos que o Padeiro registrou para as Produções do roteiro (#228): o projeto e a saída de verdade */
+  registrados: { praca: string; caminhos: CaminhosRegistrados }[];
+  comServidor: boolean;
+}
+
+/**
+ * Lê a Produção do roteiro uma vez, para as peças da lateral.
+ * @param vez muda quando o roteiro vai para o Trello: lê de novo
+ * @param ler false no exemplo do tour: ele nunca vai ao servidor
+ */
+export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true }: { roteiro: string; praca: string; vez: string; ler?: boolean }): ProducaoDoRoteiro {
+  const [lida, setLida] = useState<Lida | null>(null);
+  const [semProducao, setSemProducao] = useState<CardSemProducao | null>(null);
+  const [registrados, setRegistrados] = useState<ProducaoDoRoteiro['registrados']>([]);
+  const comServidor = armazenamento.tipo === 'servidor' && ler;
+  useEffect(() => {
+    if (!comServidor) return;
+    let vivo = true;
+    lerCaminhosDoRoteiro(roteiro).then(
+      (r) => vivo && setRegistrados(r.producoes.filter((p) => p.caminhos.saida || p.caminhos.projeto)),
+      () => {},
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [comServidor, roteiro, vez]);
+  useEffect(() => {
+    if (!comServidor) return;
+    let vivo = true;
+    lerProducoesDoRoteiro(roteiro)
+      .then(({ producoes }) => {
+        const dela = producoes.find((p) => p.praca === praca) ?? producoes[0];
+        if (dela) return lerProducaoAberta(dela.id);
+        // sem Produção, os caminhos vêm pela atração da claquete
+        void lerCardSemProducao(roteiro).then((c) => vivo && setSemProducao(c), () => {});
+        return null;
+      })
+      .then(
+        (l) => vivo && setLida(l),
+        // a lateral continua igual sem a Produção: só não mostra o que vem dela
+        () => {},
+      );
+    return () => {
+      vivo = false;
+    };
+  }, [comServidor, roteiro, praca, vez]);
+  return { lida, setLida, semProducao, registrados, comServidor };
+}
 
 interface Props {
-  /** o roteiro da fila */
-  roteiro: string;
-  /** a praça da claquete: com uma Produção por praça, a dela */
-  praca: string;
+  producao: ProducaoDoRoteiro;
   /** o editor que o roteiro sabe (da Pauta, sozinho) */
   editor: string;
   /** o redator: o nome, se quem revisa pode trocar e o campo da escolha (o palpite e a lista), que abre pelo balão da
@@ -28,82 +86,17 @@ interface Props {
   redator: { nome: string; podeTrocar: boolean; campo: ReactNode };
   /** quando o roteiro chegou */
   chegou: string;
-  /** muda quando o roteiro vai para o Trello: lê a Produção de novo */
-  vez: string;
-  /** false no exemplo do tour: ele nunca vai ao servidor */
-  ler?: boolean;
 }
 
-type Desfazivel = { texto: ReactNode; alteracao: ArteDoCard; vez: number };
+/** A pessoa pelo nome, com o e-mail (a cor) e o papel quando o PROMeiro sabe. */
+const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard => {
+  const p = (lida?.pessoas ?? []).find((x) => nomeComparavel(x.nome) === nomeComparavel(nome));
+  return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel ?? papel };
+};
 
-export function InformacoesDaRevisao({ roteiro, praca, editor, redator, chegou, vez, ler = true }: Props) {
-  const [lida, setLida] = useState<Lida | null>(null);
-  const [recusa, setRecusa] = useState('');
-  const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
-  const comServidor = armazenamento.tipo === 'servidor' && ler;
-  useEffect(() => {
-    if (!comServidor) return;
-    let vivo = true;
-    lerProducoesDoRoteiro(roteiro)
-      .then(({ producoes }) => {
-        const dela = producoes.find((p) => p.praca === praca) ?? producoes[0];
-        return dela ? lerProducaoAberta(dela.id) : null;
-      })
-      .then(
-        (l) => vivo && setLida(l),
-        // a revisão continua igual sem a Produção: só não mostra o que vem dela
-        () => {},
-      );
-    return () => {
-      vivo = false;
-    };
-  }, [comServidor, roteiro, praca, vez]);
-
+export function InformacoesDaRevisao({ producao, editor, redator, chegou }: Props) {
+  const { lida } = producao;
   const card = lida?.card ?? null;
-  const { artes, alteracoes } = separarAsAlteracoes(lida?.artesDoCard ?? []);
-  const desde = useDesdeDaMarca((lida?.artesDoCard ?? []).filter((a) => a.feita).map((a) => a.nome));
-  const daArte = funcaoDeQuemUsa() === 'designer';
-  // a mesma regra do card aberto: quem atribui arte (com a ligação de designer) marca; quem edita também inclui
-  const podeMudar = !!lida?.voce && comServidor && pode('producoes', card?.praca);
-  const podeAlteracao = comServidor && (podeMudar || pode('editar'));
-
-  /** A mudança na hora e, com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo (o aviso do
-      Trello que falhou também aparece). */
-  const agir = async (oQue: string, pedir: () => Promise<RespostaDoCardAberto>, naHora: (l: ArteDoCard[]) => ArteDoCard[]) => {
-    const antes = lida;
-    setRecusa('');
-    if (lida) setLida({ ...lida, artesDoCard: naHora(lida.artesDoCard ?? []) });
-    try {
-      const r = await pedir();
-      if (r.aberta) setLida(r.aberta);
-      if (r.aviso) setRecusa(r.aviso);
-    } catch (e) {
-      setLida(antes);
-      setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-    }
-  };
-  const incluir = (texto: string) => {
-    if (!card) return;
-    const nome = comOPrefixo(texto);
-    void agir('incluiu a alteração', () => incluirAlteracao(card.id, texto), (l) => [...l, { nome, itens: [nome], feita: false, fogo: 1 }]);
-  };
-  const marcar = (a: ArteDoCard, desfazendo = false) => {
-    if (!card) return;
-    if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <>{a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b></>, alteracao: { ...a, feita: !a.feita }, vez: Date.now() });
-    void agir(a.feita ? 'desmarcou a alteração' : 'marcou a alteração', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), (l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x)));
-  };
-  const escreverNota = (a: ArteDoCard) => async (texto: string) => {
-    if (!card) return;
-    const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
-    if (r.aberta) setLida(r.aberta);
-  };
-
-  /** A pessoa pelo nome, com o e-mail (a cor) e o papel quando o PROMeiro sabe. */
-  const pessoaDe = (nome: string, papel: string): PessoaDoCard => {
-    const p = (lida?.pessoas ?? []).find((x) => nomeComparavel(x.nome) === nomeComparavel(nome));
-    return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel ?? papel };
-  };
   const ehVoce = (nome: string, quem?: string | null) => !!quem && nomeComparavel(nome) === nomeComparavel(quem);
   const editores = [...new Set([...(lida?.naPauta ?? []).map((l) => l.editor).filter(Boolean), ...(lida?.naPauta?.length ? [] : [editor].filter(Boolean))])];
   const designers = card?.designers ?? [];
@@ -124,51 +117,166 @@ export function InformacoesDaRevisao({ roteiro, praca, editor, redator, chegou, 
         <div>
           <dt>redator</dt>
           <dd className="ir-redator">
-            <RedatorNaRevisao redator={redator} pessoa={pessoaDe(redator.nome, 'Redator')} />
+            <RedatorNaRevisao redator={redator} pessoa={pessoaDe(lida, redator.nome, 'Redator')} />
           </dd>
         </div>
         <div>
           <dt>editor</dt>
-          <dd>{editores.length ? editores.map((n) => <PessoaNoCard key={n} p={pessoaDe(n, 'Editor')} voce={ehVoce(n, lida?.voceEditor)} />) : <Vazio pequeno como="span">fora da Pauta</Vazio>}</dd>
+          <dd>{editores.length ? editores.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Editor')} voce={ehVoce(n, lida?.voceEditor)} />) : <Vazio pequeno como="span">fora da Pauta</Vazio>}</dd>
         </div>
         <div>
           <dt>{designers.length > 1 ? 'designers' : 'designer'}</dt>
-          <dd>{designers.length ? designers.map((n) => <PessoaNoCard key={n} p={pessoaDe(n, 'Designer')} voce={ehVoce(n, lida?.voce)} />) : <Vazio pequeno como="span">sem designer</Vazio>}</dd>
+          <dd>{designers.length ? designers.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Designer')} voce={ehVoce(n, lida?.voce)} />) : <Vazio pequeno como="span">sem designer</Vazio>}</dd>
         </div>
       </dl>
-      {card && (
-        <div className="ir-alteracoes">
-          <div className="cab-artes">
-            <b>Alterações</b>
-            {alteracoes.length > 0 && (
-              <span className="cu-conta">
-                <BolinhaDeEstado estado={alteracoes.every((a) => a.feita) ? 'ok' : 'produzindo'} />
-                <span>
-                  <b>{alteracoes.filter((a) => a.feita).length}</b> de {alteracoes.length}
-                </span>
-              </span>
-            )}
-          </div>
-          <ListaDeAlteracoes
-            alteracoes={alteracoes}
-            antes={artes.length}
-            desde={desde}
-            fogo={daArte}
-            notas={lida?.notas ?? {}}
-            marcar={podeMudar ? (a) => marcar(a) : undefined}
-            incluir={podeAlteracao ? incluir : undefined}
-            escreverNota={podeAlteracao ? escreverNota : undefined}
-            avisar={setRecusa}
-          />
-        </div>
+    </section>
+  );
+}
+
+type Desfazivel = { texto: ReactNode; arte: ArteDoCard; vez: number };
+
+/**
+ * As Artes do roteiro (#248), num bloco só, o cartão que recolhe da lista das artes: com a Produção, "Do pedido" (as
+ * artes do checklist) e "Alterações" (#234), cada pronta riscada, e o contador de todas ("3 de 4 prontas"); quem atribui
+ * arte marca, quem edita inclui a alteração, como no card aberto. Sem Produção (a revisão antes do Trello), a lista das
+ * artes da revisão (`semProducao`), a que marca e classifica.
+ */
+export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void }) {
+  const { lida, setLida, comServidor } = producao;
+  const [recusa, setRecusa] = useState('');
+  const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
+  const card = lida?.card ?? null;
+  const todas = lida?.artesDoCard ?? [];
+  const { artes, alteracoes } = separarAsAlteracoes(todas);
+  const desde = useDesdeDaMarca(todas.filter((a) => a.feita).map((a) => a.nome));
+  const daArte = funcaoDeQuemUsa() === 'designer';
+  // a mesma regra do card aberto: quem atribui arte (com a ligação de designer) marca; quem edita também inclui
+  const podeMudar = !!lida?.voce && comServidor && pode('producoes', card?.praca);
+  const podeAlteracao = comServidor && (podeMudar || pode('editar'));
+  if (!card) return <>{semProducao}</>;
+
+  /** A mudança na hora e, com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. */
+  const agir = async (oQue: string, pedir: () => Promise<RespostaDoCardAberto>, naHora: (l: ArteDoCard[]) => ArteDoCard[]) => {
+    const antes = lida;
+    setRecusa('');
+    if (lida) setLida({ ...lida, artesDoCard: naHora(lida.artesDoCard ?? []) });
+    try {
+      const r = await pedir();
+      if (r.aberta) setLida(r.aberta);
+      if (r.aviso) setRecusa(r.aviso);
+    } catch (e) {
+      setLida(antes);
+      setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+    }
+  };
+  const incluir = (texto: string) => {
+    const nome = comOPrefixo(texto);
+    void agir('incluiu a alteração', () => incluirAlteracao(card.id, texto), (l) => [...l, { nome, itens: [nome], feita: false, fogo: 1 }]);
+  };
+  const marcar = (a: ArteDoCard, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else setDesfazivel({ texto: <>{a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b></>, arte: { ...a, feita: !a.feita }, vez: Date.now() });
+    void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), (l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x)));
+  };
+  const escreverNota = (a: ArteDoCard) => async (texto: string) => {
+    const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
+    if (r.aberta) setLida(r.aberta);
+  };
+  const conta = contaDasProntas(todas);
+  const parte = (titulo: string, lista: readonly ArteDoCard[]) => (
+    <div className="ar-cab">
+      <b>{titulo}</b>
+      {lista.length > 0 && (
+        <span className="cu-conta">
+          <BolinhaDeEstado estado={lista.every((a) => a.feita) ? 'ok' : 'produzindo'} />
+          <span>
+            <b>{lista.filter((a) => a.feita).length}</b> de {lista.length}
+          </span>
+        </span>
       )}
+    </div>
+  );
+
+  return (
+    <CartaoQueRecolhe
+      n={conta.total}
+      palavras={['arte', 'artes']}
+      rotulo="Artes"
+      className="artes-da-revisao"
+      extra={
+        conta.total > 0 && (
+          <span className={`ar-conta${conta.prontas === conta.total ? ' todas' : ''}`}>
+            <BolinhaDeEstado estado={conta.prontas === conta.total ? 'ok' : 'produzindo'} />
+            {conta.texto}
+          </span>
+        )
+      }
+      recolhida={recolhida}
+      alternar={alternar}
+    >
+      <div className="ar-parte" data-parte="pedido">
+        {parte('Do pedido', artes)}
+        {artes.length ? (
+          <ol className={`artes so-lista pa-artes cu-artes${daArte ? '' : ' sem-fogo'}`}>
+            <Vagas itens={artes} chave={(a) => a.nome}>
+              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} marcar={podeMudar ? () => marcar(a) : undefined} />}
+            </Vagas>
+          </ol>
+        ) : (
+          <Vazio pequeno>sem a lista de artes</Vazio>
+        )}
+      </div>
+      <div className="ar-parte" data-parte="alteracoes">
+        {parte('Alterações', alteracoes)}
+        <ListaDeAlteracoes
+          alteracoes={alteracoes}
+          antes={artes.length}
+          desde={desde}
+          fogo={daArte}
+          notas={lida?.notas ?? {}}
+          marcar={podeMudar ? (a) => marcar(a) : undefined}
+          incluir={podeAlteracao ? incluir : undefined}
+          escreverNota={podeAlteracao ? escreverNota : undefined}
+          avisar={setRecusa}
+        />
+      </div>
       {recusa && (
         <p className="pa-falha" role="alert">
           {recusa}
         </p>
       )}
-      <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => marcar(desfazivel.alteracao, true), fechar: () => setDesfazivel(null) }} />
-    </section>
+      <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => marcar(desfazivel.arte, true), fechar: () => setDesfazivel(null) }} />
+    </CartaoQueRecolhe>
+  );
+}
+
+/**
+ * Os caminhos do roteiro (#248), no cartão que recolhe, como as outras seções da lateral: os que o Padeiro registrou
+ * para as Produções do roteiro (#228, `CaminhosDaArte`: o projeto e a saída de verdade, com a praça quando há mais de
+ * uma); sem eles, os três do card aberto (`CaminhosDoCard`), pela atração da Produção ou, sem ela, pela da claquete, com
+ * o projeto só para quem é da arte.
+ */
+export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, alternar }: { producao: ProducaoDoRoteiro; praca: string; claquete: string; recolhida: boolean; alternar: () => void }) {
+  const { lida, semProducao, registrados } = producao;
+  if (registrados.length) {
+    const n = registrados.reduce((t, p) => t + (p.caminhos.saida ? 1 : 0) + (p.caminhos.projeto ? 1 : 0), 0);
+    return (
+      <CartaoQueRecolhe n={n} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" recolhida={recolhida} alternar={alternar}>
+        {registrados.map((p, i) => (
+          <CaminhosDaArte key={`${p.praca}-${i}`} caminhos={p.caminhos} titulo={registrados.length > 1 ? p.praca || undefined : undefined} />
+        ))}
+      </CartaoQueRecolhe>
+    );
+  }
+  const pastas = lida ? (lida.pastas ?? null) : (semProducao?.pastas ?? null);
+  const raizes = lida?.raizes ?? semProducao?.raizes;
+  if (!raizes) return null;
+  const daArte = funcaoDeQuemUsa() === 'designer';
+  const atracao = lida ? (lida.card?.atracao ?? '') : (semProducao?.atracao ?? '');
+  return (
+    <CartaoQueRecolhe n={daArte ? 3 : 2} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" recolhida={recolhida} alternar={alternar}>
+      <CaminhosDoCard praca={lida?.card?.praca || praca} atracao={atracao} claquete={lida?.card?.claquete || claquete} pastas={pastas} raizes={raizes} projeto={daArte} />
+    </CartaoQueRecolhe>
   );
 }
 

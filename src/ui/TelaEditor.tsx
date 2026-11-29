@@ -2,7 +2,7 @@ import { duracaoLegivel } from '../modelo/trecho';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Vagas } from './vagas';
-import { ArtesQueRecolhem } from './ArtesQueRecolhem';
+import { ArtesQueRecolhem, useArtesRecolhidas } from './ArtesQueRecolhem';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
@@ -50,7 +50,9 @@ import { versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
 import { diaEmSaoPaulo, nomeSemAsVersoes } from '../modelo/pauta';
 import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
-import { InformacoesDaRevisao } from './InformacoesDaRevisao';
+import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
+import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
+import { artesRecolhidas, lembrarArtesRecolhidas } from '../dados/armazenamento';
 import { TituloDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
@@ -442,6 +444,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
      `useSugestoesDaRevisao`); no roteiro de fora, nada além disso. */
   const mudancaComCadeado = useRef<(tr: Transaction) => boolean>(() => true);
   const [docVersao, setDocVersao] = useState(0);
+  // as Artes recolhem com a mesma escolha da lista das artes (a da folha de escrita); os caminhos, só nesta tela
+  const artesRecolhidasAgora = useArtesRecolhidas();
+  const [caminhosRecolhidos, setCaminhosRecolhidos] = useState(false);
   const [selVersao, setSelVersao] = useState(0);
   const [salvo, setSalvo] = useState(true);
   const sou = inicial.meu !== false; // dono (ou modo sem servidor)
@@ -1398,6 +1403,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   const estadoRedator = estadoDoRedator(meta);
   const recusarRedator = () => mudarMeta(recusarPalpite(metaRef.current));
   const palpiteRedator: PalpiteNoCampo | undefined = estadoRedator && !leitura ? { ...estadoRedator, sugeridos: sugeridosDoMenu(meta), recusar: recusarRedator } : undefined;
+  // a Produção do roteiro (#248), lida uma vez para a lateral: as informações, as Artes (Do pedido + Alterações) e os caminhos
+  const producaoDoRoteiro = useProducaoDoRoteiro({ roteiro: inicial.id, praca: meta.praca ?? '', vez: estadoTrello?.estado ?? '', ler: !doTour });
   const ficha = (
     <Claquete
       dados={meta}
@@ -1434,9 +1441,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   const campoDoRedator = (
     <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} vazio={<span className="escolher-vago">escolher</span>} />
   );
-  const informacoes = (
-    <InformacoesDaRevisao roteiro={inicial.id} praca={meta.praca ?? ''} editor={meta.editor ?? ''} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} chegou={inicial.criadoEm} vez={estadoTrello?.estado ?? ''} ler={!doTour} />
-  );
+  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} editor={meta.editor ?? ''} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} chegou={inicial.criadoEm} />;
   const avisosDoTrello = (
     <>
       {perguntaProducao && (
@@ -1713,6 +1718,21 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
       <Icone nome="seta" tam={17} traco={2.2} />
     </button>
   ) : null;
+  // as Artes num bloco só (#248): com a Produção, Do pedido + Alterações; antes dela, a lista da revisão (a que marca)
+  const artesNaLateral = (
+    <ArtesDaRevisao
+      producao={producaoDoRoteiro}
+      recolhida={artesRecolhidasAgora}
+      alternar={() => void lembrarArtesRecolhidas(!artesRecolhidas())}
+      semProducao={
+        <ArtesQueRecolhem className={celular ? 'artes-celular' : ''} rotulo="Artes" inert={travado} n={nAProduzir} extra={extraDasArtes} antes={celular ? undefined : pendenciasNoComputador || undefined}>
+          {listaDasArtes}
+        </ArtesQueRecolhem>
+      }
+    />
+  );
+  const caminhosNaLateral = <CaminhosDaRevisao producao={producaoDoRoteiro} praca={meta.praca ?? ''} claquete={meta.claquete} recolhida={caminhosRecolhidos} alternar={() => setCaminhosRecolhidos((r) => !r)} />;
+
   const cadeado = (
     <CadeadoDoTexto
       aberto={destravado}
@@ -1742,7 +1762,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
               <Marca />
               {tituloNoTopo}
               {leitura ? (
-                <span className="salvo">somente leitura</span>
+                <span className="salvo so-leitura">
+                  <Icone nome="olho" tam={13} /> só leitura
+                </span>
               ) : (
                 <span className={`salvo ${salvo ? 'ok' : ''}`} aria-live="polite">
                   <Icone nome="certo" tam={12} traco={2.6} />
@@ -1803,11 +1825,15 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
           {/* no celular, uma página só: a ficha e o "Para revisar" antes do texto e a lista de artes depois dele.
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (
-            <div className="antes-do-texto" inert={travado}>
-              {ficha}
+            <div className="antes-do-texto">
+              <div className="lado-ficha" inert={travado}>
+                {ficha}
+              </div>
               {informacoes}
               {avisosDoTrello}
-              {pendenciasNoCelular}
+              <div className="lado-ficha" inert={travado}>
+                {pendenciasNoCelular}
+              </div>
             </div>
           )}
           <article className="folha" data-ancora="folha">
@@ -1890,17 +1916,23 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
           </article>
 
           {celular ? (
-            <ArtesQueRecolhem className="artes-celular" rotulo="Artes" inert={travado} n={nAProduzir} extra={extraDasArtes}>
-              {listaDasArtes}
-            </ArtesQueRecolhem>
+            <div className="depois-do-texto">
+              {artesNaLateral}
+              {caminhosNaLateral}
+              <BlocosDaDecupagem editor={editor} versao={docVersao} />
+            </div>
           ) : (
-            <aside className="lado" data-ancora="lado" aria-label="Claquete e artes" inert={travado}>
-              {ficha}
+            /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, a Produção e as pessoas, as
+               Artes (Do pedido + Alterações), os caminhos e os blocos de decupagem. Só o que se muda trava (inert) */
+            <aside className="lado" data-ancora="lado" aria-label="Claquete e artes">
+              <div className="lado-ficha" inert={travado}>
+                {ficha}
+              </div>
               {informacoes}
               {avisosDoTrello}
-              <ArtesQueRecolhem n={nAProduzir} extra={extraDasArtes} antes={pendenciasNoComputador || undefined}>
-                {listaDasArtes}
-              </ArtesQueRecolhem>
+              {artesNaLateral}
+              {caminhosNaLateral}
+              <BlocosDaDecupagem editor={editor} versao={docVersao} />
             </aside>
           )}
 

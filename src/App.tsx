@@ -711,8 +711,8 @@ export function App() {
           area={tela.area}
           aberto={tela.roteiro}
           abrir={(roteiro) => ir({ t: 'area', area: tela.area, roteiro })}
-          voltar={() => (tela.roteiro ? voltarDaLeitura({ t: 'area', area: tela.area }) : ir({ t: 'area', area: tela.area }))}
-          rotuloDoVoltar={rotuloDaLeitura}
+          // o roteiro aberto é a mesma tela da revisão (#248), com as permissões de quem olha
+          roteiro={(id) => <TelaEditor key={id} id={id} voltar={() => voltarDaLeitura({ t: 'area', area: tela.area })} rotuloDoVoltar={rotuloDaLeitura} abrir={(r) => ir({ t: 'area', area: tela.area, roteiro: r })} comparar={(r) => ir({ t: 'comparar', id: r })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} />}
           admin={pode('roteiros-de-todos')}
           // o Redator é "Roteiros" (#189): a busca, o Novo roteiro e as abas
           escrita={tela.area === 'redator' ? { abrir: abrirEscrito } : undefined}
@@ -725,7 +725,6 @@ export function App() {
           key="roteiros"
           area="redator"
           abrir={(roteiro) => ir({ t: 'area', area: 'redator', roteiro })}
-          voltar={() => ir({ t: 'roteiros' })}
           admin={pode('roteiros-de-todos')}
           escrita={{ abrir: abrirEscrito, aba: areas.includes('redator') || pode('escrever') ? 'meus' : 'todos' }}
           descarte={descarteDaLista}

@@ -31,3 +31,11 @@ export function itensDaLinhaDoTempo(nomes: readonly string[]): string {
   const alteracoes = s.alteracoes.length ? `a alteração ${s.alteracoes.map((a) => semOPrefixo(a.nome)).join(', ')}` : '';
   return [artes, alteracoes].filter(Boolean).join(' e ');
 }
+
+/** O contador das artes (#248), o mesmo em todo lugar: as prontas (a feita, riscada) de todas, as do pedido e as
+    alterações juntas: "3 de 4 prontas", "0 de 1 pronta"; sem nenhuma, "nenhuma arte". */
+export function contaDasProntas(artes: readonly { feita: boolean }[]): { prontas: number; total: number; texto: string } {
+  const total = artes.length;
+  const prontas = artes.filter((a) => a.feita).length;
+  return { prontas, total, texto: total ? `${prontas} de ${total} ${total === 1 ? 'pronta' : 'prontas'}` : 'nenhuma arte' };
+}

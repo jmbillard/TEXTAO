@@ -7,7 +7,6 @@ import { CICLO, frasesDoCiclo, type CicloDoRoteiro, type EstadoDoCiclo as Estado
 import { agruparPorDia, LER_ANDAMENTO_MS, type GrupoDia } from './fila';
 import { Icone, type NomeIcone } from './icones';
 import { atalho, ehMac, plural, trocarComTransicao } from './util';
-import { RoteiroAberto } from './RoteiroAberto';
 import './areas.css';
 import { AbaComRabisco, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
@@ -36,13 +35,11 @@ interface Props {
   area: AreaDosRoteiros;
   /** a linha do logo: o caminho "PROMeiro / redator ▾", a Pauta da edição e o perfil */
   topo: ReactNode;
-  /** o roteiro aberto, só para leitura (#104): a lista lida serve à navegação dele */
+  /** o roteiro aberto (#104): a tela do roteiro, a mesma da revisão (#248), que `roteiro` desenha */
   aberto?: string;
+  /** a tela do roteiro aberto (#248: a da revisão, só com as permissões de quem olha) */
+  roteiro?: (id: string) => React.ReactNode;
   abrir: (id: string) => void;
-  /** do roteiro aberto de volta para de onde ele foi aberto (#228; sem origem, a lista) */
-  voltar: () => void;
-  /** o rótulo desse voltar: o destino ("Pauta", "Roteiros"…) */
-  rotuloDoVoltar?: string;
   /** o administrador (#105): vê os roteiros de todos, com o filtro "de quem" */
   admin?: boolean;
   /** "Roteiros" (#189), só no Redator: abre a folha de escrita de um escrito no PROMeiro; a aba de entrada */
@@ -224,7 +221,7 @@ function FiltroDeQuem({ de, pessoas, escolher }: { de: string; pessoas: { nome: 
   );
 }
 
-export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar, admin = false, escrita, descarte }: Props) {
+export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false, escrita, descarte }: Props) {
   // o apelido da claquete (#120) aparece no lugar dela: redesenha quando ele muda
   useApelidos();
   // "Roteiros" (#189, #231): a aba Meus (só os da pessoa) e a aba Todos (o ciclo de todo mundo, com o "de quem"), só
@@ -316,7 +313,7 @@ export function MeusRoteiros({ area, topo, aberto, abrir, voltar, rotuloDoVoltar
   };
   const deFora = useComecoDeFora({ receber: comecarDeFora, falhou: setErro, soltar: podeComecarDeFora, colarNaJanela: podeComecarDeFora });
 
-  if (aberto) return <RoteiroAberto area={area} id={aberto} lido={lido} topo={topo} abrir={abrir} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} />;
+  if (aberto) return <>{roteiro?.(aberto)}</>;
 
   // a busca (#189) vale para a lista inteira, em qualquer exibição e em toda área (#238)
   // os descartados (#231) saem na hora, esperando o desfazer

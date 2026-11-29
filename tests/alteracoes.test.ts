@@ -44,3 +44,13 @@ describe('a alteração na linha do tempo', () => {
     expect(itensDaLinhaDoTempo(['HOJE (RDP)', 'HOJE (CRT)'])).toBe('HOJE (RDP), HOJE (CRT)');
   });
 });
+
+describe('o contador das artes (#248): o mesmo na revisão, no roteiro e no card', () => {
+  it('"N de M prontas", com as do pedido e as alterações juntas', async () => {
+    const { contaDasProntas } = await import('../src/modelo/alteracoes');
+    expect(contaDasProntas([{ feita: true }, { feita: true }, { feita: false }, { feita: true }])).toEqual({ prontas: 3, total: 4, texto: '3 de 4 prontas' });
+    expect(contaDasProntas([{ feita: false }])).toEqual({ prontas: 0, total: 1, texto: '0 de 1 pronta' });
+    expect(contaDasProntas([{ feita: true }])).toEqual({ prontas: 1, total: 1, texto: '1 de 1 pronta' });
+    expect(contaDasProntas([])).toEqual({ prontas: 0, total: 0, texto: 'nenhuma arte' });
+  });
+});
