@@ -10,25 +10,28 @@ const ids = (permissoes: readonly string[]) => paginasQueVe(permissoes).map((p) 
 
 describe('as páginas da Configuração', () => {
   it('na ordem da coluna, com o Sistema no pé', () => {
-    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
     expect(PAGINAS_DA_CONFIGURACAO.filter((p) => p.noPe).map((p) => p.id)).toEqual(['sistema']);
   });
 
   it('cada página só aparece para quem tem a permissão dela', () => {
-    expect(ids(de('admin'))).toEqual(['pessoas', 'pauta', 'filmes', 'trello', 'sistema']);
-    // o Produtor da edição monta a pauta e cuida das ilhas: só a Pauta e escala
-    expect(ids(de('produtor-edicao'))).toEqual(['pauta']);
+    expect(ids(de('admin'))).toEqual(['pessoas', 'atracoes', 'pauta', 'filmes', 'trello', 'sistema']);
+    // o Produtor da edição monta a pauta e cuida das ilhas: as Atrações (todos cadastram) e a Pauta e escala
+    expect(ids(de('produtor-edicao'))).toEqual(['atracoes', 'pauta']);
     // quem cuida só das ilhas também vê a página (as ilhas ficam nela)
     expect(ids(['ver', 'ilhas'])).toEqual(['pauta']);
-    for (const papel of ['produtor', 'designer', 'redator', 'editor', 'convidado']) expect(ids(de(papel)), papel).toEqual([]);
+    // as Atrações (#220) são de quem tem "cadastrar": comuns a redação, design e edição
+    for (const papel of ['produtor', 'designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes']);
+    expect(ids(de('convidado'))).toEqual([]);
   });
 
   it('abre a pedida, se a pessoa a vê; senão, a primeira dela', () => {
     expect(paginaQueAbre('sistema', de('admin'))).toBe('sistema');
     expect(paginaQueAbre(undefined, de('admin'))).toBe('pessoas');
-    expect(paginaQueAbre('sistema', de('produtor-edicao'))).toBe('pauta');
-    expect(paginaQueAbre('qualquer', de('produtor-edicao'))).toBe('pauta');
-    expect(paginaQueAbre('pauta', de('editor'))).toBeNull();
+    expect(paginaQueAbre('sistema', de('produtor-edicao'))).toBe('atracoes');
+    expect(paginaQueAbre('pauta', de('produtor-edicao'))).toBe('pauta');
+    expect(paginaQueAbre('pauta', de('editor'))).toBe('atracoes');
+    expect(paginaQueAbre('pauta', de('convidado'))).toBeNull();
   });
 
   it('a coluna recolhida é uma preferência de verdadeiro ou falso; sem escolha, aberta', () => {
@@ -51,7 +54,7 @@ describe('as páginas da Configuração', () => {
 
 describe('o aviso de quem não pode abrir (#219: "só administradores" não é mais verdade)', () => {
   it('sem nenhuma página: diz quem abre a Configuração', () => {
-    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem monta a pauta ou cuida das ilhas; o resto, só do admin.');
+    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas; o resto, só do admin.');
   });
   it('o Histórico e o Portainer: só do admin', () => {
     expect(avisoDaConfiguracaoFechada('historico')).toBe('O Histórico da Configuração é só do admin.');

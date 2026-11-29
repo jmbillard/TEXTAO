@@ -54,8 +54,8 @@ async function abrir(navegador, url, opcoes, { email = LIA, admin = true } = {})
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/cadastros/atracoes`);
-  await p.waitForSelector('.abas-cad');
+  await p.goto(`${url}#/cadastros/padeiros`);
+  await p.waitForSelector('.abas-cad', { state: 'attached' });
   return { ctx, p, erros };
 }
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
@@ -88,9 +88,9 @@ async function noComputador(navegador, s, tema, chaves) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
   assert.equal(await fundoEscuro(p), tema === 'dark');
-  // o número de pendentes já vem na aba, antes de abrir
+  // #220: os Padeiros abrem direto (a tela das Duplicadas e dos Padeiros), com o número de pendentes na aba
   const aba = p.locator('.abas-cad .aba-pad');
-  await aba.locator('sup', { hasText: '3' }).waitFor();
+  await aba.locator('.rot', { hasText: 'Padeiros 3' }).waitFor();
   await abrirAAba(p);
   assert.equal((await aba.locator('.rot').textContent()).trim(), 'Padeiros 3');
   assert.equal(await p.locator('.lupa-da-barra input').getAttribute('placeholder'), 'Buscar usuário, sigla ou designer');
@@ -187,6 +187,8 @@ async function recadastroDoLigado(navegador, s, chaves) {
   const primeiro = await pedirAChave(s.api, { ...PEDIDOS[2], sistema: 'macOS 15.0' });
   assert.equal(primeiro.estado, 'pendente');
   assert.equal((await quemSou(s.api, chaves[2])).estado, 'ligada', 'a chave ligada não cai com o recadastro');
+  // #220: a tela já abriu nos Padeiros, antes do pedido novo: relê
+  await p.reload();
   await abrirAAba(p);
   const visitas = p.locator('.item-pad', { has: p.locator('.usuario-pad', { hasText: 'visita' }) });
   await p.waitForFunction(() => document.querySelectorAll('.item-pad.pad-novo').length === 1);

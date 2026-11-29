@@ -42,7 +42,6 @@
     "e2e:montar-pauta": "node tests/e2e/montar-pauta.e2e.cjs",
     "e2e:montar-pauta-juntos": "node tests/e2e/montar-pauta-juntos.e2e.cjs",
     "e2e:padeiros": "node tests/e2e/padeiros.e2e.cjs",
-    "e2e:nome-novo": "node tests/e2e/nome-novo.e2e.cjs",
     "e2e:busca-no-topo": "node tests/e2e/busca-no-topo.e2e.cjs",
     "servidor": "PORT=8787 PERFIL_LOCAL=1 DESENVOLVIMENTO=1 node servidor/index.mjs",
     "start": "node servidor/index.mjs",

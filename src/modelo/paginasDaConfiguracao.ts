@@ -4,7 +4,7 @@
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
 
-export type IdDaPagina = 'pessoas' | 'pauta' | 'filmes' | 'trello' | 'sistema';
+export type IdDaPagina = 'pessoas' | 'atracoes' | 'pauta' | 'filmes' | 'trello' | 'sistema';
 
 export interface PaginaDaConfiguracao {
   id: IdDaPagina;
@@ -19,10 +19,12 @@ export interface PaginaDaConfiguracao {
   noPe?: boolean;
 }
 
-/** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Pauta e
-    escala, de quem monta a pauta (e de quem cuida das ilhas, que ficam nela). */
+/** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Atrações,
+    de quem cadastra (#220); Pauta e escala, de quem monta a pauta (e de quem cuida das ilhas, que ficam nela). */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
+  // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
+  { id: 'atracoes', nome: 'Atrações', icone: 'atracao', quem: 'quem tem cadastrar', permissoes: ['cadastrar'] },
   { id: 'pauta', nome: 'Pauta e escala', icone: 'calendario', quem: 'quem tem pauta', permissoes: ['pauta', 'ilhas'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
@@ -43,7 +45,7 @@ export function paginaQueAbre(pedida: string | undefined, permissoes: readonly s
 export function avisoDaConfiguracaoFechada(pagina?: string): string {
   if (pagina === 'historico') return 'O Histórico da Configuração é só do admin.';
   if (pagina === 'portainer') return 'O "Pode apagar do Portainer" é só do admin.';
-  return 'A Configuração é de quem monta a pauta ou cuida das ilhas; o resto, só do admin.';
+  return 'A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas; o resto, só do admin.';
 }
 
 export const ehPaginaDaConfiguracao = (x: unknown): x is IdDaPagina => PAGINAS_DA_CONFIGURACAO.some((p) => p.id === x);

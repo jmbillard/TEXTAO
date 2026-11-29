@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { CaminhosDaArte } from './CaminhosDaArte';
+import { BasesDaEdicao, CaminhosDaArte } from './CaminhosDaArte';
 import {
   armazenamento,
   lerProducaoAberta,
@@ -19,7 +19,7 @@ import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
-import { MenuLigar } from './Cadastros';
+import { MenuLigar } from './pecasDosCadastros';
 import { ArteDaProducao } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
@@ -503,6 +503,8 @@ function ConteudoDaProducao({ card, inicial = null, hoje, prazoEscrito, voce, et
 
           {/* os caminhos da arte (#202): a mesma peça da ficha da Pauta; sem projeto do Padeiro, nada */}
           {lida.caminhos && <CaminhosDaArte caminhos={lida.caminhos} />}
+          {/* as bases da edição (#220): a regra EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, a mesma peça da ficha da Pauta */}
+          <BasesDaEdicao praca={card.praca} atracao={card.atracao ?? ''} claquete={card.claquete} />
 
           <section className="pa-tempo">
             <button type="button" className="botao-texto pa-tempo-link" aria-expanded={tempo} aria-controls="pa-tempo-lista" onClick={() => setTempo((t) => !t)}>

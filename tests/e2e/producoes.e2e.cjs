@@ -1662,7 +1662,14 @@ async function osCaminhosNoCardAberto(navegador, url) {
       await p.waitForTimeout(450);
       // depois das artes e antes da linha do tempo, a pasta de saída primeiro
       assert.deepEqual(await bloco.locator('.cda-caminho').evaluateAll((cs) => cs.map((c) => c.dataset.caminho)), ['saida', 'projeto']);
-      assert.ok(await bloco.evaluate((b) => !!b.previousElementSibling?.matches('.pa-parte') && !!b.nextElementSibling?.matches('.pa-tempo')), `${nome}: entre as artes e a linha do tempo`);
+      // e as bases da edição (#220) logo depois, antes da linha do tempo
+      assert.ok(await bloco.evaluate((b) => !!b.previousElementSibling?.matches('.pa-parte') && !!b.nextElementSibling?.matches('.bases-da-edicao') && !!b.nextElementSibling.nextElementSibling?.matches('.pa-tempo')), `${nome}: entre as artes e a linha do tempo`);
+      // a atração sem categoria no cadastro: "CATEGORIA?" marcado e o copiar travado
+      const bases = painel.locator('.bases-da-edicao');
+      assert.match((await bases.locator('.bde-texto').textContent()).replace(/\s+/g, ' '), /^EDIT (RJ|SP) \/ CATEGORIA\? \/ .+ \/ FESTA NA PRAÇA/);
+      assert.equal(await bases.locator('.bde-falta').first().textContent(), 'CATEGORIA?');
+      assert.equal(await bases.locator('.copiar-caminho').isDisabled(), true, `${nome}: sem a categoria, não copia`);
+      assert.deepEqual(await semUnha(bases), [], `${nome}: a base sem unha`);
       assert.equal(await bloco.getAttribute('aria-label'), 'Caminhos da arte', 'uma Produção só: sem a praça no título');
       assert.deepEqual(await semUnha(bloco), [], `${nome}: sem unha`);
       assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
@@ -1690,6 +1697,9 @@ async function osCaminhosNoCardAberto(navegador, url) {
         mkdirSync(CAPTURAS, { recursive: true });
         await p.waitForTimeout(300);
         await p.screenshot({ path: join(CAPTURAS, `70-caminhos-no-card-aberto-${nome}.png`) });
+        await bases.scrollIntoViewIfNeeded();
+        await p.waitForTimeout(200);
+        await p.screenshot({ path: join(CAPTURAS, `71-bases-no-card-aberto-${nome}.png`) });
       }
       assert.deepEqual(aoTrello, [], 'nada vai ao Trello pelo navegador');
       assert.deepEqual(erros, []);

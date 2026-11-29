@@ -18,7 +18,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const zlib = require('node:zlib');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa } = require('./coerencia.cjs');
+const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -569,6 +569,58 @@ async function noCelular(navegador, s) {
   await ctx.close();
 }
 
+/** O gesto de lado passa a semana, como as setas (#230): dois dedos no trackpad, uma semana só, com a inércia; o de cima
+    para baixo não passa; no celular, o dedo. */
+async function oGestoDeLado(navegador, s) {
+  for (const celular of [false, true]) {
+    const ctx = await navegador.newContext({ ...(celular ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }), extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+    const p = await ctx.newPage();
+    const erros = [];
+    p.on('pageerror', (e) => erros.push(String(e)));
+    await p.goto(`${s.url}#/filmes`);
+    await p.locator('.filmes-dias .poster-filme').first().waitFor({ timeout: 15000 });
+    await p.waitForTimeout(1200);
+    const periodo = () => p.locator('.agenda-filmes .semana-nav b').textContent();
+    const deAgora = await periodo();
+    const proxima = async (alvo) => {
+      for (let i = 0; i < 40 && !(await p.locator('.filmes-dias .coluna').first().textContent()).includes(alvo); i++) await p.waitForTimeout(100);
+      await p.waitForTimeout(900);
+    };
+    const onde = celular ? 'celular' : 'computador';
+    if (celular) {
+      const c = await centroDe(p, '.agenda-filmes-topo h2');
+      await dedoDeLado(p, { x: 320, y: c.y }, { x: 80, y: c.y + 4 });
+    } else await gestoDeLado(p, await centroDe(p, '.filmes-dias .coluna:nth-child(3)'), 1);
+    await proxima('Viagem ao Farol');
+    assert.match(await p.locator('.filmes-dias .coluna').first().textContent(), /Viagem ao Farol/, `gesto (${onde}): a próxima semana`);
+    const depois = await periodo();
+    assert.notEqual(depois, deAgora, `gesto (${onde}): o período mudou`);
+    if (!celular) {
+      // uma semana só: a seta ‹ uma vez volta para a de agora
+      await p.getByRole('button', { name: 'Semana anterior' }).click();
+      for (let i = 0; i < 40 && (await periodo()) !== deAgora; i++) await p.waitForTimeout(100);
+      assert.equal(await periodo(), deAgora, `gesto (${onde}): passou uma semana só`);
+      await gestoDeLado(p, await centroDe(p, '.filmes-dias .coluna:nth-child(3)'), 1);
+      await proxima('Viagem ao Farol');
+      await gestoDeLado(p, await centroDe(p, '.filmes-dias .coluna:nth-child(3)'), -1);
+      for (let i = 0; i < 40 && (await periodo()) !== deAgora; i++) await p.waitForTimeout(100);
+      assert.equal(await periodo(), deAgora, `gesto (${onde}): para a esquerda, volta`);
+      await p.waitForTimeout(800);
+      await gestoVertical(p, await centroDe(p, '.filmes-dias .coluna:nth-child(3)'));
+      await p.waitForTimeout(800);
+      assert.equal(await periodo(), deAgora, `gesto (${onde}): de cima para baixo, a semana fica`);
+    } else {
+      const c = await centroDe(p, '.agenda-filmes-topo h2');
+      await dedoDeLado(p, { x: 80, y: c.y }, { x: 320, y: c.y + 4 });
+      for (let i = 0; i < 40 && (await periodo()) !== deAgora; i++) await p.waitForTimeout(100);
+      assert.equal(await periodo(), deAgora, `gesto (${onde}): o dedo para a direita volta`);
+    }
+    assert.deepEqual(erros, [], `sem erros na página (gesto, ${onde})`);
+    await ctx.close();
+  }
+  console.log('ok   o gesto de lado passa a semana (#230)');
+}
+
 (async () => {
   if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-agenda-de-filmes-'));
@@ -584,7 +636,10 @@ async function noCelular(navegador, s) {
     .run(JSON.stringify(['Rita Campos']), agora, agora, agora);
   const navegador = await chromium.launch();
   try {
+    // SO=gesto roda só o gesto de lado que passa a semana (#230)
+    if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s));
     await noComputador(navegador, s);
+    await oGestoDeLado(navegador, s);
     await noCelular(navegador, s);
     if (CAPTURAS) await gravarVideo(navegador, s);
     if (CAPTURAS) await gravarColagem(navegador, s);

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
+import { manutencaoDosCadastros } from './Cadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/colaboracao';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import type { Meta, Roteiro } from '../modelo/tipos';
 import { useDeslize, Vagas } from './vagas';
+import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
-import type { AtracaoNova } from './Cadastros';
+import type { AtracaoNova } from './pecasDosCadastros';
 import { ApelidoDaClaquete, ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeSemAsVersoes } from '../modelo/pauta';
@@ -76,7 +78,7 @@ interface Props {
   chegou: number;
   /** Arquivo sendo lido agora, quando a leitura demora (OCR). */
   lendo: { nome: string; detalhe: string } | null;
-  /** Abre os cadastros (atrações, redatores, editores), opcionalmente já com uma claquete para cadastrar. */
+  /** Sem nada, abre as Duplicadas e os Padeiros; com a claquete (ou o nome e a key), a atração nova na Configuração › Atrações (#220). */
   cadastros: (inicio?: { aba?: TipoCadastro; claquete?: string } & Partial<AtracaoNova>) => void;
   /** Abre a aba Filmes (as prévias de filmes). */
   filmes?: () => void;
@@ -330,12 +332,12 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
               <span className="rotulo">Fora das áreas</span>
               {cadastros && (
                 <button type="button" className="perfil-link" onClick={cadastros}>
-                  <Icone nome="pessoas" tam={16} /> Cadastros <small>atrações, redatores, editores</small>
+                  <Icone nome="duplicar" tam={16} /> Duplicadas e Padeiros <small>a manutenção dos cadastros</small>
                 </button>
               )}
               {configuracao && (
                 <button type="button" className="perfil-link" onClick={configuracao}>
-                  <Icone nome="ajustes" tam={16} /> Configuração{novidade > 0 && <i className="ponto tem perfil-ponto" role="img" aria-label="há novidade nas Pessoas" />} <small>{novidade ? (novidade === 1 ? 'uma novidade nas Pessoas' : `${novidade} novidades nas Pessoas`) : 'praças e ligações'}</small>
+                  <Icone nome="ajustes" tam={16} /> Configuração{novidade > 0 && <i className="ponto tem perfil-ponto" role="img" aria-label="há novidade nas Pessoas" />} <small>{novidade ? (novidade === 1 ? 'uma novidade nas Pessoas' : `${novidade} novidades nas Pessoas`) : souAdministrador() ? 'atrações, praças e ligações' : 'atrações e pauta'}</small>
                 </button>
               )}
               {andamentoDoProjeto && (
@@ -942,6 +944,8 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '' }
   const deslizam = new Set(trocandoCriterio ? [...todos(agenda), ...(antes ? todos(antes.agenda) : [])] : mesmaVista ? mudancasDaSemana(antes.agenda, agenda).moveram.map((m) => m.id) : []);
   const disposicao = [...agenda.dias.map((d) => d.cards), agenda.semData].map((cs) => cs.map((c) => c.r.id).join(',')).join('|');
   useDeslize(secao, '.semana [data-card], .sem-data [data-card]', disposicao, mesmaVista);
+  // dois dedos no trackpad passam a semana, como as setas (#230); no celular, a faixa de dias é do dedo
+  useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: !celular && !aberto, sinal: '.coluna-corpo > *' });
   useLayoutEffect(() => {
     vista.current = { agenda, encolhida, criterio };
   });
@@ -1449,7 +1453,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (

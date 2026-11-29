@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import type { NomeNovoDaPauta } from '../dados/armazenamento';
+import { Icone } from './icones';
+import { Vagas } from './vagas';
 import { DOS_TURNOS, oQueMudaNosTurnos, turnosArrumados, type QualTurno } from '../modelo/turnos';
 import type { TurnoDaEscala } from '../modelo/escala';
 import { ListaDosTurnos } from './TurnosDaConfiguracao';
@@ -125,9 +128,56 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
   );
 }
 
+/** Os nomes que a pauta não reconhece (#220): os editores escritos na pauta que não estão no cadastro do Teable. As keys
+    e os apelidos das pessoas ficam só no Teable: aqui só o aviso, com "Abrir no Teable" (a tabela dos editores) e, para
+    quem cuida dos cadastros, o ignorar. As mesmas peças do "Precisa de você" das Pessoas. */
+export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }) {
+  const diaCurto = (dia: string) => `${Number(dia.slice(8, 10))}/${Number(dia.slice(5, 7))}`;
+  return (
+    <Vagas itens={nomes.length ? ['nomes'] : []} chave={(k) => k}>
+      {() => (
+        <div className="cfg-precisa cfg-nomes-novos" role="region" aria-label="Nomes que a pauta não reconhece">
+          <div className="cfg-precisa-topo">
+            <h2>Nomes que a pauta não reconhece</h2>
+            <span>os editores e as keys ficam no Teable</span>
+          </div>
+          <ul className="cfg-precisa-lista">
+            <Vagas como="li" itens={nomes} chave={(n) => n.nome}>
+              {(n) => (
+                <div className="cfg-precisa-l" data-nome={n.nome}>
+                  <span className="cfg-precisa-t">
+                    <strong>{n.nome}</strong>
+                    <span>{[`na escala de ${n.dias.slice(0, 4).map((d) => diaCurto(d.dia)).join(', ')}${n.dias.length > 4 ? '…' : ''}`, n.sugestao && `parece ${n.sugestao.nome}`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <span className="cfg-exc-acoes">
+                    {teable ? (
+                      <a className="botao cfg-no-teable" href={teable} target="_blank" rel="noreferrer" title="Pôr o nome como key do editor, ou cadastrar o editor: na tabela dos editores do Teable">
+                        Abrir no Teable <Icone nome="seta" tam={12} />
+                      </a>
+                    ) : (
+                      <span className="cfg-no-teable-sem" title="Sem o endereço do Teable (TEABLE_LINK)">
+                        na tabela dos editores do Teable
+                      </span>
+                    )}
+                    {ignorar && (
+                      <button type="button" className="botao-texto" onClick={() => ignorar(n.nome)}>
+                        ignorar
+                      </button>
+                    )}
+                  </span>
+                </div>
+              )}
+            </Vagas>
+          </ul>
+        </div>
+      )}
+    </Vagas>
+  );
+}
+
 /** A página Pauta e escala (#218), de quem monta a pauta: os turnos da edição e da arte, as ilhas (de quem cuida
     delas) e o cartão do Teams. A busca da lupa acha o turno, a ilha ou o horário. */
-export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean }) {
+export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void } }) {
   const [busca, setBusca] = useBuscaDaTela();
   const p = e.daPauta;
   const veTurnos = (lista: TurnoDaEscala[] | null, titulo: string) => !!lista && (casaComABusca(busca, titulo) || lista.some((t) => casaComABusca(busca, t.nome, t.horario)));
@@ -139,6 +189,7 @@ export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos }: { e: Estado
     <>
       <CabecaDaPagina titulo="Pauta e escala" quem="quem tem pauta" resumo={resumo} celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha ou horário" rotulo="Buscar na Pauta e escala" />
+      {nomesNovos && !busca && <NomesQueAPautaNaoReconhece nomes={nomesNovos.nomes} teable={nomesNovos.teable} ignorar={celular ? undefined : nomesNovos.ignorar} />}
       {turnos && !p ? (
         <p className="cfg-lendo">Lendo…</p>
       ) : (

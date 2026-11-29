@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { Vagas } from './vagas';
 import { ArtesQueRecolhem } from './ArtesQueRecolhem';
 import { BalaoLigar } from './BalaoLigar';
-import type { AtracaoNova } from './Cadastros';
+import type { AtracaoNova } from './pecasDosCadastros';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import History from '@tiptap/extension-history';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
@@ -37,7 +37,7 @@ import { Riscado } from './Comparar';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
 import { ehDocx, ehPdf, SeletorDoOriginal, VisorOriginal } from './VisorOriginal';
-import { acharPrograma, programasConhecidos } from '../modelo/vocabularios';
+import { acharPrograma, atracoesDaKeyEmConflito, programasConhecidos } from '../modelo/vocabularios';
 import { atalho, baixar, copiarTexto, dataCurtaComDia, haQuantoTempo, nomeDoArquivo, plural, semMovimento } from './util';
 import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
@@ -617,6 +617,8 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
       .then(() => {
         const p = acharPrograma(meta.claquete) ?? (inicial.origem ? acharPrograma(inicial.origem.replace(/[_.]+/g, ' ')) : null);
         if (p) return mudarMetaRef.current?.({ programa: p.nome, tipoPrograma: p.tipo });
+        // a key em duas atrações (#220): a claquete pergunta qual é; o servidor não escolhe por ela
+        if (atracoesDaKeyEmConflito(meta.claquete).length) return;
         // a lista do navegador não reconheceu: o servidor procura nas keys do Teable
         return atracaoNoServidor(meta.claquete).then((nome) => {
           if (nome) mudarMetaRef.current?.({ programa: nome, tipoPrograma: programasConhecidos().find((x) => x.nome === nome)?.tipo ?? 'outro' });

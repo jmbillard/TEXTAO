@@ -70,3 +70,27 @@ describe('vocabulário pelo Postgres', () => {
     expect(api.filter((u) => u.includes('tblKey'))).toHaveLength(0); // as keys não foram pela API
   });
 });
+
+/* A key única (#220): enquanto a mesma key aponta para duas atrações, o PROMeiro não escolhe sozinho: pergunta qual é. */
+describe('a key em duas atrações', () => {
+  it('não decide pela key em conflito; diz quais são as atrações e a categoria de cada uma', async () => {
+    const { atracoesDaKeyEmConflito, categoriaDaAtracao } = await import('../src/modelo/vocabularios');
+    registrarVocabulario({
+      programas: [
+        { nome: 'Dona da Casa', chaves: ['DONACASA', 'DONA'], categoria: 'Novela' },
+        { nome: 'A Dona do Sítio', chaves: ['DONASITIO', 'DONA'], categoria: 'Novela' },
+        { nome: 'Arena Domingo', chaves: ['ARENA'] },
+      ],
+      redatores: [],
+    });
+    expect(acharPrograma('DONA CH1 14/12')).toBeNull();
+    expect(atracoesDaKeyEmConflito('DONA CH1 14/12')).toEqual(['Dona da Casa', 'A Dona do Sítio']);
+    // a key mais longa, que não está em conflito, decide
+    expect(acharPrograma('DONASITIO CH1 14/12')?.nome).toBe('A Dona do Sítio');
+    expect(atracoesDaKeyEmConflito('DONASITIO CH1 14/12')).toEqual([]);
+    expect(atracoesDaKeyEmConflito('ARENA 6/12')).toEqual([]);
+    expect(categoriaDaAtracao('A Dona do Sítio')).toBe('Novela');
+    expect(categoriaDaAtracao('Arena Domingo')).toBe('');
+    expect(categoriaDaAtracao('Nenhuma')).toBe('');
+  });
+});

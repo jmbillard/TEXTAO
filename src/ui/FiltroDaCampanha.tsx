@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { lerCampanhas } from '../dados/armazenamento';
 import type { CampanhaDoCard } from '../modelo/campanhas';
-import { MenuLigar } from './Cadastros';
+import { MenuLigar } from './pecasDosCadastros';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { Icone } from './icones';
 

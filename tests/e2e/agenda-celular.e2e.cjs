@@ -16,7 +16,7 @@
 // Com MEDICAO=arquivo.json, grava os números de cada gesto.
 const { writeFileSync } = require('node:fs');
 const { subir, contexto } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa } = require('./coerencia.cjs');
+const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -1409,6 +1409,76 @@ async function buscaNaAgenda(navegador, url, conferir) {
   }
 }
 
+/** Dois dedos no trackpad passam a semana (#230): um gesto longo, com a inércia, passa uma só; o de cima para baixo
+    não passa; e, na semana estreita (que rola de lado), a rolagem é dela até o fim, e só então o gesto passa. */
+async function gestoNaSemana(navegador, url, conferir) {
+  const periodoNaTela = (p) => p.evaluate(() => document.querySelector('.secao-trello .semana-nav b').textContent);
+  const esperarPeriodo = async (p, n) => {
+    for (let i = 0; i < 40 && (await periodoNaTela(p)) !== periodoDaSemana(n); i++) await p.waitForTimeout(100);
+    return periodoNaTela(p);
+  };
+  for (const reduzido of [false, true]) {
+    const rotulo = (t) => `gesto de lado${reduzido ? ' (movimento reduzido)' : ''}: ${t}`;
+    const { ctx, p, erros } = await contexto(navegador, 'about:blank', { viewport: { width: 1440, height: 900 }, reducedMotion: reduzido ? 'reduce' : 'no-preference', ...(CAPTURAS && !reduzido ? { recordVideo: { dir: `${CAPTURAS}/video`, size: { width: 1440, height: 900 } } } : {}) });
+    try {
+      await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
+      await p.goto(url);
+      await p.waitForSelector('.secao-trello .semana .coluna');
+      await p.waitForTimeout(1200);
+      await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
+      const ponto = await centroDe(p, '.secao-trello .semana .coluna:nth-child(4)');
+      let sinal = '';
+      await gestoDeLado(p, ponto, 1, { antes: async () => (sinal = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .coluna-corpo > *')].map((e) => e.style.translate).find(Boolean) ?? '')) });
+      if (CAPTURAS && !reduzido) await p.screenshot({ path: `${CAPTURAS}/gesto-depois.png` });
+      conferir((await esperarPeriodo(p, 1)) === periodoDaSemana(1), rotulo(`para a direita, com a inércia, passa uma semana só (${await periodoNaTela(p)})`));
+      await p.waitForTimeout(800);
+      conferir((await periodoNaTela(p)) === periodoDaSemana(1), rotulo('e fica nela quando a inércia acaba'));
+      conferir(reduzido ? sinal === '' : /^-\d/.test(sinal), rotulo(reduzido ? 'sem o sinal que acompanha o gesto' : `a semana acompanha o gesto, de leve, antes de passar (${sinal})`));
+      await p.waitForTimeout(600);
+      await gestoDeLado(p, ponto, -1);
+      conferir((await esperarPeriodo(p, 0)) === periodoDaSemana(0), rotulo('para a esquerda volta uma semana só'));
+      await p.waitForTimeout(600);
+      await gestoVertical(p, ponto);
+      await p.waitForTimeout(800);
+      conferir((await periodoNaTela(p)) === periodoDaSemana(0), rotulo('de cima para baixo, a semana fica'));
+      conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
+    } finally {
+      await ctx.close();
+    }
+  }
+  // a semana estreita rola de lado: o gesto rola a semana até o fim; o gesto seguinte, no fim, passa
+  const rotulo = (t) => `gesto de lado, semana estreita: ${t}`;
+  const { ctx, p, erros } = await contexto(navegador, 'about:blank', { viewport: { width: 820, height: 900 } });
+  try {
+    await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
+    await p.goto(url);
+    await p.waitForSelector('.secao-trello .semana .coluna');
+    await p.waitForTimeout(1200);
+    await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
+    const rola = await p.evaluate(() => {
+      const s = document.querySelector('.secao-trello .semana');
+      s.scrollLeft = 0;
+      return s.scrollWidth - s.clientWidth;
+    });
+    conferir(rola > 40, rotulo(`a semana rola de lado (${rola}px)`));
+    const ponto = await centroDe(p, '.secao-trello .semana .coluna:nth-child(2)');
+    await gestoDeLado(p, ponto, 1, { inercia: false });
+    await p.waitForTimeout(800);
+    const andou = await p.evaluate(() => document.querySelector('.secao-trello .semana').scrollLeft);
+    conferir(andou > 0 && (await periodoNaTela(p)) === periodoDaSemana(0), rotulo(`o gesto rola a semana (${Math.round(andou)}px) e não passa`));
+    await p.evaluate(() => {
+      const s = document.querySelector('.secao-trello .semana');
+      s.scrollLeft = s.scrollWidth;
+    });
+    await p.waitForTimeout(300);
+    await gestoDeLado(p, ponto, 1);
+    conferir((await esperarPeriodo(p, 1)) === periodoDaSemana(1), rotulo('no fim, o gesto na direção dele passa a semana'));
+    conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function principal() {
   const amb = await subir();
   const navegador = await chromium.launch();
@@ -1425,6 +1495,11 @@ async function principal() {
       await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
       return void (await campanhaNaAgenda(navegador, amb.url, conferir));
     }
+    // SO=gesto roda só o gesto de lado que passa a semana (#230)
+    if (process.env.SO === 'gesto') {
+      await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
+      return void (await gestoNaSemana(navegador, amb.url, conferir));
+    }
     // SO=card roda só o card aberto no centro, a busca e o apelido (#171)
     if (process.env.SO === 'card') {
       await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
@@ -1440,6 +1515,7 @@ async function principal() {
     // no computador, o tour da revisão já visto (senão o convite cobre a tela)
     await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
     await computador(navegador, amb.url, conferir);
+    await gestoNaSemana(navegador, amb.url, conferir);
     await filtroDasPrioridades(navegador, amb.url, conferir);
     await criterio(navegador, amb.url, conferir);
     await linhaDoTempo(navegador, amb.url, conferir);

@@ -15,6 +15,7 @@ import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { escrever, Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { dataPorExtenso, semMovimento } from './util';
 import { Avisos, ClaqueteAberta, ReaparicoesDaPauta, DIAS_DA_SEMANA, SobreALeitura, VisaoDaPauta, diaEscrito, hashDaPauta, partes, relativoA, turnoEscrito, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
+import { useGestoDaSemana } from './gestoDaSemana';
 import { diaDoNumero, EIXO_DA_SEMANA, EIXO_DO_DIA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useDiaQueConta, useTrocaDaPauta } from './trocaDaPauta';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import './pauta.css';
@@ -397,6 +398,9 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [ir, aberta]);
+  // o gesto de lado (dois dedos no trackpad, o dedo no celular) anda como as setas: na Semana, uma semana; no Dia, um dia (#230)
+  const pagina = useRef<HTMLElement>(null);
+  useGestoDaSemana(pagina, ir, { ligado: !aberta && !falha, sinal: '.desliza' });
 
   const atual = semanas[segunda] ?? null;
   // o período na tela (o que a troca já mostra, #170): o seletor de datas e o resumo contam até ele quando o novo
@@ -449,7 +453,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
             <span />
           </header>
         )}
-        <main className="pauta-pagina">
+        <main className="pauta-pagina" ref={pagina}>
           <ContagemDaSemana segunda={segundaNaTela}>
             <div className="pauta-cabeca">
               <h1>Pauta da edição</h1>
