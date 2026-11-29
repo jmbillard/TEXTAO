@@ -150,9 +150,22 @@ async function aEditora(navegador, url, api) {
   await capturar(p, '05-editora-card-aberto');
   await p.keyboard.press('Escape');
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+
+  // o Pedido avulso (#211): o "+ pedido" da Entrada também na edição; para quem edita, a Alteração vem escolhida, e a
+  // sugestão acha as Produções da praça pelo nome da claquete
+  await p.locator('.prod-bloco[data-praca="SP"] .prod-coluna[data-coluna="entrada"]').getByRole('button', { name: '+ pedido' }).click();
+  const pedido = p.getByRole('dialog');
+  await pedido.locator('.pedido-avulso').waitFor();
+  assert.equal(await pedido.locator('.pedido-classificacao [data-classificacao="alteracao"]').getAttribute('aria-checked'), 'true');
+  await pedido.getByRole('textbox', { name: 'A claquete do pedido' }).fill('novela');
+  await pedido.locator('.pedido-parecida', { hasText: 'Novela Sinfonia' }).waitFor();
+  await coerente(p, 'o pedido da editora');
+  await capturar(p, '06-editora-pedido');
+  await p.keyboard.press('Escape');
+  await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: a editora vê a praça dela, pega, entrega, desfaz, filtra, busca e abre o card');
+  console.log('ok: a editora vê a praça dela, pega, entrega, desfaz, filtra, busca, abre o card e pede arte');
 }
 
 async function aProdutora(navegador, url) {

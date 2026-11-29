@@ -247,7 +247,9 @@ const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
 const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta,
-  (SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1) AS criada_por
+  COALESCE((SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1),
+    -- a Produção que nasceu de um Pedido avulso (#211): quem pediu
+    (SELECT ev.quem_id FROM eventos ev WHERE ev.producao_id = p.id AND ev.tipo = 'pedido' AND ev.campo = 'criado' ORDER BY ev.quando LIMIT 1)) AS criada_por
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
 /** O evento como a API mostra. */
@@ -273,6 +275,9 @@ export function artesFeitas({ artes, artesMarcadas }) {
   const marcadas = new Set(artesMarcadas.map(chaveDeArte));
   return artesAgrupadas(artes).map((a) => ({ ...a, feita: marcadas.has(chaveDeArte(a.nome)) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) }));
 }
+
+/** Por quanto tempo o pedido avulso que chegou aparece como "novo" na Entrada (#211). */
+const PEDIDO_NOVO_MS = 24 * 3_600_000;
 
 /** Quantas Produções cada página da busca da tela de produções traz (#161). */
 export const POR_PAGINA_DA_BUSCA = 30;
@@ -482,6 +487,17 @@ export function criarProducoes(db) {
       `SELECT card_id FROM producoes WHERE card_de_filme = 1 AND teable_registro IS NULL AND card_id IS NOT NULL AND arquivada = 0
        AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND (entrega_em IS NULL OR entrega_em >= ?)))`,
     ),
+    /* ---------- o Pedido avulso (#211) ---------- */
+    // a Produção que nasce do pedido: na Entrada, com as artes, a atração, o prazo e o card (e a linha do Teable)
+    criarDoPedido: db.prepare(
+      `INSERT INTO producoes (id, claquete, praca, etapa, artes, artes_quantidade, entrada_em, card_id, teable_registro, atracao, prazo_em, arquivada, criada_em, atualizada_em)
+       VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+    ),
+    apagarDoPedido: db.prepare('DELETE FROM producoes WHERE id = ?'),
+    // o último evento do pedido na Produção: o "novo" da Entrada (#211)
+    ultimoPedido: db.prepare("SELECT campo, quando FROM eventos WHERE producao_id = ? AND tipo = 'pedido' ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
+    // as Produções que a sugestão do pedido lê: as não arquivadas que entraram desde a data, as que ainda vão ao ar e as abertas
+    paraOPedido: db.prepare(`${DA_TELA} WHERE p.arquivada = 0 AND (COALESCE(p.entrada_em, p.criada_em) >= ? OR p.exibicao_em >= ? OR p.etapa IN ('entrada', 'produzindo'))`),
     anotarDoTeable: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, chave, anotado_em) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
@@ -1126,6 +1142,13 @@ export function criarProducoes(db) {
     return l.atracao ?? (programa || String(l.filme_titulo ?? '').trim() || atracaoDaClaquete(l.claquete));
   }
 
+  /** O pedido avulso que acabou de chegar à Produção na Entrada (#211): criado ou juntado nas últimas 24 horas. */
+  function pedidoNovo(l) {
+    if (l.etapa !== 'entrada') return false;
+    const u = q.ultimoPedido.get(l.id);
+    return !!u && (u.campo === 'criado' || u.campo === 'juntado') && Date.now() - Date.parse(u.quando) < PEDIDO_NOVO_MS;
+  }
+
   function paraATela(atracaoDaClaquete) {
     return (l) => {
       // o dia em que vai ao ar (#222): a exibição ligada ou a data da claquete; só para mostrar, nunca é prazo
@@ -1154,6 +1177,8 @@ export function criarProducoes(db) {
         // o mini-pôster do filme (#223): o caminho com login, o mesmo da agenda de filmes; sem pôster, a tela esconde
         ...(/^rec[A-Za-z0-9]{6,32}$/.test(String(l.filme_id ?? '')) ? { poster: `/api/filmes/poster/${l.filme_id}` } : {}),
         entregaEm: l.entrega_em ?? null,
+        // o Pedido avulso (#211): o "novo" na Entrada, no dia em que o pedido entrou ou foi juntado
+        ...(pedidoNovo(l) ? { pedidoNovo: true } : {}),
         ...comALetraEVersao(l),
         // o redator e o editor do Roteiro ligado (#210), só quando ele diz
         ...pessoasDoRoteiro(l),
@@ -1279,6 +1304,37 @@ export function criarProducoes(db) {
       return l ? daLinha(l) : null;
     },
     naPauta,
+    /**
+     * A Produção nova do Pedido avulso (#211), numa transação: na Entrada, com as artes (os itens do checklist), a
+     * atração escolhida (null: a de sempre), o prazo e o card do Trello (e a linha do Teable, quando entrou), e os
+     * eventos "criada" e "pedido" (o campo "criado", a classificação), com quem e a origem PROMeiro.
+     * @returns o id da Produção
+     */
+    criarDoPedido({ claquete, praca, artes, atracao = null, prazo = null, cardId = null, registro = null, classificacao, quem }) {
+      const id = randomUUID();
+      const em = new Date().toISOString();
+      db.exec('BEGIN');
+      try {
+        q.criarDoPedido.run(id, claquete, praca, JSON.stringify(artes), artes.length, em, cardId, registro, atracao, prazo, em, em);
+        q.anotarDoPROMeiro.run(randomUUID(), id, 'criada', null, null, 'entrada', quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
+        q.anotarDoPROMeiro.run(randomUUID(), id, 'pedido', 'criado', null, classificacao, quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
+        db.exec('COMMIT');
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+      return id;
+    },
+    /** Apaga a Produção que o Pedido avulso acabou de criar (#211, o desfazer), com os eventos dela. */
+    apagarDoPedido: (id) => void q.apagarDoPedido.run(id),
+    /**
+     * As Produções que a sugestão do Pedido avulso lê (#211, src/modelo/pedidoAvulso.ts): as não arquivadas que
+     * entraram desde `desde`, as que ainda vão ao ar (desde `hoje`) e as abertas, como o card da tela, com a entrada.
+     */
+    paraOPedido(desde, hoje, atracaoDaClaquete = () => '') {
+      const aTela = paraATela(atracaoDaClaquete);
+      return q.paraOPedido.all(desde, hoje).map((l) => ({ ...aTela(l), entradaEm: l.entrada_em ?? null }));
+    },
     /** Guarda o ajuste à mão da prioridade (#247; null tira). */
     ajustarPrioridade: (id, ajuste) => q.ajustarPrioridade.run(ajuste ? JSON.stringify(ajuste) : null, id),
     /** As Produções ligadas ao Roteiro (#228, os caminhos do roteiro aberto), fora as arquivadas: [{ id, praca }]. */

@@ -1,7 +1,7 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode } from '../dados/armazenamento';
+import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido } from '../dados/armazenamento';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
@@ -27,6 +27,8 @@ import { PrazoDoCardNaTela, PrazoNaTela, useDefinirPrazo } from './PrazoDaProduc
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
+import { EtiquetaDeNovo } from './ConversaDoCard';
+import { PedidoAvulso, type PedidoSalvo } from './PedidoAvulso';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
@@ -324,6 +326,8 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       </span>
       {/* as versões da chamada (#121, #152) vão no fim do nome; aqui, só o aviso quando o roteiro diz outra coisa */}
       <ConflitoDoCard versoes={versoes} />
+      {/* o Pedido avulso que acabou de chegar à Entrada (#211): o "novo", a mesma etiqueta dos novos da conversa */}
+      {c.pedidoNovo && c.etapa === 'entrada' && <EtiquetaDeNovo className="prod-pedido-novo" texto="novo" titulo="Pedido avulso que acabou de chegar" />}
       <span className="prod-atracao">{c.atracao || 'sem atração'}</span>
     </>
   );
@@ -511,6 +515,8 @@ interface PropsDoBloco {
   acoes: (c: CardDaProducao) => Acoes | null;
   solta: Soltar;
   bloco: DoBloco;
+  /** o "+ pedido" da Entrada (#211), para quem pede arte (na praça do bloco); sem ele, sem o botão */
+  pedir?: (praca: string, el: HTMLElement) => void;
 }
 const idDoBloco = (b: BlocoDaPraca) => `bloco-${(b.tipo ?? (b.praca || 'sem-praca')).replace(/[^\w-]+/g, '-')}`;
 
@@ -532,7 +538,7 @@ const larguraDasColunas = (finas: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.
     disso, a área rola para o lado. */
 export const minimoDoBloco = (finas: readonly ColunaDoBloco[]) => `calc(${COLUNAS_DO_BLOCO.length - finas.length} * var(--coluna-min) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
 
-function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco }: PropsDoBloco) {
+function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
   // o card arrastado muda de coluna só no bloco dele (o filme sem designer no dos filmes, o VT no dos VTs, #217)
   const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
   const sigla = siglaDoBloco(b);
@@ -598,6 +604,12 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco }: PropsDoBloc
                   <span>últimos {entregueDias} dias</span>
                 </small>
               )}
+              {/* o Pedido avulso (#211): o rascunho no card aberto, que cresce do botão */}
+              {k === 'entrada' && pedir && (
+                <button type="button" className="botao-texto prod-pedir" title={`Pedir arte sem roteiro${b.tipo ? '' : ` no ${sigla}`}`} onClick={(e) => pedir(b.tipo ? '' : b.praca, e.currentTarget)}>
+                  + pedido
+                </button>
+              )}
             </h3>
             {k === 'entregue' && b.colunas[k].length ? (
               // as divisórias por dia (#159): o dia da entrega, do mais novo para o mais velho
@@ -630,6 +642,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // o arrasto em curso e a caixinha de desfazer (#112)
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
+  // o Pedido avulso (#211): o rascunho aberto (do "+ pedido" de que bloco) e o salvo, com a caixinha do desfazer
+  const [pedido, setPedido] = useState<{ origem: HTMLElement | null; praca: string } | null>(null);
+  const [pedidoSalvo, setPedidoSalvo] = useState<(PedidoSalvo & { vez: number; desfazendo?: boolean }) | null>(null);
   // os blocos recolhidos (#113), lembrados por pessoa; as praças abertas (no máximo 3, #159), da aberta há mais tempo
   // para a mais nova, que valem depois do primeiro clique; e a Produção aberta (o card como estava ao abrir)
   const [recolhidosLembrados] = useState(blocosRecolhidos);
@@ -924,6 +939,32 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       )
       .finally(() => comIndo(d.antes.id, false));
   };
+  /* O Pedido avulso (#211): quem pede arte (na praça do bloco, quando ele é de uma praça) abre o rascunho no card aberto.
+     Salvo, o card (o novo ou o juntado) entra na tela na hora e a caixinha oferece desfazer; a tela é relida. */
+  const pedeArte = armazenamento.tipo === 'servidor' && pode('pedir-arte');
+  const pedir = pedeArte ? (praca: string, el: HTMLElement) => setPedido({ origem: el, praca }) : undefined;
+  const salvouOPedido = useCallback((s: PedidoSalvo) => {
+    setPedido(null);
+    setRecusa(s.resposta.aviso ?? '');
+    if (s.resposta.producao && !edicao) setLido((t) => t && comOCard(t, s.resposta.producao!));
+    setPedidoSalvo({ ...s, vez: Date.now() });
+    reler.current();
+  }, [edicao]);
+  const desfazerOPedidoSalvo = (s: PedidoSalvo & { vez: number }) => {
+    setPedidoSalvo({ ...s, desfazendo: true });
+    desfazerOPedido(s.resposta.pedido)
+      .then(
+        (r) => {
+          setRecusa(r.aviso ?? '');
+          if (r.producao && !edicao) setLido((t) => t && comOCard(t, r.producao!));
+        },
+        (e) => setRecusa(`Não desfez o pedido: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`),
+      )
+      .finally(() => {
+        setPedidoSalvo(null);
+        reler.current();
+      });
+  };
   const acoes = (c: CardDaProducao): Acoes | null => {
     if (!mexe) return null;
     // o aviso fica só enquanto o card não foi entregue (a releitura pode trazer a entrega feita por outra pessoa)
@@ -1137,6 +1178,12 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   )}
                 </span>
               )}
+              {/* o Pedido avulso (#211) na Lista, onde não há a coluna Entrada; no Kanban, o "+ pedido" fica na Entrada de cada bloco */}
+              {pedir && !kanban && (
+                <button type="button" className="botao prod-pedir-topo" onClick={(e) => pedir('', e.currentTarget)}>
+                  + pedido
+                </button>
+              )}
               <EscolherCampanha filtro={filtroVisto} filtrar={filtrar} />
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!algumAberto} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar nas produções" />
             </span>
@@ -1205,6 +1252,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   hoje={hoje}
                   acoes={acoes}
                   solta={solta}
+                  pedir={pedir && (porPraca && !b.tipo ? (pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
                   bloco={{ recolhido: !aberto(b.praca), alternar: () => (porPraca ? alternar(b.praca) : alternarNo(setGruposRecolhidos)(b.praca)), abrir: abrirAProducao, levantado: porPraca && reordenar.levantada === b.praca, arrastar: reordenar.iniciar(b.praca), cascata: chegando ? i : 0, deslizam, ordenavel: porPraca }}
                 />
               ))}
@@ -1225,7 +1273,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
               />
             )}
             {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} escala={pauta.escala} fechar={fecharNaPauta} reler={relerAPauta} />}
-            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) })} />
+            {pedido && <PedidoAvulso origem={pedido.origem} praca={pedido.praca} salvou={salvouOPedido} fechar={() => setPedido(null)} />}
+            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b>{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) })} />
           </>
         )}
       </main>

@@ -202,10 +202,10 @@ function useTrocou(valor: string) {
  * @param definir o definir da tela; sem ele (ou sem a permissão), só se mostra
  * @param convidar sem prazo, quem define vê "definir o prazo" (o cabeçalho do card aberto universal, #233)
  */
-export function PrazoDoCard({ c, hoje, definir, convidar = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean }) {
+export function PrazoDoCard({ c, hoje, definir, convidar = false, livre = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean; /** o prazo de quem usa, sem a permissão (o rascunho do Pedido avulso, #211: quem pede é quem cria) */ livre?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const trocou = useTrocou(c.prazo ?? '');
-  const podeMudar = !!definir && podeDefinirPrazo(c);
+  const podeMudar = !!definir && (livre || podeDefinirPrazo(c));
   // com `convidar` (o card aberto universal, #233), quem define vê "definir o prazo" quando ainda não há
   if (c.etapa === 'entregue' || (!c.prazo && !(convidar && podeMudar))) return null;
   const classe = `prod-prazo${atrasou(c) ? ' passou' : ''}${trocou ? ' trocou' : ''}${c.prazo ? '' : ' sem'}`;

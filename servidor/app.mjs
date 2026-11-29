@@ -96,6 +96,7 @@ import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
+import { criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
@@ -618,6 +619,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const etapaDaProducao = criarEtapaDaProducao({ producoes });
   // o card aberto da tela de produções (#160): o prazo, a atração, os designers e as artes
   const cardDaProducao = criarCardDaProducao({ producoes });
+  // o Pedido avulso na Entrada (#211): juntar a uma Produção ou criar o card novo, e o desfazer
+  const pedidoAvulso = criarPedidoAvulso({ db, producoes });
   // a prioridade à mão (#247): o clique direito no título, nos Roteiros e nas Produções
   const prioridade = criarPrioridade({ db, producoes });
   // as Campanhas (#178): os conjuntos de Produções com um nome, no SQLite (no backup); nada vai ao Trello nem ao Teable
@@ -4860,6 +4863,63 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = await prioridade.mudar(corpo, { trello, email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => pode(eu, 'producoes', praca), roteiroDe });
       return json(res, r.status, r.corpo);
     }
+    const doPedido = /^\/api\/producoes\/pedido(?:\/(sugestoes|desfazer))?$/.exec(caminho);
+    if (doPedido) {
+      // o Pedido avulso na Entrada (#211), para quem tem a permissão "pedir arte" (na praça; o servidor confere):
+      //   GET  …/pedido → { atracoes: [{ nome, chaves }], pracas (as siglas em que a pessoa pede), praca (a dela) }
+      //   GET  …/pedido/sugestoes?praca&atracao&claquete → { parecidas (cards da tela), igual }
+      //   POST …/pedido { acao: 'juntar', producao, artes, classificacao } ou { acao: 'criar', claquete, praca, artes,
+      //        classificacao, atracao?, prazo? } → { pedido, producao, frase, aviso? }
+      //   POST …/pedido/desfazer { pedido } → { desfeito, producao, aviso? }
+      if (!pode(eu, 'pedir-arte')) return json(res, 403, { erro: 'Pedir arte sem roteiro é de quem tem a permissão "pedir arte": o redator continua pela Fila.' });
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, atracaoDaClaquete));
+      const nome = pessoas.designerDoEmail(eu.email)?.nome || (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
+      const ctx = { trello, pracas, email: eu.email, nome, pode: (praca) => pode(eu, 'pedir-arte', praca), aTela, atracaoDaClaquete };
+      const o = doPedido[1] ?? '';
+      if (req.method === 'GET' && !o) {
+        const minhas = pracas.filter((x) => pode(eu, 'pedir-arte', x.sigla)).map((x) => x.sigla);
+        return json(res, 200, { atracoes: programas.map((x) => ({ nome: x.nome, chaves: x.chaves ?? [] })), pracas: minhas, praca: eu.pracas?.length === 1 ? eu.pracas[0] : (minhas.length === 1 ? minhas[0] : '') });
+      }
+      if (req.method === 'GET' && o === 'sugestoes') {
+        const b = new URL(req.url, 'http://x').searchParams;
+        const r = pedidoAvulso.sugestoes({ praca: (b.get('praca') ?? '').slice(0, 20), atracao: (b.get('atracao') ?? '').slice(0, 120), claquete: (b.get('claquete') ?? '').slice(0, 120) }, { atracaoDaClaquete });
+        return json(res, 200, { parecidas: r.parecidas.map((c) => comAsVersoes(c)), igual: r.igual });
+      }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};
+      if (o === 'desfazer') {
+        const r = await pedidoAvulso.desfazer(corpo, ctx);
+        if (r.status !== 200) return json(res, r.status, r.corpo);
+        // o aviso ao designer sai junto
+        if (r.corpo.comentario) conversaDoCard.apagar(r.corpo.comentario, { email: eu.email }, new Date().toISOString());
+        if (r.corpo.producao?.id) await sincronizarAutomaticas(r.corpo.producao.id);
+        console.log(`[pedido] ${eu.email} desfez o pedido ${String(corpo.pedido)} (${r.corpo.desfeito})`);
+        return json(res, 200, { ...r.corpo, producao: r.corpo.producao?.id ? aTela(r.corpo.producao.id) : null });
+      }
+      let r;
+      if (corpo.acao === 'juntar') r = await pedidoAvulso.juntar(corpo, ctx);
+      else if (corpo.acao === 'criar') r = await pedidoAvulso.criar(corpo, { ...ctx, atracoes: programas });
+      else return json(res, 400, { erro: 'O pedido é juntar ou criar.' });
+      if (r.status !== 200 && r.status !== 201) return json(res, r.status, r.corpo);
+      const id = r.corpo.producao?.id;
+      // as automáticas da arte (#237): a Alteração que entrou (ou a solta, no card novo) põe a "Alteração"
+      if (id) await sincronizarAutomaticas(id);
+      // o aviso ao designer (#246, como numa menção): quem já está na Produção juntada recebe a bolinha no topo
+      if (corpo.acao === 'juntar' && id) {
+        const p = producoes.uma(id);
+        const emails = pessoas.designersAtivos().filter((d) => d.email && (p?.designers ?? []).some((n) => nomeComparavel(n) === nomeComparavel(d.nome))).map((d) => d.email.toLowerCase());
+        const avisos = avisosDaConversa({ autor: eu.email, citadas: emails });
+        if (avisos.length) {
+          const comentario = conversaDoCard.criar({ producao: id, autor: { email: eu.email, nome }, papel: await papelDe(eu.email), texto: pedidoAvulso.fraseDoAviso(r.corpo.itens ?? [], corpo.classificacao), avisos, em: new Date().toISOString() });
+          pedidoAvulso.comComentario(r.corpo.pedido, comentario.id);
+          void cache.publicar(FILA, { tipo: 'comentarios', id: `card:${id}`, por: eu.email }).catch(() => {});
+        }
+      }
+      console.log(`[pedido] ${eu.email} ${corpo.acao === 'juntar' ? 'juntou um pedido a' : 'criou pelo pedido'} ${r.corpo.producao?.claquete ?? id}${r.corpo.aviso ? ` (${r.corpo.aviso})` : ''}`);
+      return json(res, r.status, { ...r.corpo, producao: id ? aTela(id) : null, aberta: id ? await abertaNaTela(id, eu) : null });
+    }
     const doCardAberto = /^\/api\/producoes\/(atracao|designer|arte|fogo)$/.exec(caminho);
     if (doCardAberto) {
       // o card aberto (#160), para quem está ligado a um designer: a atração { producao,
@@ -4985,10 +5045,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // praça). O PROMeiro guarda primeiro (no banco: entra no backup) e o card do Trello recebe a cópia nos anexos dele;
       // o Trello que falha deixa o anexo só no PROMeiro, com o motivo. Responde { anexo?, aberta, aviso? }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Os anexos do card são de quem mexe na Produção: o seu papel só vê.' });
       const o = doAnexoDoCard[1] ?? 'incluir';
       const corpo = o === 'incluir' ? { producao: new URL(req.url, 'http://x').searchParams.get('producao') ?? '' } : ((await lerCorpo(req, 4096, 'Pedido')) ?? {});
-      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      // os anexos do Pedido avulso (#211): quem pediu há pouco anexa na Produção do pedido, sem mexer nas outras
+      const doPedidoRecente = o === 'incluir' && pode(eu, 'pedir-arte') && pedidoAvulso.recenteDe(String(corpo.producao ?? ''), eu.email);
+      if (!pode(eu, 'producoes') && !doPedidoRecente) return json(res, 403, { erro: 'Os anexos do card são de quem mexe na Produção: o seu papel só vê.' });
+      const naPraca = recusaNaPraca(eu, doPedidoRecente ? 'pedir-arte' : 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const p = typeof corpo.producao === 'string' && corpo.producao ? producoes.uma(corpo.producao.trim().slice(0, 100)) : null;
       if (!p) return json(res, 404, { erro: 'Essa Produção não existe mais.' });

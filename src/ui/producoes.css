@@ -661,3 +661,15 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 }
 @keyframes esmaecer { from { opacity: 0; } }
 @keyframes sumir { to { opacity: 0; } }
+
+/* o Pedido avulso (#211): o "+ pedido" na Entrada de cada bloco (no fim do cabeçalho da coluna) e, na Lista, no topo */
+.prod-coluna h3:has(.prod-pedir) { grid-template-columns: 7px minmax(0, max-content) auto minmax(0, 1fr); }
+.prod-pedir { justify-self: end; padding: 2px 6px; border-radius: 6px; font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta2); white-space: nowrap; }
+.prod-pedir:hover { background: var(--regua); color: var(--tinta); }
+.prod-coluna.fina .prod-pedir { order: 1; writing-mode: vertical-rl; transform: rotate(180deg); padding: 6px 2px; }
+.prod-pedir-topo { white-space: nowrap; }
+/* o "novo" do pedido que acabou de chegar à Entrada: a etiqueta dos novos da conversa, ao lado da claquete */
+.prod-card .prod-pedido-novo { justify-self: start; align-self: flex-start; width: max-content; margin: 2px 0 0; }
+@media (max-width: 600px) {
+  .prod-coluna.fina .prod-pedir { writing-mode: horizontal-tb; transform: none; padding: 2px 6px; }
+}

@@ -807,6 +807,60 @@ export function criarTrello(env, deps = {}) {
     return { id: card.id, url: card.url, avisos };
   }
 
+  /**
+   * O card do Pedido avulso (#211): a exceção combinada, pelo caminho do envio de roteiros. O card nasce na entrada da
+   * praça (o VT na lista dos VTs; sem a lista da praça, a padrão), com a descrição e o checklist das artes (a Alteração
+   * com "ALTERAÇÃO: ", #234), o BOT, a praça, o projeto e o output da atração, a data de entrada e o prazo (o due), e
+   * a linha entra na produção da arte do Teable, como o envio faz. Nada novo no Trello: nem lista, nem campo, nem
+   * etiqueta. Sem o card, lança; o resto que der errado vira aviso.
+   * @param p { claquete, praca (a sigla), artes (os itens do checklist), atracao (o nome, ou ''), prazo (ISO ou null) }
+   * @returns { card: { id, url }, registro (a linha do Teable, ou null), avisos }
+   */
+  async function criarCardDoPedido({ claquete, praca = '', artes = [], atracao = '', prazo = null, entrada: daConfiguracao = '' }, agora = new Date()) {
+    if (!c.chave || !c.token) throw new Error('O Trello não está configurado (TRELLO_KEY e TRELLO_TOKEN)');
+    const avisos = [];
+    const tentar = async (o_que, f) => {
+      try {
+        return await f();
+      } catch (e) {
+        avisos.push(`${o_que}: ${e instanceof Error ? e.message : e}`);
+        return null;
+      }
+    };
+    const daPraca = pracaDaSigla(c.pracas, praca) ?? pracaPadrao(c.pracas);
+    const vt = /\bVt\b/i.test(claquete);
+    // a entrada da praça como a Configuração diz (a mesma das Produções, que movem o card), ou a das variáveis
+    const entradaDaPraca = daConfiguracao || daPraca.entrada;
+    const lista = (vt && c.listas.VT) || entradaDaPraca || c.listas.padrao;
+    if (!lista) throw new Error(`Não há lista de entrada para ${praca || daPraca.sigla} no Trello (TRELLO_LISTA_${praca || daPraca.sigla})`);
+    if (!(vt && c.listas.VT) && !entradaDaPraca) avisos.push(`sem TRELLO_LISTA_${daPraca.sigla}: o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
+    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, []), data: prazo || undefined, checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
+    const achada = await tentar('achar a atração', () => acharAtracao(claquete, atracao));
+    const entrada = agora.toISOString();
+    await Promise.all([
+      tentar('marcar o BOT', () => campo(card.id, c.campos.bot, { value: { checked: 'true' } })),
+      daPraca.opcao && tentar('preencher a praça', () => campo(card.id, c.campos.praca, { idValue: daPraca.opcao })),
+      achada?.projeto && tentar('preencher o projeto', () => campo(card.id, c.campos.projeto, { value: { text: achada.projeto } })),
+      achada?.output && tentar('preencher o output', () => campo(card.id, c.campos.output, { value: { text: achada.output } })),
+      tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } })),
+    ]);
+    const linha = await tentar('registrar na produção da arte', () =>
+      teableCriar(c.teable.producao, {
+        claquete,
+        artes_quantidade: artes.length,
+        artes: artes.join(' | '),
+        card_ID: card.id,
+        data_entrada: entrada,
+        atracao: achada?.nome ?? atracao ?? '',
+        key: chaveN8n(claquete),
+        praca: daPraca.sigla,
+        workflow: c.endereco || 'PROMeiro',
+        urgencia: 1,
+      }),
+    );
+    return { card: { id: card.id, url: card.url }, registro: linha?.records?.[0]?.id ? String(linha.records[0].id) : null, avisos };
+  }
+
   /** A opção do campo (redator ou editor) que o Teable guarda para este nome; a do campo de outro quadro não vale. */
   async function opcaoGuardada(tabela, coluna, nome, campoAtual) {
     if (!tabela || !nome) return null;
@@ -1621,5 +1675,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
 }

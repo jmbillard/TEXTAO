@@ -205,6 +205,14 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       const dia = e.depois ?? e.antes;
       return por(`${e.depois ? 'pôs' : 'tirou'} a etiqueta da edição ${e.campo ?? ''}${dia ? ` (a da Pauta de ${diaCurto(dia)})` : ''}`);
     }
+    case 'pedido': {
+      // o Pedido avulso (#211): o card que nasceu dele, as artes juntadas e o desfazer
+      const qual = e.depois === 'alteracao' || e.antes === 'alteracao' ? 'alteração' : 'arte nova';
+      if (e.campo === 'criado') return por(`criou o card pelo pedido avulso (${qual})`);
+      if (e.campo === 'juntado') return por(`juntou um pedido avulso (${qual})`);
+      if (e.campo === 'desfeito') return por('desfez o pedido avulso');
+      return null;
+    }
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);
