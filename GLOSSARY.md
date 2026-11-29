@@ -720,7 +720,8 @@ card convida a ligar a atração; ligada, os caminhos entram. O editor vê as ba
 acesso à pasta).
 Desde o #249, a saída tem uma **base** (a pasta de saída) e, embaixo, **subpastas** com rótulo (SERVIÇO, CRÉDITOS…),
 cada uma com o caminho inteiro e o seu copiar; a **saída solta** é um caminho inteiramente diferente, com o rótulo.
-A subpasta entra por um campo só (#254): `/NOME DA PASTA` e Enter, com o rótulo no nome da pasta; o caminho inteiro
+No cartão, o caminho fica numa linha só, truncado no início ("… \ FESTA NA PRAÇA \ …"), e o inteiro está no lápis e
+no copiar (#254). A subpasta entra por um campo só (#254): `/NOME DA PASTA` e Enter, com o rótulo no nome da pasta; o caminho inteiro
 (`\\servidor…`, `/Volumes/…`) vira a saída solta. As
 subpastas vêm da atração, como padrão (Configuração › Atrações, guardadas no PROMeiro), e os tokens valem nelas. O
 índice do buscar do Padeiro manda a base no `out`, como sempre, e as subpastas inteiras em `outs`.
@@ -728,8 +729,9 @@ _Evitar_: output, pasta de saída (no card universal)
 
 **Caminho ajustado à mão** (no card aberto universal, #249):
 A exceção de um card: as bases, a saída da arte, o projeto ou as subpastas da saída mudados só naquela Produção (o
-**ajuste**, guardado nela), valendo sobre os da atração, que não muda. O card mostra "ajustado à mão" e, para quem mexe
-na Produção, "voltar ao da atração"; a mudança tem o desfazer e entra na linha do tempo. O editor só lê. Nada vai ao
+**ajuste**, guardado nela), valendo sobre os da atração, que não muda. O cartão não leva etiqueta (#254): para quem mexe
+na Produção, o "voltar ao da atração" aparece no modo de edição (o lápis), só no caminho ajustado; a mudança tem o
+desfazer e entra na linha do tempo. O editor só lê. Nada vai ao
 Trello.
 _Evitar_: override, caminho personalizado
 

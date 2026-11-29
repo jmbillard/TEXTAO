@@ -62,6 +62,17 @@ export function contarArtes(meta, doc) {
   return quantasAProduzir(exportar(roteiro), roteiro.meta);
 }
 
+/**
+ * Os itens do checklist que o texto do roteiro pede (#255): as artes do envio, menos as que já existem, uma por tipo
+ * quando a arte tem mais de um ("HOJE (RDP)", "HOJE (CRT)"), como o envio escreve (servidor/trello.mjs, itensDoChecklist).
+ */
+export function itensDoTexto(meta, doc) {
+  const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
+  return artesDoEnvio(exportar(roteiro), roteiro.meta)
+    .filter((a) => !a.existe)
+    .flatMap((a) => (a.tipos?.length > 1 ? a.tipos.map((t) => `${a.texto} (${t})`) : [a.texto]));
+}
+
 /** As versões da chamada que as artes da revisão (as do envio) dizem (#120), com as etiquetas: a regra do editor. */
 export function versoesLidas(meta, doc, hoje = diaEmSaoPaulo()) {
   const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };

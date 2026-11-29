@@ -1877,8 +1877,10 @@ export interface ProducaoAberta extends LinhaDoTempo {
   trello: string | null;
   /** #160: as artes como a janela do After mostra (a de vários tipos é uma só), com o fogo (o do Roteiro ou, sem ele, o da Produção, #174) */
   artesDoCard?: ArteDoCard[];
+  /** #255: as artes que saíram do texto do roteiro e esperam a confirmação para sair do card */
+  foraDoTexto?: string[];
   /** #160: a versão do Roteiro ligado (V1 sem versão nova) e quando ele chegou; null sem Roteiro */
-  roteiro?: { versao: number; em: string; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
+  roteiro?: { versao: number; em: string; /** #255: as artes do texto (a conta do checklist), o "N no texto" */ artesNoTexto?: number; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
   /** #160: para escolher no card aberto: os designers ativos e as atrações do cadastro */
   designersAtivos?: string[];
   atracoes?: string[];
@@ -2030,6 +2032,8 @@ export const mudarCampanhaDaProducao = (producao: string, campanha: string, liga
 /** Criar uma campanha e ligar a Produção a ela (#178); o nome que já existe liga a que existe. */
 export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome });
 /** Incluir uma alteração (#234): o checklist recebe "ALTERAÇÃO: " na frente; o Trello que falha traz o aviso. */
+/** A arte que saiu do texto do roteiro fica no card (#255, o "manter"): não pergunta mais. */
+export const manterForaDoTexto = (producao: string, arte: string) => noCardAberto('fora-do-texto', { producao, arte });
 export const incluirAlteracao = (producao: string, texto: string) => noCardAberto('arte', { producao, arte: texto, acao: 'incluir', alteracao: true });
 /** As escolhas das etiquetas da arte (#237): as do quadro do Trello, sem o IGNORAR e sem as automáticas, com o tom. */
 export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: string; tom: number | null }[] }>('/api/etiquetas-da-arte')).escolhas;

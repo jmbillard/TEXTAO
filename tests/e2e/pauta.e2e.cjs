@@ -1560,8 +1560,8 @@ async function oCardNaPauta(navegador, url, db) {
         // os caminhos: as bases sem o código das versões, a saída e (só para a arte) o projeto, pela atração
         await abrirASecao(p, 'caminhos');
         assert.deepEqual(await card.locator('.caminhos-do-card .cda-caminho').evaluateAll((l) => l.map((e) => e.dataset.caminho)), funcao === 'designer' ? ['base', 'saida', 'projeto'] : ['base', 'saida'], `${nome}: o projeto só para a arte`);
-        assert.equal((await card.locator('.cda-base .cdc-texto').textContent()).replace(/\s+/g, ''), `EDITRJ\\VARIEDADES\\SHOWDATARDE\\SHOWDATARDE${diaMes(hoje).replace('/', '-')}`, `${nome}: as bases`);
-        assert.equal((await card.locator('.cda-saida .cdc-texto').textContent()).replace(/\s+/g, ''), '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOWDATARDE');
+        assert.equal((await card.locator('.cda-base .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), `EDITRJ\\VARIEDADES\\SHOWDATARDE\\SHOWDATARDE${diaMes(hoje).replace('/', '-')}`, `${nome}: as bases`);
+        assert.equal((await card.locator('.cda-saida .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOWDATARDE');
         assert.equal(await card.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
         assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').count() > 0, funcao === 'designer', `${nome}: o fogo só para a arte`);
         assert.equal(await card.locator('.cu-trello').count(), funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte`);

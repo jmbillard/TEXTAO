@@ -9,7 +9,6 @@ import { ArteDaProducao } from './ArteDaProducao';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
 import { Icone } from './icones';
-import { Vazio } from './pecas';
 import { Vagas } from './vagas';
 import './cardUniversal.css';
 
@@ -277,9 +276,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
             }}
           </Vagas>
         </ol>
-      ) : (
-        <Vazio pequeno>nenhuma alteração</Vazio>
-      )}
+      ) : null /* #255: sem alteração, só o "+ alteração" */}
       {incluir &&
         (nova === null ? (
           <button type="button" className="botao-texto pa-nova-arte cu-nova-alteracao" onClick={() => setNova('')}>
@@ -363,5 +360,48 @@ export function MaisArte({ incluir, rotulo = '+ arte' }: { incluir: (nome: strin
         cancelar
       </button>
     </form>
+  );
+}
+
+/**
+ * "N no texto" (#255): quantas artes o texto do roteiro tem (as artes a produzir, a conta do checklist), ao lado do
+ * contador das artes, para comparar com o que está no card. A mesma peça na revisão e no card aberto.
+ */
+export function ArtesNoTexto({ n }: { n: number | null | undefined }) {
+  if (n === null || n === undefined) return null;
+  return (
+    <span className="cu-no-texto" title="As artes que o texto do roteiro tem">
+      {n} no texto
+    </span>
+  );
+}
+
+/**
+ * As artes que saíram do texto do roteiro (#255): continuam no card até alguém confirmar. Cada uma pergunta "tirar do
+ * card" (o apagar das artes, com o desfazer de sempre) ou "manter" (não pergunta mais). A mesma peça na revisão e no
+ * card aberto; sem quem possa mexer, só avisa.
+ */
+export function ForaDoTexto({ artes, tirar, manter }: { artes: readonly string[]; tirar?: (nome: string) => void; manter?: (nome: string) => void }) {
+  if (!artes.length) return null;
+  return (
+    <ul className="cu-fora-do-texto" aria-label="Saíram do texto do roteiro">
+      {artes.map((nome) => (
+        <li key={nome}>
+          <span>
+            <b>{nome}</b> saiu do texto
+          </span>
+          {tirar && (
+            <button type="button" className="botao-texto" onClick={() => tirar(nome)}>
+              tirar do card
+            </button>
+          )}
+          {manter && (
+            <button type="button" className="botao-texto" onClick={() => manter(nome)}>
+              manter
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
