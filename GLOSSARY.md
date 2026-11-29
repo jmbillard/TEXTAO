@@ -894,12 +894,14 @@ _Evitar_: ficha da claquete (a de antes), modal
 
 **Card resumido** (#241):
 O card aberto da **Agenda da fila**: o card aberto universal reduzido ao resumo, com as mesmas peças (600 px no
-computador). Em cima, o estado e a prioridade; a claquete e, logo depois, a rubrica
+computador). Em cima, o estado; a claquete (grifada quando tem prioridade, sem texto) e, logo depois, a rubrica
 de quem revisou ("rev. você" quando foi a própria pessoa); numa linha, a praça, quando entrou e quando foi entregue. O
 que não saiu não diz "entregue": com prazo, mostra o prazo e quanto falta ("faltam 2 dias", "falta 1 dia", "hoje" ou
 "atrasou"). As pessoas em três seções, Redator(es), Editor(es) e Designer(s), no plural só com mais de uma; o Redator
-leva também o roteiro, com o dia e o "Ver o roteiro". No pé, o ícone de expandir, que alarga o card no lugar até o
-card aberto universal da Produção do card (só quando há Produção), e o botão do Trello.
+leva também o roteiro, com o dia e o "Ver o roteiro". No pé, o ícone de expandir, sempre à vista, que alarga o card
+no lugar até o card completo, e o botão do Trello; no completo, "Voltar ao resumo" encolhe de volta. O card completo é o
+universal da Produção do card; sem Produção, o universal com o que houver: as artes do roteiro, as pessoas, o roteiro,
+os caminhos pela atração e a linha do tempo do card no Trello.
 _Evitar_: ficha do card no Trello (a de antes), balão do card
 
 **Caixinha do desfazer**:

@@ -1932,6 +1932,15 @@ export interface ArteDoCard {
 export const lerCaminhosDoRoteiro = (roteiro: string) => pedir<{ producoes: { praca: string; caminhos: CaminhosDaArte }[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/caminhos`);
 /** As Produções do Roteiro (#240): o id e a praça de cada uma (vazio antes de ir para a produção da arte). */
 export const lerProducoesDoRoteiro = (roteiro: string) => pedir<{ producoes: { id: string; praca: string }[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/producoes`);
+/** O card completo do roteiro sem Produção (#241, a Agenda da fila): a atração pela claquete, as pastas dela, as raízes
+    e as pessoas (o e-mail e o papel de cada uma). */
+export interface CardSemProducao {
+  atracao: string;
+  pastas: PastasDaAtracao | null;
+  raizes: PastasDaAtracao;
+  pessoas: { nome: string; email: string; papel: string }[];
+}
+export const lerCardSemProducao = (roteiro: string) => pedir<CardSemProducao>(`/api/roteiros/${encodeURIComponent(roteiro)}/card`);
 export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
 /** O que as ações do card aberto (#160) respondem: o que foi feito, o card como a tela mostra e a Produção aberta. */
 export interface RespostaDoCardAberto {

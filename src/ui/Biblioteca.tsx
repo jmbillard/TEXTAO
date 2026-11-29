@@ -749,7 +749,18 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           fechar={fecharCard}
           nome={
             <>
-              {etapa === 'caiu' ? <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado> : <TextoDaClaquete texto={claquete} />}
+              {/* a prioridade é só o grifo na claquete (#247), o mesmo das listas */}
+              {etapa === 'caiu' ? (
+                <Riscado className="apagado">
+                  <TextoDaClaquete texto={claquete} />
+                </Riscado>
+              ) : c.prioridade ? (
+                <MarcaTexto traco={tracoDe(r.id)}>
+                  <TextoDaClaquete texto={claquete} />
+                </MarcaTexto>
+              ) : (
+                <TextoDaClaquete texto={claquete} />
+              )}
               <SufixoDaClaquete versoes={versoes} />
             </>
           }

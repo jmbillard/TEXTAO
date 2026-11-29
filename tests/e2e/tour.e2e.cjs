@@ -8,7 +8,7 @@
 // O e-mail da pessoa vai no cabeçalho do Access, injetado pelo próprio servidor de teste (inclusive no WebSocket, que
 // o navegador do Playwright abre sem os cabeçalhos extras). Nada sai para a rede: o Trello e o Teable ficam desligados.
 const { createServer } = require('node:http');
-const { mkdtempSync, rmSync } = require('node:fs');
+const { mkdtempSync, realpathSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const net = require('node:net');
@@ -100,7 +100,9 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
     logLevel: 'silent',
     cacheDir: join(pasta, 'vite'),
     plugins: [react()],
-    server: { port: portaVite, strictPort: true, proxy: { '/api': { target: `http://localhost:${portaApi}`, ws: true } } },
+    // num worktree, o node_modules é um link para o do checkout principal: sem o caminho de verdade na lista, o Vite
+    // nega (403) os arquivos das fontes do @fontsource e a letra à mão (a Caveat) caía na serifa nas capturas (#241)
+    server: { port: portaVite, strictPort: true, fs: { allow: [RAIZ, realpathSync(join(RAIZ, 'node_modules'))] }, proxy: { '/api': { target: `http://localhost:${portaApi}`, ws: true } } },
   });
   await vite.listen();
   const api = `http://localhost:${portaApi}/api`;

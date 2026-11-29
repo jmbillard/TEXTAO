@@ -20,6 +20,8 @@ const D = {
   seta: 'M5 12h14 M13 6l6 6-6 6',
   // abrir o card completo (#241): as duas setas que alargam, para os cantos
   expandir: 'M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7',
+  // voltar ao resumo (#241): as mesmas setas, para dentro
+  recolher: 'M20 4l-6 6 M14 5v5h5 M4 20l6-6 M10 19v-5H5',
   baixo: 'M6 9l6 6 6-6',
   direita: 'M9 6l6 6-6 6',
   certo: 'M20 6L9 17l-5-5',

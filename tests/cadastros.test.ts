@@ -102,6 +102,23 @@ describe('cadastros no Teable', () => {
     expect(d.camposCaminho.map((c: { nome: string }) => c.nome)).toEqual(['servidor', 'pasta']);
   });
 
+  it('lê as pastas da atração quando o campo do caminho tem espaço no nome ("projeto win"), como no Teable de verdade (#241)', async () => {
+    const { buscar } = falso(null, { saida: true });
+    const espaco = (k: string) => (/^(projeto|output)_(win|mac)$/.test(k) ? k.replace('_', ' ') : k);
+    const comEspaco = async (url: string, init?: RequestInit) => {
+      const r = await buscar(url, init);
+      const corpo = (await r.json()) as unknown;
+      // o Teable chama o campo pelo nome ("projeto win"), e as linhas vêm com esse nome (fieldKeyType=name)
+      const novo = /\/field/.test(url)
+        ? (corpo as { name: string }[]).map((c) => (espaco(c.name) !== c.name ? { ...c, name: espaco(c.name), dbFieldName: c.name } : c))
+        : { ...(corpo as object), records: ((corpo as { records?: { id: string; fields: Record<string, unknown> }[] }).records ?? []).map((x) => ({ ...x, fields: Object.fromEntries(Object.entries(x.fields).map(([k, v]) => [espaco(k), v])) })) };
+      return { ...r, ok: true, json: async () => novo };
+    };
+    const d = await criarCadastros(ENV, { buscar: comEspaco }).ler();
+    const show = d.atracoes.find((a: { nome: string }) => a.nome === 'Show da Noite');
+    expect(show.caminhos.projeto_win).toBe('P:\\SHOW');
+  });
+
   it('lê atrações com as keys, as categorias do campo e os campos que as fórmulas dos caminhos usam', async () => {
     const { buscar } = falso();
     const c = criarCadastros(ENV, { buscar });

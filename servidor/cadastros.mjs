@@ -133,6 +133,10 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
   let temAcervo = false;
   let lidoEm = 0;
 
+  /** O valor do campo pelo nome configurado, com espaço ou sublinhado ("projeto win" ou "projeto_win"), sem caixa. */
+  const mesmoNome = (a, b) => String(a ?? '').trim().toLowerCase().replace(/[\s_]+/g, '_') === String(b ?? '').trim().toLowerCase().replace(/[\s_]+/g, '_');
+  const campoPeloNome = (f, nome) => (nome in f ? f[nome] : f[Object.keys(f).find((k) => mesmoNome(k, nome)) ?? '']);
+
   /** As categorias (opções do campo, ou o que já aparece) e os campos que as fórmulas dos caminhos usam. */
   async function esquemaDasAtracoes(linhas) {
     const lista = await campos(t.atracoes).catch(() => []);
@@ -147,7 +151,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
     const camposDasPastas = {};
     for (const nome of caminhos) {
       // o nome pode vir com espaço ("projeto win") ou como o nome interno ("projeto_win")
-      const igual = (x) => String(x ?? '').trim().toLowerCase().replace(/[\s_]+/g, '_') === nome.trim().toLowerCase().replace(/[\s_]+/g, '_');
+      const igual = (x) => mesmoNome(x, nome);
       const f = lista.find((c) => igual(c.name) || igual(c.dbFieldName));
       const expr = f?.options?.expression ?? '';
       formulas[nome] = expr.replace(/\{(fld\w+)\}/g, (_, id) => `{${porId.get(id)?.name ?? id}}`);
@@ -195,7 +199,8 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
           categoria: texto(l.f[campoCategoria]),
           acervo: acervoDaAtracao(l.f),
           keys: (kA.get(l.id) ?? []).filter((k) => k.key),
-          caminhos: Object.fromEntries(caminhos.map((c) => [c, texto(l.f[c])])),
+          // as linhas vêm pelo nome do campo, que no Teable tem espaço ("projeto win"): o configurado é "projeto_win" (#241)
+          caminhos: Object.fromEntries(caminhos.map((c) => [c, texto(campoPeloNome(l.f, c))])),
           campos: Object.fromEntries(esquema.camposCaminho.map((c) => [c.nome, texto(l.f[c.nome])])),
         }))
         .filter((a) => a.nome)

@@ -18,14 +18,17 @@
 
 /* o resumo é curto: os espaços entre as partes são os do universal, sem o vão a mais da grade do card aberto */
 .pa.cr { gap: 0; }
-/* as seções das pessoas: a primeira sem o fio de cima, como no universal */
-.cr-secoes { display: flex; flex-direction: column; margin-top: 16px; }
-.cr-secoes > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
+/* as seções das pessoas: o fio entre o cabeçalho e a primeira, e entre elas, como no protótipo */
+.cr-secoes { display: flex; flex-direction: column; margin-top: 14px; }
 .cu-secao.fixa .cu-rotulo h3 { padding: 4px 0; }
 .cr-pessoas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 34px; }
 .cr-roteiro { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
 .cr-roteiro .cu-ver-roteiro { gap: 7px; margin-left: 0; }
 .cr .card-semana-liberacao { margin-top: 4px; padding: 12px 0 0; border-top: 1px solid var(--regua); }
+
+/* o completo sem Produção: as pessoas na ficha, uma linha por papel */
+.cr-completo .cu-ficha dd { display: flex; align-items: center; min-height: 32px; margin: 0; }
+.cr-completo .cr-roteiro { margin-left: 0; }
 
 /* o expandir: o ícone, e o texto que se abre no hover e no foco (a BotaoQueSeExpande) */
 .cr-expandir { height: 34px; padding: 0 9px; }

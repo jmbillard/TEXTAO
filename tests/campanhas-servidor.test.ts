@@ -335,6 +335,20 @@ describe('a campanha na Pauta, na agenda e na busca (#181)', () => {
     expect(andamento.rotSemProducao?.producao).toBeUndefined();
   });
 
+  it('o card completo do roteiro sem Produção (#241): a atração pela claquete, as pastas dela, as raízes e as pessoas', async () => {
+    const { db, ana } = await preparado();
+    const em = new Date().toISOString();
+    db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, 1, ?, ?, ?, ?)').run('rotSemProducao', 'ana@empresa.com', 'Ana Souza', JSON.stringify({ claquete: 'Chamada Qualquer 20/12', praca: 'RJ' }), '{}', em, em);
+    const r = await ana('/api/roteiros/rotSemProducao/card');
+    expect(r.status).toBe(200);
+    const card = (await r.json()) as { atracao: string; pastas: unknown; raizes: unknown; pessoas: { nome: string; email: string; papel: string }[] };
+    expect(card.atracao).toBe('');
+    expect(card.pastas).toBeNull();
+    expect(card.raizes).toBeTypeOf('object');
+    expect(card.pessoas.some((p) => p.papel === 'Designer' && !!p.email)).toBe(true);
+    expect((await ana('/api/roteiros/rotNaoExiste/card')).status).toBe(404);
+  });
+
   it('a busca de Produções acha pelo nome da campanha, sem diferença de caixa e acento, cada palavra pelo começo', async () => {
     const { naProducao, novela, cozinha, ana } = await preparado();
     const lanc = (await (await naProducao({ producao: novela, nova: 'Lançamento Avenida Carona' })).json()).feito.campanha;

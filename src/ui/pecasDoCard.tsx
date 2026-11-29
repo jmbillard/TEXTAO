@@ -181,7 +181,7 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
  * e-mail e, com `tirar`, "Tirar da Produção"; com `trocar`, a troca da pessoa). Com `aberto`, quem usa controla o balão
  * (o card aberto deixa um balão aberto por vez); sem ele, a pessoa cuida do dela.
  */
-export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar, fechar }: { p: PessoaDoCard; voce?: boolean; tirar?: () => void; trocar?: { rotulo: string; fazer: () => void }; aberto?: boolean; alternar?: () => void; fechar?: () => void }) {
+export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar, fechar, nomeInteiro = false }: { p: PessoaDoCard; voce?: boolean; /** o nome inteiro ao lado da bolinha (o card resumido da Agenda, #241); sem ele, o primeiro nome */ nomeInteiro?: boolean; tirar?: () => void; trocar?: { rotulo: string; fazer: () => void }; aberto?: boolean; alternar?: () => void; fechar?: () => void }) {
   const [local, setLocal] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const controlado = aberto !== undefined;
@@ -190,7 +190,7 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
     <span className="cu-pessoa-lugar">
       <button ref={botao} type="button" className={`cu-pessoa${voce ? ' voce' : ''}`} aria-expanded={estaAberto} aria-haspopup="dialog" title={p.nome} onClick={() => (controlado ? alternar?.() : setLocal((v) => !v))}>
         <Bolinha p={p} />
-        <span className="cu-nome">{p.nome.split(/\s+/)[0]}</span>
+        <span className="cu-nome">{nomeInteiro ? p.nome : p.nome.split(/\s+/)[0]}</span>
         {voce && <span className="cu-voce"> (você)</span>}
       </button>
       {estaAberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} tirar={tirar} trocar={trocar} fechar={() => (controlado ? fechar?.() : setLocal(false))} />}
