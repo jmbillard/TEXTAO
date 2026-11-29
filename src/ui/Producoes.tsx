@@ -1,15 +1,21 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas } from '../dados/armazenamento';
+import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas } from '../dados/armazenamento';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, comOCard, siglaDoBloco, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contasDosFiltros, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
+import { comQuem, gruposPorAtracao, gruposPorDesigner, todosOsCards, type EscolhaDaVisao, type LayoutDosGrupos, type VisaoDasProducoes } from '../modelo/visoesDasProducoes';
+import { categoriaDaAtracao } from '../modelo/vocabularios';
+import { GruposDasProducoes } from './GruposDasProducoes';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Vagas } from './vagas';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
-import { BolinhaDeEstado, MarcaTexto, PilulaDeFiltro, RABISCOS, tracoDe, Vazio, VoceAMao } from './pecas';
+import { BolinhaDeEstado, Conta, MarcaTexto, PilulaDeFiltro, tracoDe, Vazio, VoceAMao } from './pecas';
+// a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
+export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
 import { diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
 import { PrazoDoCardNaTela, PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
@@ -70,7 +76,23 @@ import { CASCATA_MS } from './cena';
    mesma grade e a mesma rolagem; recolhem e se arrastam como as praças); o card fica só no bloco dele. E os filtros
    "sem designer" e "meus cards", na ponta da linha do título, ao lado do da campanha, valem na tela inteira e ficam
    lembrados por pessoa. Com qualquer filtro (também o da campanha), os cards que saem e os que voltam fecham e abrem
-   a vaga (as Vagas, como a Fila), e os que ficam deslizam para o lugar novo. */
+   a vaga (as Vagas, como a Fila), e os que ficam deslizam para o lugar novo.
+   #223: as visões. Os blocos por praça são a Lista; Por designer e Por atração mostram os mesmos cards em grupos,
+   empilhados (recolhíveis, em linhas densas) ou em raias (lado a lado), com a carga de cada grupo
+   (src/ui/GruposDasProducoes.tsx). A escolha fica nas preferências da pessoa. Os filtros, a campanha e a busca valem em
+   todas; ao trocar de visão ou de layout, os cards deslizam do lugar de antes para o novo (com o movimento reduzido,
+   nada anima). */
+
+/** As opções do seletor da visão e do layout (#223): a que não está escolhida mostra só o ícone. */
+const OPCOES_DA_VISAO: readonly OpcaoDoSeletor<VisaoDasProducoes>[] = [
+  { id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} />, dica: 'Lista: os blocos por praça' },
+  { id: 'designer', nome: 'Por designer', icone: <Icone nome="pessoa" tam={14} traco={2} /> },
+  { id: 'atracao', nome: 'Por atração', icone: <Icone nome="atracao" tam={14} traco={2} /> },
+];
+const OPCOES_DO_LAYOUT: readonly OpcaoDoSeletor<LayoutDosGrupos>[] = [
+  { id: 'empilhado', nome: 'Empilhado', icone: <Icone nome="corrido" tam={14} traco={2} />, dica: 'Empilhado: os grupos um embaixo do outro' },
+  { id: 'raias', nome: 'Raias', icone: <Icone nome="quadro" tam={14} traco={2} />, dica: 'Raias: os grupos lado a lado' },
+];
 
 interface Props {
   /** a linha do logo: o caminho "PROMeiro / designer ▾", a Agenda, a Pauta da edição e o perfil */
@@ -185,31 +207,6 @@ function AvisoDeFalta({ aviso, indo }: { aviso: NonNullable<Acoes['aviso']>; ind
   );
 }
 
-/** A contagem da coluna: quando muda, o número pula de leve (#159), para o olho ver onde o card foi. */
-export function Conta({ n, rotulo, traco = 0 }: { n: number; rotulo: string; traco?: number }) {
-  const antes = useRef(n);
-  const [vez, setVez] = useState(0);
-  const [pulando, setPulando] = useState(false);
-  useEffect(() => {
-    if (antes.current === n) return;
-    antes.current = n;
-    setVez((v) => v + 1);
-    setPulando(true);
-    // a classe sai depois do pulo: a praça que muda de lugar (o nó que anda no DOM) não pula de novo
-    const t = setTimeout(() => setPulando(false), CHEGADA_MS);
-    return () => clearTimeout(t);
-  }, [n]);
-  return (
-    <span key={vez} className={`prod-conta${pulando ? ' mudou' : ''}`} aria-label={rotulo}>
-      {n}
-      {/* o número circulado à caneta (#167), como o dia de hoje na agenda; muda, e o círculo se escreve de novo */}
-      <svg viewBox="0 0 64 44" preserveAspectRatio="none" aria-hidden="true">
-        <path pathLength={1} d={RABISCOS[traco % RABISCOS.length]} />
-      </svg>
-    </span>
-  );
-}
-
 /** Quanto dura a chegada de um bloco (as colunas em cascata, o nome girando). */
 const CHEGADA_MS = 600;
 /** O bloco que acabou de aparecer (#159): a classe da chegada fica só o tempo dela. O navegador recomeça a animação de
@@ -236,10 +233,26 @@ const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).clo
 /** O designer da pessoa logada (#171): o card em que ela é designer fica destacado, como a sua linha na Pauta. */
 const VoceNasProducoes = createContext<string | null>(null);
 
+/** A forma do card nas visões (#223): o card (a Lista, as raias e a página da campanha) ou a linha densa (os grupos
+    empilhados); com o status, a bolinha e o rótulo da etapa no fim (nos grupos, onde a coluna não diz); com o designer
+    do grupo, o card diz só os outros, "com Fulano". */
+export interface FormaDoCard {
+  forma?: 'card' | 'linha';
+  status?: boolean;
+  designerDoGrupo?: string;
+}
+
+/** O mini-pôster do filme (#223), à esquerda da claquete; sem pôster (o pedido falha), some. */
+function MiniPoster({ src }: { src: string }) {
+  const [falhou, setFalhou] = useState(false);
+  return falhou ? null : <img className="prod-poster" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />;
+}
+
 /** O card da Produção (o da Agenda), o mesmo na tela de Produções e na página da campanha (#180).
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180)
-    @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div */
-export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li' }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div' }) {
+    @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div
+    @param forma a forma nas visões por grupo (#223): a linha densa, o status no fim e o "com" do designer do grupo */
+export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.id);
@@ -251,9 +264,21 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li' }: {
   // o seu card (#171): o fundo levemente tingido e o "você" à mão, como a sua linha na Pauta
   const voce = useContext(VoceNasProducoes);
   const seu = !!voce && c.designers.some((d) => nomeComparavel(d) === nomeComparavel(voce));
+  // nos grupos por designer (#223), o designer do grupo já está no título: o card diz só os outros, "com Fulano"
+  const designers = designerDoGrupo ? comQuem(c, designerDoGrupo) : c.designers;
+  const linha = forma === 'linha';
+  // a claquete vem primeiro (#223); com o pôster do filme ou na linha, a claquete e a atração ficam juntas, à direita dele
+  const identidade = (
+    <>
+      <span className="prod-claquete" title={c.alta ? 'prioridade ALTA' : undefined}>{c.alta ? <MarcaTexto traco={tracoDe(c.id)}>{claquete}</MarcaTexto> : claquete}</span>
+      {/* as versões da chamada (#121, #152) vão no fim do nome; aqui, só o aviso quando o roteiro diz outra coisa */}
+      <ConflitoDoCard versoes={versoes} />
+      <span className="prod-atracao">{c.atracao || 'sem atração'}</span>
+    </>
+  );
   return (
     <Tag
-      className={`prod-card${c.alta ? ' alta' : ''}${seu ? ' seu' : ''}${arrastar ? ' arrastavel' : ''}`}
+      className={`prod-card${linha ? ' linha' : ''}${c.alta ? ' alta' : ''}${seu ? ' seu' : ''}${arrastar ? ' arrastavel' : ''}`}
       data-producao={c.id}
       data-etapa={c.etapa}
       draggable={!!arrastar}
@@ -279,13 +304,20 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li' }: {
         }
       }}
     >
-      <span className="prod-claquete" title={c.alta ? 'prioridade ALTA' : undefined}>{c.alta ? <MarcaTexto traco={tracoDe(c.id)}>{claquete}</MarcaTexto> : claquete}</span>
-      {/* as versões da chamada (#121, #152) vão no fim do nome; aqui, só o aviso quando o roteiro diz outra coisa */}
-      <ConflitoDoCard versoes={versoes} />
-      <span className="prod-atracao">{c.atracao || 'sem atração'}</span>
+      {c.poster || linha ? (
+        <span className="prod-identidade">
+          {c.poster && <MiniPoster src={c.poster} />}
+          <span className="prod-identidade-texto">
+            {identidade}
+            {linha && <EtiquetaDaCampanha campanhas={c.campanhas} />}
+          </span>
+        </span>
+      ) : (
+        identidade
+      )}
       {/* a etiqueta da campanha (#178): a primeira ligada e "+N" das outras; sempre montada, para a que chega carimbar.
           O clique abre a página da campanha, como em todas as telas (#171); o filtro é o botão "Campanha" do topo */}
-      <EtiquetaDaCampanha campanhas={c.campanhas} />
+      {!linha && <EtiquetaDaCampanha campanhas={c.campanhas} />}
       {/* o prazo (#222), só quando existe (#217: sem o "sem prazo" e sem a exibição, que ficam no card aberto) */}
       {(artes || (c.prazo && c.etapa !== 'entregue')) && (
         <span className="prod-linha">
@@ -312,13 +344,13 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li' }: {
           )}
         </span>
       )}
-      {(c.designers.length > 0 || c.marcador || c.semCard) && (
+      {(designers.length > 0 || seu || c.marcador || c.semCard) && (
         <span className="prod-pe">
           {/* os designers (#217): o ícone de pessoa antes do nome, como o lápis do redator e a claquete do editor */}
-          {c.designers.length > 0 && (
-            <span className="prod-designers" title={c.designers.length > 1 ? 'Designers' : 'Designer'}>
+          {designers.length > 0 && (
+            <span className="prod-designers" title={designerDoGrupo ? `Também com ${designers.join(', ')}` : designers.length > 1 ? 'Designers' : 'Designer'}>
               <Icone nome="pessoa" tam={12} traco={2} />
-              <span className="prod-designers-nomes">{c.designers.join(', ')}</span>
+              <span className="prod-designers-nomes">{designerDoGrupo ? `com ${designers.join(', ')}` : designers.join(', ')}</span>
             </span>
           )}
           {seu && <VoceAMao />}
@@ -338,6 +370,13 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li' }: {
         )
       )}
       {extra}
+      {/* o status por último (#223): a bolinha da etapa e o rótulo */}
+      {status && (
+        <span className="prod-status" data-etapa={c.etapa}>
+          <BolinhaDeEstado estado={c.etapa} />
+          {ROTULO_DA_COLUNA[c.etapa]}
+        </span>
+      )}
     </Tag>
   );
 }
@@ -588,6 +627,23 @@ export function Producoes({ topo }: Props) {
     setRefiltrou(true);
     void lembrarFiltrosDasProducoes(novos);
   };
+  // a visão e o layout (#223), lembrados por pessoa; os grupos recolhidos e os entregues abertos, só nesta visita
+  const [escolha, setEscolha] = useState<EscolhaDaVisao>(visaoDasProducoes);
+  const porGrupo = escolha.visao !== 'lista';
+  const escolher = (mudanca: Partial<EscolhaDaVisao>) => {
+    const nova = { ...escolha, ...mudanca };
+    if (nova.visao === escolha.visao && nova.layout === escolha.layout) return;
+    setEscolha(nova);
+    void lembrarVisaoDasProducoes(nova);
+  };
+  const [gruposRecolhidos, setGruposRecolhidos] = useState<ReadonlySet<string>>(new Set());
+  const [entreguesAbertos, setEntreguesAbertos] = useState<ReadonlySet<string>>(new Set());
+  const alternarNo = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void) => (chave: string) =>
+    set((s) => {
+      const n = new Set(s);
+      if (!n.delete(chave)) n.add(chave);
+      return n;
+    });
   useEffect(() => {
     if (!refiltrou) return;
     const t = setTimeout(() => setRefiltrou(false), CHEGADA_MS);
@@ -752,6 +808,11 @@ export function Producoes({ topo }: Props) {
   const contas = daCampanha && contasDosFiltros(daCampanha, designer);
   const blocos = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocos.map((b) => b.praca);
+  // as visões por grupo (#223): os mesmos cards (com os filtros e a campanha), arrumados por designer ou por atração
+  const cardsAVista = vista && porGrupo ? todosOsCards(vista) : [];
+  const grupos = !porGrupo ? [] : escolha.visao === 'designer' ? gruposPorDesigner(cardsAVista, designer) : gruposPorAtracao(cardsAVista, categoriaDaAtracao);
+  const caixaDosGrupos = useRef<HTMLDivElement>(null);
+  const pagina = useRef<HTMLElement>(null);
   /* #210: a tela abre com o que couber expandido. A medida é uma só, na chegada (antes de pintar): quantas praças abertas
      cabem na largura da área, com as outras fechadas ao lado (as larguras vêm do CSS: --bloco-min, --bloco-recolhido e o
      vão). No celular, uma embaixo da outra, o máximo. */
@@ -786,7 +847,8 @@ export function Producoes({ topo }: Props) {
   useDeslize(area, ':scope > .prod-bloco:not(.levantado)', 'data-praca', pracas.join('\n'));
   // o card que muda de coluna (ou de bloco: o filme que ganhou designer, #217) desliza; o que entra ou sai da tela abre ou
   // fecha a vaga (as Vagas da coluna), sem a chegada daqui. #179: num filtro, que é um gesto da pessoa, todos deslizam
-  const aVistaAgora = new Set(blocos.flatMap((b) => (abertasAgora.includes(b.praca) ? COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id)) : [])));
+  // (nos grupos, todos os cards estão na tela, também os dos recolhidos, dentro da dobra)
+  const aVistaAgora = new Set(porGrupo ? cardsAVista.map((c) => c.id) : blocos.flatMap((b) => (abertasAgora.includes(b.praca) ? COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id)) : [])));
   const aVistaAntes = useRef<ReadonlySet<string>>(new Set());
   const deslizam = new Set([...aVistaAgora].filter((id) => aVistaAntes.current.has(id)));
   useLayoutEffect(() => {
@@ -799,6 +861,17 @@ export function Producoes({ topo }: Props) {
     blocos.map((b) => (abertasAgora.includes(b.praca) ? COLUNAS_DO_BLOCO.map((k) => b.colunas[k].map((c) => c.id).join(',')).join('/') : '')).join('|'),
     { chegada: false, ...(refiltrou ? { maximo: Infinity } : {}) },
   );
+  // #223: nos grupos, o mesmo: o card que muda de grupo ou de parte desliza; o que entra ou sai abre ou fecha a vaga
+  useDeslize(
+    caixaDosGrupos,
+    '.vaga-y:not(.saindo) > .vaga-dentro > .prod-card',
+    'data-producao',
+    grupos.map((g) => `${g.chave}:${[...g.secoes.map((x) => x.cards), g.entregues].map((cs) => cs.map((c) => c.id).join(',')).join('/')}`).join('|'),
+    { chegada: false, esmaecer: false, ...(refiltrou ? { maximo: Infinity } : {}) },
+  );
+  // #223: trocar de visão ou de layout leva cada card do lugar de antes para o novo (o que não estava à vista chega
+  // subindo); com o movimento reduzido, nada anima
+  useDeslize(pagina, '.prod-card[data-producao]', 'data-producao', `${escolha.visao}/${escolha.layout}`, { maximo: Infinity, esmaecer: false });
   // a Produção aberta acompanha a tela (a mudança e a releitura); a que saiu da tela fica como estava
   const cardAberto = aberta && (lido?.blocos.flatMap((b) => COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k])).find((c) => c.id === aberta.card.id) ?? aberta.card);
   // o card aberto volta para o card da tela (#160): o que mudou de coluna é outro elemento, achado de novo
@@ -851,6 +924,11 @@ export function Producoes({ topo }: Props) {
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [buscaAtiva, aberta]);
+  /** Nos grupos (#223), os mesmos botões, sem arrastar: não há colunas para soltar. */
+  const acoesNosGrupos = (c: CardDaProducao): Acoes | null => {
+    const a = acoes(c);
+    return a && { ...a, arrastar: null };
+  };
   const solta: Soltar = {
     arrasto,
     sobre: (k) => setArrasto((a) => a && { ...a, sobre: k }),
@@ -866,7 +944,7 @@ export function Producoes({ topo }: Props) {
       <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes">
       {topo}
-      <main className="prod-pagina">
+      <main ref={pagina} className="prod-pagina">
         <div className="prod-cabeca">
           {/* o título e, com o filtro por campanha (#179), "só" e a etiqueta da campanha, com o × que tira */}
           <div className="prod-titulo">
@@ -875,6 +953,11 @@ export function Producoes({ topo }: Props) {
           </div>
           {lido && (
             <span className="prod-ferramentas">
+              {/* a visão e o layout (#223): a opção que não está escolhida mostra só o ícone */}
+              <span className="prod-visoes">
+                <SeletorComIcones className="prod-visao" rotulo="Ver as produções" dado="visao" opcoes={OPCOES_DA_VISAO} escolhida={escolha.visao} escolher={(visao) => escolher({ visao })} />
+                {porGrupo && <SeletorComIcones className="prod-layout" rotulo="Os grupos" dado="layout" opcoes={OPCOES_DO_LAYOUT} escolhida={escolha.layout} escolher={(layout) => escolher({ layout })} />}
+              </span>
               {/* os filtros da tela inteira (#217): a pílula dos filtros, a mesma das Pessoas; "meus cards" só para quem
                   está ligado a um designer */}
               {contas && (
@@ -925,6 +1008,24 @@ export function Producoes({ topo }: Props) {
             {/* a largura de cada bloco: o aberto cresce para ocupar a sobra; o recolhido, uma coluna estreita (#113). As
                 duas formas têm o mesmo jeito (o mínimo e a fração), para a largura deslizar ao abrir e fechar (#159) */}
             {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} />}
+            {porGrupo && (
+              <GruposDasProducoes
+                caixa={caixaDosGrupos}
+                oculto={presenca.montado}
+                voltando={voltando}
+                grupos={grupos}
+                layout={escolha.layout}
+                voce={designer}
+                agora={Date.now()}
+                deslizam={deslizam}
+                recolhidos={gruposRecolhidos}
+                alternar={alternarNo(setGruposRecolhidos)}
+                entreguesAbertos={entreguesAbertos}
+                alternarEntregues={alternarNo(setEntreguesAbertos)}
+                card={(c, forma) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesNosGrupos(c)} abrir={(el) => abrirAProducao(c, el)} forma={forma} />}
+              />
+            )}
+            {!porGrupo && (
             <div
               ref={area}
               hidden={presenca.montado}
@@ -943,6 +1044,7 @@ export function Producoes({ topo }: Props) {
                 />
               ))}
             </div>
+            )}
             {cardAberto && aberta && (
               <ProducaoAberta
                 card={cardAberto}

@@ -231,7 +231,7 @@ async function principal() {
             nome: b.getAttribute('aria-label'),
             dica: !!b.getAttribute('title'),
             nomeAVista: (() => {
-              const n = b.querySelector('.escrita-ver-nome');
+              const n = b.querySelector('.seletor-com-icones-nome');
               return !!n && n.getBoundingClientRect().width > 0;
             })(),
           })),

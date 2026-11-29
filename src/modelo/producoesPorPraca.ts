@@ -46,6 +46,8 @@ export interface CardDaProducao {
   semCard: boolean;
   /** a Produção ligada a um filme (o card de filme, #217); ausente nas outras */
   filme?: boolean;
+  /** o mini-pôster do filme (#223), o caminho com login; ausente sem filme do cadastro */
+  poster?: string;
   entregaEm: string | null;
   /** as versões da chamada (#121), prontas: as do roteiro dela, ou o código do apelido ou da claquete */
   versoesDaChamada?: VersoesDaChamada;

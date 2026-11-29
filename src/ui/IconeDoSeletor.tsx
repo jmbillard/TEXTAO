@@ -12,3 +12,31 @@ export function IconeDoSeletor({ escolhido, children }: { escolhido: boolean; ch
     </span>
   );
 }
+
+/** Uma opção do `SeletorComIcones`: o nome (no aria-label sempre; à vista só na escolhida), o ícone e a dica do title. */
+export interface OpcaoDoSeletor<T extends string> {
+  id: T;
+  nome: string;
+  icone: ReactNode;
+  /** o title (sem ela, o nome) */
+  dica?: string;
+}
+
+/**
+ * O seletor com ícones (a regra do CLAUDE.md): o segmento em que a opção que não está escolhida mostra só o ícone, com o
+ * nome no title e no aria-label, e a escolhida mostra o ícone e o nome, que entra esmaecendo. O ícone é o
+ * `IconeDoSeletor`. Uma peça só: o Texto · Colunas · Folha da escrita (#231) e a visão e o layout das Produções (#223).
+ * @param dado o nome do atributo data- que leva o id de cada opção (padrão: data-opcao)
+ */
+export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao' }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string }) {
+  return (
+    <div className={`segmento seletor-com-icones${className ? ` ${className}` : ''}`} role="radiogroup" aria-label={rotulo}>
+      {opcoes.map((o) => (
+        <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} onClick={() => escolher(o.id)}>
+          <IconeDoSeletor escolhido={escolhida === o.id}>{o.icone}</IconeDoSeletor>
+          <span className="seletor-com-icones-nome">{o.nome}</span>
+        </button>
+      ))}
+    </div>
+  );
+}

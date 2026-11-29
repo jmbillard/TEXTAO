@@ -239,11 +239,7 @@
    está escolhida mostra só o ícone (o nome no title e no aria-label); a escolhida, o ícone e o nome */
 .escrita-ver { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; animation: entrar-suave 0.4s 0.12s var(--suave) both; }
 .escrita-ver .segmento button { height: 28px; }
-.escrita-ver-seletor button { display: inline-flex; align-items: center; gap: 6px; }
-.escrita-ver-seletor button[aria-checked='false'] .escrita-ver-nome { display: none; }
-/* a escolhida mostra o nome em toda largura (o segmento das telas estreitas esconde o texto de todas) */
-.escrita-ver-seletor button[aria-checked='true'] { font-size: 13px; gap: 6px; padding: 0 12px; }
-.escrita-ver-seletor button[aria-checked='true'] .escrita-ver-nome { animation: entrar-suave var(--medio) var(--suave) both; }
+/* o seletor é o SeletorComIcones (estilos.css) */
 .escrita-ver-docx { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 
 /* as colunas: a grade vídeo | áudio, com cada trecho no lugar que a decoração dá (o grid-row vem dela) */
@@ -338,7 +334,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita[data-visao='colunas'] > p:not(.abre) { padding-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .escrita-ver, .escrita-ver-seletor .escrita-ver-nome, .cabeca-das-colunas, .texto-escrita .celula-vazia, .sair-da-folha, .folha-escrita.modo-folha .texto-escrita .comentario-trecho::after { animation: none; }
+  .escrita-ver, .cabeca-das-colunas, .texto-escrita .celula-vazia, .sair-da-folha, .folha-escrita.modo-folha .texto-escrita .comentario-trecho::after { animation: none; }
   ::view-transition-group(folha-escrita), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 @media print { .sair-da-folha { display: none; } }

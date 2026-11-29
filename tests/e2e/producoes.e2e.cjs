@@ -62,6 +62,13 @@
 // só com as Produções da campanha, e as contagens acompanham; o nome ao lado do título; o Esc e o × tiram; lembrado por
 // pessoa; a campanha renomeada mostra o nome novo e a apagada não filtra mais. No celular, o botão tem 44px.
 //
+// #223, as visões: o seletor Lista · Por designer · Por atração e o do layout (empilhado · raias), com a opção que não
+// está escolhida só no ícone; a escolha lembrada por pessoa. Por designer, o Sem designer primeiro (as Produções e os
+// filmes sem designer à parte), a Produção de dois designers uma vez só (no primeiro, "com" o outro) e os VTs no fim; Por
+// atração, as categorias com as atrações dentro. Em todas, a claquete primeiro e o status por último; os entregues em
+// "+ N entregues"; os filtros e a busca valem; trocar de visão desliza os cards; com o movimento reduzido, nada anima. No
+// computador, no tablet e no celular, claro e escuro, sem rolar a página para o lado e sem unha.
+//
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:producoes
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2). Com VIDEO=pasta, grava o vídeo do movimento (#159).
 const assert = require('node:assert/strict');
@@ -136,10 +143,10 @@ const ARTE = [
   linha('recProdE2e7', { card_ID: card(7), claquete: `RIO Show ${dm(2)}`, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', arquivado: true, data_entrada: ha(2) }),
 ];
 
-async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { relogio = false, email = LIA } = {}) {
+async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { relogio = false, email = LIA, vocab = VOCAB } = {}) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: vocab }));
   await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
   const p = await ctx.newPage();
   if (relogio) await p.clock.install();
@@ -2714,6 +2721,241 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   console.log('ok: #217: os filmes sem designer e os VTs nos blocos deles (o card num bloco só, o filme pego vai para a praça), e os filtros "sem designer" e "meus cards" (juntos, lembrados por pessoa, as vagas; com o movimento reduzido, nada anima), no computador e no celular');
 }
 
+/* ---------- #223: as visões por designer e por atração ---------- */
+async function asVisoes(navegador, url, db, api) {
+  const agoraIso = new Date().toISOString();
+  // o palco: os VTs (o do Rio com a Dora e a Lia), a Novela com a Dora e o Enzo, o Jogo Final entregue pela Dora, o
+  // resto sem designer na Entrada (com o filme)
+  const vt = db.prepare("INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  vt.run('e2e-vt-rio', `RIO VT Convenção ${dm(5)}`, 'RJ', 'produzindo', JSON.stringify(['Dora Lima', 'Lia Moraes']), agoraIso, agoraIso);
+  vt.run('e2e-vt-g5', `VT Upfront ${dm(6)}`, 'G5', 'entrada', '[]', agoraIso, agoraIso);
+  db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Show da Noite%' OR claquete LIKE 'Cozinha de Vó%' OR claquete LIKE 'Filme da Tarde%'").run();
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(JSON.stringify(['Dora Lima', 'Enzo Prado']));
+  db.prepare("UPDATE producoes SET etapa = 'entregue', designers = ?, entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(JSON.stringify(['Dora Lima']), ha(1));
+  db.prepare('DELETE FROM campanhas_producoes').run();
+  const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visao: 'lista', layout: 'empilhado' } };
+  assert.equal((await preferir(limpo)).status, 200);
+  // as categorias das atrações (o cadastro de atrações, pelo vocabulário)
+  const lida = await (await fetch(`${api}/producoes/por-praca`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
+  const atracoes = [...new Set(lida.blocos.flatMap((b) => Object.values(b.colunas).flat()).map((c) => c.atracao).filter(Boolean))];
+  const categoria = (a) => (/festa|show/i.test(a) ? 'Shows' : /novela/i.test(a) ? 'Novelas' : /jogo/i.test(a) ? 'Esportes' : '');
+  const vocab = { ...VOCAB, programas: atracoes.map((nome) => ({ nome, chaves: [], ...(categoria(nome) ? { categoria: categoria(nome) } : {}) })) };
+  const guardou = (p) => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && r.ok());
+  const opcao = (p, grupo, id) => p.locator(`.prod-visoes .${grupo} [role="radio"][data-${grupo === 'prod-visao' ? 'visao' : 'layout'}="${id}"]`);
+  const nomesDosGrupos = (p) => p.locator('.prod-grupo .prod-grupo-nome > span').allTextContents();
+  const pilula = (p, nome) => p.locator('.prod-filtros .cfg-filtro', { hasText: nome });
+  /** Em cada card à vista: a claquete no primeiro filho e o status no último. */
+  const ordemNosCards = (p) =>
+    p.locator('.prod-grupos .prod-card').evaluateAll((cs) =>
+      cs.filter((c) => c.getBoundingClientRect().height > 0).map((c) => {
+        const filhos = [...c.children];
+        const primeiro = filhos[0];
+        const ultimo = filhos[filhos.length - 1];
+        const claq = c.querySelector('.prod-claquete').getBoundingClientRect();
+        const status = c.querySelector('.prod-status')?.getBoundingClientRect();
+        return { claqueteNoComeco: !!primeiro && (primeiro.matches('.prod-claquete') || !!primeiro.querySelector(':scope .prod-claquete') && !primeiro.querySelector('.prod-status')), statusNoFim: !!ultimo?.matches('.prod-status'), statusDepois: !!status && (status.left >= claq.right - 1 || status.top >= claq.bottom - 1) };
+      }),
+    );
+  const semUnha = (p) =>
+    p.locator('.prod-grupo, .prod-grupos .prod-card').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1)));
+
+  for (const tema of ['light', 'dark']) {
+    const nome = tema === 'dark' ? 'escuro' : 'claro';
+    assert.equal((await preferir(limpo)).status, 200);
+    const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema }, '#/designer/producoes', { vocab });
+    await cardDe(p, 'Festa na Praça').waitFor();
+    // o seletor: Lista escolhida, com o nome; as outras só com o ícone, o nome no title e no aria-label; sem o do layout
+    const seletor = await p.locator('.prod-visoes .prod-visao [role="radio"]').evaluateAll((bs) =>
+      bs.map((b) => ({ id: b.dataset.visao, marcada: b.getAttribute('aria-checked') === 'true', nome: b.getAttribute('aria-label'), title: !!b.title, nomeAVista: b.querySelector('.seletor-com-icones-nome').getBoundingClientRect().width > 0, icone: !!b.querySelector('.icone-do-seletor svg') })),
+    );
+    assert.deepEqual(seletor, [
+      { id: 'lista', marcada: true, nome: 'Lista', title: true, nomeAVista: true, icone: true },
+      { id: 'designer', marcada: false, nome: 'Por designer', title: true, nomeAVista: false, icone: true },
+      { id: 'atracao', marcada: false, nome: 'Por atração', title: true, nomeAVista: false, icone: true },
+    ]);
+    assert.equal(await p.locator('.prod-visoes .prod-layout').count(), 0, 'na Lista, sem o seletor do layout');
+    assert.ok(await p.locator('.prod-bloco').count(), 'a Lista é a de sempre, os blocos por praça');
+
+    // Por designer, empilhado: guardado por pessoa; o ícone escolhido dá o pulinho; os cards deslizam para o lugar novo
+    if (tema === 'light') await gravarMovimento(p);
+    let gravou = guardou(p);
+    await opcao(p, 'prod-visao', 'designer').click();
+    assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.visao': { visao: 'designer', layout: 'empilhado' } });
+    await p.locator('.prod-grupos.empilhado').waitFor();
+    if (tema === 'light') {
+      const m = await movimento(p);
+      assert.ok(m.some((x) => x.startsWith('deslize card Festa na Praça')), `trocar de visão leva os cards para o lugar novo (${m.slice(0, 6)})`);
+    }
+    await quieta(p);
+    assert.equal(await opcao(p, 'prod-visao', 'designer').locator('.icone-do-seletor[data-escolhido]').count(), 1);
+    assert.deepEqual(await p.locator('.prod-visoes .prod-layout [role="radio"]').evaluateAll((bs) => bs.map((b) => [b.dataset.layout, b.getAttribute('aria-checked'), b.querySelector('.seletor-com-icones-nome').getBoundingClientRect().width > 0])), [['empilhado', 'true', true], ['raias', 'false', false]]);
+    assert.equal(await p.locator('.prod-bloco').count(), 0, 'os blocos saem');
+    // o Sem designer primeiro (as Produções e os filmes à parte), a Dora (a Novela de dois designers uma vez só) e os VTs
+    assert.deepEqual(await nomesDosGrupos(p), ['Sem designer', 'Dora Lima', 'VTs']);
+    const sem = p.locator('.prod-grupo[data-tipo="sem-designer"]');
+    assert.deepEqual(await textos(sem.locator('.prod-grupo-parte h3')), ['Produções · 3', 'Filmes sem designer · 1']);
+    assert.ok((await sem.locator('.prod-grupo-parte[data-parte="filmes"] .prod-card').textContent()).includes('Filme da Tarde'));
+    assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 1, 'a Produção de dois designers aparece uma vez só');
+    const dora = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Dora Lima' }) });
+    assert.equal((await dora.locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-designers-nomes').textContent()).trim(), 'com Enzo Prado');
+    // o VT só no grupo dos VTs (como o bloco do #217), também o da Dora e da Lia
+    assert.deepEqual((await p.locator('.prod-grupo[data-tipo="vts"] .prod-card .prod-claquete-texto').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()), [`RIO VT Convenção ${dm(5)}`, `VT Upfront ${dm(6)}`]);
+    // a cabeça: a contagem, "N em andamento", "N atrasadas" e a barrinha
+    assert.deepEqual(await textos(dora.locator('.prod-carga > span:not(.prod-barra)')), ['1 em andamento']);
+    assert.equal(await dora.locator('.prod-grupo-topo .prod-conta').textContent(), '2');
+    assert.equal(await dora.locator('.prod-barra').count(), 1);
+    // a claquete primeiro e o status por último
+    const ordem = await ordemNosCards(p);
+    assert.ok(ordem.length >= 7 && ordem.every((o) => o.claqueteNoComeco && o.statusNoFim && o.statusDepois), `a claquete primeiro e o status por último (${JSON.stringify(ordem)})`);
+    assert.deepEqual(await textos(dora.locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-status')), ['Produzindo']);
+    // os entregues recolhidos em "+ 1 entregue"; abre e fecha com a dobra
+    const mais = dora.locator('.prod-mais');
+    assert.equal((await mais.textContent()).replace(/\s+/g, ' ').trim(), '+ 1 entregue nos últimos dias');
+    assert.equal(await dora.locator('.prod-grupo-entregues .artes-dobra[data-dobrada]').count(), 1, 'os entregues começam recolhidos');
+    await mais.click();
+    await dora.locator('.prod-grupo-entregues .artes-dobra:not([data-dobrada]) .prod-card', { hasText: 'Jogo Final' }).waitFor();
+    await quieta(p);
+    assert.deepEqual(await textos(dora.locator('.prod-card', { hasText: 'Jogo Final' }).locator('.prod-status')), ['Entregue']);
+    assert.deepEqual(await passamDaBorda(p), [], 'na linha, nada passa da borda');
+    assert.ok(await semUnha(p), 'nada de unha nos grupos e nas linhas');
+    await capturar(p, `60-visoes-por-designer-${nome}`);
+    // recolher o grupo: a mesma dobra
+    await dora.locator('.prod-grupo-chev').click();
+    await dora.locator(':scope[data-recolhido]').waitFor();
+    assert.equal(await dora.locator('.prod-grupo-chev').getAttribute('aria-expanded'), 'false');
+    await quieta(p);
+    assert.equal(await dora.locator('.prod-card', { hasText: 'Novela Sinfonia' }).evaluate((c) => c.closest('.artes-dobra').getBoundingClientRect().height), 0, 'recolhido, o corpo dobra');
+    await dora.locator('.prod-grupo-topo').click();
+    await dora.locator(':scope:not([data-recolhido])').waitFor();
+
+    // os filtros valem: "meus cards" acha o VT do Rio (da Dora e da Lia); os outros fecham a vaga
+    await pilula(p, 'meus cards').click();
+    if (tema === 'light') await p.waitForFunction(() => document.querySelectorAll('.prod-grupo-cards > .vaga-y.saindo').length > 0);
+    await p.waitForFunction(() => !document.querySelector('.prod-grupo-cards > .vaga-y.saindo'));
+    assert.deepEqual((await p.locator('.prod-grupos .prod-card .prod-claquete-texto').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()), [`RIO VT Convenção ${dm(5)}`]);
+    await capturar(p, `61-visoes-meus-cards-${nome}`);
+    await pilula(p, 'meus cards').click();
+    await cardDe(p, 'Novela Sinfonia').waitFor();
+    await quieta(p);
+
+    // as raias: os grupos lado a lado; no card, a claquete no topo e o status embaixo
+    gravou = guardou(p);
+    await opcao(p, 'prod-layout', 'raias').click();
+    assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.visao': { visao: 'designer', layout: 'raias' } });
+    await p.locator('.prod-grupos.raias').waitFor();
+    await quieta(p);
+    const raias = await p.locator('.prod-grupos.raias > .prod-grupo').evaluateAll((gs) => gs.map((g) => g.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right, top: Math.round(r.top) })));
+    assert.equal(new Set(raias.map((r) => r.top)).size, 1, 'nas raias, os grupos lado a lado');
+    for (let i = 1; i < raias.length; i++) assert.ok(raias[i].left >= raias[i - 1].right, 'uma raia depois da outra');
+    const novela = await cardDe(p, 'Novela Sinfonia').evaluate((c) => ({ claq: c.querySelector('.prod-claquete').getBoundingClientRect().top - c.getBoundingClientRect().top, status: c.getBoundingClientRect().bottom - c.querySelector('.prod-status').getBoundingClientRect().bottom }));
+    assert.ok(novela.claq < 14 && novela.status < 14, `nas raias, a claquete no topo e o status embaixo (${JSON.stringify(novela)})`);
+    assert.deepEqual(await passamDaBorda(p), [], 'nas raias, nada passa da borda');
+    assert.ok(await semUnha(p));
+    await capturar(p, `62-visoes-por-designer-raias-${nome}`);
+
+    // Por atração: as categorias com as atrações dentro; o layout continua o escolhido
+    gravou = guardou(p);
+    await opcao(p, 'prod-visao', 'atracao').click();
+    assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.visao': { visao: 'atracao', layout: 'raias' } });
+    await p.locator('.prod-grupo[data-tipo="categoria"]').first().waitFor();
+    await quieta(p);
+    const nomes = await nomesDosGrupos(p);
+    assert.deepEqual(nomes, ['Shows', 'Filmes', 'Sem categoria', 'VTs'], 'por atração, as categorias, os filmes, as sem categoria e os VTs');
+    const shows = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Shows' }) });
+    assert.deepEqual(await textos(shows.locator('.prod-grupo-parte h3')), ['Festa na Praça · 1'], 'as atrações dentro da categoria');
+    assert.deepEqual((await textos(p.locator('.prod-grupo[data-tipo="filmes"] .prod-grupo-parte h3'))), ['Filme da Tarde · 1'], 'o filme no grupo dos filmes, pela atração dele');
+    assert.ok((await ordemNosCards(p)).every((o) => o.claqueteNoComeco && o.statusNoFim));
+    await capturar(p, `64-visoes-por-atracao-raias-${nome}`);
+    await opcao(p, 'prod-layout', 'empilhado').click();
+    await p.locator('.prod-grupos.empilhado').waitFor();
+    await quieta(p);
+    await capturar(p, `63-visoes-por-atracao-${nome}`);
+
+    // a busca vale: a lista dos achados no lugar dos grupos; o Esc volta
+    await p.keyboard.press('/');
+    await p.keyboard.type('jogo');
+    await p.locator('.prod-achado').first().waitFor();
+    await p.locator('.prod-grupos[hidden]').waitFor({ state: 'attached' });
+    await capturar(p, `65-visoes-busca-${nome}`);
+    await p.keyboard.press('Escape');
+    await p.locator('.prod-grupos:not([hidden])').waitFor();
+
+    // lembrada: recarregada, Por atração empilhado
+    await p.reload();
+    await p.locator('.prod-grupos.empilhado .prod-grupo[data-tipo="categoria"]').first().waitFor();
+    assert.equal(await opcao(p, 'prod-visao', 'atracao').getAttribute('aria-checked'), 'true');
+    // de volta à Lista
+    await opcao(p, 'prod-visao', 'lista').click();
+    await p.locator('.prod-bloco').first().waitFor();
+    assert.equal(await p.locator('.prod-grupos').count(), 0);
+    assert.deepEqual(aoTrello, []);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+
+  // com o movimento reduzido, nada anima: nem a troca de visão, nem o filtro, nem o recolher
+  assert.equal((await preferir(limpo)).status, 200);
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, reducedMotion: 'reduce' }, '#/designer/producoes', { vocab });
+    await cardDe(p, 'Festa na Praça').waitFor();
+    await quieta(p);
+    await gravarMovimento(p);
+    await p.evaluate(() => {
+      window.__animadas = [];
+      document.addEventListener('animationstart', (e) => e.target.closest?.('.prod-grupos, .prod-visoes') && window.__animadas.push(e.animationName), true);
+      // o que se mexe: com o movimento reduzido, o app põe toda transição em 0,01 ms (estilos.css), que não se vê
+      const seVe = (e) => getComputedStyle(e.target).transitionDuration.split(',').some((d) => parseFloat(d) * (d.trim().endsWith('ms') ? 1 : 1000) > 1);
+      document.addEventListener('transitionrun', (e) => e.target.closest?.('.prod-grupos') && seVe(e) && window.__animadas.push(`transição ${e.propertyName} ${e.target.className}`), true);
+    });
+    await opcao(p, 'prod-visao', 'designer').click();
+    await p.locator('.prod-grupos').waitFor();
+    await pilula(p, 'sem designer').click();
+    await p.locator('.prod-grupo').first().locator('.prod-grupo-chev').click();
+    await opcao(p, 'prod-layout', 'raias').click();
+    await p.waitForTimeout(400);
+    assert.deepEqual((await movimento(p)).filter((m) => m.startsWith('deslize')), [], 'com o movimento reduzido, nenhum card desliza');
+    assert.deepEqual(await p.evaluate(() => window.__animadas), [], 'com o movimento reduzido, nada anima nas visões');
+    await pilula(p, 'sem designer').click();
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+
+  // no tablet e no celular, claro e escuro: as três visões e os dois layouts, sem rolar a página para o lado
+  for (const [aparelho, onde] of [['iPad Mini', 'tablet'], ['iPhone 13', 'celular']]) {
+    for (const tema of ['light', 'dark']) {
+      const nome = tema === 'dark' ? 'escuro' : 'claro';
+      assert.equal((await preferir(limpo)).status, 200);
+      const { ctx, p, erros } = await abrir(navegador, url, { ...devices[aparelho], colorScheme: tema }, '#/designer/producoes', { vocab });
+      await p.locator('.prod-bloco').first().waitFor();
+      await quieta(p);
+      await semRolagemDeLado(p, `${onde} ${nome}: a Lista`);
+      if (onde === 'celular') {
+        const alturas = await p.locator('.prod-visoes [role="radio"]').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+        assert.ok(alturas.every((h) => h >= 44), `no celular, o seletor no tamanho do dedo (${alturas})`);
+      }
+      await capturar(p, `66-visoes-${onde}-lista-${nome}`);
+      for (const [visao, layout] of [['designer', 'empilhado'], ['designer', 'raias'], ['atracao', 'raias'], ['atracao', 'empilhado']]) {
+        await opcao(p, 'prod-visao', visao).click();
+        await p.locator('.prod-visoes .prod-layout').waitFor();
+        await opcao(p, 'prod-layout', layout).click();
+        await p.locator(`.prod-grupos.${layout}`).waitFor();
+        await quieta(p);
+        await semRolagemDeLado(p, `${onde} ${nome}: ${visao} ${layout}`);
+        assert.ok(await p.evaluate(() => [...document.querySelectorAll('.prod-cabeca *, .prod-grupo')].every((e) => e.getBoundingClientRect().right <= innerWidth + 1 || e.closest('.prod-grupos.raias'))), `${onde} ${nome}: ${visao} ${layout}, o topo e os grupos cabem na largura`);
+        assert.deepEqual(await passamDaBorda(p), [], `${onde} ${nome}: ${visao} ${layout}, nada passa da borda`);
+        assert.ok((await ordemNosCards(p)).every((o) => o.claqueteNoComeco && o.statusNoFim), `${onde}: a claquete primeiro e o status por último`);
+        await capturar(p, `67-visoes-${onde}-${visao}-${layout}-${nome}`);
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  }
+  assert.equal((await preferir(limpo)).status, 200);
+  db.prepare("DELETE FROM producoes WHERE id IN ('e2e-vt-rio', 'e2e-vt-g5')").run();
+  console.log('ok: #223: as visões Lista, Por designer e Por atração, empilhadas e em raias (a escolha lembrada por pessoa; a de vários designers uma vez só; a claquete primeiro e o status por último; os entregues recolhidos; os filtros e a busca; o deslize da troca e nada com o movimento reduzido), no computador, no tablet e no celular, claro e escuro');
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
@@ -2805,6 +3047,8 @@ async function principal() {
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filmes-e-vts roda só os blocos dos filmes e dos VTs e os filtros "sem designer" e "meus cards" (#217)
     else if (process.env.SO === 'filmes-e-vts') await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
+    // SO=visoes roda só as visões por designer e por atração (#223)
+    else if (process.env.SO === 'visoes') await asVisoes(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'card-aberto') {
       await oCardAberto(navegador, s.url, chamadasAoTrello, s.db);
       await filmarOCardAberto(navegador, s.url, s.db);
@@ -2843,6 +3087,7 @@ async function principal() {
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     await osCaminhosNoCardAberto(navegador, s.url);
     await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
+    await asVisoes(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);
   }
 }
