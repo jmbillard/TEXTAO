@@ -3679,4 +3679,5 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* a proteção de erro por tela (#266): o cartão de aviso no lugar da tela que caiu, com a barra do topo em cima */
 .protecao-da-tela { max-width: var(--largura-leitura); margin: 40px auto; padding: 0 32px; }
 .protecao-da-tela .cartao-aviso p { margin: 4px 0 12px; }
+.protecao-da-tela .cartao-aviso .botao { align-self: flex-start; justify-self: start; }
 @media (max-width: 600px) { .protecao-da-tela { margin-top: 24px; padding: 0 16px; } }

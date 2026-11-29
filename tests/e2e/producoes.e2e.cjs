@@ -3052,11 +3052,11 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     // "meus cards": a Produção com dois designers aparece para a Lia; o resto fecha a vaga
     let gravou = guardou(p);
     if (tema === 'light') {
-      // #261, as vagas: o card que sai com o filtro fecha o espaço aos poucos (a Festa, na Entrada do SP), e o vizinho
-      // de baixo não pula
+      // #261, as vagas: o card que sai com o filtro fecha o espaço aos poucos (o VT Upfront, na Entrada dos VTs, o bloco
+      // que segue aberto: #266, com "meus cards" ficam abertas só as praças com card da Lia), e o vizinho não pula
       await p.evaluate(() => {
-        const festa = [...document.querySelectorAll('.prod-card')].find((c) => /Festa na Praça/.test(c.textContent));
-        festa.setAttribute('data-medir', 'sai');
+        const vt = [...document.querySelectorAll('.prod-card')].find((c) => /VT Upfront/.test(c.textContent));
+        vt.setAttribute('data-medir', 'sai');
       });
       const medida = await movimentoDaVaga(p, {
         item: '[data-medir="sai"]',

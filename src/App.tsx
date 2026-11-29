@@ -705,11 +705,17 @@ export function App() {
   /** A barra do topo das telas fora dos caminhos (os Cadastros e a Configuração, #209): a da área em que a pessoa está,
       com a lupa no lugar de todas. */
   const topoComum = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora) : topoDaDesigner());
+  /** A barra do topo da tela em que a pessoa está, com o caminho dela marcado: a que fica quando a tela cai (#266). */
+  const topoDaTela = () =>
+    tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))
+    : tela.t === 'area' ? topoDaArea(tela.area)
+    : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'roteiros' || tela.t === 'pauta' || tela.t === 'montar' ? topoDaDesigner(tela.t)
+    : topoComum();
 
   return (
     <ProvedorDaBuscaDaTela>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
-      <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoComum()}>
+      <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoDaTela()}>
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'correcoes' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montarPauta={montarAPauta} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
