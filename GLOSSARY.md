@@ -237,6 +237,12 @@ produzidas para cada filme (o título no template) entram no acervo dele como as
 Um título da grade que passa numa sessão, sem claquete própria; mora na tabela `filmes`. Lançamento com claquete
 própria é atração, não filme.
 
+**VT**:
+A peça exibida para acionistas, em reuniões e em eventos (#217). Reconhecido pela claquete: começa com a palavra "VT",
+também depois da praça escrita no começo ("VT Upfront 2027", "RIO VT Convenção"); o "vt" no meio de uma palavra ("VTV",
+"Convite") ou fora do começo não conta. Nas Produções, fica no bloco dos VTs, não na praça.
+_Evitar_: vídeo, institucional (quando for o VT)
+
 **Exibição**:
 Um filme numa sessão num dia, com o card do Trello dele e as artes do card. É o registro de cada card de filme.
 _Evitar_: produção (a exibição é o filme na grade; o trabalho da arte do card dele é a Produção)
@@ -576,6 +582,13 @@ sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **red
 prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
 e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entreguei" e o "Voltar
 para a Entrada" são setas para os lados, na mesma linha; o "Peguei" continua escrito.
+#217: no fim, depois das praças, dois blocos a mais, com as mesmas colunas, a mesma grade e a mesma rolagem: os
+**filmes sem designer** (o filme ainda sem nenhum designer, à vista para alguém pegar) e os **VTs**. Cada card fica num
+bloco só: o VT no dos VTs, o filme sem designer no dos filmes, o resto na praça (o filme pego vai para a praça). Os
+filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) valem na tela inteira e ficam lembrados por
+pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
+card, a volta e a entrega são "← Entrada" e "Entregue →"; o prazo só aparece quando existe, e a exibição fica só no card
+aberto. Os designers vêm com o ícone de pessoa.
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 
 **Campanha**:

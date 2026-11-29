@@ -340,7 +340,7 @@ async function blocosLadoALado(p, largura) {
     o nome das colunas preso em cima; a área dos blocos e a página não rolam para baixo, e as outras praças ficam onde
     estavam. A quina do nome preso continua redonda com os cards passando por baixo. */
 async function topoPreso(p, largura) {
-  await p.setViewportSize({ width: largura, height: 560 });
+  await p.setViewportSize({ width: largura, height: 460 });
   await p.waitForTimeout(100);
   const area = p.locator('.prod-blocos');
   assert.ok(await area.evaluate((a) => a.scrollHeight <= a.clientHeight + 1), 'a área dos blocos não rola para baixo: cada praça rola sozinha');
@@ -353,7 +353,22 @@ async function topoPreso(p, largura) {
   const colunas = bloco.locator(':scope > .prod-colunas');
   const antes = await bloco.evaluate((b) => ({ topo: b.querySelector('.prod-bloco-topo').getBoundingClientRect().top, rola: b.querySelector(':scope > .prod-colunas').scrollHeight - b.querySelector(':scope > .prod-colunas').clientHeight }));
   assert.ok(antes.rola > 40, `numa janela baixa, a praça ${praca} rola para baixo (${antes.rola}px)`);
-  await colunas.evaluate((c) => (c.scrollTop = c.scrollHeight));
+  // rola até um card ficar passando por baixo do nome preso (a fenda depende disso; com o cabeçalho que baixa, 8 px de
+  // folga), ou até o fim
+  // (primeiro desce um pouco: o "últimos dias" fecha e o cabeçalho baixa, e só então a medida vale)
+  await colunas.evaluate((c) => (c.scrollTop = 44));
+  await p.waitForTimeout(350);
+  await colunas.evaluate((c) => {
+    const passando = () =>
+      [...c.querySelectorAll('.prod-coluna')].some((col) => {
+        const fim = col.querySelector('h3').getBoundingClientRect().bottom;
+        return [...col.querySelectorAll('.prod-card')].some((x) => x.getBoundingClientRect().top < fim - 4 && x.getBoundingClientRect().bottom > fim + 4);
+      });
+    for (let y = 44; y <= c.scrollHeight; y += 4) {
+      c.scrollTop = y;
+      if (passando()) break;
+    }
+  });
   await p.waitForTimeout(350);
   const preso = await bloco.evaluate((b) => {
     const c = b.querySelector(':scope > .prod-colunas');
@@ -670,7 +685,8 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
       const dentro = { left: r(c).left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft), right: r(c).right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) };
       const setaAntes = (b) => [...b.children].findIndex((x) => x.tagName === 'svg') === 0;
       return {
-        linha: Math.abs(r(e).top - r(v).top) < 1 && Math.abs(r(e).height - r(v).height) < 1,
+        // lado a lado (a mesma linha e a mesma altura) ou, no card estreito, um embaixo do outro (a mesma largura)
+        linha: Math.abs(r(e).height - r(v).height) < 1 && (Math.abs(r(e).top - r(v).top) < 1 || (Math.abs(r(e).left - r(v).left) < 1 && Math.abs(r(e).width - r(v).width) < 1)),
         bordas: [Math.round(r(v).left - dentro.left), Math.round(dentro.right - r(e).right)],
         setas: [setaAntes(v), setaAntes(e)],
         preto: getComputedStyle(e).backgroundColor === getComputedStyle(document.body).color,
@@ -1766,8 +1782,9 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
       await p.locator('.card-aberto').waitFor();
       await calmo(p);
     };
+    // pelo × (o Esc também fecharia a caixinha do desfazer)
     const fecharOCard = async () => {
-      await p.keyboard.press('Escape');
+      await p.locator('.card-aberto .card-aberto-fechar').click();
       await p.locator('.card-aberto').waitFor({ state: 'detached' });
     };
     await abrirOCard();
@@ -1794,13 +1811,11 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await balao.waitFor({ state: 'detached' });
     await festa.locator('.prod-prazo', { hasText: `prazo ${rotulo}` }).waitFor();
     await p.locator('.desfazer', { hasText: 'Prazo de' }).waitFor();
-    await fecharOCard();
     await foto(p, `09-prazo-${nome}-definido`);
     // o desfazer tira o prazo: o card não mostra mais nada
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await festa.locator('.prod-prazo').waitFor({ state: 'detached' });
-    // de novo, às 18h (a hora de sempre), pelo card aberto; recarregar mantém
-    await abrirOCard();
+    // de novo, às 18h (a hora de sempre), no card aberto; recarregar mantém
     await painel.getByRole('button', { name: 'Prazo' }).click();
     await balao.locator('li button').nth(1).click();
     await festa.locator('.prod-prazo', { hasText: '· 18h' }).waitFor();
@@ -2546,6 +2561,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   };
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
+    assert.equal((await preferir(limpo)).status, 200);
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
     await cardDe(p, 'Festa na Praça').waitFor();
     // os blocos no fim, fechados sem escolha; abertos, os mesmos cabeçalhos, colunas e contagens das praças
@@ -2563,7 +2579,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     for (const c of ['Filme da Tarde', 'VT Upfront', 'RIO VT Convenção']) assert.equal(await cardDe(p, c).count(), 1, `${c} uma vez só`);
     // a mesma grade das praças: com espaço, os cards de uma coluna lado a lado; nada passa da borda; nada de unha
     assert.deepEqual(await passamDaBorda(p), [], 'nos blocos novos, nada passa da borda do card');
-    assert.ok(await p.locator('.prod-bloco[data-tipo], .prod-bloco[data-tipo] .prod-card').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && !/inset/.test(getComputedStyle(e).boxShadow))), 'nada de unha');
+    assert.ok(await p.locator('.prod-bloco[data-tipo], .prod-bloco[data-tipo] .prod-card').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1))), 'nada de unha (a borda esquerda grossa ou a sombra de dentro para o lado)');
     await capturar(p, `50-producoes-filmes-e-vts-${nome}`);
 
     // os filtros: na ponta da linha do título, ao lado do da campanha, com o número de cada um
@@ -2618,9 +2634,9 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.equal(await pilula(outra.p, 'meus cards').count(), 0, 'sem o designer ligado, sem "meus cards"');
     assert.equal(await ligado(outra.p, 'sem designer'), false);
     await outra.ctx.close();
-    // desliga
+    // desliga (a G5 ficou fechada quando a Lia abriu os blocos novos: o VT do Rio, no bloco aberto, volta)
     await pilula(p, 'sem designer').click();
-    await cardDe(p, 'Novela Sinfonia').waitFor();
+    await coluna(p, '+vts', 'produzindo').locator('.prod-card', { hasText: 'RIO VT Convenção' }).waitFor();
     await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
     assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
     assert.deepEqual(erros, []);
@@ -2628,10 +2644,13 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   }
 
   // o filme pego sai do bloco dos filmes e vai para a praça (G5); de volta à Entrada, volta para o bloco dos filmes
+  assert.equal((await preferir(limpo)).status, 200);
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: 'light' });
     await cardDe(p, 'Festa na Praça').waitFor();
-    // o G5 aberto, o bloco dos filmes aberto (a mais antiga, o RJ, fecha)
+    // o G5 aberto e o bloco dos filmes aberto: fecha o RJ antes, para o G5 não ser a aberta há mais tempo que fecha
+    await p.getByRole('button', { name: 'Recolher o bloco RJ' }).click();
+    await p.locator('.prod-bloco.recolhido[data-praca="RJ"]').waitFor();
     await p.locator('.prod-bloco.recolhido[data-praca="+filmes"]').click();
     await p.locator('.prod-bloco[data-praca="+filmes"]:not(.recolhido)').waitFor();
     await quieta(p);
@@ -2650,6 +2669,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   }
 
   // com o movimento reduzido, nada anima: o filtro troca os cards de estalo
+  assert.equal((await preferir(limpo)).status, 200);
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, reducedMotion: 'reduce' });
     await cardDe(p, 'Festa na Praça').waitFor();

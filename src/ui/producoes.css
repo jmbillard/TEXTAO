@@ -521,8 +521,11 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-campanha-botao { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; }
   .prod-campanha-botao > span, .prod-campanha-botao svg { display: none; }
   .prod-campanha-bolinhas { margin-right: 5px; }
-  /* #217: os filtros no tamanho do dedo; a linha das ferramentas quebra se faltar lugar */
-  .prod-ferramentas { flex-wrap: wrap; justify-content: flex-end; }
+  /* #217: os filtros no tamanho do dedo; sem lugar ao lado do título, as ferramentas descem para a linha de baixo */
+  .prod-cabeca { flex-wrap: wrap; row-gap: 6px; }
+  .prod-titulo { flex: 0 0 auto; max-width: 100%; }
+  .prod-ferramentas { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; }
+  .prod-ferramentas .prod-escolher-campanha { margin-left: auto; }
   .prod-filtros .cfg-filtro { height: 44px; }
   .prod-filtro .campanha { height: 32px; }
   .prod-filtro .campanha-tirar { width: 28px; height: 28px; }

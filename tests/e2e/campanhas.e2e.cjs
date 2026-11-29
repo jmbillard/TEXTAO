@@ -252,7 +252,8 @@ async function naPagina(navegador, url, ids, video = '') {
 }
 
 async function pelaEtiqueta(navegador, url, ids) {
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, '#/designer/producoes');
+  // (a 1600 px, as três praças abertas, também com os blocos dos filmes e dos VTs ao lado, #217)
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 900 } }, '#/designer/producoes');
   try {
     // no card da tela, a etiqueta filtra (#179); no card aberto, ela leva à página da campanha
     const cozinha = p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: 'Cozinha de Vó' }) });
