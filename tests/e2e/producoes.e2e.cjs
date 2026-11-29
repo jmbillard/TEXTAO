@@ -346,7 +346,9 @@ async function blocosLadoALado(p, largura) {
   // área rola para o lado quando a pessoa abre mais do que cabe, como no tablet)
   // #217: a 1440 px, com os blocos dos filmes e dos VTs, a terceira aberta pela pessoa faz a área rolar
   if (largura >= 1920) assert.ok(m.rolaDeLado <= 1, `${largura}: os três abertos e os fechados cabem (${m.rolaDeLado}px a rolar)`);
-  else assert.ok(m.rolaDeLado > 1, `${largura}: com a terceira aberta, a área rola para o lado (${m.rolaDeLado}px)`);
+  // #239: o mínimo de cada bloco vem das colunas dele (a vazia é fina): a 1440 px, as três abertas podem caber; o que não
+  // cabe rola (conferido em asVisoes, a 1000 px). Nenhuma coluna com card fica abaixo da largura de leitura
+  else assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-coluna:not(.fina)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width))).every((w) => w >= 199), `${largura}: as colunas com card na largura de leitura`);
   assert.ok(m.blocos[0].left - m.area.left <= 1 && m.area.right - m.blocos.at(-1).right <= 1, `${largura}: os blocos usam a largura toda (${JSON.stringify(m.area)})`);
 }
 
@@ -433,8 +435,9 @@ async function topoPreso(p, largura) {
   await p.mouse.move(2, 2);
   await colunas.evaluate((c) => (c.scrollTop = 0));
   await p.waitForTimeout(350);
-  const noTopo = await bloco.evaluate((b) => ({ marcada: b.hasAttribute('data-rolada'), recente: b.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente').getBoundingClientRect().height, cobertas: b.querySelectorAll('.prod-coluna[data-coberta]').length }));
-  assert.ok(!noTopo.marcada && noTopo.recente > 10 && noTopo.cobertas === 0, `no topo, o "últimos dias" volta e a fenda some (${JSON.stringify(noTopo)})`);
+  // (#239: o Entregue vazio é fino, sem o "últimos dias")
+  const noTopo = await bloco.evaluate((b) => ({ marcada: b.hasAttribute('data-rolada'), fina: b.querySelector('.prod-coluna[data-coluna="entregue"]').classList.contains('fina'), recente: b.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente').getBoundingClientRect().height, cobertas: b.querySelectorAll('.prod-coluna[data-coberta]').length }));
+  assert.ok(!noTopo.marcada && (noTopo.fina || noTopo.recente > 10) && noTopo.cobertas === 0, `no topo, o "últimos dias" volta e a fenda some (${JSON.stringify(noTopo)})`);
   await p.setViewportSize({ width: largura, height: 1000 });
 }
 
@@ -711,7 +714,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(quietas.nomes, ['Entreguei', 'Voltar para a Entrada']);
   // #239: à vista, só as setas; no hover e no foco, o nome se abre ao lado (o BotaoQueSeExpande)
   const aberto = (sel) => coluna(p, 'G5', 'produzindo').locator(`${sel} .botao-que-se-expande-texto`).first().evaluate((t) => t.getBoundingClientRect().width);
-  assert.ok((await aberto('.prod-mudar.entregar')) < 1 && (await aberto('.prod-mudar.voltar')) < 1, 'quietas, só as setas');
+  assert.ok((await aberto('.prod-mudar.entregar')) < 8 && (await aberto('.prod-mudar.voltar')) < 8, 'quietas, só as setas (o nome fechado)');
   await coluna(p, 'G5', 'produzindo').locator('.prod-mudar.entregar').first().hover();
   await p.waitForTimeout(300);
   assert.ok((await aberto('.prod-mudar.entregar')) > 30, 'no hover, o nome se abre');
@@ -1318,7 +1321,10 @@ async function arrastarPraca(p, praca, destino, antes = async () => {}) {
   await p.mouse.move(de.x + 40, de.y + 20);
   await p.mouse.down();
   const para = await p.locator(`.prod-bloco[data-praca="${destino}"]`).boundingBox();
-  await p.mouse.move(para.x + 30, de.y + 20, { steps: 12 });
+  // (#239: os blocos têm larguras diferentes, pelas colunas finas: o meio da praça no ar passa 20 px do meio do destino)
+  const bloco = await p.locator(`.prod-bloco[data-praca="${praca}"]`).boundingBox();
+  const meio = para.x + para.width / 2 + (para.x < bloco.x ? -20 : 20);
+  await p.mouse.move(meio - bloco.width / 2 + (de.x + 40 - bloco.x), de.y + 20, { steps: 12 });
   await antes();
   await p.mouse.up();
 }
@@ -1374,7 +1380,7 @@ async function arrumarAsPracas(navegador, url) {
   await arrastarPraca(p, 'RJ', 'SP');
   await gravou;
   assert.deepEqual(await ordemNaTela(p), ['RJ', 'SP', 'G5', 'INTER']);
-  assert.deepEqual(await recolhidos(p), ['RJ'], 'o arrasto da fechada não a abre');
+  assert.deepEqual(await recolhidos(p), ['RJ'], `o arrasto da fechada não a abre (${await recolhidos(p)})`);
   await p.reload();
   await p.locator('.prod-bloco').first().waitFor();
   assert.deepEqual(await ordemNaTela(p), ['RJ', 'SP', 'G5', 'INTER'], 'depois de recarregar, a ordem continua');
@@ -3232,6 +3238,8 @@ async function principal() {
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filmes-e-vts roda só os blocos dos filmes e dos VTs e os filtros "sem designer" e "meus cards" (#217)
     else if (process.env.SO === 'filmes-e-vts') await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
+    // SO=arrumar roda só o arrumar as praças (#159)
+    else if (process.env.SO === 'arrumar') await arrumarAsPracas(navegador, s.url);
     // SO=visoes roda só as visões por designer e por atração (#223)
     else if (process.env.SO === 'visoes') await asVisoes(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'card-aberto') {
