@@ -1,0 +1,25 @@
+/* O campo de caminho (#244): as pílulas dos tokens num espelho por cima do texto (transparente, sem pegar o clique),
+   na mesma fonte e no mesmo recuo do campo; a pílula não tem recuo próprio (o texto não sai do lugar): o fundo tingido
+   e a sombra larga fazem a borda. A lista é a do MenuLigar. */
+.campo-caminho { position: relative; display: block; }
+/* dentro do rótulo do cadastro (.campo-cad > span), o campo não herda as maiúsculas do rótulo */
+.campo-cad > .campo-caminho { font: 500 14px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+.campo-caminho .campo-caminho-entrada,
+.campo-caminho-espelho { font: 500 13px var(--mono); letter-spacing: 0; }
+.campo-caminho-espelho {
+  position: absolute; inset: 0; border: 1px solid transparent; padding: 0 12px; overflow: hidden; pointer-events: none;
+  display: flex; align-items: center; white-space: pre; color: transparent;
+}
+.campo-caminho-espelho > span { display: inline-block; white-space: pre; }
+.pilula-token {
+  border-radius: 5px; background: color-mix(in srgb, var(--ultra) 16%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 16%, transparent);
+}
+.pilula-token.desconhecido { background: color-mix(in srgb, var(--perigo) 16%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--perigo) 16%, transparent); }
+.campo-caminho-lista.escolha-nome-menu { left: 0; top: calc(100% + 6px); width: min(420px, 100%); padding: 6px 0; }
+.campo-caminho-lista li { font: 500 13px var(--mono); }
+.campo-caminho-lista li .pilula-token { color: var(--tinta); }
+.campo-caminho-lista li .nota { font: 500 12px var(--sans); color: var(--tinta3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+/* o caminho só para ler, em pílulas (a regra das bases) */
+.caminho-em-pilulas { font: 500 12.5px var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
+.caminho-em-pilulas .pilula-token { color: var(--tinta); }

@@ -197,7 +197,7 @@ function CaminhoEmPartes({ tipo, rotulo, dica, partes, texto, sistema, ordem, no
 export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, raizes, novo = false, projeto = true }: { praca: string; atracao: string; categoria?: string; claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; novo?: boolean; projeto?: boolean }) {
   const sistema = SISTEMA_DE_QUEM_VE;
   const b = baseDaEdicao({ praca, atracao, claquete, categoria: categoria ?? categoriaDaAtracao(atracao) });
-  const c = caminhosDoCard({ claquete, pastas: atracao ? pastas : null, raizes, sistema });
+  const c = caminhosDoCard({ claquete, pastas: atracao ? pastas : null, raizes, sistema, contexto: { atracao, tipo: categoria ?? categoriaDaAtracao(atracao), praca } });
   const partesDaBase: ParteDoCaminho[] = b.partes.map((p) => (p.falta ? { texto: p.texto === 'CATEGORIA?' ? 'categoria' : 'atração', falta: true } : p.claquete ? { texto: p.texto, fim: true } : { texto: p.texto }));
   return (
     <div className="caminhos-do-card" aria-label="Caminhos">

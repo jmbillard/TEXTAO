@@ -222,13 +222,25 @@ _Evitar_: tipo da atração, gênero (no código)
 
 **Base da edição**:
 A pasta por onde a edição manda as bases para o design trabalhar, pela regra `EDIT RJ / CATEGORIA / ATRAÇÃO /
-CLAQUETE` (#220): a praça da claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); os nomes em maiúsculas, sem o que
-o Windows recusa (a barra da data vira hífen); a claquete sem o **código das versões** (#233: igual em todo lugar).
+CLAQUETE` (#220), escrita com os **tokens do caminho** (#244): `{edit}\{categoria}\{atracao}\{claquete}`. A praça da
+claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); a categoria e a atração saem como o Padeiro escreve as pastas (em
+maiúsculas, sem acento); a claquete, sem o que o Windows recusa (a barra da data vira hífen) e sem o **código das
+versões** (#233: igual em todo lugar).
 O PROMeiro mostra o caminho certo para copiar, em "Bases da edição", na
 **card aberto universal** ("Bases · EDIT RJ": o editor põe, o designer pega) e um exemplo na ficha da atração, com a troca
 EDIT RJ / EDIT SP; não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
 acessa: o Projeto é só do design, o Output do design e da edição, e cada área muda só as dela.
 _Evitar_: pasta da edição (sozinho), material, bruto
+
+**Tokens do caminho**:
+As partes de um caminho que o PROMeiro troca na hora de mostrar (#244), com o mesmo vocabulário e o mesmo significado
+dos **tipos de projeto** do Padeiro: `{atracao}`, `{ano}`, `{mes}`, `{mes_extenso}`, `{proximo_mes}`,
+`{proximo_mes_num}`, `{ano_proximo_mes}`, `{ano_producao}`, `{letra}`, `{o_que_e}`, `{tipo}` e `{categoria}` (o
+mesmo que `{tipo}`; no PROMeiro, a categoria da atração). Só o PROMeiro tem `{claquete}`, `{praca}` e `{edit}` (EDIT RJ
+ou EDIT SP). Valem nas pastas da atração, na regra das bases da edição e nas pastas dos filmes; o card aberto e a ficha
+mostram o caminho já resolvido, e o campo mostra os tokens em pílulas. O token que não se sabe (o card sem atração) fica
+tracejado e o caminho não se copia. A regra fica em `src/modelo/tokensDoCaminho.ts`, testada com os casos do Padeiro.
+_Evitar_: variável, placeholder, curinga
 
 **Sessão de filme**:
 A atração que exibe filmes da grade (Tela Quente, Supercine, Corujão…). A arte dela é do filme daquele dia: o acervo

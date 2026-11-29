@@ -30,6 +30,9 @@ describe('as raízes, das pastas de todas as atrações', () => {
     ]);
     expect(r).toEqual(RAIZES);
   });
+  it('a pasta com tokens (#244): a de cima é a que vem antes do primeiro token', () => {
+    expect(raizesDasPastas([{ saida: '\\\\arte-srv\\PROMO\\OUTPUT\\{atracao}\\{ano}', projeto: '\\\\arte-srv\\PROMO\\PROJETOS\\_{letra}_\\{atracao}' }])).toEqual(RAIZES);
+  });
   it('sem nenhuma pasta, nada', () => {
     expect(raizesDasPastas([{ saida: '', projeto: '' }])).toEqual({ saida: '', projeto: '' });
   });
@@ -78,6 +81,21 @@ describe('a saída da arte e o projeto pela atração', () => {
   it('sem raiz nenhuma, só o pedaço que falta', () => {
     const c = caminhosDoCard({ claquete: 'X', pastas: null, raizes: { saida: '', projeto: '' }, sistema: 'win' });
     expect(textos(c.saida)).toEqual(['atração']);
+  });
+});
+
+describe('os tokens nas pastas da atração (#244): o card mostra o caminho já resolvido', () => {
+  const COM_TOKENS = { saida: '\\\\arte-srv\\PROMO\\OUTPUT\\{atracao}\\{ano}', projeto: '\\\\arte-srv\\PROMO\\PROJETOS\\_{letra}_\\{atracao}' };
+  it('os tokens trocados pela atração, pela categoria e pela hora', () => {
+    const c = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12', pastas: COM_TOKENS, raizes: RAIZES, sistema: 'win', contexto: { atracao: 'Vem pro Show', tipo: 'Variedades', agora: new Date(2026, 10, 29) } });
+    expect(c.saida.texto).toBe('\\\\arte-srv\\PROMO\\OUTPUT\\VEM PRO SHOW\\2026');
+    expect(c.projeto.texto).toBe('\\\\arte-srv\\PROMO\\PROJETOS\\_V_\\VEM PRO SHOW\\VEM PRO SHOW 1-12.aep');
+  });
+  it('o token que não se sabe fica tracejado, e o caminho não se copia', () => {
+    const c = caminhosDoCard({ claquete: 'X 1/12', pastas: { saida: '\\\\arte-srv\\PROMO\\OUTPUT\\{ano_producao}x\\{nada}', projeto: '' }, raizes: RAIZES, sistema: 'win', contexto: { atracao: 'X', agora: new Date(2026, 10, 29) } });
+    expect(c.saida.partes.at(-1)).toEqual({ texto: '{nada}', falta: true });
+    expect(c.saida.completo).toBe(false);
+    expect(c.saida.texto).toBe('');
   });
 });
 

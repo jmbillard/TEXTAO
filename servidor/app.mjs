@@ -3164,6 +3164,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           minhasPastas: minhasPastas(eu),
           // onde abrir a tabela dos editores no Teable (#220: os nomes novos da pauta viram aviso, e as keys ficam lá)
           teableEditores: linkDaTabelaNoTeable(env.TEABLE_EDITORES),
+          // as pastas dos projetos que o Padeiro registrou: as referências do autocompletar dos caminhos (#244)
+          pastasDoPadeiro: await geracao.caminhosDaArte.pastasConhecidas(),
         });
       }
       if (tipo === 'atracoes' && id === 'ficar-com' && !sub) {

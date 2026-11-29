@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { abrirPg as abrirPgPadrao, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { SEM_CAMINHO } from './trello.mjs';
+import { preencherTokens } from '../src/modelo/tokensDoCaminho.ts';
 import { nomeSemArtigos } from '../src/modelo/correcaoDeGrafia.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
@@ -95,7 +96,7 @@ export function doTeams(linhas, agora = Date.now()) {
 /* ---------- os filmes, as atrações e as Produções ---------- */
 
 /** O cadastro dos filmes → um por título (o de key maior), com o output (o antigo, em texto, antes do calculado). */
-export function dosFilmes(linhas) {
+export function dosFilmes(linhas, agora = new Date()) {
   const maior = (a, b) => {
     const [x, y] = [a.key, b.key].map((k) => (k == null || k === '' ? null : Number.isFinite(Number(k)) ? Number(k) : String(k)));
     if (x === y) return 0;
@@ -106,7 +107,8 @@ export function dosFilmes(linhas) {
   const porTitulo = new Map();
   for (const l of linhas) {
     const name = texto(l.titulo);
-    const out = pastaLimpa(l.output) || pastaLimpa(l.output_win) || pastaLimpa(l.output_mac);
+    // os tokens (#244), como o tipo FILME do Padeiro: o título, a letra e o ano de produção
+    const out = preencherTokens(pastaLimpa(l.output) || pastaLimpa(l.output_win) || pastaLimpa(l.output_mac), { atracao: name, anoProducao: texto(l.ano_de_producao), tipo: 'FILME', agora });
     if (!name || !out) continue;
     const k = name.toUpperCase();
     if (!porTitulo.has(k) || maior(porTitulo.get(k).l, l) < 0) porTitulo.set(k, { l, f: semVazios({ name, year: texto(l.ano_de_producao), out }) });
@@ -115,16 +117,19 @@ export function dosFilmes(linhas) {
 }
 
 /** O cadastro das atrações (Cadastros) → as atrações do índice. */
-export function dasAtracoes(cadastro) {
+export function dasAtracoes(cadastro, agora = new Date()) {
   const campo = (caminhos, inicio) => pastaLimpa(Object.entries(caminhos ?? {}).find(([c]) => inicio.test(c.trim()))?.[1]);
+  // as pastas com tokens (#244) vão ao Padeiro já resolvidas pela atração e pela categoria (o {o_que_e} fica: o Padeiro
+  // troca na hora, pelo que se digita)
+  const resolver = (a, c) => preencherTokens(c, { atracao: texto(a.nome), tipo: texto(a.categoria), agora });
   return cadastro
     .map((a) =>
       semVazios({
         name: texto(a.nome),
         cat: texto(a.categoria).toUpperCase(),
         pattern: (a.keys ?? []).map((k) => texto(k.key)).filter(Boolean),
-        proj: campo(a.caminhos, /^projeto/i),
-        out: campo(a.caminhos, /^output/i),
+        proj: resolver(a, campo(a.caminhos, /^projeto/i)),
+        out: resolver(a, campo(a.caminhos, /^output/i)),
       }),
     )
     .filter((a) => a.name && (a.proj || a.out))

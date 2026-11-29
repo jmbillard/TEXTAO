@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseDaEdicao, nomeDaPastaDaBase, pastaDaEdicao } from '../src/modelo/basesDaEdicao';
+import { REGRA_DAS_BASES, baseDaEdicao, nomeDaPastaDaBase, pastaDaEdicao } from '../src/modelo/basesDaEdicao';
 
 /* A regra das bases da edição (#220): EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE. A praça decide RJ ou SP; o PROMeiro
    só mostra o caminho, não cria a pasta. Nomes inventados. */
@@ -27,13 +27,23 @@ describe('o nome de cada pasta', () => {
 });
 
 describe('a base da edição', () => {
-  it('EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, com o caminho no Windows e no Mac', () => {
+  it('a regra é escrita com os tokens do Padeiro (#244)', () => {
+    expect(REGRA_DAS_BASES).toBe('{edit}\\{categoria}\\{atracao}\\{claquete}');
+  });
+
+  it('EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE, com o caminho no Windows e no Mac; a atração como o Padeiro escreve a pasta (sem acento)', () => {
     const b = baseDaEdicao({ praca: 'RJ', categoria: 'Novela', atracao: 'A Dona do Sítio', claquete: 'DONASITIO CH1 14/12' });
-    expect(b.partes.map((p) => p.texto)).toEqual(['EDIT RJ', 'NOVELA', 'A DONA DO SÍTIO', 'DONASITIO CH1 14-12']);
+    expect(b.partes.map((p) => p.texto)).toEqual(['EDIT RJ', 'NOVELA', 'A DONA DO SITIO', 'DONASITIO CH1 14-12']);
     expect(b.partes.every((p) => !p.falta)).toBe(true);
     expect(b.completa).toBe(true);
-    expect(b.win).toBe('EDIT RJ\\NOVELA\\A DONA DO SÍTIO\\DONASITIO CH1 14-12');
-    expect(b.mac).toBe('EDIT RJ/NOVELA/A DONA DO SÍTIO/DONASITIO CH1 14-12');
+    expect(b.win).toBe('EDIT RJ\\NOVELA\\A DONA DO SITIO\\DONASITIO CH1 14-12');
+    expect(b.mac).toBe('EDIT RJ/NOVELA/A DONA DO SITIO/DONASITIO CH1 14-12');
+  });
+
+  it('outra regra, com os mesmos tokens: a pasta do ano entre a atração e a claquete', () => {
+    const b = baseDaEdicao({ praca: 'SP', categoria: 'Esporte', atracao: 'Arena Domingo', claquete: 'ARENA 6/12', regra: '{edit}/{categoria}/{atracao}/{ano}/{claquete}', agora: new Date(2026, 11, 6) });
+    expect(b.mac).toBe('EDIT SP/ESPORTE/ARENA DOMINGO/2026/ARENA 6-12');
+    expect(b.partes.at(-1)).toEqual({ texto: 'ARENA 6-12', claquete: true });
   });
 
   it('a praça SP leva para EDIT SP', () => {

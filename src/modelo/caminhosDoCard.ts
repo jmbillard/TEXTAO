@@ -9,6 +9,7 @@
 import { nomeDaPastaDaBase } from './basesDaEdicao.ts';
 import { nosDoisSistemas } from './caminhosDaArte.ts';
 import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
+import { preencherTokens, temTokens, type ContextoDosTokens } from './tokensDoCaminho.ts';
 
 export type Sistema = 'win' | 'mac';
 
@@ -64,7 +65,9 @@ export function raizesDasPastas(lista: readonly PastasDaAtracao[]): PastasDaAtra
   const maisComum = (tipo: keyof PastasDaAtracao) => {
     const conta = new Map<string, number>();
     for (const p of lista) {
-      const c = p[tipo] && pai(p[tipo]);
+      // a pasta com tokens (#244): a de cima é a que vem antes do primeiro token
+      const t = p[tipo];
+      const c = t && (temTokens(t) ? t.slice(0, t.indexOf('{')).replace(/[\\/][^\\/]*$/, '') : pai(t));
       if (c) conta.set(c, (conta.get(c) ?? 0) + 1);
     }
     return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
@@ -88,11 +91,18 @@ function emPartes(caminho: string, sistema: Sistema): { partes: string[]; sep: s
   return { partes: [m ? m[1] : '', ...(m ? m[2] : texto).split('\\').filter(Boolean)].filter(Boolean), sep: '\\', sistema: s };
 }
 
-function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema: Sistema): CaminhoDoCard {
-  const cheio = pastaDaAtracao && emPartes(pastaDaAtracao, sistema);
+function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema: Sistema, contexto: ContextoDosTokens): CaminhoDoCard {
+  // os tokens (#244) trocados pela atração aberta; o que não se sabe fica tracejado e o caminho não se copia
+  const cheio = pastaDaAtracao && emPartes(preencherTokens(pastaDaAtracao, contexto), sistema);
   if (cheio) {
     const partes = [...cheio.partes, ...(arquivo ? [arquivo] : [])];
-    return { partes: partes.map((texto, i) => (i === partes.length - 1 ? { texto, fim: true } : { texto })), completo: true, texto: partes.join(cheio.sep).replace(/^\/\//, '/'), sistema: cheio.sistema };
+    const completo = !partes.some(temTokens);
+    return {
+      partes: partes.map((texto, i) => (temTokens(texto) ? { texto, falta: true } : i === partes.length - 1 ? { texto, fim: true } : { texto })),
+      completo,
+      texto: completo ? partes.join(cheio.sep).replace(/^\/\//, '/') : '',
+      sistema: cheio.sistema,
+    };
   }
   const deCima = raiz ? emPartes(raiz, sistema) : null;
   return { partes: [...(deCima?.partes ?? []).map((texto) => ({ texto })), { texto: 'atração', falta: true }], completo: false, texto: '', sistema: deCima?.sistema ?? sistema };
@@ -101,10 +111,12 @@ function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema:
 /** O nome do `.aep` da claquete: o nome da pasta (como nas bases), sem o código das versões. */
 export const nomeDoProjeto = (claquete: string) => `${nomeDaPastaDaBase(nomeSemOCodigo(claquete))}.aep`;
 
-/** A saída da arte e o projeto da claquete, pelas pastas da atração (null sem atração), no sistema de quem vê. */
-export function caminhosDoCard({ claquete, pastas, raizes, sistema }: { claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; sistema: Sistema }) {
+/** A saída da arte e o projeto da claquete, pelas pastas da atração (null sem atração), no sistema de quem vê, com os
+    tokens das pastas (#244) já trocados pelo contexto (a atração, a categoria, a praça; a claquete entra sozinha). */
+export function caminhosDoCard({ claquete, pastas, raizes, sistema, contexto = {} }: { claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; sistema: Sistema; contexto?: ContextoDosTokens }) {
+  const ctx = { claquete, ...contexto };
   return {
-    saida: caminho(pastas?.saida ?? '', raizes.saida, '', sistema),
-    projeto: caminho(pastas?.projeto ?? '', raizes.projeto, nomeDoProjeto(claquete), sistema),
+    saida: caminho(pastas?.saida ?? '', raizes.saida, '', sistema, ctx),
+    projeto: caminho(pastas?.projeto ?? '', raizes.projeto, nomeDoProjeto(claquete), sistema, ctx),
   };
 }
