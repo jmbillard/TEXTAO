@@ -1751,8 +1751,11 @@ async function osDiasQuePassaram(navegador, url) {
     const botao = repassada.locator('.pauta-claquete-botao');
     await botao.scrollIntoViewIfNeeded();
     await (celular ? botao.tap() : botao.click());
-    const naFicha = painel(p).locator('.pauta-reaparicao.na-ficha');
+    // no card aberto universal (#233), a estimativa vai na Edição e editor, que para o designer (a Lia) começa fechada
+    await abrirASecao(p, 'edicao');
+    const naFicha = painel(p).locator('.cu-secao[data-secao="edicao"] .pauta-reaparicao.na-ficha');
     await naFicha.waitFor();
+    await naFicha.scrollIntoViewIfNeeded();
     assert.equal((await naFicha.textContent()).trim(), `V${voltouEm.slice(1)}, com Bruno Teixeira: provavelmente repassada (uma estimativa).`);
     assert.deepEqual(await unhas(naFicha), [], `${nome}: a ficha sem unha`);
     assert.deepEqual(await checksVerdes(p), [], `${nome}: a ficha sem check verde`);
