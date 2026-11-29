@@ -830,8 +830,10 @@ colunas: a larga leva as seções da **função** de quem olha (o designer: Arte
 editor, Caminhos e Roteiro) e a estreita, a ficha (Atração, Campanhas, Designers) e o resto; no tablet e no celular, uma
 coluna. A função sai do papel (quem edita chamadas e não atribui arte é da edição; quem atribui e não edita, da arte;
 quem faz os dois, pela área em que está), e o card guarda, por pessoa e por função, as seções abertas e fechadas. Em
-cima, o estado, a prioridade, a claquete (o clique edita o **apelido**), a versão só a partir da V2 ou de uma letra, e
-numa linha a praça, o prazo, "vai ao ar", o tempo e o selo do roteiro. O editor vê a ficha só para ler, sem o fogo, sem
+cima, o estado (um controle: para a arte, a etapa da Produção; para a edição, o estado da edição da claquete, com
+Entrada = na pauta, Produzindo = editando e Entregue = **editada**; os dois com o desfazer e na linha do tempo), a
+prioridade, a claquete (o clique edita o **apelido**), a versão só a partir da V2 ou de uma letra, e numa linha a praça,
+o prazo, "vai ao ar", as **diárias** da peça (só para a arte e a coordenação), o tempo e o selo do roteiro. O editor vê a ficha só para ler, sem o fogo, sem
 o projeto, sem o Trello, sem o próprio turno, e tem o "Editei" no lugar do Entreguei.
 _Evitar_: ficha da claquete (a de antes), modal
 
