@@ -311,6 +311,11 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     guardarPoster,
     poster,
     /** O PROMeiro tem a cópia do pôster do filme (sem ler a imagem)? */
+    /** O filme fica sem a cópia do pôster (o desfazer do pôster posto na ficha, #216). */
+    tirarPoster: (rec) => {
+      q.tirarPoster.run(String(rec));
+      negativos.delete(String(rec));
+    },
     temPoster: (rec) => !!(rec && q.temPoster.get(String(rec))),
   };
 }

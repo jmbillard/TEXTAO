@@ -19,8 +19,8 @@ const ASSINATURAS = {
 
 export const ehRegistroDeFilme = (rec) => REGISTRO.test(String(rec ?? ''));
 
-/** O motivo de recusar o pôster, ou '' quando ele pode ser guardado. */
-function motivoDeRecusa(rec, mime, dados) {
+/** O motivo de recusar o pôster, ou '' quando ele pode ser guardado (também o pôster trocado na ficha, #216). */
+export function motivoDeRecusaDoPoster(rec, mime, dados) {
   if (!ehRegistroDeFilme(rec)) return 'não é o registro de um filme';
   const confere = ASSINATURAS[mime];
   if (!confere) return `o tipo ${mime || '(vazio)'} não é JPEG, PNG nem WebP`;
@@ -44,7 +44,7 @@ export function receberPosteres(anexos, corpo) {
     const rec = String(p?.rec ?? '');
     const mime = String(p?.mime ?? '').toLowerCase();
     const dados = typeof p?.dados === 'string' ? Buffer.from(p.dados, 'base64') : Buffer.alloc(0);
-    const motivo = motivoDeRecusa(rec, mime, dados);
+    const motivo = motivoDeRecusaDoPoster(rec, mime, dados);
     if (motivo) recusados.push({ rec: rec.slice(0, 40), motivo });
     else if (anexos.guardarPoster(rec, { mime, dados, origem: 'previa' })) gravados.push(rec);
     else recusados.push({ rec, motivo: 'não deu para guardar' });
