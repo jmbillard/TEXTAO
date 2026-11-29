@@ -1557,7 +1557,7 @@ async function oCardNaPauta(navegador, url, db) {
         await card.locator('.cu-colunas').waitFor();
         await card.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor({ state: 'attached' });
         assert.equal(await card.getAttribute('data-funcao'), funcao, `${nome}: a função pelo papel`);
-        assert.deepEqual(await card.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao)), funcao === 'designer' ? ['artes', 'alteracoes', 'anexos'] : ['edicao', 'caminhos', 'roteiro'], `${nome}: a coluna larga`);
+        assert.deepEqual(await card.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao)), funcao === 'designer' ? ['artes', 'alteracoes', 'caminhos'] : ['edicao', 'caminhos', 'roteiro'], `${nome}: a coluna larga (#260: os Caminhos na larga também para a arte)`);
         // o tempo e o selo do roteiro, à vista no cabeçalho
         assert.equal(await card.locator('.cu-linha .cu-tempo-da-chamada').textContent(), "30''");
         assert.equal(await card.locator('.cu-linha .cu-selo').textContent(), 'A14');
