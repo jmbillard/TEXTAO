@@ -24,6 +24,8 @@
   --orelha-letra: 100%;
   --folha: #fdfcf9;
   --folha-fibras: url('/papel-claro.svg');
+  /* o grão de toda folha, nos dois temas; com as fibras, é a textura do papel que o perfil tira (#262) */
+  --folha-grao: url('/papel-grao.svg');
   --folha-sombra: rgb(40 30 10 / 36%);
   --no-ultra: #fff;
   --edicao: #2f6b47;
@@ -134,6 +136,9 @@
   --sombra-folha: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 12px 32px rgb(0 0 0 / 35%);
   --tour-veu: rgb(0 0 0 / 28%);
 }
+
+/* sem a textura do papel (#262, a escolha do perfil): a folha lisa, com o fundo claro e a sombra de sempre */
+:root[data-textura='sem'] { --folha-fibras: none; --folha-grao: none; }
 
 /* =========================================================
    Base
@@ -1156,7 +1161,7 @@ kbd {
   filter: drop-shadow(-1.5px 2px 1.5px rgb(26 25 22 / 22%));
 }
 .orelha i {
-  position: absolute; left: 4px; bottom: 4px; font: 700 16px/1 Caveat, cursive; font-style: normal;
+  position: absolute; left: 4px; bottom: 4px; font: 500 12px/1 var(--sans); font-style: normal;
   color: color-mix(in srgb, var(--cor) var(--orelha-letra), #fff); opacity: 0; transition: opacity 0.3s 0.35s var(--suave);
 }
 .ficha.ocupada .orelha i { opacity: 1; }
@@ -1176,7 +1181,7 @@ kbd {
   100% { left: 100%; opacity: 0; transform: translate(14px, 8px); }
 }
 
-.rubrica { display: inline-block; margin-left: 10px; font: 600 19px/1 Caveat, cursive; letter-spacing: 0; color: var(--tinta3); white-space: nowrap; transform: rotate(-3deg) translateY(-1px); transform-origin: left; }
+.rubrica { display: inline-block; margin-left: 10px; font: 500 14.5px/1 var(--sans); letter-spacing: 0; color: var(--tinta3); white-space: nowrap; transform: translateY(-1px); transform-origin: left; }
 .rubrica.agora { color: color-mix(in srgb, var(--cor) var(--orelha-letra), #fff); clip-path: inset(0 100% 0 0); animation: escrever-nome 0.65s 1.15s steps(14, end) forwards; }
 @keyframes escrever-nome { to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) {
@@ -1558,25 +1563,25 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
   transform-origin: right center; transform: translate(-7px, 3px) rotate(-0.6deg) skewY(-0.8deg); filter: blur(7px);
   animation: sombra-solta 0.55s 0.08s var(--suave) both; transition: opacity 0.45s var(--suave);
 }
-.item-cad.rascunho { position: relative; border: 0; border-radius: 3px; padding: 16px 20px; transform: rotate(-0.6deg); background: var(--folha);
+.item-cad.rascunho { position: relative; border: 0; border-radius: 3px; padding: 16px 20px; background: var(--folha);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--tinta) 6%, transparent); animation: folha-solta 0.55s var(--suave) both; transition: transform 0.5s var(--suave), box-shadow 0.4s var(--suave); }
-.item-cad.rascunho::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--folha-fibras), url('/papel-grao.svg'), var(--folha); transition: opacity 0.45s var(--suave); }
+.item-cad.rascunho::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--folha-fibras), var(--folha-grao), var(--folha); transition: opacity 0.45s var(--suave); }
 .item-cad.rascunho > * { position: relative; }
 .item-cad.rascunho .nome .digitando { position: relative; font: 600 17px/1.3 var(--mono); letter-spacing: -0.01em; color: var(--tinta); background: color-mix(in srgb, var(--ultra) 22%, transparent); border-radius: 2px; padding: 0 2px; min-width: 1ch; }
 .ibeam-cad { position: absolute; right: -7px; top: -5px; width: 12px; height: 32px; overflow: visible; animation: piscar-ibeam 1.1s steps(1) infinite; }
 .ibeam-cad path { fill: none; stroke: var(--ultra); stroke-width: 2; stroke-linecap: round; }
 @keyframes piscar-ibeam { 60% { opacity: 0; } }
-.item-cad.rascunho .key { font: 700 15.5px Caveat, cursive; letter-spacing: 0.03em; border-style: dashed; background: transparent; color: var(--tinta2); }
-.item-cad.rascunho .cat { font: 700 14px Caveat, cursive; letter-spacing: 0.04em; text-transform: none; background: transparent; border: 1px dashed var(--regua-forte); color: var(--tinta3); opacity: 0.8; padding: 1px 9px; }
+.item-cad.rascunho .key { font: 500 12px var(--sans); letter-spacing: 0.03em; border-style: dashed; background: transparent; color: var(--tinta2); }
+.item-cad.rascunho .cat { font: 500 11.5px var(--sans); letter-spacing: 0.04em; text-transform: none; background: transparent; border: 1px dashed var(--regua-forte); color: var(--tinta3); opacity: 0.8; padding: 1px 9px; }
 .seta-form { position: absolute !important; right: 18px; top: calc(50% - 15px); width: 54px; height: 26px; overflow: visible; color: var(--ultra); transform: rotate(-4deg); }
 .seta-form path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: rabiscar-aba 0.6s 0.45s var(--suave) both; }
-.item-cad.rascunho .nota { position: absolute; right: 80px; top: calc(50% - 10px); line-height: 1; font: 600 17px Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); animation: surgir-nota 0.4s 0.75s both; }
-@keyframes folha-solta { from { opacity: 0; transform: translateY(-4px) rotate(0); box-shadow: none; } }
+.item-cad.rascunho .nota { position: absolute; right: 80px; top: calc(50% - 10px); line-height: 1; font: 500 13px var(--sans); color: var(--ultra); animation: surgir-nota 0.4s 0.75s both; }
+@keyframes folha-solta { from { opacity: 0; transform: translateY(-4px); box-shadow: none; } }
 @keyframes sombra-solta { from { opacity: 0; } }
-@keyframes surgir-nota { from { opacity: 0; transform: rotate(-3deg) translateY(3px); } }
+@keyframes surgir-nota { from { opacity: 0; transform: translateY(3px); } }
 /* passou a limpo: a folha assenta na lista e o papel some */
 .folha-rascunho.assentando::before { opacity: 0; }
-.folha-rascunho.assentando .item-cad.rascunho { transform: rotate(0); box-shadow: none; }
+.folha-rascunho.assentando .item-cad.rascunho { box-shadow: none; }
 .folha-rascunho.assentando .item-cad.rascunho::before { opacity: 0; }
 .folha-rascunho.assentando .seta-form, .folha-rascunho.assentando .nota, .folha-rascunho.assentando .ibeam-cad { opacity: 0; transition: opacity 0.25s var(--suave); animation: none; }
 .folha-rascunho.assentando .digitando { background: transparent; transition: background 0.4s var(--suave); }
@@ -1589,7 +1594,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
    (min-height no próprio elemento) e recorta a claquete e os papéis; no fim ele encolhe até o repouso. */
 .comemoracao { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 30px 20px 28px; border-radius: 0 0 13px 13px; }
 .comemoracao .frase { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
-:is(.comemoracao, .fila-festa) .mao { margin: 0; font: 600 min(36px, 8.4vw)/1.05 Caveat, cursive; color: var(--tinta); transform: rotate(-2deg); white-space: nowrap; padding: 0 4px; }
+:is(.comemoracao, .fila-festa) .mao { margin: 0; font: 500 min(27px, 6.4vw)/1.05 var(--sans); color: var(--tinta); white-space: nowrap; padding: 0 4px; }
 :is(.comemoracao, .fila-festa) .risco { display: block; width: 78%; height: 12px; overflow: visible; margin: 2px 0 0; }
 :is(.comemoracao, .fila-festa) .risco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .comemoracao .linha { margin: 8px 0 0; font: 400 14px/1.45 var(--sans); color: var(--tinta3); }
@@ -1602,13 +1607,13 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .claq-gigante .hach { stroke-width: 1.4; opacity: 0.85; }
 .claq-gigante .braco { transform-box: view-box; transform-origin: 17px 58px; }
 .claq-gigante .fundo-claq { fill: var(--papel); stroke: none; }
-.claq-gigante text { font-family: Caveat, cursive; font-weight: 600; fill: var(--tinta); stroke: none; }
+.claq-gigante text { font-family: var(--sans); font-weight: 500; fill: var(--tinta); stroke: none; }
 .claq-gigante text.rotulo { font: 500 8.5px var(--mono); fill: var(--tinta3); letter-spacing: 0.08em; }
 .claq-gigante .impacto path { stroke: var(--ultra); stroke-width: 3; }
 /* o confete: tiras de papel (as claquetes, na letra das claquetes do app) e picotes */
 .comemoracao .confete { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .comemoracao .tira { position: absolute; left: 0; top: 0; padding: 2px 11px 1px; white-space: nowrap; font: 500 12px/1.75 var(--mono); color: var(--tinta2);
-  background: var(--folha-fibras), url('/papel-grao.svg'), var(--folha); outline: 1px solid color-mix(in srgb, var(--tinta) 12%, transparent); outline-offset: -1px;
+  background: var(--folha-fibras), var(--folha-grao), var(--folha); outline: 1px solid color-mix(in srgb, var(--tinta) 12%, transparent); outline-offset: -1px;
   clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 22%, 100% 45%, calc(100% - 3px) 70%, 100% 100%, 0 100%, 3px 76%, 0 52%, 3px 28%); will-change: transform; }
 .comemoracao .tira.destacada { color: var(--ultra-tinta); outline-color: color-mix(in srgb, var(--ultra) 55%, transparent); }
 .comemoracao .tira.verso { color: transparent; }
@@ -1632,7 +1637,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .fila-festa .rastro { fill: none; stroke: var(--ultra); stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 4 7; }
 /* o bilhete é a ficha que acabou de sair, em papel, na letra das claquetes */
 .fila-festa .bilhete { position: absolute; padding: 5px 10px; font: 600 11.5px/1.3 var(--mono); color: var(--tinta); white-space: nowrap; border-radius: 3px;
-  background: var(--folha-fibras), url('/papel-grao.svg'), var(--folha); outline: 1px solid color-mix(in srgb, var(--tinta) 14%, transparent); outline-offset: -1px; }
+  background: var(--folha-fibras), var(--folha-grao), var(--folha); outline: 1px solid color-mix(in srgb, var(--tinta) 14%, transparent); outline-offset: -1px; }
 .fila-festa .aviao { position: absolute; left: 0; top: 0; width: 50px; height: 30px; offset-rotate: auto; offset-anchor: 50% 50%; color: var(--tinta); }
 .fila-festa .aviao svg { width: 100%; height: 100%; }
 .fila-festa .aviao .corpo { fill: var(--folha); stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
@@ -1643,7 +1648,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .escolha-cor { border-top: 1px solid var(--regua); margin-top: 12px; padding-top: 12px; }
 .amostra-cor { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--neutro); }
 .amostra-cor b { font: 700 14px var(--mono); color: var(--tinta); background: color-mix(in srgb, var(--cor) 24%, transparent); border-radius: 2px; padding: 0 3px; transition: background 0.25s var(--suave); }
-.amostra-cor span { font: 600 17px Caveat, cursive; color: color-mix(in srgb, var(--cor) var(--orelha-letra), #fff); transition: color 0.25s var(--suave); }
+.amostra-cor span { font: 500 13px var(--sans); color: color-mix(in srgb, var(--cor) var(--orelha-letra), #fff); transition: color 0.25s var(--suave); }
 .escolha-cor-grade { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .escolha-cor-grade button { aspect-ratio: 1; border-radius: 50%; border: 0; padding: 0; background: var(--cor); color: #fff; display: grid; place-items: center; cursor: pointer;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); transition: transform var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
@@ -1655,7 +1660,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 
 /* ??? à mão onde falta redator ou editor */
 .duvida { display: inline-flex; gap: 2.5px; margin-left: 1px; vertical-align: -0.12em; color: var(--falta); }
-.duvida i { display: inline-block; font: 700 18px/0.8 Caveat, cursive; font-style: normal; }
+.duvida i { display: inline-block; font: 500 13.5px/0.8 var(--sans); font-style: normal; }
 .ficha-gente small .duvida i { font-size: 16px; }
 .titulo-maquina { display: inline-block; min-height: 1.2em; white-space: nowrap; }
 .titulo-maquina .cursor { display: inline-block; width: 2px; height: 0.9em; margin-left: 3px; vertical-align: -0.08em; background: var(--ultra); animation: piscar-cursor-titulo 1s steps(1) infinite; }
@@ -1675,7 +1680,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 
 /* prioridade: a claquete na lista de prioridade ganha uma passada de marca-texto (os cards da agenda, a ficha da fila e o
    topo da revisão) e, na fila e na revisão, a palavra escrita ao lado */
-.prio-nota { display: inline-block; margin-left: 12px; font: 700 20px/1 Caveat, cursive; letter-spacing: 0.01em; color: var(--ultra); white-space: nowrap; transform: rotate(-4deg) translateY(-1px); transform-origin: left; }
+.prio-nota { display: inline-block; margin-left: 12px; font: 500 15px/1 var(--sans); letter-spacing: 0.01em; color: var(--ultra); white-space: nowrap; transform: translateY(-1px); transform-origin: left; }
 .secao-trello-conta .prio-nota { margin-left: 2px; font-size: 18px; }
 /* o marca-texto: uma pincelada amarela translúcida (um SVG esticado, de bordas irregulares e com o veio do pincel), só na
    metade de baixo da letra. Em linha, com box-decoration-break: clone, cada linha que quebra ganha a sua passada. Três
@@ -1842,7 +1847,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .dia-num { position: relative; font: 400 28px/1 var(--serifa); font-variant-numeric: tabular-nums; }
 .dia-num svg { position: absolute; left: -11px; top: -9px; width: calc(100% + 22px); height: calc(100% + 16px); overflow: visible; }
 .dia-num path { fill: none; stroke: var(--ultra); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.dia-rel { font: 600 21px/1 Caveat, cursive; color: var(--tinta3); transform: rotate(-3deg); display: inline-block; }
+.dia-rel { font: 500 16px/1 var(--sans); color: var(--tinta3); display: inline-block; }
 .coluna.hoje .dia-rel, .coluna.hoje .dia-sem { color: var(--ultra); }
 .coluna.hoje .dia-num { margin: 0 6px 0 4px; }
 .coluna-corpo { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 7px; padding: 8px; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); min-height: 520px; }
@@ -1861,7 +1866,7 @@ a.ficha-marca.trello { text-decoration: none; }
 @keyframes etapa-trocar { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .card-semana-etapa, .card-semana-sinal { animation: none; } }
 /* o vazio à mão (Vazio, em pecas.tsx, #171): o mesmo em todas as telas; o lugar fica com cada uma */
-.vazio-a-mao { margin: 0; padding: 6px 4px; font: 600 18px/1.1 Caveat, cursive; color: var(--tinta3); transform: rotate(-1.5deg); transform-origin: left center; overflow-wrap: anywhere; }
+.vazio-a-mao { margin: 0; padding: 6px 4px; font: 500 13.5px/1.1 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 .vazio-a-mao.pequeno { font-size: 16px; }
 .nada { padding: 10px 8px; }
 /* a caixa de falta (#171): o erro e o aviso da página, uma caixa só (o mesmo raio, o mesmo respiro, o mesmo texto) em
@@ -1871,8 +1876,8 @@ a.ficha-marca.trello { text-decoration: none; }
 }
 .nada-na-agenda { margin: 2px 6px 12px; }
 /* o "você" à mão (VoceAMao): a sua linha na Pauta, o seu card em Produções */
-.rel-a-mao { display: inline-block; font: 600 19px/1 Caveat, cursive; letter-spacing: 0; text-transform: none; color: var(--ultra); rotate: -2deg; }
-.voce-a-mao { display: inline-block; margin-left: 2px; font: 600 17px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); }
+.rel-a-mao { display: inline-block; font: 500 14.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ultra); }
+.voce-a-mao { display: inline-block; margin-left: 2px; font: 500 13px/1 var(--sans); color: var(--ultra); }
 /* o número da sua tarefa, circulado à caneta (NumeroCirculado, #171); o círculo se escreve ao chegar */
 .numero-circulado { position: relative; display: inline-block; padding: 0 0.42em; margin: 0 0.12em; color: var(--ultra); font-weight: 700; }
 .numero-circulado svg { position: absolute; left: -2px; top: -0.32em; width: calc(100% + 4px); height: calc(100% + 0.64em); overflow: visible; pointer-events: none; }
@@ -1899,7 +1904,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .card-semana-linha { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 8px; margin-top: 3px; font-size: 11.5px; color: var(--tinta3); white-space: nowrap; }
 .card-quem { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .card-semana-linha .sep { opacity: 0.6; }
-.card-semana-artes { font: 600 17px/1 Caveat, cursive; color: var(--tinta2); letter-spacing: 0.01em; }
+.card-semana-artes { font: 500 13px/1 var(--sans); color: var(--tinta2); letter-spacing: 0.01em; }
 .card-semana-etapa { display: inline-flex; align-items: center; gap: 5px; color: var(--tinta2); white-space: nowrap; }
 /* a bolinha de estado (BolinhaDeEstado, #172): a mesma na agenda e na Pauta da edição; sem estado conhecido, neutra */
 .bolinha-estado { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--tinta3); flex: none; }
@@ -1931,7 +1936,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .card-outra-dentro { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -10px; }
 .card-outra .pd::before { content: '·' / ''; display: inline-block; width: 10px; text-align: center; opacity: 0.6; }
 .card-outra b { font-weight: 500; color: var(--tinta2); }
-.card-outra .mao { display: inline-block; padding-left: 12px; font: 600 16px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); transform-origin: 12px 50%; }
+.card-outra .mao { display: inline-block; padding-left: 12px; font: 500 12px/1 var(--sans); color: var(--ultra); }
 /* por entrega, o que ainda não saiu fica no dia da exibição, tracejado: o prazo */
 .card-semana.a-entregar { border-style: dashed; border-color: var(--regua-forte); background: transparent; }
 
@@ -1953,7 +1958,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .tempo-da-producao li::before { content: '·' / ''; display: inline-block; width: 10px; text-indent: 0; text-align: center; opacity: 0.6; }
 .tabela-dup .tempo-da-producao ol, .card-dup .tempo-da-producao ol { padding-top: 0; font-size: 12.5px; color: var(--tinta2); }
 @media (prefers-reduced-motion: reduce) { .tempo-da-producao { transition: none; } }
-.card-semana-rubrica { font: 600 19px/1 Caveat, cursive; color: var(--tinta2); transform: rotate(-3deg); transform-origin: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.card-semana-rubrica { font: 500 14.5px/1 var(--sans); color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .card-semana-rubrica small { font: inherit; font-size: 15px; color: var(--tinta3); }
 /* o voltar (#228, #240): a seta e o nome do destino */
 .aberto-voltar { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--tinta2); font: 500 14px var(--sans); padding: 6px 8px 6px 0; }
@@ -2048,12 +2053,12 @@ a.ficha-marca.trello { text-decoration: none; }
 .comparar-resumo b { font: 400 26px/1 var(--serifa); font-style: italic; color: var(--ultra); margin-right: 2px; }
 .comparar-resumo .entrou { color: var(--ok); font-weight: 600; }
 .comparar-resumo .saiu { color: var(--perigo); font-weight: 600; }
-.comparar-resumo .parece { margin-left: 12px; font: 600 21px/1 Caveat, cursive; color: var(--ok); transform: rotate(-3deg); display: inline-block; }
+.comparar-resumo .parece { margin-left: 12px; font: 500 16px/1 var(--sans); color: var(--ok); display: inline-block; }
 .comparar-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 860px) { .comparar-grade { grid-template-columns: minmax(0, 1fr); } }
 .comparar-lado { position: relative; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 26px 22px 22px; box-shadow: 0 1px 2px rgb(26 25 22 / 5%); min-width: 0; }
 .comparar-lado:first-child { background: color-mix(in srgb, var(--papel) 55%, var(--mesa)); }
-.comparar-rotulo { position: absolute; top: -13px; left: 16px; padding: 0 6px; background: var(--mesa); font: 600 20px/1 Caveat, cursive; color: var(--tinta3); transform: rotate(-2deg); }
+.comparar-rotulo { position: absolute; top: -13px; left: 16px; padding: 0 6px; background: var(--mesa); font: 500 15px/1 var(--sans); color: var(--tinta3); }
 .comparar-titulo { margin-bottom: 14px; }
 .comparar-titulo .card-existente.novo svg { color: var(--ultra); }
 .comparar-artes { list-style: none; margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px dashed var(--regua); display: flex; flex-direction: column; gap: 4px; }
@@ -2062,7 +2067,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .comparar-artes li { position: relative; }
 .comparar-artes li.saiu { color: var(--tinta3); }
 /* a arte nova ganha um asterisco à mão, no canto, antes do texto */
-.comparar-artes li .asterisco { position: absolute; left: 23px; top: 11px; transform: rotate(-8deg); font: 700 23px/0 Caveat, cursive; font-style: normal; color: var(--ultra); pointer-events: none; }
+.comparar-artes li .asterisco { position: absolute; left: 23px; top: 11px; font: 500 17.5px/0 var(--sans); font-style: normal; color: var(--ultra); pointer-events: none; }
 /* a que saiu é riscada à mão */
 /* o texto fica em linha (quebra por linha) e a camada desenha um risco por linha, no meio das letras (riscos.ts) */
 .riscado-mao { position: relative; }
@@ -2100,7 +2105,7 @@ a.ficha-marca.trello { text-decoration: none; }
 }
 .comparar-artes.vazia { padding: 0; border: 0; margin: 0; }
 
-.estatisticas .parece { font: 600 17px/1 Caveat, cursive; color: var(--ok); }
+.estatisticas .parece { font: 500 13px/1 var(--sans); color: var(--ok); }
 .comparar-cabeca h1 { margin: 0; }
 
 .comparar-decisao { align-items: center; gap: 12px; }
@@ -2113,9 +2118,9 @@ a.ficha-marca.trello { text-decoration: none; }
 
 /* o bilhete à mão no canto da folha */
 .visor-pdf { position: relative; }
-.anotacao-folha { position: absolute; top: 14px; z-index: 1; font: 600 22px/1 Caveat, cursive; color: var(--ultra); pointer-events: none; }
-.anotacao-folha.esquerda { left: 18px; transform: rotate(-4deg); }
-.anotacao-folha.direita { right: 18px; transform: rotate(3deg); }
+.anotacao-folha { position: absolute; top: 14px; z-index: 1; font: 500 16.5px/1 var(--sans); color: var(--ultra); pointer-events: none; }
+.anotacao-folha.esquerda { left: 18px; }
+.anotacao-folha.direita { right: 18px; }
 .comparar-lado { padding-top: 22px; }
 
 .anotacao-folha.circulada { padding: 2px 9px 4px; }
@@ -2186,7 +2191,7 @@ a.ficha-marca.trello { text-decoration: none; }
 @media (max-width: 640px) { .nav-folha { padding: 10px 14px; } }
 
 /* + quantos faltam, escrito à mão; e as duas setas iguais, uma espelhada */
-.restam-mao { font: 600 21px/1 Caveat, cursive; color: var(--tinta3); text-align: center; white-space: nowrap; transform: rotate(-1.5deg); }
+.restam-mao { font: 500 16px/1 var(--sans); color: var(--tinta3); text-align: center; white-space: nowrap; }
 .restam-mao b { color: var(--ultra); font-weight: 700; font-size: 1.15em; }
 .nav-folha .seta-nav { justify-self: end; color: var(--tinta2); }
 .nav-folha .seta-nav.voltar { justify-self: start; }
@@ -2194,9 +2199,9 @@ a.ficha-marca.trello { text-decoration: none; }
 .nav-folha { padding-block: 8px 6px; }
 
 /* a folha da revisão é papel: as mesmas fibras e o mesmo grão do rascunho dos cadastros */
-.pagina.editor .folha { background: var(--folha-fibras), url('/papel-grao.svg'), var(--papel); }
+.pagina.editor .folha { background: var(--folha-fibras), var(--folha-grao), var(--papel); }
 /* o fim da chamada, escrito à mão */
-.pagina.editor .fim-linha span { font: 600 23px/1 Caveat, cursive; font-style: normal; color: var(--tinta3); transform: rotate(-3deg); padding: 0 4px; }
+.pagina.editor .fim-linha span { font: 500 17.5px/1 var(--sans); font-style: normal; color: var(--tinta3); padding: 0 4px; }
 /* a faixa de navegação fica lisa; a textura é só do papel do texto */
 /* rodapé das estatísticas opaco, como na comparação */
 .estatisticas { background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -2362,12 +2367,12 @@ html.com-cursor-meu { min-height: 100%; }
 .sem-cad .qtd { font: 500 12.5px var(--sans); color: var(--tinta3); }
 .sem-cad .exemplos { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 0; min-width: 0; }
 .sem-cad .exemplos span { font: 500 11.5px var(--mono); color: var(--tinta3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ligar-sug { border: 0; background: none; padding: 0 2px; cursor: pointer; font: 700 22px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-2deg); transition: transform var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.ligar-sug { border: 0; background: none; padding: 0 2px; cursor: pointer; font: 500 16.5px/1 var(--sans); color: var(--ultra); transition: transform var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .ligar-sug { position: relative; }
 .ligar-sug:hover { color: var(--ultra-tinta); }
 /* no hover, uma linha à mão corre por baixo da sugestão */
-.ligar-sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -3px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0) rotate(-1deg); transform-origin: left center; transition: transform 0.28s var(--suave); }
-.ligar-sug:hover::after, .ligar-sug:focus-visible::after { transform: scaleX(1) rotate(-1deg); }
+.ligar-sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -3px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left center; transition: transform 0.28s var(--suave); }
+.ligar-sug:hover::after, .ligar-sug:focus-visible::after { transform: scaleX(1); }
 .ligar-a { position: relative; }
 .ligar-a .menu-ligar { position: absolute; right: 0; top: calc(100% + 6px); left: auto; z-index: 40; width: 260px; }
 .menu-ligar .nova-ligar { display: block; width: 100%; text-align: left; margin: 6px 0 4px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; font: 600 14px var(--sans); color: var(--ultra); cursor: pointer; }
@@ -2427,7 +2432,7 @@ html.com-cursor-meu { min-height: 100%; }
   inset: -6px 14px -7px -8px;
 }
 .ficha.ocupada::after {
-  z-index: -1; border-radius: 3px; background: var(--folha-fibras), url('/papel-grao.svg'), var(--folha);
+  z-index: -1; border-radius: 3px; background: var(--folha-fibras), var(--folha-grao), var(--folha);
   transform: rotate(-0.6deg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tinta) 6%, transparent);
   clip-path: polygon(0 0, calc(100% - var(--orelha)) 0, 100% var(--orelha), 100% 100%, 0 100%);
   animation: pousar-folha 0.5s var(--suave) both;
@@ -2626,7 +2631,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .previa-celular .gente .presente { box-shadow: 0 0 0 2px var(--papel); }
 .previa-celular .gente .rubrica { margin: 0; }
 .subida-estado { font-size: 13px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
-.subida-estado em { font: 600 17px/1 Caveat, cursive; color: var(--tinta3); margin-left: 6px; white-space: nowrap; }
+.subida-estado em { font: 500 13px/1 var(--sans); color: var(--tinta3); margin-left: 6px; white-space: nowrap; }
 .paginas-subida { list-style: none; margin: 4px 0 0; padding: 0; }
 .paginas-subida li { display: grid; grid-template-columns: 48px 34px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid var(--regua); font-size: 13px; color: var(--tinta2); }
 .paginas-subida li:first-child { border-top: 0; }
@@ -2667,7 +2672,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .card-celular .cc-corpo { display: grid; gap: 5px; min-width: 0; padding-right: 26px; }
 .card-celular .cc-sessao { font: 600 11px/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .card-celular .cc-titulo { margin: 0; font: 600 17px/1.25 var(--mono); overflow-wrap: anywhere; }
-.card-celular .cc-nota { justify-self: start; font: 700 19px/0.95 Caveat, cursive; color: var(--falta); transform: rotate(-3deg); transform-origin: left; }
+.card-celular .cc-nota { justify-self: start; font: 500 14.5px/0.95 var(--sans); color: var(--falta); }
 .card-celular .cc-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .card-celular .cf-inedito { font-size: 11px; font-weight: 700; color: var(--ultra-tinta); letter-spacing: 0.05em; }
 .card-celular .cc-artes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; font: 500 12px/1.3 var(--mono); }
@@ -2703,7 +2708,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .cartao-filme.atencao { border-color: color-mix(in srgb, var(--falta) 40%, var(--regua)); }
 .cartao-filme.enviado { opacity: 0.7; }
 .cartao-filme.destaque { border-color: var(--ultra); }
-.cartao-filme .cf-nota { align-self: flex-start; padding: 0 2px; font: 700 17px/0.95 Caveat, cursive; color: var(--falta); white-space: nowrap; transform: rotate(-3deg); transform-origin: left; }
+.cartao-filme .cf-nota { align-self: flex-start; padding: 0 2px; font: 500 13px/0.95 var(--sans); color: var(--falta); white-space: nowrap; }
 .cartao-filme.atencao .cf-titulo.editavel { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cartao-filme.baixo.atencao .cf-titulo.editavel { -webkit-line-clamp: 1; }
 .cartao-filme.baixo .cf-nota { font-size: 16px; }
@@ -2718,7 +2723,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .cartao-filme.baixo .cf-poster { width: 36px; height: 52px; }
 .cartao-filme.baixo .cf-titulo { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cartao-filme.vaga { grid-template-columns: 1fr; place-items: center; background: transparent; border-style: dashed; }
-.cartao-filme.vaga .mao { position: relative; font: 700 22px/1 Caveat, cursive; color: var(--tinta3); transform: rotate(-4deg); }
+.cartao-filme.vaga .mao { position: relative; font: 500 16.5px/1 var(--sans); color: var(--tinta3); }
 /* a vaga cancelada: riscada com um X à mão, "cancelado" escrito por cima */
 .cartao-filme.cancelada .risco { position: absolute; inset: 14px 22px; width: calc(100% - 44px); height: calc(100% - 28px); overflow: visible; }
 .cartao-filme.cancelada .risco path { fill: none; stroke: var(--perigo); stroke-width: 1.6; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.55; }
@@ -2759,7 +2764,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 }
 .cartao-filme input.cf-titulo:focus { border-color: var(--ultra); }
 .balao-filme { position: absolute; top: calc(100% + 8px); left: 0; z-index: 70; min-width: 100%; width: max-content; max-width: 640px; padding: 10px 10px 8px; background: var(--cartao); color: var(--tinta); border-radius: 12px; box-shadow: var(--sombra-menu); animation: abrir-escolha 0.16s var(--suave); }
-.balao-filme > b { display: block; font: 700 19px/1 Caveat, cursive; color: var(--falta); margin: 0 4px 8px; }
+.balao-filme > b { display: block; font: 500 14.5px/1 var(--sans); color: var(--falta); margin: 0 4px 8px; }
 .balao-filme.nota { max-width: 320px; }
 .balao-filme.nota p { margin: 0 4px 2px; font: 13px/1.35 var(--sans); color: var(--tinta2); white-space: normal; }
 /* do tamanho do card: o enviado não achado pode ser o último da fileira, e o balão não passa da borda da tela */
@@ -2772,13 +2777,13 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .sessao .balao-opcoes { flex-direction: column; gap: 6px; }
 .sessao .balao-opcoes button { width: auto; display: flex; align-items: baseline; gap: 8px; padding: 8px 16px 8px 28px; text-align: left; font: 600 13.5px var(--mono); }
 .balao-opcoes button:hover, .balao-opcoes button:focus-visible { border-color: var(--ultra); }
-.balao-opcoes i { position: absolute; top: 4px; left: 6px; font: 700 15px/1 Caveat, cursive; font-style: normal; color: var(--tinta3); }
+.balao-opcoes i { position: absolute; top: 4px; left: 6px; font: 500 11.5px/1 var(--sans); font-style: normal; color: var(--tinta3); }
 .balao-opcoes img, .balao-opcoes .sem { width: 64px; height: 92px; object-fit: cover; border-radius: 5px; background: var(--neutro); display: block; }
 .balao-opcoes img.sem { visibility: hidden; }
 .balao-opcoes small { color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .pagina-erro { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 12px; border-radius: 12px; background: var(--falta-fundo); color: var(--falta); }
 
-.folha-previa { position: relative; padding: 14px; border-radius: 3px; background: var(--folha-fibras), url('/papel-grao.svg'), var(--folha); box-shadow: 0 1px 1px rgb(26 25 22 / 8%), 0 14px 34px -10px var(--folha-sombra); }
+.folha-previa { position: relative; padding: 14px; border-radius: 3px; background: var(--folha-fibras), var(--folha-grao), var(--folha); box-shadow: 0 1px 1px rgb(26 25 22 / 8%), 0 14px 34px -10px var(--folha-sombra); }
 .folha-dentro > img { width: 100%; display: block; border-radius: 2px; }
 .folha-previa .folha-vazia { aspect-ratio: 16 / 9; }
 .folha-dentro { position: relative; }
@@ -2793,7 +2798,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .caixa-poster .circulo.mouse path { stroke: var(--ultra); }
 .caixa-poster .circulo.atencao path { stroke: var(--caneta-atencao); }
 .caixa-poster .visto { position: absolute; right: 6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--caneta-visto); pointer-events: none; box-shadow: 0 0 0 2px rgb(0 0 0 / 35%); }
-.caixa-poster i { position: absolute; top: 0; left: 0; background: var(--papel); color: var(--tinta); font: 700 15px/1.1 Caveat, cursive; font-style: normal; border-radius: 0 0 6px 0; padding: 1px 6px; }
+.caixa-poster i { position: absolute; top: 0; left: 0; background: var(--papel); color: var(--tinta); font: 500 11.5px/1.1 var(--sans); font-style: normal; border-radius: 0 0 6px 0; padding: 1px 6px; }
 .lendo-pagina { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lendo-pagina::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--ultra); animation: ler-pagina 2.2s ease-in-out infinite alternate; }
 @keyframes ler-pagina { to { top: calc(100% - 3px); } }
@@ -2830,7 +2835,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    Tour da revisão: o balão de papel, o laço à mão, o véu leve e a seta
    ========================================================= */
 /* a anotação à mão que marca o roteiro de exemplo, sempre dentro do seu elemento */
-.nota-exemplo { display: inline-block; align-self: center; margin-left: 4px; font: 600 18px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); transform-origin: left; white-space: nowrap; }
+.nota-exemplo { display: inline-block; align-self: center; margin-left: 4px; font: 500 13.5px/1 var(--sans); color: var(--ultra); white-space: nowrap; }
 .topo-esq .nota-exemplo { margin-left: 6px; }
 /* o card simulado do exemplo na Agenda: borda tracejada e "só de exemplo" à mão, numa linha só dele */
 .card-semana.exemplo { border-style: dashed; border-color: var(--regua-forte); background: var(--folha); }
@@ -2851,7 +2856,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 
 .tour-balao { position: fixed; left: 0; top: 0; width: 256px; box-sizing: border-box; pointer-events: auto; padding: 12px 16px; border: 1px solid var(--regua-forte); border-radius: 14px;
   background: var(--folha); color: var(--tinta); animation: tour-entrar 0.3s var(--suave) both; }
-.tour-etapa { display: inline-block; margin: 0 0 6px; font: 600 22px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-2deg); transform-origin: left; }
+.tour-etapa { display: inline-block; margin: 0 0 6px; font: 500 16.5px/1 var(--sans); color: var(--ultra); }
 .tour-texto { margin: 0 0 12px; font: 400 14px/1.45 var(--sans); }
 .tour-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 22px; }
 .tour-prog { font: 500 11.5px/1 var(--mono); letter-spacing: 0.04em; color: var(--tinta3); }
@@ -3179,20 +3184,20 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 
 .palpite { display: inline-grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 3px 6px; }
 .palpite .motivo { grid-column: 1 / -1; }
-.palpite .sug { position: relative; border: 0; background: none; padding: 0 2px; cursor: pointer; font: 700 22px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-2deg); transition: color var(--rapido) var(--suave); white-space: nowrap; }
+.palpite .sug { position: relative; border: 0; background: none; padding: 0 2px; cursor: pointer; font: 500 16.5px/1 var(--sans); color: var(--ultra); transition: color var(--rapido) var(--suave); white-space: nowrap; }
 .palpite .sug:hover { color: var(--ultra-tinta); }
 /* no hover, uma linha à mão corre por baixo do nome (como no .ligar-sug) */
-.palpite .sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -2px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0) rotate(-1deg); transform-origin: left center; transition: transform 0.28s var(--suave); }
-.palpite .sug:hover::after, .palpite .sug:focus-visible::after { transform: scaleX(1) rotate(-1deg); }
+.palpite .sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -2px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left center; transition: transform 0.28s var(--suave); }
+.palpite .sug:hover::after, .palpite .sug:focus-visible::after { transform: scaleX(1); }
 /* o risco à mão da recusa */
 .palpite .sug::before { content: ''; position: absolute; left: -2px; right: -2px; top: 52%; height: 2px; border-radius: 2px; background: var(--tinta2); transform: scaleX(0) rotate(-4deg); transform-origin: left center; transition: transform 0.26s var(--suave); }
 .escolha-nome.recusado .palpite .sug::before { transform: scaleX(1) rotate(-4deg); }
-.palpite .motivo, .motivo-linha { font: 600 16px/1 Caveat, cursive; color: var(--tinta3); white-space: nowrap; }
+.palpite .motivo, .motivo-linha { font: 500 12px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
 .palpite .nao { width: 22px; height: 22px; border: 0; background: none; border-radius: 6px; padding: 0; color: var(--tinta3); display: inline-grid; place-items: center; align-self: center; cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .palpite .nao:hover { color: var(--perigo); }
 .ficha:hover .palpite .nao, .campo-c:hover .palpite .nao, .pendencias-editor li:hover .palpite .nao, .palpite .nao:focus-visible { opacity: 1; }
 @media (hover: none) { .palpite .nao { opacity: 1; width: 36px; height: 36px; margin: -7px -8px -7px -6px; } }
-.carimbo { font: 600 15px/1 Caveat, cursive; color: var(--ok); margin-left: 6px; display: inline-block; transform: rotate(-3deg); animation: carimbar 2.6s var(--suave) forwards; }
+.carimbo { font: 500 11.5px/1 var(--sans); color: var(--ok); margin-left: 6px; display: inline-block; animation: carimbar 2.6s var(--suave) forwards; }
 @keyframes carimbar { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 
 /* na ficha da fila: o valor é só texto, a dúvida na cor da falta. Com o Escolher aberto, a ficha revisada (a orelha
@@ -3220,7 +3225,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .escolha-nome-menu li.grupo { font: 600 9.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); padding: 6px 10px 2px; cursor: default; }
 .escolha-nome-menu li.sep { padding: 0; margin: 6px 0 2px; border-top: 1px dashed var(--regua-forte); border-radius: 0; cursor: default; }
 .escolha-nome-menu li .com-por { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.escolha-nome-menu li .por { font: 600 15px/1 Caveat, cursive; color: var(--tinta3); white-space: nowrap; }
+.escolha-nome-menu li .por { font: 500 11.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
 
 /* "Para revisar": aceito o palpite, a linha recolhe pela altura */
 .pendencias-editor li.linha-redator { flex-wrap: wrap; max-height: 90px; overflow: hidden; transition: max-height 0.38s var(--suave) 0.5s, padding 0.38s var(--suave) 0.5s, opacity 0.25s 0.5s var(--suave), border-color 0.25s 0.5s var(--suave); }

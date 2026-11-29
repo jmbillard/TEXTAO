@@ -31,7 +31,7 @@
 @keyframes espera-entrar { to { transform: scale(1.03); box-shadow: var(--sombra-menu); } }
 
 .espera-frase { display: flex; flex-direction: column; align-items: center; margin-bottom: 14px; }
-.espera-frase .mao { margin: 0; font: 600 min(42px, 10vw)/1.05 Caveat, cursive; color: var(--tinta); transform: rotate(-2deg); white-space: nowrap; animation: espera-escrever 0.75s 0.2s var(--suave) both; clip-path: inset(-40% 100% -40% -10%); }
+.espera-frase .mao { margin: 0; font: 500 min(32px, 7.6vw)/1.05 var(--sans); color: var(--tinta); white-space: nowrap; animation: espera-escrever 0.75s 0.2s var(--suave) both; clip-path: inset(-40% 100% -40% -10%); }
 @keyframes espera-escrever { to { clip-path: inset(-40% -10% -40% -10%); } }
 .espera-frase .risco { display: block; width: 60%; height: 12px; overflow: visible; margin: 2px 0 0; clip-path: inset(-50% 100% -50% -5%); animation: espera-risco 0.4s 0.85s var(--suave) both; }
 .espera-frase .risco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -49,7 +49,7 @@
 .espera-musica:active { transform: scale(0.97); }
 .espera-musica:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .espera-musica[aria-pressed='true'] { background: var(--ultra); color: var(--no-ultra); }
-.espera-musica-rotulo { font: 600 20px/1 Caveat, cursive; }
+.espera-musica-rotulo { font: 500 15px/1 var(--sans); }
 .espera-musica-estado { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, transparent); font: 500 11.5px var(--sans); letter-spacing: 0.02em; }
 .espera-notas { position: absolute; left: 18px; top: 0; width: 0; height: 0; pointer-events: none; }
 .espera-notas i { position: absolute; left: 0; bottom: 0; font: normal 15px/1 var(--sans); color: var(--ultra); opacity: 0; }

@@ -105,6 +105,7 @@ import { pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.t
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { CHAVE_DA_FOLHA, recusaDaFolha } from '../src/modelo/folhaDoRoteiro.ts';
+import { CHAVE_DA_TEXTURA, recusaDaTextura } from '../src/modelo/texturaDoPapel.ts';
 import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanhas.mjs';
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
@@ -4335,6 +4336,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DA_FOLHA) {
           // a folha do editor do roteiro (#257), de todo mundo: { 'roteiro.folha': unica | a4 }
           const recusa = recusaDaFolha(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DA_TEXTURA) {
+          // a textura do papel (#262), de todo mundo, no perfil: { 'papel.textura': com | sem }
+          const recusa = recusaDaTextura(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

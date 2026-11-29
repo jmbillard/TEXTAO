@@ -13,13 +13,13 @@
 .acoes-pad { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .escolha-pad { display: flex; align-items: center; gap: 8px; font: 500 12.5px var(--sans); color: var(--tinta2); min-width: 0; }
 .escolha-pad select { font: 500 13.5px var(--sans); color: var(--tinta); background: var(--cartao); border: 1px solid var(--regua-forte); border-radius: 8px; padding: 6px 8px; max-width: 100%; min-width: 0; }
-.sugestao-pad { font: 600 17px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-2deg); }
+.sugestao-pad { font: 500 13px/1 var(--sans); color: var(--ultra); }
 .pequeno-pad { padding: 6px 12px; font-size: 13px; }
 .perigo-pad { color: var(--perigo); border-color: var(--perigo); font-weight: 600; }
 .confirmar-pad { display: inline-flex; align-items: center; gap: 10px; }
 .revogar-pad { color: var(--tinta3); }
 .designer-pad { font: 500 13px var(--sans); color: var(--tinta2); }
-.novo-pad { font: 600 17px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-2deg); }
+.novo-pad { font: 500 13px/1 var(--sans); color: var(--ultra); }
 .pad-novo { background: var(--realce); }
 .troca-pad { grid-column: 1 / -1; margin: 0; font: 400 12.5px var(--sans); color: var(--tinta2); }
 .dica-pad { font: 400 12.5px var(--sans); color: var(--tinta3); }

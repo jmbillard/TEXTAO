@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -394,6 +394,7 @@ async function noComputador(navegador, url, tema) {
   assert.match(await artesDaFicha.locator('.cu-conta').textContent(), /\d de \d/);
   // a coerência (coerencia.cjs): o card sem check verde e sem "unha"
   assert.deepEqual(await checksVerdes(p), [], 'o card: nenhum check verde');
+  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o card: nenhum check verde · sem letra à mão nem texto torto (#262)');
   assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'o card: nenhum check verde'}`);
   assert.deepEqual(await unhas(ficha), [], 'o card: sem unha');
   // o roteiro anexado pela redação (o que chegou à fila): o "Ver o roteiro" abre o Roteiro aberto, só para ler
@@ -431,6 +432,7 @@ async function noComputador(navegador, url, tema) {
     const lugar = await lugarDaLupa(p);
     assert.ok(lugar.ok, `a Pauta: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'a Pauta: nenhum check verde de estado');
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a Pauta: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'a Pauta: nenhum check verde de estado'}`);
   }
   await p.keyboard.press('/');
@@ -862,6 +864,7 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida .bolinha-estado.falta').count(), 1);
   assert.deepEqual(await unhas(coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida')), [], 'a ilha dividida sem unha');
   assert.deepEqual(await checksVerdes(p), [], 'o Dia com a ilha: nenhum check verde');
+  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o Dia com a ilha: nenhum check verde · sem letra à mão nem texto torto (#262)');
   assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'o Dia com a ilha: nenhum check verde'}`);
   await capturar(p, `08-dia-ilha-${nome}`, false);
   // a contagem de cada coluna
@@ -1610,6 +1613,7 @@ async function oCardNaPauta(navegador, url, db) {
         await semRolagemDeLado(p, `${nome}: o card`);
         assert.deepEqual(await unhas(card), [], `${nome}: nada de unha`);
         assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+        assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nada de check verde · sem letra à mão nem texto torto (#262)`);
         assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
         await capturarOCard(p, `${n++}-pauta-${nome}`);
         if (funcao === 'editor' && tela === 'computador') {
@@ -1776,6 +1780,7 @@ async function osDiasQuePassaram(navegador, url) {
     assert.deepEqual(await unhas(marca(repassada)), [], `${nome}: sem unha`);
     assert.deepEqual(await unhas(repassada), [], `${nome}: o card sem unha`);
     assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nada de check verde · sem letra à mão nem texto torto (#262)`);
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
     if (celular) await semRolagemDeLado(p, `${nome}: o Dia de anteontem`);
     await capturar(p, `80-dias-que-passaram-dia-${nome}`, false);
@@ -1792,6 +1797,7 @@ async function osDiasQuePassaram(navegador, url) {
     assert.equal((await naFicha.textContent()).trim(), `V${voltouEm.slice(1)}, com Bruno Teixeira: provavelmente repassada (uma estimativa).`);
     assert.deepEqual(await unhas(naFicha), [], `${nome}: a ficha sem unha`);
     assert.deepEqual(await checksVerdes(p), [], `${nome}: a ficha sem check verde`);
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: a ficha sem check verde · sem letra à mão nem texto torto (#262)`);
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: a ficha sem check verde`}`);
     await capturar(p, `81-dias-que-passaram-ficha-${nome}`, false);
     await p.keyboard.press('Escape');

@@ -10,6 +10,8 @@
       try {
         var t = localStorage.getItem('promeiro.tema');
         if (t === 'claro' || t === 'escuro') document.documentElement.setAttribute('data-theme', t === 'escuro' ? 'dark' : 'light');
+        // a cópia da textura do papel (#262): a folha não pisca com a textura antes da preferência chegar
+        if (localStorage.getItem('promeiro.textura') === 'sem') document.documentElement.setAttribute('data-textura', 'sem');
       } catch (e) {}
     </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

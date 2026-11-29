@@ -152,9 +152,9 @@ function criarMao(semente = 7) {
 const Traco = ({ d, cor, larg, tracar }: { d: string; cor: string; larg: number; tracar?: boolean }) => (
   <path className={`lq-mao ${tracar ? 'lq-tracar' : ''}`} d={d} stroke={cor} strokeWidth={larg} pathLength={1} />
 );
-/** A anotação à mão, escrita da esquerda para a direita. */
-const Nota = ({ x, y, giro = -4, tam, children }: { x: number; y: number; giro?: number; tam?: number; children: ReactNode }) => (
-  <text className="lq-nota lq-escrita" x={x} y={y} transform={`rotate(${giro} ${x} ${y})`} style={tam ? { fontSize: tam } : undefined}>
+/** A anotação do desenho, escrita da esquerda para a direita; reta, como todo texto (#262). */
+const Nota = ({ x, y, tam, children }: { x: number; y: number; tam?: number; children: ReactNode }) => (
+  <text className="lq-nota lq-escrita" x={x} y={y} style={tam ? { fontSize: tam } : undefined}>
     {children}
   </text>
 );
@@ -234,7 +234,7 @@ function CenaCortada({ caso }: { caso: CasoDoDesenho }) {
         <rect x={140} y={82} width={80} height={56} rx={2} fill="none" stroke="var(--tinta3)" strokeWidth={1.2} strokeDasharray="4 4" opacity={0.7} />
         <rect className="lq-picote" x={172} y={152} width={10} height={7} rx={1} fill="var(--lq-filme)" />
         <Seta de={[194, 46]} ate={[176, 78]} />
-        <Nota x={196} y={40} giro={-5}>essa cena foi cortada</Nota>
+        <Nota x={196} y={40}>essa cena foi cortada</Nota>
       </>
     );
   else if (caso === 'privado')
@@ -265,7 +265,7 @@ function CenaCortada({ caso }: { caso: CasoDoDesenho }) {
           <Quadro x={250} desenho="arvore" mao={mao} />
         </g>
         <Seta de={[204, 48]} ate={[188, 78]} />
-        <Nota x={206} y={42} giro={-5}>nunca rodaram essa</Nota>
+        <Nota x={206} y={42}>nunca rodaram essa</Nota>
       </>
     );
   else
@@ -331,8 +331,8 @@ function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova'; l
         <Giz x={196} y={154} tam={24}>?</Giz>
         {risco(100, 190, 70)}
         <Seta de={[300, 124]} ate={[218, 146]} espelhar />
-        <Nota x={282} y={112} giro={-6}>TAKE ?</Nota>
-        <Nota x={4} y={40} giro={-5}>alguém apagou a cena</Nota>
+        <Nota x={282} y={112}>TAKE ?</Nota>
+        <Nota x={4} y={40}>alguém apagou a cena</Nota>
       </>
     );
   else if (caso === 'privado') {
@@ -343,14 +343,14 @@ function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova'; l
         <rect x={100} y={143} width={56} height={11} rx={1} fill={tarja} />
         <rect x={196} y={143} width={24} height={11} rx={1} fill={tarja} />
         <rect x={100} y={183} width={64} height={11} rx={1} fill={tarja} />
-        <Nota x={6} y={40} giro={-6}>confidencial</Nota>
+        <Nota x={6} y={40}>confidencial</Nota>
       </>
     );
   } else if (caso === 'naoexiste')
     s = (
       <>
         <Giz x={196} y={154} tam={26}>?</Giz>
-        <Nota x={4} y={40} giro={-5}>esperando a cena…</Nota>
+        <Nota x={4} y={40}>esperando a cena…</Nota>
       </>
     );
   else if (caso === 'vencida')
@@ -362,7 +362,7 @@ function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova'; l
           {risco(196, 150, 30)}
           {risco(100, 190, 60)}
         </g>
-        <Nota x={4} y={40} giro={-5}>o giz apagou com o tempo</Nota>
+        <Nota x={4} y={40}>o giz apagou com o tempo</Nota>
       </>
     );
   else if (lapide) {
@@ -380,15 +380,15 @@ function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova'; l
         {caso === 'nova' ? (
           <>
             <Traco d={mao([[192, 150], [212, 142]], 0.6)} cor="var(--ultra)" larg={2.2} tracar />
-            <Nota x={220} y={156} giro={-4} tam={26}>2</Nota>
+            <Nota x={220} y={156} tam={26}>2</Nota>
             <Seta de={[314, 124]} ate={[238, 146]} espelhar />
-            <Nota x={282} y={112} giro={-5} tam={19}>versão nova</Nota>
+            <Nota x={282} y={112} tam={19}>versão nova</Nota>
           </>
         ) : (
           <>
             <Traco d={mao([[98, 158], [150, 132], [200, 116], [262, 96]], 2)} cor="var(--ultra)" larg={2.4} tracar />
             <Seta de={[308, 132]} ate={[222, 186]} espelhar />
-            <Nota x={280} y={122} giro={-5} tam={19}>quem cortou</Nota>
+            <Nota x={280} y={122} tam={19}>quem cortou</Nota>
           </>
         )}
       </>
@@ -443,7 +443,7 @@ function Investigacao({ caso }: { caso: CasoDoDesenho }) {
         </g>
         <rect x={126} y={34} width={108} height={146} fill="none" stroke="var(--regua-forte)" strokeWidth={1} strokeDasharray="3 5" transform="rotate(-3 180 110)" />
         <Clipe x={150} y={20} giro={-14} />
-        <Nota x={18} y={118} giro={-6}>estava aqui</Nota>
+        <Nota x={18} y={118}>estava aqui</Nota>
         <Seta de={[56, 134]} ate={[118, 126]} />
       </>
     );
@@ -457,14 +457,14 @@ function Investigacao({ caso }: { caso: CasoDoDesenho }) {
           <circle cx={180} cy={112} r={7} fill="var(--ultra)" opacity={0.85} />
           <text x={122} y={146} className="lq-envelope">para: o dono</text>
         </g>
-        <Nota x={16} y={40} giro={-6}>lacrado</Nota>
+        <Nota x={16} y={40}>lacrado</Nota>
       </>
     );
   else if (caso === 'naoexiste')
     s = (
       <>
         <Traco d={mao([[60, 186], [120, 184], [200, 187], [300, 185]], 0.8)} cor="var(--regua-forte)" larg={1.2} />
-        <Nota x={30} y={70} giro={-6}>nada por aqui</Nota>
+        <Nota x={30} y={70}>nada por aqui</Nota>
       </>
     );
   else
@@ -476,7 +476,7 @@ function Investigacao({ caso }: { caso: CasoDoDesenho }) {
             <path key={y} d={`M138 ${y} H${210 - (y % 28)}`} stroke="var(--regua-forte)" strokeWidth={3} strokeLinecap="round" />
           ))}
         </g>
-        <Nota x={10} y={70} giro={-6}>o prazo venceu</Nota>
+        <Nota x={10} y={70}>o prazo venceu</Nota>
       </>
     );
   return (

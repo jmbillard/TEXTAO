@@ -31,7 +31,7 @@
 .cc-opcoes.sessao { flex-direction: column; }
 .cc-opcoes.sessao button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 8px; padding: 10px 14px; text-align: left; font: 600 14px var(--mono); }
 .cc-opcoes.vagas button { flex: none; width: 100%; grid-auto-flow: column; justify-content: start; gap: 12px; padding: 8px 14px; border-style: dashed; }
-.cc-opcoes .mao { font: 700 26px/1 Caveat, cursive; color: var(--falta); }
+.cc-opcoes .mao { font: 500 20px/1 var(--sans); color: var(--falta); }
 
 .card-celular > .cc-subir { min-height: 44px; justify-content: center; }
 .card-celular > .cc-trello { justify-self: start; }
@@ -51,7 +51,7 @@
 .sequencia-item .janela { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
 
 /* o filme sem pôster: a nota à mão no canto da janela, que não amplia com a página */
-.sem-poster { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: 10px; font: 700 24px/1 Caveat, cursive; color: #ffb36b; transform: rotate(-4deg); transform-origin: left bottom; text-shadow: 0 1px 3px rgb(0 0 0 / 60%); pointer-events: none; }
+.sem-poster { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: 10px; font: 500 18px/1 var(--sans); color: #ffb36b; text-shadow: 0 1px 3px rgb(0 0 0 / 60%); pointer-events: none; }
 
 /* por cima de tudo: a página inteira na janela de cima, e o resto escurecido (o toque fora volta ao atual) */
 .pagina-inteira { position: absolute; inset: 0; z-index: 3; background: rgb(10 16 30 / 72%); animation: pi-abrir 0.18s ease-out; -webkit-tap-highlight-color: transparent; }
@@ -89,7 +89,7 @@
 .sf-pendencias button:active { border-color: var(--ultra); }
 .sf-pendencias img, .sf-pendencias .sem { grid-area: poster; display: block; width: 36px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 5px; background: var(--neutro); }
 .sf-pendencias .sf-titulo { grid-area: titulo; font: 600 15px/1.25 var(--mono); overflow-wrap: anywhere; }
-.sf-pendencias .sf-nota { grid-area: nota; justify-self: start; font: 700 19px/1 Caveat, cursive; color: var(--falta); transform: rotate(-2deg); transform-origin: left; }
+.sf-pendencias .sf-nota { grid-area: nota; justify-self: start; font: 500 14.5px/1 var(--sans); color: var(--falta); }
 .sf-pendencias .sf-ir { grid-area: ir; font: 400 26px/1 var(--sans); color: var(--tinta3); }
 .sf-envio li { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 6px 12px; border-bottom: 1px solid var(--regua); }
 .sf-envio .sf-titulo { min-width: 0; font: 600 14px/1.3 var(--mono); overflow-wrap: anywhere; }

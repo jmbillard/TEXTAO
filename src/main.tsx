@@ -5,9 +5,12 @@ import '@fontsource-variable/newsreader';
 import '@fontsource-variable/newsreader/wght-italic.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
-import '@fontsource/caveat/600.css';
 import './estilos.css';
 import { App } from './App';
+import { ligarTexturaDoPapel } from './ui/TexturaDoPapel';
+
+// a textura do papel (#262) segue a preferência da pessoa desde a chegada do servidor
+ligarTexturaDoPapel();
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>

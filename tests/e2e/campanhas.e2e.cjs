@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, ehPedidoAoTrello, lugarDaLupa } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -108,6 +108,7 @@ async function naLista(navegador, url, ids) {
       const lugar = await lugarDaLupa(p);
       assert.ok(lugar.ok, `as Campanhas: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
       assert.deepEqual(await checksVerdes(p), [], 'as Campanhas: nenhum check verde de estado');
+      assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'as Campanhas: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
     }
     // a lupa: "/" abre; filtra sem caixa nem acento; Esc limpa
     await p.keyboard.press('/');

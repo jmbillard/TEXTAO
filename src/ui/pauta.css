@@ -22,7 +22,7 @@
 .pauta-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .pauta-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
-.pauta-vazia { display: inline-block; padding: 20px 4px; font: 600 22px/1 Caveat, cursive; color: var(--tinta3); transform: rotate(-2deg); }
+.pauta-vazia { display: inline-block; padding: 20px 4px; font: 500 16.5px/1 var(--sans); color: var(--tinta3); }
 .pauta-falha { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
 .pauta-nada { padding: 6px 2px; }
 
@@ -149,7 +149,7 @@
   background: var(--papel); box-shadow: var(--sombra-menu); color: var(--tinta); font: 400 13.5px/1.4 var(--sans);
   animation: pauta-balao 0.18s var(--suave);
 }
-.pauta-aviso-titulo { font: 600 19px/1 Caveat, cursive; color: var(--ultra); }
+.pauta-aviso-titulo { font: 500 14.5px/1 var(--sans); color: var(--ultra); }
 .pauta-aviso-texto { overflow-wrap: anywhere; white-space: pre-line; }
 .pauta-aviso-texto + .pauta-aviso-texto { padding-top: 6px; border-top: 1px solid var(--regua); }
 @keyframes pauta-balao { from { opacity: 0; transform: translateY(-3px); } }
@@ -176,7 +176,7 @@
 /* hoje: o número circulado (NumeroCirculado), na cor do dia, com o círculo da agenda */
 .pauta-dia-num.numero-circulado { color: inherit; font-weight: inherit; margin: 0 4px 0 2px; }
 .pauta-dia.hoje .pauta-dia-link, .pauta-dia.hoje .pauta-dia-sem { color: var(--ultra-tinta); }
-.pauta-dia-rel { display: inline-block; font: 600 18px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); }
+.pauta-dia-rel { display: inline-block; font: 500 13.5px/1 var(--sans); color: var(--ultra); }
 .pauta-celula.hoje, .pauta-dia.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
 /* o cabeçalho fica no lugar na troca de semana (#170): o número conta e o fundo de hoje volta quando ela termina */
 .pauta-dia { transition: background-color var(--medio) var(--suave); }
@@ -228,7 +228,7 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-coluna .pauta-conta-num em { font-size: 12px; }
 .pauta-coluna .pauta-conta-bolinhas { margin: 0; gap: 3px; }
 .pauta-coluna .pauta-conta-bolinhas i { width: 6px; height: 6px; }
-.pauta-no-ar { font: 600 18px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-2deg); white-space: nowrap; }
+.pauta-no-ar { font: 500 13.5px/1 var(--sans); color: var(--ultra); white-space: nowrap; }
 .pauta-coluna-corpo { padding: 10px 10px 0; }
 
 /* ---------- a busca: os achados aparecem e somem recolhendo ---------- */
@@ -236,7 +236,7 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-achados.saindo { grid-template-rows: 0fr; margin-bottom: 0; opacity: 0; transition: grid-template-rows 0.24s var(--suave), margin 0.24s var(--suave), opacity 0.18s var(--suave); }
 .pauta-achados-dentro { min-height: 0; overflow: hidden; padding: 1px; }
 @keyframes pauta-abre-achados { from { grid-template-rows: 0fr; opacity: 0; } }
-.pauta-achados-onde { font: 600 15px/1 Caveat, cursive; color: var(--tinta3); }
+.pauta-achados-onde { font: 500 11.5px/1 var(--sans); color: var(--tinta3); }
 .pauta-achados-dias { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 18px; margin: 0; padding: 0; list-style: none; }
 .pauta-achados-dia { min-width: 0; animation: pauta-entra 0.24s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
 .pauta-achados-data { display: inline-flex; align-items: baseline; gap: 6px; margin-bottom: 6px; font: 600 12px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta2); text-decoration: none; }
@@ -256,7 +256,7 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-ficha-avisos { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pauta-ficha-avisos li { padding: 9px 13px 10px; border-radius: 10px; background: var(--ultra-suave); color: var(--ultra-tinta); font: italic 400 15px/1.4 var(--serifa); white-space: pre-line; }
 .pauta-ficha-avisos small { display: block; margin-bottom: 2px; font: normal 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }
-.pauta-nenhum { margin: 0; font: 600 18px/1.1 Caveat, cursive; color: var(--tinta3); }
+.pauta-nenhum { margin: 0; font: 500 13.5px/1.1 var(--sans); color: var(--tinta3); }
 
 /* ---------- a cópia de reserva e o resumo do administrador (#99) ---------- */
 .pauta-copia { margin: -8px 0 16px; }

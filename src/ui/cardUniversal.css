@@ -142,7 +142,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-foto svg { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); color: var(--tinta3); }
 .cu-cartao-pessoa strong { font-size: 15px; font-weight: 600; color: var(--tinta); }
 .cu-cartao-pessoa > span { font-size: 12.5px; color: var(--tinta3); overflow-wrap: anywhere; }
-.cu-foto-nota { grid-column: 1 / -1; margin: 6px 0 0; font: 600 16px/1.1 Caveat, cursive; color: var(--tinta3); }
+.cu-foto-nota { grid-column: 1 / -1; margin: 6px 0 0; font: 500 12px/1.1 var(--sans); color: var(--tinta3); }
 .cu-balao-pe { margin: 2px 8px 4px; padding-top: 6px; border-top: 1px solid var(--regua); }
 .cu-tirar { color: var(--perigo); font-size: 13.5px; }
 

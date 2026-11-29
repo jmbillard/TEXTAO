@@ -48,6 +48,12 @@ só a folha, com a cara dos .docx de hoje, na visão de agora (em colunas, a tab
 sai igual a ela. Não confundir com a **folha de escrita**, que é a tela inteira.
 _Evitar_: modo limpo, limpo (o nome de antes)
 
+**Textura do papel** (#262):
+As fibras e o grão que as folhas do PROMeiro levam (a folha do roteiro, a ficha da fila, a tira de rascunho, a prévia).
+Cada pessoa escolhe **com** ou **sem** no perfil, junto do tema; fica lembrada no servidor e vem **com** de fábrica. Sem
+a textura, a folha fica **lisa**: o mesmo fundo claro e a mesma sombra.
+_Evitar_: fundo de papel, granulado
+
 **Enviar** (o roteiro):
 O momento em que o Roteiro escrito no PROMeiro ganha a **claquete** conferida e entra na fila, para a arte revisar, e na
 pauta, para a edição. Guarda como o texto estava em cada envio.

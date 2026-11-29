@@ -160,7 +160,7 @@ export function Conta({ n, rotulo, traco = 0 }: { n: number; rotulo: string; tra
 }
 
 /**
- * O vazio à mão (#171): o texto curto em Caveat, meio torto, no lugar de uma lista, de uma coluna ou de uma busca que
+ * O vazio à mão (#171): o texto curto (na letra do texto e reto, #262), no lugar de uma lista, de uma coluna ou de uma busca que
  * não tem nada ("nada aqui", "ninguém", "nada com “x”"). Um só desenho em todas as telas; os vazios que explicam
  * (os de formulário) ficam no texto comum.
  * @param pequeno a medida das células e das colunas estreitas
@@ -214,15 +214,13 @@ export function MarcaTexto({ children, traco = 0, className = '', style, onAnima
   );
 }
 
-export /** "???" escritos à mão, cada um meio torto e fora do lugar; sempre do mesmo jeito para o mesmo roteiro. */
-function Duvida({ semente, rotulo, n = 3 }: { semente: string; rotulo: string; n?: number }) {
-  let h = 2166136261;
-  for (const c of semente) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
-  const sorteio = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) % 1000) / 1000;
+export /** "???" no lugar do que falta, na cor da falta (#262: na letra do texto, retos). `semente` fica para quem já
+    passa: a mesma dúvida sai sempre igual. */
+function Duvida({ rotulo, n = 3 }: { semente?: string; rotulo: string; n?: number }) {
   return (
     <span className="duvida" role="img" aria-label={rotulo} title={rotulo}>
       {Array.from({ length: n }, (_, i) => (
-        <i key={i} style={{ transform: `translate(${(sorteio() * 1.2 - 0.6).toFixed(1)}px, ${(sorteio() * 2 - 1).toFixed(1)}px) rotate(${(sorteio() * 12 - 6).toFixed(0)}deg)` }}>?</i>
+        <i key={i}>?</i>
       ))}
     </span>
   );

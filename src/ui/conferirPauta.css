@@ -7,7 +7,7 @@
 .conf-placar b { display: block; font: 400 30px/1 var(--serifa); color: var(--tinta); font-variant-numeric: tabular-nums; }
 .conf-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .conf-lista ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.conf-nada { margin: 0 0 6px; font: 600 19px/1.1 Caveat, cursive; color: var(--ok); }
+.conf-nada { margin: 0 0 6px; font: 500 14.5px/1.1 var(--sans); color: var(--ok); }
 .conf-prob { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 12px 14px; border: 1px solid var(--regua); border-radius: 12px; background: var(--cartao); }
 /* o estado vem na bolinha antes do tipo e, para olhar, no fundo tingido (sem faixa na borda: veja Regras de UI) */
 .conf-prob.olhar { background: color-mix(in srgb, var(--falta-fundo) 70%, var(--cartao)); border-color: color-mix(in srgb, var(--falta) 30%, var(--regua)); }
@@ -27,11 +27,11 @@
 .conf-publicar .botao { height: 46px; justify-content: center; font-size: 15px; border-radius: 12px; }
 .conf-publicar p { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--tinta3); }
 .conf-publicar .conf-erro { color: var(--falta); font-weight: 600; }
-.conf-pend { font: 600 19px/1.1 Caveat, cursive; color: var(--falta); }
+.conf-pend { font: 500 14.5px/1.1 var(--sans); color: var(--falta); }
 .conf-pend.ok { color: var(--ok); }
 
 .pub-cabeca { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 18px 0 16px; }
-.pub-carimbo { display: inline-block; font: 600 34px/1 Caveat, cursive; color: var(--ok); transform: rotate(-3deg); }
+.pub-carimbo { display: inline-block; font: 500 26px/1 var(--sans); color: var(--ok); }
 .pub-cabeca h1 { margin: 0; font: 400 40px/1.08 var(--serifa); }
 .pub-cartoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .pub-cartoes > div { padding: 14px 16px; border-radius: 12px; background: var(--cartao); border: 1px solid var(--regua); font: 400 13px/1.4 var(--sans); color: var(--tinta3); }
@@ -63,8 +63,8 @@
 /* os estados nas abas */
 .montar-aba .est-publicado { background: var(--ok); box-shadow: none; }
 .montar-aba .est-alterado { background: var(--falta); box-shadow: none; }
-.montar-publicado { display: inline-block; font: 600 17px/1 Caveat, cursive; color: var(--ok); transform: rotate(-2deg); }
-.montar-alterado { display: inline-block; font: 600 17px/1 Caveat, cursive; color: var(--falta); transform: rotate(-2deg); }
+.montar-publicado { display: inline-block; font: 500 13px/1 var(--sans); color: var(--ok); }
+.montar-alterado { display: inline-block; font: 500 13px/1 var(--sans); color: var(--falta); }
 
 @media (max-width: 1100px) {
   .conf-corpo { grid-template-columns: minmax(0, 1fr); }

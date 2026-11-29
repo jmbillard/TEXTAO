@@ -90,7 +90,7 @@
   100% { transform: translate(0, var(--queda)) rotate(var(--giro)); opacity: 0; }
 }
 
-.enfeites .contagem-mao { position: absolute; font: 600 20px/1 Caveat, cursive; color: var(--ultra); white-space: nowrap; transform: rotate(-2deg); transform-origin: right center; }
+.enfeites .contagem-mao { position: absolute; font: 500 15px/1 var(--sans); color: var(--ultra); white-space: nowrap; }
 .enfeites .contagem-mao svg { position: absolute; left: -2px; top: calc(100% - 1px); width: calc(100% + 4px); height: 7px; overflow: visible; }
 .enfeites .contagem-mao svg path { stroke: var(--ultra); stroke-width: 1.6; vector-effect: non-scaling-stroke; opacity: 0.7; }
 

@@ -102,7 +102,7 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
     cacheDir: join(pasta, 'vite'),
     plugins: [react()],
     // num worktree, o node_modules é um link para o do checkout principal: sem o caminho de verdade na lista, o Vite
-    // nega (403) os arquivos das fontes do @fontsource e a letra à mão (a Caveat) caía na serifa nas capturas (#241)
+    // nega (403) os arquivos das fontes do @fontsource e a letra caía na serifa nas capturas (#241)
     server: { port: portaVite, strictPort: true, fs: { allow: [RAIZ, realpathSync(join(RAIZ, 'node_modules'))] }, proxy: { '/api': { target: `http://localhost:${portaApi}`, ws: true } } },
   });
   await vite.listen();

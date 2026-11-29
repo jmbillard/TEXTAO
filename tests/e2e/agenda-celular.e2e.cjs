@@ -16,7 +16,7 @@
 // Com MEDICAO=arquivo.json, grava os números de cada gesto.
 const { writeFileSync } = require('node:fs');
 const { subir, contexto } = require('./tour.e2e.cjs');
-const { checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -974,8 +974,9 @@ async function cardResumido(navegador, url, conferir) {
       conferir((await redator.locator('.cu-pessoa').count()) === 1 && (await redator.getByRole('button', { name: 'Ver o roteiro' }).count()) === 1, rotulo('o Redator leva a pessoa e o "Ver o roteiro"'));
       conferir((await resumo.locator('.cu-pessoa').count()) === 3, rotulo('o redator não aparece duas vezes: três pessoas, uma por seção'));
       conferir((await resumo.locator('.cu-pessoa .cu-nome').first().innerText()).trim() === 'Redator Fictício', rotulo('o nome inteiro ao lado da bolinha, como no protótipo'));
-      // a letra à mão é a Caveat (no worktree, o Vite do e2e negava o arquivo dela e a rubrica caía na serifa)
-      conferir(await p.evaluate(() => document.fonts.check('600 19px Caveat', 'rev. você')), rotulo('a rubrica na Caveat, a letra à mão'));
+      // a rubrica na letra do texto, reta (#262: sem a letra à mão)
+      conferir((await resumo.locator('.cr-rubrica').evaluate((e) => getComputedStyle(e).fontFamily)).includes('Inter'), rotulo('a rubrica na Inter'));
+      conferir((await letraAMao(p)).length === 0 && (await textosInclinados(p)).length === 0, rotulo(`sem a letra à mão e sem texto torto (${[...(await letraAMao(p)), ...(await textosInclinados(p))].join(', ')})`));
       conferir(!(await texto('.cu-titulo-linha')).includes('?'), rotulo('a claquete sem o "?"'));
       // nada de unha
       const unha = await resumo.evaluate((e) => [e, ...e.querySelectorAll('*')].some((x) => parseFloat(getComputedStyle(x).borderLeftWidth) > 1 || /inset/.test(getComputedStyle(x).boxShadow)));
@@ -1495,7 +1496,7 @@ async function buscaNaAgenda(navegador, url, conferir) {
     const nada = p.locator('.secao-trello .nada-na-busca');
     await nada.waitFor({ timeout: 5000 });
     conferir((await nada.textContent()).trim() === 'nada com “zzzqqq” na agenda', rotulo(`sem nenhum, a agenda fica e diz à mão (${(await nada.textContent()).trim()})`));
-    conferir((await nada.evaluate((e) => getComputedStyle(e).fontFamily)).includes('Caveat'), rotulo('o vazio da busca à mão, em Caveat'));
+    conferir((await nada.evaluate((e) => getComputedStyle(e).fontFamily)).includes('Inter'), rotulo('o vazio da busca na Inter (#262)'));
     if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/agenda-busca-vazia.png` });
     await p.keyboard.press('Escape');
     await p.waitForTimeout(700);

@@ -23,6 +23,6 @@
 .cfg-etiqueta-tom[data-tom='4'] { --tom: var(--campanha-4); }
 .cfg-etiqueta-tom[data-tom='5'] { --tom: var(--campanha-5); }
 .cfg-etiqueta-tom[aria-checked='true'] { box-shadow: 0 0 0 2px var(--papel), 0 0 0 4px var(--tom); }
-.cfg-etiqueta-auto { font: 600 16px/1 Caveat, cursive; color: var(--tinta3); }
+.cfg-etiqueta-auto { font: 500 12px/1 var(--sans); color: var(--tinta3); }
 .cfg-etiquetas-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
 @media (max-width: 600px) { .cfg-etiqueta-tom { width: 32px; height: 32px; } .cfg-etiqueta-nome { height: 44px; } }

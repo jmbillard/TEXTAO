@@ -88,7 +88,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -374,6 +374,7 @@ async function montarPeloTeclado(navegador, url) {
     const lugar = await lugarDaLupa(p);
     assert.ok(lugar.ok, `o Montar a pauta: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'o Montar a pauta: nenhum check verde de estado');
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o Montar a pauta: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
   }
   const lupa = p.getByRole('searchbox', { name: 'Buscar no dia' });
   await p.keyboard.press('/');

@@ -1196,6 +1196,16 @@ async function guardarEAvisar(chave: string, valor: unknown): Promise<boolean> {
   return ok;
 }
 
+/** A textura do papel (#262): com ou sem, a escolha da pessoa no perfil; sem escolha, com. */
+export const texturaDoPapel = (): TexturaDoPapel => texturaDe(minhasPreferencias);
+
+/** A pessoa escolheu a textura do papel no perfil: vale na hora, em todas as folhas, e o servidor guarda, por pessoa,
+    para qualquer aparelho. Devolve se ficou guardada. */
+export async function lembrarTexturaDoPapel(textura: TexturaDoPapel): Promise<boolean> {
+  if (texturaDoPapel() === textura) return true;
+  return guardarEAvisar(CHAVE_DA_TEXTURA, textura);
+}
+
 /** A coluna das páginas da Configuração recolhida (#218), lembrada por pessoa. */
 export const colunaDaConfiguracaoRecolhida = (): boolean => colunaRecolhida(minhasPreferencias);
 
@@ -1382,6 +1392,7 @@ import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../model
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';
 import { CHAVE_DO_GANTT, ganttDe, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
 import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
+import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };

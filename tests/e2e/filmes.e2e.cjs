@@ -21,7 +21,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const zlib = require('node:zlib');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -242,6 +242,7 @@ async function noComputador(navegador, s, video) {
     const lugar = await lugarDaLupa(p);
     assert.ok(lugar.ok, `a agenda de filmes: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'a agenda de filmes: nenhum check verde de estado');
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a agenda de filmes: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
   }
   await p.locator('.lupa-do-topo .busca.lupa').click();
   await p.keyboard.type('corujao');
@@ -760,6 +761,7 @@ async function aEdicaoDoFilme(navegador, s) {
   await painel.locator('.ficha-filme-historico').scrollIntoViewIfNeeded();
   await capturar(p, 'filmes-24-historico');
   assert.deepEqual(await checksVerdes(p), [], 'a ficha em edição: nenhum check verde');
+  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a ficha em edição: nenhum check verde · sem letra à mão nem texto torto (#262)');
   // o título original volta, para a próxima vez
   await original.fill('Ice Race');
   await original.press('Enter');

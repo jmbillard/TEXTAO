@@ -610,7 +610,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-cel.herdada[aria-checked='true'] .interruptor-trilho { background: color-mix(in srgb, var(--ultra) 55%, var(--regua-forte)); }
 .cfg-cel.fixa .interruptor-trilho { opacity: 0.6; }
 .cfg-cel.fixa:not([aria-checked='true']) .interruptor-trilho { opacity: 0.4; }
-.cfg-do-papel { display: block; font: 600 14px/1 Caveat, cursive; color: var(--tinta3); white-space: nowrap; transform: rotate(-2deg); }
+.cfg-do-papel { display: block; font: 500 11.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
 .cfg-matriz .novo { animation: cfg-coluna-entra 0.4s var(--suave) both; }
 @keyframes cfg-coluna-entra { from { opacity: 0; transform: translateY(-6px); } }
 .cfg-matriz-caixa .nada-na-busca { padding: 14px 18px; margin: 0; }
@@ -780,7 +780,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-arte-dia-sem { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-arte-dia-num.numero-circulado { color: inherit; font-weight: inherit; margin: 0 4px 0 2px; }
 .cfg-arte-dia.hoje, .cfg-arte-dia.hoje .cfg-arte-dia-sem { color: var(--ultra-tinta); }
-.cfg-arte-dia-rel { display: inline-block; font: 600 16px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); }
+.cfg-arte-dia-rel { display: inline-block; font: 500 12px/1 var(--sans); color: var(--ultra); }
 .cfg-arte-dia.hoje, .cfg-arte-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
 .cfg-arte-celula { display: flex; min-width: 0; }
 /* as colunas da grade separadas por um fio neutro à direita de cada uma (nunca uma faixa na esquerda) */

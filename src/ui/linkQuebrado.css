@@ -41,15 +41,15 @@
 .lq-tracar { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lq-tracar 0.7s 0.35s var(--suave) forwards; }
 @keyframes lq-tracar { to { stroke-dashoffset: 0; } }
 .lq-seta path { fill: none; stroke: var(--ultra); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: rabiscar-aba 0.6s 0.45s var(--suave) both; }
-.lq-nota { font: 600 21px/1 Caveat, cursive; fill: var(--ultra); }
+.lq-nota { font: 500 16px/1 var(--sans); fill: var(--ultra); }
 .lq-escrita { clip-path: inset(0 100% 0 0); animation: lq-escrever 0.7s 0.6s steps(16, end) forwards; }
 @keyframes lq-escrever { to { clip-path: inset(0 -4% 0 0); } }
-.lq-giz { font: 600 21px/1 Caveat, cursive; fill: var(--lq-giz); }
+.lq-giz { font: 500 16px/1 var(--sans); fill: var(--lq-giz); }
 .lq-rotulo { font: 600 8.5px var(--sans); letter-spacing: 0.12em; fill: color-mix(in srgb, var(--lq-giz) 55%, transparent); }
 .lq-furo { fill: var(--lq-fundo); }
-.lq-fita { font: 600 20px Caveat, cursive; fill: var(--lq-filme); }
-.lq-interrogacao { font: 600 34px Caveat, cursive; fill: var(--lq-quadro); }
-.lq-envelope { font: 600 16px Caveat, cursive; fill: var(--tinta2); }
+.lq-fita { font: 500 15px var(--sans); fill: var(--lq-filme); }
+.lq-interrogacao { font: 500 26px var(--sans); fill: var(--lq-quadro); }
+.lq-envelope { font: 500 12px var(--sans); fill: var(--tinta2); }
 
 /* cena cortada: as duas pontas balançam, o picote cai */
 .lq-ponta-esq { transform-box: view-box; transform-origin: 14px 64px; transform: rotate(2deg); animation: lq-pender-esq 4.6s ease-in-out infinite alternate; }

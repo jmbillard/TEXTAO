@@ -330,7 +330,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .ciclo-em-pe .em-breve, .ciclo-em-pe .fora { opacity: 0.5; }
 .ciclo-em-pe .em-breve .ponto, .ciclo-em-pe .fora .ponto { background: none; box-shadow: inset 0 0 0 1.2px var(--regua-forte); }
 .ciclo-em-pe .em-breve .nome, .ciclo-em-pe .fora .nome { font-weight: 400; }
-.ciclo-em-pe li.ciclo-nota { display: block; font: 600 17px/1.1 Caveat, cursive; color: var(--tinta3); margin: -4px 0 10px 28px; padding: 0; }
+.ciclo-em-pe li.ciclo-nota { display: block; font: 500 13px/1.1 var(--sans); color: var(--tinta3); margin: -4px 0 10px 28px; padding: 0; }
 
 /* as artes no Editor: o estado (a fazer, produzindo, entregue, já existe) e a origem (do roteiro, do designer). O
    estado é o círculo que enche: vazio, meio laranja, cheio de --ok (sem o ✓ verde, #171) ou neutro */

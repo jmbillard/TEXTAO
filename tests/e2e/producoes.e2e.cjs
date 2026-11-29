@@ -75,7 +75,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -1477,6 +1477,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
     const lugar = await lugarDaLupa(p);
     assert.ok(lugar.ok, `Produções: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'Produções: nenhum check verde de estado');
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'Produções: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'Produções: nenhum check verde de estado'}`);
   }
   const lupa = p.getByRole('searchbox', { name: 'Buscar nas produções' });
@@ -2170,6 +2171,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         // #255: nenhum texto explicativo no lugar da lista vazia: sem alteração, só o "+ alteração"
         assert.doesNotMatch(await painel.innerText(), /nenhuma altera/i, `${nome}: sem o "nenhuma alteração"`);
         assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+        assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nada de check verde · sem letra à mão nem texto torto (#262)`);
         assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
         await capturarOCard(p, `${n++}-producoes-${nome}`);
         assert.deepEqual(aoTrello, [], 'nada vai ao Trello pelo navegador');
@@ -3563,6 +3565,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       assert.deepEqual(await sobreposicoes(p, regras), [], `${onde} (${tema}): nada se sobrepõe`);
       assert.deepEqual(await riscosRetos(p), [], `${onde} (${tema}): os riscos à mão`);
       assert.deepEqual(await checksVerdes(p), [], `${onde} (${tema}): nada de check verde`);
+      assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${onde} (${tema}): nada de check verde · sem letra à mão nem texto torto (#262)`);
       assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${onde} (${tema}): nada de check verde`}`);
       await semRolagemDeLado(p, `${onde} (${tema})`);
       if (!celular) {
@@ -4156,6 +4159,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.deepEqual(JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao).subpastas.map((x) => x.rotulo), ['SERVIÇO', 'CRÉDITOS FINAIS']);
     assert.deepEqual(await unhas(painel), [], 'nada de unha');
     assert.deepEqual(await checksVerdes(p), [], 'nada de check verde');
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'nada de check verde · sem letra à mão nem texto torto (#262)');
     assert.deepEqual(await rolagemNosCantos(p), [], 'nenhuma barra por cima de um canto arredondado');
     assert.deepEqual(aoTrello, [], 'nada vai ao Trello pelo navegador');
     assert.deepEqual(erros, []);
@@ -4842,6 +4846,7 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
 async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
   assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nenhum check verde · sem letra à mão nem texto torto (#262)`);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
   const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   assert.deepEqual(unhas, [], `${nome}: nenhuma unha`);

@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -72,7 +72,10 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   return { ctx, p, erros };
 }
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
+const semCheckVerde = async (p, onde) => {
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
+  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${onde}: sem letra à mão nem texto torto (#262)`);
+};
 /** Nenhum item com faixa colorida na borda esquerda (a "unha"). */
 async function semUnha(p, onde) {
   const unhas = await p.evaluate(() =>

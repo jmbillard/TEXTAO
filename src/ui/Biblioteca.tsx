@@ -23,6 +23,7 @@ import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
 import { aplicarTema, temaSalvo, type Tema } from './tema';
+import { EscolhaDaTextura } from './TexturaDoPapel';
 import { AnoNovoNaAgenda, Enfeites, useTemaDaData } from './Enfeites';
 import { enfeitesLigados, ligarEnfeites, ouvirEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
 import { sair, type Identidade } from '../dados/identidade';
@@ -347,6 +348,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             </div>
           )}
           <EscolhaDeTema />
+          <EscolhaDaTextura />
           <EscolhaDoCodigoDasVersoes />
           {enfeites && <EscolhaDeEnfeites {...enfeites} />}
           {meuEmail && (

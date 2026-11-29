@@ -29,7 +29,7 @@
 
 .escrita { max-width: 980px; margin: 0 auto; padding: 0 32px 120px; }
 .folha-escrita {
-  background: var(--folha-fibras), url('/papel-grao.svg'), var(--papel); border: 1px solid var(--regua); border-radius: 4px;
+  background: var(--folha-fibras), var(--folha-grao), var(--papel); border: 1px solid var(--regua); border-radius: 4px;
   box-shadow: 0 1px 2px rgb(26 25 22 / 6%), 0 4px 14px rgb(26 25 22 / 4%); min-height: 70vh;
   padding: 44px 64px 80px; animation: pousar-folha 0.45s var(--suave) both;
 }

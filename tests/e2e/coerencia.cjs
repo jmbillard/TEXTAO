@@ -9,6 +9,7 @@
 //   o de um bloco de fora), no espírito do check-scroll-corners do Padeiro;
 // - as vagas (#261): o item que entra numa lista abre o espaço e o que sai fecha, a altura passando por valores
 //   intermediários, sem o vizinho pular; com o movimento reduzido, nada anima.
+// - o PROMeiro sóbrio (#262): nenhum texto na letra à mão (a Caveat, ou qualquer cursiva) e nenhum texto inclinado.
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -295,4 +296,52 @@ function vagaSemSalto({ tamanhos, vizinho, tempos = [], animando = [] }, { reduz
   return ruins;
 }
 
-module.exports = { movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/** Os textos à vista numa letra à mão (a Caveat ou uma cursiva), com a classe de onde estão (#262). Vazio é o certo. */
+async function letraAMao(p) {
+  return p.evaluate(() => {
+    const fora = new Set();
+    const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = andar.nextNode(); n; n = andar.nextNode()) {
+      const e = n.parentElement;
+      if (!e || !n.nodeValue.trim()) continue;
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      if (/caveat|cursive/i.test(getComputedStyle(e).fontFamily)) fora.add(`${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`);
+    }
+    return [...fora];
+  });
+}
+
+/**
+ * Os textos à vista inclinados (#262): o elemento que tem o texto, girado pelo próprio `transform` (ou pelo `rotate`)
+ * em mais de meio grau, parado (a animação que passa, como o pulinho do ícone, não conta: só o que fica). Os desenhos
+ * (o texto dentro de um SVG) ficam de fora. Vazio é o certo.
+ */
+async function textosInclinados(p) {
+  return p.evaluate(() => {
+    const fora = new Set();
+    const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = andar.nextNode(); n; n = andar.nextNode()) {
+      const e = n.parentElement;
+      if (!e || !n.nodeValue.trim() || e.closest('svg')) continue;
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      for (let x = e; x && x !== document.body; x = x.parentElement) {
+        const c = getComputedStyle(x);
+        if (c.animationName !== 'none' && c.animationPlayState === 'running' && x.getAnimations().some((a) => a.playState === 'running')) continue;
+        const m = c.transform === 'none' ? null : new DOMMatrixReadOnly(c.transform);
+        const giro = m ? Math.abs((Math.atan2(m.b, m.a) * 180) / Math.PI) : 0;
+        const proprio = c.rotate && c.rotate !== 'none' ? Math.abs(parseFloat(c.rotate)) : 0;
+        if (giro > 0.5 || proprio > 0.5) {
+          fora.add(`${x.tagName.toLowerCase()}.${[...x.classList].join('.')}${x === e ? '' : ` (de ${e.tagName.toLowerCase()}.${[...e.classList].join('.')})`}`);
+          break;
+        }
+        // só o próprio elemento e os de cima até o primeiro bloco: o cartão girado inteiro (o cartaz) é um objeto
+        if (c.display === 'block' || c.display === 'flex' || c.display === 'grid') break;
+      }
+    }
+    return [...fora];
+  });
+}
+
+module.exports = { letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
