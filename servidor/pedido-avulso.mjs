@@ -195,12 +195,12 @@ export function criarPedidoAvulso({ db, producoes }) {
     let aviso = '';
     try {
       if (semTrello(ctx.trello) || !ctx.trello.criarCardDoPedido) throw new Error('o Trello não está configurado');
-      const r = await ctx.trello.criarCardDoPedido({ claquete, praca: praca.sigla, artes: c.itens, atracao: atracao?.nome ?? '', prazo });
+      const r = await ctx.trello.criarCardDoPedido({ claquete, praca: praca.sigla, artes: c.itens, atracao: atracao?.nome ?? '', prazo, entrada: praca.entrada ?? '' });
       card = r.card;
       registro = r.registro;
       if (r.avisos?.length) console.warn(`[pedido] o card de ${claquete} saiu com avisos: ${r.avisos.join('; ')}`);
     } catch (e) {
-      aviso = `A Produção ficou só no PROMeiro, sem card: ${motivo(e)}.`;
+      aviso = `A Produção ficou só no PROMeiro, sem card: ${motivo(e).replace(/\.$/, '')}.`;
       console.warn(`[pedido] o card de ${claquete} não foi criado no Trello: ${motivo(e)}`);
     }
     const quem = { email: ctx.email, nome: ctx.nome };

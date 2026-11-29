@@ -158,7 +158,7 @@ export function BotaoDaConversa({ conversa }: { conversa: Conversa }) {
     >
       <Icone nome="comentario" tam={17} traco={1.9} />
       <span className="cu-conversa-n">{n}</span>
-      {novos > 0 && <span className="cu-conversa-novos">{plural(novos, 'novo', 'novos')}</span>}
+      {novos > 0 && <EtiquetaDeNovo texto={plural(novos, 'novo', 'novos')} />}
     </button>
   );
 }
@@ -284,7 +284,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
           <p className={`conversa-desde${nDestacados ? ' tem' : ''}`}>
             {nDestacados ? (
               <>
-                <span className="cu-conversa-novos">{plural(nDestacados, 'novo', 'novos')}</span> desde a sua última visita
+                <EtiquetaDeNovo texto={plural(nDestacados, 'novo', 'novos')} /> desde a sua última visita
               </>
             ) : conversa.visitaInicial ? (
               'nada novo desde a sua última visita'
@@ -338,5 +338,15 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
       </footer>
     </aside>,
     camada,
+  );
+}
+
+/** A etiqueta dos novos (#246): a tinta cheia, como um balãozinho de mensagem ("2 novos"). A mesma no balão da conversa,
+    na linha dos novos do painel e no Pedido avulso que acabou de chegar à Entrada (#211). */
+export function EtiquetaDeNovo({ texto, titulo, className = '' }: { texto: string; titulo?: string; className?: string }) {
+  return (
+    <span className={`cu-conversa-novos${className ? ` ${className}` : ''}`} title={titulo}>
+      {texto}
+    </span>
   );
 }

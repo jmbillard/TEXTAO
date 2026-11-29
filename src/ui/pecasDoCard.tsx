@@ -318,3 +318,50 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
     </>
   );
 }
+
+/**
+ * O "+ arte" do card (#160): o botão que vira o campo do nome (em maiúsculas), com "incluir" e "cancelar"; o Esc
+ * desiste. Ao incluir, o campo volta a ser o botão. O mesmo no card aberto e no rascunho do Pedido avulso (#211).
+ * @param incluir recebe o nome (já sem espaço sobrando; o vazio só fecha o campo)
+ */
+export function MaisArte({ incluir, rotulo = '+ arte' }: { incluir: (nome: string) => void; rotulo?: string }) {
+  const [nova, setNova] = useState<string | null>(null);
+  if (nova === null)
+    return (
+      <button type="button" className="botao-texto pa-nova-arte" onClick={() => setNova('')}>
+        {rotulo}
+      </button>
+    );
+  return (
+    <form
+      className="pa-nova-arte-campo"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const n = nova.trim();
+        setNova(null);
+        if (n) incluir(n);
+      }}
+    >
+      <input
+        autoFocus
+        value={nova}
+        maxLength={120}
+        placeholder="o nome da arte"
+        aria-label="O nome da arte nova"
+        onChange={(e) => setNova(e.target.value.toUpperCase())}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          e.stopPropagation();
+          setNova(null);
+        }}
+      />
+      <button type="submit" className="botao">
+        incluir
+      </button>
+      <button type="button" className="botao-texto" onClick={() => setNova(null)}>
+        cancelar
+      </button>
+    </form>
+  );
+}

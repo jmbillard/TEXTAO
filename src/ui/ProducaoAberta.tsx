@@ -49,7 +49,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ListaDeAlteracoes, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -199,7 +199,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const [trocou, setTrocou] = useState<string | null>(null);
   const [apagada, setApagada] = useState<{ arte: ArteDoCard; lugar: number; vez: number } | null>(null);
-  const [novaArte, setNovaArte] = useState<string | null>(null);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
   // os anexos subindo agora (#235), pelo nome
   const [subindo, setSubindo] = useState<string[]>([]);
@@ -337,8 +336,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     void agir('mudou o fogo', () => subirFogoDaProducao(card.id, a.nome), comArtes((l) => l.map((x) => (x.nome === a.nome ? { ...x, fogo: x.fogo === 3 ? 1 : ((x.fogo + 1) as 2 | 3) } : x))));
   const incluir = (nome: string) => {
     const n = nome.trim();
-    if (!n) return void setNovaArte(null);
-    setNovaArte(null);
+    if (!n) return;
     void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]));
   };
   /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
@@ -592,42 +590,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         ) : (
           <Vazio pequeno>sem a lista de artes</Vazio>
         )}
-        {podeMudar &&
-          daArte &&
-          (novaArte === null ? (
-            <button type="button" className="botao-texto pa-nova-arte" onClick={() => setNovaArte('')}>
-              + arte
-            </button>
-          ) : (
-            <form
-              className="pa-nova-arte-campo"
-              onSubmit={(e) => {
-                e.preventDefault();
-                incluir(novaArte);
-              }}
-            >
-              <input
-                autoFocus
-                value={novaArte}
-                maxLength={120}
-                placeholder="o nome da arte"
-                aria-label="O nome da arte nova"
-                onChange={(e) => setNovaArte(e.target.value.toUpperCase())}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Escape') return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setNovaArte(null);
-                }}
-              />
-              <button type="submit" className="botao">
-                incluir
-              </button>
-              <button type="button" className="botao-texto" onClick={() => setNovaArte(null)}>
-                cancelar
-              </button>
-            </form>
-          ))}
+        {podeMudar && daArte && <MaisArte incluir={incluir} />}
       </Secao>
     ),
     // as Alterações (#234): a lista própria, com o contador, a nota no balão de comentário da escrita e o "+ alteração"

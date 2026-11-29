@@ -3823,6 +3823,153 @@ async function osCaminhosEditaveis(navegador, url, db) {
  * sacudir e a etiqueta "1 novo" (não a bolinha da etapa); abre, edita o dela ("editado"), apaga e desfaz. O Edu não
  * edita nem apaga o da Lia. Com o movimento reduzido, não sacode. Nada vai ao Trello, nem do navegador nem do servidor.
  */
+/* ---------- #211: o Pedido avulso na Entrada ---------- */
+/**
+ * A Lia (Designer, com o "pedir arte") pede pelo "+ pedido" da Entrada do SP: o rascunho no card aberto, com a claquete
+ * sugerida pela atração e pelo dia, as artes pelo mesmo "+ arte" do card e a classificação. "Criar card novo" faz o card
+ * nascer no PROMeiro (na Entrada do SP, com o "novo") e no Trello de mentira (na entrada do SP, com o checklist). Depois,
+ * outro pedido, de Alteração: a sugestão acha a Festa na Praça pelo nome, e "Juntar a…" põe a alteração no card dela
+ * (no Trello, "ALTERAÇÃO: " no checklist). A claquete igual à de uma Produção aberta trava o criar. O redator não vê o
+ * botão. Sem unha, sem rolar para o lado, claro e escuro, e no celular.
+ */
+async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados, itensDe) {
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
+  const festa = `Festa na Praça ${dm(3)} SP`;
+  const abrirOSP = async (p) => {
+    await p.locator('.prod-bloco').first().waitFor();
+    // o Kanban, onde a Entrada tem o "+ pedido"
+    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) {
+      await sp.click();
+      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
+    }
+  };
+  for (const tema of ['light', 'dark']) {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
+    await abrirOSP(p);
+    const antes = chamadasAoTrello.length;
+    // 1. o pedido novo: o rascunho cresce do "+ pedido" da Entrada do SP
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pedido-avulso').waitFor();
+    // a praça: a do bloco (a Lia pede em todas: a troca de praça do card, com o SP escolhido)
+    await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
+    // a classificação: a Nova é a escolhida (a opção que não está escolhida mostra só o ícone)
+    assert.equal(await painel.locator('.pedido-classificacao [data-classificacao="nova"]').getAttribute('aria-checked'), 'true');
+    // falta a claquete e a arte: os dois botões travados
+    assert.match(await painel.locator('.pedido-falta').textContent(), /a claquete/);
+    assert.equal(await painel.getByRole('button', { name: 'Criar card novo' }).isDisabled(), true);
+    // a atração sugere a claquete: o nome (sem a key no cadastro) e o dia de hoje
+    await painel.getByRole('button', { name: /Atração/ }).click();
+    await painel.locator('.menu-ligar input').fill('domingo');
+    await painel.locator('.menu-ligar li', { hasText: 'Domingo Show' }).click();
+    const claquete = painel.getByRole('textbox', { name: 'A claquete do pedido' });
+    await p.waitForFunction(() => /^DOMINGO SHOW \d\d\/\d\d$/.test(document.querySelector('.pedido-claquete')?.value ?? ''));
+    const sugerida = await claquete.inputValue();
+    assert.equal(sugerida, `DOMINGO SHOW ${dm(0)}`);
+    // editável: a pessoa completa a claquete
+    await claquete.fill(`${sugerida} CHROMA ${tema === 'light' ? 'CLARO' : 'ESCURO'}`);
+    // as artes, pelo mesmo "+ arte" do card
+    for (const arte of ['chroma 1', 'chroma 2']) {
+      await painel.getByRole('button', { name: '+ arte' }).click();
+      await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill(arte);
+      await p.keyboard.press('Enter');
+    }
+    await painel.locator('.pa-artes li', { hasText: 'CHROMA 2' }).waitFor();
+    assert.equal(await painel.locator('.pedido-falta').count(), 0, 'nada mais falta');
+    assert.deepEqual(await unhas(painel), [], 'o rascunho sem unha');
+    await semRolagemDeLado(p, `o rascunho do pedido (${tema})`);
+    await capturar(p, `211-pedido-novo-rascunho-${tema === 'light' ? 'claro' : 'escuro'}`);
+    await painel.getByRole('button', { name: 'Criar card novo' }).click();
+    await painel.waitFor({ state: 'detached' });
+    // o card na Entrada do SP, com o "novo", e a caixinha do desfazer
+    const nome = `DOMINGO SHOW ${dm(0)} CHROMA ${tema === 'light' ? 'CLARO' : 'ESCURO'}`;
+    const novo = coluna(p, 'SP', 'entrada').locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: nome }) });
+    await novo.waitFor();
+    await novo.locator('.prod-pedido-novo', { hasText: 'novo' }).waitFor();
+    await p.locator('.desfazer', { hasText: 'Criou o card' }).waitFor();
+    // no Trello de mentira: o card na entrada do SP, com o checklist das artes
+    const criado = cardsCriados.find((c) => c.nome === nome);
+    assert.ok(criado, 'o card nasceu no Trello');
+    assert.equal(criado.lista, 'entradaSP');
+    assert.deepEqual(itensDe(criado.id).map((i) => i.name), ['CHROMA 1', 'CHROMA 2']);
+    await capturar(p, `211-pedido-novo-na-entrada-${tema === 'light' ? 'claro' : 'escuro'}`);
+
+    // 2. a Alteração juntada: a sugestão acha a Festa pelo nome; a escolhida vira o "Juntar a…"
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    await painel.locator('.pedido-avulso').waitFor();
+    await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
+    await claquete.fill('festa');
+    const parecida = painel.locator('.pedido-parecida', { hasText: 'Festa na Praça' });
+    await parecida.waitFor();
+    await parecida.locator('.prod-card').click();
+    assert.equal(await parecida.getAttribute('aria-checked'), 'true');
+    await painel.getByRole('button', { name: '+ alteração' }).click();
+    await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill(`selo ${tema}`);
+    await p.keyboard.press('Enter');
+    // a alteração aparece como na lista Alterações do card
+    await painel.locator('.cu-alteracoes li', { hasText: `SELO ${tema.toUpperCase()}` }).waitFor();
+    await capturar(p, `211-pedido-juntar-alteracao-${tema === 'light' ? 'claro' : 'escuro'}`);
+    await painel.getByRole('button', { name: `Juntar a ${festa}` }).click();
+    await painel.waitFor({ state: 'detached' });
+    await p.locator('.desfazer', { hasText: 'Juntou' }).waitFor();
+    // no Trello de mentira: o item "ALTERAÇÃO: " no checklist do card da Festa, e nenhum card novo
+    assert.ok(itensDe(card(2)).some((i) => i.name === `ALTERAÇÃO: SELO ${tema.toUpperCase()}`), 'a alteração no checklist da Festa');
+    assert.equal(cardsCriados.filter((c) => /FESTA/.test(c.nome)).length, 0, 'juntar não cria card');
+    const festaNaTela = cardDe(p, 'Festa na Praça');
+    await festaNaTela.locator('.prod-pedido-novo').waitFor();
+    // no card aberto, a alteração na lista Alterações
+    await festaNaTela.locator('.prod-claquete').click();
+    await p.getByRole('dialog').locator('.cu-alteracoes li', { hasText: `SELO ${tema.toUpperCase()}` }).waitFor();
+    await capturar(p, `211-pedido-juntado-no-card-${tema === 'light' ? 'claro' : 'escuro'}`);
+    await p.keyboard.press('Escape');
+    await p.getByRole('dialog').waitFor({ state: 'detached' });
+
+    // 3. a claquete igual à de uma Produção aberta na mesma praça só pode ser juntada
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    await painel.locator('.pedido-avulso').waitFor();
+    await claquete.fill(festa.toUpperCase());
+    await painel.getByRole('button', { name: '+ arte' }).click();
+    await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta');
+    await p.keyboard.press('Enter');
+    await painel.locator('.pedido-igual').waitFor();
+    assert.equal(await painel.getByRole('button', { name: 'Criar card novo' }).isDisabled(), true, 'a claquete igual trava o criar');
+    await painel.getByRole('button', { name: `Juntar a ${festa}` }).waitFor();
+    await capturar(p, `211-pedido-claquete-igual-${tema === 'light' ? 'claro' : 'escuro'}`);
+    await p.keyboard.press('Escape');
+    await painel.waitFor({ state: 'detached' });
+    assert.ok(chamadasAoTrello.slice(antes).some((c) => c.startsWith('POST /cards')), 'o servidor escreveu no Trello');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+
+  // no celular: o rascunho ocupa a tela, sem rolar para o lado
+  {
+    const { ctx, p } = await abrir(navegador, url, { ...devices['iPhone 13'] });
+    await p.locator('.prod-bloco').first().waitFor();
+    const botao = p.getByRole('button', { name: '+ pedido' }).first();
+    await botao.scrollIntoViewIfNeeded();
+    await botao.click();
+    await p.getByRole('dialog').locator('.pedido-avulso').waitFor();
+    await semRolagemDeLado(p, 'o rascunho do pedido no celular');
+    await capturar(p, '211-pedido-celular');
+    await ctx.close();
+  }
+
+  // o redator continua pela Fila: sem o "+ pedido"
+  db.prepare("UPDATE usuarios SET papel = 'redator' WHERE email = ?").run(LIA);
+  {
+    const { ctx, p } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+    await abrirOSP(p);
+    assert.equal(await p.getByRole('button', { name: '+ pedido' }).count(), 0, 'o redator não pede arte nas Produções');
+    await ctx.close();
+  }
+  db.prepare("UPDATE usuarios SET papel = 'designer' WHERE email = ?").run(LIA);
+}
+
 async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   const agoraIso = new Date().toISOString();
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
@@ -4006,6 +4153,8 @@ async function principal() {
   const naPrioridade = [];
   // #112: o Trello de mentira também recusa tudo quando o teste pede (o desfazer recusado)
   const trelloFalso = { recusar: false };
+  // #211: os cards que o Pedido avulso criou no Trello de mentira
+  const cardsCriados = [];
   // #160: o checklist das artes de cada card (lido só pelo card aberto, no card que muda), com os itens da produção da arte
   const checklists = new Map();
   let nItem = 0;
@@ -4034,6 +4183,14 @@ async function principal() {
     // #237: as etiquetas do quadro (as que já existem; o PROMeiro não cria nenhuma), lidas para as escolhas da arte
     if (metodo === 'GET' && caminho === '/1/boards/quadroE2e/labels') return Response.json([{ id: 'lbIgnorar', name: 'IGNORAR', color: 'black' }, { id: 'lbMaterial', name: 'AGUARDANDO MATERIAL', color: 'yellow' }, { id: 'lbAprovacao', name: 'EM APROVAÇÃO', color: 'purple' }, { id: 'lbCaiu', name: 'CAIU', color: 'red' }]);
     if (metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields))?$/.test(caminho)) return Response.json(caminho.endsWith('quadroE2e') ? { name: 'Quadro fictício' } : []);
+    // #211: o card novo do Pedido avulso (o caminho do envio): o card e o checklist das artes
+    if (metodo === 'POST' && caminho === '/1/cards') {
+      const corpo = init.body ? JSON.parse(String(init.body)) : {};
+      const id = `cafe${String(++nItem).padStart(20, '0')}`;
+      cardsCriados.push({ id, nome: corpo.name, lista: corpo.idList, due: corpo.due ?? null });
+      return Response.json({ id, shortUrl: `https://trello.com/c/${id}` });
+    }
+    if (metodo === 'POST' && caminho === '/1/checklists') return Response.json({ id: `lista-${new URL(u).searchParams.get('idCard')}` });
     if (metodo === 'GET' || !caminho.startsWith('/1/cards/')) throw new Error(`o teste não sai para a rede: ${u}`);
     if (trelloFalso.recusar) return new Response('recusado pelo Trello falso', { status: 400 });
     // #235: o anexo espelhado nos anexos do card devolve o id dele lá
@@ -4103,6 +4260,8 @@ async function principal() {
     else if (process.env.SO === 'arrumar') await arrumarAsPracas(navegador, s.url);
     // SO=visoes roda só as visões por designer e por atração (#223)
     else if (process.env.SO === 'visoes') await asVisoes(navegador, s.url, s.db, s.api);
+    // SO=pedido roda só o Pedido avulso na Entrada (#211)
+    else if (process.env.SO === 'pedido') await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     else if (process.env.SO === 'card-aberto') {
       await oCardAberto(navegador, s.url, chamadasAoTrello, s.db);
       await filmarOCardAberto(navegador, s.url, s.db);
@@ -4146,6 +4305,7 @@ async function principal() {
     await aPrioridadeAMao(navegador, s.url, s.db, naPrioridade);
     await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
     await asVisoes(navegador, s.url, s.db, s.api);
+    await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     await filmar(navegador, s.url, s.db, s.api);
   }
 }

@@ -154,6 +154,8 @@ describe('o Pedido avulso (#211)', () => {
     expect(r.corpo.producao).toMatchObject({ claquete: 'NOVELA 05/12 CHROMA', praca: 'SP', etapa: 'entrada', atracao: 'Novela das Nove', prazo: '2026-12-05T18:00:00.000Z', semCard: false, criadaPor: 'edu@empresa.com' });
     // a etiqueta automática Alteração (#237), no PROMeiro e no card
     expect(r.corpo.producao?.etiquetas).toContainEqual({ nome: 'Alteração', automatica: true });
+    // o "novo" na Entrada
+    expect((r.corpo.producao as unknown as { pedidoNovo?: boolean }).pedidoNovo).toBe(true);
     expect(trello.pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/cards/${novo}/idLabels` && p.consulta.value === 'lbAlteracao')).toBe(true);
     // a linha do tempo
     const a = await aberta(r.corpo.producao!.id);

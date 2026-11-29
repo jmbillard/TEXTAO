@@ -816,8 +816,8 @@ export function criarTrello(env, deps = {}) {
    * @param p { claquete, praca (a sigla), artes (os itens do checklist), atracao (o nome, ou ''), prazo (ISO ou null) }
    * @returns { card: { id, url }, registro (a linha do Teable, ou null), avisos }
    */
-  async function criarCardDoPedido({ claquete, praca = '', artes = [], atracao = '', prazo = null }, agora = new Date()) {
-    if (!c.ligado) throw new Error('O Trello não está configurado (TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA).');
+  async function criarCardDoPedido({ claquete, praca = '', artes = [], atracao = '', prazo = null, entrada: daConfiguracao = '' }, agora = new Date()) {
+    if (!c.chave || !c.token) throw new Error('O Trello não está configurado (TRELLO_KEY e TRELLO_TOKEN)');
     const avisos = [];
     const tentar = async (o_que, f) => {
       try {
@@ -829,9 +829,11 @@ export function criarTrello(env, deps = {}) {
     };
     const daPraca = pracaDaSigla(c.pracas, praca) ?? pracaPadrao(c.pracas);
     const vt = /\bVt\b/i.test(claquete);
-    const lista = (vt && c.listas.VT) || daPraca.entrada || c.listas.padrao;
-    if (!lista) throw new Error(`Não há lista de entrada para ${daPraca.sigla} no Trello (TRELLO_LISTA_${daPraca.sigla}).`);
-    if (!(vt && c.listas.VT) && !daPraca.entrada) avisos.push(`sem TRELLO_LISTA_${daPraca.sigla}: o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
+    // a entrada da praça como a Configuração diz (a mesma das Produções, que movem o card), ou a das variáveis
+    const entradaDaPraca = daConfiguracao || daPraca.entrada;
+    const lista = (vt && c.listas.VT) || entradaDaPraca || c.listas.padrao;
+    if (!lista) throw new Error(`Não há lista de entrada para ${praca || daPraca.sigla} no Trello (TRELLO_LISTA_${praca || daPraca.sigla})`);
+    if (!(vt && c.listas.VT) && !entradaDaPraca) avisos.push(`sem TRELLO_LISTA_${daPraca.sigla}: o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
     const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, []), data: prazo || undefined, checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
     const achada = await tentar('achar a atração', () => acharAtracao(claquete, atracao));
     const entrada = agora.toISOString();

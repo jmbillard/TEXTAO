@@ -276,6 +276,9 @@ export function artesFeitas({ artes, artesMarcadas }) {
   return artesAgrupadas(artes).map((a) => ({ ...a, feita: marcadas.has(chaveDeArte(a.nome)) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) }));
 }
 
+/** Por quanto tempo o pedido avulso que chegou aparece como "novo" na Entrada (#211). */
+const PEDIDO_NOVO_MS = 24 * 3_600_000;
+
 /** Quantas Produções cada página da busca da tela de produções traz (#161). */
 export const POR_PAGINA_DA_BUSCA = 30;
 
@@ -491,6 +494,8 @@ export function criarProducoes(db) {
        VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
     apagarDoPedido: db.prepare('DELETE FROM producoes WHERE id = ?'),
+    // o último evento do pedido na Produção: o "novo" da Entrada (#211)
+    ultimoPedido: db.prepare("SELECT campo, quando FROM eventos WHERE producao_id = ? AND tipo = 'pedido' ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     // as Produções que a sugestão do pedido lê: as não arquivadas que entraram desde a data, as que ainda vão ao ar e as abertas
     paraOPedido: db.prepare(`${DA_TELA.replace('p.atracao, p.card_id', 'p.atracao, p.card_id, p.arquivada')} WHERE p.arquivada = 0 AND (COALESCE(p.entrada_em, p.criada_em) >= ? OR p.exibicao_em >= ? OR p.etapa IN ('entrada', 'produzindo'))`),
     anotarDoTeable: db.prepare(
@@ -1137,6 +1142,13 @@ export function criarProducoes(db) {
     return l.atracao ?? (programa || String(l.filme_titulo ?? '').trim() || atracaoDaClaquete(l.claquete));
   }
 
+  /** O pedido avulso que acabou de chegar à Produção na Entrada (#211): criado ou juntado nas últimas 24 horas. */
+  function pedidoNovo(l) {
+    if (l.etapa !== 'entrada') return false;
+    const u = q.ultimoPedido.get(l.id);
+    return !!u && (u.campo === 'criado' || u.campo === 'juntado') && Date.now() - Date.parse(u.quando) < PEDIDO_NOVO_MS;
+  }
+
   function paraATela(atracaoDaClaquete) {
     return (l) => {
       // o dia em que vai ao ar (#222): a exibição ligada ou a data da claquete; só para mostrar, nunca é prazo
@@ -1165,6 +1177,8 @@ export function criarProducoes(db) {
         // o mini-pôster do filme (#223): o caminho com login, o mesmo da agenda de filmes; sem pôster, a tela esconde
         ...(/^rec[A-Za-z0-9]{6,32}$/.test(String(l.filme_id ?? '')) ? { poster: `/api/filmes/poster/${l.filme_id}` } : {}),
         entregaEm: l.entrega_em ?? null,
+        // o Pedido avulso (#211): o "novo" na Entrada, no dia em que o pedido entrou ou foi juntado
+        ...(pedidoNovo(l) ? { pedidoNovo: true } : {}),
         ...comALetraEVersao(l),
         // o redator e o editor do Roteiro ligado (#210), só quando ele diz
         ...pessoasDoRoteiro(l),

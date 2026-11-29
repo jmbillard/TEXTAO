@@ -1962,6 +1962,31 @@ export interface CardSemProducao {
 }
 export const lerCardSemProducao = (roteiro: string) => pedir<CardSemProducao>(`/api/roteiros/${encodeURIComponent(roteiro)}/card`);
 export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
+/* ---------- o Pedido avulso na Entrada (#211) ---------- */
+/** O que o rascunho do pedido lê: as atrações (com as keys, para a claquete sugerida) e as praças em que a pessoa pede. */
+export interface RascunhoDoPedidoLido {
+  atracoes: { nome: string; chaves: string[] }[];
+  pracas: string[];
+  /** a praça da pessoa, quando é uma só ('' sem ela) */
+  praca: string;
+}
+export const lerORascunhoDoPedido = () => pedir<RascunhoDoPedidoLido>('/api/producoes/pedido');
+/** As Produções parecidas com o rascunho, enquanto a pessoa digita, e a claquete igual (que trava o criar). */
+export const sugestoesDoPedido = (r: { praca: string; atracao: string; claquete: string }) =>
+  pedir<{ parecidas: CardDaProducao[]; igual: { id: string; claquete: string } | null }>(`/api/producoes/pedido/sugestoes?${new URLSearchParams(r).toString()}`);
+/** O que salvar o pedido responde: o registro (para o desfazer), o card como a tela mostra e a frase das artes. */
+export interface RespostaDoPedido {
+  pedido: string;
+  producao: CardDaProducao | null;
+  aberta: ProducaoAberta | null;
+  frase: string;
+  aviso?: string;
+}
+/** Salvar o pedido: juntar a uma Produção ou criar o card novo (no PROMeiro e no Trello). */
+export const salvarOPedido = (corpo: { acao: 'juntar'; producao: string; artes: string[]; classificacao: string; praca: string } | { acao: 'criar'; claquete: string; praca: string; artes: string[]; classificacao: string; atracao: string; prazo: string | null }) =>
+  pedir<RespostaDoPedido>('/api/producoes/pedido', { method: 'POST', body: JSON.stringify(corpo) });
+/** Desfazer o pedido (só quem pediu, logo depois): o card novo sai; as artes juntadas saem. */
+export const desfazerOPedido = (pedido: string) => pedir<{ desfeito: 'criar' | 'juntar'; producao: CardDaProducao | null; aviso?: string }>('/api/producoes/pedido/desfazer', { method: 'POST', body: JSON.stringify({ pedido }) });
 /** O que as ações do card aberto (#160) respondem: o que foi feito, o card como a tela mostra e a Produção aberta. */
 export interface RespostaDoCardAberto {
   feito: { eventos: string[]; trello: string[] };

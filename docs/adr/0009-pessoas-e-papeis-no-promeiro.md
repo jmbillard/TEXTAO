@@ -52,3 +52,9 @@ existia) ganha o prazo também, até o administrador desligar. O banco novo já 
 **A escala da arte (#224):** mudar o padrão e as exceções da escala da arte é a permissão nova **escala-arte**, sem
 praça (a escala é uma só). Nasce no Produtor do design e no administrador. A migração roda uma vez
 (`papeis_migracoes`) e não tira acesso de ninguém, porque antes ninguém mudava a escala da arte. Ver a escala é de todos.
+
+**O pedido avulso (#211):** pedir arte sem roteiro, na Entrada das Produções (juntar a uma Produção ou criar o card
+novo), é a permissão nova **pedir arte**, com praça. Nasce no Designer, no Editor (e por isso nos dois Produtores, que
+herdam deles) e no administrador; o Redator continua pela Fila. A migração roda uma vez (`papeis_migracoes`) e não tira
+acesso de ninguém, porque antes ninguém pedia arte sem roteiro: no banco que já existia, ganha o papel que atribui arte
+ou edita chamadas (também os criados pelo administrador) e o administrador, as bases antes de quem herda delas.
