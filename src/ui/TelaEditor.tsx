@@ -1406,7 +1406,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   const recusarRedator = () => mudarMeta(recusarPalpite(metaRef.current));
   const palpiteRedator: PalpiteNoCampo | undefined = estadoRedator && !leitura ? { ...estadoRedator, sugeridos: sugeridosDoMenu(meta), recusar: recusarRedator } : undefined;
   // a Produção do roteiro (#248), lida uma vez para a lateral: as informações, as Artes (Do pedido + Alterações) e os caminhos
-  const producaoDoRoteiro = useProducaoDoRoteiro({ roteiro: inicial.id, praca: meta.praca ?? '', vez: estadoTrello?.estado ?? '', ler: !doTour });
+  const producaoDoRoteiro = useProducaoDoRoteiro({ roteiro: inicial.id, praca: meta.praca ?? '', vez: estadoTrello?.estado ?? '', ler: !doTour, artesDoTexto: artesUnicas(saida.artes).map((a) => a.texto).join('\n') });
   const ficha = (
     <Claquete
       dados={meta}
@@ -1724,6 +1724,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   const artesNaLateral = (
     <ArtesDaRevisao
       producao={producaoDoRoteiro}
+      noTexto={nAProduzir}
       recolhida={artesRecolhidasAgora}
       alternar={() => void lembrarArtesRecolhidas(!artesRecolhidas())}
       semProducao={

@@ -138,6 +138,10 @@ export function criarTabelaDasProducoes(db) {
   if (!tem('producoes', 'artes_renomeadas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_renomeadas TEXT NOT NULL DEFAULT '{}'`);
   // #255: o checklist do card como estava na última leitura ({ em, itens: [{ id, nome, feito }] }); null: nunca lido
   if (!tem('producoes', 'checklist_visto')) db.exec('ALTER TABLE producoes ADD COLUMN checklist_visto TEXT');
+  // #255: as artes do texto do roteiro na última leitura (os itens, em JSON; null: nunca lido) e as que saíram do texto
+  // e esperam a confirmação para sair do card (os itens, em JSON)
+  if (!tem('producoes', 'texto_visto')) db.exec('ALTER TABLE producoes ADD COLUMN texto_visto TEXT');
+  if (!tem('producoes', 'fora_do_texto')) db.exec(`ALTER TABLE producoes ADD COLUMN fora_do_texto TEXT NOT NULL DEFAULT '[]'`);
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
@@ -458,7 +462,10 @@ export function criarProducoes(db) {
     // #255: as artes renomeadas (o checklist do card ou o texto do roteiro) e o checklist do card como estava na última leitura
     mudarRenomeadas: db.prepare('UPDATE producoes SET artes_renomeadas = ?, artes_novas = ?, artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarChecklistVisto: db.prepare('UPDATE producoes SET checklist_visto = ? WHERE id = ?'),
-    paraOChecklist: db.prepare("SELECT id FROM producoes WHERE card_id IS NOT NULL AND card_id <> '' AND arquivada = 0 AND card_de_filme = 0 AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND entrega_em >= ?)) ORDER BY atualizada_em DESC"),
+    textoDaProducao: db.prepare('SELECT p.texto_visto, p.fora_do_texto, r.meta, r.doc FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
+    mudarTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ?, fora_do_texto = ? WHERE id = ?'),
+    foraDoTexto: db.prepare('SELECT fora_do_texto FROM producoes WHERE id = ?'),
+    paraOChecklist: db.prepare("SELECT id FROM producoes WHERE ((card_id IS NOT NULL AND card_id <> '') OR roteiro_id IS NOT NULL) AND arquivada = 0 AND card_de_filme = 0 AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND entrega_em >= ?)) ORDER BY atualizada_em DESC"),
     anotarDoTrello: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
@@ -471,7 +478,7 @@ export function criarProducoes(db) {
     mudarDescricao: db.prepare('UPDATE producoes SET descricao = ?, atualizada_em = ? WHERE id = ?'),
     // o desfazer do apagar (#160): o último "arte-apagada" do item, que o evento da volta marca como desfeito
     ultimaApagada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada' AND antes = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
-    roteiroDaProducao: db.prepare('SELECT r.meta, r.criado_em FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
+    roteiroDaProducao: db.prepare('SELECT r.meta, r.criado_em, r.n_artes FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
     mudarDesigners: db.prepare('UPDATE producoes SET designers = ?, atualizada_em = ? WHERE id = ?'),
     mudarArtesMarcadas: db.prepare('UPDATE producoes SET artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarPraca: db.prepare('UPDATE producoes SET praca = ?, atualizada_em = ? WHERE id = ?'),
@@ -755,6 +762,56 @@ export function criarProducoes(db) {
       throw e;
     }
     return mudaram;
+  }
+
+  /**
+   * O texto do roteiro mudado depois do envio (#255, src/modelo/checklistDoCard.ts, mudancasDoTexto), numa transação: a
+   * arte renomeada e a incluída viram eventos (a origem PROMeiro, quem é o texto do roteiro) e mudam a Produção; as
+   * que saíram do texto esperam a confirmação (`fora_do_texto`); e as artes do texto de agora ficam como o visto.
+   */
+  function doTexto(id, { renomear = [], incluir = [], sairam = [] }, visto) {
+    const em = new Date().toISOString();
+    db.exec('BEGIN');
+    try {
+      const evs = [...renomear.map((r) => ({ tipo: 'arte-renomeada', antes: r.antes, depois: r.depois })), ...incluir.map((a) => ({ tipo: 'arte-incluida', antes: null, depois: a }))];
+      for (const ev of evs) {
+        q.anotarDoTrello.run(randomUUID(), id, ev.tipo, null, ev.antes, ev.depois, 'texto', 'O texto do roteiro', em, ORIGEM_PROMEIRO, em);
+        mudarAProducao(id, { ...ev, quando: em }, em, []);
+      }
+      const fora = [...new Set([...lista(q.foraDoTexto.get(id)?.fora_do_texto), ...sairam])];
+      q.mudarTextoVisto.run(JSON.stringify(visto), JSON.stringify(fora), id);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+
+  /** O texto do roteiro ligado (#255): { meta, doc, visto (os itens da última leitura, ou null) }, ou null sem ele. */
+  function textoDe(id) {
+    const r = q.textoDaProducao.get(id);
+    if (!r) return null;
+    try {
+      const visto = JSON.parse(r.texto_visto ?? 'null');
+      return { meta: JSON.parse(r.meta) ?? {}, doc: JSON.parse(r.doc), visto: Array.isArray(visto) ? visto.map(String) : null };
+    } catch {
+      return null;
+    }
+  }
+
+  /** As artes que saíram do texto e ainda estão no card (#255): esperam a confirmação para sair. */
+  function foraDoTexto(id) {
+    const l = q.doId.get(id);
+    if (!l) return [];
+    const valem = new Set(artesQueValem(l).map(chaveDeArte));
+    return lista(l.fora_do_texto).filter((a) => valem.has(chaveDeArte(a)));
+  }
+
+  /** A arte que saiu do texto fica no card (#255: "manter"), ou já saiu: não pede mais a confirmação. */
+  function semPerguntar(id, arte) {
+    const l = q.doId.get(id);
+    if (!l) return;
+    q.mudarTextoVisto.run(l.texto_visto ?? null, JSON.stringify(lista(l.fora_do_texto).filter((a) => chaveDeArte(a) !== chaveDeArte(String(arte ?? '')))), id);
   }
 
   /** O checklist do card como estava na última leitura (#255), ou null. */
@@ -1387,6 +1444,12 @@ export function criarProducoes(db) {
     doPadeiro,
     doChecklist,
     checklistVisto,
+    doTexto,
+    /** Guarda o checklist do card como o PROMeiro o deixou (#255: o espelho do texto do roteiro). */
+    guardarChecklistVisto: (id, visto) => void q.mudarChecklistVisto.run(JSON.stringify(visto), id),
+    textoDe,
+    foraDoTexto,
+    semPerguntar,
     /** As artes que a ação do Padeiro marcou (#255: o desfazer da entrega as devolve). */
     marcasDaAcao: (id, quem, acao) => (quem && acao ? q.marcasDaAcao.all(id, quem, acao).map((l) => l.depois) : []),
     /** A arte já foi marcada ou desmarcada por alguém (#255: a primeira leitura do checklist não desfaz isso)? */
@@ -1409,9 +1472,9 @@ export function criarProducoes(db) {
       const r = q.roteiroDaProducao.get(id);
       if (!r) return null;
       try {
-        return { meta: JSON.parse(r.meta) ?? {}, criadoEm: r.criado_em };
+        return { meta: JSON.parse(r.meta) ?? {}, criadoEm: r.criado_em, nArtes: r.n_artes ?? null };
       } catch {
-        return { meta: {}, criadoEm: r.criado_em };
+        return { meta: {}, criadoEm: r.criado_em, nArtes: r.n_artes ?? null };
       }
     },
     /** O evento ({ tipo, campo, antes, depois, quando }) é mais velho que o último já anotado da família dele (#139)? */

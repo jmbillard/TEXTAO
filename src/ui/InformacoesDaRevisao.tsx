@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { frasesDaLinhaDoTempo } from '../modelo/linhaDoTempo';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
-import { ListaDeAlteracoes, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
 import { ArteDaProducao } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
@@ -38,7 +39,7 @@ export interface ProducaoDoRoteiro {
  * @param vez muda quando o roteiro vai para o Trello: lê de novo
  * @param ler false no exemplo do tour: ele nunca vai ao servidor
  */
-export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true }: { roteiro: string; praca: string; vez: string; ler?: boolean }): ProducaoDoRoteiro {
+export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoTexto = '' }: { roteiro: string; praca: string; vez: string; ler?: boolean; /** #255: as artes do texto; quando mudam, a Produção é lida de novo (o servidor leva a mudança ao card) */ artesDoTexto?: string }): ProducaoDoRoteiro {
   const [lida, setLida] = useState<Lida | null>(null);
   const [semProducao, setSemProducao] = useState<CardSemProducao | null>(null);
   const [registrados, setRegistrados] = useState<ProducaoDoRoteiro['registrados']>([]);
@@ -74,8 +75,30 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true }: { rote
       vivo = false;
     };
   }, [comServidor, roteiro, praca, vez]);
+  // #255: o texto mudou as artes (a arte renomeada, a nova, a apagada): depois que o texto se salva, a Produção é lida
+  // de novo, e o servidor leva a mudança ao card e ao checklist do Trello
+  const primeiras = useRef(artesDoTexto);
+  const idDaLida = lida?.producao?.id ?? null;
+  useEffect(() => {
+    if (!comServidor || !idDaLida || primeiras.current === artesDoTexto) return;
+    primeiras.current = artesDoTexto;
+    let vivo = true;
+    const espera = setTimeout(() => {
+      lerProducaoAberta(idDaLida).then(
+        (l) => vivo && l && setLida(l),
+        () => {},
+      );
+    }, RELER_DEPOIS_DO_TEXTO_MS);
+    return () => {
+      vivo = false;
+      clearTimeout(espera);
+    };
+  }, [comServidor, idDaLida, artesDoTexto]);
   return { lida, setLida, semProducao, registrados, comServidor };
 }
+
+/** Quanto a lateral espera o texto se salvar antes de ler a Produção de novo (#255). */
+const RELER_DEPOIS_DO_TEXTO_MS = 4000;
 
 interface Props {
   producao: ProducaoDoRoteiro;
@@ -133,7 +156,7 @@ export function InformacoesDaRevisao({ producao, editor, redator, chegou }: Prop
   );
 }
 
-type Desfazivel = { texto: ReactNode; arte: ArteDoCard; vez: number };
+type Desfazivel = { texto: ReactNode; desfazer: () => void; vez: number };
 
 /**
  * As Artes do roteiro (#248), num bloco só, o cartão que recolhe da lista das artes: com a Produção, "Do pedido" (as
@@ -141,7 +164,7 @@ type Desfazivel = { texto: ReactNode; arte: ArteDoCard; vez: number };
  * arte marca, quem edita inclui a alteração, como no card aberto. Sem Produção (a revisão antes do Trello), a lista das
  * artes da revisão (`semProducao`), a que marca e classifica.
  */
-export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void }) {
+export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number }) {
   const { lida, setLida, comServidor } = producao;
   const [recusa, setRecusa] = useState('');
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
@@ -175,9 +198,25 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar }: {
   };
   const marcar = (a: ArteDoCard, desfazendo = false) => {
     if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <>{a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b></>, arte: { ...a, feita: !a.feita }, vez: Date.now() });
+    else setDesfazivel({ texto: <>{a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b></>, desfazer: () => marcar({ ...a, feita: !a.feita }, true), vez: Date.now() });
     void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), (l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x)));
   };
+  // #255: a arte que saiu do texto sai do card (o apagar, com o desfazer) ou fica ("manter")
+  const tirar = (nome: string) => {
+    const a = todas.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome));
+    if (!a) return;
+    const lugar = todas.indexOf(a);
+    setDesfazivel({
+      texto: <>Tirou do card: <b>{a.nome}</b></>,
+      desfazer: () => {
+        setDesfazivel(null);
+        void agir('devolveu a arte', () => mudarArteDaProducao(card.id, a.nome, 'voltar'), (l) => [...l.slice(0, lugar), a, ...l.slice(lugar)]);
+      },
+      vez: Date.now(),
+    });
+    void agir('tirou a arte', () => mudarArteDaProducao(card.id, a.nome, 'apagar'), (l) => l.filter((x) => x.nome !== a.nome));
+  };
+  const manter = (nome: string) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome) as Promise<RespostaDoCardAberto>, (l) => l);
   const escreverNota = (a: ArteDoCard) => async (texto: string) => {
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
     if (r.aberta) setLida(r.aberta);
@@ -204,12 +243,16 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar }: {
       rotulo="Artes"
       className="artes-da-revisao"
       extra={
-        conta.total > 0 && (
-          <span className={`ar-conta${conta.prontas === conta.total ? ' todas' : ''}`}>
-            <BolinhaDeEstado estado={conta.prontas === conta.total ? 'ok' : 'produzindo'} />
-            {conta.texto}
-          </span>
-        )
+        <>
+          {/* #255: quantas o texto tem, para comparar com o card */}
+          <ArtesNoTexto n={noTexto ?? lida?.roteiro?.artesNoTexto} />
+          {conta.total > 0 && (
+            <span className={`ar-conta${conta.prontas === conta.total ? ' todas' : ''}`}>
+              <BolinhaDeEstado estado={conta.prontas === conta.total ? 'ok' : 'produzindo'} />
+              {conta.texto}
+            </span>
+          )}
+        </>
       }
       recolhida={recolhida}
       alternar={alternar}
@@ -225,6 +268,8 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar }: {
         ) : (
           <Vazio pequeno>sem a lista de artes</Vazio>
         )}
+        {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
+        <ForaDoTexto artes={lida?.foraDoTexto ?? []} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
       </div>
       <div className="ar-parte" data-parte="alteracoes">
         {parte('Alterações', alteracoes)}
@@ -245,7 +290,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar }: {
           {recusa}
         </p>
       )}
-      <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => marcar(desfazivel.arte, true), fechar: () => setDesfazivel(null) }} />
+      <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: desfazivel.desfazer, fechar: () => setDesfazivel(null) }} />
     </CartaoQueRecolhe>
   );
 }

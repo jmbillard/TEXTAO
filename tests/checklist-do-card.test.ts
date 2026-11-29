@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casarArtes, mudancasDoChecklist, type ItemDoChecklist } from '../src/modelo/checklistDoCard';
+import { casarArtes, mudancasDoChecklist, mudancasDoTexto, type ItemDoChecklist } from '../src/modelo/checklistDoCard';
 
 /* #255: a regra de casar a arte velha com a nova (pela posição e pela semelhança) e o que o checklist do card no Trello
    muda nas artes da Produção (o nome e a marca), lido ao abrir o card e na releitura periódica. */
@@ -19,6 +19,12 @@ describe('casarArtes: a arte velha com a nova', () => {
 
   it('na mesma posição, um pouco de semelhança basta (o texto reescrito em parte)', () => {
     expect(casarArtes(['A', 'ELIANA AO VIVO', 'C'], ['A', 'ELIANA HOJE', 'C'])).toEqual({ pares: [[0, 0], [1, 1], [2, 2]], sairam: [], entraram: [] });
+  });
+
+  it('a arte que cresceu no texto, com a velha inteira dentro, casa em qualquer posição', () => {
+    expect(casarArtes(['HOJE', 'SABADO'], ['SABADO', 'HOJE NA PRAÇA DA MATRIZ'])).toEqual({ pares: [[0, 1], [1, 0]], sairam: [], entraram: [] });
+    // pedaço de palavra não conta
+    expect(casarArtes(['SAB'], ['SABADO A NOITE NA PRAÇA'])).toEqual({ pares: [], sairam: [0], entraram: [0] });
   });
 
   it('nas parecidas em disputa, vence a mais parecida', () => {
@@ -96,5 +102,25 @@ describe('mudancasDoChecklist: o checklist do card muda as artes da Produção',
     expect(
       mudancasDoChecklist({ artes: ['HOJE AO VIVO', 'ALTERAÇÃO: COR'], marcadas: ['HOJE AO VIVO'], visto, trello: [item('i1', 'HOJE AO VIVO', true), item('i7', 'ALTERAÇÃO: COR')], comEvento: () => true }),
     ).toEqual([]);
+  });
+});
+
+describe('mudancasDoTexto: o texto do roteiro mudado depois do envio', () => {
+  it('a arte mudada no texto é renomeada; a nova entra; a apagada pede confirmação', () => {
+    expect(
+      mudancasDoTexto({
+        visto: ['ON SECADA', 'MARINA ELALI', 'HOJE'],
+        agora: ['JON SECADA', 'MARINA ELALI', 'AMANHA DE MANHA'],
+        artes: ['ON SECADA', 'MARINA ELALI', 'HOJE'],
+      }),
+    ).toEqual({ renomear: [{ antes: 'ON SECADA', depois: 'JON SECADA' }], incluir: ['AMANHA DE MANHA'], sairam: ['HOJE'] });
+  });
+
+  it('o que o card já tem igual (o Trello renomeou antes, a alteração incluída) não muda de novo', () => {
+    expect(mudancasDoTexto({ visto: ['ON SECADA'], agora: ['JON SECADA', 'RODAPE'], artes: ['JON SECADA', 'RODAPE'] })).toEqual({ renomear: [], incluir: [], sairam: [] });
+  });
+
+  it('a arte que o card já não tem (apagada lá) não pede confirmação', () => {
+    expect(mudancasDoTexto({ visto: ['A', 'B'], agora: ['A'], artes: ['A'] })).toEqual({ renomear: [], incluir: [], sairam: [] });
   });
 });
