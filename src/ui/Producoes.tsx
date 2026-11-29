@@ -743,12 +743,22 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   );
   // os filtros "sem designer" e "meus cards" (#217), lembrados por pessoa; valem na tela inteira, juntos com a campanha
   const [filtros, setFiltros] = useState<FiltrosDasProducoes>(filtrosDasProducoes);
+  // as praças abertas de antes do "meus cards" (#266), para voltar a elas ao desligar
+  const antesDosMeus = useRef<readonly string[] | null>(null);
   const alternarFiltro = (qual: keyof FiltrosDasProducoes) => {
     const novos = { ...filtros, [qual]: !filtros[qual] };
     setFiltros(novos);
     setRefiltrou(true);
-    // "meus cards" (#266): ligar abre só as praças com card da pessoa; desligar volta às de sempre
-    if (qual === 'meus') setAbertas(null);
+    // "meus cards" (#266): ligar abre só as praças com card da pessoa; desligar volta às que estavam abertas antes
+    if (qual === 'meus') {
+      if (novos.meus) {
+        antesDosMeus.current = abertasParaOPedido.current.abertas;
+        setAbertas(null);
+      } else {
+        setAbertas(antesDosMeus.current);
+        antesDosMeus.current = null;
+      }
+    }
     void lembrarFiltrosDasProducoes(novos);
   };
   // a visualização e o agrupamento (#223, #239), lembrados por pessoa. Os grupos recolhidos (na Lista e no Kanban por

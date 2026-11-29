@@ -3072,7 +3072,8 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.equal(await ligado(p, 'meus cards'), true);
     assert.deepEqual(await p.locator('.prod-bloco:not(.recolhido) .prod-card').evaluateAll((cs) => cs.map((c) => c.closest('.prod-bloco').dataset.praca)), ['+vts']);
     assert.deepEqual(await claquetes(p, '+vts', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
-    assert.deepEqual(await contas(p, 'SP'), [0, 0, 0], 'as contagens acompanham');
+    // #266: com "meus cards", o SP (sem card da Lia) fecha; a contagem do recolhido acompanha
+    assert.deepEqual(await contasRecolhido(p, 'SP'), [0, 0, 0], 'as contagens acompanham');
     await quieta(p);
     await capturar(p, `51-producoes-meus-cards-${nome}`);
 
@@ -3082,6 +3083,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     if (tema === 'light') await p.waitForFunction(() => document.querySelectorAll('.prod-cards > .vaga-y.entrando').length > 0);
     assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.filtros': { semDesigner: true, meus: true } });
     await quieta(p);
+    // (#266: com os dois, abrem as praças que têm card de um ou de outro)
     assert.deepEqual(await contas(p, 'SP'), [3, 0, 0]);
     assert.deepEqual(await contas(p, '+vts'), [1, 1, 0]);
     assert.deepEqual(await contas(p, '+filmes'), [1, 0, 0]);
