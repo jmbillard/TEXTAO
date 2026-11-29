@@ -141,9 +141,11 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
     const mapa = p.locator('.minimapa-roteiro');
     await mapa.waitFor();
     await esperarODesenho(p);
-    // à direita do texto, dentro da folha (no recuo dela: o texto não encolhe)
-    const [m, folha, texto] = await Promise.all([mapa.boundingBox(), p.locator('article.folha').boundingBox(), p.locator('.texto').boundingBox()]);
-    assert.ok(m.x >= texto.x + texto.width && m.x + m.width <= folha.x + folha.width, `${nome}: o minimapa à direita do texto, dentro da folha (${JSON.stringify({ m, folha, texto })})`);
+    // a coluna própria, entre a folha e a lateral (fora da folha), com uns 80px; a folha com a largura de antes
+    const [m, folha, lado] = await Promise.all([mapa.boundingBox(), p.locator('article.folha').boundingBox(), p.locator('aside.lado').boundingBox()]);
+    assert.ok(m.x >= folha.x + folha.width + 16 && m.x + m.width <= lado.x - 16, `${nome}: o minimapa entre a folha e a lateral (${JSON.stringify({ m, folha, lado })})`);
+    assert.ok(Math.abs(m.width - 80) <= 1, `${nome}: o minimapa com 80px (${m.width})`);
+    assert.ok(folha.width <= 761, `${nome}: a folha não fica mais larga que antes (${folha.width})`);
     assert.equal((await mapa.innerText()).trim(), '', `${nome}: sem texto explicativo`);
     assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
     assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
@@ -252,6 +254,22 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
   }
 }
 
+/** A tela média (#257): sem espaço para a coluna do mapa, ele some, e a folha fica como era, sem apertar o texto. */
+async function naTelaMedia(navegador, url, longo) {
+  for (const largura of [1024, 1280]) {
+    const nome = `computador-${largura}-claro-longo`;
+    const { ctx, p, erros } = await abrir(navegador, url, longo, { viewport: { width: largura, height: 800 } }, 'm90');
+    await p.waitForTimeout(800);
+    assert.equal(await p.locator('.minimapa-roteiro').isVisible(), false, `${nome}: sem espaço, o minimapa some`);
+    const [folha, lado] = await Promise.all([p.locator('article.folha').boundingBox(), p.locator('aside.lado').boundingBox()]);
+    assert.ok(lado.x - (folha.x + folha.width) <= 30, `${nome}: a folha e a lateral no vão de sempre (${folha.x + folha.width} → ${lado.x})`);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
+    if (largura === 1024) await capturar(p, nome);
+    assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+    await ctx.close();
+  }
+}
+
 async function noCelular(navegador, url, id) {
   const { ctx, p, erros } = await abrir(navegador, url, id, { ...aparelho('iPhone 13'), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) }, 'm90');
   await p.waitForTimeout(800);
@@ -282,6 +300,7 @@ async function principal() {
     const longo = await semearLongo(s.api, 'minimapalongo1');
     for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, s.api, tema, curto, longo);
     await escolherAFolha(s.api, 'unica');
+    await naTelaMedia(navegador, s.url, longo);
     await noCelular(navegador, s.url, longo);
     console.log('ok: o minimapa do roteiro (#257): à direita do texto, preso ao rolar, as marcas na cor do tipo e as pendências em vermelho, o clique e o arrasto, a digitação sem redesenho a cada tecla e nada no celular');
   } finally {

@@ -1,15 +1,20 @@
-/* O minimapa do roteiro (#257): na borda direita do texto, dentro do recuo da folha (o texto não encolhe), preso
-   embaixo do topo enquanto a página rola. A janela do trecho à vista é o contorno de sempre (o do minimapa do Gantt),
-   sem unha; a miniatura é uma tela (canvas), sem rolagem própria. */
-.minimapa-trilho { position: absolute; right: 12px; width: 44px; pointer-events: none; }
-.corpo.em-colunas ~ .minimapa-trilho { right: 8px; }
-.minimapa-roteiro { position: sticky; top: 72px; width: 44px; border-radius: 4px; cursor: grab; touch-action: none; user-select: none; pointer-events: auto; opacity: 0.85; transition: opacity var(--rapido) var(--suave); }
+/* O minimapa do roteiro (#257): uma coluna própria, entre a folha e a lateral direita (fora da folha: no A4, não cruza
+   o vão entre as páginas), presa embaixo do topo enquanto a página rola. A folha não muda de largura: a coluna só
+   aparece quando há espaço para ela (a mesa abre o vão entre a folha e a lateral); na tela média e no celular, some.
+   A janela do trecho à vista é o contorno de sempre (o do minimapa do Gantt), sem unha; a miniatura é uma tela
+   (canvas), sem rolagem própria. */
+.minimapa-trilho { position: absolute; left: calc(100% + 24px); width: 80px; pointer-events: none; }
+.minimapa-roteiro { position: sticky; top: 72px; width: 80px; border-radius: 4px; cursor: grab; touch-action: none; user-select: none; pointer-events: auto; opacity: 0.9; transition: opacity var(--rapido) var(--suave); }
 .minimapa-roteiro:hover, .minimapa-roteiro:focus-visible, .minimapa-roteiro:active { opacity: 1; }
 .minimapa-roteiro:active { cursor: grabbing; }
 .minimapa-roteiro.inteiro { cursor: pointer; }
 .minimapa-roteiro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .minimapa-roteiro-dentro { position: relative; pointer-events: none; }
 .minimapa-roteiro-tela { display: block; }
-.minimapa-roteiro-janela { position: absolute; left: -3px; right: -3px; min-height: 8px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--tinta2); background: color-mix(in srgb, var(--tinta) 6%, transparent); pointer-events: none; transition: top 0.08s linear; }
+.minimapa-roteiro-janela { position: absolute; left: -4px; right: -4px; min-height: 8px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--tinta2); background: color-mix(in srgb, var(--tinta) 6%, transparent); pointer-events: none; transition: top 0.08s linear; }
+/* a coluna: 24px + 80px + 24px entre a folha e a lateral, só com espaço (a mesa: 24px de cada lado, a folha até 760px e
+   a lateral de 400px); sem ele, o mapa some e a folha fica como era */
+@media (min-width: 1360px) { .area:has(> .folha .minimapa-trilho) { column-gap: 128px; } }
+@media (max-width: 1359px) { .minimapa-trilho { display: none; } }
 @media (prefers-reduced-motion: reduce) { .minimapa-roteiro, .minimapa-roteiro-janela { transition: none; } }
 @media print { .minimapa-trilho { display: none !important; } }

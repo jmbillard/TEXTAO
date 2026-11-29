@@ -40,28 +40,33 @@ export function repartirPelasLinhas(texto: string, larguras: readonly number[]):
 }
 
 /**
- * Os tracinhos de um trecho, um por palavra, na escala `s`: a palavra ocupa a parte da largura da caixa que os
- * caracteres dela ocupam no trecho; a altura é a do meio da linha (metade), nunca menos de 1px.
+ * Os tracinhos de um trecho, um por palavra, na escala (`sx` na largura, `sy` na altura): a palavra ocupa a parte da
+ * largura da caixa que os caracteres dela ocupam no trecho; a altura é a do meio da linha (metade), nunca menos de 1px.
  */
-export function tracinhosDoTrecho(t: TrechoNaLinha, s: number): Tracinho[] {
+export function tracinhosDoTrecho(t: TrechoNaLinha, sx: number, sy = sx): Tracinho[] {
   const n = t.texto.length;
   if (!n || t.w <= 0) return [];
-  const h = Math.max(1, t.h * s * 0.5);
-  const y = (t.y + t.h * 0.25) * s;
+  const h = Math.max(1, t.h * sy * 0.5);
+  const y = (t.y + t.h * 0.25) * sy;
   const saida: Tracinho[] = [];
   const palavra = /\S+/g;
   for (let m = palavra.exec(t.texto); m; m = palavra.exec(t.texto)) {
-    const x = (t.x + (m.index / n) * t.w) * s;
-    const w = Math.max(0.6, (m[0].length / n) * t.w * s);
+    const x = (t.x + (m.index / n) * t.w) * sx;
+    const w = Math.max(0.6, (m[0].length / n) * t.w * sx);
     saida.push({ x, y, w, h });
   }
   return saida;
 }
 
-/** A escala que cabe o texto (largura × altura) no mapa (até `largura` e `altura`), sem nunca aumentar. */
-export function escalaDoMapa(texto: { largura: number; altura: number }, mapa: { largura: number; altura: number }): number {
-  if (texto.largura <= 0 || texto.altura <= 0) return 0;
-  return Math.min(1, mapa.largura / texto.largura, mapa.altura / texto.altura);
+/**
+ * A escala do mapa: a largura do texto cabe na do mapa (`x`); na altura (`y`), a mesma, ou menor quando o texto não
+ * cabe na altura que há (o roteiro longo achata as linhas, mas o desenho continua na largura toda, legível). Nunca
+ * aumenta.
+ */
+export function escalaDoMapa(texto: { largura: number; altura: number }, mapa: { largura: number; altura: number }): { x: number; y: number } {
+  if (texto.largura <= 0 || texto.altura <= 0) return { x: 0, y: 0 };
+  const x = Math.min(1, mapa.largura / texto.largura);
+  return { x, y: Math.min(x, mapa.altura / texto.altura) };
 }
 
 const limitar = (x: number) => Math.max(0, Math.min(1, x));

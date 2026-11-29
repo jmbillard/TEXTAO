@@ -12,8 +12,8 @@ import './minimapa.css';
 
 /** O tempo sem mudança no texto antes de redesenhar: a digitação nunca espera o desenho. */
 const PAUSA_MS = 260;
-/** A largura do desenho, em px de CSS. */
-const LARGURA = 44;
+/** A largura do desenho, em px de CSS: a coluna própria entre a folha e a lateral (#257). */
+const LARGURA = 80;
 /** A cor de cada tipo de etiqueta, pelas variáveis do tema (as mesmas do texto). */
 const COR_DA_ETIQUETA: Record<string, string> = { edicao: '--edicao', locutor: '--locutor', sonoplastia: '--sonoplastia', producao: '--producao', comentario: '--tinta3', cortavel: '--tinta3' };
 
@@ -100,13 +100,14 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
   const desenhar = useCallback(() => {
     const c = corpo.current;
     const t = tela.current;
-    if (!c || !t || c.hidden || !c.offsetHeight) return;
+    // a coluna escondida (a tela média, sem espaço para ela): nada a desenhar
+    if (!c || !t || c.hidden || !c.offsetHeight || !t.offsetParent) return;
     const comeco = performance.now();
     const m = medirOTexto(c, pendentesAgora.current);
     const disponivel = Math.max(120, innerHeight - 88);
     const s = escalaDoMapa({ largura: m.largura, altura: m.altura }, { largura: LARGURA, altura: disponivel });
-    const w = Math.max(1, Math.round(m.largura * s));
-    const h = Math.max(1, Math.round(m.altura * s));
+    const w = Math.max(1, Math.round(m.largura * s.x));
+    const h = Math.max(1, Math.round(m.altura * s.y));
     const dpr = devicePixelRatio || 1;
     t.width = Math.round(w * dpr);
     t.height = Math.round(h * dpr);
@@ -121,12 +122,12 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
       for (const tr of m.trechos) {
         ctx.globalAlpha = tr.tom === 'texto' ? 0.55 : tr.tom === 'forte' ? 0.8 : 1;
         ctx.fillStyle = cor(tr.tom);
-        for (const x of tracinhosDoTrecho(tr, s)) ctx.fillRect(x.x, x.y, x.w, x.h);
+        for (const x of tracinhosDoTrecho(tr, s.x, s.y)) ctx.fillRect(x.x, x.y, x.w, x.h);
       }
       ctx.globalAlpha = 1;
       // as divisões das páginas A4: um fio na largura do desenho, no meio do respiro
       ctx.fillStyle = cor('forte');
-      for (const y of m.divisoes) ctx.fillRect(0, Math.round(y * s) - 0.5, w, 1);
+      for (const y of m.divisoes) ctx.fillRect(0, Math.round(y * s.y) - 0.5, w, 1);
     }
     t.dataset.paginas = String(m.divisoes.length ? m.divisoes.length + 1 : 0);
     desenhos.current += 1;
@@ -159,6 +160,8 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
     };
     const ro = typeof ResizeObserver === 'undefined' || !c ? null : new ResizeObserver(depois);
     if (c) ro?.observe(c);
+    // a janela que cresce até caber a coluna do mapa: desenha quando ela aparece
+    addEventListener('resize', depois);
     const tema = matchMedia('(prefers-color-scheme: dark)');
     tema.addEventListener?.('change', depois);
     const observarTema = new MutationObserver(depois);
@@ -169,6 +172,7 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
       vivo = false;
       clearTimeout(espera);
       ro?.disconnect();
+      removeEventListener('resize', depois);
       tema.removeEventListener?.('change', depois);
       observarTema.disconnect();
     };
@@ -201,7 +205,7 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
   );
 
   return (
-    <div className="minimapa-trilho" aria-hidden={!lugar || undefined} style={lugar ? { top: lugar.topo, height: lugar.altura } : { display: 'none' }}>
+    <div className="minimapa-trilho" aria-hidden={!lugar || undefined} style={lugar ? { top: lugar.topo, height: lugar.altura } : { visibility: 'hidden' }}>
       <MinimapaComJanela
         eixo="y"
         janela={janela}

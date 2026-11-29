@@ -23,11 +23,18 @@ describe('o texto em miniatura', () => {
     expect(tracinhosDoTrecho({ x: 0, y: 0, w: 10, h: 2, texto: 'A' }, 0.1)[0].h).toBe(1);
   });
 
-  it('a escala cabe o texto no mapa, pela largura ou pela altura, e nunca aumenta', () => {
-    expect(escalaDoMapa({ largura: 600, altura: 1000 }, { largura: 60, altura: 800 })).toBeCloseTo(0.1);
-    expect(escalaDoMapa({ largura: 600, altura: 20000 }, { largura: 60, altura: 800 })).toBeCloseTo(0.04);
-    expect(escalaDoMapa({ largura: 30, altura: 10 }, { largura: 60, altura: 800 })).toBe(1);
-    expect(escalaDoMapa({ largura: 0, altura: 10 }, { largura: 60, altura: 800 })).toBe(0);
+  it('a escala: a largura toda do mapa; na altura, a mesma, ou menor quando o texto não cabe; nunca aumenta', () => {
+    expect(escalaDoMapa({ largura: 800, altura: 1000 }, { largura: 80, altura: 800 })).toEqual({ x: 0.1, y: 0.1 });
+    const longo = escalaDoMapa({ largura: 800, altura: 20000 }, { largura: 80, altura: 800 });
+    expect(longo.x).toBeCloseTo(0.1);
+    expect(longo.y).toBeCloseTo(0.04);
+    expect(escalaDoMapa({ largura: 30, altura: 10 }, { largura: 80, altura: 800 })).toEqual({ x: 1, y: 1 });
+    expect(escalaDoMapa({ largura: 0, altura: 10 }, { largura: 80, altura: 800 })).toEqual({ x: 0, y: 0 });
+  });
+
+  it('a escala achatada só na altura: o tracinho mantém a largura', () => {
+    const [t] = tracinhosDoTrecho({ x: 0, y: 100, w: 100, h: 40, texto: 'PALAVRA' }, 0.1, 0.02);
+    expect(t).toEqual({ x: 0, y: 2.2, w: 10, h: 1 });
   });
 });
 
