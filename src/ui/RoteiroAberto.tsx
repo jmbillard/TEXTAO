@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Riscado } from './Riscado';
+import { BotaoDeVoltar } from './pecas';
 import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { NomeDaClaquete, versoesDoResumo } from './Apelido';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
@@ -251,9 +252,7 @@ export function RoteiroAberto({ area, id, lido, topo, abrir, voltar, rotuloDoVol
       {topo}
       <main className="roteiro-aberto" aria-busy={!leitura}>
         <div className="aberto-topo">
-          <button type="button" className="aberto-voltar" onClick={voltar}>
-            <Icone nome="voltar" tam={16} /> {rotuloDoVoltar}
-          </button>
+          <BotaoDeVoltar rotulo={rotuloDoVoltar} voltar={voltar} />
           {k >= 0 && (
             <nav className="aberto-nav" aria-label="Anterior e próximo">
               <button type="button" className="botao-icone" disabled={!anterior} aria-label="Roteiro anterior" title={anterior ? `Anterior: ${nomeDe(anterior)}` : 'É o primeiro'} onClick={() => anterior && abrir(anterior.id)}>

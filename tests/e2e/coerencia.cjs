@@ -3,7 +3,8 @@
 // - a lupa no lugar de todas (#209): na barra do topo do app (.barra-topo), à esquerda do perfil, na mesma posição (x e
 //   y) em todas as telas, no computador e no celular. A tela sem busca guarda o lugar dela (.lupa-do-topo vazia);
 // - nada se sobrepõe (#199, #238): os blocos de uma região não se cruzam, os itens ficam dentro do bloco e o texto não
-//   sai cortado.
+//   sai cortado;
+// - os riscos à mão (#240): nenhum texto riscado com o line-through reto.
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -90,6 +91,21 @@ function sobreposicoes(p, regras) {
   }, regras);
 }
 
+/** Os riscos retos à vista (#240): o texto riscado usa o risco à mão (o `Riscado`), nunca o `line-through`. Fora o
+    que mora dentro do texto do editor (`.texto`, o ProseMirror) e o campo de texto (um <input> não leva o risco). Vazio
+    é o certo. */
+async function riscosRetos(p) {
+  return p.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter((e) => !e.closest('.texto, input, textarea') && getComputedStyle(e).textDecorationLine.includes('line-through'))
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      })
+      .map((e) => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}: ${e.textContent.trim().slice(0, 40)}`),
+  );
+}
+
 /* O gesto de lado do trackpad (#230), o mesmo em toda agenda: o arrasto de dois dedos e a inércia que o trackpad manda
    depois, um evento da roda por quadro (o `wheel` de verdade, pelo CDP: o contêiner que rola rola mesmo). */
 const ARRASTO_DE_LADO = [3, 6, 12, 20, 28, 30, 30, 26];
@@ -141,4 +157,4 @@ function pedidosAoTrello(p) {
   return pedidos;
 }
 
-module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+module.exports = { checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };

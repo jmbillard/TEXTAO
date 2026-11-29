@@ -302,6 +302,8 @@ em " SP"; começa com "RIO " e um separador) e como pode vir escrita (o **també
 das praças decide quando duas regras batem ("RIO SHOW SP" é do Rio) e uma é a **praça padrão**, a que vale quando
 nenhuma bate. Sem nada salvo na Configuração, valem as **praças de fábrica** (as de sempre). A sigla vale antes do
 "também lida como" de outra praça: criada a MG, "MG" é da MG, mesmo com a G5 ainda lendo MG.
+Na revisão, a praça só se escolhe no roteiro que veio do upload ou do colar do Word; o que chega pela redação (o
+Roteiro escrito no PROMeiro, com a praça) já traz a praça, e ela fica travada (#240).
 A **praça nova** nasce na Configuração (sigla, nome, regra; entrada e saída ligadas pelo nome ou à mão): antes de
 salvar, a conferência conta as **claquetes recentes** (as da fila do PROMeiro e as da produção da arte, nos últimos 90
 dias) que mudariam de praça; ao salvar, o PROMeiro cria a opção dela no campo Praça do Trello (se o Trello recusa, nada

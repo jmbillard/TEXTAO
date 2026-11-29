@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, editoresConhecidos, seloCurto, programasConhecidos, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
 import { Icone } from './icones';
@@ -119,6 +119,16 @@ const TextoQueSeExpande = ({ texto }: { texto: string }) => (
     <span>{texto}</span>
   </span>
 );
+
+/** O voltar (#228, #240): a seta e o nome do destino ("Fila", "Pauta", "Roteiros"…), que leva para de onde a pessoa
+    veio (`modelo/voltaDoRoteiro.ts`). O mesmo no roteiro aberto para ler e na revisão. */
+export function BotaoDeVoltar({ rotulo, voltar, className = '' }: { rotulo: string; voltar: () => void; className?: string }) {
+  return (
+    <button type="button" className={`aberto-voltar${className ? ` ${className}` : ''}`} onClick={voltar}>
+      <Icone nome="voltar" tam={16} /> {rotulo}
+    </button>
+  );
+}
 
 /** Quanto dura o pulo da contagem. */
 const PULO_DA_CONTA_MS = 600;
@@ -476,13 +486,19 @@ function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: 
   );
 }
 
-export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, palpiteRedator, apelido }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; palpiteRedator?: PalpiteNoCampo; /** o apelido e as versões lidas do roteiro (#120), embaixo da claquete */ apelido?: React.ReactNode }) {
+/**
+ * A claquete preta da revisão: o nome (e, logo depois dele, a prioridade, #240), a exibição, o locutor, o selo, o tempo
+ * e a atração com a praça. As pessoas (o redator e o editor) não moram mais aqui (#240): vão nas informações da revisão,
+ * com as bolinhas, como no card aberto. O apelido se dá clicando no título do topo.
+ * @param depoisDoNome o que vem logo depois do nome (a prioridade)
+ * @param embaixoDoNome o que vem embaixo do nome (o aviso das versões)
+ * @param pracaTravada o porquê de a praça não mudar (o roteiro da redação, `pracaNaRevisao`); sem ele, escolhe
+ */
+export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, depoisDoNome, embaixoDoNome, pracaTravada }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; depoisDoNome?: React.ReactNode; embaixoDoNome?: React.ReactNode; pracaTravada?: string }) {
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
-  const campo = (rotulo: string, chave: 'claquete' | 'redator' | 'editor', vazio: string, lista?: () => string[]) =>
-    mudar && lista ? (
-      <EscolhaDeNome rotulo={rotulo} valor={dados[chave] ?? ''} opcoes={lista} mudar={(v) => mudar({ [chave]: v })} semente={(dados.claquete || '') + chave} palpite={chave === 'redator' ? palpiteRedator : undefined} />
-    ) : mudar ? (
+  const campo = (rotulo: string, chave: 'claquete', vazio: string) =>
+    mudar ? (
       <input
         value={dados[chave] ?? ''}
         placeholder={vazio}
@@ -503,25 +519,12 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
       {mostra(dados.claquete) && (
         <label className="campo-c nome">
           <small>Claquete</small>
-          {campo('Claquete', 'claquete', 'NOME DA CHAMADA')}
+          <span className="nome-e-depois">
+            {campo('Claquete', 'claquete', 'NOME DA CHAMADA')}
+            {depoisDoNome}
+          </span>
+          {embaixoDoNome}
         </label>
-      )}
-      {apelido}
-      {(mostra(dados.redator) || mostra(dados.editor)) && (
-        <div className="dupla">
-          {mostra(dados.redator) && (
-            <div className="campo-c">
-              <small>Redator</small>
-              {campo('Redator', 'redator', 'quem escreveu', redatoresConhecidos)}
-            </div>
-          )}
-          {mostra(dados.editor) && (
-            <div className="campo-c">
-              <small>Editor</small>
-              {campo('Editor', 'editor', 'escolher…', editoresConhecidos)}
-            </div>
-          )}
-        </div>
       )}
       {mostra(dados.dataExibicao) && (
         <div className={`campo-c ${comAtracao ? '' : 'ultimo'}`}>
@@ -614,7 +617,7 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
             )}
             <span className="pracas-c" role="radiogroup" aria-label="Praça">
               {siglasDasPracas(pracasRegistradas()).map((p) => (
-                <button key={p} role="radio" aria-checked={dados.praca === p} disabled={!mudar} onClick={() => mudar?.({ praca: p })}>{p}</button>
+                <button key={p} role="radio" aria-checked={dados.praca === p} disabled={!mudar || !!pracaTravada} title={pracaTravada} onClick={() => mudar?.({ praca: p })}>{p}</button>
               ))}
             </span>
           </span>
@@ -637,10 +640,6 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
       <div className="dobra resumo" inert={aberta || undefined}>
         <div>
           <button type="button" className="ficha-resumo" aria-label="Abrir a ficha" onClick={() => abrir(true)}>
-            <span className="campo-c">
-              <small>Editor</small>
-              <b>{dados.editor || <Duvida semente={(dados.claquete || '') + 'editor'} rotulo="Editor não preenchido" />}</b>
-            </span>
             <span className="campo-c">
               <small>Exibição</small>
               <b>{dataCurtaComDia(dados.dataExibicao) || <Duvida semente={(dados.claquete || '') + 'data'} rotulo="Exibição não preenchida" />}</b>

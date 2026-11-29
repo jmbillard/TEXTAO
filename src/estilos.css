@@ -611,7 +611,7 @@ kbd {
   .cab { padding: 36px 28px 20px; }
   .corpo, .corpo.em-colunas, .folha-fim, .colunas-topo { padding-left: 28px; padding-right: 28px; }
   .topo { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .trilha span:first-child, .trilha-sep { display: none; }
+  .trilha > span:first-child, .trilha-sep { display: none; }
 }
 
 .so-impressao { display: none; }
@@ -1437,7 +1437,6 @@ kbd {
 .key.nova:hover { color: var(--tinta); border-color: var(--tinta3); }
 input.key.editando { border-color: var(--ultra); color: var(--tinta); background: var(--papel); outline: 0; text-transform: uppercase; }
 .key.recem { border-color: color-mix(in srgb, var(--ok) 50%, var(--regua)); color: var(--ok); background: var(--ok-fundo); }
-.no-trello { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); }
 .lixo-cad { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--tinta3); border: 0; background: none; cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), background var(--rapido) var(--suave); }
 .item-cad:hover .lixo-cad, .lixo-cad:focus-visible { opacity: 1; }
 .lixo-cad:hover { color: var(--perigo); background: none; }
@@ -1974,6 +1973,9 @@ a.ficha-marca.trello { text-decoration: none; }
 .card-semana-links a, .card-semana-links button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--tinta2); text-decoration: none; cursor: pointer; }
 .card-semana-links a:hover, .card-semana-links button:hover { background: var(--neutro); color: var(--tinta); }
 .card-semana-links a:focus-visible, .card-semana-links button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+/* o voltar (#228, #240): a seta e o nome do destino */
+.aberto-voltar { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--tinta2); font: 500 14px var(--sans); padding: 6px 8px 6px 0; }
+.aberto-voltar:hover { color: var(--tinta); }
 /* o botão do Trello (#240) é a peça dele: cresce com o texto, no azul do Trello */
 .card-semana-links .botao-do-trello { width: auto; padding: 0 7px; color: var(--trello); }
 .card-semana-links .botao-do-trello:hover { background: var(--trello-fundo); color: var(--trello); }
@@ -2172,7 +2174,6 @@ a.ficha-marca.trello { text-decoration: none; }
 .acao-principal > .botao.erro { background: var(--perigo); border-color: var(--perigo); }
 .mais-acoes span { font: 700 17px/1 var(--sans); letter-spacing: 1px; transform: translateY(-3px); display: inline-block; }
 .pular { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
-.no-trello { color: var(--ok); }
 /* o texto começa no alto da folha, sem cabeçalho */
 .folha > .corpo:first-child, .folha > .faixa-ocr + .corpo { padding-top: 40px; }
 /* atração e praça dentro da claquete */
@@ -2324,6 +2325,10 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 .vista-folha button { height: 26px; padding: 0 10px; font-size: 12.5px; }
 /* na linha das setas da fila, depois da seta do próximo */
 .vista-folha.na-nav { position: static; }
+/* o canto da folha (#240): o Texto | Original e o cadeado numa linha, sem se sobrepor */
+/* no fluxo, em cima do texto: nem um por cima do outro, nem por cima da primeira linha (no celular, o texto vai até a borda) */
+.canto-da-folha { position: relative; z-index: 3; display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 18px 0; }
+.canto-da-folha > .vista-folha, .canto-da-folha > .cadeado-do-texto { position: static; }
 .nav-folha .nav-direita { justify-self: end; display: flex; align-items: center; gap: 10px; }
 /* o original: a página do Word dentro da folha, com as artes do PROMeiro pintadas por cima */
 :root { --realce-original: rgb(226 83 43 / 0.22); }
@@ -3032,7 +3037,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    ========================================================= */
 @media (max-width: 600px) {
   /* ---- o topo: voltar, a claquete em mono (quebra depois do sublinhado) e o "···" com o histórico e o exportar ---- */
-  .pagina.editor .topo { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; height: 60px; padding: 0 6px; background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .pagina.editor .topo { grid-template-columns: auto minmax(0, 1fr) 44px; gap: 4px; height: 60px; padding: 0 6px; background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .pagina.editor .topo .botao-icone { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
   .pagina.editor .topo .trilha { display: block; min-width: 0; white-space: normal; }
   .pagina.editor .topo .trilha strong { display: block; font: 600 13.5px/1.3 var(--mono); letter-spacing: 0.01em; color: var(--tinta); }
@@ -3151,7 +3156,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .barra-enviar .cx-pe { display: grid; justify-items: center; align-items: end; width: 24px; height: 24px; margin-top: -4px; }
   .barra-enviar .cx-pe > span { grid-area: 1 / 1; }
   .barra-enviar .cx-card.n2 b, .barra-enviar .cx-card.n3 b { color: var(--ultra); }
-  .barra-enviar .no-trello { width: 44px; height: 44px; display: grid; place-items: center; }
   .barra-enviar .botao.primario { height: 48px; padding: 0 20px; border-radius: 12px; font-size: 15px; gap: 8px; }
   /* os avisos sobem para cima da barra */
   body:has(.barra-enviar) .avisos { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 0 16px; }
@@ -3641,4 +3645,38 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 }
 @media (prefers-reduced-motion: reduce) {
   .icone-do-seletor[data-escolhido] svg { animation: none; }
+}
+
+/* ---------- a revisão informativa (#240) ---------- */
+/* o título do topo é o do card aberto (TituloDoCard, compacto): o clique dá o apelido ali mesmo */
+.topo .trilha .cu-titulo-linha { min-height: 0; flex-wrap: nowrap; align-items: center; min-width: 0; }
+.topo .trilha .cu-titulo { font: inherit; margin: 0 0 0 -6px; padding: 3px 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--tinta); }
+.topo .trilha .cu-titulo-campo { flex: 1; width: min(460px, 46vw); height: 30px; font: 600 14.5px/1.2 var(--mono); }
+.topo .aberto-voltar { flex: none; }
+/* a prioridade logo depois do nome, dentro da claquete preta */
+.claquete .nome-e-depois { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.claquete .nome-e-depois > input { flex: 1; min-width: 0; }
+.claquete .nome-e-depois .prio-nota { flex: none; margin-left: 4px; font-size: 19px; color: #ff8a5c; }
+.claquete .conflito-versoes { display: block; margin-top: 4px; font: 500 12px var(--sans); color: #f5d400; }
+.pracas-c button:disabled:not([aria-checked='true']) { opacity: 0.45; cursor: not-allowed; }
+.pracas-c button[aria-checked='true']:disabled { cursor: not-allowed; }
+/* as informações: o status, o andamento, as pessoas e as Alterações */
+.info-da-revisao { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.ir-status { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta); }
+.ir-status .ir-onde { font-weight: 500; letter-spacing: 0.04em; color: var(--tinta3); }
+.ir-andamento { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--tinta2); }
+.ir-andamento:empty { display: none; }
+.ir-pessoas { margin: 0; display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--regua); }
+.ir-pessoas > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 30px; }
+.ir-pessoas dt { font: 600 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.ir-pessoas dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.info-da-revisao .escolha-nome-valor { font: 500 14px/1.4 var(--sans); color: var(--tinta); border-bottom: 1px dashed transparent; }
+.info-da-revisao .escolha-nome-valor:hover, .info-da-revisao .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: var(--regua-forte); }
+.info-da-revisao .escolha-nome-valor.vago .duvida { color: var(--falta); }
+.info-da-revisao .escolha-nome { flex: 1; min-width: 0; }
+.ir-alteracoes { padding-top: 10px; border-top: 1px solid var(--regua); }
+.ir-alteracoes .cab-artes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+@media (max-width: 600px) {
+  .pagina.editor .topo .aberto-voltar { min-height: 44px; padding-right: 4px; }
+  .ir-pessoas > div { min-height: 44px; }
 }
