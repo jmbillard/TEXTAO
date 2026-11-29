@@ -920,9 +920,19 @@ _Evitar_: turno da arte (é outro)
 **Turno da arte**:
 O expediente da equipe de arte, que é outro: a Manhã, das 7h às 16h, e a Noite, das 16h às 0h30, que vira o dia
 (confirmado pelo usuário em 27/11/2026). É uma segunda lista na **Configuração** (a seção "Turnos da arte"), com as
-mesmas regras e a mesma edição dos turnos da edição, guardada à parte. Por enquanto só fica guardada: nenhuma tela a
-usa ainda.
+mesmas regras e a mesma edição dos turnos da edição, guardada à parte. É o turno da **escala da arte**.
 _Evitar_: turno da edição, período
+
+**Escala da arte**:
+Quais dias e em que **turno da arte** cada pessoa da arte trabalha (#224). As pessoas da arte são as do papel Designer e
+as de um papel que herda dele (o Produtor do design). Cada uma tem um **padrão** fixo (o turno e os dias da semana) e,
+por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do padrão), as **férias** (um período), a
+**troca** de turno (trabalha no dia, em outro turno) e o **plantão** (trabalha num dia fora do padrão). A exceção de um
+dia vale por cima das férias, e as férias por cima do padrão. Uma função só responde "trabalhou no dia D? em que turno,
+de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
+dia seguinte, e conta no dia em que começou. Fica na Configuração › Pauta e escala, guardada no PROMeiro; todos veem, e
+muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Não é a **escala da edição**.
+_Evitar_: escala da edição, pauta, plantão (no sentido da edição)
 
 **Versões da chamada** (o código de dia, na pauta):
 É assim que a equipe chama o código de dia (AH, NAH, PNAH): o código no fim da claquete da pauta, entre parênteses ou, depois da data, sem eles, em qualquer caixa e com ou sem

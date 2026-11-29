@@ -98,7 +98,7 @@ describe('a marcação e a ação em grupo', () => {
 
 describe('os temas das permissões (a tabela dos papéis)', () => {
   it('cada permissão em um tema só, e os temas na ordem da tela', () => {
-    expect(TEMAS_DAS_PERMISSOES.map((t) => t.nome)).toEqual(['Roteiros', 'Filmes e produção', 'Pauta', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
+    expect(TEMAS_DAS_PERMISSOES.map((t) => t.nome)).toEqual(['Roteiros', 'Filmes e produção', 'Pauta e escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
     const todas = TEMAS_DAS_PERMISSOES.flatMap((t) => t.permissoes);
     expect([...todas].sort()).toEqual([...TODAS].sort());
     expect(new Set(todas).size).toBe(TODAS.length);

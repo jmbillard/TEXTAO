@@ -21,7 +21,10 @@ describe('as páginas da Configuração', () => {
     // quem cuida só das ilhas também vê a página (as ilhas ficam nela)
     expect(ids(['ver', 'ilhas'])).toEqual(['pauta']);
     // as Atrações (#220) são de quem tem "cadastrar": comuns a redação, design e edição
-    for (const papel of ['produtor', 'designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes']);
+    for (const papel of ['designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes']);
+    // o Produtor do design cuida da escala da arte (#224), que fica na Pauta e escala
+    expect(ids(de('produtor'))).toEqual(['atracoes', 'pauta']);
+    expect(ids(['ver', 'escala-arte'])).toEqual(['pauta']);
     expect(ids(de('convidado'))).toEqual([]);
   });
 
@@ -54,7 +57,7 @@ describe('as páginas da Configuração', () => {
 
 describe('o aviso de quem não pode abrir (#219: "só administradores" não é mais verdade)', () => {
   it('sem nenhuma página: diz quem abre a Configuração', () => {
-    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas; o resto, só do admin.');
+    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala da arte; o resto, só do admin.');
   });
   it('o Histórico e o Portainer: só do admin', () => {
     expect(avisoDaConfiguracaoFechada('historico')).toBe('O Histórico da Configuração é só do admin.');

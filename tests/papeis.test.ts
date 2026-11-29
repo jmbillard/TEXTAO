@@ -14,7 +14,7 @@ const naOrdem = (lista: string[]) => TODAS.filter((p) => lista.includes(p));
 
 describe('a lista de permissões (o levantamento de toda checagem de papel)', () => {
   it('é fixa, na ordem da tela, sem repetir, cada uma com nome e o que é', () => {
-    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
+    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
     expect(new Set(TODAS).size).toBe(TODAS.length);
     for (const p of PERMISSOES) expect(p.nome && p.oque).toBeTruthy();
   });
@@ -34,7 +34,7 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
     expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor-edicao')!.herda).toBe('editor');
     expect(de('produtor-edicao')).toEqual(['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'prazo', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'ver-arquivo', 'roteiros-de-todos']);
     expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor')!.herda).toBe('designer');
-    expect(de('produtor')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'prazo', 'campanhas', 'cadastrar', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos']);
+    expect(de('produtor')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'prazo', 'campanhas', 'cadastrar', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos']);
     expect(de('designer')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'campanhas']));
     expect(de('redator')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'escrever', 'campanhas']));
     expect(de('editor')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'editar']));
@@ -398,6 +398,49 @@ describe('o prazo da Produção (#222): a permissão nova', () => {
     // uma vez só: o administrador desliga, e a partida seguinte não liga de novo
     p.mudarPermissao('designer', 'prazo', false);
     expect(criarPapeis(db, { env }).umPapel('designer').permissoes).not.toContain('prazo');
+  });
+});
+
+describe('a escala da arte (#224): a permissão nova', () => {
+  /** O banco depois do #222 e antes do #224: ninguém tem a escala da arte. */
+  const bancoDoDia222 = () => {
+    const db = abrirBanco(':memory:');
+    db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT, herda TEXT)');
+    db.exec('CREATE TABLE papeis_migracoes (nome TEXT PRIMARY KEY, em TEXT NOT NULL)');
+    for (const m of ['ilhas-e-campanhas-218', 'prazo-222']) db.prepare("INSERT INTO papeis_migracoes (nome, em) VALUES (?, '2026-11-28')").run(m);
+    const antes: [string, string, string[], string | null][] = [
+      ['admin', 'Administrador', TODAS.filter((x) => x !== 'escala-arte'), null],
+      ['produtor-edicao', 'Produtor da edição', ['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos'], 'editor'],
+      ['produtor', 'Produtor do design', ['prazo', 'cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'], 'designer'],
+      ['designer', 'Designer', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'prazo', 'campanhas'], null],
+      ['redator', 'Redator', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'escrever', 'campanhas'], null],
+      ['editor', 'Editor', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'editar'], null],
+      ['convidado', 'Convidado', [], null],
+    ];
+    antes.forEach(([id, nome, lista, herda], i) => db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_em, semeado_em, herda) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, nome, i, JSON.stringify(lista), '2026-11-20', '2026-11-20', herda));
+    return db;
+  };
+  const env = () => ({ CADASTRO_ADMINS: 'mestra@x.com' });
+
+  it('nasce no Produtor do design e no administrador; ninguém mais', () => {
+    const p = criarPapeis(abrirBanco(':memory:'), { env });
+    for (const id of ['admin', 'produtor']) expect(p.umPapel(id).permissoes).toContain('escala-arte');
+    for (const id of ['produtor-edicao', 'designer', 'redator', 'editor', 'convidado']) expect(p.umPapel(id).permissoes).not.toContain('escala-arte');
+    // não tem praça: a escala da arte é uma só
+    expect(pode({ permissoes: ['escala-arte'], pracas: ['SP'] }, 'escala-arte', 'RJ')).toBe(true);
+  });
+
+  it('a migração roda uma vez e não tira acesso de ninguém: o Produtor do design e o administrador ganham', () => {
+    const db = bancoDoDia222();
+    const p = criarPapeis(db, { env });
+    expect(p.umPapel('produtor').proprias).toContain('escala-arte');
+    expect(p.umPapel('admin').permissoes).toContain('escala-arte');
+    expect(p.umPapel('designer').permissoes).not.toContain('escala-arte');
+    // o que já tinham fica
+    expect(p.umPapel('produtor').proprias).toEqual(expect.arrayContaining(['prazo', 'cadastros', 'apagar']));
+    // uma vez só: o administrador desliga, e a partida seguinte não liga de novo
+    p.mudarPermissao('produtor', 'escala-arte', false);
+    expect(criarPapeis(db, { env }).umPapel('produtor').permissoes).not.toContain('escala-arte');
   });
 });
 

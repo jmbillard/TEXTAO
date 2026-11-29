@@ -1,0 +1,158 @@
+/* A escala da arte (#224): o padrão de cada designer (o turno da arte e os dias da semana) e as exceções por data
+   (folga, férias, troca de turno e plantão). A função que as diárias (#225) usam responde se a pessoa trabalhou no dia,
+   em que turno e de que hora a que hora; a Noite (16h às 0h30) vira o dia. E-mails inventados. */
+import { describe, expect, it } from 'vitest';
+import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
+import { diasEscritos, ehDaArte, excecaoDoPedido, padraoDoPedido, semanaDaArte, turnoDaArteNoDia, type EscalaDaArte, type ExcecaoDaArte } from '../src/modelo/escalaDaArte';
+
+const turnos = TURNOS_DA_ARTE_DE_FABRICA;
+const ANA = 'ana.lima@empresa.com';
+const exc = (e: Partial<ExcecaoDaArte> & Pick<ExcecaoDaArte, 'tipo' | 'de'>): ExcecaoDaArte => ({ id: `x-${e.tipo}-${e.de}`, email: ANA, ate: e.de, turno: null, observacao: '', ...e });
+// Ana: a Noite, de segunda a sexta (30/11/2026 é uma segunda)
+const escala = (excecoes: ExcecaoDaArte[] = []): EscalaDaArte => ({ padroes: [{ email: ANA, turno: 'noite', dias: [1, 2, 3, 4, 5] }], excecoes });
+
+describe('trabalhou no dia? Em que turno, de que hora a que hora (#224)', () => {
+  it('no dia do padrão, o turno dele; a Noite vira o dia (termina 0h30 do dia seguinte)', () => {
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', escala(), turnos)).toEqual({
+      trabalhou: true,
+      motivo: 'padrao',
+      turno: { id: 'noite', nome: 'Noite' },
+      inicio: '2026-11-30T16:00',
+      fim: '2026-12-01T00:30',
+      minutos: 510,
+      excecao: null,
+    });
+  });
+
+  it('a Manhã fica no mesmo dia', () => {
+    const manha: EscalaDaArte = { padroes: [{ email: ANA, turno: 'manha', dias: [1, 2, 3, 4, 5] }], excecoes: [] };
+    expect(turnoDaArteNoDia(ANA, '2026-12-04', manha, turnos)).toMatchObject({ trabalhou: true, inicio: '2026-12-04T07:00', fim: '2026-12-04T16:00', minutos: 540 });
+  });
+
+  it('a Noite da virada do mês e do ano termina no dia seguinte', () => {
+    const sempre: EscalaDaArte = { padroes: [{ email: ANA, turno: 'noite', dias: [0, 1, 2, 3, 4, 5, 6] }], excecoes: [] };
+    expect(turnoDaArteNoDia(ANA, '2026-12-31', sempre, turnos)).toMatchObject({ inicio: '2026-12-31T16:00', fim: '2027-01-01T00:30' });
+  });
+
+  it('fora dos dias do padrão, não trabalhou; sem padrão, também não', () => {
+    expect(turnoDaArteNoDia(ANA, '2026-11-29', escala(), turnos)).toEqual({ trabalhou: false, motivo: 'fora-do-padrao', excecao: null });
+    expect(turnoDaArteNoDia('outra@empresa.com', '2026-11-30', escala(), turnos)).toEqual({ trabalhou: false, motivo: 'sem-padrao', excecao: null });
+    // o padrão sem turno é o mesmo que sem padrão
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', { padroes: [{ email: ANA, turno: null, dias: [1] }], excecoes: [] }, turnos)).toMatchObject({ trabalhou: false, motivo: 'sem-padrao' });
+  });
+
+  it('o e-mail vale sem caixa e sem os espaços', () => {
+    expect(turnoDaArteNoDia(' Ana.Lima@Empresa.com ', '2026-11-30', escala(), turnos)).toMatchObject({ trabalhou: true });
+  });
+
+  it('a folga tira o dia do padrão', () => {
+    const folga = exc({ tipo: 'folga', de: '2026-12-01' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-01', escala([folga]), turnos)).toEqual({ trabalhou: false, motivo: 'folga', excecao: folga });
+    // e só ele
+    expect(turnoDaArteNoDia(ANA, '2026-12-02', escala([folga]), turnos)).toMatchObject({ trabalhou: true });
+  });
+
+  it('as férias tiram o período inteiro, as duas pontas incluídas', () => {
+    const ferias = exc({ tipo: 'ferias', de: '2026-12-07', ate: '2026-12-18' });
+    for (const dia of ['2026-12-07', '2026-12-11', '2026-12-18']) expect(turnoDaArteNoDia(ANA, dia, escala([ferias]), turnos)).toMatchObject({ trabalhou: false, motivo: 'ferias' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-04', escala([ferias]), turnos)).toMatchObject({ trabalhou: true });
+    expect(turnoDaArteNoDia(ANA, '2026-12-21', escala([ferias]), turnos)).toMatchObject({ trabalhou: true });
+  });
+
+  it('a troca de turno: trabalha no dia, no outro turno', () => {
+    const troca = exc({ tipo: 'troca', de: '2026-12-02', turno: 'manha' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-02', escala([troca]), turnos)).toEqual({
+      trabalhou: true,
+      motivo: 'troca',
+      turno: { id: 'manha', nome: 'Manhã' },
+      inicio: '2026-12-02T07:00',
+      fim: '2026-12-02T16:00',
+      minutos: 540,
+      excecao: troca,
+    });
+  });
+
+  it('o plantão: trabalha num dia fora do padrão, mesmo sem padrão', () => {
+    const plantao = exc({ tipo: 'plantao', de: '2026-12-05', turno: 'noite' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', escala([plantao]), turnos)).toMatchObject({ trabalhou: true, motivo: 'plantao', inicio: '2026-12-05T16:00', fim: '2026-12-06T00:30' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', { padroes: [], excecoes: [plantao] }, turnos)).toMatchObject({ trabalhou: true, motivo: 'plantao' });
+  });
+
+  it('a exceção de um dia vale por cima das férias; a última marcada vale por cima das outras do mesmo dia', () => {
+    const ferias = exc({ tipo: 'ferias', de: '2026-12-07', ate: '2026-12-18' });
+    const plantao = exc({ tipo: 'plantao', de: '2026-12-10', turno: 'manha' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-10', escala([plantao, ferias]), turnos)).toMatchObject({ trabalhou: true, motivo: 'plantao' });
+    const folga = exc({ id: 'depois', tipo: 'folga', de: '2026-12-10' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-10', escala([ferias, plantao, folga]), turnos)).toMatchObject({ trabalhou: false, motivo: 'folga' });
+  });
+
+  it('o turno que saiu da Configuração: trabalhou, com o id, sem o horário', () => {
+    const plantao: EscalaDaArte = { padroes: [{ email: ANA, turno: 'madrugada', dias: [1] }], excecoes: [] };
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', plantao, turnos)).toEqual({ trabalhou: true, motivo: 'padrao', turno: { id: 'madrugada', nome: 'madrugada' }, inicio: null, fim: null, minutos: 0, excecao: null });
+  });
+
+  it('o horário do turno vem da Configuração (o salvo vale)', () => {
+    const outros = [{ id: 'noite', nome: 'Noite', horario: '15h às 23h' }];
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', escala(), outros)).toMatchObject({ inicio: '2026-11-30T15:00', fim: '2026-11-30T23:00', minutos: 480 });
+  });
+});
+
+describe('o padrão e a exceção do pedido (#224)', () => {
+  it('o padrão: um turno da arte (ou nenhum) e os dias, sem repetir, na ordem', () => {
+    expect(padraoDoPedido({ turno: 'noite', dias: [5, 1, 1, 3] }, turnos)).toEqual({ padrao: { turno: 'noite', dias: [1, 3, 5] } });
+    expect(padraoDoPedido({ turno: null, dias: [] }, turnos)).toEqual({ padrao: { turno: null, dias: [] } });
+    expect(padraoDoPedido({ turno: 'tarde', dias: [1] }, turnos)).toEqual({ erro: 'Esse turno não é um dos turnos da arte.' });
+    expect(padraoDoPedido({ turno: 'noite', dias: [7] }, turnos)).toEqual({ erro: 'Os dias vão de 0 (domingo) a 6 (sábado).' });
+    expect(padraoDoPedido({ turno: 'noite', dias: 'seg' }, turnos)).toEqual({ erro: 'Os dias vão de 0 (domingo) a 6 (sábado).' });
+  });
+
+  it('a folga, a troca e o plantão valem um dia; as férias, um período', () => {
+    expect(excecaoDoPedido({ tipo: 'folga', de: '2026-12-01', ate: '2026-12-09' }, turnos)).toEqual({ excecao: { tipo: 'folga', de: '2026-12-01', ate: '2026-12-01', turno: null, observacao: '' } });
+    expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-12-07', ate: '2026-12-18', observacao: '  as de dezembro ' }, turnos)).toEqual({ excecao: { tipo: 'ferias', de: '2026-12-07', ate: '2026-12-18', turno: null, observacao: 'as de dezembro' } });
+    expect(excecaoDoPedido({ tipo: 'troca', de: '2026-12-02', turno: 'manha' }, turnos)).toEqual({ excecao: { tipo: 'troca', de: '2026-12-02', ate: '2026-12-02', turno: 'manha', observacao: '' } });
+  });
+
+  it('recusa o que não serve', () => {
+    expect(excecaoDoPedido({ tipo: 'dm', de: '2026-12-01' }, turnos)).toEqual({ erro: 'Tipo de exceção desconhecido (folga, férias, troca ou plantão).' });
+    expect(excecaoDoPedido({ tipo: 'folga', de: '2026-02-30' }, turnos)).toEqual({ erro: 'Falta o dia.' });
+    expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-12-07', ate: '2026-12-01' }, turnos)).toEqual({ erro: 'O "até" é o último dia de férias, a partir do "de".' });
+    expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-01-01', ate: '2027-06-01' }, turnos)).toEqual({ erro: 'Férias longas demais (até 366 dias).' });
+    expect(excecaoDoPedido({ tipo: 'troca', de: '2026-12-02' }, turnos)).toEqual({ erro: 'A troca e o plantão dizem o turno.' });
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', turno: 'tarde' }, turnos)).toEqual({ erro: 'Esse turno não é um dos turnos da arte.' });
+    expect(excecaoDoPedido({ tipo: 'folga', de: '2026-12-01', observacao: 'x'.repeat(201) }, turnos)).toEqual({ erro: 'Observação longa demais (até 200 letras).' });
+  });
+});
+
+describe('quem é da arte e os dias escritos (#224)', () => {
+  const papeis = [
+    { id: 'designer', herda: null },
+    { id: 'produtor', herda: 'designer' },
+    { id: 'designer-2', herda: 'produtor' },
+    { id: 'editor', herda: null },
+    { id: 'admin', herda: null },
+  ];
+  it('o Designer e quem herda dele (o Produtor do design)', () => {
+    expect(['designer', 'produtor', 'designer-2', 'editor', 'admin', 'sumiu'].filter((p) => ehDaArte(p, papeis))).toEqual(['designer', 'produtor', 'designer-2']);
+  });
+
+  it('os dias do padrão, de segunda a domingo', () => {
+    expect(diasEscritos([1, 2, 3, 4, 5])).toBe('seg a sex');
+    expect(diasEscritos([0, 1, 2, 3, 4, 5, 6])).toBe('todos os dias');
+    expect(diasEscritos([1, 3, 5])).toBe('seg, qua e sex');
+    expect(diasEscritos([6, 0])).toBe('sáb e dom');
+    expect(diasEscritos([2, 3, 4, 6])).toBe('ter a qui e sáb');
+    expect(diasEscritos([3])).toBe('qua');
+    expect(diasEscritos([])).toBe('nenhum dia');
+  });
+});
+
+describe('a semana da arte, para o calendário (#224)', () => {
+  it('uma linha por pessoa, uma célula por dia, com o que vale e a exceção', () => {
+    const folga = exc({ tipo: 'folga', de: '2026-12-01' });
+    const s = semanaDaArte([{ email: ANA, nome: 'Ana Lima' }], '2026-11-30', escala([folga]), turnos);
+    expect(s.dias).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+    expect(s.linhas).toHaveLength(1);
+    expect(s.linhas[0].celulas.map((c) => (c.trabalhou ? c.turno.nome : c.motivo))).toEqual(['Noite', 'folga', 'Noite', 'Noite', 'Noite', 'fora-do-padrao', 'fora-do-padrao']);
+    expect(s.linhas[0].celulas[1]).toMatchObject({ dia: '2026-12-01', excecao: folga });
+  });
+});
