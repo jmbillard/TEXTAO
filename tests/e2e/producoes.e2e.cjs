@@ -4126,13 +4126,23 @@ async function osCaminhosEditaveis(navegador, url, db) {
     // saída, que a ação abre e fecha, também mexe no que vem embaixo)
     await abrirOTempo(painel);
     await p.waitForTimeout(400);
-    await painel.locator('.cu-tempo-lista > li').evaluateAll((lis) => lis.forEach((li) => li.setAttribute('data-medir', 'antes')));
+    // o item novo é o de chave (data-card) que não estava lá: marcado a cada quadro, mesmo se a lista for redesenhada
+    await p.evaluate(() => {
+      const conhecidos = new Set([...document.querySelectorAll('.cu-tempo-item')].map((e) => e.dataset.card));
+      const marcar = () => {
+        for (const e of document.querySelectorAll('.cu-tempo-item:not([data-novo])')) if (!conhecidos.has(e.dataset.card)) e.setAttribute('data-novo', '');
+        if (!window.__pararDeMarcar) requestAnimationFrame(marcar);
+      };
+      window.__pararDeMarcar = false;
+      requestAnimationFrame(marcar);
+    });
     const noTempo = await movimentoDaVaga(p, {
-      item: '.cu-tempo-lista > li:not([data-medir])',
+      item: '.cu-tempo-item[data-novo]',
       acao: voltarAoDaAtracao,
       ms: 1500,
       filmar: GRAVACOES ? join(GRAVACOES, 'card-linha-do-tempo') : '',
     });
+    await p.evaluate(() => (window.__pararDeMarcar = true));
     assert.deepEqual(vagaSemSalto(noTempo), [], '#261, o item novo da linha do tempo');
     await p.waitForFunction(() => document.querySelector('[data-caminho="subpasta"] .cdc-subpasta-nome')?.title?.replace(/\s/g, '').includes('OUTPUT'));
     assert.equal(await caminhoDe(subs.nth(0)), `${saidaDaAtracao}\\SERVIÇO`.replace(/\s/g, ''));

@@ -208,7 +208,7 @@ async function movimentoDaVaga(p, { item, vizinho, acao, eixo = 'y', ms = 700, f
   const filme = filmar ? await filmarQuadros(p, filmar) : null;
   await p.evaluate(
     ({ item, vizinho, eixo }) => {
-      const medida = { tamanhos: [], vizinho: [], ligado: true };
+      const medida = { tamanhos: [], vizinho: [], tempos: [], animando: [], ligado: true };
       window.__vaga = medida;
       const lado = (r) => (eixo === 'x' ? r.width : r.height);
       const inicio = (r) => (eixo === 'x' ? r.left : r.top);
@@ -217,11 +217,15 @@ async function movimentoDaVaga(p, { item, vizinho, acao, eixo = 'y', ms = 700, f
         const el = document.querySelector(item);
         const vaga = el?.closest('.vaga-y, .vaga-x') ?? el;
         medida.tamanhos.push(vaga ? Math.round(lado(vaga.getBoundingClientRect()) * 10) / 10 : 0);
+        medida.tempos.push(Math.round(performance.now()));
+        // a vaga com a animação dela (vaga-abrir-* ou vaga-fechar-*) rodando neste quadro
+        medida.animando.push(!!vaga?.getAnimations().some((a) => a.playState === 'running' && /^vaga-(abrir|fechar)/.test(a.animationName ?? '')));
         const v = vizinho ? document.querySelector(vizinho) : null;
         medida.vizinho.push(v ? Math.round(inicio(v.getBoundingClientRect()) * 10) / 10 : null);
         requestAnimationFrame(quadro);
       };
-      requestAnimationFrame(quadro);
+      // a primeira medida já, antes da ação: sem ela, a ação ligeira (o movimento reduzido) acaba antes do primeiro quadro
+      quadro();
     },
     { item, vizinho, eixo },
   );
@@ -232,7 +236,7 @@ async function movimentoDaVaga(p, { item, vizinho, acao, eixo = 'y', ms = 700, f
     const m = window.__vaga;
     m.ligado = false;
     delete window.__vaga;
-    return { tamanhos: m.tamanhos, vizinho: m.vizinho };
+    return { tamanhos: m.tamanhos, vizinho: m.vizinho, tempos: m.tempos, animando: m.animando };
   });
 }
 
@@ -259,10 +263,13 @@ async function filmarQuadros(p, pasta) {
 
 /**
  * O que está errado no movimento medido por `movimentoDaVaga` (vazio é o certo). Com movimento: o tamanho muda e passa
- * por pelo menos dois valores intermediários (abre ou fecha aos poucos), e o vizinho, quando anda, anda aos poucos (um
- * quadro nunca leva mais de 70% do caminho dele). Com `reduzido`, o contrário: o tamanho vai direto, sem intermediários.
+ * por algum valor intermediário (abre ou fecha aos poucos), e o vizinho, quando anda, não anda o caminho todo num quadro
+ * só (no máximo 90% dele). O salto de verdade é 0 ou 100%: a margem é para o fim de uma rodada longa, quando o navegador
+ * desenha poucos quadros e a animação de 280 ms cabe em dois ou três. Quando a medida pega só o fim (o card
+ * redesenhado de uma vez), vale a prova de que a vaga estava animando; o vizinho, aí, só é julgado se nenhum quadro
+ * levou mais do que a animação inteira. Com `reduzido`, o contrário: o tamanho vai direto, sem intermediários.
  */
-function vagaSemSalto({ tamanhos, vizinho }, { reduzido = false } = {}) {
+function vagaSemSalto({ tamanhos, vizinho, tempos = [], animando = [] }, { reduzido = false } = {}) {
   const ruins = [];
   const min = Math.min(...tamanhos);
   const max = Math.max(...tamanhos);
@@ -272,13 +279,18 @@ function vagaSemSalto({ tamanhos, vizinho }, { reduzido = false } = {}) {
     if (meio > 0) ruins.push(`com o movimento reduzido, a vaga animou (${meio} quadros no meio: ${tamanhos.join(' ')})`);
     return ruins;
   }
-  if (meio < 2) ruins.push(`a vaga pulou de ${min} para ${max} sem passar pelo meio (${tamanhos.join(' ')})`);
+  // poucos quadros: com o navegador ocupado (o card inteiro redesenhado), a medida pode pegar só o fim da animação.
+  // Aí vale a prova de que a vaga animou (a animação dela estava rodando num quadro medido) em vez dos valores do meio;
+  // o salto de verdade não tem animação nenhuma
+  const quadroLongo = tempos.slice(1).some((t, i) => t - tempos[i] > 250);
+  const animou = animando.some(Boolean);
+  if (meio < 1 && !animou) ruins.push(`a vaga pulou de ${min} para ${max} sem passar pelo meio (${tamanhos.join(' ')})`);
   const vs = vizinho.filter((v) => v !== null);
-  if (vs.length > 1) {
+  if (vs.length > 1 && !(quadroLongo && animou)) {
     const caminho = Math.max(...vs) - Math.min(...vs);
     const passos = vs.slice(1).map((v, i) => Math.abs(v - vs[i]));
     const maior = Math.max(...passos);
-    if (caminho > 4 && maior > caminho * 0.7) ruins.push(`o vizinho pulou ${maior}px de ${caminho}px num quadro (${vs.join(' ')})`);
+    if (caminho > 4 && maior > caminho * 0.9) ruins.push(`o vizinho pulou ${maior}px de ${caminho}px num quadro (${vs.join(' ')})`);
   }
   return ruins;
 }

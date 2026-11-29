@@ -955,6 +955,8 @@ async function colunaEArrastar(navegador, url) {
   const trocar = p.getByLabel(`Mover ${gala} para…`);
   const naLista = distribuir.getByLabel(`Mover Terra Viva ${diaMes(depois)} (A) para…`);
   await trocar.waitFor();
+  // a claquete e as posições deslizam para o lugar novo (#261): mede depois que param
+  await p.waitForFunction(() => !document.querySelector('.montar-grade .deslizando'));
   const estilo = (el) => el.evaluate((x) => { const c = getComputedStyle(x); const r = x.getBoundingClientRect(); const li = x.closest('li').getBoundingClientRect(); return { largura: r.width, altura: r.height, meio: Math.abs(r.top + r.height / 2 - (li.top + li.height / 2)) < 1.5, borda: c.borderTopWidth, fundo: c.backgroundColor, cor: c.color, texto: x.selectedOptions[0].textContent, unha: parseFloat(getComputedStyle(x.closest('li')).borderLeftWidth) > 1 }; });
   const daGrade = await estilo(trocar);
   assert.deepEqual(daGrade, { largura: 44, altura: 44, meio: true, borda: '0px', fundo: 'rgba(0, 0, 0, 0)', cor: daGrade.cor, texto: '⇄', unha: false });

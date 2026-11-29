@@ -182,6 +182,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-tempo { margin-top: 6px; }
 .cu-tempo > .cu-secao { border-top: 1px solid var(--regua); }
 .cu-tempo-lista { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; margin: 2px 0 0; padding: 0; font-size: 13px; color: var(--tinta2); }
+/* numa linha da grade com outros, a vaga abre a altura dela (sem esticar até a da linha, #261) */
+.cu-tempo-lista > li { align-self: start; }
 .cu-tempo-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .cu-tempo-item::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
 .cu-tempo-lista > li:last-child .cu-tempo-item::before { background: var(--ultra); }

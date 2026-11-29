@@ -449,7 +449,7 @@ async function noComputador(navegador, url, tema) {
     await p.waitForTimeout(400);
     await p.evaluate(() => {
       for (const e of document.querySelectorAll('[data-medir]')) e.removeAttribute('data-medir');
-      const achados = [...document.querySelectorAll('.pauta-achados .pauta-achado')];
+      const achados = [...document.querySelectorAll('.pauta-achados .pauta-achado')].filter((a) => !a.closest('.saindo'));
       const fica = achados.find((a) => /show da tarde/i.test(a.textContent) && /\bSP\b/.test(a.textContent));
       const sai = achados.find((a) => a !== fica && a.closest('.pauta-achados-dia') === fica?.closest('.pauta-achados-dia')) ?? achados.find((a) => a !== fica);
       sai.setAttribute('data-medir', 'sai');
