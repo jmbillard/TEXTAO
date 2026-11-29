@@ -28,6 +28,8 @@ export const QUEM_CHEGA = { papel: CONVIDADO };
 const MIGRACAO_DAS_ILHAS = 'ilhas-e-campanhas-218';
 /** A migração do #222: a permissão nova do prazo nos dois Produtores e em quem já mudava o prazo (a de atribuir arte). */
 const MIGRACAO_DO_PRAZO = 'prazo-222';
+/** A migração do #224: a permissão nova da escala da arte no Produtor do design e no administrador. */
+const MIGRACAO_DA_ESCALA_DA_ARTE = 'escala-arte-224';
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -162,6 +164,21 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
         }
       }
       q.migrar.run(MIGRACAO_DO_PRAZO, agora());
+    }
+    /* A escala da arte (#224), uma vez só: a permissão nova "escala da arte" nasce no Produtor do design e no
+       administrador (que pode tudo). Ninguém perde acesso: antes, ninguém editava a escala da arte. No banco novo, os
+       iniciais já vêm certos: só marca. */
+    if (!q.migrou.get(MIGRACAO_DA_ESCALA_DA_ARTE)) {
+      if (!novo) {
+        for (const id of [ADMIN, PRODUTOR_DO_DESIGN]) {
+          const todos = crus();
+          const p = todos.find((x) => x.id === id);
+          if (!p || permissoesDoPapel(id, todos).includes('escala-arte')) continue;
+          q.mudarPermissoes.run(JSON.stringify(permissoesLimpas(id, [...p.permissoes, 'escala-arte'])), id);
+          console.log(`[papéis] ${p.nome} ganhou a escala da arte (#224)`);
+        }
+      }
+      q.migrar.run(MIGRACAO_DA_ESCALA_DA_ARTE, agora());
     }
   });
 

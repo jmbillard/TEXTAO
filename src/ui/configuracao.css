@@ -749,3 +749,61 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 @media (prefers-reduced-motion: reduce) {
   .configuracao[data-topo-anima] > .barra-topo, .cfg-coluna { transition: none; }
 }
+
+/* ---------- a escala da arte (#224): o padrão na tabela densa das Pessoas e a semana num calendário curto ---------- */
+.cfg-grade > .cfg-escala-arte { grid-column: 1 / -1; }
+.cfg-escala-arte .cfg-secao-corpo { display: grid; gap: 18px; }
+.cfg-tabela-padrao, .cfg-tabela-padrao.com-marca { --colunas: minmax(150px, 280px) minmax(120px, 160px) minmax(220px, 1fr); }
+.c-dias { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.cfg-dia-do-padrao { width: 28px; height: 28px; border: 1px solid var(--regua-forte); border-radius: 50%; background: var(--papel); color: var(--tinta3); font: 600 11.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.cfg-dia-do-padrao[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.cfg-dia-do-padrao:hover:not(:disabled) { border-color: var(--tinta2); }
+.cfg-dia-do-padrao:disabled { cursor: default; }
+.cfg-dia-do-padrao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+
+.cfg-arte-semana { display: grid; gap: 8px; min-width: 0; }
+.cfg-arte-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cfg-arte-nav h3 { margin: 0 8px 0 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-arte-periodo { font: 400 17px/1 var(--serifa); color: var(--tinta); }
+.cfg-arte-periodo .p-mes.apagado { opacity: 0; }
+.cfg-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cfg-arte-grade { overflow-x: auto; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
+.cfg-arte-linha { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(7, minmax(78px, 1fr)); min-width: 680px; }
+.cfg-arte-linha + .cfg-arte-linha { border-top: 1px solid var(--regua); }
+.cfg-arte-linha.cabeca { border-bottom: 1px solid var(--regua-forte); }
+.cfg-arte-quem { display: flex; align-items: center; padding: 8px 14px; font: 600 13.5px var(--sans); overflow-wrap: anywhere; }
+.cfg-arte-linha.cabeca .cfg-arte-quem { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-arte-dia { display: flex; align-items: baseline; padding: 10px 8px 8px; font: 400 19px/1 var(--serifa); white-space: nowrap; }
+.cfg-arte-dia-sem { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-arte-dia-num.numero-circulado { color: inherit; font-weight: inherit; margin: 0 4px 0 2px; }
+.cfg-arte-dia.hoje, .cfg-arte-dia.hoje .cfg-arte-dia-sem { color: var(--ultra-tinta); }
+.cfg-arte-dia-rel { display: inline-block; font: 600 16px/1 Caveat, cursive; color: var(--ultra); transform: rotate(-3deg); }
+.cfg-arte-dia.hoje, .cfg-arte-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
+.cfg-arte-celula { display: flex; min-width: 0; }
+/* as colunas da grade separadas por um fio neutro à direita de cada uma (nunca uma faixa na esquerda) */
+.cfg-arte-quem, .cfg-arte-celula:not(:last-child) { border-right: 1px solid var(--regua); }
+.cfg-arte-celula > button, .cfg-arte-celula > span { flex: 1; display: flex; min-width: 0; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.cfg-arte-celula > button { cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.cfg-arte-celula > button:hover { background: color-mix(in srgb, var(--neutro) 50%, transparent); }
+.cfg-arte-celula > button:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.cfg-arte-conteudo { display: flex; flex-direction: column; gap: 1px; min-width: 0; font: 400 12.5px var(--sans); }
+.cfg-arte-conteudo b { font-weight: 600; font-size: 13px; }
+.cfg-arte-conteudo small { font: 400 11.5px var(--mono); color: var(--tinta3); }
+.cfg-arte-nada { color: var(--tinta3); opacity: 0.6; }
+/* a exceção vai no fundo levemente tingido e na etiqueta; nunca numa faixa na borda */
+.cfg-arte-celula.excecao { background: color-mix(in srgb, var(--ultra-suave) 55%, transparent); }
+.cfg-arte-celula.fora { background: color-mix(in srgb, var(--falta) 9%, transparent); }
+.cfg-arte-celula.fora b { color: var(--falta); font-weight: 600; }
+.cfg-arte-marca { align-self: flex-start; padding: 1px 6px; border-radius: 99px; background: var(--ultra-suave); color: var(--ultra-tinta); font: 600 10px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; }
+.cfg-arte-bolinha { margin-top: 3px; }
+.cfg-arte-ferias { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--regua); font: 400 12.5px var(--sans); color: var(--tinta2); }
+.cfg-arte-ferias label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cfg-arte-ferias input { font: 400 12.5px var(--sans); padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+@media (max-width: 640px) {
+  .cfg-tabela-padrao, .cfg-tabela-padrao.com-marca { --colunas: minmax(0, 1fr) auto; }
+  .cfg-tabela-padrao .c-dias { grid-column: 1 / -1; padding-bottom: 4px; }
+  .cfg-tabela-padrao .cfg-tp-cabeca > :nth-child(3) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfg-dia-do-padrao, .cfg-arte-celula > button { transition: none; }
+}

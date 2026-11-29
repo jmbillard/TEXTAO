@@ -566,8 +566,19 @@ entraram, estiveram em produção ou foram entregues no período, sem as arquiva
 **prazo** (#222, com a hora de São Paulo; separado do `ao_ar`, que é a exibição). Os tempos
 saem da **linha do tempo**: **entrou** (o card que entrou; sem ele, a entrada da produção da arte), **pegou** (o primeiro
 designer, ou a primeira ida para Produzindo) e **entregue** (a última ida para Entregue, só na Entregue); o **tempo em
-produção** é de pegou a entregue, em minutos. As horas vão no fuso de São Paulo.
+produção** é de pegou a entregue, em minutos. Cada Produção traz também as **diárias** (#225), contadas na hora do
+pedido pela escala da arte de agora. As horas vão no fuso de São Paulo.
 _Evitar_: exportação, relatório (não é um arquivo; é a rota que o dashboard puxa)
+
+**Diárias** (de uma Produção):
+Os dias trabalhados na peça (#225), do **pegou** ao **entregue** (na peça em andamento, até agora), pela **escala da
+arte**. Conta por peça, não por pessoa: em cada dia, vale a maior fração entre os designers da peça (os de agora e os
+que já passaram por ela), e dois designers no mesmo dia contam uma vez. A fração de um dia é a parte do turno que cai
+dentro do período da peça: os dias inteiros do meio contam 1; o do começo e o do fim, só as horas dentro do turno
+(pegou e entregou no mesmo dia, com 4h30 dentro de um turno de 9h: 0,5). A folga, as férias e o dia fora do padrão não
+contam; o plantão conta. A Noite conta no dia em que começou. Sai com duas casas, e é null sem pegou ou sem designer da
+peça na escala. Não fica guardada: mudou a escala, mudam as diárias. A regra é `diariasDaPeca` (`src/modelo/diarias.ts`).
+_Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
 **Tela de produções**:
 A tela das Produções abertas por etapa, para qualquer designer (ADR 0006, interrogatório de 27/11): um **bloco da
@@ -949,9 +960,19 @@ _Evitar_: turno da arte (é outro)
 **Turno da arte**:
 O expediente da equipe de arte, que é outro: a Manhã, das 7h às 16h, e a Noite, das 16h às 0h30, que vira o dia
 (confirmado pelo usuário em 27/11/2026). É uma segunda lista na **Configuração** (a seção "Turnos da arte"), com as
-mesmas regras e a mesma edição dos turnos da edição, guardada à parte. Por enquanto só fica guardada: nenhuma tela a
-usa ainda.
+mesmas regras e a mesma edição dos turnos da edição, guardada à parte. É o turno da **escala da arte**.
 _Evitar_: turno da edição, período
+
+**Escala da arte**:
+Quais dias e em que **turno da arte** cada pessoa da arte trabalha (#224). As pessoas da arte são as do papel Designer e
+as de um papel que herda dele (o Produtor do design). Cada uma tem um **padrão** fixo (o turno e os dias da semana) e,
+por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do padrão), as **férias** (um período), a
+**troca** de turno (trabalha no dia, em outro turno) e o **plantão** (trabalha num dia fora do padrão). A exceção de um
+dia vale por cima das férias, e as férias por cima do padrão. Uma função só responde "trabalhou no dia D? em que turno,
+de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
+dia seguinte, e conta no dia em que começou. Fica na Configuração › Pauta e escala, guardada no PROMeiro; todos veem, e
+muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Não é a **escala da edição**.
+_Evitar_: escala da edição, pauta, plantão (no sentido da edição)
 
 **Versões da chamada** (o código de dia, na pauta):
 É assim que a equipe chama o código de dia (AH, NAH, PNAH): o código no fim da claquete da pauta, entre parênteses ou, depois da data, sem eles, em qualquer caixa e com ou sem

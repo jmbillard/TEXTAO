@@ -18,6 +18,7 @@ export const PERMISSOES = [
   { id: 'cadastrar', nome: 'Cadastrar', oque: 'atrações, redatores, editores e keys' },
   { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar, mudar, juntar e remover as ilhas' },
   { id: 'pauta', nome: 'Montar e publicar a pauta', oque: 'o rascunho, publicar, as ausências (com o motivo) e o que ficou de fora' },
+  { id: 'escala-arte', nome: 'Escala da arte', oque: 'o padrão de cada designer (o turno e os dias) e as exceções: folga, férias, troca e plantão' },
   { id: 'cadastros', nome: 'Cuidar dos cadastros', oque: 'o e-mail dos cadastros, ligar pessoas e cadastros, os nomes novos da pauta e os Padeiros' },
   { id: 'apagar', nome: 'Apagar', oque: 'remover cadastros e keys, apagar o Roteiro de outra pessoa, apagar e recriar duplicadas' },
   { id: 'acervo', nome: 'Acervo', oque: 'importar, desfazer e retomar a importação, as regras da atração e o pacote gráfico' },
@@ -35,7 +36,7 @@ export type Permissao = (typeof PERMISSOES)[number]['id'];
 export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
   { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
   { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'campanhas'] },
-  { nome: 'Pauta', permissoes: ['pauta', 'ilhas'] },
+  { nome: 'Pauta e escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
   { nome: 'Cadastros', permissoes: ['cadastrar', 'cadastros', 'acervo', 'apagar'] },
   { nome: 'Arquivo e manutenção', permissoes: ['ver-arquivo', 'excluir-arquivo', 'manutencao'] },
   { nome: 'Configuração', permissoes: ['configuracao'] },
@@ -73,14 +74,14 @@ const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 
 /**
  * Os papéis iniciais. O administrador pode tudo (também o prazo, #222); o designer, o redator e o editor têm a base e o que o cadastro de cada
  * um dava; o Convidado, nada. Os dois Produtores (#215) são incrementais: o da edição é o Editor e mais a pauta, as
- * ilhas (cadastrar, juntar e remover, #218), as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos; os dois definem o prazo das Produções (#222); o do design é o Designer e mais os filmes,
+ * ilhas (cadastrar, juntar e remover, #218), as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos; os dois definem o prazo das Produções (#222); o do design é o Designer e mais a escala da arte (#224), os filmes,
  * os cadastros, o acervo, a manutenção, apagar, excluir do arquivo e os roteiros de todos. "Cadastrar" e "revisar e
  * enviar filmes" já vêm da base: ficam na lista do usuário, mas o papel não os guarda (vêm herdados).
  */
 export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'admin', nome: 'Administrador', permissoes: [...TODAS] },
   { id: PRODUTOR_DA_EDICAO, nome: 'Produtor da edição', herda: 'editor', permissoes: ['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos'] },
-  { id: PRODUTOR_DO_DESIGN, nome: 'Produtor do design', herda: 'designer', permissoes: ['prazo', 'cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'] },
+  { id: PRODUTOR_DO_DESIGN, nome: 'Produtor do design', herda: 'designer', permissoes: ['prazo', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'] },
   { id: 'designer', nome: 'Designer', permissoes: [...BASE, 'producoes', 'campanhas'] },
   { id: 'redator', nome: 'Redator', permissoes: [...BASE, 'escrever', 'campanhas'] },
   { id: 'editor', nome: 'Editor', permissoes: [...BASE, 'editar'] },

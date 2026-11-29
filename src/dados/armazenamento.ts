@@ -1333,6 +1333,7 @@ import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Andamento as FrentesDoAndamento, Etapa } from '../modelo/andamento';
 import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
+import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
 import type { FotoDoDia } from '../modelo/fotoDaPlanilha';
 import type { DeOndeRepetir } from '../modelo/repetir';
 import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
@@ -1598,7 +1599,7 @@ export interface SecoesDaConfiguracao {
   conexoes: ConexoesDaConfiguracao;
   /** os turnos da edição (#124), os da montagem da pauta: os salvos, ou os de fábrica */
   turnos: { salvo: TurnoDaEscala[]; deFabrica: boolean };
-  /** os turnos da arte (#175): os salvos, ou os de fábrica (manhã e noite); nenhuma tela usa ainda */
+  /** os turnos da arte (#175): os salvos, ou os de fábrica (manhã e noite); são os da escala da arte (#224) */
   turnosDaArte: { salvo: TurnoDaEscala[]; deFabrica: boolean };
   /** o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio */
   teams: CartaoDoTeamsDaConfiguracao;
@@ -2035,6 +2036,21 @@ export const mudarIlha = (id: string, i: IlhaNova) => pedir<{ ilha: Ilha }>(`/ap
 export const removerIlha = (id: string) => pedir<{ ok: true }>(`/api/cadastros/ilhas/${encodeURIComponent(id)}`, { method: 'DELETE' });
 /** Junta a repetida na que fica (#165), só administradores: as posições passam, a que sai sai do cadastro. */
 export const juntarIlhas = (fica: string, sai: string) => pedir<{ posicoes: number }>('/api/cadastros/ilhas/juntar', { method: 'POST', body: JSON.stringify({ fica, sai }) });
+
+/* ---------- a escala da arte (#224) ---------- */
+/** A semana da escala da arte: as pessoas da arte, os turnos da arte, o padrão de todos, as exceções que tocam a semana
+    e se quem vê pode mudar. */
+export interface SemanaDaEscalaDaArte extends EscalaDaArte {
+  semana: string;
+  pessoas: { email: string; nome: string }[];
+  turnos: TurnoDaEscala[];
+  podeMudar: boolean;
+}
+export const lerEscalaDaArte = (semana: string) => pedir<SemanaDaEscalaDaArte>(`/api/escala-da-arte?semana=${encodeURIComponent(semana)}`);
+export const mudarPadraoDaArte = (email: string, turno: string | null, dias: number[]) => pedir<{ padrao: PadraoDaArte; antes: PadraoDaArte | null }>('/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email, turno, dias }) });
+export const marcarExcecaoDaArte = (x: Omit<ExcecaoDaArte, 'id' | 'turno' | 'observacao' | 'ate'> & Partial<Pick<ExcecaoDaArte, 'turno' | 'observacao' | 'ate'>>) => pedir<{ excecao: ExcecaoDaArte; substituidas: string[] }>('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify(x) });
+export const tirarExcecaoDaArte = (id: string) => pedir<{ ok: true }>(`/api/escala-da-arte/excecoes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const voltarExcecaoDaArte = (id: string) => pedir<{ excecao: ExcecaoDaArte }>(`/api/escala-da-arte/excecoes/${encodeURIComponent(id)}/voltar`, { method: 'POST' });
 
 /* ---------- a página da campanha e a lista das campanhas (#180) ---------- */
 

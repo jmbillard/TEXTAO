@@ -49,6 +49,8 @@
 // e o Sistema no pé), a linha de resumo de cada página, a coluna recolhida e lembrada, o tablet e o celular (as
 // pílulas); o Produtor da edição só com a Pauta e escala (a ilha nova e removida, o turno salvo). Cada cenário abre a
 // página dele (#/configuracao/trello, …/filmes, …/pauta, …/sistema, …/pessoas). SO=cenário,cenário roda só esses.
+// A escala da arte (#224), claro e escuro: o Produtor do design muda o padrão (o turno e os dias, com desfazer) e marca
+// a folga e o plantão na semana; o servidor recusa o designer. No celular, só consulta.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
@@ -1192,7 +1194,7 @@ async function papeis(navegador, url, tema) {
   const cel = (perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
   // os papéis nas colunas, com quantas pessoas e a base; as permissões nas linhas, agrupadas por tema
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado']);
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta e escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-papel .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK']);
   // o Administrador: a Configuração travada e ligada; nada de check verde (o interruptor acende no laranja)
   assert.deepEqual([await cel('configuracao', 'admin').getAttribute('aria-disabled'), await cel('configuracao', 'admin').getAttribute('aria-checked')], ['true', 'true']);
@@ -1817,7 +1819,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(await coluna(p), ['Atrações', 'Pauta e escala']);
     await p.locator('.cfg-pag[data-pagina="pauta"]').click();
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
-    assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta');
+    assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta ou escala');
     for (const secao of ['turnos', 'turnos-arte', 'ilhas', 'teams']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, secao);
     // a ilha nova pelo "+" (com a permissão das ilhas, #218, ela também remove)
     await p.locator('.cfg-secao[data-secao="ilhas"] .cfg-mais .botao-texto, .cfg-secao[data-secao="ilhas"] .cfg-ilha.mais').first().click();
@@ -2117,6 +2119,120 @@ async function transicoes(navegador, url, tema) {
   console.log(`ok: transições ${nome}: a página nova sobe, o ícone da escolhida pula, a barra do topo sai e volta presa no alto; com o movimento reduzido, nada anima`);
 }
 
+/* ---------- a escala da arte (#224): o padrão de cada designer e as exceções, na Pauta e escala ---------- */
+
+const PRODUTORA_DO_DESIGN = 'dora.design@exemplo.com';
+const ARTE_ANA = 'ana.traco@exemplo.com';
+const ARTE_LEO = 'leo.vetor@exemplo.com';
+/** A segunda-feira desta semana e um dia dela, em São Paulo (AAAA-MM-DD). */
+const hojeEmSP = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const maisDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const segundaDesta = () => {
+  const h = hojeEmSP();
+  return maisDias(h, -((new Date(`${h}T12:00:00Z`).getUTCDay() + 6) % 7));
+};
+async function escalaDaArte(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
+  for (const email of [PRODUTORA_DO_DESIGN, ARTE_ANA, ARTE_LEO]) await api(email, '/api/eu/tour', { method: 'POST' });
+  for (const [email, papel] of [[PRODUTORA_DO_DESIGN, 'produtor'], [ARTE_ANA, 'designer'], [ARTE_LEO, 'designer']]) await api(LIA, '/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, papel }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
+  // começa limpa: sem padrão e sem exceções nesta semana e na próxima
+  const segunda = segundaDesta();
+  for (const email of [ARTE_ANA, ARTE_LEO]) await api(LIA, '/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email, turno: null, dias: [] }) });
+  for (const s of [segunda, maisDias(segunda, 7)]) for (const x of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).excecoes) await api(LIA, `/api/escala-da-arte/excecoes/${x.id}`, { method: 'DELETE' });
+  const noDia = async (dia) => (await api(ARTE_LEO, `/api/escala-da-arte/dia?email=${ARTE_ANA}&dia=${dia}`)).json();
+
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/pauta' });
+  const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
+  await secao.locator('.cfg-tabela-padrao').waitFor();
+  // o Produtor do design vê a Pauta e escala pela escala da arte (as Atrações, por cadastrar)
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Pauta e escala']);
+  // as pessoas da arte: as do Designer e a do Produtor do design
+  for (const email of [ARTE_ANA, ARTE_LEO, PRODUTORA_DO_DESIGN]) await secao.locator(`.cfg-tabela-padrao [data-email="${email}"]`).waitFor();
+
+  // o padrão: o turno pelo balão de escolher; sem dias ainda, vêm de segunda a sexta
+  const ana = secao.locator(`.cfg-tabela-padrao [data-email="${ARTE_ANA}"]`);
+  await ana.locator('.c-turno button').click();
+  await p.locator('.cfg-escolher button', { hasText: 'Noite' }).click();
+  await caixinha(p).filter({ hasText: 'Noite, seg a sex' }).waitFor();
+  await ana.locator('.c-turno button', { hasText: 'Noite' }).waitFor();
+  assert.deepEqual(await ana.locator('.cfg-dia-do-padrao[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.title)), ['seg', 'ter', 'qua', 'qui', 'sex']);
+  // a função das diárias: a Noite começa às 16h da segunda e termina 0h30 da terça
+  assert.deepEqual(await noDia(segunda), { trabalhou: true, motivo: 'padrao', turno: { id: 'noite', nome: 'Noite' }, inicio: `${segunda}T16:00`, fim: `${maisDias(segunda, 1)}T00:30`, minutos: 510, excecao: null });
+  // um dia a mais, e o desfazer da caixinha
+  await ana.getByRole('button', { name: 'sáb', exact: true }).click();
+  await caixinha(p).filter({ hasText: 'seg a sáb' }).waitFor();
+  await ana.locator('.cfg-dia-do-padrao[title="sáb"][aria-pressed="true"]').waitFor();
+  await capturar(p, `99a-escala-da-arte-padrao-${nome}`);
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await ana.locator('.cfg-dia-do-padrao[title="sáb"][aria-pressed="false"]').waitFor();
+  assert.equal((await noDia(maisDias(segunda, 5))).motivo, 'fora-do-padrao');
+
+  // a semana: a Ana na Noite de segunda a sexta; a folga na terça, pelo balão da célula
+  const linha = secao.locator(`.cfg-arte-linha[data-email="${ARTE_ANA}"]`);
+  const celula = (dia) => linha.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
+  await celula(segunda).locator('b', { hasText: 'Noite' }).waitFor();
+  const terca = maisDias(segunda, 1);
+  await celula(terca).locator('button').click();
+  await p.locator('.cfg-escolher').waitFor();
+  await capturar(p, `99b-escala-da-arte-balao-${nome}`, false);
+  await p.locator('.cfg-escolher button', { hasText: 'Folga' }).click();
+  await celula(terca).locator('[data-estado="fora"], b', { hasText: 'folga' }).first().waitFor();
+  assert.equal(await celula(terca).getAttribute('data-estado'), 'fora');
+  assert.deepEqual(await noDia(terca).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
+  // o plantão no sábado, fora do padrão
+  const sabado = maisDias(segunda, 5);
+  await celula(sabado).locator('button').click();
+  await p.locator('.cfg-escolher button', { hasText: 'Plantão na Manhã' }).click();
+  await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
+  assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id]), [true, 'plantao', 'manha']);
+  await semRolagemDeLado(p, `escala da arte ${nome}`);
+  await secao.scrollIntoViewIfNeeded();
+  await capturar(p, `99c-escala-da-arte-semana-${nome}`, false);
+  // tirar a folga, e o desfazer devolve
+  await celula(terca).locator('button').click();
+  await p.locator('.cfg-escolher button', { hasText: 'Tirar a folga' }).click();
+  await celula(terca).locator('b', { hasText: 'Noite' }).waitFor();
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await celula(terca).locator('b', { hasText: 'folga' }).waitFor();
+
+  // a próxima semana e o "voltar para hoje"
+  await secao.getByRole('button', { name: 'Próxima semana' }).click();
+  await linha.locator(`.cfg-arte-celula[data-dia="${maisDias(segunda, 7)}"]`).waitFor();
+  await secao.locator('.voltar-hoje:not(.fora)').click();
+  await celula(segunda).waitFor();
+
+  // a lupa do topo acha a pessoa da arte
+  await lupa(p).fill('traço');
+  await semVagasSaindo(p);
+  assert.deepEqual(await secao.locator('.cfg-tabela-padrao [data-email]').evaluateAll((l) => l.map((x) => x.dataset.email)), [ARTE_ANA]);
+  assert.deepEqual(await secao.locator('.cfg-arte-linha[data-email]').evaluateAll((l) => l.map((x) => x.dataset.email)), [ARTE_ANA]);
+  await lupa(p).press('Escape');
+  assert.deepEqual(erros, [], `escala da arte ${nome}: erros na página`);
+  await ctx.close();
+
+  // quem não tem a escala da arte não muda: o servidor confere
+  const recusa = await api(ARTE_ANA, '/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email: ARTE_ANA, turno: 'manha', dias: [1] }) });
+  assert.equal(recusa.status, 403);
+  assert.equal((await api(ARTE_ANA, '/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: ARTE_ANA, tipo: 'folga', de: segunda }) })).status, 403);
+  // todos leem
+  assert.equal((await (await api(ARTE_ANA, `/api/escala-da-arte?semana=${segunda}`)).json()).podeMudar, false);
+
+  // no celular, só consulta
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/pauta' });
+    const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
+    await secao.locator('.cfg-arte-celula').first().waitFor();
+    assert.equal(await secao.locator('.cfg-arte-celula button').count(), 0, 'no celular, só consulta');
+    await semRolagemDeLado(p, `escala da arte no celular ${nome}`);
+    await secao.scrollIntoViewIfNeeded();
+    await capturar(p, `99d-escala-da-arte-celular-${nome}`, false);
+    assert.deepEqual(erros, [], `escala da arte no celular ${nome}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: escala da arte ${nome}: o padrão (turno pelo balão, dias, desfazer), a folga e o plantão na semana, tirar e desfazer, a semana seguinte e a volta, a lupa; o servidor recusa quem não tem a permissão; no celular, só consulta`);
+}
+
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
@@ -2191,6 +2307,7 @@ async function principal() {
     if (rodar('atracoes')) for (const tema of ['light', 'dark']) await atracoes(navegador, s.url, tema);
     if (rodar('transicoes')) for (const tema of ['light', 'dark']) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
+    if (rodar('escalaDaArte')) for (const tema of ['light', 'dark']) await escalaDaArte(navegador, s.url, tema);
   } finally {
     await navegador.close();
     await s.descer();
