@@ -713,7 +713,7 @@ export function App() {
           aberto={tela.roteiro}
           abrir={(roteiro) => ir({ t: 'area', area: tela.area, roteiro })}
           // o roteiro aberto é a mesma tela da revisão (#248), com as permissões de quem olha
-          roteiro={(id) => <TelaEditor key={id} id={id} voltar={() => voltarDaLeitura({ t: 'area', area: tela.area })} rotuloDoVoltar={rotuloDaLeitura} abrir={(r) => ir({ t: 'area', area: tela.area, roteiro: r })} comparar={(r) => ir({ t: 'comparar', id: r })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} />}
+          roteiro={(id) => <TelaEditor key={id} topo={topoDaArea(tela.area)} id={id} voltar={() => voltarDaLeitura({ t: 'area', area: tela.area })} rotuloDoVoltar={rotuloDaLeitura} abrir={(r) => ir({ t: 'area', area: tela.area, roteiro: r })} comparar={(r) => ir({ t: 'comparar', id: r })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} />}
           admin={pode('roteiros-de-todos')}
           // o Redator é "Roteiros" (#189): a busca, o Novo roteiro e as abas
           escrita={tela.area === 'redator' ? { abrir: abrirEscrito } : undefined}
@@ -748,7 +748,7 @@ export function App() {
           O servidor não reconheceu o seu login: os roteiros estão ficando só neste navegador. Veja <a href="/api/diagnostico" target="_blank" rel="noreferrer">o diagnóstico</a>.
         </div>
       )}
-      {tela.t === 'editor' && <TelaEditor key={tela.id} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemDoRoteiro.current ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
+      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoComum()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemDoRoteiro.current ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
       {tela.t === 'comparar' && <Comparar key={tela.id} id={tela.id} voltar={() => ir({ t: 'biblioteca' })} revisar={(id) => ir({ t: 'editor', id })} avisar={avisar} buscar={buscarNaFila} />}
       {ondeEsta && tour && tour.fase !== 'fora' && <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />}
       {tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} fazerTour={noCelular ? undefined : refazerTour} />}
@@ -757,7 +757,7 @@ export function App() {
       {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'historico' && <HistoricoDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}
       {tela.t === 'montar' && souCoordenacao() && <MontarPauta topo={topoDaDesigner('montar')} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} topo={topoDaDesigner('pauta')} />}
-      {tela.t === 'correcoes' && pode('manutencao') && <CorrecaoDeGrafia voltar={() => ir({ t: 'biblioteca' })} />}
+      {tela.t === 'correcoes' && pode('manutencao') && <CorrecaoDeGrafia topo={topoComum()} voltar={() => ir({ t: 'biblioteca' })} />}
       {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'portainer' && <PortainerDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
 

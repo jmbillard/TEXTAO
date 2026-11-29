@@ -122,16 +122,20 @@ async function noComputador(navegador, url, teable, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // o item no menu do perfil, junto de Cadastros e Configuração
+  // o item no menu do perfil, junto dos Cadastros (hoje "Duplicadas e Padeiros") e da Configuração
   await p.locator('.perfil-botao').click();
   const itens = await textos(p.locator('.perfil-painel .perfil-link'));
   const i = itens.findIndex((t) => t.startsWith('Correção de grafia'));
-  assert.ok(i > 0 && itens.slice(0, i).some((t) => t.startsWith('Configuração')) && itens.some((t) => t.startsWith('Cadastros')), `Correção de grafia junto de Cadastros e Configuração: ${itens.join(' | ')}`);
+  assert.ok(i > 0 && itens.slice(0, i).some((t) => t.startsWith('Configuração')) && itens.some((t) => t.startsWith('Duplicadas e Padeiros')), `Correção de grafia junto dos Cadastros e da Configuração: ${itens.join(' | ')}`);
   await p.locator('.perfil-painel .perfil-link', { hasText: 'Correção de grafia' }).click();
   await grupo(p, 'corrigir').locator('.cor-tabela').waitFor();
   await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/correcoes');
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Correção de grafia');
+  // #264: a barra do topo de todas as telas (o logo, os caminhos, a lupa e o perfil), e não a barra própria
+  await p.locator('.pagina.correcoes .barra-topo').waitFor();
+  assert.equal(await p.locator('.pagina.correcoes .cad-topo').count(), 0, 'sem a barra própria ("‹ Fila" e o logo)');
+  assert.equal(await p.locator('.barra-topo .perfil-botao').count(), 1, 'o perfil no lugar de sempre');
 
   // o resumo no topo: a pauta e as atrações
   assert.equal((await p.locator('.cor-resumo').textContent()).replace(/\s+/g, ' ').trim(), '3 propostas de correção na pauta da edição e 1 código não reconhecido. 2 grupos de atrações parecidas.');
@@ -146,8 +150,9 @@ async function noComputador(navegador, url, teable, tema) {
   assert.deepEqual(await textos(jogo.locator('mark')), ['Dp', '(DP)']);
   assert.deepEqual(await textos(corrigir.locator('.cor-tabela tbody tr').last().locator('.cor-editor')), ['sem editor']);
   // o que sai fica riscado; o que entra, não
-  assert.match(await jogo.locator('mark.cor-antes').evaluate((e) => getComputedStyle(e).textDecorationLine), /line-through/);
-  assert.doesNotMatch(await jogo.locator('mark.cor-depois').evaluate((e) => getComputedStyle(e).textDecorationLine), /line-through/);
+  // (#240: o risco à mão, a peça Riscado, e nunca o line-through reto)
+  assert.equal(await jogo.locator('mark.cor-antes .riscado-mao').count(), 1);
+  assert.equal(await jogo.locator('mark.cor-depois .riscado-mao').count(), 0);
   assert.equal(await corrigir.locator('.cor-paginas').count(), 0, 'cabe numa página: sem as páginas');
 
   // os códigos desconhecidos, à parte, sem correção
@@ -252,7 +257,7 @@ async function semSerAdministrador(navegador, url, api, teable) {
   await p.locator('.perfil-painel').waitFor();
   assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Correção de grafia' }).count(), 0);
   await p.goto(`${url}#/correcoes`);
-  await p.locator('.aviso', { hasText: 'Só administradores veem a correção de grafia.' }).waitFor();
+  await p.locator('.aviso', { hasText: 'Quem não tem a manutenção não vê a correção de grafia.' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/');
   const r = await fetch(`${api}/correcoes/pauta`, { headers: { 'cf-access-authenticated-user-email': OUTRA } });
   assert.equal(r.status, 403);

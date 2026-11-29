@@ -46,6 +46,8 @@ import "./correcoes.css";
 
 interface Props {
   voltar: () => void;
+  /** a barra do topo do app (#264: como as outras telas, com o logo, os caminhos, a lupa e o perfil) */
+  topo?: React.ReactNode;
 }
 
 /** "sex 27/11", o dia no padrão da agenda (#171) */
@@ -112,7 +114,7 @@ const Claquete = ({
   </span>
 );
 
-export function CorrecaoDeGrafia({ voltar }: Props) {
+export function CorrecaoDeGrafia({ voltar, topo }: Props) {
   const celular = useTelaDeCelular();
   const [paginas, setPaginas] = useState<Record<GrupoDaPauta, number>>({
     corrigir: 1,
@@ -233,13 +235,15 @@ export function CorrecaoDeGrafia({ voltar }: Props) {
     <div
       className={`pagina configuracao correcoes ${celular ? "no-celular" : ""}`}
     >
-      <header className="cad-topo">
-        <button className="voltar-cad" onClick={voltar}>
-          <Icone nome="voltar" tam={16} /> Fila
-        </button>
-        <Marca />
-        <span />
-      </header>
+      {topo ?? (
+        <header className="cad-topo">
+          <button className="voltar-cad" onClick={voltar}>
+            <Icone nome="voltar" tam={16} /> Fila
+          </button>
+          <Marca />
+          <span />
+        </header>
+      )}
       <main className="cfg">
         <div className="cfg-cabeca">
           <h1>Correção de grafia</h1>

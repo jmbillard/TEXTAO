@@ -161,7 +161,7 @@ async function principal() {
     assert.equal(await davi.p.locator('.balao-comentario.escrevendo textarea').inputValue(), 'Dá para tirar? @Marina Teles a arte 2 já diz isso.');
     await davi.p.keyboard.press('Enter');
     await davi.p.waitForSelector('.balao-comentario[data-fio]');
-    assert.match(await davi.p.locator('.balao-comentario[data-fio]').innerText(), /Davi Rocha[\s\S]*equipe · agora há pouco[\s\S]*Dá para tirar\? @Marina Teles a arte 2 já diz isso\./);
+    assert.match(await davi.p.locator('.balao-comentario[data-fio]').innerText(), /Davi Rocha[\s\S]*arte · agora há pouco[\s\S]*Dá para tirar\? @Marina Teles a arte 2 já diz isso\./);
     assert.equal(await davi.p.locator('.balao-comentario[data-fio] .comentario-mencao').innerText(), '@Marina Teles');
     // quem só lê não mudou o texto
     assert.equal(await davi.p.locator('.texto-escrita').getAttribute('contenteditable'), 'false');

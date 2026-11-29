@@ -391,7 +391,7 @@ function PonteirosDaSala({ sala, eu, editor }: { sala: Sala; eu: string; editor:
 
 /* ---------- tela ---------- */
 
-export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita }: { id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
+export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app no link quebrado (#264: a revisão tem a barra dela, e o link que não abre fica com a de todas, como na escrita) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
@@ -411,6 +411,7 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
   if (leitura.estado !== 'ok')
     return (
       <div className="pagina">
+        {topo}
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );

@@ -133,15 +133,19 @@ async function principal() {
 
   const navegador = await chromium.launch();
   try {
-    // a Marina abre primeiro (é dela a vez de preencher a sala) e recarrega logo: a folha não trava
+    // a Marina abre primeiro (é dela a vez de preencher a sala), escreve e recarrega logo: a folha não trava. (#231: o
+    // roteiro em branco do autor some quando ele sai, e recarregar é sair; por isso ela escreve antes de recarregar)
     const marina = await abrir(navegador, s.url, MARINA, 'light', 'escrever-juntos-marina');
-    await marina.p.reload();
-    await liberada(marina.p);
     await marina.p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
-    assert.equal(await marina.p.locator('.texto-escrita').getAttribute('contenteditable'), 'true');
     await marina.p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', { delay: 15 });
     await salvou(marina.p);
-    console.log('ok: a autora abre, recarrega e escreve sem travar');
+    await marina.p.reload();
+    await liberada(marina.p);
+    await esperarTrechos(marina.p, ['NESTE SÁBADO, A BRASA DECIDE.'], 'o texto volta depois de recarregar');
+    assert.equal(await marina.p.locator('.texto-escrita').getAttribute('contenteditable'), 'true');
+    await marina.p.locator('.texto-escrita > p').last().click();
+    await marina.p.keyboard.press('End');
+    console.log('ok: a autora abre, escreve, recarrega e continua sem travar');
 
     // a Bia chega: cada uma vê a outra na barra de cima
     const bia = await abrir(navegador, s.url, BIA, 'dark', 'escrever-juntos-bia');
