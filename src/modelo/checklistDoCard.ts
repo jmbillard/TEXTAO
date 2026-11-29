@@ -7,7 +7,7 @@
    vale a ação mais recente (a regra do conflito das Produções, pela data da ação).
 
    A mesma regra de casar a arte velha com a nova (`casarArtes`) serve para o texto do roteiro mudado depois do envio. */
-import { chaveDeArte } from './diferencas';
+import { chaveDeArte } from './diferencas.ts';
 
 /** Um item do checklist do card, como o Trello diz agora. */
 export interface ItemDoChecklist {

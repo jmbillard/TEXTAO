@@ -165,7 +165,8 @@ describe('a API das Produções (#185)', () => {
       prazo: '2026-11-26T16:00:00-03:00',
       ao_ar: '2026-11-28',
       designers: ['Ana Souza'],
-      artes: { total: 3, feitas: 2, fogo: { baixa: 1, media: 1, alta: 1 } },
+      // #255: o card Entregue conta como tudo pronto
+      artes: { total: 3, feitas: 3, fogo: { baixa: 1, media: 1, alta: 1 } },
       alteracoes: { total: 0, feitas: 0 },
       tempo_em_producao_min: 318,
       // sem a Ana na escala da arte, não dá para contar as diárias (#225)

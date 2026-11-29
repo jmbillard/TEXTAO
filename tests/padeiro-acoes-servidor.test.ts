@@ -298,8 +298,8 @@ describe('a ação repetida responde antes das recusas de estado (#155: a fila s
     expect((await agir('entregar', { producao: festa, acao: 'entrega-perdida' })).status).toBe(200);
     expect(await agir('entregar', { producao: festa, acao: 'entrega-perdida' })).toMatchObject({ status: 200, corpo: { repetido: true, producao: { etapa: 'entregue' } } });
     expect(await agir('entregar', { producao: festa })).toMatchObject({ status: 409, corpo: { producao: { etapa: 'entregue' } } });
-    expect(await linhaDoTempo(festa)).toHaveLength(1);
-    expect(trello.pedidos).toHaveLength(1);
+    expect((await linhaDoTempo(festa)).filter((e) => e.tipo === 'etapa')).toHaveLength(1);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toHaveLength(1);
   });
 
   it('voltar: a repetida na Produção que já voltou para a Entrada responde { repetido: true, producao }; a nova, 409', async () => {
@@ -319,7 +319,7 @@ describe('a ação repetida responde antes das recusas de estado (#155: a fila s
     expect((await agir('desfazer', { producao: festa, acao: 'desfeita-perdida', desfaz: 'a-entrega' })).status).toBe(200);
     expect(await agir('desfazer', { producao: festa, acao: 'desfeita-perdida', desfaz: 'a-entrega' })).toMatchObject({ status: 200, corpo: { repetido: true, producao: { etapa: 'produzindo' } } });
     expect(await agir('desfazer', { producao: festa, desfaz: 'a-entrega' })).toMatchObject({ status: 409, corpo: { producao: { etapa: 'produzindo' } } });
-    expect(await linhaDoTempo(festa)).toHaveLength(2);
+    expect((await linhaDoTempo(festa)).filter((e) => e.tipo === 'etapa')).toHaveLength(2);
   });
 });
 
@@ -333,10 +333,16 @@ describe('entregar pela janela do After', () => {
     expect(r.status).toBe(200);
     expect(r.corpo.feito).toEqual({ eventos: ['etapa'], trello: ['card-movido'] });
     expect(r.corpo.producao).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'] });
-    expect(trello.pedidos).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'saidaSP' } }]);
+    // #255: entregar também lê o checklist do card para marcar o que falta (aqui, o card sem checklist)
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'saidaSP' } }]);
     expect(producao(festa)).toEqual({ etapa: 'entregue', designers: ['Ana Souza'], entregaEm: feitaEm });
     const evs = await linhaDoTempo(festa);
-    expect(resumo(evs)).toEqual([['etapa', 'produzindo', 'entregue', 'Ana Souza', 'Padeiro']]);
+    // #255: e entregar quer dizer tudo pronto: as artes ficam marcadas, com a mesma hora e a mesma origem
+    expect(resumo(evs)).toEqual([
+      ['etapa', 'produzindo', 'entregue', 'Ana Souza', 'Padeiro'],
+      ['arte-marcada', null, 'LETTERING', 'Ana Souza', 'Padeiro'],
+      ['arte-marcada', null, 'CARTÃO', 'Ana Souza', 'Padeiro'],
+    ]);
     expect(evs[0].quando).toBe(feitaEm);
   });
 
@@ -427,11 +433,16 @@ describe('desfazer a última ação pela janela do After', () => {
     expect(r.status).toBe(200);
     expect(r.corpo.feito).toEqual({ eventos: ['etapa'], trello: ['card-movido'] });
     expect(r.corpo.producao).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
-    expect(trello.pedidos.at(-1)).toEqual({ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'entradaSP' } });
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET').at(-1)).toEqual({ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'entradaSP' } });
     expect(producao(festa)).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
     const evs = await linhaDoTempo(festa);
-    expect(resumo(evs).at(-1)).toEqual(['etapa', 'entregue', 'produzindo', 'Ana Souza', 'Padeiro']);
-    expect(evs.at(-1)!.desfez).toBe(true);
+    // #255: a entrega marcou as artes; o desfazer devolve as marcas
+    expect(resumo(evs).slice(-3)).toEqual([
+      ['etapa', 'entregue', 'produzindo', 'Ana Souza', 'Padeiro'],
+      ['arte-desmarcada', 'LETTERING', null, 'Ana Souza', 'Padeiro'],
+      ['arte-desmarcada', 'CARTÃO', null, 'Ana Souza', 'Padeiro'],
+    ]);
+    expect(evs.slice(-3).every((e) => e.desfez)).toBe(true);
   });
 
   it('depois de voltar: a designer entra de novo na Produção e no card, e a etapa volta', async () => {
@@ -517,7 +528,7 @@ describe('quem age e como a ação chega', () => {
     }
     expect((await agir('entregar', { producao: festa, acao: 'uma-so' })).status).toBe(200);
     expect(await agir('entregar', { producao: festa, acao: 'uma-so' })).toMatchObject({ status: 200, corpo: { repetido: true, producao: { etapa: 'entregue' } } });
-    expect(await linhaDoTempo(festa)).toHaveLength(1);
-    expect(trello.pedidos).toHaveLength(1);
+    expect((await linhaDoTempo(festa)).filter((e) => e.tipo === 'etapa')).toHaveLength(1);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toHaveLength(1);
   });
 });

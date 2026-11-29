@@ -116,8 +116,8 @@ describe('as Campanhas (#178)', () => {
     expect((await daClaquete('Cozinha de Vó')).campanhas).toEqual([]);
     const a = await aberta(novela);
     expect(a.todasAsCampanhas).toEqual(corpo.producao.campanhas);
-    // nada vai ao Trello nem ao Teable
-    expect(aoTrello).toEqual([]);
+    // nada vai ao Trello nem ao Teable (abrir só lê o checklist do card, #255)
+    expect(aoTrello.filter((p) => !p.startsWith('GET '))).toEqual([]);
     expect(teable.estado.pedidos.slice(pedidosAoTeable).filter((p: string) => !p.startsWith('GET'))).toEqual([]);
   });
 

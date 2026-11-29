@@ -280,23 +280,26 @@ const doEvento = (e) => ({ tipo: e.tipo, ...(e.campo ? { campo: e.campo } : {}),
 
 /** As artes do checklist da Produção (#111, #113): os itens da coluna de artes, cada um uma vez e na ordem, e se já
     estão nas artes marcadas, comparados sem caixa, acento e pontuação. */
-export function artesDoChecklist({ artes, artesMarcadas }) {
+export function artesDoChecklist({ artes, artesMarcadas, etapa = null }) {
   const marcadas = new Set(artesMarcadas.map(chaveDeArte));
+  // #255: o card Entregue conta como tudo pronto
+  const tudo = etapa === 'entregue';
   const vistas = new Set();
   return artes.flatMap((a) => {
     const k = chaveDeArte(a);
     if (!k || vistas.has(k)) return [];
     vistas.add(k);
-    return [{ nome: a.trim(), marcada: marcadas.has(k) }];
+    return [{ nome: a.trim(), marcada: tudo || marcadas.has(k) }];
   });
 }
 
 /** As artes da Produção como a janela do After e a contagem da tela de produções mostram (#146): cada arte uma vez (a
     de vários tipos junta os itens dela, a regra de `artesDaProducao`), feita quando ela, ou todos os itens dela, estão
     nas artes marcadas. */
-export function artesFeitas({ artes, artesMarcadas }) {
+export function artesFeitas({ artes, artesMarcadas, etapa = null }) {
   const marcadas = new Set(artesMarcadas.map(chaveDeArte));
-  return artesAgrupadas(artes).map((a) => ({ ...a, feita: marcadas.has(chaveDeArte(a.nome)) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) }));
+  // #255: o card Entregue conta como tudo pronto (os entregues de antes, sem as marcas, aparecem riscados)
+  return artesAgrupadas(artes).map((a) => ({ ...a, feita: etapa === 'entregue' || marcadas.has(chaveDeArte(a.nome)) || a.itens.every((i) => marcadas.has(chaveDeArte(i))) }));
 }
 
 /** Por quanto tempo o pedido avulso que chegou aparece como "novo" na Entrada (#211). */
@@ -503,6 +506,8 @@ export function criarProducoes(db) {
     daAcao: db.prepare(`SELECT * FROM eventos WHERE producao_id = ? AND quem_id = ? AND acao_do_padeiro = ? AND tipo IN (${DO_DESFAZER.map(() => '?').join(', ')})`),
     // a janela do After (#146): a meta do Roteiro ligado (a complexidade das artes) e quem marcou cada arte, e quando
     metaDoRoteiro: db.prepare('SELECT meta FROM roteiros WHERE id = ?'),
+    // #255: as artes que a entrega pela janela do After marcou (o desfazer devolve)
+    marcasDaAcao: db.prepare("SELECT depois FROM eventos WHERE producao_id = ? AND quem_id = ? AND acao_do_padeiro = ? AND tipo = 'arte-marcada' ORDER BY anotado_em"),
     marcadasDe: db.prepare("SELECT depois, quem_nome, quando FROM eventos WHERE producao_id = ? AND tipo = 'arte-marcada' ORDER BY quando, anotado_em"),
     /* ---------- os cards de filme (#239) ---------- */
     criarDoCardDeFilme: db.prepare(
@@ -1128,7 +1133,7 @@ export function criarProducoes(db) {
         praca: l.praca ?? '',
         etapa: l.etapa,
         artes: artesAProduzir(l),
-        prontas: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) }).filter((a) => a.feita).length,
+        prontas: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa }).filter((a) => a.feita).length,
         designers: JSON.parse(l.designers ?? '[]'),
         alta: altaDaLinha(l),
         entradaEm: l.entrada_em ?? null,
@@ -1260,7 +1265,7 @@ export function criarProducoes(db) {
         marcador: l.marcador ?? '',
         designers: JSON.parse(l.designers ?? '[]'),
         // a contagem da janela do After (#146): as artes feitas de cada uma vez, pela mesma regra
-        artes: { aProduzir: artesAProduzir(l), entregues: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) }).filter((a) => a.feita).length },
+        artes: { aProduzir: artesAProduzir(l), entregues: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa }).filter((a) => a.feita).length },
         alta: altaDaLinha(l),
         // o prazo (#222): o deadline que alguém definiu, com dia e hora; sem ele, nenhum. Nem a exibição nem a claquete
         // são prazo: o "atrasou" vem só dele
@@ -1317,7 +1322,7 @@ export function criarProducoes(db) {
       // meta ilegível: sem redator nem editor, e a atração sai da claquete
     }
     const doMeta = (campo) => String(meta?.[campo] ?? '').trim();
-    const artes = artesDoChecklist({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) });
+    const artes = artesDoChecklist({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
     return {
       claq: l.claquete,
       red: doMeta('redator'),
@@ -1375,6 +1380,8 @@ export function criarProducoes(db) {
     doPadeiro,
     doChecklist,
     checklistVisto,
+    /** As artes que a ação do Padeiro marcou (#255: o desfazer da entrega as devolve). */
+    marcasDaAcao: (id, quem, acao) => (quem && acao ? q.marcasDaAcao.all(id, quem, acao).map((l) => l.depois) : []),
     /** A arte já foi marcada ou desmarcada por alguém (#255: a primeira leitura do checklist não desfaz isso)? */
     temMarcaDe: (id, arte) => !!q.ultimoDoItem.get(id, ...DA_ARTE, arte)?.quando,
     /** A última marca da arte (ISO) depois de `desde` (#255: o conflito com o checklist do card), ou null. */

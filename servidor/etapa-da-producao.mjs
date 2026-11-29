@@ -39,6 +39,7 @@
  *   eventos novos (marcados com o que desfazem). Só se ninguém mudou a etapa ou os designers depois.
  */
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
+import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { ORIGEM_PADEIRO, ORIGEM_PROMEIRO, artesDoChecklist } from './producoes.mjs';
 
 /** As etapas para onde a tela leva, e de onde cada uma sai. */
@@ -53,6 +54,28 @@ const motivo = (e) => (e instanceof Error ? e.message : String(e));
 
 /** As artes do checklist ainda não marcadas (#111), na ordem. */
 export const artesQueFaltam = (p) => artesDoChecklist(p).filter((a) => !a.marcada).map((a) => a.nome);
+
+/** #255: entregar quer dizer tudo pronto. As marcas das artes e alterações ainda não marcadas, como eventos. */
+export const marcasDaEntrega = (p) => artesDoChecklist({ ...p, etapa: null }).filter((a) => !a.marcada).map((a) => ({ tipo: 'arte-marcada', antes: null, depois: a.nome }));
+
+/**
+ * #255: o espelho da entrega no checklist do card: marca no Trello os itens ainda não marcados (no desfazer, desmarca
+ * os que ela marcou). É espelho: a entrega não volta atrás quando o Trello recusa; a resposta traz o aviso.
+ * @returns '' ou o aviso
+ */
+export async function marcarOChecklistDaEntrega(p, trello, desmarcar = null) {
+  if (!p.cardId || !trello?.itensDoCard || !trello?.marcarItemDoCard) return '';
+  try {
+    const itens = await trello.itensDoCard(p.cardId);
+    // o desfazer da entrega (`desmarcar`: os itens que ela marcou) desmarca só esses
+    const voltam = desmarcar && new Set(desmarcar.map(chaveDeArte));
+    for (const i of itens.filter((x) => (voltam ? x.feito && voltam.has(chaveDeArte(x.nome)) : !x.feito))) await trello.marcarItemDoCard(p.cardId, i.id, !voltam);
+    return '';
+  } catch (e) {
+    console.warn(`[producoes] não marquei o checklist do card de ${p.claquete}: ${motivo(e)}`);
+    return `A entrega foi feita, mas o checklist do card no Trello não foi marcado: ${motivo(e)}.`;
+  }
+}
 
 /** O passo que põe o membro no card (`entra`) ou o tira, e o contrário ao desfazer. */
 export function passoDoMembro(p, entra, membro, trello) {
@@ -126,10 +149,12 @@ export function criarEtapaDaProducao({ producoes }) {
     const mudancas = [{ tipo: 'etapa', antes: p.etapa, depois: etapa }];
     if (etapa === 'produzindo' && !ehDesigner) mudancas.push({ tipo: 'designer-entrou', antes: null, depois: designer.nome });
     if (etapa === 'entrada' && ehDesigner) mudancas.push({ tipo: 'designer-saiu', antes: p.designers.find((d) => nomeComparavel(d) === nomeComparavel(designer.nome)), depois: null });
-    producoes.doPROMeiro(p.id, mudancas, { email, nome: designer.nome });
+    // #255: entregar marca todas as artes e alterações, aqui e no checklist do card (o espelho, que não desfaz a entrega)
+    const aviso = etapa === 'entregue' ? await marcarOChecklistDaEntrega(p, trello) : '';
+    producoes.doPROMeiro(p.id, [...mudancas, ...(etapa === 'entregue' ? marcasDaEntrega(p) : [])], { email, nome: designer.nome });
     const designerMudou = mudancas[1];
     if (designerMudou) feito.designer = designerMudou.tipo === 'designer-entrou' ? { entrou: designer.nome } : { saiu: designer.nome };
-    return { status: 200, corpo: { feito, producao: aTela(p.id) } };
+    return { status: 200, corpo: { feito, producao: aTela(p.id), ...(aviso ? { aviso } : {}) } };
   }
 
   /**
@@ -155,6 +180,8 @@ export function criarEtapaDaProducao({ producoes }) {
     const ehDesigner = (nome) => p.designers.some((d) => nomeComparavel(d) === nomeComparavel(nome));
     if (entrou && ehDesigner(entrou.depois)) mudancas.push({ tipo: 'designer-saiu', antes: entrou.depois, depois: null });
     if (saiu && !ehDesigner(saiu.antes)) mudancas.push({ tipo: 'designer-entrou', antes: null, depois: saiu.antes });
+    // #255: o desfazer da entrega devolve as marcas que ela pôs (o "Voltar para a Entrada" não desmarca nada)
+    const marcadasNaEntrega = u.depois === 'entregue' ? u.junto.filter((m) => m.tipo === 'arte-marcada').map((m) => m.depois) : [];
 
     const feito = { antes: p.etapa, depois: u.antes, semCard: !p.cardId, trello: [] };
     if (p.cardId) {
@@ -171,10 +198,11 @@ export function criarEtapaDaProducao({ producoes }) {
       if (r.erro) return { status: 502, corpo: { erro: r.erro } };
       feito.trello = r.feito;
     }
-    producoes.doPROMeiro(p.id, mudancas, { email, nome: designer.nome }, { desfaz: u.id });
+    const aviso = marcadasNaEntrega.length ? await marcarOChecklistDaEntrega(p, trello, marcadasNaEntrega) : '';
+    producoes.doPROMeiro(p.id, [...mudancas, ...marcadasNaEntrega.map((x) => ({ tipo: 'arte-desmarcada', antes: x, depois: null }))], { email, nome: designer.nome }, { desfaz: u.id });
     const designerMudou = mudancas[1];
     if (designerMudou) feito.designer = designerMudou.tipo === 'designer-entrou' ? { entrou: designerMudou.depois } : { saiu: designerMudou.antes };
-    return { status: 200, corpo: { feito, producao: aTela(p.id) } };
+    return { status: 200, corpo: { feito, producao: aTela(p.id), ...(aviso ? { aviso } : {}) } };
   }
 
   /**
@@ -247,7 +275,16 @@ export function criarEtapaDaProducao({ producoes }) {
   async function entregarPeloPadeiro(p, ctx) {
     if (fechada(p)) return NAO_ABERTA;
     if (!DE_ONDE.entregue.includes(p.etapa)) return { status: 409, corpo: { erro: `Essa Produção já está ${ROTULO[p.etapa] ?? p.etapa}.` } };
-    return gravarPeloPadeiro(p, [{ tipo: 'etapa', antes: p.etapa, depois: 'entregue' }], ctx);
+    const atrasada = producoes.atrasado(p.id, { tipo: 'etapa', quando: ctx.quando });
+    const r = await gravarPeloPadeiro(p, [{ tipo: 'etapa', antes: p.etapa, depois: 'entregue' }], ctx);
+    // #255: entregar marca tudo, aqui (com a mesma ação, que o desfazer devolve) e no checklist do card (o espelho); a
+    // entrega atrasada fica só no histórico e não marca nada
+    if (r.status === 200 && !atrasada) {
+      const marcas = marcasDaEntrega(p);
+      if (marcas.length) producoes.doPadeiro(p.id, marcas, ctx.quem, ctx.quando, { acao: ctx.acao });
+      await marcarOChecklistDaEntrega(p, ctx.trello);
+    }
+    return r;
   }
 
   /**
@@ -286,7 +323,14 @@ export function criarEtapaDaProducao({ producoes }) {
       return [{ tipo: m.tipo, antes: m.depois, depois: m.antes }];
     });
     const quando = ctx.quando > u.quando ? ctx.quando : new Date(Date.parse(u.quando) + 1).toISOString();
-    return gravarPeloPadeiro(p, mudancas, { ...ctx, quando, desfaz: u.id });
+    const r = await gravarPeloPadeiro(p, mudancas, { ...ctx, quando, desfaz: u.id });
+    // #255: o desfazer da entrega devolve as marcas que ela pôs, aqui e no checklist do card
+    const marcadas = u.junto.some((m) => m.tipo === 'etapa' && m.depois === 'entregue') ? producoes.marcasDaAcao(p.id, u.quem, u.acao) : [];
+    if (r.status === 200 && marcadas.length) {
+      producoes.doPadeiro(p.id, marcadas.map((x) => ({ tipo: 'arte-desmarcada', antes: x, depois: null })), ctx.quem, quando, { acao: ctx.acao, desfaz: u.id });
+      await marcarOChecklistDaEntrega(p, ctx.trello, marcadas);
+    }
+    return r;
   }
 
   /** O passo que move o card para a lista `para` da praça (entrada ou saída) e, ao desfazer, de volta para `de`. Sem a
