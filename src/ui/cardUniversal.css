@@ -34,6 +34,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-linha .prod-prazo.sem { font-style: italic; color: var(--tinta3); }
 .cu-linha .prazo-exibe { font-size: 12.5px; color: var(--tinta3); }
 .cu-linha .prazo-exibe b { font-weight: 500; color: var(--tinta2); }
+.cu-diarias { font-size: 12.5px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
 .cu-tempo-da-chamada { font: 600 13px var(--mono); color: var(--tinta); }
 .cu-tempo-da-chamada.estimada { font-weight: 500; color: var(--tinta3); }
 .cu-linha > .cu-selo { margin-left: 8px; }

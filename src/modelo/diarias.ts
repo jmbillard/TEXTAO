@@ -45,3 +45,11 @@ export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, t
   }
   return Math.round(soma * 100) / 100;
 }
+
+/** As diárias como o card aberto universal escreve (#233), discretas: "1,5 diária", "2 diárias"; a peça em andamento,
+    "até agora". Sem o número (null), nada. */
+export function diariasEscritas(d: { valor: number; ateAgora: boolean } | null): string {
+  if (!d) return '';
+  const n = d.valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return `${n} ${d.valor >= 2 ? 'diárias' : 'diária'}${d.ateAgora ? ' até agora' : ''}`;
+}

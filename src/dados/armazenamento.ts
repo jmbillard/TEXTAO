@@ -1871,6 +1871,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada' }[];
   /** #233: as pessoas que o card mostra, com o e-mail (a cor da bolinha) e o papel (o balão da pessoa) */
   pessoas?: { nome: string; email: string; papel: string }[];
+  /** #233: as diárias da peça (#225, a conta da API das Produções), com "até agora" na em andamento; null sem conta */
+  diarias?: { valor: number; ateAgora: boolean } | null;
   /** #233: o designer e o editor de quem pede (null sem a ligação) */
   voce?: string | null;
   voceEditor?: string | null;

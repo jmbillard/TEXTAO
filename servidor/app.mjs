@@ -95,7 +95,7 @@ import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuraca
 import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
-import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
+import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, temposDaLinhaDoTempo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
 import { diariasDaPeca } from '../src/modelo/diarias.ts';
 import { LIMITE_DA_PREVIA, ROTA_DA_PREVIA, linkDaAbaFilmes, previaDoPedido } from './previa-por-email.mjs';
 import { diferencasDaFoto, lerAFoto } from '../src/modelo/fotoDaPlanilha.ts';
@@ -5411,6 +5411,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.warn(`[pauta] não li a pauta da Produção: ${e instanceof Error ? e.message : e}`);
       }
     }
+    // as diárias da peça (#225), pela mesma conta da API das Produções; a em andamento conta até agora
+    const tempos = j ? temposDaLinhaDoTempo(j.producao, aberta.eventos ?? []) : null;
+    const valor = j && tempos ? diariasNaEscala(new Date())({ producao: j.producao, eventos: aberta.eventos ?? [] }, tempos) : null;
+    const diarias = valor == null ? null : { valor, ateAgora: !tempos.entregueEm };
     const lidos = await cadastros.ler().catch(() => null);
     const pessoasDoCard = [
       ...pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '', papel: 'Designer' })),
@@ -5424,6 +5428,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       pastas,
       raizes,
       naPauta,
+      diarias,
       pessoas: pessoasDoCard,
       // o designer e o editor de quem pede (#233: a Pauta abre o card sem a tela de Produções, que já sabia)
       voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,

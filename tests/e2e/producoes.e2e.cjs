@@ -1682,10 +1682,16 @@ async function capturarOCard(p, nome) {
  * sem o Entreguei; a atração, as campanhas e os designers só para ler. No computador, no tablet e no celular, no claro
  * e no escuro, com as capturas.
  */
-async function oCardUniversal(navegador, url, db) {
+async function oCardUniversal(navegador, url, db, api) {
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
   db.prepare("UPDATE producoes SET atracao = NULL, designers = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
+  // as diárias (#225): a Lia na escala da arte (de manhã, todo dia) e pegou a Festa há dois dias
+  const escala = await fetch(`${api}/escala-da-arte/padrao`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ email: LIA, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }) });
+  assert.equal(escala.status, 200, 'a escala da arte da Lia');
+  const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+  const haDois = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  db.prepare("INSERT INTO eventos (id, producao_id, tipo, depois, quem_nome, quando, anotado_em) VALUES ('ev-e2e-diarias', ?, 'designer-entrou', 'Lia Moraes', 'Lia Moraes', ?, ?) ON CONFLICT (id) DO NOTHING").run(festaId, haDois, haDois);
   const TELAS = [
     ['computador', { viewport: { width: 1440, height: 900 } }],
     ['tablet', devices['iPad Mini']],
@@ -1735,6 +1741,9 @@ async function oCardUniversal(navegador, url, db) {
         assert.match(await painel.locator('#prod-aberta-titulo').textContent(), /Festa na Praça/);
         assert.equal(await painel.locator('.cu-linha .cu-praca').textContent(), 'SP');
         assert.equal(await painel.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
+        // as diárias da peça (#225), discretas, só para a arte (e a coordenação); a peça em andamento, "até agora"
+        if (funcao === 'designer') assert.match(await painel.locator('.cu-linha .cu-diarias').textContent(), /^\d+(,\d+)? diárias? até agora$/);
+        else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
         // o tempo e o selo do roteiro, à vista no cabeçalho (o editor fecha a chamada no tempo)
         assert.equal(await painel.locator('.cu-linha .cu-tempo-da-chamada').textContent(), "até 30''");
         assert.equal(await painel.locator('.cu-linha .cu-selo').textContent(), 'A12');
@@ -3165,7 +3174,7 @@ async function principal() {
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     // SO=universal roda só o card aberto universal (#233)
-    else if (process.env.SO === 'universal') await oCardUniversal(navegador, s.url, s.db);
+    else if (process.env.SO === 'universal') await oCardUniversal(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filmes-e-vts roda só os blocos dos filmes e dos VTs e os filtros "sem designer" e "meus cards" (#217)
     else if (process.env.SO === 'filmes-e-vts') await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
@@ -3207,7 +3216,7 @@ async function principal() {
     await filmarOCardAberto(navegador, s.url, s.db);
     await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
-    await oCardUniversal(navegador, s.url, s.db);
+    await oCardUniversal(navegador, s.url, s.db, s.api);
     await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
     await asVisoes(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);

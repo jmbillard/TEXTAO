@@ -45,6 +45,7 @@ import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRote
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
+import { diariasEscritas } from '../modelo/diarias';
 import { seloCurto } from '../modelo/vocabularios';
 import './cardUniversal.css';
 
@@ -770,6 +771,8 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
           )}
           <PrazoDoCard c={card} hoje={hoje} definir={prazo.definir} convidar />
           <Exibe c={card} hoje={hoje} vaiAoAr />
+          {/* as diárias da peça (#225), discretas, para a arte e a coordenação */}
+          {(daArte || pode('pauta')) && lida?.diarias && <span className="cu-diarias">{diariasEscritas(lida.diarias)}</span>}
           {/* o tempo e o selo do roteiro (#233), à vista de todos: é o editor quem fecha a chamada no tempo */}
           {tempo && (
             <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
