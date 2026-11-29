@@ -1,4 +1,4 @@
-import { texto } from './texto';
+import { texto } from './texto.ts';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
 import { MARCA_TODAS, alternativa, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, semPracaNoFim, type Praca } from './pracas.ts';
