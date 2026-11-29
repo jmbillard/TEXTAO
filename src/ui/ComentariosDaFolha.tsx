@@ -428,7 +428,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
 
 /** Um comentário (ou resposta) do fio: a bolinha com as iniciais na cor da pessoa, o nome, o papel e a hora, e o texto
     com as menções destacadas. */
-function ItemDoFio({ c, pessoas, novo }: { c: Comentario; pessoas: Quem[]; novo?: boolean }) {
+export function ItemDoFio({ c, pessoas, novo }: { c: Comentario; pessoas: Quem[]; novo?: boolean }) {
   return (
     <div className="comentario-item">
       <span className="comentario-avatar" style={{ background: corDe(c.autor.email) }} aria-hidden="true">
@@ -497,6 +497,28 @@ interface PropsDoBalao {
   ref?: React.Ref<HTMLElement>;
 }
 
+/**
+ * A nota de uma alteração do card aberto (#234): o mesmo balão de comentário da escrita, sem o trecho, preso à linha da
+ * alteração: o fio (quem escreveu, o papel, a hora e o texto) e a caixa de escrever ("Comentar" a primeira, "Responder"
+ * as outras). Quem não escreve só lê.
+ */
+export function BalaoDaNota({ notas, escrever, fechar, avisar }: { notas: readonly Comentario[]; escrever?: (texto: string) => Promise<void>; fechar: () => void; avisar: (t: string) => void }) {
+  return (
+    <div className="comentarios-sem-trecho nota-da-alteracao">
+      <article className="balao-comentario ativo" aria-label={notas.length ? `A nota de ${notas[0].autor.nome}` : 'A nota da alteração'}>
+        <button type="button" className="balao-fechar" aria-label="Fechar a nota" onClick={fechar}>
+          <Icone nome="fechar" tam={13} traco={2} />
+        </button>
+        {notas.map((c) => (
+          <ItemDoFio key={c.id} c={c} pessoas={[]} />
+        ))}
+        {!notas.length && !escrever && <p className="nota-vazia">sem nota</p>}
+        {escrever && <CaixaDeComentario pessoas={[]} rotulo={notas.length ? 'Responder' : 'Comentar'} dica={notas.length ? 'Responder…' : 'O que muda nesta alteração (opcional)…'} enviar={escrever} cancelar={fechar} foco avisar={avisar} />}
+      </article>
+    </div>
+  );
+}
+
 /** O balão de um fio: o comentário e as respostas; aberto, o responder e o resolver. */
 function BalaoDoFio({ fio, estilo, aberto, novo, pessoas, resolve, abrir, fechar, responder, resolver, avisar, citacao, decide, decidir, semTrecho, ref }: PropsDoBalao) {
   const n = fio.respostas.length;
@@ -550,8 +572,8 @@ function BalaoDoFio({ fio, estilo, aberto, novo, pessoas, resolve, abrir, fechar
 }
 
 /** A caixa de escrever um comentário ou uma resposta: cresce com o texto; Enter envia (Shift+Enter quebra a linha), Esc
-    cancela; o @ abre a lista de quem chamar (setas e Enter, ou o clique). */
-function CaixaDeComentario({
+    cancela; o @ abre a lista de quem chamar (setas e Enter, ou o clique). A mesma da nota da alteração (#234). */
+export function CaixaDeComentario({
   pessoas,
   rotulo,
   dica,
