@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Riscado } from './Riscado';
 import { type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
@@ -162,7 +163,7 @@ export function DialogoDeConferir({
                   {r.muda.map((m, k) => (
                     <tr key={k}>
                       <th scope="row">{m.oque}</th>
-                      <td className="antes">{m.antes}</td>
+                      <td className="antes"><Riscado className="apagado">{m.antes}</Riscado></td>
                       <td className="seta" aria-hidden>
                         <Icone nome="seta" tam={14} />
                       </td>

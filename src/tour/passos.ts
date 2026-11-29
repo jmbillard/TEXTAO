@@ -6,7 +6,7 @@ export type Acao =
   | 'colar'
   | 'escolher-arquivo'
   | 'revisar'
-  | 'escolher-editor'
+  | 'escolher-redator'
   | 'bolinha'
   | 'fogo-alta'
   | 'enviar'
@@ -32,8 +32,9 @@ export interface Passo {
 export const PASSOS: readonly Passo[] = [
   { id: 'chegar', etapa: 'chegar', texto: 'Os roteiros chegam por aqui. Clique em Colar do Word para trazer o exemplo.', acoes: ['colar', 'escolher-arquivo'], tela: 'fila' },
   { id: 'fila', etapa: 'a fila', texto: 'Ele entrou no dia da exibição, com o que falta conferir. Clique em Revisar.', acoes: ['revisar'], tela: 'fila' },
-  { id: 'ficha', etapa: 'a ficha', texto: 'A claquete já vem preenchida, e o que falta fica em Para revisar. Escolha o editor.', acoes: ['escolher-editor'], tela: 'editor',
-    meio: 'Quem vai editar esta chamada? Escolha um nome.' },
+  // #240: o editor vem da Pauta, sozinho; o que a revisão escolhe é o redator
+  { id: 'ficha', etapa: 'a ficha', texto: 'A claquete já vem preenchida, e o que falta fica em Para revisar. Escolha o redator.', acoes: ['escolher-redator'], tela: 'editor',
+    meio: 'Quem escreveu esta chamada? Escolha um nome.' },
   { id: 'bolinha', etapa: 'as artes', texto: 'O logo do festival já existe. Clique na bolinha dele: a arte sai do checklist.', acoes: ['bolinha'], tela: 'editor' },
   { id: 'fogo', etapa: 'as artes', texto: 'O mapa animado dá trabalho. Clique no fogo até ele virar incêndio.', acoes: ['fogo-alta'], tela: 'editor',
     meio: 'Mais um clique.' },

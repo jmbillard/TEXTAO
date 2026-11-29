@@ -11,7 +11,15 @@ describe('o voltar do roteiro aberto (#228)', () => {
     expect(ehLeituraDoRoteiro('#/editor/r/rot-1')).toBe(true);
     expect(ehLeituraDoRoteiro('#/redator/r/rot-1')).toBe(true);
     expect(ehLeituraDoRoteiro('#/roteiros/esc-1/envio')).toBe(true);
-    for (const h of ['#/editor', '#/roteiros', '#/roteiros/esc-1', '#/pauta', '#/r/rot-1', '']) expect(ehLeituraDoRoteiro(h), h).toBe(false);
+    for (const h of ['#/editor', '#/roteiros', '#/roteiros/esc-1', '#/pauta', '']) expect(ehLeituraDoRoteiro(h), h).toBe(false);
+  });
+
+  it('a revisão (o editor da fila, #240) usa o mesmo voltar: guarda de onde veio e não troca ao andar na fila', () => {
+    expect(ehLeituraDoRoteiro('#/r/rot-1')).toBe(true);
+    const daFila = { hash: '#/designer', rolagem: 300 };
+    expect(origemDaLeitura(null, daFila, '#/r/rot-1')).toEqual(daFila);
+    expect(origemDaLeitura(daFila, { hash: '#/r/rot-1', rolagem: 0 }, '#/r/rot-2')).toEqual(daFila);
+    expect(origemDaLeitura(null, daPauta, '#/r/rot-1')).toEqual(daPauta);
   });
 
   it('o rótulo diz o destino', () => {

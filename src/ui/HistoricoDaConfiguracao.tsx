@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Riscado } from './Riscado';
 import { lerHistoricoDaConfiguracao, voltarNoHistorico, type EntradaDoHistorico } from '../dados/armazenamento';
 import { Icone } from './icones';
 import { Marca } from './pecas';
@@ -95,7 +96,7 @@ export function HistoricoDaConfiguracao({ voltar, avisar }: Props) {
                           <div className="cfg-hist-l" key={i}>
                             <b>{l.oque}</b>{' '}
                             <small>
-                              <span className="velho">{l.antes}</span>{' '}
+                              <span className="velho"><Riscado className="apagado">{l.antes}</Riscado></span>{' '}
                               <span className="seta" aria-label="para">
                                 →
                               </span>{' '}

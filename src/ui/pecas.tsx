@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, editoresConhecidos, seloCurto, programasConhecidos, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
 import { Icone } from './icones';
@@ -76,7 +76,7 @@ export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligad
  * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello).
  * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregue →")
  */
-export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string }) {
+export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title, botao }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string; /** o resto do botão (o cadeado, #240: o ref, o aria-pressed, o pointerdown que não tira a seleção) */ botao?: React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } }) {
   const classe = `botao-que-se-expande${lado === 'antes' ? ' texto-antes' : ''}${className ? ` ${className}` : ''}`;
   const miolo = (
     <>
@@ -90,9 +90,28 @@ export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '
       {miolo}
     </a>
   ) : (
-    <button type="button" className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
+    <button type="button" {...botao} className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
       {miolo}
     </button>
+  );
+}
+/**
+ * O botão do Trello (#240), o mesmo em todo o PROMeiro: só o ícone do quadro na cor do Trello (`--trello`), que abre
+ * "Abrir no Trello" no hover e no foco (o `BotaoQueSeExpande`, com `href`); no toque, o texto fica à vista. Sem `href`
+ * (o card que entrou pelo upload antigo, sem link), o ícone fica parado, com o porquê no `title`.
+ * @param pequeno o ícone menor, para as linhas e os cards densos
+ */
+export function BotaoDoTrello({ href, texto = 'Abrir no Trello', title, pequeno = false, lado = 'depois', className = '' }: { href?: string; texto?: string; title?: string; pequeno?: boolean; lado?: 'antes' | 'depois'; className?: string }) {
+  return (
+    <BotaoQueSeExpande
+      icone={<Icone nome="quadro" tam={pequeno ? 14 : 16} traco={pequeno ? 2.2 : 1.9} />}
+      texto={texto}
+      href={href}
+      lado={lado}
+      disabled={!href}
+      title={title}
+      className={`botao-do-trello${pequeno ? ' pequeno' : ''}${className ? ` ${className}` : ''}`}
+    />
   );
 }
 const TextoQueSeExpande = ({ texto }: { texto: string }) => (
@@ -100,6 +119,16 @@ const TextoQueSeExpande = ({ texto }: { texto: string }) => (
     <span>{texto}</span>
   </span>
 );
+
+/** O voltar (#228, #240): a seta e o nome do destino ("Fila", "Pauta", "Roteiros"…), que leva para de onde a pessoa
+    veio (`modelo/voltaDoRoteiro.ts`). O mesmo no roteiro aberto para ler e na revisão. */
+export function BotaoDeVoltar({ rotulo, voltar, className = '' }: { rotulo: string; voltar: () => void; className?: string }) {
+  return (
+    <button type="button" className={`aberto-voltar${className ? ` ${className}` : ''}`} onClick={voltar}>
+      <Icone nome="voltar" tam={16} /> {rotulo}
+    </button>
+  );
+}
 
 /** Quanto dura o pulo da contagem. */
 const PULO_DA_CONTA_MS = 600;
@@ -457,13 +486,19 @@ function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: 
   );
 }
 
-export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, palpiteRedator, apelido }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; palpiteRedator?: PalpiteNoCampo; /** o apelido e as versões lidas do roteiro (#120), embaixo da claquete */ apelido?: React.ReactNode }) {
+/**
+ * A claquete preta da revisão: o nome (e, logo depois dele, a prioridade, #240), a exibição, o locutor, o selo, o tempo
+ * e a atração com a praça. As pessoas (o redator e o editor) não moram mais aqui (#240): vão nas informações da revisão,
+ * com as bolinhas, como no card aberto. O apelido se dá clicando no título do topo.
+ * @param depoisDoNome o que vem logo depois do nome (a prioridade)
+ * @param embaixoDoNome o que vem embaixo do nome (o aviso das versões)
+ * @param pracaTravada o porquê de a praça não mudar (o roteiro da redação, `pracaNaRevisao`); sem ele, escolhe
+ */
+export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, depoisDoNome, embaixoDoNome, pracaTravada }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; depoisDoNome?: React.ReactNode; embaixoDoNome?: React.ReactNode; pracaTravada?: string }) {
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
-  const campo = (rotulo: string, chave: 'claquete' | 'redator' | 'editor', vazio: string, lista?: () => string[]) =>
-    mudar && lista ? (
-      <EscolhaDeNome rotulo={rotulo} valor={dados[chave] ?? ''} opcoes={lista} mudar={(v) => mudar({ [chave]: v })} semente={(dados.claquete || '') + chave} palpite={chave === 'redator' ? palpiteRedator : undefined} />
-    ) : mudar ? (
+  const campo = (rotulo: string, chave: 'claquete', vazio: string) =>
+    mudar ? (
       <input
         value={dados[chave] ?? ''}
         placeholder={vazio}
@@ -484,25 +519,12 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
       {mostra(dados.claquete) && (
         <label className="campo-c nome">
           <small>Claquete</small>
-          {campo('Claquete', 'claquete', 'NOME DA CHAMADA')}
+          <span className="nome-e-depois">
+            {campo('Claquete', 'claquete', 'NOME DA CHAMADA')}
+            {depoisDoNome}
+          </span>
+          {embaixoDoNome}
         </label>
-      )}
-      {apelido}
-      {(mostra(dados.redator) || mostra(dados.editor)) && (
-        <div className="dupla">
-          {mostra(dados.redator) && (
-            <div className="campo-c">
-              <small>Redator</small>
-              {campo('Redator', 'redator', 'quem escreveu', redatoresConhecidos)}
-            </div>
-          )}
-          {mostra(dados.editor) && (
-            <div className="campo-c">
-              <small>Editor</small>
-              {campo('Editor', 'editor', 'escolher…', editoresConhecidos)}
-            </div>
-          )}
-        </div>
       )}
       {mostra(dados.dataExibicao) && (
         <div className={`campo-c ${comAtracao ? '' : 'ultimo'}`}>
@@ -595,7 +617,7 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
             )}
             <span className="pracas-c" role="radiogroup" aria-label="Praça">
               {siglasDasPracas(pracasRegistradas()).map((p) => (
-                <button key={p} role="radio" aria-checked={dados.praca === p} disabled={!mudar} onClick={() => mudar?.({ praca: p })}>{p}</button>
+                <button key={p} role="radio" aria-checked={dados.praca === p} disabled={!mudar || !!pracaTravada} title={pracaTravada} onClick={() => mudar?.({ praca: p })}>{p}</button>
               ))}
             </span>
           </span>
@@ -618,10 +640,6 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
       <div className="dobra resumo" inert={aberta || undefined}>
         <div>
           <button type="button" className="ficha-resumo" aria-label="Abrir a ficha" onClick={() => abrir(true)}>
-            <span className="campo-c">
-              <small>Editor</small>
-              <b>{dados.editor || <Duvida semente={(dados.claquete || '') + 'editor'} rotulo="Editor não preenchido" />}</b>
-            </span>
             <span className="campo-c">
               <small>Exibição</small>
               <b>{dataCurtaComDia(dados.dataExibicao) || <Duvida semente={(dados.claquete || '') + 'data'} rotulo="Exibição não preenchida" />}</b>
@@ -760,7 +778,7 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
     Também aceita um nome que não está na lista. Com `palpite` (o redator sugerido), o palpite à mão ocupa o lugar dos
     ???, e os três estados (sugerido, aceito, recusado) trocam no mesmo lugar, com fade. `soLeitura`: o valor aceito é
     só texto (a ficha da fila). */
-export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, soLeitura = false }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; semente: string; palpite?: PalpiteNoCampo; soLeitura?: boolean }) {
+export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, soLeitura = false, vazio }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; semente: string; palpite?: PalpiteNoCampo; soLeitura?: boolean; /** o que o campo vazio mostra no lugar dos ??? à mão (o "escolher" do redator na revisão, #240) */ vazio?: React.ReactNode }) {
   const [aberta, setAberta] = useState(false);
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
@@ -815,7 +833,7 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
       onClick={() => setAberta((v) => !v)}
       {...(escondido ? { tabIndex: -1, 'aria-hidden': true } : {})}
     >
-      {valor || <Duvida semente={semente} rotulo={`${rotulo} não preenchido`} />}
+      {valor || vazio || <Duvida semente={semente} rotulo={`${rotulo} não preenchido`} />}
     </button>
   );
   const estado: EstadoDoRedator | null = palpite ? (valor ? 'aceito' : palpite.estado === 'recusado' ? 'recusado' : 'sugerido') : null;

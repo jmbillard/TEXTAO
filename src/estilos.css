@@ -34,6 +34,9 @@
   --falta-fundo: #fbefe2;
   --ok: #2f6b47;
   --ok-fundo: #e4efe7;
+  /* o azul do Trello (#240): o botão do Trello, em todo o app */
+  --trello: #0c66e4;
+  --trello-fundo: #e9f2ff;
   --perigo: #a33a2a;
   --sombra-menu: 0 0 0 1px rgb(26 25 22 / 8%), 0 6px 14px rgb(26 25 22 / 8%), 0 18px 40px rgb(26 25 22 / 14%);
   --sombra-folha: 0 1px 2px rgb(26 25 22 / 4%), 0 12px 32px rgb(26 25 22 / 5%);
@@ -75,6 +78,8 @@
     --falta-fundo: #36281a;
     --ok: #86c9a0;
     --ok-fundo: #1d3326;
+    --trello: #579dff;
+    --trello-fundo: #1c2b41;
     --perigo: #ef9a8c;
     --claquete-borda: 0 0 0 1px #34312b;
     --contorno-cursor: #8a867d;
@@ -114,6 +119,8 @@
   --falta-fundo: #36281a;
   --ok: #86c9a0;
   --ok-fundo: #1d3326;
+  --trello: #579dff;
+  --trello-fundo: #1c2b41;
   --perigo: #ef9a8c;
   --claquete-borda: 0 0 0 1px #34312b;
   --contorno-cursor: #8a867d;
@@ -604,7 +611,7 @@ kbd {
   .cab { padding: 36px 28px 20px; }
   .corpo, .corpo.em-colunas, .folha-fim, .colunas-topo { padding-left: 28px; padding-right: 28px; }
   .topo { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .trilha span:first-child, .trilha-sep { display: none; }
+  .trilha > span:first-child, .trilha-sep { display: none; }
 }
 
 .so-impressao { display: none; }
@@ -1430,7 +1437,6 @@ kbd {
 .key.nova:hover { color: var(--tinta); border-color: var(--tinta3); }
 input.key.editando { border-color: var(--ultra); color: var(--tinta); background: var(--papel); outline: 0; text-transform: uppercase; }
 .key.recem { border-color: color-mix(in srgb, var(--ok) 50%, var(--regua)); color: var(--ok); background: var(--ok-fundo); }
-.no-trello { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); }
 .lixo-cad { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--tinta3); border: 0; background: none; cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), background var(--rapido) var(--suave); }
 .item-cad:hover .lixo-cad, .lixo-cad:focus-visible { opacity: 1; }
 .lixo-cad:hover { color: var(--perigo); background: none; }
@@ -1762,7 +1768,7 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { cursor: point
 body:has([role='menu'], [role='dialog'], .escolha-nome-menu, .menu, .popover) .ponteiros { z-index: 25; }
 
 /* a marca de quem já tem card no Trello (a ficha de filme da aba Filmes) */
-.ficha-marca.trello { background: var(--ok-fundo); color: var(--ok); }
+.ficha-marca.trello { background: var(--trello-fundo); color: var(--trello); }
 a.ficha-marca.trello { text-decoration: none; }
 
 /* No Trello: os enviados numa semana de agenda, abaixo da revisão, na largura toda da tela.
@@ -1911,7 +1917,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .card-semana-etapa.entregue { color: var(--ok); }
 .card-semana-etapa.caiu { color: var(--tinta3); }
 .card-semana.caiu { opacity: 0.75; }
-.card-semana.caiu .card-semana-claquete { color: var(--tinta3); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.card-semana.caiu .card-semana-claquete { color: var(--tinta3); }
 /* a outra data do critério, discreta, no pé do card: "entrou ter 24", "21h59 · ao ar dom 29" (pedaços que não quebram
    por dentro) e, à mão, "depois do ar" */
 .card-outra { display: block; overflow: hidden; margin-top: 3px; padding: 2px 0; font-size: 11.5px; color: var(--tinta3); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1967,6 +1973,12 @@ a.ficha-marca.trello { text-decoration: none; }
 .card-semana-links a, .card-semana-links button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--tinta2); text-decoration: none; cursor: pointer; }
 .card-semana-links a:hover, .card-semana-links button:hover { background: var(--neutro); color: var(--tinta); }
 .card-semana-links a:focus-visible, .card-semana-links button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+/* o voltar (#228, #240): a seta e o nome do destino */
+.aberto-voltar { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--tinta2); font: 500 14px var(--sans); padding: 6px 8px 6px 0; }
+.aberto-voltar:hover { color: var(--tinta); }
+/* o botão do Trello (#240) é a peça dele: cresce com o texto, no azul do Trello */
+.card-semana-links .botao-do-trello { width: auto; padding: 0 7px; color: var(--trello); }
+.card-semana-links .botao-do-trello:hover { background: var(--trello-fundo); color: var(--trello); }
 
 /* ---- No Trello entre o celular e a tela larga (601 a ~1440 px): os tamanhos saem da largura da agenda, da coluna e do
    card (@container), não da janela ---- */
@@ -2085,7 +2097,7 @@ a.ficha-marca.trello { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .camada-riscos path { animation: none !important; } .texto u.arte { transition: none; } }
 .comparar-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; color: var(--tinta); }
 .comparar-texto mark { color: inherit; border-radius: 3px; padding: 1px 1px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.comparar-texto mark.saiu { background: color-mix(in srgb, var(--perigo) 16%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--perigo) 70%, transparent); }
+.comparar-texto mark.saiu { background: color-mix(in srgb, var(--perigo) 16%, transparent); }
 .comparar-texto mark.entrou { background: color-mix(in srgb, var(--ok) 20%, transparent); }
 /* cabeça: título e resumo à esquerda, a decisão à direita */
 .comparar-cabeca { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 22px; }
@@ -2162,7 +2174,6 @@ a.ficha-marca.trello { text-decoration: none; }
 .acao-principal > .botao.erro { background: var(--perigo); border-color: var(--perigo); }
 .mais-acoes span { font: 700 17px/1 var(--sans); letter-spacing: 1px; transform: translateY(-3px); display: inline-block; }
 .pular { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
-.no-trello { color: var(--ok); }
 /* o texto começa no alto da folha, sem cabeçalho */
 .folha > .corpo:first-child, .folha > .faixa-ocr + .corpo { padding-top: 40px; }
 /* atração e praça dentro da claquete */
@@ -2291,6 +2302,8 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 /* não produzir: o número some num traço e o risco é cinza (não diz que existe) */
 .artes li.marcada.fora .b { background: transparent; color: var(--tinta3); box-shadow: inset 0 0 0 1.5px var(--regua); opacity: 0.6; }
 .artes li.marcada.fora .riscado-mao path { stroke: var(--tinta3); }
+/* o risco apagado (#240): o que saiu, o de antes, o desfeito: o mesmo risco à mão, em --tinta3 */
+.riscado-mao.apagado .camada-riscos path { stroke: var(--tinta3); }
 /* arte fora: no hover a bolinha volta a ser a do checklist, com o número (sinal de que ela volta) */
 .artes.so-lista li.marcada.fora .b[data-marca='fora']:hover { background: var(--ultra); color: var(--no-ultra); box-shadow: none; opacity: 1; }
 /* menu de opções curto (tipo da arte, tipo da etiqueta): no lugar do seletor nativo */
@@ -2312,6 +2325,10 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 .vista-folha button { height: 26px; padding: 0 10px; font-size: 12.5px; }
 /* na linha das setas da fila, depois da seta do próximo */
 .vista-folha.na-nav { position: static; }
+/* o canto da folha (#240): o Texto | Original e o cadeado numa linha, sem se sobrepor */
+/* no fluxo, em cima do texto: nem um por cima do outro, nem por cima da primeira linha (no celular, o texto vai até a borda) */
+.canto-da-folha { position: relative; z-index: 3; display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 18px 0; }
+.canto-da-folha > .vista-folha, .canto-da-folha > .cadeado-do-texto { position: static; }
 .nav-folha .nav-direita { justify-self: end; display: flex; align-items: center; gap: 10px; }
 /* o original: a página do Word dentro da folha, com as artes do PROMeiro pintadas por cima */
 :root { --realce-original: rgb(226 83 43 / 0.22); }
@@ -2674,12 +2691,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .card-celular .cf-inedito { font-size: 11px; font-weight: 700; color: var(--ultra-tinta); letter-spacing: 0.05em; }
 .card-celular .cc-artes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; font: 500 12px/1.3 var(--mono); }
 .card-celular .cc-artes li { border: 1px solid var(--regua); border-radius: 6px; padding: 2px 6px; }
-.card-celular .cc-artes li.existe { color: var(--tinta3); text-decoration: line-through; }
+.card-celular .cc-artes li.existe { color: var(--tinta3); }
 .card-celular > .ficha-marca { position: absolute; top: 12px; right: 12px; }
 .card-celular.tarde { grid-template-columns: 56px minmax(0, 1fr); align-items: center; }
 .card-celular.tarde .cc-poster { width: 56px; }
 .card-celular.tarde > .ficha-marca { top: 50%; margin-top: -11px; }
-.card-celular.saiu .cc-titulo { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--tinta3); }
+.card-celular.saiu .cc-titulo { color: var(--tinta3); }
 .card-celular.saiu .cc-poster { opacity: 0.45; }
 .sequencia-barra { position: absolute; left: 0; right: 0; bottom: 0; height: var(--barra); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; display: grid; place-items: center; border-top: 1px solid var(--regua); background: var(--mesa); }
 .sequencia-barra .posicao { font: 600 14px var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
@@ -2937,7 +2954,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* a claquete em pedaços (TextoDaClaquete): quebra depois de cada sublinhado; o pedaço maior que a coluna ganha
      reticências. Um bloco em linha não herda o risco do texto, então o card que caiu risca cada pedaço */
   .seg { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
-  .card-semana.caiu .card-semana-claquete .seg { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 
   /* ---- a Agenda (#40): a faixa de dias arrastada com o dedo, dois à vista, abrindo em hoje e amanhã ---- */
   .biblioteca:has(+ .secao-trello) { padding-bottom: 16px; }
@@ -2993,6 +3009,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .card-semana-pe { align-items: center; gap: 6px; margin-top: 8px; min-height: 0; }
   .card-semana-links { gap: 6px; }
   .card-semana-links a, .card-semana-links button { width: 44px; height: 44px; border-radius: 10px; background: var(--neutro); color: var(--tinta); }
+  .card-semana-links .botao-do-trello { width: auto; padding: 0 12px; background: var(--trello-fundo); color: var(--trello); }
   /* encolhida (há revisão na fila): o card só com a claquete, que quebra nos sublinhados, e o pontinho da etapa */
   .secao-trello.encolhida .coluna-corpo { min-height: 0; }
   .secao-trello.encolhida .card-semana .card-semana-abrir { min-height: 44px; display: flex; align-items: center; padding: 6px 16px 6px 9px; }
@@ -3020,7 +3037,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    ========================================================= */
 @media (max-width: 600px) {
   /* ---- o topo: voltar, a claquete em mono (quebra depois do sublinhado) e o "···" com o histórico e o exportar ---- */
-  .pagina.editor .topo { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; height: 60px; padding: 0 6px; background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .pagina.editor .topo { grid-template-columns: auto minmax(0, 1fr) 44px; gap: 4px; height: 60px; padding: 0 6px; background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .pagina.editor .topo .botao-icone { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
   .pagina.editor .topo .trilha { display: block; min-width: 0; white-space: normal; }
   .pagina.editor .topo .trilha strong { display: block; font: 600 13.5px/1.3 var(--mono); letter-spacing: 0.01em; color: var(--tinta); }
@@ -3139,7 +3156,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .barra-enviar .cx-pe { display: grid; justify-items: center; align-items: end; width: 24px; height: 24px; margin-top: -4px; }
   .barra-enviar .cx-pe > span { grid-area: 1 / 1; }
   .barra-enviar .cx-card.n2 b, .barra-enviar .cx-card.n3 b { color: var(--ultra); }
-  .barra-enviar .no-trello { width: 44px; height: 44px; display: grid; place-items: center; }
   .barra-enviar .botao.primario { height: 48px; padding: 0 20px; border-radius: 12px; font-size: 15px; gap: 8px; }
   /* os avisos sobem para cima da barra */
   body:has(.barra-enviar) .avisos { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 0 16px; }
@@ -3372,7 +3388,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .historico-importacoes li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-top: 1px dashed var(--regua); font: 400 12.5px var(--sans); color: var(--tinta3); }
 .historico-importacoes li .arq { color: var(--tinta2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11.5px var(--mono); }
 .historico-importacoes li .q { font: 500 12px var(--mono); color: var(--ok); }
-.historico-importacoes li.imp-desfeita .q { color: var(--tinta3); text-decoration: line-through; }
+.historico-importacoes li.imp-desfeita .q { color: var(--tinta3); }
 .historico-importacoes li.imp-interrompida .q { color: var(--falta); }
 .historico-importacoes li .meta { grid-column: 2 / 3; font-size: 11.5px; }
 .historico-importacoes li .meta b { font-weight: 600; color: var(--tinta2); }
@@ -3603,6 +3619,13 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .botao-que-se-expande:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
 @media (hover: none) { .botao-que-se-expande .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .botao-que-se-expande-texto { transition: none !important; } }
+/* o botão do Trello (#240): a mesma peça em todo o app, no azul do Trello */
+.botao-do-trello { height: 34px; padding: 0 9px; border: 0; border-radius: 10px; background: none; color: var(--trello); font: 500 13px var(--sans); text-decoration: none; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.botao-do-trello:is(:hover, :focus-visible):not(:disabled) { background: var(--trello-fundo); outline: none; }
+.botao-do-trello:focus-visible { box-shadow: 0 0 0 2px var(--trello); }
+.botao-do-trello:disabled { cursor: default; opacity: 0.7; }
+.botao-do-trello.pequeno { height: 28px; padding: 0 7px; border-radius: 8px; font-size: 12.5px; }
+@media (hover: none) { .botao-do-trello { min-height: 44px; } }
 /* o seletor com ícones (SeletorComIcones): a opção que não está escolhida mostra só o ícone (o nome no title e no
    aria-label); a escolhida, o ícone e o nome, que entra esmaecendo. A Escrita (#231) e as Produções (#223) */
 .seletor-com-icones button { display: inline-flex; align-items: center; gap: 6px; }
@@ -3622,4 +3645,44 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 }
 @media (prefers-reduced-motion: reduce) {
   .icone-do-seletor[data-escolhido] svg { animation: none; }
+}
+
+/* ---------- a revisão informativa (#240) ---------- */
+/* o título do topo é o do card aberto (TituloDoCard, compacto): o clique dá o apelido ali mesmo */
+.topo .trilha .cu-titulo-linha { min-height: 0; flex-wrap: nowrap; align-items: center; min-width: 0; }
+.topo .trilha .cu-titulo { font: inherit; margin: 0 0 0 -6px; padding: 3px 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--tinta); }
+.topo .trilha .cu-titulo-campo { flex: 1; width: min(460px, 46vw); height: 30px; font: 600 14.5px/1.2 var(--mono); }
+.topo .aberto-voltar { flex: none; }
+/* a prioridade logo depois do nome, dentro da claquete preta */
+.claquete .nome-e-depois { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.claquete .nome-e-depois > input { flex: 1; min-width: 0; }
+.claquete .nome-e-depois .prio-nota { flex: none; margin-left: 4px; font-size: 19px; color: #ff8a5c; }
+.claquete .conflito-versoes { display: block; margin-top: 4px; font: 500 12px var(--sans); color: #f5d400; }
+.pracas-c button:disabled:not([aria-checked='true']) { opacity: 0.45; cursor: not-allowed; }
+.pracas-c button[aria-checked='true']:disabled { cursor: not-allowed; }
+/* as informações: o status, o andamento, as pessoas e as Alterações */
+.info-da-revisao { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.ir-status { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta); }
+.ir-status .ir-onde { font-weight: 500; letter-spacing: 0.04em; color: var(--tinta3); }
+.ir-andamento { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--tinta2); }
+.ir-andamento:empty { display: none; }
+.ir-pessoas { margin: 0; display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--regua); }
+.ir-pessoas > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 30px; }
+.ir-pessoas dt { font: 600 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.ir-pessoas dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.info-da-revisao .escolha-nome-valor { font: 500 14px/1.4 var(--sans); color: var(--tinta); border-bottom: 1px dashed transparent; }
+.info-da-revisao .escolha-nome-valor:hover, .info-da-revisao .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: var(--regua-forte); }
+.info-da-revisao .escolha-nome-valor.vago .duvida { color: var(--falta); }
+.info-da-revisao .escolha-nome { flex: 1; min-width: 0; }
+/* o redator sem nome (#240): a bolinha tracejada e "escolher" */
+.ir-escolher-redator { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; padding-left: 3px; }
+.cu-bolinha.vaga { background: none !important; border: 1.5px dashed var(--regua-forte); }
+.info-da-revisao .escolher-vago { color: var(--tinta3); border-bottom: 1px dashed var(--regua-forte); }
+.cu-balao-pe .cu-trocar { color: var(--tinta); }
+.cu-balao-pe:has(.cu-trocar + .cu-tirar) { display: flex; gap: 14px; }
+.ir-alteracoes { padding-top: 10px; border-top: 1px solid var(--regua); }
+.ir-alteracoes .cab-artes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+@media (max-width: 600px) {
+  .pagina.editor .topo .aberto-voltar { min-height: 44px; padding-right: 4px; }
+  .ir-pessoas > div { min-height: 44px; }
 }

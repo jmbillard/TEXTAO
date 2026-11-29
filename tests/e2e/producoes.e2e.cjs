@@ -75,7 +75,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, ehPedidoAoTrello, lugarDaLupa } = require('./coerencia.cjs');
+const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, riscosRetos, sobreposicoes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -3284,6 +3284,168 @@ async function asVisoes(navegador, url, db, api) {
   console.log('ok: #223, #239: a visualização (Lista ou Kanban) e o agrupamento (praça, designer, atração), independentes, nas 6 combinações (lembradas, a de antes migrada); no Kanban, a coluna vazia fina e a área rolando para o lado; a de vários designers uma vez só; os filtros e a busca; nada anima com o movimento reduzido; no computador, no tablet e no celular, claro e escuro');
 }
 
+/**
+ * #240, a revisão informativa como o card: o roteiro (fictício) da Festa na Praça, que veio da redação (a praça travada),
+ * já no Trello e com a Produção. O topo: o voltar com o destino (a Fila, pelo link direto), o título que dá o apelido
+ * ali mesmo (como o card aberto) e o botão do Trello, a peça única no azul do Trello. A claquete preta: sem o "?" no fim,
+ * a prioridade logo depois do nome, sem as pessoas e sem a linha do apelido. As informações: o status (a etapa), o
+ * andamento, o redator, o editor (da Pauta, sem "incluir") e o designer com as bolinhas e o balão. A alteração incluída
+ * na revisão vai para a lista própria e para o checklist do Trello com "ALTERAÇÃO: ". O Texto | Original e o cadeado no
+ * canto da folha não se sobrepõem, nada se cruza e nenhum risco é reto. No computador e no celular, no claro e no escuro,
+ * com as capturas.
+ */
+async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
+  const ID = 'roteiro-festa-e2e';
+  const P = (...partes) => ({ type: 'paragraph', content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', sugerido: false } }] })) });
+  const doc = { type: 'doc', content: [P('LOC: A FESTA ESTÁ CHEGANDO.'), P({ a: 'HOJE', id: 'f1' }), P('LOC: NA PRAÇA, COM A BANDA.'), P({ a: 'SÁBADO, DEPOIS DO JORNAL', id: 'f2' })] };
+  const dia = new Date(agora + 3 * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const meta = { claquete: `Festa na Praça ${dm(3)} SP`, titulo: 'Festa na Praça', programa: 'Festa na Praça', tipoPrograma: 'shows', dataExibicao: dia, capitulo: null, edicao: '', praca: 'SP', redator: 'Rita Sousa', editor: 'Edu Lopes', locutor: 'Locutor Fictício', selo: 'A12', duracaoAlvoSeg: 30, duracaoModo: 'max', layout: 'padrao', status: 'rascunho' };
+  // veio da redação (o escrito de onde saiu) e do Word (o original, para o Texto | Original no canto da folha)
+  // a Lia (a designer, ligada ao cadastro) revisa o roteiro dela
+  db.prepare('UPDATE roteiros SET meta = ?, doc = ?, escrito_de = ?, dono_email = ?, dono_nome = ?, ydoc = NULL WHERE id = ?').run(JSON.stringify(meta), JSON.stringify(doc), 'escrito-ficticio-e2e', LIA, 'Lia Moraes', ID);
+  db.prepare("INSERT OR REPLACE INTO originais (roteiro_id, nome, tipo, dados, em) VALUES (?, 'festa-na-praca.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ?, ?)").run(ID, Buffer.from('docx fictício'), new Date().toISOString());
+  db.prepare("UPDATE envios SET estado = 'enviado', url = ? WHERE roteiro_id = ?").run(`https://trello.com/c/${card(2).slice(0, 8)}`, ID);
+  db.prepare("UPDATE producoes SET designers = '[\"Lia Moraes\"]' WHERE claquete LIKE 'Festa na Praça%'").run();
+  const producao = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+
+  const regras = [
+    { onde: 'o canto da folha', filhos: '.canto-da-folha' },
+    // o Texto | Original e o cadeado não ficam por cima do texto
+    { onde: 'a folha', filhos: 'article.folha', exceto: 'camada-riscos' },
+    { onde: 'o topo', filhos: '.topo-esq' },
+    { onde: 'o lado', filhos: 'aside.lado' },
+    { onde: 'as informações', itens: '.ir-status > *, .ir-pessoas > div', bloco: '.info-da-revisao' },
+    { onde: 'as pessoas', filhos: '.ir-pessoas dd' },
+    { onde: 'a claquete', filhos: '.claquete .nome-e-depois' },
+  ];
+  for (const [onde, opcoes] of [['computador', { viewport: { width: COMPUTADOR, height: 1000 } }], ['celular', { ...devices['iPhone 13'], deviceScaleFactor: undefined }]]) {
+    for (const tema of ['light', 'dark']) {
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/r/${ID}`, { email: LIA });
+      // a Festa na lista de prioridade (a lista é do Postgres do Teable, que este teste não tem): o andamento diz
+      await ctx.route('**/api/andamento', async (r) => {
+        const j = await (await r.fetch()).json();
+        j[ID] = { status: [], designers: [], entregue: false, entrega: null, ...j[ID], prioridade: true };
+        await r.fulfill({ json: j });
+      });
+      await p.reload();
+      await p.locator('.info-da-revisao .ir-status').waitFor({ timeout: 30000 });
+      await p.waitForFunction(() => /Entrada|Produzindo|Entregue/.test(document.querySelector('.ir-status')?.textContent ?? ''), null, { timeout: 15000 });
+      const celular = onde === 'celular';
+      // o voltar: a mesma peça do roteiro aberto, com o destino; pelo link direto, a Fila
+      assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Fila', `${onde}: o voltar diz o destino`);
+      // a claquete sem o "?" no fim; a prioridade dentro da claquete preta, logo depois do nome
+      const titulo = (await p.locator('.topo .trilha').innerText()).trim();
+      assert.ok(!titulo.endsWith('?'), `${onde}: o título sem o "?" (${titulo})`);
+      assert.ok(!/prioridade/.test(titulo), `${onde}: a prioridade saiu do topo`);
+      if (celular) await p.locator('.ficha-resumo').tap();
+      await p.locator('.claquete .nome-e-depois .prio-nota').waitFor({ timeout: 5000 });
+      assert.equal(await p.locator('.claquete .nome-e-depois .prio-nota').innerText(), 'prioridade', `${onde}: a prioridade logo depois do nome`);
+      // sem as pessoas e sem a linha do apelido na claquete
+      assert.equal(await p.locator('.claquete .dupla, .claquete .apelido-claquete').count(), 0, `${onde}: a claquete sem as pessoas e sem o apelido`);
+      assert.deepEqual(await p.locator('.claquete small').allInnerTexts().then((l) => l.filter((t) => /redator|editor/i.test(t))), [], `${onde}: sem Redator e Editor na claquete`);
+      // a praça veio com o roteiro da redação: travada, com o porquê
+      const pracas = p.locator('.claquete .pracas-c button');
+      assert.ok((await pracas.count()) > 0, `${onde}: as praças`);
+      for (const b of await pracas.all()) assert.ok(await b.isDisabled(), `${onde}: a praça da redação fica travada`);
+      assert.match((await pracas.first().getAttribute('title')) ?? '', /redação/, `${onde}: o porquê da praça travada`);
+      // as informações: o status, o andamento, o redator, o editor (da Pauta, sem escolher) e o designer
+      const info = p.locator('.info-da-revisao');
+      assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
+      assert.ok((await info.locator('.ir-andamento').innerText()).trim().length > 0, `${onde}: o andamento`);
+      // o redator, o editor e o designer com as bolinhas; o balão do redator tem a troca (o palpite e a lista)
+      assert.equal(await info.locator('.ir-pessoas .cu-pessoa').count(), 3, `${onde}: o redator, o editor e o designer com as bolinhas`);
+      await info.locator('.ir-redator .cu-pessoa').click();
+      await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
+      assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Rita Sousa[\s\S]*Redator/, `${onde}: o balão do redator com o nome completo`);
+      await p.locator('.cu-balao-pessoa').getByRole('button', { name: 'Trocar o redator' }).click();
+      await p.locator('.ir-redator .escolha-nome-menu').waitFor({ timeout: 5000 });
+      await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-trocar-o-redator`);
+      await p.keyboard.press('Escape');
+      await p.mouse.click(5, 5);
+      assert.equal(await p.getByText(/incluir editor/i).count(), 0, `${onde}: sem o "incluir editor"`);
+      assert.equal(await p.locator('.pendencias-editor li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${onde}: o editor não se escolhe na revisão`);
+      await info.locator('.cu-pessoa', { hasText: 'Lia' }).click();
+      await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
+      assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Lia Moraes/, `${onde}: o balão com o nome completo`);
+      await p.evaluate(() => scrollTo(0, 0));
+      await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-balao`);
+      await p.keyboard.press('Escape');
+      await p.locator('.cu-balao-pessoa').waitFor({ state: 'detached', timeout: 5000 }).catch(() => p.mouse.click(5, 300));
+      // o botão do Trello: a peça única, no azul do Trello
+      const trello = p.locator('.botao-do-trello').first();
+      assert.equal(await trello.getAttribute('aria-label'), 'Abrir no Trello', `${onde}: o botão do Trello`);
+      assert.ok((await trello.getAttribute('href'))?.startsWith('https://trello.com/'), `${onde}: o link do card`);
+      const [cor, azul] = await trello.evaluate((e) => {
+        const a = document.createElement('i');
+        a.style.color = 'var(--trello)';
+        document.body.appendChild(a);
+        const c = getComputedStyle(a).color;
+        a.remove();
+        return [getComputedStyle(e).color, c];
+      });
+      assert.equal(cor, azul, `${onde}: o Trello no azul do Trello`);
+      // nada se sobrepõe, nenhum risco reto, nada de check verde, sem rolar para o lado
+      assert.deepEqual(await sobreposicoes(p, regras), [], `${onde} (${tema}): nada se sobrepõe`);
+      assert.deepEqual(await riscosRetos(p), [], `${onde} (${tema}): os riscos à mão`);
+      assert.deepEqual(await checksVerdes(p), [], `${onde} (${tema}): nada de check verde`);
+      await semRolagemDeLado(p, `${onde} (${tema})`);
+      if (!celular) {
+        // o canto da folha: o cadeado (só o ícone) antes do Texto | Original com ícones (a não escolhida só com o ícone)
+        assert.deepEqual(await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => (e.classList.contains('cadeado-do-texto') ? 'cadeado' : e.classList.contains('vista-folha') ? 'seletor' : e.className))), ['cadeado', 'seletor'], 'o cadeado antes do seletor');
+        assert.equal(await p.locator('.canto-da-folha .seletor-com-icones button[aria-checked="false"] .seletor-com-icones-nome').isVisible(), false, 'o Original não escolhido só com o ícone');
+        const cadeado = p.locator('.canto-da-folha .cadeado-do-texto');
+        const fechado = (await cadeado.boundingBox()).width;
+        assert.ok(fechado < 40, `o cadeado só com o ícone (${fechado} px)`);
+        await cadeado.hover();
+        await p.waitForFunction(() => document.querySelector('.canto-da-folha .cadeado-do-texto .botao-que-se-expande-texto')?.getBoundingClientRect().width > 40, null, { timeout: 3000 });
+        assert.equal(await cadeado.getAttribute('aria-label'), 'Texto travado', 'no hover, o estado do cadeado');
+        assert.deepEqual(await sobreposicoes(p, regras), [], `${onde} (${tema}): nada se sobrepõe com o cadeado aberto no hover`);
+        if (tema === 'light') await capturar(p, 'revisao-computador-claro-cadeado-no-hover');
+        await p.mouse.move(5, 500);
+      }
+      await p.evaluate(() => (document.activeElement instanceof HTMLElement && document.activeElement.blur(), scrollTo(0, 0)));
+      await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`);
+      assert.deepEqual(erros, [], `${onde} (${tema}): erros na página`);
+      await ctx.close();
+    }
+  }
+
+  // o apelido no título, como no card aberto; o vazio volta ao original
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, `#/r/${ID}`, { email: LIA });
+  await p.locator('.topo .cu-titulo').waitFor({ timeout: 30000 });
+  // o botão do Trello se expande no hover, como as setas das Produções
+  await p.locator('.topo .botao-do-trello').hover();
+  await p.waitForFunction(() => document.querySelector('.topo .botao-do-trello .botao-que-se-expande-texto')?.getBoundingClientRect().width > 40, null, { timeout: 3000 });
+  await capturar(p, 'revisao-computador-claro-trello-no-hover');
+  await p.mouse.move(5, 500);
+  await p.locator('.topo .cu-titulo').click();
+  await p.getByRole('textbox', { name: 'Apelido da claquete' }).fill('A FESTA DA PRAÇA');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.querySelector('.topo .trilha')?.textContent?.includes('A FESTA DA PRAÇA'), null, { timeout: 5000 });
+  assert.match((await p.locator('.topo .cu-titulo').getAttribute('title')) ?? '', /^Claquete: Festa na Praça/, 'a original na dica');
+  await p.locator('.topo .cu-titulo').click();
+  await p.getByRole('textbox', { name: 'Apelido da claquete' }).fill('');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => !document.querySelector('.topo .trilha')?.textContent?.includes('A FESTA DA PRAÇA'), null, { timeout: 5000 });
+
+  // a alteração na revisão: a lista própria e o checklist do Trello com "ALTERAÇÃO: "
+  const antes = chamadasAoTrello.length;
+  await p.locator('.info-da-revisao').getByRole('button', { name: '+ alteração' }).click();
+  await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placa do patrocinador');
+  await p.keyboard.press('Enter');
+  await p.locator('.ir-alteracoes .cu-alteracoes li', { hasText: 'PLACA DO PATROCINADOR' }).waitFor({ timeout: 5000 });
+  await p.waitForFunction(() => /1/.test(document.querySelector('.ir-alteracoes .cu-conta')?.textContent ?? ''), null, { timeout: 5000 }).catch(async (e) => {
+    throw new Error(`a alteração não ficou: ${await p.locator('.info-da-revisao').innerText()}`, { cause: e });
+  });
+  assert.ok(chamadasAoTrello.slice(antes).some((c) => /ALTERA%C3%87%C3%83O%3A%20PLACA|ALTERAÇÃO: PLACA/.test(c)), `o checklist do Trello recebe a alteração: ${chamadasAoTrello.slice(antes).join(' | ')}`);
+  const lida = await (await fetch(`${api}/producoes/aberta?producao=${producao}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
+  assert.ok(lida.artesDoCard.some((a) => a.nome === 'ALTERAÇÃO: PLACA DO PATROCINADOR'), 'a alteração na Produção');
+  await capturar(p, 'revisao-computador-claro-alteracao');
+  assert.deepEqual(erros, [], 'a revisão: erros na página');
+  await ctx.close();
+  console.log('ok: a revisão informativa (#240)');
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
@@ -3381,6 +3543,8 @@ async function principal() {
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     // SO=universal roda só o card aberto universal (#233)
     else if (process.env.SO === 'universal') await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+    // SO=revisao roda só a revisão informativa (#240)
+    else if (process.env.SO === 'revisao') await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filmes-e-vts roda só os blocos dos filmes e dos VTs e os filtros "sem designer" e "meus cards" (#217)
     else if (process.env.SO === 'filmes-e-vts') await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
@@ -3425,6 +3589,7 @@ async function principal() {
     await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+    await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
     await asVisoes(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);

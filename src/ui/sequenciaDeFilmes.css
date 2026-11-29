@@ -34,7 +34,7 @@
 .cc-opcoes .mao { font: 700 26px/1 Caveat, cursive; color: var(--falta); }
 
 .card-celular > .cc-subir { min-height: 44px; justify-content: center; }
-.card-celular > .cc-trello { display: flex; align-items: center; gap: 8px; min-height: 44px; font: 600 14px var(--sans); color: var(--ultra-tinta); text-decoration: none; }
+.card-celular > .cc-trello { justify-self: start; }
 
 /* quem mais está na prévia, no canto da imagem de cima (os toques passam para a faixa) */
 .sequencia-gente { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); z-index: 2; pointer-events: none; }

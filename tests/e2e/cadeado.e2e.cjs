@@ -182,7 +182,7 @@ async function noComputador(navegador, s, tema) {
 
   // abre, sai do roteiro e volta: está travado de novo
   await cadeado.click();
-  await p.getByRole('button', { name: 'Voltar para os roteiros' }).click();
+  await p.locator('.topo .aberto-voltar').click();
   await p.locator('.folha').waitFor({ state: 'detached', timeout: 10000 });
   await p.goto(`${s.url}#/r/${id}`);
   await esperarTexto(p);

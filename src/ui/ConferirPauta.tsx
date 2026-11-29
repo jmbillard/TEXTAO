@@ -1,4 +1,5 @@
 import { conferirODia, type AlvoDaPendencia, type Pendencia } from '../modelo/conferenciaDaEscala';
+import { Riscado } from './Riscado';
 import { NomeComVersoes } from './CodigoDasVersoes';
 import { horarioNoPadrao, lerDemanda, type DiaDaEscala, type PosicaoDaEscala, type PublicacaoDoDia } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -268,7 +269,7 @@ export function FaixaDaPublicacao({ dados, desfazer }: { dados: DiaDaEscala; des
         <ol>
           {dados.historico.map((h) => (
             <li key={h.em} className={h.desfeitaEm ? 'desfeita' : ''}>
-              {linha(h)}
+              {h.desfeitaEm ? <Riscado className="apagado">{linha(h)}</Riscado> : linha(h)}
               {h.desfeitaEm && ` · desfeita ${quando(h.desfeitaEm)}`}
             </li>
           ))}
