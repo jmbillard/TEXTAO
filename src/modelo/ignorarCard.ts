@@ -55,6 +55,17 @@ export function ignorarCard(card: CardLido | null | undefined): boolean {
   return [card.name, card.nome, card.claquete].some((n) => typeof n === 'string' && eSeparadorDeDia(n));
 }
 
+/**
+ * O nome é um separador de sessão na lista dos filmes (#232)? A equipe separa as sessões com um card que tem só o nome
+ * da sessão ("SUPERCINE", "— Tela Quente —"), sem a data nem o filme. Todo card de filme tem a data no nome
+ * ("SUPERCINE 05/12 - TÍTULO"): o nome sem nenhum número é o separador. Só vale para os cards de filme.
+ */
+export const eSeparadorDeSessao = (nome: unknown) => {
+  const n = nomeComparavel(String(nome ?? ''));
+  return !!n && !/\d/.test(n);
+};
+
 /** A linha da tabela exibicoes do Teable vem de um card ignorado? As etiquetas são as do card (labels) e o nome do
-    card é a exibição. */
-export const ignorarExibicao = (linha: { labels?: unknown; exibicao?: unknown } | null | undefined) => !!linha && ignorarCard({ labels: linha.labels, name: linha.exibicao });
+    card é a exibição. O separador de sessão (#232), sem a data, também. */
+export const ignorarExibicao = (linha: { labels?: unknown; exibicao?: unknown } | null | undefined) =>
+  !!linha && (ignorarCard({ labels: linha.labels, name: linha.exibicao }) || eSeparadorDeSessao(linha.exibicao));

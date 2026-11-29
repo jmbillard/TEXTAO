@@ -726,3 +726,26 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
   .cfg-ta-linha, .cfg-atr-sem-topo svg { transition: none; }
   .cfg-atr-sem-lista, .cfg-ta-linha.chegou { animation: none; }
 }
+
+/* a key sem atração (#232): a key abre o card no contexto; o "Ligar…" escrito no lugar do ícone */
+.sem-cad .abrir-key { cursor: pointer; border: 1px solid var(--regua-forte); transition: background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.sem-cad .abrir-key:hover { border-color: var(--tinta3); background: color-mix(in srgb, var(--neutro) 45%, var(--papel)); }
+.sem-cad .abrir-key:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.sem-cad .ligar-key { height: 30px; padding: 0 12px; font-size: 13px; }
+.cfg-card-key h2 code { font: 600 0.8em var(--mono); }
+.cfg-key-onde { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cfg-key-onde code { font: 500 13px var(--mono); color: var(--tinta2); }
+.cfg-card-key .menu-ligar { position: static; width: auto; box-shadow: none; border: 1px solid var(--regua); }
+
+/* a barra do topo que volta (#232): no alto, rola com a página; rolando para cima, volta presa no alto, deslizando (a
+   coluna das páginas desce junto); rolando para baixo, sai. Com o movimento reduzido, troca sem deslizar. */
+.cfg-topo { position: relative; z-index: 30; background: var(--mesa); }
+.configuracao[data-topo='escondido'] .cfg-topo, .configuracao[data-topo='voltou'] .cfg-topo { position: sticky; top: 0; }
+.configuracao[data-topo='escondido'] .cfg-topo { transform: translateY(-100%); }
+.configuracao[data-topo='voltou'] .cfg-topo { transform: none; box-shadow: 0 1px 0 var(--regua), 0 6px 18px rgb(26 25 22 / 6%); }
+.cfg-topo.anima { transition: transform var(--medio) var(--suave), box-shadow var(--medio) var(--suave); }
+.cfg-coluna { transition: top var(--medio) var(--suave); }
+.configuracao[data-topo='voltou'] .cfg-coluna { top: 88px; }
+@media (prefers-reduced-motion: reduce) {
+  .cfg-topo.anima, .cfg-coluna { transition: none; }
+}

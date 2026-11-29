@@ -20,6 +20,7 @@ import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useTelaDeCelular } from './faixa';
 import { BolinhaDeEstado } from './pecas';
+import { IconeDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, semMovimento } from './util';
 import { Presentes } from './Filmes';
@@ -536,10 +537,16 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">
               <div className="segmento" role="radiogroup" aria-label="Texto ou colunas">
                 <button type="button" role="radio" aria-checked={visao === 'texto'} onClick={() => trocarVisao('texto')} title="O texto corrido">
-                  <Icone nome="corrido" tam={14} traco={2} /> Texto
+                  <IconeDoSeletor escolhido={visao === 'texto'}>
+                    <Icone nome="corrido" tam={14} traco={2} />
+                  </IconeDoSeletor>{' '}
+                  Texto
                 </button>
                 <button type="button" role="radio" aria-checked={visao === 'colunas'} onClick={() => trocarVisao('colunas')} title="Vídeo | áudio, como roteiro de TV">
-                  <Icone nome="colunas" tam={14} traco={2} /> Colunas
+                  <IconeDoSeletor escolhido={visao === 'colunas'}>
+                    <Icone nome="colunas" tam={14} traco={2} />
+                  </IconeDoSeletor>{' '}
+                  Colunas
                 </button>
               </div>
               <button type="button" className="botao escrita-ver-limpo" aria-pressed={limpo} onClick={alternarLimpo} title={`Só a folha, com a cara do .docx (${atalho('Mod-Shift-l')})`}>

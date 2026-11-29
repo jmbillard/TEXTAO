@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { eSeparadorDeDia, ignorarCard, ignorarExibicao } from '../src/modelo/ignorarCard';
+import { eSeparadorDeDia, eSeparadorDeSessao, ignorarCard, ignorarExibicao } from '../src/modelo/ignorarCard';
 import { duplicadasDaProducao, type LinhaDaProducao } from '../src/modelo/duplicadas';
 import { eventosDoAviso, type ListasDoQuadro } from '../src/modelo/avisoDoTrello';
 import { estadoDosFilmes, filmesDaConfiguracao, ligarOsFilmesPeloNome, semIgnorarNosFilmes } from '../src/modelo/ligarOsFilmes';
@@ -53,6 +53,17 @@ describe('ignorarCard: a regra', () => {
     expect(ignorarExibicao({ labels: ['IGNORAR'], exibicao: 'Supercine 06/12' })).toBe(true);
     expect(ignorarExibicao({ labels: null, exibicao: 'DIA 3' })).toBe(true);
     expect(ignorarExibicao({ labels: ['CANCELADO'], exibicao: 'Supercine 06/12' })).toBe(false);
+  });
+
+  it('#232: o separador de sessão (o nome da sessão sozinho, sem a data) também é ignorado', () => {
+    expect(eSeparadorDeSessao('SUPERCINE')).toBe(true);
+    expect(eSeparadorDeSessao('— Tela Quente —')).toBe(true);
+    expect(eSeparadorDeSessao('Sessão da Tarde')).toBe(true);
+    expect(eSeparadorDeSessao('SUPERCINE 05/12 - DESPEDIDA EM GRANDE ESTILO (2017)')).toBe(false);
+    expect(eSeparadorDeSessao('Tela Quente 6-12 - Duna')).toBe(false);
+    expect(eSeparadorDeSessao('')).toBe(false);
+    expect(ignorarExibicao({ labels: null, exibicao: 'CORUJÃO' })).toBe(true);
+    expect(ignorarExibicao({ labels: null, exibicao: 'CORUJÃO 07/12 - O FILME' })).toBe(false);
   });
 });
 

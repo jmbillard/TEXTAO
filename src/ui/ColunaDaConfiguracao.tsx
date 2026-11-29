@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { assinarPreferencias, colunaDaConfiguracaoRecolhida, lembrarColunaDaConfiguracao } from '../dados/armazenamento';
 import type { IdDaPagina, PaginaDaConfiguracao } from '../modelo/paginasDaConfiguracao';
 import { Icone, type NomeIcone } from './icones';
+import { IconeDoSeletor } from './IconeDoSeletor';
 
 /* A coluna das páginas da Configuração (#218): o título, uma linha por página (o ícone, o nome e, quando algo pede
    atenção, a bolinha com quantos) e o Sistema separado no pé, que só ganha a bolinha quando algo está errado. Recolhe
@@ -45,7 +46,9 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
           }}
         >
           <span className="cfg-pag-ico" aria-hidden>
-            <Icone nome={p.icone as NomeIcone} tam={17} />
+            <IconeDoSeletor escolhido={p.id === aberta}>
+              <Icone nome={p.icone as NomeIcone} tam={17} />
+            </IconeDoSeletor>
           </span>
           <span className="cfg-pag-nome">{p.nome}</span>
           {atencao && (

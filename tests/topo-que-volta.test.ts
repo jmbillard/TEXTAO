@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { estadoDoTopo } from '../src/ui/topoQueVolta';
+
+/* A barra do topo da Configuração (#232): rola junto com a página e, na volta (rolando para cima), reaparece presa no
+   alto, animada; rolando para baixo de novo, sai. Perto do alto, fica no lugar dela. */
+
+describe('o estado da barra do topo pela rolagem', () => {
+  const ALTURA = 76;
+  it('no alto da página (até a altura da barra), no lugar', () => {
+    expect(estadoDoTopo({ y: 300, estado: 'voltou' }, 40, ALTURA)).toBe('no-lugar');
+    expect(estadoDoTopo({ y: 0, estado: 'no-lugar' }, 76, ALTURA)).toBe('no-lugar');
+  });
+  it('rolando para baixo, depois da barra, ela some', () => {
+    expect(estadoDoTopo({ y: 60, estado: 'no-lugar' }, 200, ALTURA)).toBe('escondido');
+    expect(estadoDoTopo({ y: 300, estado: 'voltou' }, 340, ALTURA)).toBe('escondido');
+  });
+  it('rolando para cima, ela volta presa no alto', () => {
+    expect(estadoDoTopo({ y: 900, estado: 'escondido' }, 860, ALTURA)).toBe('voltou');
+  });
+  it('um tremido de poucos pixels não troca nada', () => {
+    expect(estadoDoTopo({ y: 900, estado: 'escondido' }, 897, ALTURA)).toBe('escondido');
+    expect(estadoDoTopo({ y: 900, estado: 'voltou' }, 903, ALTURA)).toBe('voltou');
+  });
+});

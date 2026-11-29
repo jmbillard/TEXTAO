@@ -680,19 +680,21 @@ async function secaoFilmes(navegador, url, app, tema) {
   await p.keyboard.press('Escape');
   assert.equal((await gruposDasSessoes(p))['pelo nome'].length, 4);
 
-  // a sessão nova no cadastro, sem etiqueta com o nome dela: é exceção
+  // a sessão nova no cadastro, sem etiqueta com o nome dela (#232): não pede nada nem conta na bolinha; fica no grupo
+  // "sem etiqueta própria" (o card dela vai só com a de todos)
   await recomecarFilmes(app, { excecao: true });
   await p.reload();
-  await filmes.locator('.cfg-exc').first().waitFor();
-  assert.equal(await resumo(p, FILMES), '5 sessões · 1 não achado');
-  assert.deepEqual(await excecoes(p, FILMES), ['Domingo Maior: sem etiqueta']);
-  assert.deepEqual(await textos(filmes.locator('.cfg-exc .cfg-exc-texto span')), ['nenhuma etiqueta "Domingo Maior" no quadro: o card sai só com a de todos']);
+  await p.locator(`${SESSOES_DOS_FILMES} .cfg-grupo-sessoes[data-grupo="sem etiqueta própria"]`).waitFor();
+  assert.equal(await resumo(p, FILMES), '5 sessões · tudo ligado · 1 sem etiqueta própria');
+  assert.deepEqual(await excecoes(p, FILMES), []);
+  assert.deepEqual((await gruposDasSessoes(p))['sem etiqueta própria'], ['Domingo Maior']);
+  assert.equal(await p.locator('.cfg-pag[data-pagina="filmes"] .cfg-pag-n').count(), 0, 'a bolinha dos Filmes não conta a sessão sem etiqueta');
   await semRolagemDeLado(p, `filmes ${nome}, sessão sem etiqueta`);
-  await filmes.scrollIntoViewIfNeeded();
+  await p.locator(SESSOES_DOS_FILMES).scrollIntoViewIfNeeded();
   await capturar(p, `32-filmes-sessao-sem-etiqueta-${nome}`);
 
-  // Escolher: as etiquetas do quadro, cada uma com a cor e de quem já é
-  await filmes.locator('.cfg-exc .botao', { hasText: 'Escolher' }).click();
+  // Escolher (pela pílula da sessão): as etiquetas do quadro, cada uma com a cor e de quem já é
+  await p.locator(`${SESSOES_DOS_FILMES} .cfg-sessao`, { hasText: 'Domingo Maior' }).click();
   const escolher = p.locator('.cfg-escolher');
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'Etiqueta de Domingo Maior');
@@ -740,7 +742,7 @@ async function secaoFilmes(navegador, url, app, tema) {
 
   assert.deepEqual(erros, [], `filmes ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, as sessões agrupadas, a lupa) → sessão sem etiqueta é exceção → escolher (vai para o grupo da etiqueta) → praça e pausa → conferir e salvar, vale na hora`);
+  console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, as sessões agrupadas, a lupa) → sessão sem etiqueta própria não conta (#232) → escolher (vai para o grupo da etiqueta) → praça e pausa → conferir e salvar, vale na hora`);
 }
 
 /* ---------- os pôsteres das prévias (a seção Filmes) ---------- */
