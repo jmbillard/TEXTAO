@@ -51,6 +51,7 @@ caminhos. No celular, é o quadrado de 44 px à esquerda do avatar e, aberta, co
 dentro da barra quando são muitos, para a lupa nunca sair da tela. O atalho é o "/" (o mesmo de antes): ele não vale
 dentro de um campo nem do texto que se escreve, então não colide com o "/" do editor.
 
+- toda área tem a lupa (#238): a Designer, o Redator e o Editor (a lista de roteiros da área busca pela mesma `BuscaDaTela`);
 - a tela sem busca (a fila vazia, a folha de escrita) não mostra a lupa, mas a `LupaDoTopo` guarda o lugar dela;
 - na folha de escrita e na revisão, não há lupa: a busca do texto é a do navegador, e buscar a lista de roteiros ali
   tiraria a pessoa da folha. A folha de escrita guarda o lugar (a barra é a mesma); a revisão tem a barra dela;
@@ -142,7 +143,7 @@ passa por todas as telas, no computador e no celular, e exige a mesma posição 
 | `SeletorComIcones` | `IconeDoSeletor.tsx` | O segmento com ícones: a opção que não está escolhida mostra só o ícone (o nome no title e no aria-label); a escolhida, o ícone e o nome. O ícone é o `IconeDoSeletor`. | Todo seletor com ícone em segmento: o Texto · Colunas · Folha da escrita e a visão e o layout das Produções (#223). |
 | `IconeDoSeletor` | `IconeDoSeletor.tsx` | O ícone de uma opção de seletor (#232): quando ela vira a escolhida, o pulinho (sobe, gira de leve e volta), o mesmo de antes do caminho do topo; com o movimento reduzido, parado. | Todo seletor com ícone: os caminhos do topo, a coluna da Configuração (o nome continua à vista), a `AbaComRabisco` e o Texto · Colunas · Folha da escrita. |
 | `useTopoQueVolta` | `topoQueVolta.ts` | A barra do topo que volta (#232): rola com a página e, rolando para cima, volta presa no alto, deslizando; rolando para baixo, sai. A regra pura é `estadoDoTopo`. | A Configuração. |
-| `CaminhosDoTopo` | `SeletorDeArea.tsx` | Os caminhos da linha do logo, sempre na mesma ordem e no mesmo lugar: Fila, Produções, Filmes, Roteiros, Campanhas; a bolinha; Pauta e Montar (#231). | O topo de toda tela de área. |
+| `CaminhosDoTopo` | `SeletorDeArea.tsx` | Os caminhos da linha do logo, sempre na mesma ordem e no mesmo lugar: Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros, Pauta e Montar (#238). A bolinha abre as telas de todo mundo, mesmo sem nada antes: o redator vê "· Roteiros, Pauta". | O topo de toda tela de área. |
 | `trocarComTransicao` | `util.ts` | A troca de exibição numa transição da página (o que sai esmaece, o que entra chega), direto com o movimento reduzido. | A Folha da escrita e a exibição da lista de "Roteiros" (#231). |
 | `Marca` | `pecas.tsx` | A marca do app. | O topo. |
 | `criarPalco`, `FraseAMao` | `cena.tsx` | O palco das cenas (anima, marca prazos, desfaz tudo e para sozinho com o movimento reduzido) e a frase à mão com o risco. | As cenas: a fila zerada e a comemoração. |

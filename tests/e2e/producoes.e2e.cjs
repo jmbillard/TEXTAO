@@ -543,12 +543,12 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   }
 
   // os caminhos do topo (#156, #168, #180, #189, #210, #231): "Fila · Produções · Roteiros · Campanhas · Pauta da edição", com
-  // as Produções abertas e a bolinha só antes da Pauta, sem o "De todo mundo"
+  // as Produções abertas e a bolinha antes das telas de todo mundo (#238), sem o "De todo mundo"
   const caminhos = p.locator('.barra-topo nav.caminhos-do-topo');
-  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['Fila', 'Produções', 'Roteiros', 'Campanhas', 'Pauta da edição']);
+  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
   assert.equal(await caminhos.locator('[aria-current="page"]').getAttribute('aria-label'), 'Produções', 'as Produções são o caminho atual');
   assert.equal(await caminhos.locator('.caminho-bolinha').count(), 1, 'uma bolinha só');
-  assert.equal(await caminhos.locator('.caminho-bolinha + .topo-pauta').count(), 1, 'a bolinha antes da Pauta');
+  assert.equal(await caminhos.locator('.caminho-bolinha + .topo-roteiros + .topo-pauta').count(), 1, 'a bolinha antes dos Roteiros e da Pauta');
   assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, 'sem o "De todo mundo"');
   // a volta para a Agenda, com o topo parado
   await p.locator('.barra-topo .topo-agenda').click();
