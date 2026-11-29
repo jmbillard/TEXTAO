@@ -1422,9 +1422,10 @@ async function pracaDoProdutor(navegador, url, api, db) {
   const rj2 = `Praia Viva ${d}`;
   const sp = `Jornal da Praça ${d}`;
   for (const [i, c, praca] of [[1, rj, 'RJ'], [2, rj2, 'RJ'], [3, sp, 'SP']]) inserir.run(`prod-e2e-praca-${i}`, c, praca, 'entrada', entrada, agora, agora);
+  // a Produtora da edição do SP (desde o #215, o "produtor" é o do design, que não monta a pauta)
   const PRI = 'pri.sp@exemplo.com';
   const chefe = { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' };
-  assert.equal((await fetch(`${api}/configuracao/pessoas`, { method: 'POST', headers: chefe, body: JSON.stringify({ acao: 'adicionar', email: PRI, nome: 'Pri Produtora', papel: 'produtor', pracas: ['SP'] }) })).status, 200);
+  assert.equal((await fetch(`${api}/configuracao/pessoas`, { method: 'POST', headers: chefe, body: JSON.stringify({ acao: 'adicionar', email: PRI, nome: 'Pri Produtora', papel: 'produtor-edicao', pracas: ['SP'] }) })).status, 200);
   await fetch(`${api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': PRI } });
   const bia = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
   const demandas = [{ id: 'pr-rj', texto: rj }, { id: 'pr-rj-i', texto: 'OBS: com o áudio novo' }, { id: 'pr-sp', texto: sp }];
