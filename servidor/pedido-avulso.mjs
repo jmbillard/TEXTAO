@@ -40,7 +40,7 @@ const lerLista = (json) => {
   }
 };
 
-/** "AAAA-MM-DD" n dias antes de hoje, no fuso de São Paulo. */
+/** O dia de hoje ("AAAA-MM-DD"), no fuso de São Paulo. */
 const hojeEmSaoPaulo = (agora) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
 /**

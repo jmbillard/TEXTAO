@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { anexarNoCard, desfazerOPedido, lerORascunhoDoPedido, papelDeQuemUsa, salvarOPedido, sugestoesDoPedido, type AnexoDoCard, type RascunhoDoPedidoLido, type RespostaDoPedido } from '../dados/armazenamento';
+import { anexarNoCard, lerORascunhoDoPedido, papelDeQuemUsa, salvarOPedido, sugestoesDoPedido, type AnexoDoCard, type RascunhoDoPedidoLido, type RespostaDoPedido } from '../dados/armazenamento';
 import { ROTULO_DA_CLASSIFICACAO, claqueteSugerida, oQueFalta, type Classificacao } from '../modelo/pedidoAvulso';
 import { comOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -323,6 +323,3 @@ function RascunhoDoPedido({ daColuna, salvou }: { daColuna: string; salvou: (s: 
     </div>
   );
 }
-
-/** O desfazer do pedido salvo: o card novo sai do PROMeiro e do Trello; as artes juntadas saem. */
-export const desfazerPedido = desfazerOPedido;

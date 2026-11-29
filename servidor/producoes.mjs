@@ -497,7 +497,7 @@ export function criarProducoes(db) {
     // o último evento do pedido na Produção: o "novo" da Entrada (#211)
     ultimoPedido: db.prepare("SELECT campo, quando FROM eventos WHERE producao_id = ? AND tipo = 'pedido' ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     // as Produções que a sugestão do pedido lê: as não arquivadas que entraram desde a data, as que ainda vão ao ar e as abertas
-    paraOPedido: db.prepare(`${DA_TELA.replace('p.atracao, p.card_id', 'p.atracao, p.card_id, p.arquivada')} WHERE p.arquivada = 0 AND (COALESCE(p.entrada_em, p.criada_em) >= ? OR p.exibicao_em >= ? OR p.etapa IN ('entrada', 'produzindo'))`),
+    paraOPedido: db.prepare(`${DA_TELA} WHERE p.arquivada = 0 AND (COALESCE(p.entrada_em, p.criada_em) >= ? OR p.exibicao_em >= ? OR p.etapa IN ('entrada', 'produzindo'))`),
     anotarDoTeable: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, chave, anotado_em) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)
        ON CONFLICT DO NOTHING`,

@@ -6,7 +6,7 @@
 .pedido-parecidas { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .pedido-parecida { border-radius: 10px; outline: 2px solid transparent; outline-offset: 1px; transition: outline-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
 .pedido-parecida .prod-card { cursor: pointer; }
-/* a escolhida para juntar: o fundo levemente tingido e o contorno em laranja (nada de faixa na borda) */
+/* a escolhida para juntar: o contorno em laranja em volta do card (nada de faixa na borda) */
 .pedido-parecida.escolhida { outline-color: var(--ultra); }
 .pedido-parecida .prod-card { min-width: 0; max-width: 100%; }
 .pedido-pe { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-top: 12px; padding: 12px 0 2px; border-top: 1px solid var(--regua); background: var(--papel); }
