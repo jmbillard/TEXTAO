@@ -346,6 +346,8 @@ export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (a
 /** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do RJ: só para quem é do SP"), pelas
     praças das Produções dela, ou null. Sem as praças (a claquete que a tela ainda não conhece), o servidor decide. */
 export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (armazenamento.tipo === 'servidor' && pracas ? recusaDaClaquete({ permissoes: minhasPermissoes, pracas: minhasPracas }, pracas) : null);
+/** As praças de quem está usando (#203; null: todas, e sem servidor também). */
+export const minhasPracasNoPapel = () => (armazenamento.tipo === 'servidor' ? minhasPracas : null);
 /** O papel de quem está usando (null sem servidor). */
 export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPapel : null);
 /** O Convidado sem o OK (#203): só a tela de espera. */
@@ -1925,6 +1927,13 @@ const comFiltro = (busca: Record<string, string>, filtro: FiltroDaPauta | null) 
 export const lerSemanaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<SemanaDaPauta & LeituraDaPauta>(`/api/pauta/semana${comFiltro({ inicio: dia }, filtro)}`);
 /** O Dia da pauta da edição (#97): um dia (AAAA-MM-DD; sem ele, hoje), com cada editor numa coluna. */
 export const lerDiaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<DiaDaPauta & LeituraDaPauta>(`/api/pauta/dia${comFiltro({ dia }, filtro)}`);
+/** A pauta que as Produções da edição olham (#236): as semanas que cobrem os dias da tela (`semanasDaEdicao`), juntas,
+    com quem a pessoa é na pauta e a escala (a ilha dividida do card aberto). */
+export async function lerPautaDaEdicao(semanas: readonly string[]) {
+  const lidas = await Promise.all(semanas.map((s) => lerSemanaDaPauta(s)));
+  const linhas = [...new Map(lidas.flatMap((l) => l.linhas).map((l) => [l.id, l])).values()];
+  return { linhas, voce: lidas[0]?.voce ?? { editor: null, designer: null }, escala: lidas.flatMap((l) => l.escala ?? []) };
+}
 /** O rascunho do dia que a coordenação monta (#123; sem o dia, amanhã), com as abas da semana e a lista dos editores. */
 export const lerRascunhoDoDia = (dia = '') => pedir<DiaDaEscala>(`/api/montar-pauta${dia ? `?dia=${dia}` : ''}`);
 /**

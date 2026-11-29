@@ -705,9 +705,11 @@ async function faixaDosEstados(navegador, url) {
         assert.deepEqual(await naFaixa(p), [], `${sufixo}: a faixa dos estados sem sobreposição e sem corte`);
         // "Em aprovação · Aprovado (em breve)" inteiro
         assert.match(await p.locator('.seg-ciclo.antes span').innerText(), /^Em aprovação · Aprovado \(em breve\)$/, `${sufixo}: o rótulo inteiro`);
-        // os caminhos: a bolinha e as telas de todo mundo; no Redator, "· Roteiros, Pauta"
+        // os caminhos: a bolinha e as telas de todo mundo; no Redator, "· Roteiros, Pauta"; no Editor (#236), as
+        // Produções da edição antes: "Produções · Roteiros, Pauta"
         const caminhos = await p.evaluate(() => [...document.querySelectorAll('.caminhos-do-topo > *')].map((e) => (e.tagName === 'A' ? e.classList[0] : '•')));
-        assert.deepEqual(caminhos.slice(0, area === 'redator' ? 3 : 2), area === 'redator' ? ['•', 'topo-roteiros', 'topo-pauta'] : ['•', 'topo-pauta'], `${sufixo}: os caminhos (${caminhos.join(' ')})`);
+        const esperados = area === 'redator' ? ['•', 'topo-roteiros', 'topo-pauta'] : ['topo-producoes', '•', 'topo-roteiros', 'topo-pauta'];
+        assert.deepEqual(caminhos.slice(0, esperados.length), esperados, `${sufixo}: os caminhos (${caminhos.join(' ')})`);
         // a lupa no topo, em toda área
         assert.ok(await p.locator('.barra-topo .lupa-do-topo .busca.lupa').isVisible(), `${sufixo}: a lupa no topo`);
         if (tema === 'light' || onde !== 'estreito') await capturar(p, `24-faixa-${area}-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`);

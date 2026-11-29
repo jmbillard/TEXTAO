@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { buscarProducoes } from '../dados/armazenamento';
 import { ROTULO_DA_COLUNA, diaDoPrazo, type CardDaProducao } from '../modelo/producoesPorPraca';
@@ -53,9 +53,13 @@ interface Props {
   diaEscrito: (dia: string) => string;
   prazoEscrito: (prazo: string) => string;
   abrir: (c: CardDaProducao, origem: HTMLElement) => void;
+  /** a busca sem o servidor (#236: as Produções da edição buscam nas claquetes lidas da pauta); sem ela, o histórico */
+  fonte?: (termo: string) => { cards: CardDaProducao[]; total: number };
 }
 
-export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abrir }: Props) {
+export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abrir, fonte }: Props) {
+  const fonteAgora = useRef(fonte);
+  fonteAgora.current = fonte;
   useApelidos();
   const [achados, setAchados] = useState<Achados | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -67,6 +71,13 @@ export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abr
     const pedido = new AbortController();
     setBuscando(true);
     const t = setTimeout(() => {
+      const local = fonteAgora.current;
+      if (local) {
+        setAchados({ termo: limpo, ...local(limpo), pagina: 0, mais: false });
+        setErro('');
+        setBuscando(false);
+        return;
+      }
       buscarProducoes(limpo, 0, pedido.signal).then(
         (r) => {
           setAchados({ termo: limpo, ...r });
@@ -123,9 +134,9 @@ export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abr
           </>
         )
       }
-      dica="também as entregues há mais tempo · Esc limpa"
-      nada={achados && !achados.total && !erro ? 'nenhuma Produção com isso, nem nas antigas' : null}
-      linha={(c) => <AchadoDaProducao c={c} diaEscrito={diaEscrito} prazoEscrito={prazoEscrito} aoClicar={(el) => abrir(c, el)} />}
+      dica={fonte ? 'nas claquetes da pauta destes dias · Esc limpa' : 'também as entregues há mais tempo · Esc limpa'}
+      nada={achados && !achados.total && !erro ? (fonte ? 'nenhuma claquete da pauta com isso' : 'nenhuma Produção com isso, nem nas antigas') : null}
+      linha={(c) => <AchadoDaProducao c={c} diaEscrito={diaEscrito} prazoEscrito={prazoEscrito} aoClicar={(el) => abrir(c, el)} naPauta={!!fonte} />}
       mais={
         achados?.mais && (
           <button type="button" className="botao prod-busca-mais" disabled={buscando} onClick={maisUma}>
@@ -142,12 +153,12 @@ export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abr
  * designers e o dia. A mesma na busca de Produções e no "ligar Produções" da página da campanha (#180), que escolhe
  * várias: com `escolhida`, o botão fica apertado (o fundo tingido); com `jaEsta`, a linha diz que já está e não escolhe.
  */
-export function AchadoDaProducao({ c, diaEscrito, prazoEscrito, aoClicar, escolhida, jaEsta }: { c: CardDaProducao; diaEscrito: (dia: string) => string; prazoEscrito: (prazo: string) => string; aoClicar: (el: HTMLElement) => void; escolhida?: boolean; jaEsta?: boolean }) {
+export function AchadoDaProducao({ c, diaEscrito, prazoEscrito, aoClicar, escolhida, jaEsta, naPauta = false }: { c: CardDaProducao; diaEscrito: (dia: string) => string; prazoEscrito: (prazo: string) => string; aoClicar: (el: HTMLElement) => void; escolhida?: boolean; jaEsta?: boolean; naPauta?: boolean }) {
   useApelidos();
-  const apelido = apelidoDaProducao(c.id);
-  // o prazo de verdade (#222), ou "sem prazo"; a exibição à parte e menor, nunca o prazo
-  const quando = c.etapa === 'entregue' ? (c.entregaEm ? `entregue ${diaEscrito(diaDoPrazo(c.entregaEm))}` : 'entregue') : c.prazo ? `prazo ${prazoEscrito(c.prazo)}` : 'sem prazo';
-  const exibe = c.etapa !== 'entregue' && c.exibe && !jaEsta ? `exibe ${diaEscrito(c.exibe)}` : '';
+  const apelido = apelidoDaProducao(c.producao ?? c.id);
+  // o prazo de verdade (#222), ou "sem prazo"; a exibição à parte e menor, nunca o prazo. Na pauta (#236), o dia dela
+  const quando = naPauta && c.exibe ? `na pauta ${diaEscrito(c.exibe)}` : c.etapa === 'entregue' ? (c.entregaEm ? `entregue ${diaEscrito(diaDoPrazo(c.entregaEm))}` : 'entregue') : c.prazo ? `prazo ${prazoEscrito(c.prazo)}` : 'sem prazo';
+  const exibe = !naPauta && c.etapa !== 'entregue' && c.exibe && !jaEsta ? `exibe ${diaEscrito(c.exibe)}` : '';
   const escolhe = escolhida !== undefined;
   return (
     <button
@@ -169,8 +180,8 @@ export function AchadoDaProducao({ c, diaEscrito, prazoEscrito, aoClicar, escolh
         <span className="prod-achado-atracao">{c.atracao || 'sem atração'}</span>
       </span>
       <span className="prod-achado-praca">{c.praca || '—'}</span>
-      <span className="prod-achado-designers">{c.designers.length ? c.designers.join(', ') : 'ninguém pegou'}</span>
-      <span className={`prod-achado-quando${c.etapa === 'entregue' ? ' entregue' : ''}${atrasou(c) ? ' passou' : ''}${!jaEsta && !c.prazo && c.etapa !== 'entregue' ? ' sem' : ''}`}>
+      <span className="prod-achado-designers">{naPauta ? c.editor || 'sem editor' : c.designers.length ? c.designers.join(', ') : 'ninguém pegou'}</span>
+      <span className={`prod-achado-quando${c.etapa === 'entregue' ? ' entregue' : ''}${atrasou(c) ? ' passou' : ''}${!naPauta && !jaEsta && !c.prazo && c.etapa !== 'entregue' ? ' sem' : ''}`}>
         {jaEsta ? 'já está na campanha' : quando}
         {exibe && <small className="prazo-exibe">{exibe}</small>}
       </span>

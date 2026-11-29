@@ -55,6 +55,8 @@ const TELAS = [
   // as áreas do Redator e do Editor (#238): a lupa também, no mesmo lugar
   { nome: 'redator', hash: '#/redator', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
   { nome: 'editor', hash: '#/editor', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
+  // as Produções da edição (#236), na área Editor: "Produções · Roteiros, Pauta, Montar"
+  { nome: 'editor-producoes', hash: '#/editor/producoes', pronta: '.prod-cabeca', busca: 'cozinha' },
   { nome: 'pauta', hash: '#/pauta', pronta: '.pauta-cabeca', busca: 'cozinha' },
   { nome: 'montar', hash: '#/pauta/montar', pronta: '.montar-cabeca .pauta-sub', busca: 'cozinha' },
   { nome: 'configuracao-atracoes', hash: '#/configuracao/atracoes', pronta: '.cfg-tabela-atracoes', busca: 'aurora' },

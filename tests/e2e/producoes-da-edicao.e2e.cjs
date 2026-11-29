@@ -1,0 +1,231 @@
+// Ponta a ponta das Produções da edição (#236), rodado à parte do vitest: `npm run e2e:producoes-da-edicao`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso
+// (tests/fixtures/teable-falso.mjs): a pauta de ontem e de hoje e as Produções da arte das claquetes, todas fictícias.
+// - A Carla (Editor, da praça SP): o menu da área de editor é "Produções · Roteiros, Pauta", sem o Montar, com a lupa
+//   no lugar de todas; a tela tem só o bloco SP, com as claquetes de todos os editores do SP (o Show dela, a Novela do
+//   Bruno, a Cozinha de ontem, editada) e nada da RJ. "Peguei" leva o Show para Produzindo, "Entregue →" para Entregue
+//   (o estado da edição no PROMeiro, que a Pauta lê), com a caixinha do desfazer; o "meus cards" deixa só os dela; a
+//   lupa acha na pauta; o clique abre o card aberto universal no ponto de vista do editor (o "Desmarcar editada").
+// - A Paula (Produtora da edição, da praça SP): vê todas as praças, e o Montar no menu.
+// - Capturas no computador e no celular, no claro e no escuro; nada de unha nem de ✓ verde, sem rolar para o lado.
+//
+// Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:producoes-da-edicao
+// Com CAPTURAS=pasta, grava as capturas (densidade 2).
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { checksVerdes, lugarDaLupa } = require('./coerencia.cjs');
+const RAIZ = join(__dirname, '..', '..');
+
+let chromium, devices;
+try {
+  ({ chromium, devices } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:producoes-da-edicao');
+  process.exit(2);
+}
+
+const CHEFE = 'chefe.ficticia@exemplo.com';
+const CARLA = 'carla.duarte@exemplo.com';
+const PAULA = 'paula.prado@exemplo.com';
+const CAPTURAS = process.env.CAPTURAS || '';
+const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
+
+const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const diaMes = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
+const sp = (iso, h) => new Date(`${iso}T${h}:00-03:00`).toISOString();
+const ontem = mais(hoje, -1);
+const SHOW = `Show da Tarde ${diaMes(hoje)} SP`;
+const NOVELA = `Novela Sinfonia ${diaMes(hoje)} SP`;
+const COZINHA = `Cozinha de Vó ${diaMes(ontem)} SP`;
+const FESTA = `RIO Festa da Vila ${diaMes(hoje)}`;
+
+const EDITORES = { Carla: { id: 'recEdCarla', title: 'Carla Duarte' }, Bruno: { id: 'recEdBruno', title: 'Bruno Regis' }, Rui: { id: 'recEdRui', title: 'Rui Moraes' } };
+const naPauta = (id, claquete, editor, dia) => ({ id, fields: { claquete, key: claquete.toUpperCase(), editor: EDITORES[editor], data: sp(dia, '00:00'), expediente_inicio: sp(dia, '06:00'), expediente_fim: sp(dia, '15:00'), anotacao: null, alterado_em: sp(dia, '05:00') } });
+const PAUTA = [naPauta('recPtShow', SHOW, 'Carla', hoje), naPauta('recPtNovela', NOVELA, 'Bruno', hoje), naPauta('recPtCozinha', COZINHA, 'Carla', ontem), naPauta('recPtFesta', FESTA, 'Rui', hoje)];
+const arte = (id, claquete) => ({ id, fields: { card_ID: '', claquete, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA | HOJE', praca: null, filme: null, data_entrada: sp(mais(hoje, -2), '10:00') } });
+const ARTE = [arte('recArShow', SHOW), arte('recArNovela', NOVELA), arte('recArCozinha', COZINHA), arte('recArFesta', FESTA)];
+
+async function entrar(navegador, url, email, opcoes = {}) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${url}#/editor/producoes`);
+  await p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+  await p.waitForTimeout(700);
+  return { ctx, p, erros };
+}
+const capturar = async (p, nome) => {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await p.waitForTimeout(450);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
+};
+const caminhos = (p) => p.evaluate(() => [...document.querySelectorAll('.caminhos-do-topo > *')].map((e) => (e.tagName === 'A' ? e.classList[0] : '•')));
+const pracas = (p) => p.evaluate(() => [...document.querySelectorAll('.prod-bloco')].map((b) => b.dataset.praca));
+const naColuna = (p, praca, coluna) => p.evaluate(([praca, coluna]) => [...document.querySelectorAll(`.prod-bloco[data-praca="${praca}"] .prod-coluna[data-coluna="${coluna}"] .vaga-y:not(.saindo) .prod-claquete-texto`)].map((e) => e.textContent.trim()), [praca, coluna]);
+const cardDe = (p, texto) => p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: texto }) }).first();
+async function coerente(p, onde) {
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
+  const unhas = await p.evaluate(() =>
+    [...document.querySelectorAll('.prod-pagina *, .card-aberto *')].filter((e) => {
+      const c = getComputedStyle(e);
+      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
+    }).map((e) => e.className),
+  );
+  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+}
+const estadoNaPauta = async (api, claquete) => {
+  const r = await (await fetch(`${api}/pauta/semana?inicio=${hoje}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json();
+  const l = r.linhas.find((x) => x.texto === claquete);
+  return l?.editada ? 'editada' : l?.editando ? 'editando' : 'entrada';
+};
+
+async function aEditora(navegador, url, api) {
+  const { ctx, p, erros } = await entrar(navegador, url, CARLA);
+  // o menu da área de editor (#236, #238): Produções, a bolinha, Roteiros e Pauta (sem a permissão "pauta", sem o Montar)
+  assert.deepEqual(await caminhos(p), ['topo-producoes', '•', 'topo-roteiros', 'topo-pauta']);
+  assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('href'), '#/editor/producoes');
+  assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
+  // só a praça dela, com as claquetes de todos os editores do SP
+  assert.deepEqual(await pracas(p), ['SP']);
+  assert.deepEqual(await naColuna(p, 'SP', 'entrada'), [SHOW, NOVELA].map((c) => c.replace(/ SP$/, ' SP')).sort());
+  assert.deepEqual(await naColuna(p, 'SP', 'entregue'), [COZINHA]);
+  // as visões: a Lista e Por atração (sem o Por designer)
+  assert.deepEqual(await p.locator('.prod-visao [data-visao]').evaluateAll((l) => l.map((e) => e.dataset.visao)), ['lista', 'atracao']);
+  await coerente(p, 'a editora');
+  await capturar(p, '01-editora-computador-claro');
+
+  // Peguei: Produzindo, com a caixinha do desfazer, e a Pauta diz "editando"
+  await cardDe(p, SHOW).getByRole('button', { name: 'Peguei' }).click();
+  await p.locator('.desfazer', { hasText: 'pegou' }).waitFor();
+  await p.waitForFunction((t) => [...document.querySelectorAll('.prod-coluna[data-coluna="produzindo"] .prod-claquete-texto')].some((e) => e.textContent.includes(t)), 'Show da Tarde');
+  assert.equal(await estadoNaPauta(api, SHOW), 'editando');
+  await capturar(p, '02-editora-peguei');
+  // Entregue →: o "Editei"
+  await cardDe(p, SHOW).getByRole('button', { name: 'Entregue' }).click();
+  await p.waitForFunction((t) => [...document.querySelectorAll('.prod-coluna[data-coluna="entregue"] .prod-claquete-texto')].some((e) => e.textContent.includes(t)), 'Show da Tarde');
+  await p.waitForTimeout(400);
+  assert.equal(await estadoNaPauta(api, SHOW), 'editada');
+  // o desfazer volta para Produzindo
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await p.waitForFunction((t) => [...document.querySelectorAll('.prod-coluna[data-coluna="produzindo"] .vaga-y:not(.saindo) .prod-claquete-texto')].some((e) => e.textContent.includes(t)), 'Show da Tarde');
+  await p.waitForTimeout(400);
+  assert.equal(await estadoNaPauta(api, SHOW), 'editando');
+
+  // meus cards: só as claquetes dela (o Show e a Cozinha), sem a Novela do Bruno
+  const meus = p.locator('.prod-filtros button', { hasText: 'meus cards' });
+  assert.match(await meus.innerText(), /2/);
+  await meus.click();
+  await p.waitForTimeout(600);
+  assert.deepEqual(await naColuna(p, 'SP', 'entrada'), []);
+  await capturar(p, '03-editora-meus-cards');
+  await meus.click();
+  await p.waitForTimeout(600);
+
+  // a lupa acha nas claquetes da pauta
+  await p.keyboard.press('/');
+  await p.keyboard.type('novela');
+  await p.locator('.prod-achado-abrir', { hasText: 'Novela Sinfonia' }).waitFor();
+  assert.match(await p.locator('.prod-achado-abrir').first().innerText(), /Bruno Regis/);
+  await capturar(p, '04-editora-busca');
+  await p.keyboard.press('Escape');
+  await p.locator('.prod-achado-abrir').first().waitFor({ state: 'detached' });
+
+  // o card aberto universal, no ponto de vista do editor: a Cozinha, editada, com o "Desmarcar editada"
+  await cardDe(p, 'Cozinha de Vó').click();
+  const card = p.getByRole('dialog');
+  await card.locator('.cu-colunas').waitFor();
+  await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
+  assert.equal(await card.locator('.cu-trello').count(), 0, 'o editor não vê o Trello');
+  await coerente(p, 'o card aberto da editora');
+  await capturar(p, '05-editora-card-aberto');
+  await p.keyboard.press('Escape');
+  await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: a editora vê a praça dela, pega, entrega, desfaz, filtra, busca e abre o card');
+}
+
+async function aProdutora(navegador, url) {
+  const { ctx, p, erros } = await entrar(navegador, url, PAULA);
+  assert.deepEqual(await caminhos(p), ['topo-producoes', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
+  assert.deepEqual(await pracas(p), ['G5', 'RJ', 'SP', 'INTER']);
+  assert.deepEqual(await naColuna(p, 'RJ', 'entrada'), [FESTA]);
+  await coerente(p, 'a produtora');
+  await capturar(p, '06-produtora-computador-claro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: a Produtora da edição vê todas as praças e o Montar');
+}
+
+async function asCapturas(navegador, url) {
+  for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
+    for (const tema of ['light', 'dark']) {
+      if (onde === 'computador' && tema === 'light') continue;
+      const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      for (const [quem, email] of [['editora', CARLA], ['produtora', PAULA]]) {
+        const { ctx, p, erros } = await entrar(navegador, url, email, { ...opcoes, colorScheme: tema });
+        await coerente(p, `${quem} ${nome}`);
+        await capturar(p, `10-${quem}-${nome}`);
+        await cardDe(p, 'Cozinha de Vó').click();
+        await p.getByRole('dialog').locator('.cu-colunas').waitFor();
+        await coerente(p, `${quem} ${nome}, o card aberto`);
+        await capturar(p, `11-${quem}-${nome}-card`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    }
+  console.log('ok: no computador e no celular, no claro e no escuro');
+}
+
+async function principal() {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
+  const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
+  const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
+  const registros = {
+    EDICAO_producao: PAUTA,
+    ARTE_producao: ARTE,
+    editores: [{ id: 'recEdCarla', fields: { editor: 'Carla Duarte', email: CARLA } }, { id: 'recEdPaula', fields: { editor: 'Paula Prado', email: PAULA } }],
+    KEY_editores: [],
+    designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } }],
+  };
+  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', editores: 'editores_e2e', KEY_editores: 'key_editores_e2e', designers: 'designers_e2e' }, { registros });
+  const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
+  const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG };
+  const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores' }, { buscar: teable });
+  const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
+  const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
+  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  // os papéis e a praça (#203): a Carla é Editora do SP; a Paula, Produtora da edição do SP
+  const em = new Date().toISOString();
+  for (const [email, nome, papel] of [[CARLA, 'Carla Duarte', 'editor'], [PAULA, 'Paula Prado', 'produtor-edicao']])
+    s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', ?, 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(email, nome, papel, em);
+  for (const email of [CHEFE, CARLA, PAULA]) await como(email)('/eu/tour', { method: 'POST' });
+  // a Cozinha de ontem, editada pela Carla (o "Editei" do #233)
+  assert.equal((await como(CARLA)('/pauta/editada', { method: 'POST', body: JSON.stringify({ dia: ontem, claquete: COZINHA, estado: 'editada' }) })).status, 200);
+
+  const navegador = await chromium.launch();
+  let falhou = false;
+  try {
+    await aEditora(navegador, s.url, s.api);
+    await aProdutora(navegador, s.url);
+    await asCapturas(navegador, s.url);
+  } catch (e) {
+    falhou = true;
+    console.error(e);
+  } finally {
+    await navegador.close();
+    await s.descer();
+  }
+  process.exit(falhou ? 1 : 0);
+}
+void principal();
