@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { PREFIXO_DA_ALTERACAO, comOPrefixo, ehAlteracao, itensDaLinhaDoTempo, semOPrefixo, separarAsAlteracoes } from '../src/modelo/alteracoes';
+import { linhaDoTempoDoCard, type EventoDaLinha } from '../src/modelo/linhaDoTempo';
+
+/* As alterações (#234): uma lista própria no card, separada das artes do pedido. No checklist do Trello, a alteração
+   é um item com "ALTERAÇÃO: " na frente; ao ler de volta, o prefixo a põe de novo na lista das alterações. */
+
+describe('o prefixo da alteração', () => {
+  it('a alteração vai ao checklist com "ALTERAÇÃO: " na frente, sem repetir', () => {
+    expect(PREFIXO_DA_ALTERACAO).toBe('ALTERAÇÃO: ');
+    expect(comOPrefixo('sorteio dia 13')).toBe('ALTERAÇÃO: SORTEIO DIA 13');
+    expect(comOPrefixo('ALTERAÇÃO: SORTEIO')).toBe('ALTERAÇÃO: SORTEIO');
+  });
+  it('a leitura de volta reconhece o prefixo como o Trello o deixar (sem acento, minúsculas, sem espaço)', () => {
+    for (const n of ['ALTERAÇÃO: SORTEIO', 'alteração: sorteio', 'ALTERACAO:SORTEIO', '  Alteracao :  sorteio']) {
+      expect(ehAlteracao(n), n).toBe(true);
+      expect(semOPrefixo(n).toUpperCase(), n).toBe('SORTEIO');
+    }
+    expect(ehAlteracao('SORTEIO DIA 13')).toBe(false);
+    expect(ehAlteracao('ALTERAÇÕES DO ELENCO')).toBe(false);
+    expect(semOPrefixo('HOJE')).toBe('HOJE');
+  });
+  it('separa as artes do pedido das alterações, na ordem', () => {
+    const artes = [{ nome: 'HOJE' }, { nome: 'ALTERAÇÃO: DIA 13' }, { nome: 'AMANHÃ' }, { nome: 'alteracao: selo' }, {}];
+    const s = separarAsAlteracoes(artes);
+    expect(s.artes.map((a) => a.nome)).toEqual(['HOJE', 'AMANHÃ', undefined]);
+    expect(s.alteracoes.map((a) => a.nome)).toEqual(['ALTERAÇÃO: DIA 13', 'alteracao: selo']);
+  });
+});
+
+describe('a alteração na linha do tempo', () => {
+  const ev = (tipo: EventoDaLinha['tipo'], quando: string, extra: Partial<EventoDaLinha> = {}): EventoDaLinha => ({ tipo, antes: null, depois: null, quem: null, quando, ...extra });
+  it('incluída e marcada, sem o prefixo', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('arte-incluida', '2026-11-28T16:00:00Z', { depois: 'ALTERAÇÃO: DIA 13', quem: 'Bruno Valença' }),
+      ev('arte-marcada', '2026-11-28T17:00:00Z', { depois: 'ALTERAÇÃO: DIA 13', quem: 'Caio Lemos' }),
+      ev('arte-incluida', '2026-11-28T18:00:00Z', { depois: 'VINHETA', quem: 'Caio Lemos' }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual(['Caio Lemos incluiu VINHETA', 'Caio Lemos marcou a alteração DIA 13', 'Bruno Valença incluiu a alteração DIA 13']);
+  });
+  it('os itens de uma vez: as alterações à parte das artes', () => {
+    expect(itensDaLinhaDoTempo(['ALTERAÇÃO: A', 'ALTERAÇÃO: B'])).toBe('a alteração A, B');
+    expect(itensDaLinhaDoTempo(['HOJE', 'ALTERAÇÃO: B'])).toBe('HOJE e a alteração B');
+    expect(itensDaLinhaDoTempo(['HOJE (RDP)', 'HOJE (CRT)'])).toBe('HOJE (RDP), HOJE (CRT)');
+  });
+});

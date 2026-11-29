@@ -1,0 +1,33 @@
+/* As alterações (#234): no card aberto universal, uma lista própria, "Alterações", separada das artes do pedido. O dado
+   é do PROMeiro; no checklist das artes do card do Trello (nada novo no Trello), a alteração é um item com
+   "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta (o checklist que o n8n traz para a produção da
+   arte) a mantém na lista das alterações. A alteração não tem ligação com a arte alterada. Regra pura, sem rede; só
+   sintaxe que o Node apaga (o servidor e a API das Produções usam). */
+
+export const PREFIXO_DA_ALTERACAO = 'ALTERAÇÃO: ';
+
+/** O prefixo como o checklist pode trazer de volta: com ou sem acento, em qualquer caixa, com o espaço que for. */
+const PREFIXO = /^\s*altera[cç][aã]o\s*:\s*/i;
+
+/** O item do checklist é uma alteração? */
+export const ehAlteracao = (nome: string | null | undefined): boolean => PREFIXO.test(String(nome ?? ''));
+
+/** O nome sem o prefixo (o que o card mostra); o que não é alteração fica como está. */
+export const semOPrefixo = (nome: string): string => nome.replace(PREFIXO, '').trim();
+
+/** O nome da alteração como vai ao checklist: em maiúsculas, com o prefixo uma vez só. */
+export const comOPrefixo = (texto: string): string => `${PREFIXO_DA_ALTERACAO}${semOPrefixo(texto).toUpperCase()}`;
+
+/** As artes do pedido e as alterações, cada uma na ordem em que veio. */
+export function separarAsAlteracoes<T extends { nome?: string }>(artes: readonly T[]): { artes: T[]; alteracoes: T[] } {
+  return { artes: artes.filter((a) => !ehAlteracao(a.nome)), alteracoes: artes.filter((a) => ehAlteracao(a.nome)) };
+}
+
+/** Os itens mudados de uma vez, como a linha do tempo escreve: as artes pelo nome, e as alterações sem o prefixo, à parte
+    ("HOJE e a alteração B"). */
+export function itensDaLinhaDoTempo(nomes: readonly string[]): string {
+  const s = separarAsAlteracoes(nomes.map((nome) => ({ nome })));
+  const artes = s.artes.map((a) => a.nome).join(', ');
+  const alteracoes = s.alteracoes.length ? `a alteração ${s.alteracoes.map((a) => semOPrefixo(a.nome)).join(', ')}` : '';
+  return [artes, alteracoes].filter(Boolean).join(' e ');
+}

@@ -124,6 +124,17 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-artes.artes.so-lista .b[data-marca='existe'] svg { display: none; }
 .pa-nova-arte { margin-top: 6px; }
 
+/* ---------- as alterações (#234): a bolinha da falta, a nota no balão de comentário da escrita ---------- */
+.cu-alteracoes.artes.so-lista li.alteracao:not(.existe) .b { background: var(--falta); }
+.cu-nota { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--tinta3); transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.cu-nota:hover, .cu-nota[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
+.cu-nota.tem { color: var(--falta); }
+.cu-nota.tem svg path { fill: color-mix(in srgb, var(--falta) 22%, transparent); }
+.nota-da-alteracao { margin: 2px 0 10px 34px; }
+.nota-da-alteracao .balao-comentario { width: auto; max-width: 520px; }
+.nota-vazia { margin: 0; color: var(--tinta3); font-size: 13px; }
+@media (max-width: 600px) { .cu-nota { width: 44px; height: 44px; } .nota-da-alteracao { margin-left: 0; } }
+
 /* ---------- os caminhos, o roteiro e a edição ---------- */
 .cu-convite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 13px; color: var(--tinta2); }
 .cu-convite .cu-menu-atracao { top: calc(100% + 4px); }

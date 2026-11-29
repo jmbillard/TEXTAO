@@ -481,7 +481,13 @@ apagar o card não deixa nada órfão. A **carga** lê a produção da arte inte
 filmes incluídos; nada do Trello, que tem muito lixo) e faz uma Produção por linha, pela chave do registro do Teable:
 rodar de novo atualiza, não duplica. Roda na subida, quando não há nenhuma Produção, e quando um administrador pede
 "recarregar"; as Produções carregadas entram com o estado de agora, sem eventos passados. O Roteiro liga pelo envio
-(o card para onde ele foi); o filme, pela linha ou pela exibição do card.
+(o card para onde ele foi); o filme, pela linha ou pela exibição do card. O **card de filme** não entra na produção da arte (ADR 0001): o
+PROMeiro lê a lista dos filmes no Trello e grava a Produção de cada card de filme ativo (#239), ligado à tabela de filmes
+pela exibição (o card criado pelo PROMeiro) ou pelo nome "SESSÃO DD/MM - TÍTULO" (o card legado do FilmeBOT), sem
+IGNORAR e sem ser separador, na Entrada ou em Produzindo, de ontem em diante. Leva a etapa, os membros como designers, o
+checklist como artes e a praça do campo do card; o due não é prazo: o filme fica sem prazo até alguém
+definir no card aberto, e daí o prazo vai ao due, como nas outras Produções; depois, acompanha o card de 5 em 5 minutos. O card
+que a produção da arte já tem fica com ela, sem duplicar.
 _Evitar_: demanda, job, card (o card é só onde a Produção está no Trello)
 
 **Etapa** (da Produção):
@@ -811,6 +817,14 @@ nova é outra chamada e não conta) e alguma versão da chamada em comum; a **ve
 chamada repassada. Sem todos os dias seguintes lidos, a tela não estima a editada. A **editada** marcada à mão vale mais
 que a estimativa, e a **contagem do dia** continua contando a arte entregue. O texto diz sempre que é estimativa.
 _Evitar_: editada (sozinha, como se fosse certo), feita, concluída
+
+**Alteração** (no card aberto universal, #234):
+O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador
+("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
+Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
+No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
+mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
+_Evitar_: refação, arte nova (a arte do pedido é outra coisa)
 
 **Editada** (na Pauta, #233):
 A claquete daquela posição da Pauta (o dia e a claquete) que quem editou marcou no card aberto universal, pelo "Editei"

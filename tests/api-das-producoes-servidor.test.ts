@@ -64,7 +64,7 @@ function semear(db: ReturnType<typeof abrirBanco>) {
     db.prepare('INSERT INTO campanhas_producoes (campanha_id, producao_id, ligada_em) VALUES (?, ?, ?)').run(id, 'p-show', em);
   }
   // entrou na semana passada e ainda está em produção: esteve em produção na semana
-  producao(db, { id: 'p-festa', claquete: 'Festa na Praça 05/12', praca: 'G5', etapa: 'produzindo', designers: '["Caio Prates","Lia Moura"]', artes: '["VINHETA","ASSINATURA"]', entrada_em: '2026-11-20T12:00:00.000Z', card_id: card(2), atracao: 'Festa na Praça', fogo_das_artes: JSON.stringify({ [chaveDeArte('VINHETA')]: 2 }) });
+  producao(db, { id: 'p-festa', claquete: 'Festa na Praça 05/12', praca: 'G5', etapa: 'produzindo', designers: '["Caio Prates","Lia Moura"]', artes: '["VINHETA","ASSINATURA","ALTERAÇÃO: DIA 13"]', entrada_em: '2026-11-20T12:00:00.000Z', card_id: card(2), atracao: 'Festa na Praça', fogo_das_artes: JSON.stringify({ [chaveDeArte('VINHETA')]: 2 }) });
   evento(db, 'p-festa', 'designer-entrou', null, 'Caio Prates', '2026-11-21T14:00:00.000Z', 'Caio Prates');
   // entregue na semana passada: fora da semana, dentro do período que pega o dia 20
   producao(db, { id: 'p-jogo', claquete: 'Jogo Final 20/11 SP', etapa: 'entregue', designers: '["Ana Souza"]', entrada_em: '2026-11-19T12:00:00.000Z', entrega_em: '2026-11-20T15:00:00.000Z' });
@@ -166,6 +166,7 @@ describe('a API das Produções (#185)', () => {
       ao_ar: '2026-11-28',
       designers: ['Ana Souza'],
       artes: { total: 3, feitas: 2, fogo: { baixa: 1, media: 1, alta: 1 } },
+      alteracoes: { total: 0, feitas: 0 },
       tempo_em_producao_min: 318,
       // sem a Ana na escala da arte, não dá para contar as diárias (#225)
       diarias: null,
@@ -183,6 +184,8 @@ describe('a API das Produções (#185)', () => {
       designers: ['Caio Prates', 'Lia Moura'],
       // o fogo guardado na Produção sem Roteiro (#174)
       artes: { total: 2, feitas: 0, fogo: { baixa: 1, media: 1, alta: 0 } },
+      // a alteração (#234): o item com "ALTERAÇÃO: " no checklist, à parte das artes do pedido
+      alteracoes: { total: 1, feitas: 0 },
       tempo_em_producao_min: null,
     });
     expect(producoes[2]).toMatchObject({ id: 'p-entrada', etapa: 'entrada', entrou_em: '2026-11-27T07:00:00-03:00', pegou_em: null, entregue_em: null, prazo: null, ao_ar: '2026-11-29', trello: null, tempo_em_producao_min: null, artes: { total: 0, feitas: 0, fogo: { baixa: 0, media: 0, alta: 0 } } });

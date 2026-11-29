@@ -2,6 +2,7 @@
    com `Authorization: Bearer <PRODUCOES_API_TOKEN>`, para o dashboard de um produtor da arte (veja o README). Aqui
    ficam as regras puras: o período do pedido, os tempos tirados da linha do tempo, quem entra no período, o formato de
    cada Produção e o limite de pedidos por minuto. Quem lê o SQLite e responde é o servidor (app.mjs). */
+import { separarAsAlteracoes } from '../src/modelo/alteracoes.ts';
 import { diaEmSaoPaulo, diaVizinho, diasDaSemana, periodoDosDias, segundaDaSemana } from '../src/modelo/pauta.ts';
 import { letraEVersaoDoRoteiro } from '../src/modelo/letraEVersao.ts';
 import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
@@ -101,8 +102,10 @@ export function diaNoAr(exibicaoEm, claquete, entradaEm) {
  * @param o.diarias as diárias da peça (#225, src/modelo/diarias.ts), ou null quando não dá para contar
  * @param tempos os de `temposDaLinhaDoTempo` (quem já calculou passa, para não refazer)
  */
-export function producaoDaApi({ producao: p, meta = {}, artes, atracao, eventos, campanhas = [], diarias = null }, tempos = temposDaLinhaDoTempo(p, eventos)) {
+export function producaoDaApi({ producao: p, meta = {}, artes: todas, atracao, eventos, campanhas = [], diarias = null }, tempos = temposDaLinhaDoTempo(p, eventos)) {
   const lv = p.roteiroId ? letraEVersaoDoRoteiro(meta ?? {}) : null;
+  // as alterações (#234) à parte das artes do pedido: o item com "ALTERAÇÃO: " no checklist
+  const { artes, alteracoes } = separarAsAlteracoes(todas);
   const conta = (n) => artes.filter((a) => a.fogo === n).length;
   return {
     id: p.id,
@@ -121,6 +124,7 @@ export function producaoDaApi({ producao: p, meta = {}, artes, atracao, eventos,
     ao_ar: diaNoAr(p.exibicaoEm, p.claquete, p.entradaEm),
     designers: [...p.designers],
     artes: { total: artes.length, feitas: artes.filter((a) => a.feita).length, fogo: { baixa: conta(1), media: conta(2), alta: conta(3) } },
+    alteracoes: { total: alteracoes.length, feitas: alteracoes.filter((a) => a.feita).length },
     tempo_em_producao_min: tempoEmProducao(tempos),
     // as diárias (#225): os dias trabalhados na peça pela escala da arte, do pegou ao entregue (na peça em andamento,
     // até agora), com as pontas em fração; null sem pegou ou sem designer da peça na escala
