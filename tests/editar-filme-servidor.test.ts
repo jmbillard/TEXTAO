@@ -35,7 +35,10 @@ const filmes = () => [
 ];
 const exibicoes = () => [
   registro('recExGrinch', { filme: { id: 'recGrinch00', title: 'O Grinch' }, data_de_exibicao: new Date(`${dia(2)}T00:00:00-03:00`).toISOString(), sessao: { id: 'recS1', title: 'Sessão da Tarde' }, inedito: false, link: 'https://trello.com/c/cardFalsoG', card_ID: 'cardFalsoG', labels: null }),
+  // a exibição de identidade própria: o card dela tem o nome da exibição ("SESSÃO DD/MM - TÍTULO (ANO) INÉDITO", #251)
+  registro('recExSuper1', { exibicao: `SUPERCINE ${ddmm(3)} - O GRINCH`, filme: { id: 'recGrinch00', title: 'O Grinch' }, data_de_exibicao: new Date(`${dia(3)}T22:30:00-03:00`).toISOString(), sessao: { id: 'recS2', title: 'Supercine' }, inedito: true, link: 'https://trello.com/c/cardFalsoS', card_ID: 'cardFalsoS', labels: null }),
 ];
+const ddmm = (n: number) => `${dia(n).slice(8, 10)}/${dia(n).slice(5, 7)}`;
 
 /** Um JPEG de mentira (a assinatura do arquivo e uns bytes). */
 const jpeg = (marca: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(marca)]);
@@ -46,12 +49,25 @@ afterEach(async () => {
   parar = null;
 });
 
+/** O Trello de mentira: guarda os pedidos (o método, o caminho e o corpo) e falha quando `falhar` diz. */
+function trelloFalso() {
+  const estado = { pedidos: [] as { metodo: string; caminho: string; corpo: Record<string, unknown> | null }[], falhar: false };
+  const buscar = async (url: string, init?: RequestInit) => {
+    const metodo = init?.method ?? 'GET';
+    const caminho = new URL(url).pathname.replace(/^\/1/, '');
+    estado.pedidos.push({ metodo, caminho, corpo: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
+    return estado.falhar ? new Response('fora do ar', { status: 503 }) : Response.json({});
+  };
+  return { estado, buscar };
+}
+
 async function preparado({ comTituloOriginal = false } = {}) {
   const db = abrirBanco(':memory:');
   const registros = { ARTE_producao: [], exibicoes: exibicoes(), designers: [], filmes: filmes() };
   if (comTituloOriginal) registros.filmes[0].fields.titulo_original = 'How the Grinch Stole Christmas';
   const teable = teableFalso(NOMES, { registros, campos: comTituloOriginal ? { filmes: [{ name: 'titulo_original', type: 'singleLineText' }] } : {} });
-  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, trello: (e: unknown, deps: Record<string, unknown>) => criarTrello(e, { ...deps, buscar: (url: string, init?: RequestInit) => (url.startsWith(TEABLE_FALSO.TEABLE_URL) ? teable(url, init) : Promise.resolve(Response.json({}))) }) });
+  const trello = trelloFalso();
+  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, trello: (e: unknown, deps: Record<string, unknown>) => criarTrello(e, { ...deps, buscar: (url: string, init?: RequestInit) => (url.startsWith(TEABLE_FALSO.TEABLE_URL) ? teable(url, init) : trello.buscar(url, init)) }) });
   await app.releituraPronta;
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
@@ -71,7 +87,7 @@ async function preparado({ comTituloOriginal = false } = {}) {
       .prepare(`INSERT INTO producoes (id, claquete, etapa, designers, card_id, filme_id, filme_titulo, entrada_em, arquivada, criada_em, atualizada_em) VALUES (?, 'X', 'entrada', '[]', ?, ?, ?, ?, 0, ?, ?)`)
       .run(id, card, filme, titulo, '2026-11-26T14:03:00.000Z', '2026-11-26T14:03:00.000Z', '2026-11-26T14:03:00.000Z');
   const daProducao = (id: string) => banco.prepare('SELECT filme_id, filme_titulo FROM producoes WHERE id = ?').get(id);
-  return { db, teable, registros, pedir, producaoDoCard, daProducao, base };
+  return { db, teable, trello: trello.estado, registros, pedir, producaoDoCard, daProducao, base };
 }
 
 const filmeDe = (registros: { filmes: Registro[] }, id: string) => registros.filmes.find((f) => f.id === id)!.fields;
@@ -209,6 +225,33 @@ describe('editar o filme pela ficha (#216)', () => {
     // o desfazer é a troca de volta
     expect((await pedir('/api/filmes/exibicoes/recExGrinch', 'PATCH', { filme: 'recGrinch00' })).status).toBe(200);
     expect(registros.exibicoes[0].fields.filme).toEqual({ id: 'recGrinch00' });
+  });
+
+  it('a troca do filme renomeia o card da exibição no Trello, com a regra do envio (#251)', async () => {
+    const { pedir, registros, trello } = await preparado();
+    const r = await pedir('/api/filmes/exibicoes/recExSuper1', 'PATCH', { filme: 'recFarol000' });
+    expect(r.status).toBe(200);
+    expect(r.corpo.aviso ?? '').toBe('');
+    const nome = `SUPERCINE ${ddmm(3)} - VIAGEM AO FAROL`;
+    // o card: só o nome muda (nada novo no Trello)
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: '/cards/cardFalsoS', corpo: { name: `${nome} (2021) INÉDITO` } }]);
+    // a exibição no Teable leva o filme novo e o nome novo
+    expect(registros.exibicoes[1].fields).toMatchObject({ filme: { id: 'recFarol000' }, exibicao: nome });
+  });
+
+  it('com o Trello fora, a troca fica valendo no PROMeiro e volta o aviso (#251)', async () => {
+    const { pedir, registros, trello } = await preparado();
+    trello.falhar = true;
+    const r = await pedir('/api/filmes/exibicoes/recExSuper1', 'PATCH', { filme: 'recGrinch18' });
+    expect(r.status).toBe(200);
+    expect(r.corpo.aviso).toMatch(/Trello.*nome do card/);
+    expect(registros.exibicoes[1].fields).toMatchObject({ filme: { id: 'recGrinch18' }, exibicao: `SUPERCINE ${ddmm(3)} - O GRINCH` });
+  });
+
+  it('na Sessão da Tarde o card é o da semana: o nome dele não muda (#251)', async () => {
+    const { pedir, trello } = await preparado();
+    expect((await pedir('/api/filmes/exibicoes/recExGrinch', 'PATCH', { filme: 'recFarol000' })).status).toBe(200);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([]);
   });
 
   it('o filme que não está no cadastro e a exibição que não existe são recusados', async () => {

@@ -522,7 +522,8 @@ const SEMANA_PARADA = () => {
  * quadro durasse 1/60 s (um quadro atrasado pela máquina não vira salto). A seta anda em movimentos (separados por
  * dois quadros parados): o que muda a largura de uma vez (um algarismo a mais) anda no máximo 6 px por quadro; o que
  * muda muito (o " de novembro" da esquerda abrindo ou fechando a vaga, ~90 px) pode andar mais por quadro, mas nunca
- * mais que um terço do caminho num quadro só. Um salto de estalo (o caminho inteiro num quadro) falha nos dois casos.
+ * mais que um sexto do caminho num quadro só. Um salto de estalo (o caminho inteiro num quadro) falha nos dois casos;
+ * a vaga que saía do lugar de uma vez (um quarto do caminho no primeiro quadro, na virada do ano, #251) também.
  */
 function saltoDaSeta(log) {
   const movimentos = [];
@@ -541,7 +542,7 @@ function saltoDaSeta(log) {
   for (const passos of movimentos) {
     const caminho = passos.reduce((a, b) => a + b, 0);
     const maior = Math.max(...passos);
-    if (maior > Math.max(6, caminho / 3)) return `maior passo ${maior.toFixed(1)} px de um caminho de ${caminho.toFixed(1)} px em ${passos.length} quadros`;
+    if (maior > Math.max(6, caminho / 6)) return `maior passo ${maior.toFixed(1)} px de um caminho de ${caminho.toFixed(1)} px em ${passos.length} quadros`;
   }
   return null;
 }

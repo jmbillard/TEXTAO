@@ -10,7 +10,10 @@ import { abrirPg as abrirPgPadrao, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { vinculos } from './acervo.mjs';
 import { motivoDeRecusaDoPoster } from './posteres-da-previa.mjs';
+import { ehSessaoDaTarde, nomeDaExibicao, nomeDoCardDeFilme } from './exibicao.mjs';
 import { anoDoFilme, tituloComAno, tituloDoFilme } from '../src/modelo/edicaoDoFilme.ts';
+import { lerNomeDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
+import { diaEmSaoPaulo } from '../src/modelo/pauta.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const REGISTRO = /^rec[A-Za-z0-9]{6,32}$/;
@@ -71,6 +74,15 @@ const anoDe = (v) => {
 };
 /** O card da exibição: o card_ID ou o do link do Trello. */
 const cardDe = (e) => String(e?.card_ID || /trello\.com\/c\/([A-Za-z0-9]+)/.exec(String(e?.link ?? ''))?.[1] || '');
+/** A sessão e o dia ("AAAA-MM-DD") da exibição: o vínculo da sessão e a data (em São Paulo); sem eles, os do nome
+    dela ("SESSÃO DD/MM - TÍTULO"; o nome só usa o dia e o mês). null sem a sessão ou sem o dia. */
+function sessaoEDiaDe(e) {
+  const data = Date.parse(String(e?.data_de_exibicao ?? ''));
+  const lido = lerNomeDoCardDeFilme(e?.exibicao);
+  const sessao = String(vinculos(e?.sessao)[0]?.title ?? '').trim() || lido?.sessao || '';
+  const dia = !Number.isNaN(data) ? diaEmSaoPaulo(data) : lido ? `${diaEmSaoPaulo().slice(0, 4)}-${String(lido.mes).padStart(2, '0')}-${String(lido.dia).padStart(2, '0')}` : '';
+  return sessao && dia ? { sessao, dia } : null;
+}
 
 /**
  * @param env as variáveis dos módulos (as tabelas descobertas; a coluna do título original, quando o cadastro tem)
@@ -220,25 +232,40 @@ export function criarEdicaoDoFilme(env, { abrirPg = abrirPgPadrao, consultar = n
   }
 
   /**
-   * Liga a exibição a outro filme do cadastro: o vínculo no Teable e o filme da Produção do card.
-   * @returns { exibicao, filme (o novo), antes (o id do de antes) }
+   * Liga a exibição a outro filme do cadastro: o vínculo e o nome da exibição no Teable, o filme da Produção do card
+   * e, no espelho do Trello (#251), o nome do card, pela regra do envio ("SESSÃO DD/MM - TÍTULO (ANO) INÉDITO"). O
+   * card da Sessão da Tarde é o da semana (o nome não leva o título): fica como está. O Trello que falha vira o aviso,
+   * com a troca valendo no PROMeiro.
+   * @returns { exibicao, filme (o novo), antes (o id do de antes), aviso }
    */
   async function trocarFilmeDaExibicao(exibicaoId, filmeId, eu) {
     ligado();
     if (!t.exibicoes || !teable.exibicoes) throw new RecusaDoFilme(503, 'O PROMeiro está sem a tabela exibicoes do Teable.');
     if (!DA_EXIBICAO.test(String(exibicaoId ?? ''))) throw new RecusaDoFilme(404, 'Esta exibição não está no Teable.');
-    const e = (await sql(`SELECT "__id", "filme", "card_ID", "link" FROM ${t.exibicoes} WHERE "__id" = $1`, [exibicaoId])).find((x) => String(x.__id) === exibicaoId);
+    const e = (await sql(`SELECT "__id", "filme", "card_ID", "link", "exibicao", "sessao", "data_de_exibicao", "inedito" FROM ${t.exibicoes} WHERE "__id" = $1`, [exibicaoId])).find((x) => String(x.__id) === exibicaoId);
     if (!e) throw new RecusaDoFilme(404, 'Esta exibição não está no Teable.');
     const novo = await umFilme(filmeId).catch(() => {
       throw new RecusaDoFilme(400, 'Escolha um filme do cadastro.');
     });
     const antes = vinculos(e.filme)[0]?.id || '';
-    if (antes === filmeId) return { exibicao: exibicaoId, filme: novo, antes };
+    if (antes === filmeId) return { exibicao: exibicaoId, filme: novo, antes, aviso: '' };
     const velho = antes ? await umFilme(antes).catch(() => null) : null;
-    await noTeable('o filme da exibição', () => trello.teableAtualizar(teable.exibicoes, exibicaoId, { filme: { id: filmeId } }));
-    producoes?.trocarFilmeDoCard?.(cardDe(e), filmeId, novo.titulo);
+    const onde = sessaoEDiaDe(e);
+    const card = cardDe(e);
+    // o nome da exibição acompanha só com o card ligado: sem a ligação, o card legado acha a exibição pelo nome dela
+    const nome = onde && card ? nomeDaExibicao({ ...onde, titulo: novo.titulo }) : '';
+    await noTeable('o filme da exibição', () => trello.teableAtualizar(teable.exibicoes, exibicaoId, { filme: { id: filmeId }, ...(nome ? { exibicao: nome } : {}) }));
+    producoes?.trocarFilmeDoCard?.(card, filmeId, novo.titulo);
     historico.anotar({ filme: filmeId, outro: antes || null, exibicao: exibicaoId, campo: 'exibicao', antes: comAno(velho), depois: comAno(novo) }, eu);
-    return { exibicao: exibicaoId, filme: novo, antes };
+    let aviso = '';
+    if (card && onde && !ehSessaoDaTarde(onde.sessao) && trello.config?.chave && trello.config?.token) {
+      try {
+        await trello.mudarCard(card, { nome: nomeDoCardDeFilme({ ...onde, titulo: novo.titulo, ano: novo.ano, inedito: !!e.inedito }) });
+      } catch (x) {
+        aviso = `O Trello não recebeu o nome do card (${x instanceof Error ? x.message : x}): a troca ficou só no PROMeiro.`;
+      }
+    }
+    return { exibicao: exibicaoId, filme: novo, antes, aviso };
   }
 
   return {

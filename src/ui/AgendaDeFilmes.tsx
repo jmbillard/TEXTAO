@@ -577,13 +577,16 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     try {
       const r = await trocarFilmeDaExibicao(e.id, para);
       await trocouAExibicao(e.id);
+      // o nome do card no Trello (#251): a falha dele vem no aviso, com a troca valendo no PROMeiro
+      if (r.aviso) avisar(r.aviso);
       oferecer(
         <>
           A exibição de {dataCurtaComDia(e.dia)} foi para <b>{tituloComAno(r.filme)}</b>
         </>,
         async () => {
-          await trocarFilmeDaExibicao(e.id, r.antes);
+          const d = await trocarFilmeDaExibicao(e.id, r.antes);
           await trocouAExibicao(e.id);
+          if (d.aviso) avisar(d.aviso);
         },
       );
     } catch (x) {

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { CRITERIOS, duracaoDoPeriodo, NOME_DO_CRITERIO, periodoNaContagem, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
-import { RABISCO, SUAVE } from './cena';
+import { RABISCO, SEM_ESTALO, SUAVE } from './cena';
 import { RABISCOS } from './pecas';
 import { semMovimento } from './util';
 import { AnoNovoNaAgenda } from './Enfeites';
@@ -81,8 +81,9 @@ export function useEsmaeceAoMudar(el: RefObject<HTMLElement | null>, chave: unkn
 }
 
 /** Um item que abre a vaga de lado ao aparecer e a fecha ao sair, com opacidade, sem a linha pular. Enquanto fecha,
-    continua mostrando o que tinha; fechado, sai da página. Na primeira vez, e com o movimento reduzido, só troca. */
-export function ItemQueAbre({ ver, classe, ms = 300, opacidadeMs = 200, children }: { ver: boolean; classe: string; ms?: number; opacidadeMs?: number; children: ReactNode }) {
+    continua mostrando o que tinha; fechado, sai da página. Na primeira vez, e com o movimento reduzido, só troca. A
+    `curva` da largura: a SUAVE; a vaga larga que empurra o vizinho (o mês do período) vai na SEM_ESTALO. */
+export function ItemQueAbre({ ver, classe, ms = 300, opacidadeMs = 200, curva = SUAVE, children }: { ver: boolean; classe: string; ms?: number; opacidadeMs?: number; curva?: string; children: ReactNode }) {
   const [montado, setMontado] = useState(ver);
   const ultimo = useRef(children);
   if (ver) ultimo.current = children;
@@ -113,17 +114,18 @@ export function ItemQueAbre({ ver, classe, ms = 300, opacidadeMs = 200, children
       if (!ver) setMontado(false);
       return;
     }
+    // a largura na `curva`; a opacidade sempre na SUAVE (o mês que abre fica à vista logo)
     const tempo = { easing: SUAVE };
     if (ver) {
       // abre do tamanho em que estava (zero, ou o meio de um fechamento) até o inteiro
       const inteiro = e.scrollWidth;
       animacoes.current = [
-        e.animate([{ maxWidth: `${largura}px` }, { maxWidth: `${inteiro}px` }], { ...tempo, duration: ms }),
+        e.animate([{ maxWidth: `${largura}px` }, { maxWidth: `${inteiro}px` }], { easing: curva, duration: ms }),
         e.animate([{ opacity: opacidade }, { opacity: 1 }], { ...tempo, duration: opacidadeMs }),
       ];
     } else {
       animacoes.current = [
-        e.animate([{ maxWidth: `${largura}px` }, { maxWidth: '0px' }], { ...tempo, duration: ms, fill: 'forwards' }),
+        e.animate([{ maxWidth: `${largura}px` }, { maxWidth: '0px' }], { easing: curva, duration: ms, fill: 'forwards' }),
         e.animate([{ opacity: opacidade }, { opacity: 0 }], { duration: opacidadeMs, easing: 'ease-out', fill: 'forwards' }),
       ];
       const estas = animacoes.current;
@@ -134,7 +136,7 @@ export function ItemQueAbre({ ver, classe, ms = 300, opacidadeMs = 200, children
         () => undefined,
       );
     }
-  }, [ver, ms, opacidadeMs]);
+  }, [ver, ms, opacidadeMs, curva]);
   useEffect(() => () => animacoes.current.forEach((a) => a.cancel()), []);
   if (!montado) return null;
   return (
@@ -356,7 +358,7 @@ export function Periodo({ dia1, mes1, dia2, mes2, mesesApagados, largura, semana
     // (a seta, o "voltar para hoje") anda até o lugar novo
     const atual = parseFloat(getComputedStyle(b).marginLeft) || 0;
     margem.current?.cancel();
-    margem.current = b.animate([{ marginLeft: `${atual - salto}px` }, { marginLeft: '0px' }], { duration: 220, easing: SUAVE });
+    margem.current = b.animate([{ marginLeft: `${atual - salto}px` }, { marginLeft: '0px' }], { duration: 220, easing: SEM_ESTALO });
   });
   useEffect(() => () => margem.current?.cancel(), []);
   const apagado = mesesApagados ? ' apagado' : '';
@@ -367,7 +369,8 @@ export function Periodo({ dia1, mes1, dia2, mes2, mesesApagados, largura, semana
       ) : (
         <>
           <span className="p-dia p-d1">{dia1}</span>
-          <ItemQueAbre ver={!!mes1} classe="p-m1">
+          {/* a vaga do mês é larga (" de dezembro", ~90 px) e empurra a seta: sai do lugar sem estalo (#251) */}
+          <ItemQueAbre ver={!!mes1} classe="p-m1" curva={SEM_ESTALO}>
             <span className={`p-mes${apagado}`}>{mes1}</span>
           </ItemQueAbre>
           {' – '}
