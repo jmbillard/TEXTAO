@@ -818,7 +818,7 @@ async function ausencias(navegador, url, api) {
   const distribuir = p.getByRole('region', { name: 'Para distribuir' });
   await distribuir.locator('.coluna-claquete').first().waitFor();
   // a info da claquete (OBS: …) sai com a posição: não vira item da lista (#199)
-  assert.deepEqual(await distribuir.locator('.coluna-claquete .mono').allInnerTexts(), [`Noite de Gala ${diaMes(amanha)} (DP)`]);
+  assert.deepEqual(await distribuir.locator('.coluna-claquete:not(.saindo .coluna-claquete) .mono').allInnerTexts(), [`Noite de Gala ${diaMes(amanha)} (DP)`]);
   assert.match(await distribuir.locator('.coluna-claquete').first().innerText(), /era de Rui/);
   await p.waitForFunction(() => document.querySelector('.montar-aba[aria-current="page"]')?.getAttribute('data-estado') === 'alterado');
   assert.equal(await turno(p, 'Madrugada').locator('[data-campo="editor"]').first().inputValue(), '', 'a posição do Rui ficou vaga');
@@ -906,8 +906,9 @@ async function arrastarComODedo(p, item, lugar) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
 }
-const nomes = (caixa) => caixa.locator('.coluna-pessoa strong').allInnerTexts();
-const daLista = (p) => p.getByRole('region', { name: 'Para distribuir' }).locator('.coluna-claquete .mono').allInnerTexts();
+// quem é escalado fecha a vaga (#261): os que estão saindo ficam de fora
+const nomes = (caixa) => caixa.locator('.coluna-pessoa:not(.saindo .coluna-pessoa) strong').allInnerTexts();
+const daLista = (p) => p.getByRole('region', { name: 'Para distribuir' }).locator('.coluna-claquete:not(.saindo .coluna-claquete) .mono').allInnerTexts();
 
 async function colunaEArrastar(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${depois}`);
@@ -1012,8 +1013,9 @@ async function colunaEArrastar(navegador, url) {
   assert.ok(embaixo, 'no celular, a coluna fica embaixo da grade');
   await cSem.getByLabel('Escalar Bia Campos na…').selectOption('turno:noite');
   await ate(async () => assert.deepEqual((await aGrade(c)).map((x) => [x.turno, x.editor]), [['Madrugada', 'Rui Teixeira'], ['Tarde', 'Gil Moura'], ['Noite', 'Bia Campos']]));
-  assert.equal(await cSem.locator('.coluna-pessoa').count(), 0);
+  // a Bia fecha a vaga (#261) e o "todos escalados" entra depois
   await cSem.getByText('todos escalados').waitFor();
+  assert.equal(await cSem.locator('.coluna-pessoa').count(), 0);
   const bia = (await aGrade(c))[2].id;
   await c.getByLabel(`Mover Terra Viva ${diaMes(depois)} (A) para…`).selectOption(`posicao:${rui}`);
   await ate(async () => assert.deepEqual((await aGrade(c)).find((x) => x.id === rui).demandas, [`Mundo Animal ${diaMes(depois)} (P)`, `Terra Viva ${diaMes(depois)} (A)`]));

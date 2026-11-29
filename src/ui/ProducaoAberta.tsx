@@ -301,7 +301,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     }
   };
   const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
-  // a linha do tempo é uma grade: o item novo entra no começo e os outros deslizam (o FLIP das vagas, #261); antes da
+  // a linha do tempo é uma grade: o item novo entra no fim abrindo a vaga e os outros deslizam (o FLIP, #261); antes da
   // volta sem o card, para os ganchos serem sempre os mesmos
   const listaDoTempo = useRef<HTMLOListElement>(null);
   useDeslize(listaDoTempo, '[data-card]', lida ? linhaDoTempoDoCard(lida.eventos).map((i) => `${i.quando}|${i.texto}`).join('\n') : '', abertas.has('tempo'));
@@ -1129,7 +1129,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <div className="cu-tempo pa-tempo">
         <Secao id="tempo" titulo="Linha do tempo" resumo={resumoDoTempo || 'nada ainda'} aberta={tempoAberto} alternar={() => alternar('tempo')}>
           {itensDoTempo.length ? (
-            // o que acontece com o card aberto entra no começo abrindo a vaga, e os outros deslizam para o lugar novo (#261)
+            // o que acontece com o card aberto entra no fim abrindo a vaga, e os outros deslizam para o lugar novo (#261)
             <ol className="pa-tempo-lista cu-tempo-lista" ref={listaDoTempo}>
               <Vagas como="li" itens={[...itensDoTempo].reverse()} chave={(i) => `${i.quando}|${i.texto}`}>
                 {(i) => (

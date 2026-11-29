@@ -59,7 +59,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
-const { rolagemNosCantos } = require('./coerencia.cjs');
+const { movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('./coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -276,7 +276,8 @@ const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s
 const PRACAS = '.cfg-secao[aria-labelledby="cfg-pracas"]';
 const CARD = '.cfg-secao[data-secao="card"]';
 const resumo = async (p, secao = PRACAS) => (await p.locator(`${secao} .cfg-estado`).textContent()).trim();
-const excecoes = (p, secao = PRACAS) => textos(p.locator(`${secao} .cfg-exc .cfg-exc-texto strong`));
+// o cartão resolvido fecha a vaga (#261): os que estão saindo ficam de fora (:not(.saindo .cfg-exc))
+const excecoes = (p, secao = PRACAS) => textos(p.locator(`${secao} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto strong`));
 const barra = async (p) => ((await p.locator('.cfg-barra').count()) ? (await p.locator('.cfg-barra-n').textContent()).trim() : '');
 const regra = (p, sigla) => p.locator(`.cfg-praca[data-sigla="${sigla}"]`);
 const ordem = (p) => p.locator('.cfg-praca').evaluateAll((ls) => ls.map((l) => l.dataset.sigla));
@@ -304,7 +305,7 @@ async function noComputador(navegador, url, app, tema) {
 
   // tudo ligado: a tela quase vazia, só a linha de estado e as regras; sem barra
   assert.equal(await resumo(p), '4 praças · tudo ligado');
-  assert.equal(await p.locator(`${PRACAS} .cfg-exc`).count(), 0);
+  assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 0);
   assert.deepEqual(await ordem(p), ['G5', 'RJ', 'SP', 'INTER']);
   assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-regra > *')), ['quando a claquete não diz', 'também REDE MG DF PE', 'FESTA 3/11 → G5']);
   assert.deepEqual(await textos(regra(p, 'RJ').locator('.cfg-regra > *')), ['começa com RIO', 'RIO FESTA 3/11 → RJ']);
@@ -328,16 +329,16 @@ async function noComputador(navegador, url, app, tema) {
   // com exceções: a G5 nas listas do RJ (à mão, dividida) e a saída de INTER em dobro
   await recomecar(app, { excecoes: true });
   await p.reload();
-  await p.locator(`${PRACAS} .cfg-exc`).first().waitFor();
+  await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
   assert.equal(await resumo(p), '4 praças · 1 em dobro · 2 à mão');
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'INTER: duas listas de saída']);
-  assert.deepEqual(await textos(p.locator(`${PRACAS} .cfg-exc .cfg-exc-texto span`)), ['ligada à mão · dividida com RJ', '"INTER ENTREGUE" e "INTER ENTREGUE (2025)". Qual vale?']);
+  assert.deepEqual(await textos(p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto span`)), ['ligada à mão · dividida com RJ', '"INTER ENTREGUE" e "INTER ENTREGUE (2025)". Qual vale?']);
   assert.equal(await regra(p, 'G5').locator('.cfg-marca.mao').count(), 1);
   await semRolagemDeLado(p, `computador ${nome}, com exceções`);
   await capturar(p, `03-com-excecoes-${nome}`);
 
   // ligar à mão: Escolher a saída de INTER
-  await p.locator(`${PRACAS} .cfg-exc`, { hasText: 'INTER: duas' }).locator('.botao', { hasText: 'Escolher' }).click();
+  await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`, { hasText: 'INTER: duas' }).locator('.botao', { hasText: 'Escolher' }).click();
   const escolher = p.locator('.cfg-escolher');
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'Saída de INTER');
@@ -406,7 +407,7 @@ async function noComputador(navegador, url, app, tema) {
   assert.deepEqual(eu.pracas.map((x) => x.sigla), ['G5', 'SP', 'RJ', 'INTER']);
   assert.deepEqual(eu.pracas.find((x) => x.sigla === 'SP').regra, { onde: 'fim', palavras: ['SP', 'PAULISTA'] });
   await p.reload();
-  await p.locator(`${PRACAS} .cfg-exc`).first().waitFor();
+  await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
   assert.equal(await resumo(p), '4 praças · tudo ligado · 3 à mão');
   assert.deepEqual(await ordem(p), ['G5', 'SP', 'RJ', 'INTER']);
   await capturar(p, `08-salvo-${nome}`);
@@ -450,7 +451,7 @@ async function novaPraca(navegador, url, app, tema) {
   assert.deepEqual(await textos(p.locator('.cfg-n8n strong')), ['O n8n ainda não conhece MG']);
   assert.match(await p.locator('.cfg-n8n').textContent(), /PROMO: UPLOAD ROTEIROS · BATCH: TRELLO CARDS → DB · PROMO: DB · PROMO: CLAQUETES DUPLICADAS/);
   assert.equal(await resumo(p), '5 praças · tudo ligado');
-  assert.equal(await p.locator(`${PRACAS} .cfg-exc`).count(), 1, 'só o aviso do n8n: entrada e saída ligadas pelo nome');
+  assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 1, 'só o aviso do n8n: entrada e saída ligadas pelo nome');
   await p.locator(`${PRACAS} .cfg-ver-tudo`).click();
   assert.deepEqual(await textos(p.locator('.cfg-tudo-l[data-chave="MG.entrada"] > span')), ['Entrada', 'MG ENTRADA', 'achado pelo nome · trocar']);
   assert.deepEqual(await textos(p.locator('.cfg-tudo-l[data-chave="MG.saida"] > span')), ['Saída', 'MG PRONTO', 'achado pelo nome · trocar']);
@@ -521,7 +522,7 @@ async function secaoCard(navegador, url, app, tema) {
   // tudo ligado: só a linha de estado; o "?" explica; o "ver tudo" mostra cada campo e como foi ligado
   assert.equal(await resumo(p, CARD), 'tudo ligado');
   const dasPracas = await resumo(p);
-  assert.equal(await card.locator('.cfg-exc').count(), 0);
+  assert.equal(await card.locator('.cfg-exc:not(.saindo .cfg-exc)').count(), 0);
   assert.equal(await card.locator('.cfg-secao-corpo').count(), 0, 'tudo ligado: a seção fica só com a linha de estado');
   assert.equal(await barra(p), '');
   await card.locator('.cfg-ajuda button').click();
@@ -541,16 +542,16 @@ async function secaoCard(navegador, url, app, tema) {
   // com dobro: a Prioridade tem ALTA duas vezes, e a ALTA está vazia
   await recomecarCard(app, { dobro: true });
   await p.reload();
-  await card.locator('.cfg-exc').first().waitFor();
+  await card.locator('.cfg-exc:not(.saindo .cfg-exc)').first().waitFor();
   assert.equal(await resumo(p, CARD), '1 em dobro');
   assert.deepEqual(await excecoes(p, CARD), ['Prioridade: duas opções "ALTA"']);
-  assert.deepEqual(await textos(card.locator('.cfg-exc .cfg-exc-texto span')), ['o campo Prioridade tem ALTA duas vezes. Qual vale?']);
+  assert.deepEqual(await textos(card.locator('.cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto span')), ['o campo Prioridade tem ALTA duas vezes. Qual vale?']);
   assert.equal(await resumo(p), dasPracas, 'as praças não mudam');
   await semRolagemDeLado(p, `card ${nome}, com dobro`);
   await capturar(p, `21-card-com-dobro-${nome}`);
 
   // Escolher: as duas ALTA primeiro, cada uma com a posição e a cor no campo
-  await card.locator('.cfg-exc .botao', { hasText: 'Escolher' }).click();
+  await card.locator('.cfg-exc:not(.saindo .cfg-exc) .botao', { hasText: 'Escolher' }).click();
   const escolher = p.locator('.cfg-escolher');
   await escolher.waitFor();
   assert.equal(await escolher.locator('.cfg-escolher-titulo').textContent(), 'ALTA no campo Prioridade');
@@ -599,7 +600,7 @@ async function secaoCard(navegador, url, app, tema) {
   const env = app.modulos().env;
   assert.deepEqual([env.TRELLO_PRIORIDADE_ALTA, env.TRELLO_CAMPO_COMPLEXIDADE, env.TRELLO_COMPLEXIDADE_OPCOES], ['pAlta2', 'cCx2', 'yBaixa,,yAlta']);
   await p.reload();
-  await card.locator('.cfg-exc').first().waitFor();
+  await card.locator('.cfg-exc:not(.saindo .cfg-exc)').first().waitFor();
   assert.deepEqual(await excecoes(p, CARD), ['Prioridade ALTA: "ALTA (a 3ª do campo)"', 'Complexidade: "Complexidade 2026"', 'Complexidade: sem a opção MÉDIA']);
   assert.equal(await resumo(p), dasPracas, 'salvar o card não mexe nas praças');
   assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'o card só lê o Trello');
@@ -614,11 +615,11 @@ async function cardNoCelular(navegador, url, tema) {
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/trello' });
   const card = p.locator(CARD);
-  await card.locator('.cfg-exc').first().waitFor();
+  await card.locator('.cfg-exc:not(.saindo .cfg-exc)').first().waitFor();
   assert.equal(await resumo(p, CARD), '1 não achado · 2 à mão');
   assert.deepEqual(await excecoes(p, CARD), ['Prioridade ALTA: "ALTA (a 3ª do campo)"', 'Complexidade: "Complexidade 2026"', 'Complexidade: sem a opção MÉDIA']);
   // só consulta: nada de Escolher, desfazer ou trocar
-  assert.equal(await card.locator('.cfg-exc button').count(), 0);
+  assert.equal(await card.locator('.cfg-exc:not(.saindo .cfg-exc) button').count(), 0);
   await card.locator('.cfg-ver-tudo').tap();
   assert.deepEqual(await linhaDoCard(p, 'card.complexidade.MEDIA'), ['MÉDIA', '—', 'não achado']);
   assert.equal(await card.locator('.cfg-tudo button').count(), 0);
@@ -662,7 +663,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   assert.deepEqual(await pracaDosFilmes(p), ['G5']);
   // as praças da tela (a MG, criada no passo da praça nova, junto)
   assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), ['G5', 'RJ', 'SP', 'INTER', 'MG']);
-  assert.equal(await filmes.locator('.cfg-exc').count(), 0);
+  assert.equal(await filmes.locator('.cfg-exc:not(.saindo .cfg-exc)').count(), 0);
   assert.equal(await barra(p), '');
   await filmes.locator('.cfg-ajuda button').click();
   assert.match(await filmes.locator('.cfg-ajuda-texto').textContent(), /cadastro de atrações/);
@@ -830,7 +831,7 @@ async function filmesNoCelular(navegador, url, tema) {
   assert.deepEqual(await pracaDosFilmes(p), ['SP']);
   // só consulta: a praça não muda, nada de Escolher, desfazer, trocar ou número para digitar
   assert.equal(await filmes.locator('.cfg-filmes-praca [role="radio"]:not([disabled])').count(), 0);
-  assert.equal(await p.locator('.cfg-exc button, .cfg-lig button, button.cfg-sessao, .cfg-grupo-sessoes button').count(), 0);
+  assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-lig button, button.cfg-sessao, .cfg-grupo-sessoes button').count(), 0);
   assert.deepEqual((await gruposDasSessoes(p))['DOM. MAIOR'], ['Domingo Maior']);
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.pausa'), ['Pausa entre páginas', '5 s', 'configurado']);
   assert.deepEqual(await linhaDosFilmes(p, 'filmes.espera'), ['Espera por página', '4 min', 'padrão']);
@@ -864,12 +865,12 @@ async function noCelular(navegador, url, tema) {
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/trello' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
-  await p.locator(`${PRACAS} .cfg-exc`).first().waitFor();
+  await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
   assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
   assert.equal(await resumo(p), '4 praças · tudo ligado · 3 à mão');
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'INTER usa "INTER ENTREGUE" na saída']);
   // só consulta: nada de Escolher, desfazer, alça, regra que abre ou barra
-  assert.equal(await p.locator('.cfg-exc button, .cfg-alca, button.cfg-ed, .cfg-barra').count(), 0);
+  assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-alca, button.cfg-ed, .cfg-barra').count(), 0);
   assert.deepEqual(await textos(regra(p, 'SP').locator('.cfg-ed.regra')), ['termina em SP ou PAULISTA']);
   await semRolagemDeLado(p, `celular ${nome}`);
   await capturar(p, `10-celular-${nome}`);
@@ -943,7 +944,7 @@ async function conexoes(navegador, url, app, teable, tema) {
   // a INTER, sem listas no quadro novo, é exceção na página Trello e praças (a bolinha na coluna)
   assert.match(await p.locator('.cfg-pag[data-pagina="trello"] .cfg-pag-n').textContent(), /\d/);
   await p.locator('.cfg-pag[data-pagina="trello"]').click();
-  await p.locator(`${PRACAS} .cfg-exc`).first().waitFor();
+  await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
   assert.ok((await excecoes(p)).some((t) => /INTER/.test(t)), 'a INTER sem listas no quadro novo é exceção');
   await p.locator('.cfg-pag[data-pagina="sistema"]').click();
   await p.locator(CONEXOES).waitFor();
@@ -1461,7 +1462,7 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   assert.match(await p.locator('.cfg-resumo b').textContent(), /o Trello não responde/);
   // nada para mudar: sem "+ Nova praça", sem Escolher, regras que não abrem, a praça dos filmes parada, sem barra
   assert.equal(await p.locator('.cfg-mais', { hasText: 'Nova praça' }).count(), 0);
-  assert.equal(await p.locator('.cfg-secao:not([data-secao="pessoas"]) .cfg-exc .botao', { hasText: 'Escolher' }).count(), 0);
+  assert.equal(await p.locator('.cfg-secao:not([data-secao="pessoas"]) .cfg-exc:not(.saindo .cfg-exc) .botao', { hasText: 'Escolher' }).count(), 0);
   assert.equal(await p.locator('.cfg-alca').count(), 0);
   assert.equal(await barra(p), '');
   // os nomes são os da última leitura
@@ -1635,7 +1636,8 @@ async function portainerNoCelular(navegador, url, app, teable, tema) {
 
 const TURNOS = '.cfg-secao[aria-labelledby="cfg-turnos"]';
 const linhasDosTurnos = (p) =>
-  p.locator(`${TURNOS} .cfg-turno`).evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll('input')].map((i) => i.value).join(' | ') || l.textContent.trim()));
+  // o tirado fecha a vaga (#261): fica de fora
+  p.locator(`${TURNOS} .cfg-turno`).evaluateAll((ls) => ls.filter((l) => !l.closest('.saindo')).map((l) => [...l.querySelectorAll('input')].map((i) => i.value).join(' | ') || l.textContent.trim()));
 
 async function secaoTurnos(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -1694,7 +1696,7 @@ async function secaoTurnos(navegador, url, app, tema) {
 
 const ARTE = '.cfg-secao[aria-labelledby="cfg-turnos-arte"]';
 const linhasDaArte = (p) =>
-  p.locator(`${ARTE} .cfg-turno`).evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll('input')].map((i) => i.value).join(' | ') || l.textContent.trim()));
+  p.locator(`${ARTE} .cfg-turno`).evaluateAll((ls) => ls.filter((l) => !l.closest('.saindo')).map((l) => [...l.querySelectorAll('input')].map((i) => i.value).join(' | ') || l.textContent.trim()));
 
 async function secaoTurnosDaArte(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -2381,13 +2383,33 @@ async function andamento(navegador, url, github, tema) {
   await capturar(p, `96-andamento-${nome}`);
 
   // a lupa do topo busca nos tickets e nos critérios
-  await lupa(p).fill('celeiro');
+  // #261, as vagas: o ticket que sai com a busca fecha o espaço aos poucos, e o de baixo não pula (no claro)
+  if (tema !== 'dark') {
+    await p.evaluate(() => {
+      const lista = document.querySelector('.cfg-secao[data-secao="em-andamento"] > .cfg-secao-corpo > .and-tickets');
+      const ts = [...lista.querySelectorAll('.and-ticket')];
+      const fica = ts.find((t) => t.dataset.numero === '303');
+      ts.find((t) => t !== fica && !['303', '302'].includes(t.dataset.numero) && t.compareDocumentPosition(fica) & Node.DOCUMENT_POSITION_FOLLOWING)?.setAttribute('data-medir', 'sai');
+      fica.setAttribute('data-medir', 'fica');
+    });
+    const medida = await movimentoDaVaga(p, {
+      item: '.and-ticket[data-medir="sai"]',
+      vizinho: '.and-ticket[data-medir="fica"]',
+      acao: () => lupa(p).fill('celeiro'),
+      filmar: process.env.GRAVACOES ? join(process.env.GRAVACOES, 'andamento-busca') : '',
+    });
+    assert.deepEqual(vagaSemSalto(medida), [], '#261, a busca no Andamento');
+  } else await lupa(p).fill('celeiro');
+  // as linhas que saem fecham a vaga (#261): lê depois que saem
+  const semVagaFechando = () => p.waitForFunction(() => !document.querySelector('.andamento .saindo'));
   await p.waitForTimeout(100);
+  await semVagaFechando();
   assert.deepEqual(await numeros(p.locator(`${ANDAMENTO('em-andamento')} > .cfg-secao-corpo > .and-tickets .and-ticket`)), [303, 302]);
   assert.equal(await criterios.count(), 2, 'o critério do celeiro e o da balança (pelo trinco)');
   await capturar(p, `97-andamento-busca-${nome}`);
   await lupa(p).press('Escape');
   await p.waitForTimeout(100);
+  await semVagaFechando();
   assert.equal(await criterios.count(), 3);
 
   // marcados todos os critérios no GitHub, "Ler de novo" vai ao GitHub e a etapa 1 fica pronta: a atual vira a 2

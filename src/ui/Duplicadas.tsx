@@ -24,6 +24,7 @@ import { codigoDoCard } from '../modelo/duplicadas';
 import { Icone } from './icones';
 import { plural } from './util';
 import { LinhaDoTempoDoCard } from './LinhaDoTempo';
+import { Vagas } from './vagas';
 
 /* Aba Duplicadas dos Cadastros (#65): as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça
    e versão. A lista sai só da produção; só o caso aberto lê do Trello os cards dele. Só administradores: a lista por
@@ -276,9 +277,10 @@ export function ListaDeDuplicadas({ lista, falha, lendo, dias, mudarDias, renova
                 </span>
                 <span className="nota">{s.nota}</span>
               </header>
-              {casos.map((c) => (
+              {/* o caso resolvido (ignorado, apagado) fecha a vaga, e o que volta abre (#261) */}
+              <Vagas itens={casos} chave={(c) => c.id}>
+                {(c) => (
                 <LinhaDoCaso
-                  key={c.id}
                   caso={c}
                   aberto={aberto === c.id}
                   alternar={() => setAberto((a) => (a === c.id ? null : c.id))}
@@ -287,7 +289,8 @@ export function ListaDeDuplicadas({ lista, falha, lendo, dias, mudarDias, renova
                   ignorar={pedirIgnorar && (() => pedirIgnorar(c))}
                   apagar={apagar}
                 />
-              ))}
+                )}
+              </Vagas>
             </section>
           );
         })}
@@ -298,9 +301,9 @@ export function ListaDeDuplicadas({ lista, falha, lendo, dias, mudarDias, renova
             <span className="qtd">no período</span>
             <span className="nota">Não voltam enquanto os mesmos cards estiverem no grupo.</span>
           </header>
-          {lista.resolvidas.map((r) => (
-            <LinhaResolvida key={r.id} r={r} agora={agora} reabrir={celular ? undefined : () => reabrir(r.id)} />
-          ))}
+          <Vagas itens={lista.resolvidas} chave={(r) => r.id}>
+            {(r) => <LinhaResolvida r={r} agora={agora} reabrir={celular ? undefined : () => reabrir(r.id)} />}
+          </Vagas>
           {!lista.resolvidas.length && (
             <p className="cad-vazio">{busca.trim() ? `Nenhuma resolvida com “${busca.trim()}”.` : `Nenhum caso ignorado nas linhas que entraram em ${dias} dias.`}</p>
           )}

@@ -59,7 +59,8 @@
 
 /* uma linha: a peça, o título do grupo ou a cabeça da raia da pessoa */
 .gantt-linha { position: relative; z-index: 1; min-height: 50px; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--regua) 60%, transparent); }
-.gantt-linhas > .gantt-linha:last-child { border-bottom: 0; }
+/* a última linha, dentro das vagas do grupo e da peça (#261) */
+.gantt-linhas > .vaga-y:last-child > .vaga-dentro > .gantt-linha:last-child, .gantt-linhas > .vaga-y:last-child > .vaga-dentro > .vaga-y:last-child .gantt-linha { border-bottom: 0; }
 .gantt-linha > * { grid-row: 1; }
 .gantt-nome { grid-column: 1; position: sticky; left: 0; z-index: 5; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 6px 14px 6px 16px; background: var(--papel); box-shadow: 1px 0 0 var(--regua); transition: background-color var(--rapido) var(--suave); }
 .gantt-peca { cursor: pointer; }

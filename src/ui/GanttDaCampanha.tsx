@@ -9,7 +9,8 @@ import { Icone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { BolinhaDeEstado, tracoDe } from './pecas';
 import { Bolinha } from './pecasDoCard';
-import { plural, semMovimento } from './util';
+import { plural, semMovimento, trocarComTransicao } from './util';
+import { Vagas } from './vagas';
 import './ganttDaCampanha.css';
 
 /* O Gantt das peças da campanha (#256; o protótipo aprovado é a alternativa C, com os agrupamentos da A e da B): cada
@@ -117,13 +118,15 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
     [medir],
   );
 
-  let i = 0;
+  // a posição de cada linha na cascata da entrada, contada na ordem da tela
+  const ordem = new Map(grupos.flatMap((g) => g.pecas.map((p) => `${g.chave}|${p.id}`)).map((k, i) => [k, i]));
+  const trocar = (e: Partial<EscolhaDoGantt>) => trocarComTransicao(() => escolher(e));
   return (
     <section className="gantt" aria-label="O Gantt das peças">
       <div className="gantt-ferramentas">
         <span className="gantt-escolhas">
-          <SeletorComIcones className="gantt-escala" rotulo="Escala" dado="escala" opcoes={OPCOES_DA_ESCALA} escolhida={escolha.escala} escolher={(escala) => escolher({ escala })} />
-          <SeletorComIcones className="gantt-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO} escolhida={escolha.agrupamento} escolher={(agrupamento) => escolher({ agrupamento })} />
+          <SeletorComIcones className="gantt-escala" rotulo="Escala" dado="escala" opcoes={OPCOES_DA_ESCALA} escolhida={escolha.escala} escolher={(escala) => trocar({ escala })} />
+          <SeletorComIcones className="gantt-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO} escolhida={escolha.agrupamento} escolher={(agrupamento) => trocar({ agrupamento })} />
           {filtros}
         </span>
         <Minimapa pecas={pecas} barras={barras} n={n} hoje={h} dias={dias} janela={janela} irPara={irPara} />
@@ -133,14 +136,17 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
           <Cabecalho dias={dias} hoje={h} semana={semana} canto={escolha.agrupamento === 'pessoa' ? 'Pessoa · carga do dia' : 'Peça'} />
           <div className="gantt-linhas">
             <Fundo dias={dias} hoje={h} />
-            {!grupos.length && <div className="gantt-vazio">{vazio}</div>}
-            {grupos.map((g) => (
-              <Grupo key={g.chave} g={g} dias={dias} hoje={hoje} agora={agora} inicio={inicio} semana={semana}>
-                {g.pecas.map((p) => (
-                  <LinhaDaPeca key={`${g.chave}|${p.id}`} p={p} b={barras.get(p.id)!} i={i++} n={n} agora={agora} sub={subDaPeca(p, g, escolha.agrupamento)} comAvatar={escolha.agrupamento !== 'pessoa'} abrir={abrir} />
-                ))}
-              </Grupo>
-            ))}
+            {/* o grupo e a peça que entram com um filtro abrem a vaga, e os que saem fecham (#261); a troca de escala ou de
+                agrupamento é a transição da página (a key do agrupamento: os grupos novos não contam como vagas) */}
+            <Vagas key={escolha.agrupamento} itens={grupos} chave={(g) => g.chave} vazio={<div className="gantt-vazio">{vazio}</div>}>
+              {(g) => (
+                <Grupo g={g} dias={dias} hoje={hoje} agora={agora} inicio={inicio} semana={semana}>
+                  <Vagas itens={g.pecas.map((p) => ({ p, i: ordem.get(`${g.chave}|${p.id}`) ?? 0 }))} chave={(x) => x.p.id}>
+                    {({ p, i }) => <LinhaDaPeca p={p} b={barras.get(p.id) ?? barraDaPeca(p, inicio, hoje)} i={i} n={n} agora={agora} sub={subDaPeca(p, g, escolha.agrupamento)} comAvatar={escolha.agrupamento !== 'pessoa'} abrir={abrir} />}
+                  </Vagas>
+                </Grupo>
+              )}
+            </Vagas>
           </div>
         </div>
       </div>

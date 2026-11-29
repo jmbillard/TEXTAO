@@ -24,6 +24,7 @@ import { useTrocaDeSemana } from './trocaDeSemana';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BotaoDeCopiar } from './CaminhosDaArte';
 import { dataCurtaComDia, dataPorExtenso, ehMac, plural } from './util';
+import { Vagas } from './vagas';
 import './fontes/bebas-neue/bebas-neue.css';
 import './agendaDeFilmes.css';
 
@@ -232,10 +233,11 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
                 <section key={k} className={`coluna ${quando === 'hoje' ? 'hoje' : ''} ${quando === 'passou' ? 'passou' : ''} ${dia.fimDeSemana ? 'fim-de-semana' : ''}`} aria-label={dataPorExtenso(d.dia)}>
                   <TopoDoDia d={dia} numero={Number(eixo.dia(inicioNaContagem + k).slice(8))} marcas={!contando} escrever />
                   <ul className="coluna-corpo">
-                    {d.itens.map((x, i) => (
-                      <PosterNaAgenda key={x.exibicao.id} x={x} ordem={k + i} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={abrir} />
-                    ))}
-                    {!d.itens.length && <Vazio como="li" className="nada entra-suave">nenhum filme</Vazio>}
+                    {/* a exibição que chega ou sai na releitura abre ou fecha a vaga (#261); a troca de semana é a troca (a key
+                        do dia: as vagas não contam) */}
+                    <Vagas key={d.dia} como="li" itens={d.itens.map((x, i) => ({ x, i }))} chave={({ x }) => x.exibicao.id} vazio={<Vazio className="nada entra-suave">nenhum filme</Vazio>}>
+                      {({ x, i }) => <PosterNaAgenda x={x} ordem={k + i} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={abrir} />}
+                    </Vagas>
                   </ul>
                 </section>
               );
@@ -253,7 +255,9 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
                 </h3>
                 <ul>
                   {s.itens.map((x, i) => (
-                    <PosterNaAgenda key={x.exibicao.id} x={x} ordem={k * 2 + i} hoje={hoje} comData abrir={abrir} />
+                    <li key={x.exibicao.id} className="poster-filme-lugar">
+                      <PosterNaAgenda x={x} ordem={k * 2 + i} hoje={hoje} comData abrir={abrir} />
+                    </li>
                   ))}
                 </ul>
               </section>
@@ -387,11 +391,11 @@ function PosterNaAgenda({ x, ordem, linha, comData = false, hoje, abrir }: { x: 
   const rotulo = `${filme.titulo}${filme.ano !== null ? ` (${filme.ano})` : ''}, ${dataPorExtenso(exibicao.dia)}${exibicao.sessao ? `, ${exibicao.sessao}` : ''}`;
   const quando = quandoPassa(exibicao.dia, hoje);
   return (
-    <li className={`poster-filme ${quando}`} data-quando={quando} style={{ '--i': Math.min(ordem, CASCATA_MAX) } as React.CSSProperties} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
+    <div className={`poster-filme ${quando}`} data-quando={quando} style={{ '--i': Math.min(ordem, CASCATA_MAX) } as React.CSSProperties} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
       <CartazDoFilme ref={capa} filme={filme} exibicao={exibicao} tarja={comData ? tarjaDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia)) : undefined} hoje={quando === 'hoje'} rotulo={rotulo} abrir={(origem) => abrir(x, origem)} />
       <span className="poster-filme-titulo">{filme.titulo}</span>
       {linha && <span className="poster-filme-linha">{linha}</span>}
-    </li>
+    </div>
   );
 }
 

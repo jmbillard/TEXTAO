@@ -31,6 +31,7 @@ import './montarPauta.css';
 import { SUAVE, TROCA_ENTRA_MS, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { dataPorExtenso, semMovimento } from './util';
+import { useDeslize } from './movimentoDasProducoes';
 
 /* Montar a pauta (#123): a tela em que a coordenação monta o rascunho do dia, numa grade parecida com a planilha
    (a alternativa A do protótipo aprovado). Abas com os dias da semana, cada uma com o estado do dia (vazio ou
@@ -794,6 +795,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
             <AusenciasDoDia key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={editores} antes={gravarAgora} mudou={() => void carregar()} foraNoDia={avisarFora} />
           </aside>
           <div className="montar-grade" ref={grade}>
+            <DeslizeDaGrade key={atual.dia} grade={grade} posicoes={posicoes} />
             {repetido && (
               <p className="repetido" role="status">
                 {repetido}
@@ -876,6 +878,16 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
 }
 
 /** O recado do dia (#125): um aviso para todos naquele dia, sem posição, num campo próprio acima da grade. */
+/** O deslize da grade (#261): a claquete que muda de posição (o arrasto, o ⇄, o Distribuir) desliza até a nova, as
+    vizinhas abrem e fecham o espaço deslizando, e as posições que mudam de lugar (a de cima cresceu) deslizam junto,
+    sem a claquete andar em dobro. O dia novo remonta (key): é a troca de dia, não desliza. */
+function DeslizeDaGrade({ grade, posicoes }: { grade: React.RefObject<HTMLDivElement | null>; posicoes: readonly PosicaoDaEscala[] }) {
+  // a claquete antes da posição: o deslize dela mede a posição ainda sem o deslize da posição (o desconto)
+  useDeslize(grade, '.montar-demanda', 'data-demanda-id', posicoes.map((p) => `${p.id}:${p.demandas.map((d) => d.id).join(',')}`).join('|'), { dentro: { seletor: '.montar-celula', atributo: 'data-posicao-id' } });
+  useDeslize(grade, '.montar-celula', 'data-posicao-id', posicoes.map((p) => `${p.turno}:${p.id}:${p.demandas.length}`).join('|'));
+  return null;
+}
+
 function RecadoDoDia({ texto, mudar }: { texto: string; mudar: (t: string) => void }) {
   return (
     <label className="montar-recado">

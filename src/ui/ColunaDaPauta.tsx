@@ -108,15 +108,17 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
           <span className="coluna-dica">{porQueNao || 'pela continuidade, pela carga e pelo sorteio; você confere e arrasta'}</span>
         </div>
       )}
-      {itens.length > 0 && (
-        <ul className="coluna-itens">
-          {itens.map((d) => {
+      {/* a claquete que chega ao "para distribuir" abre a vaga e a que sai (distribuída, arrastada) fecha (#261); a
+          lista fica montada vazia (some pelo CSS), para a última fechar a dela */}
+      <ul className="coluna-itens">
+        <Vagas como="li" itens={itens} chave={(d) => d.id}>
+          {(d) => {
             const l = lerDemanda(d.texto, dia);
             const fora = !!termo && !semAcento(d.texto).includes(termo);
             // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o ⇄ e sem o tirar
             const travada = trava(d.texto);
             return (
-              <li key={d.id} className={`coluna-claquete${arrastado?.tipo === 'lista' && arrastado.id === d.id ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}${travada ? ' travada' : ''}`} data-id={d.id} onPointerDown={travada ? undefined : iniciar({ tipo: 'lista', id: d.id })}>
+              <div className={`coluna-claquete${arrastado?.tipo === 'lista' && arrastado.id === d.id ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}${travada ? ' travada' : ''}`} data-id={d.id} onPointerDown={travada ? undefined : iniciar({ tipo: 'lista', id: d.id })}>
                 {!travada && <Alca />}
                 {/* o ⇄ discreto, à direita, no meio da claquete (#163): o mesmo das demandas da grade */}
                 {!travada && <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />}
@@ -136,11 +138,11 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
                     </span>
                   )}
                 </span>
-              </li>
+              </div>
             );
-          })}
-        </ul>
-      )}
+          }}
+        </Vagas>
+      </ul>
     </section>
   );
 }
@@ -162,21 +164,22 @@ export function SemEscala({ pessoas, destinos, escalar, arraste: { iniciar, arra
       </h2>
       {!pessoas ? (
         <p className="coluna-ninguem">lendo quem está fora…</p>
-      ) : pessoas.length ? (
+      ) : (
         <ul className="coluna-itens">
-          {pessoas.map((nome) => (
-            <li key={nome} className={`coluna-pessoa${arrastado?.tipo === 'pessoa' && arrastado.id === nome ? ' indo' : ''}`} onPointerDown={iniciar({ tipo: 'pessoa', id: nome })}>
+          {/* quem é escalado sai fechando a vaga; quem volta abre (#261) */}
+          <Vagas como="li" itens={pessoas} chave={(nome) => nome} vazio={<Vazio className="coluna-ninguem">todos escalados</Vazio>}>
+            {(nome) => (
+            <div className={`coluna-pessoa${arrastado?.tipo === 'pessoa' && arrastado.id === nome ? ' indo' : ''}`} onPointerDown={iniciar({ tipo: 'pessoa', id: nome })}>
               <Alca />
               <span className="pauta-avatar" aria-hidden="true">
                 {iniciais(nome)}
               </span>
               <strong>{nome}</strong>
               <EscolherDestino rotulo="Escalar na…" titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />
-            </li>
-          ))}
+            </div>
+            )}
+          </Vagas>
         </ul>
-      ) : (
-        <Vazio className="coluna-ninguem">todos escalados</Vazio>
       )}
     </section>
   );

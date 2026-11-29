@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { type SecaoCard, type SecaoPracas } from '../dados/armazenamento';
 import { CHAVE_DO_CAMPO, FLUXOS_DO_N8N, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
 import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
@@ -7,10 +7,11 @@ import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { NadaNaBusca } from './pecas';
-import { CabecaDaPagina, CartaoDeExcecao, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
+import { useDeslize } from './movimentoDasProducoes';
 
 /* A página Trello e praças da Configuração (#218): as Praças (#72, #73) e os campos do Card (#74), ligados pelo
    nome no quadro do Trello. */
@@ -210,7 +211,7 @@ function Excecoes({ estado, rascunho, podeMudar, escolher, desfazer, quadro }: P
       cartao(l.chave, p.sigla, ponta, l, l.problema ? null : [l.chave]);
     }
   }
-  return <ul className="cfg-excecoes">{cartoes}</ul>;
+  return <ListaDeExcecoes>{cartoes}</ListaDeExcecoes>;
 }
 
 /* ---------- as praças, com as regras sempre à mostra ---------- */
@@ -219,6 +220,9 @@ function ListaDasPracas({ rascunho, salvas, nova, mudarNova, desistirDaNova, est
   const [arrastando, setArrastando] = useState<number | null>(null);
   const [sobre, setSobre] = useState<number | null>(null);
   const pracas = salvas;
+  // a praça que muda de ordem (o arrasto, o mover) desliza até o lugar novo, e as outras abrem o espaço (#261)
+  const listaDasPracas = useRef<HTMLOListElement>(null);
+  useDeslize(listaDasPracas, '.cfg-praca', 'data-sigla', pracas.map((p) => p.sigla).join(','));
   // o exemplo de cada praça é reconhecido com todas, a nova junto
   const todas = rascunho.pracas;
   const dica =
@@ -227,7 +231,7 @@ function ListaDasPracas({ rascunho, salvas, nova, mudarNova, desistirDaNova, est
       : '';
   return (
     <>
-      <ol className="cfg-pracas" aria-label="Praças, na ordem em que as regras valem">
+      <ol className="cfg-pracas" aria-label="Praças, na ordem em que as regras valem" ref={listaDasPracas}>
         {pracas.map((p, i) => {
           const ex = exemploDa(p);
           const daLinha = estado?.pracas.find((x) => x.sigla === p.sigla);
@@ -580,7 +584,7 @@ export function SecaoDoCard(props: PropsDoCard) {
           {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
           {secao.erro && !secao.estado && <p className="cfg-falha">{secao.erro}</p>}
           {estado && (temProblema || sumiuDoFilme) && (
-            <ul className="cfg-excecoes">
+            <ListaDeExcecoes>
               {estado.excecoes.map((l) => {
                 const t = textoDaExcecaoNoCard(ITEM_DO_CARD.get(l.item)!, l, quadro, rascunho);
                 return (
@@ -606,7 +610,7 @@ export function SecaoDoCard(props: PropsDoCard) {
                   escolher={podeMudar ? (ancora) => escolher({ item: 'doFilme', ancora }) : undefined}
                 />
               )}
-            </ul>
+            </ListaDeExcecoes>
           )}
           {verTudo && estado && <TudoDoCard {...props} estado={estado} />}
         </div>

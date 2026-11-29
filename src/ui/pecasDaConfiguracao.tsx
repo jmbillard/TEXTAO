@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Riscado } from './Riscado';
 import { type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
+import { Vagas } from './vagas';
 import { quandoFoi } from './HistoricoDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
@@ -47,10 +48,23 @@ export function TopoDaSecao({ id, titulo, ajuda, cor, resumo, verTudo, alternarV
   );
 }
 
+/** A lista dos cartões de exceção (os `CartaoDeExcecao`, cada um com a sua `key`): o resolvido fecha a vaga e o que
+    aparece abre (#261). */
+export function ListaDeExcecoes({ children }: { children: ReactNode }) {
+  const cartoes = Children.toArray(children).filter(isValidElement) as ReactElement[];
+  return (
+    <ul className="cfg-excecoes">
+      <Vagas como="li" itens={cartoes} chave={(c) => String(c.key)}>
+        {(c) => c}
+      </Vagas>
+    </ul>
+  );
+}
+
 /** Um cartão de exceção: o problema (com "Escolher") ou o ligado à mão (com "desfazer"). Sem as ações, só consulta. */
 export function CartaoDeExcecao({ chave, mao, dobro, titulo, detalhe, escolher, desfazer }: { chave: string; mao: boolean; dobro: boolean; titulo: string; detalhe: string; escolher?: (ancora: DOMRect) => void; desfazer?: () => void }) {
   return (
-    <li className={`cfg-exc ${mao ? 'mao' : 'problema'}`} data-chave={chave}>
+    <div className={`cfg-exc ${mao ? 'mao' : 'problema'}`} data-chave={chave}>
       <span className="cfg-exc-ico" aria-hidden>
         <Icone nome={mao ? 'mao' : dobro ? 'duplicar' : 'atencao'} tam={14} traco={2.2} />
       </span>
@@ -69,7 +83,7 @@ export function CartaoDeExcecao({ chave, mao, dobro, titulo, detalhe, escolher, 
               Escolher
             </button>
           )}
-    </li>
+    </div>
   );
 }
 

@@ -31,7 +31,7 @@
 .cfg-ajuda-texto { position: absolute; left: -8px; top: calc(100% + 8px); z-index: 30; width: min(380px, calc(100vw - 40px)); background: var(--tinta); color: var(--papel); font: 400 13px/1.5 var(--sans); padding: 10px 13px; border-radius: 10px; box-shadow: var(--sombra-menu); }
 
 /* ---------- as exceções ---------- */
-.cfg-excecoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cfg-excecoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; --vaga-gap: 10px; }
 .cfg-exc { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--regua); background: var(--cartao); }
 .cfg-exc.problema { background: color-mix(in srgb, var(--ultra) 7%, var(--cartao)); border-color: color-mix(in srgb, var(--ultra) 35%, var(--regua)); }
 .cfg-exc-ico { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--neutro); color: var(--tinta2); }
@@ -44,6 +44,7 @@
 /* ---------- as praças ---------- */
 .cfg-pracas { list-style: none; margin: 0; padding: 0; border: 1px solid var(--regua); border-radius: 12px; background: var(--cartao); }
 .cfg-praca + .cfg-praca { border-top: 1px solid var(--regua); }
+.cfg-praca.deslizando { position: relative; z-index: 1; background: var(--cartao); }
 .cfg-praca.arrastando { opacity: 0.5; }
 .cfg-praca.alvo { box-shadow: inset 0 2px 0 var(--ultra); }
 .cfg-praca.aberta { background: color-mix(in srgb, var(--neutro) 45%, var(--cartao)); }
@@ -451,8 +452,9 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-numeros dd { margin: 0; font: 400 34px/1 var(--serifa); color: var(--tinta); }
 .cfg-numeros dt { font: 400 13px var(--sans); color: var(--tinta3); }
 .cfg-hist-curto { list-style: none; margin: 0; padding: 0; }
-.cfg-hist-curto li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--regua); font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
-.cfg-hist-curto li:first-child { border-top: 0; padding-top: 0; }
+.cfg-hist-curto:empty { display: none; }
+.cfg-hist-curto-l { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--regua); font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
+.cfg-hist-curto > li:first-child .cfg-hist-curto-l { border-top: 0; padding-top: 0; }
 .cfg-hist-curto small { font: 400 12.5px var(--sans); color: var(--tinta3); }
 .cfg-hist-curto b { color: var(--tinta); font-weight: 600; }
 
@@ -474,7 +476,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
   .cfg-resumo { font-size: 14.5px; }
   .cfg-grupo-sessoes, .cfg-ilhas-tipo { grid-template-columns: minmax(0, 1fr); }
   .cfg-ilhas-rotulo { padding-top: 0; }
-  .cfg-hist-curto li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .cfg-hist-curto-l { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cfg-casca, .cfg-coluna-recolher svg { transition: none; }

@@ -102,7 +102,8 @@
 .coluna-ninguem { margin: 0; }
 .coluna-ninguem:not(.vazio-a-mao) { font-size: 13px; color: var(--tinta3); }
 .coluna-dica { margin: -2px 0 0; font: 400 11px/1.35 var(--sans); color: var(--tinta3); }
-.coluna-itens { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.coluna-itens { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; --vaga-gap: 6px; }
+.coluna-itens:empty { display: none; }
 .coluna-claquete, .coluna-pessoa { position: relative; display: flex; align-items: flex-start; gap: 6px; min-width: 0; padding: 7px 8px 7px 4px; border: 1px solid var(--regua); border-radius: 9px; background: var(--cartao); cursor: grab; user-select: none; -webkit-user-select: none; }
 .coluna-pessoa { align-items: center; flex-wrap: wrap; }
 .coluna-pessoa strong { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; }

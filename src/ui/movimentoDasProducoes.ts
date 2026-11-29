@@ -25,13 +25,15 @@ const animacoes = new WeakMap<Element, Animation>();
  *   todos
  * @param atraso a espera de quem chega (a cascata do filtro por campanha, #179); sem ele, chegam juntos
  * @param esmaecer com prefers-reduced-motion, o que mudou esmaece (padrão); sem ele, nada anima (a troca de visão, #223)
+ * @param dentro o que desliza dentro de outro que também desliza (a claquete na posição do Montar, #261): o elemento
+ *   desconta o deslize do de fora (pelo seletor e pelo atributo dele), para não andar em dobro
  */
 export function useDeslize(
   raiz: RefObject<HTMLElement | null>,
   seletor: string,
   atributo: string,
   disposicao: string,
-  { chegada = true, maximo = MAX_DESLIZANDO, atraso, esmaecer = true }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number; esmaecer?: boolean } = {},
+  { chegada = true, maximo = MAX_DESLIZANDO, atraso, esmaecer = true, dentro }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number; esmaecer?: boolean; dentro?: { seletor: string; atributo: string } } = {},
 ) {
   const ultima = useRef('');
   const fotografar = () => {
@@ -40,6 +42,15 @@ export function useDeslize(
     return new Map([...el.querySelectorAll<HTMLElement>(seletor)].map((e) => [e.getAttribute(atributo) ?? '', e.getBoundingClientRect()]));
   };
   const antes = fotografar();
+  // os de fora (dentro): onde estavam, para descontar o deslize deles
+  const antesDeFora = antes && dentro && raiz.current ? new Map([...raiz.current.querySelectorAll<HTMLElement>(dentro.seletor)].map((e) => [e.getAttribute(dentro.atributo) ?? '', e.getBoundingClientRect()])) : null;
+  const deslizeDeFora = (e: HTMLElement) => {
+    const fora = dentro && antesDeFora ? e.parentElement?.closest<HTMLElement>(dentro.seletor) : null;
+    const de = fora && antesDeFora?.get(fora.getAttribute(dentro!.atributo) ?? '');
+    if (!fora || !de) return { x: 0, y: 0 };
+    const para = fora.getBoundingClientRect();
+    return { x: de.left - para.left, y: de.top - para.top };
+  };
   useLayoutEffect(() => {
     ultima.current = disposicao;
     const el = raiz.current;
@@ -56,8 +67,9 @@ export function useDeslize(
       const mudou = !de || Math.abs(de.left - para.left) > 0.5 || Math.abs(de.top - para.top) > 0.5;
       if (parado) return mudou ? [{ e, quadros: [{ opacity: 0 }, { opacity: 1 }] }] : [];
       if (!de) return [{ e, quadros: [{ opacity: 0, transform: 'translateY(6px) scale(0.98)' }, { opacity: 1, transform: 'none' }], espera: atraso?.(e) ?? 0 }];
-      const dx = de.left - para.left;
-      const dy = de.top - para.top;
+      const fora = deslizeDeFora(e);
+      const dx = de.left - para.left - fora.x;
+      const dy = de.top - para.top - fora.y;
       return Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 ? [{ e, quadros: [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }] }] : [];
     });
     if (mudancas.length > maximo) return;

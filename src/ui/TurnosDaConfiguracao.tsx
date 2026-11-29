@@ -1,6 +1,8 @@
 import { horarioEntendido, horarioNoPadrao, lerHorario, type TurnoDaEscala } from '../modelo/escala';
 import { DOS_TURNOS, type QualTurno } from '../modelo/turnos';
+import { useRef } from 'react';
 import { Icone } from './icones';
+import { useDeslize, Vagas } from './vagas';
 import './turnosDaConfiguracao.css';
 
 /* A lista das seções Turnos da edição (#124) e Turnos da arte (#175) da Configuração, como a das praças: cada turno com o nome e o horário padrão de uma
@@ -28,14 +30,21 @@ export function ListaDosTurnos({ qual = 'edicao', turnos, podeMudar, mudar }: Pr
     novos.splice(para, 0, t);
     mudar(novos);
   };
+  // o turno incluído abre a vaga e o tirado fecha; o que sobe ou desce desliza (#261). O novo ainda não tem id: a chave
+  // é a ordem entre os novos
+  let novos = 0;
+  const comChave = turnos.map((t, i) => ({ t, i, k: t.id || `novo-${novos++}` }));
+  const lista = useRef<HTMLUListElement>(null);
+  useDeslize(lista, '[data-card]', comChave.map((x) => x.k).join(','), true);
   return (
     <>
-      <ul className="cfg-turnos" aria-label={DOS_TURNOS[qual].titulo}>
-        {turnos.map((t, i) => {
+      <ul className="cfg-turnos" aria-label={DOS_TURNOS[qual].titulo} ref={lista}>
+        <Vagas como="li" itens={comChave} chave={(x) => x.k}>
+        {({ t, i, k }) => {
           const h = lerHorario(t.horario);
           const padrao = horarioNoPadrao(t.horario);
           return (
-            <li key={t.id || `novo-${i}`} className={`cfg-turno${t.id ? '' : ' novo'}`}>
+            <div className={`cfg-turno${t.id ? '' : ' novo'}`} data-card={k}>
               {podeMudar ? (
                 <>
                   <span className="cfg-turno-ordem">
@@ -69,9 +78,10 @@ export function ListaDosTurnos({ qual = 'edicao', turnos, podeMudar, mudar }: Pr
                   <span className="cfg-turno-h">{t.horario}</span>
                 </>
               )}
-            </li>
+            </div>
           );
-        })}
+        }}
+        </Vagas>
       </ul>
       {podeMudar && (
         <div className="cfg-turnos-mais">

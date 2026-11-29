@@ -163,9 +163,8 @@ async function noComputador(navegador, url, id) {
     assert.deepEqual(raias, ['designer:CAIO PRATES', 'designer:LIA MORAES', 'redator:RITA LEMOS', 'editor:CARLA NOITE']);
     const pecasDa = (grupo) => p.evaluate((g) => {
       const cab = document.querySelector(`.gantt-raia-cab[data-grupo="${g}"]`);
-      const ids = [];
-      for (let e = cab.nextElementSibling; e && e.classList.contains('gantt-peca'); e = e.nextElementSibling) ids.push(e.querySelector('.gantt-claq').textContent.trim());
-      return ids;
+      // as peças da raia vêm depois do cabeçalho, cada uma na vaga dela (#261)
+      return [...cab.parentElement.querySelectorAll('.gantt-peca')].map((e) => e.querySelector('.gantt-claq').textContent.trim());
     }, grupo);
     assert.ok((await pecasDa('designer:LIA MORAES')).some((t) => t.startsWith('VT REGULAMENTO')));
     assert.ok((await pecasDa('designer:CAIO PRATES')).some((t) => t.startsWith('VT REGULAMENTO')), 'a peça das duas designers nas duas raias');

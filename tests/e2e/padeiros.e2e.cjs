@@ -212,7 +212,8 @@ async function recadastroDoLigado(navegador, s, chaves) {
   await abrirAAba(p);
   await p.locator('.item-pad.pad-novo .estado-pad.pendente').waitFor();
   await p.locator('.item-pad.pad-novo').getByRole('button', { name: 'Aprovar' }).click();
-  await p.waitForFunction(() => document.querySelectorAll('.item-pad.pad-novo').length === 0);
+  // a linha de antes fecha a vaga (#261): conta depois que ela sai
+  await p.waitForFunction(() => document.querySelectorAll('.item-pad.pad-novo').length === 0 && !document.querySelector('.saindo .item-pad'));
   assert.equal(await visitas.count(), 1);
   assert.match(await texto(visitas.first()), /visita em MAC-EMPRESTADO ligada .*macOS 15\.0/i);
   assert.equal((await quemSou(s.api, chaves[2])).status, 401, 'a chave de antes caiu');

@@ -12,6 +12,7 @@ const { mkdtempSync, realpathSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const net = require('node:net');
+const { movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -280,6 +281,26 @@ async function principal() {
     await p.waitForSelector('.convite-compacto, .fila-vazia');
     await p.waitForTimeout(800);
     conferir(!(await p.$('.tour')), 'recarregada a página, o convite não volta');
+
+    // #261, as vagas da Fila: dois arquivos que não dá para ler entram no alto (o "lendo" e depois o "não consegui ler");
+    // tirar o primeiro fecha a vaga dele aos poucos, e o de baixo não pula
+    await p.evaluate(() => {
+      const dt = new DataTransfer();
+      for (const nome of ['QUEBRADO_UM.docx', 'QUEBRADO_DOIS.docx']) dt.items.add(new File(['isto não é um docx'], nome, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+      window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    });
+    await p.waitForFunction(() => document.querySelectorAll('.fichas-de-chegada .ficha.erro').length === 2 && !document.querySelector('.fichas-de-chegada .saindo, .ficha.lendo'), null, { timeout: 15000 });
+    await p.waitForTimeout(400);
+    const filmar = process.env.GRAVACOES ? join(process.env.GRAVACOES, 'fila-tirar-falha') : '';
+    const tirou = await movimentoDaVaga(p, {
+      item: '.ficha.erro[data-ancora="falha:QUEBRADO_UM.docx"]',
+      vizinho: '.ficha.erro[data-ancora="falha:QUEBRADO_DOIS.docx"]',
+      acao: () => p.click('.ficha.erro[data-ancora="falha:QUEBRADO_UM.docx"] .botao:has-text("Tirar da fila")'),
+      filmar,
+    });
+    const ruins = vagaSemSalto(tirou);
+    conferir(!ruins.length, `#261: a ficha do arquivo que não deu para ler fecha a vaga, sem o vizinho pular${ruins.length ? `: ${ruins.join(' | ')}` : ''}`);
+    await p.click('.ficha.erro[data-ancora="falha:QUEBRADO_DOIS.docx"] .botao:has-text("Tirar da fila")');
 
     conferir(proibidos.length === 0, `nenhum pedido de salvar roteiro nem ao Trello${proibidos.length ? `: ${proibidos.join(', ')}` : ''}`);
     conferir(erros.length === 0, `nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);

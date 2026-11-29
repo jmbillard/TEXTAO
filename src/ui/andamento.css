@@ -32,8 +32,8 @@
 /* ---------- os critérios de saída ---------- */
 .and-criterios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .and-criterio { padding: 10px 0; border-bottom: 1px solid var(--regua); }
-.and-criterio:first-child { padding-top: 0; }
-.and-criterio:last-child { border-bottom: 0; padding-bottom: 0; }
+.and-criterios > li:first-child .and-criterio { padding-top: 0; }
+.and-criterios > li:last-child .and-criterio { border-bottom: 0; padding-bottom: 0; }
 .and-criterio-topo { display: flex; align-items: baseline; gap: 8px; }
 .and-criterio-topo .bolinha-estado { transform: translateY(-1px); }
 .and-criterio-n { font: 600 14px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
@@ -45,7 +45,7 @@
 /* ---------- as listas de tickets ---------- */
 .and-tickets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .and-ticket { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 0; border-bottom: 1px solid var(--regua); font: 400 13.5px var(--sans); color: var(--tinta2); }
-.and-ticket:last-child { border-bottom: 0; }
+.and-tickets > li:last-child .and-ticket { border-bottom: 0; }
 .and-tickets.denso .and-ticket { padding: 3px 0; border-bottom: 0; font-size: 13px; }
 .and-num { flex: none; width: 44px; font-variant-numeric: tabular-nums; color: var(--tinta3); }
 .and-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tinta); }

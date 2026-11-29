@@ -4066,10 +4066,24 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await renomear.fill('/{ano}/CRÉDITOS FINAIS');
     await renomear.press('Enter');
     await secao.locator('[data-rotulo="CRÉDITOS FINAIS"]').waitFor();
-    // tirar tem o desfazer
-    await secao.locator('[data-rotulo="REDES"] .cdc-tirar').click();
+    // tirar tem o desfazer; #261, as vagas: a subpasta tirada fecha o espaço aos poucos e a que volta abre, e o campo de
+    // baixo não pula
+    await p.waitForTimeout(400);
+    const tirou = await movimentoDaVaga(p, {
+      item: '[data-caminho="subpasta"][data-rotulo="REDES"]',
+      vizinho: '.cdc-subpasta-nova',
+      acao: () => secao.locator('[data-rotulo="REDES"] .cdc-tirar').click(),
+      filmar: GRAVACOES ? join(GRAVACOES, 'card-subpasta-tirar') : '',
+    });
+    assert.deepEqual(vagaSemSalto(tirou), [], '#261, a subpasta tirada');
     await secao.locator('[data-rotulo="REDES"]').waitFor({ state: 'detached' });
-    await p.locator('.desfazer', { hasText: 'As subpastas da saída mudaram' }).getByRole('button', { name: 'Desfazer' }).click();
+    const voltou = await movimentoDaVaga(p, {
+      item: '[data-caminho="subpasta"][data-rotulo="REDES"]',
+      vizinho: '.cdc-subpasta-nova',
+      acao: () => p.locator('.desfazer', { hasText: 'As subpastas da saída mudaram' }).getByRole('button', { name: 'Desfazer' }).click(),
+      filmar: GRAVACOES ? join(GRAVACOES, 'card-subpasta-desfazer') : '',
+    });
+    assert.deepEqual(vagaSemSalto(voltou), [], '#261, a subpasta que volta pelo desfazer');
     await secao.locator('[data-rotulo="REDES"]').waitFor();
     await secao.locator('[data-rotulo="REDES"] .cdc-tirar').click();
     await secao.locator('[data-rotulo="REDES"]').waitFor({ state: 'detached' });
@@ -4108,7 +4122,18 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await voltarAoDaAtracao();
     await p.locator('.desfazer', { hasText: 'A saída da arte voltou ao da atração' }).getByRole('button', { name: 'Desfazer' }).click();
     await secao.locator('.cda-saida[data-ajustado]').waitFor();
-    await voltarAoDaAtracao();
+    // #261, as vagas: com a linha do tempo aberta, o que acontece entra no fim abrindo a vaga (sem vizinho: o lápis da
+    // saída, que a ação abre e fecha, também mexe no que vem embaixo)
+    await abrirOTempo(painel);
+    await p.waitForTimeout(400);
+    await painel.locator('.cu-tempo-lista > li').evaluateAll((lis) => lis.forEach((li) => li.setAttribute('data-medir', 'antes')));
+    const noTempo = await movimentoDaVaga(p, {
+      item: '.cu-tempo-lista > li:not([data-medir])',
+      acao: voltarAoDaAtracao,
+      ms: 1500,
+      filmar: GRAVACOES ? join(GRAVACOES, 'card-linha-do-tempo') : '',
+    });
+    assert.deepEqual(vagaSemSalto(noTempo), [], '#261, o item novo da linha do tempo');
     await p.waitForFunction(() => document.querySelector('[data-caminho="subpasta"] .cdc-subpasta-nome')?.title?.replace(/\s/g, '').includes('OUTPUT'));
     assert.equal(await caminhoDe(subs.nth(0)), `${saidaDaAtracao}\\SERVIÇO`.replace(/\s/g, ''));
     // a linha do tempo conta

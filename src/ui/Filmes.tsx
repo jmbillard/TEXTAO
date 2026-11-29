@@ -27,6 +27,7 @@ import { Icone } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
 import { BolinhaDeEstado, Duvida, Marca, RABISCOS, Riscado, TituloQueSeEscreve } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
+import { Vagas } from "./vagas";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
@@ -332,8 +333,10 @@ function ListaDePrevias({
         hidden
         onChange={(e) => void subir(e.target.files?.[0])}
       />
-      {previas?.map((p) => (
-        <button key={p.id} className="ficha-previa" onClick={() => abrir(p.id)}>
+      {/* a prévia que chega (subida ou por e-mail) abre a vaga, e a que some fecha (#261) */}
+      <Vagas itens={previas ?? []} chave={(p) => p.id}>
+        {(p) => (
+        <button className="ficha-previa" onClick={() => abrir(p.id)}>
           <b>{p.nome.replace(/\.pdf$/i, "").replaceAll("_", " ")}</b>
           <span className="some">
             {p.porPreparar ? (
@@ -362,7 +365,8 @@ function ListaDePrevias({
             </span>
           )}
         </button>
-      ))}
+        )}
+      </Vagas>
       <AgendaDeFilmes avisar={avisar} />
     </main>
   );

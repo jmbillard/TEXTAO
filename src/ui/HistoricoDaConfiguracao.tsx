@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Riscado } from './Riscado';
 import { lerHistoricoDaConfiguracao, voltarNoHistorico, type EntradaDoHistorico } from '../dados/armazenamento';
 import { Icone } from './icones';
 import { Marca } from './pecas';
 import { useTelaDeCelular } from './faixa';
+import { useDeslize } from './movimentoDasProducoes';
 import './configuracao.css';
 
 /* O Histórico da Configuração (#78), a página ligada pelo rodapé: quem mudou o quê e quando, o antigo → o novo com os
@@ -55,6 +56,9 @@ export function HistoricoDaConfiguracao({ voltar, avisar }: Props) {
       setVoltando(null);
     }
   };
+  // a entrada nova (o "voltar") chega no alto e as outras deslizam para baixo, abrindo o espaço (#261)
+  const corpo = useRef<HTMLTableSectionElement>(null);
+  useDeslize(corpo, 'tr[data-id]', 'data-id', (entradas ?? []).map((e) => e.id).join(','));
   const porId = new Map((entradas ?? []).map((e) => [e.id, e]));
   const travadas = (entradas ?? []).some((e) => !e.voltar.pode && !e.voltar.jaVale);
 
@@ -83,7 +87,7 @@ export function HistoricoDaConfiguracao({ voltar, avisar }: Props) {
         ) : (
           <section className="cfg-secao cfg-historico" aria-label="Histórico">
             <table className="cfg-hist">
-              <tbody>
+              <tbody ref={corpo}>
                 {entradas.map((e) => {
                   const de = e.voltouDe !== null ? porId.get(e.voltouDe) : undefined;
                   return (

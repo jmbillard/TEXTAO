@@ -8,6 +8,7 @@ import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 import './andamento.css';
+import { Vagas } from './vagas';
 
 /* O Andamento (#92), o painel da meta (#242), em Configuração › Sistema e só para o admin: a meta com as 6 etapas do
    ADR 0006 e a atual destacada (pronta é ter todos os critérios de saída marcados no GitHub), os critérios de saída da
@@ -231,8 +232,10 @@ function Criterios({ p, atual, busca, ve }: { p: PainelDaMeta; atual: EtapaDoPai
           <Vazio>Nenhum critério com “{busca.trim()}”.</Vazio>
         ) : (
           <ol className="and-criterios">
-            {vistos.map((c) => (
-              <li key={c.n} className="and-criterio" data-feito={c.feito || undefined} data-n={c.n}>
+            {/* a busca: o critério que entra abre a vaga e o que sai fecha (#261) */}
+            <Vagas como="li" itens={vistos} chave={(c) => String(c.n)}>
+              {(c) => (
+              <div className="and-criterio" data-feito={c.feito || undefined} data-n={c.n}>
                 <div className="and-criterio-topo">
                   <BolinhaDeEstado estado={c.feito ? 'ok' : 'falta'} tam="ficha" />
                   <span className="and-criterio-n">{c.n}.</span>
@@ -240,8 +243,9 @@ function Criterios({ p, atual, busca, ve }: { p: PainelDaMeta; atual: EtapaDoPai
                   <span className="and-criterio-sit">{c.feito ? 'feito' : 'falta'}</span>
                 </div>
                 {c.tickets.length > 0 && <Tickets tickets={c.tickets.filter((t) => ve(t) || casaComABusca(busca, c.texto))} busca="" denso />}
-              </li>
-            ))}
+              </div>
+              )}
+            </Vagas>
           </ol>
         )}
       </div>
@@ -253,8 +257,9 @@ function Tickets({ tickets, busca, comEspera = false, comData = false, denso = f
   if (!tickets.length) return <Vazio pequeno>{busca.trim() ? `Nenhum ticket com “${busca.trim()}”.` : 'Nenhum ticket.'}</Vazio>;
   return (
     <ul className={`and-tickets${denso ? ' denso' : ''}`}>
-      {tickets.map((t) => (
-        <li key={t.numero} className="and-ticket" data-numero={t.numero} data-sit={t.situacao}>
+      <Vagas como="li" itens={tickets} chave={(t) => String(t.numero)}>
+        {(t) => (
+        <div className="and-ticket" data-numero={t.numero} data-sit={t.situacao}>
           <BolinhaDeEstado estado={BOLINHA[t.situacao]} />
           <span className="and-num">
             <Link url={t.url}>{`#${t.numero}`}</Link>
@@ -262,8 +267,9 @@ function Tickets({ tickets, busca, comEspera = false, comData = false, denso = f
           <span className="and-titulo">{denso ? tituloCurto(t.titulo) : t.titulo}</span>
           {comEspera && t.espera && <span className="and-etiqueta">{ESPERA[t.espera]}</span>}
           {comData && t.fechadoEm ? <span className="and-quando">{dia(t.fechadoEm)}</span> : !comEspera && <span className="and-sit">{t.situacao}</span>}
-        </li>
-      ))}
+        </div>
+        )}
+      </Vagas>
     </ul>
   );
 }

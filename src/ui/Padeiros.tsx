@@ -5,6 +5,7 @@ import { Icone } from './icones';
 import './padeiros.css';
 import { NadaNaBusca, NumeroCirculado } from './pecas';
 import { instanteDaAgenda } from './util';
+import { Vagas } from './vagas';
 
 /* Aba Padeiros dos Cadastros (#137), só para administradores: os Padeiros que pediram a chave do Padeiro (um por
    usuário e por computador), com a sigla, o designer ligado e o último aviso. O pendente se liga a um designer
@@ -70,9 +71,10 @@ export function ListaDePadeiros({ lista, designers, falha, ligar, revogar, busca
       {lista && !!lista.length && !designers.length && (
         <p className="cad-falha">Nenhum designer ativo na tabela designers do Teable (a da Configuração · Pessoas): sem ele, não há a quem ligar a chave.</p>
       )}
-      {vistos.map((p) => (
-        <LinhaDoPadeiro key={p.id} p={p} antes={p.substitui ? (lista ?? []).find((x) => x.id === p.substitui) : undefined} designers={designers} ligar={(d) => ligar(p.id, d)} revogar={() => revogar(p.id)} />
-      ))}
+      {/* a busca e o pedido novo: o Padeiro que entra abre a vaga e o que sai fecha (#261) */}
+      <Vagas itens={vistos} chave={(p) => p.id}>
+        {(p) => <LinhaDoPadeiro p={p} antes={p.substitui ? (lista ?? []).find((x) => x.id === p.substitui) : undefined} designers={designers} ligar={(d) => ligar(p.id, d)} revogar={() => revogar(p.id)} />}
+      </Vagas>
     </>
   );
 }

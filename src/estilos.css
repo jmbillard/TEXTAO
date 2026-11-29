@@ -2596,6 +2596,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* com a linha do logo da fila (#159), a volta para as prévias fica embaixo dela, na largura da prévia */
 .filmes-volta { max-width: 1640px; margin: 0 auto; padding: 4px 32px 0; }
 .filmes-inicio { max-width: 1060px; margin: 0 auto; padding: 26px 28px 60px; display: grid; gap: 10px; }
+.filmes-inicio > .vaga-y { --vaga-gap: 10px; }
 .filmes-inicio h1 { font: 400 34px/1.1 var(--serifa); margin: 0 0 10px; }
 .ficha-previa { display: grid; gap: 3px; text-align: left; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); box-shadow: 0 1px 2px rgb(26 25 22 / 5%); padding: 14px 18px; font: inherit; color: inherit; cursor: pointer; transition: border-color var(--rapido) var(--suave); }
 .ficha-previa:hover { border-color: var(--regua-forte); }
@@ -3408,8 +3409,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .secao-dup h3 { margin: 0; font: 600 11.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2); }
 .secao-dup .qtd, .secao-dup .nota { font: 400 12.5px var(--sans); color: var(--tinta3); }
 .secao-dup .nota { margin-left: auto; }
-.caso-dup + .caso-dup { border-top: 1px solid var(--regua); }
-.secao-dup:last-child .caso-dup:last-child { border-radius: 0 0 14px 14px; overflow: hidden; }
+.secao-dup > .vaga-y + .vaga-y .caso-dup { border-top: 1px solid var(--regua); }
+.secao-dup:last-child > .vaga-y:last-of-type .caso-dup { border-radius: 0 0 14px 14px; overflow: hidden; }
 .linha-dup { display: grid; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 14px 18px; cursor: pointer; color: var(--tinta); font: inherit; transition: background var(--rapido) var(--suave); }
 .linha-dup:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
 .caso-dup.aberto .linha-dup { background: var(--ultra-suave); }

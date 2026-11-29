@@ -8,7 +8,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BolinhaDeEstado } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { NadaNaBusca } from './pecas';
-import { CabecaDaPagina, CartaoDeExcecao, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -122,7 +122,7 @@ export function SecaoDosFilmes(props: PropsDosFilmes) {
           </>
         )}
         {estado && temProblema && (
-          <ul className="cfg-excecoes">
+          <ListaDeExcecoes>
             {estado.praca.problema && (
               <CartaoDeExcecao
                 chave={estado.praca.chave}
@@ -147,7 +147,7 @@ export function SecaoDosFilmes(props: PropsDosFilmes) {
                 />
               );
             })}
-          </ul>
+          </ListaDeExcecoes>
         )}
         {secao.avisoDasSessoes && <p className="cfg-nota">{secao.avisoDasSessoes}</p>}
       </div>

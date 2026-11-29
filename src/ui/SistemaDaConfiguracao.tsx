@@ -14,6 +14,7 @@ import { Ajuda, CabecaDaPagina, LinhaForaDoAr, TopoDaSecao, casaComABusca, plura
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
+import { Vagas } from './vagas';
 
 /* A página Sistema da Configuração (#218), só do administrador: as conexões, o banco e o backup, a virada da pauta,
    o Portainer, a senha da rede local e o histórico. Só chama atenção quando algo está errado. */
@@ -348,18 +349,19 @@ function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) 
     >
       {falha && <p className="cfg-falha">{falha}</p>}
       {entradas && !entradas.length && <p className="cfg-nota">Nada mudou na Configuração ainda.</p>}
-      {linhas.length > 0 && (
-        <ul className="cfg-hist-curto">
-          {linhas.slice(0, 5).map((l) => (
-            <li key={l.chave}>
+      {/* a lupa: a mudança que entra na busca abre a vaga e a que sai fecha (#261) */}
+      <ul className="cfg-hist-curto">
+        <Vagas como="li" itens={linhas.slice(0, 5)} chave={(l) => l.chave}>
+          {(l) => (
+            <div className="cfg-hist-curto-l">
               <small>{quandoFoi(l.em)}</small>
               <span>
                 <b>{l.quem}</b> · {l.oque}: {l.antes} → {l.depois}
               </span>
-            </li>
-          ))}
-        </ul>
-      )}
+            </div>
+          )}
+        </Vagas>
+      </ul>
     </SecaoCurta>
   );
 }
