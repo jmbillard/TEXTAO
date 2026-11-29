@@ -1082,11 +1082,11 @@ export const filtrosDasProducoes = (): FiltrosDasProducoes => filtrosDe(minhasPr
 /** A pessoa ligou ou desligou um dos filtros: como a campanha, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarFiltrosDasProducoes = (f: FiltrosDasProducoes): Promise<boolean> => guardarPreferencia(CHAVE_DOS_FILTROS, { semDesigner: f.semDesigner, meus: f.meus });
 
-/** A visão da tela de produções (#223): a Lista, Por designer ou Por atração, e o layout dos grupos; sem escolha, a Lista. */
+/** A visão da tela de produções (#223, #239): a visualização (Lista ou Kanban) e o agrupamento; sem escolha, o Kanban por praça. */
 export const visaoDasProducoes = (): EscolhaDaVisao => visaoDe(minhasPreferencias);
 
-/** A pessoa trocou a visão ou o layout: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
-export const lembrarVisaoDasProducoes = (e: EscolhaDaVisao): Promise<boolean> => guardarPreferencia(CHAVE_DA_VISAO, { visao: e.visao, layout: e.layout });
+/** A pessoa trocou a visualização ou o agrupamento: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
+export const lembrarVisaoDasProducoes = (e: EscolhaDaVisao): Promise<boolean> => guardarPreferencia(CHAVE_DA_VISAO, { visualizacao: e.visualizacao, agrupamento: e.agrupamento });
 
 /** As campanhas (#178), as mexidas por último primeiro, com quantas Produções cada uma tem; com o termo, só as que
     casam pelo nome (sem caixa e acento). */
