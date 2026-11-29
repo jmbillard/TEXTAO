@@ -58,6 +58,8 @@ export interface CardDaProducao {
   letraEVersao?: string;
   /** as campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta mostra ela e "+N") */
   campanhas?: CampanhaDoCard[];
+  /** as etiquetas da arte (#237): as do Trello, as postas no PROMeiro e as automáticas */
+  etiquetas?: { nome: string; automatica: boolean }[];
 }
 
 export interface BlocoDaPraca {

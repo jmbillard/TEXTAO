@@ -22,6 +22,7 @@ import { PrazoDoCardNaTela, PrazoNaTela, useDefinirPrazo } from './PrazoDaProduc
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
+import { EtiquetasDoCard } from './Etiquetas';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BuscaDasProducoes, usePresenca } from './BuscaDasProducoes';
@@ -354,7 +355,8 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
             </span>
           )}
           {seu && <VoceAMao />}
-          {c.marcador && <span className="prod-marcador">{c.marcador}</span>}
+          {/* as etiquetas da arte (#237); sem a lista (a tela de antes), o marcador */}
+          {c.etiquetas ? <EtiquetasDoCard lista={c.etiquetas} /> : c.marcador && <span className="prod-marcador">{c.marcador}</span>}
           {c.semCard && <span className="prod-sem-card">sem card</span>}
         </span>
       )}

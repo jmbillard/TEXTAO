@@ -1571,6 +1571,20 @@ async function oCardNaPauta(navegador, url, db) {
           const edicao = card.locator('.cu-secao[data-secao="edicao"]');
           await edicao.locator('.cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
           assert.equal(await edicao.locator('dt', { hasText: 'Turno' }).count(), 0, `${nome}: a editora não vê o próprio turno`);
+          // as etiquetas da edição (#237): a automática "Aguardando arte" (as artes da Produção não estão todas marcadas) e
+          // a de pôr à mão, com o desfazer
+          const daEdicao = card.locator('.cu-etiquetas-edicao');
+          await daEdicao.locator('.etiqueta-do-card.automatica', { hasText: 'Aguardando arte' }).waitFor();
+          await daEdicao.getByRole('button', { name: 'As etiquetas da edição' }).click();
+          const balaoDaEdicao = p.locator('.cu-balao-etiquetas');
+          assert.deepEqual(await textos(balaoDaEdicao.locator('li .n')), ['Aguardando locução', 'Em aprovação'], 'as automáticas não são escolha');
+          await balaoDaEdicao.locator('li button', { hasText: 'Aguardando locução' }).click();
+          await daEdicao.locator('.etiqueta-do-card:not(.automatica)', { hasText: 'Aguardando locução' }).waitFor();
+          await p.keyboard.press('Escape');
+          await p.locator('.desfazer', { hasText: 'etiqueta da edição' }).waitFor();
+          await capturarOCard(p, `${n++}-pauta-etiquetas-da-edicao-${nome}`);
+          await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+          await daEdicao.locator('.etiqueta-do-card', { hasText: 'Aguardando locução' }).waitFor({ state: 'detached' });
           // o estado do cabeçalho é o da edição (#233): Produzindo é "editando", com a caixinha do desfazer
           const status = card.locator('.cu-status');
           assert.equal((await status.textContent()).trim(), 'Entrada');

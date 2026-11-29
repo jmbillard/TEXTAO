@@ -1842,6 +1842,33 @@ async function oCardUniversal(navegador, url, db, api) {
           await capturarOCard(p, `${n++}-alteracoes-${nome}`);
           await balaoDaNota.getByRole('button', { name: 'Fechar a nota' }).click();
           if (funcao === 'designer') {
+            // as etiquetas da arte (#237): a automática "Alteração" (a alteração não está pronta); pôr e tirar uma do quadro
+            const sobre = painel.locator('.cu-sobre');
+            await sobre.locator('.etiqueta-do-card.automatica', { hasText: 'Alteração' }).waitFor();
+            await sobre.getByRole('button', { name: 'As etiquetas da arte' }).click();
+            const balaoDasEtiquetas = p.locator('.cu-balao-etiquetas');
+            assert.deepEqual(await textos(balaoDasEtiquetas.locator('li .n')), ['AGUARDANDO MATERIAL', 'CAIU'], 'as escolhas: as do quadro, sem o IGNORAR e sem as automáticas');
+            await balaoDasEtiquetas.locator('li button', { hasText: 'AGUARDANDO MATERIAL' }).click();
+            await sobre.locator('.etiqueta-do-card:not(.automatica)', { hasText: 'AGUARDANDO MATERIAL' }).waitFor();
+            await p.locator('.desfazer', { hasText: 'Pôs a etiqueta' }).waitFor();
+            await p.keyboard.press('Escape');
+            await capturarOCard(p, `${n++}-etiquetas-arte-${nome}`);
+            await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+            await sobre.locator('.etiqueta-do-card', { hasText: 'AGUARDANDO MATERIAL' }).waitFor({ state: 'detached' });
+            // a automática troca: a alteração pronta tira a "Alteração"; a última arte marcada põe o "Em aprovação"
+            await nova.locator('.arte-linha').click();
+            await sobre.locator('.etiqueta-do-card', { hasText: 'Alteração' }).waitFor({ state: 'detached' });
+            const hoje = painel.locator('.cu-secao[data-secao="artes"] li.pa-arte', { hasText: 'HOJE' });
+            await hoje.locator('.arte-linha').click();
+            await sobre.locator('.etiqueta-do-card.automatica', { hasText: 'Em aprovação' }).waitFor();
+            await capturarOCard(p, `${n++}-etiqueta-automatica-${nome}`);
+            await hoje.locator('.arte-linha').click();
+            await sobre.locator('.etiqueta-do-card', { hasText: 'Em aprovação' }).waitFor({ state: 'detached' });
+            // de volta: a alteração por fazer (a "Alteração" volta)
+            await nova.locator('.arte-linha').click();
+            await sobre.locator('.etiqueta-do-card.automatica', { hasText: 'Alteração' }).waitFor();
+          }
+          if (funcao === 'designer') {
             // o card guarda a seção fechada, por pessoa: fecha as Artes, recarrega, continua fechada; e abre de novo
             await painel.getByRole('button', { name: 'Artes' }).click();
             await painel.locator('.cu-secao[data-secao="artes"].fechada').waitFor();
@@ -3152,18 +3179,21 @@ async function principal() {
       itens.push(item);
       return Response.json(item);
     }
+    // #237: as etiquetas do quadro (as que já existem; o PROMeiro não cria nenhuma), lidas para as escolhas da arte
+    if (metodo === 'GET' && caminho === '/1/boards/quadroE2e/labels') return Response.json([{ id: 'lbIgnorar', name: 'IGNORAR', color: 'black' }, { id: 'lbMaterial', name: 'AGUARDANDO MATERIAL', color: 'yellow' }, { id: 'lbAprovacao', name: 'EM APROVAÇÃO', color: 'purple' }, { id: 'lbCaiu', name: 'CAIU', color: 'red' }]);
+    if (metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields))?$/.test(caminho)) return Response.json(caminho.endsWith('quadroE2e') ? { name: 'Quadro fictício' } : []);
     if (metodo === 'GET' || !caminho.startsWith('/1/cards/')) throw new Error(`o teste não sai para a rede: ${u}`);
     if (trelloFalso.recusar) return new Response('recusado pelo Trello falso', { status: 400 });
     if (new URL(u).pathname.includes(card(1))) return new Response('card recusado pelo Trello falso', { status: 400 });
     return Response.json({});
   };
-  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso' }, consultar: teable.consultar, buscar };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroE2e' }, consultar: teable.consultar, buscar };
   const listas = { TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_G5: 'entradaG5', TRELLO_SAIDA_G5: 'saidaG5' };
   // os trabalhos de tempo em tempo do servidor (a releitura do Teable, a cada minuto de relógio) não rodam sozinhos: os
   // passos arrumam as Produções direto no SQLite, e uma releitura que caísse no meio de um passo trazia de volta o que
   // estava no Teable falso, mais vezes quanto mais lenta a máquina (#183). A releitura tem os testes dela no Vitest; a
   // "releitura a cada minuto" conferida aqui é a da tela, pelo relógio do navegador
-  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env) => criarCadastros(env, { buscar: teable }), env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas } });
+  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env) => criarCadastros(env, { buscar: teable }), env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas, TRELLO_QUADRO: 'quadroE2e' } });
   await s.app.pessoasProntas;
   // o Roteiro (fictício) enviado para o card da Festa diz a atração
   const em = new Date().toISOString();

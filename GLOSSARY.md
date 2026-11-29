@@ -818,6 +818,20 @@ chamada repassada. Sem todos os dias seguintes lidos, a tela não estima a edita
 que a estimativa, e a **contagem do dia** continua contando a arte entregue. O texto diz sempre que é estimativa.
 _Evitar_: editada (sozinha, como se fosse certo), feita, concluída
 
+**Etiqueta** (no card, #237):
+A pílula no tom de uma cor, junto do estado do card. Na **arte**, as do card da Produção no Trello (só as que já existem
+no quadro, sem o IGNORAR e sem as da etapa): o PROMeiro guarda as postas e as tiradas, e o card do Trello recebe; a
+leitura do card continua trazendo as que forem postas lá. Na **edição**, as do PROMeiro, por claquete e posição da
+Pauta, de uma lista que a Configuração › Pauta e escala edita (nasce com Aguardando arte, Aguardando locução, Em
+aprovação e Alteração). Cada troca tem o desfazer e entra na linha do tempo.
+_Evitar_: label, tag, marcador (o marcador é o status lido do Trello)
+
+**Etiqueta automática** (#237):
+A etiqueta que aparece e some pela regra (src/modelo/etiquetas.ts), com o reloginho: **Alteração** (arte e edição)
+enquanto alguma alteração não está pronta; **Em aprovação** (arte) com todas as artes e alterações marcadas, antes da
+Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não está marcada. Não se põe nem se tira à mão;
+na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu.
+
 **Alteração** (no card aberto universal, #234):
 O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador
 ("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
