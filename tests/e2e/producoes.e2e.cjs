@@ -4826,11 +4826,23 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   const cabeca = (await painel.locator('.cu-cabeca').boundingBox()).x;
   const comeco = await painel.locator('.cu-linha > *').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e, '::before').width || '0')));
   for (const x of comeco) assert.ok(x >= cabeca - 1 && (x > cabeca + 8 || Math.abs(x - cabeca) <= 1), `${nome}: nada recuado nem para fora na linha do cabeçalho (${comeco}, ${cabeca})`);
-  // os caminhos: a raiz vira o "…", nenhum separador misturado, e todos com o copiar
+  // os caminhos: o "…" só quando falta espaço (a raiz é a primeira a sair, inteira), e todos com o copiar
   for (const c of await painel.locator('.caminhos-do-card .cda-caminho').all()) {
-    const visivel = await c.locator('.cdc-linha').innerText();
-    assert.doesNotMatch(visivel, /^\\\\|^\/Volumes/, `${nome}: a raiz não aparece (${visivel})`);
+    const texto = c.locator('.cdc-texto');
+    const visivel = (await c.locator('.cdc-linha').innerText()).trim();
+    const cortado = (await texto.getAttribute('data-cortado')) !== null;
+    assert.equal(visivel.startsWith('…'), cortado, `${nome}: o "…" só quando não cabe (${visivel})`);
+    // cortado só porque o caminho inteiro (a cópia que mede, sem o "…") não cabe na largura de verdade
+    const [inteiro, largura, n] = await texto.evaluate((e) => { const l = [...e.querySelectorAll('.cdc-medida [data-parte]')]; return [l.reduce((t, p) => t + p.offsetWidth, 0), e.clientWidth, l.length]; });
+    // (a conta arredonda 1px por parte)
+    assert.ok(cortado ? inteiro + 2 * n > largura - 1 : inteiro <= largura, `${nome}: o corte pela largura (${visivel}: ${inteiro} em ${largura})`);
     assert.equal(await c.locator('.copiar-caminho-icone').count(), 1, `${nome}: o copiar em todos os caminhos`);
+  }
+  // no card mínimo, no computador, a Saída cabe: aparece inteira, com a raiz
+  if (estado === 'minimo' && !celular) {
+    const saida = await painel.locator('.cda-saida .cdc-linha').textContent();
+    assert.equal(saida, '\\\\arte-ficticia\\PROMO\\OUTPUT\\FESTA NA PRAÇA', `${nome}: a Saída inteira, com a raiz`);
+    assert.equal(saida, await painel.locator('.cda-saida .cdc-texto').getAttribute('aria-label'), `${nome}: a Saída à vista é o caminho inteiro`);
   }
   assert.equal(await painel.locator('.cda-base .cdc-falta').count(), 0, `${nome}: a categoria das bases, do cadastro`);
   if (estado === 'completo') {

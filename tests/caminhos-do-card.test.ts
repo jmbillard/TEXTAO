@@ -270,10 +270,12 @@ describe('o caminho numa linha só, truncado no início (#254)', () => {
   it('nem a última cabe sozinha: ela aparece e quebra dentro da caixa', () => {
     expect(partesQueCabem([50, 40, 300], 10, 120)).toEqual({ desde: 2, quebra: true });
   });
-  it('#260: com a raiz (o servidor e o volume) na primeira parte, ela vira sempre o "…", mesmo cabendo tudo', () => {
-    expect(partesQueCabem([50, 40, 30], 10, 500, { raiz: true })).toEqual({ desde: 1, quebra: false });
-    expect(partesQueCabem([50, 40, 30], 10, 60, { raiz: true })).toEqual({ desde: 2, quebra: false });
-    // só a raiz: ela aparece (não há o que mostrar depois do "…")
-    expect(partesQueCabem([50], 10, 500, { raiz: true })).toEqual({ desde: 0, quebra: false });
+  it('#260: a raiz (a primeira parte, uma unidade só) aparece inteira quando cabe e é a primeira a virar o "…"', () => {
+    // "\\servidor\PROMO" (60) · OUTPUT (40) · FESTA (30): cabe tudo, com a raiz
+    expect(partesQueCabem([60, 40, 30], 10, 130)).toEqual({ desde: 0, quebra: false });
+    // um pixel a menos: a raiz sai inteira (nunca pela metade) e o "…" fica no lugar dela
+    expect(partesQueCabem([60, 40, 30], 10, 129)).toEqual({ desde: 1, quebra: false });
+    // só a raiz: ela aparece
+    expect(partesQueCabem([60], 10, 500)).toEqual({ desde: 0, quebra: false });
   });
 });

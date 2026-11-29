@@ -278,8 +278,8 @@ function CaminhoNumaLinha({ partes, sep, inteiro }: { partes: ParteDoCaminho[]; 
       // arredondamento de cada parte
       const larguras = [...m.querySelectorAll<HTMLElement>('[data-parte]')].map((e) => e.offsetWidth + 1);
       const reticencias = (m.querySelector<HTMLElement>('[data-reticencias]')?.offsetWidth ?? 0) + 1;
-      // #260: a raiz (o servidor e o volume) vira sempre o "…", como nos outros caminhos do card
-      const novo = partesQueCabem(larguras, reticencias, c.clientWidth - 1, { raiz: true });
+      // #260: a raiz (o servidor e o volume) aparece inteira quando cabe; é a primeira a virar o "…"
+      const novo = partesQueCabem(larguras, reticencias, c.clientWidth - 1);
       setCorte((x) => (x.desde === novo.desde && x.quebra === novo.quebra ? x : novo));
     };
     medir();

@@ -272,15 +272,15 @@ export function referenciasSobABase(base: string, caminhos: readonly string[]): 
  * O caminho numa linha só (#254), truncado no início: quantas partes do fim cabem na largura, com o "…" antes quando
  * alguma ficou de fora. Corta sempre numa fronteira de parte; a última sempre aparece e, se nem ela cabe sozinha,
  * `quebra` diz que ela quebra dentro da caixa. As larguras são medidas na tela (cada parte com o separador de antes).
- * Com `raiz` (#260: a primeira parte é o servidor e o volume, "\\servidor\PROMO" ou "/Volumes/PROMO", com as barras
- * dela), a raiz nunca aparece: o "…" fica no lugar dela, como nos outros caminhos do card, mesmo quando tudo cabe.
+ * A raiz (o servidor e o volume, "\\servidor\PROMO" ou "/Volumes/PROMO") é a primeira parte, uma unidade só: aparece
+ * inteira quando cabe e é a primeira a virar o "…" quando falta espaço (#260, decisão do usuário).
  * @returns desde: a primeira parte à vista (0: o caminho inteiro, sem o "…")
  */
-export function partesQueCabem(larguras: readonly number[], reticencias: number, largura: number, { raiz = false }: { raiz?: boolean } = {}): { desde: number; quebra: boolean } {
+export function partesQueCabem(larguras: readonly number[], reticencias: number, largura: number): { desde: number; quebra: boolean } {
   const n = larguras.length;
   if (!n) return { desde: 0, quebra: false };
   const total = larguras.reduce((t, l) => t + l, 0);
-  if (n === 1 || (!raiz && total <= largura)) return { desde: 0, quebra: n === 1 && total > largura };
+  if (n === 1 || total <= largura) return { desde: 0, quebra: n === 1 && total > largura };
   let desde = n - 1;
   let soma = reticencias + larguras[desde];
   if (soma > largura) return { desde, quebra: true };
