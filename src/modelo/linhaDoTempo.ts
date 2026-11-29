@@ -2,6 +2,7 @@
    aconteceram ("entrou 26/11 9h40 · Rafael pegou 10h02 · 3 de 5 artes · entregue 15h20"). Puro: recebe a Produção
    (o estado de agora) e os eventos como a rota da linha do tempo devolve, e as horas saem no relógio local, como a
    agenda mostra. O dia só aparece na primeira frase com hora e quando muda de uma frase para a outra. */
+import { itensDaLinhaDoTempo } from './alteracoes.ts';
 import type { CampoDoEvento, TipoDoEvento } from './avisoDoTrello.ts';
 import type { Etapa } from './producao.ts';
 import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
@@ -221,7 +222,8 @@ export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[]): ItemDaLin
   }
   return grupos
     .flatMap((g) => {
-      const texto = fraseDoEvento(g[0], g.map((e) => e.depois ?? e.antes ?? '').join(', '));
+      // as alterações (#234) sem o prefixo do checklist: "incluiu a alteração X"
+      const texto = fraseDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => e.depois ?? e.antes ?? '')));
       return texto ? [{ quando: g[0].quando, texto, doPROMeiro: g[0].origem === 'PROMeiro' }] : [];
     })
     .reverse();

@@ -24,6 +24,7 @@
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
+import { comOPrefixo, ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro } from './etapa-da-producao.mjs';
 
 const NAO_ESTA = { status: 404, corpo: { erro: 'Essa Produção não está mais na tela.' } };
@@ -50,17 +51,20 @@ export function criarCardDaProducao({ producoes }) {
   }
 
   /** Os passos no Trello (só com card) e depois os eventos. */
-  async function gravar(p, mudancas, passos, { trello, email, designer, aTela }, { desfaz = null } = {}) {
+  async function gravar(p, mudancas, passos, { trello, email, designer, aTela }, { desfaz = null, donoPROMeiro = false } = {}) {
     const feito = { eventos: mudancas.map((m) => m.tipo), trello: [] };
     if (!mudancas.length) return { status: 200, corpo: { feito, producao: aTela(p.id) } };
+    let aviso = '';
     if (p.cardId && passos.length) {
-      if (!trello?.config?.chave || !trello?.config?.token) return SEM_TRELLO;
+      // a alteração (#234) é do PROMeiro: o Trello que falha (ou não está configurado) não a impede, só traz o aviso
+      if (!donoPROMeiro && (!trello?.config?.chave || !trello?.config?.token)) return SEM_TRELLO;
       const r = await executar(p, passos);
-      if (r.erro) return { status: 502, corpo: { erro: r.erro } };
-      feito.trello = r.feito;
+      if (r.erro && !donoPROMeiro) return { status: 502, corpo: { erro: r.erro } };
+      if (r.erro) aviso = `A alteração ficou só no PROMeiro: ${r.erro.replace(/ Nada mudou no PROMeiro\./, '')}`;
+      else feito.trello = r.feito;
     }
     producoes.doPROMeiro(p.id, mudancas, { email, nome: designer.nome }, { desfaz });
-    return { status: 200, corpo: { feito, producao: aTela(p.id) } };
+    return { status: 200, corpo: { feito, producao: aTela(p.id), ...(aviso ? { aviso } : {}) } };
   }
 
   /**
@@ -163,28 +167,38 @@ export function criarCardDaProducao({ producoes }) {
    * As artes (#160): marcar, desmarcar, apagar, voltar (o desfazer do apagar) e incluir. No Trello, o checklist do card
    * espelha.
    */
-  async function arte({ producao, arte: nome, acao }, ctx) {
+  async function arte({ producao, arte: pedida, acao, alteracao = false }, ctx) {
     const { p, recusa } = daTela(producao, ctx.designer);
     if (recusa) return recusa;
     if (!ACOES_DA_ARTE.includes(acao)) return { status: 400, corpo: { erro: `A ação da arte é ${ACOES_DA_ARTE.join(', ')}.` } };
+    // a alteração (#234): incluída com o prefixo do checklist ("ALTERAÇÃO: "), que a mantém na lista dela
+    const nome = typeof pedida === 'string' && alteracao === true && acao === 'incluir' && chaveDeArte(pedida) ? comOPrefixo(pedida) : pedida;
     if (typeof nome !== 'string' || !chaveDeArte(nome)) return { status: 400, corpo: { erro: 'Falta a arte.' } };
+    // quem só inclui alteração (o editor, #234) não mexe nas artes do pedido nem marca
+    if (ctx.soAlteracao && !(acao === 'incluir' && ehAlteracao(nome))) return { status: 403, corpo: { erro: 'Mexer nas artes é de quem atribui arte: quem edita inclui alteração.' } };
+    const dono = ehAlteracao(nome);
     if (acao === 'incluir' && nome.trim().length > NOME_DA_ARTE) return { status: 400, corpo: { erro: `O nome da arte tem no máximo ${NOME_DA_ARTE} letras.` } };
     const m = producoes.mudancasDaArte(p.id, nome, acao);
     if (!m) return acao === 'incluir' ? { status: 409, corpo: { erro: 'Essa arte já está na Produção.' } } : { status: 404, corpo: { erro: acao === 'voltar' ? 'Essa arte não está apagada.' : 'Essa arte não está na Produção.' } };
     let passos = [];
-    if (p.cardId && m.mudancas.length) {
-      if (!ctx.trello?.config?.chave || !ctx.trello?.config?.token) return SEM_TRELLO;
-      let itens;
+    if (p.cardId && m.mudancas.length && !(ctx.trello?.config?.chave && ctx.trello?.config?.token)) {
+      if (!dono) return SEM_TRELLO;
+      // a alteração fica no PROMeiro, com o aviso de que o Trello não está configurado
+      passos = [{ nome: 'checklist', fazer: () => Promise.reject(new Error('o Trello não está configurado')) }];
+    } else if (p.cardId && m.mudancas.length) {
+      let itens = null;
       try {
         itens = await ctx.trello.itensDoCard(p.cardId);
       } catch (e) {
-        return { status: 502, corpo: { erro: `O Trello não deixou ler o checklist do card: ${e instanceof Error ? e.message : e}. Nada mudou no PROMeiro.` } };
+        if (!dono) return { status: 502, corpo: { erro: `O Trello não deixou ler o checklist do card: ${e instanceof Error ? e.message : e}. Nada mudou no PROMeiro.` } };
+        // a alteração fica no PROMeiro mesmo assim, com o aviso
+        passos = [{ nome: 'checklist', fazer: () => Promise.reject(e) }];
       }
-      passos = passosDoChecklist(p, m.mudancas, itens, ctx.trello);
+      if (itens) passos = passosDoChecklist(p, m.mudancas, itens, ctx.trello);
     }
     // a volta marca o apagar que ela desfaz
     const desfaz = acao === 'voltar' ? producoes.ultimaApagada(p.id, m.mudancas[0]?.depois) : null;
-    return gravar(p, m.mudancas, passos, ctx, { desfaz });
+    return gravar(p, m.mudancas, passos, ctx, { desfaz, donoPROMeiro: dono });
   }
 
   /** Os passos no checklist do card para os eventos das artes; o item que o checklist não tem fica de fora. */
