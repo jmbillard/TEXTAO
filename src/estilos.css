@@ -2633,7 +2633,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .paginas-subida .n { white-space: nowrap; font: 500 12px var(--mono); color: var(--tinta3); }
 /* a miniatura da página: a arte da prévia é escura nos dois temas; enche no navegador e fica cheia no servidor */
 .mini-pag { position: relative; width: 34px; height: 22px; border-radius: 3px; background: var(--neutro); overflow: hidden; }
-.mini-pag::before { content: ''; position: absolute; inset: 0; background: #16213a; transform: scaleX(var(--cheio, 0)); transform-origin: left; transition: transform 0.4s var(--suave); }
+.mini-pag::before { content: ''; position: absolute; inset: 0; background: var(--tinta3); transform: scaleX(var(--cheio, 0)); transform-origin: left; transition: transform 0.4s var(--suave); }
 .mini-pag.lendo::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--ultra); animation: ler-mini-pag 1.4s ease-in-out infinite alternate; }
 @keyframes ler-mini-pag { to { top: calc(100% - 2px); } }
 .paginas-subida .est { min-width: 0; overflow-wrap: anywhere; }
@@ -2651,13 +2651,13 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .filmes-no-celular.na-sequencia { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 .sequencia { --barra: calc(48px + env(safe-area-inset-bottom, 0px)); position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .sequencia.vazia { display: grid; place-items: center; padding: 0 16px; color: var(--tinta2); }
-.sequencia-imagem { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 4 / 3; overflow: hidden; background: #16213a; pointer-events: none; }
+.sequencia-imagem { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 4 / 3; overflow: hidden; background: var(--neutro); pointer-events: none; }
 .sequencia-imagem .camada { position: absolute; inset: 0; }
 .sequencia-imagem .folha { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .sequencia-imagem .folha img { display: block; width: 100%; height: 100%; }
 .sequencia-imagem .contorno { position: absolute; }
 .sequencia-imagem .contorno .circulo { position: absolute; left: -24%; top: -15%; width: 148%; height: 130%; overflow: visible; }
-.sequencia-imagem .contorno .circulo path { fill: none; stroke: #ffb36b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%)); }
+.sequencia-imagem .contorno .circulo path { fill: none; stroke: var(--ultra); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .sequencia-faixa { position: absolute; left: 0; right: 0; top: 0; bottom: var(--barra); display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .sequencia-faixa::-webkit-scrollbar { display: none; }
 .sequencia-item { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; }

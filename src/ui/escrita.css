@@ -314,7 +314,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho { background: none; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho:not(:has(+ .comentario-trecho))::after {
   content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 1px 0 2px; border-radius: 50%; vertical-align: 0.55em;
-  background: #e0a400; animation: aparecer-fundo var(--medio) var(--suave) both;
+  background: var(--comentario-ponto); animation: aparecer-fundo var(--medio) var(--suave) both;
 }
 .folha-escrita.modo-folha .comentarios-da-folha { left: 0; width: auto; z-index: 5; }
 .folha-escrita.modo-folha .comentarios-da-folha .balao-comentario { right: 0; left: auto; width: min(360px, 100%); }

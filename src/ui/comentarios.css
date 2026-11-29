@@ -5,11 +5,13 @@
 :root {
   --grifo-comentario: rgb(255 214 0 / 26%);
   --grifo-comentario-forte: rgb(255 214 0 / 55%);
+  /* o pontinho do comentário no modo Folha (#264: um token, no claro e no escuro) */
+  --comentario-ponto: #c99a00;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); }
+  :root:not([data-theme='light']) { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; }
 }
-:root[data-theme='dark'] { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); }
+:root[data-theme='dark'] { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; }
 
 /* o trecho comentado */
 .texto-escrita .comentario-trecho {
