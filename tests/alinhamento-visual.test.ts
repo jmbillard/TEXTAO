@@ -1,0 +1,58 @@
+// @vitest-environment node
+/* O alinhamento visual das telas (#264): as peças e os tokens do app no lugar do que cada tela fazia por conta. Aqui
+   se confere, nos fontes, o que não pode voltar: o <select> do navegador (a escolha é a EscolhaNoBalao), a Bebas Neue
+   (a agenda de filmes usa as fontes do app), o lambe-lambe da agenda de filmes, as sombras com cor própria fora dos
+   tokens nas folhas e as larguras de página fora dos dois tokens. */
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const RAIZ = join(__dirname, '..');
+
+function arquivos(pasta: string, fim: RegExp): string[] {
+  const fora: string[] = [];
+  for (const nome of readdirSync(pasta)) {
+    const caminho = join(pasta, nome);
+    if (statSync(caminho).isDirectory()) fora.push(...arquivos(caminho, fim));
+    else if (fim.test(nome)) fora.push(caminho);
+  }
+  return fora;
+}
+
+const FONTES = arquivos(join(RAIZ, 'src'), /\.(css|tsx?)$/);
+const TSX = FONTES.filter((f) => f.endsWith('.tsx'));
+const CSS = FONTES.filter((f) => f.endsWith('.css'));
+const ler = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const onde = (f: string) => relative(RAIZ, f);
+
+describe('o alinhamento visual das telas (#264)', () => {
+  it('nenhum <select> do navegador: a escolha é a EscolhaNoBalao', () => {
+    expect(TSX.filter((f) => /<select\b/.test(ler(f))).map(onde)).toEqual([]);
+  });
+
+  it('a Bebas Neue saiu: nenhuma regra nem arquivo dela', () => {
+    expect(FONTES.filter((f) => /bebas/i.test(ler(f))).map(onde)).toEqual([]);
+  });
+
+  it('a agenda de filmes sem o lambe-lambe: sem a parede, a fita, a tarja e o selo de cor própria', () => {
+    const css = ler(join(RAIZ, 'src', 'ui', 'agendaDeFilmes.css'));
+    for (const resto of ['.muro', '.fita', '.tarja', '.selo', '.amassado', '#e2532b']) expect(css, resto).not.toContain(resto);
+  });
+
+  it('as sombras das folhas e dos cartões que sobem são os tokens, sem cor própria', () => {
+    const fora: string[] = [];
+    for (const f of CSS)
+      for (const m of ler(f).matchAll(/box-shadow:\s*([^;}]+)/g))
+        // o que é linha desenhada (0 0 0 Npx, 1px 0 0, inset) não é sombra; sombra com desfoque e cor própria, sim
+        if (/(^|,)\s*-?[\d.]+(px)?\s+-?[\d.]+px\s+[\d.]+px(\s+-?[\d.]+px)?\s+rgb\(/.test(m[1]) && !/inset/.test(m[1])) fora.push(`${onde(f)}: ${m[1].trim()}`);
+    expect(fora).toEqual([]);
+  });
+
+  it('as páginas usam as duas larguras (--largura-leitura e --largura-quadro)', () => {
+    const css = ler(join(RAIZ, 'src', 'estilos.css'));
+    expect(css).toMatch(/--largura-leitura:\s*\d+px/);
+    expect(css).toMatch(/--largura-quadro:\s*\d+px/);
+    for (const pagina of ['.biblioteca', '.cad', '.importar', '.barra-topo', '.secao-trello', '.previa'])
+      expect(css, pagina).toMatch(new RegExp(`\\${pagina} \\{[^}]*max-width: var\\(--largura-(leitura|quadro)\\)`));
+  });
+});

@@ -2791,7 +2791,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .balao-opcoes small { color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .pagina-erro { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 12px; border-radius: 12px; background: var(--falta-fundo); color: var(--falta); }
 
-.folha-previa { position: relative; padding: 14px; border-radius: 3px; background: var(--folha-fibras), var(--folha-grao), var(--folha); box-shadow: 0 1px 1px rgb(26 25 22 / 8%), 0 14px 34px -10px var(--folha-sombra); }
+.folha-previa { position: relative; padding: 14px; border-radius: 3px; background: var(--folha-fibras), var(--folha-grao), var(--folha); box-shadow: var(--sombra-leve), 0 14px 34px -10px var(--folha-sombra); }
 .folha-dentro > img { width: 100%; display: block; border-radius: 2px; }
 .folha-previa .folha-vazia { aspect-ratio: 16 / 9; }
 .folha-dentro { position: relative; }

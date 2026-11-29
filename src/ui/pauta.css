@@ -88,7 +88,7 @@
 /* a cascata da estreia (a pauta que chega, a troca de visão) e dos achados da busca; na troca de dia ou de semana,
    quem mexe é trocaDaPauta.ts */
 .pauta-corpo.estreia .pauta-item, .pauta-achados .pauta-item { animation: pauta-entra 0.24s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 24ms); }
-.pauta-item:hover { box-shadow: var(--claquete-borda), 0 0 0 1px var(--regua-forte), 0 3px 8px rgb(26 25 22 / 8%); transform: translateY(-1px); }
+.pauta-item:hover { box-shadow: var(--claquete-borda), 0 0 0 1px var(--regua-forte), var(--sombra-folha); transform: translateY(-1px); }
 .pauta-item.compacta { border-radius: 6px; background: transparent; box-shadow: none; }
 .pauta-item.compacta:hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); box-shadow: none; transform: none; }
 .pauta-claquete-botao, .pauta-tarefa-corpo { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 30px 10px 12px; border: 0; border-radius: inherit; background: none; text-align: left; font: inherit; color: inherit; }
