@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
 
-type Tela = 'fila' | 'revisao' | 'escrita' | 'leitura' | 'cadastros' | 'comparar' | 'filmes' | 'configuracao' | 'correcoes' | 'pauta' | 'montar';
+type Tela = 'fila' | 'revisao' | 'escrita' | 'leitura' | 'cadastros' | 'comparar' | 'filmes' | 'configuracao' | 'correcoes' | 'pauta' | 'montar' | 'producoes';
 type Linha = [tecla: string, oque: string];
 
 const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
@@ -40,7 +40,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       ['Enter', 'Trecho novo'],
       ['↑ ↓ Enter', 'Escolhe no menu do / e no do tipo'],
       [ATALHO_DE_COMENTAR, 'Comenta o trecho selecionado (#192); no balão, Enter envia e @ chama alguém'],
-      ['Esc', 'Fecha os menus e os balões'],
+      ['Esc', 'Fecha os menus e os balões; sem menu aberto, solta o texto: o Tab seguinte sai da folha'],
       [atalho('Mod-z'), 'Desfaz'],
       [atalho('Mod-Shift-z'), 'Refaz'],
       [atalho('Mod-Shift-l'), 'Folha: só a folha, com a cara do .docx (de novo, sai)'],
@@ -57,6 +57,18 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       [atalho('Mod-Shift-l'), 'Folha: só a folha, com a cara do .docx (de novo, sai)'],
       [ATALHO_DAS_ARTES, 'Recolhe ou mostra a lista das artes'],
       ['Esc', 'Fecha os balões'],
+    ],
+  },
+  // as Produções (#266), da arte e da edição
+  producoes: {
+    titulo: 'Produções',
+    linhas: [
+      ['Espaço', 'Com o mouse sobre o card da Entrada, pega o card (o mesmo do "Peguei")'],
+      ['Enter', 'No card com o foco, abre o card'],
+      ['Tab', 'No card aberto, anda só dentro dele'],
+      ['/', 'Abre a busca (Esc limpa e fecha)'],
+      ['Arrastar', 'Leva o card de coluna; pela faixa do nome, muda a ordem das praças'],
+      ['Esc', 'Fecha o card aberto, a busca e os balões'],
     ],
   },
   filmes: {
@@ -106,7 +118,7 @@ export function Atalhos({ tela, fazerTour, comenta = true }: { tela: Tela; fazer
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return setAberto(false);
       if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey) return;
-      const alvo = e.target as HTMLElement | null;
+      const alvo = e.target instanceof HTMLElement ? e.target : null;
       // no texto da revisão (que é travado) vale; em campos de digitar, o "?" é do campo, e também no texto da folha de
       // escrita, onde se digita
       if (alvo?.closest('input, textarea, select') || (tela === 'escrita' && alvo?.isContentEditable)) return;
