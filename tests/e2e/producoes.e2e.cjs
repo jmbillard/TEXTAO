@@ -536,10 +536,10 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
     assert.ok(leituras.length > antes, 'a tela se lê de novo depois de um minuto');
   }
 
-  // os caminhos do topo (#156, #168, #180, #189, #210): "Fila · Produções · Campanhas · Roteiros · Pauta da edição", com
+  // os caminhos do topo (#156, #168, #180, #189, #210, #231): "Fila · Produções · Roteiros · Campanhas · Pauta da edição", com
   // as Produções abertas e a bolinha só antes da Pauta, sem o "De todo mundo"
   const caminhos = p.locator('.barra-topo nav.caminhos-do-topo');
-  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
+  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['Fila', 'Produções', 'Roteiros', 'Campanhas', 'Pauta da edição']);
   assert.equal(await caminhos.locator('[aria-current="page"]').getAttribute('aria-label'), 'Produções', 'as Produções são o caminho atual');
   assert.equal(await caminhos.locator('.caminho-bolinha').count(), 1, 'uma bolinha só');
   assert.equal(await caminhos.locator('.caminho-bolinha + .topo-pauta').count(), 1, 'a bolinha antes da Pauta');
@@ -2863,7 +2863,11 @@ async function asVisoes(navegador, url, db, api) {
     const nomes = await nomesDosGrupos(p);
     assert.deepEqual(nomes, ['Shows', 'Filmes', 'Sem categoria', 'VTs'], 'por atração, as categorias, os filmes, as sem categoria e os VTs');
     const shows = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Shows' }) });
-    assert.deepEqual(await textos(shows.locator('.prod-grupo-parte h3')), ['Festa na Praça · 1'], 'as atrações dentro da categoria');
+    // (as atrações vêm da tela: um passo de antes pode ter trocado a da Festa no card aberto)
+    const andando = lida.blocos.filter((b) => b.praca !== '+vts').flatMap((b) => [...b.colunas.entrada, ...b.colunas.produzindo]);
+    const deShows = [...new Set(andando.map((c) => c.atracao).filter((a) => categoria(a) === 'Shows'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    assert.ok(deShows.length > 0);
+    assert.deepEqual(await textos(shows.locator('.prod-grupo-parte h3')), deShows.map((a) => `${a} · ${andando.filter((c) => c.atracao === a).length}`), 'as atrações dentro da categoria');
     assert.deepEqual((await textos(p.locator('.prod-grupo[data-tipo="filmes"] .prod-grupo-parte h3'))), ['Filme da Tarde · 1'], 'o filme no grupo dos filmes, pela atração dele');
     assert.ok((await ordemNosCards(p)).every((o) => o.claqueteNoComeco && o.statusNoFim));
     await capturar(p, `64-visoes-por-atracao-raias-${nome}`);
