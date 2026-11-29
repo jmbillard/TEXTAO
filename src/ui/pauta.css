@@ -170,7 +170,7 @@
 .pauta-dia-sem { font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .pauta-dia-num { transition: color var(--rapido) var(--suave); }
 .pauta-dia.hoje .pauta-dia-link, .pauta-dia.hoje .pauta-dia-sem { color: var(--ultra-tinta); }
-.pauta-dia-rel { display: inline-block; font: 500 13.5px/1 var(--sans); color: var(--ultra); }
+.pauta-dia-rel { display: inline-block; font: 500 13.5px/1 var(--sans); color: var(--ultra-tinta); }
 .pauta-celula.hoje, .pauta-dia.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
 /* o cabeçalho fica no lugar na troca de semana (#170): o número conta e o fundo de hoje volta quando ela termina */
 .pauta-dia { transition: background-color var(--medio) var(--suave); }
@@ -183,7 +183,7 @@
 .pauta-editor-meta { display: block; margin: 4px 0 0 37px; font: 500 11px var(--mono); color: var(--tinta3); }
 tr.eu > td, tr.eu > th { background: color-mix(in srgb, var(--ultra-suave) 22%, var(--cartao)); }
 tr.eu > td.pauta-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 62%, var(--cartao)); }
-tr.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra, #fff); }
+tr.eu .pauta-avatar { background: var(--ultra-tinta); color: var(--papel); }
 tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--tinta3); }
 .pauta-celula { padding: 9px 10px 11px; }
 .pauta-celula-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 22px; margin-bottom: 2px; }

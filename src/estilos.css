@@ -9,7 +9,8 @@
   --segmento-ativo: #ffffff;
   --tinta: #1a1916;
   --tinta2: #5f5b53;
-  --tinta3: #77736a;
+  /* #266: um tom acima, para o texto de apoio passar de 4,5:1 sobre a mesa, o neutro e os fundos tingidos */
+  --tinta3: #6b675e;
   --regua: #e7e3da;
   --regua-forte: #d6d1c5;
   --neutro: #efede7;
@@ -69,7 +70,7 @@
     --segmento-ativo: #423e37;
     --tinta: #ece8df;
     --tinta2: #b2ada2;
-    --tinta3: #918b80;
+    --tinta3: #9a9488;
     --regua: #2f2c27;
     --regua-forte: #45413a;
     --neutro: #2a2824;
@@ -111,7 +112,7 @@
   --segmento-ativo: #423e37;
   --tinta: #ece8df;
   --tinta2: #b2ada2;
-  --tinta3: #918b80;
+  --tinta3: #9a9488;
   --regua: #2f2c27;
   --regua-forte: #45413a;
   --neutro: #2a2824;
@@ -718,7 +719,7 @@ kbd {
   display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; transition: background var(--medio) var(--suave), color var(--medio) var(--suave), border-color var(--medio) var(--suave);
 }
 .visibilidade:hover { border-color: var(--tinta3); color: var(--tinta); }
-.visibilidade.publico { background: var(--ultra-suave); border-color: transparent; color: var(--ultra); }
+.visibilidade.publico { background: var(--ultra-suave); border-color: transparent; color: var(--ultra-tinta); }
 .faixa-leitura {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px;
   background: var(--neutro); border-radius: 13px 13px 0 0; color: var(--tinta2);
@@ -1397,7 +1398,7 @@ kbd {
 .estatisticas span { display: inline-flex; align-items: baseline; gap: 5px; padding: 0 14px; border-left: 1px solid var(--regua); }
 .estatisticas span:first-child { border-left: 0; padding-left: 0; }
 .estatisticas b { font: 600 12.5px var(--mono); color: var(--tinta); letter-spacing: -0.01em; }
-.estatisticas .tempo b { color: var(--ultra); }
+.estatisticas .tempo b { color: var(--ultra-tinta); }
 /* o card leva a maior complexidade: o fogo e o nome */
 .estatisticas .cx-card { align-items: center; }
 .estatisticas .cx-card .cx-pe { display: grid; justify-items: center; align-items: end; margin-top: -6px; padding: 0; border: 0; }
@@ -1887,8 +1888,8 @@ a.ficha-marca.trello { text-decoration: none; }
 }
 .nada-na-agenda { margin: 2px 6px 12px; }
 /* o "você" à mão (VoceAMao): a sua linha na Pauta, o seu card em Produções */
-.rel-a-mao { display: inline-block; font: 500 14.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ultra); }
-.voce-a-mao { display: inline-block; margin-left: 2px; font: 500 13px/1 var(--sans); color: var(--ultra); }
+.rel-a-mao { display: inline-block; font: 500 14.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ultra-tinta); }
+.voce-a-mao { display: inline-block; margin-left: 2px; font: 500 13px/1 var(--sans); color: var(--ultra-tinta); }
 /* o número da sua tarefa, circulado à caneta (NumeroCirculado, #171); o círculo se escreve ao chegar */
 .numero-circulado { position: relative; display: inline-block; padding: 0 0.42em; margin: 0 0.12em; color: var(--ultra); font-weight: 700; }
 .numero-circulado svg { position: absolute; left: -2px; top: -0.32em; width: calc(100% + 4px); height: calc(100% + 0.64em); overflow: visible; pointer-events: none; }
@@ -1947,7 +1948,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .card-outra-dentro { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -10px; }
 .card-outra .pd::before { content: '·' / ''; display: inline-block; width: 10px; text-align: center; opacity: 0.6; }
 .card-outra b { font-weight: 500; color: var(--tinta2); }
-.card-outra .mao { display: inline-block; padding-left: 12px; font: 500 12px/1 var(--sans); color: var(--ultra); }
+.card-outra .mao { display: inline-block; padding-left: 12px; font: 500 12px/1 var(--sans); color: var(--ultra-tinta); }
 /* por entrega, o que ainda não saiu fica no dia da exibição, tracejado: o prazo */
 .card-semana.a-entregar { border-style: dashed; border-color: var(--regua-forte); background: transparent; }
 

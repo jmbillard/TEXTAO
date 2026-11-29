@@ -32,7 +32,7 @@
 
 /* a pasta de saída, em destaque: o fundo tingido de laranja, o caminho maior e o copiar cheio */
 .cda-saida { padding: 12px 12px 12px 14px; background: color-mix(in srgb, var(--ultra-suave) 55%, var(--cartao)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ultra) 22%, var(--regua)); }
-.cda-saida .cda-rotulo { color: var(--ultra); }
+.cda-saida .cda-rotulo { color: var(--ultra-tinta); }
 .cda-saida .cda-texto { font-size: 13.5px; color: var(--tinta); }
 
 @keyframes cda-entra { from { opacity: 0; transform: translateY(6px); } }

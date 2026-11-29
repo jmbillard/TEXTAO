@@ -132,8 +132,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-pessoa:hover, .cu-pessoa[aria-expanded='true'] { background: var(--neutro); }
 .cu-voce { margin-left: -4px; font-weight: 400; color: var(--tinta3); }
 .cu-bolinha { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--cor); color: #fff; font: 600 10px/1 var(--sans); letter-spacing: 0.02em; }
-:root[data-theme='dark'] .cu-bolinha { background: color-mix(in srgb, var(--cor) 78%, #fff); color: #15130f; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-bolinha { background: color-mix(in srgb, var(--cor) 78%, #fff); color: #15130f; } }
+:root[data-theme='dark'] .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; } }
 
 /* o balão da pessoa (o BalaoDeEscolha sem a lista): o lugar da foto, tracejado na cor dela, o nome, o papel, o e-mail */
 .cu-cartao-pessoa { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 10px 10px 8px; }

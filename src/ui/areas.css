@@ -382,7 +382,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .titulo-escrito { font-family: var(--serifa); font-weight: 500; }
 .meus-vazio { margin: 26px 0; }
 /* o Escrevendo (#189) é o agora de quem escreve: o nome em laranja */
-.estado-nome.e-escrevendo { color: var(--ultra); }
+.estado-nome.e-escrevendo { color: var(--ultra-tinta); }
 /* o quadro e a faixa do Redator têm o Escrevendo antes da aprovação (em breve) */
 .quadro-meus.com-escrevendo { grid-template-columns: minmax(190px, 1fr) 120px repeat(4, minmax(190px, 1fr)); min-width: 1110px; }
 .faixa-ciclo.com-escrevendo { grid-template-columns: 1.3fr repeat(5, 1fr); }
