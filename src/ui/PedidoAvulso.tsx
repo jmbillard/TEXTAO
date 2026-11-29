@@ -228,7 +228,6 @@ function RascunhoDoPedido({ daColuna, salvou }: { daColuna: string; salvou: (s: 
         <div className="cu-principal">
           <Secao id="pedido-classificacao" titulo="O pedido" fixa>
             <SeletorComIcones className="pedido-classificacao" rotulo="Nova ou Alteração" dado="classificacao" opcoes={OPCOES_DA_CLASSIFICACAO} escolhida={classificacao} escolher={setClassificacao} />
-            <p className="pedido-nota">{classificacao === 'alteracao' ? 'Entra na lista Alterações do card (no Trello, "ALTERAÇÃO: " no checklist).' : 'Entra nas artes do pedido do card.'}</p>
           </Secao>
           <Secao id="pedido-artes" titulo={classificacao === 'alteracao' ? 'Alterações' : 'Artes'} extra={artes.length ? <span className="cu-conta">{artes.length}</span> : undefined} fixa>
             {artes.length ? (
