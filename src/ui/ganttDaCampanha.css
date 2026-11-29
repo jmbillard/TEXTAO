@@ -127,6 +127,9 @@
 .gantt-rotulo.dir { justify-self: start; }
 .gantt-rotulo.esq { justify-self: end; }
 .em-semana .gantt-rotulo { display: none; }
+/* a arquivada (pelo filtro): as marcas esmaecidas, o nome em cinza */
+.gantt-peca.arquivada > :not(.gantt-nome) { opacity: 0.5; }
+.gantt-peca.arquivada .gantt-claq { color: var(--tinta3); }
 
 /* a legenda, no pé da caixa (a barra de rolagem fica entre as linhas e ela, longe dos cantos) */
 .gantt-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 16px 12px; border-top: 1px solid var(--regua); font-size: 11.5px; color: var(--tinta3); }

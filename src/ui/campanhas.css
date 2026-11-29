@@ -1,9 +1,9 @@
-/* As Campanhas (#180): a lista e a página da campanha. A moldura, o card da Produção, as colunas, as contagens à mão e a
-   caixinha são os das Produções (producoes.css); aqui, só o que é delas: os cartões da lista, o nome com a bolinha no
-   tom da campanha (o mesmo da etiqueta), a Pauta no pé do card, o "ligar Produções", as sugestões e as arquivadas.
-   Nada de faixa na borda: o tom vai na bolinha e no fundo levemente tingido. O movimento: os cartões e as colunas chegam
-   em cascata, o nome se escreve à mão, a bolinha pinga, o "ligar" abre deslizando a altura, e o que muda de lugar
-   desliza (o FLIP das Produções). Com prefers-reduced-motion, só esmaece. */
+/* As Campanhas (#180, #256): a lista e a página da campanha. A moldura e a caixinha são as das Produções
+   (producoes.css); aqui, só o que é delas: os cartões da lista, o ícone da campanha (o pôster ou o megafone no tom
+   dela), os números do topo e o "ligar Produções", com as sugeridas no alto. O Gantt das peças mora em
+   ganttDaCampanha.css. Nada de faixa na borda: o tom vai no ícone e no fundo levemente tingido. O movimento: os
+   cartões chegam em cascata, o nome se escreve à mão, o ícone pinga, o "ligar" abre deslizando a altura, e o que muda
+   de lugar desliza (o FLIP das Produções). Com prefers-reduced-motion, só esmaece. */
 
 .pagina.campanhas { --camp-tom: var(--campanha-0); }
 /* a página não herda o .campanhas das etiquetas (o inline-flex centrado, que encolhia a página até o conteúdo) */
@@ -116,34 +116,9 @@
 .camp-titulo:hover .camp-lapis, .camp-lapis:focus-visible { opacity: 1; }
 .camp-lapis:hover { background: var(--neutro); color: var(--tinta); }
 @media (hover: none) { .camp-lapis { opacity: 1; } }
-.camp-resumo-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 
-.camp-corpo { display: flex; flex-direction: column; gap: 20px; }
-/* o bloco das Produções: o das praças, sem a largura mínima nem o topo preso (a página rola inteira) */
-.camp-bloco { --topo-do-bloco: 0px; overflow: visible; padding-top: 8px; }
-.camp-bloco > .prod-colunas { min-width: 0 !important; }
-/* a página rola inteira: as colunas da campanha não rolam por dentro (#256: a barra delas passava no canto do bloco) */
-.camp-bloco > .prod-colunas { overflow: visible; }
-.camp-bloco .prod-coluna { overflow: visible; }
-.camp-bloco .prod-coluna h3 { position: static; }
 
-/* o card: o × de tirar aparece com o mouse, no canto */
-.camp-pagina .prod-card { position: relative; }
-.camp-tirar {
-  position: absolute; top: 5px; right: 5px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px;
-  background: var(--cartao); color: var(--tinta3); cursor: pointer; opacity: 0; transform: scale(0.85); transition: opacity var(--rapido) var(--suave), transform var(--medio) var(--suave), color var(--rapido) var(--suave), background-color var(--rapido) var(--suave);
-}
-.prod-card:hover > .camp-tirar, .camp-tirar:focus-visible { opacity: 1; transform: none; }
-.camp-tirar:hover { color: var(--falta); background: var(--falta-fundo); }
-@media (hover: none) { .camp-tirar { opacity: 1; transform: none; } }
 
-/* a claquete na Pauta da edição: o dia à mão e o editor */
-.camp-na-pauta { list-style: none; margin: 3px 0 0; padding: 5px 0 0; border-top: 1px dashed var(--regua); display: flex; flex-direction: column; gap: 2px; }
-.camp-na-pauta li { display: flex; align-items: center; gap: 6px; min-width: 0; font: 500 11.5px var(--sans); color: var(--tinta2); animation: chegar-pauta 0.3s var(--suave) 0.2s backwards; }
-.camp-na-pauta svg { flex: none; color: var(--tinta3); }
-.camp-na-pauta-dia { font: 600 15px/1 Caveat, cursive; color: var(--ultra); }
-.camp-na-pauta-editor { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@keyframes chegar-pauta { from { opacity: 0; transform: translateX(-4px); } }
 
 /* ---------- ligar Produções: abre deslizando a altura ---------- */
 .camp-ligar { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.3s var(--suave), opacity var(--medio) var(--suave), margin 0.3s var(--suave); margin: -8px 0; }
@@ -166,30 +141,11 @@
 .prod-achado-abrir.escolhida .prod-achado-etapa i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 25%, transparent); }
 .prod-achado-abrir.ja-esta { opacity: 0.55; cursor: default; }
 
-/* ---------- as sugestões e as arquivadas ---------- */
-.camp-secao-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
-.camp-secao-topo h2 { margin: 0; font: 400 24px/1.2 var(--serifa); color: var(--tinta); }
-.camp-secao-dica { font: 600 16px/1 Caveat, cursive; color: var(--tinta3); transform: rotate(-1.5deg); }
-.camp-ligar-todas { margin-left: auto; }
-.camp-sugestoes, .camp-arquivadas { animation: chegar-cartao 0.34s var(--suave) 0.18s backwards; }
-.camp-sugestoes .prod-cards, .camp-arquivadas .prod-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; align-items: start; }
-.camp-sugestoes .prod-card { background: color-mix(in srgb, var(--papel) 70%, var(--neutro)); border-style: dashed; }
-.camp-sugestoes .prod-card:hover { border-style: solid; }
-.camp-acoes { margin-top: 4px; }
-.camp-ligar-uma { display: inline-flex; align-items: center; gap: 4px; }
-.camp-arquivadas summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; font: 600 13px var(--sans); color: var(--tinta2); list-style: none; margin-bottom: 10px; }
-.camp-arquivadas summary::-webkit-details-marker { display: none; }
-.camp-arquivadas summary svg { transition: transform var(--medio) var(--suave); }
-.camp-arquivadas[open] summary svg { transform: rotate(90deg); }
-.camp-arquivadas summary small { flex: 1 1 100%; padding-left: 21px; font: 600 15px/1 Caveat, cursive; color: var(--tinta3); }
-.camp-arquivadas .prod-card { opacity: 0.72; }
-
 /* ---------- o celular ---------- */
 @media (max-width: 600px) {
   .camp-cartoes { grid-template-columns: 1fr; }
   .camp-cabeca-acoes { width: 100%; justify-content: flex-end; }
   .camp-titulo { font-size: 34px; }
-  .camp-bloco > .prod-colunas { grid-template-columns: 1fr !important; }
   .camp-nome-campo input { font-size: 20px; }
   .camp-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
   .camp-numeros li.largo { grid-column: 1 / -1; }
@@ -200,7 +156,7 @@
 
 /* ---------- sem movimento: só esmaece ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .camp-cartao, .camp-sugestoes, .camp-arquivadas, .camp-na-pauta li, .camp-escolhida, .camp-nome-campo, .camp-titulo .camp-bolinha, .camp-titulo .camp-icone, .camp-numeros, .camp-poster-area { animation: esmaecer 0.18s ease-out both !important; animation-delay: 0ms !important; }
+  .camp-cartao, .camp-escolhida, .camp-nome-campo, .camp-titulo .camp-bolinha, .camp-titulo .camp-icone, .camp-numeros, .camp-poster-area { animation: esmaecer 0.18s ease-out both !important; animation-delay: 0ms !important; }
   .camp-cartao-abrir, .camp-cartao-abrir:hover, .camp-cartao-abrir:active, .camp-voltar:hover, .camp-poster-botao:hover, .camp-cartao-abrir:hover .camp-icone { transform: none; }
   .camp-ligar { transition: opacity 0.18s var(--suave); }
 }

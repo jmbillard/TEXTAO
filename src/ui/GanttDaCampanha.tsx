@@ -51,9 +51,11 @@ interface Props {
   /** a busca da página: o que fica de fora não aparece (a linha do tempo não muda) */
   combina: (c: CardDaCampanha) => boolean;
   vazio: ReactNode;
+  /** os filtros do Gantt, ao lado das escolhas (as arquivadas) */
+  filtros?: ReactNode;
 }
 
-export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editoresDe, abrir, combina, vazio }: Props) {
+export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editoresDe, abrir, combina, vazio, filtros = null }: Props) {
   const semana = escolha.escala === 'semana';
   // a linha do tempo é da campanha inteira (a busca não a encolhe); os grupos, do que a busca deixou
   const { inicio, n } = useMemo(() => diasDaLinhaDoTempo(pecas, hoje), [pecas, hoje]);
@@ -121,6 +123,7 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
         <span className="gantt-escolhas">
           <SeletorComIcones className="gantt-escala" rotulo="Escala" dado="escala" opcoes={OPCOES_DA_ESCALA} escolhida={escolha.escala} escolher={(escala) => escolher({ escala })} />
           <SeletorComIcones className="gantt-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO} escolhida={escolha.agrupamento} escolher={(agrupamento) => escolher({ agrupamento })} />
+          {filtros}
         </span>
         <Minimapa pecas={pecas} barras={barras} n={n} hoje={h} dias={dias} janela={janela} irPara={irPara} />
       </div>
@@ -264,12 +267,15 @@ function Grupo({ g, dias, hoje, agora, inicio, semana, children }: { g: GrupoDoG
 
 /** A etapa da barra: a cor (a entrada listrada, produzindo, entregue). */
 const etapaDaBarra = (p: CardDaCampanha) => (p.etapa === 'entregue' ? 'entregue' : p.etapa === 'produzindo' ? 'produzindo' : 'entrada');
+/** O estado escrito embaixo da claquete: a etapa, ou "Arquivada" (a que entra pelo filtro). */
+const estadoDaPeca = (p: CardDaCampanha) => (p.arquivada ? { bolinha: 'arquivada', nome: 'Arquivada' } : { bolinha: etapaDaBarra(p), nome: ROTULO_DA_COLUNA[etapaDaBarra(p)] });
 
 function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCampanha; b: BarraDaPeca; i: number; n: number; agora: number; sub: string[]; comAvatar: boolean; abrir: (c: CardDaCampanha, origem: HTMLElement) => void }) {
   const atrasada = ehAtrasada(p, agora);
   const etapa = etapaDaBarra(p);
   const nome = p.claquete || 'Sem claquete';
-  const resumo = [nome, ROTULO_DA_COLUNA[etapa], atrasada ? 'atrasada' : '', p.designers.join(', ')].filter(Boolean).join(' · ');
+  const estado = estadoDaPeca(p);
+  const resumo = [nome, estado.nome, atrasada ? 'atrasada' : '', p.designers.join(', ')].filter(Boolean).join(' · ');
   const atraso = Math.min(i, NA_CASCATA);
   const st = (a: number, z: number, extra: CSSProperties = {}): CSSProperties => ({ gridColumn: `${col(a)} / ${col(z) + 1}`, '--i': atraso, ...extra }) as CSSProperties;
   // a aberta para na linha de hoje (o meio do dia): meio dia a menos, na fração da área que ela ocupa
@@ -279,7 +285,7 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCa
   const longe = Math.max(b.ate, b.prazo ?? -1, b.exibe ?? -1);
   const dirOuEsq = longe + 4 <= n - 1 ? { gridColumn: `${col(longe + 1)} / span 4` } : b.ent >= 4 ? { gridColumn: `${col(b.ent - 4)} / ${col(b.ent)}` } : null;
   return (
-    <div className="gantt-grid gantt-linha gantt-peca" data-producao={p.id} onClick={(e) => abrir(p, e.currentTarget)}>
+    <div className={`gantt-grid gantt-linha gantt-peca${p.arquivada ? ' arquivada' : ''}`} data-producao={p.id} onClick={(e) => abrir(p, e.currentTarget)}>
       <div className="gantt-nome">
         <b className="gantt-claq">
           <GrifoDaPrioridade alvo={{ producoes: [p.id] }} alta={p.alta} praca={p.praca} traco={tracoDe(p.id)} nome={nome}>
@@ -287,8 +293,8 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCa
           </GrifoDaPrioridade>
         </b>
         <span className="gantt-sub">
-          <BolinhaDeEstado estado={etapa} />
-          <span>{ROTULO_DA_COLUNA[etapa]}</span>
+          <BolinhaDeEstado estado={estado.bolinha} />
+          <span>{estado.nome}</span>
           {atrasada && <em className="gantt-atrasou">atrasada</em>}
           {sub.map((s) => (
             <span key={s} className="gantt-sub-parte">

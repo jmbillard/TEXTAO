@@ -4,10 +4,10 @@
 // da arte e a Pauta da edição, fictícias. A Lia (designer) cria as campanhas pela API; o Rui não tem papel (só lê).
 // - A lista (#/campanhas): o caminho "Campanhas" no topo, um cartão por campanha com as contagens por etapa (sem a
 //   arquivada) e quando foi mexida; a lupa filtra pelo nome sem caixa nem acento, e Esc limpa.
-// - A página (#/campanhas/<id>): o nome, as contagens por etapa, as Produções nas três colunas (o card da agenda) com
-//   o dia e o editor da Pauta, as arquivadas à parte, a lupa da página; o card abre no card aberto do centro.
-// - Ligar a sugestão da mesma atração (ela voa até a coluna), com o Desfazer; ligar várias pela busca; tirar com o ×,
-//   com o Desfazer; renomear (o nome se escreve de novo); a etiqueta na tela de Produções leva à página.
+// - A página (#/campanhas/<id>, #256): o nome, os números e o Gantt das peças (sem o Kanban nem as contagens), a
+//   arquivada pelo filtro do Gantt, a lupa da página; a barra abre o card aberto do centro.
+// - O "+ Ligar Produções": a sugerida da mesma atração no alto da lista e várias pela busca, com o Desfazer; tirar pelo
+//   card aberto; renomear (o nome se escreve de novo); a etiqueta na tela de Produções leva à página.
 // - Os papéis: o Rui vê, sem os botões; a Lia (quem criou) apaga, volta para a lista, e o Desfazer traz de volta.
 // - No celular, claro e escuro, sem rolar para o lado. Nenhum pedido ao Trello. Nada de "unha" nem de check verde.
 //
@@ -82,13 +82,10 @@ const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s
 const hashDe = (p) => decodeURIComponent(new URL(p.url()).hash);
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const contas = (p, onde) => p.locator(`${onde} .camp-contas li`).evaluateAll((ls) => ls.map((l) => [l.dataset.coluna, Number(l.querySelector('.prod-conta').textContent)]));
-const coluna = (p, k) => p.locator(`.camp-bloco .prod-coluna[data-coluna="${k}"]`);
-const claquetesDa = (p, k) => coluna(p, k).locator('.prod-claquete').evaluateAll((es) => es.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-const cardDe = (p, texto) => p.locator('.camp-pagina .prod-card', { has: p.locator('.prod-claquete', { hasText: texto }) });
 /** Nada de "unha" (faixa na borda esquerda) nos cartões, nos cards e nas linhas. */
 async function semUnha(p, onde) {
   const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.camp-cartao-abrir, .prod-card, .prod-achado-abrir, .camp-ligar-dentro, .camp-bloco')].filter((e) => {
+    [...document.querySelectorAll('.camp-cartao-abrir, .prod-achado-abrir, .camp-ligar-dentro, .gantt, .gantt-linha, .gantt-barra')].filter((e) => {
       const s = getComputedStyle(e);
       return parseFloat(s.borderLeftWidth) > 1.5 || /inset\s+\d+px\s+0/.test(s.boxShadow);
     }).length,
@@ -142,81 +139,65 @@ async function naLista(navegador, url, ids) {
 async function naPagina(navegador, url, ids, video = '') {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' }, `#/campanhas/${ids.aurora}`, { video });
   try {
-    await p.locator('.camp-bloco .prod-card').first().waitFor();
-    assert.deepEqual(await contas(p, '.camp-resumo-linha'), [['entrada', 1], ['produzindo', 1], ['entregue', 1]]);
-    assert.deepEqual(await claquetesDa(p, 'entrada'), [`Novela Aurora Teaser ${dm(3)} SP`]);
-    assert.deepEqual(await claquetesDa(p, 'produzindo'), [`Novela Aurora Elenco ${dm(4)} SP`]);
-    assert.deepEqual(await claquetesDa(p, 'entregue'), [`Novela Aurora Estreia ${dm(1)} SP`]);
-    // o card da agenda: os designers e o prazo; a Pauta da edição no pé (o dia à mão e o editor)
-    const elenco = cardDe(p, 'Novela Aurora Elenco');
-    assert.match(await elenco.locator('.prod-designers').textContent(), /Lia Moraes/);
-    // #222: o prazo é só o definido; #217: sem ele, o card não mostra prazo nem a exibição (ficam no card aberto)
-    assert.equal(await elenco.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada de prazo nem de exibição no card');
-    assert.equal(await elenco.locator('.camp-na-pauta li').count(), 1, 'uma claquete na Pauta');
-    assert.equal(await p.locator('.camp-na-pauta li').count(), 1, 'só o Elenco está na Pauta');
-    assert.match(await elenco.locator('.camp-na-pauta-editor').textContent(), /Carla Noite/);
-    assert.match(await p.locator('.camp-resumo').textContent(), /3 produções\s*·\s*1 na Pauta da edição\s*·\s*1 arquivada/);
-    // a arquivada à parte; a sugestão da mesma atração
-    assert.deepEqual(await textos(p.locator('.camp-sugestoes .prod-claquete')), [`Novela Aurora Abertura ${dm(5)} SP`]);
-    await p.locator('.camp-arquivadas summary').click();
-    assert.equal(await p.locator('.camp-arquivadas .prod-card').count(), 1);
+    await p.locator('.gantt-peca').first().waitFor();
+    // #256: a página é o topo (os números e o pôster) e o Gantt; nada de colunas nem da linha das contagens
+    assert.equal(await p.locator('.camp-pagina .prod-card, .camp-pagina .prod-colunas, .camp-resumo-linha').count(), 0, 'sem o Kanban e sem as contagens');
+    assert.deepEqual((await textos(p.locator('.gantt-claq'))).sort(), [`Novela Aurora Elenco ${dm(4)} SP`, `Novela Aurora Estreia ${dm(1)} SP`, `Novela Aurora Teaser ${dm(3)} SP`]);
+    assert.equal((await p.locator('.camp-numeros [data-numero="pecas"] b').textContent()).trim(), '3', 'as peças sem a arquivada');
+    assert.equal((await p.locator('.camp-numeros [data-numero="entregues"] b').textContent()).trim(), '1');
+    // a arquivada entra pelo filtro do Gantt, esmaecida
+    const filtro = p.locator('.gantt-escolhas .cfg-filtro', { hasText: 'Arquivadas' });
+    assert.equal((await filtro.locator('b').textContent()).trim(), '1');
+    await filtro.click();
+    await p.locator('.gantt-peca.arquivada', { hasText: 'Novela Aurora Piloto' }).waitFor();
+    await filtro.click();
+    await p.locator('.gantt-peca.arquivada').waitFor({ state: 'detached' });
     await semUnha(p, 'a página');
     await capturar(p, '03-pagina-claro');
-    await p.locator('.camp-arquivadas summary').click();
 
-    // ligar a sugestão: ela voa até a Entrada (desliza), as contagens contam, a caixinha abre
-    const voou = p.evaluate(
-      () =>
-        new Promise((ok) => {
-          const o = new MutationObserver(() => {
-            const c = [...document.querySelectorAll('.camp-bloco .prod-card.deslizando')].some((e) => e.textContent.includes('Novela Aurora Abertura'));
-            if (c) o.disconnect(), ok(true);
-          });
-          o.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
-          setTimeout(() => ok(false), 4000);
-        }),
-    );
-    await p.locator('.camp-sugestoes .prod-card', { hasText: 'Novela Aurora Abertura' }).getByRole('button', { name: 'Ligar à campanha' }).click();
-    assert.equal(await voou, true, 'a sugestão desliza até a coluna');
-    await coluna(p, 'entrada').locator('.prod-claquete', { hasText: 'Novela Aurora Abertura' }).waitFor();
-    await p.locator('.desfazer', { hasText: 'entrou na campanha' }).waitFor();
-    await p.waitForFunction(() => document.querySelector('.camp-resumo-linha [data-coluna="entrada"] .prod-conta')?.textContent === '2');
-    assert.equal(await p.locator('.camp-sugestoes').count(), 0, 'sem sugestões agora');
-    await capturar(p, '04-sugestao-ligada');
-    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-    await p.locator('.camp-sugestoes .prod-claquete', { hasText: 'Novela Aurora Abertura' }).waitFor();
-    assert.deepEqual(await claquetesDa(p, 'entrada'), [`Novela Aurora Teaser ${dm(3)} SP`]);
-
-    // ligar várias pela busca: a Cozinha e o Show; a que já está diz que já está
+    // ligar pelo "+ Ligar Produções": a sugerida da mesma atração no alto, sem buscar; e várias pela busca
     await p.getByRole('button', { name: 'Ligar Produções' }).click();
     const painel = p.locator('.camp-ligar.aberto');
     await painel.waitFor();
+    const primeiro = painel.locator('.prod-achado').first();
+    assert.equal(await primeiro.getAttribute('data-sugerida'), '', 'a sugerida no alto da lista');
+    assert.match(await primeiro.textContent(), /Novela Aurora Abertura/);
+    await primeiro.locator('.prod-achado-abrir').click();
     await painel.getByRole('searchbox', { name: 'Buscar Produções para ligar' }).fill('cozinha');
     await painel.locator('.prod-achado-abrir', { hasText: 'Cozinha de Vó' }).click();
     await painel.getByRole('searchbox').fill('noite');
     await painel.locator('.prod-achado-abrir', { hasText: 'Show da Noite' }).click();
     assert.equal(await painel.locator('.prod-achado-abrir.escolhida').count(), 1);
-    assert.deepEqual(await textos(painel.locator('.camp-escolhida')), [`Cozinha de Vó ${dm(2)} SP`, `Show da Noite ${dm(3)} SP`]);
+    assert.deepEqual(await textos(painel.locator('.camp-escolhida')), [`Novela Aurora Abertura ${dm(5)} SP`, `Cozinha de Vó ${dm(2)} SP`, `Show da Noite ${dm(3)} SP`]);
     await painel.getByRole('searchbox').fill('aurora teaser');
     await painel.locator('.prod-achado-abrir.ja-esta', { hasText: 'já está na campanha' }).waitFor();
     await semUnha(p, 'o ligar Produções');
     await capturar(p, '05-ligar-varias');
-    await painel.getByRole('button', { name: 'Ligar 2 Produções' }).click();
-    await coluna(p, 'entrada').locator('.prod-claquete', { hasText: 'Show da Noite' }).waitFor();
-    await coluna(p, 'entrada').locator('.prod-claquete', { hasText: 'Cozinha de Vó' }).waitFor();
-    await p.locator('.desfazer', { hasText: '2 Produções entraram na campanha' }).waitFor();
+    await painel.getByRole('button', { name: 'Ligar 3 Produções' }).click();
+    for (const k of ['Novela Aurora Abertura', 'Cozinha de Vó', 'Show da Noite']) await p.locator('.gantt-claq', { hasText: k }).waitFor();
+    await p.locator('.desfazer', { hasText: '3 Produções entraram na campanha' }).waitFor();
     await p.locator('.camp-ligar:not(.aberto)').waitFor({ state: 'attached' });
-    // a Cozinha está em duas campanhas: a etiqueta mostra a primeira e "+1"
-    assert.equal((await cardDe(p, 'Cozinha de Vó').locator('.campanha-mais').textContent()).trim(), '+1');
-
-    // tirar com o ×: sai na hora, os vizinhos fecham o espaço; o Desfazer traz de volta
-    await cardDe(p, 'Show da Noite').hover();
-    await cardDe(p, 'Show da Noite').getByRole('button', { name: /Tirar .*Show da Noite.* da campanha/ }).click();
-    await cardDe(p, 'Show da Noite').waitFor({ state: 'detached' });
-    await p.locator('.desfazer', { hasText: 'saiu da campanha' }).waitFor();
-    await capturar(p, '06-tirou');
+    await capturar(p, '04-ligadas');
+    // o Desfazer tira as três
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-    await cardDe(p, 'Show da Noite').waitFor();
+    await p.waitForFunction(() => document.querySelectorAll('.gantt-peca').length === 3);
+    // e ligar de novo a Cozinha e o Show (o resto do teste conta com elas)
+    await p.getByRole('button', { name: 'Ligar Produções' }).click();
+    await painel.getByRole('searchbox', { name: 'Buscar Produções para ligar' }).fill('cozinha');
+    await painel.locator('.prod-achado-abrir', { hasText: 'Cozinha de Vó' }).click();
+    await painel.getByRole('searchbox').fill('noite');
+    await painel.locator('.prod-achado-abrir', { hasText: 'Show da Noite' }).click();
+    await painel.getByRole('button', { name: 'Ligar 2 Produções' }).click();
+    await p.waitForFunction(() => document.querySelectorAll('.gantt-peca').length === 5);
+
+    // tirar pelo card aberto (o × da etiqueta da campanha): a linha sai do Gantt; o Desfazer do card traz de volta
+    await p.locator('.gantt-peca', { hasText: 'Show da Noite' }).locator('.gantt-barra').click();
+    await p.locator('.card-aberto[role="dialog"]').waitFor();
+    await p.locator('.card-aberto').getByRole('button', { name: 'Tirar da campanha Lançamento Aurora' }).click();
+    await p.locator('.gantt-peca', { hasText: 'Show da Noite' }).waitFor({ state: 'detached' });
+    await capturar(p, '06-tirou');
+    await p.keyboard.press('Escape');
+    await p.locator('.card-aberto').waitFor({ state: 'detached' });
 
     // renomear: o lápis, Enter salva, e o nome se escreve de novo
     await p.locator('.camp-titulo').hover();
@@ -226,19 +207,19 @@ async function naPagina(navegador, url, ids, video = '') {
     await capturar(p, '07-renomear');
     await nome.press('Enter');
     await p.locator('.camp-titulo-nome', { hasText: 'Lançamento Aurora 2027' }).waitFor();
-    assert.deepEqual(await textos(cardDe(p, 'Novela Aurora Teaser').locator('.campanha-nome')), ['Lançamento Aurora 2027'], 'a etiqueta já com o nome novo');
 
-    // a lupa da página: filtra os cards nas colunas
+    // a lupa da página: filtra as linhas do Gantt
     await p.keyboard.press('/');
     await p.keyboard.type('elenco');
-    await p.waitForFunction(() => document.querySelectorAll('.camp-bloco .prod-card').length === 1);
+    await p.waitForFunction(() => document.querySelectorAll('.gantt-peca').length === 1);
     await capturar(p, '08-pagina-busca');
     await p.keyboard.press('Escape');
-    await p.waitForFunction(() => document.querySelectorAll('.camp-bloco .prod-card').length > 1);
+    await p.waitForFunction(() => document.querySelectorAll('.gantt-peca').length > 1);
 
-    // o card abre no card aberto do centro; Esc fecha e o foco volta
-    await cardDe(p, 'Novela Aurora Elenco').locator('.prod-atracao').click();
+    // a barra abre o card aberto do centro, com a etiqueta já com o nome novo; Esc fecha
+    await p.locator('.gantt-peca', { hasText: 'Novela Aurora Elenco' }).locator('.gantt-barra').click();
     await p.locator('.card-aberto[role="dialog"]').waitFor();
+    await p.locator('.card-aberto .campanha-nome', { hasText: 'Lançamento Aurora 2027' }).waitFor();
     await p.waitForTimeout(400);
     await capturar(p, '09-card-aberto');
     await p.keyboard.press('Escape');
@@ -275,8 +256,8 @@ async function osPapeis(navegador, url, ids) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, `#/campanhas/${ids.aurora}`, { email: RUI });
     try {
-      await p.locator('.camp-bloco .prod-card').first().waitFor();
-      for (const s of ['.camp-lapis', '.camp-abrir-ligar', '.camp-apagar', '.camp-tirar', '.camp-sugestoes']) assert.equal(await p.locator(s).count(), 0, `o Rui não tem ${s}`);
+      await p.locator('.gantt-peca').first().waitFor();
+      for (const s of ['.camp-lapis', '.camp-abrir-ligar', '.camp-apagar', '.camp-ligar', '.camp-poster-botao']) assert.equal(await p.locator(s).count(), 0, `o Rui não tem ${s}`);
       await p.goto(`${url}#/campanhas`);
       await p.locator('.camp-cartao').first().waitFor();
       assert.equal(await p.locator('.camp-nova').count(), 0, 'o Rui não cria');
@@ -301,7 +282,7 @@ async function osPapeis(navegador, url, ids) {
     await p.getByRole('textbox', { name: 'O nome da campanha nova' }).fill('Chamadas de Natal');
     await p.keyboard.press('Enter');
     await p.locator('.camp-titulo-nome', { hasText: 'Chamadas de Natal' }).waitFor();
-    assert.match(await p.locator('.camp-bloco').textContent(), /nada aqui/);
+    await p.locator('.camp-nada', { hasText: 'nenhuma Produção na campanha' }).waitFor();
     assert.deepEqual(erros, []);
   } finally {
     await ctx.close();
@@ -316,7 +297,7 @@ async function noCelularEEscuro(navegador, url, ids) {
       await semRolagemDeLado(p, `a lista no celular (${tema})`);
       await capturar(p, `11-celular-lista-${tema}`);
       await p.goto(`${url}#/campanhas/${ids.aurora}`);
-      await p.locator('.camp-bloco .prod-card').first().waitFor();
+      await p.locator('.gantt-peca').first().waitFor();
       await semRolagemDeLado(p, `a página no celular (${tema})`);
       await capturar(p, `12-celular-pagina-${tema}`);
       assert.deepEqual(erros, []);
@@ -326,7 +307,7 @@ async function noCelularEEscuro(navegador, url, ids) {
   }
   const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }, `#/campanhas/${ids.aurora}`);
   try {
-    await p.locator('.camp-bloco .prod-card').first().waitFor();
+    await p.locator('.gantt-peca').first().waitFor();
     await capturar(p, '13-pagina-escuro');
     await p.goto(`${url}#/campanhas`);
     await p.locator('.camp-cartao').first().waitFor();

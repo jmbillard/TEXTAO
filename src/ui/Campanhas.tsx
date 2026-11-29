@@ -4,7 +4,7 @@ import { ETAPAS_DA_CAMPANHA, HASH_DAS_CAMPANHAS, campanhaCombina, hashDaCampanha
 import { numerosDaCampanha, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diaComASemana } from '../modelo/prazo';
-import { ROTULO_DA_COLUNA, ordemDosCards, type CardDaProducao } from '../modelo/producoesPorPraca';
+import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { AchadoDaProducao } from './BuscaDasProducoes';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -14,9 +14,9 @@ import { GanttDaCampanha } from './GanttDaCampanha';
 import { ListaDeAchados } from './ListaDeAchados';
 import { IconeDaCampanha, PosterDaCampanha } from './PosterDaCampanha';
 import { useDeslize } from './movimentoDasProducoes';
-import { BolinhaDeEstado, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 import { ProducaoAberta } from './ProducaoAberta';
-import { CardDaTela, Conta, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from './Producoes';
+import { Conta, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { NumeroQueConta, escrever } from './topoDaAgenda';
 import { plural, semMovimento } from './util';
@@ -27,16 +27,16 @@ import { CASCATA_MS, NA_CASCATA } from './cena';
 /* As Campanhas (#180): a lista das campanhas e a página de cada uma, cada uma com o endereço próprio (#/campanhas e
    #/campanhas/<id>), abertas pelo caminho do topo e pela etiqueta da campanha em qualquer tela.
    Tudo com as peças que já existem, com o mesmo comportamento: a lupa (BuscaNaLupa), os números que contam
-   (NumeroQueConta), as contagens à mão com a bolinha da etapa (a Conta das Produções), o card da Produção (o da agenda,
-   CardDaTela) e o card aberto no centro (ProducaoAberta), a linha do achado da busca de Produções (AchadoDaProducao, na
+   (NumeroQueConta), as contagens à mão com a bolinha da etapa (a Conta das Produções), o card aberto no centro
+   (ProducaoAberta), a linha do achado da busca de Produções (AchadoDaProducao, na
    lista dos achados) e a caixinha do desfazer.
-   - A lista: um cartão por campanha, com a bolinha no tom dela, as contagens por etapa e quando foi mexida; a lupa
+   - A lista: um cartão por campanha, com o ícone dela (o pôster ou o megafone), as contagens por etapa e quando foi mexida; a lupa
      filtra pelo nome, e os cartões deslizam para o lugar novo (o FLIP das Produções). "+ Nova campanha" para quem cria.
-   - A página: o nome (que se escreve à mão ao chegar e ao renomear), as contagens por etapa (sem as arquivadas), as
-     Produções nas três colunas, cada card com o dia e o editor da claquete na Pauta da edição, o "ligar Produções"
-     (várias de uma vez, buscando pela claquete ou pela atração), as sugestões da mesma atração e as arquivadas.
-     Ligada, a sugestão voa até a coluna dela; tirada, o card sai e os outros fecham o espaço (o mesmo deslize).
-     Apagar (o administrador ou quem criou) volta para a lista, com o Desfazer.
+   - A página: o nome (que se escreve à mão ao chegar e ao renomear) com o pôster (#256; sem ele, o megafone), os
+     números da campanha e o Gantt das peças (#256, o GanttDaCampanha), com as arquivadas num filtro do próprio Gantt.
+     O "+ Ligar Produções" liga várias de uma vez (buscando pela claquete ou pela atração), com as sugeridas da mesma
+     atração no alto da lista; tirar é pelo card aberto (o "+ campanha" dele). Apagar (o administrador ou quem criou)
+     volta para a lista, com o Desfazer.
    Com o movimento reduzido, tudo só esmaece. */
 
 /** Quanto o clique espera a Produção ser lida antes de abrir o card aberto (o mesmo das Produções). */
@@ -346,22 +346,6 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false }:
 /** O card combina com a busca da página: a claquete, a atração e as pessoas, como a busca de Produções. */
 const cardCombina = (c: CardDaProducao, termo: string) => campanhaCombina([c.claquete, c.atracao, ...c.designers].join(' '), termo);
 
-/** O dia e o editor da claquete na Pauta da edição, no pé do card. */
-function NaPauta({ linhas, hoje }: { linhas: ClaqueteNaPautaDaCampanha[]; hoje: string }) {
-  if (!linhas.length) return null;
-  return (
-    <ul className="camp-na-pauta" aria-label="Na Pauta da edição">
-      {linhas.map((l) => (
-        <li key={`${l.dia}|${l.editor}|${l.claquete}`} title={`Na Pauta: ${l.claquete}`}>
-          <Icone nome="edicao" tam={12} traco={1.8} />
-          <span className="camp-na-pauta-dia">{diaEscrito(l.dia, hoje)}</span>
-          <span className="camp-na-pauta-editor">{l.editor || 'sem editor'}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: ReactNode; voltar: () => void }) {
   const [pagina, setPagina] = useState<Pagina | null>(null);
   const [erro, setErro] = useState('');
@@ -373,8 +357,9 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   const [ligando, setLigando] = useState(false);
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const desfazer = useCaixinha();
-  // o Gantt (#256): a escala e o agrupamento, lembrados por pessoa
+  // o Gantt (#256): a escala e o agrupamento, lembrados por pessoa; as arquivadas entram pelo filtro, só nesta visita
   const [gantt, setGantt] = useState<EscolhaDoGantt>(escolhaDoGantt);
+  const [comArquivadas, setComArquivadas] = useState(false);
   const escolherNoGantt = (mudanca: Partial<EscolhaDoGantt>) => {
     const nova = { ...gantt, ...mudanca };
     if (nova.escala === gantt.escala && nova.agrupamento === gantt.agrupamento) return;
@@ -416,41 +401,34 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
     for (const l of pagina?.pauta.linhas ?? []) m.set(l.producao, [...(m.get(l.producao) ?? []), l]);
     return m;
   }, [pagina]);
-  const abertas = producoes.filter((c) => !c.arquivada);
+  const abertas = useMemo(() => producoes.filter((c) => !c.arquivada), [producoes]);
   const arquivadas = producoes.filter((c) => c.arquivada);
-  const vistas = abertas.filter((c) => cardCombina(c, busca)).sort(ordemDosCards);
-  const colunas = ETAPAS_DA_CAMPANHA.map((k) => ({ k, cards: vistas.filter((c) => c.etapa === k) }));
-  const sugestoes = (pagina?.sugestoes ?? []).filter((c) => cardCombina(c, busca));
-  const naPauta = abertas.filter((c) => pautaDe.has(c.id)).length;
+  const noGantt = useMemo(() => (comArquivadas ? producoes : abertas), [comArquivadas, producoes, abertas]);
   // os editores da Pauta de cada peça (o agrupamento por pessoa do Gantt)
   const editoresDe = useCallback((pid: string) => (pautaDe.get(pid) ?? []).map((l) => l.editor).filter(Boolean), [pautaDe]);
   const combinaNaBusca = useCallback((c: CardDaCampanha) => cardCombina(c, busca), [busca]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const agora = useMemo(() => Date.now(), [pagina, hoje]);
 
-  // o deslize: o card que muda de coluna, o que sai, a sugestão que entra voando até a coluna
-  const corpo = useRef<HTMLDivElement>(null);
-  useDeslize(corpo, '.prod-card', 'data-producao', [...colunas.map((c) => c.cards.map((x) => x.id).join(',')), sugestoes.map((x) => x.id).join(','), arquivadas.map((x) => x.id).join(',')].join('|'));
-
-  /** Ligar (`liga`) ou tirar Produções: tirar muda na hora; ligar espera o servidor (a sugestão voa quando ele diz). */
-  const mudar = (ids: string[], liga: boolean, frase: (n: number) => ReactNode) => {
+  /** Ligar Produções (pelo "+ Ligar Produções"): espera o servidor, com a caixinha do desfazer. */
+  const ligar = (ids: string[]) => {
     if (!pagina || !ids.length) return Promise.resolve();
     setRecusa('');
     desfazer.fechar();
-    const antes = pagina;
-    if (!liga) setPagina({ ...pagina, producoes: pagina.producoes.filter((c) => !ids.includes(c.id)) });
-    return ligarNaCampanha(id, ids, liga).then(
+    const tirar = (de: string[]) =>
+      ligarNaCampanha(id, de, false).then(
+        (r) => setPagina(r.pagina),
+        falhou('Não desfez'),
+      );
+    return ligarNaCampanha(id, ids, true).then(
       (r) => {
         setPagina(r.pagina);
-        if (r.feito.mudadas.length) desfazer.abrir(frase(r.feito.mudadas.length), () => void mudar(r.feito.mudadas, !liga, (n) => (liga ? `Desfeito: ${plural(n, 'Produção saiu', 'Produções saíram')} da campanha.` : `Desfeito: ${plural(n, 'Produção voltou', 'Produções voltaram')} para a campanha.`)));
+        const n = r.feito.mudadas.length;
+        if (n) desfazer.abrir(`${plural(n, 'Produção entrou', 'Produções entraram')} na campanha.`, () => void tirar(r.feito.mudadas));
       },
-      (e) => {
-        setPagina(antes);
-        falhou(liga ? 'Não ligou' : 'Não tirou')(e);
-      },
+      falhou('Não ligou'),
     );
   };
-  const tirar = (c: CardDaProducao) => mudar([c.id], false, () => <><b>{c.claquete || 'A Produção'}</b> saiu da campanha.</>);
-  const ligarUma = (c: CardDaProducao) => mudar([c.id], true, () => <><b>{c.claquete || 'A Produção'}</b> entrou na campanha.</>);
 
   const renomear = (novo: string) => {
     setIndo(true);
@@ -501,42 +479,17 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
       }),
     [],
   );
-  // o prazo no card (#222): o mesmo da tela de Produções, com a caixinha do desfazer
+  // o prazo no card aberto (#222), com a caixinha do desfazer
   const prazo = useDefinirPrazo(mudouNoCard);
   const cardAberto = aberta && ([...producoes, ...(pagina?.sugestoes ?? [])].find((c) => c.id === aberta.card.id) ?? aberta.card);
-  // o card aberto volta para o card da página: o que mudou de coluna é outro elemento, achado de novo
+  // o card aberto volta para a linha do Gantt: a que mudou de grupo é outro elemento, achado de novo
   useLayoutEffect(() => {
     if (!aberta || aberta.origem?.isConnected) return;
-    const el = document.querySelector<HTMLElement>(`.camp-pagina .prod-card[data-producao="${CSS.escape(aberta.card.id)}"]`);
+    const el = document.querySelector<HTMLElement>(`.camp-pagina .gantt-peca[data-producao="${CSS.escape(aberta.card.id)}"]`);
     if (el) setAberta((a) => a && { ...a, origem: el });
   });
 
   const voce = pagina?.voce;
-  const pe = (c: CardDaCampanha, sugestao = false) => (
-    <>
-      <NaPauta linhas={pautaDe.get(c.id) ?? []} hoje={hoje} />
-      {voce?.podeMudar &&
-        (sugestao ? (
-          <span className="prod-acoes camp-acoes">
-            <button type="button" className="botao prod-mudar camp-ligar-uma" onClick={() => void ligarUma(c)}>
-              <Icone nome="mais" tam={12} traco={2.4} /> Ligar à campanha
-            </button>
-          </span>
-        ) : (
-          <button type="button" className="camp-tirar" aria-label={`Tirar ${c.claquete || 'a Produção'} da campanha`} title="Tirar da campanha" onClick={() => void tirar(c)}>
-            <Icone nome="fechar" tam={11} traco={2.4} />
-          </button>
-        ))}
-    </>
-  );
-  const cards = (cs: CardDaCampanha[], sugestao = false) => (
-    <ul className="prod-cards">
-      {cs.map((c) => (
-        <CardDaTela key={c.id} c={c} hoje={hoje} acoes={null} abrir={(el) => abrir(c, el)} extra={pe(c, sugestao)} />
-      ))}
-    </ul>
-  );
-
   return (
     <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes campanhas">
@@ -602,28 +555,6 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
               </span>
             </div>
             <NumerosDaPagina pecas={abertas} hoje={hoje} agora={agora} />
-            <div className="camp-resumo-linha">
-              <ContasPorEtapa contagens={pagina.contagens} id={pagina.campanha.id} rotulo="As Produções da campanha em cada etapa (sem as arquivadas)" />
-              <p className="camp-resumo" aria-live="polite">
-                <NumeroQueConta valor={abertas.length} um="produção" varios="produções" />
-                <span className="sep" aria-hidden="true">
-                  ·
-                </span>
-                <NumeroQueConta valor={naPauta} um="na Pauta da edição" varios="na Pauta da edição" />
-                {arquivadas.length > 0 && (
-                  <>
-                    <span className="sep" aria-hidden="true">
-                      ·
-                    </span>
-                    {plural(arquivadas.length, 'arquivada', 'arquivadas')}
-                  </>
-                )}
-                <span className="sep" aria-hidden="true">
-                  ·
-                </span>
-                <span title={new Date(pagina.campanha.mexidaEm).toLocaleString('pt-BR')}>mexida {mexidaEscrita(pagina.campanha.mexidaEm)}</span>
-              </p>
-            </div>
             {pagina.pauta.erro && (
               <p className="prod-sem-ligacao" role="note">
                 A Pauta da edição não respondeu agora: {pagina.pauta.erro}
@@ -644,10 +575,10 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 </button>
               </p>
             )}
-            <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} hoje={hoje} fechar={() => setLigando(false)} ligar={(ids) => mudar(ids, true, (n) => `${plural(n, 'Produção entrou', 'Produções entraram')} na campanha.`).then(() => setLigando(false))} />
-            {abertas.length > 0 && (
+            {voce?.podeMudar && <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} sugestoes={pagina.sugestoes} hoje={hoje} fechar={() => setLigando(false)} ligar={(ids) => ligar(ids).then(() => setLigando(false))} />}
+            {noGantt.length > 0 ? (
               <GanttDaCampanha
-                pecas={abertas}
+                pecas={noGantt}
                 hoje={hoje}
                 agora={agora}
                 escolha={gantt}
@@ -656,46 +587,17 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 combina={combinaNaBusca}
                 abrir={abrir}
                 vazio={<Vazio className="prod-nada">nada com isso</Vazio>}
+                filtros={
+                  arquivadas.length > 0 && (
+                    <PilulaDeFiltro ligado={comArquivadas} n={arquivadas.length} alternar={() => setComArquivadas((x) => !x)}>
+                      Arquivadas
+                    </PilulaDeFiltro>
+                  )
+                }
               />
+            ) : (
+              <Vazio className="prod-nada camp-nada">nenhuma Produção na campanha</Vazio>
             )}
-            <div ref={corpo} className="camp-corpo">
-              <section className="prod-bloco camp-bloco chegando" aria-label="As Produções da campanha">
-                <div className="prod-colunas">
-                  {colunas.map(({ k, cards: cs }, i) => (
-                    <section key={k} className="prod-coluna" data-coluna={k} aria-label={ROTULO_DA_COLUNA[k]} style={{ '--atraso': `${i * CASCATA_MS * 2}ms` } as CSSProperties}>
-                      <h3>
-                        <i aria-hidden="true" />
-                        <span className="prod-coluna-nome">{ROTULO_DA_COLUNA[k]}</span>
-                        <Conta n={cs.length} traco={tracoDe(pagina.campanha.id) + i} rotulo={plural(cs.length, 'produção', 'produções')} />
-                      </h3>
-                      {cs.length ? cards(cs) : <Vazio className="prod-nada">{busca.trim() ? 'nada com isso' : 'nada aqui'}</Vazio>}
-                    </section>
-                  ))}
-                </div>
-              </section>
-              {sugestoes.length > 0 && voce?.podeMudar && (
-                <section className="camp-sugestoes" aria-labelledby="camp-sugestoes-titulo">
-                  <header className="camp-secao-topo">
-                    <h2 id="camp-sugestoes-titulo">Da mesma atração</h2>
-                    <span className="camp-secao-dica">ainda não estão na campanha</span>
-                    {sugestoes.length > 1 && (
-                      <button type="button" className="botao-texto camp-ligar-todas" onClick={() => void mudar(sugestoes.map((c) => c.id), true, (n) => `${plural(n, 'Produção entrou', 'Produções entraram')} na campanha.`)}>
-                        Ligar as {sugestoes.length}
-                      </button>
-                    )}
-                  </header>
-                  {cards(sugestoes, true)}
-                </section>
-              )}
-              {arquivadas.length > 0 && (
-                <details className="camp-arquivadas">
-                  <summary>
-                    <Icone nome="direita" tam={13} traco={2.2} /> {plural(arquivadas.length, 'arquivada', 'arquivadas')} <small>continuam na campanha, fora das contagens</small>
-                  </summary>
-                  {cards(arquivadas)}
-                </details>
-              )}
-            </div>
             {cardAberto && aberta && (
               <ProducaoAberta producao={cardAberto.id} card={cardAberto} origem={aberta.origem} inicial={aberta.inicial} hoje={hoje} voce={voce?.designer ?? null} mudou={mudouNoCard} fechar={fecharAberta} />
             )}
@@ -714,7 +616,7 @@ const ESPERA_DA_BUSCA_MS = 220;
 
 /** Ligar várias Produções de uma vez (#180): buscar pela claquete ou pela atração (a busca de Produções, no histórico
     todo), escolher na lista dos achados e ligar todas. Abre e fecha deslizando a altura. */
-function LigarProducoes({ aberto, dentro, hoje, ligar, fechar }: { aberto: boolean; dentro: ReadonlySet<string>; hoje: string; ligar: (ids: string[]) => Promise<void>; fechar: () => void }) {
+function LigarProducoes({ aberto, dentro, sugestoes, hoje, ligar, fechar }: { aberto: boolean; dentro: ReadonlySet<string>; sugestoes: readonly CardDaProducao[]; hoje: string; ligar: (ids: string[]) => Promise<void>; fechar: () => void }) {
   const [termo, setTermo] = useState('');
   const [achados, setAchados] = useState<{ termo: string; cards: CardDaProducao[]; total: number } | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -763,7 +665,11 @@ function LigarProducoes({ aberto, dentro, hoje, ligar, fechar }: { aberto: boole
       return n;
     });
   const n = escolhidas.size;
-  const vistos = limpo && achados ? achados.cards : [];
+  // as sugeridas (#256: as da mesma atração, que ainda não estão na campanha) vêm no alto da lista; com o termo, as que
+  // combinam com ele, e os achados depois, sem repetir
+  const sugeridas = sugestoes.filter((c) => !dentro.has(c.id) && cardCombina(c, limpo));
+  const daSugestao = new Set(sugeridas.map((c) => c.id));
+  const vistos = [...sugeridas, ...(limpo && achados ? achados.cards.filter((c) => !daSugestao.has(c.id)) : [])];
   return (
     <section className={`camp-ligar${aberto ? ' aberto' : ''}`} aria-label="Ligar Produções à campanha" inert={!aberto || undefined}>
       <div className="camp-ligar-dentro">
@@ -800,17 +706,33 @@ function LigarProducoes({ aberto, dentro, hoje, ligar, fechar }: { aberto: boole
             Fechar
           </button>
         </div>
-        {limpo ? (
+        {limpo || sugeridas.length ? (
           <ListaDeAchados
             classe="camp-ligar-achados"
             itens={vistos}
             chave={(c) => c.id}
-            dados={(c) => ({ 'data-etapa': c.etapa })}
+            dados={(c) => ({ 'data-etapa': c.etapa, ...(daSugestao.has(c.id) ? { 'data-sugerida': '' } : {}) })}
             saindo={false}
             buscando={buscando}
-            titulo={erro ? <span className="prod-busca-falha">{erro}</span> : !achados ? 'Buscando…' : achados.total ? <>{plural(achados.total, 'produção', 'produções')} com <q>{achados.termo}</q></> : <>Nada com <q>{achados.termo}</q></>}
+            titulo={
+              !limpo ? (
+                plural(sugeridas.length, 'sugerida da mesma atração', 'sugeridas da mesma atração')
+              ) : erro ? (
+                <span className="prod-busca-falha">{erro}</span>
+              ) : !achados ? (
+                'Buscando…'
+              ) : achados.total || sugeridas.length ? (
+                <>
+                  {plural(achados.total + sugeridas.filter((c) => !achados.cards.some((x) => x.id === c.id)).length, 'produção', 'produções')} com <q>{achados.termo}</q>
+                </>
+              ) : (
+                <>
+                  Nada com <q>{achados.termo}</q>
+                </>
+              )
+            }
             dica="um clique escolhe · escolha quantas quiser, de várias buscas"
-            nada={achados && !achados.total && !erro ? 'nenhuma Produção com isso' : null}
+            nada={limpo && achados && !achados.total && !sugeridas.length && !erro ? 'nenhuma Produção com isso' : null}
             linha={(c) => <AchadoDaProducao c={c} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} escolhida={escolhidas.has(c.id)} jaEsta={dentro.has(c.id)} aoClicar={() => alternar(c)} />}
           />
         ) : (
