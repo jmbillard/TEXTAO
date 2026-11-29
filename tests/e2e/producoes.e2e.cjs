@@ -1819,6 +1819,28 @@ async function oCardUniversal(navegador, url, db, api) {
           await capturarOCard(p, `${n++}-balao-da-pessoa-${nome}`);
           await p.keyboard.press('Escape');
           await balao.waitFor({ state: 'detached' });
+          // as alterações (#234): a lista própria; a designer e o editor incluem (o editor não inclui arte do pedido)
+          const secao = painel.locator('.cu-secao[data-secao="alteracoes"]');
+          if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+          await secao.locator('.cu-dobra:not(.fechada)').waitFor();
+          const texto = funcao === 'designer' ? 'sorteio dia 13' : 'selo a12';
+          await secao.getByRole('button', { name: '+ alteração' }).click();
+          await secao.getByRole('textbox', { name: 'O texto da alteração nova' }).fill(texto);
+          await p.keyboard.press('Enter');
+          const nova = secao.locator('li.alteracao', { hasText: texto.toUpperCase() });
+          await nova.waitFor();
+          assert.doesNotMatch(await nova.textContent(), /ALTERAÇÃO:/, 'a lista mostra a alteração sem o prefixo do checklist');
+          assert.match(await secao.locator('.cu-conta').textContent(), /0 de \d/);
+          assert.equal(await painel.getByRole('button', { name: '+ arte' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o editor não inclui arte do pedido`);
+          // a nota: o balão de comentário da escrita, preso à alteração; escrita, o ícone fica cheio
+          await nova.locator('.cu-nota').click();
+          const balaoDaNota = secao.locator('.nota-da-alteracao .balao-comentario');
+          await balaoDaNota.getByRole('textbox', { name: 'O seu comentário' }).fill(funcao === 'designer' ? 'Era dia 12: só troca a data.' : 'O selo mudou na grade.');
+          await p.keyboard.press('Enter');
+          await balaoDaNota.locator('.comentario-texto').waitFor();
+          await nova.locator('.cu-nota.tem').waitFor();
+          await capturarOCard(p, `${n++}-alteracoes-${nome}`);
+          await balaoDaNota.getByRole('button', { name: 'Fechar a nota' }).click();
           if (funcao === 'designer') {
             // o card guarda a seção fechada, por pessoa: fecha as Artes, recarrega, continua fechada; e abre de novo
             await painel.getByRole('button', { name: 'Artes' }).click();

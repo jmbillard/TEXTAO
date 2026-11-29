@@ -812,6 +812,14 @@ chamada repassada. Sem todos os dias seguintes lidos, a tela não estima a edita
 que a estimativa, e a **contagem do dia** continua contando a arte entregue. O texto diz sempre que é estimativa.
 _Evitar_: editada (sozinha, como se fosse certo), feita, concluída
 
+**Alteração** (no card aberto universal, #234):
+O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador
+("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
+Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
+No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
+mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
+_Evitar_: refação, arte nova (a arte do pedido é outra coisa)
+
 **Editada** (na Pauta, #233):
 A claquete daquela posição da Pauta (o dia e a claquete) que quem editou marcou no card aberto universal, pelo "Editei"
 (com a caixinha do desfazer; depois, "Desmarcar editada"). Fica no PROMeiro e entra na linha do tempo da Produção; na
