@@ -1150,13 +1150,13 @@ já sabe (o roteiro, o envio e a Produção), nada do Trello. Não confundir com
 _Evitar_: status, fase
 
 **Roteiro aberto**:
-Um roteiro de "meus roteiros" aberto no Redator ou no Editor, com endereço próprio (`#/redator/r/<id>`): o texto só
-para leitura, o **ciclo do roteiro** em pé e o anterior e o próximo da lista. No Editor, também as artes, cada uma com
-o estado (**a fazer**: a Produção ainda não começou; **produzindo**: a Produção está em Produzindo; **entregue**:
-marcada no checklist, ou a Produção Entregue ou arquivada; **já existe**) e a **origem**: **do roteiro** (marcada na
-revisão) ou **do designer** (posta direto na produção, sem estar na revisão), e quantas já foram entregues. Sai da
-revisão e da Produção, nada do Trello.
-_Evitar_: tela do roteiro, detalhe
+O roteiro aberto de qualquer lugar (o card aberto, o card resumido, a Fila, a Pauta, as Produções da edição, "meus
+roteiros", com endereço próprio, `#/redator/r/<id>`): desde o #248, é a mesma tela da **revisão**, só com o que cada um
+pode fazer: quem revisa edita; quem é da edição e quem não pode editar só lê ("só leitura"). A lateral fica à direita,
+com a claquete preta, a Produção e as pessoas, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
+riscada, "3 de 4 prontas"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
+versões. O voltar leva para de onde a pessoa veio.
+_Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)
 
 **Preferências da pessoa**:
 O que o PROMeiro lembra por pessoa, em qualquer aparelho (a última área usada, a **exibição** de cada área, e a visão

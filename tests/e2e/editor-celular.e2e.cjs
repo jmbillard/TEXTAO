@@ -239,7 +239,8 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   assert.match(await p.locator('.ficha-resumo').innerText(), /EXIBIÇÃO[\s\S]*TEMPO/i);
   assert.doesNotMatch(await p.locator('.claquete').innerText(), /REDATOR|EDITOR/i, `${nome}: sem as pessoas na claquete`);
   // as pessoas nas informações: o redator do roteiro e o editor, que vem da Pauta (sem escolher)
-  assert.match(await p.locator('.info-da-revisao .ir-pessoas').innerText(), /Redator Fictício/);
+  // a bolinha com o primeiro nome; o nome inteiro na dica e no balão
+  assert.equal(await p.locator('.info-da-revisao .ir-redator .cu-pessoa[title="Redator Fictício"]').count(), 1, `${nome}: o redator do roteiro`);
   assert.match(await p.locator('.info-da-revisao .ir-pessoas').innerText(), /fora da Pauta/);
   assert.equal(await fichaInteira(), false, `${nome}: a ficha começa recolhida`);
   await p.locator('.ficha-resumo').tap();
