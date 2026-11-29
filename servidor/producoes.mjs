@@ -36,6 +36,7 @@ import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/mode
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { separarPessoas } from '../src/modelo/pessoas.ts';
 import { eventosDaReleitura } from '../src/modelo/eventosDoTeable.ts';
+import { eventosDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { artesAgrupadas, artesDaProducao } from './trello.mjs';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
@@ -125,6 +126,9 @@ export function criarTabelaDasProducoes(db) {
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
+  // os cards de filme (#239): a Produção que o PROMeiro criou do card de filme do Trello (1), que ele mantém em dia
+  // pelo card enquanto ela não tem o registro da produção da arte (a carga do Teable adota a que tiver)
+  if (!tem('producoes', 'card_de_filme')) db.exec('ALTER TABLE producoes ADD COLUMN card_de_filme INTEGER NOT NULL DEFAULT 0');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS eventos_chave ON eventos (chave)');
   separarOsDesignersGuardados(db);
 }
@@ -444,6 +448,21 @@ export function criarProducoes(db) {
     // a janela do After (#146): a meta do Roteiro ligado (a complexidade das artes) e quem marcou cada arte, e quando
     metaDoRoteiro: db.prepare('SELECT meta FROM roteiros WHERE id = ?'),
     marcadasDe: db.prepare("SELECT depois, quem_nome, quando FROM eventos WHERE producao_id = ? AND tipo = 'arte-marcada' ORDER BY quando, anotado_em"),
+    /* ---------- os cards de filme (#239) ---------- */
+    criarDoCardDeFilme: db.prepare(
+      `INSERT INTO producoes (id, claquete, praca, etapa, marcador, designers, artes, artes_marcadas, entrada_em, entrega_em, exibicao_em, card_id, filme_id, filme_titulo, arquivada, prioridade, prazo_em, card_de_filme, criada_em, atualizada_em)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    ),
+    // o que o card diz e que não vira evento: o nome, a praça, as artes do checklist, o filme, a exibição e a prioridade
+    mudarDoCardDeFilme: db.prepare(
+      `UPDATE producoes SET claquete = ?, praca = ?, marcador = ?, artes = ?, filme_id = COALESCE(?, filme_id), filme_titulo = COALESCE(?, filme_titulo), exibicao_em = COALESCE(?, exibicao_em), prioridade = ?, atualizada_em = ? WHERE id = ?`,
+    ),
+    // as Produções dos cards de filme que o PROMeiro mantém e que podem ter saído da lista dos filmes: as abertas e as
+    // entregues há pouco (as que a tela ainda mostra)
+    cardsDeFilmeAbertos: db.prepare(
+      `SELECT card_id FROM producoes WHERE card_de_filme = 1 AND teable_registro IS NULL AND card_id IS NOT NULL AND arquivada = 0
+       AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND (entrega_em IS NULL OR entrega_em >= ?)))`,
+    ),
     anotarDoTeable: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, chave, anotado_em) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
@@ -876,6 +895,56 @@ export function criarProducoes(db) {
   }
 
   /**
+   * Os cards de filme (#239, src/modelo/cardsDeFilme.ts) no SQLite, numa transação. O card que já é Produção da
+   * produção da arte (tem o registro do Teable) fica com ela: o Teable manda, e nada duplica. O card de filme que ainda
+   * não é Produção vira uma (com `criar`), com o evento "criada". O que o PROMeiro criou acompanha o card: o que mudou
+   * (a etapa, os designers, as artes marcadas, o prazo) vira evento com a chave do card, e o evento mais velho que o
+   * último da mesma família (o "pegar" feito no PROMeiro depois que o Trello foi lido) fica de fora; o resto (o nome, a
+   * praça, as artes do checklist, o filme) é o do card.
+   * @param itens [{ producao: ProducaoDoCardDeFilme, criar }]
+   * @param quando o instante em que o Trello foi lido (ISO)
+   * @returns { lidos, novas, mudadas, anotados }
+   */
+  function dosCardsDeFilme(itens, quando, agora = new Date().toISOString()) {
+    const r = { lidos: itens?.length ?? 0, novas: 0, mudadas: 0, anotados: 0 };
+    if (!itens?.length) return r;
+    db.exec('BEGIN');
+    try {
+      for (const { producao: p, criar } of itens) {
+        if (!p?.cardId) continue;
+        const atual = q.daUltimaDoCard.get(p.cardId);
+        const guardada = atual ? q.doId.get(atual.id) : null;
+        if (guardada && (guardada.teable_registro || !guardada.card_de_filme)) continue;
+        if (!guardada) {
+          if (!criar) continue;
+          const id = randomUUID();
+          q.criarDoCardDeFilme.run(id, p.claquete, p.praca, p.etapa, p.marcador, JSON.stringify(p.designers), JSON.stringify(p.artes), JSON.stringify(p.artesMarcadas), p.entradaEm ?? quando, p.etapa === 'entregue' ? quando : null, p.exibicaoEm, p.cardId, p.filmeId, p.filmeTitulo, p.arquivada ? 1 : 0, p.prioridade, p.prazo, agora, agora);
+          const em = p.entradaEm ?? quando;
+          q.anotarDoTeable.run(randomUUID(), id, 'criada', null, null, p.etapa, em, `trello-filme:${p.cardId}:criada`, agora);
+          r.novas++;
+          r.anotados++;
+          continue;
+        }
+        const antes = { etapa: guardada.etapa, designers: lista(guardada.designers), artesMarcadas: lista(guardada.artes_marcadas), prazo: guardada.prazo_em ?? null };
+        const eventos = eventosDoCardDeFilme(antes, p, quando).filter((ev) => !atrasado(guardada.id, ev));
+        for (const ev of eventos) {
+          const n = Number(q.anotarDoTeable.run(randomUUID(), guardada.id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, ev.quando, ev.chave, agora).changes ?? 0);
+          r.anotados += n;
+          if (n) mudarAProducao(guardada.id, ev, agora, []);
+        }
+        const mudou = guardada.claquete !== p.claquete || (guardada.praca ?? '') !== p.praca || (guardada.marcador ?? '') !== p.marcador || guardada.artes !== JSON.stringify(p.artes) || (guardada.prioridade ?? null) !== p.prioridade || (p.filmeId && guardada.filme_id !== p.filmeId) || (p.exibicaoEm && guardada.exibicao_em !== p.exibicaoEm);
+        if (mudou) q.mudarDoCardDeFilme.run(p.claquete, p.praca, p.marcador, JSON.stringify(p.artes), p.filmeId, p.filmeTitulo, p.exibicaoEm, p.prioridade, agora, guardada.id);
+        if (mudou || eventos.length) r.mudadas++;
+      }
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    return r;
+  }
+
+  /**
    * A Linha do tempo (#89) de uma Produção, pelo id dela ou pelo card (o card com mais de uma: a mais recente, como o
    * aviso). Só o que a leitura precisa, para qualquer pessoa logada: o estado de agora e os eventos em ordem, com o
    * nome de quem fez; sem os ids do Trello (o do membro e o da ação).
@@ -1144,6 +1213,10 @@ export function criarProducoes(db) {
     candidatasDaApi: ({ desde, antesDe }) => q.daApi.all(antesDe, desde).map((l) => l.id),
     linhaDoTempo,
     aberta,
+    dosCardsDeFilme,
+    /** Os cards das Produções de filme que o PROMeiro mantém (#239) e que ainda estão na tela (abertas ou entregues
+        desde `desde`): os que saíram da lista dos filmes são lidos um a um. */
+    cardsDeFilmeAbertos: (desde) => q.cardsDeFilmeAbertos.all(desde).map((l) => l.card_id),
     doRoteiro,
     naTela,
     umaNaTela,

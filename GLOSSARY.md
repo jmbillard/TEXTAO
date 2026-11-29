@@ -480,7 +480,12 @@ apagar o card não deixa nada órfão. A **carga** lê a produção da arte inte
 filmes incluídos; nada do Trello, que tem muito lixo) e faz uma Produção por linha, pela chave do registro do Teable:
 rodar de novo atualiza, não duplica. Roda na subida, quando não há nenhuma Produção, e quando um administrador pede
 "recarregar"; as Produções carregadas entram com o estado de agora, sem eventos passados. O Roteiro liga pelo envio
-(o card para onde ele foi); o filme, pela linha ou pela exibição do card.
+(o card para onde ele foi); o filme, pela linha ou pela exibição do card. O **card de filme** não entra na produção da arte (ADR 0001): o
+PROMeiro lê a lista dos filmes no Trello e grava a Produção de cada card de filme ativo (#239), ligado à tabela de filmes
+pela exibição (o card criado pelo PROMeiro) ou pelo nome "SESSÃO DD/MM - TÍTULO" (o card legado do FilmeBOT), sem
+IGNORAR e sem ser separador, na Entrada ou em Produzindo, de ontem em diante. Leva a etapa, os membros como designers, o
+checklist como artes, o due como prazo e a praça do campo do card; depois, acompanha o card de 5 em 5 minutos. O card
+que a produção da arte já tem fica com ela, sem duplicar.
 _Evitar_: demanda, job, card (o card é só onde a Produção está no Trello)
 
 **Etapa** (da Produção):
