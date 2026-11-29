@@ -1131,7 +1131,7 @@ export const mudarOFilmeDoCadastro = (id: string, campos: Partial<Record<CampoDo
 export const trocarPosterDoFilme = (id: string, poster: { mime: string; dados: string }) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster`, { method: 'PUT', body: JSON.stringify(poster) });
 export const desfazerPosterDoFilme = (id: string, mudanca: string) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca }) });
 export const trocarFilmeDaExibicao = (exibicao: string, filme: string) =>
-  pedir<{ exibicao: string; filme: FilmeDoCadastro; antes: string }>(`/api/filmes/exibicoes/${encodeURIComponent(exibicao)}`, { method: 'PATCH', body: JSON.stringify({ filme }) });
+  pedir<{ exibicao: string; filme: FilmeDoCadastro; antes: string; aviso?: string }>(`/api/filmes/exibicoes/${encodeURIComponent(exibicao)}`, { method: 'PATCH', body: JSON.stringify({ filme }) });
 
 /** Guarda uma preferência da pessoa: vale na hora (também fora do servidor, até recarregar) e o servidor grava. Devolve
     se ficou guardada; a que não ficou volta à de antes na próxima visita (se nenhuma escolha mais nova passou na frente). */

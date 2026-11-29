@@ -14,6 +14,9 @@ export const CASCATA_MS = 30;
 export const NA_CASCATA = 12;
 /** A curva da escrita à mão: começa devagar, corre no meio e assenta. */
 export const ESCREVER = 'cubic-bezier(0.45, 0, 0.3, 1)';
+/** A curva da largura que empurra o vizinho (a vaga do mês no período, #251): sai do lugar devagar, sem o estalo do
+    primeiro quadro que a SUAVE dá quando a largura muda muito (88 px: um quarto do caminho num quadro), e assenta. */
+export const SEM_ESTALO = 'cubic-bezier(0.4, 0, 0.2, 1)';
 /** O risco à mão, num viewBox de 100 × 14. */
 export const RABISCO = 'M2 9 C 30 3, 70 4, 98 6 C 70 8, 40 10, 14 12';
 

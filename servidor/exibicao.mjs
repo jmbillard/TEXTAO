@@ -26,6 +26,10 @@ import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
+/** O nome da exibição ("SESSÃO DD/MM - TÍTULO"): a sessão e o título em maiúsculas, o dia "AAAA-MM-DD". */
+export const nomeDaExibicao = ({ sessao, dia, titulo }) => `${String(sessao ?? '').toUpperCase()} ${dia.slice(8, 10)}/${dia.slice(5, 7)} - ${String(titulo ?? '').toUpperCase()}`;
+/** O nome do card de filme: o da exibição, o ano do filme e o INÉDITO ("SESSÃO DD/MM - TÍTULO (ANO) INÉDITO"). */
+export const nomeDoCardDeFilme = ({ sessao, dia, titulo, ano, inedito }) => `${nomeDaExibicao({ sessao, dia, titulo })}${ano ? ` (${ano})` : ''}${inedito ? ' INÉDITO' : ''}`;
 export const ehSessaoDaTarde = (sessao) => /^sess[aã]o\s*da\s*tarde$/i.test(String(sessao ?? '').trim());
 /** A segunda-feira da semana do dia ("AAAA-MM-DD"): a semana do card da Sessão da Tarde vai de segunda a domingo. */
 export function segundaDaSemana(dia) {
@@ -202,8 +206,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
 
     const filme = await filmeDoEnvio(lido, conferencia, lote, agora);
     const titulo = filme.titulo || lido.titulo;
-    const ddmm = `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-    const exibicao = `${sessao.nome.toUpperCase()} ${ddmm} - ${titulo.toUpperCase()}`;
+    const exibicao = nomeDaExibicao({ sessao: sessao.nome, dia, titulo });
     // o CARDS cadastra o filme novo antes de montar o card: na prática, a MÉDIA vai só no inédito
     const prioridade = !!lido.inedito;
     const f = c.filmes;
@@ -218,7 +221,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
     const card = await trello.criarCard(
       {
         lista: f.lista,
-        nome: `${exibicao}${ano ? ` (${ano})` : ''}${lido.inedito ? ' INÉDITO' : ''}`,
+        nome: nomeDoCardDeFilme({ sessao: sessao.nome, dia, titulo, ano, inedito: lido.inedito }),
         desc: descricao(conferencia.artes, filme),
         etiquetas: etiquetasDa(sessao),
         data: `${dia}T03:00:00.000Z`,
@@ -412,7 +415,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
       const titulo = filme.titulo || lido.titulo;
       await tentar('gravar a exibição', () =>
         trello.teableCriar(c.teable.exibicoes, {
-          exibicao: `${sessao.nome.toUpperCase()} ${ddmm(dia)} - ${titulo.toUpperCase()}`,
+          exibicao: nomeDaExibicao({ sessao: sessao.nome, dia, titulo }),
           data_de_exibicao: `${dia}T03:00:00.000Z`,
           inedito: !!lido.inedito,
           output: filme.output_win || '',
