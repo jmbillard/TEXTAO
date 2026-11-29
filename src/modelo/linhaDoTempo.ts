@@ -223,6 +223,8 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       if (e.campo === 'atracao') return por(e.depois ? `ligou a atração ${e.depois}` : 'desligou a atração');
       // os caminhos ajustados à mão, só neste card (#249)
       if (e.campo === 'caminhos') return por(fraseDoAjuste(e.antes, e.depois));
+      // a Descrição do card (#253): só que mudou, sem o texto
+      if (e.campo === 'descricao') return por(e.depois ? 'editou a descrição' : 'apagou a descrição');
       if (e.campo === 'entrega') {
         const prazo = instante(e.depois);
         return prazo ? `prazo do card ${diaDe(prazo)} ${horaDe(prazo)}` : 'sem prazo no card';

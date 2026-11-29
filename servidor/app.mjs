@@ -4844,6 +4844,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
     }
+    if (caminho === '/api/producoes/descricao') {
+      // a Descrição do card (#253): { producao, descricao (markdown; "" tira) }. Para quem mexe na Produção ou edita as
+      // chamadas, na praça dela. Só o PROMeiro: nada vai ao Trello (nem vem de lá). Responde como o card aberto:
+      // { feito, producao, antes (o texto de antes, para o desfazer), aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 128 * 1024, 'Pedido')) ?? {};
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const quem = pode(eu, 'producoes') ? pessoas.designerDoEmail(eu.email)?.nome : (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome;
+      const r = await cardDaProducao.descricao(corpo, { email: eu.email, nome: quem || eu.nome || eu.email, pode: (praca) => pode(eu, 'producoes', praca) || pode(eu, 'editar', praca), aTela });
+      if (r.status !== 200) return json(res, r.status, r.corpo);
+      return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
+    }
     if (caminho === '/api/prioridade') {
       // a prioridade à mão (#247): { roteiro } ou { producoes: [ids] }, e { com: true | false }. Para quem tem a
       // permissão de atribuir arte e mudar a prioridade, na praça. O PROMeiro grava (e a linha do tempo), e o campo
@@ -6060,6 +6073,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       raizes,
       // os caminhos ajustados à mão neste card (#249): valem sobre os da atração; null sem ajuste
       ajusteDosCaminhos: producoes.uma(id)?.caminhosAMao ?? null,
+      // a Descrição do card (#253), em markdown; '' sem ela
+      descricao: producoes.uma(id)?.descricao ?? '',
       naPauta,
       diarias,
       // as notas das alterações (#234), pela chave da alteração

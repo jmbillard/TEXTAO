@@ -1774,6 +1774,72 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
   await painel.getByText(/video\.mp4 não é um tipo aceito/).waitFor();
 }
 
+/**
+ * #253, a Descrição do card, só no PROMeiro: vazia, só o "+ descrição"; a designer escreve com os atalhos do markdown
+ * (a lista, o link, o negrito), salva sozinha (guardada em markdown), e a caixinha desfaz o texto inteiro de uma vez. A
+ * seção fica recolhida de início, com a primeira linha. O editor também escreve. Nada vai ao Trello.
+ */
+async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar }) {
+  const guardada = () => db.prepare('SELECT descricao FROM producoes WHERE id = ?').get(festaId).descricao;
+  const esperarGuardada = async (esperado) => {
+    for (let i = 0; i < 60 && guardada() !== esperado; i++) await p.waitForTimeout(100);
+    assert.equal(guardada(), esperado, `${nome}: a descrição guardada em markdown`);
+  };
+  const trelloAntes = chamadasAoTrello.length;
+  const campo = painel.locator('.cu-descricao-texto[contenteditable="true"]');
+  if (funcao === 'designer') {
+    assert.equal(await painel.locator('.cu-secao[data-secao="descricao"]').count(), 0, `${nome}: vazia, sem a seção`);
+    const mais = painel.getByRole('button', { name: '+ descrição' });
+    await mais.scrollIntoViewIfNeeded();
+    await capturar('descricao-vazia');
+    await mais.click();
+    await campo.waitFor();
+    // o "+ descrição" abre já no campo
+    await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
+    await p.keyboard.type('Atenção ao **logo novo** ');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('- usar a versão clara');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('ver o [guia](https://exemplo.com/guia) ');
+    const md = 'Atenção ao **logo novo**\n\n- usar a versão clara\n- ver o [guia](https://exemplo.com/guia)';
+    await esperarGuardada(md);
+    assert.equal(await campo.locator('ul li').count(), 2, `${nome}: a lista`);
+    assert.equal(await campo.locator('a[href="https://exemplo.com/guia"]').count(), 1, `${nome}: o link`);
+    await p.locator('.desfazer', { hasText: 'Descrição salva' }).waitFor();
+    await capturar('descricao-escrita');
+    // o desfazer volta o texto inteiro de uma vez: a Descrição vazia de novo
+    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+    await esperarGuardada('');
+    await campo.locator('ul').waitFor({ state: 'detached' });
+    // de novo, e fica: fechada, a seção mostra a primeira linha
+    await campo.click();
+    await p.keyboard.type('Atenção ao **logo novo** ');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('- usar a versão clara');
+    await esperarGuardada('Atenção ao **logo novo**\n\n- usar a versão clara');
+    await painel.locator('.cu-secao[data-secao="descricao"] .cu-rotulo button').click();
+    await painel.locator('.cu-secao[data-secao="descricao"].fechada').waitFor();
+    assert.equal((await painel.locator('.cu-secao[data-secao="descricao"] .cu-resumo').textContent()).trim(), 'Atenção ao logo novo', `${nome}: fechada, a primeira linha`);
+    assert.ok((await painel.locator('.cu-tempo').textContent()).includes('editou a descrição'), `${nome}: a linha do tempo`);
+  } else {
+    // o editor também escreve: abre a seção (recolhida de início) e acrescenta
+    const secao = painel.locator('.cu-secao[data-secao="descricao"]');
+    await secao.waitFor();
+    assert.ok(await secao.evaluate((e) => e.classList.contains('fechada')), `${nome}: recolhida de início`);
+    await secao.locator('.cu-rotulo button').click();
+    await secao.locator('.cu-dobra:not(.fechada)').waitFor();
+    await secao.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await campo.locator('li').last().click();
+    await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
+    await p.keyboard.press('End');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('corte no fim');
+    await esperarGuardada('Atenção ao **logo novo**\n\n- usar a versão clara\n- corte no fim');
+    await capturar('descricao-do-editor');
+  }
+  assert.deepEqual(chamadasAoTrello.slice(trelloAntes), [], `${nome}: a descrição não vai ao Trello`);
+}
+
 /** #252: o roteiro ligado é o primeiro dos anexos, na miniatura dos documentos, sem o × e fora da conta; o clique
     abre a tela do roteiro (a mesma do "Ver o roteiro"), e o voltar traz o card de volta. */
 async function oRoteiroNosAnexos({ p, painel, secao, nome, capturar }) {
@@ -1830,7 +1896,7 @@ async function capturarOCard(p, nome) {
  * sem o Entreguei; a atração, as campanhas e os designers só para ler. No computador, no tablet e no celular, no claro
  * e no escuro, com as capturas.
  */
-async function oCardUniversal(navegador, url, db, api, trelloFalso) {
+async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTrello = []) {
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
   db.prepare("UPDATE producoes SET atracao = NULL, designers = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
@@ -2034,6 +2100,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso) {
           }
         }
         await osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
+        if (tela === 'computador' && tema === 'light') await aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
         if (celular) {
           await semRolagemDeLado(p, `${nome}: o card`);
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
@@ -4273,7 +4340,7 @@ async function principal() {
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     // SO=universal roda só o card aberto universal (#233)
     else if (process.env.SO === 'universal') {
-      await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+      await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso, chamadasAoTrello);
       await osCaminhosEditaveis(navegador, s.url, s.db);
       await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     }
@@ -4331,7 +4398,7 @@ async function principal() {
     await filmarOCardAberto(navegador, s.url, s.db);
     await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
-    await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+    await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso, chamadasAoTrello);
     await osCaminhosEditaveis(navegador, s.url, s.db);
     await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
