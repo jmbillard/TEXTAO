@@ -16,6 +16,9 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
   escolhida num menu ou seletor, e nunca em `--ok`.
 - **Toda tela de lista ou agenda tem a busca na lupa do topo, no lugar de todas** (veja abaixo).
 - **O laranja `--ultra` é o destaque**: o que é seu, o que é agora, o número da sua tarefa.
+- **O número do app** (#264): Inter, peso 600, algarismos tabulares (`font-variant-numeric: tabular-nums`), na cor do
+  texto em volta. Nada de número em serifa nem em itálico (as contagens "3 artes", "1 envio", "1 roteiro na fila", os
+  números da campanha, do placar da conferência e do Sistema); o `--ultra` só quando o número é estado ou é seu.
 
 ## Cards e listas
 

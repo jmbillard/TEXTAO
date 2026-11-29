@@ -869,7 +869,7 @@ kbd {
 /* lista de artes */
 .cab-artes { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .cab-artes b { font: 400 20px/1 var(--serifa); }
-.cab-artes b i { font-style: italic; color: var(--ultra); }
+.cab-artes b i { font: 600 0.9em/1 var(--sans); font-style: normal; font-variant-numeric: tabular-nums; color: var(--tinta); }
 
 /* a lista das artes que recolhe (`ArtesQueRecolhem`, a da revisão e a da folha de escrita): o cabeçalho recolhe e abre;
    o corpo dobra (as linhas da grade de 1fr a 0fr, a dobra do "Para revisar" do celular) e o cartão vira a pílula com o
@@ -1015,7 +1015,7 @@ kbd {
    ========================================================= */
 .fila-topo { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 14px; }
 .fila-topo h2 { font-size: 28px; }
-.fila-topo h2 em { font-style: italic; color: var(--ultra); }
+.fila-topo h2 em { font: 600 0.9em var(--sans); font-style: normal; font-variant-numeric: tabular-nums; color: var(--tinta); }
 .fila-conta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 13.5px; color: var(--tinta2); }
 .fila-conta span { display: inline-flex; align-items: center; gap: 7px; }
 .ponto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -2045,7 +2045,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .comparar-corpo { max-width: 1180px; margin: 0 auto; padding: 30px max(20px, env(safe-area-inset-right, 0px)) 80px max(20px, env(safe-area-inset-left, 0px)); }
 .comparar-corpo h1 { font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); margin: 0 0 8px; text-wrap: balance; }
 .comparar-resumo { margin: 0 0 22px; color: var(--tinta2); font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
-.comparar-resumo b { font: 400 26px/1 var(--serifa); font-style: italic; color: var(--ultra); margin-right: 2px; }
+.comparar-resumo b { font: 600 22px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); margin-right: 2px; }
 .comparar-resumo .entrou { color: var(--ok); font-weight: 600; }
 .comparar-resumo .saiu { color: var(--perigo); font-weight: 600; }
 .comparar-resumo .parece { margin-left: 12px; font: 500 16px/1 var(--sans); color: var(--ok); display: inline-block; }
