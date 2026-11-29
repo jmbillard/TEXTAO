@@ -3,7 +3,6 @@ import type { Meta } from '../modelo/tipos';
 import { claquetePadrao } from '../modelo/vocabularios';
 import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
-import { rubricaDoNome } from '../modelo/cardResumido';
 
 /**
  * A claquete que a tela mostra (agenda, ficha da fila, topo do editor): o apelido da claquete do roteiro (#120, #154), quando há; senão, o nome
@@ -503,5 +502,3 @@ const ETIQUETAS: Record<string, string> = {
 /** O nome de uma etiqueta do card ("EM APROVAÇÃO" → "Em aprovação"); a que não conhece vira só minúscula. */
 export const nomeDaEtiqueta = (st: string) => ETIQUETAS[st.toUpperCase()] ?? st[0] + st.slice(1).toLowerCase();
 
-/** A rubrica de quem revisou, à mão no pé do card: "Clara Vieira" → "Clara V.". */
-export const rubrica = rubricaDoNome;
