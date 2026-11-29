@@ -246,3 +246,24 @@ export function fraseDoAjuste(antes: string | null, depois: string | null): stri
   if (voltou.length) return `voltou ${lista(voltou)} ao da atração`;
   return 'ajustou os caminhos deste card';
 }
+
+/** O caminho inteiro (a rede, o volume do Mac, a letra do disco): o que vira saída solta, e não subpasta (#254). */
+const CAMINHO_INTEIRO = /^(\\\\|\/\/|\/Volumes\/|[A-Za-z]:[\\/])/i;
+
+/** A subpasta pelo que se digita no campo (#254): `/NOME DA PASTA` (ou `\`, ou várias pastas) fica embaixo da base, com
+    o rótulo no nome da última pasta; o caminho inteiro (`\\servidor…`, `/Volumes/…`) vira a saída solta. null sem nada. */
+export function subpastaDoTexto(texto: string): SubpastaDaSaida | null {
+  const t = texto.trim();
+  if (CAMINHO_INTEIRO.test(t)) return lerSubpastas([{ caminho: t, solta: true }])[0] ?? null;
+  const caminho = t.split(/[\\/]+/).filter(Boolean).join('\\');
+  return caminho ? (lerSubpastas([{ caminho }])[0] ?? null) : null;
+}
+
+/** As referências do autocompletar da subpasta (#254): o que os caminhos conhecidos têm embaixo da base, como
+    `/PASTA/…` (o que se digita), e os caminhos inteiros (para a saída solta). */
+export function referenciasSobABase(base: string, caminhos: readonly string[]): string[] {
+  const norm = (c: string) => c.trim().replace(/\\/g, '/').replace(/\/+$/, '');
+  const b = norm(base).toLocaleLowerCase('pt-BR');
+  const debaixo = b ? caminhos.map(norm).filter((c) => c.toLocaleLowerCase('pt-BR').startsWith(`${b}/`)).map((c) => `/${c.slice(b.length + 1)}`) : [];
+  return [...new Set([...debaixo, ...caminhos])];
+}

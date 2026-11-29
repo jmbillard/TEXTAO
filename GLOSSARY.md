@@ -719,7 +719,9 @@ Sem atração, o pedaço que falta aparece tracejado ("atração"), depois da pa
 card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e a saída, não o projeto (não tem
 acesso à pasta).
 Desde o #249, a saída tem uma **base** (a pasta de saída) e, embaixo, **subpastas** com rótulo (SERVIÇO, CRÉDITOS…),
-cada uma com o caminho inteiro e o seu copiar; a **saída solta** é um caminho inteiramente diferente, com o rótulo. As
+cada uma com o caminho inteiro e o seu copiar; a **saída solta** é um caminho inteiramente diferente, com o rótulo.
+A subpasta entra por um campo só (#254): `/NOME DA PASTA` e Enter, com o rótulo no nome da pasta; o caminho inteiro
+(`\\servidor…`, `/Volumes/…`) vira a saída solta. As
 subpastas vêm da atração, como padrão (Configuração › Atrações, guardadas no PROMeiro), e os tokens valem nelas. O
 índice do buscar do Padeiro manda a base no `out`, como sempre, e as subpastas inteiras em `outs`.
 _Evitar_: output, pasta de saída (no card universal)

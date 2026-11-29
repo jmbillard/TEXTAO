@@ -27,6 +27,10 @@
 .cu-titulo-h { margin: 0; display: contents; }
 .cu-titulo, .cu-titulo-lendo { margin: 0 0 0 -6px; padding: 2px 6px; border: 0; border-radius: 8px; background: none; text-align: left; font: 600 22px/1.25 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
 .cu-titulo-lendo { grid-column: 1 / -1; color: var(--tinta3); }
+/* #254: o título só quebra quando não cabe. A largura é a que ele pede numa linha (max-content), até a da linha: sem
+   ela, um motor que mede o botão pelo mínimo (o WebKit, com o overflow-wrap) quebrava "POR VOCE / 30/11" com espaço
+   sobrando */
+.cu-titulo-linha > .cu-titulo, .cu-titulo-h > .cu-titulo { width: max-content; max-width: 100%; min-width: 0; }
 button.cu-titulo { cursor: text; transition: background-color var(--rapido) var(--suave); }
 button.cu-titulo:hover { background: var(--neutro); }
 .cu-titulo .sufixo-versoes { color: var(--tinta3); font-weight: 500; }
@@ -97,7 +101,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 @keyframes cu-troca { from { opacity: 0; transform: translateY(4px); } }
 .cu-menu-atracao { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
 .cu-ficha .pa-menu-campanha { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
-.cu-mais-texto { padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font-size: 12.5px; font-weight: 500; }
+.cu-mais-texto { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font-size: 12.5px; font-weight: 500; }
 .cu-mais-texto:hover, .cu-mais-texto[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
 .cu-mais { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tinta2); }
 .cu-mais:hover, .cu-mais[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
@@ -171,9 +175,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* ---------- os caminhos do card (CaminhosDoCard) ---------- */
 .caminhos-do-card { display: grid; gap: 8px; }
 .cdc-texto { font-size: 13px; }
-.cdc-parte { white-space: nowrap; }
-/* a última parte (a claquete) quebra por dentro só quando não cabe sozinha numa linha: nunca passa da borda (#241) */
-.cdc-parte:last-child { white-space: normal; overflow-wrap: anywhere; }
+.cdc-texto { min-width: 0; }
+/* #254: nenhuma parte vaza: o nome longo sem separador ("cdesign_…") quebra por dentro, até no meio, dentro da caixa */
+.cdc-parte { white-space: normal; overflow-wrap: anywhere; word-break: normal; }
 .cdc-sem-pasta { grid-area: texto; margin: 0; font-size: 12.5px; color: var(--falta); }
 .cdc-sem-pasta a { color: inherit; text-underline-offset: 3px; }
 .cdc-sep { margin: 0 6px; color: var(--tinta3); }
@@ -184,12 +188,25 @@ button.cu-titulo:hover { background: var(--neutro); }
 @keyframes cdc-entra { from { opacity: 0; transform: translateY(5px); } }
 @keyframes cdc-tinge { 0%, 35% { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); } }
 
-/* os caminhos ajustados à mão, só neste card (#249): o "editar", a marca discreta (a etiqueta, nunca uma faixa na borda)
-   com o "voltar ao da atração", o campo de caminho no lugar do caminho e as subpastas da saída, embaixo da base */
-.cdc-editar { margin-left: auto; font-size: 12px; }
+/* os caminhos ajustados à mão, só neste card (#249): a marca discreta (a etiqueta, nunca uma faixa na borda) com o
+   "voltar ao da atração", o campo de caminho no lugar do caminho e as subpastas da saída, embaixo da base.
+   #254: o cartão é uma coluna só (o cabeçalho e o caminho); o editar (o lápis), o copiar e o tirar são ícones no canto,
+   com o texto que se abre no hover e no foco (o BotaoQueSeExpande) */
+.cda-caminho.cdc-caminho { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cabeca' 'texto'; }
+.cdc-caminho > .cda-cabeca-do-caminho { flex-wrap: nowrap; align-items: flex-start; }
+.cdc-cabeca-texto { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 18px; }
+.cdc-acoes { flex: none; display: inline-flex; align-items: center; gap: 2px; margin: -5px -6px -5px auto; }
+.cdc-acao { height: 28px; padding: 0 7px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font: 500 12px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.cdc-acao:hover:not(:disabled) { background: var(--neutro); color: var(--tinta); }
+.cdc-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.cda-saida:not(.cdc-sub) .copiar-caminho-icone { color: var(--ultra); }
+.copiar-caminho-icone.copiado { color: var(--ultra); }
+.copiar-caminho-icone.falhou { color: var(--falta); }
+.copiar-caminho-icone.copiado .botao-que-se-expande-texto, .copiar-caminho-icone.falhou .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
+.copiar-caminho-icone.copiado svg { animation: copiou 0.36s var(--suave); }
 .cdc-ajustado { display: inline-flex; align-items: baseline; gap: 6px; padding: 1px 8px; border-radius: 999px; font: 400 11.5px var(--sans); color: var(--tinta2); background: color-mix(in srgb, var(--tinta) 6%, transparent); }
 .cdc-ajustado .botao-texto { font-size: 11.5px; }
-.cdc-editando { grid-column: 1 / -1; grid-row: 2; display: block; min-width: 0; }
+.cdc-editando { grid-area: texto; display: block; min-width: 0; }
 .cdc-editando .campo-caminho { width: 100%; }
 .cdc-subpastas-bloco { display: grid; gap: 6px; padding-left: 14px; }
 .cdc-subpastas-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
@@ -197,17 +214,11 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cda-caminho.cdc-sub { padding: 8px 12px; background: var(--cartao); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ultra) 14%, var(--regua)); }
 .cda-caminho.cdc-sub .cda-rotulo { color: var(--tinta2); }
 .cdc-sub .cdc-texto { font-size: 12.5px; }
-.cdc-subpastas-editor { display: grid; gap: 8px; }
-.cdc-subpasta-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'rotulo onde tirar' 'caminho caminho caminho'; align-items: center; gap: 6px 8px; }
-.cdc-subpasta-linha > .cdc-subpasta-rotulo { grid-area: rotulo; }
-.cdc-subpasta-linha > .cdc-subpasta-onde { grid-area: onde; }
-.cdc-subpasta-linha > .cdc-subpasta-caminho { grid-area: caminho; width: 100%; }
-.cdc-subpasta-linha > .botao-texto { grid-area: tirar; }
-.cdc-subpasta-linha + .cdc-subpasta-linha { padding-top: 8px; border-top: 1px solid var(--regua); }
-.cdc-subpasta-rotulo { min-width: 0; font: 600 12px var(--sans); letter-spacing: 0.04em; }
-.cdc-subpasta-onde { font: 400 12px var(--sans); color: var(--tinta3); }
-.cdc-subpastas-mais { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
-.cdc-subpastas-mais .cdc-pronto { margin-left: auto; }
+/* a subpasta nova (#254): um campo só, "/NOME DA PASTA" e Enter; a dica fica no lugar do texto enquanto está vazio */
+.cdc-subpasta-nova { position: relative; display: block; min-width: 0; }
+.cdc-subpasta-nova .campo-caminho { width: 100%; }
+.cdc-subpasta-dica { position: absolute; left: 13px; right: 13px; top: 50%; transform: translateY(-50%); overflow: hidden; font: 400 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.cdc-subpasta-nova:focus-within .cdc-subpasta-dica { opacity: 0.7; }
 
 /* ---------- tablet e computador: a grade única (o rótulo à esquerda) ---------- */
 @media (min-width: 700px) {

@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -121,7 +121,11 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
+const semCheckVerde = async (p, onde) => {
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
+  // #254: e nenhuma barra de rolagem por cima de um canto arredondado
+  assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: a barra fora do canto`);
+};
 async function semUnha(p, onde) {
   const unhas = await p.evaluate(() =>
     [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *')].filter((e) => {

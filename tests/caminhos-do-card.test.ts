@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ajusteCom, caminhosDoCard, fraseDoAjuste, juntarNaBase, lerAjusteDosCaminhos, lerSubpastas, pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard';
+import { ajusteCom, caminhosDoCard, fraseDoAjuste, juntarNaBase, lerAjusteDosCaminhos, lerSubpastas, pastasDaAtracao, raizesDasPastas, referenciasSobABase, subpastaDoTexto } from '../src/modelo/caminhosDoCard';
 import { baseDaEdicao } from '../src/modelo/basesDaEdicao';
 import { linhaDoTempoDoCard } from '../src/modelo/linhaDoTempo';
 
@@ -235,5 +235,24 @@ describe('o ajuste na linha do tempo do card (#249)', () => {
   it('quem ajustou e o quê', () => {
     const itens = linhaDoTempoDoCard([{ tipo: 'campo', campo: 'caminhos', antes: null, depois: '{"subpastas":[]}', quem: 'Ana Souza', quando: '2026-11-29T15:00:00.000Z', origem: 'PROMeiro' }]);
     expect(itens.map((i) => i.texto)).toEqual(['Ana Souza ajustou as subpastas da saída deste card']);
+  });
+});
+
+describe('a subpasta por /nome + Enter (#254)', () => {
+  it('o nome da pasta é o rótulo; várias pastas ficam juntas, com o rótulo na última', () => {
+    expect(subpastaDoTexto('/SERVIÇO')).toEqual({ rotulo: 'SERVIÇO', caminho: 'SERVIÇO' });
+    expect(subpastaDoTexto('  \\2026/CRÉDITOS/ ')).toEqual({ rotulo: 'CRÉDITOS', caminho: '2026\\CRÉDITOS' });
+    expect(subpastaDoTexto('/{ano}')).toEqual({ rotulo: '{ano}', caminho: '{ano}' });
+    expect(subpastaDoTexto(' / ')).toBeNull();
+  });
+  it('o caminho inteiro vira a saída solta', () => {
+    expect(subpastaDoTexto('\\\\outro-srv\\SOCIAL\\REDES')).toEqual({ rotulo: 'REDES', caminho: '\\\\outro-srv\\SOCIAL\\REDES', solta: true });
+    expect(subpastaDoTexto('/Volumes/SOCIAL/REDES')).toEqual({ rotulo: 'REDES', caminho: '/Volumes/SOCIAL/REDES', solta: true });
+    expect(subpastaDoTexto('Z:\\SOCIAL')).toMatchObject({ solta: true });
+  });
+  it('o autocompletar sugere o que existe embaixo da base, como /PASTA', () => {
+    const refs = referenciasSobABase('\\\\arte-srv\\PROMO\\OUTPUT\\VEM', ['//arte-srv/PROMO/OUTPUT/VEM/SERVIÇO/HOJE', '\\\\arte-srv\\PROMO\\OUTPUT\\VEM\\CRÉDITOS', '\\\\arte-srv\\PROMO\\OUTPUT\\OUTRA\\X']);
+    expect(refs.slice(0, 2)).toEqual(['/SERVIÇO/HOJE', '/CRÉDITOS']);
+    expect(refs).toContain('\\\\arte-srv\\PROMO\\OUTPUT\\OUTRA\\X');
   });
 });

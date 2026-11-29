@@ -42,7 +42,7 @@
 .prod-filtro-so { font: italic 400 17px var(--serifa); color: var(--tinta3); animation: pa-surgir 0.24s var(--suave) both; }
 .prod-filtro .campanha { height: 28px; padding: 0 3px 0 11px; gap: 7px; font-size: 13px; }
 .prod-filtro .campanha-abrir { gap: 7px; }
-.prod-filtro .campanha-bolinha { width: 9px; height: 9px; }
+.prod-filtro .campanha-bolinha:not(.campanha-icone) { width: 9px; height: 9px; }
 .prod-filtro .campanha-tirar { width: 22px; height: 22px; }
 .prod-escolher-campanha { position: relative; }
 .prod-campanha-botao { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--tinta2); font: 500 13.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
@@ -50,6 +50,7 @@
 .prod-campanha-botao svg { transition: transform var(--medio) var(--suave); }
 .prod-campanha-botao[aria-expanded='true'] svg { transform: rotate(180deg); }
 /* duas bolinhas nos tons das campanhas: o sinal da etiqueta */
+.prod-campanha-icone { display: inline-grid; place-items: center; flex: none; margin-right: 5px; color: var(--campanha-1); }
 .prod-campanha-bolinhas { flex: none; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--campanha-1); box-shadow: 5px 0 0 var(--campanha-0); }
 .prod-menu-campanha { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; transform-origin: top right; animation: pa-menu-campanha-abre 0.22s var(--suave) both; }
 .prod-menu-campanha .escolha-nome-menu { position: static; width: 300px; max-width: calc(100vw - 32px); }
@@ -605,7 +606,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-titulo { flex-wrap: wrap; gap: 4px 10px; }
   .prod-campanha-botao { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; }
   .prod-campanha-botao > span, .prod-campanha-botao svg { display: none; }
-  .prod-campanha-bolinhas { margin-right: 5px; }
+  .prod-campanha-bolinhas, .prod-campanha-icone { margin-right: 5px; }
   /* #217: os filtros no tamanho do dedo; sem lugar ao lado do título, as ferramentas descem para a linha de baixo */
   .prod-cabeca { flex-wrap: wrap; row-gap: 6px; }
   .prod-titulo { flex: 0 0 auto; max-width: 100%; }

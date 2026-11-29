@@ -16,7 +16,7 @@
 // Com MEDICAO=arquivo.json, grava os números de cada gesto.
 const { writeFileSync } = require('node:fs');
 const { subir, contexto } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
+const { checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -1043,6 +1043,21 @@ async function cardResumido(navegador, url, conferir) {
       const depois = (await p.locator('.card-aberto').boundingBox()).width;
       conferir(celular ? depois === antes : depois > antes + 300, rotulo(`o card se alarga no lugar até o completo (${Math.round(antes)} → ${Math.round(depois)}px)`));
       conferir((await p.locator('.card-aberto').count()) === 1 && (await p.locator('.card-aberto .cr').count()) === 0, rotulo('o mesmo card aberto, agora com o card completo da Produção'));
+      // #254: o título só quebra quando não cabe (as linhas do texto, e a largura que ele pediria numa linha só)
+      const titulo = await p.locator('.card-aberto .cu-titulo').evaluate((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const linhas = new Set([...r.getClientRects()].filter((x) => x.width > 1).map((x) => Math.round(x.top))).size;
+        const solto = e.cloneNode(true);
+        Object.assign(solto.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'nowrap', width: 'max-content' });
+        e.parentElement.appendChild(solto);
+        const pede = solto.getBoundingClientRect().width;
+        solto.remove();
+        return { linhas, pede: Math.round(pede), cabe: Math.round(e.closest('.cu-cabeca').getBoundingClientRect().width), texto: e.textContent };
+      });
+      conferir(titulo.linhas === 1 || titulo.pede > titulo.cabe, rotulo(`o título só quebra quando não cabe (${JSON.stringify(titulo)})`));
+      const cantos = await rolagemNosCantos(p);
+      conferir(cantos.length === 0, rotulo(`o card completo: a barra fora dos cantos (${cantos.join(', ')})`));
       if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/04-card-completo-${sufixo}.png` });
       await tocar(p.locator('.card-aberto .cu-pe').getByRole('button', { name: 'Voltar ao resumo' }));
       await p.locator('.card-aberto .cr').waitFor({ timeout: 5000 });
@@ -1464,6 +1479,9 @@ async function buscaNaAgenda(navegador, url, conferir) {
     // nada de check verde (#171): o entregue e o pronto vão na bolinha de estado
     const verdes = await checksVerdes(p);
     conferir(verdes.length === 0, rotulo(`nenhum check verde de estado (${verdes.join(', ')})`));
+    // #254: nenhuma barra de rolagem por cima de um canto arredondado
+    const cantos = await rolagemNosCantos(p);
+    conferir(cantos.length === 0, rotulo(`a barra fora dos cantos (${cantos.join(', ')})`));
     conferir((await p.locator('.secao-trello .card-semana-etapa.entregue .bolinha-estado.entregue').count()) >= 1, rotulo('o entregue leva a bolinha de estado'));
     const cards = p.locator('.secao-trello .card-semana');
     const antes = await cards.count();
