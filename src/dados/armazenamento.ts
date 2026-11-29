@@ -148,6 +148,8 @@ export interface Andamento {
   /** O prazo da Produção do card (#222, o instante ISO): por entrega, o card que ainda não saiu fica no dia dele. Só do
       PROMeiro; ausente ou null sem Produção ou sem prazo. */
   prazo?: string | null;
+  /** A Produção do card (#241, o id): o card resumido da Agenda abre o card completo dela. Ausente sem Produção. */
+  producao?: string;
 }
 
 /* ---------- navegador ---------- */

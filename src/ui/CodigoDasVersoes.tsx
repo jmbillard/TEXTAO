@@ -34,9 +34,10 @@ export function dicaDasVersoes(versoes: readonly Versao[], de?: string): string 
  * desconhecido cru. Com a opção desligada, ou sem versão, nada.
  * @param de de onde veio, no fim da dica ("das artes do roteiro", "da claquete")
  */
-export function SufixoDasVersoes({ versoes, de }: { versoes: readonly Versao[]; de?: string }) {
+export function SufixoDasVersoes({ versoes, de, semADuvida = false }: { versoes: readonly Versao[]; de?: string; /** sem o "?" das versões a conferir (o título do card resumido da Agenda, #241) */ semADuvida?: boolean }) {
   const ligado = useCodigoDasVersoes();
-  const sufixo = sufixoDasVersoes(versoes);
+  const inteiro = sufixoDasVersoes(versoes);
+  const sufixo = semADuvida ? inteiro.replace(/\?$/, '') : inteiro;
   if (!ligado || !sufixo) return null;
   const desconhecido = versoes.some((v) => !v.conhecida);
   return (

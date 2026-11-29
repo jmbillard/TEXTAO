@@ -878,6 +878,16 @@ o prazo, "vai ao ar", as **diárias** da peça (só para a arte e a coordenaçã
 o projeto, sem o Trello, sem o próprio turno, e tem o "Editei" no lugar do Entreguei.
 _Evitar_: ficha da claquete (a de antes), modal
 
+**Card resumido** (#241):
+O card aberto da **Agenda da fila**: o card aberto universal reduzido ao resumo, com as mesmas peças (600 px no
+computador). Em cima, o estado e a prioridade; a claquete (sem o "?" das versões a conferir) e, logo depois, a rubrica
+de quem revisou ("rev. você" quando foi a própria pessoa); numa linha, a praça, quando entrou e quando foi entregue. O
+que não saiu não diz "entregue": com prazo, mostra o prazo e quanto falta ("faltam 2 dias", "falta 1 dia", "hoje" ou
+"atrasou"). As pessoas em três seções, Redator(es), Editor(es) e Designer(s), no plural só com mais de uma; o Redator
+leva também o roteiro, com o dia e o "Ver o roteiro". No pé, o ícone de expandir, que alarga o card no lugar até o
+card aberto universal da Produção do card (só quando há Produção), e o botão do Trello.
+_Evitar_: ficha do card no Trello (a de antes), balão do card
+
 **Caixinha do desfazer**:
 A caixinha preta embaixo, no meio da janela, depois de uma ação que dá para voltar: a frase do que aconteceu, o
 "Desfazer" sublinhado e o × que fecha. Uma só em todas as telas (#171), por cima do card aberto, com o prazo de 8 s

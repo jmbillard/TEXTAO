@@ -61,8 +61,8 @@ export function MarcaDaLetraEVersao({ marca, nome }: { marca: string; nome: stri
 
 /** Só o sufixo das versões que a claquete sabe (#152), para o nome que a tela já escreve (com o marca-texto, a
     digitação): o código e a dica de onde veio. */
-export function SufixoDaClaquete({ versoes }: { versoes?: VersoesDaChamada }) {
-  return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={versoes?.de ? DE_ONDE[versoes.de] : undefined} />;
+export function SufixoDaClaquete({ versoes, semADuvida = false }: { versoes?: VersoesDaChamada; semADuvida?: boolean }) {
+  return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={versoes?.de ? DE_ONDE[versoes.de] : undefined} semADuvida={semADuvida} />;
 }
 
 /** O aviso discreto, no card da agenda e no da tela de produções (#121), quando o roteiro diz outra versão; só com o

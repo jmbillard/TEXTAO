@@ -1,0 +1,39 @@
+/* O card resumido da Agenda da fila (#241, CardResumido.tsx): o card universal (cardUniversal.css) reduzido. Só o que
+   ele tem a mais: a rubrica de quem revisou logo depois do título, as datas e o prazo na linha da praça, as seções das
+   pessoas sem recolher e o alargar até o card completo, no lugar. Nada de unha. */
+
+/* o card se alarga no lugar ao abrir o completo: a largura desliza */
+.card-aberto:has(> .card-aberto-rolar > .cr), .card-aberto:has(> .card-aberto-rolar > .cu) { transition: width 0.36s var(--suave), margin-left 0.36s var(--suave); }
+
+/* o título e, logo depois dele, a rubrica de quem revisou ("rev. Jean B.", "rev. você") */
+.cr-titulo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.cr-titulo > .cu-titulo-linha { flex: 0 1 auto; min-width: 0; }
+.cr-titulo > .cu-original, .cr-titulo > .apelido-erro { flex-basis: 100%; }
+.cr-rubrica { flex: none; max-width: 100%; }
+
+/* as datas: o valor em tinta, o rótulo discreto; o prazo vermelho quando atrasou */
+.cr .cu-linha b { font-weight: 500; color: var(--tinta); }
+.cr .cr-prazo { font-size: 13px; color: var(--tinta2); }
+.cr .cr-prazo.passou, .cr .cr-prazo.passou b { color: var(--falta); }
+
+/* o resumo é curto: os espaços entre as partes são os do universal, sem o vão a mais da grade do card aberto */
+.pa.cr { gap: 0; }
+/* as seções das pessoas: a primeira sem o fio de cima, como no universal */
+.cr-secoes { display: flex; flex-direction: column; margin-top: 16px; }
+.cr-secoes > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
+.cu-secao.fixa .cu-rotulo h3 { padding: 4px 0; }
+.cr-pessoas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 34px; }
+.cr-roteiro { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
+.cr-roteiro .cu-ver-roteiro { gap: 7px; margin-left: 0; }
+.cr .card-semana-liberacao { margin-top: 4px; padding: 12px 0 0; border-top: 1px solid var(--regua); }
+
+/* o expandir: o ícone, e o texto que se abre no hover e no foco (a BotaoQueSeExpande) */
+.cr-expandir { height: 34px; padding: 0 9px; }
+
+@media (max-width: 600px) {
+  .cr-roteiro { margin-left: 0; }
+  .cr-roteiro .cu-ver-roteiro, .cr-expandir { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-aberto:has(> .card-aberto-rolar > .cr), .card-aberto:has(> .card-aberto-rolar > .cu) { transition: none; }
+}

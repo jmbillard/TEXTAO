@@ -61,6 +61,7 @@ import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
 import { diariasEscritas } from '../modelo/diarias';
+import { pessoaPeloNome } from '../modelo/cardResumido';
 import { seloCurto } from '../modelo/vocabularios';
 import './cardUniversal.css';
 
@@ -181,7 +182,8 @@ interface PessoaDoCard {
 const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent(escrito)}/envio`;
 const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
 
-function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta }: Props) {
+/** O miolo do card aberto universal, sem o CardAberto: o card resumido da Agenda (#241) se alarga nele, no lugar. */
+export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta }: Props) {
   useApelidos();
   const [lida, setLida] = useState<Lida | null>(inicial);
   const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
@@ -479,10 +481,7 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
 
   const pessoas = lida?.pessoas ?? [];
   /** A pessoa pelo nome (o e-mail e o papel, quando o PROMeiro sabe). */
-  const pessoaDe = (nome: string, papel: string): PessoaDoCard => {
-    const p = pessoas.find((x) => nomeComparavel(x.nome) === nomeComparavel(nome) && (!x.papel || x.papel === papel)) ?? pessoas.find((x) => nomeComparavel(x.nome) === nomeComparavel(nome));
-    return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel ?? papel };
-  };
+  const pessoaDe = (nome: string, papel: string): PessoaDoCard => pessoaPeloNome(pessoas, nome, papel);
   const ehVoce = (nome: string, quem?: string | null) => !!quem && nomeComparavel(nome) === nomeComparavel(quem);
   const voceEditor = daPauta?.voce !== undefined ? daPauta.voce : (lida?.voceEditor ?? null);
   /** O editor não vê o próprio turno (a arte e a coordenação, que monta a pauta, veem). */
@@ -1168,8 +1167,18 @@ const versaoDaLinha = (l: LinhaDoCardNaPauta) => sufixoDasVersoes(lerVersoes(l.c
  * grade única; fechada, o corpo vira a linha do resumo (o clique abre). A `acao` fica à vista mesmo fechada (o "Ver o
  * roteiro"). O corpo dobra (a altura que desliza); com o movimento reduzido, só troca.
  */
-function Secao({ id, titulo, extra, resumo, acao, aberta, alternar, children }: { id: SecaoDoCard; titulo: string; extra?: ReactNode; resumo: string; acao?: ReactNode; aberta: boolean; alternar: () => void; children: ReactNode }) {
+export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; extra?: ReactNode; resumo?: string; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {
   const corpo = `cu-corpo-${id}`;
+  if (fixa)
+    return (
+      <section className="cu-secao fixa" data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
+        <div className="cu-rotulo">
+          <h3 id={`cu-rotulo-${id}`}>{titulo}</h3>
+          {extra}
+        </div>
+        <div className="cu-corpo">{children}</div>
+      </section>
+    );
   return (
     <section className={`cu-secao${aberta ? '' : ' fechada'}`} data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
       <div className="cu-rotulo">

@@ -11,11 +11,11 @@ import { useDeslize, Vagas } from './vagas';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
-import { ApelidoDaClaquete, ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
+import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeSemAsVersoes } from '../modelo/pauta';
 import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, montarFaixa, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, posicaoNaContagem, resumoDosDias, rubrica, semanaEncolhida, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type FaixaDeDias, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, montarFaixa, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, posicaoNaContagem, resumoDosDias, semanaEncolhida, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type FaixaDeDias, type GrupoDia, type PeDoCard } from './fila';
 import { useFaixa, useTelaDeCelular } from './faixa';
 import { AbasDoCriterio, ItemQueAbre, Periodo, PeriodoQueConta, ResumoQueConta, TopoDoDia, useContagemDoPeriodo, VoltarParaHoje } from './topoDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
@@ -38,8 +38,7 @@ import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { ehDoTour } from '../tour/exemplo';
-import { LinhaDoTempoDoCard } from './LinhaDoTempo';
-import { CardAberto, FecharOCardAberto } from './CardAberto';
+import { CardResumido } from './CardResumido';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { MenuDeContexto } from './MenuDeContexto';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
@@ -617,17 +616,6 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
 
 const ETAPA_NO_CARD: Record<NonNullable<EtapaDoCard>, string> = { produzindo: 'produzindo', aprovacao: 'em aprovação', entregue: 'entregue', caiu: 'caiu' };
 
-/** Um dado no card aberto (a pessoa, a versão do roteiro): o rótulo discreto e o valor lado a lado, numa linha só; o
-    valor longo termina em reticências e vai inteiro na dica. Sem valor, fica a falta ("sem editor"). */
-function DadoNoCard({ rotulo, nome, falta }: { rotulo: string; nome: string; falta?: string }) {
-  return (
-    <div className="card-semana-pessoa">
-      <dt>{rotulo}</dt>
-      <dd title={nome || undefined}>{nome || <small>{falta}</small>}</dd>
-    </div>
-  );
-}
-
 /** A resposta de "Essa chamada já foi liberada para exibição?" (#166), corrigida no detalhe do card: o roteiro que
     substituiu outro na fila refaz a letra e a versão a partir das da anterior. */
 function CorrigirLiberacao({ liberada, mudar }: { liberada: boolean; mudar: (liberada: boolean) => void }) {
@@ -666,14 +654,14 @@ function OutraData({ pe }: { pe: PeDoCard }) {
 
 /** O card da semana (formato A). Na agenda: a claquete em cima; embaixo, discretas, a praça e as artes à mão; à
     direita, a etapa (se não couber, ela desce); no pé, a outra data do critério (OutraData). Por entrega, o card que
-    ainda não saiu fica tracejado, como um prazo. Um clique abre o card no centro (CardAberto, #171), o mesmo painel da
-    Pauta, das Produções e dos Filmes, que cresce do card e volta para ele: a claquete com o lápis, as campanhas, uma
-    pessoa por linha (redator, editor, designer), a Linha do tempo da Produção (lida só quando o card abre), a rubrica de
-    quem revisou e os atalhos para o roteiro e para o card no Trello. A letra e a versão do roteiro (#156, #166) ficam
-    sempre no card aberto (A sem letra, V1 sem versão nova), com a correção da resposta da liberação para exibição, e no
-    fim da claquete só o que não é o início ("B", "V2", "B V2"). O apelido se dá pelo lápis, que aparece ao lado da
-    claquete com o mouse (e sempre no card aberto), e pelo menu do clique direito: os dois abrem o card no campo. */
-function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
+    ainda não saiu fica tracejado, como um prazo. Um clique abre o card resumido no centro (CardResumido, #241: o card
+    aberto universal reduzido, no CardAberto, que cresce do card e volta para ele): o estado, a claquete com a rubrica
+    de quem revisou, as datas, as pessoas por papel (o redator com o roteiro), o Trello e o "abrir o card completo",
+    que alarga o card até o da Produção. A letra e a versão do roteiro (#156, #166) vão no fim da claquete, só o que
+    não é o início ("B", "V2", "B V2"), e o card resumido deixa corrigir a resposta da liberação para exibição. O
+    apelido se dá pelo lápis, que aparece ao lado da claquete com o mouse, pelo menu do clique direito e pelo clique no
+    título do card aberto: os três abrem o título no campo. */
+function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '' }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
   const { r, etapa, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
   const claquete = nomeSemAsVersoes(claqueteParaMostrar(r.meta, andamento, r.id)) || r.meta.titulo || 'Sem claquete';
@@ -753,54 +741,32 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           porque abre a campanha */}
       {!doTour && <EtiquetaDaCampanha campanhas={andamento?.campanhas} />}
       {aberto && (
-        <CardAberto origem={eu.current} titulo={idTitulo} fechar={fecharCard}>
-          <div className="card-trello-ficha">
-            <div className="card-trello-ficha-topo">
-              <span className="rotulo">
-                No Trello
-                {etapa && <> · {ETAPA_NO_CARD[etapa]}</>}
-              </span>
-              <FecharOCardAberto rotulo="Fechar o card" />
-            </div>
-            <h2 id={idTitulo}>
-              <span className="card-semana-claquete">{nomeDaClaquete}</span>
-              {podeApelidar && lapis('card-lapis-ficha')}
-            </h2>
-            <ConflitoDoCard versoes={versoes} />
-            {pe && <OutraData pe={pe} />}
-            {doTour && <span className="nota-exemplo">só de exemplo</span>}
-            {/* as campanhas (#181): todas, cada uma abre a página dela */}
-            {!doTour && !!andamento?.campanhas?.length && <EtiquetaDaCampanha campanhas={andamento.campanhas} modo="todas" />}
-            <dl className="card-semana-dados">
-              <DadoNoCard rotulo="redator" nome={r.meta.redator} falta="sem redator" />
-              <DadoNoCard rotulo="editor" nome={r.meta.editor} falta="sem editor" />
-              {!!andamento?.designers.length && <DadoNoCard rotulo="designer" nome={andamento.designers.join(', ')} />}
-              {/* a letra e a versão do roteiro (#166), sempre: sem letra, a A; sem versão nova, a V1 */}
-              <DadoNoCard rotulo="letra" nome={letraEVersao.letra} />
-              <DadoNoCard rotulo="versão" nome={`V${letraEVersao.versao}`} />
-            </dl>
-            {r.meta.substituiu && corrigirLiberacao && <CorrigirLiberacao liberada={r.meta.substituiu.liberada} mudar={corrigirLiberacao} />}
-            {!doTour && <ApelidoDaClaquete alvo={{ roteiro: r.id }} claquete={r.meta.claquete} versoes={r.versoesLidas ?? []} dia={r.meta.dataExibicao ?? ''} podeMudar pedidoDoLapis={pedidoDoLapis} />}
-            {!doTour && <LinhaDoTempoDoCard card={r.trello?.card} />}
-            <div className="card-semana-pe">
-              {r.revisadoPor && (
-                <span className="card-semana-rubrica" title={`Revisado por ${r.revisadoPor.nome}`}>
-                  <small>rev.</small> {rubrica(r.revisadoPor.nome)}
-                </span>
-              )}
-              <span className="card-semana-links">
-                <button type="button" onClick={abrir} title="Abrir o roteiro" aria-label={`Abrir o roteiro ${claquete}`}>
-                  <Icone nome="arquivo" tam={15} traco={1.9} />
-                </button>
-                {r.trello?.url && (
-                  <a href={r.trello.url} target="_blank" rel="noreferrer" title="Abrir o card no Trello" aria-label={`Abrir ${claquete} no Trello`}>
-                    <Icone nome="quadro" tam={15} traco={1.9} />
-                  </a>
-                )}
-              </span>
-            </div>
-          </div>
-        </CardAberto>
+        <CardResumido
+          c={c}
+          origem={eu.current}
+          titulo={idTitulo}
+          fechar={fecharCard}
+          nome={
+            <>
+              <TextoDaClaquete texto={claquete} />
+              <SufixoDaClaquete versoes={versoes} semADuvida />
+            </>
+          }
+          claquete={r.meta.claquete}
+          apelido={apelidoDoRoteiro(r.id)}
+          marca={marcaDaLetraEVersao(letraEVersao)}
+          podeApelidar={podeApelidar}
+          pedidoDoLapis={pedidoDoLapis}
+          eu={meuEmail}
+          abrirRoteiro={abrir}
+          liberacao={r.meta.substituiu && corrigirLiberacao && <CorrigirLiberacao liberada={r.meta.substituiu.liberada} mudar={corrigirLiberacao} />}
+          extra={
+            <>
+              <ConflitoDoCard versoes={versoes} />
+              {doTour && <span className="nota-exemplo">só de exemplo</span>}
+            </>
+          }
+        />
       )}
       {/* com o mouse, o lápis aparece ao lado da claquete */}
       {podeApelidar && lapis('card-lapis')}
@@ -823,7 +789,7 @@ const CHAVE_CRITERIO = 'promeiro:criterio';
 /** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem. Com roteiros
     para revisar na fila, a semana encolhe; "ver a semana inteira" volta ao tamanho normal (a escolha fica no navegador).
     No celular (até 600px), a semana vira a faixa de dias arrastada com o dedo, dois dias à vista, abrindo em hoje. */
-function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '' }: { lista: Resumo[]; fila: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
+function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', eu = '' }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; lista: Resumo[]; fila: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
   const [inteira, setInteira] = useState(() => {
     try {
       return localStorage.getItem(CHAVE_SEMANA) === 'inteira';
@@ -952,6 +918,7 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '' }
       abrir={() => abrir(c.r.id)}
       tirar={() => tirar(c.r)}
       corrigirLiberacao={corrigir?.(c.r)}
+      meuEmail={eu}
     />
   );
   const abas = <AbasDoCriterio criterio={criterio} mudar={mudarCriterio} />;
@@ -1569,7 +1536,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       </main>
       {!vazio && roteiros && (enviados.length > 0 || (!!termo && todos.some(noTrello))) && (
         <AnoNovoNaAgenda.Provider value={enfeite?.anoNovo ?? null}>
-          <NoTrello lista={enviados} busca={busca} fila={todos} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
+          <NoTrello lista={enviados} busca={busca} eu={eu} fila={todos} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
         </AnoNovoNaAgenda.Provider>
       )}
       <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />
