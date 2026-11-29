@@ -5183,6 +5183,26 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       );
       return json(res, 200, { roteiros: porRoteiro, cards });
     }
+    // o card completo do roteiro sem Produção (#241, a Agenda da fila): a atração pela claquete, as pastas dela no
+    // cadastro (a saída e o projeto), as raízes (o caminho sem atração) e as pessoas; só para quem lê
+    const doCardSemProducao = /^\/api\/roteiros\/([^/]+)\/card$/.exec(caminho);
+    if (doCardSemProducao) {
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const id = doCardSemProducao[1];
+      if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+      const { linha, ler } = acesso(id, eu);
+      if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const atracao = atracaoPelaClaquete(JSON.parse(linha.meta).claquete ?? '', programas, pracas);
+      const cadastro = await atracoesDoCadastro();
+      const daAtracao = atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(atracao)) : null;
+      return json(res, 200, {
+        atracao,
+        pastas: daAtracao ? pastasDaAtracao(daAtracao.caminhos ?? {}) : null,
+        raizes: raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {}))),
+        pessoas: await pessoasDosCards(),
+      });
+    }
     // os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; só para quem lê
     const dosCaminhos = /^\/api\/roteiros\/([^/]+)\/caminhos$/.exec(caminho);
     if (dosCaminhos) {
@@ -5878,6 +5898,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * quando ele chegou, e as listas para escolher: os designers ativos e as atrações do cadastro. As campanhas (#178): as
    * da Produção, todas as que existem (para ligar) e se quem pede (`eu`) pode criar, ligar e tirar. null sem a Produção.
    */
+  /** As pessoas que um card mostra (#233): o nome, o e-mail (a cor da bolinha) e o papel do balão de cada uma. */
+  async function pessoasDosCards() {
+    const lidos = await cadastros.ler().catch(() => null);
+    return [
+      ...pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '', papel: 'Designer' })),
+      ...(lidos?.editores ?? []).map((e) => ({ nome: e.nome, email: e.email ?? '', papel: 'Editor' })),
+      ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
+    ];
+  }
   async function abertaNaTela(id, eu = null) {
     const aberta = typeof id === 'string' ? producoes.aberta(id) : null;
     if (!aberta) return null;
@@ -5916,12 +5945,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const tempos = j ? temposDaLinhaDoTempo(j.producao, aberta.eventos ?? []) : null;
     const valor = j && tempos ? diariasNaEscala(new Date())({ producao: j.producao, eventos: aberta.eventos ?? [] }, tempos) : null;
     const diarias = valor == null ? null : { valor, ateAgora: !tempos.entregueEm };
-    const lidos = await cadastros.ler().catch(() => null);
-    const pessoasDoCard = [
-      ...pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '', papel: 'Designer' })),
-      ...(lidos?.editores ?? []).map((e) => ({ nome: e.nome, email: e.email ?? '', papel: 'Editor' })),
-      ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
-    ];
+    const pessoasDoCard = await pessoasDosCards();
     return {
       ...aberta,
       ...(caminhos ? { caminhos } : {}),

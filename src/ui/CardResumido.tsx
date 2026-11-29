@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { lerProducaoAberta, type ProducaoAberta as Lida } from '../dados/armazenamento';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { armazenamento, lerCardSemProducao, lerProducaoAberta, roteiroDa, type CardSemProducao, type ProducaoAberta as Lida } from '../dados/armazenamento';
 import { datasDoResumo, papelNoPlural, pessoaPeloNome, quemRevisou, type PapelNoResumo } from '../modelo/cardResumido';
 import { separarPessoas } from '../modelo/pessoas';
+import { artesDoEnvio, exportar } from '../modelo/exportar';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -9,17 +10,22 @@ import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio } from './pecas';
 import { PessoaNoCard, TituloDoCard } from './pecasDoCard';
 import { ConteudoDaProducao, Secao } from './ProducaoAberta';
+import { ArteDaProducao } from './ArteDaProducao';
+import { CaminhosDoCard } from './CaminhosDaArte';
+import { LinhaDoTempoDoCard } from './LinhaDoTempo';
 import type { CardDaSemana, EtapaDoCard } from './fila';
 import './cardUniversal.css';
 import './cardResumido.css';
 
 /* O card resumido da Agenda da fila (#241, a alternativa C do protótipo aprovado): o card aberto universal (#233)
-   reduzido ao resumo, com as mesmas peças. Em cima, o estado com a bolinha e a prioridade; o título é a claquete (o
-   clique dá o apelido, como no universal) e, logo depois, a rubrica de quem revisou ("rev.
-   você" quando foi a própria pessoa); numa linha, a praça, quando entrou e quando foi entregue (o que não saiu não diz
+   reduzido ao resumo, com as mesmas peças. Em cima, o estado com a bolinha; o título é a claquete, grifada quando tem
+   prioridade (#247: nenhum texto de prioridade), o clique dá o apelido, como no universal, e logo depois vem a rubrica
+   de quem revisou ("rev. você" quando foi a própria pessoa); numa linha, a praça, quando entrou e quando foi entregue (o que não saiu não diz
    "entregue": com prazo, o prazo e quanto falta). As pessoas em três seções, uma por papel, no plural só com mais de
    uma: o Redator leva também o roteiro, com o dia e o "Ver o roteiro". No pé, o ícone de expandir (a
-   `BotaoQueSeExpande`), que alarga o card no lugar até o card completo da Produção, e o botão do Trello. */
+   `BotaoQueSeExpande`, sempre à vista), que alarga o card no lugar até o card completo, e o botão do Trello. O card
+   completo é o universal da Produção; sem Produção, o universal com o que houver: as artes do roteiro, as pessoas, os
+   caminhos pela atração e a linha do tempo do card no Trello. */
 
 /** A largura do card resumido no computador (o protótipo); o completo é a do universal. */
 const LARGURA_DO_RESUMO = 600;
@@ -58,49 +64,55 @@ export function CardResumido(props: Props) {
   const { c, origem, titulo, fechar } = props;
   const producao = c.andamento?.producao ?? null;
   const [completo, setCompleto] = useState(false);
-  // a Produção do card, lida ao abrir: as pessoas (a cor e o balão de cada uma) e, no card completo, o resto
+  // a Produção do card, lida ao abrir: as pessoas (a cor e o balão de cada uma) e, no card completo, o resto; sem
+  // Produção, o que o servidor sabe do roteiro (a atração, as pastas e as pessoas)
   const [lida, setLida] = useState<Lida | null>(null);
+  const [semProducao, setSemProducao] = useState<CardSemProducao | null>(null);
   useEffect(() => {
-    if (!producao) return;
+    if (armazenamento.tipo !== 'servidor') return;
     let vivo = true;
-    lerProducaoAberta(producao).then(
-      (l) => vivo && setLida(l),
-      () => {},
-    );
+    if (producao) lerProducaoAberta(producao).then((l) => vivo && setLida(l), () => {});
+    else lerCardSemProducao(c.r.id).then((l) => vivo && setSemProducao(l), () => {});
     return () => {
       vivo = false;
     };
-  }, [producao]);
+  }, [producao, c.r.id]);
+  const pessoas = lida?.pessoas ?? semProducao?.pessoas ?? [];
   return (
-    <CardAberto origem={origem} titulo={completo ? 'prod-aberta-titulo' : titulo} fechar={fechar} largura={completo ? LARGURA_DO_COMPLETO : LARGURA_DO_RESUMO}>
+    <CardAberto origem={origem} titulo={completo && producao ? 'prod-aberta-titulo' : titulo} fechar={fechar} largura={completo ? LARGURA_DO_COMPLETO : LARGURA_DO_RESUMO}>
       {completo && producao ? (
-        <ConteudoDaProducao producao={producao} origem={null} inicial={lida} hoje={hojeEmSaoPaulo()} fechar={fechar} alvoDoApelido={{ roteiro: c.r.id }} />
+        <ConteudoDaProducao producao={producao} origem={null} inicial={lida} hoje={hojeEmSaoPaulo()} fechar={fechar} alvoDoApelido={{ roteiro: c.r.id }} comecoDoPe={<VoltarAoResumo voltar={() => setCompleto(false)} />} />
+      ) : completo ? (
+        <CompletoSemProducao {...props} pessoas={pessoas} doCard={semProducao} voltar={() => setCompleto(false)} />
       ) : (
-        <ResumoDoCard {...props} lida={lida} expandir={producao ? () => setCompleto(true) : undefined} />
+        <ResumoDoCard {...props} pessoas={pessoas} expandir={() => setCompleto(true)} />
       )}
     </CardAberto>
   );
 }
 
-function ResumoDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar, pedidoDoLapis, eu, abrirRoteiro, liberacao, extra, lida, expandir }: Props & { lida: Lida | null; expandir?: () => void }) {
-  const { r, etapa, andamento } = c;
+type PessoaDoCard = CardSemProducao['pessoas'][number];
+
+/** O encolher do card completo (#241): as mesmas setas, para dentro, e "Voltar ao resumo" no hover e no foco; o card
+    volta à largura do resumo com o mesmo deslizar. */
+const VoltarAoResumo = ({ voltar }: { voltar: () => void }) => <BotaoQueSeExpande className="botao cr-expandir cr-recolher" icone={<Icone nome="recolher" tam={15} traco={2} />} texto="Voltar ao resumo" onClick={voltar} />;
+const PAPEL: Record<PapelNoResumo, string> = { redator: 'Redator', editor: 'Editor', designer: 'Designer' };
+
+/** As pessoas do card por papel (o redator e o editor do roteiro, os designers da produção da arte), e a de cada uma
+    com o balão aberto: um balão por vez; o Esc fecha só o balão. */
+function usePessoasDoCard(c: CardDaSemana, pessoas: readonly PessoaDoCard[]) {
   const [aberta, setAberta] = useState<string | null>(null);
-  const estado = etapa ?? 'entrada';
-  const datas = datasDoResumo({ entrada: c.entrada, entrega: andamento?.entrega, prazo: andamento?.prazo });
-  const rev = quemRevisou(r.revisadoPor, eu);
-  const pessoas = lida?.pessoas ?? [];
   const nomes: Record<PapelNoResumo, string[]> = {
-    redator: separarPessoas(r.meta.redator),
-    editor: separarPessoas(r.meta.editor),
-    designer: separarPessoas(andamento?.designers ?? []),
+    redator: separarPessoas(c.r.meta.redator),
+    editor: separarPessoas(c.r.meta.editor),
+    designer: separarPessoas(c.andamento?.designers ?? []),
   };
-  const PAPEL: Record<PapelNoResumo, string> = { redator: 'Redator', editor: 'Editor', designer: 'Designer' };
   const lista = (papel: PapelNoResumo) =>
     nomes[papel].length ? (
       <span className="cu-pessoas">
         {nomes[papel].map((n) => {
           const chave = `${papel}:${n}`;
-          return <PessoaNoCard key={chave} p={pessoaPeloNome(pessoas, n, PAPEL[papel])} aberto={aberta === chave} alternar={() => setAberta((a) => (a === chave ? null : chave))} fechar={() => setAberta(null)} />;
+          return <PessoaNoCard key={chave} nomeInteiro p={pessoaPeloNome(pessoas, n, PAPEL[papel])} aberto={aberta === chave} alternar={() => setAberta((a) => (a === chave ? null : chave))} fechar={() => setAberta(null)} />;
         })}
       </span>
     ) : (
@@ -108,6 +120,84 @@ function ResumoDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar,
         sem {papel}
       </Vazio>
     );
+  const escDoBalao = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Escape' || !aberta) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setAberta(null);
+  };
+  return { nomes, lista, escDoBalao };
+}
+
+/** O cabeçalho do card resumido e do completo sem Produção: o estado, o título com a rubrica de quem revisou e a linha
+    da praça e das datas. */
+function CabecaDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar, pedidoDoLapis, eu, extra }: Props) {
+  const { r, etapa, andamento } = c;
+  const estado = etapa ?? 'entrada';
+  const datas = datasDoResumo({ entrada: c.entrada, entrega: andamento?.entrega, prazo: andamento?.prazo });
+  const rev = quemRevisou(r.revisadoPor, eu);
+  return (
+    <header className="cu-cabeca">
+      <span className="cu-sobre" data-etapa={estado}>
+        {estado !== 'caiu' && <BolinhaDeEstado estado={estado} tam="ficha" />}
+        <span>{ETAPA_ESCRITA[estado]}</span>
+        {/* as campanhas (#181): todas, cada uma abre a página dela */}
+        {!!andamento?.campanhas?.length && <EtiquetaDaCampanha campanhas={andamento.campanhas} modo="todas" />}
+      </span>
+      <FecharOCardAberto rotulo="Fechar o card" />
+      <div className="cr-titulo">
+        <TituloDoCard key={pedidoDoLapis} id={titulo} alvo={{ roteiro: r.id }} claquete={claquete} apelido={apelido} podeMudar={podeApelidar} versaoDoRoteiro={marca.replace(' ', ' · ')} editar={pedidoDoLapis > 0}>
+          {nome}
+        </TituloDoCard>
+        {rev && (
+          <span className="card-semana-rubrica cr-rubrica" title={`Revisado por ${r.revisadoPor?.nome}`}>
+            <small>rev.</small> {rev}
+          </span>
+        )}
+      </div>
+      {extra}
+      <p className="cu-linha">
+        {r.meta.praca && <span className="cu-praca">{r.meta.praca}</span>}
+        {datas.entrou && (
+          <span className="cr-data">
+            entrou <b>{datas.entrou}</b>
+          </span>
+        )}
+        {datas.entregue && (
+          <span className="cr-data">
+            entregue <b>{datas.entregue}</b>
+          </span>
+        )}
+        {datas.prazo && (
+          <span className={`prod-prazo cr-prazo${datas.prazo.atrasou ? ' passou' : ''}`}>
+            prazo <b>{datas.prazo.quando}</b> · <span className="cr-falta">{datas.prazo.falta}</span>
+          </span>
+        )}
+      </p>
+    </header>
+  );
+}
+
+/** "ter 24/11": o dia do roteiro (o escrito no PROMeiro, quando começou; o que chegou de fora, a última versão). */
+const diaDoRoteiro = (c: CardDaSemana) => datasDoResumo({ entrada: c.r.criadoEm ?? c.r.atualizadoEm, entrega: null, prazo: null }).entrou.split(' · ')[0];
+
+function VerORoteiro({ c, abrirRoteiro }: { c: CardDaSemana; abrirRoteiro: () => void }) {
+  const dia = diaDoRoteiro(c);
+  return (
+    <span className="cr-roteiro">
+      {dia && <span className="cu-suave">roteiro de {dia}</span>}
+      <button type="button" className="botao cu-ver-roteiro" onClick={abrirRoteiro}>
+        <Icone nome="arquivo" tam={15} traco={1.9} />
+        Ver o roteiro
+      </button>
+    </span>
+  );
+}
+
+function ResumoDoCard(props: Props & { pessoas: readonly PessoaDoCard[]; expandir: () => void }) {
+  const { c, abrirRoteiro, liberacao, pessoas, expandir } = props;
+  const { r } = c;
+  const { nomes, lista, escDoBalao } = usePessoasDoCard(c, pessoas);
   const secao = (papel: PapelNoResumo, corpo?: ReactNode) => (
     <Secao id={SECAO[papel]} titulo={papelNoPlural(papel, nomes[papel].length)} fixa>
       <div className="cr-pessoas">
@@ -116,76 +206,95 @@ function ResumoDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar,
       </div>
     </Secao>
   );
-  const diaDoRoteiro = datasDoResumo({ entrada: r.criadoEm ?? '', entrega: null, prazo: null }).entrou.split(' · ')[0];
   return (
-    <div
-      className="pa cu cr"
-      data-card-resumido={r.id}
-      onKeyDown={(e) => {
-        // o Esc com o balão da pessoa aberto fecha só o balão (como no card universal)
-        if (e.key !== 'Escape' || !aberta) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setAberta(null);
-      }}
-    >
-      <header className="cu-cabeca">
-        <span className="cu-sobre" data-etapa={estado}>
-          {estado !== 'caiu' && <BolinhaDeEstado estado={estado} tam="ficha" />}
-          <span>{ETAPA_ESCRITA[estado]}</span>
-          {/* as campanhas (#181): todas, cada uma abre a página dela */}
-          {!!andamento?.campanhas?.length && <EtiquetaDaCampanha campanhas={andamento.campanhas} modo="todas" />}
-        </span>
-        <FecharOCardAberto rotulo="Fechar o card" />
-        <div className="cr-titulo">
-          <TituloDoCard key={pedidoDoLapis} id={titulo} alvo={{ roteiro: r.id }} claquete={claquete} apelido={apelido} podeMudar={podeApelidar} versaoDoRoteiro={marca.replace(' ', ' · ')} editar={pedidoDoLapis > 0}>
-            {nome}
-          </TituloDoCard>
-          {rev && (
-            <span className="card-semana-rubrica cr-rubrica" title={`Revisado por ${r.revisadoPor?.nome}`}>
-              <small>rev.</small> {rev}
-            </span>
-          )}
-        </div>
-        {extra}
-        <p className="cu-linha">
-          {r.meta.praca && <span className="cu-praca">{r.meta.praca}</span>}
-          {datas.entrou && (
-            <span className="cr-data">
-              entrou <b>{datas.entrou}</b>
-            </span>
-          )}
-          {datas.entregue && (
-            <span className="cr-data">
-              entregue <b>{datas.entregue}</b>
-            </span>
-          )}
-          {datas.prazo && (
-            <span className={`prod-prazo cr-prazo${datas.prazo.atrasou ? ' passou' : ''}`}>
-              prazo <b>{datas.prazo.quando}</b> · <span className="cr-falta">{datas.prazo.falta}</span>
-            </span>
-          )}
-        </p>
-      </header>
-
+    <div className="pa cu cr" data-card-resumido={r.id} onKeyDown={escDoBalao}>
+      <CabecaDoCard {...props} />
       <div className="cr-secoes">
-        {secao(
-          'redator',
-          <span className="cr-roteiro">
-            {diaDoRoteiro && <span className="cu-suave">roteiro de {diaDoRoteiro}</span>}
-            <button type="button" className="botao cu-ver-roteiro" onClick={abrirRoteiro}>
-              <Icone nome="arquivo" tam={15} traco={1.9} />
-              Ver o roteiro
-            </button>
-          </span>,
-        )}
+        {secao('redator', <VerORoteiro c={c} abrirRoteiro={abrirRoteiro} />)}
         {secao('editor')}
         {secao('designer')}
         {liberacao}
       </div>
-
       <footer className="pa-pe cu-pe">
-        {expandir && <BotaoQueSeExpande className="botao cr-expandir" icone={<Icone nome="expandir" tam={15} traco={2} />} texto="Abrir o card completo" onClick={expandir} />}
+        <BotaoQueSeExpande className="botao cr-expandir" icone={<Icone nome="expandir" tam={15} traco={2} />} texto="Abrir o card completo" onClick={expandir} />
+        <span className="pa-espaco" />
+        {r.trello?.url && <BotaoDoTrello href={r.trello.url} />}
+      </footer>
+    </div>
+  );
+}
+
+/**
+ * O card completo do roteiro sem Produção (#241): o card universal com o que houver. Na coluna larga, as artes do
+ * roteiro (as que vão para a produção, sem as que já existem nem as que não vão ser produzidas) e a linha do tempo do card
+ * no Trello; na estreita, a atração, as pessoas por papel e os caminhos pela atração. As seções recolhem, como no
+ * universal (aqui sem guardar a escolha: sem Produção, não há card para lembrar).
+ */
+function CompletoSemProducao(props: Props & { pessoas: readonly PessoaDoCard[]; doCard: CardSemProducao | null; voltar: () => void }) {
+  const { c, abrirRoteiro, liberacao, pessoas, doCard, voltar } = props;
+  const { r } = c;
+  const { nomes, lista, escDoBalao } = usePessoasDoCard(c, pessoas);
+  const [fechadas, setFechadas] = useState<Set<string>>(new Set());
+  const alternar = (id: string) => () => setFechadas((f) => (f.has(id) ? new Set([...f].filter((x) => x !== id)) : new Set([...f, id])));
+  const [artes, setArtes] = useState<{ texto: string }[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    armazenamento.ler(r.id).then(
+      (l) => {
+        const roteiro = roteiroDa(l);
+        if (vivo) setArtes(roteiro ? artesDoEnvio(exportar(roteiro), roteiro.meta).filter((a) => !a.existe) : []);
+      },
+      () => vivo && setArtes([]),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [r.id]);
+  const atracao = doCard?.atracao ?? '';
+  return (
+    <div className="pa cu cr cr-completo" data-card-completo={r.id} onKeyDown={escDoBalao}>
+      <CabecaDoCard {...props} />
+      <div className="cu-colunas">
+        <div className="cu-principal">
+          <Secao id="artes" titulo="Artes" extra={artes?.length ? <span className="cu-conta">{artes.length}</span> : undefined} resumo={artes?.map((a) => a.texto).join(' · ') || 'sem a lista de artes'} aberta={!fechadas.has('artes')} alternar={alternar('artes')}>
+            {artes?.length ? (
+              <ol className="artes so-lista pa-artes cu-artes sem-fogo">
+                {artes.map((a, i) => (
+                  <ArteDaProducao key={a.texto} arte={{ nome: a.texto, itens: [a.texto], feita: false, fogo: 1 }} n={i + 1} fogo={false} />
+                ))}
+              </ol>
+            ) : (
+              <Vazio pequeno>{artes ? 'sem a lista de artes' : 'lendo o roteiro…'}</Vazio>
+            )}
+          </Secao>
+          <Secao id="tempo" titulo="Linha do tempo" resumo="o card no Trello" aberta={!fechadas.has('tempo')} alternar={alternar('tempo')}>
+            <LinhaDoTempoDoCard card={r.trello?.card} vazio={<Vazio pequeno>nada ainda</Vazio>} />
+          </Secao>
+        </div>
+        <div className="cu-lado">
+          <div className="cu-secao cu-secao-ficha">
+            <dl className="cu-ficha">
+              <dt>Atração</dt>
+              <dd>{atracao || <Vazio pequeno como="span">sem atração</Vazio>}</dd>
+              {(['redator', 'editor', 'designer'] as const).map((papel) => (
+                <Fragment key={papel}>
+                  <dt>{papelNoPlural(papel, nomes[papel].length)}</dt>
+                  <dd>{lista(papel)}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </div>
+          <Secao id="roteiro" titulo="Roteiro" fixa>
+            <VerORoteiro c={c} abrirRoteiro={abrirRoteiro} />
+          </Secao>
+          <Secao id="caminhos" titulo="Caminhos" resumo={atracao ? 'bases, saída da arte e projeto' : 'falta ligar a atração'} aberta={!fechadas.has('caminhos')} alternar={alternar('caminhos')}>
+            {doCard ? <CaminhosDoCard praca={r.meta.praca ?? ''} atracao={atracao} claquete={r.meta.claquete} pastas={doCard.pastas} raizes={doCard.raizes} /> : <Vazio pequeno>lendo os caminhos…</Vazio>}
+          </Secao>
+          {liberacao}
+        </div>
+      </div>
+      <footer className="pa-pe cu-pe">
+        <VoltarAoResumo voltar={voltar} />
         <span className="pa-espaco" />
         {r.trello?.url && <BotaoDoTrello href={r.trello.url} />}
       </footer>

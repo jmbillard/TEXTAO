@@ -206,8 +206,12 @@ export function NadaNaBusca({ termo, onde, className = '' }: { termo: string; on
 
 /** A passada de marca-texto da claquete com prioridade (o grifo do `GrifoDaPrioridade`, #247): em linha, uma
  *  passada por linha que quebra; `traco` escolhe qual das três formas do pincel (veja `.marca-texto` em estilos.css). */
-export function MarcaTexto({ children, traco = 0 }: { children: React.ReactNode; traco?: number }) {
-  return <span className={`marca-texto forma-${traco % 3}`}>{children}</span>;
+export function MarcaTexto({ children, traco = 0, className = '', style, onAnimationEnd }: { children: React.ReactNode; traco?: number; /** a fase da passada (o `GrifoDaPrioridade`: passando, parado, apagando) */ className?: string; style?: React.CSSProperties; onAnimationEnd?: (e: React.AnimationEvent) => void }) {
+  return (
+    <span className={`marca-texto forma-${traco % 3}${className ? ` ${className}` : ''}`} style={style} onAnimationEnd={onAnimationEnd}>
+      {children}
+    </span>
+  );
 }
 
 export /** "???" escritos à mão, cada um meio torto e fora do lugar; sempre do mesmo jeito para o mesmo roteiro. */

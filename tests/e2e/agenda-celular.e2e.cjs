@@ -960,17 +960,43 @@ async function cardResumido(navegador, url, conferir) {
       const redator = resumo.locator('.cu-secao[data-secao="redatores"]');
       conferir((await redator.locator('.cu-pessoa').count()) === 1 && (await redator.getByRole('button', { name: 'Ver o roteiro' }).count()) === 1, rotulo('o Redator leva a pessoa e o "Ver o roteiro"'));
       conferir((await resumo.locator('.cu-pessoa').count()) === 3, rotulo('o redator não aparece duas vezes: três pessoas, uma por seção'));
-      conferir((await resumo.getByRole('button', { name: 'Abrir o card completo' }).count()) === 0, rotulo('sem Produção, sem o "abrir o card completo"'));
+      conferir((await resumo.locator('.cu-pessoa .cu-nome').first().innerText()).trim() === 'Redator Fictício', rotulo('o nome inteiro ao lado da bolinha, como no protótipo'));
+      // a letra à mão é a Caveat (no worktree, o Vite do e2e negava o arquivo dela e a rubrica caía na serifa)
+      conferir(await p.evaluate(() => document.fonts.check('600 19px Caveat', 'rev. você')), rotulo('a rubrica na Caveat, a letra à mão'));
       conferir(!(await texto('.cu-titulo-linha')).includes('?'), rotulo('a claquete sem o "?"'));
       // nada de unha
       const unha = await resumo.evaluate((e) => [e, ...e.querySelectorAll('*')].some((x) => parseFloat(getComputedStyle(x).borderLeftWidth) > 1 || /inset/.test(getComputedStyle(x).boxShadow)));
       conferir(!unha, rotulo('nada de unha'));
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
       if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/01-entregue-${sufixo}.png` });
+      // sem Produção, o expandir também está lá: o card universal com o que houver
+      await tocar(resumo.getByRole('button', { name: 'Abrir o card completo' }));
+      const completo = p.locator('.card-aberto .cr-completo');
+      await completo.waitFor({ timeout: 5000 });
+      await p.waitForTimeout(700);
+      const secoes = await completo.locator('.cu-secao[data-secao]').evaluateAll((ss) => ss.map((x) => x.dataset.secao));
+      conferir(['artes', 'tempo', 'roteiro', 'caminhos'].every((x) => secoes.includes(x)), rotulo(`sem Produção, o completo traz as artes, a linha do tempo, o roteiro e os caminhos (${secoes.join(', ')})`));
+      conferir((await completo.locator('.cu-artes .pa-arte').count()) > 0 || (await completo.locator('[data-secao="artes"] .vazio-a-mao').count()) === 1, rotulo('as artes do roteiro'));
+      conferir((await completo.locator('.caminhos-do-card').count()) === 1, rotulo('os caminhos pela atração'));
+      conferir((await completo.locator('.cu-pessoa').count()) === 3, rotulo('as pessoas por papel'));
+      if (!celular) conferir((await p.locator('.card-aberto').boundingBox()).width > 900, rotulo('o card se alarga até o completo'));
+      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/01b-completo-sem-producao-${sufixo}.png` });
+      // os caminhos quebram nos separadores e nunca passam da borda do cartão; só o rótulo, o caminho e o copiar
+      const vaza = await completo.locator('.cda-caminho').evaluateAll((cs) => cs.some((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('.cdc-parte')].some((x) => x.getBoundingClientRect().right > r.right + 0.5); }));
+      conferir(!vaza, rotulo('nenhum caminho passa da borda do cartão'));
+      conferir((await completo.locator('.caminhos-do-card .cda-dica').count()) === 0, rotulo('os caminhos sem o texto de ajuda'));
+      // o encolher: o mesmo lugar, "Voltar ao resumo", e o card volta à largura do resumo
+      await tocar(completo.getByRole('button', { name: 'Voltar ao resumo' }));
+      await p.locator('.card-aberto .cr:not(.cr-completo)').waitFor({ timeout: 5000 });
+      await p.waitForTimeout(600);
+      if (!celular) conferir(Math.abs((await p.locator('.card-aberto').boundingBox()).width - 600) < 2, rotulo('"Voltar ao resumo" encolhe o card'));
+      else conferir(true, rotulo('"Voltar ao resumo" volta ao resumo'));
 
       // o das cinco artes: dois designers (o plural), revisado por outra pessoa, com a Produção
       await abrirCard('agdhoje2');
       conferir((await texto('.cr-rubrica')) === 'rev. Jean B.', rotulo(`a rubrica de quem revisou (${await texto('.cr-rubrica')})`));
+      // #247: a prioridade é só o grifo na claquete, sem texto
+      conferir((await resumo.locator('.cr-titulo .marca-texto').count()) === 1 && !/prioridade/i.test(await resumo.locator('.cu-cabeca').innerText()), rotulo('a prioridade é só o grifo na claquete'));
       const tits = await titulos();
       conferir(tits[2]?.toLowerCase() === 'designers' && tits[0]?.toLowerCase() === 'redator', rotulo(`o plural só com mais de uma pessoa (${tits.join(', ')})`));
       conferir(!(await pedacos()).includes('entregue') && !(await pedacos()).includes('prazo'), rotulo(`não entregue e sem prazo: só o "entrou" (${await pedacos()})`));
@@ -1005,6 +1031,9 @@ async function cardResumido(navegador, url, conferir) {
       conferir(celular ? depois === antes : depois > antes + 300, rotulo(`o card se alarga no lugar até o completo (${Math.round(antes)} → ${Math.round(depois)}px)`));
       conferir((await p.locator('.card-aberto').count()) === 1 && (await p.locator('.card-aberto .cr').count()) === 0, rotulo('o mesmo card aberto, agora com o card completo da Produção'));
       if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/04-card-completo-${sufixo}.png` });
+      await tocar(p.locator('.card-aberto .cu-pe').getByRole('button', { name: 'Voltar ao resumo' }));
+      await p.locator('.card-aberto .cr').waitFor({ timeout: 5000 });
+      conferir(true, rotulo('o completo da Produção também volta ao resumo'));
 
       // o de amanhã: não saiu, com o prazo daqui a dois dias
       await abrirCard('agdamanha');

@@ -123,6 +123,8 @@ interface Props {
   editarApelido?: boolean;
   /** as versões da claquete da Pauta (as à mão da claquete, sem roteiro); sem elas, as da Produção */
   versoes?: VersoesDaChamada;
+  /** o que vem no começo do pé (o "Voltar ao resumo" do card resumido da Agenda, #241) */
+  comecoDoPe?: ReactNode;
 }
 
 /** O estado da edição da claquete na posição da Pauta (#233): na pauta (a Entrada), editando ou editada. */
@@ -181,7 +183,7 @@ const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent(escrit
 const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
 
 /** O miolo do card aberto universal, sem o CardAberto: o card resumido da Agenda (#241) se alarga nele, no lugar. */
-export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta }: Props) {
+export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
   useApelidos();
   const [lida, setLida] = useState<Lida | null>(inicial);
   const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
@@ -1057,6 +1059,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
 
       <footer className="pa-pe cu-pe">
+        {comecoDoPe}
         {/* o Entreguei e o Voltar são da arte; quem é da edição tem o "Editei" */}
         {daArte && etapa}
         {podeEditada && posicao && (

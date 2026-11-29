@@ -162,37 +162,46 @@ export function CaminhosDaArte({ caminhos, titulo }: { caminhos: Caminhos; titul
 
 /** Um dos três caminhos do card (#233): o rótulo e a dica, o caminho em partes (as barras do sistema em cinza, o fim
     em destaque, o pedaço que falta tracejado) e o copiar, só com o caminho inteiro. */
-function CaminhoEmPartes({ tipo, rotulo, dica, partes, texto, sistema, ordem, novo }: { tipo: 'base' | 'saida' | 'projeto'; rotulo: string; dica?: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean }) {
+function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta }: { tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: string }) {
   const sep = sistema === 'mac' ? '/' : '\\';
   return (
     <div className={`cda-caminho cda-${tipo} cdc-caminho${novo ? ' novo' : ''}`} data-caminho={tipo} data-sistema={sistema} data-completo={!!texto || undefined} style={{ '--ordem': ordem } as React.CSSProperties}>
       <div className="cda-cabeca-do-caminho">
         <span className="cda-rotulo">{rotulo}</span>
-        {dica && texto && <span className="cda-dica">{dica}</span>}
         {sistema !== SISTEMA_DE_QUEM_VE && <span className="cda-so">só no {NOME_DO_SISTEMA[sistema]}</span>}
       </div>
-      <code className="cda-texto cdc-texto" title={texto || undefined}>
-        {partes.map((p, i) => (
-          <span key={`${i}-${p.texto}`} className="cdc-parte" style={{ '--o': i * 2 } as React.CSSProperties}>
-            {i > 0 && (
-              <span className="cdc-sep" aria-hidden="true">
-                {sep}
-              </span>
-            )}
-            <span className={p.falta ? 'cdc-falta' : p.fim ? 'cdc-fim' : undefined}>{p.texto}</span>
-          </span>
-        ))}
-      </code>
+      {semPasta ? (
+        <p className="cdc-sem-pasta">
+          a atração não tem {semPasta} · <a href="#/configuracao/atracoes">completar na Configuração</a>
+        </p>
+      ) : (
+        <code className="cda-texto cdc-texto" title={texto || undefined}>
+          {partes.map((p, i) => (
+            <span key={`${i}-${p.texto}`} className="cdc-parte" style={{ '--o': i * 2 } as React.CSSProperties}>
+              {/* a linha quebra nos separadores (#241): o caminho longo nunca passa da borda do cartão */}
+              {i > 0 && <wbr />}
+              {i > 0 && (
+                <span className="cdc-sep" aria-hidden="true">
+                  {sep}
+                </span>
+              )}
+              <span className={p.falta ? 'cdc-falta' : p.fim ? 'cdc-fim' : undefined}>{p.texto}</span>
+            </span>
+          ))}
+        </code>
+      )}
       {texto && <BotaoDeCopiar texto={texto} rotulo="Copiar" primario={tipo === 'saida'} descricao={`Copiar o caminho ${tipo === 'saida' ? 'da saída da arte' : tipo === 'projeto' ? 'do projeto' : 'das bases da edição'} (${NOME_DO_SISTEMA[sistema]})`} />}
     </div>
   );
 }
 
 /**
- * Os três caminhos do card aberto universal (#233), no sistema de quem vê: as bases da edição (o editor põe, o designer
- * pega; a regra do #220, sem o código das versões), a saída da arte (em destaque: a arte fica aqui e a edição pega) e o
- * projeto (o `.aep`; sem `projeto`, para o editor, que não tem acesso à pasta). A saída e o projeto vêm, por enquanto, só das pastas da atração no cadastro; sem atração, o pedaço
- * que falta aparece tracejado. Com `novo` (a atração acabou de ser ligada), as partes entram uma depois da outra.
+ * Os três caminhos do card aberto universal (#233), no sistema de quem vê: as bases da edição (a regra do #220, sem o
+ * código das versões), a saída da arte (em destaque) e o projeto (o `.aep`; sem `projeto`, para o editor, que não tem
+ * acesso à pasta). Só o rótulo, o caminho e o copiar (#241: sem o texto de ajuda). A saída e o projeto vêm, por enquanto,
+ * só das pastas da atração no cadastro; sem atração, o pedaço que falta aparece tracejado; com a atração ligada e sem a
+ * pasta no cadastro, o aviso "a atração não tem pasta de saída · completar na Configuração". O caminho longo quebra nos
+ * separadores, dentro do cartão. Com `novo` (a atração acabou de ser ligada), as partes entram uma depois da outra.
  */
 export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, raizes, novo = false, projeto = true }: { praca: string; atracao: string; categoria?: string; claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; novo?: boolean; projeto?: boolean }) {
   const sistema = SISTEMA_DE_QUEM_VE;
@@ -201,9 +210,9 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
   const partesDaBase: ParteDoCaminho[] = b.partes.map((p) => (p.falta ? { texto: p.texto === 'CATEGORIA?' ? 'categoria' : 'atração', falta: true } : p.claquete ? { texto: p.texto, fim: true } : { texto: p.texto }));
   return (
     <div className="caminhos-do-card" aria-label="Caminhos">
-      <CaminhoEmPartes tipo="base" rotulo={`Bases · ${pastaDaEdicao(praca)}`} dica="o editor põe, o designer pega" partes={partesDaBase} texto={b.completa ? b[sistema] : ''} sistema={sistema} ordem={0} novo={novo} />
-      <CaminhoEmPartes tipo="saida" rotulo="Saída da arte" dica="a arte fica aqui, a edição pega" partes={c.saida.partes} texto={c.saida.texto} sistema={c.saida.sistema} ordem={1} novo={novo} />
-      {projeto && <CaminhoEmPartes tipo="projeto" rotulo="Projeto" partes={c.projeto.partes} texto={c.projeto.texto} sistema={c.projeto.sistema} ordem={2} novo={novo} />}
+      <CaminhoEmPartes tipo="base" rotulo={`Bases · ${pastaDaEdicao(praca)}`} partes={partesDaBase} texto={b.completa ? b[sistema] : ''} sistema={sistema} ordem={0} novo={novo} />
+      <CaminhoEmPartes tipo="saida" rotulo="Saída da arte" partes={c.saida.partes} texto={c.saida.texto} sistema={c.saida.sistema} ordem={1} novo={novo} semPasta={atracao && !pastas?.saida ? 'pasta de saída' : undefined} />
+      {projeto && <CaminhoEmPartes tipo="projeto" rotulo="Projeto" partes={c.projeto.partes} texto={c.projeto.texto} sistema={c.projeto.sistema} ordem={2} novo={novo} semPasta={atracao && !pastas?.projeto ? 'pasta de projeto' : undefined} />}
     </div>
   );
 }

@@ -20,6 +20,8 @@ const D = {
   seta: 'M5 12h14 M13 6l6 6-6 6',
   // abrir o card completo (#241): as duas setas que alargam, para os cantos
   expandir: 'M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7',
+  // voltar ao resumo (#241): as mesmas setas, para dentro
+  recolher: 'M20 4l-6 6 M14 5v5h5 M4 20l6-6 M10 19v-5H5',
   baixo: 'M6 9l6 6 6-6',
   direita: 'M9 6l6 6-6 6',
   certo: 'M20 6L9 17l-5-5',
@@ -60,6 +62,8 @@ const D = {
   // a Configuração: os controles, a alça de arrastar, a padrão e o ligado à mão
   ajustes: 'M4 6h9 M17 6h3 M15 4v4 M4 12h3 M11 12h9 M9 10v4 M4 18h11 M19 18h1 M17 16v4',
   alca: 'M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01',
+  // a sirene (#247): a luz da viatura, com o brilho; a prioridade no menu do título
+  sirene: 'M7 18v-5a5 5 0 0 1 10 0v5 M5 18h14v3H5z M12 2.5v2 M4.6 5.6l1.4 1.4 M19.4 5.6L18 7 M2.5 12.5h2 M19.5 12.5h2 M10 12.5a2 2 0 0 1 2-2',
   estrela: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   // a seção Pessoas (#77): a pessoa da novidade e a chave-mestra
   pessoa: 'M5 20a7 7 0 0 1 14 0 M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8',

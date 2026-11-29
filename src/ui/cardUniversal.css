@@ -172,6 +172,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 .caminhos-do-card { display: grid; gap: 8px; }
 .cdc-texto { font-size: 13px; }
 .cdc-parte { white-space: nowrap; }
+/* a última parte (a claquete) quebra por dentro só quando não cabe sozinha numa linha: nunca passa da borda (#241) */
+.cdc-parte:last-child { white-space: normal; overflow-wrap: anywhere; }
+.cdc-sem-pasta { grid-area: texto; margin: 0; font-size: 12.5px; color: var(--falta); }
+.cdc-sem-pasta a { color: inherit; text-underline-offset: 3px; }
 .cdc-sep { margin: 0 6px; color: var(--tinta3); }
 .cdc-fim { color: var(--tinta); font-weight: 600; }
 .cdc-falta { padding: 0 6px; border-radius: 5px; border: 1px dashed var(--regua-forte); color: var(--tinta3); font-weight: 400; }

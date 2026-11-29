@@ -3459,6 +3459,8 @@ const capturarAJanela = async (p, nome) => {
   await p.waitForTimeout(300);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
+/** A largura do marca-texto agora, em % (o background-size dele): a passada anima de 0 a 100. */
+const larguraDoGrifo = (l) => l.evaluate((e) => parseFloat(getComputedStyle(e).backgroundSize));
 /** Abre as praças recolhidas (o que não cabe) e espera cada uma abrir. */
 async function abrirAsPracas(p, pracas, tocar = false) {
   await p.locator('.prod-bloco').first().waitFor();
@@ -3512,17 +3514,29 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     const menu = menuDaPrioridade(p);
     await menu.waitFor();
     assert.equal(await menu.getByRole('menuitemradio', { name: 'Sem prioridade' }).getAttribute('aria-checked'), 'true', 'Produções: o que vale vem marcado');
+    // a opção "Com prioridade" vem grifada no próprio menu, com a sirene
+    assert.equal(await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).locator('.menu-texto .marca-texto').count(), 1, 'menu: "Com prioridade" grifada');
+    const caminhoDoIcone = await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).locator('svg path').getAttribute('d');
+    assert.match(caminhoDoIcone ?? '', /^M7 18v-5a5 5 0 0 1 10 0v5/, 'menu: a sirene no "Com prioridade"');
     await capturarAJanela(p, 'prioridade-producoes-menu');
     await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).click();
+    // a passada: o marca-texto aparece estreito e se desenha da esquerda para a direita até a largura toda
+    const grifo = titulo.locator('.marca-texto.passando');
+    await grifo.waitFor();
+    const comeco = await larguraDoGrifo(grifo);
+    assert.ok(comeco < 60, `ligar: a passada começa estreita (${comeco}%)`);
+    await p.waitForFunction((e) => parseFloat(getComputedStyle(e).backgroundSize) >= 99.9, await grifo.elementHandle(), { timeout: 3000 });
     await p.locator('.desfazer', { hasText: 'Com prioridade' }).waitFor();
-    await titulo.locator('.marca-texto').waitFor();
     for (let i = 0; i < 50 && !naPrioridade.length; i++) await p.waitForTimeout(100);
     assert.deepEqual(naPrioridade.at(-1), { metodo: 'PUT', caminho: `/cards/${card(4)}/customField/campoPrioE2e/item`, corpo: { idValue: 'opcaoAltaE2e' } }, 'Produções: o campo Prioridade do card recebe a ALTA');
     assert.equal(JSON.parse(novela().prioridade_a_mao).com, true, 'Produções: o ajuste à mão guardado');
     await capturar(p, 'prioridade-producoes-com');
     // o desfazer volta: sem o grifo e o campo vazio no Trello
     await p.locator('.desfazer .desfazer-botao').click();
+    // desligar apaga ao contrário (a fase "apagando") e só então o marca-texto sai
+    await titulo.locator('.marca-texto.apagando').waitFor({ timeout: 3000 });
     await titulo.and(p.locator('[data-prioridade="sem"]')).waitFor();
+    await titulo.locator('.marca-texto').waitFor({ state: 'detached', timeout: 3000 });
     for (let i = 0; i < 50 && naPrioridade.at(-1)?.corpo?.idValue !== ''; i++) await p.waitForTimeout(100);
     assert.deepEqual(naPrioridade.at(-1).corpo, { idValue: '', value: '' }, 'Produções: o desfazer deixa o campo vazio');
     // o card aberto: sem a pílula, o grifo no título e o mesmo menu
@@ -3540,6 +3554,48 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     assert.equal(await painel.locator('.cu-titulo-campo').count(), 0, 'card aberto: o clique direito não abre o apelido');
     await capturar(p, 'prioridade-card-aberto');
     assert.deepEqual(erros, [], 'as Produções: erros na página');
+    await ctx.close();
+  }
+
+  // ---- ao abrir a tela, as grifadas passam uma vez, em cascata curta; com o movimento reduzido, aparecem direto
+  {
+    db.prepare("UPDATE producoes SET prioridade = 'ALTA' WHERE claquete LIKE 'Show da Noite%' OR claquete LIKE 'Jogo Final%'").run();
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+    await abrirAsPracas(p, ['G5', 'SP']);
+    const grifadas = p.locator('.prod-claquete .marca-texto');
+    await grifadas.nth(2).waitFor();
+    const atrasos = await grifadas.evaluateAll((l) => l.map((e) => getComputedStyle(e).animationDelay));
+    assert.ok(new Set(atrasos).size > 1, `abrir: em cascata (${atrasos.join(', ')})`);
+    assert.ok(atrasos.every((a) => parseFloat(a) <= 0.6), `abrir: a cascata é curta (${atrasos.join(', ')})`);
+    // a tela relida (a cada minuto) não passa de novo
+    await p.waitForTimeout(1200);
+    await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await p.waitForTimeout(600);
+    assert.equal(await p.locator('.prod-claquete .marca-texto.passando').evaluateAll((l) => l.filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length), 0, 'reler: nada passa de novo');
+    await capturar(p, 'prioridade-cascata');
+    assert.deepEqual(erros, [], 'a cascata: erros na página');
+    await ctx.close();
+    const lento = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, reducedMotion: 'reduce' });
+    await abrirAsPracas(lento.p, ['G5', 'SP']);
+    const g = lento.p.locator('.prod-claquete .marca-texto').first();
+    await g.waitFor();
+    assert.equal(await larguraDoGrifo(g), 100, 'movimento reduzido: o grifo aparece direto');
+    await lento.ctx.close();
+    db.prepare("UPDATE producoes SET prioridade = NULL WHERE claquete LIKE 'Show da Noite%' OR claquete LIKE 'Jogo Final%'").run();
+  }
+
+  // ---- o vídeo curto do grifo (VIDEO=pasta): abrir em cascata, ligar e desligar à mão
+  if (VIDEO) {
+    const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1100, height: 640 }, recordVideo: { dir: join(VIDEO, 'grifo'), size: { width: 1100, height: 640 } } });
+    await abrirAsPracas(p, ['G5', 'SP']);
+    await p.waitForTimeout(1200);
+    const titulo = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete .grifo-prioridade');
+    for (const opcao of ['Sem prioridade', 'Com prioridade']) {
+      await titulo.click({ button: 'right' });
+      await p.waitForTimeout(500);
+      await menuDaPrioridade(p).getByRole('menuitemradio', { name: opcao }).click();
+      await p.waitForTimeout(1300);
+    }
     await ctx.close();
   }
 
