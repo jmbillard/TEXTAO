@@ -656,8 +656,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // rolagem de antes e o card de novo (o da Produção, lido pelo id; na edição, a claquete na pauta lida)
   useFichaParaAVolta(aberta?.card.id ?? naPauta?.linha.id);
   const voltou = useRef(!volta?.ficha);
-  const lidoAgora = useRef(lido);
-  lidoAgora.current = lido;
   useEffect(() => {
     if (voltou.current || !volta?.ficha || !lido || (edicao && !pauta)) return;
     voltou.current = true;
@@ -669,10 +667,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         if (linha) setNaPauta({ linha, origem, peloLapis: false });
         return;
       }
-      // o card como a tela o mostra (com a letra e a versão); sem ele na tela, o lido
-      const naTela = todosOsCards(lidoAgora.current ?? { blocos: [] }).find((c) => c.id === id);
+      // o painel mostra o card da tela pelo id (cardAberto); o lido só o acha
       void lerProducaoAberta(id).then(
-        (l) => (naTela ?? l.card) && setAberta({ card: (naTela ?? l.card)!, origem, inicial: l }),
+        (l) => l.card && setAberta({ card: l.card, origem, inicial: l }),
         () => {},
       );
     });

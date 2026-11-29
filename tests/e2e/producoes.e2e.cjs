@@ -1786,6 +1786,7 @@ async function oRoteiroNosAnexos({ p, painel, secao, nome, capturar }) {
   assert.equal(await primeiro.locator('a').getAttribute('href'), ver, `${nome}: o mesmo destino do "Ver o roteiro"`);
   assert.match(await secao.locator('.cu-conta').textContent(), /roteiro$/, `${nome}: a conta diz o roteiro à parte`);
   await capturar('roteiro-nos-anexos');
+  const tituloAntes = (await painel.locator('.cu-titulo-linha').first().innerText()).trim();
   await primeiro.locator('a').click();
   await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
   const voltar = p.locator('.topo .aberto-voltar');
@@ -1796,7 +1797,13 @@ async function oRoteiroNosAnexos({ p, painel, secao, nome, capturar }) {
   await voltar.click();
   await secao.locator('.cu-anexo.roteiro').waitFor({ timeout: 15000 });
   await capturar('de-volta-ao-card');
+  // o card reaberto é o mesmo de antes: o título com o código das versões ("(A)")
+  assert.equal((await painel.locator('.cu-titulo-linha').first().innerText()).trim(), tituloAntes, `${nome}: o título do card reaberto igual ao de antes`);
 }
+
+/** O texto do Roteiro da Festa: a locução e a arte "AMANHÃ" (é dela que sai o código "A" das versões). */
+const PARAGRAFO = (texto, arte) => ({ type: 'paragraph', content: [{ type: 'text', text: texto, ...(arte ? { marks: [{ type: 'arte', attrs: { id: arte } }] } : {}) }] });
+const DOC_DA_FESTA = { type: 'doc', content: [PARAGRAFO('LOC: a festa fictícia na praça.'), PARAGRAFO('AMANHÃ', 'a0')] };
 
 async function capturarOCard(p, nome) {
   if (!CAPTURAS) return;
@@ -3574,7 +3581,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     // o card aberto: sem a pílula, o grifo no título e o mesmo menu
     await cardDe(p, 'Novela Sinfonia').locator('.prod-claquete').click();
     const painel = p.getByRole('dialog');
-    await painel.locator('.cu-titulo-h').waitFor();
+    await painel.locator('.cu-titulo-linha').first().waitFor();
     assert.equal(await painel.locator('.cu-prioridade, .prio-nota').count(), 0, 'card aberto: sem a pílula da prioridade');
     const doCard = painel.locator('.cu-titulo-h .grifo-prioridade');
     await doCard.click({ button: 'right' });
@@ -4076,8 +4083,9 @@ async function principal() {
   await s.app.pessoasProntas;
   // o Roteiro (fictício) enviado para o card da Festa diz a atração
   const em = new Date().toISOString();
-  s.db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run('roteiro-festa-e2e', CHEFE, 'Chefe', JSON.stringify({ claquete: `Festa na Praça ${dm(3)} SP`, programa: 'Festa na Praça', redator: 'Rita Sousa', editor: 'Edu Lopes', selo: 'A12', duracaoAlvoSeg: 30, duracaoModo: 'max' }), '{}', em, em);
-  // #121: as artes do Roteiro da Festa dizem "AMANHÃ" (as versões lidas, como o servidor guarda ao gravar)
+  s.db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run('roteiro-festa-e2e', CHEFE, 'Chefe', JSON.stringify({ claquete: `Festa na Praça ${dm(3)} SP`, programa: 'Festa na Praça', redator: 'Rita Sousa', editor: 'Edu Lopes', selo: 'A12', duracaoAlvoSeg: 30, duracaoModo: 'max' }), JSON.stringify(DOC_DA_FESTA), em, em);
+  // #121: as artes do Roteiro da Festa dizem "AMANHÃ" (as versões lidas, como o servidor guarda ao gravar). O doc tem
+  // a arte: a versão guardada é a que o servidor tira dele, e abrir o roteiro (que grava de novo) não a muda (#252)
   s.db.prepare('UPDATE roteiros SET versoes_lidas = ? WHERE id = ?').run(JSON.stringify([{ codigo: 'A', rotulo: 'amanhã', conhecida: true }]), 'roteiro-festa-e2e');
   s.db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'ok', ?, ?)").run('roteiro-festa-e2e', card(2), em);
   const carga = await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
