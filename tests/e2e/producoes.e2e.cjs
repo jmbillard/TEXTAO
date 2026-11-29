@@ -3352,8 +3352,16 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
       const info = p.locator('.info-da-revisao');
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
       assert.ok((await info.locator('.ir-andamento').innerText()).trim().length > 0, `${onde}: o andamento`);
-      assert.match(await info.locator('.ir-pessoas').innerText(), /Rita Sousa/, `${onde}: o redator`);
-      assert.equal(await info.locator('.ir-pessoas .cu-pessoa').count(), 2, `${onde}: o editor e o designer com as bolinhas`);
+      // o redator, o editor e o designer com as bolinhas; o balão do redator tem a troca (o palpite e a lista)
+      assert.equal(await info.locator('.ir-pessoas .cu-pessoa').count(), 3, `${onde}: o redator, o editor e o designer com as bolinhas`);
+      await info.locator('.ir-redator .cu-pessoa').click();
+      await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
+      assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Rita Sousa[\s\S]*Redator/, `${onde}: o balão do redator com o nome completo`);
+      await p.locator('.cu-balao-pessoa').getByRole('button', { name: 'Trocar o redator' }).click();
+      await p.locator('.ir-redator .escolha-nome-menu').waitFor({ timeout: 5000 });
+      await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-trocar-o-redator`);
+      await p.keyboard.press('Escape');
+      await p.mouse.click(5, 5);
       assert.equal(await p.getByText(/incluir editor/i).count(), 0, `${onde}: sem o "incluir editor"`);
       assert.equal(await p.locator('.pendencias-editor li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${onde}: o editor não se escolhe na revisão`);
       await info.locator('.cu-pessoa', { hasText: 'Lia' }).click();

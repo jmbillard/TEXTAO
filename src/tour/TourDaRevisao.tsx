@@ -97,7 +97,8 @@ const DESENHOS: Partial<Record<IdDoPasso, Desenho>> = {
     seta: true,
     deixa: (el) => !!el.closest(`.pendencias-editor li .botao-texto, ${CAMPO_DO_REDATOR}, ${LISTA_DE_REDATORES}`),
     meio: () => !!document.querySelector(LISTA_DE_REDATORES),
-    feito: () => (document.querySelector(`${CAMPO_DO_REDATOR}:not(.vago)`) ? 'escolher-redator' : null),
+    // escolhido, o redator vira a bolinha (#240)
+    feito: () => (document.querySelector('.info-da-revisao .ir-redator .cu-pessoa') ? 'escolher-redator' : null),
     esperaDepois: 500,
   },
   bolinha: {
