@@ -47,6 +47,9 @@ A entrega está conferida quando:
   mais usam. Toda entrega que mexe no card aberto (`CardAberto`, `ProducaoAberta` e as seções) traz a captura
   **da designer e do editor**, lado a lado, no computador e no celular. O gestor confere as duas visões com
   cuidado e **manda as duas para o usuário** antes de fechar.
+- **as capturas mostradas ao usuário saem do branch atualizado**, depois do merge de todos os agentes, e nunca do
+  branch de um agente só. Capturas de momentos diferentes confundem: uma com a Descrição embaixo, outra em cima
+  (29/11/2026). Quando vários agentes mexem na mesma tela, o gestor espera todos e tira um jogo único.
 
 Depois, conte ao usuário: o que entrou, as decisões que o subagente tomou sozinho (para ele confirmar), as
 pendências e as variáveis novas. Depois de conferir a entrega, feche a issue com um comentário que aponta os commits (o usuário prefere avançar e
