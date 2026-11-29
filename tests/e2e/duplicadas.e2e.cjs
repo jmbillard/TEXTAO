@@ -274,7 +274,8 @@ async function noComputador(navegador, url, tema) {
   assert.equal(await p.locator('.lupa-da-barra input').getAttribute('placeholder'), 'Buscar claquete');
   assert.deepEqual(await p.locator('.periodo-dup button').allTextContents(), ['30 dias', '60', '90', '180', '365']);
   assert.equal(await p.locator('.periodo-dup [aria-checked=true]').textContent(), '90');
-  assert.match((await p.locator('.lido-dup').textContent()).replace(/\s+/g, ' '), /^Lido da produção agora · 16 linhas/);
+  // 15: o "DIA 24" é um card separador (#214), que não entra em lugar nenhum
+  assert.match((await p.locator('.lido-dup').textContent()).replace(/\s+/g, ' '), /^Lido da produção agora · 15 linhas/);
   assert.deepEqual(await p.locator('.secao-dup > header').evaluateAll((hs) => hs.map((h) => [...h.children].map((c) => c.textContent.trim()).join(' '))), [
     'Com arquivado e aberto 3 casos · 7 cards O caso de sempre: um reenvio arquivado na entrada.',
     'Todos abertos 2 casos · 4 cards Nenhum foi arquivado.',
@@ -367,7 +368,7 @@ async function noComputador(navegador, url, tema) {
   await p.locator('.periodo-dup button', { hasText: '180' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 7);
   assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 7');
-  assert.match((await p.locator('.lido-dup').textContent()).replace(/\s+/g, ' '), /· 18 linhas/);
+  assert.match((await p.locator('.lido-dup').textContent()).replace(/\s+/g, ' '), /· 17 linhas/);
   await p.locator('.periodo-dup button', { hasText: '90' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 6);
 

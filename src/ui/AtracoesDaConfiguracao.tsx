@@ -36,7 +36,7 @@ import { BasesDaEdicao, BotaoDeCopiar } from './CaminhosDaArte';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
-import { ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
+import { FichaNoCelular, ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
 import { Icone } from './icones';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
@@ -205,7 +205,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
   const pode: Pode = { mudar: !celular && poder('cadastrar'), apagar: !celular && !!dados?.podeApagar, acervo: !celular && poder('acervo'), pastas: celular ? [] : (dados?.minhasPastas ?? []) };
 
   // a ficha aberta no card (o id da atração; 'nova' é a atração nova), e a linha de onde ela cresce
-  const [ficha, setFicha] = useState<{ id: string; origem: HTMLElement | null } | null>(null);
+  const [ficha, setFicha] = useState<{ id: string; origem: HTMLElement | null; acervo?: boolean } | null>(null);
   const [nova, setNova] = useState<{ nome: string; keys: string[]; claquete?: string } | null>(null);
   // a atração nova que veio do "+ Nova atração" do balão da fila (o nome e a key, ou a claquete)
   const veio = useRef(false);
@@ -317,12 +317,12 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
     void a.carregarTotais();
   };
   /** Sai da conferência (ou do resultado) de volta à ficha da atração. */
-  const voltarDaImportacao = (atracao: string) => {
+  const voltarDaImportacao = (atracao: string, verOAcervo = false) => {
     setImportacao(null);
     setReleitura((n) => n + 1);
     void a.carregarTotais();
     const x = dados?.atracoes.find((y) => y.nome === atracao);
-    if (x) setFicha({ id: x.id, origem: null });
+    if (x) setFicha({ id: x.id, origem: null, acervo: verOAcervo });
   };
   /** O CSV de outra atração (#62): a conferência recomeça na atração em cuja pasta estão os caminhos. */
   const importarEmOutra = (previa: PreviaDaImportacao) => (nome: string) => {
@@ -362,7 +362,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
               desfazendo={!!emImportacao.desfazendo}
               desfazer={() => emImportacao.resultado?.importacao && void desfazerAImportacao(emImportacao.resultado.importacao, emImportacao.atracao)}
               verFicha={() => voltarDaImportacao(emImportacao.atracao)}
-              verAcervo={() => voltarDaImportacao(emImportacao.atracao)}
+              verAcervo={() => voltarDaImportacao(emImportacao.atracao, true)}
             />
           ) : (
             <ConferenciaDaImportacao
@@ -469,7 +469,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
                             ))}
                           </span>
                           <span role="cell" className="c-acervo">
-                            {x.acervo === 'proprio' ? (n != null ? plural(n, 'arte', 'artes') : 'acervo próprio') : `acervo ${rotuloDoAcervo(x.acervo)}`}
+                            {x.acervo === 'proprio' ? (n != null ? plural(n, 'arte', 'artes') : 'acervo próprio') : x.acervo === 'sem' ? 'sem acervo' : `acervo ${rotuloDoAcervo(x.acervo)}`}
                           </span>
                           <span role="cell" className="c-pastas">
                             <PastasNaLinha a={x} />
@@ -510,8 +510,10 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
               <FichaDaAtracao
                 key={atracaoAberta.id}
                 a={atracaoAberta}
+                comOAcervo={!!ficha.acervo}
                 dados={dados}
                 pode={pode}
+                celular={celular}
                 avisar={avisar}
                 releitura={releitura}
                 recarregar={() => a.carregar(true)}
@@ -607,8 +609,10 @@ function EscolhaDaCategoria({ categorias, valor, mudar, desligado = false }: { c
 /** A ficha da atração, no card aberto: o nome, as keys, a categoria, as pastas por área e o acervo. */
 function FichaDaAtracao({
   a,
+  comOAcervo,
   dados,
   pode,
+  celular,
   avisar,
   releitura,
   recarregar,
@@ -621,8 +625,11 @@ function FichaDaAtracao({
   retomarImportacao: retomarAImportacao,
 }: {
   a: AtracaoCadastro;
+  /** abre já no acervo ("Ver o acervo" do resultado da importação) */
+  comOAcervo: boolean;
   dados: Cadastros;
   pode: Pode;
+  celular: boolean;
   avisar: (t: string) => void;
   releitura: number;
   recarregar: () => Promise<void>;
@@ -638,7 +645,7 @@ function FichaDaAtracao({
   useEffect(() => setNome(a.nome), [a.nome]);
   const [praca, setPraca] = useState<'RJ' | 'SP'>('RJ');
   const [indo, setIndo] = useState(false);
-  const [verAcervo, setVerAcervo] = useState(false);
+  const [verAcervo, setVerAcervo] = useState(comOAcervo);
   const [acervo, setAcervo] = useState<{ acervo: AcervoDaFicha | null; falha: string }>({ acervo: null, falha: '' });
   const [historico, setHistorico] = useState<ImportacaoNoHistorico[] | null>(null);
   const [regras, setRegras] = useState<RegraDaAtracao[] | null>(null);
@@ -782,9 +789,14 @@ function FichaDaAtracao({
         <EscolhaDoAcervo valor={a.acervo} mudar={(q) => q !== a.acervo && void trocarAcervo(q)} desligado={!pode.mudar} />
         <small>{ACERVOS.find((x) => x.valor === a.acervo)?.dica}</small>
       </div>
-      <SecaoAcervo acervo={acervo.acervo} falha={acervo.falha} ver={() => setVerAcervo(true)} />
-      {acervo.acervo?.ligado && acervo.acervo.acervo === 'proprio' && !!pode.apagar && <AreaDeImportar pode={pode.apagar} lendo={!!importacao?.lendo} falha={importacao?.falha ?? ''} abrir={importar} />}
-      {historico && <HistoricoDasImportacoes importacoes={historico} desfazer={desfazerAImportacao} retomar={retomarAImportacao} />}
+      {/* no celular, só consulta: o acervo com a busca "tem essa arte?" e "Importar CSV é no computador" */}
+      {celular ? (
+        <FichaNoCelular nome={a.nome} acervo={acervo.acervo} falha={acervo.falha} />
+      ) : (
+        <SecaoAcervo acervo={acervo.acervo} falha={acervo.falha} ver={() => setVerAcervo(true)} />
+      )}
+      {!celular && acervo.acervo?.ligado && acervo.acervo.acervo === 'proprio' && <AreaDeImportar pode={pode.apagar} lendo={!!importacao?.lendo} falha={importacao?.falha ?? ''} abrir={importar} />}
+      {!celular && historico && <HistoricoDasImportacoes importacoes={historico} desfazer={desfazerAImportacao} retomar={retomarAImportacao} />}
       {pode.acervo && regras && (
         <RegrasDaAtracaoNaFicha
           regras={regras}

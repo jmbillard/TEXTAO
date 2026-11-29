@@ -148,17 +148,22 @@ export function SecaoAcervo({ acervo, falha, ver }: { acervo: AcervoDaFicha | nu
   );
 }
 
-/** A ficha no celular: só consulta (o total, a divisão por tipo e a busca "tem essa arte?" com a lista). */
-export function FichaNoCelular({ nome, acervo, falha, voltar }: { nome: string; acervo: AcervoDaFicha | null; falha: string; voltar: () => void }) {
+/** A ficha no celular: só consulta (o total, a divisão por tipo e a busca "tem essa arte?" com a lista). Sem `voltar`
+    (dentro do card aberto da ficha da atração, #220), sem a trilha e o nome, que o card já mostra. */
+export function FichaNoCelular({ nome, acervo, falha, voltar }: { nome: string; acervo: AcervoDaFicha | null; falha: string; voltar?: () => void }) {
   const [busca, setBusca] = useState('');
   const proprio = acervo?.ligado && acervo.acervo === 'proprio';
   return (
     <div className="ficha-celular">
-      <p className="trilha-cad">
-        <button type="button" className="botao-texto" onClick={voltar}>Atrações</button>
-        <Icone nome="direita" tam={13} />
-      </p>
-      <h1>{nome}</h1>
+      {voltar && (
+        <>
+          <p className="trilha-cad">
+            <button type="button" className="botao-texto" onClick={voltar}>Atrações</button>
+            <Icone nome="direita" tam={13} />
+          </p>
+          <h1>{nome}</h1>
+        </>
+      )}
       <AvisoDoAcervo acervo={acervo} falha={falha} />
       {proprio && (
         <>
