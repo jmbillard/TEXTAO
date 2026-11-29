@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ArteDoCard } from '../dados/armazenamento';
-import { Riscado } from './Comparar';
+import { Riscado } from './Riscado';
 import { FogoComTroca } from './fogo';
 import { Icone } from './icones';
 import './producoes.css';

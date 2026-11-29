@@ -1030,8 +1030,8 @@ function MarcaDoFilme({
         href={c.link}
         target="_blank"
         rel="noreferrer"
-        title="Abrir o card no Trello"
-        aria-label="Abrir o card no Trello"
+        title="Abrir no Trello"
+        aria-label="Abrir no Trello"
       >
         <Icone nome="quadro" tam={12} traco={2.4} />
       </a>

@@ -6,6 +6,7 @@
    mínimo. Aqui só a regra, sem banco: as linhas vêm do Postgres do Teable (trello.mjs, filmesRecentes). */
 import { vinculos } from './acervo.mjs';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
+import { preencherTokens } from '../src/modelo/tokensDoCaminho.ts';
 
 /** Quantos dias para trás e para a frente de hoje (o mesmo do n8n). */
 export const DIAS_ANTES = 2;
@@ -70,18 +71,22 @@ function troca(caminho, antigo, novo) {
 /** O filme tem pôster no Teable (o campo de anexo `poster` com um arquivo)? */
 export const temPosterNoTeable = (poster) => lista(poster).length > 0;
 
-/** O que o cadastro diz do filme: o título, o ano, a pasta "TÍTULO (ANO)" e os caminhos com ela no último nível. */
-function fichaDoFilme(f) {
+/** O que o cadastro diz do filme: o título, o ano, a pasta "TÍTULO (ANO)" e os caminhos com ela no último nível. Os
+    caminhos com tokens (#244) saem resolvidos como o tipo FILME do Padeiro: o título no {atracao}, a letra dele e o ano
+    de produção. */
+function fichaDoFilme(f, agora = new Date()) {
   const nomeDaPasta = String(f.nome_da_pasta ?? '');
   const base = nomeDaPasta.replace(/\s*\(\d{4}\)\s*$/, '');
   const ano = anoDe(f.ano_de_producao);
   const pasta = ano !== null ? `${base} (${ano})` : base;
+  const ctx = { atracao: String(f.titulo ?? ''), anoProducao: ano, tipo: 'FILME', agora };
+  const caminho = (c) => preencherTokens(troca(c, nomeDaPasta, pasta), ctx);
   return {
     titulo: String(f.titulo ?? ''),
     ano,
     pasta,
-    projeto: { win: troca(f.projeto_win, nomeDaPasta, pasta), mac: troca(f.projeto_mac, nomeDaPasta, pasta) },
-    output: { win: troca(f.output_win, nomeDaPasta, pasta), mac: troca(f.output_mac, nomeDaPasta, pasta) },
+    projeto: { win: caminho(f.projeto_win), mac: caminho(f.projeto_mac) },
+    output: { win: caminho(f.output_win), mac: caminho(f.output_mac) },
   };
 }
 

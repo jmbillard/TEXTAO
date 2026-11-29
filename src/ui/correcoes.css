@@ -18,7 +18,7 @@
 .cor-de-para { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .cor-claquete { font: 500 13.5px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .cor-claquete mark { border-radius: 4px; padding: 0 3px; font-weight: 600; }
-.cor-antes { background: var(--falta-fundo); color: var(--falta); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.cor-antes { background: var(--falta-fundo); color: var(--falta); }
 .cor-depois { background: var(--ok-fundo); color: var(--ok); }
 .cor-desconhecido { background: var(--neutro); color: var(--tinta2); }
 .cor-seta { color: var(--tinta3); font: 400 14px var(--sans); }

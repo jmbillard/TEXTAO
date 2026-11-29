@@ -29,27 +29,30 @@ import { chaveDeArte } from '../modelo/diferencas';
 import {
   ETIQUETAS, juntarTipos, metaVazia, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
 } from '../modelo/tipos';
-import { Claquete, EscolhaDeTipo, Marca, MarcaTexto, MenuDeOpcoes, NA_PRIORIDADE, Miniatura, PalpiteAMao, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
+import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, Marca, MarcaTexto, MenuDeOpcoes, NA_PRIORIDADE, Miniatura, PalpiteAMao, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useTelaDeCelular } from './faixa';
 import { Icone, Selo, type NomeIcone } from './icones';
-import { Riscado } from './Comparar';
+import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
 import { ehDocx, ehPdf, SeletorDoOriginal, VisorOriginal } from './VisorOriginal';
-import { acharPrograma, atracoesDaKeyEmConflito, programasConhecidos } from '../modelo/vocabularios';
+import { acharPrograma, atracoesDaKeyEmConflito, programasConhecidos, redatoresConhecidos } from '../modelo/vocabularios';
 import { atalho, baixar, copiarTexto, dataCurtaComDia, haQuantoTempo, nomeDoArquivo, plural, semMovimento } from './util';
 import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { ApelidoDaClaquete, MarcaDaLetraEVersao, SufixoDaClaquete } from './Apelido';
+import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete } from './Apelido';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
 import { versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
 import { diaEmSaoPaulo, nomeSemAsVersoes } from '../modelo/pauta';
 import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
+import { InformacoesDaRevisao } from './InformacoesDaRevisao';
+import { TituloDoCard } from './pecasDoCard';
+import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
 import { novoRastro } from '../editor/sugestoes';
 
@@ -381,7 +384,7 @@ function PonteirosDaSala({ sala, eu, editor }: { sala: Sala; eu: string; editor:
 
 /* ---------- tela ---------- */
 
-export function TelaEditor({ id, voltar, abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita }: { id: string; voltar: () => void; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
+export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita }: { id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
@@ -404,10 +407,10 @@ export function TelaEditor({ id, voltar, abrir, comparar, avisar, pessoa, cadast
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha inicial={leitura.roteiro} voltar={voltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
+  return <Folha inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
 }
 
-function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { inicial: Roteiro; voltar: () => void; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
+function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
   const pessoaRef = useRef(pessoa);
   pessoaRef.current = pessoa;
   const mexeu = useRef(false);
@@ -1357,6 +1360,37 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
     if (!celular) return abrirArte(a);
     if (a) apontarNoTexto(a);
   };
+  // a claquete do topo: a regra da agenda (o nome de hoje na produção da arte; senão o guardado no padrão da casa)
+  const nomeNoTopo = claqueteParaMostrar(meta, nomeNaProducao ? { claquete: nomeNaProducao } : null, inicial.id);
+  // as versões que a claquete sabe (#152): o código sai do nome e volta como o sufixo, uma vez só, se a pessoa liga
+  const claqueteNoTopo = nomeSemAsVersoes(nomeNoTopo) || meta.programa || 'Roteiro';
+  const versoesNoTopo = versoesDaChamada({ lidas: versoesLidas, claquete: meta.claquete, apelido: apelidoDoRoteiro(inicial.id), mao: versoesAMaoDoRoteiro(inicial.id), dia: meta.dataExibicao ?? '' });
+  // o código das versões da chamada e, depois, a letra e a versão do roteiro (#166), só o que não é o início
+  const sufixoNoTopo = nomeNoTopo ? (
+    <>
+      <SufixoDaClaquete versoes={versoesNoTopo} />
+      <MarcaDaLetraEVersao marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))} nome={claqueteNoTopo} />
+    </>
+  ) : null;
+  // o título do topo (#240): como o do card aberto, o clique dá ou muda o apelido ali mesmo; com apelido, a claquete
+  // original aparece ao passar o mouse. A prioridade fica no marca-texto do nome; a palavra vai na claquete preta.
+  const tituloNoTopo = (
+    <span className="trilha">
+      <TituloDoCard alvo={{ roteiro: inicial.id }} claquete={meta.claquete} apelido={apelidoDoRoteiro(inicial.id)} podeMudar={comServidor && !leitura && !doTour} versaoDoRoteiro="" id="revisao-titulo" compacto>
+        <strong>
+          {prioridade ? (
+            <MarcaTexto traco={tracoDe(inicial.id)}>{celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}</MarcaTexto>
+          ) : celular ? (
+            <TextoDaClaquete texto={claqueteNoTopo} />
+          ) : (
+            claqueteNoTopo
+          )}
+          {sufixoNoTopo}
+        </strong>
+      </TituloDoCard>
+    </span>
+  );
+
   /* o palpite do redator: na claquete (o campo Redator) e em "Para revisar" */
   const estadoRedator = estadoDoRedator(meta);
   const recusarRedator = () => mudarMeta(recusarPalpite(metaRef.current));
@@ -1387,9 +1421,19 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
           : undefined
       }
       recolhivel={celular ? { aberta: fichaAberta, mudar: setFichaAberta } : undefined}
-      palpiteRedator={palpiteRedator}
-      apelido={<ApelidoDaClaquete alvo={{ roteiro: inicial.id }} claquete={meta.claquete} versoes={versoesLidas} dia={meta.dataExibicao ?? ''} podeMudar={comServidor} />}
+      // a prioridade logo depois do nome, dentro da claquete (#240); o aviso das versões embaixo dele
+      depoisDoNome={prioridade ? <span className="prio-nota" title={NA_PRIORIDADE}>prioridade</span> : undefined}
+      embaixoDoNome={<ConflitoDoCard versoes={versoesNoTopo} />}
+      pracaTravada={pracaNaRevisao(inicial).motivo}
     />
+  );
+  /* as informações da revisão (#240): o status, o andamento, as pessoas (o redator, que a revisão corrige, o editor da
+     Pauta e os designers) e as Alterações, como no card aberto */
+  const campoDoRedator = (
+    <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} />
+  );
+  const informacoes = (
+    <InformacoesDaRevisao roteiro={inicial.id} praca={meta.praca ?? ''} editor={meta.editor ?? ''} redator={campoDoRedator} chegou={inicial.criadoEm} vez={estadoTrello?.estado ?? ''} ler={!doTour} />
   );
   const avisosDoTrello = (
     <>
@@ -1416,7 +1460,11 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
   if (semRedatorNaLista) lugarDoRedator.current = lista.findIndex((p) => p.id === 'sem-redator');
   const redatorSaindo = useSaida(semRedatorNaLista, 1000);
   const listaNaTela = redatorSaindo ? [...lista.slice(0, lugarDoRedator.current), { id: 'sem-redator' as const, texto: 'Sem redator', dispensavel: false }, ...lista.slice(lugarDoRedator.current)] : lista;
-  const escolherRedator = () => escolherNaFicha('.escolha-nome-valor[aria-label^="Redator"]');
+  const escolherRedator = () => {
+    const campo = document.querySelector<HTMLButtonElement>('.info-da-revisao .escolha-nome-valor[aria-label^="Redator"]');
+    if (celular) campo?.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
+    campo?.click();
+  };
   const acoesDoRedator = () => {
     const sugerido = estadoRedator?.estado === 'sugerido' && !leitura;
     // aceito: o nome aparece no lugar do palpite enquanto a linha recolhe
@@ -1435,9 +1483,6 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
           <span>{p.texto}</span>
           <span className="pendencia-acoes">
             {p.id === 'sem-redator' && acoesDoRedator()}
-            {p.id === 'sem-editor' && (
-              <button className="botao-texto" onClick={() => escolherNaFicha('.escolha-nome-valor[aria-label^="Editor"]')}>Escolher</button>
-            )}
             {p.id === 'sem-data' && (
               <button className="botao-texto" onClick={() => escolherNaFicha('.campo-data button')}>Escolher</button>
             )}
@@ -1629,14 +1674,9 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
       )}
     </div>
   );
+  // o botão do Trello (#240): a peça de todo o app, no azul do Trello; sem link (o upload antigo), parado, com o porquê
   const noTrelloEl = noTrello && (
-    estadoTrello?.url ? (
-      <a className="botao-icone no-trello" href={estadoTrello.url} target="_blank" rel="noreferrer" title={`No Trello${estadoTrello.por ? ` · mandado por ${estadoTrello.por}` : ''}`} aria-label="Abrir o card no Trello">
-        <Icone nome="quadro" tam={17} traco={2.2} />
-      </a>
-    ) : (
-      <span className="botao-icone no-trello" title="A claquete já tinha entrado pelo upload antigo"><Icone nome="quadro" tam={17} traco={2.2} /></span>
-    )
+    <BotaoDoTrello href={estadoTrello?.url} lado="antes" className="no-trello" title={estadoTrello?.url ? `No Trello${estadoTrello.por ? ` · mandado por ${estadoTrello.por}` : ''}` : 'A claquete já tinha entrado pelo upload antigo'} />
   );
   const botaoPrincipal = (podeMandar && !noTrello) || proximo.r ? (
     <div className="acao-principal">
@@ -1671,20 +1711,17 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
       <Icone nome="seta" tam={17} traco={2.2} />
     </button>
   ) : null;
-  // a claquete do topo: a regra da agenda (o nome de hoje na produção da arte; senão o guardado no padrão da casa)
-  const nomeNoTopo = claqueteParaMostrar(meta, nomeNaProducao ? { claquete: nomeNaProducao } : null, inicial.id);
-  // as versões que a claquete sabe (#152): o código sai do nome e volta como o sufixo, uma vez só, se a pessoa liga
-  const claqueteNoTopo = nomeSemAsVersoes(nomeNoTopo) || meta.programa || 'Roteiro';
-  const versoesNoTopo = versoesDaChamada({ lidas: versoesLidas, claquete: meta.claquete, apelido: apelidoDoRoteiro(inicial.id), mao: versoesAMaoDoRoteiro(inicial.id), dia: meta.dataExibicao ?? '' });
-  // o código das versões da chamada e, depois, a letra e a versão do roteiro (#166), só o que não é o início
-  const sufixoNoTopo = nomeNoTopo ? (
-    <>
-      <SufixoDaClaquete versoes={versoesNoTopo} />
-      <MarcaDaLetraEVersao marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))} nome={claqueteNoTopo} />
-    </>
-  ) : null;
-  // com apelido, a claquete original aparece ao passar o mouse (e na ficha)
-  const originalNoTopo = apelidoDoRoteiro(inicial.id) ? `Claquete: ${meta.claquete}` : undefined;
+  const cadeado = (
+    <CadeadoDoTexto
+      aberto={destravado}
+      chacoalhar={chacoalhar}
+      mudar={() => {
+        setDestravado((v) => !v);
+        // o foco volta ao texto, onde a pessoa estava, para já sair digitando
+        editor?.commands.focus();
+      }}
+    />
+  );
 
   return (
     <div className="pagina editor">
@@ -1692,28 +1729,16 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
       <header className="topo" data-ancora="topo">
         {celular ? (
           <>
-            <button className="botao-icone" aria-label="Voltar para os roteiros" title="Roteiros" onClick={voltar}><Icone nome="voltar" tam={18} /></button>
-            <span className="trilha" title={originalNoTopo}>
-              <strong>
-                {prioridade ? <MarcaTexto traco={tracoDe(inicial.id)}><TextoDaClaquete texto={claqueteNoTopo} /></MarcaTexto> : <TextoDaClaquete texto={claqueteNoTopo} />}
-                {sufixoNoTopo}
-                {prioridade && <span className="prio-nota" title={NA_PRIORIDADE}>prioridade</span>}
-              </strong>
-            </span>
+            <BotaoDeVoltar rotulo={rotuloDoVoltar} voltar={voltar} />
+            {tituloNoTopo}
             {menuMais}
           </>
         ) : (
           <>
             <div className="topo-esq">
-              <button className="botao-icone" aria-label="Voltar para os roteiros" title="Roteiros" onClick={voltar}><Icone nome="voltar" tam={18} /></button>
+              <BotaoDeVoltar rotulo={rotuloDoVoltar} voltar={voltar} />
               <Marca />
-              <span className="trilha" title={originalNoTopo}>
-                <strong>
-                  {prioridade ? <MarcaTexto traco={tracoDe(inicial.id)}>{claqueteNoTopo}</MarcaTexto> : claqueteNoTopo}
-                  {sufixoNoTopo}
-                </strong>
-                {prioridade && <span className="prio-nota" title={NA_PRIORIDADE}>prioridade</span>}
-              </span>
+              {tituloNoTopo}
               {leitura ? (
                 <span className="salvo">somente leitura</span>
               ) : (
@@ -1778,12 +1803,19 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
           {celular && (
             <div className="antes-do-texto" inert={travado}>
               {ficha}
+              {informacoes}
               {avisosDoTrello}
               {pendenciasNoCelular}
             </div>
           )}
           <article className="folha" data-ancora="folha">
-            {temOriginal && !seletorNaNav && seletorDaVista}
+            {/* o canto da folha (#240): o Texto | Original e o cadeado lado a lado, sem um por cima do outro */}
+            {temOriginal && !seletorNaNav && (
+              <div className="canto-da-folha">
+                {seletorDaVista}
+                {temCadeado && vista === 'texto' && cadeado}
+              </div>
+            )}
             {comNav && (
               <nav className="nav-folha" aria-label="Fila de revisão">
                 {vizinhos.anterior ? (
@@ -1830,17 +1862,7 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
                 setSelVersao((v) => v + 1);
               }}
             >
-              {temCadeado && (
-                <CadeadoDoTexto
-                  aberto={destravado}
-                  chacoalhar={chacoalhar}
-                  mudar={() => {
-                    setDestravado((v) => !v);
-                    // o foco volta ao texto, onde a pessoa estava, para já sair digitando
-                    editor?.commands.focus();
-                  }}
-                />
-              )}
+              {temCadeado && !(temOriginal && !seletorNaNav) && cadeado}
               <EditorContent editor={editor} />
             </div>
             <svg ref={camadaDoTexto} className="camada-riscos camada-do-texto" aria-hidden="true" />
@@ -1872,6 +1894,7 @@ function Folha({ inicial, voltar, abrir, comparar, avisar, pessoa, cadastrarAtra
           ) : (
             <aside className="lado" data-ancora="lado" aria-label="Claquete e artes" inert={travado}>
               {ficha}
+              {informacoes}
               {avisosDoTrello}
               <ArtesQueRecolhem n={nAProduzir} extra={extraDasArtes} antes={pendenciasNoComputador || undefined}>
                 {listaDasArtes}

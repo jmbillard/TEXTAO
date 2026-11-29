@@ -58,7 +58,7 @@
 .pub-historico { flex-basis: 100%; }
 .pub-historico summary { cursor: pointer; font-weight: 600; }
 .pub-historico ol { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
-.pub-historico li.desfeita { text-decoration: line-through; text-decoration-color: var(--regua-forte); }
+.pub-historico li.desfeita { color: var(--tinta3); }
 
 /* os estados nas abas */
 .montar-aba .est-publicado { background: var(--ok); box-shadow: none; }

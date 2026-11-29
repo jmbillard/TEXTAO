@@ -59,8 +59,9 @@ interface Desenho {
 const conviteDeSoltar = () => document.querySelector('.convite-compacto, .fila-vazia');
 const fichaDoExemplo = () => document.querySelector(`.ficha[data-ancora="ficha:${ID_DO_EXEMPLO}"]`);
 // no editor do exemplo
-const CAMPO_DO_EDITOR = '.claquete .escolha-nome-valor[aria-label^="Editor"]';
-const LISTA_DE_EDITORES = '.claquete .escolha-nome-menu[aria-label="Escolher editor"]';
+// o redator, nas informações da revisão (#240: o editor vem da Pauta)
+const CAMPO_DO_REDATOR = '.info-da-revisao .escolha-nome-valor[aria-label^="Redator"]';
+const LISTA_DE_REDATORES = '.info-da-revisao .escolha-nome-menu[aria-label="Escolher redator"]';
 const cartaoDasArtes = () => document.querySelector('ol.artes')?.closest('.cartao') ?? null;
 const linhaDaArte = (texto: string) => [...document.querySelectorAll('ol.artes li')].find((li) => li.querySelector('.txt')?.textContent === texto) ?? null;
 const fogoDaArteComplexa = () => linhaDaArte(ARTE_COMPLEXA)?.querySelector('.cx') ?? null;
@@ -87,16 +88,16 @@ const DESENHOS: Partial<Record<IdDoPasso, Desenho>> = {
     pronto: (ficha) => ficha.classList.contains('montada'),
   },
   ficha: {
-    // "Sem editor" em Para revisar; com a lista de nomes aberta (na claquete), a lista
-    alvo: () => document.querySelector(`${LISTA_DE_EDITORES} ul`) ?? document.querySelector('.pendencias-editor li'),
+    // "Sem redator" em Para revisar; com a lista de nomes aberta (nas informações), a lista
+    alvo: () => document.querySelector(`${LISTA_DE_REDATORES} ul`) ?? document.querySelector('.pendencias-editor li'),
     ancora: () => document.querySelector('.pendencias-editor'),
     // sem espaço à direita da coluna, o balão desce para baixo da lista, e a seta sobe pela esquerda dela
     evitar: () => [document.querySelector('ol.artes')],
     via: 'esq',
     seta: true,
-    deixa: (el) => !!el.closest(`.pendencias-editor li .botao-texto, ${CAMPO_DO_EDITOR}, ${LISTA_DE_EDITORES}`),
-    meio: () => !!document.querySelector(LISTA_DE_EDITORES),
-    feito: () => (document.querySelector(`${CAMPO_DO_EDITOR}:not(.vago)`) ? 'escolher-editor' : null),
+    deixa: (el) => !!el.closest(`.pendencias-editor li .botao-texto, ${CAMPO_DO_REDATOR}, ${LISTA_DE_REDATORES}`),
+    meio: () => !!document.querySelector(LISTA_DE_REDATORES),
+    feito: () => (document.querySelector(`${CAMPO_DO_REDATOR}:not(.vago)`) ? 'escolher-redator' : null),
     esperaDepois: 500,
   },
   bolinha: {

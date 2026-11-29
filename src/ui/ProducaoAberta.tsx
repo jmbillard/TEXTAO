@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { apelidoDaClaquete, apelidoDaProducao, mudarApelido, useApelidos } from '../dados/apelidos';
+import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import {
@@ -44,16 +44,14 @@ import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { BolinhaDeEstado, RelativoAMao, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { BalaoDaNota } from './ComentariosDaFolha';
+import { ListaDeAlteracoes, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { AnexosDoCard } from './AnexosDoCard';
-import { chaveDeArte } from '../modelo/diferencas';
-import { corDe, iniciais } from '../dados/colaboracao';
 import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { lerVersoes } from '../modelo/pauta';
 import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -173,11 +171,6 @@ interface Desfazivel {
   etapa?: true;
 }
 /** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
-interface PessoaDoCard {
-  nome: string;
-  email: string;
-  papel: string;
-}
 
 const hashDoEnvio = (escrito: string) => `#/roteiros/${encodeURIComponent(escrito)}/envio`;
 const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURIComponent(roteiro)}`;
@@ -195,9 +188,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [trocou, setTrocou] = useState<string | null>(null);
   const [apagada, setApagada] = useState<{ arte: ArteDoCard; lugar: number; vez: number } | null>(null);
   const [novaArte, setNovaArte] = useState<string | null>(null);
-  // a alteração sendo escrita (#234) e a nota aberta (o nome da alteração)
-  const [novaAlteracao, setNovaAlteracao] = useState<string | null>(null);
-  const [notaAberta, setNotaAberta] = useState<string | null>(null);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
   // os anexos subindo agora (#235), pelo nome
   const [subindo, setSubindo] = useState<string[]>([]);
@@ -341,7 +331,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
      comentário da escrita */
   const incluirAAlteracao = (texto: string) => {
     const t = texto.trim();
-    setNovaAlteracao(null);
     if (!t) return;
     const nome = comOPrefixo(t);
     void agir('incluiu a alteração', () => incluirAlteracao(card.id, t), comArtes((l) => [...l, { nome, itens: [nome], feita: false, fogo: 1 }]));
@@ -486,20 +475,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const voceEditor = daPauta?.voce !== undefined ? daPauta.voce : (lida?.voceEditor ?? null);
   /** O editor não vê o próprio turno (a arte e a coordenação, que monta a pauta, veem). */
   const semTurno = (l: LinhaDoCardNaPauta) => ehVoce(l.editor, voceEditor) && !pode('pauta');
-  /** Uma pessoa do card: a bolinha e o primeiro nome; o clique abre o balão. */
+  /** Uma pessoa do card (a `PessoaNoCard`): um balão aberto por vez, como os outros balões do card. */
   const pessoa = (nome: string, papel: string, tirar?: () => void, voceAqui = false) => {
-    const p = pessoaDe(nome, papel);
     const m: Menu = `pessoa:${papel}:${nome}`;
-    return (
-      <span className="cu-pessoa-lugar">
-        <button type="button" className={`cu-pessoa${voceAqui ? ' voce' : ''}`} aria-expanded={menu === m} aria-haspopup="dialog" title={p.nome} onClick={abrirMenu(m)}>
-          <Bolinha p={p} />
-          <span className="cu-nome">{p.nome.split(/\s+/)[0]}</span>
-          {voceAqui && <span className="cu-voce"> (você)</span>}
-        </button>
-        {menu === m && ancora && <BalaoDaPessoa p={p} ancora={ancora} tirar={tirar && podeMudar ? () => tirar() : undefined} fechar={fecharMenu} />}
-      </span>
-    );
+    return <PessoaNoCard p={pessoaDe(nome, papel)} voce={voceAqui} tirar={tirar && podeMudar ? () => tirar() : undefined} aberto={menu === m} alternar={() => (menu === m ? fecharMenu() : (setMenu(m), setAncora(null)))} fechar={fecharMenu} />;
   };
 
   const alvo: AlvoDoApelido = alvoDoApelido ?? { producao: card.id };
@@ -628,82 +607,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         aberta={abertas.has('alteracoes')}
         alternar={() => alternar('alteracoes')}
       >
-        {alteracoes.length ? (
-          <ol className={`artes so-lista pa-artes cu-artes cu-alteracoes${daArte ? '' : ' sem-fogo'}`}>
-            <Vagas itens={alteracoes} chave={(a) => a.nome}>
-              {(a) => {
-                const n = artes.length + alteracoes.findIndex((x) => x.nome === a.nome) + 1;
-                const notas = lida?.notas?.[chaveDeArte(a.nome)] ?? [];
-                const aberta = notaAberta === a.nome;
-                return (
-                  <>
-                    <ArteDaProducao
-                      arte={a}
-                      n={n}
-                      alteracao
-                      rotulo={semOPrefixo(a.nome)}
-                      desde={desde.get(a.nome)}
-                      fogo={daArte}
-                      marcar={podeMudar ? () => marcarAAlteracao(a) : undefined}
-                      subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
-                      apagar={podeMudar && daArte ? () => apagar(a) : undefined}
-                      extra={
-                        <button
-                          type="button"
-                          className={`cu-nota${notas.length ? ' tem' : ''}`}
-                          aria-expanded={aberta}
-                          aria-label={`${notas.length ? 'A nota' : 'Escrever uma nota'}: ${semOPrefixo(a.nome)}`}
-                          title={notas.length ? 'O que muda nesta alteração' : 'Sem nota (opcional)'}
-                          onClick={() => setNotaAberta(aberta ? null : a.nome)}
-                        >
-                          <Icone nome="comentario" tam={15} traco={2} />
-                        </button>
-                      }
-                    />
-                    {aberta && <BalaoDaNota notas={notas} escrever={podeAlteracao ? escreverANota(a) : undefined} fechar={() => setNotaAberta(null)} avisar={setRecusa} />}
-                  </>
-                );
-              }}
-            </Vagas>
-          </ol>
-        ) : (
-          <Vazio pequeno>nenhuma alteração</Vazio>
-        )}
-        {podeAlteracao &&
-          (novaAlteracao === null ? (
-            <button type="button" className="botao-texto pa-nova-arte cu-nova-alteracao" onClick={() => setNovaAlteracao('')}>
-              + alteração
-            </button>
-          ) : (
-            <form
-              className="pa-nova-arte-campo"
-              onSubmit={(e) => {
-                e.preventDefault();
-                incluirAAlteracao(novaAlteracao);
-              }}
-            >
-              <input
-                autoFocus
-                value={novaAlteracao}
-                maxLength={100}
-                placeholder="o texto da alteração"
-                aria-label="O texto da alteração nova"
-                onChange={(e) => setNovaAlteracao(e.target.value.toUpperCase())}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Escape') return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setNovaAlteracao(null);
-                }}
-              />
-              <button type="submit" className="botao">
-                incluir
-              </button>
-              <button type="button" className="botao-texto" onClick={() => setNovaAlteracao(null)}>
-                cancelar
-              </button>
-            </form>
-          ))}
+        <ListaDeAlteracoes
+          alteracoes={alteracoes}
+          antes={artes.length}
+          desde={desde}
+          fogo={daArte}
+          notas={lida?.notas ?? {}}
+          marcar={podeMudar ? (a) => marcarAAlteracao(a) : undefined}
+          subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
+          apagar={podeMudar && daArte ? apagar : undefined}
+          incluir={podeAlteracao ? incluirAAlteracao : undefined}
+          escreverNota={podeAlteracao ? escreverANota : undefined}
+          avisar={setRecusa}
+        />
       </Secao>
     ),
     // os Anexos (#235): guardados pelo PROMeiro e espelhados nos anexos do card no Trello
@@ -1140,12 +1056,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         )}
         <span className="pa-espaco" />
         {veOTrello && lida?.trello && (
-          <a className="cu-trello" href={lida.trello} target="_blank" rel="noopener noreferrer" aria-label="Abrir no Trello">
-            <Icone nome="quadro" tam={16} traco={1.8} />
-            <span className="cu-trello-texto" aria-hidden="true">
-              <span>Abrir no Trello</span>
-            </span>
-          </a>
+          <BotaoDoTrello href={lida.trello} className="cu-trello" />
         )}
       </footer>
 
@@ -1206,151 +1117,6 @@ export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alt
         </div>
       </div>
     </section>
-  );
-}
-
-/** A bolinha das iniciais na cor fixa da pessoa (a que ela escolheu ou a sorteada pelo e-mail; sem ele, pelo nome). */
-function Bolinha({ p, grande = false }: { p: PessoaDoCard; grande?: boolean }) {
-  return (
-    <span className={`cu-bolinha${grande ? ' grande' : ''}`} style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties} aria-hidden="true">
-      {iniciais(p.nome).toUpperCase()}
-    </span>
-  );
-}
-
-/** O balão da pessoa: o lugar da foto (a que virá do Microsoft 365), o nome completo, o papel, o e-mail e, para quem
-    tira (os designers), "Tirar da Produção". O BalaoDeEscolha sem a lista. */
-function BalaoDaPessoa({ p, ancora, tirar, fechar }: { p: PessoaDoCard; ancora: DOMRect; tirar?: () => void; fechar: () => void }) {
-  return (
-    <BalaoDeEscolha
-      className="cu-balao-pessoa"
-      titulo={p.nome}
-      semLista
-      busca={false}
-      largura={300}
-      ancora={ancora}
-      opcoes={[]}
-      candidatos={[]}
-      atuais={[]}
-      escolher={() => {}}
-      fechar={fechar}
-      antes={
-        <div className="cu-cartao-pessoa" style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties}>
-          <span className="cu-foto" aria-hidden="true">
-            {iniciais(p.nome).toUpperCase()}
-            <Icone nome="camera" tam={12} traco={1.8} />
-          </span>
-          <strong>{p.nome}</strong>
-          <span>{p.papel}</span>
-          {p.email && <span className="cu-email">{p.email}</span>}
-          <p className="cu-foto-nota">a foto virá do Microsoft 365</p>
-        </div>
-      }
-      pe={
-        tirar && (
-          <div className="cu-balao-pe">
-            <button type="button" className="botao-texto cu-tirar" onClick={tirar} aria-label={`Tirar ${p.nome}`}>
-              Tirar da Produção
-            </button>
-          </div>
-        )
-      }
-    />
-  );
-}
-
-/**
- * O título do card: a claquete (ou o apelido), com o código das versões pela preferência, e a versão do roteiro só a
- * partir da V2 ou de uma letra. O clique no título edita o apelido ali mesmo (Enter ou sair do campo guarda; Esc
- * desiste); com apelido, a claquete original vem embaixo, com "voltar ao original".
- */
-function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRoteiro, editar, children }: { alvo: AlvoDoApelido; claquete: string; apelido: string; podeMudar: boolean; versaoDoRoteiro: string; editar: boolean; children: ReactNode }) {
-  const [editando, setEditando] = useState<string | null>(editar && podeMudar && claquete.trim() ? apelido || claquete : null);
-  const [erro, setErro] = useState('');
-  const guardar = async (novo: string) => {
-    const valor = novo.trim() === claquete.trim() ? '' : novo.trim();
-    setEditando(null);
-    if (valor === apelido) return;
-    setErro('');
-    try {
-      await mudarApelido(alvo, valor);
-    } catch (e) {
-      setErro(`Não guardou o apelido: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-    }
-  };
-  const podeEditar = podeMudar && !!claquete.trim();
-  return (
-    <>
-      <div className="cu-titulo-linha">
-        {editando !== null ? (
-          <input
-            autoFocus
-            className="cu-titulo-campo"
-            value={editando}
-            aria-label="Apelido da claquete"
-            placeholder={claquete}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={200}
-            onChange={(e) => setEditando(e.target.value)}
-            onBlur={(e) => {
-              // o card aberto, ao abrir, pega o foco para ele (o lápis da Pauta abre o card já no campo): não é sair
-              if ((e.relatedTarget as Element | null)?.classList.contains('card-aberto')) return void requestAnimationFrame(() => e.target.focus());
-              void guardar(editando);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void guardar(editando);
-              }
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                setEditando(null);
-              }
-            }}
-          />
-        ) : (
-          <h2 id="prod-aberta-titulo" className="cu-titulo-h">
-            {podeEditar ? (
-              <button type="button" className="cu-titulo" title={apelido ? `Claquete: ${claquete} · clique para mudar o apelido` : 'Clique para dar um apelido'} aria-describedby="cu-dica-do-titulo" onClick={() => setEditando(apelido || claquete)}>
-                {children}
-              </button>
-            ) : (
-              <span className="cu-titulo">{children}</span>
-            )}
-          </h2>
-        )}
-        {podeEditar && (
-          <span id="cu-dica-do-titulo" hidden>
-            {apelido ? 'Editar o apelido' : 'Dar um apelido'}
-          </span>
-        )}
-        {versaoDoRoteiro && (
-          <span className="cu-versao pa-versao" title="A versão do roteiro (a V1 não aparece)">
-            {versaoDoRoteiro}
-          </span>
-        )}
-      </div>
-      {apelido && editando === null && (
-        <p className="cu-original">
-          claquete {claquete}
-          {podeMudar && (
-            <>
-              {' · '}
-              <button type="button" className="botao-texto" onClick={() => void guardar('')}>
-                voltar ao original
-              </button>
-            </>
-          )}
-        </p>
-      )}
-      {erro && (
-        <p className="apelido-erro" role="alert">
-          {erro}
-        </p>
-      )}
-    </>
   );
 }
 

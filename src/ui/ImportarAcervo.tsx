@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Riscado } from './Riscado';
 import { conferir, emLote } from '../../servidor/importacao-do-acervo.mjs';
 import {
   gravarImportacao,
@@ -676,7 +677,7 @@ function ItemDoHistorico({ imp, desfazer, retomar }: { imp: ImportacaoNoHistoric
     <li className={`imp-${imp.estado}`}>
       <span className="quando" title={new Date(imp.em).toLocaleString('pt-BR')}>{diaEMes(imp.em)}</span>
       <span className="arq" title={imp.arquivo}>{imp.arquivo}</span>
-      <span className="q">{quanto}</span>
+      <span className="q">{imp.estado === 'desfeita' ? <Riscado className="apagado">{quanto}</Riscado> : quanto}</span>
       <span className="meta">
         {imp.por}
         {imp.ganharamTipo > 0 && ` · ${imp.ganharamTipo} ${imp.ganharamTipo === 1 ? 'ganhou' : 'ganharam'} o tipo`}

@@ -1,0 +1,143 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { partesDoPadrao, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
+import { aplicarSugestao, sugestoesDoCaminho, type SugestoesDoCaminho } from '../modelo/sugestoesDoCaminho';
+import './campoDeCaminho.css';
+
+/* O campo de caminho (#244): os tokens ({atracao}, {ano}…, os mesmos do Padeiro) aparecem como pílulas por cima do que
+   se digita (um espelho do texto, sem mudar o campo), e o autocompletar abre embaixo: depois de \ ou /, as próximas
+   pastas que o PROMeiro já conhece; depois de {, os tokens com o valor de exemplo da atração aberta. A lista é a do
+   MenuLigar (a mesma aparência), pelas setas, pelo Enter e pelo Tab; o Esc fecha só a lista. O PROMeiro não lê o
+   servidor de arquivos: as sugestões vêm das referências. */
+
+export function CampoDeCaminho({
+  valor,
+  mudar,
+  gravar,
+  referencias,
+  contexto,
+  rotulo,
+  className = '',
+}: {
+  valor: string;
+  mudar: (v: string) => void;
+  /** ao sair do campo ou no Enter (com a lista fechada) */
+  gravar?: () => void;
+  referencias: readonly string[];
+  contexto?: ContextoDosTokens;
+  rotulo: string;
+  className?: string;
+}) {
+  const entrada = useRef<HTMLInputElement>(null);
+  const espelho = useRef<HTMLSpanElement>(null);
+  const [sugestoes, setSugestoes] = useState<SugestoesDoCaminho | null>(null);
+  const [marcada, setMarcada] = useState(0);
+  const cursorDepois = useRef<number | null>(null);
+
+  // o espelho anda junto com o texto quando o campo rola para o lado; o cursor vai para o fim da escolha
+  useLayoutEffect(() => {
+    const e = entrada.current;
+    if (!e) return;
+    if (cursorDepois.current !== null) {
+      e.setSelectionRange(cursorDepois.current, cursorDepois.current);
+      cursorDepois.current = null;
+    }
+    if (espelho.current) espelho.current.style.transform = `translateX(${-e.scrollLeft}px)`;
+  });
+  const rolou = () => {
+    if (espelho.current && entrada.current) espelho.current.style.transform = `translateX(${-entrada.current.scrollLeft}px)`;
+  };
+
+  const sugerir = (texto: string, cursor: number) => {
+    setSugestoes(sugestoesDoCaminho({ texto, cursor, referencias, contexto }));
+    setMarcada(0);
+  };
+  const escolher = (k: number) => {
+    const e = entrada.current;
+    if (!sugestoes || !e) return;
+    const feito = aplicarSugestao(valor, e.selectionStart ?? valor.length, sugestoes, sugestoes.opcoes[k]);
+    cursorDepois.current = feito.cursor;
+    mudar(feito.texto);
+    // a pasta escolhida já mostra as que vêm depois só quando se digita a barra; o token fecha a lista
+    setSugestoes(null);
+  };
+
+  const lista = sugestoes?.opcoes ?? [];
+  const idDaLista = `caminho-${rotulo.replace(/\W+/g, '-')}`;
+  return (
+    <span className={`campo-caminho ${className}`.trim()}>
+      <input
+        ref={entrada}
+        className="entrada-cad campo-caminho-entrada"
+        value={valor}
+        aria-label={rotulo}
+        role="combobox"
+        aria-expanded={!!lista.length}
+        aria-controls={idDaLista}
+        aria-autocomplete="list"
+        aria-activedescendant={lista.length ? `${idDaLista}-${marcada}` : undefined}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(e) => {
+          mudar(e.target.value);
+          sugerir(e.target.value, e.target.selectionStart ?? e.target.value.length);
+        }}
+        onScroll={rolou}
+        onSelect={rolou}
+        onBlur={() => {
+          setSugestoes(null);
+          gravar?.();
+        }}
+        onKeyDown={(e) => {
+          if (lista.length) {
+            if (e.key === 'ArrowDown') return (e.preventDefault(), setMarcada((m) => (m + 1) % lista.length));
+            if (e.key === 'ArrowUp') return (e.preventDefault(), setMarcada((m) => (m - 1 + lista.length) % lista.length));
+            if (e.key === 'Enter' || e.key === 'Tab') return (e.preventDefault(), escolher(marcada));
+            // o Esc fecha só a lista (o card aberto continua)
+            if (e.key === 'Escape') return (e.preventDefault(), e.stopPropagation(), setSugestoes(null));
+          }
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+      <span className="campo-caminho-espelho" aria-hidden="true">
+        <span ref={espelho}>
+          {partesDoPadrao(valor).map((p, i) =>
+            p.token ? (
+              <span key={i} className={`pilula-token${p.desconhecido ? ' desconhecido' : ''}`}>
+                {p.texto}
+              </span>
+            ) : (
+              <span key={i}>{p.texto}</span>
+            ),
+          )}
+        </span>
+      </span>
+      {lista.length > 0 && (
+        <ul className="escolha-nome-menu menu-ligar campo-caminho-lista" id={idDaLista} role="listbox" aria-label={sugestoes?.tipo === 'tokens' ? 'Tokens' : 'Pastas'} data-tipo={sugestoes?.tipo}>
+          {lista.map((o, k) => (
+            <li key={o.valor} id={`${idDaLista}-${k}`} role="option" aria-selected={k === marcada} className={k === marcada ? 'marcado' : ''} onMouseEnter={() => setMarcada(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(k)}>
+              <span className={o.tipo === 'token' ? 'pilula-token' : undefined}>{o.rotulo}</span>
+              {o.nota && <span className="nota">{o.nota}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </span>
+  );
+}
+
+/** O caminho em pílulas, só para ler (a regra das bases na ficha da atração). */
+export function CaminhoEmPilulas({ padrao }: { padrao: string }) {
+  return (
+    <code className="caminho-em-pilulas">
+      {partesDoPadrao(padrao).map((p, i) =>
+        p.token ? (
+          <span key={i} className={`pilula-token${p.desconhecido ? ' desconhecido' : ''}`}>
+            {p.texto}
+          </span>
+        ) : (
+          <span key={i}>{p.texto}</span>
+        ),
+      )}
+    </code>
+  );
+}

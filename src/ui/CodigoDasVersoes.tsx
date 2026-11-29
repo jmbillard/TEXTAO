@@ -21,7 +21,7 @@ export function useCodigoDasVersoes(): boolean {
   return useSyncExternalStore(assinarPreferencias, codigoDasVersoesLigado, codigoDasVersoesLigado);
 }
 
-/** A dica do código: o que ele quer dizer e de onde veio; o desconhecido e o "?" a conferir dizem o que são. */
+/** A dica do código: o que ele quer dizer e de onde veio; o desconhecido e a leitura só pelo dia (a conferir) dizem o que são. */
 export function dicaDasVersoes(versoes: readonly Versao[], de?: string): string {
   const desconhecido = versoes.some((v) => !v.conhecida);
   if (desconhecido) return `código ${versoes.map((v) => v.codigo).join('')}: o PROMeiro não conhece`;
@@ -30,14 +30,13 @@ export function dicaDasVersoes(versoes: readonly Versao[], de?: string): string 
 }
 
 /**
- * O sufixo das versões, colado no fim do nome: o código no padrão, com o "?" da leitura só pelo dia da semana e o código
+ * O sufixo das versões, colado no fim do nome: o código no padrão (sem o "?" da leitura só pelo dia, #240) e o código
  * desconhecido cru. Com a opção desligada, ou sem versão, nada.
  * @param de de onde veio, no fim da dica ("das artes do roteiro", "da claquete")
  */
-export function SufixoDasVersoes({ versoes, de, semADuvida = false }: { versoes: readonly Versao[]; de?: string; /** sem o "?" das versões a conferir (o título do card resumido da Agenda, #241) */ semADuvida?: boolean }) {
+export function SufixoDasVersoes({ versoes, de }: { versoes: readonly Versao[]; de?: string }) {
   const ligado = useCodigoDasVersoes();
-  const inteiro = sufixoDasVersoes(versoes);
-  const sufixo = semADuvida ? inteiro.replace(/\?$/, '') : inteiro;
+  const sufixo = sufixoDasVersoes(versoes);
   if (!ligado || !sufixo) return null;
   const desconhecido = versoes.some((v) => !v.conhecida);
   return (

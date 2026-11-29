@@ -11,7 +11,7 @@ import { RABISCO } from './cena';
 import { Icone } from './icones';
 import { BORDA_LISA, lambeDe } from './lambe';
 import { ListaDeAchados } from './ListaDeAchados';
-import { BolinhaDeEstado, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello, Vazio } from './pecas';
 import { relativoA } from './pecasDaPauta';
 import { ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
@@ -392,9 +392,7 @@ function ProducaoDaExibicao({ e }: { e: ExibicaoDoFilme }) {
         'Sem card'
       )}
       {e.trello && (
-        <a href={e.trello} target="_blank" rel="noreferrer" className="ficha-filme-trello">
-          Trello
-        </a>
+        <BotaoDoTrello href={e.trello} pequeno lado="antes" className="ficha-filme-trello" />
       )}
     </span>
   );

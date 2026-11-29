@@ -10,8 +10,9 @@ export interface OrigemDaLeitura {
   ficha?: string;
 }
 
-/** As telas que leem o roteiro: o roteiro aberto do Redator e do Editor (#104) e o último envio do escrito (#197). */
-export const ehLeituraDoRoteiro = (hash: string) => /^#\/(redator|editor)\/r\/.+$/.test(hash) || /^#\/roteiros\/[^/]+\/envio\/?$/.test(hash);
+/** As telas que leem o roteiro: o roteiro aberto do Redator e do Editor (#104), o último envio do escrito (#197) e a
+    revisão, o editor da fila (#240). */
+export const ehLeituraDoRoteiro = (hash: string) => /^#\/(redator|editor)\/r\/.+$/.test(hash) || /^#\/roteiros\/[^/]+\/envio\/?$/.test(hash) || /^#\/r\/.+$/.test(hash);
 
 /** O rótulo do voltar: o nome da tela de destino. */
 export function rotuloDaVolta(hash: string): string {

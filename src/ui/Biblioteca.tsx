@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Riscado } from './Riscado';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { manutencaoDosCadastros } from './Cadastros';
@@ -717,7 +718,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
     >
       <button type="button" className="card-semana-abrir" onClick={abrirCard} aria-haspopup="dialog">
         <span className="card-semana-claquete" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
-          {nomeDaClaquete}
+          {etapa === 'caiu' ? <Riscado className="apagado">{nomeDaClaquete}</Riscado> : nomeDaClaquete}
         </span>
         <ConflitoDoCard versoes={versoes} />
         <span className="card-semana-linha">
@@ -748,8 +749,8 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           fechar={fecharCard}
           nome={
             <>
-              <TextoDaClaquete texto={claquete} />
-              <SufixoDaClaquete versoes={versoes} semADuvida />
+              {etapa === 'caiu' ? <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado> : <TextoDaClaquete texto={claquete} />}
+              <SufixoDaClaquete versoes={versoes} />
             </>
           }
           claquete={r.meta.claquete}

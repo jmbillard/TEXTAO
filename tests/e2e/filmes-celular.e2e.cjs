@@ -757,7 +757,7 @@ async function naTarde(navegador, s, leitura, pdf) {
   const titulos = await p.locator('.sequencia-item .cc-titulo').allTextContents();
   assert.deepEqual(titulos, ['FILME DE CIMA FICTICIO', 'FILME LIDO NA TARDE', 'TARDE FICTICIA UM', 'TARDE FICTICIA DOIS'], 'a sessão própria, depois a Tarde');
   // o filme de cima já está no Trello: o link do card
-  assert.equal(await cardNa(p, 0).getByRole('link', { name: 'Abrir o card no Trello' }).getAttribute('href'), LINK_DO_CARD);
+  assert.equal(await cardNa(p, 0).getByRole('link', { name: 'Abrir no Trello' }).first().getAttribute('href'), LINK_DO_CARD);
   // a Tarde: só o pôster, o nome e a marca; o que não tem a vaga em cima não sobe
   for (const k of [1, 2]) {
     const card = cardNa(p, k);

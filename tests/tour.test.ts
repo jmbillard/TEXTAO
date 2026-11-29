@@ -36,7 +36,7 @@ describe('tour da revisão: a sequência de passos', () => {
   });
 
   it('fazendo cada passo, chega ao fim; Terminar no último leva à despedida', () => {
-    const acoes: Acao[] = ['colar', 'revisar', 'escolher-editor', 'bolinha', 'fogo-alta', 'enviar', 'terminar'];
+    const acoes: Acao[] = ['colar', 'revisar', 'escolher-redator', 'bolinha', 'fogo-alta', 'enviar', 'terminar'];
     let t = comecar(convidar());
     for (const a of acoes) t = seguir(t, a);
     expect(t).toEqual({ fase: 'fim' });
@@ -59,9 +59,9 @@ describe('tour da revisão: a sequência de passos', () => {
     expect(terminar(noPasso(2))).toEqual(noPasso(2));
   });
 
-  it('a ficha: escolher o editor avança para a bolinha; clicar na bolinha antes, não', () => {
+  it('a ficha: escolher o redator avança para a bolinha (o editor vem da Pauta, #240); clicar na bolinha antes, não', () => {
     expect(passoAtual(noPasso(2))?.id).toBe('ficha');
-    expect(passoAtual(seguir(noPasso(2), 'escolher-editor'))?.id).toBe('bolinha');
+    expect(passoAtual(seguir(noPasso(2), 'escolher-redator'))?.id).toBe('bolinha');
     expect(seguir(noPasso(2), 'bolinha')).toEqual(noPasso(2));
   });
 
@@ -88,7 +88,7 @@ describe('tour da revisão: a sequência de passos', () => {
 
   it('a ficha e o fogo têm uma segunda tela, com os textos do rascunho', () => {
     const meio = Object.fromEntries(PASSOS.filter((p) => p.meio).map((p) => [p.id, p.meio]));
-    expect(meio).toEqual({ ficha: 'Quem vai editar esta chamada? Escolha um nome.', fogo: 'Mais um clique.' });
+    expect(meio).toEqual({ ficha: 'Quem escreveu esta chamada? Escolha um nome.', fogo: 'Mais um clique.' });
   });
 
   it('enviar: o Enviar avança para no Trello; Terminar antes, não', () => {
@@ -122,7 +122,7 @@ describe('tour da revisão: a sequência de passos', () => {
   });
 
   it('recomeçado, o tour anda de novo até o fim', () => {
-    const acoes: Acao[] = ['colar', 'revisar', 'escolher-editor', 'bolinha', 'fogo-alta', 'enviar', 'terminar'];
+    const acoes: Acao[] = ['colar', 'revisar', 'escolher-redator', 'bolinha', 'fogo-alta', 'enviar', 'terminar'];
     let t = recomecar();
     for (const a of acoes) t = seguir(t, a);
     expect(terminar(t)).toEqual({ fase: 'fora', como: 'terminou' });
@@ -152,13 +152,19 @@ describe('tour da revisão: o envio simulado do exemplo', () => {
     const r = roteiroDeExemplo();
     colocarExemplo(r);
     expect(noTrello((await doExemplo())!)).toBe(false);
-    const envio = await enviarExemplo({ ...r, meta: { ...r.meta, editor: 'Editora Fictícia' } });
+    const envio = await enviarExemplo({ ...r, meta: { ...r.meta, redator: 'Redatora Fictícia' } });
     expect(envio.estado).toBe('enviado');
     expect(await doExemplo()).toBeUndefined();
     expect(exemploNoTrello()).toBe(true);
     const noCard = await doExemplo();
     expect(noCard && noTrello(noCard)).toBe(true);
-    expect(noCard?.meta.editor).toBe('Editora Fictícia');
+    expect(noCard?.meta.redator).toBe('Redatora Fictícia');
+  });
+
+  it('o exemplo chega com o editor (da Pauta, #240) e só o redator a escolher', () => {
+    const r = roteiroDeExemplo();
+    expect(r.meta.editor).toBeTruthy();
+    expect(r.meta.redator).toBe('');
   });
 
   it('no fim, o exemplo sai da fila e da agenda; recolocado, chega sem envio', async () => {

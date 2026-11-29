@@ -14,8 +14,8 @@ import './cardUniversal.css';
 import './cardResumido.css';
 
 /* O card resumido da Agenda da fila (#241, a alternativa C do protótipo aprovado): o card aberto universal (#233)
-   reduzido ao resumo, com as mesmas peças. Em cima, o estado com a bolinha e a prioridade; o título é a claquete (sem o
-   "?" das versões a conferir; o clique dá o apelido, como no universal) e, logo depois, a rubrica de quem revisou ("rev.
+   reduzido ao resumo, com as mesmas peças. Em cima, o estado com a bolinha e a prioridade; o título é a claquete (o
+   clique dá o apelido, como no universal) e, logo depois, a rubrica de quem revisou ("rev.
    você" quando foi a própria pessoa); numa linha, a praça, quando entrou e quando foi entregue (o que não saiu não diz
    "entregue": com prazo, o prazo e quanto falta). As pessoas em três seções, uma por papel, no plural só com mais de
    uma: o Redator leva também o roteiro, com o dia e o "Ver o roteiro". No pé, o ícone de expandir (a

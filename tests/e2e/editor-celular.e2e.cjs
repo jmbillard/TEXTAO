@@ -219,9 +219,10 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   const { ctx, p, erros } = await abrirEditor(navegador, url, id, aparelho(nome));
   await semRolagemDeLado(p, `${nome}, ao abrir`);
 
-  // a ordem da página: o topo, a ficha, "Para revisar", o texto, a lista e a barra fixa no lugar das estatísticas
-  const ordem = await Promise.all(['.topo', '.claquete', '.pendencias-celular', '.folha', 'ol.artes'].map((s) => topoDe(p, s)));
-  assert.deepEqual([...ordem].sort((a, b) => a - b), ordem, `${nome}: a ordem da página é topo, ficha, pendências, texto e lista`);
+  // a ordem da página: o topo, a ficha, as informações (#240), "Para revisar", o texto, a lista e a barra fixa no lugar
+  // das estatísticas
+  const ordem = await Promise.all(['.topo', '.claquete', '.info-da-revisao', '.pendencias-celular', '.folha', 'ol.artes'].map((s) => topoDe(p, s)));
+  assert.deepEqual([...ordem].sort((a, b) => a - b), ordem, `${nome}: a ordem da página é topo, ficha, informações, pendências, texto e lista`);
   assert.equal(await p.locator('.estatisticas').count(), 0, `${nome}: o rodapé de estatísticas sai no celular`);
   // a arte repetida no texto entra uma vez só na lista, e a conta é das artes únicas
   assert.equal(await p.locator('ol.artes li').count(), ARTES.length, `${nome}: a lista só tem artes únicas`);
@@ -230,11 +231,16 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   assert.ok(await barra.isVisible(), `${nome}: a barra de baixo aparece`);
   assert.equal(await p.locator('.topo .acao-principal').count(), 0, `${nome}: o Enviar sai do topo`);
 
-  // a ficha: recolhida mostra editor, exibição e tempo; um toque abre inteira, editável; a seta recolhe
+  // a ficha: recolhida mostra a exibição e o tempo (as pessoas saíram da claquete, #240); um toque abre inteira,
+  // editável; a seta recolhe
   const claquete = p.locator('.claquete');
   // a ficha inteira está à vista quando a dobra dela tem altura (recolhida, ela fica no DOM com altura zero)
   const fichaInteira = () => p.locator('.claquete .dobra.inteira').evaluate((el) => el.getBoundingClientRect().height > 100);
-  assert.match(await p.locator('.ficha-resumo').innerText(), /EDITOR[\s\S]*EXIBIÇÃO[\s\S]*TEMPO/i);
+  assert.match(await p.locator('.ficha-resumo').innerText(), /EXIBIÇÃO[\s\S]*TEMPO/i);
+  assert.doesNotMatch(await p.locator('.claquete').innerText(), /REDATOR|EDITOR/i, `${nome}: sem as pessoas na claquete`);
+  // as pessoas nas informações: o redator do roteiro e o editor, que vem da Pauta (sem escolher)
+  assert.match(await p.locator('.info-da-revisao .ir-pessoas').innerText(), /Redator Fictício/);
+  assert.match(await p.locator('.info-da-revisao .ir-pessoas').innerText(), /fora da Pauta/);
   assert.equal(await fichaInteira(), false, `${nome}: a ficha começa recolhida`);
   await p.locator('.ficha-resumo').tap();
   await p.waitForTimeout(400);
@@ -245,15 +251,12 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   await p.waitForTimeout(400);
   assert.equal(await fichaInteira(), false, `${nome}: a seta recolhe a ficha`);
 
-  // "Para revisar": recolhido com as pendências numa linha; aberto, "Escolher" abre a ficha
+  // "Para revisar": recolhido com as pendências numa linha; aberto, o "Sem editor" sem o "Escolher" (o editor vem da
+  // Pauta, sozinho, #240)
   assert.match(await p.locator('.pendencias-celular .pend-linha').innerText(), /Sem editor/);
   await p.locator('.pend-topo').tap();
   await p.waitForTimeout(400);
-  await p.locator('.pendencias-celular li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).tap();
-  await p.waitForTimeout(400);
-  assert.equal(await claquete.evaluate((el) => el.classList.contains('aberta')), true, `${nome}: "Escolher" abre a ficha`);
-  await p.keyboard.press('Escape');
-  await p.locator('.claquete .ripa-botao').tap();
+  assert.equal(await p.locator('.pendencias-celular li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${nome}: o editor não se escolhe`);
   await p.locator('.pend-topo').tap();
   await p.waitForTimeout(400);
 
@@ -450,11 +453,12 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
 }
 
 /**
- * As versões lidas do roteiro e o apelido da claquete (#120): um roteiro com "HOJE, 22H30" e "AMANHÃ" nas artes (e o
- * "SÁBADO, DEPOIS DO JORNAL" do roteiro fictício, só o dia: "(AHN)?", a conferir) e a claquete "(A)", para o sábado
- * que vem. A ficha mostra só o código e o aviso "o roteiro diz (AHN), a claquete diz (A)", sem dar as versões (#156: as
- * à mão vêm pela rota); o apelido aparece no topo (a original, ao passar o mouse), é editado e volta ao original. Marcar "NESTE SÁBADO" com o
- * dedo troca o "?" pela versão escrita, na hora. A claquete da ficha (a que vai ao Trello) continua a original.
+ * As versões lidas do roteiro e o apelido da claquete (#120, #240): um roteiro com "HOJE, 22H30" e "AMANHÃ" nas artes (e
+ * o "SÁBADO, DEPOIS DO JORNAL" do roteiro fictício, só o dia, a conferir) e a claquete "(A)", para o sábado que vem. A
+ * claquete mostra o aviso "o roteiro diz (AHN), a claquete diz (A)" embaixo do nome; o topo, o código sem o "?" no fim
+ * (#240). O apelido se dá clicando no título do topo, como no card aberto (a original, ao passar o mouse), e o campo
+ * vazio volta ao original. Marcar "NESTE SÁBADO" com o dedo troca a leitura pela versão escrita, na hora. A claquete
+ * da ficha (a que vai ao Trello) continua a original.
  */
 async function versoesEApelido(navegador, url, api) {
   const id = `${ID}v`;
@@ -474,51 +478,47 @@ async function versoesEApelido(navegador, url, api) {
   const { ctx, p, erros } = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
   await p.locator('.ficha-resumo').tap();
   await p.waitForTimeout(400);
-  const ficha = p.locator('.claquete .apelido-claquete');
-  // as versões que a claquete sabe (#152): o código do nome vale (o valor inicial), e o aviso compara com o roteiro,
-  // calculado das artes marcadas, com o dia sozinho a conferir
-  assert.equal(await ficha.locator('.apelido-versoes').innerText(), '(A)', 'a ficha mostra as versões do código da claquete');
-  assert.match(await ficha.innerText(), /do código da claquete/, 'e de onde vieram');
-  assert.match(await ficha.locator('.conflito-versoes').innerText(), new RegExp(`^o roteiro diz \\(AH${letra}\\), a claquete diz \\(A\\)`), 'o aviso compara os dois códigos');
-  assert.ok((await p.locator('.topo .trilha').innerText()).trim().endsWith('(A)'), 'o topo com o código no fim do nome');
+  // a linha do apelido saiu da claquete (#240): o aviso das versões fica embaixo do nome; o apelido, no título
+  assert.equal(await p.locator('.claquete .apelido-claquete').count(), 0, 'sem a linha do apelido na claquete');
+  // as versões que a claquete sabe (#152): o código do nome vale, e o aviso compara com o roteiro, calculado das artes
+  // marcadas, com o dia sozinho a conferir
+  assert.match(await p.locator('.claquete .conflito-versoes').innerText(), new RegExp(`^o roteiro diz \\(AH${letra}\\), a claquete diz \\(A\\)`), 'o aviso compara os dois códigos');
+  const topo = () => p.locator('.topo .trilha').innerText().then((t) => t.replace(/\s+/g, ' ').trim());
+  assert.ok((await topo()).endsWith('(A)'), 'o topo com o código no fim do nome, sem o "?"');
   assert.equal(await p.locator('.codigo-versoes').count(), 0, 'nenhuma etiqueta separada');
-  await semRolagemDeLado(p, 'Galaxy S24, com o apelido na ficha');
+  await semRolagemDeLado(p, 'Galaxy S24, com o aviso das versões');
 
-  // "dar as versões" está escondido (#156): nem editar, nem usar as do roteiro
-  assert.equal(await ficha.getByRole('button', { name: /Editar as versões|dar as versões|do roteiro$/ }).count(), 0, 'a ficha não dá as versões');
   // as versões à mão guardadas pela rota, como antes: o topo mostra o código delas; a claquete da ficha continua a original
   const deu = await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: `AH${letra}` }) });
   assert.ok(deu.ok, 'as versões à mão pela rota');
   await p.reload();
-  await p.locator('.ficha-resumo').tap();
-  await p.waitForTimeout(400);
-  await ficha.locator('.apelido-versoes', { hasText: `(AH${letra})` }).waitFor({ timeout: 5000 });
-  assert.match(await ficha.innerText(), /feitas à mão no apelido/, 'as versões à mão');
-  assert.equal(await ficha.locator('.conflito-versoes').count(), 0, 'com as do roteiro à mão, o aviso sai');
+  await p.waitForFunction((c) => document.querySelector('.topo .trilha')?.textContent?.includes(c), `(AH${letra})`, { timeout: 5000 });
   assert.equal(await p.locator('.claquete .campo-c.nome input').inputValue(), claquete, 'a claquete da ficha continua a original');
-  assert.ok((await p.locator('.topo .trilha').innerText()).trim().endsWith(`(AH${letra})`), 'o topo mostra o código das versões à mão, uma vez só');
-  assert.equal(((await p.locator('.topo .trilha').innerText()).match(/\(/g) ?? []).length, 1, 'o código não aparece duas vezes');
+  assert.equal(((await topo()).match(/\(/g) ?? []).length, 1, 'o código não aparece duas vezes');
 
-  // dar um apelido à mão: o código continua no fim, uma vez só
-  await ficha.getByRole('button', { name: 'dar um apelido' }).tap();
-  await ficha.getByRole('textbox', { name: 'Apelido da claquete' }).fill('CANTA BRASIL, A FINAL (AH)');
-  await ficha.getByRole('button', { name: 'guardar' }).tap();
+  // dar um apelido clicando no título, como no card aberto (#240): o código continua no fim, uma vez só
+  await p.locator('.topo .cu-titulo').tap();
+  await p.getByRole('textbox', { name: 'Apelido da claquete' }).fill('CANTA BRASIL, A FINAL (AH)');
+  await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.querySelector('.topo .trilha')?.textContent?.includes('A FINAL'), null, { timeout: 5000 });
-  assert.equal(await ficha.locator('.apelido-nome').innerText(), 'CANTA BRASIL, A FINAL (AH)');
-  assert.equal((await p.locator('.topo .trilha').innerText()).replace(/\s+/g, ' ').trim(), `CANTA BRASIL, A FINAL (AH${letra})`, 'o topo: o apelido sem o código dele e o das versões à mão');
-  assert.equal(await p.locator('.topo .trilha').getAttribute('title'), `Claquete: ${claquete}`, 'a original aparece ao passar o mouse');
+  assert.equal(await topo(), `CANTA BRASIL, A FINAL (AH${letra})`, 'o topo: o apelido sem o código dele e o das versões à mão');
+  assert.match((await p.locator('.topo .cu-titulo').getAttribute('title')) ?? '', new RegExp(`^Claquete: ${claquete.replace(/[()/]/g, '\\$&')}`), 'a original aparece ao passar o mouse');
   const guardados = await (await fetch(`${api}/apelidos`, { headers: h })).json();
   assert.deepEqual(guardados.map((a) => [a.original, a.apelido, a.versoes]), [[claquete, 'CANTA BRASIL, A FINAL (AH)', `AH${letra}`]], 'o servidor guarda o apelido, as versões à mão e a original');
 
-  // voltar ao inicial e ao original
-  await ficha.getByRole('button', { name: 'voltar ao inicial' }).tap();
-  await ficha.getByRole('button', { name: 'voltar ao inicial' }).waitFor({ state: 'detached', timeout: 5000 });
-  await ficha.getByRole('button', { name: 'voltar ao original' }).tap();
-  await ficha.getByRole('button', { name: 'dar um apelido' }).waitFor({ state: 'visible', timeout: 5000 });
-  assert.doesNotMatch(await p.locator('.topo .trilha').innerText(), /A FINAL/, 'sem apelido, o topo volta à claquete');
-  assert.deepEqual(await (await fetch(`${api}/apelidos`, { headers: h })).json(), [], 'voltar ao inicial e ao original tira o apelido do servidor');
+  // o campo vazio volta ao original
+  await p.locator('.topo .cu-titulo').tap();
+  await p.getByRole('textbox', { name: 'Apelido da claquete' }).fill('');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => !document.querySelector('.topo .trilha')?.textContent?.includes('A FINAL'), null, { timeout: 5000 });
+  assert.deepEqual((await (await fetch(`${api}/apelidos`, { headers: h })).json()).filter((a) => a.apelido), [], 'o vazio tira o apelido do servidor (as versões à mão ficam)');
 
-  // marcar "NESTE SÁBADO" com o dedo: a versão escrita entra na hora no aviso, sem o "?", na ordem do padrão
+  // as versões à mão voltam ao inicial (pela rota): o código da claquete vale de novo
+  assert.ok((await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: '' }) })).ok, 'as versões voltam ao inicial');
+  await p.reload();
+  await p.waitForFunction(() => /a claquete diz \(A\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
+
+  // marcar "NESTE SÁBADO" com o dedo: a versão escrita entra na hora no aviso, na ordem do padrão
   if (letra === 'N') {
     await selecionarNoTexto(p, 1, LOC_ABERTURA.indexOf('NESTE'), LOC_ABERTURA.indexOf(','));
     await p.locator(BALAO).getByRole('button', { name: 'Arte', exact: true }).tap();

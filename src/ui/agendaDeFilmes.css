@@ -140,8 +140,7 @@
 .ficha-filme-producao b { font-weight: 600; color: var(--tinta2); }
 .ficha-filme-producao[data-etapa='produzindo'] b { color: var(--ultra-tinta); }
 .ficha-filme-producao[data-etapa='entregue'] b { color: var(--ok); }
-.ficha-filme-trello { margin-left: auto; color: var(--ultra); font-weight: 600; text-decoration: none; }
-.ficha-filme-trello:hover { text-decoration: underline; }
+.ficha-filme-trello { margin-left: auto; }
 .ficha-filme-pastas { display: flex; flex-direction: column; gap: 8px; }
 .ficha-filme-caminho { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); }
 .ficha-filme-caminho-rotulo { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }

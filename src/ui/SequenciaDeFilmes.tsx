@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Riscado } from './Riscado';
 import {
   imagemDaPagina,
   posterDoFilme,
@@ -26,7 +27,7 @@ import {
 import { anotacao, AvisoDoPreparo, Circulo, Presentes, taoVendo, Titulo, usePreviaAberta } from './Filmes';
 import { Icone } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
-import { BolinhaDeEstado } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { semMovimento } from './util';
 import './sequenciaDeFilmes.css';
 
@@ -537,7 +538,7 @@ function CardDoFilme({
       )}
       <div className="cc-corpo">
         {!s.tarde && <span className="cc-sessao">{f.sessao || 'sem sessão'}</span>}
-        <h2 className="cc-titulo">{s.saiu ? f.titulo || 'sem título' : <Titulo filme={f} gravar={(titulo) => responda({ titulo })} />}</h2>
+        <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">{f.titulo || 'sem título'}</Riscado> : <Titulo filme={f} gravar={(titulo) => responda({ titulo })} />}</h2>
         {s.saiu ? (
           <span className="cc-nota">saiu da prévia</span>
         ) : ali.length ? (
@@ -588,7 +589,7 @@ function CardDoFilme({
           ))}
           {artes.existentes.map((a) => (
             <li key={`e-${a}`} className="existe">
-              {a}
+              <Riscado>{a}</Riscado>
             </li>
           ))}
         </ul>
@@ -607,10 +608,7 @@ function CardDoFilme({
         </div>
       )}
       {trello && (
-        <a className="cc-trello" href={trello} target="_blank" rel="noreferrer">
-          <Icone nome="quadro" tam={15} traco={2.2} />
-          Abrir o card no Trello
-        </a>
+        <BotaoDoTrello href={trello} className="cc-trello" />
       )}
     </article>
   );

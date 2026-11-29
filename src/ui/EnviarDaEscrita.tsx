@@ -9,7 +9,7 @@ import { letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao } from 
 import type { Roteiro } from '../modelo/tipos';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
 import { FolhaComDiferencas, PerguntaDaLiberacao } from './Comparar';
-import { BolinhaDeEstado, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello, Vazio } from './pecas';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { atalho, dataCurtaComDia, haQuantoTempo, plural } from './util';
@@ -305,14 +305,7 @@ export function EnviosDaEscrita({ id, vez, aoLer }: { id: string; vez: number; a
         </ol>
         <p className="suave pequeno andamento-nota">
           {lidos.fila?.designers.length ? `com ${lidos.fila.designers.join(', ')}` : andamento.every((p) => p.situacao === 'depois') ? 'na fila, esperando a revisão da arte' : 'sem designer ainda'}
-          {lidos.fila?.trello?.url && (
-            <>
-              {' · '}
-              <a href={lidos.fila.trello.url} target="_blank" rel="noreferrer">
-                o card
-              </a>
-            </>
-          )}
+          {lidos.fila?.trello?.url && <BotaoDoTrello href={lidos.fila.trello.url} pequeno />}
         </p>
       </section>
       <section className="cartao envios-da-escrita" aria-label="Os envios">

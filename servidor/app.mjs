@@ -3166,6 +3166,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           minhasPastas: minhasPastas(eu),
           // onde abrir a tabela dos editores no Teable (#220: os nomes novos da pauta viram aviso, e as keys ficam lá)
           teableEditores: linkDaTabelaNoTeable(env.TEABLE_EDITORES),
+          // as pastas dos projetos que o Padeiro registrou: as referências do autocompletar dos caminhos (#244)
+          pastasDoPadeiro: await geracao.caminhosDaArte.pastasConhecidas(),
         });
       }
       if (tipo === 'atracoes' && id === 'ficar-com' && !sub) {
@@ -5146,6 +5148,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const cardDe = producoes.cardsDe(doRoteiro.map((p) => p.id));
       const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
       return json(res, 200, { producoes: doRoteiro.filter((p) => caminhosDe[cardDe[p.id]]).map((p) => ({ praca: p.praca, caminhos: caminhosDe[cardDe[p.id]] })) });
+    }
+    // as Produções do Roteiro (#240): a revisão mostra o status, o andamento, as pessoas e as Alterações da Produção
+    const dasProducoes = /^\/api\/roteiros\/([^/]+)\/producoes$/.exec(caminho);
+    if (dasProducoes) {
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const id = dasProducoes[1];
+      if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+      const { linha, ler } = acesso(id, eu);
+      if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      return json(res, 200, { producoes: producoes.todasDoRoteiro(id) });
     }
     const extra = /^\/api\/roteiros\/([^/]+)\/(original|original-texto|trello|pdf)$/.exec(caminho);
     if (extra?.[2] === 'trello' && extra[1].startsWith(PREFIXO_DO_TOUR)) return json(res, 400, RECUSA_DO_TOUR);
