@@ -50,6 +50,8 @@ import { criarNomesNovos, nomeNovoDoPedido } from './nomes-novos.mjs';
 import { criarPreferencias } from './preferencias.mjs';
 import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs';
 import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
+import { criarConversaDoCard } from './conversa-do-card.mjs';
+import { areaDoComentario, avisosDaConversa, podeMexerNoComentario } from '../src/modelo/comentariosDoCard.ts';
 import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
@@ -922,6 +924,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const editadas = criarEditadas(db);
   // as notas das alterações do card aberto (#234)
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
+  // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
+  const conversaDoCard = criarConversaDoCard(db);
   // as etiquetas do card (#237): as da arte (postas e tiradas no PROMeiro, e as automáticas) e as da edição
   const etiquetas = criarEtiquetas(db);
   /** As etiquetas da arte da Produção no card: as do Trello (o status lido), as postas e tiradas no PROMeiro e as
@@ -1975,7 +1979,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!!c.so !== SO_DOS_COMENTARIOS.has(dado.tipo)) continue;
       // no modo privado, ninguém fica sabendo de roteiro que não pode ler (o aviso de apagado só leva o id)
       // os comentários (#192) são do Roteiro escrito, que segue a regra dele também com o servidor aberto
-      if ((!aberto || SO_DOS_COMENTARIOS.has(dado.tipo)) && id && dado.tipo !== 'apagado' && !acesso(id, c.eu).ler) continue;
+      // a conversa do card (#246, o id `card:<Produção>`) é de todos que entram: não é roteiro
+      const doCard = typeof id === 'string' && id.startsWith('card:');
+      if ((!aberto || SO_DOS_COMENTARIOS.has(dado.tipo)) && id && !doCard && dado.tipo !== 'apagado' && !acesso(id, c.eu).ler) continue;
       ws.send(msg);
     }
   };
@@ -5087,6 +5093,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       etiquetas.salvarListaDaEdicao(lista.map((e) => ({ ...e, ...(iniciais.has(e.id) ? { automatica: true } : {}) })));
       return json(res, 200, { lista: etiquetas.listaDaEdicao() });
     }
+    // a conversa do card aberto universal (#246)
+    const daConversa = /^\/api\/producoes\/([^/]+)\/conversa(?:\/(visto)|\/([\w-]{6,80})\/(editar|apagar|voltar))?$/.exec(caminho);
+    if (daConversa) return rotaDaConversa(req, res, eu, decodeURIComponent(daConversa[1]), daConversa[2] ?? daConversa[4], daConversa[3]);
     if (caminho === '/api/producoes/nota') {
       // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o
       // prefixo), texto }. Escreve quem atribui arte e quem edita chamadas. Só no PROMeiro. Responde { ok, aberta }
@@ -5158,7 +5167,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       // só os dos roteiros que a pessoa ainda lê
       const porRoteiro = Object.fromEntries(Object.entries(comentarios.naoVistos(eu.email)).filter(([r]) => acesso(r, eu).ler));
-      return json(res, 200, { roteiros: porRoteiro });
+      // e os da conversa do card (#246): a menção, por card (o mais recente primeiro), com a claquete para a dica
+      const cards = Object.fromEntries(
+        conversaDoCard
+          .naoVistos(eu.email)
+          .map((a) => [a.producao, a.n, producoes.uma(a.producao)])
+          .filter(([, , p]) => p)
+          .map(([id, n, p]) => [id, { n, claquete: p.claquete ?? '' }]),
+      );
+      return json(res, 200, { roteiros: porRoteiro, cards });
     }
     // os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; só para quem lê
     const dosCaminhos = /^\/api\/roteiros\/([^/]+)\/caminhos$/.exec(caminho);
@@ -5364,6 +5381,76 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** Os comentários mudaram: quem está no roteiro (e a bolinha de quem foi avisado) fica sabendo na hora. */
   const avisarComentarios = (id, eu) => void cache.publicar(FILA, { tipo: 'comentarios', id, por: eu.email }).catch(() => {});
+
+  /**
+   * A conversa do card aberto universal (#246): os comentários da Produção, para quem está logado (todos veem); comenta
+   * quem tem a permissão de comentar. Fica só no PROMeiro: nada vai ao Trello.
+   *   GET  …/conversa → { comentarios, ultimaVisita (a de quem pede, antes desta), pessoas (quem o @ acha), escreve, admin }
+   *   POST …/conversa { texto, fio? } comenta ou responde; avisa os citados (o aviso no topo). 201 { comentario }
+   *   POST …/conversa/<id>/editar { texto }: só quem escreveu, a qualquer momento (a marca "editado")
+   *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
+   *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
+   */
+  async function rotaDaConversa(req, res, eu, producao, acao, cid) {
+    if (!producao || producao.length > 100 || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+    if ((acao || cid ? ['POST'] : ['GET', 'POST']).indexOf(req.method) < 0) return json(res, 405, { erro: 'Método não permitido.' });
+    const agora = relogio().toISOString();
+    const avisarAConversa = () => void cache.publicar(FILA, { tipo: 'comentarios', id: `card:${producao}`, por: eu.email }).catch(() => {});
+    if (acao === 'visto') {
+      const n = conversaDoCard.visto(eu.email, producao, agora);
+      if (n) void cache.publicar(FILA, { tipo: 'avisos', id: `card:${producao}`, por: eu.email }).catch(() => {});
+      return json(res, 200, { vistos: n });
+    }
+    if (cid) {
+      const c = conversaDoCard.cru(producao, cid);
+      if (!c) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+      const autor = c.autor_email === eu.email;
+      if (acao === 'editar') {
+        if (!podeMexerNoComentario({ acao: 'editar', autor, admin: false })) return json(res, 403, { erro: 'Só quem escreveu edita o comentário.' });
+        if (c.apagado_em) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+        const texto = textoDoComentario(((await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {}).texto);
+        if (!texto) return json(res, 400, { erro: 'Escreva o comentário.' });
+        if (texto !== c.texto) conversaDoCard.editar(cid, texto, agora);
+      } else {
+        if (!podeMexerNoComentario({ acao: 'apagar', autor, admin: ehAdministrador(eu.email) })) return json(res, 403, { erro: 'Só quem escreveu e o administrador apagam o comentário.' });
+        if (acao === 'apagar') conversaDoCard.apagar(cid, eu, agora);
+        else conversaDoCard.voltar(cid);
+      }
+      console.log(`[conversa] ${eu.email} ${acao === 'editar' ? 'editou' : acao === 'apagar' ? 'apagou' : 'devolveu'} ${cid} em ${producao}`);
+      avisarAConversa();
+      return json(res, 200, { comentario: conversaDoCard.um(producao, cid) });
+    }
+    if (req.method === 'GET')
+      return json(res, 200, {
+        comentarios: conversaDoCard.daProducao(producao),
+        ultimaVisita: conversaDoCard.ultimaVisita(eu.email, producao),
+        pessoas: await citaveis(),
+        escreve: pode(eu, 'comentar'),
+        admin: ehAdministrador(eu.email),
+        eu: eu.email,
+      });
+    if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê a conversa.' });
+    const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
+    const texto = textoDoComentario(corpo.texto);
+    if (!texto) return json(res, 400, { erro: 'Escreva o comentário.' });
+    let fio = null;
+    if (corpo.fio) {
+      const pai = conversaDoCard.cru(producao, String(corpo.fio));
+      if (!pai || pai.fio || pai.apagado_em) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+      fio = pai.id;
+    }
+    const pessoasCitaveis = await citaveis();
+    const designer = pessoas.designerDoEmail(eu.email);
+    const quem = await areas.quemE(eu.email, cadastros).catch(() => null);
+    const papelId = papeis.daPessoa(eu.email).papel.id;
+    const nome = designer?.nome || quem?.editor?.nome || pessoasCitaveis.find((p) => p.email === eu.email)?.nome || eu.nome || eu.email;
+    const papel = areaDoComentario({ designer: !!designer, editor: !!quem?.editor || papelId === 'editor' || papelId === 'produtor-edicao', papel: await papelDe(eu.email) });
+    const avisos = avisosDaConversa({ autor: eu.email, citadas: mencoesDoTexto(texto, pessoasCitaveis).map((p) => p.email) });
+    const comentario = conversaDoCard.criar({ producao, fio, autor: { email: eu.email, nome }, papel, texto, avisos, em: agora });
+    console.log(`[conversa] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${producao}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);
+    avisarAConversa();
+    return json(res, 201, { comentario });
+  }
 
   /**
    * Os comentários de um Roteiro escrito no PROMeiro (#192). Comenta toda pessoa que lê o roteiro (a regra do escrito):

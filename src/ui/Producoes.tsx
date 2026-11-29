@@ -28,6 +28,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
+import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
 import { EtiquetasDoCard } from './Etiquetas';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -648,6 +649,29 @@ export function Producoes({ topo, edicao = false }: Props) {
     void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => setAberta({ card, origem, inicial }));
   }, [edicao]);
   const algumAberto = !!aberta || !!naPauta;
+  /* o aviso da conversa no topo (#246) leva ao card com a conversa aberta: a tela abre o card pedido (lido pelo id; o
+     painel esmaece, sem o card de origem) assim que monta, e também quando o pedido chega com ela já aberta */
+  useEffect(() => {
+    let vivo = true;
+    const abrirOPedido = () => {
+      const id = conversaPedida();
+      if (!id) return;
+      void lerProducaoAberta(id).then(
+        (l) => {
+          if (!vivo || !l.card) return;
+          setNaPauta(null);
+          setAberta({ card: l.card, origem: document.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(id)}"]`), inicial: l });
+        },
+        () => {},
+      );
+    };
+    abrirOPedido();
+    window.addEventListener(EVENTO_DA_CONVERSA, abrirOPedido);
+    return () => {
+      vivo = false;
+      window.removeEventListener(EVENTO_DA_CONVERSA, abrirOPedido);
+    };
+  }, []);
   // a ordem das praças, arrumada arrastando (#159) e lembrada por pessoa
   const [ordem, setOrdem] = useState<readonly string[]>(ordemDasPracas);
   // a busca no histórico (#161): com o termo, a lista dos achados fica no lugar dos blocos (e sai animando)

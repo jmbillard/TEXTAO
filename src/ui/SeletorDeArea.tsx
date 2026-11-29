@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { listarPrevias } from '../dados/armazenamento';
 import { lerAvisos, ouvirComentarios } from '../dados/comentarios';
+import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
 import { AREAS, type Area } from '../modelo/areas';
 import { RABISCO } from './cena';
@@ -90,24 +91,36 @@ function useFilmesParaRevisar(ligado: boolean) {
 /** De quanto em quanto tempo o topo pergunta pelos avisos de comentário, além do aviso ao vivo. */
 const AVISOS_MS = 60_000;
 
-/** Há aviso de comentário não visto (#192): alguém citou a pessoa, ou comentaram num roteiro dela. Pergunta ao abrir, a
-    cada aviso ao vivo dos comentários e de tempos em tempos, enquanto o topo mostra o caminho dos Roteiros. */
-function useAvisosDosRoteiros(ligado: boolean) {
-  const [aviso, setAviso] = useState(false);
+/** Os avisos de comentário não vistos (#192): alguém citou a pessoa, ou comentaram num roteiro dela; e os da conversa do
+    card (#246): citaram a pessoa num card (o mais recente vem primeiro). Pergunta ao abrir, a cada aviso ao vivo dos
+    comentários e de tempos em tempos, enquanto o topo mostra o caminho dos Roteiros ou das Produções. */
+function useAvisosDoTopo(ligado: boolean) {
+  const [avisos, setAvisos] = useState<{ roteiros: boolean; card: { id: string; claquete: string } | null }>({ roteiros: false, card: null });
   useEffect(() => {
     if (!ligado) return;
     let vivo = true;
-    const perguntar = () => void lerAvisos().then((a) => vivo && setAviso(Object.keys(a).length > 0), () => {});
+    const perguntar = () =>
+      void lerAvisos().then(
+        (a) => {
+          if (!vivo) return;
+          const [id, card] = Object.entries(a.cards)[0] ?? [];
+          setAvisos({ roteiros: Object.keys(a.roteiros).length > 0, card: id && card ? { id, claquete: card.claquete } : null });
+        },
+        () => {},
+      );
     perguntar();
     const parar = ouvirComentarios(perguntar);
     const t = setInterval(perguntar, AVISOS_MS);
+    // a conversa vista aqui mesmo (#246): o aviso ao vivo não volta para quem viu
+    window.addEventListener(EVENTO_DOS_AVISOS, perguntar);
     return () => {
       vivo = false;
       parar();
       clearInterval(t);
+      window.removeEventListener(EVENTO_DOS_AVISOS, perguntar);
     };
   }, [ligado]);
-  return ligado && aviso;
+  return ligado ? avisos : { roteiros: false, card: null };
 }
 
 /** Os caminhos do topo, pela ordem fixa (#168). */
@@ -142,7 +155,10 @@ let abertoAntes: IdDoCaminho | undefined;
  */
 export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/producoes', campanhas, filmes, roteiros, roteirosEm = '#/roteiros', pauta, montar, atual }: { agenda?: () => void; producoes?: () => void; producoesEm?: string; campanhas?: () => void; filmes?: () => void; roteiros?: () => void; roteirosEm?: string; pauta?: () => void; montar?: () => void; atual?: IdDoCaminho }) {
   const revisar = useFilmesParaRevisar(!!filmes);
-  const comentado = useAvisosDosRoteiros(!!roteiros);
+  const avisos = useAvisosDoTopo(!!roteiros || !!producoes);
+  const comentado = !!roteiros && avisos.roteiros;
+  // a menção na conversa de um card (#246): a bolinha nas Produções, e o clique leva ao card com a conversa aberta
+  const chamado = producoes ? avisos.card : null;
   const [aberto, setAberto] = useState(() => abertoAntes ?? atual);
   /* no celular, com muitos caminhos, eles rolam de lado na barra (#209): o da tela fica à vista */
   const mostrarOAtual = useCallback((nav: HTMLElement | null) => {
@@ -176,8 +192,13 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
     <nav className="caminhos-do-topo" aria-label="Caminhos" ref={mostrarOAtual}>
       {caminhos.map((c) => {
         // a mesma bolinha: o filme para revisar (#156) e o comentário novo para a pessoa (#192)
-        const aviso = (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado);
-        const textoDoAviso = c.id === 'filmes' ? ['Filmes, com filme para revisar', 'Filmes: há filme esperando revisão'] : ['Roteiros, com comentário novo para você', 'Roteiros: há comentário novo para você'];
+        const aviso = (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado) || (c.id === 'producoes' && !!chamado);
+        const textoDoAviso =
+          c.id === 'filmes'
+            ? ['Filmes, com filme para revisar', 'Filmes: há filme esperando revisão']
+            : c.id === 'producoes'
+              ? [`Produções, chamaram você na conversa de ${chamado?.claquete || 'um card'}`, `Chamaram você na conversa de ${chamado?.claquete || 'um card'}`]
+              : ['Roteiros, com comentário novo para você', 'Roteiros: há comentário novo para você'];
         const agora = c.id === atual;
         const classe = c.id === 'montar' ? 'topo-montar topo-pauta' : `topo-${c.id}`;
         return (
@@ -192,6 +213,8 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
               data-dica={aviso ? textoDoAviso[1] : c.nome}
               onClick={(e) => {
                 e.preventDefault();
+                // o aviso da conversa (#246) leva ao card com o painel aberto
+                if (c.id === 'producoes' && chamado) pedirConversa(chamado.id);
                 if (!agora) c.ir();
               }}
             >
