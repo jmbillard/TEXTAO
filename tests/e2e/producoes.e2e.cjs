@@ -1823,11 +1823,9 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     assert.equal((await painel.locator('.cu-secao[data-secao="descricao"] .cu-resumo').textContent()).trim(), 'Atenção ao logo novo', `${nome}: fechada, a primeira linha`);
     assert.ok((await painel.locator('.cu-tempo').textContent()).includes('editou a descrição'), `${nome}: a linha do tempo`);
   } else {
-    // o editor também escreve: abre a seção (recolhida de início) e acrescenta
+    // o editor também escreve: a seção, no topo, já abre com o texto, e ele acrescenta
     const secao = painel.locator('.cu-secao[data-secao="descricao"]');
     await secao.waitFor();
-    assert.ok(await secao.evaluate((e) => e.classList.contains('fechada')), `${nome}: recolhida de início`);
-    await secao.locator('.cu-rotulo button').click();
     await secao.locator('.cu-dobra:not(.fechada)').waitFor();
     await secao.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
     await campo.locator('li').last().click();
@@ -1844,8 +1842,9 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
   assert.deepEqual(chamadasAoTrello.slice(trelloAntes), [], `${nome}: a descrição não vai ao Trello`);
 }
 
-/** #253: a caixa da Descrição fica na coluna, alinhada com o rótulo das seções e sem passar da borda (nada vaza), e
-    sem texto explicativo à vista. Com a Descrição escrita (a designer escreve no computador claro, antes). */
+/** #253: a Descrição é a primeira seção da coluna larga (no celular, a primeira de todas), logo abaixo do título; a
+    caixa fica alinhada com o conteúdo das outras seções da coluna e sem passar da borda (nada vaza), e sem texto
+    explicativo à vista. Com a Descrição escrita (a designer escreve no computador claro, antes). */
 async function aDescricaoNaColuna({ p, painel, nome, tela, tocar, capturar }) {
   const secao = painel.locator('.cu-secao[data-secao="descricao"]');
   if (!(await secao.count())) return;
@@ -1853,17 +1852,24 @@ async function aDescricaoNaColuna({ p, painel, nome, tela, tocar, capturar }) {
   await secao.locator('.cu-dobra:not(.fechada)').waitFor();
   await secao.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
   const caixa = await secao.locator('.cu-descricao-texto').boundingBox();
-  // o corpo da seção é onde o conteúdo de todas começa (embaixo do rótulo na coluna estreita, ao lado dele na larga)
+  // a primeira da coluna larga
+  const ordem = await painel.locator('.cu-principal .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao));
+  assert.equal(ordem[0], 'descricao', `${nome}: a Descrição no topo da coluna larga (${ordem.join(', ')})`);
+  // o corpo da seção é onde o conteúdo começa (ao lado do rótulo na coluna larga): o mesmo da seção seguinte
   const corpo = await secao.locator('.cu-corpo').boundingBox();
-  const anexos = await painel.locator('.cu-secao[data-secao="anexos"] .cu-corpo').boundingBox();
-  assert.ok(Math.abs(caixa.x - corpo.x) <= 1, `${nome}: a caixa da Descrição alinhada com o conteúdo da seção (${caixa.x} e ${corpo.x})`);
-  assert.ok(caixa.x + caixa.width <= corpo.x + corpo.width + 0.5, `${nome}: a caixa da Descrição não passa da coluna`);
-  if (anexos && Math.abs(anexos.width - corpo.width) <= 1) assert.ok(Math.abs(caixa.x - anexos.x) <= 1, `${nome}: alinhada com os Anexos`);
+  const seguinte = await painel.locator(`.cu-principal .cu-secao[data-secao="${ordem[1]}"] > .cu-corpo`).boundingBox();
+  // no celular e no tablet, a coluna larga é só a ordem (display: contents): a coluna é a das seções todas
+  const coluna = (await painel.locator('.cu-principal').boundingBox()) ?? (await painel.locator('.cu-colunas').boundingBox());
+  assert.ok(seguinte, `${nome}: a seção seguinte (${ordem[1]}) à vista`);
+  assert.ok(Math.abs(caixa.x - corpo.x) <= 1 && Math.abs(caixa.x - seguinte.x) <= 1, `${nome}: a caixa da Descrição alinhada com o conteúdo da coluna (${caixa.x}, ${corpo.x}, ${seguinte.x})`);
+  assert.ok(caixa.x + caixa.width <= Math.min(corpo.x + corpo.width, coluna.x + coluna.width) + 0.5, `${nome}: a caixa da Descrição não passa da coluna`);
   assert.equal((await secao.locator('.cu-descricao').innerText()).includes('Salva sozinha'), false, `${nome}: sem texto explicativo`);
   assert.ok((await secao.locator('.cu-descricao ul li').count()) >= 1, `${nome}: a lista, com o marcador`);
   assert.equal(await secao.locator('.cu-descricao ul').evaluate((e) => getComputedStyle(e).listStyleType), 'disc', `${nome}: o marcador da lista`);
   if (tela !== 'tablet') {
     await secao.scrollIntoViewIfNeeded();
+    // o ponteiro fora do card, para a captura não pegar o hover do rótulo
+    if (tela === 'computador') await p.mouse.move(2, 2);
     if (capturar) await capturar('descricao');
   }
 }
@@ -1969,7 +1975,9 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         assert.equal(await card.getAttribute('data-funcao'), funcao, `${nome}: a função de quem olha`);
         // a ordem: as da função primeiro (no computador, a coluna larga)
         const primeiras = await painel.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao));
-        assert.deepEqual(primeiras, funcao === 'designer' ? ['artes', 'alteracoes', 'anexos'] : ['edicao', 'caminhos', 'roteiro'], `${nome}: a coluna larga`);
+        // a Descrição (#253), quando tem texto, vem antes de todas; vazia, é só o "+ descrição" no mesmo lugar
+        assert.deepEqual(primeiras.filter((x) => x !== 'descricao'), funcao === 'designer' ? ['artes', 'alteracoes', 'anexos'] : ['edicao', 'caminhos', 'roteiro'], `${nome}: a coluna larga`);
+        assert.ok(!primeiras.includes('descricao') || primeiras[0] === 'descricao', `${nome}: a Descrição no topo`);
         if (tela === 'computador') {
           const [larga, estreita] = await Promise.all(['.cu-principal', '.cu-lado'].map((c) => painel.locator(c).boundingBox()));
           assert.ok(estreita.x > larga.x + larga.width - 1 && estreita.width < larga.width, `${nome}: duas colunas (${JSON.stringify([larga, estreita])})`);

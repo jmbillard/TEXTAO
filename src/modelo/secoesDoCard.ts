@@ -30,20 +30,21 @@ export function funcaoNoCard({ permissoes, area }: { permissoes: readonly string
 
 /** O que vai na coluna larga, na ordem: o que importa para quem olha. */
 export const PRINCIPAL: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['artes', 'alteracoes', 'anexos'],
-  editor: ['edicao', 'caminhos', 'roteiro'],
+  // a Descrição (#253) no topo da coluna larga, a mesma nas duas funções (no celular, a primeira seção)
+  designer: ['descricao', 'artes', 'alteracoes', 'anexos'],
+  editor: ['descricao', 'edicao', 'caminhos', 'roteiro'],
 };
-/** O resto, na coluna estreita, embaixo da ficha (no celular, depois das principais). A Descrição (#253) é a mesma
-    para as duas funções: a última do lado, recolhida de início (não está nas abertas). */
+/** O resto, na coluna estreita, embaixo da ficha (no celular, depois das principais). */
 export const LADO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['caminhos', 'roteiro', 'edicao', 'descricao'],
-  editor: ['artes', 'alteracoes', 'anexos', 'descricao'],
+  designer: ['caminhos', 'roteiro', 'edicao'],
+  editor: ['artes', 'alteracoes', 'anexos'],
 };
 
-/** As abertas de início: as principais; para o designer, também os caminhos. A linha do tempo começa fechada. */
+/** As abertas de início: as principais (a Descrição também: no topo, com texto, aparece inteira; vazia, é só o
+    "+ descrição"); para o designer, também os caminhos. A linha do tempo começa fechada. */
 const DE_INICIO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['artes', 'alteracoes', 'anexos', 'caminhos'],
-  editor: ['edicao', 'caminhos', 'roteiro'],
+  designer: ['descricao', 'artes', 'alteracoes', 'anexos', 'caminhos'],
+  editor: ['descricao', 'edicao', 'caminhos', 'roteiro'],
 };
 
 type Escolhas = Partial<Record<FuncaoNoCard, Partial<Record<SecaoDoCard, boolean>>>>;
