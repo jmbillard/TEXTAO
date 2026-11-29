@@ -81,7 +81,8 @@
 .sequencia-fim { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; background: var(--mesa); }
 .sf-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
 /* a conta não passa por baixo das bolinhas de quem mais está na prévia (no canto de cima) */
-.sf-conta { margin: 0; padding-right: 40px; font: 600 20px/1.3 var(--mono); font-variant-numeric: tabular-nums; text-wrap: balance; }
+/* o resumo final na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
+.sf-conta { margin: 0; padding-right: 40px; font: 400 26px/1.2 var(--serifa); text-wrap: balance; }
 .sf-trello { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font: 500 14px var(--sans); color: var(--tinta2); }
 .sf-sub { margin: 22px 0 8px; font: 600 11px/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .sf-pendencias, .sf-envio { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

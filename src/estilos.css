@@ -2689,8 +2689,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .sequencia-barra .posicao { font: 600 14px var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
 
 .previa { max-width: var(--largura-quadro); margin: 0 auto; padding: 18px 28px 60px; }
-.previa-cab { display: flex; align-items: center; gap: 22px; margin-bottom: 14px; }
-.previa-cab h1 { font: 600 22px/1.2 var(--mono); letter-spacing: 0.01em; margin: 0; }
+.previa-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-bottom: 14px; }
+/* o nome da prévia na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
+.previa-cab h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .previa-paginas { display: flex; align-items: center; gap: 8px; }
 .previa-paginas .bolinha { width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0; background: var(--regua-forte); cursor: pointer; }
 .previa-paginas .bolinha.atual { background: var(--tinta); }

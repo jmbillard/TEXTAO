@@ -182,6 +182,13 @@ export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
 
 /** As frases da área de soltar a prévia, que se escrevem sozinhas como as do convite da fila. */
 
+/** O nome da prévia no título (#264: na serifa dos títulos, e não em mono caixa-alta): sem o ".pdf", com espaço no
+    lugar do "_" e só a primeira letra maiúscula ("PREVIA_FILMES_DEZEMBRO.pdf" vira "Previa filmes dezembro"). */
+export function nomeDaPrevia(arquivo: string): string {
+  const nome = arquivo.replace(/\.pdf$/i, "").replaceAll("_", " ").replace(/\s+/g, " ").trim().toLowerCase();
+  return nome.charAt(0).toUpperCase() + nome.slice(1);
+}
+
 /** "em 38 dias", "amanhã" ou "hoje": quando a prévia toda enviada é apagada. */
 export const quandoSome = (dias: number) =>
   dias <= 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`;
@@ -584,7 +591,7 @@ function PreviaAberta({
     return (
       <main className="previa">
         <div className="previa-cab">
-          <h1>{previa.nome.replace(/\.pdf$/i, "").replaceAll("_", " ").toUpperCase()}</h1>
+          <h1>{nomeDaPrevia(previa.nome)}</h1>
         </div>
         <AvisoDoPreparo preparo={preparo ?? { feito: 0, total: 0 }} preparar={() => void preparar()} />
       </main>
@@ -600,12 +607,7 @@ function PreviaAberta({
   return (
     <main className="previa">
       <div className="previa-cab">
-        <h1>
-          {previa.nome
-            .replace(/\.pdf$/i, "")
-            .replaceAll("_", " ")
-            .toUpperCase()}
-        </h1>
+        <h1>{nomeDaPrevia(previa.nome)}</h1>
         <nav className="previa-paginas" aria-label="Páginas da prévia">
           <button
             className="seta"
