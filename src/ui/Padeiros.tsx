@@ -3,7 +3,7 @@ import { Riscado } from './Riscado';
 import { lerPadeiros, ligarPadeiro, revogarPadeiro, type DesignerDoPadeiro, type EstadoDaChave, type Padeiro } from '../dados/armazenamento';
 import { Icone } from './icones';
 import './padeiros.css';
-import { NadaNaBusca, NumeroCirculado } from './pecas';
+import { NadaNaBusca } from './pecas';
 import { instanteDaAgenda } from './util';
 import { Vagas } from './vagas';
 
@@ -186,8 +186,8 @@ export function PainelDosPadeiros({ lista }: { lista: Padeiro[] | null }) {
       {lista && (
         <ul className="contagem-pad">
           <li>
-            {/* os pendentes são a tarefa de quem administra: o número circulado (#171) */}
-            {n('pendente') ? <NumeroCirculado className="pad-pendentes">{n('pendente')}</NumeroCirculado> : <b>0</b>} {n('pendente') === 1 ? 'pendente' : 'pendentes'}
+            {/* os pendentes são a tarefa de quem administra: o número na cor do estado pendente (#264: sem o círculo) */}
+            <b className={n('pendente') ? 'pad-pendentes' : undefined}>{n('pendente')}</b> {n('pendente') === 1 ? 'pendente' : 'pendentes'}
           </li>
           <li>
             <b>{n('ligada')}</b> {n('ligada') === 1 ? 'ligada' : 'ligadas'}

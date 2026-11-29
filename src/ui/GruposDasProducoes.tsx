@@ -8,7 +8,7 @@ import { nomeComparavel } from "../modelo/ligarPeloNome";
 import { iniciais } from "../dados/colaboracao";
 import { Dobra } from "./ArtesQueRecolhem";
 import { Icone } from "./icones";
-import { BolinhaDeEstado, Conta, tracoDe, Vazio, VoceAMao } from "./pecas";
+import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from "./pecas";
 import { Vagas } from "./vagas";
 import { plural } from "./util";
 import type { FormaDoCard } from "./Producoes";
@@ -81,7 +81,6 @@ function Cabeca({
       </h2>
       <Conta
         n={carga.total}
-        traco={tracoDe(g.chave)}
         rotulo={plural(carga.total, "produção", "produções")}
       />
       <span className="prod-carga">

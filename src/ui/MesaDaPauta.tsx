@@ -3,7 +3,7 @@ import { ForaNaPautaTela } from './ForaNaPauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { Avisos, DIAS_DA_SEMANA, IlhaDividida, ItemDaPauta, MESES, partes, relativoA, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
-import { NumeroCirculado, Vazio } from './pecas';
+import { Vazio } from './pecas';
 import { Vagas } from './vagas';
 
 /* A mesa do dia da Pauta da edição (#162, o mock-up aprovado): o recado do dia e, no alto, o "Minha pauta" de quem é
@@ -41,8 +41,8 @@ export function ContaDoDia({ itens, rotulo = true, sua = false }: { itens: reado
     <div className="pauta-conta" aria-live="polite" aria-label={`${c.feitas} de ${c.total} com a arte entregue`}>
       <div className="pauta-conta-num">
         <span className="pauta-conta-vira" key={c.feitas}>
-          {/* na Minha pauta, o número da sua tarefa vem circulado à caneta (#171) */}
-          {sua ? <NumeroCirculado>{c.feitas}</NumeroCirculado> : c.feitas}
+          {/* na Minha pauta, o número da sua tarefa na cor de destaque (#264: sem o círculo, um por tela) */}
+          {sua ? <b className="pauta-conta-sua">{c.feitas}</b> : c.feitas}
         </span>{' '}
         <em>de {c.total}</em>
       </div>

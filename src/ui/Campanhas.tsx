@@ -14,7 +14,7 @@ import { GanttDaCampanha } from './GanttDaCampanha';
 import { ListaDeAchados } from './ListaDeAchados';
 import { IconeDaCampanha, PosterDaCampanha } from './PosterDaCampanha';
 import { useDeslize } from './movimentoDasProducoes';
-import { BolinhaDeEstado, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, PilulaDeFiltro, Vazio } from './pecas';
 import { ProducaoAberta } from './ProducaoAberta';
 import { Conta, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
@@ -82,14 +82,14 @@ function useCaixinha() {
   return { abrir, fechar: () => setD(null), caixinha };
 }
 
-/** As contagens por etapa, à mão, com a bolinha da etapa (as mesmas do bloco recolhido das Produções). */
-function ContasPorEtapa({ contagens, id, rotulo }: { contagens: ContagensDaCampanha; id: string; rotulo: string }) {
+/** As contagens por etapa, com a bolinha da etapa (as mesmas do bloco recolhido das Produções). */
+function ContasPorEtapa({ contagens, rotulo }: { contagens: ContagensDaCampanha; rotulo: string }) {
   return (
     <ul className="prod-contas-recolhido camp-contas" aria-label={rotulo}>
-      {ETAPAS_DA_CAMPANHA.map((k, i) => (
+      {ETAPAS_DA_CAMPANHA.map((k) => (
         <li key={k} data-coluna={k} title={ROTULO_DA_COLUNA[k]}>
           <i aria-hidden="true" />
-          <Conta n={contagens[k]} traco={tracoDe(id) + i} rotulo={`${ROTULO_DA_COLUNA[k]}: ${plural(contagens[k], 'produção', 'produções')}`} />
+          <Conta n={contagens[k]} rotulo={`${ROTULO_DA_COLUNA[k]}: ${plural(contagens[k], 'produção', 'produções')}`} />
           <span className="camp-conta-nome" aria-hidden="true">
             {ROTULO_DA_COLUNA[k]}
           </span>
@@ -280,7 +280,7 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
                       <IconeDaCampanha id={c.id} poster={c.poster} tam="lista" />
                       <span>{c.nome}</span>
                     </span>
-                    <ContasPorEtapa contagens={c.etapas} id={c.id} rotulo={`As Produções de ${c.nome} em cada etapa`} />
+                    <ContasPorEtapa contagens={c.etapas} rotulo={`As Produções de ${c.nome} em cada etapa`} />
                     <span className="camp-cartao-pe">
                       <span>{plural(c.producoes, 'produção', 'produções')}</span>
                       <span className="sep" aria-hidden="true">

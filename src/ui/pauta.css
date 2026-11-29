@@ -64,12 +64,11 @@
 
 /* a contagem "N de M": o número vira quando muda; uma bolinha por claquete, laranja quando a arte chegou */
 .pauta-conta { text-align: right; }
-.pauta-conta-num { font: 400 30px/1 var(--serifa); font-variant-numeric: tabular-nums; color: var(--tinta); overflow: hidden; }
+.pauta-conta-num { font: 600 26px/1.1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--tinta); overflow: hidden; }
 .pauta-conta-vira { display: inline-block; animation: pauta-vira 0.32s var(--suave); }
-.pauta-conta-num em { font-style: normal; font-size: 20px; color: var(--tinta3); }
-/* a sua conta, na Minha pauta: o número circulado (NumeroCirculado), sem cortar o círculo */
-.pauta-conta-num:has(.numero-circulado) { overflow: visible; }
-.pauta-conta-num .numero-circulado { font-weight: inherit; }
+.pauta-conta-num em { font-style: normal; font-weight: 500; font-size: 18px; color: var(--tinta3); }
+/* a sua conta, na Minha pauta: o número da sua tarefa na cor de destaque (#264) */
+.pauta-conta-sua { font-weight: inherit; color: var(--ultra-tinta); }
 .pauta-conta-rot { display: block; margin-top: 3px; font: 400 12px var(--sans); color: var(--tinta3); }
 .pauta-conta-bolinhas { display: flex; justify-content: flex-end; gap: 4px; margin-top: 7px; }
 .pauta-conta-bolinhas i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.3px var(--regua-forte); transition: background-color 0.25s var(--suave), box-shadow 0.25s var(--suave); }
@@ -173,8 +172,6 @@
 .pauta-dia-link:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 .pauta-dia-sem { font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .pauta-dia-num { transition: color var(--rapido) var(--suave); }
-/* hoje: o número circulado (NumeroCirculado), na cor do dia, com o círculo da agenda */
-.pauta-dia-num.numero-circulado { color: inherit; font-weight: inherit; margin: 0 4px 0 2px; }
 .pauta-dia.hoje .pauta-dia-link, .pauta-dia.hoje .pauta-dia-sem { color: var(--ultra-tinta); }
 .pauta-dia-rel { display: inline-block; font: 500 13.5px/1 var(--sans); color: var(--ultra); }
 .pauta-celula.hoje, .pauta-dia.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }

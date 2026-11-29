@@ -778,7 +778,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-arte-linha.cabeca .cfg-arte-quem { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-arte-dia { display: flex; align-items: baseline; padding: 10px 8px 8px; font: 400 19px/1 var(--serifa); white-space: nowrap; }
 .cfg-arte-dia-sem { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-arte-dia-num.numero-circulado { color: inherit; font-weight: inherit; margin: 0 4px 0 2px; }
+.cfg-arte-dia-num { margin: 0 4px 0 2px; }
 .cfg-arte-dia.hoje, .cfg-arte-dia.hoje .cfg-arte-dia-sem { color: var(--ultra-tinta); }
 .cfg-arte-dia-rel { display: inline-block; font: 500 12px/1 var(--sans); color: var(--ultra); }
 .cfg-arte-dia.hoje, .cfg-arte-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }

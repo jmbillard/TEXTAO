@@ -130,7 +130,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-contas-recolhido i { width: 7px; height: 7px; border-radius: 50%; background: var(--tinta3); flex: none; }
 .prod-contas-recolhido [data-coluna='produzindo'] i { background: var(--ultra); }
 .prod-contas-recolhido [data-coluna='entregue'] i { background: var(--ok); }
-.prod-contas-recolhido .prod-conta { background: var(--neutro); }
 
 .prod-colunas {
   flex: 1; display: grid; grid-template-columns: var(--colunas, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)); gap: 4px; padding: 0 6px 6px;
@@ -184,17 +183,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pagina.producoes { --fenda: rgb(0 0 0 / 42%); } }
 .prod-coluna-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-coluna[data-coluna='entregue'] h3 i { background: var(--ok); }
-.prod-conta { min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--cartao); color: var(--tinta); font: 600 12px/20px var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
-/* #167: a contagem é o número à mão, circulado à caneta (o círculo do dia de hoje na agenda) */
-.prod-conta { position: relative; display: inline-block; min-width: 20px; padding: 0 3px; background: none; font: 500 13px/20px var(--sans); color: var(--tinta); }
-.prod-conta svg { position: absolute; left: -5px; top: -4px; width: calc(100% + 10px); height: calc(100% + 8px); overflow: visible; pointer-events: none; }
-.prod-conta path { fill: none; stroke: var(--ultra); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-/* sem exagero: só o número da Produzindo (o que está em produção agora) leva o círculo; os outros ficam só à mão */
-.prod-conta svg { display: none; }
-.prod-coluna[data-coluna='produzindo'] .prod-conta svg, .prod-contas-recolhido [data-coluna='produzindo'] .prod-conta svg { display: block; }
-/* a contagem que mudou: o círculo se escreve de novo */
-.prod-conta.mudou path { stroke-dasharray: 1; animation: circular 0.45s var(--suave) both; }
-@keyframes circular { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.prod-conta { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta2); font: 600 11.5px/20px var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
 /* "últimos 3 dias" à mão (#167); some com a área rolada (a altura fecha) e volta no topo */
 .prod-recente { grid-column: 1 / -1; display: grid; grid-template-rows: 1fr; font: 500 11.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta3); transition: grid-template-rows 0.22s var(--suave), opacity 0.18s var(--suave); }
 .prod-recente { padding-left: 13px; }
@@ -655,7 +644,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-mudar.seta svg { transition: none !important; }
   .prod-mudar.seta:is(:hover, :focus-visible) svg { transform: none !important; }
   .prod-mudar.voltar.seta svg, .prod-mudar.voltar.seta:is(:hover, :focus-visible) svg { transform: scaleX(-1) !important; }
-  .prod-conta.mudou path { animation: none; }
   /* #223: nas visões, nada anima: nem a volta da busca, nem a barrinha, nem as setas */
   .pagina.producoes .prod-grupos.voltando { animation: none !important; }
   .prod-barra i, .prod-grupo-chev svg, .prod-mais svg, .prod-grupo-topo.recolhe { transition: none !important; }

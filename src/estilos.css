@@ -1056,11 +1056,10 @@ kbd {
 .pendencia { font-size: 12.5px; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: var(--falta-fundo); color: var(--falta); }
 .pendencia.erro { background: color-mix(in srgb, var(--perigo) 12%, var(--papel)); color: var(--perigo); }
 
-/* "#7 artes" circulado à caneta */
-.contagem { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 44px; padding: 2px 24px 0; font: italic 400 21px/1 var(--serifa); white-space: nowrap; }
-.contagem em { font: italic 400 16px/1 var(--serifa); color: var(--tinta2); }
-.contagem svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.contagem path { fill: none; stroke: var(--ultra); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 0; }
+/* "#7 artes" no número do app (#264); a primeira ficha que pede revisão leva o NumeroCirculado */
+.contagem { position: relative; display: inline-flex; align-items: baseline; gap: 2px; height: 44px; padding: 14px 8px 0; font: 600 17px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); white-space: nowrap; }
+.contagem b { font-weight: inherit; color: var(--tinta); }
+.contagem em { margin-left: 4px; font: 500 13.5px/1 var(--sans); font-style: normal; color: var(--tinta2); }
 
 /* ficha nova: a claquete é digitada, o resto surge e o círculo é desenhado por último */
 .cursor { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.12em; background: var(--ultra); animation: piscar 0.7s steps(1) infinite; }
@@ -1070,7 +1069,7 @@ kbd {
 .ficha.nova.montada .ficha-gente { animation-delay: 0.08s; }
 .ficha.nova.montada .ficha-artes { animation-delay: 0.16s; }
 .ficha.nova.montada .ficha-acoes, .ficha.nova.montada .ficha-pendencias { animation-delay: 0.24s; }
-.ficha.nova.digitando .contagem path { stroke-dashoffset: 1; }
+.ficha.nova.digitando .contagem path { animation: none; stroke-dashoffset: 1; }
 .contagem.desenhar path { animation: rabiscar 0.7s cubic-bezier(0.45, 0, 0.3, 1) 0.4s both; }
 @keyframes piscar { 50% { opacity: 0; } }
 @keyframes chegar { from { opacity: 0; transform: translateY(6px); } }
@@ -1845,11 +1844,8 @@ a.ficha-marca.trello { text-decoration: none; }
 .coluna-topo-dentro { display: flex; align-items: baseline; gap: 8px; }
 .dia-sem { font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .dia-num { position: relative; font: 400 28px/1 var(--serifa); font-variant-numeric: tabular-nums; }
-.dia-num svg { position: absolute; left: -11px; top: -9px; width: calc(100% + 22px); height: calc(100% + 16px); overflow: visible; }
-.dia-num path { fill: none; stroke: var(--ultra); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .dia-rel { font: 500 16px/1 var(--sans); color: var(--tinta3); display: inline-block; }
-.coluna.hoje .dia-rel, .coluna.hoje .dia-sem { color: var(--ultra); }
-.coluna.hoje .dia-num { margin: 0 6px 0 4px; }
+.coluna.hoje .dia-rel, .coluna.hoje .dia-sem, .coluna.hoje .dia-num { color: var(--ultra); }
 .coluna-corpo { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 7px; padding: 8px; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); min-height: 520px; }
 .coluna.hoje .coluna-corpo { background: color-mix(in srgb, var(--ultra) 5%, var(--mesa)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ultra) 28%, transparent); }
 .coluna.fim-de-semana .coluna-corpo { background: color-mix(in srgb, var(--tinta) 2%, var(--mesa)); }
@@ -2000,7 +1996,6 @@ a.ficha-marca.trello { text-decoration: none; }
 @container dia (max-width: 146px) {
   .coluna-topo-dentro { flex-wrap: wrap; align-content: flex-start; column-gap: 7px; row-gap: 0; min-height: 54px; }
   .dia-rel { flex-basis: 100%; font-size: 18px; line-height: 1; margin-top: 2px; }
-  .coluna.hoje .dia-num { margin: 0 4px; }
 }
 /* o card estreito: a claquete menor e menos borda */
 @container card (max-width: 170px) {
@@ -2976,7 +2971,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .coluna-topo-dentro { flex-wrap: nowrap; gap: 0 7px; }
   .dia-num { font-size: 27px; }
   .dia-rel { font-size: 20px; }
-  .coluna.hoje .dia-num { margin: 0 7px 0 5px; }
   .secao-trello.encolhida .coluna-topo { min-height: 36px; padding: 5px 2px 6px 4px; }
   .secao-trello.encolhida .dia-num { font-size: 23px; }
   .secao-trello.encolhida .dia-rel { font-size: 18px; }

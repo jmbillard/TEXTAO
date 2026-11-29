@@ -7,7 +7,7 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { periodoPorExtenso } from './fila';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { Icone } from './icones';
-import { BolinhaDeEstado, NumeroCirculado, Vazio } from './pecas';
+import { BolinhaDeEstado, Vazio } from './pecas';
 import { TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
 import { Periodo, VoltarParaHoje, useContagemDoPeriodo, useSentidoDaTroca } from './topoDaAgenda';
 import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia, periodoDaPautaNaContagem, useTrocaDaPauta } from './trocaDaPauta';
@@ -225,14 +225,14 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
   );
 }
 
-/** O cabeçalho de um dia do calendário: o dia da semana e o número; hoje, o número circulado e o "hoje" à mão (o
-    mesmo da grade da Pauta). */
+/** O cabeçalho de um dia do calendário: o dia da semana e o número; hoje, o número e o "hoje" na cor de destaque (o
+    mesmo da grade da Pauta; #264: sem o círculo). */
 function TopoDoDiaDaArte({ dia, hoje }: { dia: string; hoje: boolean }) {
   const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
   return (
     <span role="columnheader" className={`cfg-arte-dia${hoje ? ' hoje' : ''}`} data-dia={dia}>
       <span className="desliza">
-        <span className="cfg-arte-dia-sem">{DIAS_CURTOS[semana]}</span> {hoje ? <NumeroCirculado traco={1} className="cfg-arte-dia-num">{Number(dia.slice(8))}</NumeroCirculado> : <span className="cfg-arte-dia-num">{Number(dia.slice(8))}</span>}
+        <span className="cfg-arte-dia-sem">{DIAS_CURTOS[semana]}</span> <span className="cfg-arte-dia-num">{Number(dia.slice(8))}</span>
         {hoje && <span className="cfg-arte-dia-rel"> hoje</span>}
       </span>
     </span>

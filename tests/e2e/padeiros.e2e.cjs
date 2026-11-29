@@ -114,9 +114,9 @@ async function noComputador(navegador, s, tema, chaves) {
   assert.ok(!(await p.content()).includes(chaves[0]), 'a chave não aparece na tela');
   // o painel da direita
   assert.match(await texto(p.locator('.painel-pad')), /Chave do Padeiro .* 3 pendentes 0 ligadas 0 revogadas/);
-  // #171: os pendentes são a tarefa de quem administra: o número circulado à caneta, em --ultra
-  assert.equal(await p.locator('.contagem-pad .numero-circulado').textContent(), '3');
-  assert.equal(await p.locator('.contagem-pad .numero-circulado svg path').count(), 1, 'o 3 pendentes vem circulado');
+  // #264: os pendentes no número simples, na cor do estado pendente, sem o círculo à caneta
+  assert.equal(await p.locator('.contagem-pad .pad-pendentes').textContent(), '3');
+  assert.equal(await p.locator('.contagem-pad svg').count(), 0, 'o 3 pendentes sem círculo');
   // a busca
   await p.locator('.lupa-da-barra input').focus();
   await p.locator('.lupa-da-barra input').fill('win-arte');

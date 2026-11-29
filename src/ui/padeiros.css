@@ -25,8 +25,8 @@
 .dica-pad { font: 400 12.5px var(--sans); color: var(--tinta3); }
 .pad-revogada .usuario-pad, .pad-revogada .computador-pad { color: var(--tinta3); }
 .contagem-pad { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; padding: 0; font: 400 13px var(--sans); color: var(--tinta2); }
-.contagem-pad b, .contagem-pad .numero-circulado { font: 600 20px var(--serifa); color: var(--tinta); margin-right: 3px; }
-.contagem-pad .numero-circulado { color: var(--ultra); }
+.contagem-pad b { font: 600 15px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); margin-right: 2px; }
+.contagem-pad .pad-pendentes { color: var(--falta); }
 
 @media (max-width: 640px) {
   .item-pad { grid-template-columns: minmax(0, 1fr); }

@@ -197,12 +197,13 @@ async function noComputador(navegador, s, video) {
   assert.ok(atrasos.length >= 6, `os pôsteres de hoje em diante (${atrasos.length})`);
   assert.ok(atrasos[0] < atrasos[atrasos.length - 1], 'os pôsteres chegam em cascata');
   // por data (#182): a semana da Agenda, sete colunas a partir de ontem; ontem, com o que passou esmaecido; hoje
-  // circulado, com o que passa hoje em destaque
+  // em destaque (#264: sem o círculo à caneta), com o que passa hoje em destaque
   const colunas = p.locator('.filmes-dias .coluna');
   assert.equal(await colunas.count(), 7, 'a semana: sete dias, de ontem a daqui a 5 dias');
   assert.match(await colunas.nth(0).textContent(), /ontem/);
   assert.match(await colunas.nth(1).textContent(), /hoje/);
-  await colunas.nth(1).locator('.dia-num svg').waitFor();
+  await colunas.nth(1).locator('.dia-rel', { hasText: 'hoje' }).waitFor();
+  assert.equal(await colunas.nth(1).locator('.dia-num svg').count(), 0, '#264: o hoje sem o círculo à caneta');
   assert.equal(await colunas.nth(0).getAttribute('class').then((c) => c.includes('passou')), true, 'ontem já passou');
   const passou = colunas.nth(0).locator('.poster-filme', { hasText: 'A Sala Escura' });
   assert.equal(await passou.getAttribute('data-quando'), 'passou');

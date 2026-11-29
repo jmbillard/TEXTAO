@@ -76,7 +76,6 @@
 .camp-contas { flex-direction: row; flex-wrap: wrap; gap: 6px 16px; }
 .camp-contas li { gap: 6px; }
 .camp-conta-nome { font: 600 10.5px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; color: var(--tinta3); }
-.camp-contas .prod-conta { background: none; }
 
 /* ---------- a lista: um cartão por campanha ---------- */
 .camp-cartoes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }

@@ -450,8 +450,9 @@ const QUADROS_DO_COMPUTADOR = () => {
       mesAVista: [...b.querySelectorAll('.p-mes')].some((m) => aVista(m)),
       numeros: [...sec.querySelectorAll('.coluna .dia-num')].map((e) => e.textContent).join(' '),
       marcas: [...sec.querySelectorAll('.coluna .dia-rel')].map((e) => e.textContent).join(','),
-      circulo: !!sec.querySelector('.coluna .dia-num svg'),
-      escrevendo: [...sec.querySelectorAll('.coluna .dia-num path, .coluna .dia-rel')].some((e) => e.getAnimations().length > 0),
+      // #264: o hoje sem o círculo à caneta, o número na cor de destaque
+      hojeEmDestaque: !!sec.querySelector('.coluna.hoje .dia-num') && !sec.querySelector('.coluna .dia-num svg'),
+      escrevendo: [...sec.querySelectorAll('.coluna .dia-rel')].some((e) => e.getAnimations().length > 0),
       resumo: sec.querySelector('.secao-trello-conta').textContent,
       esquerda: setas[0],
       direita: setas[1],
@@ -512,7 +513,7 @@ const agendaParada = (p) => Promise.race([p.evaluate(AGENDA_PARADA), p.waitForTi
 const SEMANA_PARADA = () => {
   const log = window.__log ?? [];
   const ultimos = log.slice(-4);
-  const igual = (q) => JSON.stringify([q.periodo, q.numeros, q.marcas, q.resumo, q.circulo, q.esquerda]);
+  const igual = (q) => JSON.stringify([q.periodo, q.numeros, q.marcas, q.resumo, q.esquerda]);
   const mudou = log.some((q) => q.animando) || (log.length > 0 && igual(log[0]) !== igual(log[log.length - 1]));
   return mudou && ultimos.length === 4 && ultimos.every((q) => igual(q) === igual(ultimos[0]) && q.mesAVista && !q.animando && q.transparentes === 0 && !q.escrevendo);
 };
@@ -616,7 +617,7 @@ async function computador(navegador, url, conferir) {
 
       let log = await fase(() => p.click('.secao-trello button[aria-label="Próxima semana"]'));
       conferirTroca(log, 'semana seguinte', 0, 1);
-      conferir(log[log.length - 1].marcas === '' && !log[log.length - 1].circulo, rotulo('semana seguinte: sem as marcas do dia'));
+      conferir(log[log.length - 1].marcas === '', rotulo('semana seguinte: sem as marcas do dia'));
       if (!reduzido) conferir(distintos(log, 'resumo').length >= 3, rotulo(`semana seguinte: o resumo conta (${distintos(log, 'resumo').join(' → ')})`));
       conferir(await p.isVisible('.secao-trello .voltar-hoje'), rotulo('semana seguinte: o "voltar para hoje" aparece'));
 
@@ -630,12 +631,12 @@ async function computador(navegador, url, conferir) {
       log = await fase(() => p.click('.secao-trello .voltar-hoje'));
       conferirTroca(log, 'voltar para hoje', -1, 0);
       const fim = log[log.length - 1];
-      conferir(fim.marcas === 'ontem,hoje,amanhã' && fim.circulo, rotulo('voltar para hoje: as marcas do dia e o círculo voltam'));
+      conferir(fim.marcas === 'ontem,hoje,amanhã' && fim.hojeEmDestaque, rotulo('voltar para hoje: as marcas do dia voltam, o hoje em destaque e sem círculo'));
       if (!reduzido) {
         const primeiraMarca = log.findIndex((q) => q.marcas);
         const ultimaContagem = log.map((q) => q.numeros !== numerosDaSemana(0)).lastIndexOf(true);
         conferir(primeiraMarca > ultimaContagem, rotulo('voltar para hoje: as marcas só aparecem depois que os números terminam de contar'));
-        conferir(log.some((q) => q.escrevendo && q.circulo), rotulo('voltar para hoje: o círculo e as palavras se escrevem à mão'));
+        conferir(log.some((q) => q.escrevendo && q.marcas.includes('hoje')), rotulo('voltar para hoje: as palavras se escrevem'));
       }
       await p.waitForTimeout(400);
       conferir(!(await p.isVisible('.secao-trello .voltar-hoje')), rotulo('de volta em hoje, o "voltar para hoje" sai'));

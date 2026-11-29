@@ -499,7 +499,7 @@ function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: 
           {COLUNAS_DO_BLOCO.map((k) => (
             <li key={k} data-coluna={k} title={ROTULO_DA_COLUNA[k]}>
               <i aria-hidden="true" />
-              <Conta n={b.colunas[k].length} traco={tracoDe(b.praca) + COLUNAS_DO_BLOCO.indexOf(k)} rotulo={`${ROTULO_DA_COLUNA[k]}: ${plural(b.colunas[k].length, 'card', 'cards')}`} />
+              <Conta n={b.colunas[k].length} rotulo={`${ROTULO_DA_COLUNA[k]}: ${plural(b.colunas[k].length, 'card', 'cards')}`} />
             </li>
           ))}
         </ul>
@@ -597,7 +597,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
             <h3>
               <BolinhaDeEstado estado={k} />
               <span className="prod-coluna-nome">{ROTULO_DA_COLUNA[k]}</span>
-              <Conta n={b.colunas[k].length} traco={tracoDe(b.praca) + i} rotulo={plural(b.colunas[k].length, 'card', 'cards')} />
+              <Conta n={b.colunas[k].length} rotulo={plural(b.colunas[k].length, 'card', 'cards')} />
               {/* a anotação à mão (#167), que some quando a área rola */}
               {k === 'entregue' && (
                 <small className="prod-recente">

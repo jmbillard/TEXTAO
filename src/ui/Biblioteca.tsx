@@ -35,7 +35,7 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { BolinhaDeEstado, CONVITES, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, Marca, RABISCOS, NadaNaBusca, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { BolinhaDeEstado, CONVITES, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, Marca, NadaNaBusca, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -373,12 +373,12 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
 /* ---------- ficha da fila ---------- */
 
 
-/** "#7 artes". Só a ficha que pede revisão ganha o círculo à caneta; na ficha nova, ele é desenhado por último. */
+/** "#7 artes" no número do app (#264: sem a serifa itálica). O círculo à caneta é o um por tela (o `NumeroCirculado`):
+    só a primeira ficha da fila, quando pede revisão; na ficha nova, ele é desenhado por último. */
 function Contagem({ n, traco, desenhar, circular }: { n: number; traco: number; desenhar: boolean; circular: boolean }) {
   return (
     <span className={`contagem ${desenhar ? 'desenhar' : ''}`}>
-      #{n} <em>{n === 1 ? 'arte' : 'artes'}</em>
-      {circular && <svg viewBox="0 0 64 44" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d={RABISCOS[traco % RABISCOS.length]} /></svg>}
+      #{circular ? <NumeroCirculado traco={traco}>{n}</NumeroCirculado> : <b>{n}</b>} <em>{n === 1 ? 'arte' : 'artes'}</em>
     </span>
   );
 }
@@ -551,7 +551,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
         </small>
       </span>
       <span className="ficha-artes some">
-        <Contagem n={r.nArtes} traco={ordem} desenhar={nova && terminou} circular={revisar.length > 0} />
+        <Contagem n={r.nArtes} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />
       </span>
       <span className="ficha-acoes some">
         {acoes}

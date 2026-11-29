@@ -132,10 +132,11 @@ export function BotaoDeVoltar({ rotulo, voltar, className = '' }: { rotulo: stri
 
 /** Quanto dura o pulo da contagem. */
 const PULO_DA_CONTA_MS = 600;
-/** A contagem da coluna das Produções (#159): quando muda, o número pula de leve, para o olho ver onde o card foi; o
-    número circulado à caneta. A mesma nas colunas, nos blocos recolhidos, na página da campanha e na cabeça dos grupos
-    das visões (#223). */
-export function Conta({ n, rotulo, traco = 0 }: { n: number; rotulo: string; traco?: number }) {
+/** A contagem da coluna das Produções (#159): quando muda, o número pula de leve, para o olho ver onde o card foi. A
+    etiqueta de contagem do app (#264): o número pequeno numa pílula tingida, sem o círculo à caneta (que fica para um
+    número por tela, o `NumeroCirculado`). A mesma nas colunas, nos blocos recolhidos, nos cartões das campanhas e na
+    cabeça dos grupos das visões (#223). */
+export function Conta({ n, rotulo }: { n: number; rotulo: string }) {
   const antes = useRef(n);
   const [vez, setVez] = useState(0);
   const [pulando, setPulando] = useState(false);
@@ -151,10 +152,6 @@ export function Conta({ n, rotulo, traco = 0 }: { n: number; rotulo: string; tra
   return (
     <span key={vez} className={`prod-conta${pulando ? ' mudou' : ''}`} aria-label={rotulo}>
       {n}
-      {/* o número circulado à caneta (#167), como o dia de hoje na agenda; muda, e o círculo se escreve de novo */}
-      <svg viewBox="0 0 64 44" preserveAspectRatio="none" aria-hidden="true">
-        <path pathLength={1} d={RABISCOS[traco % RABISCOS.length]} />
-      </svg>
     </span>
   );
 }

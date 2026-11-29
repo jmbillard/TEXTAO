@@ -10,7 +10,7 @@ import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { Icone } from './icones';
 import { ListaDaPauta, MesaDaPauta, RecadoDoDia } from './MesaDaPauta';
 import { ColunasDoDia, FitaDosDias } from './PautaDoDia';
-import { Interruptor, Marca, NadaNaBusca, NumeroCirculado, useSaida, Vazio, VoceAMao } from './pecas';
+import { Interruptor, Marca, NadaNaBusca, useSaida, Vazio, VoceAMao } from './pecas';
 import { useDeslize, Vagas } from './vagas';
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { escrever, Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
@@ -175,8 +175,8 @@ function TopoDoDiaDaGrade({ d, i, hoje, irPara }: { d: string; i: number; hoje: 
     <th scope="col" className={`pauta-dia${ehHoje ? ' hoje' : ''}`} data-dia={d}>
       {/* um clique no dia abre aquele Dia (#97) */}
       <a className="pauta-dia-link" href={hashDaPauta({ dia: d })} title="Abrir o dia, com cada editor numa coluna" onClick={(e) => (e.preventDefault(), irPara({ dia: d }))}>
-        <span className="pauta-dia-sem">{DIAS_DA_SEMANA[partes(d).semana]}</span> {/* hoje, o número circulado à caneta, como na agenda (#171) */}
-        {ehHoje ? <NumeroCirculado traco={1} className="pauta-dia-num">{Number(contado.slice(8))}</NumeroCirculado> : <span className="pauta-dia-num">{Number(contado.slice(8))}</span>}
+        <span className="pauta-dia-sem">{DIAS_DA_SEMANA[partes(d).semana]}</span> {/* hoje, o número na cor de destaque, como na agenda (#264: sem o círculo) */}
+        <span className="pauta-dia-num">{Number(contado.slice(8))}</span>
         {ehHoje && (
           <span ref={marca} className="pauta-dia-rel">
             {' '}
