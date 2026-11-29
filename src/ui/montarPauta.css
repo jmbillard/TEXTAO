@@ -73,12 +73,11 @@
 .montar-mais-aviso { align-self: flex-start; margin-top: 4px; font-size: 12px; }
 
 /* o recado do dia (#125): para todos, acima da grade */
-.montar-recado { display: flex; flex-direction: column; gap: 4px; margin: 0 0 16px; padding: 10px 14px 10px; border-radius: 12px; background: var(--ultra-suave); color: var(--ultra-tinta); }
-.montar-recado-rotulo { font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }
-.montar-recado-in { width: 100%; min-height: 26px; padding: 2px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--ultra-tinta); font: italic 400 16px/1.4 var(--serifa); resize: vertical; outline: 0; }
-.montar-recado-in::placeholder { color: var(--ultra-tinta); opacity: 0.6; }
-.montar-recado-in:hover { border-bottom-color: color-mix(in srgb, var(--ultra-tinta) 30%, transparent); }
-.montar-recado-in:focus { border-bottom-color: var(--ultra); }
+.montar-recado { margin: 0 0 16px; }
+.montar-recado-in { width: 100%; min-height: 26px; padding: 2px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--tinta); font: 400 15px/1.5 var(--sans); resize: vertical; outline: 0; }
+.montar-recado-in::placeholder { color: var(--tinta3); }
+.montar-recado-in:hover { border-bottom-color: color-mix(in srgb, var(--falta) 30%, transparent); }
+.montar-recado-in:focus { border-bottom-color: var(--falta); }
 
 /* a lista dos editores */
 .montar-lista { left: -6px; right: -6px; top: calc(100% + 4px); min-width: 250px; max-height: 340px; overflow: auto; }

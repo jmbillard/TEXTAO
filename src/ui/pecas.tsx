@@ -192,6 +192,20 @@ export function RelativoAMao({ rel, className = '' }: { rel: string; className?:
   return rel ? <span className={`rel-a-mao${className ? ` ${className}` : ''}`}>{rel}</span> : null;
 }
 
+/**
+ * O cartão de aviso (#264): o rótulo pequeno em caixa-alta e o texto em Inter, no fundo do tom de aviso (`--falta-fundo`,
+ * com o rótulo em `--falta`), sem faixa na borda. Para o recado que todos precisam ver (o "Recado do dia" da Pauta e do
+ * Montar a pauta). `como` dá a marca (aside, label para o campo de escrever o recado).
+ */
+export function CartaoDeAviso({ rotulo, children, como: Como = 'aside', className = '', rotuloAria }: { rotulo: React.ReactNode; children: React.ReactNode; como?: 'aside' | 'label' | 'div'; className?: string; rotuloAria?: string }) {
+  return (
+    <Como className={`cartao-aviso${className ? ` ${className}` : ''}`} aria-label={rotuloAria}>
+      <span className="cartao-aviso-rotulo">{rotulo}</span>
+      {children}
+    </Como>
+  );
+}
+
 /** O vazio da busca, à mão: "nada com “x”", e onde se buscou ("na fila"). */
 export function NadaNaBusca({ termo, onde, className = '' }: { termo: string; onde?: string; className?: string }) {
   return (

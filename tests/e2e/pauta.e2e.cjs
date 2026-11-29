@@ -333,7 +333,9 @@ async function noComputador(navegador, url, tema) {
   // o recado do dia (o aviso sem editor), no alto; a mesa da produção: quem está fora (o que sobrou, a Lia não vê:
   // não é da coordenação nem editora, #172)
   const recado = p.locator('.pauta-recado');
-  assert.match(await recado.locator('.rotulo').textContent(), /Recado do dia · hoje/);
+  // #264: o cartão de aviso do catálogo (o CartaoDeAviso), no tom de aviso e em Inter, e não o bilhete em serifa itálica
+  assert.match(await recado.locator('.cartao-aviso-rotulo').textContent(), /Recado do dia · hoje/);
+  assert.equal(await recado.locator('p').evaluate((e) => getComputedStyle(e).fontStyle), 'normal');
   assert.equal((await recado.locator('p').textContent()).trim(), 'Reunião geral às 10h na ilha 4');
   assert.equal(await p.locator('.pauta-mesa.so-lateral').count(), 1);
   assert.equal(await p.locator('.pauta-sobrou').count(), 0, 'a Lia não vê o que sobrou');

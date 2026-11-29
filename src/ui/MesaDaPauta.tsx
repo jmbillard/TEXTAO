@@ -3,7 +3,7 @@ import { ForaNaPautaTela } from './ForaNaPauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { Avisos, DIAS_DA_SEMANA, IlhaDividida, ItemDaPauta, MESES, partes, relativoA, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
-import { Vazio } from './pecas';
+import { CartaoDeAviso, Vazio } from './pecas';
 import { Vagas } from './vagas';
 
 /* A mesa do dia da Pauta da edição (#162, o mock-up aprovado): o recado do dia e, no alto, o "Minha pauta" de quem é
@@ -24,13 +24,12 @@ export function RecadoDoDia({ linhas, dia, hoje }: { linhas: readonly LinhaDaPau
   const rel = relativoA(hoje, dia);
   const p = partes(dia);
   return (
-    <aside className="pauta-recado desliza" aria-label="Recado do dia">
-      <span className="rotulo">Recado do dia · {rel || `${p.dia}/${p.mes + 1}`}</span>
+    <CartaoDeAviso className="pauta-recado desliza" rotuloAria="Recado do dia" rotulo={<>Recado do dia · {rel || `${p.dia}/${p.mes + 1}`}</>}>
       {recado.map((r) => (
         <p key={r.id}>{r.texto}</p>
       ))}
-      <span className="pauta-recado-assina">da coordenação</span>
-    </aside>
+      <span className="cartao-aviso-pe">da coordenação</span>
+    </CartaoDeAviso>
   );
 }
 

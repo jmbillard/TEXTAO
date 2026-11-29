@@ -44,10 +44,7 @@
 .pauta-fita button:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 
 /* ---------- o recado do dia ---------- */
-.pauta-recado { display: flex; flex-direction: column; gap: 3px; margin-bottom: 18px; padding: 12px 18px 14px; border-radius: 14px; background: var(--ultra-suave); }
-.pauta-recado .rotulo { color: var(--ultra-tinta); }
-.pauta-recado p { margin: 0; font: italic 400 18px/1.4 var(--serifa); color: var(--ultra-tinta); text-wrap: pretty; white-space: pre-line; }
-.pauta-recado-assina { font: 400 12px var(--sans); color: var(--ultra-tinta); opacity: 0.8; }
+.pauta-recado { margin-bottom: 18px; }
 
 /* ---------- a mesa do dia: minha pauta, sobrou e fora ---------- */
 .pauta-mesa { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 26px; }

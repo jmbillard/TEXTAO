@@ -15,7 +15,7 @@ import { CampoDaIlha } from './CampoDaIlha';
 import type { Ilha } from '../modelo/ilhas';
 import { Icone } from './icones';
 import { CaixinhaDoDesfazer } from './desfazer';
-import { Marca, NadaNaBusca, RelativoAMao } from './pecas';
+import { CartaoDeAviso, Marca, NadaNaBusca, RelativoAMao } from './pecas';
 import { ConferirODia, DiaPublicado, FaixaDaPublicacao } from './ConferirPauta';
 import { AusenciasDoDia } from './AusenciasDaPauta';
 import { ColarDaPlanilha, type ColadoParaAplicar } from './ColarDaPlanilha';
@@ -890,8 +890,7 @@ function DeslizeDaGrade({ grade, posicoes }: { grade: React.RefObject<HTMLDivEle
 
 function RecadoDoDia({ texto, mudar }: { texto: string; mudar: (t: string) => void }) {
   return (
-    <label className="montar-recado">
-      <span className="montar-recado-rotulo">Recado do dia</span>
+    <CartaoDeAviso como="label" className="montar-recado" rotulo="Recado do dia">
       <textarea
         className="montar-recado-in"
         data-campo="recado"
@@ -901,7 +900,7 @@ function RecadoDoDia({ texto, mudar }: { texto: string; mudar: (t: string) => vo
         placeholder="um recado para todos neste dia (aparece na Pauta, como aviso)"
         onChange={(e) => mudar(e.target.value)}
       />
-    </label>
+    </CartaoDeAviso>
   );
 }
 
