@@ -3446,6 +3446,174 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
   console.log('ok: a revisão informativa (#240)');
 }
 
+/**
+ * #246, a conversa do card aberto universal: a designer (a Lia) e o editor (o Edu) conversam no mesmo card. O balão do
+ * cabeçalho abre o painel ao lado do card (360 px no computador, a metade direita no tablet, a tela toda no celular,
+ * com o voltar). A Lia chama o Edu com @ (o autocompletar); o Edu ganha a bolinha nas Produções do topo, que leva ao
+ * card com a conversa aberta, e o comentário dela destacado; ele responde. A Lia, com o painel fechado, vê o balão
+ * sacudir e a etiqueta "1 novo" (não a bolinha da etapa); abre, edita o dela ("editado"), apaga e desfaz. O Edu não
+ * edita nem apaga o da Lia. Com o movimento reduzido, não sacode. Nada vai ao Trello, nem do navegador nem do servidor.
+ */
+async function aConversa(navegador, url, db, api, chamadasAoTrello) {
+  const agoraIso = new Date().toISOString();
+  db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  db.prepare('UPDATE usuarios SET visto_em = ? WHERE email = ?').run(agoraIso, LIA);
+  const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+  db.prepare('DELETE FROM conversa_do_card WHERE producao = ?').run(festaId);
+  const antesNoTrello = chamadasAoTrello.length;
+  const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
+  const abrirAFesta = async (p, tocar = (l) => l.click()) => {
+    await p.locator('.prod-bloco').first().waitFor();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) {
+      await tocar(sp);
+      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
+    }
+    const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+    await festa.scrollIntoViewIfNeeded();
+    await tocar(festa);
+    await p.getByRole('dialog').locator('.cu-colunas').waitFor();
+  };
+
+  // a Lia, no computador: o balão com 0, o painel ao lado do card
+  const lia = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, '#/designer/producoes', { email: LIA });
+  await abrirAFesta(lia.p);
+  const balao = lia.p.locator('.cu-conversa');
+  await balao.waitFor();
+  assert.equal(await balao.locator('.cu-conversa-n').textContent(), '0');
+  assert.equal(await lia.p.locator('.conversa-do-card').count(), 0, 'sem novidade, o painel começa fechado');
+  await balao.click();
+  const painel = lia.p.locator('.conversa-do-card');
+  await painel.waitFor();
+  await lia.p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  await lia.p.waitForTimeout(300);
+  const [caixaDoCard, caixaDoPainel] = await Promise.all([lia.p.locator('.card-aberto').boundingBox(), painel.boundingBox()]);
+  assert.ok(Math.abs(caixaDoPainel.width - 360) <= 1, `o painel de 360 px (${JSON.stringify(caixaDoPainel)})`);
+  assert.ok(caixaDoPainel.x >= caixaDoCard.x + caixaDoCard.width && caixaDoPainel.x + caixaDoPainel.width <= 1440, `o painel ao lado do card, sem cobrir (${JSON.stringify([caixaDoCard, caixaDoPainel])})`);
+  assert.match(await painel.textContent(), /fica só no PROMeiro/);
+  // a menção com @: o autocompletar acha o Edu
+  const escrever = painel.locator('.conversa-pe').getByRole('textbox', { name: 'O seu comentário' });
+  await escrever.click();
+  await escrever.pressSequentially('@Edu');
+  await painel.locator('.mencao-lista li', { hasText: 'Edu Lopes' }).waitFor();
+  await lia.p.keyboard.press('Enter');
+  await escrever.pressSequentially('as bases já estão no EDIT RJ?');
+  // Shift+Enter quebra a linha; Enter envia
+  await lia.p.keyboard.press('Shift+Enter');
+  await escrever.pressSequentially('Começo pelo QR code.');
+  assert.match(await escrever.inputValue(), /\n/);
+  await lia.p.keyboard.press('Enter');
+  const meu = painel.locator('.conversa-fio').first();
+  await meu.locator('.comentario-mencao', { hasText: '@Edu Lopes' }).waitFor();
+  assert.match(await meu.locator('.comentario-papel').textContent(), /^design · /);
+  await capturar(lia.p, '246-conversa-designer-computador-claro');
+  // fecha o painel: o card volta ao meio
+  await painel.getByRole('button', { name: 'Fechar a conversa' }).click();
+  await painel.waitFor({ state: 'detached' });
+
+  // o Edu: a bolinha nas Produções do topo leva ao card com a conversa aberta
+  const edu = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }, '#/designer/producoes', { email: EDU });
+  const aviso = edu.p.locator('.caminhos-do-topo a.topo-producoes .caminho-aviso');
+  await aviso.waitFor();
+  assert.match(await edu.p.locator('.caminhos-do-topo a.topo-producoes').getAttribute('aria-label'), /chamaram você na conversa de Festa na Praça/);
+  await edu.p.locator('.caminhos-do-topo a.topo-producoes').click();
+  const painelDoEdu = edu.p.locator('.conversa-do-card');
+  await painelDoEdu.waitFor();
+  await painelDoEdu.locator('.conversa-fio.novo').waitFor();
+  assert.match(await painelDoEdu.locator('.conversa-desde').textContent(), /1 novo desde a sua última visita/);
+  // o Edu não edita nem apaga o da Lia
+  assert.equal(await painelDoEdu.getByRole('button', { name: 'Editar o comentário' }).count(), 0);
+  assert.equal(await painelDoEdu.getByRole('button', { name: 'Apagar o comentário' }).count(), 0);
+  await aviso.waitFor({ state: 'detached' });
+  await painelDoEdu.getByRole('button', { name: 'responder' }).click();
+  await painelDoEdu.getByRole('textbox', { name: 'A sua resposta' }).fill('Já estão, pode pegar.');
+  await edu.p.keyboard.press('Enter');
+  const resposta = painelDoEdu.locator('.conversa-resposta');
+  await resposta.waitFor();
+  assert.match(await resposta.locator('.comentario-papel').textContent(), /^edição · /);
+  // o balão da pessoa: o nome e o lugar da foto
+  await painelDoEdu.locator('.conversa-fio > .comentario-item .conversa-pessoa').first().click();
+  await edu.p.locator('.cu-balao-pessoa', { hasText: 'Lia Moraes' }).waitFor();
+  await edu.p.keyboard.press('Escape');
+  await edu.p.locator('.cu-balao-pessoa').waitFor({ state: 'detached' });
+  assert.deepEqual(await unhas(painelDoEdu), [], 'nada de unha no painel');
+  assert.deepEqual(await checksVerdes(edu.p), [], 'nada de check verde');
+  await capturar(edu.p, '246-conversa-editor-computador-escuro');
+
+  // a Lia, com o painel fechado: a resposta chega, o balão sacode e mostra "1 novo" (não a bolinha da etapa)
+  const novos = balao.locator('.cu-conversa-novos');
+  await novos.waitFor({ timeout: 10000 });
+  assert.equal(await novos.textContent(), '1 novo');
+  assert.ok(Number(await balao.getAttribute('data-sacudidas')) >= 1, 'o balão sacudiu');
+  assert.equal(await balao.locator('.bolinha-estado, .bolinha-aviso').count(), 0, 'o aviso de novo não é uma bolinha');
+  await capturar(lia.p, '246-balao-com-novo-computador-claro');
+  await balao.click();
+  await painel.waitFor();
+  await painel.locator('.conversa-resposta', { hasText: 'Já estão, pode pegar.' }).waitFor();
+  // editar o dela: a marca "editado"
+  await meu.locator('> .comentario-item').getByRole('button', { name: 'Editar o comentário' }).click();
+  const editar = meu.getByRole('textbox', { name: 'O comentário editado' });
+  await editar.fill('@Edu Lopes as bases já estão no EDIT RJ? Começo pela vinheta.');
+  await lia.p.keyboard.press('Enter');
+  await meu.locator('> .comentario-item .comentario-editado').waitFor();
+  assert.match(await meu.locator('> .comentario-item .comentario-texto').textContent(), /vinheta/);
+  // apagar: a caixinha do desfazer devolve
+  await meu.locator('> .comentario-item').getByRole('button', { name: 'Apagar o comentário' }).click();
+  await painel.locator('.conversa-fio').waitFor({ state: 'detached' });
+  await lia.p.locator('.desfazer', { hasText: 'Apagou o comentário' }).waitFor();
+  await lia.p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await painel.locator('.conversa-resposta', { hasText: 'Já estão' }).waitFor();
+  await capturar(lia.p, '246-editado-e-desfeito-computador-claro');
+  assert.deepEqual(lia.aoTrello, [], 'nada vai ao Trello pelo navegador (a Lia)');
+  assert.deepEqual(edu.aoTrello, [], 'nada vai ao Trello pelo navegador (o Edu)');
+  assert.deepEqual(chamadasAoTrello.slice(antesNoTrello), [], 'nada vai ao Trello pelo servidor');
+  assert.deepEqual(lia.erros, []);
+  assert.deepEqual(edu.erros, []);
+  await lia.ctx.close();
+  await edu.ctx.close();
+
+  // o tablet (a metade direita) e o celular (a tela toda, com o voltar para o card), no claro e no escuro
+  for (const [tela, opcoes] of [['tablet', devices['iPad Mini']], ['celular', devices['iPhone 13']]])
+    for (const tema of ['light', 'dark']) {
+      const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: LIA });
+      await abrirAFesta(p, (l) => l.tap());
+      await p.locator('.cu-conversa').tap();
+      const lado = p.locator('.conversa-do-card');
+      await lado.waitFor();
+      await p.waitForTimeout(300);
+      const caixa = await lado.boundingBox();
+      const largura = p.viewportSize().width;
+      if (tela === 'tablet') assert.ok(Math.abs(caixa.x - largura / 2) <= 1 && Math.abs(caixa.x + caixa.width - largura) <= 1, `${nome}: a metade direita (${JSON.stringify(caixa)})`);
+      else {
+        assert.ok(caixa.x <= 1 && Math.abs(caixa.width - largura) <= 1, `${nome}: a tela toda (${JSON.stringify(caixa)})`);
+        await semRolagemDeLado(p, `${nome}: a conversa`);
+      }
+      // a janela só (o painel é fixo: a página inteira o poria no meio)
+      if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `246-conversa-${nome}.png`) });
+      if (tela === 'celular') {
+        await lado.getByRole('button', { name: 'Card' }).tap();
+        await lado.waitFor({ state: 'detached' });
+        await p.getByRole('dialog').locator('.cu-colunas').waitFor();
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+  // com o movimento reduzido, não sacode (a Lia tem um novo do Edu)
+  const r = await fetch(`${api}/producoes/${encodeURIComponent(festaId)}/conversa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': EDU, 'content-type': 'application/json' }, body: JSON.stringify({ texto: 'Mais uma: a trilha chega amanhã.' }) });
+  assert.equal(r.status, 201, 'o Edu comenta pela API');
+  const parado = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, '#/designer/producoes', { email: LIA });
+  await abrirAFesta(parado.p);
+  await parado.p.locator('.conversa-do-card').waitFor();
+  assert.ok(Number(await parado.p.locator('.cu-conversa').getAttribute('data-sacudidas')) >= 1, 'há novidade: o painel abriu sozinho');
+  assert.equal(await parado.p.locator('.cu-conversa').evaluate((e) => e.getAnimations().length), 0, 'com o movimento reduzido, não sacode');
+  assert.deepEqual(parado.erros, []);
+  await parado.ctx.close();
+  console.log('ok: a conversa do card (#246): o painel nos três aparelhos, a menção com o aviso no topo, a resposta, a sacudida e o "1 novo", editar e apagar com desfazer, e nada no Trello');
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
@@ -3542,7 +3710,12 @@ async function principal() {
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     // SO=universal roda só o card aberto universal (#233)
-    else if (process.env.SO === 'universal') await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+    else if (process.env.SO === 'universal') {
+      await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
+      await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
+    }
+    // SO=conversa roda só a conversa do card (#246)
+    else if (process.env.SO === 'conversa') await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     // SO=revisao roda só a revisão informativa (#240)
     else if (process.env.SO === 'revisao') await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
@@ -3589,6 +3762,7 @@ async function principal() {
     await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     await oCardUniversal(navegador, s.url, s.db, s.api);
+    await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
     await asVisoes(navegador, s.url, s.db, s.api);

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from './icones';
 import { semMovimento } from './util';
@@ -18,6 +18,11 @@ const FECHA = 'cubic-bezier(0.4, 0, 0.8, 0.4)';
 /** Fecha o card aberto com o movimento de volta ao card; para os botões de dentro do painel. */
 const FecharCardAberto = createContext<() => void>(() => undefined);
 export const useFecharCardAberto = () => useContext(FecharCardAberto);
+
+/** O lado do card aberto (#246, o painel de conversa): a camada onde o painel entra e o mostrar, que abre espaço para ele
+    (no computador, o card vai para a esquerda; no tablet e no celular, o painel cobre o card). */
+const LadoDoCardAberto = createContext<{ camada: HTMLElement | null; mostrar: (sim: boolean) => void }>({ camada: null, mostrar: () => undefined });
+export const useLadoDoCardAberto = () => useContext(LadoDoCardAberto);
 
 /** O X do canto, que fecha o card aberto (com a volta ao card). */
 export function FecharOCardAberto({ rotulo = 'Fechar' }: { rotulo?: string }) {
@@ -39,6 +44,9 @@ export function FecharOCardAberto({ rotulo = 'Fechar' }: { rotulo?: string }) {
 export function CardAberto({ origem, titulo, fechar, largura, children }: { origem: HTMLElement | null; titulo: string; fechar: () => void; largura?: number; children: ReactNode }) {
   const painel = useRef<HTMLElement>(null);
   const veu = useRef<HTMLDivElement>(null);
+  const [camada, setCamada] = useState<HTMLDivElement | null>(null);
+  const [comLado, setComLado] = useState(false);
+  const lado = useMemo(() => ({ camada, mostrar: setComLado }), [camada]);
   const fechando = useRef(false);
   // o card de onde ele veio pode ter sido redesenhado (a releitura): vale o que está na página na hora
   const deOnde = useRef(origem);
@@ -110,12 +118,14 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
 
   return createPortal(
     <FecharCardAberto.Provider value={pedirParaFechar}>
-      <div className="card-aberto-camada">
+      <LadoDoCardAberto.Provider value={lado}>
+      <div className={`card-aberto-camada${comLado ? ' com-lado' : ''}`} ref={setCamada} style={largura ? ({ '--card-aberto-largura': `${largura}px` } as React.CSSProperties) : undefined}>
         <div className="card-aberto-veu" ref={veu} onClick={pedirParaFechar} />
-        <section className="card-aberto" role="dialog" aria-modal="true" aria-labelledby={titulo} tabIndex={-1} ref={painel} style={largura ? ({ '--card-aberto-largura': `${largura}px` } as React.CSSProperties) : undefined}>
+        <section className="card-aberto" role="dialog" aria-modal="true" aria-labelledby={titulo} tabIndex={-1} ref={painel}>
           <div className="card-aberto-rolar">{children}</div>
         </section>
       </div>
+      </LadoDoCardAberto.Provider>
     </FecharCardAberto.Provider>,
     document.body,
   );

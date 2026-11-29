@@ -84,6 +84,15 @@ pessoa vê. Não vai no **Enviar**. Não é o **recado** (o aviso dentro do text
 roteiro que chega de fora.
 _Evitar_: nota, observação, anotação
 
+**Conversa do card**:
+Os comentários da Produção no card aberto universal, no painel ao lado do card (#246), da arte e da edição, que todos
+veem. O fio é o do **comentário** da escrita (responder, o @nome), sem trecho. Quem escreveu edita ("editado") e apaga
+a qualquer momento; o administrador também apaga o dos outros; o apagar se desfaz. Quem foi chamado com @ ganha o
+**aviso** na bolinha das Produções do topo, que leva ao card com a conversa aberta. Os **novos** são os dos outros desde
+a última vez que a pessoa abriu a conversa daquele card: o balão do cabeçalho sacode e mostra "N novos" (não é a
+bolinha da etapa), e a conversa abre sozinha. Fica só no PROMeiro: não vai ao Trello nem entra na linha do tempo.
+_Evitar_: chat, mensagens, comentários do Trello
+
 **Bloco de decupagem**:
 Uma linha do Roteiro que aponta um trecho do bruto para a edição: o bloco e o timecode de entrada (HH:MM:SS:FF) e, se
 houver, o de saída e a observação (`BL 01 - 00:08:23:18 - 00:08:29:20`, `BL 03 - 00:03:39:26 no palco`). Vale "BL1",

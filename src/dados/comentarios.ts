@@ -39,10 +39,15 @@ export const sugerir = (copia: string, lote: string, sugestoes: SugestaoNova[]) 
 export const marcarVisto = (id: string) => (comServidor() ? pedir<{ vistos: number }>(`${base(id)}/visto`, { method: 'POST' }) : Promise.resolve({ vistos: 0 }));
 export const refazerAncoras = (id: string, ancoras: Record<string, Ancora>) => pedir<{ mudadas: number }>(`${base(id)}/ancoras`, { method: 'POST', body: JSON.stringify({ ancoras }) });
 
-/** Os avisos não vistos da pessoa, por roteiro. */
-export async function lerAvisos(): Promise<Record<string, { n: number; mencao: boolean }>> {
-  if (!comServidor()) return {};
-  return (await pedir<{ roteiros: Record<string, { n: number; mencao: boolean }> }>('/api/avisos')).roteiros;
+/** Os avisos não vistos da pessoa: por roteiro, e os da conversa do card (#246), por Produção (o mais recente primeiro). */
+export interface Avisos {
+  roteiros: Record<string, { n: number; mencao: boolean }>;
+  cards: Record<string, { n: number; claquete: string }>;
+}
+export async function lerAvisos(): Promise<Avisos> {
+  if (!comServidor()) return { roteiros: {}, cards: {} };
+  const r = await pedir<Partial<Avisos>>('/api/avisos');
+  return { roteiros: r.roteiros ?? {}, cards: r.cards ?? {} };
 }
 
 /** O que chega ao vivo: os comentários de um roteiro mudaram, ou alguém viu os avisos dele. */
