@@ -24,7 +24,7 @@ const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
 const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
 const registro = (id: string, fields: Record<string, unknown>) => ({ id, fields });
 const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', atracoes: 'atracoes_pg' };
-const ENV = { CADASTRO_ADMINS: 'chefe@empresa.com', ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP' };
+const ENV = { CADASTRO_ADMINS: 'chefe@empresa.com', ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_QUADRO: 'quadroFalso' };
 
 const linhas = () => [
   registro('recCa1', { card_ID: card(31), claquete: 'Novela Sinfonia 20/12 SP', status: '["PRODUZINDO"]', designers: '["Ana Souza"]', artes: 'HOJE (RDP) | HOJE (CRT) | AMANHÃ | DOMINGO', data_entrada: ha(2), __last_modified_time: ha(2) }),
@@ -37,6 +37,12 @@ const designers = () => [
 ];
 const atracoes = () => [registro('recAtrNovela', { atracao: 'Novela das Nove', categoria: 'Novelas', projeto_win: '\\\\arte-srv\\PROMO\\PROJETOS\\NOVELA DAS NOVE', output_win: '\\\\arte-srv\\PROMO\\OUTPUT\\NOVELA DAS NOVE' }), registro('recAtrShow', { atracao: 'Show da Noite', categoria: 'Variedades' })];
 
+const ETIQUETAS_DO_QUADRO = [
+  { id: 'lbIgnorar', name: 'IGNORAR', color: 'black' },
+  { id: 'lbMaterial', name: 'AGUARDANDO MATERIAL', color: 'yellow' },
+  { id: 'lbAprovacao', name: 'EM APROVAÇÃO', color: 'purple' },
+  { id: 'lbCaiu', name: 'CAIU', color: 'red' },
+];
 type Pedido = { metodo: string; caminho: string; consulta: Record<string, string> };
 type Item = { id: string; name: string; state: 'complete' | 'incomplete' };
 
@@ -53,6 +59,9 @@ function trelloFalso() {
     pedidos.push(p);
     if (estado.recusar?.(p)) return new Response('recusado de mentira', { status: 400 });
     if (p.metodo === 'GET' && /\/checklists$/.test(p.caminho)) return Response.json([{ id: 'listaArtes', name: 'ARTES PRODUZIDAS', checkItems: estado.itens }]);
+    // #237: as etiquetas do quadro (as que já existem; o PROMeiro não cria nenhuma)
+    if (p.metodo === 'GET' && p.caminho === '/boards/quadroFalso/labels') return Response.json(ETIQUETAS_DO_QUADRO);
+    if (p.metodo === 'GET' && /^\/boards\/quadroFalso\/(lists|customFields)$/.test(p.caminho)) return Response.json([]);
     const marcar = /\/checkItem\/([^/]+)$/.exec(p.caminho);
     if (marcar && p.metodo === 'PUT') estado.itens.find((i) => i.id === marcar[1])!.state = consulta.state as Item['state'];
     const apagar = /\/checklists\/[^/]+\/checkItems\/([^/]+)$/.exec(p.caminho);
@@ -198,7 +207,8 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(falhou.aviso).toMatch(/^A alteração ficou só no PROMeiro/);
     expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: SELO A12');
     expect((await pedir('arte', { producao: novela, arte: 'vinheta', acao: 'incluir' })).status).toBe(502);
-    expect((await doPROMeiro(novela)).map((e) => e.slice(0, 4))).toEqual([
+    // (as automáticas da "Alteração", #237, entram e saem no meio: aqui, só as das artes)
+    expect((await doPROMeiro(novela)).filter((e) => e[0] !== 'etiqueta').map((e) => e.slice(0, 4))).toEqual([
       ['arte-incluida', '', null, 'ALTERAÇÃO: SORTEIO DIA 13'],
       ['arte-marcada', '', null, 'ALTERAÇÃO: SORTEIO DIA 13'],
       ['arte-incluida', '', null, 'ALTERAÇÃO: SELO A12'],
@@ -221,6 +231,65 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(notas['ALTERACAO DIA 13']).toMatchObject([{ texto: 'Era dia 12; só troca a data.', papel: 'edição', autor: { email: 'ana@empresa.com' } }]);
     darPapel(db, 'ana@empresa.com', 'convidado');
     expect((await nota('de fora')).status).toBe(403);
+  });
+
+  it('as etiquetas da arte (#237): as do quadro, no PROMeiro e no card do Trello; a recusa diz o aviso; quem não atribui arte não mexe', async () => {
+    const { db, novela, ana, aberta, trello, doPROMeiro } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    const escolhas = (await (await ana('/api/etiquetas-da-arte')).json()) as { escolhas: { nome: string; tom: number | null }[] };
+    expect(escolhas.escolhas).toEqual([{ nome: 'AGUARDANDO MATERIAL', tom: 4 }, { nome: 'CAIU', tom: 0 }]);
+    const pedir = (etiqueta: string, poe: boolean) => ana('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao: novela, etiqueta, poe }) });
+    expect((await pedir('Aguardando material', true)).status).toBe(200);
+    expect(trello.pedidos.filter((x) => x.metodo !== 'GET').map((x) => [x.metodo, x.caminho, x.consulta.value ?? ''])).toEqual([['POST', `/cards/${card(31)}/idLabels`, 'lbMaterial']]);
+    type ComEtiquetas = { card: { etiquetas: { nome: string; automatica: boolean }[] } };
+    expect(((await aberta(novela)) as unknown as ComEtiquetas).card.etiquetas).toEqual([{ nome: 'AGUARDANDO MATERIAL', automatica: false }]);
+    expect((await pedir('IGNORAR', true)).status).toBe(400);
+    expect((await pedir('EM APROVAÇÃO', true)).status).toBe(400);
+    trello.estado.recusar = (x) => x.metodo !== 'GET';
+    const r = (await (await pedir('Aguardando material', false)).json()) as { aviso?: string };
+    expect(r.aviso).toMatch(/^A etiqueta mudou só no PROMeiro/);
+    expect(((await aberta(novela)) as unknown as ComEtiquetas).card.etiquetas).toEqual([]);
+    expect((await doPROMeiro(novela)).map((e) => e.slice(0, 4))).toEqual([
+      ['etiqueta', 'AGUARDANDO MATERIAL', null, 'posta'],
+      ['etiqueta', 'AGUARDANDO MATERIAL', 'posta', null],
+    ]);
+    darPapel(db, 'ana@empresa.com', 'editor');
+    expect((await pedir('CAIU', true)).status).toBe(403);
+  });
+
+  it('a automática (#237): marcar a última arte põe o "Em aprovação" no PROMeiro e no card; desmarcar tira', async () => {
+    const { db, pedir, novela, aberta, trello, doPROMeiro } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    for (const arte of ['HOJE', 'AMANHÃ', 'DOMINGO']) expect((await pedir('arte', { producao: novela, arte, acao: 'marcar' })).status).toBe(200);
+    type ComEtiquetas = { card: { etiquetas: { nome: string; automatica: boolean }[] } };
+    expect(((await aberta(novela)) as unknown as ComEtiquetas).card.etiquetas).toEqual([{ nome: 'Em aprovação', automatica: true }]);
+    expect(trello.pedidos.filter((x) => /idLabels/.test(x.caminho)).map((x) => [x.metodo, x.consulta.value ?? x.caminho.split('/').pop()])).toEqual([['POST', 'lbAprovacao']]);
+    expect((await pedir('arte', { producao: novela, arte: 'DOMINGO', acao: 'desmarcar' })).status).toBe(200);
+    expect(((await aberta(novela)) as unknown as ComEtiquetas).card.etiquetas).toEqual([]);
+    expect(trello.pedidos.filter((x) => /idLabels/.test(x.caminho)).map((x) => x.metodo)).toEqual(['POST', 'DELETE']);
+    expect((await doPROMeiro(novela)).filter((e) => e[0] === 'etiqueta').map((e) => e.slice(0, 4))).toEqual([
+      ['etiqueta', 'Em aprovação', null, 'automatica'],
+      ['etiqueta', 'Em aprovação', 'automatica', null],
+    ]);
+  });
+
+  it('as etiquetas da edição (#237): a lista na Configuração (quem monta a pauta) e a posta na claquete (quem edita)', async () => {
+    const { db, novela, ana, aberta } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'editor');
+    const lista = (await (await ana('/api/etiquetas-da-edicao')).json()) as { lista: { id: string; nome: string; cor: number; automatica?: true }[] };
+    expect(lista.lista.map((e) => e.nome)).toEqual(['Aguardando arte', 'Aguardando locução', 'Em aprovação', 'Alteração']);
+    const salvar = (l: unknown) => ana('/api/etiquetas-da-edicao', { method: 'PUT', body: JSON.stringify({ lista: l }) });
+    expect((await salvar([...lista.lista, { id: 'trilha', nome: 'Sem trilha', cor: 2 }])).status).toBe(403);
+    const pos = (etiqueta: string, poe = true) => ana('/api/pauta/etiqueta', { method: 'POST', body: JSON.stringify({ producao: novela, dia: '2026-11-27', claquete: 'Novela Sinfonia 20/12 SP', etiqueta, poe }) });
+    expect((await pos('aguardando-locucao')).status).toBe(200);
+    expect((await pos('aguardando-arte')).status).toBe(400);
+    expect(db.prepare('SELECT etiqueta FROM etiquetas_da_edicao').all()).toEqual([{ etiqueta: 'aguardando-locucao' }]);
+    expect((await aberta(novela)).eventos.some((e) => e.tipo === 'etiqueta-da-edicao')).toBe(true);
+    darPapel(db, 'ana@empresa.com', 'produtor-edicao');
+    expect((await salvar([...lista.lista, { id: 'trilha', nome: 'Sem trilha', cor: 2 }])).status).toBe(200);
+    expect((await salvar(lista.lista.filter((e) => e.id !== 'alteracao'))).status).toBe(400);
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await pos('aguardando-locucao', false)).status).toBe(403);
   });
 
   it('o prazo (#222): dia e hora no PROMeiro, com o evento; o due do card no Trello recebe o mesmo; tirar limpa', async () => {

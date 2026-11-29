@@ -48,6 +48,8 @@ export interface LinhaDaPauta {
   editada?: true;
   /** só na claquete (#233): marcada como editando, no card aberto */
   editando?: true;
+  /** só na claquete (#237): as etiquetas da edição postas (os ids da lista) */
+  etiquetas?: string[];
 }
 
 /** O que a pauta mostra de uma Produção (#96). */

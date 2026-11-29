@@ -1,0 +1,28 @@
+/* As etiquetas do card (#237, Etiquetas.tsx): a pílula do "Aguardando material" (prod-marcador), com a cor no fundo
+   tingido pelos tons das campanhas. A automática leva o reloginho. */
+.etiquetas-do-card { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; --vaga-gap: 4px; }
+.etiqueta-do-card { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; letter-spacing: 0.01em; text-transform: none; }
+.etiqueta-do-card[data-tom] { --tom: var(--campanha-0); background: color-mix(in srgb, var(--tom) 13%, var(--cartao)); color: color-mix(in srgb, var(--tom) 75%, var(--tinta)); }
+.etiqueta-do-card[data-tom='1'] { --tom: var(--campanha-1); }
+.etiqueta-do-card[data-tom='2'] { --tom: var(--campanha-2); }
+.etiqueta-do-card[data-tom='3'] { --tom: var(--campanha-3); }
+.etiqueta-do-card[data-tom='4'] { --tom: var(--campanha-4); }
+.etiqueta-do-card[data-tom='5'] { --tom: var(--campanha-5); }
+.etiqueta-do-card.automatica svg { opacity: 0.7; }
+
+/* a lista da Configuração › Pauta e escala */
+.cfg-etiquetas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cfg-etiqueta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cfg-etiqueta > .etiqueta-do-card { min-width: 130px; }
+.cfg-etiqueta-nome { flex: 1 1 160px; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 400 13.5px var(--sans); }
+.cfg-etiqueta-tons { display: inline-flex; gap: 4px; }
+.cfg-etiqueta-tom { --tom: var(--campanha-0); width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: var(--tom); cursor: pointer; transition: box-shadow var(--rapido) var(--suave); }
+.cfg-etiqueta-tom[data-tom='1'] { --tom: var(--campanha-1); }
+.cfg-etiqueta-tom[data-tom='2'] { --tom: var(--campanha-2); }
+.cfg-etiqueta-tom[data-tom='3'] { --tom: var(--campanha-3); }
+.cfg-etiqueta-tom[data-tom='4'] { --tom: var(--campanha-4); }
+.cfg-etiqueta-tom[data-tom='5'] { --tom: var(--campanha-5); }
+.cfg-etiqueta-tom[aria-checked='true'] { box-shadow: 0 0 0 2px var(--papel), 0 0 0 4px var(--tom); }
+.cfg-etiqueta-auto { font: 600 16px/1 Caveat, cursive; color: var(--tinta3); }
+.cfg-etiquetas-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
+@media (max-width: 600px) { .cfg-etiqueta-tom { width: 32px; height: 32px; } .cfg-etiqueta-nome { height: 44px; } }

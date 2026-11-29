@@ -618,6 +618,14 @@ filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) v
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
 card, a volta e a entrega são "← Entrada" e "Entregue →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
+#236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela, com as claquetes da pauta da
+edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
+de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é
+um card. As colunas são o **estado da edição** da claquete naquela posição: na pauta é a Entrada (de hoje em diante),
+editando é Produzindo, editada é Entregue (os últimos 3 dias). "Peguei", "← Entrada" e "Entregue →" mudam o estado
+(o "Entregue →" é o "Editei" do card aberto); "meus cards" são as claquetes do próprio editor; as visões são a Lista e
+Por atração; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
+regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 
 **Campanha**:
@@ -817,6 +825,20 @@ nova é outra chamada e não conta) e alguma versão da chamada em comum; a **ve
 chamada repassada. Sem todos os dias seguintes lidos, a tela não estima a editada. A **editada** marcada à mão vale mais
 que a estimativa, e a **contagem do dia** continua contando a arte entregue. O texto diz sempre que é estimativa.
 _Evitar_: editada (sozinha, como se fosse certo), feita, concluída
+
+**Etiqueta** (no card, #237):
+A pílula no tom de uma cor, junto do estado do card. Na **arte**, as do card da Produção no Trello (só as que já existem
+no quadro, sem o IGNORAR e sem as da etapa): o PROMeiro guarda as postas e as tiradas, e o card do Trello recebe; a
+leitura do card continua trazendo as que forem postas lá. Na **edição**, as do PROMeiro, por claquete e posição da
+Pauta, de uma lista que a Configuração › Pauta e escala edita (nasce com Aguardando arte, Aguardando locução, Em
+aprovação e Alteração). Cada troca tem o desfazer e entra na linha do tempo.
+_Evitar_: label, tag, marcador (o marcador é o status lido do Trello)
+
+**Etiqueta automática** (#237):
+A etiqueta que aparece e some pela regra (src/modelo/etiquetas.ts), com o reloginho: **Alteração** (arte e edição)
+enquanto alguma alteração não está pronta; **Em aprovação** (arte) com todas as artes e alterações marcadas, antes da
+Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não está marcada. Não se põe nem se tira à mão;
+na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu.
 
 **Alteração** (no card aberto universal, #234):
 O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador

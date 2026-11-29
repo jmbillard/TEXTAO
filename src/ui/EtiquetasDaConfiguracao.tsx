@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react';
+import { lerEtiquetasDaEdicao, pode, salvarEtiquetasDaEdicao } from '../dados/armazenamento';
+import { TONS, etiquetaComparavel, recusaDaListaDaEdicao, type EtiquetaDaEdicao } from '../modelo/etiquetas';
+import { EtiquetaDoCard } from './Etiquetas';
+import { TopoDaSecao, casaComABusca } from './pecasDaConfiguracao';
+import { Icone } from './icones';
+import { plural } from './util';
+
+/* A lista das etiquetas da edição (#237), na Configuração › Pauta e escala: quem monta a pauta (a permissão "pauta")
+   inclui, renomeia, tira e escolhe a cor de cada uma, de um dos seis tons da paleta do app. As automáticas (Aguardando
+   arte e Alteração) ficam: muda o nome e a cor, não se tiram. A pré-visualização é a mesma pílula do card. */
+
+let novas = 0;
+
+export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; avisar: (t: string) => void }) {
+  const [salva, setSalva] = useState<EtiquetaDaEdicao[] | null>(null);
+  const [rascunho, setRascunho] = useState<EtiquetaDaEdicao[] | null>(null);
+  const [falha, setFalha] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    lerEtiquetasDaEdicao().then(
+      (l) => (setSalva(l), setRascunho(l)),
+      (e) => setFalha(e instanceof Error ? e.message : 'Não consegui ler as etiquetas.'),
+    );
+  }, []);
+  const podeMudar = pode('pauta');
+  if (busca && !casaComABusca(busca, 'etiquetas da edição', ...(salva ?? []).map((e) => e.nome))) return null;
+  const mudou = !!rascunho && JSON.stringify(rascunho) !== JSON.stringify(salva);
+  const recusa = rascunho ? recusaDaListaDaEdicao(rascunho) : '';
+  const trocar = (i: number, e: Partial<EtiquetaDaEdicao>) => setRascunho((r) => r && r.map((x, j) => (j === i ? { ...x, ...e } : x)));
+  const salvar = () => {
+    if (!rascunho || recusa) return;
+    setSalvando(true);
+    salvarEtiquetasDaEdicao(rascunho).then(
+      (l) => {
+        setSalva(l);
+        setRascunho(l);
+        setSalvando(false);
+        avisar('As etiquetas da edição foram salvas.');
+      },
+      (e) => {
+        setSalvando(false);
+        avisar(e instanceof Error ? e.message : 'Não salvou as etiquetas.');
+      },
+    );
+  };
+  return (
+    <section className="cfg-secao" aria-labelledby="cfg-etiquetas-edicao" data-secao="etiquetas-da-edicao">
+      <TopoDaSecao
+        id="cfg-etiquetas-edicao"
+        titulo="Etiquetas da edição"
+        ajuda="As etiquetas que quem edita põe em cada claquete da Pauta, no card aberto. Aguardando arte e Alteração são automáticas: aparecem e somem pela regra (as artes da Produção). Ficam no PROMeiro."
+        cor={falha ? 'falta' : 'ok'}
+        resumo={salva ? plural(salva.length, 'etiqueta', 'etiquetas') : falha ? 'não consegui ler' : 'lendo…'}
+        verTudo={null}
+        alternarVerTudo={() => {}}
+      />
+      <div className="cfg-secao-corpo">
+        {falha && <p className="cfg-falha">{falha}</p>}
+        <ul className="cfg-etiquetas">
+          {(rascunho ?? []).map((e, i) => (
+            <li key={e.id} className="cfg-etiqueta" data-etiqueta={e.id}>
+              <EtiquetaDoCard e={{ nome: e.nome || '…', automatica: !!e.automatica, tom: e.cor }} />
+              {podeMudar ? (
+                <>
+                  <input className="cfg-etiqueta-nome" value={e.nome} maxLength={40} aria-label={`O nome da etiqueta ${e.nome}`} onChange={(ev) => trocar(i, { nome: ev.target.value })} />
+                  <span className="cfg-etiqueta-tons" role="radiogroup" aria-label={`A cor de ${e.nome}`}>
+                    {Array.from({ length: TONS }, (_, t) => (
+                      <button key={t} type="button" role="radio" aria-checked={e.cor === t} aria-label={`Tom ${t + 1}`} className="cfg-etiqueta-tom" data-tom={t} onClick={() => trocar(i, { cor: t })} />
+                    ))}
+                  </span>
+                  {e.automatica ? (
+                    <span className="cfg-etiqueta-auto">automática</span>
+                  ) : (
+                    <button type="button" className="botao-texto cfg-etiqueta-tirar" aria-label={`Tirar ${e.nome}`} onClick={() => setRascunho((r) => r && r.filter((_, j) => j !== i))}>
+                      <Icone nome="lixo" tam={14} traco={1.8} />
+                    </button>
+                  )}
+                </>
+              ) : (
+                e.automatica && <span className="cfg-etiqueta-auto">automática</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {podeMudar && rascunho && (
+          <div className="cfg-mais cfg-etiquetas-acoes">
+            <button type="button" className="botao-texto" onClick={() => setRascunho((r) => r && [...r, { id: `etiqueta-${Date.now().toString(36)}-${++novas}`, nome: '', cor: r.length % TONS }])}>
+              + Nova etiqueta
+            </button>
+            {mudou && (
+              <>
+                {recusa && <span className="cfg-falha">{recusa}</span>}
+                <button type="button" className="botao primario" disabled={!!recusa || salvando} onClick={salvar}>
+                  {salvando ? 'Salvando…' : 'Salvar as etiquetas'}
+                </button>
+                <button type="button" className="botao-texto" onClick={() => setRascunho(salva)}>
+                  Desfazer as mudanças
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {rascunho && rascunho.some((e) => !etiquetaComparavel(e.nome)) && <p className="cfg-nota">Dê um nome à etiqueta nova antes de salvar.</p>}
+      </div>
+    </section>
+  );
+}

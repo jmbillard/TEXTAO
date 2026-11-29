@@ -35,7 +35,7 @@ export const partes = (iso: string) => {
 };
 
 /** As versões que a claquete da Pauta sabe (#152, #154), as mesmas do card dela: o título do card aberto as mostra. */
-const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
+export const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
   const producoes = l.producoes ?? [];
   const apelido = apelidoDaClaquete(l.texto) || (producoes.map((p) => apelidoDaProducao(p.id)).find(Boolean) ?? '');
   const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');
@@ -415,7 +415,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fech
       alvoDoApelido={{ claquete: daPauta.texto }}
       versoes={versoesDaClaqueteNaPauta(daPauta)}
       editarApelido={aberta.peloLapis}
-      daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto }, mudou: reler }}
+      daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto }, mudou: reler }}
       pracas={producoes.length > 1 ? { atual: escolhida, opcoes: producoes.map((p) => ({ id: p.id, praca: p.praca })), trocar: setEscolhida } : undefined}
     />
   );

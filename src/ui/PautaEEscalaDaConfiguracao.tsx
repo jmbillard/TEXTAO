@@ -1,3 +1,4 @@
+import { SecaoDasEtiquetasDaEdicao } from './EtiquetasDaConfiguracao';
 import { useState } from 'react';
 import type { NomeNovoDaPauta } from '../dados/armazenamento';
 import { Icone } from './icones';
@@ -201,6 +202,8 @@ export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos, e
           {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoDaArte} />}
           {veIlhas && <SecaoDasIlhas estado={ilhas} busca={busca} podeMudar={!celular} />}
           {escalaDaArte && <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />}
+          {/* as etiquetas da edição (#237): quem monta a pauta edita a lista */}
+          <SecaoDasEtiquetasDaEdicao busca={busca} avisar={avisar} />
           {veTeams && p && e.rascunhoTeams && (
             <section className="cfg-secao" aria-labelledby="cfg-teams" data-secao="teams">
               <TopoDaSecao

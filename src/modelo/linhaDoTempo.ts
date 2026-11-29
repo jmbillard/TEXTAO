@@ -188,6 +188,14 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       return por(`ligou à campanha ${e.depois ?? ''}`.trim());
     case 'campanha-tirada':
       return por(`tirou da campanha ${e.antes ?? ''}`.trim());
+    case 'etiqueta':
+      // as etiquetas da arte (#237): a automática é do sistema; as outras, de quem pôs ou tirou
+      if (e.depois === 'automatica' || e.antes === 'automatica') return `a etiqueta ${e.campo ?? ''} ${e.depois ? 'entrou' : 'saiu'} (automática)`;
+      return por(`${e.depois ? 'pôs' : 'tirou'} a etiqueta ${e.campo ?? ''}`.trim());
+    case 'etiqueta-da-edicao': {
+      const dia = e.depois ?? e.antes;
+      return por(`${e.depois ? 'pôs' : 'tirou'} a etiqueta da edição ${e.campo ?? ''}${dia ? ` (a da Pauta de ${diaCurto(dia)})` : ''}`);
+    }
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);

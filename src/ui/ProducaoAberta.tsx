@@ -10,6 +10,9 @@ import {
   mudarArteDaProducao,
   incluirAlteracao,
   escreverNotaDaAlteracao,
+  lerEscolhasDaArte,
+  mudarEtiquetaDaArte,
+  mudarEtiquetaDaEdicao,
   desfazerEtapaDaProducao,
   mudarEdicaoDaClaquete,
   mudarEtapaDaProducao,
@@ -41,6 +44,8 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, RelativoAMao, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
+import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
+import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { corDe, iniciais } from '../dados/colaboracao';
@@ -77,6 +82,8 @@ export interface LinhaDoCardNaPauta {
   turno: { inicio: string; fim?: string } | null;
   /** o estado da edição (#233), quando não é a Entrada (na pauta) */
   edicao?: 'editando' | 'editada';
+  /** as etiquetas da edição postas (#237), os ids da lista */
+  etiquetas?: string[];
 }
 
 interface Props {
@@ -140,13 +147,16 @@ const TROCA_MS = 450;
 const CAMINHOS_NOVOS_MS = 1600;
 
 /** O balão aberto: a atração, o "+" dos designers, a campanha ou o balão de uma pessoa (o nome). */
-type Menu = 'status' | 'atracao' | 'atracao-convite' | 'designer' | 'campanha' | `pessoa:${string}` | null;
+type Menu = 'status' | 'etiquetas-arte' | 'etiquetas-edicao' | 'atracao' | 'atracao-convite' | 'designer' | 'campanha' | `pessoa:${string}` | null;
 /** O que a caixinha de desfazer do card aberto oferece agora (o apagar da arte, o tirar da campanha). */
 interface Desfazivel {
   texto: ReactNode;
   vez: number;
   arte?: { arte: ArteDoCard; lugar: number; vez: number };
   campanha?: CampanhaDoCard;
+  /** a etiqueta posta ou tirada (#237): o desfazer faz o contrário */
+  etiquetaArte?: { nome: string; poe: boolean };
+  etiquetaEdicao?: { linha: LinhaDoCardNaPauta; id: string; nome: string; poe: boolean };
   /** a alteração marcada (ou desmarcada) pronta: o desfazer marca de novo, ao contrário */
   alteracao?: ArteDoCard;
   /** o estado da edição mudado: o desfazer volta ao de antes */
@@ -181,6 +191,16 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
   const [notaAberta, setNotaAberta] = useState<string | null>(null);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
   const [caminhosNovos, setCaminhosNovos] = useState(false);
+  // as etiquetas (#237): as escolhas da arte (as do quadro, lidas uma vez) e as da edição mudadas aqui ("dia|claquete")
+  const [escolhasDaArte, setEscolhasDaArte] = useState<{ nome: string; tom: number | null }[] | null>(null);
+  const [etiquetasMudadas, setEtiquetasMudadas] = useState<ReadonlyMap<string, string[]>>(new Map());
+  useEffect(() => {
+    let vivo = true;
+    if (armazenamento.tipo === 'servidor') lerEscolhasDaArte().then((l) => vivo && setEscolhasDaArte(l), () => vivo && setEscolhasDaArte([]));
+    return () => {
+      vivo = false;
+    };
+  }, []);
   // o estado da edição mudado aqui, antes de a leitura voltar ("dia|claquete" → estado)
   const [marcadas, setMarcadas] = useState<ReadonlyMap<string, EstadoDaEdicao>>(new Map());
   const funcao: FuncaoNoCard = funcaoDeQuemUsa();
@@ -764,6 +784,57 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
   const status = daArte || !posicao
     ? { etapa: card.etapa, pode: podeMudar, titulo: 'A etapa da arte', mudar: mudarAEtapa }
     : { etapa: ETAPA_DA_EDICAO[edicaoAgora], pode: podeEditada, titulo: 'A edição', mudar: (e: ColunaDoBloco) => mudarAEdicao(posicao, EDICAO_DA_ETAPA[e]) };
+  /* as etiquetas (#237): as da arte (as do Trello, as postas no PROMeiro e as automáticas, com o tom do quadro) e as da
+     edição (as postas na claquete da posição e as automáticas, pela lista da Configuração). Pôr e tirar tem o desfazer */
+  const tomDe = (nome: string) => escolhasDaArte?.find((e) => etiquetaComparavel(e.nome) === etiquetaComparavel(nome))?.tom ?? null;
+  const etiquetasDaArte: EtiquetaComTom[] = (card.etiquetas ?? []).map((e) => ({ ...e, tom: tomDe(e.nome) }));
+  const listaDaEdicao = lida?.etiquetasDaEdicao ?? [];
+  const chaveDaPosicao = posicao ? `${posicao.dia}|${posicao.claquete}` : '';
+  const postasNaEdicao = posicao ? (etiquetasMudadas.get(chaveDaPosicao) ?? posicao.etiquetas ?? []) : [];
+  const automaticasNaEdicao = posicao ? automaticasDaEdicao({ artes: todasAsArtes }) : [];
+  const etiquetasDaEdicao: EtiquetaComTom[] = posicao
+    ? [
+        ...listaDaEdicao.filter((e) => !e.automatica && postasNaEdicao.includes(e.id)).map((e) => ({ nome: e.nome, automatica: false, tom: e.cor })),
+        ...automaticasNaEdicao.map((nome) => ({ nome, automatica: true, tom: listaDaEdicao.find((e) => etiquetaComparavel(e.nome) === etiquetaComparavel(nome))?.cor ?? null })),
+      ]
+    : [];
+  const podeEtiquetasDaEdicao = !!posicao && armazenamento.tipo === 'servidor' && pode('editar');
+  const mudarAEtiquetaDaArte = (nome: string, poe: boolean, desfazendo = false) => {
+    setRecusa('');
+    setDesfazivel(desfazendo ? null : { texto: <>{poe ? 'Pôs' : 'Tirou'} a etiqueta <b>{nome}</b></>, etiquetaArte: { nome, poe }, vez: Date.now() });
+    mudou({ ...card, etiquetas: poe ? [...(card.etiquetas ?? []).filter((e) => !e.automatica), { nome, automatica: false }, ...(card.etiquetas ?? []).filter((e) => e.automatica)] : (card.etiquetas ?? []).filter((e) => e.automatica || etiquetaComparavel(e.nome) !== etiquetaComparavel(nome)) });
+    mudarEtiquetaDaArte(card.id, nome, poe).then(
+      (r) => {
+        if (r.producao) mudou(r.producao);
+        if (r.aberta) setLida(r.aberta);
+        if (r.aviso) setRecusa(r.aviso);
+      },
+      (e) => {
+        mudou(card);
+        setDesfazivel(null);
+        setRecusa(`Não mudou a etiqueta: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      },
+    );
+  };
+  const mudarAEtiquetaDaEdicao = (l: LinhaDoCardNaPauta, id: string, poe: boolean, desfazendo = false) => {
+    const chave = `${l.dia}|${l.claquete}`;
+    const antes = etiquetasMudadas.get(chave) ?? l.etiquetas ?? [];
+    const nome = listaDaEdicao.find((e) => e.id === id)?.nome ?? id;
+    setEtiquetasMudadas((m) => new Map(m).set(chave, poe ? [...antes.filter((x) => x !== id), id] : antes.filter((x) => x !== id)));
+    setRecusa('');
+    setDesfazivel(desfazendo ? null : { texto: <>{poe ? 'Pôs' : 'Tirou'} a etiqueta da edição <b>{nome}</b></>, etiquetaEdicao: { linha: l, id, nome, poe }, vez: Date.now() });
+    mudarEtiquetaDaEdicao(card.id, l.dia, l.claquete, id, poe).then(
+      (r) => {
+        if (r.aberta) setLida(r.aberta);
+        daPauta?.mudou?.();
+      },
+      (e) => {
+        setEtiquetasMudadas((m) => new Map(m).set(chave, antes));
+        setDesfazivel(null);
+        setRecusa(`Não mudou a etiqueta: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      },
+    );
+  };
   // o Trello é de quem é da arte e da coordenação (o editor não tem acesso ao Trello dos designers)
   const veOTrello = pode('producoes') || pode('pauta');
 
@@ -875,6 +946,56 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
             />
           )}
           {card.alta && <span className="cu-prioridade">prioridade alta</span>}
+          {/* as etiquetas da arte (#237), junto do estado; quem atribui arte põe e tira pelo balão */}
+          <EtiquetasDoCard lista={etiquetasDaArte} className="cu-etiquetas" />
+          {podeMudar && (
+            <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da arte" title="Pôr ou tirar uma etiqueta da arte" aria-expanded={menu === 'etiquetas-arte'} onClick={abrirMenu('etiquetas-arte')}>
+              <Icone nome="etiqueta" tam={13} traco={2} />
+            </button>
+          )}
+          {menu === 'etiquetas-arte' && ancora && (
+            <BalaoDeEscolha
+              className="cu-balao-etiquetas"
+              titulo="Etiquetas da arte"
+              varios
+              busca={(escolhasDaArte ?? []).length > 8}
+              largura={280}
+              ancora={ancora}
+              opcoes={(escolhasDaArte ?? []).map((e) => ({ id: e.nome, nome: e.nome, nota: '', desligada: false }))}
+              candidatos={[]}
+              atuais={(card.etiquetas ?? []).filter((e) => !e.automatica).flatMap((e) => (escolhasDaArte ?? []).filter((x) => etiquetaComparavel(x.nome) === etiquetaComparavel(e.nome)).map((x) => x.nome))}
+              escolher={(nome) => mudarAEtiquetaDaArte(nome, !(card.etiquetas ?? []).some((e) => !e.automatica && etiquetaComparavel(e.nome) === etiquetaComparavel(nome)))}
+              fechar={fecharMenu}
+              pe={<p className="cu-balao-nota">As automáticas seguem a regra: não se põem nem se tiram aqui.</p>}
+            />
+          )}
+          {/* as da edição (#237), na claquete da posição da Pauta; quem edita põe e tira */}
+          {posicao && (etiquetasDaEdicao.length > 0 || podeEtiquetasDaEdicao) && (
+            <span className="cu-etiquetas-edicao" aria-label="As etiquetas da edição">
+              <span className="cu-etiquetas-de">edição</span>
+              <EtiquetasDoCard lista={etiquetasDaEdicao} />
+              {podeEtiquetasDaEdicao && (
+                <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da edição" title="Pôr ou tirar uma etiqueta da edição" aria-expanded={menu === 'etiquetas-edicao'} onClick={abrirMenu('etiquetas-edicao')}>
+                  <Icone nome="etiqueta" tam={13} traco={2} />
+                </button>
+              )}
+            </span>
+          )}
+          {menu === 'etiquetas-edicao' && ancora && posicao && (
+            <BalaoDeEscolha
+              className="cu-balao-etiquetas"
+              titulo="Etiquetas da edição"
+              varios
+              busca={false}
+              largura={280}
+              ancora={ancora}
+              opcoes={listaDaEdicao.filter((e) => !e.automatica).map((e) => ({ id: e.id, nome: e.nome, nota: '', desligada: false }))}
+              candidatos={[]}
+              atuais={postasNaEdicao}
+              escolher={(id) => mudarAEtiquetaDaEdicao(posicao, id, !postasNaEdicao.includes(id))}
+              fechar={fecharMenu}
+            />
+          )}
           {card.marcador && <span className="cu-marcador">{card.marcador}</span>}
         </span>
         <FecharOCardAberto rotulo="Fechar a Produção" />
@@ -964,7 +1085,7 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
         )}
       </footer>
 
-      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
+      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
     </div>
   );
 }

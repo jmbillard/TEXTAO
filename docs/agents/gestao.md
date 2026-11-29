@@ -45,5 +45,11 @@ A entrega está conferida quando:
   um grande volta para o subagente.
 
 Depois, conte ao usuário: o que entrou, as decisões que o subagente tomou sozinho (para ele confirmar), as
-pendências e as variáveis novas. Feche a issue com um comentário que aponta os commits só quando o usuário tiver
-autorizado.
+pendências e as variáveis novas. Depois de conferir a entrega, feche a issue com um comentário que aponta os commits (o usuário prefere avançar e
+corrigir depois, 29/11/2026).
+
+## Rótulos de etapa e o Andamento
+
+Todo ticket novo leva um rótulo `etapa:*` (a etapa da meta do ADR 0006) e diz, no corpo, qual critério de saída da issue
+da etapa ele apoia ("apoia o critério N"; a etapa 1, Espelho, é a #243). Ao delegar, o gestor põe `em-andamento`; ao
+fechar, tira. O painel do Andamento (#242) lê esses rótulos e a lista de tarefas da issue de cada etapa.

@@ -20,6 +20,8 @@ export const DIAS_DO_ENTREGUE = 3;
 /** Uma Produção como o card da tela mostra. */
 export interface CardDaProducao {
   id: string;
+  /** a Produção, quando o id do card é outro (#236: nas Produções da edição, o card é a posição da pauta) */
+  producao?: string;
   claquete: string;
   /** a atração ('' quando o PROMeiro não sabe) */
   atracao: string;
@@ -58,6 +60,8 @@ export interface CardDaProducao {
   letraEVersao?: string;
   /** as campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta mostra ela e "+N") */
   campanhas?: CampanhaDoCard[];
+  /** as etiquetas da arte (#237): as do Trello, as postas no PROMeiro e as automáticas */
+  etiquetas?: { nome: string; automatica: boolean }[];
 }
 
 export interface BlocoDaPraca {

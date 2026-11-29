@@ -137,9 +137,10 @@ let abertoAntes: IdDoCaminho | undefined;
  * (o redator vê "· Roteiros, Pauta"). O aviso de filme para revisar é uma bolinha laranja no ícone dos Filmes. O nome
  * de cada um vai na dica (hover e foco) e no `aria-label`. No celular, só os ícones. Os Roteiros (#189), os escritos no
  * PROMeiro: na Designer (a equipe toda e a coordenação) em #/roteiros e, no Redator, a própria área (`roteirosEm`
- * "#/redator").
+ * "#/redator"). No Editor (#236), as Produções da edição (`producoesEm` "#/editor/producoes") e os Roteiros da área
+ * ("#/editor"): "Produções · Roteiros, Pauta, Montar".
  */
-export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros, roteirosEm = '#/roteiros', pauta, montar, atual }: { agenda?: () => void; producoes?: () => void; campanhas?: () => void; filmes?: () => void; roteiros?: () => void; roteirosEm?: string; pauta?: () => void; montar?: () => void; atual?: IdDoCaminho }) {
+export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/producoes', campanhas, filmes, roteiros, roteirosEm = '#/roteiros', pauta, montar, atual }: { agenda?: () => void; producoes?: () => void; producoesEm?: string; campanhas?: () => void; filmes?: () => void; roteiros?: () => void; roteirosEm?: string; pauta?: () => void; montar?: () => void; atual?: IdDoCaminho }) {
   const revisar = useFilmesParaRevisar(!!filmes);
   const comentado = useAvisosDosRoteiros(!!roteiros);
   const [aberto, setAberto] = useState(() => abertoAntes ?? atual);
@@ -159,7 +160,7 @@ export function CaminhosDoTopo({ agenda, producoes, campanhas, filmes, roteiros,
   }, [atual]);
   const caminhos: Caminho[] = [
     ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'quadro' as const, ir: agenda }] : []),
-    ...(producoes ? [{ id: 'producoes' as const, href: '#/designer/producoes', nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
+    ...(producoes ? [{ id: 'producoes' as const, href: producoesEm, nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
     // a ordem (#238), uma regra só para todas as áreas: Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros, Pauta e Montar
     ...(filmes ? [{ id: 'filmes' as const, href: '#/filmes', nome: 'Filmes', icone: 'filme' as const, ir: filmes }] : []),
     // as campanhas (#180)

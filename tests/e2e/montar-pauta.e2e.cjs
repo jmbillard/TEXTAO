@@ -3,7 +3,7 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com um Teable falso que só
 // responde os cadastros de redatores e editores (fictícios). Nada vai ao Teable: o rascunho fica no SQLite.
 //
-// O papel: a administradora marca a Bia como coordenação nos Editores dos Cadastros. A Lia (que não é da coordenação)
+// O papel: a administradora dá à Bia o papel de Produtor da edição (a coordenação de antes; nas Pessoas, #215/#220). A Lia (que não é da coordenação)
 // não vê a entrada "Montar a pauta" no topo, e o endereço da tela a leva para a Pauta, com o aviso; a rota recusa.
 // A Bia vê a entrada ao lado da Pauta, nos caminhos do topo, e abre a tela em amanhã, com as abas da semana (o dia
 // vazio). Tudo pelo teclado: "+ posição" na Madrugada põe o foco no editor; "rui" mostra o Rui na lista (livre) e Enter
@@ -14,7 +14,7 @@
 // completa "eli" com a Elis. O rascunho é gravado sozinho: a aba de amanhã passa a rascunho e, recarregada a página,
 // tudo volta como foi gravado (o horário e a claquete no padrão). Outro dia da semana continua vazio. No celular
 // (escuro), o rascunho cabe na tela, sem rolar para o lado.
-// As ilhas e os turnos (#124): a Bia cadastra as ilhas na aba Ilhas dos Cadastros (AVID 46 e VDI 7 com nome; a ILHA 46
+// As ilhas e os turnos (#124): a Bia cadastra as ilhas na Pauta e escala da Configuração (#218/#220) (AVID 46 e VDI 7 com nome; a ILHA 46
 // é recusada, é a mesma sala da AVID 46, #165); a Lia vê a lista, sem cadastrar. A ILHA 46 repetida de antes da regra
 // (posta direto no banco, com uma posição) aparece no alto da lista como "mesma sala"; a Bia só lê que um
 // administrador junta; a administradora escolhe ficar com a AVID 46, confere que 1 posição passa e junta. Com o histórico de uma semana antes (o Rui na AVID 46),
@@ -167,21 +167,15 @@ const valores = (els) => els.map((e) => ('value' in e ? e.value : e.textContent.
 const turno = (p, nome) => p.locator('.montar-turno', { has: p.locator('h2', { hasText: new RegExp(`^${nome}$`) }) });
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 
-async function marcarACoordenacao(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, CHEFE, '#/cadastros/editores');
-  const linha = p.locator('.item-cad', { has: p.locator('.nome', { hasText: 'Bia Campos' }) });
-  await linha.waitFor();
-  // só quem tem e-mail pode ser marcado
-  assert.equal(await p.locator('.item-cad', { has: p.locator('.nome', { hasText: 'Rui Teixeira' }) }).locator('.coordenacao-cad').count(), 0, 'sem e-mail, sem coordenação');
-  await linha.getByRole('button', { name: '+ produtor' }).click();
-  await linha.locator('.coordenacao-cad.marcada').waitFor();
-  assert.equal(await linha.locator('.coordenacao-cad').getAttribute('aria-pressed'), 'true');
-  // a marca fica: recarregada a página, continua
-  await p.reload();
-  await p.locator('.item-cad', { has: p.locator('.nome', { hasText: 'Bia Campos' }) }).locator('.coordenacao-cad.marcada').waitFor();
-  assert.deepEqual(erros, [], 'cadastros: erros na página');
-  await ctx.close();
-  console.log('ok: a administradora marca a coordenação nos Editores');
+/**
+ * A Bia vira Produtor da edição (a coordenação de antes, #215). A marca "produtor" nos Editores dos Cadastros saiu no
+ * #220: o papel agora se dá nas Pessoas da Configuração (a tela é conferida no e2e da Configuração); aqui, pela mesma
+ * rota que a tela usa.
+ */
+async function marcarACoordenacao(api) {
+  const r = await fetch(`${api}/configuracao/pessoas`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: BIA, nome: 'Bia Campos', papel: 'produtor-edicao' }) });
+  assert.equal(r.status, 200, await r.text());
+  console.log('ok: a administradora dá à Bia o papel de Produtor da edição');
 }
 
 async function quemNaoEDaCoordenacao(navegador, url, api) {
@@ -421,50 +415,42 @@ async function noCelular(navegador, url) {
   console.log('ok: no celular (escuro), o rascunho cabe na tela');
 }
 
-async function cadastrarAsIlhas(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, BIA, '#/cadastros/ilhas');
-  const lista = p.locator('.lista-cad[aria-label="Ilhas"]');
-  await lista.getByText('Nenhuma ilha cadastrada ainda.').waitFor();
+/** As ilhas (#124) moram na Pauta e escala da Configuração desde o #218/#220 (os Cadastros não têm mais a aba). */
+const ILHAS = '.cfg-secao[data-secao="ilhas"]';
+const pilulas = (p) => p.locator(`${ILHAS} .cfg-ilhas-tipo`).evaluateAll((ts) => ts.map((t) => `${t.dataset.tipo} ${[...t.querySelectorAll('.cfg-ilha:not(.mais)')].map((b) => b.textContent.trim()).join(' ')}`));
+
+async function cadastrarAsIlhas(navegador, url, api) {
+  const { ctx, p, erros } = await abrir(navegador, url, BIA, '#/configuracao/pauta');
+  const secao = p.locator(ILHAS);
+  await secao.getByText('Nenhuma ilha cadastrada ainda.').waitFor();
   const form = p.locator('.form-ilha');
-  const cadastrar = async (tipo, numero, nome = '') => {
+  const tentar = async (tipo, numero, nome, aviso) => {
+    if (!(await form.count())) await secao.locator('.cfg-mais .botao-texto, .cfg-ilha.mais').first().click();
     await form.getByRole('radio', { name: tipo }).click();
     await form.getByLabel('Número').fill(numero);
     await form.getByLabel('Nome').fill(nome);
     await form.getByRole('button', { name: 'Cadastrar' }).click();
-    await p.locator('.aviso', { hasText: `${tipo} ${numero} cadastrada.` }).waitFor();
+    await p.locator('.aviso', { hasText: aviso }).last().waitFor();
   };
-  await cadastrar('AVID', '46');
-  await cadastrar('VDI', '7', 'Sala da esquina');
-  // a ILHA 46 é a mesma sala da AVID 46 (#165)
-  await form.getByRole('radio', { name: 'ILHA' }).click();
-  await form.getByLabel('Número').fill('46');
-  await form.getByRole('button', { name: 'Cadastrar' }).click();
-  await p.locator('.aviso', { hasText: 'Já existe a AVID 46: ILHA 46 é a mesma sala.' }).waitFor();
-  // a mesma ilha de novo é recusada
-  await form.getByRole('radio', { name: 'AVID' }).click();
-  await form.getByLabel('Número').fill('46');
-  await form.getByRole('button', { name: 'Cadastrar' }).click();
-  await p.locator('.aviso', { hasText: 'Já existe a AVID 46.' }).waitFor();
-  await form.getByLabel('Número').fill('');
-  const linhas = () => lista.locator('.item-ilha .nome').allInnerTexts();
-  assert.deepEqual((await linhas()).map((t) => t.replace(/\s+/g, ' ').trim()), ['AVID 46', 'VDI 7 Sala da esquina']);
-  // o Produtor (a coordenação de antes) nasce no topo (#203): também remove
-  assert.equal(await lista.locator('.lixo-cad.travado').count(), 0);
-  await capturar(p, '10-cadastros-ilhas');
+  await tentar('AVID', '46', '', 'AVID 46 cadastrada.');
+  await tentar('VDI', '7', 'Sala da esquina', 'VDI 7 cadastrada.');
+  // a ILHA 46 é a mesma sala da AVID 46 (#165), e a mesma ilha de novo é recusada
+  await tentar('ILHA', '46', '', 'Já existe a AVID 46: ILHA 46 é a mesma sala.');
+  await tentar('AVID', '46', '', 'Já existe a AVID 46.');
+  await secao.locator('.cfg-ilha', { hasText: '7' }).first().waitFor();
+  assert.deepEqual(await pilulas(p), ['AVID 46', 'VDI 7']);
+  await capturar(p, '10-configuracao-ilhas');
   assert.deepEqual(erros, [], 'ilhas: erros na página');
   await ctx.close();
 
-  // a Lia vê a lista, sem cadastrar
-  const lia = await abrir(navegador, url, LIA, '#/cadastros/ilhas');
-  await lia.p.locator('.item-ilha').first().waitFor();
-  assert.equal(await lia.p.locator('.item-ilha').count(), 2);
-  assert.ok(await lia.p.locator('.form-ilha').getByRole('button', { name: 'Cadastrar' }).isDisabled(), 'a Lia não cadastra');
-  assert.deepEqual(lia.erros, [], 'ilhas (Lia): erros na página');
-  await lia.ctx.close();
-  console.log('ok: a coordenação cadastra as ilhas nos Cadastros; quem não é só vê');
+  // a Lia vê as ilhas (para a pauta), sem cadastrar
+  const lia = await (await fetch(`${api}/cadastros/ilhas`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
+  assert.deepEqual(lia.ilhas.map((i) => `${i.tipo} ${i.numero}`).sort(), ['AVID 46', 'VDI 7']);
+  assert.equal(lia.podeCadastrar, false, 'a Lia não cadastra');
+  console.log('ok: a coordenação cadastra as ilhas na Pauta e escala; quem não é só vê');
 }
 
-/** A ILHA 46 repetida de antes da regra (#165): aparece para juntar, e só a administradora junta, depois de conferir. */
+/** A ILHA 46 repetida de antes da regra (#165): aparece para juntar, e só quem pode juntar junta, depois de conferir. */
 async function juntarAsRepetidas(navegador, url, api, db) {
   db.prepare("INSERT INTO ilhas (id, tipo, numero, nome, por, em) VALUES ('ilha-velha', 'ILHA', '46', '', ?, '2026-01-05T12:00:00.000Z')").run(BIA);
   const h = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
@@ -473,34 +459,25 @@ async function juntarAsRepetidas(navegador, url, api, db) {
   const r = await fetch(`${api}/montar-pauta?dia=${longe}`, { method: 'PUT', headers: h, body: JSON.stringify({ posicoes: [{ id: 'velha-1', turno: 'manha', editor: 'Gil Moura', ilha: 'ilha-velha', horario: '6h às 15h', demandas: [] }] }) });
   assert.equal(r.status, 200);
 
-  const bia = await abrir(navegador, url, BIA, '#/cadastros/ilhas');
-  const caixaDaBia = bia.p.locator('.ilha-repetida');
-  await caixaDaBia.waitFor();
-  assert.equal((await caixaDaBia.locator('p').innerText()).replace(/\s+/g, ' ').trim(), 'MESMA SALA AVID 46 (0 posições) e ILHA 46 (1 posição) são a mesma sala.');
-  // o Produtor (a coordenação de antes) nasce no topo (#203): também junta
-  await caixaDaBia.getByRole('button', { name: 'Ficar com a AVID 46' }).waitFor();
-  assert.deepEqual(bia.erros, [], 'repetidas (Bia): erros na página');
-  await bia.ctx.close();
-
-  const { ctx, p, erros } = await abrir(navegador, url, CHEFE, '#/cadastros/ilhas');
-  const caixa = p.locator('.ilha-repetida');
+  const { ctx, p, erros } = await abrir(navegador, url, CHEFE, '#/configuracao/pauta');
+  const caixa = p.locator(`${ILHAS} .ilha-repetida`);
   await caixa.waitFor();
+  assert.equal((await caixa.locator('p').innerText()).replace(/\s+/g, ' ').trim(), 'MESMA SALA AVID 46 (0 posições) e ILHA 46 (1 posição) são a mesma sala.');
   await caixa.getByRole('button', { name: 'Ficar com a AVID 46' }).click();
   await caixa.getByText('1 posição da ILHA 46 passa para a AVID 46, e a ILHA 46 sai do cadastro. Os dias publicados continuam publicados.').waitFor();
-  await capturar(p, '10b-cadastros-ilhas-repetidas');
+  await capturar(p, '10b-configuracao-ilhas-repetidas');
   // nada mudou ainda: só a conferência
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM escala_posicoes WHERE ilha = 'ilha-velha'").get().n, 1);
   await caixa.getByRole('button', { name: 'Juntar na AVID 46' }).click();
   await p.locator('.aviso', { hasText: 'ILHA 46 juntada na AVID 46 (1 posição passou).' }).waitFor();
   await caixa.waitFor({ state: 'detached' });
-  const linhas = (await p.locator('.lista-cad[aria-label="Ilhas"] .item-ilha .nome').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-  assert.deepEqual(linhas, ['AVID 46', 'VDI 7 Sala da esquina']);
+  assert.deepEqual(await pilulas(p), ['AVID 46', 'VDI 7']);
   const avid = db.prepare("SELECT id FROM ilhas WHERE tipo = 'AVID' AND numero = '46'").get().id;
   assert.equal(db.prepare("SELECT ilha FROM escala_posicoes WHERE id = 'velha-1'").get().ilha, avid);
-  await capturar(p, '10c-cadastros-ilhas-juntadas');
+  await capturar(p, '10c-configuracao-ilhas-juntadas');
   assert.deepEqual(erros, [], 'repetidas: erros na página');
   await ctx.close();
-  console.log('ok: a ILHA 46 repetida de antes da regra aparece para juntar; só a administradora junta, depois de conferir');
+  console.log('ok: a ILHA 46 repetida de antes da regra aparece para juntar, e junta depois de conferir');
 }
 
 /** O histórico: uma semana antes de amanhã, o Rui na AVID 46 (a ilha de costume dele). */
@@ -1484,11 +1461,11 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    await marcarACoordenacao(navegador, s.url);
+    await marcarACoordenacao(s.api);
     // SO=gesto roda só o gesto de lado que passa a semana (#230)
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
     await quemNaoEDaCoordenacao(navegador, s.url, s.api);
-    await cadastrarAsIlhas(navegador, s.url);
+    await cadastrarAsIlhas(navegador, s.url, s.api);
     await juntarAsRepetidas(navegador, s.url, s.api, s.db);
     await umaSemanaAntes(s.api);
     await montarPeloTeclado(navegador, s.url);

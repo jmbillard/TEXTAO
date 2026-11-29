@@ -1,5 +1,6 @@
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { Comentario } from '../modelo/comentarios';
+import type { EtiquetaDaEdicao } from '../modelo/etiquetas';
 import type { PastasDaAtracao } from '../modelo/caminhosDoCard';
 import { CHAVE_DAS_SECOES, comASecao, funcaoNoCard, secoesAbertas, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ausencias';
@@ -347,6 +348,8 @@ export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (a
 /** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do RJ: só para quem é do SP"), pelas
     praças das Produções dela, ou null. Sem as praças (a claquete que a tela ainda não conhece), o servidor decide. */
 export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (armazenamento.tipo === 'servidor' && pracas ? recusaDaClaquete({ permissoes: minhasPermissoes, pracas: minhasPracas }, pracas) : null);
+/** As praças de quem está usando (#203; null: todas, e sem servidor também). */
+export const minhasPracasNoPapel = () => (armazenamento.tipo === 'servidor' ? minhasPracas : null);
 /** O papel de quem está usando (null sem servidor). */
 export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPapel : null);
 /** O Convidado sem o OK (#203): só a tela de espera. */
@@ -1869,13 +1872,15 @@ export interface ProducaoAberta extends LinhaDoTempo {
   pastas?: PastasDaAtracao | null;
   raizes?: PastasDaAtracao;
   /** #233: as linhas da Pauta em que a Produção está (a Edição e editor) */
-  naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada' }[];
+  naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada'; etiquetas?: string[] }[];
   /** #233: as pessoas que o card mostra, com o e-mail (a cor da bolinha) e o papel (o balão da pessoa) */
   pessoas?: { nome: string; email: string; papel: string }[];
   /** #233: as diárias da peça (#225, a conta da API das Produções), com "até agora" na em andamento; null sem conta */
   diarias?: { valor: number; ateAgora: boolean } | null;
   /** #234: as notas das alterações, pela chave da alteração, no formato dos comentários da escrita */
   notas?: Record<string, Comentario[]>;
+  /** #237: a lista das etiquetas da edição */
+  etiquetasDaEdicao?: EtiquetaDaEdicao[];
   /** #233: o designer e o editor de quem pede (null sem a ligação) */
   voce?: string | null;
   voceEditor?: string | null;
@@ -1920,6 +1925,16 @@ export const mudarCampanhaDaProducao = (producao: string, campanha: string, liga
 export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome });
 /** Incluir uma alteração (#234): o checklist recebe "ALTERAÇÃO: " na frente; o Trello que falha traz o aviso. */
 export const incluirAlteracao = (producao: string, texto: string) => noCardAberto('arte', { producao, arte: texto, acao: 'incluir', alteracao: true });
+/** As escolhas das etiquetas da arte (#237): as do quadro do Trello, sem o IGNORAR e sem as automáticas, com o tom. */
+export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: string; tom: number | null }[] }>('/api/etiquetas-da-arte')).escolhas;
+/** Pôr (ou tirar) uma etiqueta da arte (#237): o PROMeiro grava e o card do Trello recebe; a recusa traz o aviso. */
+export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });
+/** Pôr (ou tirar) uma etiqueta da edição (#237) na claquete daquela posição da Pauta. */
+export const mudarEtiquetaDaEdicao = (producao: string, dia: string, claquete: string, etiqueta: string, poe: boolean) =>
+  pedir<{ ok: true; aberta: ProducaoAberta | null }>('/api/pauta/etiqueta', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, etiqueta, poe }) });
+/** A lista das etiquetas da edição (#237) e o salvar (quem monta a pauta). */
+export const lerEtiquetasDaEdicao = async () => (await pedir<{ lista: EtiquetaDaEdicao[] }>('/api/etiquetas-da-edicao')).lista;
+export const salvarEtiquetasDaEdicao = async (lista: EtiquetaDaEdicao[]) => (await pedir<{ lista: EtiquetaDaEdicao[] }>('/api/etiquetas-da-edicao', { method: 'PUT', body: JSON.stringify({ lista }) })).lista;
 /** Escrever a nota de uma alteração (#234), no fio dela; devolve a Produção aberta de novo. */
 export const escreverNotaDaAlteracao = (producao: string, arte: string, texto: string) =>
   pedir<{ ok: true; aberta: ProducaoAberta | null }>('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao, arte, texto }) });
@@ -1933,6 +1948,13 @@ const comFiltro = (busca: Record<string, string>, filtro: FiltroDaPauta | null) 
 export const lerSemanaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<SemanaDaPauta & LeituraDaPauta>(`/api/pauta/semana${comFiltro({ inicio: dia }, filtro)}`);
 /** O Dia da pauta da edição (#97): um dia (AAAA-MM-DD; sem ele, hoje), com cada editor numa coluna. */
 export const lerDiaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => pedir<DiaDaPauta & LeituraDaPauta>(`/api/pauta/dia${comFiltro({ dia }, filtro)}`);
+/** A pauta que as Produções da edição olham (#236): as semanas que cobrem os dias da tela (`semanasDaEdicao`), juntas,
+    com quem a pessoa é na pauta e a escala (a ilha dividida do card aberto). */
+export async function lerPautaDaEdicao(semanas: readonly string[]) {
+  const lidas = await Promise.all(semanas.map((s) => lerSemanaDaPauta(s)));
+  const linhas = [...new Map(lidas.flatMap((l) => l.linhas).map((l) => [l.id, l])).values()];
+  return { linhas, voce: lidas[0]?.voce ?? { editor: null, designer: null }, escala: lidas.flatMap((l) => l.escala ?? []) };
+}
 /** O rascunho do dia que a coordenação monta (#123; sem o dia, amanhã), com as abas da semana e a lista dos editores. */
 export const lerRascunhoDoDia = (dia = '') => pedir<DiaDaEscala>(`/api/montar-pauta${dia ? `?dia=${dia}` : ''}`);
 /**
