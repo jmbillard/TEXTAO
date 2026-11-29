@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* A tela de produções (#159): no máximo 3 praças abertas, a ordem das praças arrumada arrastando e o Entregue com as
    divisórias por dia. A regra é pura; a tela só desenha. */
@@ -19,6 +19,18 @@ describe('no máximo 3 praças abertas', () => {
     // sem lugar nem para uma, uma abre assim mesmo (a área rola para o lado)
     expect(abertasNoComeco(['G5', 'RJ'], [], 0)).toEqual(['G5']);
     expect(abertasNoComeco([], [], 3)).toEqual([]);
+  });
+
+  it('#266: com "meus cards", abrem só as praças em que a pessoa tem card, até as que cabem', () => {
+    const card = { id: 'x' } as CardDaProducao;
+    const bloco = (praca: string, n: number) => ({ praca, nome: praca, colunas: { entrada: [], produzindo: Array.from({ length: n }, () => card), entregue: [] } });
+    // o SP recolhido pela pessoa, mas é lá que está o card dela: abre o SP e fecha as vazias
+    expect(abertasComOsMeus([bloco('G5', 0), bloco('RJ', 0), bloco('SP', 1), bloco('INTER', 0)], ['SP'], 2)).toEqual(['SP']);
+    expect(abertasComOsMeus([bloco('G5', 1), bloco('RJ', 0), bloco('SP', 2)], ['G5', 'SP'], 3)).toEqual(['G5', 'SP']);
+    // mais praças com card do que cabem: as primeiras, na ordem da tela
+    expect(abertasComOsMeus([bloco('G5', 1), bloco('RJ', 1), bloco('SP', 1)], [], 2)).toEqual(['G5', 'RJ']);
+    // nenhum card dela: as de sempre
+    expect(abertasComOsMeus([bloco('G5', 0), bloco('RJ', 0), bloco('SP', 0)], ['G5'], 2)).toEqual(['RJ', 'SP']);
   });
 
   it('#210: quantas praças abertas cabem na largura, com as outras fechadas ao lado', () => {

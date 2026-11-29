@@ -217,6 +217,14 @@ export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly 
   return pracas.filter((p) => escolhidas.has(p));
 }
 
+/** "Meus cards" (#266): com o filtro ligado, abrem só as praças em que a pessoa tem card (os blocos já vêm filtrados), até
+    as que cabem, na ordem da tela; sem card dela em nenhuma, as de sempre (`abertasNoComeco`). */
+export function abertasComOsMeus(blocos: readonly Pick<BlocoDaPraca, 'praca' | 'colunas'>[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO): string[] {
+  const comCard = blocos.filter((b) => COLUNAS_DO_BLOCO.some((k) => b.colunas[k].length > 0)).map((b) => b.praca);
+  if (!comCard.length) return abertasNoComeco(blocos.map((b) => b.praca), recolhidos, cabem);
+  return comCard.slice(0, Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO)));
+}
+
 /** Quantas praças abertas cabem na largura (#210), com as outras fechadas ao lado e os vãos entre todas. */
 export function quantasCabem(largura: number, total: number, { aberta, fechada, vao }: { aberta: number; fechada: number; vao: number }): number {
   for (let n = total; n > 0; n--) if (n * aberta + (total - n) * fechada + (total - 1) * vao <= largura) return n;

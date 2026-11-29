@@ -7,7 +7,7 @@ import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, comOCard, siglaDoBloco, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, comOCard, siglaDoBloco, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contasDosFiltros, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
@@ -743,6 +743,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     const novos = { ...filtros, [qual]: !filtros[qual] };
     setFiltros(novos);
     setRefiltrou(true);
+    // "meus cards" (#266): ligar abre só as praças com card da pessoa; desligar volta às de sempre
+    if (qual === 'meus') setAbertas(null);
     void lembrarFiltrosDasProducoes(novos);
   };
   // a visualização e o agrupamento (#223, #239), lembrados por pessoa. Os grupos recolhidos (na Lista e no Kanban por
@@ -947,6 +949,13 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const salvouOPedido = useCallback((s: PedidoSalvo) => {
     setRecusa(s.resposta.aviso ?? '');
     if (s.resposta.producao && !edicao) setLido((t) => t && comOCard(t, s.resposta.producao!));
+    // o card do pedido nasce à vista (#266): o bloco dele abre, se estava recolhido
+    const novo = s.resposta.producao;
+    if (novo) {
+      const { abertas: agora, cabem: lugar } = abertasParaOPedido.current;
+      const bloco = blocoDoCard(novo);
+      if (!agora.includes(bloco)) setAbertas(abrirAPraca(agora, bloco, Math.max(1, lugar)));
+    }
     setPedidoSalvo({ ...s, vez: Date.now() });
     reler.current();
   }, [edicao]);
@@ -1014,8 +1023,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
   const aVista = porPraca && cabem === null ? [] : blocos;
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
-  const abertasAgora = (abertas ?? abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO)).filter((p) => pracas.includes(p));
+  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO))).filter((p) => pracas.includes(p));
   /** O bloco do Kanban aberto: a praça (no máximo 3, #159) ou o grupo (todos, menos os que a pessoa recolheu, #239). */
+  const abertasParaOPedido = useRef({ abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO });
+  abertasParaOPedido.current = { abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO };
   const aberto = (chave: string) => (porPraca ? abertasAgora.includes(chave) : !gruposRecolhidos.has(chave));
   /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. Abrir a quarta fecha
       a aberta há mais tempo (#159); as fechadas são as recolhidas. */
