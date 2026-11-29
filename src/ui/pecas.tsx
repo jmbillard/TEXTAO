@@ -76,7 +76,7 @@ export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligad
  * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello).
  * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregue →")
  */
-export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string }) {
+export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title, botao }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string; /** o resto do botão (o cadeado, #240: o ref, o aria-pressed, o pointerdown que não tira a seleção) */ botao?: React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } }) {
   const classe = `botao-que-se-expande${lado === 'antes' ? ' texto-antes' : ''}${className ? ` ${className}` : ''}`;
   const miolo = (
     <>
@@ -90,7 +90,7 @@ export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '
       {miolo}
     </a>
   ) : (
-    <button type="button" className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
+    <button type="button" {...botao} className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
       {miolo}
     </button>
   );

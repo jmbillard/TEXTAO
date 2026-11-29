@@ -3389,7 +3389,20 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
       assert.deepEqual(await riscosRetos(p), [], `${onde} (${tema}): os riscos à mão`);
       assert.deepEqual(await checksVerdes(p), [], `${onde} (${tema}): nada de check verde`);
       await semRolagemDeLado(p, `${onde} (${tema})`);
-      if (!celular) assert.equal(await p.locator('.canto-da-folha .vista-folha, .canto-da-folha .cadeado-do-texto').count(), 2, 'o Texto | Original e o cadeado no canto da folha');
+      if (!celular) {
+        // o canto da folha: o cadeado (só o ícone) antes do Texto | Original com ícones (a não escolhida só com o ícone)
+        assert.deepEqual(await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => (e.classList.contains('cadeado-do-texto') ? 'cadeado' : e.classList.contains('vista-folha') ? 'seletor' : e.className))), ['cadeado', 'seletor'], 'o cadeado antes do seletor');
+        assert.equal(await p.locator('.canto-da-folha .seletor-com-icones button[aria-checked="false"] .seletor-com-icones-nome').isVisible(), false, 'o Original não escolhido só com o ícone');
+        const cadeado = p.locator('.canto-da-folha .cadeado-do-texto');
+        const fechado = (await cadeado.boundingBox()).width;
+        assert.ok(fechado < 40, `o cadeado só com o ícone (${fechado} px)`);
+        await cadeado.hover();
+        await p.waitForFunction(() => document.querySelector('.canto-da-folha .cadeado-do-texto .botao-que-se-expande-texto')?.getBoundingClientRect().width > 40, null, { timeout: 3000 });
+        assert.equal(await cadeado.getAttribute('aria-label'), 'Texto travado', 'no hover, o estado do cadeado');
+        assert.deepEqual(await sobreposicoes(p, regras), [], `${onde} (${tema}): nada se sobrepõe com o cadeado aberto no hover`);
+        if (tema === 'light') await capturar(p, 'revisao-computador-claro-cadeado-no-hover');
+        await p.mouse.move(5, 500);
+      }
       await p.evaluate(() => (document.activeElement instanceof HTMLElement && document.activeElement.blur(), scrollTo(0, 0)));
       await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`);
       assert.deepEqual(erros, [], `${onde} (${tema}): erros na página`);

@@ -1809,11 +1809,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
             </div>
           )}
           <article className="folha" data-ancora="folha">
-            {/* o canto da folha (#240): o Texto | Original e o cadeado lado a lado, sem um por cima do outro */}
+            {/* o canto da folha (#240): o cadeado e o Texto | Original lado a lado, sem um por cima do outro */}
             {temOriginal && !seletorNaNav && (
               <div className="canto-da-folha">
-                {seletorDaVista}
                 {temCadeado && vista === 'texto' && cadeado}
+                {seletorDaVista}
               </div>
             )}
             {comNav && (
