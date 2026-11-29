@@ -24,6 +24,16 @@ export const useFecharCardAberto = () => useContext(FecharCardAberto);
 const LadoDoCardAberto = createContext<{ camada: HTMLElement | null; mostrar: (sim: boolean) => void }>({ camada: null, mostrar: () => undefined });
 export const useLadoDoCardAberto = () => useContext(LadoDoCardAberto);
 
+/** O que recebe o foco pelo Tab dentro da caixa, na ordem da página: o que não está desligado, escondido ou fora do Tab. */
+const FOCAVEL = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [contenteditable="true"], [tabindex]';
+export function focaveis(caixa: HTMLElement): HTMLElement[] {
+  return [...caixa.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => {
+    if ((el as HTMLButtonElement).disabled || el.tabIndex < 0 || el.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
+    // no navegador, o que não está à vista (display: none, visibility: hidden) fica fora do Tab
+    return typeof el.checkVisibility === 'function' ? el.checkVisibility({ visibilityProperty: true } as CheckVisibilityOptions) : true;
+  });
+}
+
 /** O X do canto, que fecha o card aberto (com a volta ao card). */
 export function FecharOCardAberto({ rotulo = 'Fechar' }: { rotulo?: string }) {
   const fechar = useFecharCardAberto();
@@ -101,6 +111,8 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
+      // o Tab fica preso no card aberto (#266, o aria-modal): nem a página de trás, nem fora dele
+      if (e.key === 'Tab' && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey) return prenderOTab(e);
       // um menu ou um campo aberto dentro do painel trata o Esc antes
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
@@ -115,6 +127,31 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
       document.documentElement.style.overflow = antes;
     };
   }, [pedirParaFechar]);
+
+  /** O Tab nas pontas (#266): do último volta ao primeiro, do primeiro (ou do painel) vai ao último; fora do card (a página
+      de trás), volta para ele. No meio, o navegador anda sozinho. Um menu ou balão aberto por cima (fora da camada, no
+      corpo da página) cuida do próprio Tab. */
+  const prenderOTab = (e: KeyboardEvent) => {
+    const caixa = camadaAgora.current;
+    const p = painel.current;
+    if (!caixa || !p) return;
+    const agora = document.activeElement as HTMLElement | null;
+    const dentro = !!agora && caixa.contains(agora);
+    if (!dentro && agora?.closest('[role="menu"], [role="listbox"], [role="dialog"], .balao')) return;
+    const lista = focaveis(caixa);
+    if (!lista.length) return void (e.preventDefault(), p.focus({ preventScroll: true }));
+    const primeiro = lista[0];
+    const ultimo = lista[lista.length - 1];
+    let alvo: HTMLElement | null = null;
+    if (!dentro) alvo = e.shiftKey ? ultimo : primeiro;
+    else if (e.shiftKey && (agora === primeiro || agora === p)) alvo = ultimo;
+    else if (!e.shiftKey && agora === ultimo) alvo = primeiro;
+    if (!alvo) return;
+    e.preventDefault();
+    alvo.focus();
+  };
+  const camadaAgora = useRef<HTMLDivElement | null>(null);
+  camadaAgora.current = camada;
 
   return createPortal(
     <FecharCardAberto.Provider value={pedirParaFechar}>
