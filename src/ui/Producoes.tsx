@@ -18,7 +18,7 @@ import { Vagas } from './vagas';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
-import { BolinhaDeEstado, BotaoQueSeExpande, Conta, MarcaTexto, PilulaDeFiltro, tracoDe, Vazio, VoceAMao } from './pecas';
+import { BolinhaDeEstado, BotaoQueSeExpande, Conta, PilulaDeFiltro, tracoDe, Vazio, VoceAMao } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -27,6 +27,7 @@ import { PrazoDoCardNaTela, PrazoNaTela, useDefinirPrazo } from './PrazoDaProduc
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
+import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
 import { EtiquetasDoCard } from './Etiquetas';
 import { emCampo } from './BuscaNaLupa';
@@ -312,7 +313,12 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   // a claquete vem primeiro (#223); com o pôster do filme ou na linha, a claquete e a atração ficam juntas, à direita dele
   const identidade = (
     <>
-      <span className="prod-claquete" title={c.alta ? 'prioridade ALTA' : undefined}>{c.alta ? <MarcaTexto traco={tracoDe(c.id)}>{claquete}</MarcaTexto> : claquete}</span>
+      {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
+      <span className="prod-claquete">
+        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'}>
+          {claquete}
+        </GrifoDaPrioridade>
+      </span>
       {/* as versões da chamada (#121, #152) vão no fim do nome; aqui, só o aviso quando o roteiro diz outra coisa */}
       <ConflitoDoCard versoes={versoes} />
       <span className="prod-atracao">{c.atracao || 'sem atração'}</span>

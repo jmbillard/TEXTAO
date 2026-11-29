@@ -10,6 +10,7 @@ import type { CampoDoEvento, TipoDoEvento } from './avisoDoTrello.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { pracasRegistradas, type Praca } from './pracas.ts';
 import { producaoDaLinha, type Etapa, type LinhaDaCarga } from './producao.ts';
+import { nivelDaPrioridade } from './prioridade.ts';
 
 /** Uma linha da produção da arte relida: a da carga, com a prioridade, a complexidade e quando o Teable a mudou. */
 export interface LinhaRelida extends LinhaDaCarga {
@@ -52,7 +53,8 @@ export function nivelDaComplexidade(v: string | number | null | undefined): stri
   if (Number.isInteger(n) && n >= 1 && n <= 3) return NIVEIS[n - 1];
   return NIVEIS.find((x) => nomeComparavel(x) === nomeComparavel(s)) ?? s.toUpperCase();
 }
-const prioridadeDe = (v: string | null | undefined) => String(v ?? '').trim().toUpperCase() || null;
+// a prioridade é com ou sem (#247): a MÉDIA vale nada, e ir da MÉDIA ao vazio não é evento
+const prioridadeDe = (v: string | null | undefined) => nivelDaPrioridade(v);
 const mesmo = (a: string | null, b: string | null) => nomeComparavel(a ?? '') === nomeComparavel(b ?? '');
 
 /**

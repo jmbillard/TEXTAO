@@ -44,6 +44,7 @@ import { prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
 import { diaNoAr } from './api-das-producoes.mjs';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { fogoNoNivel } from './artes.mjs';
+import { ehAlta, lerAjuste, prioridadeQueVale } from '../src/modelo/prioridade.ts';
 
 export function criarTabelaDasProducoes(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS producoes (
@@ -104,6 +105,9 @@ export function criarTabelaDasProducoes(db) {
   // a releitura do Teable: a prioridade e a complexidade guardadas (null: ainda não lidas) e a chave do evento
   if (!tem('producoes', 'prioridade')) db.exec('ALTER TABLE producoes ADD COLUMN prioridade TEXT');
   if (!tem('producoes', 'complexidade')) db.exec('ALTER TABLE producoes ADD COLUMN complexidade TEXT');
+  // o ajuste à mão da prioridade (#247): { com, listaEra, em, por } em JSON (src/modelo/prioridade.ts); null sem ajuste.
+  // A coluna prioridade continua sendo a que a produção da arte (a lista do e-mail) diz, e a releitura a regrava
+  if (!tem('producoes', 'prioridade_a_mao')) db.exec('ALTER TABLE producoes ADD COLUMN prioridade_a_mao TEXT');
   if (!tem('eventos', 'chave')) db.exec('ALTER TABLE eventos ADD COLUMN chave TEXT');
   // a origem do evento (#110): 'PROMeiro' no que foi feito na tela de produções; vazia nos do Teable e do Trello
   if (!tem('eventos', 'origem')) db.exec('ALTER TABLE eventos ADD COLUMN origem TEXT');
@@ -231,13 +235,14 @@ const texto = (v) => (v === undefined || v === null ? null : String(v).trim());
 /** As colunas da Produção (COLUNAS) de uma linha da produção da arte: a da carga e a da releitura. */
 const colunasDa = (p, l, em) => ({ claquete: p.claquete, praca: p.praca, etapa: p.etapa, marcador: p.marcador, designers: JSON.stringify(p.designers), artes: JSON.stringify(p.artes), artes_quantidade: p.artesQuantidade, entrada_em: p.entradaEm, entrega_em: p.entregaEm, exibicao_em: p.exibicaoEm, card_id: p.cardId, roteiro_id: p.roteiroId, filme_id: p.filmeId, filme_titulo: p.filmeTitulo, arquivada: p.arquivada ? 1 : 0, prioridade: texto(l.prioridade), complexidade: texto(l.complexidade), atualizada_em: em });
 
-/** A prioridade ALTA da produção da arte (sem caixa nem acento). */
-const ehAlta = (prioridade) => String(prioridade ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase() === 'ALTA';
+/** A prioridade que vale (#247): a da produção da arte (só a ALTA; a MÉDIA é sem), ou o ajuste à mão enquanto ela não
+    muda. */
+const altaDaLinha = (l) => prioridadeQueVale(ehAlta(l.prioridade), lerAjuste(l.prioridade_a_mao));
 /** As artes a produzir sem repetir (a conta da agenda, `artesDaProducao`); sem a lista, a quantidade da coluna. */
 const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (lista(l.artes_apagadas).length || lista(l.artes_novas).length ? null : l.artes_quantidade) ?? null;
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta,
+const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta,
   (SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1) AS criada_por
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
@@ -308,6 +313,9 @@ const daLinha = (l) => ({
   filmeTitulo: l.filme_titulo ?? null,
   atracao: l.atracao ?? null,
   prazoEm: l.prazo_em ?? null,
+  // a prioridade (#247): a da produção da arte (só a ALTA) e o ajuste à mão
+  naLista: ehAlta(l.prioridade),
+  prioridadeAMao: lerAjuste(l.prioridade_a_mao),
   arquivada: !!l.arquivada,
   criadaEm: l.criada_em,
   atualizadaEm: l.atualizada_em,
@@ -340,7 +348,7 @@ export function criarProducoes(db) {
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
     comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
     // a pauta da edição (#96): as que entraram desde a data (e as sem data de entrada)
-    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.roteiro_id, r.meta AS roteiro_meta,
+    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.roteiro_id, r.meta AS roteiro_meta,
        -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
        -- não religou), o da cópia mais nova enviada ao card
        COALESCE(r.escrito_de, (SELECT r2.escrito_de FROM envios e2 JOIN roteiros r2 ON r2.id = e2.roteiro_id WHERE p.card_id IS NOT NULL AND e2.card_id = p.card_id AND r2.escrito_de IS NOT NULL ORDER BY e2.em DESC LIMIT 1)) AS escrito_de
@@ -390,6 +398,7 @@ export function criarProducoes(db) {
     daUltimaDoCard: db.prepare('SELECT id FROM producoes WHERE card_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
     // o ciclo do roteiro (#102): a Produção mais recente ligada ao Roteiro (o envio liga pelo card; a carga, pelo Roteiro)
     // os caminhos do roteiro aberto (#228): as Produções ligadas ao Roteiro, fora as arquivadas
+    ajustarPrioridade: db.prepare('UPDATE producoes SET prioridade_a_mao = ? WHERE id = ?'),
     todasDoRoteiro: db.prepare('SELECT id, praca FROM producoes WHERE roteiro_id = ? AND arquivada = 0 ORDER BY praca, id'),
     daUltimaDoRoteiro: db.prepare('SELECT * FROM producoes WHERE roteiro_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
     // o último evento da mesma família (a etapa; o mesmo designer ou a mesma arte; o mesmo campo)
@@ -996,7 +1005,7 @@ export function criarProducoes(db) {
         artes: artesAProduzir(l),
         prontas: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) }).filter((a) => a.feita).length,
         designers: JSON.parse(l.designers ?? '[]'),
-        alta: String(l.prioridade ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase() === 'ALTA',
+        alta: altaDaLinha(l),
         entradaEm: l.entrada_em ?? null,
         entregaEm: l.entrega_em ?? null,
         ...comALetraEVersao(l),
@@ -1120,7 +1129,7 @@ export function criarProducoes(db) {
         designers: JSON.parse(l.designers ?? '[]'),
         // a contagem da janela do After (#146): as artes feitas de cada uma vez, pela mesma regra
         artes: { aProduzir: artesAProduzir(l), entregues: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas) }).filter((a) => a.feita).length },
-        alta: ehAlta(l.prioridade),
+        alta: altaDaLinha(l),
         // o prazo (#222): o deadline que alguém definiu, com dia e hora; sem ele, nenhum. Nem a exibição nem a claquete
         // são prazo: o "atrasou" vem só dele
         prazo: l.prazo_em || null,
@@ -1255,6 +1264,8 @@ export function criarProducoes(db) {
       return l ? daLinha(l) : null;
     },
     naPauta,
+    /** Guarda o ajuste à mão da prioridade (#247; null tira). */
+    ajustarPrioridade: (id, ajuste) => q.ajustarPrioridade.run(ajuste ? JSON.stringify(ajuste) : null, id),
     /** As Produções ligadas ao Roteiro (#228, os caminhos do roteiro aberto), fora as arquivadas: [{ id, praca }]. */
     todasDoRoteiro: (roteiro) => q.todasDoRoteiro.all(roteiro).map((l) => ({ id: l.id, praca: l.praca ?? '' })),
     /** O card de cada Produção pedida que tem card (#202, os caminhos da arte): { id: card }. */

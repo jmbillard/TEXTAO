@@ -34,7 +34,7 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { BolinhaDeEstado, CONVITES, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, Marca, MarcaTexto, NA_PRIORIDADE, RABISCOS, NadaNaBusca, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { BolinhaDeEstado, CONVITES, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, Marca, RABISCOS, NadaNaBusca, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -42,6 +42,7 @@ import { ehDoTour } from '../tour/exemplo';
 import { CardResumido } from './CardResumido';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { MenuDeContexto } from './MenuDeContexto';
+import { GrifoDaPrioridade, PRIORIDADE_MUDOU } from './GrifoDaPrioridade';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 
 /** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1. */
@@ -489,14 +490,20 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
       <button className="ficha-claquete" onClick={entrar} aria-label={`Abrir ${claquete}`}>
         <b>
           <span className="claquete-alvo" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
-            {prioridade && terminou ? <MarcaTexto traco={tracoDe(r.id)}><span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span></MarcaTexto> : <span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span>}
+            {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única; enquanto digita, sem o grifo */}
+            {terminou ? (
+              <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={!!prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete}>
+                <span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span>
+              </GrifoDaPrioridade>
+            ) : (
+              <span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span>
+            )}
             {terminou && <SufixoDaClaquete versoes={versoes} />}
             {/* a letra e a versão do roteiro (#166), só o que não é o início */}
             {terminou && <MarcaDaLetraEVersao marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta))} nome={claquete} />}
             {ocupada && <svg className="ibeam" viewBox="0 0 12 28" aria-hidden="true"><path d="M2 2 Q6 2 6 6 V22 Q6 26 2 26 M10 2 Q6 2 6 6 M10 26 Q6 26 6 22 M3.5 14 H8.5" /></svg>}
           </span>
           {nova && !terminou && <i className="cursor" />}
-          {prioridade && terminou && <span className="prio-nota" title={NA_PRIORIDADE}>prioridade</span>}
           {ocupada ? (
             <span className="rubrica agora" title={`${agora.map((p) => p.nome).join(', ')} com o roteiro aberto agora`}>
               {nomes(agora)} {agora.length === 1 ? 'tá vendo' : 'tão vendo'}
@@ -693,7 +700,10 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
   );
   const nomeDaClaquete = (
     <>
-      {c.prioridade ? <MarcaTexto traco={tracoDe(r.id)}><TextoDaClaquete texto={claquete} quebras /></MarcaTexto> : <TextoDaClaquete texto={claquete} quebras />}
+      {/* a prioridade (#247): o grifo e o menu do clique direito (com o apelido, o mesmo menu do card) */}
+      <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
+        <TextoDaClaquete texto={claquete} quebras />
+      </GrifoDaPrioridade>
       {/* as versões que a claquete sabe (#121, #152): o sufixo colado no fim do nome, se a pessoa liga */}
       <SufixoDaClaquete versoes={versoes} />
       {/* a letra e a versão do roteiro (#156, #166), só o que não é o início (e não de novo, se o nome já diz) */}
@@ -749,17 +759,12 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           fechar={fecharCard}
           nome={
             <>
-              {/* a prioridade é só o grifo na claquete (#247), o mesmo das listas */}
               {etapa === 'caiu' ? (
-                <Riscado className="apagado">
-                  <TextoDaClaquete texto={claquete} />
-                </Riscado>
-              ) : c.prioridade ? (
-                <MarcaTexto traco={tracoDe(r.id)}>
-                  <TextoDaClaquete texto={claquete} />
-                </MarcaTexto>
+                <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado>
               ) : (
-                <TextoDaClaquete texto={claquete} />
+                <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete}>
+                  <TextoDaClaquete texto={claquete} />
+                </GrifoDaPrioridade>
               )}
               <SufixoDaClaquete versoes={versoes} />
             </>
@@ -1087,10 +1092,13 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     const t = setInterval(ler, LER_ANDAMENTO_MS);
     document.addEventListener('visibilitychange', ler);
     window.addEventListener('focus', ler);
+    // a prioridade mudada à mão (#247): o "N prioridades" e o filtro contam de novo
+    window.addEventListener(PRIORIDADE_MUDOU, ler);
     return () => {
       clearInterval(t);
       document.removeEventListener('visibilitychange', ler);
       window.removeEventListener('focus', ler);
+      window.removeEventListener(PRIORIDADE_MUDOU, ler);
     };
   }, [temRoteiros, roteiros]);
   useEffect(() => {

@@ -515,6 +515,21 @@ definir no card aberto, e daí o prazo vai ao due, como nas outras Produções; 
 que a produção da arte já tem fica com ela, sem duplicar.
 _Evitar_: demanda, job, card (o card é só onde a Produção está no Trello)
 
+**Prioridade** (#247):
+Com ou sem: **não existe MÉDIA** (ela só servia aos filmes do começo do mês que ainda não tinham arte; o dado guardado
+com MÉDIA continua lá e se lê como "sem prioridade", também na linha do tempo). Tem uma cara só em todo o app: o
+**grifo** (o marca-texto) na claquete, onde quer que ela apareça (a Fila, a agenda e o card resumido, as Produções, a
+Pauta, o card aberto, a revisão, as buscas), sem texto nem pílula. Vem da **lista da prioridade que chega por e-mail**:
+o fluxo **PROMO: PRIORIDADE** do n8n grava cada lista na tabela prioridade (uma por dia, a claquete já exibida sai), e
+o PROMeiro lê dali pela chave da claquete; nas Produções, pela coluna da produção da arte que a lista preenche. O
+**ajuste à mão**: o clique direito no título (no toque, segurar o dedo) abre "Com prioridade" / "Sem prioridade", para
+quem tem "Atribuir arte e mudar a prioridade" (na praça; o servidor confere), com a caixinha do desfazer e a frase na
+linha do tempo. Ele **vale mais que a lista até a lista seguinte mudar aquela claquete** (ela entra ou sai da lista):
+aí vale a lista. O Roteiro e as Produções dele mudam juntos (a claquete é uma só), e o card no Trello espelha no campo
+Prioridade que já tem: a ALTA ou vazio. O "N prioridades" do topo da agenda continua: é a conta e o filtro, não um
+texto na claquete.
+_Evitar_: MÉDIA, prioridade alta (na tela), urgência
+
 **Etapa** (da Produção):
 Onde a Produção está no fluxo: **Entrada** → **Produzindo** → **Entregue**, mais **Arquivada**. Sem o Trello, sai da
 produção da arte: arquivada vence tudo; entregue (ou o status FINALIZADO) é Entregue; com designer ou status de

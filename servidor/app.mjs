@@ -94,6 +94,7 @@ import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
+import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
 import { pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
@@ -608,6 +609,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const etapaDaProducao = criarEtapaDaProducao({ producoes });
   // o card aberto da tela de produções (#160): o prazo, a atração, os designers e as artes
   const cardDaProducao = criarCardDaProducao({ producoes });
+  // a prioridade à mão (#247): o clique direito no título, nos Roteiros e nas Produções
+  const prioridade = criarPrioridade({ db, producoes });
   // as Campanhas (#178): os conjuntos de Produções com um nome, no SQLite (no backup); nada vai ao Trello nem ao Teable
   const campanhas = criarCampanhas(db, { producoes });
   // os comentários do Roteiro escrito no PROMeiro (#192): os fios e os avisos, no SQLite
@@ -4555,7 +4558,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // estão na lista de prioridade; só dos roteiros que a pessoa vê
       const linhas = linhasPara(eu);
       const enviado = (l) => l.envio_estado === 'enviado' || l.envio_estado === 'duplicado';
-      const dados = await trello.andamento(linhas.map((l) => ({ id: l.id, card: l.envio_card, claquete: JSON.parse(l.meta).claquete ?? '', ...(enviado(l) ? {} : { naFila: true }) })));
+      const itens = linhas.map((l) => ({ id: l.id, card: l.envio_card, claquete: JSON.parse(l.meta).claquete ?? '', ...(enviado(l) ? {} : { naFila: true }) }));
+      // a prioridade que vale (#247): a da lista do e-mail, ou o ajuste à mão enquanto a lista não muda a claquete
+      const dados = prioridade.noAndamento(await trello.andamento(itens), itens);
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
       return json(res, 200, comAsCampanhasNaAgenda(dados, linhas.filter(enviado)));
@@ -4794,6 +4799,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = await cardDaProducao.prazo(corpo, { trello, email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, podePrazo: (praca) => pode(eu, 'prazo', praca), aTela });
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
+    }
+    if (caminho === '/api/prioridade') {
+      // a prioridade à mão (#247): { roteiro } ou { producoes: [ids] }, e { com: true | false }. Para quem tem a
+      // permissão de atribuir arte e mudar a prioridade, na praça. O PROMeiro grava (e a linha do tempo), e o campo
+      // Prioridade do card no Trello recebe a ALTA ou vazio (a falha dele vem no `aviso`). Responde { alta, feito, aviso? }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: SEM_PERMISSAO_DA_PRIORIDADE });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const roteiroDe = (id) => {
+        const l = q.um.get(id);
+        if (!l) return null;
+        let meta = {};
+        try {
+          meta = JSON.parse(l.meta) ?? {};
+        } catch {}
+        return { claquete: String(meta.claquete ?? ''), praca: String(meta.praca ?? '') };
+      };
+      const r = await prioridade.mudar(corpo, { trello, email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => pode(eu, 'producoes', praca), roteiroDe });
+      return json(res, r.status, r.corpo);
     }
     const doCardAberto = /^\/api\/producoes\/(atracao|designer|arte|fogo)$/.exec(caminho);
     if (doCardAberto) {

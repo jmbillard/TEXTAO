@@ -1798,7 +1798,7 @@ async function capturarOCard(p, nome) {
  * sem o Entreguei; a atração, as campanhas e os designers só para ler. No computador, no tablet e no celular, no claro
  * e no escuro, com as capturas.
  */
-async function oCardUniversal(navegador, url, db, api, trelloFalso = { recusar: false }) {
+async function oCardUniversal(navegador, url, db, api, trelloFalso) {
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
   db.prepare("UPDATE producoes SET atracao = NULL, designers = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
@@ -3338,8 +3338,9 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
       assert.ok(!titulo.endsWith('?'), `${onde}: o título sem o "?" (${titulo})`);
       assert.ok(!/prioridade/.test(titulo), `${onde}: a prioridade saiu do topo`);
       if (celular) await p.locator('.ficha-resumo').tap();
-      await p.locator('.claquete .nome-e-depois .prio-nota').waitFor({ timeout: 5000 });
-      assert.equal(await p.locator('.claquete .nome-e-depois .prio-nota').innerText(), 'prioridade', `${onde}: a prioridade logo depois do nome`);
+      // a prioridade (#247): só o grifo no título do topo; nenhuma palavra de prioridade na claquete preta
+      await p.locator('.topo .trilha .grifo-prioridade[data-prioridade="com"] .marca-texto').waitFor({ timeout: 5000 });
+      assert.equal(await p.locator('.prio-nota, .cu-prioridade').count(), 0, `${onde}: nenhum texto de prioridade, só o grifo`);
       // sem as pessoas e sem a linha do apelido na claquete
       assert.equal(await p.locator('.claquete .dupla, .claquete .apelido-claquete').count(), 0, `${onde}: a claquete sem as pessoas e sem o apelido`);
       assert.deepEqual(await p.locator('.claquete small').allInnerTexts().then((l) => l.filter((t) => /redator|editor/i.test(t))), [], `${onde}: sem Redator e Editor na claquete`);
@@ -3430,11 +3431,13 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
 
   // a alteração na revisão: a lista própria e o checklist do Trello com "ALTERAÇÃO: "
   const antes = chamadasAoTrello.length;
+  // na rodada inteira, o card aberto universal já deixou alterações na Festa: a conta cresce uma
+  const jaTinha = await p.locator('.ir-alteracoes .cu-alteracoes li').count();
   await p.locator('.info-da-revisao').getByRole('button', { name: '+ alteração' }).click();
   await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placa do patrocinador');
   await p.keyboard.press('Enter');
   await p.locator('.ir-alteracoes .cu-alteracoes li', { hasText: 'PLACA DO PATROCINADOR' }).waitFor({ timeout: 5000 });
-  await p.waitForFunction(() => /1/.test(document.querySelector('.ir-alteracoes .cu-conta')?.textContent ?? ''), null, { timeout: 5000 }).catch(async (e) => {
+  await p.waitForFunction((n) => new RegExp(`de ${n}\\b`).test(document.querySelector('.ir-alteracoes .cu-conta')?.textContent ?? ''), jaTinha + 1, { timeout: 5000 }).catch(async (e) => {
     throw new Error(`a alteração não ficou: ${await p.locator('.info-da-revisao').innerText()}`, { cause: e });
   });
   assert.ok(chamadasAoTrello.slice(antes).some((c) => /ALTERA%C3%87%C3%83O%3A%20PLACA|ALTERAÇÃO: PLACA/.test(c)), `o checklist do Trello recebe a alteração: ${chamadasAoTrello.slice(antes).join(' | ')}`);
@@ -3444,6 +3447,174 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
   assert.deepEqual(erros, [], 'a revisão: erros na página');
   await ctx.close();
   console.log('ok: a revisão informativa (#240)');
+}
+
+/* ---------- #247: a prioridade à mão ---------- */
+/** O menu da prioridade (o clique direito no título): os dois itens, com o que vale marcado. */
+const menuDaPrioridade = (p) => p.locator('.menu-de-contexto', { has: p.getByRole('menuitemradio', { name: 'Com prioridade' }) });
+/** A captura só da janela: a da página inteira muda o tamanho da janela, e o menu de contexto fecha com ela. */
+const capturarAJanela = async (p, nome) => {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
+};
+/** Abre as praças recolhidas (o que não cabe) e espera cada uma abrir. */
+async function abrirAsPracas(p, pracas, tocar = false) {
+  await p.locator('.prod-bloco').first().waitFor();
+  for (const praca of pracas) {
+    const b = p.locator(`.prod-bloco.recolhido[data-praca="${praca}"]`);
+    if (!(await b.count())) continue;
+    await (tocar ? b.tap() : b.click());
+    await p.locator(`.prod-bloco:not(.recolhido)[data-praca="${praca}"]`).waitFor();
+  }
+}
+/** Segurar o dedo (o toque de verdade, pelo protocolo do Chrome) no meio do elemento por 700 ms. */
+async function segurar(p, l) {
+  const b = await l.boundingBox();
+  const ponto = { x: b.x + Math.min(b.width / 2, 40), y: b.y + b.height / 2 };
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ponto] });
+  await p.waitForTimeout(700);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+/**
+ * A prioridade à mão (#247): só o grifo na claquete (nenhum texto nem pílula), e o clique direito no título abre "Com
+ * prioridade" / "Sem prioridade" para quem atribui arte; no toque, segurar o dedo. A mudança vale na hora, com a
+ * caixinha do desfazer, e o campo Prioridade do card no Trello recebe a ALTA ou vazio. Nas Produções (o card e o card
+ * aberto), na Fila (a agenda) e na revisão; o editor (sem a permissão) não tem o menu.
+ */
+async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
+  const ID = 'roteiro-festa-e2e';
+  // a Lia (Produtor) atribui arte e muda a prioridade; o Edu é Editor
+  db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
+  // o Roteiro da Festa é da Lia e já foi para o Trello (a agenda da Fila); começa sem ajuste à mão
+  db.prepare("UPDATE roteiros SET dono_email = ?, dono_nome = 'Lia Moraes' WHERE id = ?").run(LIA, ID);
+  db.prepare("UPDATE envios SET estado = 'enviado' WHERE roteiro_id = ?").run(ID);
+  db.prepare('UPDATE producoes SET prioridade_a_mao = NULL').run();
+  db.prepare('DELETE FROM prioridades_a_mao').run();
+  const novela = () => db.prepare("SELECT id, prioridade_a_mao FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get();
+
+  // ---- as Produções, no computador: o card e o card aberto
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+    await abrirAsPracas(p, ['G5', 'SP']);
+    const titulo = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete .grifo-prioridade');
+    await titulo.scrollIntoViewIfNeeded();
+    assert.equal(await titulo.getAttribute('data-prioridade'), 'sem', 'Produções: a Novela começa sem prioridade');
+    assert.equal(await cardDe(p, 'Festa na Praça').locator('.grifo-prioridade[data-prioridade="com"] .marca-texto').count(), 1, 'Produções: a Festa (ALTA na produção da arte) tem o grifo');
+    assert.equal(await p.locator('.prio-nota, .cu-prioridade').count(), 0, 'Produções: nenhum texto de prioridade');
+    assert.equal(await p.locator('.prod-claquete[title*="prioridade" i]').count(), 0, 'Produções: nem na dica');
+    await titulo.click({ button: 'right' });
+    const menu = menuDaPrioridade(p);
+    await menu.waitFor();
+    assert.equal(await menu.getByRole('menuitemradio', { name: 'Sem prioridade' }).getAttribute('aria-checked'), 'true', 'Produções: o que vale vem marcado');
+    await capturarAJanela(p, 'prioridade-producoes-menu');
+    await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).click();
+    await p.locator('.desfazer', { hasText: 'Com prioridade' }).waitFor();
+    await titulo.locator('.marca-texto').waitFor();
+    for (let i = 0; i < 50 && !naPrioridade.length; i++) await p.waitForTimeout(100);
+    assert.deepEqual(naPrioridade.at(-1), { metodo: 'PUT', caminho: `/cards/${card(4)}/customField/campoPrioE2e/item`, corpo: { idValue: 'opcaoAltaE2e' } }, 'Produções: o campo Prioridade do card recebe a ALTA');
+    assert.equal(JSON.parse(novela().prioridade_a_mao).com, true, 'Produções: o ajuste à mão guardado');
+    await capturar(p, 'prioridade-producoes-com');
+    // o desfazer volta: sem o grifo e o campo vazio no Trello
+    await p.locator('.desfazer .desfazer-botao').click();
+    await titulo.and(p.locator('[data-prioridade="sem"]')).waitFor();
+    for (let i = 0; i < 50 && naPrioridade.at(-1)?.corpo?.idValue !== ''; i++) await p.waitForTimeout(100);
+    assert.deepEqual(naPrioridade.at(-1).corpo, { idValue: '', value: '' }, 'Produções: o desfazer deixa o campo vazio');
+    // o card aberto: sem a pílula, o grifo no título e o mesmo menu
+    await cardDe(p, 'Novela Sinfonia').locator('.prod-claquete').click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.cu-titulo-h').waitFor();
+    assert.equal(await painel.locator('.cu-prioridade, .prio-nota').count(), 0, 'card aberto: sem a pílula da prioridade');
+    const doCard = painel.locator('.cu-titulo-h .grifo-prioridade');
+    await doCard.click({ button: 'right' });
+    await menuDaPrioridade(p).getByRole('menuitemradio', { name: 'Com prioridade' }).click();
+    await doCard.locator('.marca-texto').waitFor();
+    // a mesma claquete atrás do card aberto também ganha o grifo
+    await titulo.locator('.marca-texto').waitFor({ state: 'attached' });
+    // e o clique direito não abriu o campo do apelido
+    assert.equal(await painel.locator('.cu-titulo-campo').count(), 0, 'card aberto: o clique direito não abre o apelido');
+    await capturar(p, 'prioridade-card-aberto');
+    assert.deepEqual(erros, [], 'as Produções: erros na página');
+    await ctx.close();
+  }
+
+  // ---- no celular: segurar o dedo no título abre o mesmo menu (e não abre o card)
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, devices['iPhone 13']);
+    await abrirAsPracas(p, ['G5'], true);
+    const titulo = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete .grifo-prioridade');
+    await titulo.scrollIntoViewIfNeeded();
+    await titulo.locator('.marca-texto').waitFor();
+    await segurar(p, titulo);
+    const menu = menuDaPrioridade(p);
+    await menu.waitFor({ timeout: 5000 });
+    assert.equal(await p.getByRole('dialog').count(), 0, 'celular: segurar não abre o card');
+    await capturarAJanela(p, 'prioridade-celular-segurar');
+    await menu.getByRole('menuitemradio', { name: 'Sem prioridade' }).tap();
+    await titulo.and(p.locator('[data-prioridade="sem"]')).waitFor();
+    assert.equal(JSON.parse(novela().prioridade_a_mao).com, false, 'celular: tirou a prioridade');
+    assert.deepEqual(erros, [], 'o celular: erros na página');
+    await ctx.close();
+  }
+
+  // ---- quem não tem a permissão (o Editor): o grifo sem o menu
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: EDU });
+    await abrirAsPracas(p, ['G5', 'SP']);
+    const titulo = cardDe(p, 'Festa na Praça').locator('.prod-claquete .grifo-prioridade');
+    await titulo.waitFor();
+    assert.equal(await titulo.evaluate((e) => e.classList.contains('pode-mudar')), false, 'Editor: o título sem o menu');
+    await titulo.click({ button: 'right' });
+    await p.waitForTimeout(300);
+    assert.equal(await menuDaPrioridade(p).count(), 0, 'Editor: o clique direito não abre o menu da prioridade');
+    assert.deepEqual(erros, [], 'o Editor: erros na página');
+    await ctx.close();
+  }
+
+  // ---- a Fila: o card da agenda (o Roteiro), com o apelido no mesmo menu
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/');
+    const doCard = p.locator(`.card-semana[data-card="${ID}"] .card-semana-claquete .grifo-prioridade`);
+    await doCard.waitFor({ timeout: 30000 });
+    assert.equal(await doCard.getAttribute('data-prioridade'), 'sem', 'Fila: a Festa começa sem prioridade (fora da lista do e-mail)');
+    await doCard.click({ button: 'right' });
+    const menu = menuDaPrioridade(p);
+    await menu.waitFor();
+    assert.equal(await menu.getByRole('menuitem', { name: /apelido/ }).count(), 1, 'Fila: o apelido no mesmo menu');
+    await capturarAJanela(p, 'prioridade-fila-menu');
+    await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).click();
+    await doCard.locator('.marca-texto').waitFor();
+    // o andamento (o que a Fila relê e conta no "N prioridades") já diz que a Festa tem prioridade
+    const andamento = await p.evaluate(async () => (await fetch('/api/andamento')).json());
+    assert.equal(andamento[ID]?.prioridade, true, 'Fila: o andamento traz o ajuste à mão');
+    assert.equal(await p.locator('.card-semana .prio-nota, .ficha .prio-nota, .cu-prioridade').count(), 0, 'Fila: nenhum texto de prioridade no card');
+    await capturar(p, 'prioridade-fila-com');
+    assert.deepEqual(erros, [], 'a Fila: erros na página');
+    await ctx.close();
+  }
+
+  // ---- a revisão: o grifo no título do topo (o ajuste da Fila vale aqui) e o mesmo menu
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, `#/r/${ID}`);
+    const titulo = p.locator('.topo .trilha .grifo-prioridade');
+    await titulo.locator('.marca-texto').waitFor({ timeout: 30000 });
+    assert.equal(await p.locator('.prio-nota').count(), 0, 'revisão: sem a palavra na claquete preta');
+    await capturar(p, 'prioridade-revisao-com');
+    await titulo.click({ button: 'right' });
+    await menuDaPrioridade(p).getByRole('menuitemradio', { name: 'Sem prioridade' }).click();
+    await titulo.and(p.locator('[data-prioridade="sem"]')).waitFor();
+    await p.locator('.desfazer', { hasText: 'Sem prioridade' }).waitFor();
+    assert.equal(await p.locator('.cu-titulo-campo').count(), 0, 'revisão: o clique direito não abre o apelido');
+    await capturar(p, 'prioridade-revisao-sem');
+    assert.deepEqual(erros, [], 'a revisão: erros na página');
+    await ctx.close();
+  }
+  console.log('ok: a prioridade à mão (#247)');
 }
 
 /**
@@ -3634,6 +3805,7 @@ async function principal() {
   // o Trello de mentira só aceita escrita nos cards (#110): o que o servidor pede fica anotado; a leitura falha; o card
   // do Show da Noite recusa (para a tela desfazer)
   const chamadasAoTrello = [];
+  const naPrioridade = [];
   // #112: o Trello de mentira também recusa tudo quando o teste pede (o desfazer recusado)
   const trelloFalso = { recusar: false };
   // #160: o checklist das artes de cada card (lido só pelo card aberto, no card que muda), com os itens da produção da arte
@@ -3648,6 +3820,8 @@ async function principal() {
     // (a leitura do quadro, as listas, os campos e as etiquetas, #237, é a da Configuração, não a de um card: não conta)
     if (!(metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields|labels))?$/.test(new URL(u).pathname))) chamadasAoTrello.push(metodo === 'GET' ? `GET ${u}` : escrito(u, metodo));
     const caminho = new URL(u).pathname;
+    // #247: o espelho da prioridade no campo Prioridade do card, com o corpo
+    if (/^\/1\/cards\/[^/]+\/customField\/[^/]+\/item$/.test(caminho)) naPrioridade.push({ metodo, caminho: caminho.replace(/^\/1/, ''), corpo: init.body ? JSON.parse(String(init.body)) : null });
     const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
     if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
     const doItem = /^\/1\/checklists\/lista-([^/]+)\/checkItems(?:\/([^/]+))?$/.exec(caminho);
@@ -3669,7 +3843,7 @@ async function principal() {
     if (new URL(u).pathname.includes(card(1))) return new Response('card recusado pelo Trello falso', { status: 400 });
     return Response.json({});
   };
-  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroE2e' }, consultar: teable.consultar, buscar };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroE2e', TRELLO_CAMPO_PRIORIDADE: 'campoPrioE2e', TRELLO_PRIORIDADE_ALTA: 'opcaoAltaE2e' }, consultar: teable.consultar, buscar };
   const listas = { TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_G5: 'entradaG5', TRELLO_SAIDA_G5: 'saidaG5' };
   // os trabalhos de tempo em tempo do servidor (a releitura do Teable, a cada minuto de relógio) não rodam sozinhos: os
   // passos arrumam as Produções direto no SQLite, e uma releitura que caísse no meio de um passo trazia de volta o que
@@ -3718,6 +3892,9 @@ async function principal() {
     else if (process.env.SO === 'conversa') await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     // SO=revisao roda só a revisão informativa (#240)
     else if (process.env.SO === 'revisao') await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
+    // SO=prioridade roda só a prioridade à mão (#247): o menu do clique direito (e do segurar) nas Produções, no card
+    // aberto, na Fila e na revisão
+    else if (process.env.SO === 'prioridade') await aPrioridadeAMao(navegador, s.url, s.db, naPrioridade);
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filmes-e-vts roda só os blocos dos filmes e dos VTs e os filtros "sem designer" e "meus cards" (#217)
     else if (process.env.SO === 'filmes-e-vts') await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
@@ -3761,9 +3938,10 @@ async function principal() {
     await filmarOCardAberto(navegador, s.url, s.db);
     await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
-    await oCardUniversal(navegador, s.url, s.db, s.api);
+    await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
     await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
+    await aPrioridadeAMao(navegador, s.url, s.db, naPrioridade);
     await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
     await asVisoes(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);

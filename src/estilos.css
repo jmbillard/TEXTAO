@@ -1702,7 +1702,6 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .trilha strong:has(> .marca-texto) { padding-inline: 4px; margin-inline: -4px; }
 /* (o ".trilha span:first-child" das telas estreitas esconde o rótulo da trilha, não a claquete) */
 .topo .trilha .marca-texto { display: inline; }
-.topo .trilha .prio-nota { flex: none; align-self: center; margin-left: 8px; font-size: 19px; }
 
 /* ---------- escolher redator/editor na claquete ---------- */
 .escolha-nome { position: relative; }
@@ -3623,7 +3622,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* a prioridade logo depois do nome, dentro da claquete preta */
 .claquete .nome-e-depois { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .claquete .nome-e-depois > input { flex: 1; min-width: 0; }
-.claquete .nome-e-depois .prio-nota { flex: none; margin-left: 4px; font-size: 19px; color: #ff8a5c; }
 .claquete .conflito-versoes { display: block; margin-top: 4px; font: 500 12px var(--sans); color: #f5d400; }
 .pracas-c button:disabled:not([aria-checked='true']) { opacity: 0.45; cursor: not-allowed; }
 .pracas-c button[aria-checked='true']:disabled { cursor: not-allowed; }
