@@ -1,26 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { lerAndamentoDoProjeto, type AndamentoDoProjeto } from '../dados/armazenamento';
-import { tituloCurto, type Etapa, type Frente, type TicketDoAndamento } from '../modelo/andamento';
+import { tituloCurto, type Etapa, type EtapaDoPainel, type PainelDaMeta, type TicketDoPainel } from '../modelo/andamento';
 import { Icone } from './icones';
-import { Marca, NumeroCirculado } from './pecas';
-import { useTelaDeCelular } from './faixa';
+import { BolinhaDeEstado, Vazio } from './pecas';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 import './andamento.css';
 
-/* O Andamento do projeto (#92), só para administradores (menu do perfil, perto da Configuração): a trilha das etapas
-   do ADR 0006 com onde estamos, uma linha por frente (spec) com a barra de tickets feitos / total e o que vem agora, e
-   os tickets de cada frente com a situação e o link para a issue. Lido do GitHub pelo servidor, guardado alguns
-   minutos ("lido há N min", "Ler de novo"); sem token ou com o GitHub fora, diz isso e mostra a última leitura.
-   Só consulta, no computador e no celular. */
-
-interface Props {
-  voltar: () => void;
-}
+/* O Andamento (#92), o painel da meta (#242), em Configuração › Sistema e só para o admin: a meta com as 6 etapas do
+   ADR 0006 e a atual destacada (pronta é ter todos os critérios de saída marcados no GitHub), os critérios de saída da
+   etapa atual com os tickets que apoiam cada um, o que espera o usuário, o que está em andamento e o que vem depois, e
+   o que fechou na semana. Lido do GitHub pelo servidor, guardado alguns minutos ("Lido do GitHub há N min", "Ler de
+   novo"); sem token ou com o GitHub fora, diz isso e mostra a última leitura. A lupa do topo busca nos tickets e nos
+   critérios. Cada ticket abre a issue no GitHub. Só consulta, no computador e no celular. */
 
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'America/Sao_Paulo' });
 
 /** "agora há pouco", "há 1 min", "há 3 h", "em 12/11/26 09:40". */
-function lidoHa(iso: string, agora = Date.now()) {
+export function lidoHa(iso: string, agora = Date.now()) {
   const min = Math.floor((agora - Date.parse(iso)) / 60_000);
   if (min < 1) return 'agora há pouco';
   if (min < 60) return `há ${min} min`;
@@ -28,13 +28,39 @@ function lidoHa(iso: string, agora = Date.now()) {
   return `em ${quando(iso)}`;
 }
 
-/** Onde estamos na trilha: entre a quase pronta e a próxima. */
-function ondeEstamos(etapas: Etapa[]) {
-  const quase = etapas.find((e) => e.situacao === 'quase pronta');
-  const prox = etapas.find((e) => e.situacao === 'próxima');
-  if (quase && prox) return `entre a etapa ${quase.ordem} (${quase.etapa}, quase pronta) e a ${prox.ordem} (${prox.etapa}, a próxima)`;
-  if (prox) return `a caminho da etapa ${prox.ordem} (${prox.etapa})`;
-  return '';
+/** A linha do topo da página (e da seção no Sistema): a etapa atual e quantos critérios faltam; o que espera o usuário. */
+export function resumoDoAndamento(dados: AndamentoDoProjeto | null, falha = ''): ResumoDaPagina {
+  if (falha) return { n: 1, cor: 'falta', destaque: 'não consegui ler o Andamento', partes: [] };
+  if (!dados) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo o GitHub…'] };
+  const p = dados.painel;
+  const aviso = dados.falta.length ? `falta no Portainer: ${dados.falta.join(' e ')}` : dados.foraDoAr ? 'o GitHub não responde' : '';
+  // sem o token, o Andamento só não está ligado (é opcional): pede atenção sem ser erro
+  const corDoAviso = dados.foraDoAr ? 'falta' : 'tem';
+  if (!p) return { n: aviso ? 1 : 0, cor: aviso ? corDoAviso : 'ok', destaque: aviso, partes: ['nenhuma leitura do GitHub ainda'] };
+  const e = p.etapas.find((x) => x.atual);
+  const partes = [
+    e ? `etapa ${e.ordem}, ${e.etapa}: ${e.criterios.total ? `${e.criterios.feitos} de ${plural(e.criterios.total, 'critério feito', 'critérios feitos')}` : 'sem critérios de saída ainda'}` : 'todas as etapas prontas',
+    plural(p.emAndamento.filter((t) => t.situacao === 'em andamento').length, 'em andamento', 'em andamento'),
+  ];
+  const esperando = p.esperando.length ? plural(p.esperando.length, 'esperando você', 'esperando você') : '';
+  return { n: p.esperando.length + (aviso ? 1 : 0), cor: aviso ? corDoAviso : esperando ? 'tem' : 'ok', destaque: [aviso, esperando].filter(Boolean).join(' · '), partes };
+}
+
+/** O painel lido: o hook da página e da seção do Sistema (as duas pedem a mesma rota, guardada no servidor). */
+export function useAndamento() {
+  const [dados, setDados] = useState<AndamentoDoProjeto | null>(null);
+  const [falha, setFalha] = useState('');
+  const [lendo, setLendo] = useState(false);
+  const carregar = useCallback((deNovo = false) => {
+    setFalha('');
+    setLendo(true);
+    lerAndamentoDoProjeto(deNovo)
+      .then(setDados)
+      .catch((e) => setFalha(e instanceof Error ? e.message : String(e)))
+      .finally(() => setLendo(false));
+  }, []);
+  useEffect(() => carregar(), [carregar]);
+  return { dados, falha, lendo, carregar };
 }
 
 const Link = ({ url, children }: { url: string; children: string }) =>
@@ -46,225 +72,198 @@ const Link = ({ url, children }: { url: string; children: string }) =>
     <>{children}</>
   );
 
-export function Andamento({ voltar }: Props) {
-  const celular = useTelaDeCelular();
-  const [dados, setDados] = useState<AndamentoDoProjeto | null>(null);
-  const [falha, setFalha] = useState('');
-  const [lendo, setLendo] = useState(false);
+const BOLINHA: Record<TicketDoPainel['situacao'], string> = { 'em andamento': 'produzindo', aberto: 'entrada', fechado: 'entregue' };
+const ESPERA: Record<NonNullable<TicketDoPainel['espera']>, string> = { 'precisa-info': 'precisa de informação', 'precisa-triagem': 'precisa de triagem', 'pronto-para-humano': 'pronto para você' };
+
+export function PaginaDoAndamento({ celular }: { celular: boolean }) {
+  const { dados, falha, lendo, carregar } = useAndamento();
+  const [busca, setBusca] = useBuscaDaTela();
   // o "lido há N min" anda sozinho
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setAgora(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
+  useEffect(() => setAgora(Date.now()), [dados]);
 
-  const carregar = useCallback((deNovo = false) => {
-    setFalha('');
-    setLendo(true);
-    lerAndamentoDoProjeto(deNovo)
-      .then((d) => {
-        setDados(d);
-        setAgora(Date.now());
-      })
-      .catch((e) => setFalha(e instanceof Error ? e.message : String(e)))
-      .finally(() => setLendo(false));
-  }, []);
-  useEffect(() => carregar(), [carregar]);
-
-  const a = dados?.andamento ?? null;
-  const onde = dados ? ondeEstamos(dados.etapas) : '';
+  const p = dados?.painel ?? null;
+  const ve = (t: TicketDoPainel) => casaComABusca(busca, `#${t.numero}`, String(t.numero), t.titulo, t.espera ? ESPERA[t.espera] : '');
+  const atual = p?.etapas.find((e) => e.atual) ?? null;
 
   return (
-    <div className={`pagina configuracao andamento ${celular ? 'no-celular' : ''}`}>
-      <header className="cad-topo">
-        <button className="voltar-cad" onClick={voltar}>
-          <Icone nome="voltar" tam={16} /> Fila
-        </button>
-        <Marca />
-        <span />
-      </header>
-      <main className="cfg">
-        <div className="cfg-cabeca">
-          <h1>Andamento</h1>
-          <span className="cfg-so-admin">
-            <Icone nome="cadeado" tam={13} /> administradores
-          </span>
-        </div>
-        {falha ? (
-          <p className="cfg-falha" role="alert">
-            {falha}{' '}
-            <button className="botao-texto" onClick={() => carregar()}>
-              Tentar de novo
-            </button>
-          </p>
-        ) : !dados ? (
-          <p className="cfg-lendo">Lendo o GitHub…</p>
-        ) : (
-          <>
-            <div className="and-lido">
-              <span>{dados.lidoEm ? <>Lido do GitHub {lidoHa(dados.lidoEm, agora)}</> : 'Nenhuma leitura do GitHub ainda'}</span>
-              {!dados.falta.length && (
-                <button type="button" className="botao and-ler" onClick={() => carregar(true)} disabled={lendo}>
-                  <Icone nome="historico" tam={13} /> {lendo ? 'Lendo…' : 'Ler de novo'}
-                </button>
-              )}
+    <div className="andamento">
+      <CabecaDaPagina titulo="Andamento" quem="só o admin" resumo={resumoDoAndamento(dados, falha)} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar um ticket ou um critério" rotulo="Buscar no Andamento" />
+      {falha ? (
+        <p className="cfg-falha" role="alert">
+          {falha}{' '}
+          <button className="botao-texto" onClick={() => carregar()}>
+            Tentar de novo
+          </button>
+        </p>
+      ) : !dados ? (
+        <p className="cfg-lendo">Lendo o GitHub…</p>
+      ) : (
+        <>
+          <div className="and-lido">
+            <span>{dados.lidoEm ? <>Lido do GitHub {lidoHa(dados.lidoEm, agora)}</> : 'Nenhuma leitura do GitHub ainda'}</span>
+            {!dados.falta.length && (
+              <button type="button" className="botao and-ler" onClick={() => carregar(true)} disabled={lendo}>
+                <Icone nome="historico" tam={13} /> {lendo ? 'Lendo…' : 'Ler de novo'}
+              </button>
+            )}
+          </div>
+          {dados.falta.length > 0 && (
+            <p className="and-aviso" role="status">
+              <Icone nome="cadeado" tam={14} />
+              <span>
+                Para ler ao vivo, falta no Portainer: {dados.falta.map((n, i) => (
+                  <span key={n}>
+                    {i > 0 && ' e '}
+                    <code>{n}</code>
+                  </span>
+                ))}
+                {dados.falta.includes('GITHUB_TOKEN') && ' (um token fine-grained do GitHub, só leitura de Issues do repositório)'}
+                {dados.falta.includes('GITHUB_REPO') && ' (o repositório, dono/nome)'}.{' '}
+                {p ? 'Até lá, vale a última leitura guardada.' : 'Ainda não há nenhuma leitura guardada.'}
+              </span>
+            </p>
+          )}
+          {dados.foraDoAr && (
+            <p className="and-aviso fora" role="status">
+              <Icone nome="atencao" tam={14} traco={2.4} />
+              <span>
+                O GitHub não responde desde {quando(dados.foraDoAr.desde)} ({dados.foraDoAr.motivo}). {p ? 'Vale a última leitura guardada.' : 'Ainda não há nenhuma leitura guardada.'}
+              </span>
+            </p>
+          )}
+
+          <section className="cfg-secao and-secao" aria-labelledby="and-meta" data-secao="meta">
+            <header className="cfg-secao-topo">
+              <h2 id="and-meta">A meta</h2>
+            </header>
+            <div className="cfg-secao-corpo">
+              <p className="and-linha">O PROMeiro vira a ferramenta de gestão da arte, no lugar do Trello, do Teable e do n8n, por etapas e sem dia de virada (ADR 0006). Uma etapa fica pronta quando todos os critérios de saída dela estão marcados.</p>
+              <Trilha etapas={p?.etapas ?? null} fixas={dados.etapas} />
             </div>
-            {dados.falta.length > 0 && (
-              <p className="and-aviso" role="status">
-                <Icone nome="cadeado" tam={14} />
-                <span>
-                  Para ler ao vivo, falta no Portainer: {dados.falta.map((n, i) => (
-                    <span key={n}>
-                      {i > 0 && ' e '}
-                      <code>{n}</code>
-                    </span>
-                  ))}
-                  {dados.falta.includes('GITHUB_TOKEN') && ' (um token fine-grained do GitHub, só leitura de Issues e Contents do repositório)'}
-                  {dados.falta.includes('GITHUB_REPO') && ' (o repositório, dono/nome)'}.{' '}
-                  {a ? 'Até lá, vale a última leitura guardada.' : 'Ainda não há nenhuma leitura guardada.'}
-                </span>
-              </p>
-            )}
-            {dados.foraDoAr && (
-              <p className="and-aviso fora" role="status">
-                <Icone nome="atencao" tam={14} traco={2.4} />
-                <span>
-                  O GitHub não responde desde {quando(dados.foraDoAr.desde)} ({dados.foraDoAr.motivo}). {a ? 'Vale a última leitura guardada.' : 'Ainda não há nenhuma leitura guardada.'}
-                </span>
-              </p>
-            )}
-            {a && (
-              <p className="and-resumo">
-                <NumeroCirculado className="and-feitos">{a.resumo.feitos}</NumeroCirculado> de <b>{a.resumo.total}</b> tickets das frentes estão feitos.{onde && <> Na meta de longo prazo, estamos {onde}.</>}
-              </p>
-            )}
-            <section className="cfg-secao and-secao" aria-labelledby="and-meta">
-              <div className="cfg-secao-topo">
-                <h2 id="and-meta">Meta de longo prazo</h2>
-              </div>
-              <p className="and-linha">O PROMeiro vira a ferramenta de gestão da arte, no lugar do Trello, do Teable e do n8n, por etapas e sem dia de virada (ADR 0006).</p>
-              <Trilha etapas={dados.etapas} />
-            </section>
-            {a && (
-              <>
-                <section className="cfg-secao and-secao" aria-labelledby="and-frentes">
-                  <div className="cfg-secao-topo">
-                    <h2 id="and-frentes">Frentes</h2>
-                  </div>
-                  <p className="and-linha">Tickets feitos de cada spec. Feito é fechado no GitHub ou já pronto no código (um commit cita o ticket).</p>
-                  <ul className="and-frentes">
-                    {a.frentes.map((f) => (
-                      <LinhaDaFrente key={f.spec} f={f} />
-                    ))}
-                  </ul>
-                </section>
-                <section className="cfg-secao and-secao" aria-labelledby="and-tickets">
-                  <div className="cfg-secao-topo">
-                    <h2 id="and-tickets">Tickets por frente</h2>
-                  </div>
-                  <div className="and-listas">
-                    {a.frentes.map((f) => (
-                      <details key={f.spec} open={f.situacao === 'em andamento'}>
-                        <summary>
-                          {f.nome} <small>· spec #{f.spec} · {f.feitos} de {f.total}</small>
-                        </summary>
-                        <Tickets tickets={f.tickets} />
-                      </details>
-                    ))}
-                    {a.avulsos.length > 0 && (
-                      <details open>
-                        <summary>
-                          Fora das specs <small>· {a.avulsos.length}</small>
-                        </summary>
-                        <Tickets tickets={a.avulsos} />
-                      </details>
-                    )}
-                  </div>
-                </section>
-              </>
-            )}
-          </>
-        )}
-      </main>
+          </section>
+
+          {p && (
+            <>
+              <Criterios p={p} atual={atual} busca={busca} ve={ve} />
+              <Secao id="esperando" titulo="Esperando você" n={p.esperando.length} vazio="Nada esperando você.">
+                <Tickets tickets={p.esperando.filter(ve)} busca={busca} comEspera />
+              </Secao>
+              <Secao id="em-andamento" titulo="Em andamento e próximos" n={p.emAndamento.length} vazio={atual ? `Nada aberto na etapa ${atual.ordem}.` : 'Todas as etapas estão prontas.'}>
+                <Tickets tickets={p.emAndamento.filter(ve)} busca={busca} />
+                {p.semEtapa.length > 0 && (
+                  <details className="and-sem-etapa">
+                    <summary>
+                      Sem etapa <small>· {plural(p.semEtapa.length, 'ticket aberto sem o rótulo etapa:*', 'tickets abertos sem o rótulo etapa:*')}</small>
+                    </summary>
+                    <Tickets tickets={p.semEtapa.filter(ve)} busca={busca} />
+                  </details>
+                )}
+              </Secao>
+              <Secao id="fechados" titulo="Fechados na semana" n={p.fechadosNaSemana.length} vazio="Nada fechou nos últimos 7 dias.">
+                <Tickets tickets={p.fechadosNaSemana.filter(ve)} busca={busca} comData />
+              </Secao>
+            </>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
-function Trilha({ etapas }: { etapas: Etapa[] }) {
+function Secao({ id, titulo, n, vazio, children }: { id: string; titulo: string; n: number; vazio: string; children: React.ReactNode }) {
   return (
-    <ol className="and-trilha" aria-label="Etapas da meta de longo prazo">
-      {etapas.map((e) => (
-        <li key={e.ordem} className="and-etapa" data-sit={e.situacao} aria-current={e.situacao === 'próxima' ? 'step' : undefined}>
-          <span className="and-ponto" aria-hidden="true" />
-          <small>{e.situacao === 'depois' ? 'Depois' : `Etapa ${e.ordem}`}</small>
-          <strong>{e.etapa}</strong>
-          <span className="and-etapa-resumo">{e.resumo}</span>
-          <span className="and-selo">{e.situacao}</span>
-          {e.nota && <span className="and-etapa-resumo and-nota">{e.nota}</span>}
-        </li>
-      ))}
+    <section className="cfg-secao and-secao" aria-labelledby={`and-${id}`} data-secao={id}>
+      <header className="cfg-secao-topo">
+        <h2 id={`and-${id}`}>{titulo}</h2>
+        <span className="and-n">{n}</span>
+      </header>
+      <div className="cfg-secao-corpo">{n ? children : <Vazio>{vazio}</Vazio>}</div>
+    </section>
+  );
+}
+
+function Trilha({ etapas, fixas }: { etapas: EtapaDoPainel[] | null; fixas: Etapa[] }) {
+  const lista = etapas ?? fixas.map((e) => ({ ...e, pronta: false, atual: false, criterios: { feitos: 0, total: 0 }, issue: null }));
+  return (
+    <ol className="and-trilha" aria-label="As etapas da meta">
+      {lista.map((e) => {
+        const sit = e.pronta ? 'pronta' : e.atual ? 'atual' : 'futura';
+        return (
+          <li key={e.ordem} className="and-etapa" data-sit={sit} aria-current={e.atual ? 'step' : undefined}>
+            <span className="and-ponto" aria-hidden="true" />
+            <small>Etapa {e.ordem}</small>
+            <strong>{e.etapa}</strong>
+            <span className="and-etapa-resumo">{e.resumo}</span>
+            <span className="and-selo">{e.pronta ? 'pronta' : e.criterios.total ? `${e.criterios.feitos} de ${e.criterios.total} critérios` : e.atual ? 'agora' : 'sem critérios ainda'}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-function LinhaDaFrente({ f }: { f: Frente }) {
-  const pct = f.total ? Math.round((f.feitos / f.total) * 100) : 0;
-  const proximo = f.proximo;
+function Criterios({ p, atual, busca, ve }: { p: PainelDaMeta; atual: EtapaDoPainel | null; busca: string; ve: (t: TicketDoPainel) => boolean }) {
+  const vistos = p.criterios.filter((c) => casaComABusca(busca, c.texto, String(c.n)) || c.tickets.some(ve));
   return (
-    <li className="and-frente" data-sit={f.situacao}>
-      <div className="and-frente-topo">
-        <span className="and-frente-nome">
-          {f.nome} <Link url={f.url}>{`#${f.spec}`}</Link>
-        </span>
-        <span className="and-conta">
-          <b>{f.feitos}</b> de {f.total} feitos
-        </span>
-      </div>
-      <div className="and-barra" role="img" aria-label={`${f.nome}: ${f.feitos} de ${f.total} tickets feitos`}>
-        <span style={{ width: `${pct}%` }} />
-      </div>
-      <div className="and-agora">
-        {f.situacao === 'concluída' ? (
-          f.specFechada ? 'Concluída; spec fechada.' : 'Todos os tickets feitos.'
-        ) : !proximo ? (
-          'Sem tickets ainda.'
+    <section className="cfg-secao and-secao" aria-labelledby="and-criterios" data-secao="criterios">
+      <header className="cfg-secao-topo">
+        <h2 id="and-criterios">{atual ? `Critérios de saída da etapa ${atual.ordem}` : 'Critérios de saída'}</h2>
+        {atual && <span className="and-n">{`${atual.criterios.feitos} de ${atual.criterios.total}`}</span>}
+        <span className="espaco" />
+        {atual?.issue && (
+          <a className="botao-texto cfg-abrir" href={atual.issue.url} target="_blank" rel="noopener noreferrer">
+            #{atual.issue.numero} no GitHub
+          </a>
+        )}
+      </header>
+      <div className="cfg-secao-corpo">
+        {!atual ? (
+          <Vazio>Todas as etapas estão prontas.</Vazio>
+        ) : !p.criterios.length ? (
+          <Vazio>{atual.issue ? `A issue #${atual.issue.numero} não tem a lista de tarefas dos critérios.` : `A etapa ${atual.ordem} ainda não tem a issue dos critérios de saída.`}</Vazio>
+        ) : !vistos.length ? (
+          <Vazio>Nenhum critério com “{busca.trim()}”.</Vazio>
         ) : (
-          <>
-            {f.situacao === 'planejada' ? 'Planejada; começa por ' : 'Próximo: '}
-            <Link url={proximo.url}>{`#${proximo.numero}`}</Link> {tituloCurto(proximo.titulo)}
-          </>
+          <ol className="and-criterios">
+            {vistos.map((c) => (
+              <li key={c.n} className="and-criterio" data-feito={c.feito || undefined} data-n={c.n}>
+                <div className="and-criterio-topo">
+                  <BolinhaDeEstado estado={c.feito ? 'ok' : 'falta'} tam="ficha" />
+                  <span className="and-criterio-n">{c.n}.</span>
+                  <span className="and-criterio-texto">{c.texto}</span>
+                  <span className="and-criterio-sit">{c.feito ? 'feito' : 'falta'}</span>
+                </div>
+                {c.tickets.length > 0 && <Tickets tickets={c.tickets.filter((t) => ve(t) || casaComABusca(busca, c.texto))} busca="" denso />}
+              </li>
+            ))}
+          </ol>
         )}
       </div>
-    </li>
+    </section>
   );
 }
 
-function Tickets({ tickets }: { tickets: TicketDoAndamento[] }) {
-  if (!tickets.length) return <p className="and-linha and-vazio">Sem tickets ainda.</p>;
+function Tickets({ tickets, busca, comEspera = false, comData = false, denso = false }: { tickets: TicketDoPainel[]; busca: string; comEspera?: boolean; comData?: boolean; denso?: boolean }) {
+  if (!tickets.length) return <Vazio pequeno>{busca.trim() ? `Nenhum ticket com “${busca.trim()}”.` : 'Nenhum ticket.'}</Vazio>;
   return (
-    <table className="and-tabela">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Ticket</th>
-          <th>Situação</th>
-        </tr>
-      </thead>
-      <tbody>
-        {tickets.map((t) => (
-          <tr key={t.numero} data-numero={t.numero}>
-            <td className="and-num">
-              <Link url={t.url}>{`#${t.numero}`}</Link>
-            </td>
-            <td>{tituloCurto(t.titulo)}</td>
-            <td>
-              <span className="and-sit" data-sit={t.situacao}>
-                {t.situacao}
-              </span>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className={`and-tickets${denso ? ' denso' : ''}`}>
+      {tickets.map((t) => (
+        <li key={t.numero} className="and-ticket" data-numero={t.numero} data-sit={t.situacao}>
+          <BolinhaDeEstado estado={BOLINHA[t.situacao]} />
+          <span className="and-num">
+            <Link url={t.url}>{`#${t.numero}`}</Link>
+          </span>
+          <span className="and-titulo">{denso ? tituloCurto(t.titulo) : t.titulo}</span>
+          {comEspera && t.espera && <span className="and-etiqueta">{ESPERA[t.espera]}</span>}
+          {comData && t.fechadoEm ? <span className="and-quando">{dia(t.fechadoEm)}</span> : !comEspera && <span className="and-sit">{t.situacao}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1144,7 +1144,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   await calmo(p);
   await p.waitForTimeout(200);
   assert.equal(await p.getByRole('dialog').count(), 0, 'o botão e o arrasto não abrem a Produção');
-  assert.ok(chamadasAoTrello.every((c) => !c.startsWith('GET')), 'nada é lido do Trello');
+  assert.ok(chamadasAoTrello.every((c) => !c.startsWith('GET')), `nada é lido do Trello (${chamadasAoTrello.filter((c) => c.startsWith('GET')).join(' | ')})`);
   chamadasAoTrello.splice(0);
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
@@ -1666,6 +1666,113 @@ async function filmar(navegador, url, db, api) {
  * check verde. Claro e escuro no computador; claro e escuro no celular, a tela toda.
  */
 /** O card aberto inteiro na captura: a janela cresce até caber o painel (ele rola por dentro). */
+/**
+ * #235, os anexos do card aberto: a designer cola uma imagem (Ctrl+V fora dos campos) e solta um PDF na janela (com o
+ * "Pode soltar" de sempre); a imagem aparece com a miniatura e o PDF com o ícone, o nome e quem incluiu; o clique abre
+ * o arquivo guardado pelo PROMeiro. O Trello que recusa deixa o anexo só no PROMeiro, com a linha "o Trello não recebeu"
+ * e o "tentar de novo". Tirar tem a caixinha do desfazer. No celular, o anexo entra pelo botão de escolher arquivo. O
+ * editor só vê.
+ */
+const PDF_DE_MENTIRA = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capturar }) {
+  const secao = painel.locator('.cu-secao[data-secao="anexos"]');
+  if (funcao === 'editor') {
+    assert.equal(await secao.locator('.cu-soltar').count(), 0, `${nome}: o editor não anexa`);
+    assert.equal(await secao.locator('.cu-anexo-tirar').count(), 0, `${nome}: o editor não tira anexo`);
+    return;
+  }
+  if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+  await secao.locator('.cu-dobra:not(.fechada)').waitFor();
+  const soltar = secao.locator('.cu-soltar');
+  await soltar.waitFor();
+  if (tela !== 'computador') {
+    // no celular e no tablet (o toque, sem colar nem soltar), o anexo entra pelo botão de escolher arquivo
+    assert.match(await soltar.innerText(), /Escolher um arquivo/, `${nome}: no toque, o botão de escolher`);
+    await soltar.scrollIntoViewIfNeeded();
+    const [escolha] = await Promise.all([p.waitForEvent('filechooser'), soltar.tap()]);
+    await escolha.setFiles({ name: `roteiro-${tela}-${tema}.pdf`, mimeType: 'application/pdf', buffer: PDF_DE_MENTIRA });
+    await secao.locator('.cu-anexo', { hasText: `roteiro-${tela}-${tema}.pdf` }).waitFor();
+    await capturar('anexos');
+    return;
+  }
+  if (tema === 'dark') {
+    await secao.locator('.cu-anexo').first().waitFor();
+    await capturar('anexos');
+    return;
+  }
+  assert.match(await soltar.innerText(), /Cole uma imagem/, `${nome}: o convite de colar`);
+  // colar uma imagem (Ctrl+V fora dos campos): a área de transferência chama todas de image.png
+  await p.evaluate(async () => {
+    const tela = document.createElement('canvas');
+    tela.width = 320;
+    tela.height = 172;
+    const c = tela.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 320, 172);
+    g.addColorStop(0, '#3a35e0');
+    g.addColorStop(0.6, '#b0175a');
+    g.addColorStop(1, '#e2532b');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 320, 172);
+    c.fillStyle = '#ffcf6b';
+    c.beginPath();
+    c.arc(270, 48, 26, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#fff';
+    c.font = 'bold 30px monospace';
+    c.fillText('FESTA!', 28, 104);
+    const blob = await new Promise((ok) => tela.toBlob(ok, 'image/png'));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
+    document.activeElement?.blur?.();
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  const imagem = secao.locator('.cu-anexo', { has: p.locator('.cu-anexo-miniatura.imagem') }).first();
+  await imagem.waitFor();
+  assert.match(await imagem.locator('.cu-anexo-legenda b').textContent(), /^colada-\d\d-\d\d-\d\dh\d\d\.png$/, `${nome}: a colada com o dia e a hora`);
+  assert.match(await imagem.locator('.cu-anexo-legenda').textContent(), /Lia Moraes/, `${nome}: quem incluiu`);
+  await imagem.locator('img').evaluate((i) => (i.complete ? null : new Promise((ok) => i.addEventListener('load', ok, { once: true }))));
+  assert.ok(await imagem.locator('img').evaluate((i) => i.naturalWidth > 0), `${nome}: a miniatura da imagem guardada`);
+  // soltar um PDF na janela, com o Trello recusando: o "Pode soltar" e depois a linha da falha com o "tentar de novo"
+  trelloFalso.recusar = true;
+  const transferencia = await p.evaluateHandle((bytes) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(bytes)], 'regulamento.pdf', { type: 'application/pdf' }));
+    return dt;
+  }, [...PDF_DE_MENTIRA]);
+  await soltar.dispatchEvent('dragenter', { dataTransfer: transferencia });
+  await soltar.dispatchEvent('dragover', { dataTransfer: transferencia });
+  await p.locator('.soltar .soltar-titulo', { hasText: 'Pode soltar' }).waitFor();
+  await capturar('anexos-soltando');
+  await soltar.dispatchEvent('drop', { dataTransfer: transferencia });
+  await p.locator('.soltar').waitFor({ state: 'detached' });
+  const pdf = secao.locator('.cu-anexo', { hasText: 'regulamento.pdf' });
+  await pdf.locator('.cu-anexo-miniatura.pdf').waitFor();
+  const falha = secao.locator('.cu-anexo-falha', { hasText: 'regulamento.pdf' });
+  await falha.waitFor();
+  assert.match(await falha.textContent(), /o Trello não recebeu regulamento\.pdf; ficou só no PROMeiro/);
+  await capturar('anexos-trello-falhou');
+  trelloFalso.recusar = false;
+  await falha.getByRole('button', { name: 'tentar de novo' }).click();
+  await falha.waitFor({ state: 'detached' });
+  // o clique abre o arquivo guardado pelo PROMeiro
+  const href = await pdf.locator('a').getAttribute('href');
+  assert.match(href, /^\/api\/anexos\/[0-9a-f-]{36}\/regulamento\.pdf$/);
+  const aberto = await p.evaluate(async (h) => { const r = await fetch(h); return { status: r.status, tipo: r.headers.get('content-type') }; }, href);
+  assert.deepEqual(aberto, { status: 200, tipo: 'application/pdf' }, `${nome}: o PDF abre`);
+  await capturar('anexos');
+  // tirar, com a caixinha do desfazer; o desfazer devolve
+  await pdf.hover();
+  await pdf.getByRole('button', { name: 'Tirar o anexo regulamento.pdf' }).click();
+  await p.locator('.desfazer', { hasText: 'Tirou o anexo' }).waitFor();
+  await pdf.waitFor({ state: 'detached' });
+  await capturar('anexo-tirado');
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await secao.locator('.cu-anexo', { hasText: 'regulamento.pdf' }).waitFor();
+  // o tipo de fora é recusado com a mensagem clara, antes de subir
+  await soltar.dispatchEvent('drop', { dataTransfer: await p.evaluateHandle(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'video.mp4', { type: 'video/mp4' })); return dt; }) });
+  await painel.getByText(/video\.mp4 não é um tipo aceito/).waitFor();
+}
+
 async function capturarOCard(p, nome) {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -1691,7 +1798,7 @@ async function capturarOCard(p, nome) {
  * sem o Entreguei; a atração, as campanhas e os designers só para ler. No computador, no tablet e no celular, no claro
  * e no escuro, com as capturas.
  */
-async function oCardUniversal(navegador, url, db, api) {
+async function oCardUniversal(navegador, url, db, api, trelloFalso = { recusar: false }) {
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
   db.prepare("UPDATE producoes SET atracao = NULL, designers = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
@@ -1894,6 +2001,7 @@ async function oCardUniversal(navegador, url, db, api) {
             await painel.getByRole('button', { name: 'Linha do tempo' }).click();
           }
         }
+        await osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
         if (celular) {
           await semRolagemDeLado(p, `${nome}: o card`);
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
@@ -1984,7 +2092,9 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.deepEqual(await textos(balao.getByRole('radio')), ['12h', '15h', '18h', '20h']);
     assert.equal(await balao.getByRole('radio', { checked: true }).textContent(), '18h', 'sem prazo, a hora de sempre');
     assert.equal(await balao.locator('li button').count(), 7, 'os próximos sete dias');
-    assert.equal((await balao.locator('li button .n').first().textContent()).trim(), 'hoje');
+    // o primeiro dia é hoje; no domingo, que o balão pula, amanhã (o teste não depende do dia em que roda)
+    const domingo = new Date().toLocaleDateString('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }) === 'Sun';
+    assert.equal((await balao.locator('li button .n').first().textContent()).trim(), domingo ? 'amanhã' : 'hoje');
     assert.match(await balao.locator('.prazo-pe').textContent(), /Sem prazo, o card não atrasa\..*exibe/);
     // a outra hora em 24h, no padrão do app (nunca "06:00 PM", o seletor do navegador)
     const outra = balao.getByRole('textbox', { name: 'Outra hora (24h)' });
@@ -2200,7 +2310,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('.cx .fogo.n2').waitFor();
       await p.waitForTimeout(300);
       assert.deepEqual(JSON.parse(db.prepare("SELECT fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get().fogo_das_artes), { AMANHA: 2 }, 'o fogo da Novela fica na Produção');
-      const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET'));
+      // (as etiquetas automáticas do card, #237, também vão ao Trello quando as artes mudam: o espelho delas tem os testes dele)
+      const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET') && !c.includes('/idLabels'));
       assert.deepEqual(
         escritas.map((c) => c.replace(/item\d+/, 'item')),
         [`PUT /cards/${card(4)}/checkItem/item ?state=complete`, `DELETE /checklists/lista-${card(4)}/checkItems/item`, `POST /checklists/lista-${card(4)}/checkItems ?name=AMANHÃ&pos=bottom`, `POST /checklists/lista-${card(4)}/checkItems ?name=VINHETA 5"&pos=bottom`],
@@ -3345,7 +3456,8 @@ async function principal() {
   };
   const buscar = async (u, init = {}) => {
     const metodo = init.method ?? 'GET';
-    chamadasAoTrello.push(metodo === 'GET' ? `GET ${u}` : escrito(u, metodo));
+    // (a leitura do quadro, as listas, os campos e as etiquetas, #237, é a da Configuração, não a de um card: não conta)
+    if (!(metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields|labels))?$/.test(new URL(u).pathname))) chamadasAoTrello.push(metodo === 'GET' ? `GET ${u}` : escrito(u, metodo));
     const caminho = new URL(u).pathname;
     const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
     if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
@@ -3363,6 +3475,8 @@ async function principal() {
     if (metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields))?$/.test(caminho)) return Response.json(caminho.endsWith('quadroE2e') ? { name: 'Quadro fictício' } : []);
     if (metodo === 'GET' || !caminho.startsWith('/1/cards/')) throw new Error(`o teste não sai para a rede: ${u}`);
     if (trelloFalso.recusar) return new Response('recusado pelo Trello falso', { status: 400 });
+    // #235: o anexo espelhado nos anexos do card devolve o id dele lá
+    if (metodo === 'POST' && /^\/1\/cards\/[^/]+\/attachments$/.test(caminho)) return Response.json({ id: `anexo-e2e-${++nItem}` });
     if (new URL(u).pathname.includes(card(1))) return new Response('card recusado pelo Trello falso', { status: 400 });
     return Response.json({});
   };
@@ -3401,11 +3515,13 @@ async function principal() {
     // SO=campanhas roda só as campanhas (#178)
     // SO=tablet roda só o tablet
     else if (process.env.SO === 'tablet') await noTablet(navegador, s.url);
+    // SO=recolher roda só o recolher e o abrir a Produção (#113)
+    else if (process.env.SO === 'recolher') await recolherEAbrir(navegador, s.url, chamadasAoTrello);
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
     // SO=universal roda só o card aberto universal (#233)
-    else if (process.env.SO === 'universal') await oCardUniversal(navegador, s.url, s.db, s.api);
+    else if (process.env.SO === 'universal') await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso);
     // SO=revisao roda só a revisão informativa (#240)
     else if (process.env.SO === 'revisao') await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello);
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);

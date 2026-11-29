@@ -1,42 +1,60 @@
-/* Um GitHub de mentira para o Andamento (#92): a API REST das issues (uma issue, as sub-issues de uma spec, a lista
-   por rótulo) e dos commits de uma branch, só leitura. Repositório, números e títulos inventados. Serve aos testes do
-   Vitest e aos e2e (import dinâmico). */
+/* Um GitHub de mentira para o painel da meta (#92, #242): a API REST da lista de issues (abertas e fechadas, com os
+   rótulos e o corpo), só leitura. Repositório, números, títulos e corpos inventados. Serve aos testes do Vitest e aos
+   e2e (import dinâmico). */
 
 /** O repositório e o token falsos (vão no env do teste). */
 export const GITHUB_FALSO = { GITHUB_REPO: 'exemplo/pomar', GITHUB_TOKEN: 'token-falso-do-github' };
 
 const resposta = (status, dados) => ({ ok: status < 400, status, json: async () => dados, text: async () => JSON.stringify(dados) });
 
-const issue = (repo, number, title, state = 'open', extra = {}) => ({ number, title, state, html_url: `https://github.com/${repo}/issues/${number}`, closed_at: state === 'closed' ? '2026-11-01T12:00:00Z' : null, labels: [], ...extra });
+/** Há quantos dias, a partir de agora (o "fechados na semana" conta da hora do teste). */
+const ha = (dias) => new Date(Date.now() - dias * 86_400_000).toISOString();
+
+const CORPO_DA_ETAPA_1 = [
+  '## Etapa 1 · Colheita',
+  '',
+  'A meta da etapa: toda fruta do pomar aparece na cesta.',
+  '',
+  '## Critérios de saída',
+  '',
+  '- [x] 1. **Cesta:** toda fruta colhida vai para a cesta.',
+  '- [ ] 2. **Celeiro:** a cesta chega ao celeiro sem perder nada.',
+  '- [ ] 3. **Balança:** tudo é pesado antes de sair.',
+].join('\n');
 
 /**
- * As issues do pomar: as specs da lista do código (src/modelo/andamento.ts) com tickets fictícios, uma spec nova
- * (pronto-para-agente, mais nova que as da lista) e o avulso.
- * @returns { issues: Map<numero, issue>, subIssues: Map<spec, numero[]>, commits: string[] }
+ * As issues do pomar: a issue da etapa 1 (a 243, como no código) com três critérios, um marcado; tickets da etapa 1
+ * que apoiam os critérios (em andamento, abertos e fechados), um da etapa 2, os que esperam o usuário, um sem etapa,
+ * um fechado na semana e um antigo, e um PR (que nunca entra).
+ * @returns { issues: Map<numero, issue> }
  */
 export function pomar(repo = GITHUB_FALSO.GITHUB_REPO) {
-  const pronto = [{ name: 'pronto-para-agente' }];
+  const issue = (number, title, rotulos = [], extra = {}) => ({
+    number,
+    title,
+    state: 'open',
+    html_url: `https://github.com/${repo}/issues/${number}`,
+    closed_at: null,
+    labels: rotulos.map((name) => ({ name })),
+    body: '',
+    ...extra,
+  });
+  const fechada = (dias) => ({ state: 'closed', closed_at: ha(dias) });
   const lista = [
-    [56, 'Pomar: colher e guardar', 'closed', [[57, 'Pomar: a colheita', 'closed'], [58, 'Pomar: o celeiro', 'closed']]],
-    [64, 'Horta: canteiros e sementes', 'open', [[65, 'Horta: o canteiro', 'closed'], [66, 'Horta: as sementes', 'open'], [67, 'Horta: a rega', 'open']]],
-    [69, 'Estufa: a lona, a porta e o calor', 'open', [[70, 'Estufa: a lona', 'open'], [71, 'Estufa: a porta', 'open']]],
-    [55, 'Spec: o pomar no celular', 'open', [[80, 'Celular: a colheita no bolso', 'open']]],
-    [85, 'Cerca: o portão e os mourões', 'open', [[86, 'Cerca: o portão', 'open'], [87, 'Cerca: os mourões', 'open']]],
-    [93, 'Pomar novo: as mudas e o adubo', 'open', [[94, 'Pomar novo: as mudas', 'open']]],
+    issue(243, 'Etapa 1 · Colheita: critérios de saída', ['etapa:espelho', 'pronto-para-humano'], { body: CORPO_DA_ETAPA_1 }),
+    issue(301, 'Cesta: a alça nova', ['etapa:espelho', 'em-andamento', 'pronto-para-agente'], { body: 'A alça.\n\nApoia o critério 1.' }),
+    issue(302, 'Celeiro: a porta de correr', ['etapa:espelho', 'pronto-para-agente'], { body: 'apoia o critério 2' }),
+    issue(303, 'Celeiro: o trinco e a balança', ['etapa:espelho', 'em-andamento', 'pronto-para-agente'], { body: 'apoia os critérios 2 e 3' }),
+    issue(304, 'Balança: o prato de inox', ['etapa:espelho'], { ...fechada(2), body: 'apoia o critério 3' }),
+    issue(305, 'Celeiro: a tranca velha', ['etapa:espelho'], { ...fechada(20), body: 'apoia o critério 2' }),
+    issue(306, 'Horta: o canteiro alto', ['etapa:manda', 'precisa-info'], { body: 'apoia o critério 1' }),
+    issue(307, 'Pomar: a dúvida das mudas', ['precisa-triagem']),
+    issue(308, 'Pomar: a cerca do fundo', []),
+    issue(309, 'Pomar: o regador furado', ['bug'], fechada(1)),
+    issue(310, 'Pomar: o PR da cesta', ['etapa:espelho'], { pull_request: { url: 'x' } }),
+    issue(311, 'Cesta: prove a fruta', ['etapa:espelho', 'pronto-para-humano'], { body: 'apoia o critério 1' }),
   ];
-  const issues = new Map();
-  const subIssues = new Map();
-  for (const [n, t, s, filhas] of lista) {
-    issues.set(n, issue(repo, n, t, s, { labels: pronto, sub_issues_summary: { total: filhas.length } }));
-    subIssues.set(n, filhas.map(([f]) => f));
-    for (const [f, tf, sf] of filhas) issues.set(f, issue(repo, f, tf, sf, { labels: pronto }));
-  }
-  // o avulso (o próprio Andamento) e uma spec antiga com o rótulo, que não entra sozinha
-  issues.set(92, issue(repo, 92, 'Andamento do pomar ao vivo', 'open', { labels: pronto, sub_issues_summary: { total: 0 } }));
-  issues.set(33, issue(repo, 33, 'Velha: a spec de antes', 'open', { labels: pronto, sub_issues_summary: { total: 1 } }));
-  subIssues.set(33, []);
-  const commits = ['Horta: as sementes (#66)', 'Estufa: a lona (#70)', 'Estufa: o que a revisão apontou na lona (#70)', 'Andamento do pomar ao vivo (#92)', 'mudança sem ticket'];
-  return { issues, subIssues, commits };
+  return { issues: new Map(lista.map((i) => [i.number, i])) };
 }
 
 /**
@@ -58,21 +76,12 @@ export function githubFalso(dados = pomar(), opcoes = {}) {
     const base = `/repos/${repo}`;
     if (!url.pathname.startsWith(base)) return resposta(404, { message: 'Not Found' });
     const rota = url.pathname.slice(base.length);
-    const pagina = Number(url.searchParams.get('page') ?? 1);
-    let m;
-    if (rota === '/commits') return resposta(200, pagina === 1 ? dados.commits.map((message, i) => ({ sha: `c${i}`, commit: { message } })) : []);
     if (rota === '/issues') {
-      const rotulo = url.searchParams.get('labels');
-      const todas = [...dados.issues.values()].filter((i) => !rotulo || i.labels.some((l) => l.name === rotulo)).sort((a, b) => b.number - a.number);
-      return resposta(200, pagina === 1 ? todas : []);
-    }
-    if ((m = /^\/issues\/(\d+)\/sub_issues$/.exec(rota))) {
-      const filhas = dados.subIssues.get(Number(m[1]));
-      return filhas ? resposta(200, pagina === 1 ? filhas.map((n) => dados.issues.get(n)) : []) : resposta(404, { message: 'Not Found' });
-    }
-    if ((m = /^\/issues\/(\d+)$/.exec(rota))) {
-      const i = dados.issues.get(Number(m[1]));
-      return i ? resposta(200, i) : resposta(404, { message: 'Not Found' });
+      const situacao = url.searchParams.get('state') ?? 'open';
+      const porPagina = Number(url.searchParams.get('per_page') ?? 30);
+      const pagina = Number(url.searchParams.get('page') ?? 1);
+      const todas = [...dados.issues.values()].filter((i) => situacao === 'all' || i.state === situacao).sort((a, b) => b.number - a.number);
+      return resposta(200, todas.slice((pagina - 1) * porPagina, pagina * porPagina));
     }
     return resposta(404, { message: 'Not Found' });
   };

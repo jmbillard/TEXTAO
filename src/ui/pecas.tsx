@@ -171,7 +171,7 @@ export function Vazio({ children, pequeno = false, como: Como = 'p', className =
 }
 
 /**
- * O número da sua tarefa, circulado à caneta em `--ultra` (#171): um por tela (o "5 de 11" do Andamento, o da Minha
+ * O número da sua tarefa, circulado à caneta em `--ultra` (#171): um por tela (o da Minha
  * pauta, os pendentes dos Padeiros). O traço é o da contagem de artes da fila; ao chegar, o círculo se escreve.
  */
 export function NumeroCirculado({ children, traco = 0, className = '' }: { children: React.ReactNode; traco?: number; className?: string }) {

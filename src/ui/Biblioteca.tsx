@@ -85,8 +85,6 @@ interface Props {
   filmes?: () => void;
   /** A Configuração (só administradores): o item no menu do perfil. */
   configuracao?: () => void;
-  /** O Andamento do projeto (#92, só administradores): o item no menu do perfil, depois da Configuração. */
-  andamentoDoProjeto?: () => void;
   /** A Correção de grafia (#114, só administradores): o item no menu do perfil, junto de Cadastros e Configuração. */
   correcoes?: () => void;
   /** Abre a Pauta da edição (#94): no topo, para qualquer pessoa logada. */
@@ -249,7 +247,7 @@ function AreasDoPerfil() {
 }
 
 /** Quem está usando. Com login na porta, só mostra; sem ele, deixa a pessoa se identificar. */
-export function Perfil({ identidade, definirPerfil, cadastros, filmes, configuracao, andamentoDoProjeto, correcoes, aoMudarCor, enfeites }: Pick<Props, 'identidade' | 'definirPerfil'> & { cadastros?: () => void; filmes?: () => void; configuracao?: () => void; andamentoDoProjeto?: () => void; correcoes?: () => void; aoMudarCor?: () => void; enfeites?: { tema: TemaDeFimDeAno; ligados: boolean } }) {
+export function Perfil({ identidade, definirPerfil, cadastros, filmes, configuracao, correcoes, aoMudarCor, enfeites }: Pick<Props, 'identidade' | 'definirPerfil'> & { cadastros?: () => void; filmes?: () => void; configuracao?: () => void; correcoes?: () => void; aoMudarCor?: () => void; enfeites?: { tema: TemaDeFimDeAno; ligados: boolean } }) {
   const meuEmail = identidade?.email ?? '';
   const [minhaCor, setMinhaCor] = useState(() => corDe(meuEmail));
   useEffect(() => setMinhaCor(corDe(meuEmail)), [meuEmail]);
@@ -328,7 +326,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             </button>
           )}
           {/* Cadastros e Configuração saem da navegação (#105): ficam aqui, fora das áreas de trabalho */}
-          {(cadastros || configuracao || andamentoDoProjeto || correcoes) && (
+          {(cadastros || configuracao || correcoes) && (
             <div className="perfil-fora" role="group" aria-label="Fora das áreas">
               <span className="rotulo">Fora das áreas</span>
               {cadastros && (
@@ -339,11 +337,6 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
               {configuracao && (
                 <button type="button" className="perfil-link" onClick={configuracao}>
                   <Icone nome="ajustes" tam={16} /> Configuração{novidade > 0 && <i className="ponto tem perfil-ponto" role="img" aria-label="há novidade nas Pessoas" />} <small>{novidade ? (novidade === 1 ? 'uma novidade nas Pessoas' : `${novidade} novidades nas Pessoas`) : souAdministrador() ? 'atrações, praças e ligações' : 'atrações e pauta'}</small>
-                </button>
-              )}
-              {andamentoDoProjeto && (
-                <button type="button" className="perfil-link" onClick={andamentoDoProjeto}>
-                  <Icone nome="andamento" tam={16} /> Andamento <small>o projeto, ao vivo do GitHub</small>
                 </button>
               )}
               {correcoes && (
@@ -1085,7 +1078,7 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '' }
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 const CONVITES_AO_LADO = CONVITES.filter((f) => f !== 'Fila em dia!');
 
-export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, andamentoDoProjeto, correcoes, pauta, montarPauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea }: Props) {
+export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, montarPauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // os enfeites de fim de ano: só na tela inicial, e não com a comparação aberta por cima
@@ -1452,7 +1445,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} andamentoDoProjeto={souAdministrador() && andamentoDoProjeto ? andamentoDoProjeto : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (

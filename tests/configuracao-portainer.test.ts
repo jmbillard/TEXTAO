@@ -156,15 +156,15 @@ describe('pode apagar do Portainer', () => {
   });
 });
 
-describe('o GitHub do Andamento (#92)', () => {
-  it('o token fica como segredo; o repositório e a branch, como infraestrutura', () => {
+describe('o GitHub do Andamento (#92, #242)', () => {
+  it('o token fica como segredo e o repositório como infraestrutura; a branch o painel da meta não lê mais', () => {
     const l = listaDoPortainer({ portainer: { GITHUB_TOKEN: 'x', GITHUB_REPO: 'exemplo/pomar', GITHUB_BRANCH: 'desenvolvimento' }, salvos: new Set(), valores: {}, descoberta: null });
     expect(l.ficam).toEqual([
-      { nome: 'GITHUB_BRANCH', porque: 'infraestrutura' },
       { nome: 'GITHUB_REPO', porque: 'infraestrutura' },
       { nome: 'GITHUB_TOKEN', porque: 'segredo' },
     ]);
-    expect([...l.podeApagar, ...l.aindaNao]).toEqual([]);
+    expect(nomes(l.podeApagar)).toEqual(['GITHUB_BRANCH']);
+    expect(l.aindaNao).toEqual([]);
   });
 });
 

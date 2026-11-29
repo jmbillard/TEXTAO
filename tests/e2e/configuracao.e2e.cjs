@@ -51,6 +51,11 @@
 // página dele (#/configuracao/trello, …/filmes, …/pauta, …/sistema, …/pessoas). SO=cenário,cenário roda só esses.
 // A escala da arte (#224), claro e escuro: o Produtor do design muda o padrão (o turno e os dias, com desfazer) e marca
 // a folga e o plantão na semana; o servidor recusa o designer. No celular, só consulta.
+// O Andamento, o painel da meta (#242), claro e escuro, com o GitHub falso (tests/fixtures/github-falso.mjs, issues
+// fictícias): no Sistema, a seção curta e o "Abrir"; o painel no topo padrão, com as seis etapas e a atual, os
+// critérios de saída com os tickets que apoiam cada um, o que espera você, em andamento e próximos, os fechados na
+// semana e a lupa; "Ler de novo" com todos os critérios marcados deixa a etapa pronta; o GitHub fora; no celular, só
+// consulta; quem não é admin não abre.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
@@ -2233,6 +2238,144 @@ async function escalaDaArte(navegador, url, tema) {
   console.log(`ok: escala da arte ${nome}: o padrão (turno pelo balão, dias, desfazer), a folga e o plantão na semana, tirar e desfazer, a semana seguinte e a volta, a lupa; o servidor recusa quem não tem a permissão; no celular, só consulta`);
 }
 
+/* ---------- o Andamento, o painel da meta (#242) ---------- */
+const ANDAMENTO = (secao) => `.cfg-secao[data-secao="${secao}"]`;
+const numeros = async (l) => (await l.evaluateAll((xs) => xs.map((x) => Number(x.dataset.numero))));
+
+async function andamento(navegador, url, github, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  github.estado.fora = false;
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
+  assert.equal(await fundoEscuro(p), tema === 'dark');
+  // no Sistema, a seção curta do Andamento; "Abrir" leva ao painel, dentro da Configuração, com o topo padrão
+  const curta = p.locator(ANDAMENTO('andamento'));
+  await curta.locator('.cfg-nota').waitFor();
+  assert.match(await curta.locator('.cfg-estado').textContent(), /4 esperando você/);
+  assert.match(await curta.locator('.cfg-nota').textContent(), /etapa 1, Espelho: 1 de 3 critérios feitos · 2 em andamento · lido do GitHub/);
+  await capturar(p, `95-andamento-no-sistema-${nome}`);
+  await curta.locator('.cfg-abrir').click();
+  await p.locator('.cfg-cabeca h1', { hasText: 'Andamento' }).waitFor();
+  assert.equal(new URL(p.url()).hash, '#/configuracao/andamento');
+  assert.equal(await p.locator('.barra-topo').count(), 1, 'o topo padrão do app');
+  assert.equal(await p.locator('.cad-topo, .voltar-cad').count(), 0, 'sem o "‹ Fila" e o logo no centro');
+  assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').count(), 1, 'a coluna marca o Sistema');
+  assert.match(await p.locator('.cfg-resumo').textContent(), /^4 esperando você · etapa 1, Espelho: 1 de 3 critérios feitos · 2 em andamento$/);
+  assert.match(await p.locator('.and-lido').textContent(), /Lido do GitHub agora há pouco/);
+
+  // 1. a meta: as seis etapas, a 1 atual (pronta sai dos critérios, não dos tickets)
+  const etapas = p.locator('.and-etapa');
+  assert.equal(await etapas.count(), 6);
+  assert.deepEqual(await etapas.evaluateAll((xs) => xs.map((x) => x.dataset.sit)), ['atual', 'futura', 'futura', 'futura', 'futura', 'futura']);
+  assert.equal(await p.locator('.and-etapa[aria-current="step"] strong').textContent(), 'Espelho');
+  assert.equal((await etapas.first().locator('.and-selo').textContent()).trim(), '1 de 3 critérios');
+  // 2. os critérios de saída da etapa 1, com a bolinha e os tickets que apoiam cada um
+  const criterios = p.locator(`${ANDAMENTO('criterios')} .and-criterio`);
+  assert.equal(await criterios.count(), 3);
+  assert.deepEqual(await textos(p.locator(`${ANDAMENTO('criterios')} .and-criterio-sit`)), ['feito', 'falta', 'falta']);
+  assert.deepEqual(await criterios.evaluateAll((xs) => xs.map((x) => x.querySelector('.bolinha-estado').dataset.estado)), ['ok', 'falta', 'falta']);
+  assert.match(await criterios.nth(1).locator('.and-criterio-texto').textContent(), /^Celeiro: a cesta chega ao celeiro/);
+  assert.deepEqual(await numeros(criterios.nth(1).locator('.and-ticket')), [303, 302, 305]);
+  assert.equal(await p.locator(`${ANDAMENTO('criterios')} .cfg-abrir`).getAttribute('href'), 'https://github.com/exemplo/pomar/issues/243');
+  // 3. esperando você, com a etiqueta
+  assert.deepEqual(await numeros(p.locator(`${ANDAMENTO('esperando')} .and-ticket`)), [243, 306, 307, 311]);
+  assert.deepEqual(await textos(p.locator(`${ANDAMENTO('esperando')} .and-etiqueta`)), ['pronto para você', 'precisa de informação', 'precisa de triagem', 'pronto para você']);
+  // 4. em andamento e próximos: os em-andamento primeiro; os sem etapa à parte
+  const emAndamento = p.locator(`${ANDAMENTO('em-andamento')} > .cfg-secao-corpo > .and-tickets .and-ticket`);
+  assert.deepEqual(await numeros(emAndamento), [301, 303, 302, 311]);
+  assert.deepEqual(await emAndamento.evaluateAll((xs) => xs.map((x) => x.querySelector('.bolinha-estado').dataset.estado)), ['produzindo', 'produzindo', 'entrada', 'entrada']);
+  await p.locator('.and-sem-etapa summary').click();
+  assert.deepEqual(await numeros(p.locator('.and-sem-etapa .and-ticket')), [307, 308]);
+  // 5. fechados na semana: o mais novo primeiro; o antigo e o PR não entram
+  assert.deepEqual(await numeros(p.locator(`${ANDAMENTO('fechados')} .and-ticket`)), [309, 304]);
+  assert.equal(await p.locator('.and-ticket[data-numero="310"]').count(), 0);
+  // cada ticket abre a issue no GitHub, numa aba nova
+  const link = p.locator(`${ANDAMENTO('esperando')} .and-ticket[data-numero="306"] a`);
+  assert.equal(await link.getAttribute('href'), 'https://github.com/exemplo/pomar/issues/306');
+  assert.equal(await link.getAttribute('target'), '_blank');
+  // nada de unha nas linhas e nos critérios
+  for (const sel of ['.and-ticket', '.and-criterio', '.and-secao']) {
+    const unha = await p.locator(sel).first().evaluate((x) => {
+      const c = getComputedStyle(x);
+      return parseFloat(c.borderLeftWidth) > 1 || /inset/.test(c.boxShadow);
+    });
+    assert.equal(unha, false, `${sel} sem unha`);
+  }
+  await semRolagemDeLado(p, `andamento ${nome}`);
+  await capturar(p, `96-andamento-${nome}`);
+
+  // a lupa do topo busca nos tickets e nos critérios
+  await lupa(p).fill('celeiro');
+  await p.waitForTimeout(100);
+  assert.deepEqual(await numeros(p.locator(`${ANDAMENTO('em-andamento')} > .cfg-secao-corpo > .and-tickets .and-ticket`)), [303, 302]);
+  assert.equal(await criterios.count(), 2, 'o critério do celeiro e o da balança (pelo trinco)');
+  await capturar(p, `97-andamento-busca-${nome}`);
+  await lupa(p).press('Escape');
+  await p.waitForTimeout(100);
+  assert.equal(await criterios.count(), 3);
+
+  // marcados todos os critérios no GitHub, "Ler de novo" vai ao GitHub e a etapa 1 fica pronta: a atual vira a 2
+  const daEtapa = github.dados.issues.get(243);
+  const corpo = daEtapa.body;
+  daEtapa.body = corpo.replace(/- \[ \]/g, '- [x]');
+  const antes = github.estado.pedidos.length;
+  await p.locator('.and-ler').click();
+  await p.locator('.and-etapa[data-sit="pronta"]').waitFor();
+  assert.ok(github.estado.pedidos.length > antes, 'ler de novo foi ao GitHub');
+  assert.deepEqual(await etapas.evaluateAll((xs) => xs.map((x) => x.dataset.sit)), ['pronta', 'atual', 'futura', 'futura', 'futura', 'futura']);
+  assert.match(await p.locator(`${ANDAMENTO('criterios')} h2`).textContent(), /etapa 2/);
+  assert.match(await p.locator(`${ANDAMENTO('criterios')} .vazio-a-mao`).textContent(), /ainda não tem a issue dos critérios de saída/);
+  await capturar(p, `98-andamento-etapa-pronta-${nome}`);
+  daEtapa.body = corpo;
+
+  // com o GitHub fora: o aviso e a última leitura
+  github.estado.fora = true;
+  await p.locator('.and-ler').click();
+  await p.locator('.and-aviso.fora').waitFor();
+  assert.match(await p.locator('.and-aviso.fora').textContent(), /O GitHub não responde desde .+503/);
+  assert.equal(await etapas.count(), 6);
+  github.estado.fora = false;
+  await p.locator('.and-ler').click();
+  await p.locator('.and-aviso.fora').waitFor({ state: 'detached' });
+
+  // o endereço antigo (#/andamento) abre o mesmo painel, no Sistema
+  await p.goto(`${url}#/andamento`);
+  await p.locator('.cfg-cabeca h1', { hasText: 'Andamento' }).waitFor();
+  assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').count(), 1);
+  // pela coluna, volta ao Sistema
+  await p.locator('.cfg-pag[data-pagina="sistema"]').click();
+  await p.locator('.cfg-cabeca h1', { hasText: 'Sistema' }).waitFor();
+  assert.deepEqual(erros, [], `andamento ${nome}: erros na página`);
+  await ctx.close();
+
+  // no celular: só consulta, a trilha em pé, sem rolar para o lado
+  {
+    const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+    void deviceScaleFactor;
+    const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/andamento' });
+    await p.locator(`${ANDAMENTO('fechados')} .and-ticket`).first().waitFor();
+    assert.equal(await fundoEscuro(p), tema === 'dark');
+    await p.locator('.cfg-so-consulta').waitFor();
+    const [a, b] = await p.locator('.and-etapa').evaluateAll((xs) => xs.slice(0, 2).map((x) => x.getBoundingClientRect().top));
+    assert.ok(b > a, 'a trilha em pé');
+    await semRolagemDeLado(p, `andamento no celular ${nome}`);
+    await capturar(p, `99-andamento-celular-${nome}`);
+    assert.deepEqual(erros, [], `andamento no celular ${nome}: erros na página`);
+    await ctx.close();
+  }
+
+  // quem não é administrador não abre o Andamento, e o GitHub nem é lido
+  if (tema === 'light') {
+    const antes = github.estado.pedidos.length;
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA, hash: '#/configuracao/andamento' });
+    await p.locator('.aviso', { hasText: /só do admin/ }).waitFor();
+    assert.notEqual(new URL(p.url()).hash, '#/configuracao/andamento');
+    assert.equal(github.estado.pedidos.length, antes, 'quem não é administrador não leva ao GitHub');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log(`ok: andamento ${nome}: no Sistema (seção curta e "Abrir"), o topo padrão, as seis etapas com a atual, os critérios com os tickets, esperando você, em andamento e próximos (e sem etapa), fechados na semana, a lupa, "Ler de novo" com a etapa pronta pelos critérios, o GitHub fora, o endereço antigo; no celular, só consulta; quem não é admin não abre`);
+}
+
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
@@ -2264,7 +2407,11 @@ async function principal() {
   };
   // o backup (#205): as pastas de mentira, como o servidor passa (o destino fora é trocado pelo teste)
   const backup = { pasta: join(mkdtempSync(join(tmpdir(), 'promeiro-e2e-backup-')), 'backup'), fora: mkdtempSync(join(tmpdir(), 'promeiro-e2e-fora-')), manter: 7 };
-  const s = await subir({ trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO }, cadastros, teable, backup });
+  // o GitHub do Andamento (#242): issues fictícias, só leitura
+  const { GITHUB_FALSO, githubFalso, pomar } = await import(join(RAIZ, 'tests', 'fixtures', 'github-falso.mjs'));
+  const dadosDoGitHub = pomar();
+  const github = Object.assign(githubFalso(dadosDoGitHub), { dados: dadosDoGitHub });
+  const s = await subir({ trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
   // o convite do tour da revisão não aparece na fila (as duas já viram)
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();
@@ -2308,6 +2455,7 @@ async function principal() {
     if (rodar('transicoes')) for (const tema of ['light', 'dark']) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('escalaDaArte')) for (const tema of ['light', 'dark']) await escalaDaArte(navegador, s.url, tema);
+    if (rodar('andamento')) for (const tema of ['light', 'dark']) await andamento(navegador, s.url, github, tema);
   } finally {
     await navegador.close();
     await s.descer();

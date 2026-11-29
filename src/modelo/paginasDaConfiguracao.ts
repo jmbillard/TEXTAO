@@ -40,11 +40,12 @@ export function paginaQueAbre(pedida: string | undefined, permissoes: readonly s
   return (minhas.find((p) => p.id === pedida) ?? minhas[0])?.id ?? null;
 }
 
-/** O aviso de quem não pode abrir a Configuração (#219): sem nenhuma página, quem a abre; o Histórico e o Portainer,
-    que não são de assunto, só o admin. */
+/** O aviso de quem não pode abrir a Configuração (#219): sem nenhuma página, quem a abre; o Histórico, o Portainer e o
+    Andamento (#242), que não são de assunto, só o admin. */
 export function avisoDaConfiguracaoFechada(pagina?: string): string {
   if (pagina === 'historico') return 'O Histórico da Configuração é só do admin.';
   if (pagina === 'portainer') return 'O "Pode apagar do Portainer" é só do admin.';
+  if (pagina === 'andamento') return 'O Andamento é só do admin.';
   return 'A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala da arte; o resto, só do admin.';
 }
 

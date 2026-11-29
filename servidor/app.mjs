@@ -53,6 +53,7 @@ import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs
 import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
+import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
 import { criarApelidos } from './apelidos.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
@@ -4568,6 +4569,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     const doAnexo = idDoCaminho(caminho);
     if (doAnexo && req.method === 'GET') {
+      // o anexo do card aberto (#235): a imagem e o PDF abrem no navegador; os outros documentos, baixados. O tipo é o
+      // da extensão (o PROMeiro conferiu ao guardar), sem o navegador adivinhar
+      const doCard = anexos.arquivoDoCard(doAnexo);
+      if (doCard) {
+        const ascii = doCard.nome.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+        const abre = /^image\/|^application\/pdf$/.test(doCard.mime);
+        res.writeHead(200, {
+          'content-type': doCard.mime,
+          'content-length': doCard.dados.length,
+          'content-disposition': `${abre ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(doCard.nome)}`,
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'private, max-age=31536000, immutable',
+        });
+        return res.end(doCard.dados);
+      }
       // o PDF do roteiro que foi ao card (#90), pelo endereço fixo que a produção da arte guarda; o id não muda
       const pdf = anexos.pdf(doAnexo);
       if (!pdf) return json(res, 404, { erro: 'Este PDF não está guardado no PROMeiro.' });
@@ -4886,6 +4902,91 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, pode(eu, 'pauta')), daEscala.foraDaPlanilha);
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
+    }
+    const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello))?$/.exec(caminho);
+    if (doAnexoDoCard) {
+      // os anexos do card aberto (#235): incluir (POST /api/producoes/anexo?producao=<id>, o arquivo no corpo e o nome em
+      // x-arquivo), tirar, voltar (o desfazer) e tentar de novo o Trello ({ producao, anexo }). Quem mexe na Produção (na
+      // praça). O PROMeiro guarda primeiro (no banco: entra no backup) e o card do Trello recebe a cópia nos anexos dele;
+      // o Trello que falha deixa o anexo só no PROMeiro, com o motivo. Responde { anexo?, aberta, aviso? }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Os anexos do card são de quem mexe na Produção: o seu papel só vê.' });
+      const o = doAnexoDoCard[1] ?? 'incluir';
+      const corpo = o === 'incluir' ? { producao: new URL(req.url, 'http://x').searchParams.get('producao') ?? '' } : ((await lerCorpo(req, 4096, 'Pedido')) ?? {});
+      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
+      const p = typeof corpo.producao === 'string' && corpo.producao ? producoes.uma(corpo.producao.trim().slice(0, 100)) : null;
+      if (!p) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      const quem = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
+      const semTrello = !trello?.config?.chave || !trello?.config?.token;
+      /** Espelha o anexo nos anexos do card do Trello; a falha fica guardada com o motivo e vira o aviso. */
+      const espelhar = async (a) => {
+        if (!p.cardId) return '';
+        try {
+          if (semTrello) throw new Error('o Trello não está configurado');
+          const arquivo = anexos.arquivoDoCard(a.id);
+          anexos.noTrello(a.id, { trello: await trello.anexarNoCard(p.cardId, { nome: arquivo.nome, mime: arquivo.mime, dados: arquivo.dados }) });
+          return '';
+        } catch (e) {
+          const motivo = e instanceof Error ? e.message : String(e);
+          anexos.noTrello(a.id, { falha: motivo });
+          return `O anexo ${a.nome} ficou só no PROMeiro: o Trello não recebeu (${motivo}).`;
+        }
+      };
+      let aviso = '';
+      let anexo;
+      if (o === 'incluir') {
+        let nome = '';
+        try {
+          nome = nomeDoAnexo(decodeURIComponent(String(req.headers['x-arquivo'] ?? '')));
+        } catch {
+          return json(res, 400, { erro: 'O nome do arquivo veio malformado.' });
+        }
+        let dados;
+        try {
+          dados = await lerBinario(req, LIMITE_DO_ANEXO);
+        } catch (e) {
+          if (e?.status === 413) return json(res, 413, { erro: `${nome || 'O arquivo'} é grande demais: o anexo vai até ${tamanhoEscrito(LIMITE_DO_ANEXO)}.` });
+          throw e;
+        }
+        const recusa = recusaDoAnexo({ nome, tamanho: dados.length, inicio: dados.subarray(0, 1024) });
+        if (recusa) return json(res, 400, { erro: recusa });
+        const novo = anexos.guardarDoCard({ producao: p.id, card: p.cardId, nome, mime: tipoAceito(nome).mime, dados, quem: quem.nome });
+        producoes.doPROMeiro(p.id, [{ tipo: 'anexo-incluido', campo: novo.nome, antes: null, depois: novo.nome }], quem);
+        aviso = await espelhar(novo);
+        anexo = anexos.umDoCard(novo.id);
+      } else {
+        const a = anexos.umDoCard(String(corpo.anexo ?? ''));
+        if (!a || a.producao !== p.id) return json(res, 404, { erro: 'Esse anexo não está nesta Produção.' });
+        if (o === 'tirar') {
+          if (!a.tirado) {
+            anexos.tirarDoCard(a.id);
+            producoes.doPROMeiro(p.id, [{ tipo: 'anexo-tirado', campo: a.nome, antes: a.nome, depois: null }], quem);
+            if (a.trello && a.card) {
+              try {
+                if (semTrello) throw new Error('o Trello não está configurado');
+                await trello.tirarAnexoDoCard(a.card, a.trello);
+                anexos.noTrello(a.id, {});
+              } catch (e) {
+                aviso = `O anexo ${a.nome} saiu do PROMeiro, mas continua no card do Trello: o Trello recusou (${e instanceof Error ? e.message : e}).`;
+              }
+            }
+          }
+        } else if (o === 'voltar') {
+          if (a.tirado) {
+            anexos.voltarDoCard(a.id);
+            producoes.doPROMeiro(p.id, [{ tipo: 'anexo-incluido', campo: a.nome, antes: null, depois: a.nome }], quem);
+            // o espelho que ficou no Trello (a falha ao tirar) continua lá; o que saiu vai de novo
+            if (!a.trello) aviso = await espelhar(a);
+          }
+        } else {
+          if (a.tirado) return json(res, 404, { erro: 'Esse anexo foi tirado do card.' });
+          if (!a.trello) aviso = await espelhar(a);
+        }
+        anexo = anexos.umDoCard(a.id);
+      }
+      const { producao: _p, card: _c, trello: _t, tirado: _x, ...comoMostra } = anexo;
+      return json(res, 200, { anexo: comoMostra, aberta: await abertaNaTela(p.id, eu), ...(aviso ? { aviso } : {}) });
     }
     if (caminho === '/api/producoes/etiqueta') {
       // a etiqueta da arte (#237): { producao, etiqueta (o nome, uma do quadro do Trello), poe }. Quem atribui arte (na
@@ -5664,6 +5765,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       diarias,
       // as notas das alterações (#234), pela chave da alteração
       notas: notasDasAlteracoes.daProducao(id),
+      // os anexos do card (#235), guardados pelo PROMeiro, com o espelho no Trello
+      anexos: anexos.doCard(id),
       // a lista das etiquetas da edição (#237); as escolhas da arte são lidas do quadro só quando o balão abre
       etiquetasDaEdicao: etiquetas.listaDaEdicao(),
       pessoas: pessoasDoCard,

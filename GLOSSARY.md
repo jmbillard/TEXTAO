@@ -327,15 +327,17 @@ infraestrutura e a chave-mestra CADASTRO_ADMINS).
 _Evitar_: ajustes, painel de controle
 
 **Andamento** (do projeto):
-A página, no menu do perfil e só de administradores, que mostra ao vivo onde o projeto está: a **trilha** das etapas
-do ADR 0006 (com a etapa atual, fixa no código), uma **frente** por spec (a issue-mãe com sub-issues no GitHub) com a
-barra de tickets feitos / total e o que vem agora, e os tickets de cada frente com a **situação**: fechada, pronta no
-código (um commit da branch de desenvolvimento cita "(#N)" no título) ou aberta. **Feito** é fechada ou pronta no
-código. As frentes são uma lista fixa no código mais as specs novas (mais novas que a última da lista, com sub-issues
-e o rótulo pronto-para-agente). O servidor lê o GitHub com um token só de leitura (GITHUB_TOKEN, segredo do
-Portainer) e guarda a resposta alguns minutos; sem token ou com o GitHub fora, a página diz isso e mostra a última
-leitura guardada. No celular, só consulta.
-_Evitar_: dashboard, painel, roadmap
+O painel da meta (#242), em Configuração › Sistema e só do admin, lido ao vivo das issues do GitHub: a **trilha** das
+6 etapas do ADR 0006 com a **etapa atual** (a primeira que não está pronta), os **critérios de saída** da etapa atual
+com os tickets que apoiam cada um, o que espera o usuário (`precisa-info`, `precisa-triagem`, `pronto-para-humano`),
+o que está em andamento (`em-andamento`) e os próximos da etapa, e o que fechou nos últimos 7 dias. A **etapa** de um
+ticket é o rótulo `etapa:*`; sem ele, o ticket fica em "sem etapa". Os **critérios de saída** são a lista de tarefas da
+issue de cada etapa (a da etapa 1 é a #243): o item marcado no GitHub é um critério feito, e uma etapa está **pronta**
+quando todos os critérios dela estão marcados, nunca pelos tickets. Um ticket **apoia o critério N** quando o corpo
+dele diz isso. O servidor lê o GitHub com um token só de leitura (GITHUB_TOKEN, segredo do Portainer) e guarda a
+resposta alguns minutos ("Ler de novo" vai ao GitHub); sem token ou com o GitHub fora, a página diz isso e mostra a
+última leitura guardada. No celular, só consulta.
+_Evitar_: dashboard, roadmap
 
 **Fora do ar** (na Configuração):
 O Trello ou o Teable que não responde. A seção que depende dele mostra o que está salvo com os nomes da **última
@@ -697,7 +699,10 @@ Um arquivo que o PROMeiro guarda no próprio banco (entra no backup) e serve por
 nem do Teable (#90): o **PDF do roteiro** que vai ao card no envio (ligado ao card da Produção, servido em
 `/api/anexos/<id>/<nome>.pdf`; nenhum link dele vai ao Teable) e o **pôster do filme** (`/api/filmes/poster/<filme>`, a cópia do que estava no Teable
 ou do que a prévia pôs no cadastro). O card do Trello continua recebendo o PDF, e o cadastro do filme, o pôster: o
-PROMeiro guarda a cópia. O **pôster público** (`/api/publico/poster/<filme>?t=<token>`) é o mesmo pôster aberto sem
+PROMeiro guarda a cópia. O **anexo do card aberto** (#235) é o arquivo colado (Ctrl+V) ou solto no card: a
+imagem, o PDF ou outro documento (até 30 MB, os tipos da regra em `src/modelo/anexosDoCard.ts`), ligado à Produção,
+com quem incluiu, servido no mesmo `/api/anexos/<id>/<nome>` e **espelhado** nos anexos do card no Trello (o Trello
+que falha deixa o anexo só no PROMeiro, com o "tentar de novo"; tirar tira o espelho junto). O **pôster público** (`/api/publico/poster/<filme>?t=<token>`) é o mesmo pôster aberto sem
 login, para o Padeiro.
 _Evitar_: anexo do card (é o do Trello), link temporário (o do Teable, que vence)
 

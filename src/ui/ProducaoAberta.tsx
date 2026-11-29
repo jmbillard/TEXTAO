@@ -23,6 +23,9 @@ import {
   pode,
   secoesDoCardAbertas,
   subirFogoDaProducao,
+  anexarNoCard,
+  mudarAnexoDoCard,
+  type AnexoDoCard,
   type ArteDoCard,
   type ProducaoAberta as Lida,
   type RespostaDoCardAberto,
@@ -47,6 +50,8 @@ import { ListaDeAlteracoes, PessoaNoCard, TituloDoCard, type PessoaDoCard } from
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
+import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
+import { AnexosDoCard } from './AnexosDoCard';
 import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { lerVersoes } from '../modelo/pauta';
 import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -69,8 +74,8 @@ import './cardUniversal.css';
    fixa de cada uma; o clique abre o balão com o nome, o lugar da foto, o papel, o e-mail e, nos designers, "Tirar". O
    editor vem da Pauta (ninguém atribui) e o redator fica no Roteiro.
    Cada mudança aparece na hora e vai ao servidor (o Trello e o evento); recusada, volta atrás e diz o motivo. O espelho
-   no Trello não aparece: só o aviso quando ele falha. As Alterações e os Anexos são dos tickets seguintes (#234, #235):
-   aqui, só o lugar deles. */
+   no Trello não aparece: só o aviso quando ele falha. As Alterações (#234) têm a lista própria; os Anexos (#235), a
+   grade do AnexosDoCard (colar, soltar ou escolher o arquivo). */
 
 /** A linha da Pauta em que a claquete está, como a Edição e editor mostra. */
 export interface LinhaDoCardNaPauta {
@@ -155,6 +160,8 @@ interface Desfazivel {
   /** a etiqueta posta ou tirada (#237): o desfazer faz o contrário */
   etiquetaArte?: { nome: string; poe: boolean };
   etiquetaEdicao?: { linha: LinhaDoCardNaPauta; id: string; nome: string; poe: boolean };
+  /** o anexo tirado (#235): o desfazer devolve (e o espelho no Trello volta) */
+  anexo?: AnexoDoCard;
   /** a alteração marcada (ou desmarcada) pronta: o desfazer marca de novo, ao contrário */
   alteracao?: ArteDoCard;
   /** o estado da edição mudado: o desfazer volta ao de antes */
@@ -180,6 +187,8 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
   const [apagada, setApagada] = useState<{ arte: ArteDoCard; lugar: number; vez: number } | null>(null);
   const [novaArte, setNovaArte] = useState<string | null>(null);
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
+  // os anexos subindo agora (#235), pelo nome
+  const [subindo, setSubindo] = useState<string[]>([]);
   const [caminhosNovos, setCaminhosNovos] = useState(false);
   // as etiquetas (#237): as escolhas da arte (as do quadro, lidas uma vez) e as da edição mudadas aqui ("dia|claquete")
   const [escolhasDaArte, setEscolhasDaArte] = useState<{ nome: string; tom: number | null }[] | null>(null);
@@ -250,7 +259,7 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
 
   /** Uma mudança: na hora (`naHora`), e com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. O
       Trello que falhou (a ação ficou só no PROMeiro) aparece no aviso de sempre. */
-  const agir = async (oQue: string, pedir: () => Promise<RespostaDoCardAberto>, naHora?: (l: Lida) => Lida) => {
+  const agir = async (oQue: string, pedir: () => Promise<Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>, naHora?: (l: Lida) => Lida) => {
     const antes = lida;
     setRecusa('');
     if (naHora && lida) setLida(naHora(lida));
@@ -342,6 +351,51 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
     if (r.aberta) setLida(r.aberta);
   };
+  /* os anexos (#235): cada arquivo sobe sozinho (a recusa do tipo e do tamanho já aqui, antes de subir); o Trello que
+     não recebeu fica marcado no anexo, com o "tentar de novo". Tirar tem o desfazer, que devolve. */
+  const anexar = async (arquivos: File[]) => {
+    setRecusa('');
+    // o anexo colado com a seção fechada abre a seção (só desta vez: a escolha guardada não muda)
+    setAbertas((x) => (x.has('anexos') ? x : new Set([...x, 'anexos'])));
+    for (const f of arquivos) {
+      const nome = nomeDaColada(f.name, new Date());
+      const recusado = recusaDoAnexo({ nome, tamanho: f.size });
+      if (recusado) {
+        setRecusa(`Não anexou: ${recusado}`);
+        continue;
+      }
+      setSubindo((s) => [...s, nome]);
+      try {
+        const r = await anexarNoCard(card.id, f, nome);
+        if (r.aberta) setLida(r.aberta);
+      } catch (e) {
+        setRecusa(`Não anexou ${nome}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      } finally {
+        setSubindo((s) => {
+          const i = s.indexOf(nome);
+          return i < 0 ? s : [...s.slice(0, i), ...s.slice(i + 1)];
+        });
+      }
+    }
+  };
+  const comAnexos = (f: (a: AnexoDoCard[]) => AnexoDoCard[]) => (l: Lida) => ({ ...l, anexos: f(l.anexos ?? []) });
+  const tirarAnexo = (a: AnexoDoCard) => {
+    setDesfazivel({
+      texto: (
+        <>
+          Tirou o anexo <b>{a.nome}</b>
+        </>
+      ),
+      anexo: a,
+      vez: Date.now(),
+    });
+    void agir('tirou o anexo', () => mudarAnexoDoCard(card.id, a.id, 'tirar'), comAnexos((l) => l.filter((x) => x.id !== a.id))).then((ok) => !ok && setDesfazivel(null));
+  };
+  const voltarAnexo = (a: AnexoDoCard) => {
+    setDesfazivel(null);
+    void agir('devolveu o anexo', () => mudarAnexoDoCard(card.id, a.id, 'voltar'), comAnexos((l) => [...l, a].sort((x, y) => x.em.localeCompare(y.em))));
+  };
+  const tentarOTrello = (a: AnexoDoCard) => void agir('mandou o anexo ao Trello', () => mudarAnexoDoCard(card.id, a.id, 'trello'));
   const ligarAtracao = (nome: string) => {
     fecharMenu();
     if (nome === card.atracao) return;
@@ -569,11 +623,22 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
         />
       </Secao>
     ),
-    anexos: () => (
-      <Secao id="anexos" titulo="Anexos" resumo="nenhum anexo" aberta={abertas.has('anexos')} alternar={() => alternar('anexos')}>
-        <Vazio pequeno>nenhum anexo</Vazio>
-      </Secao>
-    ),
+    // os Anexos (#235): guardados pelo PROMeiro e espelhados nos anexos do card no Trello
+    anexos: () => {
+      const lista = lida?.anexos ?? [];
+      return (
+        <Secao
+          id="anexos"
+          titulo="Anexos"
+          extra={lista.length ? <span className="cu-conta">{lista.length === 1 ? '1 anexo' : `${lista.length} anexos`}</span> : undefined}
+          resumo={lista.map((a) => a.nome).join(', ') || 'nenhum anexo'}
+          aberta={abertas.has('anexos')}
+          alternar={() => alternar('anexos')}
+        >
+          <AnexosDoCard anexos={lista} subindo={subindo} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
+        </Secao>
+      );
+    },
     caminhos: () => (
       <Secao id="caminhos" titulo="Caminhos" resumo={semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
         <CaminhosDoCard praca={card.praca} atracao={card.atracao ?? ''} claquete={card.claquete} pastas={lida?.pastas ?? null} raizes={lida?.raizes ?? { saida: '', projeto: '' }} novo={caminhosNovos} projeto={daArte} />
@@ -996,7 +1061,7 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
         )}
       </footer>
 
-      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
+      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => setDesfazivel(null) })} />
     </div>
   );
 }
