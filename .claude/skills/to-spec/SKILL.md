@@ -16,6 +16,8 @@ O rastreador de issues e o vocabulário de rótulos de triagem já devem ter sid
 
 Confirme com o usuário se essas costuras correspondem ao que ele espera.
 
+Pergunte sempre em múltipla escolha, com a ferramenta de perguntas (`AskUserQuestion`), como manda a skill `grilling`.
+
 3. Escreva a spec usando o modelo abaixo e depois publique-a no rastreador de issues do projeto. Aplique o rótulo de triagem `ready-for-agent` - não é preciso triagem adicional.
 
 <spec-template>
