@@ -45,8 +45,8 @@ A entrega está conferida quando:
   um grande volta para o subagente.
 
 Depois, conte ao usuário: o que entrou, as decisões que o subagente tomou sozinho (para ele confirmar), as
-pendências e as variáveis novas. Feche a issue com um comentário que aponta os commits só quando o usuário tiver
-autorizado.
+pendências e as variáveis novas. Depois de conferir a entrega, feche a issue com um comentário que aponta os commits (o usuário prefere avançar e
+corrigir depois, 29/11/2026).
 
 ## Rótulos de etapa e o Andamento
 
