@@ -3430,11 +3430,13 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
 
   // a alteração na revisão: a lista própria e o checklist do Trello com "ALTERAÇÃO: "
   const antes = chamadasAoTrello.length;
+  // na rodada inteira, o card aberto universal já deixou alterações na Festa: a conta cresce uma
+  const jaTinha = await p.locator('.ir-alteracoes .cu-alteracoes li').count();
   await p.locator('.info-da-revisao').getByRole('button', { name: '+ alteração' }).click();
   await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placa do patrocinador');
   await p.keyboard.press('Enter');
   await p.locator('.ir-alteracoes .cu-alteracoes li', { hasText: 'PLACA DO PATROCINADOR' }).waitFor({ timeout: 5000 });
-  await p.waitForFunction(() => /1/.test(document.querySelector('.ir-alteracoes .cu-conta')?.textContent ?? ''), null, { timeout: 5000 }).catch(async (e) => {
+  await p.waitForFunction((n) => new RegExp(`de ${n}\\b`).test(document.querySelector('.ir-alteracoes .cu-conta')?.textContent ?? ''), jaTinha + 1, { timeout: 5000 }).catch(async (e) => {
     throw new Error(`a alteração não ficou: ${await p.locator('.info-da-revisao').innerText()}`, { cause: e });
   });
   assert.ok(chamadasAoTrello.slice(antes).some((c) => /ALTERA%C3%87%C3%83O%3A%20PLACA|ALTERAÇÃO: PLACA/.test(c)), `o checklist do Trello recebe a alteração: ${chamadasAoTrello.slice(antes).join(' | ')}`);
