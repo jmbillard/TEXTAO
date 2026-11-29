@@ -684,6 +684,10 @@ const escrito = (u, metodo) => {
 };
 const designersDe = async (c) => ((await c.locator('.prod-designers').count()) ? (await c.locator('.prod-designers').textContent()).trim() : '');
 
+/** As chamadas ao Trello sem as leituras do checklist do card (#255: o espelho da entrega lê o checklist antes de
+    marcar; ler pode, e as escritas continuam conferidas uma a uma). */
+const semAsLeituras = (chamadas) => chamadas.filter((c) => !(c.startsWith('GET ') && /\/checklists\?/.test(c)));
+
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
   await p.locator('.prod-bloco').first().waitFor();
@@ -803,7 +807,8 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await aviso.getByRole('button', { name: 'Entregar assim mesmo' }).click();
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor();
   await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled, .prod-aviso'));
-  assert.deepEqual(chamadasAoTrello.splice(0), [`PUT /cards/${card(2)} ?idList=saidaSP`]);
+  // e o espelho da entrega no checklist (#255): a arte que faltava fica marcada no card
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP`, `PUT /cards/${card(2)}/checkItem/item1 ?state=complete`]);
   // a sem card, sem a lista de artes: entregue direto, sem aviso, só no PROMeiro
   await cardDe(p, 'Cozinha de Vó').locator('.prod-mudar.entregar').click();
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Cozinha de Vó' }).waitFor();
@@ -945,13 +950,15 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   await aviso.getByRole('button', { name: 'Entregar assim mesmo' }).click();
   await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
-  assert.deepEqual(chamadasAoTrello.splice(0), [`PUT /cards/${card(4)} ?idList=saidaG5`]);
+  // e o espelho da entrega no checklist (#255): as duas artes que faltavam ficam marcadas no card
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`]);
   assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Novela Sinfonia .* foi entregue/);
   // desfazer a entrega: o card volta para a entrada da praça
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
-  assert.deepEqual(chamadasAoTrello.splice(0), [`PUT /cards/${card(4)} ?idList=entradaG5`]);
+  // o desfazer da entrega desmarca no checklist o que a entrega marcou (#255)
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=entradaG5`, `PUT /cards/${card(4)}/checkItem/item2 ?state=incomplete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=incomplete`]);
 
   // o Trello recusa o desfazer: o card volta para onde a mudança o deixou, e a tela diz o motivo
   const jogo = () => cardDe(p, 'Jogo Final');
@@ -1146,7 +1153,8 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   await calmo(p);
   await p.waitForTimeout(200);
   assert.equal(await p.getByRole('dialog').count(), 0, 'o botão e o arrasto não abrem a Produção');
-  assert.ok(chamadasAoTrello.every((c) => !c.startsWith('GET')), `nada é lido do Trello (${chamadasAoTrello.filter((c) => c.startsWith('GET')).join(' | ')})`);
+  // abrir o card lê o checklist dele (#255); fora isso, nada é lido do Trello
+  assert.ok(semAsLeituras(chamadasAoTrello).every((c) => !c.startsWith('GET')), `nada é lido do Trello além do checklist (${semAsLeituras(chamadasAoTrello).filter((c) => c.startsWith('GET')).join(' | ')})`);
   chamadasAoTrello.splice(0);
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
@@ -1480,7 +1488,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   await p.waitForTimeout(300);
   assert.equal(await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1, 'no campo de texto, o espaço não pega');
   assert.equal(await p.locator('.desfazer').count(), 0);
-  assert.deepEqual(chamadasAoTrello, []);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello), []);
   await lupa.press('Escape');
 
   // o espaço sobre o card: o "Peguei", com o deslize para a Produzindo e a caixinha de desfazer
@@ -1494,7 +1502,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   assert.match(await caixinha.textContent(), /Você pegou Novela Sinfonia/);
   assert.equal(await designersDe(cardDe(p, 'Novela Sinfonia')), 'Lia Moraes');
   await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
-  assert.deepEqual(chamadasAoTrello.splice(0), [`POST /cards/${card(4)}/idMembers ?value=membroLia`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`POST /cards/${card(4)}/idMembers ?value=membroLia`]);
   assert.equal(await p.locator('[role="dialog"]').count(), 0, 'o espaço sobre o card não abre a Produção');
   await capturar(p, '24-producoes-espaco-pegou');
   // de novo, no card que já é dela: nada
@@ -1503,13 +1511,13 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   await p.keyboard.press(' ');
   await p.waitForTimeout(400);
   assert.equal(await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1);
-  assert.deepEqual(chamadasAoTrello, [], 'o espaço no card que já é da pessoa não faz nada');
+  assert.deepEqual(semAsLeituras(chamadasAoTrello), [], 'o espaço no card que já é da pessoa não faz nada');
   assert.equal(await p.evaluate(() => scrollY + (document.querySelector('.prod-blocos')?.scrollTop ?? 0)), 0, 'o espaço não rola a página');
   // o Desfazer da caixinha, como no Peguei
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
-  assert.deepEqual(chamadasAoTrello.splice(0), [`DELETE /cards/${card(4)}/idMembers/membroLia`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`DELETE /cards/${card(4)}/idMembers/membroLia`]);
   console.log('ok: o espaço sobre o card pega (o deslize, a caixinha, o Desfazer); no card que já é da pessoa e no campo de texto, nada');
 
   // a busca: o entregue de 5 dias atrás, que os blocos não mostram, sem caixa nem acento
@@ -1844,7 +1852,7 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     await esperarGuardada('Atenção ao **logo novo**\n\n- usar a versão clara\n- corte no fim');
     await capturar('descricao-do-editor');
   }
-  assert.deepEqual(chamadasAoTrello.slice(trelloAntes), [], `${nome}: a descrição não vai ao Trello`);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.slice(trelloAntes)), [], `${nome}: a descrição não vai ao Trello`);
 }
 
 /** #253: a Descrição é a primeira seção da coluna larga (no celular, a primeira de todas), logo abaixo do título; a
@@ -2745,7 +2753,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     assert.ok(unha.borda === 0 && !/inset/.test(unha.sombra), `a etiqueta não tem unha (${JSON.stringify(unha)})`);
     await semRolagemDeLado(p, `campanhas ${nome}`);
     await capturar(p, `43-campanha-${nome}-producoes`);
-    assert.deepEqual(chamadasAoTrello, [], 'as campanhas não vão ao Trello');
+    assert.deepEqual(semAsLeituras(chamadasAoTrello), [], 'as campanhas não vão ao Trello');
     assert.deepEqual(aoTrello, [], 'nem o navegador pede ao Trello');
     assert.deepEqual(erros, [], `${nome}: sem erros na página`);
     await ctx.close();
@@ -2913,7 +2921,7 @@ async function oFiltroDaCampanha(navegador, url, chamadasAoTrello, db, api) {
       await p.getByRole('button', { name: /^Tirar o filtro/ }).click();
       await filtroNoTopo(p).waitFor({ state: 'detached' });
     }
-    assert.deepEqual(chamadasAoTrello, [], 'o filtro não vai ao Trello');
+    assert.deepEqual(semAsLeituras(chamadasAoTrello), [], 'o filtro não vai ao Trello');
     assert.deepEqual(aoTrello, [], 'nem o navegador pede ao Trello');
     assert.deepEqual(erros, [], `${nome}: sem erros na página`);
     await ctx.close();
