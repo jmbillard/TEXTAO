@@ -115,3 +115,33 @@ describe('escrever na folha (#190)', () => {
     expect(artesDoTexto(e.getJSON() as NoJSON)).toEqual([]);
   });
 });
+
+describe('o teclado sai da folha (#266, WCAG 2.1.2)', () => {
+  const tecla = (e: Editor, key: string, shiftKey = false) => {
+    const ev = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+    e.view.dom.dispatchEvent(ev);
+    return ev;
+  };
+
+  it('sem o Esc, o Tab é da escrita (confirma o tipo)', () => {
+    const e = montar('NESTE SÁBADO, A BRASA DECIDE.');
+    expect(tecla(e, 'Tab').defaultPrevented).toBe(true);
+    expect(tipos(e)).toEqual(['locucao']);
+  });
+
+  it('depois do Esc, o Tab e o Shift+Tab saem do texto sem mexer nele; digitar prende de novo', () => {
+    const e = montar('NESTE SÁBADO, A BRASA DECIDE.');
+    const antes = tipos(e);
+    tecla(e, 'Escape');
+    expect(e.view.dom.classList.contains('texto-solto')).toBe(true);
+    expect(tecla(e, 'Tab').defaultPrevented).toBe(false);
+    expect(tipos(e)).toEqual(antes);
+    tecla(e, 'Escape');
+    expect(tecla(e, 'Tab', true).defaultPrevented).toBe(false);
+    expect(tipos(e)).toEqual(antes);
+    // outra tecla qualquer: o Tab volta a ser da escrita
+    tecla(e, 'ArrowLeft');
+    expect(e.view.dom.classList.contains('texto-solto')).toBe(false);
+    expect(tecla(e, 'Tab').defaultPrevented).toBe(true);
+  });
+});

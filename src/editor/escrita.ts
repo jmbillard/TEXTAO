@@ -274,7 +274,26 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
             return false;
           },
           handleDOMEvents: {
+            /* o teclado sai da folha (#266, WCAG 2.1.2): o Esc solta o texto (o cursor some) e o Tab ou o Shift+Tab
+               seguinte vão para fora dele, como em qualquer campo, sem a escrita nem as colunas os pegarem. Qualquer
+               outra tecla (ou o clique) prende de novo. Um menu aberto trata o Esc antes (e o deixa marcado). */
+            keydown: (view, e) => {
+              const solto = view.dom.classList.contains('texto-solto');
+              if (e.key === 'Escape' && !e.defaultPrevented) {
+                view.dom.classList.add('texto-solto');
+                return false;
+              }
+              if (!solto) return false;
+              if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) return true;
+              if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) view.dom.classList.remove('texto-solto');
+              return false;
+            },
+            focus: (view) => {
+              view.dom.classList.remove('texto-solto');
+              return false;
+            },
             mousedown: (_view, e) => {
+              (_view.dom as HTMLElement).classList.remove('texto-solto');
               const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('.ficha-do-texto');
               const abrir = ponte().abrirFicha;
               if (!el || !abrir || e.button !== 0) return false;

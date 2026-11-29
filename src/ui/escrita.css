@@ -446,3 +446,6 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .escrita-menu .menu-item { min-height: 44px; }
   .comecar-na-folha .comecar-abrir { min-height: 44px; }
 }
+
+/* o Esc solta o texto (#266): o cursor some, e o Tab seguinte sai da folha; digitar ou clicar prende de novo */
+.ProseMirror.texto-solto { caret-color: transparent; }
