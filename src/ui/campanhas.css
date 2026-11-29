@@ -6,6 +6,8 @@
    desliza (o FLIP das Produções). Com prefers-reduced-motion, só esmaece. */
 
 .pagina.campanhas { --camp-tom: var(--campanha-0); }
+/* a página não herda o .campanhas das etiquetas (o inline-flex centrado, que encolhia a página até o conteúdo) */
+.pagina.producoes.campanhas { flex-wrap: nowrap; align-items: stretch; gap: 0; max-width: none; }
 /* a página rola por dentro, abaixo do topo (a moldura das Produções tem a altura da janela) */
 .pagina.campanhas .prod-pagina { overflow-y: auto; padding-bottom: 40px; }
 .camp-cabeca-acoes { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -23,6 +25,46 @@
 .camp-bolinha[data-tom='3'] { --tom: var(--campanha-3); }
 .camp-bolinha[data-tom='4'] { --tom: var(--campanha-4); }
 .camp-bolinha[data-tom='5'] { --tom: var(--campanha-5); }
+
+/* ---------- o ícone da campanha (#256): o pôster, ou o megafone no tom dela ---------- */
+.camp-icone { --tom: var(--campanha-0); flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--tom); background: color-mix(in srgb, var(--tom) 13%, transparent); overflow: hidden; }
+.camp-icone[data-tom='1'] { --tom: var(--campanha-1); }
+.camp-icone[data-tom='2'] { --tom: var(--campanha-2); }
+.camp-icone[data-tom='3'] { --tom: var(--campanha-3); }
+.camp-icone[data-tom='4'] { --tom: var(--campanha-4); }
+.camp-icone[data-tom='5'] { --tom: var(--campanha-5); }
+.camp-icone.com-poster { width: 48px; height: 64px; border-radius: 8px; background: var(--neutro); box-shadow: 0 0 0 1px var(--regua), 0 4px 12px rgb(26 25 22 / 12%); }
+.camp-icone img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.camp-icone.tam-lista { width: 30px; height: 30px; border-radius: 9px; }
+.camp-icone.tam-lista.com-poster { width: 28px; height: 38px; border-radius: 6px; }
+.camp-titulo .camp-icone { animation: pingar-icone 0.6s var(--suave) 0.15s backwards; }
+@keyframes pingar-icone { 0% { transform: scale(0) rotate(-12deg); } 55% { transform: scale(1.12) rotate(4deg); } 100% { transform: none; } }
+.camp-cartao-abrir .camp-icone { transition: transform 0.24s var(--suave); }
+.camp-cartao-abrir:hover .camp-icone { transform: rotate(-6deg) scale(1.06); }
+
+/* o pôster no topo: quem mexe clica e abre a área de trocar (colar, soltar ou escolher), presa embaixo do ícone */
+.camp-poster { position: relative; flex: none; display: inline-flex; }
+.camp-poster-botao { display: inline-flex; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; transition: transform var(--medio) var(--suave); }
+.camp-poster-botao:hover { transform: translateY(-1px); }
+.camp-poster-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.camp-poster-botao.aberto .camp-icone { box-shadow: 0 0 0 2px var(--ultra); }
+.camp-poster-area {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  width: min(300px, calc(100vw - 32px)); padding: 12px; border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-menu);
+  font: 400 13px/1.4 var(--sans); letter-spacing: 0; animation: chegar-campo 0.22s var(--suave) both;
+}
+.camp-poster-soltar { width: 100%; min-height: 110px; }
+.camp-poster-area .botao-texto { align-self: flex-start; }
+
+/* ---------- os números da campanha (#256): o rótulo pequeno, o número grande e a linha de baixo, sem faixa ---------- */
+.camp-numeros { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px 36px; animation: chegar-cartao 0.34s var(--suave) 0.08s backwards; }
+.camp-numeros li { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
+.camp-numeros .rot { font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
+.camp-numeros b { display: inline-flex; align-items: center; gap: 7px; font: 500 22px/1.15 var(--serifa); color: var(--tinta); font-variant-numeric: tabular-nums; }
+.camp-numeros b.perigo { color: var(--perigo); }
+.camp-numeros small { max-width: 420px; font-size: 12px; color: var(--tinta3); overflow-wrap: anywhere; }
+.camp-numeros .bolinha-estado { width: 8px; height: 8px; }
+.camp-losango { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 1.5px; background: var(--tinta); transform: rotate(45deg); }
 
 /* ---------- o resumo que conta ---------- */
 .camp-resumo { margin: 0; font: 500 13px var(--sans); color: var(--tinta3); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
@@ -80,6 +122,8 @@
 /* o bloco das Produções: o das praças, sem a largura mínima nem o topo preso (a página rola inteira) */
 .camp-bloco { --topo-do-bloco: 0px; overflow: visible; padding-top: 8px; }
 .camp-bloco > .prod-colunas { min-width: 0 !important; }
+/* a página rola inteira: as colunas da campanha não rolam por dentro (#256: a barra delas passava no canto do bloco) */
+.camp-bloco > .prod-colunas { overflow: visible; }
 .camp-bloco .prod-coluna { overflow: visible; }
 .camp-bloco .prod-coluna h3 { position: static; }
 
@@ -147,11 +191,16 @@
   .camp-titulo { font-size: 34px; }
   .camp-bloco > .prod-colunas { grid-template-columns: 1fr !important; }
   .camp-nome-campo input { font-size: 20px; }
+  .camp-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  .camp-numeros li.largo { grid-column: 1 / -1; }
+  .camp-numeros b { font-size: 20px; }
+  .camp-icone { width: 36px; height: 36px; border-radius: 10px; }
+  .camp-icone.com-poster { width: 40px; height: 54px; }
 }
 
 /* ---------- sem movimento: só esmaece ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .camp-cartao, .camp-sugestoes, .camp-arquivadas, .camp-na-pauta li, .camp-escolhida, .camp-nome-campo, .camp-titulo .camp-bolinha { animation: esmaecer 0.18s ease-out both !important; animation-delay: 0ms !important; }
-  .camp-cartao-abrir, .camp-cartao-abrir:hover, .camp-cartao-abrir:active, .camp-voltar:hover { transform: none; }
+  .camp-cartao, .camp-sugestoes, .camp-arquivadas, .camp-na-pauta li, .camp-escolhida, .camp-nome-campo, .camp-titulo .camp-bolinha, .camp-titulo .camp-icone, .camp-numeros, .camp-poster-area { animation: esmaecer 0.18s ease-out both !important; animation-delay: 0ms !important; }
+  .camp-cartao-abrir, .camp-cartao-abrir:hover, .camp-cartao-abrir:active, .camp-voltar:hover, .camp-poster-botao:hover, .camp-cartao-abrir:hover .camp-icone { transform: none; }
   .camp-ligar { transition: opacity 0.18s var(--suave); }
 }

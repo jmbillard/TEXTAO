@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { apagarCampanha, buscarProducoes, criarCampanha, desfazerApagarCampanha, ligarNaCampanha, lerListaDasCampanhas, lerPaginaDaCampanha, lerProducaoAberta, renomearCampanha, type CardDaCampanha, type ClaqueteNaPautaDaCampanha, type PaginaDaCampanha as Pagina, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
-import { ETAPAS_DA_CAMPANHA, HASH_DAS_CAMPANHAS, campanhaCombina, hashDaCampanha, mexidaEscrita, tomDaCampanha, type CampanhaNaLista, type ContagensDaCampanha } from '../modelo/campanhas';
+import { apagarCampanha, buscarProducoes, criarCampanha, desfazerApagarCampanha, escolhaDoGantt, lembrarEscolhaDoGantt, ligarNaCampanha, lerListaDasCampanhas, lerPaginaDaCampanha, lerProducaoAberta, renomearCampanha, type CardDaCampanha, type ClaqueteNaPautaDaCampanha, type PaginaDaCampanha as Pagina, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { ETAPAS_DA_CAMPANHA, HASH_DAS_CAMPANHAS, campanhaCombina, hashDaCampanha, mexidaEscrita, type CampanhaNaLista, type ContagensDaCampanha } from '../modelo/campanhas';
+import { numerosDaCampanha, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { diaComASemana } from '../modelo/prazo';
 import { ROTULO_DA_COLUNA, ordemDosCards, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { AchadoDaProducao } from './BuscaDasProducoes';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { Icone } from './icones';
+import { GanttDaCampanha } from './GanttDaCampanha';
 import { ListaDeAchados } from './ListaDeAchados';
+import { IconeDaCampanha, PosterDaCampanha } from './PosterDaCampanha';
 import { useDeslize } from './movimentoDasProducoes';
-import { tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, tracoDe, Vazio } from './pecas';
 import { ProducaoAberta } from './ProducaoAberta';
 import { CardDaTela, Conta, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
@@ -95,8 +99,70 @@ function ContasPorEtapa({ contagens, id, rotulo }: { contagens: ContagensDaCampa
   );
 }
 
-/** A bolinha no tom da campanha (o mesmo da etiqueta, em todas as telas). */
-const BolinhaDaCampanha = ({ id }: { id: string }) => <i className="camp-bolinha" data-tom={tomDaCampanha(id)} aria-hidden="true" />;
+/** "23/11", do dia AAAA-MM-DD. */
+const diaCurto = (dia: string) => `${Number(dia.slice(8))}/${Number(dia.slice(5, 7))}`;
+
+/** Os números do topo da página (#256, o protótipo aprovado): o período, as peças por praça, as entregues, as
+    atrasadas (só as abertas com o prazo vencido) e a próxima exibição. Sem faixa: o rótulo pequeno, o número grande e a
+    linha de baixo. */
+function NumerosDaPagina({ pecas, hoje, agora }: { pecas: readonly CardDaCampanha[]; hoje: string; agora: number }) {
+  const n = numerosDaCampanha(pecas, hoje, agora);
+  if (!n.pecas) return null;
+  const nomes = (ps: readonly { claquete: string }[]) => ps.map((p) => p.claquete || 'Sem claquete').join(', ');
+  const proximaAtrasada = n.proxima?.pecas.some((p) => n.atrasadas.includes(p));
+  return (
+    <ul className="camp-numeros" aria-label="Os números da campanha">
+      {n.periodo && (
+        <li data-numero="periodo">
+          <span className="rot">Período</span>
+          <b>
+            {diaCurto(n.periodo.de)} – {diaCurto(n.periodo.ate)}
+          </b>
+          <small>
+            {plural(n.periodo.dias, 'dia', 'dias')}
+            {n.periodo.faltam > 0 && <> · {n.periodo.faltam === 1 ? 'falta 1' : `faltam ${n.periodo.faltam}`}</>}
+          </small>
+        </li>
+      )}
+      <li data-numero="pecas">
+        <span className="rot">Peças</span>
+        <b>{n.pecas}</b>
+        <small>{n.porPraca.map((x) => `${x.praca} ${x.n}`).join(' · ')}</small>
+      </li>
+      <li data-numero="entregues">
+        <span className="rot">Entregues</span>
+        <b>
+          <BolinhaDeEstado estado="entregue" />
+          {n.entregues}
+        </b>
+        <small>de {n.pecas}</small>
+      </li>
+      <li data-numero="atrasadas">
+        <span className="rot">Atrasadas</span>
+        <b className={n.atrasadas.length ? 'perigo' : ''}>{n.atrasadas.length}</b>
+        {n.atrasadas.length > 0 && <small>{nomes(n.atrasadas)}</small>}
+      </li>
+      {n.proxima && (
+        <li data-numero="proxima" className="largo">
+          <span className="rot">Próxima exibição</span>
+          <b>
+            <i className="camp-losango" aria-hidden="true" />
+            {diaComASemana(n.proxima.dia)}
+          </b>
+          <small>
+            {nomes(n.proxima.pecas)}
+            {proximaAtrasada && (
+              <>
+                {' · '}
+                <em className="gantt-atrasou">atrasada</em>
+              </>
+            )}
+          </small>
+        </li>
+      )}
+    </ul>
+  );
+}
 
 /* ---------- a lista das campanhas ---------- */
 
@@ -211,7 +277,7 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
                     }}
                   >
                     <span className="camp-cartao-nome">
-                      <BolinhaDaCampanha id={c.id} />
+                      <IconeDaCampanha id={c.id} poster={c.poster} tam="lista" />
                       <span>{c.nome}</span>
                     </span>
                     <ContasPorEtapa contagens={c.etapas} id={c.id} rotulo={`As Produções de ${c.nome} em cada etapa`} />
@@ -307,6 +373,14 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   const [ligando, setLigando] = useState(false);
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const desfazer = useCaixinha();
+  // o Gantt (#256): a escala e o agrupamento, lembrados por pessoa
+  const [gantt, setGantt] = useState<EscolhaDoGantt>(escolhaDoGantt);
+  const escolherNoGantt = (mudanca: Partial<EscolhaDoGantt>) => {
+    const nova = { ...gantt, ...mudanca };
+    if (nova.escala === gantt.escala && nova.agrupamento === gantt.agrupamento) return;
+    setGantt(nova);
+    void lembrarEscolhaDoGantt(nova);
+  };
   const falhou = (o: string) => (e: unknown) => setRecusa(`${o}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
 
   useEffect(() => {
@@ -348,6 +422,10 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   const colunas = ETAPAS_DA_CAMPANHA.map((k) => ({ k, cards: vistas.filter((c) => c.etapa === k) }));
   const sugestoes = (pagina?.sugestoes ?? []).filter((c) => cardCombina(c, busca));
   const naPauta = abertas.filter((c) => pautaDe.has(c.id)).length;
+  // os editores da Pauta de cada peça (o agrupamento por pessoa do Gantt)
+  const editoresDe = useCallback((pid: string) => (pautaDe.get(pid) ?? []).map((l) => l.editor).filter(Boolean), [pautaDe]);
+  const combinaNaBusca = useCallback((c: CardDaCampanha) => cardCombina(c, busca), [busca]);
+  const agora = useMemo(() => Date.now(), [pagina, hoje]);
 
   // o deslize: o card que muda de coluna, o que sai, a sugestão que entra voando até a coluna
   const corpo = useRef<HTMLDivElement>(null);
@@ -490,7 +568,15 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 <NomeNoCampo inicial={pagina.campanha.nome} rotulo="O nome da campanha" botao="Renomear" indo={indo} salvar={renomear} cancelar={() => (setRenomeando(false), setRecusa(''))} />
               ) : (
                 <h1 className="camp-titulo">
-                  <BolinhaDaCampanha id={pagina.campanha.id} />
+                  <PosterDaCampanha
+                    id={pagina.campanha.id}
+                    nome={pagina.campanha.nome}
+                    poster={pagina.campanha.poster ?? null}
+                    podeMudar={!!voce?.podeMudar}
+                    mudou={(poster) => setPagina((p) => p && { ...p, campanha: { ...p.campanha, poster } })}
+                    oferecer={desfazer.abrir}
+                    avisar={setRecusa}
+                  />
                   <span ref={titulo} className="camp-titulo-nome">
                     {pagina.campanha.nome}
                   </span>
@@ -515,6 +601,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                 <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta && !renomeando && !ligando} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar na campanha" />
               </span>
             </div>
+            <NumerosDaPagina pecas={abertas} hoje={hoje} agora={agora} />
             <div className="camp-resumo-linha">
               <ContasPorEtapa contagens={pagina.contagens} id={pagina.campanha.id} rotulo="As Produções da campanha em cada etapa (sem as arquivadas)" />
               <p className="camp-resumo" aria-live="polite">
@@ -558,6 +645,19 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
               </p>
             )}
             <LigarProducoes aberto={ligando} dentro={new Set(producoes.map((c) => c.id))} hoje={hoje} fechar={() => setLigando(false)} ligar={(ids) => mudar(ids, true, (n) => `${plural(n, 'Produção entrou', 'Produções entraram')} na campanha.`).then(() => setLigando(false))} />
+            {abertas.length > 0 && (
+              <GanttDaCampanha
+                pecas={abertas}
+                hoje={hoje}
+                agora={agora}
+                escolha={gantt}
+                escolher={escolherNoGantt}
+                editoresDe={editoresDe}
+                combina={combinaNaBusca}
+                abrir={abrir}
+                vazio={<Vazio className="prod-nada">nada com isso</Vazio>}
+              />
+            )}
             <div ref={corpo} className="camp-corpo">
               <section className="prod-bloco camp-bloco chegando" aria-label="As Produções da campanha">
                 <div className="prod-colunas">

@@ -103,6 +103,7 @@ import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
 import { pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
+import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanhas.mjs';
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
@@ -1019,8 +1020,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * A página da campanha (#180), para qualquer pessoa logada: GET /api/campanhas/<id> (a página). Para o administrador,
    * a coordenação, o designer e o redator: POST …/nome { nome } (renomear), POST …/producoes { producoes: [ids], liga }
-   * (ligar ou tirar várias). Só o administrador e quem criou: POST …/apagar e …/desfazer-apagar. Só o PROMeiro: nada vai
-   * ao Trello nem ao Teable (a Pauta da edição é só lida).
+   * (ligar ou tirar várias) e o pôster (#256: PUT …/poster, POST …/poster/tirar e …/poster/desfazer; o GET …/poster
+   * é de todos). Só o administrador e quem criou: POST …/apagar e …/desfazer-apagar. Só o PROMeiro: nada vai ao Trello
+   * nem ao Teable (a Pauta da edição é só lida).
    */
   async function rotaDaCampanha(req, res, eu, id, acao) {
     const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
@@ -1035,6 +1037,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       candidatas: () => comAsVersoesDeTodos(producoes.naTela(new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString(), atracaoDaClaquete)),
       pautaDe: pautaDasProducoes,
     };
+    if (acao === 'poster' && req.method === 'GET') {
+      // o pôster da campanha (#256), para qualquer pessoa logada; sem ele, 404 (a tela mostra o megafone)
+      const img = campanhas.poster(id);
+      if (!img) return json(res, 404, { erro: 'Essa campanha não tem pôster.' });
+      res.writeHead(200, { 'content-type': img.mime, 'content-length': img.dados.length, 'cache-control': 'private, max-age=86400' });
+      return res.end(img.dados);
+    }
+    if (acao.startsWith('poster')) {
+      // trocar (PUT …/poster { mime, dados (base64) }), tirar (POST …/poster/tirar) e desfazer (POST …/poster/desfazer
+      // { mudanca }) o pôster: os mesmos papéis de ligar. Só o PROMeiro: nada vai ao Trello nem ao Teable
+      const esperado = acao === 'poster' ? 'PUT' : 'POST';
+      if (req.method !== esperado) return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, acao === 'poster' ? 8 * 1024 * 1024 : 4096, acao === 'poster' ? 'Pôster' : 'Pedido')) ?? {};
+      const r =
+        acao === 'poster'
+          ? campanhas.trocarPoster(id, { mime: corpo.mime, dados: typeof corpo.dados === 'string' ? Buffer.from(corpo.dados, 'base64') : Buffer.alloc(0) }, ctx)
+          : acao === 'poster/tirar'
+            ? campanhas.tirarPoster(id, ctx)
+            : campanhas.desfazerPoster(id, corpo.mudanca, ctx);
+      return json(res, r.status, r.corpo);
+    }
     if (!acao) {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const p = await campanhas.pagina(id, ctx);
@@ -4301,6 +4324,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
+        if (chave === CHAVE_DO_GANTT) {
+          // a escala e o agrupamento do Gantt da campanha (#256), de todo mundo:
+          // { 'campanha.gantt': { escala: dia | semana, agrupamento: praca | atracao | pessoa } }
+          const recusa = recusaDoGantt(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
         if (chave === CHAVE_DA_VISAO) {
           // a visão da tela de produções (#223), de todo mundo: { 'producoes.visao': { visao, layout } }
           const recusa = recusaDaVisao(valor);
@@ -4826,7 +4856,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = campanhas.criar(((await lerCorpo(req, 4096, 'Pedido')) ?? {}).nome, papel.quem);
       return r.erro ? json(res, 400, { erro: r.erro }) : json(res, r.nova ? 201 : 200, r);
     }
-    const daCampanha = /^\/api\/campanhas\/([^/]+)(?:\/(nome|producoes|apagar|desfazer-apagar))?$/.exec(caminho);
+    const daCampanha = /^\/api\/campanhas\/([^/]+)(?:\/(nome|producoes|apagar|desfazer-apagar|poster|poster\/tirar|poster\/desfazer))?$/.exec(caminho);
     if (daCampanha) return rotaDaCampanha(req, res, eu, decodeURIComponent(daCampanha[1]), daCampanha[2] ?? '');
     if (caminho === '/api/producoes/prazo') {
       // o prazo da Produção (#222): { producao, prazo (o instante ISO, com dia e hora; null tira) }. Para quem tem a

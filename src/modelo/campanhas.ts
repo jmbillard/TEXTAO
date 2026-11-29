@@ -74,6 +74,8 @@ export interface CampanhaNaLista extends CampanhaDoCard {
   producoes: number;
   etapas: ContagensDaCampanha;
   mexidaEm: string;
+  /** o pôster (#256): o endereço da imagem; null sem ele (o megafone) */
+  poster?: string | null;
 }
 
 /** Quando foi mexida por último, como a lista escreve: "agora há pouco", "há 3 h", "ontem", "há 5 dias", "em 12/10". */

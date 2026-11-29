@@ -432,7 +432,7 @@ export function criarProducoes(db) {
     // a Produção mudada na tela (#110), para a tela mostrar sem reler tudo
     umaNaTela: db.prepare(`${DA_TELA} WHERE p.id = ? AND p.arquivada = 0`),
     // a Produção da campanha (#180): como o card da tela, também a arquivada (que continua na campanha)
-    umaDaCampanha: db.prepare(`${DA_TELA.replace('r.meta AS roteiro_meta', 'r.meta AS roteiro_meta, p.arquivada')} WHERE p.id = ?`),
+    umaDaCampanha: db.prepare(`${DA_TELA.replace('r.meta AS roteiro_meta', 'r.meta AS roteiro_meta, p.arquivada, p.criada_em')} WHERE p.id = ?`),
     // a API das Produções (#185): as que podem ter estado no período (com a margem), sem as arquivadas; a regra exata
     // sai da linha do tempo (servidor/api-das-producoes.mjs)
     daApi: db.prepare(
@@ -1249,11 +1249,12 @@ export function criarProducoes(db) {
     return l ? paraATela(atracaoDaClaquete)(l) : null;
   }
 
-  /** Uma Produção como o card da tela mostra, também a arquivada (#180: a página da campanha), com `arquivada`; null
-      sem ela. */
+  /** Uma Produção como o card da tela mostra, também a arquivada (#180: a página da campanha), com `arquivada` e a
+      entrada (`entradaEm`, #256); null sem ela. */
   function daCampanha(id, atracaoDaClaquete = () => '') {
     const l = q.umaDaCampanha.get(id);
-    return l ? { ...paraATela(atracaoDaClaquete)(l), arquivada: !!l.arquivada || l.etapa === 'arquivada' } : null;
+    // a entrada (#256, o começo da barra do Gantt): a da produção da arte ou, sem ela, a criação no PROMeiro
+    return l ? { ...paraATela(atracaoDaClaquete)(l), entradaEm: l.entrada_em ?? l.criada_em ?? null, arquivada: !!l.arquivada || l.etapa === 'arquivada' } : null;
   }
 
   /**

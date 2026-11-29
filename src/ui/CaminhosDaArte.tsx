@@ -370,7 +370,7 @@ export function CampoDaSubpasta({ incluir, referencias, contexto }: { incluir: (
       />
       {!texto && (
         <span className="cdc-subpasta-dica" aria-hidden="true">
-          /NOME DA PASTA e Enter · ou o caminho inteiro, para uma saída solta
+          /subpasta
         </span>
       )}
     </span>

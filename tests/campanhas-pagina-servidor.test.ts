@@ -276,3 +276,62 @@ describe('a lista das campanhas (#180)', () => {
     expect((await (await davi('/api/campanhas')).json()).voce).toEqual({ podeMudar: false });
   });
 });
+
+/** Um PNG de verdade (1 px), em base64, e um "PNG" que não é. */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const NAO_PNG = Buffer.from('não é imagem').toString('base64');
+
+describe('o Gantt e o pôster da campanha (#256)', () => {
+  it('a página traz a entrada de cada Produção (o começo da barra)', async () => {
+    const { p, criada, pagina } = await preparado();
+    const c = await criada('Lançamento Sinfonia', [p.novela, p.cozinha]);
+    const pg = await pagina(c.id);
+    for (const x of pg.producoes as (Card & { entradaEm?: string })[]) expect(Date.parse(x.entradaEm ?? '')).toBeGreaterThan(0);
+  });
+
+  it('o pôster sobe, aparece na página e na lista, troca, sai e volta com o desfazer; quem não tem o papel não mexe', async () => {
+    const { p, ana, davi, criada, pagina, lista, aoTrello } = await preparado();
+    const c = await criada('Lançamento Sinfonia', [p.novela]);
+    const pagCampanha = async () => (await pagina(c.id)).campanha as unknown as Campanha & { poster: string | null };
+    expect((await pagCampanha()).poster).toBeNull();
+    expect((await davi(`/api/campanhas/${c.id}/poster`)).status).toBe(404);
+    // quem só lê não sobe
+    expect((await davi(`/api/campanhas/${c.id}/poster`, { method: 'PUT', body: JSON.stringify({ mime: 'image/png', dados: PNG }) })).status).toBe(403);
+    // o que não é imagem é recusado
+    const torto = await ana(`/api/campanhas/${c.id}/poster`, { method: 'PUT', body: JSON.stringify({ mime: 'image/png', dados: NAO_PNG }) });
+    expect(torto.status).toBe(400);
+    // sobe: a página e a lista têm o endereço, que serve a imagem
+    const subiu = await ana(`/api/campanhas/${c.id}/poster`, { method: 'PUT', body: JSON.stringify({ mime: 'image/png', dados: PNG }) });
+    expect(subiu.status).toBe(200);
+    const { mudanca: primeira, poster } = (await subiu.json()) as { mudanca: string; poster: string };
+    expect(poster).toMatch(new RegExp(`^/api/campanhas/${c.id}/poster\\?v=\\d+$`));
+    expect((await pagCampanha()).poster).toBe(poster);
+    expect(((await lista()).find((x) => x.id === c.id) as unknown as { poster: string }).poster).toBe(poster);
+    const img = await davi(poster);
+    expect(img.status).toBe(200);
+    expect(img.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await img.arrayBuffer()).equals(Buffer.from(PNG, 'base64'))).toBe(true);
+    // tirar e desfazer: volta o mesmo
+    const tirou = await ana(`/api/campanhas/${c.id}/poster/tirar`, { method: 'POST', body: '{}' });
+    expect(tirou.status).toBe(200);
+    expect((await pagCampanha()).poster).toBeNull();
+    const { mudanca } = (await tirou.json()) as { mudanca: string };
+    const desfez = await ana(`/api/campanhas/${c.id}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca }) });
+    expect(desfez.status).toBe(200);
+    expect((await pagCampanha()).poster).toBe(poster);
+    // o desfazer da primeira subida tira (antes não havia pôster); a mudança usada não desfaz duas vezes
+    expect((await ana(`/api/campanhas/${c.id}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca: primeira }) })).status).toBe(200);
+    expect((await pagCampanha()).poster).toBeNull();
+    expect((await ana(`/api/campanhas/${c.id}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca: primeira }) })).status).toBe(404);
+    expect(aoTrello).toEqual([]);
+  });
+
+  it('a escala e o agrupamento do Gantt ficam lembrados por pessoa', async () => {
+    const { ana } = await preparado();
+    const ruim = await ana('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'campanha.gantt': { escala: 'mes', agrupamento: 'pessoa' } }) });
+    expect(ruim.status).toBe(400);
+    const bom = await ana('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'campanha.gantt': { escala: 'semana', agrupamento: 'pessoa' } }) });
+    expect(bom.status).toBe(200);
+    expect(((await bom.json()) as { preferencias: Record<string, unknown> }).preferencias['campanha.gantt']).toEqual({ escala: 'semana', agrupamento: 'pessoa' });
+  });
+});

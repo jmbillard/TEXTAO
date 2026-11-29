@@ -1,0 +1,155 @@
+/* O Gantt das peças da campanha (#256; o protótipo aprovado, alternativa C). A caixa arredondada não rola: a grade rola
+   de lado num filho de dentro (.gantt-rolo), entre as ferramentas e a legenda, e a barra de rolagem fica longe dos
+   cantos. A barra é o preenchimento pela etapa com o contorno inteiro (nunca faixa de um lado só); o atraso é o
+   vermelho listrado; o que falta até o prazo, o contorno tracejado. O movimento: as barras crescem da esquerda em
+   cascata curta, as marcas esmaecem depois; com prefers-reduced-motion, nada anima. */
+
+/* contain: a largura da grade não alarga a página (ela rola por dentro) */
+.gantt { min-width: 0; contain: inline-size; border-radius: 14px; background: var(--papel); box-shadow: 0 0 0 1px var(--regua); overflow: hidden; }
+
+/* ---------- as ferramentas: a escala, o agrupamento e o minimapa ---------- */
+.gantt-ferramentas { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid var(--regua); }
+.gantt-escolhas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gantt-mapa { position: relative; height: 58px; min-width: 0; border-radius: 10px; background: color-mix(in srgb, var(--neutro) 55%, var(--papel)); box-shadow: inset 0 0 0 1px var(--regua); cursor: grab; overflow: hidden; touch-action: pan-y; user-select: none; }
+.gantt-mapa:active { cursor: grabbing; }
+.gantt-mapa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.gantt-mapa.inteiro { cursor: default; }
+.gantt-mapa-dentro { position: absolute; inset: 6px 8px 14px; pointer-events: none; }
+.gantt-mapa-fio { position: absolute; height: 3px; border-radius: 2px; background: var(--tinta3); }
+.gantt-mapa-fio.produzindo { background: var(--ultra); }
+.gantt-mapa-fio.entregue { background: var(--ok); }
+.gantt-mapa-fio.atrasou { background: var(--perigo); }
+.gantt-mapa-resto { position: absolute; height: 0; margin-top: 1px; border-top: 1px dashed var(--tinta3); opacity: 0.7; }
+.gantt-mapa-exibe { position: absolute; width: 5px; height: 5px; margin-left: -2.5px; background: var(--tinta); transform: rotate(45deg); }
+.gantt-mapa-hoje { position: absolute; top: -6px; bottom: -14px; width: 2px; margin-left: -1px; background: var(--ultra); }
+.gantt-mapa-sem { position: absolute; bottom: -13px; font: 500 9.5px var(--mono); color: var(--tinta3); white-space: nowrap; }
+.gantt-mapa-janela { position: absolute; top: 2px; bottom: 2px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--tinta2); background: color-mix(in srgb, var(--tinta) 5%, transparent); pointer-events: none; transition: left 0.08s linear; }
+
+/* ---------- a grade: a rolagem de lado num filho de dentro ---------- */
+.gantt-rolo { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+.gantt-trilho { --nome: 250px; --dia: 56px; position: relative; width: max(100%, calc(var(--nome) + var(--n) * var(--dia))); }
+.gantt-trilho.em-semana { --dia: 16px; }
+.gantt-grid { display: grid; grid-template-columns: var(--nome) repeat(var(--n), minmax(var(--dia), 1fr)); }
+
+/* o cabeçalho dos dias (ou das semanas) */
+.gantt-dias { grid-template-rows: auto auto; border-bottom: 1px solid var(--regua); }
+.gantt-canto { grid-row: 1 / span 2; grid-column: 1; position: sticky; left: 0; z-index: 5; display: flex; align-items: flex-end; padding: 0 14px 8px 16px; background: var(--papel); box-shadow: 1px 0 0 var(--regua); font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
+.gantt-mes { grid-row: 1; min-width: 0; padding: 8px 0 0; font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); white-space: nowrap; }
+.gantt-mes > span { position: sticky; left: calc(var(--nome) + 6px); padding-left: 5px; }
+.gantt-dia { grid-row: 2; position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 2px 0 7px; font: 500 12px/1.2 var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.gantt-dia i { font: 600 9.5px var(--sans); font-style: normal; text-transform: uppercase; color: var(--tinta3); }
+.gantt-dia.fds { color: var(--tinta3); }
+.gantt-dia.hoje span { padding: 0 4px; border-radius: 5px; background: var(--ultra); color: var(--no-ultra); font-weight: 600; }
+.gantt-dia.hoje i { color: var(--ultra); }
+.gantt-dia.hoje::after { content: ''; position: absolute; bottom: 0; left: 50%; width: 2px; height: 6px; margin-left: -1px; background: var(--ultra); }
+.gantt-semana { grid-row: 2; min-width: 0; padding: 4px 0 8px 6px; font: 500 11.5px var(--mono); color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 1px 0 0 var(--regua); }
+.gantt-semana.agora { color: var(--ultra); font-weight: 600; }
+
+/* o fundo: as linhas dos dias, o fim de semana e a linha de hoje */
+.gantt-linhas { position: relative; }
+.gantt-grade, .gantt-hoje-camada { position: absolute; inset: 0; pointer-events: none; }
+.gantt-grade { z-index: 0; }
+.gantt-grade > span { grid-row: 1; box-shadow: inset 1px 0 0 color-mix(in srgb, var(--regua) 55%, transparent); }
+.gantt-grade > span.seg { box-shadow: inset 1px 0 0 var(--regua); }
+.gantt-grade > span.fds { background: color-mix(in srgb, var(--neutro) 60%, transparent); }
+.gantt-hoje-camada { z-index: 2; }
+.gantt-hoje-camada > span { grid-row: 1; position: relative; }
+.gantt-hoje-camada > span::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ultra); opacity: 0.85; }
+.gantt-vazio { position: relative; z-index: 1; padding: 18px 16px; }
+
+/* uma linha: a peça, o título do grupo ou a cabeça da raia da pessoa */
+.gantt-linha { position: relative; z-index: 1; min-height: 50px; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--regua) 60%, transparent); }
+.gantt-linhas > .gantt-linha:last-child { border-bottom: 0; }
+.gantt-linha > * { grid-row: 1; }
+.gantt-nome { grid-column: 1; position: sticky; left: 0; z-index: 5; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 6px 14px 6px 16px; background: var(--papel); box-shadow: 1px 0 0 var(--regua); transition: background-color var(--rapido) var(--suave); }
+.gantt-peca { cursor: pointer; }
+.gantt-peca:hover .gantt-nome { background: color-mix(in srgb, var(--neutro) 70%, var(--papel)); }
+.gantt-claq { min-width: 0; font: 600 12.5px/1.3 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
+.gantt-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; font-size: 11.5px; color: var(--tinta3); }
+.gantt-sub > * { min-width: 0; overflow-wrap: anywhere; }
+.gantt-sub > .gantt-atrasou::before, .gantt-sub > .gantt-sub-parte::before { content: '·'; margin-right: 6px; color: var(--tinta3); font-weight: 400; }
+.gantt-atrasou { font-style: normal; font-weight: 600; color: var(--perigo); }
+.gantt-grupo { min-height: 34px; background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.gantt-grupo .gantt-nome { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 8px; background: color-mix(in srgb, var(--neutro) 45%, var(--papel)); }
+.gantt-grupo b { min-width: 0; font: 600 13px var(--mono); overflow-wrap: anywhere; }
+.gantt-grupo small { font-size: 11.5px; color: var(--tinta3); }
+
+/* a cabeça da raia da pessoa, com a carga do dia */
+.gantt-raia-cab { min-height: 52px; background: color-mix(in srgb, var(--neutro) 35%, transparent); }
+.gantt-raia-cab .gantt-nome { flex-direction: row; align-items: center; justify-content: flex-start; gap: 9px; background: color-mix(in srgb, var(--neutro) 35%, var(--papel)); }
+.gantt-quem { display: flex; flex-direction: column; min-width: 0; }
+.gantt-quem b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.gantt-quem small { font-size: 11.5px; color: var(--tinta3); overflow-wrap: anywhere; }
+.gantt-carga { position: relative; z-index: 3; align-self: stretch; display: grid; place-items: center; margin: 10px 1px; border-radius: 6px; font: 600 11px var(--mono); color: var(--tinta2); animation: gantt-aparecer 0.3s var(--suave) backwards; }
+.gantt-carga.n1 { background: color-mix(in srgb, var(--ultra) 10%, transparent); color: var(--tinta3); }
+.gantt-carga.n2 { background: color-mix(in srgb, var(--ultra) 22%, transparent); }
+.gantt-carga.n3 { background: color-mix(in srgb, var(--ultra) 40%, transparent); color: var(--tinta); }
+.gantt-carga.n4 { background: color-mix(in srgb, var(--perigo) 55%, transparent); color: var(--tinta); }
+.em-semana .gantt-carga { margin: 14px 0; border-radius: 3px; }
+
+/* a barra: o preenchimento pela etapa e o contorno inteiro */
+.gantt-barra {
+  --b-fundo: var(--neutro); --b-borda: var(--regua-forte);
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 5px; height: 24px; min-width: 0; padding: 0 3px; border: 0; border-radius: 8px;
+  background: var(--b-fundo); box-shadow: inset 0 0 0 1px var(--b-borda); cursor: pointer; transform-origin: left center;
+  animation: gantt-crescer 0.46s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms);
+  transition: filter var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);
+}
+.gantt-barra.entrada { background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--regua-forte) 55%, transparent) 5px 6px); }
+.gantt-barra.produzindo { --b-fundo: color-mix(in srgb, var(--ultra) 20%, var(--papel)); --b-borda: color-mix(in srgb, var(--ultra) 50%, transparent); }
+.gantt-barra.entregue { --b-fundo: color-mix(in srgb, var(--ok) 22%, var(--papel)); --b-borda: color-mix(in srgb, var(--ok) 42%, transparent); }
+.gantt-peca:hover .gantt-barra, .gantt-barra:focus-visible { filter: brightness(0.97) saturate(1.15); box-shadow: inset 0 0 0 1.5px var(--b-borda), 0 2px 6px rgb(26 25 22 / 10%); outline: none; }
+.gantt-barra:focus-visible { box-shadow: inset 0 0 0 1.5px var(--b-borda), 0 0 0 2px var(--ultra); }
+.gantt-barra .cu-bolinha { position: sticky; left: calc(var(--nome) + 3px); width: 18px; height: 18px; font-size: 8.5px; }
+.gantt-barra .bolinha-estado { margin-left: 4px; }
+.em-semana .gantt-barra .cu-bolinha, .em-semana .gantt-barra .bolinha-estado { display: none; }
+@keyframes gantt-crescer { from { transform: scaleX(0.15); opacity: 0; } }
+@keyframes gantt-aparecer { from { opacity: 0; } }
+/* o atraso: depois do prazo, vermelho listrado até a entrega (ou até hoje) */
+.gantt-atraso {
+  position: relative; z-index: 1; height: 24px; border-radius: 0 8px 8px 0; pointer-events: none; transform-origin: left center;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--perigo) 28%, var(--papel)) 0 6px, color-mix(in srgb, var(--perigo) 18%, var(--papel)) 6px 12px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--perigo) 50%, transparent);
+  animation: gantt-crescer 0.46s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms + 120ms);
+}
+/* o que falta até o prazo, de hoje em diante: só o contorno tracejado (em cima, embaixo e no fim) */
+.gantt-resto { height: 24px; border-radius: 0 8px 8px 0; border: 1px dashed var(--regua-forte); border-left-width: 0; pointer-events: none; animation: gantt-aparecer 0.3s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms + 200ms); }
+/* o prazo: o "T" no fim do dia; vermelho quando atrasou */
+.gantt-prazo { position: relative; z-index: 2; justify-self: end; width: 2px; height: 32px; margin-right: -1px; border-radius: 1px; background: var(--tinta2); pointer-events: none; animation: gantt-aparecer 0.3s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms + 220ms); }
+.gantt-prazo::before { content: ''; position: absolute; top: 0; left: -4px; width: 10px; height: 2px; border-radius: 1px; background: inherit; }
+.gantt-prazo.atrasou { background: var(--perigo); }
+/* a exibição: o losango no meio do dia; a que já foi ao ar fica clara */
+.gantt-exibe { position: relative; z-index: 2; justify-self: center; width: 11px; height: 11px; border-radius: 2px; background: var(--tinta); box-shadow: 0 0 0 2px var(--papel); transform: rotate(45deg); pointer-events: none; animation: gantt-aparecer 0.3s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms + 240ms); }
+.gantt-exibe.foi { background: var(--tinta3); }
+.em-semana .gantt-exibe { width: 9px; height: 9px; }
+/* as artes, ao lado da barra: as prontas de quantas */
+.gantt-rotulo { position: relative; z-index: 3; display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, var(--papel) 88%, transparent); font: 500 11.5px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; animation: gantt-aparecer 0.3s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms + 260ms); }
+.gantt-rotulo.dir { justify-self: start; }
+.gantt-rotulo.esq { justify-self: end; }
+.em-semana .gantt-rotulo { display: none; }
+
+/* a legenda, no pé da caixa (a barra de rolagem fica entre as linhas e ela, longe dos cantos) */
+.gantt-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 16px 12px; border-top: 1px solid var(--regua); font-size: 11.5px; color: var(--tinta3); }
+.gantt-legenda span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gantt-legenda .gantt-barra { width: 22px; height: 12px; padding: 0; border-radius: 4px; cursor: default; animation: none; }
+.gantt-legenda .gantt-atraso { width: 22px; height: 12px; border-radius: 4px; animation: none; }
+.gantt-legenda .gantt-prazo { height: 14px; margin: 0 4px; animation: none; }
+.gantt-legenda .gantt-exibe { width: 9px; height: 9px; margin: 0 2px; animation: none; }
+.gantt-hoje-leg { width: 2px; height: 14px; margin: 0 4px; border-radius: 1px; background: var(--ultra); }
+
+@media (max-width: 1000px) {
+  .gantt-trilho { --nome: 180px; --dia: 44px; }
+}
+@media (max-width: 700px) {
+  .gantt-ferramentas { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .gantt-trilho { --nome: 124px; --dia: 40px; }
+  .gantt-trilho.em-semana { --dia: 12px; }
+  .gantt-nome { padding: 6px 10px 6px 12px; }
+  .gantt-canto { padding: 0 10px 8px 12px; }
+  .gantt-claq { font-size: 11.5px; }
+  .gantt-legenda { gap: 6px 14px; padding: 10px 12px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gantt-barra, .gantt-atraso, .gantt-resto, .gantt-prazo, .gantt-exibe, .gantt-rotulo, .gantt-carga { animation: none !important; }
+  .gantt-mapa-janela { transition: none; }
+}
