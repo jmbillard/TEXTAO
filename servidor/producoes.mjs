@@ -1213,7 +1213,7 @@ export function criarProducoes(db) {
     const l = (id ? q.doId.get(id) : null) ?? (roteiro ? q.daUltimaDoRoteiro.get(roteiro) : null);
     if (!l) return null;
     const p = daLinha(l);
-    return { id: l.id, etapa: p.etapa, entradaEm: p.entradaEm, entregaEm: p.entregaEm, designers: p.designers, artes: p.artes, artesMarcadas: p.artesMarcadas, prazoEm: p.prazoEm };
+    return { id: l.id, praca: l.praca ?? '', etapa: p.etapa, entradaEm: p.entradaEm, entregaEm: p.entregaEm, designers: p.designers, artes: p.artes, artesMarcadas: p.artesMarcadas, prazoEm: p.prazoEm };
   }
 
   return {

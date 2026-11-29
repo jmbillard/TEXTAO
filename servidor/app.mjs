@@ -5177,6 +5177,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       );
       return json(res, 200, { roteiros: porRoteiro, cards });
     }
+    /** As Produções do Roteiro (#248): as ligadas a ele e, sem nenhuma, a do card do envio (a ligação de sempre, como a
+        Agenda: a Produção que veio da carga do Teable conhece só o card). */
+    const producoesDoRoteiro = (id) => {
+      const lista = producoes.todasDoRoteiro(id);
+      if (lista.length) return lista;
+      const card = q.envio.get(id)?.card_id;
+      const daqui = card ? producoes.doRoteiro({ roteiro: id, card }) : null;
+      return daqui?.id ? [{ id: daqui.id, praca: daqui.praca ?? '' }] : [];
+    };
     // o card completo do roteiro sem Produção (#241, a Agenda da fila): a atração pela claquete, as pastas dela no
     // cadastro (a saída e o projeto), as raízes (o caminho sem atração) e as pessoas; só para quem lê
     const doCardSemProducao = /^\/api\/roteiros\/([^/]+)\/card$/.exec(caminho);
@@ -5205,7 +5214,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
       const { linha, ler } = acesso(id, eu);
       if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-      const doRoteiro = producoes.todasDoRoteiro(id);
+      const doRoteiro = producoesDoRoteiro(id);
       const cardDe = producoes.cardsDe(doRoteiro.map((p) => p.id));
       const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
       return json(res, 200, { producoes: doRoteiro.filter((p) => caminhosDe[cardDe[p.id]]).map((p) => ({ praca: p.praca, caminhos: caminhosDe[cardDe[p.id]] })) });
@@ -5218,7 +5227,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
       const { linha, ler } = acesso(id, eu);
       if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-      return json(res, 200, { producoes: producoes.todasDoRoteiro(id) });
+      return json(res, 200, { producoes: producoesDoRoteiro(id) });
     }
     const extra = /^\/api\/roteiros\/([^/]+)\/(original|original-texto|trello|pdf)$/.exec(caminho);
     if (extra?.[2] === 'trello' && extra[1].startsWith(PREFIXO_DO_TOUR)) return json(res, 400, RECUSA_DO_TOUR);

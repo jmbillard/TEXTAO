@@ -52,7 +52,7 @@ import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
-import { artesRecolhidas, lembrarArtesRecolhidas } from '../dados/armazenamento';
+import { artesRecolhidas, funcaoDeQuemUsa, lembrarArtesRecolhidas } from '../dados/armazenamento';
 import { TituloDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
@@ -450,7 +450,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   const [selVersao, setSelVersao] = useState(0);
   const [salvo, setSalvo] = useState(true);
   const sou = inicial.meu !== false; // dono (ou modo sem servidor)
-  const leitura = !sou && !inicial.podeEditar; // recebido só para ver
+  // só para ver: o roteiro de outra pessoa sem a permissão de editar; e, na tela única do roteiro (#248), quem é da edição
+  // (edita chamadas e não atribui arte) só lê, aberto de onde for
+  const leitura = !sou && (!inicial.podeEditar || funcaoDeQuemUsa() === 'editor');
   // o exemplo do tour vive só neste navegador: sem a sala de edição simultânea, como no modo navegador, e sem perguntar
   // nada ao servidor sobre ele (pauta, acervo)
   const doTour = ehDoTour(inicial.id);

@@ -391,52 +391,40 @@ async function tresExibicoes(navegador, url) {
   console.log('ok: no tablet e no celular, as três exibições cabem na tela e a escolha fica lembrada');
 }
 
-/* ---------- o roteiro aberto (#104) ---------- */
+/* ---------- o roteiro aberto (#104, #248: a mesma tela da revisão) ---------- */
 
 /** Um parágrafo com uma arte marcada na revisão. */
 const comArte = (texto, subtipo, id) => ({ type: 'paragraph', content: [{ type: 'text', text: texto, marks: [{ type: 'arte', attrs: { id, subtipo, obs: '' } }] }] });
-const artesAbertas = (p) => p.locator('.arte-aberta').evaluateAll((as) => as.map((a) => [a.querySelector('.t').textContent.trim(), a.dataset.estado, a.querySelector('.origem').textContent.trim()]));
 
 async function roteiroAberto(navegador, url, db) {
+  // #248: a tela é a da revisão, com as permissões de quem olha: o Caio edita chamadas e não atribui arte (é da edição),
+  // então só lê
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   // a lista do Redator está por dia (a última escolha das exibições, acima): um toque na ficha abre o roteiro
   await fichaDe(p, 'CHEF_FUTURO SP').click();
-  await p.locator('.roteiro-aberto .folha-aberta .texto').waitFor();
+  const texto = p.locator('article.folha .texto');
+  await texto.waitFor();
   assert.equal(hashDe(p), '#/redator/r/areas-chef', 'o roteiro aberto tem endereço próprio');
-  assert.equal((await p.locator('.aberto-claquete').innerText()).trim(), 'CHEF_FUTURO SP');
-  assert.equal((await p.locator('.folha-aberta .texto').innerText()).trim(), 'LOC: HOJE');
-  assert.equal(await p.locator('.folha-aberta .texto').getAttribute('contenteditable'), 'false', 'o texto é só para leitura');
-  await p.locator('.folha-aberta .texto').click();
+  // #248: a tela da revisão, só para ler, com a claquete no título e na claquete preta à direita
+  assert.match((await p.locator('.topo .trilha').innerText()).trim(), /^CHEF_FUTURO SP/);
+  await p.locator('.topo .so-leitura').waitFor();
+  await p.waitForFunction(() => document.querySelector('article.folha .texto')?.textContent?.trim() === 'LOC: HOJE', null, { timeout: 15000 });
+  assert.equal(await texto.getAttribute('contenteditable'), 'false', 'o texto é só para leitura');
+  await texto.click();
   await p.keyboard.type('XYZ');
-  assert.equal((await p.locator('.folha-aberta .texto').innerText()).trim(), 'LOC: HOJE', 'digitar não muda o texto');
-  // o ciclo em pé: o estado, os passos com a data e os de antes apagados
-  assert.equal((await p.locator('.ciclo-em-pe li[aria-current="step"] .nome').innerText()).trim(), 'Entregue');
-  assert.match(await p.locator('.ciclo-em-pe li[data-passo="revisao"] .quando').innerText(), /^chegou \d+\/\d+, \d+h\d\d$/);
-  assert.match(await p.locator('.ciclo-em-pe li[data-passo="produzindo"] .quando').innerText(), /^no Trello \d+\/\d+, \d+h\d\d · com Tânia Arruda$/);
-  assert.match(await p.locator('.ciclo-em-pe li[data-passo="entregue"] .quando').innerText(), /^entregue \d+\/\d+, \d+h\d\d$/);
-  assert.equal(await p.locator('.ciclo-em-pe li.em-breve').count(), 2, 'os passos da aprovação, em breve');
-  assert.equal(await p.locator('.ciclo-em-pe li.fora[data-passo="escrevendo"]').count(), 1, 'o Escrevendo do roteiro que chegou de fora, apagado (#189)');
-  assert.equal(await p.locator('.arte-aberta').count(), 0, 'no Redator, as artes não aparecem uma a uma');
-  assert.equal((await p.locator('.aberto-posicao').innerText()).trim(), '1 de 2');
-  assert.ok(await p.locator('button[aria-label="Roteiro anterior"]').isDisabled(), 'o primeiro não tem anterior');
+  assert.equal((await texto.innerText()).trim(), 'LOC: HOJE', 'digitar não muda o texto');
+  const [lado, folha] = await Promise.all([p.locator('aside.lado').boundingBox(), p.locator('article.folha').boundingBox()]);
+  assert.ok(lado.x >= folha.x + folha.width, 'a lateral à direita da folha');
+  await p.locator('aside.lado .claquete').waitFor();
+  await p.locator('aside.lado .info-da-revisao').waitFor();
   await capturar(p, '13-roteiro-aberto-redator-claro');
-  // o próximo e o anterior, sem voltar à lista
-  await p.locator('button[aria-label="Próximo roteiro"]').click();
-  await p.locator('.aberto-claquete', { hasText: 'NOVELA7_CAP SP' }).waitFor();
-  assert.equal(hashDe(p), '#/redator/r/areas-nov');
-  assert.equal((await p.locator('.ciclo-em-pe li[aria-current="step"] .nome').innerText()).trim(), 'Em revisão');
-  assert.equal(await p.locator('.meus-roteiros, .lista-meus').count(), 0, 'não passou pela lista');
-  await p.locator('button[aria-label="Roteiro anterior"]').click();
-  await p.locator('.aberto-claquete', { hasText: 'CHEF_FUTURO SP' }).waitFor();
-  assert.equal(hashDe(p), '#/redator/r/areas-chef');
-  // o endereço recarregado abre o mesmo roteiro; "Roteiros" volta à lista
+  // o endereço recarregado abre o mesmo roteiro; o voltar volta à lista
   await p.reload();
-  await p.locator('.aberto-claquete', { hasText: 'CHEF_FUTURO SP' }).waitFor();
-  await p.locator('.ciclo-em-pe').waitFor();
-  await p.locator('.aberto-voltar').click();
+  await p.locator('.topo .trilha', { hasText: 'CHEF_FUTURO SP' }).waitFor();
+  await p.locator('.topo .aberto-voltar').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(hashDe(p), '#/redator');
-  console.log('ok: o roteiro aberto tem endereço, o texto só para leitura, o ciclo com as datas, e vai ao anterior e ao próximo');
+  console.log('ok: o roteiro aberto tem endereço e é a tela da revisão, só para ler, com a lateral à direita');
 
   // no Editor: um roteiro com artes, enviado e com a Produção em Produzindo; o designer pôs uma arte direto na produção
   const doc = { type: 'doc', content: [comArte('NESTA QUARTA', 'rodape', 'a1'), comArte('12 COZINHEIROS', 'cartao', 'a2'), comArte('CHEF DO FUTURO', 'lettering', 'a3')] };
@@ -448,34 +436,28 @@ async function roteiroAberto(navegador, url, db) {
   db.prepare("UPDATE producoes SET artes = ?, artes_marcadas = ? WHERE id = 'prod-areas-artes'").run(JSON.stringify(['NESTA QUARTA', '12 COZINHEIROS', 'SELO AO VIVO']), JSON.stringify(['NESTA QUARTA']));
   await escolherArea(p, 'Editor');
   await p.locator('.meus-roteiros .linha-meu', { hasText: 'CHEF_FUTURO 2 SP' }).click();
-  await p.locator('.arte-aberta').first().waitFor();
+  // #248: as Artes num bloco só, Do pedido + Alterações, a pronta riscada e o contador de todas
+  const bloco = p.locator('aside.lado .artes-da-revisao');
+  await bloco.waitFor({ timeout: 15000 });
   assert.equal(hashDe(p), '#/editor/r/areas-artes');
-  assert.deepEqual(await artesAbertas(p), [
-    ['NESTA QUARTA', 'entregue', 'do roteiro'],
-    ['12 COZINHEIROS', 'produzindo', 'do roteiro'],
-    ['CHEF DO FUTURO', 'ja-existe', 'do roteiro'],
-    ['SELO AO VIVO', 'produzindo', 'do designer'],
-  ]);
-  assert.deepEqual(await p.locator('.estado-da-arte').allInnerTexts(), ['entregue', 'produzindo', 'já existe', 'produzindo']);
-  assert.equal((await p.locator('.artes-entregues').innerText()).trim(), '1 de 3 entregues', 'o topo mostra quantas já foram entregues');
+  const pedido = bloco.locator('[data-parte="pedido"] .pa-arte');
+  assert.deepEqual((await pedido.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim().replace(/^\d+ /, '')), ['NESTA QUARTA', '12 COZINHEIROS', 'SELO AO VIVO']);
+  assert.deepEqual(await pedido.evaluateAll((l) => l.map((e) => e.classList.contains('marcada'))), [true, false, false], 'a pronta riscada');
+  assert.equal((await bloco.locator('.ar-conta').innerText()).trim(), '1 de 3 prontas', 'o contador de todas');
   await semRolagemDeLado(p, 'roteiro aberto no computador');
   await capturar(p, '14-roteiro-aberto-editor-claro');
-  // o próximo do Editor é o Festival, sem artes marcadas
-  await p.locator('button[aria-label="Próximo roteiro"]').click();
-  await p.locator('.aberto-claquete', { hasText: 'FESTIVAL_VER REDE' }).waitFor();
-  assert.equal(hashDe(p), '#/editor/r/areas-fest');
-  assert.equal((await p.locator('.artes-entregues').innerText()).trim(), 'nenhuma a produzir');
-  console.log('ok: no Editor, as artes do roteiro com o estado, a origem e quantas já foram entregues');
+  console.log('ok: no Editor, as Artes do pedido com a pronta riscada e "1 de 3 prontas"');
   assert.deepEqual(erros, [], 'roteiro aberto: erros na página');
   assert.deepEqual(aoTrello, [], 'o roteiro aberto não lê o Trello');
   await ctx.close();
 
-  // no celular (escuro): o lado sobe para antes do texto, e nada rola para o lado
-  const cel = await entrar(navegador, url, '#/editor/r/areas-artes', CAIO, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await cel.p.locator('.arte-aberta').first().waitFor();
-  await cel.p.locator('.folha-aberta .texto').waitFor();
-  const [lado, folha] = await Promise.all([cel.p.locator('.aberto-lado').boundingBox(), cel.p.locator('.folha-aberta').boundingBox()]);
-  assert.ok(lado.y < folha.y, 'no celular, o ciclo e as artes vêm antes do texto');
+  // no celular (escuro): a claquete e as pessoas antes do texto, as Artes depois; nada rola para o lado
+  const cel = await entrar(navegador, url, '#/editor', CAIO, { ...devices['iPhone 13'], colorScheme: 'dark' });
+  await cel.p.evaluate(() => (location.hash = '#/editor/r/areas-artes'));
+  await cel.p.locator('article.folha .texto').waitFor();
+  await cel.p.locator('.depois-do-texto .artes-da-revisao').waitFor({ timeout: 15000 });
+  const [antes, folhaC, depois] = await Promise.all([cel.p.locator('.antes-do-texto').boundingBox(), cel.p.locator('article.folha').boundingBox(), cel.p.locator('.depois-do-texto').boundingBox()]);
+  assert.ok(antes.y < folhaC.y && folhaC.y < depois.y, 'no celular, a claquete antes do texto e as Artes depois');
   await semRolagemDeLado(cel.p, 'roteiro aberto no celular');
   await capturar(cel.p, '15-roteiro-aberto-no-celular-escuro');
   assert.deepEqual(cel.erros, [], 'roteiro aberto no celular: erros na página');
@@ -540,11 +522,10 @@ async function administradora(navegador, url) {
   assert.match(await p.locator('.de-quem').innerText(), /de\s+Marina Teles/);
   // na lista de uma pessoa, a ficha volta a mostrar só a edição
   assert.equal((await fichaDe(p, 'FESTIVAL_VER REDE').locator('.ficha-de').innerText()).trim(), 'edição: Caio Brandão');
-  // o roteiro aberto navega na lista filtrada
+  // o roteiro aberto (#248: a tela da revisão) e o voltar à lista filtrada
   await fichaDe(p, 'FESTIVAL_VER REDE').click();
-  await p.locator('.aberto-claquete', { hasText: 'FESTIVAL_VER REDE' }).waitFor();
-  assert.equal(await p.locator('button[aria-label="Próximo roteiro"]').isDisabled(), true, 'só um roteiro da Marina');
-  await p.locator('.aberto-voltar').click();
+  await p.locator('.topo .trilha', { hasText: 'FESTIVAL_VER REDE' }).waitFor();
+  await p.locator('.topo .aberto-voltar').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.match(await p.locator('.de-quem').innerText(), /de\s+Marina Teles/, 'o filtro continua ao voltar');
   await escolherDeQuem(p, 'De todos');
