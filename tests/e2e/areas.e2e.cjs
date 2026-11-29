@@ -5,12 +5,8 @@
 // keys. Quem já entrou no PROMeiro é a tabela usuarios do SQLite (cada um passa pelo /api/eu). Nomes e e-mails
 // fictícios.
 //
-// Ligar pessoa e cadastro pelo e-mail (#106), no computador (claro): a administradora vê nos Redatores a sugestão "É Marina
-// Teles, dos redatores?" para quem entrou como Mariana Telles; "É" grava o e-mail no Teable falso na hora, a linha
-// mostra o e-mail e a caixinha preta oferece desfazer, que apaga o e-mail e traz a sugestão de volta; "É" de
-// novo. Nos Editores, "Não é" tira a sugestão do Bruno Regis, e ela não volta depois de recarregar. O e-mail à mão: o
-// "sem e-mail" do Otávio Reis vira campo, e o Enter grava. Quem não é administrador vê os e-mails, sem sugestão e sem
-// editar. No celular (escuro), a sugestão de quem acabou de entrar e o "É".
+// Ligar pessoa e cadastro pelo e-mail (#106): desde o #220, o e-mail dos cadastros fica só no Teable (o PROMeiro só
+// lê). A Marina já está ligada pelo e-mail no Teable falso; a tela dos Cadastros que ligava saiu.
 //
 // O seletor de área (#101), "PROMeiro / designer ▾" na linha do logo: o Caio (redator e editor nos cadastros, pelo
 // e-mail) entra na raiz e cai na Designer (a fila); troca para o Redator e para o Editor, cada um com o endereço
@@ -39,7 +35,7 @@
 // todos os redatores"), cada um com o redator e a edição, e o filtro "de quem" (de todos, com quantos, e cada pessoa,
 // pelo nome do cadastro); escolher a Marina mostra só os dela, também na navegação do roteiro aberto, e o filtro
 // continua ao voltar. Os caminhos do topo levam à Pauta em todas as áreas; o menu do perfil mostra as áreas e, fora
-// delas, Cadastros e Configuração. Quem não é administrador vê só os seus, sem o filtro, e a rota recusa "de todos". No
+// delas, as Duplicadas e os Padeiros e a Configuração. Quem não é administrador vê só os seus, sem o filtro, e a rota recusa "de todos". No
 // celular (escuro), o filtro e o perfil cabem na tela.
 //
 // Os caminhos do topo (#156), sem o "De todo mundo" e sem o traço que o separava: na Designer, "Produções · Filmes ·
@@ -84,7 +80,8 @@ const ENV_CADASTROS = {
 const TABELAS = {
   tblRed: [
     { id: 'recR1', fields: { redator: 'Beatriz Lins', email: 'beatriz.lins@exemplo.com' } },
-    { id: 'recR2', fields: { redator: 'Marina Teles' } },
+    // #220: a ligação pelo e-mail fica no Teable (antes, o "É" dos Cadastros)
+    { id: 'recR2', fields: { redator: 'Marina Teles', email: MARIANA } },
     { id: 'recR3', fields: { redator: 'Otávio Reis' } },
     { id: 'recR4', fields: { redator: 'Renata Álvares' } },
     { id: 'recR5', fields: { redator: 'Caio Brandão', email: CAIO } },
@@ -116,21 +113,8 @@ async function buscarNoTeable(url, init = {}) {
   }
   throw new Error(`pedido inesperado ao Teable: ${metodo} ${u.pathname}`);
 }
-const emailNoTeable = (tabela, id) => TABELAS[tabela].find((r) => r.id === id).fields.email ?? '';
 
 /* ---------- o navegador ---------- */
-async function abrir(navegador, url, aba, { email = LIA, ...opcoes } = {}) {
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  await ctx.route((u) => u.pathname === '/api/cadastros/sem-cadastro', (r) => r.fulfill({ json: { keys: [], reconhecidas: { total: 0, amostra: [] } } }));
-  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/cadastros/${aba}`);
-  await p.waitForSelector('.item-cad');
-  return { ctx, p, erros };
-}
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -138,100 +122,6 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(400);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
-const linha = (p, nome) => p.locator('.item-cad', { has: p.locator('.nome', { hasText: nome }) });
-const caixinha = (p) => p.locator('.desfazer[role="status"]');
-
-async function simE(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, 'redatores', { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
-  const sugestao = p.locator('.sugestao-email');
-  await sugestao.waitFor();
-  assert.equal(await sugestao.count(), 1, 'uma sugestão nos Redatores');
-  assert.match(await sugestao.innerText(), /mariana\.telles@exemplo\.com/);
-  assert.equal((await sugestao.locator('.pergunta-sugestao').innerText()).trim(), 'É Marina Teles, dos redatores?');
-  assert.equal((await linha(p, 'Marina Teles').locator('.email-cad').innerText()).trim(), 'sem e-mail');
-  assert.equal((await linha(p, 'Beatriz Lins').locator('.email-cad').innerText()).trim(), 'beatriz.lins@exemplo.com');
-  await capturar(p, '01-sugestao-dos-redatores-claro');
-
-  // "É": grava na hora, a linha mostra o e-mail e a caixinha oferece desfazer
-  await sugestao.getByRole('button', { name: 'É', exact: true }).click();
-  await caixinha(p).filter({ hasText: 'agora está ligado a Marina Teles, dos redatores' }).waitFor();
-  assert.equal(emailNoTeable('tblRed', 'recR2'), MARIANA, 'o e-mail foi para o Teable');
-  await linha(p, 'Marina Teles').locator('.email-cad', { hasText: MARIANA }).waitFor();
-  assert.equal(await p.locator('.sugestao-email').count(), 0, 'a sugestão sai');
-  await capturar(p, '02-e-gravado-com-desfazer-claro');
-
-  // desfazer: o e-mail sai do Teable e a sugestão volta
-  await caixinha(p).locator('button', { hasText: 'Desfazer' }).click();
-  await p.locator('.sugestao-email').waitFor();
-  assert.equal(emailNoTeable('tblRed', 'recR2'), '', 'o desfazer apaga o e-mail no Teable');
-  assert.equal((await linha(p, 'Marina Teles').locator('.email-cad').innerText()).trim(), 'sem e-mail');
-  await p.locator('.sugestao-email').getByRole('button', { name: 'É', exact: true }).click();
-  await linha(p, 'Marina Teles').locator('.email-cad', { hasText: MARIANA }).waitFor();
-  assert.equal(emailNoTeable('tblRed', 'recR2'), MARIANA);
-  console.log('ok: "É Marina Teles, dos redatores?" para quem entrou como Mariana Telles; "É" grava no Teable na hora, desfazer apaga e a sugestão volta');
-
-  // o e-mail à mão: o "sem e-mail" vira campo e o Enter grava
-  await linha(p, 'Otávio Reis').locator('button.email-cad').click();
-  await linha(p, 'Otávio Reis').locator('input.entrada-email-cad').fill('otavio.reis@exemplo.com');
-  await linha(p, 'Otávio Reis').locator('input.entrada-email-cad').press('Enter');
-  await linha(p, 'Otávio Reis').locator('.email-cad', { hasText: 'otavio.reis@exemplo.com' }).waitFor();
-  assert.equal(emailNoTeable('tblRed', 'recR3'), 'otavio.reis@exemplo.com');
-  // o e-mail repetido é recusado e nada muda
-  await linha(p, 'Otávio Reis').locator('button.email-cad').click();
-  await linha(p, 'Otávio Reis').locator('input.entrada-email-cad').fill('beatriz.lins@exemplo.com');
-  await linha(p, 'Otávio Reis').locator('input.entrada-email-cad').press('Enter');
-  await p.locator('text=beatriz.lins@exemplo.com já é de Beatriz Lins.').waitFor();
-  assert.equal(emailNoTeable('tblRed', 'recR3'), 'otavio.reis@exemplo.com');
-  await linha(p, 'Otávio Reis').locator('input.entrada-email-cad').press('Escape');
-  console.log('ok: o e-mail à mão: o Enter grava no Teable; o e-mail de outro redator é recusado');
-
-  // nos Editores, "Não é" fica lembrado: depois de recarregar, a sugestão não volta
-  await p.locator('.abas-cad button[title="Editores"]').click();
-  const doBruno = p.locator('.sugestao-email');
-  await doBruno.waitFor();
-  assert.equal((await doBruno.locator('.pergunta-sugestao').innerText()).trim(), 'É Bruno Regis, dos editores?');
-  await doBruno.locator('button', { hasText: 'Não é' }).click();
-  await caixinha(p).filter({ hasText: 'O PROMeiro não pergunta de novo.' }).waitFor();
-  assert.equal(await p.locator('.sugestao-email').count(), 0);
-  assert.equal(emailNoTeable('tblEdi', 'recE1'), '', '"Não é" não grava no Teable');
-  await p.reload();
-  await p.waitForSelector('.item-cad');
-  await p.waitForTimeout(300);
-  assert.equal(await p.locator('.sugestao-email').count(), 0, 'o "Não é" fica lembrado');
-  console.log('ok: "Não é" tira a sugestão do editor, e ela não volta depois de recarregar');
-  await semRolagemDeLado(p, 'computador');
-  assert.deepEqual(erros, [], 'computador: erros na página');
-  await ctx.close();
-}
-
-async function semSerAdministrador(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, 'redatores', { email: OUTRA, viewport: { width: 1440, height: 900 } });
-  await p.waitForTimeout(300);
-  assert.equal(await p.locator('.sugestao-email').count(), 0, 'sem sugestão para quem não é administrador');
-  assert.equal(await p.locator('button.email-cad').count(), 0, 'sem editar o e-mail');
-  assert.equal((await linha(p, 'Beatriz Lins').locator('.email-cad').innerText()).trim(), 'beatriz.lins@exemplo.com');
-  assert.deepEqual(erros, []);
-  await ctx.close();
-  console.log('ok: quem não é administrador vê os e-mails, sem sugestão e sem editar');
-}
-
-async function noCelular(navegador, url) {
-  // uma sugestão nova para o celular: quem entrou agora como Renata Alvares (o cadastro tem acento)
-  await fetch(`${url.replace(/\/$/, '')}/api/eu`, { headers: { 'cf-access-authenticated-user-email': 'renata.alvares@exemplo.com' } });
-  const { ctx, p, erros } = await abrir(navegador, url, 'redatores', { ...devices['iPhone 13'], colorScheme: 'dark' });
-  const sugestao = p.locator('.sugestao-email');
-  await sugestao.waitFor();
-  assert.equal((await sugestao.locator('.pergunta-sugestao').innerText()).trim(), 'É Renata Álvares, dos redatores?');
-  await semRolagemDeLado(p, 'celular');
-  await sugestao.scrollIntoViewIfNeeded();
-  await capturar(p, '03-sugestao-no-celular-escuro');
-  await sugestao.getByRole('button', { name: 'É', exact: true }).click();
-  await linha(p, 'Renata Álvares').locator('.email-cad', { hasText: 'renata.alvares@exemplo.com' }).waitFor();
-  assert.equal(emailNoTeable('tblRed', 'recR4'), 'renata.alvares@exemplo.com');
-  assert.deepEqual(erros, [], 'celular: erros na página');
-  await ctx.close();
-  console.log('ok: no celular, a sugestão cabe na tela e o "É" grava');
-}
 
 /* ---------- as áreas de trabalho (#101) ---------- */
 
@@ -389,6 +279,12 @@ async function exibir(p, id) {
   await p.locator(`.exibir button[data-exibir="${id}"]`).click();
   await p.locator(`.meus-roteiros.exibe-${id}`).waitFor();
 }
+/** A troca não diz "lembrado" (#231): a escolha fica guardada em silêncio (o tempo do pedido ao servidor). */
+async function semLembrado(p) {
+  assert.equal(await p.locator('.exibir-lembrado').count(), 0, 'sem o "lembrado"');
+  assert.ok(!(await p.locator('.lista-meus-topo').innerText()).toLowerCase().includes('lembrado'), 'sem o "lembrado"');
+  await p.waitForTimeout(400);
+}
 const coluna = (p, nome) => p.locator('.coluna-meus', { has: p.locator('h4', { hasText: nome }) });
 const cartoesDa = async (p, nome) => (await coluna(p, nome).locator('.cartao-meu b').allInnerTexts()).map((t) => t.trim());
 const exibicoesGuardadas = async (url) => {
@@ -401,11 +297,16 @@ async function tresExibicoes(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'dia', 'sem escolha, a lista é por dia');
-  assert.deepEqual((await p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['por dia', 'quadro', 'por estado']);
+  // a regra do ícone (#231): a não escolhida só com o ícone, o nome no title e no aria-label
+  assert.deepEqual((await p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['por dia', '', '']);
+  assert.deepEqual(await p.locator('.exibir button').evaluateAll((bs) => bs.map((b) => [b.getAttribute('aria-label'), b.getAttribute('title')])), [['por dia', 'por dia'], ['quadro', 'quadro'], ['por estado', 'por estado']]);
 
   // quadro: uma coluna por estado do ciclo; no Redator, o Escrevendo (#189) primeiro e os passos da aprovação, "em
   // breve", numa coluna apagada antes da revisão
-  await exibir(p, 'quadro');
+  await p.locator('.exibir button[data-exibir="quadro"]').click();
+  // a troca de exibição anda na transição da página (#231), sem pulo seco
+  assert.ok(await p.evaluate(() => document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? '').startsWith('::view-transition'))), 'a troca de exibição anima');
+  await p.locator('.meus-roteiros.exibe-quadro').waitFor();
   assert.deepEqual((await p.locator('.coluna-meus h4').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase()), ['escrevendo', 'aprovação', 'em revisão', 'produzindo', 'entregue', 'exibido']);
   assert.deepEqual(await cartoesDa(p, 'Em revisão'), ['NOVELA7_CAP SP']);
   assert.deepEqual(await cartoesDa(p, 'Entregue'), ['CHEF_FUTURO SP']);
@@ -414,7 +315,7 @@ async function tresExibicoes(navegador, url) {
   assert.match(await coluna(p, 'Entregue').locator('.com-quem').innerText(), /com Tânia Arruda/);
   assert.deepEqual(await cartoesDa(p, 'Escrevendo'), []);
   assert.match(await coluna(p, 'Aprovação').innerText(), /Em aprovação[\s\S]*Aprovado[\s\S]*em breve/);
-  await p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(p);
   assert.equal((await exibicoesGuardadas(url)).redator, 'quadro', 'o servidor guardou o quadro do Redator');
   await semRolagemDeLado(p, 'quadro no computador');
   await capturar(p, '10-exibir-em-quadro-claro');
@@ -439,11 +340,11 @@ async function tresExibicoes(navegador, url) {
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'dia', 'o Editor tem a sua exibição');
   await exibir(p, 'estado');
-  await p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(p);
   await escolherArea(p, 'Redator');
   await p.locator('.meus-roteiros.exibe-estado').waitFor();
   await exibir(p, 'quadro');
-  await p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(p);
   assert.deepEqual(await exibicoesGuardadas(url), { redator: 'quadro', editor: 'estado' });
 
   // recarregada, cada área volta na sua exibição; em outro navegador (outro aparelho), também
@@ -476,14 +377,14 @@ async function tresExibicoes(navegador, url) {
   assert.ok(entregue.y > revisao.y + revisao.height - 1, 'no celular, as colunas do quadro ficam umas embaixo das outras');
   assert.deepEqual((await cel.p.locator('.exibir button').allInnerTexts()).map((t) => t.trim()), ['', 'quadro', ''], 'no celular, só o nome da escolhida');
   await exibir(cel.p, 'estado');
-  await cel.p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(cel.p);
   await semRolagemDeLado(cel.p, 'por estado no celular');
   await capturar(cel.p, '12-exibir-por-estado-no-celular-escuro');
   await cel.p.reload();
   await cel.p.locator('.meus-roteiros.exibe-estado .linha-meu').first().waitFor();
   assert.equal(await exibicaoAtual(cel.p), 'estado');
   await exibir(cel.p, 'dia');
-  await cel.p.locator('.exibir-lembrado').waitFor();
+  await semLembrado(cel.p);
   await semRolagemDeLado(cel.p, 'por dia no celular');
   assert.deepEqual(cel.erros, [], 'exibições no celular: erros na página');
   await cel.ctx.close();
@@ -606,6 +507,12 @@ async function escolherDeQuem(p, nome) {
 async function administradora(navegador, url) {
   // a administradora sem cadastro: as três áreas, e no Redator os roteiros de todos
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', LIA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  // em "Roteiros" (#231), Meus é só dela (nenhum) e sem o "de quem"; os de todos ficam na aba Todos
+  await p.locator('.abas-roteiros .aba-meus[aria-selected="true"]').waitFor();
+  await p.locator('.meus-roteiros[aria-busy="false"]').waitFor();
+  assert.equal(await p.locator('.de-quem').count(), 0, 'Meus sem o "de quem"');
+  assert.equal(await p.locator('.meus-roteiros .ficha').count(), 0, 'Meus: nenhum roteiro dela');
+  await p.locator('.abas-roteiros .aba-todos').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
   assert.match(await p.locator('.meus-roteiros .fila-conta').innerText(), /de todos os redatores/);
@@ -660,19 +567,19 @@ async function administradora(navegador, url) {
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta:not(.topo-montar)').isVisible(), 'a Pauta nos caminhos, na Designer');
   await capturar(p, '17-caminhos-do-topo-claro');
 
-  // o menu do perfil: as áreas, administrador e, fora das áreas, Cadastros e Configuração
+  // o menu do perfil: as áreas, administrador e, fora das áreas, as Duplicadas e os Padeiros (#220) e a Configuração
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Administrador']);
   const fora = p.locator('.perfil-painel .perfil-fora');
   assert.equal((await fora.locator('.rotulo').innerText()).trim().toLowerCase(), 'fora das áreas');
   const links = (await fora.locator('.perfil-link').allInnerTexts()).map((t) => t.split('\n')[0].trim().split(/\s{2,}/)[0]);
-  assert.ok(links[0].startsWith('Cadastros') && links[1].startsWith('Configuração'), `fora das áreas: ${links.join(' | ')}`);
+  assert.ok(links[0].startsWith('Duplicadas e Padeiros') && links[1].startsWith('Configuração'), `fora das áreas: ${links.join(' | ')}`);
   // nenhum dos dois na navegação
-  assert.equal(await p.locator('.barra-topo > a', { hasText: /Cadastros|Configuração/ }).count(), 0);
+  assert.equal(await p.locator('.barra-topo > a', { hasText: /Duplicadas|Configuração/ }).count(), 0);
   await capturar(p, '18-menu-do-perfil-claro');
-  await fora.locator('.perfil-link', { hasText: 'Cadastros' }).click();
+  await fora.locator('.perfil-link', { hasText: 'Duplicadas e Padeiros' }).click();
   await p.locator('.pagina.cadastros').waitFor();
-  assert.match(hashDe(p), /^#\/cadastros/);
+  assert.match(hashDe(p), /^#\/cadastros\/duplicadas/);
   await p.goto(`${url}#/redator`);
   await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta:not(.topo-montar)').click();
   await p.locator('.pagina.pauta').waitFor();
@@ -680,11 +587,12 @@ async function administradora(navegador, url) {
   assert.deepEqual(erros, [], 'administradora: erros na página');
   assert.deepEqual(aoTrello, [], 'nada é lido do Trello');
   await ctx.close();
-  console.log('ok: Cadastros e Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
+  console.log('ok: as Duplicadas e Padeiros e a Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
 }
 
 async function soOsSeus(navegador, url) {
-  // quem não é administrador vê só os seus, sem o filtro; no perfil, Cadastros fora das áreas, sem a Configuração
+  // quem não é administrador vê só os seus, sem o filtro; no perfil, a Configuração (só as Atrações, #220), sem as
+  // Duplicadas e os Padeiros
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 } });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   // o Redator é "Roteiros" (#189)
@@ -693,7 +601,8 @@ async function soOsSeus(navegador, url) {
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta:not(.topo-montar)').isVisible());
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Redação e edição']);
-  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 0);
+  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
+  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Duplicadas' }).count(), 0);
   // a rota recusa "de todos" para quem não é administrador
   const r = await p.evaluate(async () => (await fetch('/api/meus-roteiros?area=redator&de=todos')).status);
   assert.equal(r, 403);
@@ -704,6 +613,8 @@ async function soOsSeus(navegador, url) {
 
 async function administradoraNoCelular(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', LIA, { ...devices['iPhone 13'], colorScheme: 'dark' });
+  // em "Roteiros" (#231), o "de quem" mora na aba Todos
+  await p.locator('.abas-roteiros .aba-todos').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   await p.locator('.de-quem').click();
   await p.locator('.de-quem-menu').waitFor();
@@ -766,10 +677,10 @@ async function caminhosDoTopo(navegador, url) {
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');
       const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
       // os Roteiros (#189) por último entre os da área
-      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Campanhas', 'Filmes', 'Roteiros', 'Pauta da edição'], `${onde}: Fila · Produções · Campanhas · Filmes · Roteiros · Pauta da edição`);
+      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Filmes', 'Roteiros', 'Campanhas', 'Pauta da edição'], `${onde}: Fila · Produções · Filmes · Roteiros · Campanhas · Pauta da edição (#231)`);
       // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora só antes da Pauta
       const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? e.className : `• ${e.className}`)));
-      assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-campanhas', 'topo-filmes', 'topo-roteiros', '• caminho-bolinha', 'topo-pauta'], `${onde}: a bolinha só antes da Pauta`);
+      assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-roteiros', 'topo-campanhas', '• caminho-bolinha', 'topo-pauta'], `${onde}: a bolinha só antes da Pauta`);
       assert.equal(await nav.locator('[aria-current="page"]').getAttribute('class'), 'topo-agenda aberto', `${onde}: o caminho da fila é o atual`);
       assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, `${onde}: sem o "De todo mundo"`);
       assert.equal(await nav.evaluate((n) => getComputedStyle(n).borderLeftWidth), '0px', `${onde}: sem a linha vertical`);
@@ -865,10 +776,7 @@ async function principal() {
   await semearRoteiros(s.api);
   const navegador = await chromium.launch();
   try {
-    await simE(navegador, s.url);
     await comoLia('/configuracao/pessoas', { acao: 'papel', email: MARIANA, papel: 'redator' });
-    await semSerAdministrador(navegador, s.url);
-    await noCelular(navegador, s.url);
     await trocarDeArea(navegador, s.url);
     await cicloNaLista(navegador, s.url, s.db);
     await tresExibicoes(navegador, s.url);

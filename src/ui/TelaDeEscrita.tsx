@@ -4,7 +4,9 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import History from '@tiptap/extension-history';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
-import { armazenamento, guardarOriginal, lerUltimoEnvio, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
+import type { ParaDescartar } from './descartarRoteiro';
 import { abrirSala, corDe } from '../dados/colaboracao';
 import { extensoesDoRoteiro, prepararColagem, Teclado } from '../editor/extensoes';
 import { Escrita, type PonteDaEscrita } from '../editor/escrita';
@@ -21,7 +23,7 @@ import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from 
 import { useTelaDeCelular } from './faixa';
 import { BolinhaDeEstado } from './pecas';
 import { Icone } from './icones';
-import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, semMovimento } from './util';
+import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, trocarComTransicao } from './util';
 import { Presentes } from './Filmes';
 import { useSalaAoVivo } from './salaAoVivo';
 import { EnviosDaEscrita, PainelDoEnviar } from './EnviarDaEscrita';
@@ -43,11 +45,17 @@ import './escrita.css';
    dos tipos, o menu do "/", os balões, a lista das artes e o rodapé). Os ganchos dos próximos tickets ficam marcados: a
    sala e a presença no topo (#191), os comentários (#192) e o Enviar (#194).
 
-   Ver (#193): embaixo do título, "Texto" e "Colunas" (vídeo | áudio) são duas visões do mesmo documento: nas colunas,
-   cada trecho ganha o lugar dele por decoração (`editor/colunas.ts`), e a troca anda numa animação FLIP. O modo limpo
-   (o botão e Ctrl+Shift+L, numa transição) esconde tudo menos a folha e mostra a cara dos .docx de hoje; o "/" e os
-   atalhos continuam, porque o editor é o mesmo. Em colunas, o limpo vira a tabela de bordas pretas. O .docx baixado
-   sai igual ao limpo da visão de agora (`gerarDocx` com `limpo`).
+   Ver (#193, #231): embaixo do título, um seletor só, Texto | Colunas | Folha (a não escolhida só com o ícone). "Texto"
+   e "Colunas" (vídeo | áudio) são duas visões do mesmo documento: nas colunas, cada trecho ganha o lugar dele por
+   decoração (`editor/colunas.ts`), e a troca anda numa animação FLIP. A Folha (e Ctrl+Shift+L, numa transição da
+   página) esconde tudo menos a folha e mostra a cara dos .docx de hoje, na visão de agora; o "/" e os atalhos
+   continuam, porque o editor é o mesmo. Em colunas, a Folha é a tabela de bordas pretas. O .docx, à parte, ao lado do
+   seletor, sai igual à Folha da visão de agora (`gerarDocx` com `folha`).
+
+   Descartar (#231): no menu do roteiro (o "···" da barra), o autor descarta o próprio enquanto ele não foi enviado, e
+   quem apaga o de outra pessoa (o administrador) apaga qualquer um (`descarteDoEscrito`); a folha volta à lista e a
+   `CaixinhaDoDesfazer` do App oferece desfazer. O roteiro em branco (sem título e sem texto) do autor some sozinho
+   quando ele sai; o servidor confere que ainda está em branco.
 
    No celular (#198), a margem dos tipos dá lugar à barra do polegar (`BarraDoPolegar`), no pé da tela e acima do
    teclado: os tipos, o "/", a Arte e o Enviar (o painel do #194, em tela cheia); com um trecho selecionado, o Comentar
@@ -57,6 +65,13 @@ import './escrita.css';
    É a mesma folha, só de leitura, sem a sala, e já nas colunas (a visão inicial das `Colunas`): os timecodes e os
    arquivos abrem o balão com o copiar, como na escrita, e o comentário vai para o roteiro escrito, sobre o texto que a
    pessoa vê. Fechado pela redatora, o envio ainda abre (ele está na fila), sem os comentários. */
+
+/** As opções do seletor da folha (#231): a não escolhida mostra só o ícone (o nome no title e no aria-label). */
+const VER = [
+  { id: 'texto', nome: 'Texto', icone: 'corrido', dica: 'O texto corrido' },
+  { id: 'colunas', nome: 'Colunas', icone: 'colunas', dica: 'Vídeo | áudio, como roteiro de TV' },
+  { id: 'folha', nome: 'Folha', icone: 'arquivo', dica: 'Só a folha, com a cara do .docx' },
+] as const;
 
 /** Quanto a folha espera depois da última tecla para salvar. */
 const SALVAR_MS = 600;
@@ -79,7 +94,18 @@ interface Props {
   envio?: boolean;
   /** no envio, o caminho para o texto de agora (para quem escreve no roteiro) */
   abrirOEscrito?: (id: string) => void;
+  /** o descartar (#231), com o desfazer do App; `apaga`: a pessoa apaga o Roteiro de outra pessoa (o administrador) */
+  descartar?: DescartarDaFolha;
 }
+
+/** O descartar da folha (#231): o pedido vai ao desfazer do App, que continua à vista na lista. */
+export interface DescartarDaFolha {
+  pedir: (r: ParaDescartar) => void;
+  apaga: boolean;
+}
+
+/** As folhas de escrita montadas agora: o modo estrito do React desmonta e monta de novo, e isso não é sair. */
+const montadas = new Map<string, number>();
 
 /** O último envio lido como a leitura da folha: o 404 (nunca enviado, de fora, não existe) é o link que não existe. */
 async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: UltimoEnvio }> {
@@ -94,7 +120,7 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
-export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito }: Props) {
+export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [ultimo, setUltimo] = useState<UltimoEnvio | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
@@ -124,7 +150,7 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} />;
+  return <Folha key={leitura.roteiro.id} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} avisar={avisar} pessoa={pessoa} topo={topo} enviar={envio ? undefined : enviar} envio={ultimo} abrirOEscrito={abrirOEscrito} descartar={envio ? undefined : descartar} />;
 }
 
 /** "o 2º envio, V2, de 24 de novembro às 14:20, por Rita": o que a faixa do envio diz. */
@@ -138,7 +164,7 @@ const sobreOEnvio = (e: UltimoEnvio['envio']) => {
 /** O que a folha salva agora. */
 type Salvamento = 'salvo' | 'salvando' | 'erro';
 
-function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void }) {
+function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
   const meu = !envio && inicial.meu !== false;
   // a regra é do servidor (regraDoEscrito): o autor, o convidado que escreve, a coordenação e o administrador; o envio
   // lido pela Pauta (#197) é só de leitura, para todos
@@ -182,11 +208,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // de onde o painel cresce: o botão da barra de cima ou o da barra do polegar, no celular (#198)
   const origemDoEnviar = useRef<HTMLElement | null>(null);
   const celular = useTelaDeCelular();
-  // ver (#193): a visão (texto ou colunas) e o modo limpo são de cada um, não do roteiro
+  // ver (#193): a visão (texto ou colunas) e a Folha (#231, antes o modo limpo) são de cada um, não do roteiro
   // o envio pela Pauta (#197) abre nas colunas
   const visaoInicial: Visao = envio ? 'colunas' : 'texto';
   const [visao, setVisao] = useState<Visao>(visaoInicial);
-  const [limpo, setLimpo] = useState(false);
+  const [naFolha, setNaFolha] = useState(false);
 
   const editor = useEditor({
     extensions: [
@@ -342,8 +368,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     if (!t) return;
     t.style.height = 'auto';
     t.style.height = `${t.scrollHeight}px`;
-    // no modo limpo (#193), a letra do título muda: a altura acompanha
-  }, [meta.titulo, limpo]);
+    // na Folha (#193), a letra do título muda: a altura acompanha
+  }, [meta.titulo, naFolha]);
 
   const mudarTitulo = (valor: string) => {
     const t = valor.replace(/\n/g, ' ');
@@ -362,34 +388,91 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     if (!editor || v === visao) return;
     mudarVisao(editor, v, () => flushSync(() => setVisao(v)));
   };
-  // o modo limpo entra e sai numa transição da página (a folha muda de cara no lugar); com o movimento reduzido, direto
-  const alternarLimpo = useCallback(() => {
-    const trocar = () => flushSync(() => setLimpo((v) => !v));
-    const doc = document as Document & { startViewTransition?: (f: () => void) => unknown };
-    if (doc.startViewTransition && !semMovimento()) doc.startViewTransition(trocar);
-    else trocar();
-  }, []);
+  // a Folha entra e sai numa transição da página (a folha muda de cara no lugar); com o movimento reduzido, direto
+  const alternarFolha = useCallback(() => trocarComTransicao(() => setNaFolha((v) => !v)), []);
+  // o seletor único (#231): Texto e Colunas saem da Folha (na transição dela) e escolhem a visão; a Folha fica na visão
+  const ver = (o: 'texto' | 'colunas' | 'folha') => {
+    if (o === 'folha') {
+      if (!naFolha) alternarFolha();
+      return;
+    }
+    if (naFolha) trocarComTransicao(() => setNaFolha(false));
+    trocarVisao(o);
+  };
+  const vendo = naFolha ? 'folha' : visao;
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       // Ctrl+Shift+L (⌘⇧L no Mac), também com o cursor no texto
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyL') {
         e.preventDefault();
-        alternarLimpo();
+        alternarFolha();
       }
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [alternarLimpo]);
-  // o .docx sai igual ao limpo da visão de agora
+  }, [alternarFolha]);
+  // o .docx sai igual à Folha da visão de agora
   const baixarDocx = async () => {
     try {
       const r = roteiroAtual();
-      const blob = await (await import('./exportarDocx')).gerarDocx(exportar(r), { limpo: visao });
+      const blob = await (await import('./exportarDocx')).gerarDocx(exportar(r), { folha: visao });
       baixar(blob, `${nomeDoArquivo(r.meta)}.docx`);
     } catch (e) {
       avisar((e as Error).message || 'Não consegui gerar o .docx.');
     }
   };
+
+  // descartar (#231): o autor, o próprio antes do Enviar; quem apaga o de outra pessoa, qualquer um. Vai ao desfazer do
+  // App, e a folha volta à lista
+  const comoDescarta = descartar ? descarteDoEscrito({ autor: meu, estado: estadoDoEscrito, apaga: descartar.apaga }) : null;
+  const [menuAberto, setMenuAberto] = useState(false);
+  const caixaDoMenu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuAberto) return;
+    const fora = (e: PointerEvent) => !caixaDoMenu.current?.contains(e.target as Node) && setMenuAberto(false);
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setMenuAberto(false);
+    window.addEventListener('pointerdown', fora, true);
+    window.addEventListener('keydown', tecla);
+    return () => {
+      window.removeEventListener('pointerdown', fora, true);
+      window.removeEventListener('keydown', tecla);
+    };
+  }, [menuAberto]);
+  const descartado = useRef(false);
+  const descartarAgora = () => {
+    if (!descartar || !comoDescarta) return;
+    descartado.current = true;
+    setMenuAberto(false);
+    descartar.pedir({ id: inicial.id, nome: tituloParaMostrar(estado.current.meta), apagar: comoDescarta === 'apagar' });
+    voltar();
+  };
+  // o em branco (#231): o do autor, sendo escrito, sem título e sem texto, some sozinho quando ele sai (pela lista, com
+  // o desfazer; fechando a página, direto). O servidor confere que ainda está em branco
+  const emBrancoAgora = useRef(false);
+  emBrancoAgora.current = meu && escreve && liberado && estadoDoEscrito === 'sendo-escrito' && vazia && !meta.titulo.trim();
+  const descartarRef = useRef(descartar);
+  descartarRef.current = descartar;
+  useEffect(() => {
+    const id = inicial.id;
+    montadas.set(id, (montadas.get(id) ?? 0) + 1);
+    const fechando = () => {
+      if (!emBrancoAgora.current || descartado.current) return;
+      descartado.current = true;
+      void descartarRoteiro(id, { emBranco: true }).catch(() => {});
+    };
+    window.addEventListener('pagehide', fechando);
+    return () => {
+      window.removeEventListener('pagehide', fechando);
+      montadas.set(id, (montadas.get(id) ?? 1) - 1);
+      if (!emBrancoAgora.current || descartado.current) return;
+      // o modo estrito monta de novo na hora: só é sair se a folha não voltou
+      setTimeout(() => {
+        if (montadas.get(id) || descartado.current) return;
+        descartado.current = true;
+        descartarRef.current?.pedir({ id, nome: '', emBranco: true });
+      }, 0);
+    };
+  }, [inicial.id]);
 
   // o painel de quem vê fecha no clique fora e no Esc
   const caixaDoPainel = useRef<HTMLSpanElement>(null);
@@ -409,15 +492,15 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
   return (
-    <div className={`pagina pagina-escrita${limpo ? ' limpo' : ''}${celular && !limpo && (escreve || comenta) ? ' com-polegar' : ''}`} data-visao={visao}>
-      {/* no limpo, só a folha: o topo, a barra, as artes e o rodapé saem; fica o caminho de volta */}
-      {limpo && (
-        <div className="sair-do-limpo" role="toolbar" aria-label="Modo limpo">
+    <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}`} data-visao={visao}>
+      {/* na Folha, só a folha: o topo, a barra, as artes e o rodapé saem; fica o caminho de volta */}
+      {naFolha && (
+        <div className="sair-da-folha" role="toolbar" aria-label="Folha">
           <button type="button" className="botao-texto" onClick={() => void baixarDocx()} title={`Baixa o .docx igual a esta folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}`}>
             <Icone nome="baixar" tam={14} traco={2} /> .docx
           </button>
-          <button type="button" className="botao" onClick={alternarLimpo}>
-            Sair do modo limpo <kbd>{atalho('Mod-Shift-l')}</kbd>
+          <button type="button" className="botao" onClick={alternarFolha}>
+            Sair da Folha <kbd>{atalho('Mod-Shift-l')}</kbd>
           </button>
         </div>
       )}
@@ -474,6 +557,25 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} /> {publico ? 'Visível para a equipe' : 'Fechado'}
           </span>
         )}
+        {/* o menu do roteiro (#231): o descartar, como o "···" da revisão */}
+        {comoDescarta && (
+          <div className="exportar escrita-menu" ref={caixaDoMenu}>
+            <button type="button" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="O roteiro" aria-label="O roteiro" onClick={() => setMenuAberto((v) => !v)}>
+              <span aria-hidden="true">···</span>
+            </button>
+            {menuAberto && (
+              <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
+                <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
+                  <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
+                  <span className="menu-texto">
+                    <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
+                    <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {/* #194: o Enviar (e o Ctrl+Enter), na ponta */}
         {podeEnviar && (
           <button type="button" ref={botaoEnviar} className="botao primario escrita-enviar" disabled={!liberado} aria-keyshortcuts="Control+Enter" title={`${estadoDoEscrito === 'enviado' ? 'Enviar a versão nova' : 'Enviar para a fila'} (${atalho('Mod-Enter')})`} onClick={() => abrirEnviar()}>
@@ -500,7 +602,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         </p>
       )}
       <main className="escrita">
-        <article data-visao={visao} className={`folha-escrita${limpo ? ' limpo' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
+        <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           <header className="folha-escrita-cabeca">
             <p className="folha-escrita-sobre">
               Roteiro <span aria-hidden="true">·</span> {estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete">{meta.claquete}{marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) ? ` ${marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))}` : ''}</span></> : 'sendo escrito'}
@@ -532,20 +634,17 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
                 </span>
               )}
             </p>
-            {/* ver (#193): Texto | Colunas, o modo limpo e o .docx igual a ele */}
+            {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha, e o .docx à parte, igual à Folha */}
             <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">
-              <div className="segmento" role="radiogroup" aria-label="Texto ou colunas">
-                <button type="button" role="radio" aria-checked={visao === 'texto'} onClick={() => trocarVisao('texto')} title="O texto corrido">
-                  <Icone nome="corrido" tam={14} traco={2} /> Texto
-                </button>
-                <button type="button" role="radio" aria-checked={visao === 'colunas'} onClick={() => trocarVisao('colunas')} title="Vídeo | áudio, como roteiro de TV">
-                  <Icone nome="colunas" tam={14} traco={2} /> Colunas
-                </button>
+              <div className="segmento escrita-ver-seletor" role="radiogroup" aria-label="Ver o roteiro como">
+                {VER.map((o) => (
+                  <button key={o.id} type="button" role="radio" data-ver={o.id} aria-checked={vendo === o.id} aria-label={o.nome} title={o.id === 'folha' ? `${o.dica} (${atalho('Mod-Shift-l')})` : o.dica} onClick={() => ver(o.id)}>
+                    <Icone nome={o.icone} tam={14} traco={2} />
+                    <span className="escrita-ver-nome">{o.nome}</span>
+                  </button>
+                ))}
               </div>
-              <button type="button" className="botao escrita-ver-limpo" aria-pressed={limpo} onClick={alternarLimpo} title={`Só a folha, com a cara do .docx (${atalho('Mod-Shift-l')})`}>
-                <Icone nome="arquivo" tam={14} traco={2} /> Limpo
-              </button>
-              <button type="button" className="botao-texto escrita-ver-docx" onClick={() => void baixarDocx()} title={`Baixa o .docx igual ao modo limpo, em ${visao === 'colunas' ? 'colunas' : 'texto'}`}>
+              <button type="button" className="botao-texto escrita-ver-docx" onClick={() => void baixarDocx()} title={`Baixa o .docx igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}`}>
                 <Icone nome="baixar" tam={14} traco={2} /> .docx
               </button>
             </div>
@@ -576,7 +675,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {editor && <RodapeDaEscrita editor={editor} escreve={escreve} comenta={comenta} />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
       {/* no envio do roteiro fechado (#197), quem não escreve nem comenta só lê: sem a barra */}
-      {editor && celular && !limpo && (escreve || comenta) && (
+      {editor && celular && !naFolha && (escreve || comenta) && (
         <BarraDoPolegar
           editor={editor}
           escreve={escreve}

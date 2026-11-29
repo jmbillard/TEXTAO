@@ -827,7 +827,7 @@ export function RodapeDaEscrita({ editor, escreve = true, comenta = true }: { ed
             </span>
           )}
           <span>
-            <kbd>{atalho('Mod-Shift-l')}</kbd> limpo
+            <kbd>{atalho('Mod-Shift-l')}</kbd> Folha
           </span>
           <span>
             <kbd>?</kbd> atalhos

@@ -34,6 +34,8 @@ import { chaveDeArte } from './modelo/diferencas';
 import { Biblioteca, Perfil } from './ui/Biblioteca';
 import { TelaEditor } from './ui/TelaEditor';
 import { TelaDeEscrita } from './ui/TelaDeEscrita';
+import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
+import { CaixinhaDoDesfazer } from './ui/desfazer';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
 import { corDe } from './dados/colaboracao';
 import { TourDaRevisao } from './tour/TourDaRevisao';
@@ -272,6 +274,8 @@ export function App() {
   }, [pronto, identidade?.email]);
 
   const avisar = useCallback((texto: string) => setAviso({ texto, n: Date.now() }), []);
+  // o descartar do Roteiro escrito (#231): o desfazer mora aqui, para continuar à vista quando a folha volta à lista
+  const descarte = useDescarteDosRoteiros({ avisar });
   const definirPerfil = useCallback((p: Pessoa) => {
     salvarPerfilLocal(p);
     // com o perfil, o servidor (se houver) passa a reconhecer a pessoa
@@ -653,6 +657,7 @@ export function App() {
     );
 
   // a entrada "Montar a pauta" (#123), nos caminhos do topo, só para a coordenação
+  const descarteDaLista = { fora: descarte.fora, descartar: descarte.descartar, apaga: pode('apagar') };
   const montarAPauta = souCoordenacao() ? () => ir({ t: 'montar', dia: '' }) : undefined;
   const seletorDeArea = <SeletorDeArea areas={areas} atual={areaAgora ?? 'designer'} admin={pode('roteiros-de-todos')} trocar={irParaArea} />;
   /** A linha do logo das telas da Designer fora da fila (#159): Produções, Filmes e a Pauta da edição. É a mesma da fila
@@ -708,6 +713,7 @@ export function App() {
           admin={pode('roteiros-de-todos')}
           // o Redator é "Roteiros" (#189): a busca, o Novo roteiro e as abas
           escrita={tela.area === 'redator' ? { abrir: abrirEscrito } : undefined}
+          descarte={descarteDaLista}
           topo={topoDaArea(tela.area)}
         />
       )}
@@ -718,7 +724,8 @@ export function App() {
           abrir={(roteiro) => ir({ t: 'area', area: 'redator', roteiro })}
           voltar={() => ir({ t: 'roteiros' })}
           admin={pode('roteiros-de-todos')}
-          escrita={{ abrir: abrirEscrito, aba: areas.includes('redator') || pode('escrever') ? 'meus' : 'sendo' }}
+          escrita={{ abrir: abrirEscrito, aba: areas.includes('redator') || pode('escrever') ? 'meus' : 'todos' }}
+          descarte={descarteDaLista}
           topo={topoDaDesigner('roteiros')}
         />
       )}
@@ -726,7 +733,7 @@ export function App() {
         <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDaDesigner('pauta')} />
       )}
       {tela.t === 'roteiros' && tela.id && !tela.envio && (
-        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator') : topoDaDesigner('roteiros')} />
+        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator') : topoDaDesigner('roteiros')} />
       )}
       {tela.t === 'producoes' && (
         <Producoes topo={topoDaDesigner('producoes')} />
@@ -755,6 +762,7 @@ export function App() {
       <DesenhosDeCursor />
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
       <div className="avisos" role="status" aria-live="polite">
+        <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {aviso && (
           <div className="aviso" key={aviso.n}>
             {aviso.texto}

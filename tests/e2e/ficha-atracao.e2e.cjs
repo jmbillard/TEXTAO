@@ -1,4 +1,4 @@
-// Ponta a ponta da ficha da atração nos Cadastros (#57), rodado à parte do vitest: `npm run e2e:ficha`.
+// Ponta a ponta da ficha da atração (#57; desde o #220, na Configuração › Atrações, no card aberto), rodado à parte do vitest: `npm run e2e:ficha`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, dados fictícios, nada sai para a rede), com o acervo
 // de artes ligado a um Postgres do Teable falso: as rotas /api/acervo/* são as de verdade. A lista dos cadastros vem
@@ -54,6 +54,7 @@ try {
 
 const RAIZ = join(__dirname, '..', '..');
 const LIA = 'lia.moraes@exemplo.com';
+const DESIGNER = 'dani.designer@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
@@ -222,8 +223,8 @@ async function acervoFalso() {
 }
 
 /** Um contexto do navegador como a Lia, com a lista fictícia dos cadastros (administradora ou não). */
-async function abrir(navegador, url, opcoes, { admin = true } = {}) {
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
+async function abrir(navegador, url, opcoes, { admin = true, email = LIA } = {}) {
+  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   await ctx.route((u) => u.pathname === '/api/cadastros', (r) => r.fulfill({ json: { ...CADASTROS, podeApagar: admin } }));
   await ctx.route((u) => u.pathname === '/api/cadastros/sem-cadastro', (r) => r.fulfill({ json: { keys: [], reconhecidas: { total: 0, amostra: [] } } }));
@@ -231,8 +232,9 @@ async function abrir(navegador, url, opcoes, { admin = true } = {}) {
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/cadastros/atracoes`);
-  await p.waitForSelector('.atracao-cad .qtd-acervo');
+  // #220: a ficha da atração mora na Configuração › Atrações, no card aberto
+  await p.goto(`${url}#/configuracao/atracoes`);
+  await p.locator('.cfg-ta-linha .c-acervo', { hasText: 'artes' }).first().waitFor({ state: 'attached' });
   return { ctx, p, erros };
 }
 
@@ -250,24 +252,26 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(300);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
 };
-const linha = (p, nome) => p.locator('.atracao-cad', { has: p.locator('.abrir-ficha', { hasText: nome }) });
+const linha = (p, nome) => p.locator(`.cfg-ta-linha[data-atracao="${nome}"]`);
+/** A ficha da atração, no card aberto (#220). */
+const FICHA = '.card-aberto .cfg-ficha-atracao';
 
 async function noComputador(navegador, url, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
   assert.equal(await fundoEscuro(p), tema === 'dark', `computador ${tema}: o tema segue o sistema`);
   // a lista: "N artes" do acervo próprio, "acervo do filme" da sessão; a sem acervo, sem número
-  assert.equal((await linha(p, PROGRAMA).locator('.qtd-acervo').textContent()).trim(), '24 artes');
-  assert.equal((await linha(p, 'Novela Fictícia').locator('.qtd-acervo').textContent()).trim(), '1 arte');
-  assert.equal((await linha(p, 'Sessão Fictícia').locator('.qtd-acervo').textContent()).trim(), 'acervo do filme');
-  assert.equal(await linha(p, 'Shows Fictícios').locator('.qtd-acervo').count(), 0);
-  assert.equal(await p.locator('.atracao-cad .pacote-cad').count(), 0, 'o novo pacote saiu da linha');
+  assert.equal((await linha(p, PROGRAMA).locator('.c-acervo').textContent()).trim(), '24 artes');
+  assert.equal((await linha(p, 'Novela Fictícia').locator('.c-acervo').textContent()).trim(), '1 arte');
+  assert.equal((await linha(p, 'Sessão Fictícia').locator('.c-acervo').textContent()).trim(), 'acervo do filme');
+  assert.equal((await linha(p, 'Shows Fictícios').locator('.c-acervo').textContent()).trim(), 'sem acervo');
+  assert.equal(await p.locator('.cfg-ta-linha .pacote-cad').count(), 0, 'o novo pacote não fica na linha');
 
-  // clicar na atração abre a ficha no lugar de "Nova atração"
-  await linha(p, PROGRAMA).locator('.keys').click({ position: { x: 400, y: 5 } });
-  const ficha = p.locator('.ficha-atr');
+  // clicar na atração abre a ficha no card aberto
+  await linha(p, PROGRAMA).click();
+  const ficha = p.locator(FICHA);
   await ficha.locator('.total-acervo').waitFor();
   assert.equal(await ficha.locator('h2').textContent(), PROGRAMA);
-  assert.equal(await ficha.locator('.dica').textContent(), 'Programa · acervo próprio');
+  assert.equal(await ficha.locator('.cfg-ficha-sobre').textContent(), 'atração · Programa');
   assert.deepEqual(await ficha.locator('.keys-ficha .key:not(.nova)').allTextContents(), ['PROGRAMA FICTICIO', 'PROG FICT']);
   assert.match(await ficha.locator('.total-acervo').textContent(), /^24\s*artes prontas$/);
   assert.equal(await ficha.locator('.barra-tipos i').count(), 5, 'uma faixa por tipo');
@@ -276,7 +280,6 @@ async function noComputador(navegador, url, tema) {
   assert.ok(await linha(p, PROGRAMA).evaluate((el) => el.classList.contains('aberta')), 'a linha aberta fica marcada');
   assert.equal(await ficha.locator('.rodape-ficha .pacote-cad').textContent(), 'novo pacote', 'o novo pacote na ficha, para administradores');
   assert.equal(await ficha.locator('.rodape-ficha .pacote-cad').evaluate((b) => getComputedStyle(b).opacity), '1', 'o novo pacote aparece sem passar o mouse');
-  assert.equal(await p.locator('.form-cad h2', { hasText: 'Nova atração' }).count(), 0);
   assert.ok(await ficha.locator('.area-importar .botao', { hasText: 'Importar CSV' }).isEnabled(), 'o administrador importa');
   await semRolagemDeLado(p, `computador ${tema}, ficha`);
   await capturar(p, `ficha-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
@@ -286,7 +289,7 @@ async function noComputador(navegador, url, tema) {
   await ficha.locator('.rodape-ficha .remover-conferir button', { hasText: 'Não' }).click();
   await ficha.locator('.rodape-ficha .pacote-cad').waitFor();
 
-  // "Ver as 24": a lista da esquerda vira o acervo, com o filtro por tipo e a busca
+  // "Ver as 24": a ficha vira o acervo, com o filtro por tipo e a busca
   await ficha.locator('.secao-acervo-tit .botao-texto', { hasText: 'Ver as 24' }).click();
   const lista = p.locator('.lista-acervo');
   await lista.locator('.arte-acervo').first().waitFor();
@@ -307,32 +310,37 @@ async function noComputador(navegador, url, tema) {
   assert.deepEqual(await lista.locator('.arte-acervo .t').allTextContents(), ['SÁBADO'], 'a busca e o filtro juntos');
   await semRolagemDeLado(p, `computador ${tema}, acervo`);
 
-  // "Atrações" volta à lista; "+ Nova atração" volta ao formulário
+  // "Atrações" volta à ficha; o Esc fecha o card
   await lista.locator('.trilha-cad .botao-texto', { hasText: 'Atrações' }).click();
-  await linha(p, PROGRAMA).waitFor();
-  assert.equal(await p.locator('.ficha-atr').count(), 1, 'a ficha continua aberta');
+  await ficha.locator('.total-acervo').waitFor();
+  await p.keyboard.press('Escape');
+  await ficha.waitFor({ state: 'detached' });
   // a sessão de filme: a ficha diz que o acervo é do filme, sem "Ver as" nem novo pacote
-  await linha(p, 'Sessão Fictícia').locator('.abrir-ficha').click();
+  await linha(p, 'Sessão Fictícia').click();
   await ficha.locator('.nota-acervo', { hasText: 'acervo de cada filme' }).waitFor();
   assert.equal(await ficha.locator('h2').textContent(), 'Sessão Fictícia');
   assert.equal(await ficha.locator('.secao-acervo-tit .botao-texto').count(), 0);
-  assert.equal(await ficha.locator('.rodape-ficha').count(), 0);
+  assert.equal(await ficha.locator('.pacote-cad').count(), 0);
   assert.equal(await ficha.locator('.area-importar').count(), 0, 'a sessão de filme não mostra a importação');
-  await ficha.locator('.volta-ficha').click();
-  await p.locator('.form-cad h2', { hasText: 'Nova atração' }).waitFor();
-  assert.equal(await p.locator('.atracao-cad.aberta').count(), 0);
+  await p.keyboard.press('Escape');
+  await ficha.waitFor({ state: 'detached' });
+  assert.equal(await p.locator('.cfg-ta-linha.aberta').count(), 0);
 
   assert.deepEqual(erros, [], `computador ${tema}: erros na página`);
   await ctx.close();
-  console.log(`ok: computador ${tema === 'dark' ? 'escuro' : 'claro'}: lista com o acervo, ficha, "Ver as 24" com busca e filtro, volta ao formulário`);
+  console.log(`ok: computador ${tema === 'dark' ? 'escuro' : 'claro'}: lista com o acervo, ficha no card aberto, "Ver as 24" com busca e filtro, volta à ficha`);
 }
 
 async function semSerAdministrador(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { admin: false });
-  await linha(p, PROGRAMA).locator('.abrir-ficha').click();
-  await p.locator('.ficha-atr .total-acervo').waitFor();
-  assert.equal(await p.locator('.ficha-atr .rodape-ficha').count(), 0, 'quem não é administrador não vê o novo pacote');
-  const area = p.locator('.ficha-atr .area-importar');
+  // uma designer (#203: sem as permissões do acervo e de apagar), com o papel dado pela Configuração
+  const r = await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: DESIGNER, papel: 'designer' }) });
+  assert.equal(r.status, 200, await r.text());
+  await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': DESIGNER } });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { admin: false, email: DESIGNER });
+  await linha(p, PROGRAMA).click();
+  await p.locator(`${FICHA} .total-acervo`).waitFor();
+  assert.equal(await p.locator(`${FICHA} .pacote-cad`).count(), 0, 'quem não é administrador não vê o novo pacote');
+  const area = p.locator(`${FICHA} .area-importar`);
   assert.ok(await area.locator('.botao', { hasText: 'Importar CSV' }).isDisabled(), 'o botão de importar travado');
   assert.equal(await area.locator('.so-admin').textContent(), 'só administradores');
   assert.deepEqual(erros, []);
@@ -344,15 +352,15 @@ async function noCelular(navegador, url, tema) {
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
   assert.equal(await fundoEscuro(p), tema === 'dark', `celular ${tema}: o tema segue o sistema`);
-  await linha(p, PROGRAMA).locator('.abrir-ficha').tap();
-  const ficha = p.locator('.ficha-celular');
+  await linha(p, PROGRAMA).tap();
+  const ficha = p.locator(`${FICHA} .ficha-celular`);
   await ficha.locator('.total-acervo').waitFor();
-  assert.equal(await ficha.locator('h1').textContent(), PROGRAMA);
+  assert.equal(await p.locator(`${FICHA} h2`).textContent(), PROGRAMA);
   assert.match(await ficha.locator('.total-acervo').textContent(), /^24\s*artes no acervo$/);
   assert.equal(await ficha.locator('.legenda-tipos .sem').textContent(), 'sem tipo3');
   assert.equal(await ficha.locator('.arte-acervo').count(), 24);
   // só consulta: nada de keys, novo pacote, lixeira ou formulário
-  assert.equal(await p.locator('.ficha-celular .key, .pacote-cad, .lixo-cad, .form-cad, .atracao-cad, .area-importar').count(), 0, 'no celular, a ficha é só consulta');
+  assert.equal(await p.locator(`${FICHA} .tirar-key, ${FICHA} .key.nova, .pacote-cad, ${FICHA} .area-importar, ${FICHA} .botao-texto.perigo`).count(), 0, 'no celular, a ficha é só consulta');
   assert.match(await ficha.locator('.importar-no-computador').textContent(), /^Importar CSV é no computador\./);
   await ficha.locator('.cad-busca input').focus();
   await ficha.locator('.cad-busca input').fill('sábado');
@@ -363,8 +371,8 @@ async function noCelular(navegador, url, tema) {
   await ficha.locator('.cad-busca input').fill('nenhuma assim');
   // #171: o vazio da busca à mão (NadaNaBusca)
   await ficha.locator('.nada-na-busca', { hasText: 'nada com “nenhuma assim” no acervo' }).waitFor();
-  await ficha.locator('.trilha-cad .botao-texto').tap();
-  await linha(p, PROGRAMA).waitFor();
+  await p.locator(`${FICHA} .card-aberto-fechar, .card-aberto-fechar`).first().tap();
+  await p.locator(FICHA).waitFor({ state: 'detached' });
   assert.deepEqual(erros, [], `celular ${tema}: erros na página`);
   await ctx.close();
   console.log(`ok: celular ${tema === 'dark' ? 'escuro' : 'claro'}: a ficha só de consulta, com a busca "tem essa arte?"`);
@@ -387,8 +395,8 @@ const placar = async (p) => (await p.locator('.conf-placar').textContent()).repl
 async function importarNoComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
-  await linha(p, PROGRAMA).locator('.abrir-ficha').click();
-  const ficha = p.locator('.ficha-atr');
+  await linha(p, PROGRAMA).click();
+  const ficha = p.locator(FICHA);
   await ficha.locator('.total-acervo').waitFor();
   await capturar(p, `importar-ficha-${nome}`);
   await ficha.locator('.area-importar input[type=file]').setInputFiles({ name: 'PROGRAMA_SERVICO.csv', mimeType: 'text/csv', buffer: Buffer.from('\uFEFF' + CSV_PROGRAMA) });
@@ -478,7 +486,7 @@ async function importarNoComputador(navegador, url, tema) {
   await res.locator('.botao', { hasText: 'Ver a ficha' }).click();
   await ficha.locator('.total-acervo', { hasText: '31' }).waitFor();
   assert.equal(await ficha.locator('.legenda-tipos .sem').textContent(), 'sem tipo1', 'as que estavam sem tipo ganharam o tipo');
-  await linha(p, PROGRAMA).locator('.qtd-acervo', { hasText: '31 artes' }).waitFor();
+  await linha(p, PROGRAMA).locator('.c-acervo', { hasText: '31 artes' }).waitFor();
   assert.deepEqual(erros, [], `importar ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: importar ${nome}: ficha → Importar CSV → conferir (placar, filtros, busca, tirar e devolver) → gravar → 24 → 31 na ficha`);
@@ -490,8 +498,8 @@ async function importarNoComputador(navegador, url, tema) {
 async function avisosNoComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
-  await linha(p, PROGRAMA).locator('.abrir-ficha').click();
-  const ficha = p.locator('.ficha-atr');
+  await linha(p, PROGRAMA).click();
+  const ficha = p.locator(FICHA);
   await ficha.locator('.total-acervo').waitFor();
   const conf = p.locator('.conferencia');
   const importar = async (arquivo, texto) => {
@@ -546,7 +554,7 @@ async function avisosNoComputador(navegador, url, tema) {
   await conf.locator('h2', { hasText: 'Novela Fictícia' }).waitFor();
   assert.equal(await conf.locator('.conf-aviso', { hasText: 'outra atração' }).count(), 0);
   assert.equal(await conf.locator('.conf-aviso button', { hasText: 'mesmo' }).count(), 0, 'na novela, os caminhos conferem');
-  assert.equal((await p.locator('.trilha-cad').textContent()).replace(/\s+/g, ' ').trim(), 'CadastrosNovela FictíciaImportar acervo', 'a trilha é a da novela');
+  assert.equal((await p.locator('.trilha-cad').textContent()).replace(/\s+/g, ' ').trim(), 'AtraçõesNovela FictíciaImportar acervo', 'a trilha é a da novela');
   await conf.locator('.conf-topo .botao', { hasText: 'Cancelar' }).click();
   assert.deepEqual(erros, [], `avisos ${nome}: erros na página`);
   await ctx.close();
@@ -557,8 +565,8 @@ async function avisosNoComputador(navegador, url, tema) {
 async function soltarNoComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
-  await linha(p, 'Novela Fictícia').locator('.abrir-ficha').click();
-  const area = p.locator('.ficha-atr .area-importar');
+  await linha(p, 'Novela Fictícia').click();
+  const area = p.locator(`${FICHA} .area-importar`);
   await area.waitFor();
   // o arrasto entra na janela e chega à área: o "Pode soltar" dos roteiros não cobre a ficha, e a área acende
   await area.evaluate((el, texto) => {
@@ -571,7 +579,7 @@ async function soltarNoComputador(navegador, url, tema) {
   await area.evaluate((el) => el.dispatchEvent(new DragEvent('drop', { dataTransfer: window.__csv, bubbles: true, cancelable: true })));
   const conf = p.locator('.conferencia');
   await conf.waitFor();
-  assert.equal(p.url().endsWith('#/cadastros/atracoes'), true, 'o CSV não foi para a fila');
+  assert.equal(p.url().endsWith('#/configuracao/atracoes'), true, 'o CSV não foi para a fila');
   assert.equal(await placar(p), '2 novas · 0 completam o acervo · 1 já no acervo · 1 fica de fora');
   await capturar(p, `importar-conferir-novela-${nome}`);
   await conf.locator('.conf-pe .botao', { hasText: 'Gravar 2 no acervo' }).click();
@@ -592,8 +600,8 @@ async function decidirNoComputador(navegador, url, tema, { gravar }) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   // alta o bastante para a conferência inteira caber: o pé (fixo embaixo) não cobre linhas na captura
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1800 }, colorScheme: tema });
-  await linha(p, AUDITORIO).locator('.abrir-ficha').click();
-  await p.locator('.ficha-atr .area-importar input[type=file]').setInputFiles({ name: 'AUDITORIO_SERVICO.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV_AUDITORIO) });
+  await linha(p, AUDITORIO).click();
+  await p.locator(`${FICHA} .area-importar input[type=file]`).setInputFiles({ name: 'AUDITORIO_SERVICO.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV_AUDITORIO) });
   const conf = p.locator('.conferencia');
   await conf.waitFor();
   const pe = conf.locator('.conf-pe');
@@ -711,8 +719,8 @@ async function decidirNoComputador(navegador, url, tema, { gravar }) {
 async function lembrarNoComputador(navegador, url, tema, { apagar }) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1500 }, colorScheme: tema });
-  await linha(p, AUDITORIO).locator('.abrir-ficha').click();
-  const ficha = p.locator('.ficha-atr');
+  await linha(p, AUDITORIO).click();
+  const ficha = p.locator(FICHA);
   const regras = ficha.locator('.regras-atracao');
   await regras.locator('li').first().waitFor();
   assert.equal(await regras.locator('li').count(), 8, 'a lista mostra 8 e "ver todas"');
@@ -777,8 +785,8 @@ async function desfazerNoComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const revista = REVISTAS[tema];
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
-  await linha(p, revista).locator('.abrir-ficha').click();
-  const ficha = p.locator('.ficha-atr');
+  await linha(p, revista).click();
+  const ficha = p.locator(FICHA);
   await ficha.locator('.total-acervo', { hasText: '4' }).waitFor();
   assert.equal(await ficha.locator('.historico-importacoes').count(), 0, 'sem importação, sem histórico');
   const importar = async (arquivo) => {
@@ -814,7 +822,7 @@ async function desfazerNoComputador(navegador, url, tema) {
   await capturar(p, `desfazer-desfeito-${nome}`);
   await res.locator('.botao', { hasText: 'Ver a ficha' }).click();
   await ficha.locator('.total-acervo', { hasText: '4' }).waitFor();
-  await linha(p, revista).locator('.qtd-acervo', { hasText: '4 artes' }).waitFor();
+  await linha(p, revista).locator('.c-acervo', { hasText: '4 artes' }).waitFor();
   const hist = ficha.locator('.historico-importacoes');
   await hist.locator('li').first().waitFor();
   assert.equal(await hist.locator('li').count(), 1);

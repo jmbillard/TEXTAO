@@ -1,18 +1,18 @@
-// Ponta a ponta do ver o Roteiro sendo escrito (#193): Texto | Colunas, o modo limpo e o .docx igual a ele. Rodado à
+// Ponta a ponta do ver o Roteiro sendo escrito (#193): Texto | Colunas, a Folha e o .docx igual a ele. Rodado à
 // parte do vitest: `npm run e2e:colunas`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
 // falso. A Marina (redatora, claro) escreve um roteiro com o "/" e o Ctrl+U; a Bia (coordenação, escuro) abre o mesmo
 // roteiro na sala ao vivo. A Marina passa para "Colunas": os trechos andam até a coluna deles (FLIP), o vídeo à
 // esquerda, o áudio à direita, a locação na linha inteira. Ela escreve nas colunas e a Bia, no texto, recebe; a Bia
-// troca o tipo de um trecho (Tab) e ele muda de coluna na folha da Marina. O modo limpo (Ctrl+Shift+L e o botão)
+// troca o tipo de um trecho (Tab) e ele muda de coluna na folha da Marina. A Folha (Ctrl+Shift+L e o botão)
 // esconde tudo menos a folha, com Arial 11, a locução em caixa alta, a arte sublinhada em negrito, a sonora em negrito e
 // a locação sublinhada; o "/" continua; em colunas, é a tabela de bordas pretas. O .docx baixado sai igual, em texto e
 // em colunas. Com o movimento reduzido, a troca vai direto, sem animação. Claro e escuro, sem "unha" e sem ✓ verde.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:colunas
-// Com CAPTURAS=pasta, grava as capturas (densidade 2) e os vídeos da troca texto ↔ colunas e da entrada no limpo.
+// Com CAPTURAS=pasta, grava as capturas (densidade 2) e os vídeos da troca texto ↔ colunas e da entrada na Folha.
 const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
@@ -34,7 +34,7 @@ const MARINA = 'marina.teles@exemplo.com';
 const BIA = 'bia.prado@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
-const ID = 'colunas-e-limpo-1';
+const ID = 'colunas-e-folha-1';
 const TAMANHO = { width: 1280, height: 860 };
 
 const ENV_CADASTROS = { TEABLE_URL: 'http://teable-falso', TEABLE_TOKEN: 'falso', TEABLE_REDATORES: 'tblRed', TEABLE_KEY_REDATORES: 'tblKeyRed', TEABLE_EDITORES: 'tblEdi', TEABLE_KEY_EDITORES: 'tblKeyEdi' };
@@ -140,7 +140,7 @@ async function trecho(p, comando, texto) {
 }
 async function semUnha(p, onde) {
   const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .folha-escrita, .sair-do-limpo *')].filter((e) => {
+    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .folha-escrita, .sair-da-folha *')].filter((e) => {
       if (e.closest('.collaboration-cursor__caret')) return false;
       const c = getComputedStyle(e);
       const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
@@ -183,7 +183,7 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     // a Marina escreve o roteiro com o "/" e o Ctrl+U
-    const marina = await abrir(navegador, s.url, MARINA, 'light', { nomeDoVideo: 'colunas-e-limpo-marina' });
+    const marina = await abrir(navegador, s.url, MARINA, 'light', { nomeDoVideo: 'colunas-e-folha-marina' });
     await marina.p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
     await trecho(marina.p, 'locacao', 'Galpão da final');
     await marina.p.keyboard.press('Enter');
@@ -218,16 +218,54 @@ async function principal() {
     await capturar(marina.p, '01-texto-claro');
     console.log('ok: o roteiro escrito com o "/" e o Ctrl+U');
 
+    // o seletor único (#231): Texto | Colunas | Folha num grupo só; a não escolhida só com o ícone (o nome no title e no
+    // aria-label), a escolhida com o ícone e o nome; o .docx à parte, ao lado
+    const seletor = async (p) =>
+      p.evaluate(() => {
+        const grupos = [...document.querySelectorAll('.escrita-ver [role="radiogroup"]')];
+        return {
+          grupos: grupos.length,
+          opcoes: [...(grupos[0]?.querySelectorAll('[role="radio"]') ?? [])].map((b) => ({
+            id: b.dataset.ver,
+            marcada: b.getAttribute('aria-checked') === 'true',
+            nome: b.getAttribute('aria-label'),
+            dica: !!b.getAttribute('title'),
+            nomeAVista: (() => {
+              const n = b.querySelector('.escrita-ver-nome');
+              return !!n && n.getBoundingClientRect().width > 0;
+            })(),
+          })),
+          docxFora: !!document.querySelector('.escrita-ver > .escrita-ver-docx') && !document.querySelector('[role="radiogroup"] .escrita-ver-docx'),
+          lembrado: document.body.innerText.toLowerCase().includes('lembrado'),
+        };
+      });
+    const noTexto = await seletor(marina.p);
+    assert.equal(noTexto.grupos, 1, 'um seletor só');
+    assert.deepEqual(
+      noTexto.opcoes.map((o) => [o.id, o.nome, o.marcada, o.nomeAVista, o.dica]),
+      [
+        ['texto', 'Texto', true, true, true],
+        ['colunas', 'Colunas', false, false, true],
+        ['folha', 'Folha', false, false, true],
+      ],
+      'a escolhida com o nome; as outras, só o ícone',
+    );
+    assert.ok(noTexto.docxFora, 'o .docx à parte, ao lado do seletor');
+    assert.equal(noTexto.lembrado, false, 'sem o "lembrado"');
+    console.log('ok: o seletor único, com os ícones, e o .docx à parte');
+
     // a Bia (escuro) chega pela sala
-    const bia = await abrir(navegador, s.url, BIA, 'dark', { nomeDoVideo: 'colunas-e-limpo-bia' });
+    const bia = await abrir(navegador, s.url, BIA, 'dark', { nomeDoVideo: 'colunas-e-folha-bia' });
     const textos = (await trechos(marina.p)).map((t) => t.texto);
     await esperarTextos(bia.p, textos, 'a Bia recebe o texto');
 
     // Colunas: os trechos andam até a coluna deles
     await marina.p.evaluate(() => scrollTo(0, 0));
-    await marina.p.click('.escrita-ver [role="radio"]:has-text("Colunas")');
+    await marina.p.click('.escrita-ver [data-ver="colunas"]');
     assert.ok((await andando(marina.p)) > 0, 'a troca anda (FLIP)');
     await marina.p.waitForFunction(() => [...document.querySelectorAll('.texto-escrita > p')].every((el) => !el.getAnimations().length), null, { timeout: 4000 });
+    assert.deepEqual((await seletor(marina.p)).opcoes.map((o) => [o.id, o.nomeAVista]), [['texto', false], ['colunas', true], ['folha', false]], 'nas colunas, o nome é o das colunas');
+    assert.equal((await seletor(marina.p)).lembrado, false, 'a troca não diz "lembrado"');
     const nas = await trechos(marina.p);
     assert.deepEqual(
       nas.map((t) => t.coluna),
@@ -265,21 +303,23 @@ async function principal() {
 
     // a Bia também vê em colunas (escuro)
     await bia.p.evaluate(() => scrollTo(0, 0));
-    await bia.p.click('.escrita-ver [role="radio"]:has-text("Colunas")');
+    await bia.p.click('.escrita-ver [data-ver="colunas"]');
     await bia.p.waitForFunction(() => document.querySelectorAll('.texto-escrita > p[data-coluna]').length === 9);
     await semUnha(bia.p, 'as colunas (escuro)');
     assert.deepEqual(await checksVerdes(bia.p), []);
     await capturar(bia.p, '03-colunas-escuro');
 
-    // a Bia comenta um trecho (#192): na folha, o grifo; no limpo, vira um pontinho
+    // a Bia comenta um trecho (#192): na folha, o grifo; na Folha, vira um pontinho
     const comentou = await como(BIA)(`/roteiros/${ID}/comentarios`, { method: 'POST', body: JSON.stringify({ texto: 'Dá para tirar este pedaço?', ancora: { trecho: 'um só título', antes: 'oito churrasqueiros. ', depois: '.', pos: 0 } }) });
     assert.equal(comentou.status, 201);
     await marina.p.waitForSelector('.texto-escrita .comentario-trecho', { timeout: 8000 });
 
-    // o modo limpo, em colunas: Ctrl+Shift+L com o cursor no texto
+    // a Folha, em colunas: Ctrl+Shift+L com o cursor no texto
     await noFimDo(marina.p, -1);
     await marina.p.keyboard.press('Control+Shift+L');
-    await marina.p.waitForSelector('.pagina-escrita.limpo');
+    await marina.p.waitForSelector('.pagina-escrita.modo-folha');
+    // a troca anda na transição da página (sem pulo seco)
+    assert.ok(await marina.p.evaluate(() => document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? '').startsWith('::view-transition'))), 'a Folha entra numa transição');
     await marina.p.waitForTimeout(600);
     const escondidos = await marina.p.evaluate(() =>
       ['.escrita-barra', '.escrita-lado', '.rodape-da-escrita', '.margem-dos-tipos', '.escrita-ver', '.botao-atalhos', '.topo'].filter((q) => {
@@ -287,7 +327,7 @@ async function principal() {
         return el && el.getBoundingClientRect().height > 0 && getComputedStyle(el).display !== 'none';
       }),
     );
-    assert.deepEqual(escondidos, [], 'no limpo, só a folha');
+    assert.deepEqual(escondidos, [], 'na Folha, só a folha');
     const tabela = await marina.p.evaluate(() => {
       const ps = [...document.querySelectorAll('.texto-escrita > p')];
       const c = (el) => getComputedStyle(el);
@@ -317,10 +357,10 @@ async function principal() {
       const ponto = getComputedStyle(el, '::after');
       return { fundo: getComputedStyle(el).backgroundColor, ponto: ponto.content, largura: ponto.width, baloes: [...document.querySelectorAll('.balao-comentario')].filter((b) => b.getBoundingClientRect().height > 0).length };
     });
-    assert.deepEqual(comentario, { fundo: 'rgba(0, 0, 0, 0)', ponto: '""', largura: '6px', baloes: 0 }, 'no limpo, o comentário é um pontinho');
-    await semUnha(marina.p, 'o limpo em colunas');
-    await capturar(marina.p, '04-limpo-colunas-claro', true);
-    // o "/" continua no limpo
+    assert.deepEqual(comentario, { fundo: 'rgba(0, 0, 0, 0)', ponto: '""', largura: '6px', baloes: 0 }, 'na Folha, o comentário é um pontinho');
+    await semUnha(marina.p, 'a Folha em colunas');
+    await capturar(marina.p, '04-folha-colunas-claro', true);
+    // o "/" continua na Folha
     await marina.p.keyboard.press('Enter');
     await marina.p.keyboard.type('/son', { delay: 20 });
     await marina.p.waitForSelector('.menu-da-barra .menu-item.ativo[data-comando="sonora"]');
@@ -328,50 +368,50 @@ async function principal() {
     await marina.p.keyboard.type('Seu Tião, da Bancada: a brasa não perdoa.', { delay: 5 });
     await marina.p.waitForFunction(() => [...document.querySelectorAll('.texto-escrita > p')].at(-1)?.dataset.tipo === 'sonora');
     textos.push('Seu Tião, da Bancada: a brasa não perdoa.');
-    await esperarTextos(bia.p, textos, 'o que se escreve no limpo chega à Bia');
-    console.log('ok: o modo limpo em colunas é a tabela de bordas pretas, e o "/" continua');
+    await esperarTextos(bia.p, textos, 'o que se escreve na Folha chega à Bia');
+    console.log('ok: a Folha em colunas é a tabela de bordas pretas, e o "/" continua');
 
-    // o .docx do limpo em colunas: a tabela
-    const emColunas = await baixarDocx(marina.p, '.sair-do-limpo button:has-text(".docx")');
+    // o .docx da Folha em colunas: a tabela
+    const emColunas = await baixarDocx(marina.p, '.sair-da-folha button:has-text(".docx")');
     assert.match(emColunas.nome, /\.docx$/);
     assert.match(emColunas.xml, /<w:tbl>/);
     assert.match(emColunas.xml, /NESTE SÁBADO, A BRASA DECIDE\. E É AO VIVO\./);
     assert.match(emColunas.xml, /w:color="000000"/);
     console.log('ok: o .docx em colunas é a tabela');
 
-    // o limpo em texto: sai das colunas pelo botão de sair, troca para o texto e volta ao limpo pelo botão
-    await marina.p.click('.sair-do-limpo button:has-text("Sair do modo limpo")');
-    await marina.p.waitForSelector('.pagina-escrita:not(.limpo)');
+    // a Folha em texto: sai das colunas pelo botão de sair, troca para o texto e volta aa Folha pelo botão
+    await marina.p.click('.sair-da-folha button:has-text("Sair da Folha")');
+    await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     await marina.p.evaluate(() => scrollTo(0, 0));
-    await marina.p.click('.escrita-ver [role="radio"]:has-text("Texto")');
+    await marina.p.click('.escrita-ver [data-ver="texto"]');
     await marina.p.waitForFunction(() => !document.querySelector('.texto-escrita > p[data-coluna]'));
-    await marina.p.click('.escrita-ver-limpo');
-    await marina.p.waitForSelector('.pagina-escrita.limpo');
+    await marina.p.click('.escrita-ver [data-ver="folha"]');
+    await marina.p.waitForSelector('.pagina-escrita.modo-folha');
     const corrido = await marina.p.evaluate(() => {
       const ps = [...document.querySelectorAll('.texto-escrita > p')];
       return { borda: getComputedStyle(ps[1]).borderTopWidth, fichaPasta: getComputedStyle(ps[1].querySelector('.ficha-do-texto-pasta') ?? ps[1]).display };
     });
     assert.equal(corrido.borda, '0px', 'no texto, sem tabela');
     assert.equal(corrido.fichaPasta, 'inline', 'o caminho inteiro do arquivo, como no .docx');
-    await capturar(marina.p, '05-limpo-texto-claro', true);
-    const emTexto = await baixarDocx(marina.p, '.sair-do-limpo button:has-text(".docx")');
+    await capturar(marina.p, '05-folha-texto-claro', true);
+    const emTexto = await baixarDocx(marina.p, '.sair-da-folha button:has-text(".docx")');
     assert.doesNotMatch(emTexto.xml, /<w:tbl>/);
     assert.match(emTexto.xml, /NESTE SÁBADO, A BRASA DECIDE\. E É AO VIVO\./);
     assert.match(emTexto.xml, /OITO CHURRASQUEIROS/);
-    console.log('ok: o modo limpo em texto e o .docx igual');
+    console.log('ok: a Folha em texto e o .docx igual');
     await marina.p.keyboard.press('Control+Shift+L');
-    await marina.p.waitForSelector('.pagina-escrita:not(.limpo)');
+    await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
 
-    // a Bia no limpo (escuro), em colunas
+    // a Bia na Folha (escuro), em colunas
     await bia.p.keyboard.press('Control+Shift+L');
-    await bia.p.waitForSelector('.pagina-escrita.limpo');
-    await capturar(bia.p, '06-limpo-colunas-escuro', true);
-    await bia.p.click('.sair-do-limpo button:has-text("Sair do modo limpo")');
+    await bia.p.waitForSelector('.pagina-escrita.modo-folha');
+    await capturar(bia.p, '06-folha-colunas-escuro', true);
+    await bia.p.click('.sair-da-folha button:has-text("Sair da Folha")');
     await bia.p.evaluate(() => scrollTo(0, 0));
-    await bia.p.click('.escrita-ver [role="radio"]:has-text("Texto")');
-    await bia.p.click('.escrita-ver-limpo');
-    await bia.p.waitForSelector('.pagina-escrita.limpo');
-    await capturar(bia.p, '07-limpo-texto-escuro', true);
+    await bia.p.click('.escrita-ver [data-ver="texto"]');
+    await bia.p.click('.escrita-ver [data-ver="folha"]');
+    await bia.p.waitForSelector('.pagina-escrita.modo-folha');
+    await capturar(bia.p, '07-folha-texto-escuro', true);
     assert.deepEqual(await checksVerdes(bia.p), []);
 
     assert.deepEqual(marina.erros, []);
@@ -382,41 +422,158 @@ async function principal() {
 
     // com o movimento reduzido, a troca vai direto
     const quieta = await abrir(navegador, s.url, MARINA, 'light', { reduzido: true });
-    await quieta.p.click('.escrita-ver [role="radio"]:has-text("Colunas")');
+    await quieta.p.click('.escrita-ver [data-ver="colunas"]');
     assert.equal(await andando(quieta.p), 0, 'sem a animação');
     await quieta.p.waitForFunction(() => document.querySelectorAll('.texto-escrita > p[data-coluna]').length === 10);
     await quieta.p.keyboard.press('Control+Shift+L');
-    await quieta.p.waitForSelector('.pagina-escrita.limpo');
+    await quieta.p.waitForSelector('.pagina-escrita.modo-folha');
     // (com o movimento reduzido, a folha de estilos dá 0,01 ms a toda transição: conta só o que dura de verdade)
-    const doLimpo = await quieta.p.evaluate(() =>
+    const daFolha = await quieta.p.evaluate(() =>
       document.getAnimations().filter((a) => String(a.effect?.pseudoElement ?? '').startsWith('::view-transition') || Number(a.effect?.getComputedTiming().duration) > 1).length,
     );
-    assert.equal(doLimpo, 0, 'o limpo entra sem animação (nem a transição da página)');
+    assert.equal(daFolha, 0, 'a Folha entra sem animação (nem a transição da página)');
     assert.deepEqual(quieta.erros, []);
     await quieta.ctx.close();
     console.log('ok: com o movimento reduzido, tudo vai direto');
 
-    // no celular, as colunas e o limpo cabem, sem rolar para o lado
+    // no celular, as colunas e a Folha cabem, sem rolar para o lado
     const ctx = await navegador.newContext({ viewport: { width: 390, height: 800 }, colorScheme: 'dark', extraHTTPHeaders: { 'cf-access-authenticated-user-email': MARINA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
     await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(MARINA), url: s.url }]);
     await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
     const cel = await ctx.newPage();
     await cel.goto(`${s.url}#/roteiros/${ID}`);
     await liberada(cel);
-    await cel.click('.escrita-ver [role="radio"]:has-text("Colunas")');
+    await cel.click('.escrita-ver [data-ver="colunas"]');
     const sobra = () => cel.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.equal(await sobra(), 0, 'as colunas no celular cabem');
     await capturar(cel, '08-colunas-celular-escuro');
-    await cel.click('.escrita-ver-limpo');
-    await cel.waitForSelector('.pagina-escrita.limpo');
-    assert.equal(await sobra(), 0, 'o limpo no celular cabe');
-    await capturar(cel, '09-limpo-celular-escuro');
+    await cel.click('.escrita-ver [data-ver="folha"]');
+    await cel.waitForSelector('.pagina-escrita.modo-folha');
+    assert.equal(await sobra(), 0, 'a Folha no celular cabe');
+    await capturar(cel, '09-folha-celular-escuro');
+    // o seletor no celular: os ícones e o nome da escolhida, com 44 px de toque
+    await cel.click('.sair-da-folha button:has-text("Sair da Folha")');
+    await cel.waitForSelector('.pagina-escrita:not(.modo-folha)');
+    const toques = await cel.evaluate(() => [...document.querySelectorAll('.escrita-ver-seletor [role="radio"]')].map((b) => Math.round(b.getBoundingClientRect().height)));
+    assert.ok(toques.every((h) => h >= 44), `o seletor no celular, 44 px (${toques})`);
+    assert.deepEqual((await seletor(cel)).opcoes.map((o) => [o.id, o.nomeAVista]), [['texto', false], ['colunas', true], ['folha', false]], 'no celular, a escolhida com o nome');
+    await capturar(cel, '10-seletor-celular-escuro');
     await ctx.close();
     console.log('ok: no celular, cabe');
+
+    await descartar(navegador, s, como);
   } finally {
     await navegador.close();
     await s.descer();
   }
+}
+
+/** O descartar (#231): o autor descarta o próprio roteiro sendo escrito pela lista (a lixeira do item) e pela folha (o
+    menu do roteiro), com a caixinha do desfazer; o em branco some sozinho quando ele sai. No claro e no escuro, no
+    computador e no celular. */
+async function descartar(navegador, s, como) {
+  const novo = async (id, titulo) => assert.equal((await como(MARINA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, ...(titulo ? { titulo } : {}) }) })).status, 201);
+  const existe = async (id) => (await como(MARINA)(`/roteiros/${id}`)).status;
+  const abrirComo = async (tema, viewport) => {
+    const ctx = await navegador.newContext({ viewport, colorScheme: tema, extraHTTPHeaders: { 'cf-access-authenticated-user-email': MARINA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+    await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(MARINA), url: s.url }]);
+    await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+    const p = await ctx.newPage();
+    const erros = [];
+    p.on('pageerror', (e) => erros.push(String(e)));
+    return { ctx, p, erros };
+  };
+  const ficha = (p, titulo) => p.locator('.ficha-minha', { hasText: titulo });
+  const caixinha = (p) => p.locator('.desfazer:not(.saindo)');
+
+  // na lista (claro, computador): a lixeira do item, o desfazer e o descartar de vez
+  await novo('descartar-lista-1', 'Rascunho que não vai');
+  const a = await abrirComo('light', TAMANHO);
+  await a.p.goto(`${s.url}#/redator`);
+  await ficha(a.p, 'Rascunho que não vai').waitFor();
+  await ficha(a.p, 'Rascunho que não vai').hover();
+  await capturar(a.p, '11-descartar-lixeira-claro');
+  await ficha(a.p, 'Rascunho que não vai').locator('.ficha-lixo').click();
+  await caixinha(a.p).waitFor();
+  assert.match(await caixinha(a.p).innerText(), /Rascunho que não vai descartado\./);
+  await ficha(a.p, 'Rascunho que não vai').waitFor({ state: 'detached' });
+  await capturar(a.p, '12-descartar-caixinha-claro');
+  await caixinha(a.p).locator('.desfazer-botao').click();
+  await ficha(a.p, 'Rascunho que não vai').waitFor();
+  assert.equal(await existe('descartar-lista-1'), 200, 'o desfazer não pediu nada');
+  await ficha(a.p, 'Rascunho que não vai').hover();
+  await ficha(a.p, 'Rascunho que não vai').locator('.ficha-lixo').click();
+  await caixinha(a.p).locator('.desfazer-fechar').click();
+  for (let i = 0; i < 40 && (await existe('descartar-lista-1')) !== 410; i++) await a.p.waitForTimeout(100);
+  assert.equal(await existe('descartar-lista-1'), 410, 'o × descarta de vez');
+  console.log('ok: o descartar na lista, com o desfazer');
+
+  // na folha (escuro, computador): o menu do roteiro; a folha volta à lista e a caixinha continua lá
+  await novo('descartar-folha-1', 'Chamada que caiu');
+  const b = await abrirComo('dark', TAMANHO);
+  await b.p.goto(`${s.url}#/roteiros/descartar-folha-1`);
+  await liberada(b.p);
+  await b.p.click('.escrita-menu .mais-acoes');
+  await b.p.locator('.escrita-descartar').waitFor();
+  assert.match(await b.p.locator('.escrita-descartar').innerText(), /Descartar o roteiro/);
+  await semUnha(b.p, 'o menu do roteiro (escuro)');
+  assert.deepEqual(await checksVerdes(b.p), []);
+  await capturar(b.p, '13-descartar-menu-escuro');
+  await b.p.click('.escrita-descartar');
+  await caixinha(b.p).waitFor();
+  assert.match(await caixinha(b.p).innerText(), /Chamada que caiu descartado\./);
+  assert.ok(await b.p.locator('.fila-topo').isVisible(), 'de volta à lista');
+  assert.equal(await ficha(b.p, 'Chamada que caiu').count(), 0, 'fora da lista');
+  await capturar(b.p, '14-descartar-caixinha-escuro');
+  await caixinha(b.p).locator('.desfazer-botao').click();
+  await ficha(b.p, 'Chamada que caiu').waitFor();
+  assert.equal(await existe('descartar-folha-1'), 200);
+  console.log('ok: o descartar na folha, com o desfazer');
+
+  // o em branco some sozinho quando a pessoa sai dele
+  await novo('em-branco-e2e-1');
+  await b.p.goto(`${s.url}#/roteiros/em-branco-e2e-1`);
+  await liberada(b.p);
+  await b.p.waitForTimeout(300);
+  await b.p.click('.escrita-voltar');
+  await caixinha(b.p).waitFor();
+  assert.match(await caixinha(b.p).innerText(), /O roteiro em branco foi descartado\./);
+  await caixinha(b.p).locator('.desfazer-fechar').click();
+  for (let i = 0; i < 40 && (await existe('em-branco-e2e-1')) !== 410; i++) await b.p.waitForTimeout(100);
+  assert.equal(await existe('em-branco-e2e-1'), 410, 'o em branco saiu');
+  // o que tem título não some
+  await b.p.goto(`${s.url}#/roteiros/descartar-folha-1`);
+  await liberada(b.p);
+  await b.p.click('.escrita-voltar');
+  await b.p.locator('.fila-topo').waitFor();
+  await b.p.waitForTimeout(400);
+  assert.equal(await caixinha(b.p).count(), 0, 'o roteiro com título não some');
+  assert.deepEqual(a.erros, []);
+  assert.deepEqual(b.erros, []);
+  await a.ctx.close();
+  await b.ctx.close();
+  console.log('ok: o em branco some sozinho ao sair; o que tem título fica');
+
+  // no celular (claro e escuro): o menu do roteiro cabe e descarta
+  for (const tema of ['light', 'dark']) {
+    const c = await abrirComo(tema, { width: 390, height: 800 });
+    await c.p.goto(`${s.url}#/roteiros/descartar-folha-1`);
+    await liberada(c.p);
+    await c.p.click('.escrita-menu .mais-acoes');
+    await c.p.locator('.escrita-descartar').waitFor();
+    assert.equal(await c.p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'o menu cabe no celular');
+    const r = await c.p.locator('.escrita-descartar').boundingBox();
+    assert.ok(r.x >= 0 && r.x + r.width <= 390, 'o descartar dentro da tela');
+    await capturar(c.p, `15-descartar-menu-celular-${tema === 'light' ? 'claro' : 'escuro'}`);
+    if (tema === 'dark') {
+      await c.p.click('.escrita-descartar');
+      await caixinha(c.p).waitFor();
+      await capturar(c.p, '16-descartar-caixinha-celular-escuro');
+    }
+    assert.deepEqual(c.erros, []);
+    await c.ctx.close();
+  }
+  console.log('ok: o descartar no celular');
 }
 
 principal().catch((e) => {

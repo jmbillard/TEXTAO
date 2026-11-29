@@ -72,7 +72,20 @@
 }
 .exibir button:hover { color: var(--tinta); }
 .exibir button[aria-pressed='true'] { background: var(--neutro); color: var(--tinta); font-weight: 600; }
-.exibir-lembrado { font: 600 16px/1 Caveat, cursive; color: var(--ultra); margin-left: 6px; animation: surgir-nota 0.3s var(--suave); }
+.exibir button[aria-pressed='false'] .exibir-nome { display: none; }
+/* o filtro discreto dos escritos no PROMeiro (#231), ao lado da exibição: o texto apagado; ligado, o fundo neutro */
+.filtro-escritos {
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none;
+  color: var(--tinta3); font: 500 12.5px var(--sans); transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave);
+}
+.filtro-escritos:hover { color: var(--tinta); }
+.filtro-escritos[aria-pressed='true'] { background: var(--neutro); color: var(--tinta); font-weight: 600; }
+/* a troca de exibição (#231): a lista que sai esmaece e a nova chega no lugar, na transição da página; sem pulo seco */
+.exibicao-dos-meus { view-transition-name: exibicao-dos-meus; min-width: 0; }
+::view-transition-group(exibicao-dos-meus) { animation-duration: 0.3s; animation-timing-function: var(--suave); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(exibicao-dos-meus), ::view-transition-old(exibicao-dos-meus), ::view-transition-new(exibicao-dos-meus) { animation: none; } }
+/* a lixeira do item (#231), a mesma das fichas da fila: aparece no hover e no foco; no celular, apagar não aparece */
+@media (min-width: 601px) { .ficha.ficha-minha:has(> .ficha-lixo) { grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr) auto auto; } }
 
 /* quadro: uma coluna por estado; os passos de antes do PROMeiro numa coluna tracejada, "em breve". Na tela que não cabe
    as cinco colunas, o quadro rola para o lado dentro dele (a página não) */
@@ -241,7 +254,6 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .lista-meus-topo { margin-top: -4px; }
   .exibir-rotulo { display: none; }
   .exibir button { height: 36px; padding: 0 9px; }
-  .exibir button[aria-pressed='false'] .exibir-nome { display: none; }
   /* o quadro vira colunas umas embaixo das outras, sem rolar para o lado */
   .quadro-rolar { overflow: visible; margin: 0; padding: 0; }
   .quadro-meus { display: flex; flex-direction: column; min-width: 0; }
@@ -382,15 +394,12 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .abas-cad .rot-fechada { display: inline-flex; align-items: baseline; gap: 2px; }
 .abas-cad .rot-fechada sup { margin-left: 0; }
 .titulo-escrito { font-family: var(--serifa); font-weight: 500; }
-.fichas-escritas .ficha { animation: surgir-ficha 0.34s var(--suave) backwards; animation-delay: var(--atraso, 0ms); }
-.visto-por { display: inline-flex; align-items: center; gap: 5px; color: var(--tinta3); }
 .meus-vazio { margin: 26px 0; }
 /* o Escrevendo (#189) é o agora de quem escreve: o nome em laranja */
 .estado-nome.e-escrevendo { color: var(--ultra); }
 /* o quadro e a faixa do Redator têm o Escrevendo antes da aprovação (em breve) */
 .quadro-meus.com-escrevendo { grid-template-columns: minmax(190px, 1fr) 120px repeat(4, minmax(190px, 1fr)); min-width: 1110px; }
 .faixa-ciclo.com-escrevendo { grid-template-columns: 1.3fr repeat(5, 1fr); }
-@media (prefers-reduced-motion: reduce) { .fichas-escritas .ficha { animation: none; } }
 @media (max-width: 600px) {
   .roteiros-acoes { margin-left: 0; }
   /* as quatro abas numa linha só: a linha rola de lado se faltar largura (a página, não), com espaço para o rabisco */

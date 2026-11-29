@@ -953,6 +953,13 @@ export function apagarAoSair(id: string) {
   void fetch(`/api/roteiros/${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true, credentials: 'same-origin', headers: cabecalhos }).catch(() => {});
 }
 
+/** Descarta (ou apaga) o Roteiro escrito no PROMeiro (#231). Com `emBranco`, o servidor só apaga se não houver texto
+    nenhum (o em branco que some sozinho ao sair). O pedido sobrevive à página fechando (keepalive). */
+export async function descartarRoteiro(id: string, { emBranco = false }: { emBranco?: boolean } = {}): Promise<void> {
+  if (armazenamento.tipo !== 'servidor') return armazenamento.apagar(id);
+  await pedir(`/api/roteiros/${encodeURIComponent(id)}${emBranco ? '?embranco=1' : ''}`, { method: 'DELETE', keepalive: true });
+}
+
 /** A atração da claquete pelas keys do Teable, perguntando ao servidor ('' se ele não achar ou não houver servidor). */
 export async function atracaoNoServidor(claquete: string): Promise<string> {
   if (armazenamento.tipo !== 'servidor' || !claquete.trim()) return '';
