@@ -104,6 +104,7 @@ import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoC
 import { pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
+import { CHAVE_DA_FOLHA, recusaDaFolha } from '../src/modelo/folhaDoRoteiro.ts';
 import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanhas.mjs';
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
@@ -4328,6 +4329,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           // a escala e o agrupamento do Gantt da campanha (#256), de todo mundo:
           // { 'campanha.gantt': { escala: dia | semana, agrupamento: praca | atracao | pessoa } }
           const recusa = recusaDoGantt(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DA_FOLHA) {
+          // a folha do editor do roteiro (#257), de todo mundo: { 'roteiro.folha': unica | a4 }
+          const recusa = recusaDaFolha(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

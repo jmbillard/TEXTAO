@@ -3462,7 +3462,8 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   const regras = [
     { onde: 'o canto da folha', filhos: '.canto-da-folha' },
     // o Texto | Original e o cadeado não ficam por cima do texto
-    { onde: 'a folha', filhos: 'article.folha', exceto: 'camada-riscos' },
+    // (o minimapa, #257, fica no recuo da direita do corpo, ao lado do texto: o e2e dele confere que não cobre o texto)
+    { onde: 'a folha', filhos: 'article.folha', exceto: ['camada-riscos', 'minimapa-trilho'] },
     { onde: 'o topo', filhos: '.topo-esq' },
     { onde: 'o lado', filhos: 'aside.lado' },
     { onde: 'as informações', itens: '.ir-status > *, .ir-pessoas > div', bloco: '.info-da-revisao' },
@@ -3544,8 +3545,8 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       await semRolagemDeLado(p, `${onde} (${tema})`);
       if (!celular) {
         // o canto da folha: o cadeado (só o ícone) antes do Texto | Original com ícones (a não escolhida só com o ícone)
-        assert.deepEqual(await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => (e.classList.contains('cadeado-do-texto') ? 'cadeado' : e.classList.contains('vista-folha') ? 'seletor' : e.className))), ['cadeado', 'seletor'], 'o cadeado antes do seletor');
-        assert.equal(await p.locator('.canto-da-folha .seletor-com-icones button[aria-checked="false"] .seletor-com-icones-nome').isVisible(), false, 'o Original não escolhido só com o ícone');
+        assert.deepEqual(await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => (e.classList.contains('cadeado-do-texto') ? 'cadeado' : e.classList.contains('vista-folha') ? 'seletor' : e.classList.contains('folha-do-texto') ? 'folha' : e.className))), ['cadeado', 'seletor', 'folha'], 'o cadeado antes do seletor (e a folha, #257, no fim)');
+        assert.equal(await p.locator('.canto-da-folha .vista-folha button[aria-checked="false"] .seletor-com-icones-nome').isVisible(), false, 'o Original não escolhido só com o ícone');
         const cadeado = p.locator('.canto-da-folha .cadeado-do-texto');
         const fechado = (await cadeado.boundingBox()).width;
         assert.ok(fechado < 40, `o cadeado só com o ícone (${fechado} px)`);

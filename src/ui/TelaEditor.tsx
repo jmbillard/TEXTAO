@@ -52,12 +52,16 @@ import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
-import { artesRecolhidas, funcaoDeQuemUsa, lembrarArtesRecolhidas } from '../dados/armazenamento';
+import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
+import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
+import { FundoDasFolhas, useFolhasA4 } from './FolhasA4';
+import { SeletorComIcones } from './IconeDoSeletor';
 import { TituloDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
 import { novoRastro } from '../editor/sugestoes';
+import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 
 
 /** No tour, quanto tempo o Enviar do exemplo mostra "Mandando…" antes de voltar para a fila. */
@@ -422,6 +426,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
+  // a folha do texto (#257): a única ou as páginas A4, por pessoa
+  const [folhaDoTexto, setFolhaDoTexto] = useState<FolhaDoRoteiro>(escolhaDaFolha);
+  const escolherAFolha = (f: FolhaDoRoteiro) => {
+    setFolhaDoTexto(f);
+    void lembrarFolha(f);
+  };
+  const folhaRef = useRef<HTMLElement>(null);
   // o texto da revisão não se digita: um aviso, no máximo a cada 6 s, para quem tentar
   const ultimoAvisoTexto = useRef(0);
   const avisoTexto = useRef(() => {});
@@ -720,6 +731,19 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
       return marca ? [{ ...marca, texto: a.texto, ordem: ordem.get(a.id) ?? a.ordem }] : [];
     });
   }, [saida, unicas, marcasArte]);
+
+  // o minimapa (#257): as artes pendentes em vermelho, as sem o tipo e a da pendência (a arte longa), em todas as vezes
+  // em que aparecem no texto
+  const pendentesDoMapa = useMemo(
+    () =>
+      new Set([
+        ...artes.filter((a) => !normalizarSubtipo(a.attrs.subtipo)).flatMap((a) => a.ids),
+        ...pendenciasDetalhadas(saida).flatMap((p) => (p.arte ? (artes.find((a) => a.ids.includes(p.arte!))?.ids ?? [p.arte]) : [])),
+      ]),
+    [artes, saida],
+  );
+  const corpoDoTexto = useRef<HTMLDivElement>(null);
+  const paginas = useFolhasA4({ editor, folha: folhaRef, ligado: folhaDoTexto === 'a4' && !(vista === 'original' && temOriginal), versao: docVersao });
 
   // posição relativa à área da folha (para menus e cartões)
   const relativo = useCallback((left: number, top: number) => {
@@ -1839,12 +1863,27 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
               </div>
             </div>
           )}
-          <article className="folha" data-ancora="folha">
-            {/* o canto da folha (#240): o cadeado e o Texto | Original lado a lado, sem um por cima do outro */}
-            {temOriginal && !seletorNaNav && (
+          <article ref={folhaRef} className={`folha${paginas ? ' em-a4' : ''}`} data-ancora="folha" style={paginas ? { minHeight: paginas.n * (paginas.altura + paginas.respiro) - paginas.respiro } : undefined}>
+            {paginas && <FundoDasFolhas paginas={paginas} />}
+            {/* o canto da folha (#240): o cadeado, o Texto | Original e a folha (#257: única ou A4) lado a lado, sem um
+                por cima do outro */}
+            {(vista === 'texto' || (temOriginal && !seletorNaNav)) && (
               <div className="canto-da-folha">
                 {temCadeado && vista === 'texto' && cadeado}
-                {seletorDaVista}
+                {temOriginal && !seletorNaNav && seletorDaVista}
+                {vista === 'texto' && (
+                  <SeletorComIcones
+                    rotulo="A folha"
+                    className="folha-do-texto"
+                    dado="folha"
+                    escolhida={folhaDoTexto}
+                    escolher={escolherAFolha}
+                    opcoes={[
+                      { id: 'unica', nome: 'Folha única', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'O texto numa folha só, comprida' },
+                      { id: 'a4', nome: 'Páginas A4', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'O texto dividido em páginas A4' },
+                    ]}
+                  />
+                )}
               </div>
             )}
             {comNav && (
@@ -1880,6 +1919,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
               </div>
             )}
             <div
+              ref={corpoDoTexto}
               className={`${colunas ? 'corpo em-colunas' : 'corpo'} ${sincronizado ? '' : 'chegando'} ${sonorasNoTexto ? '' : 'sonoras-recolhidas'} ${temCadeado ? 'com-cadeado' : ''} ${destravado ? 'destravado' : ''}`}
               hidden={vista === 'original' && temOriginal}
               onContextMenu={aoMenuDeContexto}
@@ -1893,10 +1933,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
                 setSelVersao((v) => v + 1);
               }}
             >
-              {temCadeado && !(temOriginal && !seletorNaNav) && cadeado}
               <EditorContent editor={editor} />
             </div>
             <svg ref={camadaDoTexto} className="camada-riscos camada-do-texto" aria-hidden="true" />
+            {/* o minimapa (#257), na borda direita do texto: só no computador e com o texto à vista */}
+            {!celular && editor && !(vista === 'original' && temOriginal) && <MinimapaDoRoteiro corpo={corpoDoTexto} pendentes={pendentesDoMapa} versao={docVersao} />}
             {vista === 'original' && temOriginal && (
               <div className="corpo-original">
                 <VisorOriginal id={inicial.id} nome={inicial.original?.nome} artes={saida.artes.map((x) => x.texto)} />

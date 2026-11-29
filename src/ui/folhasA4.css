@@ -1,0 +1,13 @@
+/* As páginas A4 do editor (#257): a folha comprida some e as páginas são desenhadas atrás do texto, cada uma com o papel,
+   a borda e a sombra da folha, e o respiro entre elas (o fundo da mesa). Os vãos das quebras são só de ver: não pegam o
+   ponteiro nem a seleção. */
+.pagina.editor .folha.em-a4, .folha.em-a4 { background: none; border-color: transparent; box-shadow: none; isolation: isolate; }
+.folhas-a4-fundo { position: absolute; inset: -1px; z-index: -1; pointer-events: none; }
+.folha-a4 { position: absolute; left: 0; right: 0; border: 1px solid var(--regua); border-radius: 3px; background: var(--papel); box-shadow: var(--sombra-folha); }
+.pagina.editor .folha-a4 { background: var(--folha-fibras), url('/papel-grao.svg'), var(--papel); }
+.quebra-de-folha { display: block; pointer-events: none; user-select: none; }
+.folha.em-a4 .corpo.destravado { background-color: transparent; box-shadow: none; }
+@media print { .folhas-a4-fundo, .quebra-de-folha { display: none !important; } .folha.em-a4 { background: var(--papel); } }
+/* o seletor da folha, no canto da folha, do tamanho do Texto | Original */
+.folha-do-texto button { height: 26px; padding: 0 10px; font-size: 12.5px; }
+@media (max-width: 600px) { .pagina.editor .folha-do-texto button { height: 38px; } }

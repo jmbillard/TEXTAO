@@ -1,0 +1,221 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { escalaDoMapa, janelaDoTexto, repartirPelasLinhas, rolagemParaOPonto, tracinhosDoTrecho, type TrechoNaLinha } from '../modelo/minimapa';
+import { MinimapaComJanela, type JanelaDoMapa } from './Minimapa';
+import { semMovimento } from './util';
+import './minimapa.css';
+
+/* O minimapa do roteiro (#257), como o do VS Code: o texto em miniatura na borda direita da folha, preso enquanto a
+   página rola, com a janela do trecho à vista (a peça comum `MinimapaComJanela`, a mesma do Gantt da campanha). As
+   artes na cor da arte no texto, as etiquetas na cor do tipo delas e as artes pendentes (sem o tipo, a arte longa) em
+   vermelho. O desenho é uma tela (canvas) refeita só depois que a digitação para (nunca a cada tecla): a medida do
+   texto lê as caixas que o navegador já calculou. Só no computador: quem usa não põe a peça no celular. */
+
+/** O tempo sem mudança no texto antes de redesenhar: a digitação nunca espera o desenho. */
+const PAUSA_MS = 260;
+/** A largura do desenho, em px de CSS. */
+const LARGURA = 44;
+/** A cor de cada tipo de etiqueta, pelas variáveis do tema (as mesmas do texto). */
+const COR_DA_ETIQUETA: Record<string, string> = { edicao: '--edicao', locutor: '--locutor', sonoplastia: '--sonoplastia', producao: '--producao', comentario: '--tinta3', cortavel: '--tinta3' };
+
+type Tom = 'texto' | 'forte' | 'arte' | 'pendente' | string;
+interface Medida {
+  largura: number;
+  altura: number;
+  trechos: (TrechoNaLinha & { tom: Tom })[];
+  /** as divisões das páginas A4 (o meio do respiro), relativas ao texto */
+  divisoes: number[];
+}
+
+/** O texto de verdade (o do editor) dentro do corpo: é por ele que o mapa desenha, rola e se põe. */
+const textoDe = (corpo: HTMLElement): HTMLElement => corpo.querySelector<HTMLElement>('.ProseMirror') ?? corpo;
+
+/** Lê o texto como está na tela: uma caixa por linha de cada nó de texto, com o tom (arte, pendente, etiqueta), e as
+    divisões das páginas A4 (#257), quando a folha está nelas. */
+function medirOTexto(corpo: HTMLElement, pendentes: ReadonlySet<string>): Medida {
+  const texto = textoDe(corpo);
+  const base = texto.getBoundingClientRect();
+  const trechos: Medida['trechos'] = [];
+  const faixa = document.createRange();
+  const andar = document.createTreeWalker(texto, NodeFilter.SHOW_TEXT);
+  for (let n = andar.nextNode(); n; n = andar.nextNode()) {
+    const conteudo = n.textContent ?? '';
+    if (!conteudo.trim()) continue;
+    const el = n.parentElement;
+    if (!el || el.closest('.etq-rotulo, [contenteditable="false"]')) continue;
+    const arte = el.closest<HTMLElement>('u.arte');
+    const etq = el.closest<HTMLElement>('.etq');
+    const tom: Tom = arte ? (pendentes.has(arte.dataset.id ?? '') ? 'pendente' : 'arte') : etq ? (etq.dataset.tipo ?? 'comentario') : el.closest('.p-loc') ? 'forte' : 'texto';
+    faixa.selectNodeContents(n);
+    const caixas = [...faixa.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0);
+    const partes = repartirPelasLinhas(conteudo, caixas.map((r) => r.width));
+    caixas.forEach((r, i) => trechos.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, texto: partes[i], tom }));
+  }
+  faixa.detach?.();
+  const paginas = [...(corpo.closest('article')?.querySelectorAll<HTMLElement>('.folhas-a4-fundo .folha-a4') ?? [])];
+  const divisoes = paginas.slice(1).map((pg, k) => {
+    const antes = paginas[k].getBoundingClientRect();
+    return (antes.bottom + pg.getBoundingClientRect().top) / 2 - base.top;
+  });
+  return { largura: texto.clientWidth, altura: texto.scrollHeight, trechos, divisoes: divisoes.filter((y) => y > 0 && y < texto.scrollHeight) };
+}
+
+/** As cores do tema de agora, lidas das variáveis. */
+function coresDoTema(el: HTMLElement): (tom: Tom) => string {
+  const cs = getComputedStyle(el);
+  const v = (nome: string) => cs.getPropertyValue(nome).trim() || '#888';
+  const fixas: Record<string, string> = { texto: v('--tinta3'), forte: v('--tinta2'), arte: v('--ultra'), pendente: v('--perigo') };
+  return (tom) => fixas[tom] ?? v(COR_DA_ETIQUETA[tom] ?? '--tinta3');
+}
+
+interface Props {
+  /** o corpo da folha (o texto): o mapa desenha e rola por ele */
+  corpo: RefObject<HTMLElement | null>;
+  /** os ids das artes pendentes (sem o tipo, a arte longa) */
+  pendentes: ReadonlySet<string>;
+  /** muda quando o documento muda (a versão do editor) */
+  versao: number;
+}
+
+export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
+  const tela = useRef<HTMLCanvasElement>(null);
+  const [lugar, setLugar] = useState<{ topo: number; altura: number; desenho: number } | null>(null);
+  const [janela, setJanela] = useState<JanelaDoMapa>({ ini: 0, fim: 1 });
+  const desenhos = useRef(0);
+  const pendentesAgora = useRef(pendentes);
+  pendentesAgora.current = pendentes;
+  const chavePendentes = [...pendentes].sort().join('|');
+
+  /** O alto do que fica preso em cima (o topo da página): o trecho à vista começa embaixo dele. */
+  const inicio = () => document.querySelector('.pagina .topo')?.getBoundingClientRect().bottom ?? 0;
+
+  const acompanhar = useCallback(() => {
+    const c = corpo.current;
+    if (!c) return;
+    const r = textoDe(c).getBoundingClientRect();
+    const j = janelaDoTexto({ topo: r.top, altura: r.height, visivel: innerHeight, inicio: inicio() });
+    setJanela((x) => (Math.abs(x.ini - j.ini) < 0.001 && Math.abs(x.fim - j.fim) < 0.001 ? x : j));
+  }, [corpo]);
+
+  /** Mede o texto e desenha a miniatura (fora da digitação: depois da pausa). */
+  const desenhar = useCallback(() => {
+    const c = corpo.current;
+    const t = tela.current;
+    if (!c || !t || c.hidden || !c.offsetHeight) return;
+    const comeco = performance.now();
+    const m = medirOTexto(c, pendentesAgora.current);
+    const disponivel = Math.max(120, innerHeight - 88);
+    const s = escalaDoMapa({ largura: m.largura, altura: m.altura }, { largura: LARGURA, altura: disponivel });
+    const w = Math.max(1, Math.round(m.largura * s));
+    const h = Math.max(1, Math.round(m.altura * s));
+    const dpr = devicePixelRatio || 1;
+    t.width = Math.round(w * dpr);
+    t.height = Math.round(h * dpr);
+    t.style.width = `${w}px`;
+    t.style.height = `${h}px`;
+    const ctx = t.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const cor = coresDoTema(c);
+      // o texto comum, apagado; as marcas por cima, cheias
+      for (const tr of m.trechos) {
+        ctx.globalAlpha = tr.tom === 'texto' ? 0.55 : tr.tom === 'forte' ? 0.8 : 1;
+        ctx.fillStyle = cor(tr.tom);
+        for (const x of tracinhosDoTrecho(tr, s)) ctx.fillRect(x.x, x.y, x.w, x.h);
+      }
+      ctx.globalAlpha = 1;
+      // as divisões das páginas A4: um fio na largura do desenho, no meio do respiro
+      ctx.fillStyle = cor('forte');
+      for (const y of m.divisoes) ctx.fillRect(0, Math.round(y * s) - 0.5, w, 1);
+    }
+    t.dataset.paginas = String(m.divisoes.length ? m.divisoes.length + 1 : 0);
+    desenhos.current += 1;
+    t.dataset.desenhos = String(desenhos.current);
+    t.dataset.ms = (performance.now() - comeco).toFixed(1);
+    // o trilho do mapa vai do alto ao fim do texto, na folha
+    const tx = textoDe(c);
+    const folha = c.closest('article');
+    const topo = Math.round(tx.getBoundingClientRect().top - (folha?.getBoundingClientRect().top ?? 0));
+    const altura = tx.offsetHeight;
+    setLugar((x) => (x && x.topo === topo && x.altura === altura && x.desenho === h ? x : { topo, altura, desenho: h }));
+    acompanhar();
+  }, [corpo, acompanhar]);
+
+  // o texto mudou (a versão do documento, as pendências): desenha depois da pausa, nunca no meio da digitação
+  useEffect(() => {
+    const t = setTimeout(desenhar, PAUSA_MS);
+    return () => clearTimeout(t);
+  }, [versao, chavePendentes, desenhar]);
+  useLayoutEffect(() => {
+    desenhar();
+  }, [desenhar]);
+  // o corpo muda de tamanho (a janela, as fontes, a vista), o tema troca: desenha de novo, também depois da pausa
+  useEffect(() => {
+    const c = corpo.current;
+    let espera = 0;
+    const depois = () => {
+      clearTimeout(espera);
+      espera = window.setTimeout(desenhar, PAUSA_MS);
+    };
+    const ro = typeof ResizeObserver === 'undefined' || !c ? null : new ResizeObserver(depois);
+    if (c) ro?.observe(c);
+    const tema = matchMedia('(prefers-color-scheme: dark)');
+    tema.addEventListener?.('change', depois);
+    const observarTema = new MutationObserver(depois);
+    observarTema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    let vivo = true;
+    document.fonts?.ready.then(() => vivo && depois());
+    return () => {
+      vivo = false;
+      clearTimeout(espera);
+      ro?.disconnect();
+      tema.removeEventListener?.('change', depois);
+      observarTema.disconnect();
+    };
+  }, [corpo, desenhar]);
+  // a rolagem: a janela acompanha, um quadro por vez
+  useEffect(() => {
+    let quadro = 0;
+    const depois = () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(acompanhar);
+    };
+    addEventListener('scroll', depois, { passive: true });
+    addEventListener('resize', depois);
+    return () => {
+      cancelAnimationFrame(quadro);
+      removeEventListener('scroll', depois);
+      removeEventListener('resize', depois);
+    };
+  }, [acompanhar]);
+
+  const irPara = useCallback(
+    (p: number, liso = false) => {
+      const c = corpo.current;
+      if (!c) return;
+      const r = textoDe(c).getBoundingClientRect();
+      const delta = rolagemParaOPonto({ p, topo: r.top, altura: r.height, visivel: innerHeight, inicio: inicio() });
+      scrollBy({ top: delta, behavior: liso && !semMovimento() ? 'smooth' : 'auto' });
+    },
+    [corpo],
+  );
+
+  return (
+    <div className="minimapa-trilho" aria-hidden={!lugar || undefined} style={lugar ? { top: lugar.topo, height: lugar.altura } : { display: 'none' }}>
+      <MinimapaComJanela
+        eixo="y"
+        janela={janela}
+        irPara={irPara}
+        rotulo="O roteiro inteiro: arraste a janela para ir a outro trecho"
+        valorEscrito={`${Math.round(janela.ini * 100)}% do texto`}
+        passo={0.05}
+        passoGrande={0.25}
+        className="minimapa-roteiro"
+        classeDentro="minimapa-roteiro-dentro"
+        classeJanela="minimapa-roteiro-janela"
+      >
+        <canvas ref={tela} className="minimapa-roteiro-tela" />
+      </MinimapaComJanela>
+    </div>
+  );
+}

@@ -1,0 +1,134 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import type { Editor } from '@tiptap/react';
+import { blocosDoTexto, CHAVE_DAS_FOLHAS, pluginDasFolhas, porAsQuebras, quebrasAgora, type QuebraNoDoc } from '../editor/folhasA4';
+import { medidasDoA4, paginasAte, quebrasDasFolhas, type MedidasDasPaginas } from '../modelo/folhaDoRoteiro';
+import './folhasA4.css';
+
+/* As páginas A4 no editor do roteiro (#257): com `ligado`, mede a altura dos blocos do texto e põe os vãos das quebras
+   (decorações, só de ver) e desenha as folhas atrás do texto, com o respiro e a sombra de cada uma. A medida espera a
+   digitação parar (nunca a cada tecla): no meio dela, os vãos andam com o texto. Desligado, tira os vãos. */
+
+/** O tempo sem mudança no texto antes de medir de novo. */
+const PAUSA_MS = 280;
+
+export interface PaginasNaTela extends MedidasDasPaginas {
+  n: number;
+}
+
+export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor | null; folha: RefObject<HTMLElement | null>; ligado: boolean; versao: number }): PaginasNaTela | null {
+  const [paginas, setPaginas] = useState<PaginasNaTela | null>(null);
+  const ligadoAgora = useRef(ligado);
+  ligadoAgora.current = ligado;
+  // a altura que mudou pelos vãos que a própria medida pôs não pede outra medida
+  const proprio = useRef(false);
+
+  // o plugin das quebras entra no editor uma vez (e sai com ele)
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.registerPlugin(pluginDasFolhas());
+    return () => {
+      if (!editor.isDestroyed) editor.unregisterPlugin(CHAVE_DAS_FOLHAS);
+    };
+  }, [editor]);
+
+  const medir = useCallback(() => {
+    const a = folha.current;
+    if (!editor || editor.isDestroyed || !a || !CHAVE_DAS_FOLHAS.getState(editor.view.state)) return;
+    const view = editor.view;
+    const antes = quebrasAgora(view);
+    if (!ligadoAgora.current) {
+      if (antes.length) {
+        proprio.current = true;
+        porAsQuebras(view, []);
+      }
+      setPaginas(null);
+      return;
+    }
+    const m = medidasDoA4(a.offsetWidth);
+    const blocos = blocosDoTexto(view);
+    if (!blocos.length) return;
+    const caixa = a.getBoundingClientRect();
+    // a altura de cada bloco, com as margens dele (sem os vãos, que são elementos à parte)
+    const alturas = blocos.map(({ el }) => {
+      const cs = getComputedStyle(el);
+      return el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    });
+    const primeiro = blocos[0].el;
+    const inicio = primeiro.getBoundingClientRect().top - caixa.top - (parseFloat(getComputedStyle(primeiro).marginTop) || 0);
+    const { quebras } = quebrasDasFolhas(alturas, inicio, m);
+    const novas: QuebraNoDoc[] = quebras.map((q) => ({ pos: blocos[q.antes].pos, altura: q.altura }));
+    const iguais = novas.length === antes.length && novas.every((q, i) => q.pos === antes[i].pos && Math.abs(q.altura - antes[i].altura) < 1);
+    if (!iguais) {
+      proprio.current = true;
+      porAsQuebras(view, novas);
+    }
+    // as páginas cobrem tudo o que está na folha (o cabeçalho, o texto com os vãos, o fim e a decupagem)
+    requestAnimationFrame(() => {
+      if (!ligadoAgora.current) return;
+      // (só os elementos de HTML: a camada dos riscos é um <svg>, sem offsetTop)
+      const fundo = [...a.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.classList.contains('folhas-a4-fundo') && !c.classList.contains('minimapa-trilho'));
+      const fim = Math.max(0, ...fundo.map((c) => c.offsetTop + c.offsetHeight));
+      const n = paginasAte(fim, m);
+      setPaginas((x) => (x && x.n === n && x.altura === m.altura && x.margem === m.margem ? x : { ...m, n }));
+    });
+  }, [editor, folha]);
+
+  // ligar e desligar: na hora
+  useLayoutEffect(() => {
+    medir();
+  }, [ligado, medir]);
+  // o texto mudou: depois da pausa
+  useEffect(() => {
+    if (!ligado) return;
+    const t = setTimeout(medir, PAUSA_MS);
+    return () => clearTimeout(t);
+  }, [versao, ligado, medir]);
+  // a largura mudou, o texto de outra pessoa chegou (a altura), as fontes chegaram: depois da pausa
+  useEffect(() => {
+    const a = folha.current;
+    const texto = editor && !editor.isDestroyed ? (editor.view.dom as HTMLElement) : null;
+    if (!a || !ligado) return;
+    let espera = 0;
+    let largura = a.offsetWidth;
+    let altura = texto?.offsetHeight ?? 0;
+    const depois = () => {
+      clearTimeout(espera);
+      espera = window.setTimeout(medir, PAUSA_MS);
+    };
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            // os vãos que a própria medida põe mudam a altura: só a mudança que não veio deles mede de novo
+            const l = a.offsetWidth;
+            const h = texto?.offsetHeight ?? 0;
+            if (l !== largura) depois();
+            else if (Math.abs(h - altura) > 2 && !proprio.current) depois();
+            proprio.current = false;
+            largura = l;
+            altura = h;
+          });
+    ro?.observe(a);
+    if (texto) ro?.observe(texto);
+    let vivo = true;
+    document.fonts?.ready.then(() => vivo && depois());
+    return () => {
+      vivo = false;
+      clearTimeout(espera);
+      ro?.disconnect();
+    };
+  }, [folha, editor, ligado, medir]);
+
+  return ligado ? paginas : null;
+}
+
+/** As folhas atrás do texto, uma por página, com o respiro entre elas. */
+export function FundoDasFolhas({ paginas }: { paginas: PaginasNaTela }) {
+  return (
+    <div className="folhas-a4-fundo" aria-hidden="true">
+      {Array.from({ length: paginas.n }, (_, k) => (
+        <div key={k} className="folha-a4" style={{ top: k * (paginas.altura + paginas.respiro), height: paginas.altura }} />
+      ))}
+    </div>
+  );
+}

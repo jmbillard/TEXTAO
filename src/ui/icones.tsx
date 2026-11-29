@@ -83,6 +83,9 @@ const D = {
   pino: 'M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z M12 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
   relogio: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2',
   texto: 'M5 6h14 M5 12h14 M5 18h9',
+  // a folha do roteiro (#257): a folha única, comprida, e as páginas A4, uma embaixo da outra
+  folha: 'M7 2.5h10a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1z M9 7h6 M9 10.5h6 M9 14h6 M9 17.5h3',
+  paginas: 'M7 2.5h10a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1z M7 13h10a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V14a1 1 0 0 1 1-1z M9 6h6 M9 16.5h6',
   mao: 'M9 11V5.5a1.5 1.5 0 0 1 3 0V10 M12 9.5V8a1.5 1.5 0 0 1 3 0v3 M15 10a1.5 1.5 0 0 1 3 0v4.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.7-2.3L3.6 15a1.5 1.5 0 0 1 2.3-1.9L9 15.5',
 } as const;
 

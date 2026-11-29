@@ -60,7 +60,8 @@ function foraDoLugar(lugares) {
 
 /**
  * Nada se sobrepõe (#199; geral no #238). Cada regra diz o que conferir, pelo seletor:
- * - `{ onde, filhos, exceto? }`: os filhos à vista de cada `filhos` não se cruzam (os de classe `exceto` ficam de fora);
+ * - `{ onde, filhos, exceto? }`: os filhos à vista de cada `filhos` não se cruzam (os de classe `exceto`, uma ou uma
+ *   lista, ficam de fora);
  * - `{ onde, itens, bloco }`: em cada `bloco`, os `itens` não se cruzam e não saem dele;
  * - `{ onde, inteiros }`: o texto de cada `inteiros` cabe nele, sem corte nem reticências.
  * Devolve a lista do que está errado (vazia é o certo).
@@ -78,7 +79,7 @@ function sobreposicoes(p, regras) {
       for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) if (cruza(r(vs[i]), r(vs[j]))) ruins.push(`${onde}: ${nome(vs[i])} × ${nome(vs[j])}`);
     };
     for (const g of regras) {
-      if (g.filhos) for (const pai of document.querySelectorAll(g.filhos)) pares([...pai.children].filter((e) => !g.exceto || !e.classList.contains(g.exceto)), g.onde);
+      if (g.filhos) for (const pai of document.querySelectorAll(g.filhos)) pares([...pai.children].filter((e) => ![].concat(g.exceto ?? []).some((c) => e.classList.contains(c))), g.onde);
       if (g.bloco)
         for (const b of document.querySelectorAll(g.bloco)) {
           const its = [...b.querySelectorAll(g.itens)];

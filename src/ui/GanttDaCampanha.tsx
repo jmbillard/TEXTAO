@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { MinimapaComJanela } from './Minimapa';
 import type { CardDaCampanha } from '../dados/armazenamento';
 import { barraDaPeca, cargaPorDia, diaDaSemana, diaMais, diasDaLinhaDoTempo, ehAtrasada, gruposDoGantt, type AgrupamentoDoGantt, type BarraDaPeca, type EscalaDoGantt, type EscolhaDoGantt, type GrupoDoGantt, type PapelNoGantt } from '../modelo/ganttDaCampanha';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
@@ -367,74 +368,46 @@ function Legenda() {
 
 /* ---------- o minimapa ---------- */
 
-/** A campanha inteira, em fios: a janela à vista, que se arrasta (o ponteiro) e anda pelas setas (o teclado). */
+/** A campanha inteira, em fios: a janela à vista, que se arrasta (o ponteiro) e anda pelas setas (o teclado), pela
+    peça comum dos minimapas (`MinimapaComJanela`, #257). */
 function Minimapa({ pecas, barras, n, hoje, dias, janela, irPara }: { pecas: readonly CardDaCampanha[]; barras: Map<string, BarraDaPeca>; n: number; hoje: number; dias: string[]; janela: { ini: number; fim: number }; irPara: (x: number, liso?: boolean) => void }) {
-  const mapa = useRef<HTMLDivElement>(null);
-  const arrastando = useRef(false);
   const pc = (x: number) => `${(x / n) * 100}%`;
   const ordem = [...pecas].sort((a, b) => (barras.get(a.id)?.ent ?? 0) - (barras.get(b.id)?.ent ?? 0));
   // as linhas dos fios cabem na altura do mapa (até 3 px de passo)
   const passo = Math.min(3.2, 34 / Math.max(1, ordem.length));
-  const pontoDe = (e: PointerEvent) => {
-    const dentro = mapa.current?.querySelector('.gantt-mapa-dentro')?.getBoundingClientRect();
-    return dentro ? Math.max(0, Math.min(1, (e.clientX - dentro.left) / dentro.width)) : 0;
-  };
-  const meio = (janela.ini + janela.fim) / 2;
-  const tecla = (e: KeyboardEvent) => {
-    const passoDoTeclado = (e.shiftKey ? 7 : 1) / n;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      irPara(meio + (e.key === 'ArrowLeft' ? -passoDoTeclado : passoDoTeclado));
-    } else if (e.key === 'Home' || e.key === 'End') {
-      e.preventDefault();
-      irPara(e.key === 'Home' ? 0 : 1, true);
-    }
-  };
   const semanas = dias.map((d, i) => ({ d, i })).filter(({ i }) => i % 7 === 0);
-  const tudoAVista = janela.fim - janela.ini >= 0.995;
   return (
-    <div
-      ref={mapa}
-      className={`gantt-mapa${tudoAVista ? ' inteiro' : ''}`}
-      role="slider"
-      tabIndex={0}
-      aria-label="A campanha inteira: arraste a janela para ir a outro dia"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(janela.ini * 100)}
-      aria-valuetext={dias.length ? `a partir de ${diaComASemana(dias[Math.min(dias.length - 1, Math.floor(janela.ini * n))])}` : undefined}
-      onKeyDown={tecla}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        arrastando.current = true;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        irPara(pontoDe(e), true);
-      }}
-      onPointerMove={(e) => arrastando.current && irPara(pontoDe(e))}
-      onPointerUp={() => (arrastando.current = false)}
-      onPointerCancel={() => (arrastando.current = false)}
+    <MinimapaComJanela
+      eixo="x"
+      janela={janela}
+      irPara={irPara}
+      rotulo="A campanha inteira: arraste a janela para ir a outro dia"
+      valorEscrito={dias.length ? `a partir de ${diaComASemana(dias[Math.min(dias.length - 1, Math.floor(janela.ini * n))])}` : undefined}
+      passo={1 / n}
+      passoGrande={7 / n}
+      className="gantt-mapa"
+      classeDentro="gantt-mapa-dentro"
+      classeJanela="gantt-mapa-janela"
+      folga={[8, 8]}
     >
-      <div className="gantt-mapa-dentro">
-        {ordem.map((p, r) => {
-          const b = barras.get(p.id)!;
-          const top = `${r * passo}px`;
-          const tom = b.aberta && b.atraso ? 'atrasou' : etapaDaBarra(p);
-          return (
-            <span key={p.id}>
-              <span className={`gantt-mapa-fio ${tom}`} style={{ left: pc(b.ent), width: pc(b.ate + (b.aberta ? 0.5 : 1) - b.ent), top }} />
-              {b.resto && <span className="gantt-mapa-resto" style={{ left: pc(b.resto[0] + 0.5), width: pc(b.resto[1] + 0.5 - b.resto[0]), top }} />}
-              {b.exibe !== null && <span className="gantt-mapa-exibe" style={{ left: pc(b.exibe + 0.5), top: `${r * passo - 1}px` }} />}
-            </span>
-          );
-        })}
-        {hoje >= 0 && <span className="gantt-mapa-hoje" style={{ left: pc(hoje + 0.5) }} />}
-        {semanas.map(({ d, i }) => (
-          <span key={d} className="gantt-mapa-sem" style={{ left: pc(i) }}>
-            {diaCurto(d)}
+      {ordem.map((p, r) => {
+        const b = barras.get(p.id)!;
+        const top = `${r * passo}px`;
+        const tom = b.aberta && b.atraso ? 'atrasou' : etapaDaBarra(p);
+        return (
+          <span key={p.id}>
+            <span className={`gantt-mapa-fio ${tom}`} style={{ left: pc(b.ent), width: pc(b.ate + (b.aberta ? 0.5 : 1) - b.ent), top }} />
+            {b.resto && <span className="gantt-mapa-resto" style={{ left: pc(b.resto[0] + 0.5), width: pc(b.resto[1] + 0.5 - b.resto[0]), top }} />}
+            {b.exibe !== null && <span className="gantt-mapa-exibe" style={{ left: pc(b.exibe + 0.5), top: `${r * passo - 1}px` }} />}
           </span>
-        ))}
-      </div>
-      {!tudoAVista && <span className="gantt-mapa-janela" style={{ left: `calc(8px + (100% - 16px) * ${janela.ini.toFixed(4)})`, width: `calc((100% - 16px) * ${(janela.fim - janela.ini).toFixed(4)})` }} />}
-    </div>
+        );
+      })}
+      {hoje >= 0 && <span className="gantt-mapa-hoje" style={{ left: pc(hoje + 0.5) }} />}
+      {semanas.map(({ d, i }) => (
+        <span key={d} className="gantt-mapa-sem" style={{ left: pc(i) }}>
+          {diaCurto(d)}
+        </span>
+      ))}
+    </MinimapaComJanela>
   );
 }
