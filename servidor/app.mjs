@@ -85,6 +85,7 @@ import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
+import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
@@ -1353,6 +1354,59 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   });
   const releitura = agendar(() => relerAProducao(), UM_MINUTO);
   releitura?.unref?.();
+
+  /* ---------- os cards de filme (#239): o PROMeiro grava a Produção de cada card de filme do Trello ---------- */
+  // os cards de filme não entram na produção da arte (ADR 0001), e o n8n só registrava lá a claquete das atrações com
+  // filmes: o card de filme em produção não aparecia nas Produções. O PROMeiro lê a lista dos filmes (a exceção do ADR
+  // 0006, o andamento dos cards de filme) a cada 5 minutos e grava a Produção de cada card de filme ativo, sem
+  // duplicar a que a produção da arte já tem. Nada muda no Trello nem no Teable
+  let lendoOsFilmes = null;
+  let ultimaDosFilmes = null;
+  /** Lê os cards de filme e grava as Produções deles. Nunca lança. @returns { em, lidos, novas, mudadas, anotados } ou null */
+  function lerOsCardsDeFilme() {
+    lendoOsFilmes ??= (async () => {
+      if (!trello.cardsDeFilme) return null;
+      const quando = new Date().toISOString();
+      try {
+        const lidos = await trello.cardsDeFilme();
+        if (!lidos) return null;
+        const cfg = trello.config ?? {};
+        const regras = {
+          lista: cfg.filmes?.lista ?? '',
+          saidas: [...pracas.map((p) => p.saida), cfg.entregues].filter(Boolean),
+          campoPraca: cfg.campos?.praca ?? '',
+          pracaDosFilmes: cfg.filmes?.praca ?? '',
+          campoPrioridade: cfg.campos?.prioridade ?? '',
+          prioridadeAlta: cfg.prioridadeAlta ?? '',
+          pracas,
+          designerDoMembro: (() => {
+            const porMembro = new Map(pessoas.designersAtivos().filter((d) => d.membro).map((d) => [d.membro, d.nome]));
+            return (m) => porMembro.get(m) ?? null;
+          })(),
+          hoje: new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10),
+        };
+        const naLista = new Set(lidos.cards.map((c) => String(c.id)));
+        // as Produções de filme que saíram da lista (entregues, devolvidas a uma praça, arquivadas): lidas uma a uma
+        const desde = new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString();
+        const sairam = await trello.cardsDeFilmePorId(producoes.cardsDeFilmeAbertos(desde).filter((id) => !naLista.has(id)));
+        const itens = [...lidos.cards, ...sairam].map((card) => {
+          const exibicao = exibicaoDoCard(card, lidos.exibicoes, lidos.filmes);
+          return { producao: producaoDoCardDeFilme(card, exibicao, regras), criar: cardDeFilmeEntra(card, exibicao, regras) };
+        });
+        const r = producoes.dosCardsDeFilme(itens, quando);
+        if (r.novas || r.anotados) console.log(`[producoes] cards de filme: ${r.lidos} lidos, ${r.novas} Produções novas, ${r.anotados} eventos`);
+        return (ultimaDosFilmes = { em: quando, ...r });
+      } catch (e) {
+        console.warn(`[producoes] não consegui ler os cards de filme: ${e instanceof Error ? e.message : e}`);
+        return null;
+      }
+    })().finally(() => (lendoOsFilmes = null));
+    return lendoOsFilmes;
+  }
+  // depois da primeira releitura (a carga do Teable vem antes: o card que ela tem não duplica) e a cada 5 minutos
+  const cardsDeFilmeProntos = releituraPronta.then(() => primeiraVerificacao).then(() => lerOsCardsDeFilme());
+  const leituraDosFilmes = agendar(() => lerOsCardsDeFilme(), 5 * UM_MINUTO);
+  leituraDosFilmes?.unref?.();
 
   /* ---------- o aviso do Trello (#87): o webhook do quadro e a fila do que chegou ---------- */
   let garantindo = null;
@@ -5874,6 +5928,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A primeira releitura da produção da arte (depois da carga inicial), e reler de novo. */
   app.releituraPronta = releituraPronta;
   app.relerAProducao = relerAProducao;
+  /** A primeira leitura dos cards de filme (#239), e ler de novo; a última, para conferir. */
+  app.cardsDeFilmeProntos = cardsDeFilmeProntos;
+  app.lerOsCardsDeFilme = lerOsCardsDeFilme;
+  app.ultimaDosCardsDeFilme = () => ultimaDosFilmes;
   /** O cartão da pauta no Teams (#135): conferir os horários agora, e esperar os envios em curso. */
   /**
    * A limpeza do banco enxuto (#205), que o servidor roda junto do backup: os históricos que ninguém lê e o ydoc dos
@@ -5888,6 +5946,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.cartaoEmDia = () => cartaoDoTeams.emDia();
   app.fechar = async () => {
     clearInterval(releitura);
+    clearInterval(leituraDosFilmes);
     clearInterval(batimento);
     clearInterval(verificacaoDiaria);
     clearInterval(conferenciaDoAviso);

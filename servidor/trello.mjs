@@ -1282,6 +1282,57 @@ export function criarTrello(env, deps = {}) {
     return porCard;
   }
 
+  /* ---------- os cards de filme que viram Produção (#239) ---------- */
+  // o que o card de filme traz: o andamento (etiquetas, membros, concluído, arquivado), o checklist das artes, o due e
+  // os campos (a praça, a prioridade). A exceção do ADR 0006: os cards de filme não entram na produção da arte
+  const DO_CARD_DE_FILME = { fields: 'name,idList,closed,due,dueComplete,labels', members: 'true', member_fields: 'fullName', checklists: 'all', checklist_fields: 'name', customFieldItems: 'true' };
+
+  /**
+   * Os cards da lista dos filmes, com as exibições de ontem em diante (a ligação pelo card_ID e, para o card legado do
+   * FilmeBOT, o nome, a sessão e o dia) e, quando algum card não tem a exibição ligada, os filmes da tabela de filmes.
+   * null sem o Trello ou sem a lista dos filmes configurados. Lança com o Trello fora.
+   * @returns { cards, exibicoes: [{ card, exibicao, sessao, data, filme }], filmes: [{ id, titulo }] } | null
+   */
+  async function cardsDeFilme() {
+    if (!c.chave || !c.token || !c.filmes.lista) return null;
+    const cards = await trello('GET', `/lists/${encodeURIComponent(c.filmes.lista)}/cards`, { consulta: DO_CARD_DE_FILME });
+    const lidos = (Array.isArray(cards) ? cards : []).filter((x) => x && /^[0-9a-f]{24}$/i.test(String(x.id ?? '')));
+    let exibicoes = [];
+    if (t.exibicoes && consultar) {
+      const linhas = await sql(
+        `SELECT "card_ID", "exibicao", "sessao", "data_de_exibicao", "filme", "labels" FROM ${t.exibicoes}
+         WHERE ("data_de_exibicao" AT TIME ZONE 'America/Sao_Paulo')::date >= (now() AT TIME ZONE 'America/Sao_Paulo')::date - 2
+            OR "card_ID" = ANY($1::text[])`,
+        [lidos.map((x) => String(x.id))],
+      );
+      // a exibição cancelada (a etiqueta CANCELADO, como na fila) não liga card nenhum
+      exibicoes = linhas
+        .filter((l) => !ignorarExibicao(l) && !/"CANCELADO"/i.test(typeof l.labels === 'string' ? l.labels : JSON.stringify(l.labels ?? [])))
+        .map((l) => ({ card: String(l.card_ID ?? '').trim(), exibicao: String(l.exibicao ?? '').trim(), sessao: String(primeiroLigado(l.sessao)?.titulo ?? l.sessao ?? '').trim(), data: instante(l.data_de_exibicao), filme: primeiroLigado(l.filme) }));
+    }
+    const comExibicao = new Set(exibicoes.map((e) => e.card).filter(Boolean));
+    let filmes = [];
+    if (t.filmes && consultar && lidos.some((x) => !comExibicao.has(String(x.id))))
+      filmes = (await sql(`SELECT "__id", "titulo", "ano_de_producao" FROM ${t.filmes}`, [])).map((l) => ({ id: String(l.__id), titulo: String(l.titulo ?? '').trim() })).filter((f) => f.titulo);
+    return { cards: lidos, exibicoes, filmes };
+  }
+
+  /** Os cards de filme pelo id (os que já são Produção e saíram da lista dos filmes: entregues, devolvidos, arquivados),
+      em lotes de 10 pelo /batch. O card que o Trello não devolve fica de fora. */
+  async function cardsDeFilmePorId(ids) {
+    const validos = [...new Set(ids.filter((id) => /^[0-9a-f]{24}$/i.test(String(id ?? ''))))];
+    if (!validos.length || !c.chave || !c.token) return [];
+    // no /batch a vírgula separa os endereços: sem a lista de campos (o card vem com todos)
+    const consulta = 'members=true&member_fields=fullName&checklists=all&customFieldItems=true';
+    const saida = [];
+    for (let i = 0; i < validos.length; i += 10) {
+      const urls = validos.slice(i, i + 10).map((id) => `/cards/${id}?${consulta}`).join(',');
+      const r = await trello('GET', '/batch', { consulta: { urls } });
+      for (const x of Array.isArray(r) ? r : []) if (x?.['200']?.id) saida.push(x['200']);
+    }
+    return saida;
+  }
+
   /** As chaves (dentre estas) que são prioridade (veja chavesPrioritarias); sem a lista configurada ou fora do ar, nenhuma. */
   async function listaDePrioridade(chaves) {
     const validas = [...new Set(chaves.filter(Boolean))];
@@ -1539,5 +1590,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, itensDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, itensDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
 }
