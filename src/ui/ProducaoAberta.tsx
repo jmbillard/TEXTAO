@@ -640,7 +640,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         id="alteracoes"
         titulo="Alterações"
         extra={alteracoes.length ? contador(alteracoes.filter((a) => a.feita).length, alteracoes.length) : undefined}
-        resumo={alteracoes.map((a) => semOPrefixo(a.nome)).join(' · ') || 'nenhuma alteração'}
+        resumo={alteracoes.map((a) => semOPrefixo(a.nome)).join(' · ')}
         aberta={abertas.has('alteracoes')}
         alternar={() => alternar('alteracoes')}
       >

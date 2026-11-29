@@ -466,7 +466,7 @@ export function criarProducoes(db) {
     mudarTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ?, fora_do_texto = ? WHERE id = ?'),
     foraDoTexto: db.prepare('SELECT fora_do_texto FROM producoes WHERE id = ?'),
     paraOChecklist: db.prepare("SELECT id FROM producoes WHERE ((card_id IS NOT NULL AND card_id <> '') OR roteiro_id IS NOT NULL) AND arquivada = 0 AND card_de_filme = 0 AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND entrega_em >= ?)) ORDER BY atualizada_em DESC"),
-    anotarDoTrello: db.prepare(
+    anotarComOrigem: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     mudarFogos: db.prepare('UPDATE producoes SET fogo_das_artes = ?, atualizada_em = ? WHERE id = ?'),
@@ -749,7 +749,7 @@ export function criarProducoes(db) {
       for (const ev of mudancas) {
         const quando = quandoDe(ev);
         const vale = ev.tipo === 'arte-renomeada' || !atrasado(id, { ...ev, quando });
-        q.anotarDoTrello.run(randomUUID(), id, ev.tipo, null, ev.antes ?? null, ev.depois ?? null, 'trello', 'Trello', quando, ORIGEM_TRELLO, em);
+        q.anotarComOrigem.run(randomUUID(), id, ev.tipo, null, ev.antes ?? null, ev.depois ?? null, 'trello', 'Trello', quando, ORIGEM_TRELLO, em);
         if (vale) {
           mudarAProducao(id, { ...ev, quando }, em, []);
           mudaram++;
@@ -775,7 +775,7 @@ export function criarProducoes(db) {
     try {
       const evs = [...renomear.map((r) => ({ tipo: 'arte-renomeada', antes: r.antes, depois: r.depois })), ...incluir.map((a) => ({ tipo: 'arte-incluida', antes: null, depois: a }))];
       for (const ev of evs) {
-        q.anotarDoTrello.run(randomUUID(), id, ev.tipo, null, ev.antes, ev.depois, 'texto', 'O texto do roteiro', em, ORIGEM_PROMEIRO, em);
+        q.anotarComOrigem.run(randomUUID(), id, ev.tipo, null, ev.antes, ev.depois, 'texto', 'O texto do roteiro', em, ORIGEM_PROMEIRO, em);
         mudarAProducao(id, { ...ev, quando: em }, em, []);
       }
       const fora = [...new Set([...lista(q.foraDoTexto.get(id)?.fora_do_texto), ...sairam])];
