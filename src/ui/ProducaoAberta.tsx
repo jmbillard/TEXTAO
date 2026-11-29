@@ -41,7 +41,7 @@ import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { BolinhaDeEstado, RelativoAMao, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
@@ -1076,12 +1076,7 @@ function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce
         )}
         <span className="pa-espaco" />
         {veOTrello && lida?.trello && (
-          <a className="cu-trello" href={lida.trello} target="_blank" rel="noopener noreferrer" aria-label="Abrir no Trello">
-            <Icone nome="quadro" tam={16} traco={1.8} />
-            <span className="cu-trello-texto" aria-hidden="true">
-              <span>Abrir no Trello</span>
-            </span>
-          </a>
+          <BotaoDoTrello href={lida.trello} className="cu-trello" />
         )}
       </footer>
 

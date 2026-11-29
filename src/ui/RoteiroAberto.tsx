@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Riscado } from './Riscado';
 import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { NomeDaClaquete, versoesDoResumo } from './Apelido';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
@@ -180,7 +181,7 @@ function ArtesDoEditor({ artes }: { artes: ArtesDoRoteiro }) {
   const arte = (a: ArteDoRoteiro, k: number) => (
     <li key={`${a.origem}-${k}`} className={`arte-aberta ${a.estado}`} data-estado={a.estado} data-origem={a.origem}>
       <span className="st" aria-hidden="true" />
-      <span className="t">{a.texto}</span>
+      <span className="t">{a.estado === 'ja-existe' ? <Riscado semente={k}>{a.texto}</Riscado> : a.texto}</span>
       <span className="estado-da-arte">{NOME_DO_ESTADO[a.estado]}</span>
       <span className="meta">
         {a.tipos.length > 0 && <span>{a.tipos.join(' · ')}</span>}

@@ -92,10 +92,10 @@ describe('nomeComOSufixo: o código colado no fim do nome, uma vez só, no padr�
     expect(nomeComOSufixo('CHAMADA_CODIGO_27/11 (AH)', versoes('CHAMADA_CODIGO_27/11 (AH)'), false)).toBe('CHAMADA_CODIGO_27/11');
   });
 
-  it('o desconhecido aparece cru e o "?" da leitura só pelo dia continua, no sufixo', () => {
+  it('o desconhecido aparece cru; a leitura só pelo dia vai sem o "?" no fim (#240: a dúvida fica na dica)', () => {
     expect(nomeComOSufixo('Show 27/11 (XYZ)', versoes('Show 27/11 (XYZ)'), true)).toBe('Show 27/11 (XYZ)');
     const soODia = versoesDoRoteiro(['SÁBADO, 22H'], 'Show 28/11', DIA);
-    expect(nomeComOSufixo('Show 28/11', soODia, true)).toBe('Show 28/11 (N)?');
+    expect(nomeComOSufixo('Show 28/11', soODia, true)).toBe('Show 28/11 (N)');
   });
 
   it('sem versão, o nome como está', () => {

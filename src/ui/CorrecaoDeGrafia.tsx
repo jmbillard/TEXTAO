@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Riscado } from "./Riscado";
 import {
   aplicarCorrecoes,
   desfazerCorrecoes,
@@ -107,7 +108,7 @@ const Claquete = ({
 }) => (
   <span className="cor-claquete">
     {parte[0]}
-    <mark className={classe}>{parte[1]}</mark>
+    <mark className={classe}>{classe === "cor-antes" ? <Riscado className="apagado">{parte[1]}</Riscado> : parte[1]}</mark>
   </span>
 );
 

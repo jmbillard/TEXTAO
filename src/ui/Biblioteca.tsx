@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Riscado } from './Riscado';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { manutencaoDosCadastros } from './Cadastros';
@@ -33,7 +34,7 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { BolinhaDeEstado, CONVITES, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, Marca, MarcaTexto, NA_PRIORIDADE, RABISCOS, NadaNaBusca, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello, CONVITES, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, Marca, MarcaTexto, NA_PRIORIDADE, RABISCOS, NadaNaBusca, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -736,7 +737,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
     >
       <button type="button" className="card-semana-abrir" onClick={abrirCard} aria-haspopup="dialog">
         <span className="card-semana-claquete" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
-          {nomeDaClaquete}
+          {etapa === 'caiu' ? <Riscado className="apagado">{nomeDaClaquete}</Riscado> : nomeDaClaquete}
         </span>
         <ConflitoDoCard versoes={versoes} />
         <span className="card-semana-linha">
@@ -770,7 +771,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
               <FecharOCardAberto rotulo="Fechar o card" />
             </div>
             <h2 id={idTitulo}>
-              <span className="card-semana-claquete">{nomeDaClaquete}</span>
+              <span className="card-semana-claquete">{etapa === 'caiu' ? <Riscado className="apagado">{nomeDaClaquete}</Riscado> : nomeDaClaquete}</span>
               {podeApelidar && lapis('card-lapis-ficha')}
             </h2>
             <ConflitoDoCard versoes={versoes} />
@@ -800,9 +801,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
                   <Icone nome="arquivo" tam={15} traco={1.9} />
                 </button>
                 {r.trello?.url && (
-                  <a href={r.trello.url} target="_blank" rel="noreferrer" title="Abrir o card no Trello" aria-label={`Abrir ${claquete} no Trello`}>
-                    <Icone nome="quadro" tam={15} traco={1.9} />
-                  </a>
+                  <BotaoDoTrello href={r.trello.url} pequeno lado="antes" />
                 )}
               </span>
             </div>

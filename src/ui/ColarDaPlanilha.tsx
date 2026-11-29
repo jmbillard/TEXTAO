@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Riscado } from './Riscado';
 import { aplicarOColado, demandasQueEntram, lerOColado, type BlocoDoColado } from '../modelo/colarDaPlanilha';
 import { quaisCasam } from '../dados/armazenamento';
 import { nomeDoTipo, type Ausencia } from '../modelo/ausencias';
@@ -247,7 +248,7 @@ function BlocoLido({ b, dados, casa, resposta, responder }: { b: BlocoDoColado; 
                 key={`d${i}`}
                 className={`${lerDemanda(d.padrao, dados.dia).tipo === 'claquete' ? 'colar-claquete' : 'colar-tarefa'}${fora ? ' colar-de-fora' : ''}`}
                 title={fora === 'claquete' ? 'fica de fora: não casa com nenhuma Produção' : fora === 'tarefa' ? 'fica de fora: tarefa' : fora === 'info' ? 'fica de fora: é da claquete de fora' : undefined}>
-                {d.padrao}
+                {fora ? <Riscado className="apagado">{d.padrao}</Riscado> : d.padrao}
               </span>
             );
           })}

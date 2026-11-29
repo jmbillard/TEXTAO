@@ -259,8 +259,8 @@ export function codigoAMao(texto: unknown): { codigo: string } | { recusa: strin
 
 /**
  * O nome como a tela mostra (#152): sem o código que ele já traz no fim e, com a opção ligada, o código das versões no
- * padrão colado no fim, uma vez só ("CHAMADA_CODIGO_27/11 (AH)"). A versão que veio só do dia da semana leva o "?"
- * depois ("(N)?"); o código desconhecido aparece cru. Desligada, ou sem versão, só o nome.
+ * padrão colado no fim, uma vez só ("CHAMADA_CODIGO_27/11 (AH)"). A versão que veio só do dia da semana vai sem o "?"
+ * (#240); o código desconhecido aparece cru. Desligada, ou sem versão, só o nome.
  */
 export function nomeComOSufixo(nome: string, versoes: readonly Versao[], mostrar: boolean): string {
   const semCodigo = nomeSemOCodigo(nome);
@@ -280,10 +280,10 @@ export function nomeSemOCodigo(nome: string): string {
   return antes.versoes.length ? `${antes.semVersao}${texto.slice(semPraca.length)}` : texto;
 }
 
-/** O sufixo das versões: o código no padrão e o "?" da leitura só pelo dia; '' sem versão. */
+/** O sufixo das versões: o código no padrão; '' sem versão. A leitura só pelo dia vai sem o "?" no fim (#240): a
+    dúvida fica na dica do código (`dicaDasVersoes`) e no aviso do conflito. */
 export function sufixoDasVersoes(versoes: readonly Versao[]): string {
-  const codigo = codigoDasVersoes(versoes);
-  return codigo && `${codigo}${versoes.some((v) => v.conhecida && v.aConferir) && versoes.every((v) => v.conhecida) ? '?' : ''}`;
+  return codigoDasVersoes(versoes);
 }
 
 /** A preferência de cada pessoa (#152): "Mostrar o código das versões", no PROMeiro todo. */

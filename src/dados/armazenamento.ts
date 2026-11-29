@@ -1896,6 +1896,8 @@ export interface ArteDoCard {
 }
 /** Os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; vazio sem nenhum. */
 export const lerCaminhosDoRoteiro = (roteiro: string) => pedir<{ producoes: { praca: string; caminhos: CaminhosDaArte }[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/caminhos`);
+/** As Produções do Roteiro (#240): o id e a praça de cada uma (vazio antes de ir para a produção da arte). */
+export const lerProducoesDoRoteiro = (roteiro: string) => pedir<{ producoes: { id: string; praca: string }[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/producoes`);
 export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
 /** O que as ações do card aberto (#160) respondem: o que foi feito, o card como a tela mostra e a Produção aberta. */
 export interface RespostaDoCardAberto {

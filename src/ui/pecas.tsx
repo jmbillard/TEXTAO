@@ -95,6 +95,25 @@ export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '
     </button>
   );
 }
+/**
+ * O botão do Trello (#240), o mesmo em todo o PROMeiro: só o ícone do quadro na cor do Trello (`--trello`), que abre
+ * "Abrir no Trello" no hover e no foco (o `BotaoQueSeExpande`, com `href`); no toque, o texto fica à vista. Sem `href`
+ * (o card que entrou pelo upload antigo, sem link), o ícone fica parado, com o porquê no `title`.
+ * @param pequeno o ícone menor, para as linhas e os cards densos
+ */
+export function BotaoDoTrello({ href, texto = 'Abrir no Trello', title, pequeno = false, lado = 'depois', className = '' }: { href?: string; texto?: string; title?: string; pequeno?: boolean; lado?: 'antes' | 'depois'; className?: string }) {
+  return (
+    <BotaoQueSeExpande
+      icone={<Icone nome="quadro" tam={pequeno ? 14 : 16} traco={pequeno ? 2.2 : 1.9} />}
+      texto={texto}
+      href={href}
+      lado={lado}
+      disabled={!href}
+      title={title}
+      className={`botao-do-trello${pequeno ? ' pequeno' : ''}${className ? ` ${className}` : ''}`}
+    />
+  );
+}
 const TextoQueSeExpande = ({ texto }: { texto: string }) => (
   <span className="botao-que-se-expande-texto" aria-hidden="true">
     <span>{texto}</span>

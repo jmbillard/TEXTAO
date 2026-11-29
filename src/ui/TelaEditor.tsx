@@ -33,7 +33,7 @@ import { Claquete, EscolhaDeTipo, Marca, MarcaTexto, MenuDeOpcoes, NA_PRIORIDADE
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useTelaDeCelular } from './faixa';
 import { Icone, Selo, type NomeIcone } from './icones';
-import { Riscado } from './Comparar';
+import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
 import { ehDocx, ehPdf, SeletorDoOriginal, VisorOriginal } from './VisorOriginal';
