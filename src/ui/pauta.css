@@ -4,7 +4,7 @@
    O movimento: a entrada em cascata curta (--i), a troca de dia ou de semana deslizando (trocaDaPauta.ts), o número da
    contagem virando, a busca recolhendo; com o movimento reduzido, tudo só esmaece. */
 
-.pauta-pagina { max-width: 1680px; margin: 0 auto; padding: 18px 32px 120px; }
+.pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 18px 32px 120px; }
 .pauta .cad-topo { max-width: 1680px; padding-left: 32px; padding-right: 32px; }
 .pauta .rotulo { font: 600 11px/1.4 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 

@@ -2,7 +2,7 @@
    as exceções em cartões (o problema em ultra, o ligado à mão em neutro), as praças com as regras em "chips"
    tracejados e a barra única de salvar embaixo. */
 
-.cfg { max-width: 1104px; margin: 0 auto; padding: 28px max(20px, env(safe-area-inset-right, 0px)) 140px max(20px, env(safe-area-inset-left, 0px)); }
+.cfg { max-width: var(--largura-leitura); margin: 0 auto; padding: 28px max(20px, env(safe-area-inset-right, 0px)) 140px max(20px, env(safe-area-inset-left, 0px)); }
 .cfg-cabeca { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 8px 0 26px; }
 .cfg-cabeca h1 { font: 400 46px/1.05 var(--serifa); letter-spacing: -0.01em; margin: 0; color: var(--tinta); }
 .cfg-so-admin { display: inline-flex; align-items: center; gap: 5px; font: 500 12.5px var(--sans); color: var(--tinta2); background: var(--neutro); border-radius: 99px; padding: 4px 10px; }
@@ -381,7 +381,7 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-senha-feito { margin: 0; font: 400 13px var(--sans); color: var(--ultra-tinta); }
 
 /* ---------- as páginas por assunto (#218): a coluna recolhível e a página ---------- */
-.cfg-casca { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; max-width: 1440px; margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); transition: grid-template-columns var(--medio) var(--suave); }
+.cfg-casca { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; max-width: calc(var(--largura-leitura) + 236px + 32px); margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); transition: grid-template-columns var(--medio) var(--suave); }
 .cfg-casca:has(.cfg-coluna[data-recolhida]) { grid-template-columns: 52px minmax(0, 1fr); }
 .cfg-casca > .cfg { max-width: none; margin: 0; padding-left: 0; padding-right: 0; min-width: 0; }
 .cfg-coluna { position: sticky; top: 12px; align-self: start; padding-top: 28px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }

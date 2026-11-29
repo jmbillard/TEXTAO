@@ -20,6 +20,10 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
   `--sombra-menu` (o que flutua: menus, balões) e `--sombra-leve` (o que se ergue um pouco: a opção escolhida do
   segmento, a bolinha do interruptor, a página ativa da coluna). Nada de `box-shadow` com cor própria; o contorno
   de foco e as linhas desenhadas com `box-shadow` (1px de régua) não são sombra.
+- **Duas larguras de página** (#264), em tokens: `--largura-leitura` (1060 px: as listas, os formulários, os Cadastros,
+  a Fila e os Roteiros, a Configuração, o Importar, o começo dos Filmes) e `--largura-quadro` (1680 px: a barra do topo,
+  as agendas, a Pauta, o quadro dos Roteiros, as prévias, a comparação e o roteiro aberto). As Produções e o Montar a
+  pauta ocupam a janela inteira (as colunas rolam dentro dela); a folha de escrita tem a largura da folha.
 - **O número do app** (#264): Inter, peso 600, algarismos tabulares (`font-variant-numeric: tabular-nums`), na cor do
   texto em volta. Nada de número em serifa nem em itálico (as contagens "3 artes", "1 envio", "1 roteiro na fila", os
   números da campanha, do placar da conferência e do Sistema); o `--ultra` só quando o número é estado ou é seu.
