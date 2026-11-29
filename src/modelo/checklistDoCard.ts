@@ -1,0 +1,173 @@
+/* O checklist do card no Trello e as artes da Produção (#255).
+
+   As artes da Produção seguem o checklist do card: o nome e a marca de cada item, lidos ao abrir o card e na releitura
+   periódica (servidor/checklist-do-card.mjs). O PROMeiro continua dono do que for feito nele: o que ele faz já vai ao
+   checklist (o espelho), e a leitura só traz o que mudou no Trello desde a última leitura (o `visto`), para a marca
+   feita no PROMeiro (ou no Padeiro, que não vai ao Trello) não voltar atrás. Quando os dois lados mudam a mesma arte,
+   vale a ação mais recente (a regra do conflito das Produções, pela data da ação).
+
+   A mesma regra de casar a arte velha com a nova (`casarArtes`) serve para o texto do roteiro mudado depois do envio. */
+import { chaveDeArte } from './diferencas';
+
+/** Um item do checklist do card, como o Trello diz agora. */
+export interface ItemDoChecklist {
+  id: string;
+  nome: string;
+  feito: boolean;
+}
+
+/** O checklist como estava na última leitura. */
+export interface ChecklistVisto {
+  em: string;
+  itens: ItemDoChecklist[];
+}
+
+/** Uma mudança nas artes da Produção, com o item do Trello que a trouxe. */
+export type MudancaDoChecklist =
+  | { tipo: 'arte-renomeada'; antes: string; depois: string; item: string }
+  | { tipo: 'arte-marcada'; antes: null; depois: string; item: string }
+  | { tipo: 'arte-desmarcada'; antes: string; depois: null; item: string }
+  | { tipo: 'arte-incluida'; antes: null; depois: string; item: string }
+  | { tipo: 'arte-apagada'; antes: string; depois: null; item: string };
+
+/** A distância de edição entre dois textos (Levenshtein). */
+function distancia(a: string, b: string): number {
+  let antes = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const agora = [i];
+    for (let j = 1; j <= b.length; j++) agora[j] = Math.min(antes[j] + 1, agora[j - 1] + 1, antes[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    antes = agora;
+  }
+  return antes[b.length];
+}
+
+/** Quanto dois nomes de arte se parecem, de 0 a 1, pela chave da arte (sem caixa, acento e pontuação). */
+export function semelhancaDaArte(a: string, b: string): number {
+  const [x, y] = [chaveDeArte(a), chaveDeArte(b)];
+  if (!x || !y) return 0;
+  return 1 - distancia(x, y) / Math.max(x.length, y.length);
+}
+
+/** A semelhança que casa duas artes em qualquer posição. */
+const PARECIDA = 0.5;
+/** Na mesma posição, basta menos: o texto reescrito em parte. */
+const NA_MESMA_POSICAO = 0.34;
+
+/**
+ * Casa as artes velhas com as novas (#255), pela posição e pela semelhança: primeiro o mesmo nome (a chave da arte,
+ * em qualquer posição); depois, das que sobram, a mais parecida (a partir de PARECIDA, ou de NA_MESMA_POSICAO na mesma
+ * posição), a mais parecida primeiro e, no empate, a mais perto. O resto da velha saiu; o resto da nova entrou.
+ * @returns os pares [velha, nova] (os índices, na ordem da velha), as que saíram e as que entraram
+ */
+export function casarArtes(velhas: readonly string[], novas: readonly string[]): { pares: [number, number][]; sairam: number[]; entraram: number[] } {
+  const pares: [number, number][] = [];
+  const [usadaV, usadaN] = [new Set<number>(), new Set<number>()];
+  velhas.forEach((v, i) => {
+    const j = novas.findIndex((n, j) => !usadaN.has(j) && chaveDeArte(n) === chaveDeArte(v));
+    if (j < 0) return;
+    pares.push([i, j]);
+    usadaV.add(i);
+    usadaN.add(j);
+  });
+  const candidatos: { i: number; j: number; s: number }[] = [];
+  velhas.forEach((v, i) => {
+    if (usadaV.has(i)) return;
+    novas.forEach((n, j) => {
+      if (usadaN.has(j)) return;
+      const s = semelhancaDaArte(v, n);
+      if (s >= PARECIDA || (i === j && s >= NA_MESMA_POSICAO)) candidatos.push({ i, j, s });
+    });
+  });
+  candidatos.sort((a, b) => b.s - a.s || Math.abs(a.i - a.j) - Math.abs(b.i - b.j));
+  for (const { i, j } of candidatos) {
+    if (usadaV.has(i) || usadaN.has(j)) continue;
+    pares.push([i, j]);
+    usadaV.add(i);
+    usadaN.add(j);
+  }
+  pares.sort((a, b) => a[0] - b[0]);
+  return { pares, sairam: velhas.map((_, i) => i).filter((i) => !usadaV.has(i)), entraram: novas.map((_, j) => j).filter((j) => !usadaN.has(j)) };
+}
+
+/**
+ * O que o checklist do card muda nas artes da Produção (#255).
+ *
+ * Na primeira leitura (sem `visto`), o checklist é casado com as artes (`casarArtes`): o nome do Trello vale (a equipe
+ * corrige ali), a marca do Trello vale onde o PROMeiro ainda não mexeu (`comEvento`), e o item que só o Trello tem
+ * entra. A arte que só o PROMeiro tem fica (não se sabe se o Trello a apagou). O checklist vazio não muda nada.
+ *
+ * Depois, só o que mudou no Trello desde o `visto`, item por item (pelo id do item): o nome trocado, a marca trocada,
+ * o item novo e o item que saiu. O que a Produção já tem igual (o espelho do próprio PROMeiro) não vira mudança.
+ *
+ * @param artes os itens das artes da Produção como valem agora
+ * @param marcadas os itens marcados
+ * @param comEvento a arte já foi marcada ou desmarcada no PROMeiro (ou no Padeiro)
+ */
+export function mudancasDoChecklist({
+  artes,
+  marcadas,
+  visto,
+  trello,
+  comEvento,
+}: {
+  artes: readonly string[];
+  marcadas: readonly string[];
+  visto: ChecklistVisto | null;
+  trello: readonly ItemDoChecklist[];
+  comEvento: (arte: string) => boolean;
+}): MudancaDoChecklist[] {
+  const k = chaveDeArte;
+  const mudancas: MudancaDoChecklist[] = [];
+  let atuais = [...artes];
+  const marc = new Set(marcadas.map(k));
+  const tem = (nome: string) => atuais.some((a) => k(a) === k(nome));
+  const renomear = (de: string, para: string, item: string) => {
+    mudancas.push({ tipo: 'arte-renomeada', antes: de, depois: para, item });
+    atuais = atuais.map((a) => (k(a) === k(de) ? para : a));
+    if (marc.delete(k(de))) marc.add(k(para));
+  };
+  const marcar = (nome: string, feito: boolean, item: string) => {
+    if (marc.has(k(nome)) === feito) return;
+    mudancas.push(feito ? { tipo: 'arte-marcada', antes: null, depois: nome, item } : { tipo: 'arte-desmarcada', antes: nome, depois: null, item });
+    if (feito) marc.add(k(nome));
+    else marc.delete(k(nome));
+  };
+  const incluir = (t: ItemDoChecklist) => {
+    mudancas.push({ tipo: 'arte-incluida', antes: null, depois: t.nome, item: t.id });
+    atuais.push(t.nome);
+    marcar(t.nome, t.feito, t.id);
+  };
+
+  if (!visto) {
+    if (!trello.length) return [];
+    const velhas = [...atuais];
+    const { pares, entraram } = casarArtes(velhas, trello.map((t) => t.nome));
+    for (const [i, j] of pares) {
+      const [a, t] = [velhas[i], trello[j]];
+      if (k(a) !== k(t.nome)) renomear(a, t.nome, t.id);
+      if (!comEvento(a) && !comEvento(t.nome)) marcar(t.nome, t.feito, t.id);
+    }
+    for (const j of entraram) incluir(trello[j]);
+    return mudancas;
+  }
+
+  const antes = new Map(visto.itens.map((i) => [i.id, i]));
+  for (const t of trello) {
+    const v = antes.get(t.id);
+    if (!v) {
+      if (!tem(t.nome)) incluir(t);
+      continue;
+    }
+    if (k(v.nome) !== k(t.nome) && tem(v.nome) && !tem(t.nome)) renomear(atuais.find((a) => k(a) === k(v.nome))!, t.nome, t.id);
+    if (v.feito !== t.feito && tem(t.nome)) marcar(t.nome, t.feito, t.id);
+  }
+  const ids = new Set(trello.map((t) => t.id));
+  for (const v of visto.itens) {
+    if (ids.has(v.id) || !tem(v.nome) || trello.some((t) => k(t.nome) === k(v.nome))) continue;
+    const nome = atuais.find((a) => k(a) === k(v.nome))!;
+    mudancas.push({ tipo: 'arte-apagada', antes: nome, depois: null, item: v.id });
+    atuais = atuais.filter((a) => k(a) !== k(v.nome));
+    marc.delete(k(v.nome));
+  }
+  return mudancas;
+}

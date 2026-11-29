@@ -131,6 +131,11 @@ export function criarTabelaDasProducoes(db) {
     db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run(prazoDoDiaDeAntes(l.prazo_em), l.id);
   if (!tem('producoes', 'artes_apagadas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_apagadas TEXT NOT NULL DEFAULT '[]'`);
   if (!tem('producoes', 'artes_novas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_novas TEXT NOT NULL DEFAULT '[]'`);
+  // #255: as artes da produção da arte renomeadas (pelo checklist do card ou pelo texto do roteiro): { chave do item
+  // original: o nome de agora } em JSON; a releitura do Teable não as desfaz
+  if (!tem('producoes', 'artes_renomeadas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_renomeadas TEXT NOT NULL DEFAULT '{}'`);
+  // #255: o checklist do card como estava na última leitura ({ em, itens: [{ id, nome, feito }] }); null: nunca lido
+  if (!tem('producoes', 'checklist_visto')) db.exec('ALTER TABLE producoes ADD COLUMN checklist_visto TEXT');
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
@@ -214,8 +219,26 @@ const lista = (json) => {
  */
 export function artesQueValem(l) {
   const apagadas = new Set(lista(l.artes_apagadas).map(chaveDeArte));
-  const novas = lista(l.artes_novas).filter((a) => !lista(l.artes).some((x) => chaveDeArte(x) === chaveDeArte(a)));
-  return [...lista(l.artes), ...novas].filter((a) => !apagadas.has(chaveDeArte(a)));
+  const daColuna = artesDaColuna(l);
+  const novas = lista(l.artes_novas).filter((a) => !daColuna.some((x) => chaveDeArte(x) === chaveDeArte(a)));
+  return [...daColuna, ...novas].filter((a) => !apagadas.has(chaveDeArte(a)));
+}
+
+/** As renomeadas (#255): { chave do item original: o nome de agora }; {} sem nenhuma ou ilegível. */
+function renomeadasDa(l) {
+  try {
+    const r = JSON.parse(l?.artes_renomeadas ?? '{}');
+    return r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Os itens da coluna de artes da produção da arte com os nomes de agora (#255: os renomeados no checklist do card
+    ou no texto do roteiro). */
+export function artesDaColuna(l) {
+  const r = renomeadasDa(l);
+  return lista(l.artes).map((a) => (typeof r[chaveDeArte(a)] === 'string' ? r[chaveDeArte(a)] : a));
 }
 
 /** A lista guardada em JSON com o item (sem repetir pelo nome comparável) ou sem ele. */
@@ -246,7 +269,7 @@ const altaDaLinha = (l) => prioridadeQueVale(ehAlta(l.prioridade), lerAjuste(l.p
 const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (lista(l.artes_apagadas).length || lista(l.artes_novas).length ? null : l.artes_quantidade) ?? null;
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta,
+const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta,
   COALESCE((SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1),
     -- a Produção que nasceu de um Pedido avulso (#211): quem pediu
     (SELECT ev.quem_id FROM eventos ev WHERE ev.producao_id = p.id AND ev.tipo = 'pedido' AND ev.campo = 'criado' ORDER BY ev.quando LIMIT 1)) AS criada_por
@@ -286,6 +309,8 @@ export const POR_PAGINA_DA_BUSCA = 30;
 export const ORIGEM_PROMEIRO = 'PROMeiro';
 /** A origem dos eventos do aviso do Padeiro (#139). */
 export const ORIGEM_PADEIRO = 'Padeiro';
+/** A origem dos eventos lidos do checklist do card no Trello (#255). */
+export const ORIGEM_TRELLO = 'Trello';
 
 /** A letra e a versão do Roteiro ligado (#166), como o título mostra ("B", "V2", "B V2"): só quando não é o início
     (a A V1, o roteiro de antes sem letra e a Produção sem roteiro não levam nada). */
@@ -359,7 +384,7 @@ export function criarProducoes(db) {
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
     comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
     // a pauta da edição (#96): as que entraram desde a data (e as sem data de entrada)
-    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.roteiro_id, r.meta AS roteiro_meta,
+    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.roteiro_id, r.meta AS roteiro_meta,
        -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
        -- não religou), o da cópia mais nova enviada ao card
        COALESCE(r.escrito_de, (SELECT r2.escrito_de FROM envios e2 JOIN roteiros r2 ON r2.id = e2.roteiro_id WHERE p.card_id IS NOT NULL AND e2.card_id = p.card_id AND r2.escrito_de IS NOT NULL ORDER BY e2.em DESC LIMIT 1)) AS escrito_de
@@ -374,14 +399,14 @@ export function criarProducoes(db) {
     // a lista do Padeiro (#138): as abertas (Entrada e Produzindo), sem as arquivadas, as mais novas primeiro, com o
     // Roteiro ligado (a atração, o redator e o editor)
     doPadeiro: db.prepare(
-      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta
+      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta
        FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id
        WHERE p.arquivada = 0 AND p.etapa IN ('entrada', 'produzindo') ORDER BY COALESCE(p.entrada_em, p.criada_em) DESC, p.criada_em DESC`,
     ),
     // o índice do buscar do Padeiro (#143): as que entraram desde a data, também as entregues e as arquivadas, as mais
     // novas primeiro, com o Roteiro ligado
     doIndice: db.prepare(
-      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, p.arquivada, r.meta AS roteiro_meta
+      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, p.arquivada, r.meta AS roteiro_meta
        FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id
        WHERE COALESCE(p.entrada_em, p.criada_em) >= ? ORDER BY COALESCE(p.entrada_em, p.criada_em) DESC, p.criada_em DESC`,
     ),
@@ -422,7 +447,14 @@ export function criarProducoes(db) {
     ultimoDoFogo: db.prepare(`SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo = '${DO_FOGO}' AND campo = ?`),
     // o evento mais novo de todos: a recuperação lê o quadro desde ele
     ultimoDeTodos: db.prepare('SELECT MAX(quando) AS quando FROM eventos'),
-    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas FROM producoes WHERE id = ?'),
+    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas, artes_renomeadas, checklist_visto FROM producoes WHERE id = ?'),
+    // #255: as artes renomeadas (o checklist do card ou o texto do roteiro) e o checklist do card como estava na última leitura
+    mudarRenomeadas: db.prepare('UPDATE producoes SET artes_renomeadas = ?, artes_novas = ?, artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
+    mudarChecklistVisto: db.prepare('UPDATE producoes SET checklist_visto = ? WHERE id = ?'),
+    paraOChecklist: db.prepare("SELECT id FROM producoes WHERE card_id IS NOT NULL AND card_id <> '' AND arquivada = 0 AND card_de_filme = 0 AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND entrega_em >= ?)) ORDER BY atualizada_em DESC"),
+    anotarDoTrello: db.prepare(
+      `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
     mudarFogos: db.prepare('UPDATE producoes SET fogo_das_artes = ?, atualizada_em = ? WHERE id = ?'),
     comFogoParaPassar: db.prepare("SELECT id FROM producoes WHERE roteiro_id IS NOT NULL AND fogo_das_artes <> '{}'"),
     mudarArtesDoCard: db.prepare('UPDATE producoes SET artes_novas = ?, artes_apagadas = ?, atualizada_em = ? WHERE id = ?'),
@@ -583,6 +615,29 @@ export function criarProducoes(db) {
     return q.ultimoDaEtapa.get(id, ...DA_ETAPA)?.quando ?? null;
   }
 
+  /**
+   * Renomeia uma arte da Produção (#255): a incluída no card muda na lista dela; a da produção da arte ganha o nome
+   * novo nas renomeadas (pela chave do item original, que a releitura do Teable continua trazendo). A marca vai junto.
+   */
+  function renomearNaProducao(id, de, para, em) {
+    const a = q.daProducao.get(id);
+    if (!a || !chaveDeArte(String(de ?? '')) || !chaveDeArte(String(para ?? ''))) return;
+    const k = chaveDeArte(String(de));
+    const novas = lista(a.artes_novas);
+    const renomeadas = renomeadasDa(a);
+    const naIncluida = novas.findIndex((x) => chaveDeArte(x) === k);
+    if (naIncluida >= 0) novas[naIncluida] = String(para);
+    else {
+      const original = lista(a.artes).find((x) => chaveDeArte(typeof renomeadas[chaveDeArte(x)] === 'string' ? renomeadas[chaveDeArte(x)] : x) === k);
+      if (!original) return;
+      // de volta ao nome original: sai das renomeadas
+      if (chaveDeArte(original) === chaveDeArte(String(para)) && original.trim() === String(para).trim()) delete renomeadas[chaveDeArte(original)];
+      else renomeadas[chaveDeArte(original)] = String(para);
+    }
+    const marcadas = lista(a.artes_marcadas).map((x) => (chaveDeArte(x) === k ? String(para) : x));
+    q.mudarRenomeadas.run(JSON.stringify(renomeadas), JSON.stringify(novas), JSON.stringify(marcadas), em, id);
+  }
+
   /** O que o evento muda na Produção. "criada" de uma que já existia (a carga chegou antes) não muda nada; a
       prioridade, a complexidade e o prazo de entrega ficam só no histórico. */
   function mudarAProducao(id, ev, em, pracas) {
@@ -595,12 +650,13 @@ export function criarProducoes(db) {
       // volta (o desfazer) sai das apagadas; a que não está na produção da arte entra nas incluídas
       const a = atual();
       const item = String(ev.depois ?? ev.antes ?? '');
-      const daProducao = lista(a.artes).some((x) => chaveDeArte(x) === chaveDeArte(item));
+      const daProducao = artesDaColuna(a).some((x) => chaveDeArte(x) === chaveDeArte(item));
       const apagar = ev.tipo === 'arte-apagada';
       const novas = comOuSem(a.artes_novas, item, !apagar && !daProducao);
       const apagadas = comOuSem(a.artes_apagadas, item, apagar);
       q.mudarArtesDoCard.run(novas, apagadas, em, id);
-    } else if (ev.tipo === 'campo' && ev.campo === 'atracao') q.mudarAtracao.run(ev.depois ?? '', em, id);
+    } else if (ev.tipo === 'arte-renomeada') renomearNaProducao(id, ev.antes, ev.depois, em);
+    else if (ev.tipo === 'campo' && ev.campo === 'atracao') q.mudarAtracao.run(ev.depois ?? '', em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'prazo') q.mudarPrazo.run(ev.depois || null, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'caminhos') q.mudarCaminhos.run(ev.depois || null, em, id);
     // a praça vazia no card não apaga a da Produção (a claquete ainda diz qual é)
@@ -656,6 +712,48 @@ export function criarProducoes(db) {
       throw e;
     }
     return r;
+  }
+
+  /**
+   * O que o checklist do card no Trello mudou (#255, src/modelo/checklistDoCard.ts), numa transação: os eventos com a
+   * origem Trello e a hora de cada um (a da ação no Trello, quando se sabe; senão, a da leitura), pela regra do
+   * conflito (o mais velho que o último da família fica só no histórico: vale a ação mais recente), e o checklist
+   * guardado como foi lido. A arte renomeada não tem família: o nome do Trello vale.
+   * @param mudancas [{ tipo, antes, depois, item }]
+   * @param quandoDe (mudanca) => a hora da mudança (ISO)
+   * @returns quantos eventos mudaram a Produção
+   */
+  function doChecklist(id, mudancas, visto, quandoDe) {
+    const em = new Date().toISOString();
+    let mudaram = 0;
+    db.exec('BEGIN');
+    try {
+      for (const ev of mudancas) {
+        const quando = quandoDe(ev);
+        const vale = ev.tipo === 'arte-renomeada' || !atrasado(id, { ...ev, quando });
+        q.anotarDoTrello.run(randomUUID(), id, ev.tipo, null, ev.antes ?? null, ev.depois ?? null, 'trello', 'Trello', quando, ORIGEM_TRELLO, em);
+        if (vale) {
+          mudarAProducao(id, { ...ev, quando }, em, []);
+          mudaram++;
+        }
+      }
+      q.mudarChecklistVisto.run(JSON.stringify(visto), id);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    return mudaram;
+  }
+
+  /** O checklist do card como estava na última leitura (#255), ou null. */
+  function checklistVisto(id) {
+    try {
+      const v = JSON.parse(q.daProducao.get(id)?.checklist_visto ?? 'null');
+      return v && Array.isArray(v.itens) ? v : null;
+    } catch {
+      return null;
+    }
   }
 
   /** O evento é mais velho que o último já anotado da família dele? */
@@ -834,7 +932,7 @@ export function criarProducoes(db) {
     }
     if (acao === 'voltar') {
       // as artes de antes do apagar: as da produção da arte e as incluídas, com as apagadas
-      const todas = artesAgrupadas([...lista(l.artes), ...lista(l.artes_novas), ...lista(l.artes_apagadas)]);
+      const todas = artesAgrupadas([...artesDaColuna(l), ...lista(l.artes_novas), ...lista(l.artes_apagadas)]);
       const arte = todas.find((a) => chaveDeArte(a.nome) === k);
       const apagadas = new Set(lista(l.artes_apagadas).map(chaveDeArte));
       const itens = arte ? arte.itens.filter((i) => apagadas.has(chaveDeArte(i))) : [];
@@ -1275,6 +1373,14 @@ export function criarProducoes(db) {
     noIndice,
     doPROMeiro,
     doPadeiro,
+    doChecklist,
+    checklistVisto,
+    /** A arte já foi marcada ou desmarcada por alguém (#255: a primeira leitura do checklist não desfaz isso)? */
+    temMarcaDe: (id, arte) => !!q.ultimoDoItem.get(id, ...DA_ARTE, arte)?.quando,
+    /** A última marca da arte (ISO) depois de `desde` (#255: o conflito com o checklist do card), ou null. */
+    ultimaMarcaDe: (id, arte) => q.ultimoDoItem.get(id, ...DA_ARTE, arte)?.quando ?? null,
+    /** As Produções que acompanham o checklist do card (#255): com card, abertas ou entregues desde `desde`. */
+    paraOChecklist: (desde) => q.paraOChecklist.all(desde).map((l) => l.id),
     doAviso,
     naJanela,
     fogoNaProducao,
