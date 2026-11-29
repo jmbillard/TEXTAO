@@ -301,7 +301,6 @@ function RascunhoDoPedido({ daColuna, salvou }: { daColuna: string; salvou: (s: 
       </div>
 
       <footer className="pedido-pe">
-        {falta.length > 0 && <p className="pedido-falta">Falta {falta.join(', ').replace(/, ([^,]*)$/, ' e $1')}.</p>}
         {igual && (
           <p className="pedido-igual cu-aviso" role="note">
             <BolinhaDeEstado estado="falta" />
@@ -309,12 +308,18 @@ function RascunhoDoPedido({ daColuna, salvou }: { daColuna: string; salvou: (s: 
           </p>
         )}
         <span className="pedido-botoes">
+          {/* #266: o motivo do botão cinza fica junto dele (e o leitor de tela o lê com o botão) */}
+          {falta.length > 0 && (
+            <span className="pedido-falta" id="pedido-falta">
+              Falta {falta.join(', ').replace(/, ([^,]*)$/, ' e $1')}
+            </span>
+          )}
           {juntarA && (
             <button type="button" className="botao primario pedido-juntar" disabled={!!falta.length || salvando} onClick={() => void salvar('juntar')}>
               Juntar a {juntarA.claquete}
             </button>
           )}
-          <button type="button" className={`botao pedido-criar${juntarA ? '' : ' primario'}`} disabled={!!falta.length || salvando || !!igual} title={igual ? `Já existe ${igual.claquete} aberta no ${praca}` : undefined} onClick={() => void salvar('criar')}>
+          <button type="button" className={`botao pedido-criar${juntarA ? '' : ' primario'}`} disabled={!!falta.length || salvando || !!igual} aria-describedby={falta.length ? 'pedido-falta' : undefined} title={igual ? `Já existe ${igual.claquete} aberta no ${praca}` : undefined} onClick={() => void salvar('criar')}>
             {salvando ? 'Salvando…' : 'Criar card novo'}
           </button>
         </span>

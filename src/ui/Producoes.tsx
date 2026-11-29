@@ -1213,7 +1213,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
           <p className="prod-lendo">Lendo as produções…</p>
         ) : (
           <>
-            {!edicao && !designer && lido.voce.porQue && (
+            {/* #266: o aviso de como pegar um card só para quem pega card (as Produções); a Produtora da edição não */}
+            {!edicao && !designer && lido.voce.porQue && pode('producoes') && (
               <p className="prod-sem-ligacao" role="note">
                 {lido.voce.porQue}
               </p>

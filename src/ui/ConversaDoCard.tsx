@@ -336,7 +336,8 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
       </div>
       <footer className="conversa-pe">
         {lida?.escreve ? (
-          <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comentar… (@ para chamar alguém)" enviar={(t) => conversa.comentar(t)} avisar={avisar} />
+          // #266: a conversa abre com o foco no campo, para escrever direto
+          <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comentar… (@ para chamar alguém)" enviar={(t) => conversa.comentar(t)} avisar={avisar} foco />
         ) : (
           lida && <p className="conversa-so-le">Você só lê a conversa.</p>
         )}
