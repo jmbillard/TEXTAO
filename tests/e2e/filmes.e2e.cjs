@@ -118,6 +118,9 @@ async function capturar(p, nome) {
 
 /** A fita inteira: nenhuma é cortada pela caixa que rola (ou que corta) em volta do cartaz. */
 async function fitasInteiras(p, onde) {
+  // depois da colagem: no meio dela, o alto do cartaz ainda vem caído para frente (rotateX em perspectiva) e passa da
+  // caixa que rola; qual cartaz leva a fita e em que posição muda com a semana, e o e2e não depende do dia
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.target?.closest?.('.lambe')).map((a) => a.finished.catch(() => null))));
   const cortadas = await p.evaluate(() =>
     [...document.querySelectorAll('.lambe .fita')].flatMap((f) => {
       const r = f.getBoundingClientRect();

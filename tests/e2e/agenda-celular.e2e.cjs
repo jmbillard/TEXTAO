@@ -220,6 +220,14 @@ const diaAVista = (p) => p.evaluate(() => {
   return Math.round(s.scrollLeft / (s.children[1].offsetLeft - s.children[0].offsetLeft));
 });
 const textoDoTopo = (p) => p.evaluate(() => [document.querySelector('.secao-trello .semana-nav b').textContent, document.querySelector('.secao-trello-conta > span').textContent]);
+/** Espera o topo do celular (o período e o resumo) ficar parado por 300 ms: a contagem terminou. */
+const topoParado = (p) =>
+  p.waitForFunction(() => {
+    const t = [...document.querySelectorAll('.secao-trello .semana-nav b, .secao-trello-conta > span')].map((e) => e.textContent).join('|');
+    const agora = performance.now();
+    if (window.__topoVisto?.t !== t) window.__topoVisto = { t, desde: agora };
+    return agora - window.__topoVisto.desde > 300;
+  }, null, { timeout: 3000, polling: 50 }).catch(() => null);
 /** O centro de um card que está inteiro à vista na faixa. */
 const cardAVista = (p) => p.locator('.secao-trello .semana .card-semana-abrir').evaluateAll((els) => {
   const s = document.querySelector('.secao-trello .semana').getBoundingClientRect();
@@ -283,6 +291,10 @@ async function gestos(navegador, url, nome, conferir) {
       });
       conferir(Math.abs(x - Math.round(x)) < 0.01, rotulo(`${n}: parou encaixada num dia`));
       const k = Math.round(x);
+      // o topo conta até os dias novos só depois que a rolagem termina: espera a contagem acabar (na virada do mês, os
+      // meses da partida ficam até o fim, "2/11 – 3/12"), senão ela ainda corre no gesto seguinte e o e2e depende do dia
+      await p.waitForFunction((t) => document.querySelector('.secao-trello .semana-nav b')?.textContent === t, periodo(k - HOJE), { timeout: 3000 }).catch(() => null);
+      await topoParado(p);
       const [per2] = await textoDoTopo(p);
       conferir(per2 === periodo(k - HOJE), rotulo(`${n}: o seletor diz os dias à vista ("${per2}")`));
       return k;
@@ -1229,7 +1241,11 @@ async function apelidoPeloLapis(navegador, url, conferir) {
     conferir((await card.locator('.card-semana-claquete').innerText()).includes('REALITY FICTÍCIO, A ESTREIA'), rotulo('o apelido pelo menu no lugar da claquete'));
     await fecharFicha();
     await card.locator('.card-semana-claquete').click({ button: 'right' });
-    conferir((await menu.getByRole('menuitem').allInnerTexts()).join() === 'Editar o apelido', rotulo('com o apelido, o menu diz "Editar o apelido"'));
+    // o menu abre depois do clique: lê os itens só com ele à vista. Quando a prioridade pode mudar (#247, na rodada
+    // inteira), o clique direito no título abre o menu da prioridade, que também traz o apelido por último
+    const menuAberto = p.getByRole('menu', { name: /^(O card|A prioridade de) / });
+    await menuAberto.getByRole('menuitem').first().waitFor({ timeout: 5000 });
+    conferir((await menuAberto.getByRole('menuitem').allInnerTexts()).at(-1) === 'Editar o apelido', rotulo('com o apelido, o menu diz "Editar o apelido"'));
     await p.keyboard.press('Escape');
     await card.locator('.card-semana-abrir').click();
     await ficha.getByRole('button', { name: 'voltar ao original' }).click();
@@ -1579,7 +1595,14 @@ async function principal() {
       await letraEVersaoNaAgenda(navegador, amb.url, amb.api, conferir);
       return;
     }
+    // SO=computador roda só a agenda no computador (as trocas de semana)
+    if (process.env.SO === 'computador') {
+      await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
+      return void (await computador(navegador, amb.url, conferir));
+    }
     for (const nome of ['iPhone 13', 'Galaxy S24']) medicao[nome] = await gestos(navegador, amb.url, nome, conferir);
+    // SO=gestos roda só os gestos no celular
+    if (process.env.SO === 'gestos') return;
     // no computador, o tour da revisão já visto (senão o convite cobre a tela)
     await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
     await computador(navegador, amb.url, conferir);
