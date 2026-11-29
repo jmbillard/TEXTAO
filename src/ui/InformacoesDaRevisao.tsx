@@ -29,15 +29,17 @@ interface Props {
   chegou: string;
   /** muda quando o roteiro vai para o Trello: lê a Produção de novo */
   vez: string;
+  /** false no exemplo do tour: ele nunca vai ao servidor */
+  ler?: boolean;
 }
 
 type Desfazivel = { texto: ReactNode; alteracao: ArteDoCard; vez: number };
 
-export function InformacoesDaRevisao({ roteiro, praca, editor, redator, chegou, vez }: Props) {
+export function InformacoesDaRevisao({ roteiro, praca, editor, redator, chegou, vez, ler = true }: Props) {
   const [lida, setLida] = useState<Lida | null>(null);
   const [recusa, setRecusa] = useState('');
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
-  const comServidor = armazenamento.tipo === 'servidor';
+  const comServidor = armazenamento.tipo === 'servidor' && ler;
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;

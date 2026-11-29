@@ -1433,7 +1433,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
     <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} />
   );
   const informacoes = (
-    <InformacoesDaRevisao roteiro={inicial.id} praca={meta.praca ?? ''} editor={meta.editor ?? ''} redator={campoDoRedator} chegou={inicial.criadoEm} vez={estadoTrello?.estado ?? ''} />
+    <InformacoesDaRevisao roteiro={inicial.id} praca={meta.praca ?? ''} editor={meta.editor ?? ''} redator={campoDoRedator} chegou={inicial.criadoEm} vez={estadoTrello?.estado ?? ''} ler={!doTour} />
   );
   const avisosDoTrello = (
     <>

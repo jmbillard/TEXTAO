@@ -23,7 +23,8 @@ const par = (...partes: (string | { arte: string; id: string; tipo?: string })[]
 
 const dois = (n: number) => String(n).padStart(2, '0');
 
-/** O exemplo, com a exibição amanhã: claquete, atração e artes fictícias e uma pendência só (sem editor). */
+/** O exemplo, com a exibição amanhã: claquete, atração e artes fictícias, o editor da Pauta e uma pendência só (sem
+    redator, #240). */
 export function roteiroDeExemplo(hoje = new Date()): Roteiro {
   const amanha = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1);
   const dia = `${dois(amanha.getDate())}/${dois(amanha.getMonth() + 1)}`;
@@ -37,7 +38,8 @@ export function roteiroDeExemplo(hoje = new Date()): Roteiro {
       programa: 'Festival de Exemplo',
       dataExibicao: `${amanha.getFullYear()}-${dois(amanha.getMonth() + 1)}-${dois(amanha.getDate())}`,
       praca: 'RJ',
-      redator: 'Redator Fictício',
+      redator: '',
+      editor: 'Editor Fictício',
       locutor: 'Locutor Fictício',
       duracaoAlvoSeg: 30,
     },

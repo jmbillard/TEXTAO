@@ -138,7 +138,7 @@ async function semear(api) {
   }
 }
 
-/** O contexto do navegador como a Lia, com o vocabulário fictício (a lista de editores do passo da ficha). */
+/** O contexto do navegador como a Lia, com o vocabulário fictício (a lista de redatores do passo da ficha, #240). */
 async function contexto(navegador, url, opcoes = {}) {
   const ctx = await navegador.newContext({ viewport: { width: 1680, height: 1050 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...opcoes });
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
@@ -202,9 +202,9 @@ async function fazerOTour(p, aoChegar = async () => {}) {
   await p.click('.acao-principal .botao.primario');
   if (!(await balaoLembrou(p))) throw new Error('passo 3: o Enviar antes da hora não fez o balão lembrar');
   await p.click('.pendencias-editor li .botao-texto');
-  await p.waitForSelector('.escolha-nome-menu li:has-text("Carla Nunes")');
+  await p.waitForSelector('.escolha-nome-menu li:has-text("Redator Fictício")');
   await balaoPronto(p);
-  await p.click('.escolha-nome-menu li:has-text("Carla Nunes")');
+  await p.click('.escolha-nome-menu li:has-text("Redator Fictício")');
   await noPasso(p, 4);
   await p.locator('ol.artes li', { hasText: 'LOGO DO FESTIVAL' }).locator('.b').click();
   await noPasso(p, 5);
