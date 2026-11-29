@@ -29,6 +29,7 @@ import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDeNovo } from './ConversaDoCard';
 import { PedidoAvulso, desfazerPedido, type PedidoSalvo } from './PedidoAvulso';
+import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
 import { EtiquetasDoCard } from './Etiquetas';
@@ -112,6 +113,8 @@ interface Props {
   /** as Produções da edição (#236): a mesma tela, com as claquetes da pauta da praça de quem edita e o estado da edição
       (src/modelo/producoesDaEdicao.ts); o card abre o card aberto universal da Pauta, no ponto de vista do editor */
   edicao?: boolean;
+  /** a volta da tela do roteiro aberta pelo card (#252): a rolagem de antes e o card aberto de novo */
+  volta?: Volta | null;
 }
 
 /** A pauta lida para as Produções da edição: as linhas (o card aberto acha nelas a claquete), quem é a pessoa e a escala. */
@@ -627,7 +630,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
   );
 }
 
-export function Producoes({ topo, edicao = false }: Props) {
+export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [lido, setLido] = useState<TelaDeProducoes | null>(null);
   const [erro, setErro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
@@ -664,6 +667,31 @@ export function Producoes({ topo, edicao = false }: Props) {
     void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => setAberta({ card, origem, inicial }));
   }, [edicao]);
   const algumAberto = !!aberta || !!naPauta;
+  // a volta da tela do roteiro (#252, a regra do #228): o card aberto fica anunciado para a saída e, na volta, a
+  // rolagem de antes e o card de novo (o da Produção, lido pelo id; na edição, a claquete na pauta lida)
+  useFichaParaAVolta(aberta?.card.id ?? naPauta?.linha.id);
+  const voltou = useRef(!volta?.ficha);
+  const lidoAgora = useRef(lido);
+  lidoAgora.current = lido;
+  useEffect(() => {
+    if (voltou.current || !volta?.ficha || !lido || (edicao && !pauta)) return;
+    voltou.current = true;
+    const id = volta.ficha;
+    rolarQuandoCouber(volta.rolagem, () => {
+      const origem = document.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(id)}"]`);
+      if (edicao) {
+        const linha = pautaAgora.current?.linhas.find((l) => l.id === id);
+        if (linha) setNaPauta({ linha, origem, peloLapis: false });
+        return;
+      }
+      // o card como a tela o mostra (com a letra e a versão); sem ele na tela, o lido
+      const naTela = todosOsCards(lidoAgora.current ?? { blocos: [] }).find((c) => c.id === id);
+      void lerProducaoAberta(id).then(
+        (l) => (naTela ?? l.card) && setAberta({ card: (naTela ?? l.card)!, origem, inicial: l }),
+        () => {},
+      );
+    });
+  }, [volta, edicao, pauta, lido]);
   /* o aviso da conversa no topo (#246) leva ao card com a conversa aberta: a tela abre o card pedido (lido pelo id; o
      painel esmaece, sem o card de origem) assim que monta, e também quando o pedido chega com ela já aberta */
   useEffect(() => {

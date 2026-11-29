@@ -28,6 +28,8 @@ describe('o voltar do roteiro aberto (#228)', () => {
     expect(rotuloDaVolta('#/pauta/dia/2026-11-28')).toBe('Pauta');
     expect(rotuloDaVolta('#/pauta/montar/2026-11-29')).toBe('Montar a pauta');
     expect(rotuloDaVolta('#/designer/producoes')).toBe('Produções');
+    // as Produções da edição (#252): também Produções, não a lista de Roteiros do editor
+    expect(rotuloDaVolta('#/editor/producoes')).toBe('Produções');
     expect(rotuloDaVolta('#/campanhas')).toBe('Campanhas');
     expect(rotuloDaVolta('#/campanhas/camp-1')).toBe('Campanha');
     expect(rotuloDaVolta('#/editor')).toBe('Roteiros');

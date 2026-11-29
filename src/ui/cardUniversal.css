@@ -227,6 +227,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-anexo-miniatura { position: relative; height: 86px; display: grid; place-items: center; background: var(--neutro); color: var(--tinta3); }
 .cu-anexo-miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cu-anexo-miniatura.pdf { color: var(--perigo); }
+/* o roteiro ligado, o primeiro dos anexos (#252): a miniatura dos documentos, na cor do texto */
+.cu-anexo-miniatura.roteiro { color: var(--tinta); }
 .cu-anexo-miniatura b { position: absolute; bottom: 12px; font: 700 9.5px var(--mono); letter-spacing: 0.06em; }
 .cu-anexo-legenda { padding: 7px 10px 8px; font-size: 12px; line-height: 1.3; color: var(--tinta2); min-width: 0; }
 .cu-anexo-legenda b { display: block; font-weight: 500; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

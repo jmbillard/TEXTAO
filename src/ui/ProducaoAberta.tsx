@@ -622,16 +622,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // os Anexos (#235): guardados pelo PROMeiro e espelhados nos anexos do card no Trello
     anexos: () => {
       const lista = lida?.anexos ?? [];
+      // o roteiro ligado vem antes de todos (#252): um atalho para a tela do roteiro, fora da conta dos anexos
+      const roteiro = hashDoRoteiro ? { nome: `Roteiro · ${card.claquete}${versaoDoRoteiro ? ` · ${versaoDoRoteiro}` : ''}`, quem: card.redator ?? '', em: lida?.roteiro?.em ?? '', href: hashDoRoteiro } : null;
+      const conta = [lista.length ? (lista.length === 1 ? '1 anexo' : `${lista.length} anexos`) : '', roteiro ? (lista.length ? '+ roteiro' : 'roteiro') : ''].filter(Boolean).join(' ');
       return (
         <Secao
           id="anexos"
           titulo="Anexos"
-          extra={lista.length ? <span className="cu-conta">{lista.length === 1 ? '1 anexo' : `${lista.length} anexos`}</span> : undefined}
-          resumo={lista.map((a) => a.nome).join(', ') || 'nenhum anexo'}
+          extra={conta ? <span className="cu-conta">{conta}</span> : undefined}
+          resumo={[roteiro?.nome, ...lista.map((a) => a.nome)].filter(Boolean).join(', ') || 'nenhum anexo'}
           aberta={abertas.has('anexos')}
           alternar={() => alternar('anexos')}
         >
-          <AnexosDoCard anexos={lista} subindo={subindo} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
+          <AnexosDoCard anexos={lista} subindo={subindo} roteiro={roteiro} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
         </Secao>
       );
     },
