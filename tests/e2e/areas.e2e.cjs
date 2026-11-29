@@ -613,6 +613,8 @@ async function soOsSeus(navegador, url) {
 
 async function administradoraNoCelular(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', LIA, { ...devices['iPhone 13'], colorScheme: 'dark' });
+  // em "Roteiros" (#231), o "de quem" mora na aba Todos
+  await p.locator('.abas-roteiros .aba-todos').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   await p.locator('.de-quem').click();
   await p.locator('.de-quem-menu').waitFor();
