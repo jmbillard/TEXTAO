@@ -76,7 +76,7 @@ export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligad
  * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello).
  * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregue →")
  */
-export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string }) {
+export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title, botao }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string; /** o resto do botão (o cadeado, #240: o ref, o aria-pressed, o pointerdown que não tira a seleção) */ botao?: React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } }) {
   const classe = `botao-que-se-expande${lado === 'antes' ? ' texto-antes' : ''}${className ? ` ${className}` : ''}`;
   const miolo = (
     <>
@@ -90,7 +90,7 @@ export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '
       {miolo}
     </a>
   ) : (
-    <button type="button" className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
+    <button type="button" {...botao} className={classe} disabled={disabled} onClick={onClick} aria-label={texto} title={title}>
       {miolo}
     </button>
   );
@@ -778,7 +778,7 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
     Também aceita um nome que não está na lista. Com `palpite` (o redator sugerido), o palpite à mão ocupa o lugar dos
     ???, e os três estados (sugerido, aceito, recusado) trocam no mesmo lugar, com fade. `soLeitura`: o valor aceito é
     só texto (a ficha da fila). */
-export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, soLeitura = false }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; semente: string; palpite?: PalpiteNoCampo; soLeitura?: boolean }) {
+export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, soLeitura = false, vazio }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; semente: string; palpite?: PalpiteNoCampo; soLeitura?: boolean; /** o que o campo vazio mostra no lugar dos ??? à mão (o "escolher" do redator na revisão, #240) */ vazio?: React.ReactNode }) {
   const [aberta, setAberta] = useState(false);
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
@@ -833,7 +833,7 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
       onClick={() => setAberta((v) => !v)}
       {...(escondido ? { tabIndex: -1, 'aria-hidden': true } : {})}
     >
-      {valor || <Duvida semente={semente} rotulo={`${rotulo} não preenchido`} />}
+      {valor || vazio || <Duvida semente={semente} rotulo={`${rotulo} não preenchido`} />}
     </button>
   );
   const estado: EstadoDoRedator | null = palpite ? (valor ? 'aceito' : palpite.estado === 'recusado' ? 'recusado' : 'sugerido') : null;

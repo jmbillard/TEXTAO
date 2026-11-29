@@ -3,6 +3,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { baixarOriginal } from '../dados/armazenamento';
 import { VisorPdf } from './VisorPdf';
+import { SeletorComIcones } from './IconeDoSeletor';
+import { Icone } from './icones';
 
 const VisorDocx = lazy(() => import('./VisorDocx'));
 
@@ -11,14 +13,22 @@ export const ehPdf = (nome?: string) => /\.pdf$/i.test(nome ?? '');
 
 /**
  * O botão do original (Texto | Original): troca a folha entre o texto e o arquivo como chegou (Word ou PDF). O mesmo na
- * revisão e no roteiro aberto para ler (#228). Na revisão, com as setas da fila, entra na linha delas (`naNav`).
+ * revisão e no roteiro aberto para ler (#228). Na revisão, com as setas da fila, entra na linha delas (`naNav`). É o
+ * `SeletorComIcones` (#240): a opção que não está escolhida mostra só o ícone (o texto corrido, o documento).
  */
 export function SeletorDoOriginal({ vista, mudar, nome, naNav = false }: { vista: 'texto' | 'original'; mudar: (v: 'texto' | 'original') => void; nome?: string; naNav?: boolean }) {
   return (
-    <div className={`segmento vista-folha ${naNav ? 'na-nav' : ''}`} role="radiogroup" aria-label="Ver o roteiro">
-      <button role="radio" aria-checked={vista === 'texto'} onClick={() => mudar('texto')}>Texto</button>
-      <button role="radio" aria-checked={vista === 'original'} onClick={() => mudar('original')} title={`Como chegou: ${nome ?? ''}`}>Original</button>
-    </div>
+    <SeletorComIcones
+      rotulo="Ver o roteiro"
+      className={`vista-folha ${naNav ? 'na-nav' : ''}`}
+      escolhida={vista}
+      escolher={mudar}
+      dado="vista"
+      opcoes={[
+        { id: 'texto', nome: 'Texto', icone: <Icone nome="corrido" tam={14} traco={2} />, dica: 'O texto, para revisar' },
+        { id: 'original', nome: 'Original', icone: <Icone nome="arquivo" tam={14} traco={2} />, dica: `Como chegou: ${nome ?? ''}` },
+      ]}
+    />
   );
 }
 

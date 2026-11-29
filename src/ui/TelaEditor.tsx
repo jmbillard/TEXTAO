@@ -1430,10 +1430,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   /* as informações da revisão (#240): o status, o andamento, as pessoas (o redator, que a revisão corrige, o editor da
      Pauta e os designers) e as Alterações, como no card aberto */
   const campoDoRedator = (
-    <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} />
+    <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} vazio={<span className="escolher-vago">escolher</span>} />
   );
   const informacoes = (
-    <InformacoesDaRevisao roteiro={inicial.id} praca={meta.praca ?? ''} editor={meta.editor ?? ''} redator={campoDoRedator} chegou={inicial.criadoEm} vez={estadoTrello?.estado ?? ''} ler={!doTour} />
+    <InformacoesDaRevisao roteiro={inicial.id} praca={meta.praca ?? ''} editor={meta.editor ?? ''} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} chegou={inicial.criadoEm} vez={estadoTrello?.estado ?? ''} ler={!doTour} />
   );
   const avisosDoTrello = (
     <>
@@ -1809,11 +1809,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
             </div>
           )}
           <article className="folha" data-ancora="folha">
-            {/* o canto da folha (#240): o Texto | Original e o cadeado lado a lado, sem um por cima do outro */}
+            {/* o canto da folha (#240): o cadeado e o Texto | Original lado a lado, sem um por cima do outro */}
             {temOriginal && !seletorNaNav && (
               <div className="canto-da-folha">
-                {seletorDaVista}
                 {temCadeado && vista === 'texto' && cadeado}
+                {seletorDaVista}
               </div>
             )}
             {comNav && (

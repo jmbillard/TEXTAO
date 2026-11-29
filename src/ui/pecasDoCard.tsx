@@ -33,8 +33,9 @@ export function Bolinha({ p, grande = false }: { p: PessoaDoCard; grande?: boole
 }
 
 /** O balão da pessoa: o lugar da foto (a que virá do Microsoft 365), o nome completo, o papel, o e-mail e, para quem
-    tira (os designers), "Tirar da Produção". O BalaoDeEscolha sem a lista. */
-export function BalaoDaPessoa({ p, ancora, tirar, fechar }: { p: PessoaDoCard; ancora: DOMRect; tirar?: () => void; fechar: () => void }) {
+    tira (os designers), "Tirar da Produção"; com `trocar`, a troca da pessoa ("Trocar o redator", #240). O
+    BalaoDeEscolha sem a lista. */
+export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaDoCard; ancora: DOMRect; tirar?: () => void; trocar?: { rotulo: string; fazer: () => void }; fechar: () => void }) {
   return (
     <BalaoDeEscolha
       className="cu-balao-pessoa"
@@ -61,11 +62,18 @@ export function BalaoDaPessoa({ p, ancora, tirar, fechar }: { p: PessoaDoCard; a
         </div>
       }
       pe={
-        tirar && (
+        (tirar || trocar) && (
           <div className="cu-balao-pe">
-            <button type="button" className="botao-texto cu-tirar" onClick={tirar} aria-label={`Tirar ${p.nome}`}>
-              Tirar da Produção
-            </button>
+            {trocar && (
+              <button type="button" className="botao-texto cu-trocar" onClick={() => (fechar(), trocar.fazer())}>
+                {trocar.rotulo}
+              </button>
+            )}
+            {tirar && (
+              <button type="button" className="botao-texto cu-tirar" onClick={tirar} aria-label={`Tirar ${p.nome}`}>
+                Tirar da Produção
+              </button>
+            )}
           </div>
         )
       }
@@ -170,10 +178,10 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
 
 /**
  * Uma pessoa do card: a bolinha e o primeiro nome; o clique abre o balão (o nome completo, o lugar da foto, o papel, o
- * e-mail e, com `tirar`, "Tirar da Produção"). Com `aberto`, quem usa controla o balão (o card aberto deixa um balão
- * aberto por vez); sem ele, a pessoa cuida do dela.
+ * e-mail e, com `tirar`, "Tirar da Produção"; com `trocar`, a troca da pessoa). Com `aberto`, quem usa controla o balão
+ * (o card aberto deixa um balão aberto por vez); sem ele, a pessoa cuida do dela.
  */
-export function PessoaNoCard({ p, voce = false, tirar, aberto, alternar, fechar }: { p: PessoaDoCard; voce?: boolean; tirar?: () => void; aberto?: boolean; alternar?: () => void; fechar?: () => void }) {
+export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar, fechar }: { p: PessoaDoCard; voce?: boolean; tirar?: () => void; trocar?: { rotulo: string; fazer: () => void }; aberto?: boolean; alternar?: () => void; fechar?: () => void }) {
   const [local, setLocal] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const controlado = aberto !== undefined;
@@ -185,7 +193,7 @@ export function PessoaNoCard({ p, voce = false, tirar, aberto, alternar, fechar 
         <span className="cu-nome">{p.nome.split(/\s+/)[0]}</span>
         {voce && <span className="cu-voce"> (você)</span>}
       </button>
-      {estaAberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} tirar={tirar} fechar={() => (controlado ? fechar?.() : setLocal(false))} />}
+      {estaAberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} tirar={tirar} trocar={trocar} fechar={() => (controlado ? fechar?.() : setLocal(false))} />}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { frasesDaLinhaDoTempo } from '../modelo/linhaDoTempo';
@@ -23,8 +23,9 @@ interface Props {
   praca: string;
   /** o editor que o roteiro sabe (da Pauta, sozinho) */
   editor: string;
-  /** o campo do redator (o palpite e a escolha), que a revisão ainda corrige */
-  redator: ReactNode;
+  /** o redator: o nome, se quem revisa pode trocar e o campo da escolha (o palpite e a lista), que abre pelo balão da
+      pessoa ("Trocar o redator") ou, sem redator, ao lado da bolinha tracejada */
+  redator: { nome: string; podeTrocar: boolean; campo: ReactNode };
   /** quando o roteiro chegou */
   chegou: string;
   /** muda quando o roteiro vai para o Trello: lê a Produção de novo */
@@ -122,7 +123,9 @@ export function InformacoesDaRevisao({ roteiro, praca, editor, redator, chegou, 
       <dl className="ir-pessoas">
         <div>
           <dt>redator</dt>
-          <dd>{redator}</dd>
+          <dd className="ir-redator">
+            <RedatorNaRevisao redator={redator} pessoa={pessoaDe(redator.nome, 'Redator')} />
+          </dd>
         </div>
         <div>
           <dt>editor</dt>
@@ -166,5 +169,34 @@ export function InformacoesDaRevisao({ roteiro, praca, editor, redator, chegou, 
       )}
       <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => marcar(desfazivel.alteracao, true), fechar: () => setDesfazivel(null) }} />
     </section>
+  );
+}
+
+/**
+ * O redator na revisão (#240): a bolinha, como o editor e o designer (o clique abre o nome completo e a foto); quem pode
+ * trocar vê "Trocar o redator" no balão, e a lista de nomes (com o palpite) abre ali mesmo. Sem redator, a bolinha
+ * tracejada e "escolher" (ou o palpite à mão).
+ */
+function RedatorNaRevisao({ redator, pessoa }: { redator: Props['redator']; pessoa: PessoaDoCard }) {
+  const [trocando, setTrocando] = useState(false);
+  const lugar = useRef<HTMLSpanElement>(null);
+  // escolhido o nome, a bolinha volta
+  useEffect(() => setTrocando(false), [redator.nome]);
+  // trocar: a lista de nomes abre na hora
+  useEffect(() => {
+    const el = lugar.current;
+    if (!trocando || !el) return;
+    el.querySelector<HTMLButtonElement>('.escolha-nome-valor')?.click();
+    // fechada a lista sem escolher (Esc, o clique fora), a bolinha volta
+    const ver = new MutationObserver(() => !el.querySelector('.escolha-nome-menu') && setTrocando(false));
+    ver.observe(el, { childList: true, subtree: true });
+    return () => ver.disconnect();
+  }, [trocando]);
+  if (redator.nome && !trocando) return <PessoaNoCard p={pessoa} trocar={redator.podeTrocar ? { rotulo: 'Trocar o redator', fazer: () => setTrocando(true) } : undefined} />;
+  return (
+    <span ref={lugar} className="ir-escolher-redator">
+      {!redator.nome && <span className="cu-bolinha vaga" aria-hidden="true" />}
+      {redator.campo}
+    </span>
   );
 }

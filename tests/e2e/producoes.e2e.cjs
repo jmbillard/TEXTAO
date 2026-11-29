@@ -3352,8 +3352,16 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
       const info = p.locator('.info-da-revisao');
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
       assert.ok((await info.locator('.ir-andamento').innerText()).trim().length > 0, `${onde}: o andamento`);
-      assert.match(await info.locator('.ir-pessoas').innerText(), /Rita Sousa/, `${onde}: o redator`);
-      assert.equal(await info.locator('.ir-pessoas .cu-pessoa').count(), 2, `${onde}: o editor e o designer com as bolinhas`);
+      // o redator, o editor e o designer com as bolinhas; o balão do redator tem a troca (o palpite e a lista)
+      assert.equal(await info.locator('.ir-pessoas .cu-pessoa').count(), 3, `${onde}: o redator, o editor e o designer com as bolinhas`);
+      await info.locator('.ir-redator .cu-pessoa').click();
+      await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
+      assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Rita Sousa[\s\S]*Redator/, `${onde}: o balão do redator com o nome completo`);
+      await p.locator('.cu-balao-pessoa').getByRole('button', { name: 'Trocar o redator' }).click();
+      await p.locator('.ir-redator .escolha-nome-menu').waitFor({ timeout: 5000 });
+      await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-trocar-o-redator`);
+      await p.keyboard.press('Escape');
+      await p.mouse.click(5, 5);
       assert.equal(await p.getByText(/incluir editor/i).count(), 0, `${onde}: sem o "incluir editor"`);
       assert.equal(await p.locator('.pendencias-editor li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${onde}: o editor não se escolhe na revisão`);
       await info.locator('.cu-pessoa', { hasText: 'Lia' }).click();
@@ -3381,7 +3389,20 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello) {
       assert.deepEqual(await riscosRetos(p), [], `${onde} (${tema}): os riscos à mão`);
       assert.deepEqual(await checksVerdes(p), [], `${onde} (${tema}): nada de check verde`);
       await semRolagemDeLado(p, `${onde} (${tema})`);
-      if (!celular) assert.equal(await p.locator('.canto-da-folha .vista-folha, .canto-da-folha .cadeado-do-texto').count(), 2, 'o Texto | Original e o cadeado no canto da folha');
+      if (!celular) {
+        // o canto da folha: o cadeado (só o ícone) antes do Texto | Original com ícones (a não escolhida só com o ícone)
+        assert.deepEqual(await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => (e.classList.contains('cadeado-do-texto') ? 'cadeado' : e.classList.contains('vista-folha') ? 'seletor' : e.className))), ['cadeado', 'seletor'], 'o cadeado antes do seletor');
+        assert.equal(await p.locator('.canto-da-folha .seletor-com-icones button[aria-checked="false"] .seletor-com-icones-nome').isVisible(), false, 'o Original não escolhido só com o ícone');
+        const cadeado = p.locator('.canto-da-folha .cadeado-do-texto');
+        const fechado = (await cadeado.boundingBox()).width;
+        assert.ok(fechado < 40, `o cadeado só com o ícone (${fechado} px)`);
+        await cadeado.hover();
+        await p.waitForFunction(() => document.querySelector('.canto-da-folha .cadeado-do-texto .botao-que-se-expande-texto')?.getBoundingClientRect().width > 40, null, { timeout: 3000 });
+        assert.equal(await cadeado.getAttribute('aria-label'), 'Texto travado', 'no hover, o estado do cadeado');
+        assert.deepEqual(await sobreposicoes(p, regras), [], `${onde} (${tema}): nada se sobrepõe com o cadeado aberto no hover`);
+        if (tema === 'light') await capturar(p, 'revisao-computador-claro-cadeado-no-hover');
+        await p.mouse.move(5, 500);
+      }
       await p.evaluate(() => (document.activeElement instanceof HTMLElement && document.activeElement.blur(), scrollTo(0, 0)));
       await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`);
       assert.deepEqual(erros, [], `${onde} (${tema}): erros na página`);
