@@ -485,7 +485,8 @@ rodar de novo atualiza, não duplica. Roda na subida, quando não há nenhuma Pr
 PROMeiro lê a lista dos filmes no Trello e grava a Produção de cada card de filme ativo (#239), ligado à tabela de filmes
 pela exibição (o card criado pelo PROMeiro) ou pelo nome "SESSÃO DD/MM - TÍTULO" (o card legado do FilmeBOT), sem
 IGNORAR e sem ser separador, na Entrada ou em Produzindo, de ontem em diante. Leva a etapa, os membros como designers, o
-checklist como artes, o due como prazo e a praça do campo do card; depois, acompanha o card de 5 em 5 minutos. O card
+checklist como artes e a praça do campo do card; o due não é prazo: o filme fica sem prazo até alguém
+definir no card aberto, e daí o prazo vai ao due, como nas outras Produções; depois, acompanha o card de 5 em 5 minutos. O card
 que a produção da arte já tem fica com ela, sem duplicar.
 _Evitar_: demanda, job, card (o card é só onde a Produção está no Trello)
 
