@@ -193,7 +193,7 @@ export function RelativoAMao({ rel, className = '' }: { rel: string; className?:
 }
 
 /**
- * O cartão de aviso (#264): o rótulo pequeno em caixa-alta e o texto em Inter, no fundo do tom de aviso (`--falta-fundo`,
+ * O cartão de aviso (#264): o rótulo pequeno em caixa-alta e o texto em Inter, no fundo levemente tingido do tom de aviso (`--falta`,
  * com o rótulo em `--falta`), sem faixa na borda. Para o recado que todos precisam ver (o "Recado do dia" da Pauta e do
  * Montar a pauta). `como` dá a marca (aside, label para o campo de escrever o recado).
  */
