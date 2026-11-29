@@ -20,6 +20,17 @@
 .card-aberto-fechar:hover { background: var(--neutro); color: var(--tinta); }
 .card-aberto-fechar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 
+/* o lado (#246, o painel de conversa): no computador, o card abre espaço e vai para a esquerda, e o painel de 360 px fica
+   ao lado dele; no tablet e no celular, o painel cobre o card (conversaDoCard.css) */
+.card-aberto { transition: margin-left var(--medio) var(--suave), width var(--medio) var(--suave); }
+@media (min-width: 1101px) {
+  .card-aberto-camada.com-lado { --card-aberto-lado: 376px; --card-aberto-w: min(var(--card-aberto-largura), calc(100vw - 48px - var(--card-aberto-lado))); }
+  .card-aberto-camada.com-lado .card-aberto { width: var(--card-aberto-w); margin-left: calc(var(--card-aberto-w) / -2 - var(--card-aberto-lado) / 2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-aberto { transition: none; }
+}
+
 @media (max-width: 600px) {
   .card-aberto { left: 0; right: 0; top: 0; bottom: 0; width: 100vw; margin: 0; max-height: none; border-radius: 0; }
   .card-aberto-rolar { padding: 16px 16px 24px; }
