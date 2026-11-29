@@ -563,12 +563,39 @@ async function reabrirEsvaziado(navegador, s, id) {
   console.log('ok: o roteiro enviado com o ydoc esvaziado reabre com o texto todo e guarda a sala de novo');
 }
 
+/** O título do topo da revisão numa linha só quando cabe (o "Encontro 30/11 (AH)" quebrava com espaço sobrando): no
+    computador, a 1024 e a 1440, com o apelido curto e com a claquete comprida. */
+async function oTituloNumaLinha(navegador, url, api) {
+  const h = { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA };
+  const comApelido = await semearRoteiro(api, `${ID}t1`);
+  const deu = await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: comApelido.id, apelido: 'Encontro 30/11 (AH)' }) });
+  assert.equal(deu.status, 200, 'o apelido do título');
+  for (const largura of [1024, 1440]) {
+    const { ctx, p } = await abrirEditor(navegador, url, comApelido.id, { viewport: { width: largura, height: 800 } });
+    const titulo = p.locator('.topo .trilha strong');
+    await titulo.waitFor();
+    const linhas = await titulo.evaluate((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return new Set([...r.getClientRects()].filter((x) => x.width > 1).map((x) => Math.round(x.top))).size;
+    });
+    assert.equal(linhas, 1, `a ${largura}px: o título do topo numa linha só (${await titulo.textContent()})`);
+    if (process.env.CAPTURAS) await p.screenshot({ path: `${process.env.CAPTURAS}/titulo-do-topo-${largura}.png`, clip: { x: 0, y: 0, width: largura, height: 110 } });
+    await ctx.close();
+  }
+  // de volta ao original (a mesma claquete dos outros passos)
+  await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: comApelido.id, apelido: '' }) });
+  console.log('ok: o título do topo da revisão numa linha só, a 1024 e a 1440');
+}
+
 async function principal() {
   const falso = trelloFalso();
   const s = await subir({ trello: falso });
   const navegador = await chromium.launch();
   try {
     // um roteiro para cada aparelho: os dois começam do mesmo jeito
+    await oTituloNumaLinha(navegador, s.url, s.api);
+    if (process.env.SO === 'titulo') return;
     await semearRoteiro(s.api, `${ID}a`);
     await noCelular(navegador, s.url, 'Galaxy S24', { id: `${ID}a`, enviar: false, pedidos: falso.pedidos });
     await versoesEApelido(navegador, s.url, s.api);

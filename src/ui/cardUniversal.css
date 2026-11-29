@@ -30,7 +30,10 @@
 /* #254: o título só quebra quando não cabe. A largura é a que ele pede numa linha (max-content), até a da linha: sem
    ela, um motor que mede o botão pelo mínimo (o WebKit, com o overflow-wrap) quebrava "POR VOCE / 30/11" com espaço
    sobrando */
-.cu-titulo-linha > .cu-titulo, .cu-titulo-h > .cu-titulo { width: max-content; max-width: 100%; min-width: 0; }
+.cu-titulo-linha > .cu-titulo, .cu-titulo-h > .cu-titulo { width: max-content; max-width: calc(100% + 6px); min-width: 0; }
+/* o limite soma os 6px da margem negativa da esquerda: com 100%, o título que dá a largura da caixa (o topo da revisão,
+   em que a trilha mede pelo conteúdo) perdia os 6px da margem e quebrava a linha com espaço sobrando ("Encontro" /
+   "30/11 (AH)") */
 button.cu-titulo { cursor: text; transition: background-color var(--rapido) var(--suave); }
 button.cu-titulo:hover { background: var(--neutro); }
 .cu-titulo .sufixo-versoes { color: var(--tinta3); font-weight: 500; }
