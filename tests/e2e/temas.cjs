@@ -526,68 +526,197 @@ async function topoNasLarguras(b, s, estilo, modo) {
   }
 }
 
-/** O topo no celular (#311), a 390 e a 360 px, como administradora (que tem as três áreas): o seletor de área é só a
-    setinha, centrada na caixa de 44 px, com o nome da área no title e no aria-label; a setinha, os ícones do menu, a
-    bolinha separadora, a lupa e o perfil no mesmo eixo (o centro vertical, com 1 px de tolerância). Com TOPO=pasta, as
-    capturas do topo (com zoom: densidade 3). */
+/** A rolagem do menu no celular (#313), lida na página: as pontas (nenhum ícone cortado em seco: o que passa da borda
+    fica todo dentro do esmaecido daquela ponta), a tela aberta à vista (fora do esmaecido), o vão entre os ícones, o
+    fundo tingido do aberto (justo ao ícone, dentro do quadrado de 44 px do toque) e o raio dele. */
+const lerARolagem = (p) =>
+  p.evaluate(() => {
+    const nav = document.querySelector('.barra-topo nav.caminhos-do-topo');
+    const n = nav.getBoundingClientRect();
+    const cs = getComputedStyle(nav);
+    const rola = nav.scrollWidth > nav.clientWidth + 1;
+    const mais = { antes: nav.scrollLeft > 1, depois: nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 1 };
+    const mascara = (cs.maskImage || cs.webkitMaskImage || 'none') !== 'none';
+    // o esmaecido de cada ponta: só vale com a máscara, e só do lado em que há mais para rolar
+    const esmaece = {
+      antes: mascara && mais.antes ? parseFloat(cs.getPropertyValue('--esmaecer-antes')) || 0 : 0,
+      depois: mascara && mais.depois ? parseFloat(cs.getPropertyValue('--esmaecer-depois')) || 0 : 0,
+    };
+    const links = [...nav.querySelectorAll(':scope > a')].filter((a) => getComputedStyle(a).display !== 'none');
+    const itens = [
+      ...links.map((a) => [a.classList[0], a.querySelector('.caminho-icone svg').getBoundingClientRect()]),
+      ...[...nav.querySelectorAll('.caminho-bolinha')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => ['bolinha', e.getBoundingClientRect()]),
+    ];
+    // cortado em seco: parte dentro, parte fora, e a parte de dentro passa do esmaecido daquela ponta
+    const cortados = itens
+      .filter(([, r]) => r.right > n.left + 0.5 && r.left < n.right - 0.5)
+      .filter(([, r]) => (r.left < n.left - 0.5 && r.right > n.left + esmaece.antes + 0.5) || (r.right > n.right + 0.5 && r.left < n.right - esmaece.depois - 0.5))
+      .map(([id, r]) => [id, Math.round(r.left - n.left), Math.round(n.right - r.right)]);
+    const agora = nav.querySelector('a[aria-current]');
+    const fundo = agora.querySelector('.caminho-icone');
+    const f = fundo.getBoundingClientRect();
+    const ic = fundo.querySelector('svg').getBoundingClientRect();
+    const t = agora.getBoundingClientRect();
+    const centro = (a) => {
+      const r = a.querySelector('.caminho-icone svg').getBoundingClientRect();
+      return r.left + r.width / 2;
+    };
+    // de ícone a ícone, entre vizinhos sem a bolinha no meio
+    const vaos = links.slice(1).map((a, i) => (links[i].nextElementSibling === a ? centro(a) - centro(links[i]) : 0));
+    const tinta = (e) => getComputedStyle(e).backgroundColor;
+    return {
+      rola,
+      mais,
+      esmaece,
+      cortados,
+      aVista: f.left >= n.left + esmaece.antes - 0.5 && f.right <= n.right - esmaece.depois + 0.5,
+      onde: [Math.round(f.left - n.left), Math.round(n.right - f.right)],
+      toque: links.map((a) => [a.getBoundingClientRect().width, a.getBoundingClientRect().height]),
+      fundo: [f.width, f.height],
+      folga: [ic.left - f.left, f.right - ic.right, ic.top - f.top, f.bottom - ic.bottom],
+      dentro: f.left >= t.left - 0.5 && f.right <= t.right + 0.5 && f.top >= t.top - 0.5 && f.bottom <= t.bottom + 0.5,
+      pintado: tinta(fundo) !== 'rgba(0, 0, 0, 0)',
+      linkPintado: tinta(agora) !== 'rgba(0, 0, 0, 0)',
+      raio: parseFloat(getComputedStyle(fundo).borderTopLeftRadius) || 0,
+      maiorVao: Math.max(0, ...vaos),
+    };
+  });
+
+/** As conferências da rolagem do menu no celular (#313), num ponto da rolagem. */
+function conferirARolagem(r, onde, estilo) {
+  assert.deepEqual(r.cortados, [], `${onde}: nenhum ícone cortado em seco nas pontas da rolagem (${JSON.stringify(r)})`);
+  assert.ok(r.aVista, `${onde}: a tela aberta à vista, fora do esmaecido (${JSON.stringify(r.onde)}, esmaecido ${JSON.stringify(r.esmaece)})`);
+  for (const [l, a] of r.toque) assert.ok(l >= 44 && a >= 44, `${onde}: cada caminho com 44 px de toque (${l}×${a})`);
+  assert.ok(r.maiorVao <= 38, `${onde}: o vão entre os ícones menor que os 44 px de antes (${r.maiorVao})`);
+  assert.ok(r.pintado && !r.linkPintado, `${onde}: o fundo tingido no ícone, não no quadrado do toque`);
+  assert.ok(r.dentro, `${onde}: o fundo tingido dentro do quadrado do toque`);
+  for (const lado of r.folga) assert.ok(lado >= 5.5 && lado <= 8.5, `${onde}: o fundo justo ao ícone, com 6 a 8 px de folga (${r.folga})`);
+  if (estilo === 'retro') assert.equal(r.raio, 0, `${onde}: no Retrô, o fundo sem raio`);
+  else assert.ok(r.raio > 0, `${onde}: o fundo com o raio do estilo`);
+}
+
+/** O topo no celular (#311, #313), a 390 e a 360 px, como designer e como administradora (que tem as três áreas e
+    mais telas, e o menu rola de lado): o seletor de área é só a setinha, centrada na caixa de 44 px, com o nome da
+    área no title e no aria-label; a setinha, os ícones do menu, a bolinha separadora, a lupa e o perfil no mesmo eixo
+    (o centro vertical, com 1 px de tolerância). A rolagem do menu (#313): nenhum ícone cortado em seco nas pontas, a
+    tela aberta à vista (depois que a letra do estilo carrega, ao girar o aparelho e ao voltar), o vão menor e o fundo
+    do aberto justo ao ícone. Com TOPO=pasta, as capturas do topo (com zoom: densidade 3), rolado como abre, ao início e
+    ao fim. */
 async function topoNoCelular(b, s, estilo, modo) {
   const nome = `${estilo}-${modo}`;
-  for (const largura of [390, 360]) {
-    const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/designer/producoes', { modo, celular: true });
+  for (const [quem, email] of [['designer', LIA], ['admin', CHEFE]]) for (const largura of [390, 360]) {
+    const { ctx, p, erros } = await abrir(b, s, email, '#/designer/producoes', { modo, celular: true });
     await p.setViewportSize({ width: largura, height: 844 });
     await p.locator('.barra-topo nav.caminhos-do-topo a.aberto').waitFor();
+    await p.evaluate(() => document.fonts.ready);
     await quieta(p);
-    const r = await p.evaluate(() => {
-      const barra = document.querySelector('.barra-topo');
-      const meio = (e) => {
-        const c = e.getBoundingClientRect();
-        return c.top + c.height / 2;
-      };
-      const seletor = barra.querySelector('.seletor-area');
-      const visiveis = [...seletor.children].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
-      const seta = seletor.querySelector(':scope > svg');
-      const cs = seletor.getBoundingClientRect();
-      const ss = seta.getBoundingClientRect();
-      const nav = barra.querySelector('nav.caminhos-do-topo');
-      const icones = [...nav.querySelectorAll(':scope > a')].filter((a) => getComputedStyle(a).display !== 'none').map((a) => [a.classList[0], meio(a.querySelector('.caminho-icone svg'))]);
-      const bolinha = [...nav.querySelectorAll('.caminho-bolinha')].find((e) => getComputedStyle(e).display !== 'none');
-      return {
-        visiveis: visiveis.length,
-        rotulo: seletor.getAttribute('aria-label'),
-        dica: seletor.getAttribute('title'),
-        caixa: [cs.width, cs.height],
-        folga: [ss.left - cs.left, cs.right - ss.right, ss.top - cs.top, cs.bottom - ss.bottom],
-        eixos: [['seta', meio(seta)], ...icones, ...(bolinha ? [['bolinha', meio(bolinha)]] : []), ['lupa', meio(barra.querySelector('.lupa-do-topo svg'))], ['perfil', meio(barra.querySelector('.perfil-botao'))]],
-        vaza: document.documentElement.scrollWidth > window.innerWidth,
-      };
-    });
-    const onde = `${nome}, celular a ${largura} px`;
+    const onde = `${nome}, ${quem}, celular a ${largura} px`;
     // a captura vem antes das conferências (serve também para o antes)
     if (TOPO && (estilo === 'classico' || modo === 'claro')) {
       mkdirSync(TOPO, { recursive: true });
-      const zoom = await b.newContext({ viewport: { width: largura, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': CHEFE } });
-      await zoom.addCookies([{ name: 'e2e-email', value: encodeURIComponent(CHEFE), url: s.url }]);
+      const zoom = await b.newContext({ viewport: { width: largura, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
+      await zoom.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
       await zoom.route('**/api/vocabulario', (rt) => rt.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));
       const z = await zoom.newPage();
       await z.goto(`${s.url}#/designer/producoes`);
       await z.locator('.barra-topo nav.caminhos-do-topo a.aberto').waitFor();
+      await z.evaluate(() => document.fonts.ready);
       await quieta(z);
-      await z.screenshot({ path: join(TOPO, `celular-${largura}-${nome}.png`), clip: { x: 0, y: 0, width: largura, height: 60 } });
+      await z.waitForTimeout(300);
+      const clip = { x: 0, y: 0, width: largura, height: 60 };
+      await z.screenshot({ path: join(TOPO, `celular-${largura}-${quem}-${nome}.png`), clip });
+      const rolar = async (ponta) => {
+        await z.evaluate((fim) => {
+          const n = document.querySelector('.barra-topo nav.caminhos-do-topo');
+          n.scrollLeft = fim ? n.scrollWidth : 0;
+        }, ponta === 'fim');
+        await z.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await z.screenshot({ path: join(TOPO, `celular-${largura}-${quem}-${nome}-${ponta}.png`), clip });
+      };
+      if (await z.evaluate(() => { const n = document.querySelector('.barra-topo nav.caminhos-do-topo'); return n.scrollWidth > n.clientWidth + 1; })) {
+        await rolar('inicio');
+        await rolar('fim');
+      }
       await zoom.close();
     }
-    assert.equal(r.visiveis, 1, `${onde}: o seletor de área só com a setinha`);
-    assert.match(r.rotulo ?? '', /designer/, `${onde}: a área no aria-label do seletor`);
-    assert.match(r.dica ?? '', /designer/, `${onde}: a área no title do seletor`);
-    assert.ok(r.caixa[0] >= 44 && r.caixa[1] >= 44, `${onde}: o seletor com 44 px de toque (${r.caixa})`);
-    assert.ok(Math.abs(r.folga[0] - r.folga[1]) <= 1 && Math.abs(r.folga[2] - r.folga[3]) <= 1, `${onde}: a setinha no meio da caixa (${r.folga})`);
-    const eixo = r.eixos[0][1];
-    const fora = r.eixos.filter(([, y]) => Math.abs(y - eixo) > 1);
-    assert.deepEqual(fora, [], `${onde}: a setinha, os ícones, a bolinha, a lupa e o perfil no mesmo eixo (${JSON.stringify(r.eixos)})`);
-    assert.equal(r.vaza, false, `${onde}: nada vaza da página`);
+    if (quem === 'admin') {
+      const r = await p.evaluate(() => {
+        const barra = document.querySelector('.barra-topo');
+        const meio = (e) => {
+          const c = e.getBoundingClientRect();
+          return c.top + c.height / 2;
+        };
+        const seletor = barra.querySelector('.seletor-area');
+        const visiveis = [...seletor.children].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
+        const seta = seletor.querySelector(':scope > svg');
+        const cs = seletor.getBoundingClientRect();
+        const ss = seta.getBoundingClientRect();
+        const nav = barra.querySelector('nav.caminhos-do-topo');
+        const icones = [...nav.querySelectorAll(':scope > a')].filter((a) => getComputedStyle(a).display !== 'none').map((a) => [a.classList[0], meio(a.querySelector('.caminho-icone svg'))]);
+        const bolinha = [...nav.querySelectorAll('.caminho-bolinha')].find((e) => getComputedStyle(e).display !== 'none');
+        return {
+          visiveis: visiveis.length,
+          rotulo: seletor.getAttribute('aria-label'),
+          dica: seletor.getAttribute('title'),
+          caixa: [cs.width, cs.height],
+          folga: [ss.left - cs.left, cs.right - ss.right, ss.top - cs.top, cs.bottom - ss.bottom],
+          eixos: [['seta', meio(seta)], ...icones, ...(bolinha ? [['bolinha', meio(bolinha)]] : []), ['lupa', meio(barra.querySelector('.lupa-do-topo svg'))], ['perfil', meio(barra.querySelector('.perfil-botao'))]],
+        };
+      });
+      assert.equal(r.visiveis, 1, `${onde}: o seletor de área só com a setinha`);
+      assert.match(r.rotulo ?? '', /designer/, `${onde}: a área no aria-label do seletor`);
+      assert.match(r.dica ?? '', /designer/, `${onde}: a área no title do seletor`);
+      assert.ok(r.caixa[0] >= 44 && r.caixa[1] >= 44, `${onde}: o seletor com 44 px de toque (${r.caixa})`);
+      assert.ok(Math.abs(r.folga[0] - r.folga[1]) <= 1 && Math.abs(r.folga[2] - r.folga[3]) <= 1, `${onde}: a setinha no meio da caixa (${r.folga})`);
+      const eixo = r.eixos[0][1];
+      const fora = r.eixos.filter(([, y]) => Math.abs(y - eixo) > 1);
+      assert.deepEqual(fora, [], `${onde}: a setinha, os ícones, a bolinha, a lupa e o perfil no mesmo eixo (${JSON.stringify(r.eixos)})`);
+    }
+    // a rolagem (#313): como abre (com a letra do estilo já carregada), nas duas pontas e depois de girar o aparelho
+    const quadros = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const comoAbre = await lerARolagem(p);
+    conferirARolagem(comoAbre, `${onde}, como abre`, estilo);
+    if (quem === 'admin' && largura === 360) assert.ok(comoAbre.rola, `${onde}: a administradora tem mais telas, e o menu rola`);
+    for (const ponta of ['inicio', 'fim']) {
+      await p.evaluate((fim) => {
+        const n = document.querySelector('.barra-topo nav.caminhos-do-topo');
+        n.scrollLeft = fim ? n.scrollWidth : 0;
+      }, ponta === 'fim');
+      await quadros();
+      const r = await lerARolagem(p);
+      assert.deepEqual(r.cortados, [], `${onde}, rolado até o ${ponta}: nenhum ícone cortado em seco (${JSON.stringify(r)})`);
+      if (r.rola) assert.equal(ponta === 'inicio' ? r.esmaece.antes : r.esmaece.depois, 0, `${onde}, rolado até o ${ponta}: sem esmaecido na ponta que chegou ao fim`);
+    }
+    // girar o aparelho (rolado longe da tela aberta) e voltar: a tela aberta volta à vista
+    await p.evaluate(() => {
+      const n = document.querySelector('.barra-topo nav.caminhos-do-topo');
+      n.scrollLeft = n.scrollWidth;
+    });
+    await p.setViewportSize({ width: 844, height: largura });
+    await quadros();
+    await quieta(p);
+    await p.evaluate(() => {
+      const n = document.querySelector('.barra-topo nav.caminhos-do-topo');
+      n.scrollLeft = n.scrollWidth;
+    });
+    await p.setViewportSize({ width: largura, height: 844 });
+    await quadros();
+    await quieta(p);
+    conferirARolagem(await lerARolagem(p), `${onde}, depois de girar e voltar`, estilo);
+    // a largura muda de novo (como a letra que alarga o logo), rolado até o fim: a tela aberta volta à vista
+    await p.evaluate(() => {
+      const n = document.querySelector('.barra-topo nav.caminhos-do-topo');
+      n.scrollLeft = n.scrollWidth;
+    });
+    await p.setViewportSize({ width: largura - 12, height: 844 });
+    await quadros();
+    await quieta(p);
+    conferirARolagem(await lerARolagem(p), `${onde}, rolado ao fim e a largura mudou`, estilo);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `${onde}: nada vaza da página`);
     assert.deepEqual(erros, [], `${onde}: sem erro na página do topo`);
     await ctx.close();
   }
-  console.log(`  ✓ ${nome}: o topo no celular (390 e 360 px), o seletor só com a setinha e tudo no mesmo eixo`);
+  console.log(`  ✓ ${nome}: o topo no celular (390 e 360 px, designer e admin), a setinha e tudo no mesmo eixo; a rolagem sem ícone cortado, a tela aberta à vista, o vão menor e o fundo justo`);
 }
 
 const NOMES = { classico: 'Clássico', gradientes: 'Gradientes', careta: 'Careta', retro: 'Retrô 8-bit', cyber: 'Cyberpunk' };
