@@ -4403,6 +4403,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
   // o Pedido avulso: o mesmo seletor, por cima, e o mesmo cadastrar (a atração nova sugere a claquete)
   for (const tema of ['light', 'dark']) {
     const nome = `${ANTES ? 'antes' : 'depois'}-pedido-avulso-${tema === 'dark' ? 'escuro' : 'claro'}`;
+    if (!ANTES) db.prepare('DELETE FROM rascunhos_do_pedido').run();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema, deviceScaleFactor: 2 });
     await abrirAsPracas(p, ['SP']);
     const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
@@ -4607,7 +4608,10 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await p.waitForLoadState('networkidle');
     return painel;
   };
+  // o rascunho guardado (#289) de um passo (o fechado no Esc) não passa para o seguinte
+  const semRascunho = () => db.prepare('DELETE FROM rascunhos_do_pedido').run();
   for (const tema of ['light', 'dark']) {
+    semRascunho();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     await abrirOSP(p);
     const antes = chamadasAoTrello.length;
@@ -4632,9 +4636,9 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     assert.equal(sugerida, `DOMINGO SHOW ${dm(0)}`);
     // editável: a pessoa completa a claquete
     await claquete.fill(`${sugerida} CHROMA ${tema === 'light' ? 'CLARO' : 'ESCURO'}`);
-    // as artes, pelo mesmo "+ arte" do card
+    // as artes, pelo mesmo "+ arte" do card (#289: o Enter já abre o campo da próxima)
+    await painel.getByRole('button', { name: '+ arte' }).click();
     for (const arte of ['chroma 1', 'chroma 2']) {
-      await painel.getByRole('button', { name: '+ arte' }).click();
       await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill(arte);
       await p.keyboard.press('Enter');
     }
@@ -4697,6 +4701,9 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     assert.equal(await painel.getByRole('button', { name: 'Criar card novo' }).isDisabled(), true, 'a claquete igual trava o criar');
     await painel.getByRole('button', { name: `Juntar a ${festa}` }).waitFor();
     await capturar(p, `211-pedido-claquete-igual-${tema === 'light' ? 'claro' : 'escuro'}`);
+    // #289: o primeiro Esc encerra o campo da próxima arte; o segundo fecha o pedido
+    await p.keyboard.press('Escape');
+    await painel.getByRole('textbox', { name: 'O nome da arte nova' }).waitFor({ state: 'detached' });
     await p.keyboard.press('Escape');
     await painel.waitFor({ state: 'detached' });
     assert.ok(chamadasAoTrello.slice(antes).some((c) => c.startsWith('POST /cards')), 'o servidor escreveu no Trello');
@@ -4705,6 +4712,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
   }
 
   // no celular: o rascunho ocupa a tela, sem rolar para o lado
+  semRascunho();
   {
     const { ctx, p } = await abrir(navegador, url, { ...devices['iPhone 13'] });
     await p.locator('.prod-bloco').first().waitFor();
@@ -4837,6 +4845,13 @@ async function oRascunhoDoPedido(navegador, url, db) {
   await painel.locator('.pedido-avulso .cu-pracas').waitFor();
   await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
   assert.equal((await comoEsta()).praca, 'RJ', 'o "+ pedido" devolve o rascunho, com a praça dele');
+  // reaberto pelo "+ pedido", volta a reabrir sozinho se a pessoa sai com ele aberto
+  await p.waitForResponse((r) => r.url().endsWith('/api/producoes/pedido/rascunho') && r.request().method() === 'PUT');
+  await p.evaluate(() => (location.hash = '#/filmes'));
+  await p.locator('.prod-pagina').waitFor({ state: 'detached' });
+  await p.evaluate(() => (location.hash = '#/designer/producoes'));
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
   // descartar: some; o desfazer devolve igual
   await painel.getByRole('button', { name: 'Descartar' }).click();
   await painel.waitFor({ state: 'detached' });

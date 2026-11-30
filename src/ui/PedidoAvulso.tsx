@@ -167,8 +167,8 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
   const mudou = JSON.stringify(rascunho);
   useEffect(() => {
     if (!comecou) return;
-    // o que acabou de chegar do servidor já está guardado
-    if (!guardado.current) guardado.current = lido?.rascunho ? JSON.stringify({ ...rascunhoSemAnexos(lido.rascunho), aberto: true }) : JSON.stringify({ ...agora.current, aberto: true });
+    // o que acabou de chegar do servidor já está guardado (como estava: o fechado no × passa a aberto no próximo guardar)
+    if (!guardado.current) guardado.current = JSON.stringify({ ...agora.current, aberto: lido?.rascunho?.aberto ?? true });
     const t = setTimeout(() => guardar(true), GUARDA_DEPOIS_MS);
     return () => clearTimeout(t);
   }, [comecou, mudou, guardar]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -454,6 +454,3 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
     </div>
   );
 }
-
-/** O rascunho lido, sem os anexos (que o servidor guarda à parte), como fica guardado. */
-const rascunhoSemAnexos = ({ anexos: _a, ...r }: NonNullable<RascunhoDoPedidoLido['rascunho']>): RascunhoGuardado => r;
