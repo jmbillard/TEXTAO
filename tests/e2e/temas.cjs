@@ -8,7 +8,8 @@
 // conferências de coerência (nada de check verde, nenhum risco reto, nada de letra à mão nem texto inclinado, nenhuma
 // barra de rolagem sobre canto arredondado, nada vaza da página) e, no Careta, nenhuma ilustração. No perfil, a escolha
 // do tema é o SeletorComIcones (a opção não escolhida só com o ícone); a Lia escolhe um tema, recarrega a página e ele
-// continua (a preferência dela no servidor), e o do Bruno continua o dele.
+// continua (a preferência dela no servidor), e o do Bruno continua o dele. Antes de cada combinação, o topo de 900 a
+// 1600 px (#288): só o caminho aberto com o nome, nenhum nome cortado, e a troca de tela anima o nome.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:temas
@@ -39,6 +40,9 @@ const ANTES = !!process.env.ANTES;
 const ESTILOS = ANTES ? ['classico'] : ['classico', 'gradientes', 'careta', 'retro', 'cyber'].filter((e) => !process.env.SO || process.env.SO.split(',').includes(e));
 const MODOS = ['claro', 'escuro'];
 const CHAVE = 'tema.estilo';
+// #288: com TOPO=pasta, as capturas do topo; com SO_TOPO=1, só a volta pelas larguras do topo
+const TOPO = process.env.TOPO || '';
+const SO_TOPO = !!process.env.SO_TOPO;
 const ROTEIRO = 'temas-roteiro-1';
 
 const DIA = 86_400_000;
@@ -307,7 +311,7 @@ async function abrirCard(p, claquete) {
 
 async function umaCombinacao(b, s, estilo, modo) {
   const nome = `${estilo}-${modo}`;
-  if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
+  // o tema de cada pessoa já vem guardado de antes do topo (no laço de baixo)
 
   // as Produções e o card aberto, nas duas visões, no computador e no celular
   for (const celular of [false, true]) {
@@ -385,6 +389,84 @@ async function umaCombinacao(b, s, estilo, modo) {
   console.log(`  ✓ ${nome}: Produções, card (designer e editor, computador e celular), Fila, Pauta, Roteiros, folha, Campanhas e perfil`);
 }
 
+/**
+ * O topo em toda largura de computador (#288): de 900 a 1600 px, só o caminho aberto mostra o nome, e nenhum nome do
+ * topo aparece cortado (a caixa do nome menor que o texto, os caminhos rolando de lado ou passando por baixo da lupa).
+ * Na administradora, que tem todos os caminhos. No Clássico, a troca de tela anima o nome de um caminho para o outro.
+ * Com TOPO=pasta, as capturas do topo em 1000, 1100, 1280 e 1600 px.
+ */
+async function topoNasLarguras(b, s, estilo, modo) {
+  const nome = `${estilo}-${modo}`;
+  const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/designer', { modo });
+  const nav = p.locator('.barra-topo nav.caminhos-do-topo');
+  await nav.locator('a.aberto').waitFor();
+  const larguras = [];
+  for (let l = 900; l <= 1600; l += 50) larguras.push(l);
+  for (const largura of [...larguras, 1280]) if (!larguras.includes(largura)) larguras.push(largura);
+  for (const largura of larguras.sort((a, b) => a - b)) {
+    await p.setViewportSize({ width: largura, height: 700 });
+    await quieta(p);
+    await p.waitForTimeout(120);
+    const r = await nav.evaluate((n) => {
+      const barra = n.closest('.barra-topo').getBoundingClientRect();
+      const lupa = document.querySelector('.barra-topo .lupa-do-topo')?.getBoundingClientRect();
+      const perfil = document.querySelector('.barra-topo .perfil')?.getBoundingClientRect();
+      const fim = n.getBoundingClientRect().right;
+      const nomes = [...n.querySelectorAll(':scope > a')].map((a) => {
+        const caixa = a.querySelector('.caminho-nome');
+        const texto = a.querySelector('.caminho-texto');
+        const c = getComputedStyle(caixa);
+        const visivel = c.display !== 'none' && Number(c.opacity) > 0.05 && caixa.getBoundingClientRect().width > 1;
+        return { id: a.classList[0], aberto: a.getAttribute('aria-current') === 'page', visivel, cortado: visivel && (texto.getBoundingClientRect().width > caixa.getBoundingClientRect().width + 1 || texto.scrollWidth > texto.clientWidth + 1), titulo: a.getAttribute('aria-label') };
+      });
+      // rolar de lado só quando a barra é uma caixa que rola (no computador, o overflow é visível: vale o lugar do fim)
+      return { rola: getComputedStyle(n).overflowX !== 'visible' && n.scrollWidth > n.clientWidth + 1, passa: (lupa && fim > lupa.left + 1) || (perfil && fim > perfil.left + 1) || fim > barra.right, nomes };
+    });
+    if (TOPO && [1000, 1100, 1280, 1600].includes(largura) && (estilo === 'classico' || (largura === 1280 && modo === 'claro'))) {
+      mkdirSync(TOPO, { recursive: true });
+      await p.screenshot({ path: join(TOPO, `topo-${largura}-${nome}.png`), clip: { x: 0, y: 0, width: largura, height: 72 } });
+    }
+    const onde = `${nome} a ${largura} px`;
+    // no tablet (até 1000 px), só os ícones, que podem rolar de lado na barra (#209); no computador, cabem todos
+    if (largura > 1000) {
+      assert.equal(r.rola, false, `${onde}: os caminhos não rolam de lado`);
+      assert.equal(r.passa, false, `${onde}: os caminhos não passam por baixo da lupa e do perfil`);
+    }
+    assert.deepEqual(r.nomes.filter((c) => c.cortado).map((c) => c.id), [], `${onde}: nenhum nome cortado`);
+    const comNome = r.nomes.filter((c) => c.visivel).map((c) => c.id);
+    assert.deepEqual(comNome, largura <= 1000 ? [] : r.nomes.filter((c) => c.aberto).map((c) => c.id), `${onde}: só o caminho aberto com o nome`);
+    assert.equal(r.nomes.filter((c) => c.aberto).length, 1, `${onde}: um caminho aberto`);
+    for (const c of r.nomes) assert.ok(c.titulo, `${onde}: ${c.id} com o nome no aria-label`);
+  }
+  // a troca de tela anima: o nome sai da Fila e entra nas Produções, passando pelo meio (sem pular)
+  if (estilo === 'classico' && !ANTES) {
+    await p.setViewportSize({ width: 1280, height: 700 });
+    await quieta(p);
+    const largura = (sel) => nav.locator(`${sel} .caminho-nome`).evaluate((e) => e.getBoundingClientRect().width);
+    // o convite do tour da revisão segura o primeiro clique da tela: "Agora não" antes
+    const convite = p.getByRole('button', { name: 'Agora não' });
+    if (await convite.count()) await convite.click();
+    const fila = await largura('.topo-agenda');
+    await nav.locator('.topo-producoes').click();
+    // a tela nova monta o próprio topo, com o caminho de antes aberto, e troca no quadro seguinte
+    await nav.locator('.topo-producoes[aria-current="page"]').waitFor();
+    const quadros = [];
+    for (let i = 0; i < 12; i++) {
+      quadros.push([await largura('.topo-agenda'), await largura('.topo-producoes')]);
+      await p.waitForTimeout(45);
+    }
+    await quieta(p);
+    await p.waitForTimeout(200);
+    const fim = await largura('.topo-producoes');
+    assert.ok(fim > 40 && (await largura('.topo-agenda')) < 1, `${nome}: depois da troca, só as Produções com o nome (${fim}, ${JSON.stringify(quadros)})`);
+    assert.ok(quadros.some(([a]) => a > 1 && a < fila - 1), `${nome}: o nome da Fila sai aos poucos (${JSON.stringify(quadros)})`);
+    assert.ok(quadros.some(([, b]) => b > 1 && b < fim - 1), `${nome}: o nome das Produções entra aos poucos (${JSON.stringify(quadros)})`);
+  }
+  assert.deepEqual(erros, [], `${nome}: o topo sem erro na página`);
+  await ctx.close();
+  console.log(`  ✓ ${nome}: o topo de 900 a 1600 px só com o nome do caminho aberto, nenhum cortado`);
+}
+
 const NOMES = { classico: 'Clássico', gradientes: 'Gradientes', careta: 'Careta', retro: 'Retrô 8-bit', cyber: 'Cyberpunk' };
 
 /** A escolha no perfil fica lembrada: a Lia escolhe, recarrega e o tema continua; o do Bruno continua o dele. */
@@ -429,8 +511,12 @@ async function escolhaLembrada(b, s) {
   const b = await chromium.launch();
   let falhou = false;
   try {
-    for (const estilo of ESTILOS) for (const modo of MODOS) await umaCombinacao(b, s, estilo, modo);
-    if (!ANTES) await escolhaLembrada(b, s);
+    for (const estilo of ESTILOS) for (const modo of MODOS) {
+      if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
+      await topoNasLarguras(b, s, estilo, modo);
+      if (!SO_TOPO) await umaCombinacao(b, s, estilo, modo);
+    }
+    if (!ANTES && !SO_TOPO) await escolhaLembrada(b, s);
     console.log('e2e temas: ok');
   } catch (e) {
     falhou = true;

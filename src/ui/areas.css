@@ -206,22 +206,8 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .caminhos-do-topo > a:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.1s; }
 @media (hover: hover) { .caminhos-do-topo > a:hover::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.35s; } }
 .caminhos-do-topo > a.aberto:not(:has(.caminho-aviso))::after { display: none; }
-/* #266: no computador, todo caminho mostra o rótulo curto, sempre (não só o da tela atual); o aberto segue com a cor,
-   o peso e o rabisco. Com o rótulo à vista, a dica só aparece quando há aviso (ela diz o que chegou) */
-@media (min-width: 1001px) {
-  .caminhos-do-topo > a .caminho-nome { grid-template-columns: 1fr; opacity: 1; }
-  .caminhos-do-topo > a:not(.aberto) .caminho-texto { color: inherit; font-weight: 500; }
-  .caminhos-do-topo > a:not(:has(.caminho-aviso))::after { display: none; }
-}
-/* no computador estreito, os rótulos ficam mais juntos e o perfil só com a bolinha; se ainda não couber, os caminhos rolam
-   de lado dentro da barra (como no celular), sem empurrar a lupa e o perfil para fora */
-@media (min-width: 1001px) and (max-width: 1279px) {
-  .caminhos-do-topo { margin-left: 0; }
-  .caminhos-do-topo > a { padding: 0 6px; }
-  .barra-topo > .caminhos-do-topo { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .barra-topo .perfil-nome { display: none; }
-  .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; }
-}
+/* #288: só o caminho aberto mostra o nome, em toda largura (o "rótulo à vista" do #266 deixava os nomes cortados no
+   computador estreito); os outros, só o ícone, com o nome na dica e no aria-label, como todo seletor com ícone */
 /* sem movimento: a largura troca de uma vez e o nome só esmaece */
 @media (prefers-reduced-motion: reduce) {
   .caminhos-do-topo .caminho-nome, .caminhos-do-topo > a.aberto .caminho-nome { transition-property: opacity !important; transition-duration: 0.3s !important; }

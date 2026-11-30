@@ -3,7 +3,8 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello de
 // mentira e pessoas fictícias: a Lia (Designer), o Bruno (Editor), a Rita (Redatora) e a Bia (Produtora da edição).
 // Confere, no navegador:
-// 1. o topo com rótulo: no computador, todos os caminhos com o nome à vista; no celular, cada ícone com 44 px;
+// 1. o topo: no computador, só o caminho aberto com o nome à vista, os outros só com o ícone (#288, no lugar do rótulo
+//    à vista do #266); no celular, cada ícone com 44 px;
 // 2. "meus cards" abre a praça em que está o card da Lia (o SP, que ela deixou recolhido), e o card do pedido avulso
 //    nasce com o bloco dele aberto;
 // 3. entregar à vista: o pé do card aberto fica preso embaixo, o "Entregar assim mesmo" aparece nele com o foco, e o
@@ -114,16 +115,21 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
   const s = await montar();
   const b = await chromium.launch();
   try {
-    /* ---------- 1. o topo com rótulo ---------- */
+    /* ---------- 1. o topo: só o aberto com o nome (#288) ---------- */
     {
       const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
       await p.locator('.prod-card').first().waitFor();
-      const rotulos = await p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.map((a) => ({ nome: a.querySelector('.caminho-texto')?.textContent?.trim(), largura: a.querySelector('.caminho-nome').getBoundingClientRect().width, opacidade: getComputedStyle(a.querySelector('.caminho-nome')).opacity })));
+      await p.waitForTimeout(700);
+      const rotulos = await p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.map((a) => ({ nome: a.querySelector('.caminho-texto')?.textContent?.trim(), aberto: a.getAttribute('aria-current') === 'page', titulo: a.getAttribute('aria-label'), largura: a.querySelector('.caminho-nome').getBoundingClientRect().width, opacidade: getComputedStyle(a.querySelector('.caminho-nome')).opacity })));
       assert.ok(rotulos.length >= 4, 'os caminhos da designer');
-      for (const r of rotulos) assert.ok(r.largura > 20 && r.opacidade === '1', `o rótulo ${r.nome} à vista`);
+      for (const r of rotulos) {
+        if (r.aberto) assert.ok(r.largura > 20 && r.opacidade === '1', `o nome do aberto (${r.nome}) à vista`);
+        else assert.ok(r.largura < 1 && r.opacidade === '0', `${r.nome}: só o ícone`);
+        assert.ok(r.titulo?.includes(r.nome), `${r.nome}: o nome no aria-label`);
+      }
       const caixa = await p.locator('.barra-topo .perfil').boundingBox();
       assert.ok(caixa.x + caixa.width <= 1440, 'o perfil cabe na barra');
-      ok(`1. no computador, os ${rotulos.length} caminhos com o rótulo à vista (${rotulos.map((r) => r.nome).join(', ')})`);
+      ok(`1. no computador, só o caminho aberto com o nome (${rotulos.find((r) => r.aberto)?.nome}); os outros ${rotulos.length - 1}, só o ícone`);
       await ctx.close();
       const cel = await abrir(b, s, LIA, { largura: 390, altura: 844, celular: true, hash: '#/designer/producoes' });
       // #269: no celular, só os caminhos que a designer usa (os outros ficam no computador)

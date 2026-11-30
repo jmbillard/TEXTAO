@@ -153,7 +153,7 @@ describe('os caminhos do topo', () => {
     expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta da edição', 'Montar a pauta']);
   });
 
-  it('#266: todo caminho leva o rótulo curto (não só o aberto), que cabe no nome acessível', async () => {
+  it('#266: o rótulo curto ("Pauta", "Montar") é o que o aberto mostra, e cabe no nome acessível', async () => {
     await montar({ ...todos, campanhas: nada, roteiros: nada, montar: nada, atual: 'campanhas' });
     const as = [...caixa.querySelectorAll('nav a')];
     const rotulos = as.map((a) => a.querySelector('.caminho-texto')?.firstChild?.textContent);
@@ -162,9 +162,19 @@ describe('os caminhos do topo', () => {
     as.forEach((a, i) => expect(a.getAttribute('aria-label')).toContain(rotulos[i]));
   });
 
-  it('#266: no computador, o rótulo fica sempre à vista; no tablet e no celular, o ícone tem 44 px de toque', () => {
+  it('#288: só o caminho aberto mostra o nome, em qualquer largura; os outros, só o ícone, com a dica', () => {
     const css = readFileSync(join(__dirname, '..', 'src', 'ui', 'areas.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(css).toMatch(/@media \(min-width: 1001px\) \{[^@]*\.caminhos-do-topo > a \.caminho-nome \{[^}]*grid-template-columns: 1fr;[^}]*opacity: 1;/);
+    // o nome abre (a coluna vai a 1fr) só no aberto; nenhuma regra abre o dos outros (o "rótulo à vista" do #266 saiu)
+    const abrem = [...css.matchAll(/([^{}]*)\{[^{}]*grid-template-columns: 1fr;[^{}]*opacity: 1;/g)].map((m) => m[1].trim()).filter((sel) => sel.includes('.caminho-nome'));
+    expect(abrem).toEqual(['.caminhos-do-topo > a.aberto .caminho-nome']);
+    // a dica com o nome volta para os fechados no hover e no foco: só o aberto, sem aviso, fica sem ela
+    const semDica = [...css.matchAll(/([^{}]*::after)\s*\{[^{}]*display: none;/g)].map((m) => m[1].trim()).filter((sel) => sel.startsWith('.caminhos-do-topo'));
+    expect(semDica).toContain('.caminhos-do-topo > a.aberto:not(:has(.caminho-aviso))::after');
+    expect(semDica).not.toContain('.caminhos-do-topo > a:not(:has(.caminho-aviso))::after');
+  });
+
+  it('#266: no tablet e no celular, o ícone tem 44 px de toque', () => {
+    const css = readFileSync(join(__dirname, '..', 'src', 'ui', 'areas.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const blocos = [...css.matchAll(/@media [^{]*max-width: (?:600|1000)px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((c) => c.includes('.caminhos-do-topo > a {'));
     expect(blocos).toHaveLength(2);
     for (const corpo of blocos) expect(corpo).toMatch(/\.caminhos-do-topo > a \{[^}]*width: 44px; height: 44px;/);

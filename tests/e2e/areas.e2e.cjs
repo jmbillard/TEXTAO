@@ -737,13 +737,14 @@ async function caminhosDoTopo(navegador, url) {
         const borda = await a.evaluate((e) => { const c = getComputedStyle(e); return [c.borderLeftWidth, c.boxShadow]; });
         assert.deepEqual(borda, ['0px', 'none'], `${onde}: sem unha`);
       }
-      // #266: no computador, todos com o rótulo à vista (o aberto com a cor e o rabisco); no celular, só os ícones
+      // #288: no computador, só o aberto com o nome (a cor e o rabisco), os outros só o ícone; no celular, só os ícones
       const largura = (sel) => nav.locator(sel).evaluate((e) => e.getBoundingClientRect().width);
       if (onde === 'computador') {
         await p.waitForTimeout(700);
         assert.ok((await largura('.topo-agenda')) > 60, `${onde}: o aberto com o nome ("Fila", #210)`);
         assert.ok(await nav.locator('.topo-agenda .caminho-nome').isVisible(), 'o nome do aberto');
-        assert.ok((await nav.locator('.topo-producoes .caminho-nome').evaluate((e) => e.getBoundingClientRect().width)) > 40, `${onde}: o fechado também com o nome (#266)`);
+        assert.ok((await nav.locator('.topo-producoes .caminho-nome').evaluate((e) => e.getBoundingClientRect().width)) < 1, `${onde}: o fechado só com o ícone (#288)`);
+        assert.equal(Math.round(await largura('.topo-producoes')), 36, 'o fechado, só o ícone');
       } else {
         assert.equal(await nav.locator('.topo-producoes .caminho-nome').isVisible(), false, `${onde}: só o ícone`);
         assert.equal(await nav.locator('.topo-agenda .caminho-nome').isVisible(), false, 'no celular, só o ícone, mesmo no aberto');
@@ -781,16 +782,15 @@ async function caminhosDoTopo(navegador, url) {
       await p.keyboard.press('Shift');
       await nav.locator('.topo-producoes').focus();
       await p.waitForTimeout(350);
-      // #266: no computador, com o rótulo à vista, sem a dica (só com aviso); no celular, a dica no foco
-      if (onde === 'computador') assert.equal((await dica('.topo-producoes')).mostra, false, `${onde}: sem a dica, o rótulo já está ali`);
-      else assert.deepEqual(await dica('.topo-producoes'), { texto: '"Produções"', opacidade: '1', mostra: true }, `${onde}: a dica no foco`);
+      // #288: o fechado só com o ícone, então a dica com o nome aparece no foco, no computador e no celular
+      assert.deepEqual(await dica('.topo-producoes'), { texto: '"Produções"', opacidade: '1', mostra: true }, `${onde}: a dica no foco`);
       assert.equal(await nav.locator('.topo-producoes').getAttribute('aria-label'), 'Produções');
       await capturar(p, `23-caminhos-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-dica`);
       await nav.locator('.topo-producoes').blur();
       if (onde === 'computador') {
         await nav.locator('.topo-pauta:not(.topo-montar)').hover();
         await p.waitForTimeout(650);
-        assert.equal((await dica('.topo-pauta:not(.topo-montar)')).mostra, false, 'no hover, sem a dica: o rótulo à vista (#266)');
+        assert.deepEqual(await dica('.topo-pauta:not(.topo-montar)'), { texto: '"Pauta da edição"', opacidade: '1', mostra: true }, 'no hover, a dica com o nome (#288)');
         assert.equal(await nav.locator('.topo-pauta:not(.topo-montar)').getAttribute('aria-label'), 'Pauta da edição');
         assert.equal((await dica('.topo-agenda')).mostra, false, 'no aberto, sem a dica');
         await p.mouse.move(0, 400);
@@ -811,7 +811,7 @@ async function caminhosDoTopo(navegador, url) {
   const transicao = await p.locator('.barra-topo .topo-agenda .caminho-nome').evaluate((e) => { const c = getComputedStyle(e); return [c.transitionProperty, c.transitionDuration]; });
   assert.deepEqual(transicao, ['opacity', '0.3s'], 'sem movimento, o nome só esmaece');
   await ctx.close();
-  console.log('ok: o topo da Designer é "Fila · Produções · Filmes · Pauta", com o rótulo à vista no computador (#266) e só os ícones de 44 px no celular, a bolinha só antes da Pauta, o aviso no ícone dos Filmes e a dica no foco do celular');
+  console.log('ok: o topo da Designer é "Fila · Produções · Filmes · Pauta", só o aberto com o nome no computador (#288) e só os ícones de 44 px no celular, a bolinha só antes da Pauta, o aviso no ícone dos Filmes e a dica no hover e no foco');
 }
 
 async function principal() {

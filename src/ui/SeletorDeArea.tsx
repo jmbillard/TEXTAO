@@ -131,7 +131,7 @@ interface Caminho {
   id: IdDoCaminho;
   href: string;
   nome: string;
-  /** o rótulo à vista no computador (#266), quando o nome é longo: "Pauta", "Montar" (o nome fica no aria-label) */
+  /** o nome à vista no caminho aberto (#266, #288), quando o nome é longo: "Pauta", "Montar" (o nome inteiro fica no aria-label) */
   curto?: string;
   icone: NomeIcone;
   ir: () => void;
