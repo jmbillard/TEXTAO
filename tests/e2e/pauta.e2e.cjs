@@ -989,13 +989,17 @@ async function oDiaNoCelular(navegador, url, tema) {
     da fita, que rola para o lado e por isso corta o que passa da caixa; no computador, a fita não rola. Com
     CAPTURAS=pasta, guarda o zoom da fita (prefixo em PREFIXO, padrão "depois"). */
 const ESTILOS = ['classico', 'gradientes', 'careta', 'retro', 'cyber'];
+/** Guarda o estilo da Carla no servidor (a preferência `tema.estilo`). */
+async function estiloDaCarla(api, estilo) {
+  const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ 'tema.estilo': estilo }) });
+  assert.ok(r.ok, `o estilo ${estilo}: ${r.status}`);
+}
 async function aFitaDosDias(navegador, url, api) {
   const prefixo = process.env.PREFIXO || 'depois';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
   try {
     for (const estilo of ESTILOS) {
-      const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ 'tema.estilo': estilo }) });
-      assert.ok(r.ok, `o estilo ${estilo}: ${r.status}`);
+      await estiloDaCarla(api, estilo);
       for (const tema of ['light', 'dark']) {
         for (const [aparelho, opcoes] of [['computador', { viewport: { width: 1440, height: 1000 } }], ['celular', iphone]]) {
           const onde = `fita, ${estilo}, ${tema === 'dark' ? 'escuro' : 'claro'}, ${aparelho}`;
@@ -1039,7 +1043,7 @@ async function aFitaDosDias(navegador, url, api) {
       }
     }
   } finally {
-    await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ 'tema.estilo': 'classico' }) });
+    await estiloDaCarla(api, 'classico');
   }
   console.log('ok: a fita dos dias nos 5 estilos, claro e escuro, computador e celular: sem bolinha, a aba aberta mais alta e o contorno dela inteiro, sem rolagem nova');
 }
