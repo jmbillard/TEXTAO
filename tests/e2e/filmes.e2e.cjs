@@ -3,17 +3,18 @@
 // Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios), com o Postgres do Teable falso: nada
 // sai para a rede. Confere a área de soltar a prévia no padrão da fila (o convite que se escreve sozinho, o risco à mão,
 // a camada "Pode soltar" ao arrastar um arquivo pela janela, sem a camada dos roteiros), a agenda de filmes com os
-// pôsteres (a cascata, o hover da agenda, a semana por data com as setas e o "voltar para hoje", #182, a busca na lupa,
+// pôsteres (parados, #304; o hover da agenda, a semana por data com as setas e o "voltar para hoje", #182, a busca na lupa,
 // por sessão, a escolha lembrada depois de recarregar), o filme sem
 // pôster e o de pôster quebrado (a capa com o título, nunca a imagem quebrada), o card aberto no centro que cresce do
 // pôster (as exibições, a Produção ligada, o "Copiar caminho") e o movimento reduzido. No celular, a página não rola
-// para o lado e os alvos têm 44px. O pôster na agenda (#264, um eco do lambe-lambe de #184, #208): o pôster no card do
-// app, a colagem e a etiqueta "inédito", sem a parede, a fita, o rasgo, a tarja e a Bebas Neue; por sessão, a data na
-// linha embaixo do título; o título "Agenda".
+// para o lado e os alvos têm 44px. O pôster na agenda (#264, #304): parado, sem moldura, com o raio do tema, os cards
+// do mesmo tamanho (o título em até duas linhas, o nome inteiro no title) e a etiqueta "inédito", sem a parede, a fita,
+// o rasgo, a tarja e a Bebas Neue; por sessão, a data na linha embaixo do título; o título "Agenda". A ficha do título
+// longo: o título uma vez só, com o ano, quebrando dentro da caixa.
 // Editar o filme pela ficha (#216): o título ali mesmo, o Editar com o ano, o título original, o pôster colado e o
 // arrastado (o "Pode soltar" da ficha, sem o da prévia), a troca do filme da exibição pela busca no cadastro, o
 // desfazer de cada um e o histórico, no computador e no celular; as escritas vão ao Teable falso.
-// Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro, um vídeo curto e o vídeo da colagem.
+// Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro, e um vídeo curto.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:filmes-agenda
 const assert = require('node:assert/strict');
@@ -347,8 +348,7 @@ async function noComputador(navegador, s, video) {
   assert.equal(eco.sombras, 0, 'nenhuma sombra no cartaz nem no card');
   assert.equal(eco.restos, 0, 'sem a fita, a tarja, o selo próprio, o amassado, a silhueta e os restos do lambe');
   assert.equal(eco.bebas, false, 'sem a Bebas Neue');
-  // nenhum pôster escondido: cada cartaz à vista na semana tem o centro dele por cima de tudo
-  // (depois da colagem: no meio dela, o alto do cartaz ainda vem caído para frente)
+  // nenhum pôster escondido: cada pôster à vista na semana tem o centro dele por cima de tudo
   const escondidos = await p.evaluate(() =>
     [...document.querySelectorAll('.filmes-dias .poster-filme-capa')]
       .filter((l) => {
@@ -486,11 +486,11 @@ async function noComputador(navegador, s, video) {
   await p.keyboard.press('Escape');
   await painel.waitFor({ state: 'detached' });
 
-  // o movimento reduzido: sem a cascata (e o card só esmaece, no CardAberto)
+  // o movimento reduzido: nada se move (e o card só esmaece, no CardAberto)
   await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.reload();
   await p.locator('.poster-filme').first().waitFor({ timeout: 15000 });
-  assert.equal(await p.locator('.poster-filme').first().evaluate((l) => getComputedStyle(l).animationName), 'none', 'sem cascata no movimento reduzido');
+  assert.equal(await p.locator('.poster-filme').first().evaluate((l) => getComputedStyle(l).animationName), 'none', 'nada se move no movimento reduzido');
   // nada se mexe
   assert.deepEqual(await pôsteresQueSeMexem(p, '.agenda-filmes-corpo'), [], 'nenhum pôster se move no movimento reduzido');
   await capturar(p, 'filmes-09-reduzido');
@@ -500,7 +500,7 @@ async function noComputador(navegador, s, video) {
   await ctx.close();
 }
 
-/** O vídeo curto: a área de soltar reagindo, a cascata, o hover, a troca de forma e o card crescendo do pôster. */
+/** O vídeo curto: a área de soltar reagindo, os pôsteres parados, o hover, a troca de forma e o card crescendo do pôster. */
 async function gravarVideo(navegador, s) {
   const pasta = join(CAPTURAS, 'video-tmp');
   mkdirSync(pasta, { recursive: true });
@@ -548,35 +548,6 @@ async function gravarVideo(navegador, s) {
   await ctx.close();
   const [arquivo] = readdirSync(pasta);
   if (arquivo) renameSync(join(pasta, arquivo), join(CAPTURAS, 'filmes-video.webm'));
-}
-
-/** O vídeo da colagem (#208): por sessão, os cartazes sendo colados, na velocidade normal e depois em câmera lenta. */
-async function gravarColagem(navegador, s) {
-  const pasta = join(CAPTURAS, 'video-colagem-tmp');
-  mkdirSync(pasta, { recursive: true });
-  const ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, recordVideo: { dir: pasta, size: { width: 1280, height: 800 } } });
-  const p = await ctx.newPage();
-  await p.goto(`${s.url}#/filmes`);
-  await p.locator('.poster-filme').first().waitFor({ timeout: 30000 });
-  await p.locator('.agenda-filmes').evaluate((a) => a.scrollIntoView({ block: 'start' }));
-  await p.waitForTimeout(1200);
-  await p.getByRole('tab', { name: 'por sessão' }).click();
-  await p.waitForTimeout(2600);
-  const cdp = await ctx.newCDPSession(p);
-  await cdp.send('Animation.enable');
-  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.25 });
-  await p.getByRole('tab', { name: 'por data' }).click();
-  await p.waitForTimeout(400);
-  await p.getByRole('tab', { name: 'por sessão' }).click();
-  await p.waitForTimeout(6500);
-  await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
-  await p.locator('.faixa-sessao .poster-filme').nth(1).hover();
-  await p.waitForTimeout(1200);
-  await p.getByRole('tab', { name: 'por data' }).click();
-  await p.waitForTimeout(1500);
-  await ctx.close();
-  const [arquivo] = readdirSync(pasta);
-  if (arquivo) renameSync(join(pasta, arquivo), join(CAPTURAS, 'filmes-colagem.webm'));
 }
 
 async function noCelular(navegador, s) {
@@ -856,7 +827,6 @@ async function aEdicaoDoFilme(navegador, s) {
     await oGestoDeLado(navegador, s);
     await noCelular(navegador, s);
     if (CAPTURAS) await gravarVideo(navegador, s);
-    if (CAPTURAS) await gravarColagem(navegador, s);
     await aEdicaoDoFilme(navegador, s);
     console.log('ok: a aba Filmes (#169), no computador e no celular');
   } finally {
