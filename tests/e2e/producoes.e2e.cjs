@@ -4746,6 +4746,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
  */
 async function oRascunhoDoPedido(navegador, url, db) {
   db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  db.prepare('DELETE FROM rascunhos_do_pedido').run();
   const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
   const abrirOSP = async () => {
@@ -4909,6 +4910,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
     assert.deepEqual(o.erros, []);
     await o.ctx.close();
   }
+  console.log('ok: #289: o rascunho do pedido volta igual (outra tela, recarregar, o +pedido, o desfazer do descartar), o anexo vai para a Produção, e três itens seguidos só pelo teclado no pedido e no card aberto (designer e editor)');
 }
 
 /**
@@ -5378,6 +5380,8 @@ async function principal() {
     await aAtracaoPorCima(navegador, s.url, s.db, s.api);
     await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);
+    // #289, por último: as artes e as alterações que ele inclui no card da Festa ficam
+    await oRascunhoDoPedido(navegador, s.url, s.db);
   }
 }
 /**
