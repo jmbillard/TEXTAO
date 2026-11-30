@@ -1,12 +1,12 @@
-/* Os enfeites de fim de ano da tela inicial (fila e agenda), desenhados à mão numa camada por cima da página.
-   A camada não recebe o mouse (só as bolas e as taças, para o balanço e o brinde) e nada nela cobre os cards ou o
-   texto: cada enfeite é medido a partir das peças da página, nos vãos que sobram (a borda de cima, a régua da agenda,
-   as margens dos lados da fila, o fundo da agenda). Nada muda o layout. Quando a página muda de tamanho, a camada é
+/* Os enfeites de fim de ano do Hoje (a tela inicial, #310), da Fila e da Agenda, desenhados à mão numa camada por cima
+   da página. A camada não recebe o mouse (só as bolas e as taças, para o balanço e o brinde) e nada nela cobre os
+   blocos, os cards ou o texto: cada enfeite é medido a partir das peças da página, nos vãos que sobram (a borda de cima,
+   a cabeça do Hoje, a régua da agenda, as margens dos lados da fila, o fundo da agenda e o do Hoje). Nada muda o layout. Quando a página muda de tamanho, a camada é
    redesenhada (as lâmpadas recomeçam o ciclo só então). Com o movimento reduzido, tudo fica parado (enfeites.css).
    No celular, menos enfeites: sem neve, sem confete, sem nada na régua da agenda. */
 import { createContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHAMA_DA_VELA } from './fogo';
-import { temaDaData, type TemaDaData } from './regrasDosEnfeites';
+import { enfeitesLigados, ouvirEnfeites, temaDaData, type TemaDaData } from './regrasDosEnfeites';
 import { ehCelular } from './util';
 import './enfeites.css';
 
@@ -26,6 +26,19 @@ export function useTemaDaData(): TemaDaData | null {
   return tema;
 }
 
+/** Os enfeites ligados ou não (#310: ligados de fábrica; o perfil desliga), acompanhando a escolha na hora. */
+export function useEnfeitesLigados(): boolean {
+  const [ligados, setLigados] = useState(enfeitesLigados);
+  useEffect(() => ouvirEnfeites(setLigados), []);
+  return ligados;
+}
+
+/** O enfeite a mostrar agora (o tema da data, com os enfeites ligados), ou null. */
+export function useEnfeite(): TemaDaData | null {
+  const tema = useTemaDaData();
+  return useEnfeitesLigados() ? tema : null;
+}
+
 /** "faltam 13h48 para 2027"; na última hora, "faltam 12min para 2027". */
 export function textoDaContagem(t: TemaDaData, curto = false) {
   if (!t.faltam || !t.anoNovo) return '';
@@ -34,7 +47,7 @@ export function textoDaContagem(t: TemaDaData, curto = false) {
   return `${curto ? '' : 'faltam '}${quanto} para ${t.anoNovo}`;
 }
 
-/** A camada dos enfeites, dentro da `.pagina` da tela inicial. */
+/** A camada dos enfeites, dentro da `.pagina` do Hoje ou da Fila. */
 export function Enfeites({ tema }: { tema: TemaDaData }) {
   const camada = useRef<HTMLDivElement>(null);
   const atual = useRef(tema);
@@ -62,26 +75,34 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
       for (const peca of pecasObservadas(pagina)) observador.observe(peca);
     };
     for (const peca of pecasObservadas(pagina)) observador.observe(peca);
+    // o que entra na cabeça do Hoje sem mudar o tamanho dela (o resumo, quando os cards chegam) também redesenha
+    const entrou = new MutationObserver(() => {
+      clearTimeout(espera);
+      espera = window.setTimeout(desenharSeMudou, 220);
+    });
+    const cabeca = pagina.querySelector('.hoje-cabeca');
+    if (cabeca) entrou.observe(cabeca, { childList: true, subtree: true });
     void document.fonts?.ready.then(desenharSeMudou);
     desenharSeMudou();
     return () => {
       vivo = false;
       clearTimeout(espera);
       observador.disconnect();
+      entrou.disconnect();
       el.replaceChildren();
     };
   }, [chave]);
   // a contagem do dia 31: só o texto muda
   useEffect(() => {
     const texto = camada.current?.querySelector('.contagem-mao-texto');
-    if (texto) texto.textContent = textoDaContagem(tema, texto.parentElement?.classList.contains('curta'));
+    if (texto && tema.faltam) texto.textContent = textoDaContagem(tema, texto.parentElement?.classList.contains('curta'));
   }, [tema]);
   return <div ref={camada} className="enfeites" aria-hidden="true" data-tema={tema.tema} />;
 }
 
 /* ---------- as medidas ---------- */
 
-const SELETORES_OBSERVADOS = ['.barra-topo', '.bib-marca', '.busca', '.perfil', '.lista', '.fila-topo', '.fila-conta', '.secao-trello', '.secao-trello-topo', '.linha-criterio', '.semana-nav', '.semana'];
+const SELETORES_OBSERVADOS = ['.barra-topo', '.bib-marca', '.caminhos-do-topo', '.busca', '.perfil', '.lista', '.hoje-cabeca', '.hoje-resumo', '.hoje-mesa', '.fila-topo', '.fila-conta', '.secao-trello', '.secao-trello-topo', '.linha-criterio', '.semana-nav', '.semana'];
 const pecasObservadas = (pagina: HTMLElement) => [pagina, ...SELETORES_OBSERVADOS.flatMap((s) => [...pagina.querySelectorAll<HTMLElement>(s)])];
 /** O tamanho e a posição das peças de que os enfeites dependem: redesenha só quando algo muda de verdade. */
 const assinaturaDa = (pagina: HTMLElement) =>
@@ -172,18 +193,59 @@ function faixaDaAgenda({ caixa, q }: Medidas): Caixa | null {
   return { x: esq, r: dir, w: dir - esq, y: topo.y, h: 22 + h2.h, b: topo.y + 22 + h2.h };
 }
 
-/** No celular: o vão entre o logo e quem está online (ou a lupa, ou o perfil), na barra do topo (#209). */
-function faixaDoTopo({ caixa, q }: Medidas): Caixa | null {
-  const logo = caixa(q('.bib-marca'));
-  const barra = caixa(q('.barra-topo'));
-  const direita = caixa(q('.barra-topo .na-fila')) ?? caixa(q('.barra-topo .lupa-do-topo')) ?? caixa(q('.perfil'));
-  if (!logo || !barra || !direita) return null;
-  return { x: logo.r + 16, r: direita.x - 16, w: direita.x - logo.r - 32, y: barra.y, b: barra.b, h: barra.h };
+/** A cabeça do Hoje (#310): o vão entre o título com a data e o resumo (ou a ponta da direita), na linha do título;
+    sem lugar nela (no celular), o vão à direita do resumo, na linha de baixo. `linha` é o texto dessa linha (a data
+    ou o resumo), para a contagem. */
+function faixaDoHoje({ caixa, q }: Medidas): (Caixa & { linha: Caixa; teto: number }) | null {
+  const cabeca = caixa(q('.hoje-cabeca'));
+  const h1 = caixa(q('.hoje-cabeca h1'));
+  if (!cabeca || !h1) return null;
+  const data = caixa(q('.hoje-cabeca h1 small')) ?? h1;
+  const resumo = caixa(q('.hoje-cabeca .hoje-resumo'));
+  const naLinha = !!resumo && resumo.y < h1.b;
+  const esq = h1.r + 28;
+  const dir = (naLinha ? resumo.x : cabeca.r) - 28;
+  if (dir - esq >= 120) return { x: esq, r: dir, w: dir - esq, y: h1.y, h: h1.h, b: h1.b, linha: data, teto: h1.y - 12 };
+  if (!resumo || naLinha) return null;
+  // a linha do resumo, com a metade do vão até o bloco de baixo (22 px) para o fio pender
+  let ocupado = resumo.x;
+  for (const filho of q('.hoje-cabeca .hoje-resumo')?.children ?? []) ocupado = Math.max(ocupado, caixa(filho)?.r ?? 0);
+  const x = ocupado + 28;
+  const r = cabeca.r - 4;
+  // o teto: o título logo acima, que nada cobre
+  return r - x < 120 ? null : { x, r, w: r - x, y: resumo.y, h: resumo.h + 11, b: resumo.b + 11, linha: resumo, teto: h1.b + 1 };
 }
 
-/** As margens vazias dos lados da fila, entre a barra do topo e a régua da agenda (no computador largo). */
+/** O que fica logo abaixo do topo (a cabeça do Hoje): as bolas do logo não descem até ela. */
+function chaoDoTopo({ caixa, q }: Medidas): number {
+  return caixa(q('.hoje-cabeca h1'))?.y ?? Infinity;
+}
+
+/** O vão entre o logo e o que vem logo à direita dele (o seletor de área ou o menu do topo), para as taças. */
+function vaoDoLogo({ caixa, q }: Medidas): Caixa | null {
+  const logo = caixa(q('.bib-marca .logo-app'));
+  if (!logo) return null;
+  // o link inteiro do primeiro caminho (o fundo dele aparece no hover e, no celular, no caminho aberto)
+  const vizinho = caixa(q('.barra-topo .seletor-area')) ?? caixa(q('.barra-topo .caminhos-do-topo > a'));
+  const r = vizinho ? vizinho.x : logo.r + 60;
+  return { x: logo.r, r, w: r - logo.r, y: logo.y, h: logo.h, b: logo.b };
+}
+
+/** No celular: o vão entre o logo e quem está online (ou a lupa, ou o perfil), na barra do topo (#209). */
+function faixaDoTopo({ caixa, q }: Medidas): Caixa | null {
+  // à esquerda: o logo, o seletor de área ou o menu do topo (#305), o que terminar mais à direita
+  const esquerda = [caixa(q('.bib-marca')), caixa(q('.barra-topo .seletor-area')), caixa(q('.caminhos-do-topo'))].filter((c): c is Caixa => !!c);
+  const barra = caixa(q('.barra-topo'));
+  const direita = caixa(q('.barra-topo .na-fila')) ?? caixa(q('.barra-topo .lupa-do-topo')) ?? caixa(q('.perfil'));
+  if (!esquerda.length || !barra || !direita) return null;
+  const x = Math.max(...esquerda.map((c) => c.r)) + 16;
+  return { x, r: direita.x - 16, w: direita.x - 16 - x, y: barra.y, b: barra.b, h: barra.h };
+}
+
+/** As margens vazias dos lados da fila (ou da mesa do Hoje), entre a barra do topo e a régua da agenda (no computador
+    largo). */
 function margens({ caixa, q, W }: Medidas): Caixa[] {
-  const fila = caixa(q('.biblioteca .lista')) ?? caixa(q('.biblioteca > .entra-suave'));
+  const fila = caixa(q('.biblioteca .lista')) ?? caixa(q('.biblioteca > .entra-suave')) ?? caixa(q('.hoje-mesa'));
   const barra = caixa(q('.barra-topo'));
   if (!fila || !barra) return [];
   const agenda = caixa(q('.secao-trello-topo'));
@@ -196,9 +258,9 @@ function margens({ caixa, q, W }: Medidas): Caixa[] {
   return areas;
 }
 
-/** O fundo da agenda, abaixo da semana (o espaço vazio do fim da página). */
+/** O fundo da agenda, abaixo da semana (o espaço vazio do fim da página); no Hoje, o fundo abaixo da mesa. */
 function fundoDaAgenda({ caixa, q }: Medidas): Caixa | null {
-  const secao = q('.secao-trello');
+  const secao = q('.secao-trello') ?? q('.hoje-pagina');
   const sc = caixa(secao);
   if (!secao || !sc) return null;
   let livre = sc.y;
@@ -323,18 +385,33 @@ function natal(m: Medidas) {
   const logo = caixa(q('.bib-marca .logo-app'));
   if (logo) {
     const base = logo.b - logo.h * 0.12;
-    if (celular) bola(topo, logo.x + logo.w * 0.72, base, 9, 5.5, '--ultra', 2);
+    // a bola (o cordão, a tampa e o globo) termina 8 px acima do que vem embaixo (a cabeça do Hoje)
+    const cabe = (comp: number, raio: number) => Math.min(comp, chaoDoTopo(m) - 8 - base - 2.4 - 2 * raio);
+    const pendura = (x: number, comp: number, raio: number, cor: string, semente: number) => {
+      const c = cabe(comp, raio);
+      if (c >= 4) bola(topo, x, base, c, raio, cor, semente);
+    };
+    if (celular) pendura(logo.x + logo.w * 0.72, 9, 5.5, '--ultra', 2);
     else {
-      bola(topo, logo.x + logo.w * 0.36, base, 16, 7, '--ultra', 2);
-      bola(topo, logo.x + logo.w * 0.74, base, 31, 8.5, '--edicao', 5);
+      pendura(logo.x + logo.w * 0.36, 16, 7, '--ultra', 2);
+      pendura(logo.x + logo.w * 0.74, 31, 8.5, '--edicao', 5);
     }
   }
   // o varal da borda de cima: passa raso sobre o logo, o gorro, a busca e o perfil
-  const evitar = [caixa(q('.bib-marca')), chapeu, caixa(q('.busca')), caixa(q('.barra-topo .na-fila')), caixa(q('.perfil'))].filter((c): c is Caixa => !!c);
+  // e sobre o menu do topo (#305, os nomes quando cabem) e o seletor de área
+  const evitar = [caixa(q('.bib-marca')), chapeu, caixa(q('.barra-topo .seletor-area')), caixa(q('.caminhos-do-topo')), caixa(q('.busca')), caixa(q('.barra-topo .lupa-do-topo')), caixa(q('.barra-topo .na-fila')), caixa(q('.perfil'))].filter((c): c is Caixa => !!c);
   if (celular) {
     const t = faixaDoTopo(m);
     if (t && t.w > 60) varal(topo, t.x - 4, t.r + 4, -1, { vao: t.w / 2, prof: 15, evitar, semente: 3 });
   } else varal(topo, -6, W + 6, -1, { vao: 170, prof: 19, evitar, semente: 3 });
+  // a cabeça do Hoje (#310): um varal curto entre o título e o resumo, com as bolas onde o fio encosta (como na régua
+  // da agenda); no celular também, quando sobra o vão
+  const fh = faixaDoHoje(m);
+  if (fh && fh.w > (celular ? 120 : 180)) {
+    const ganchos = varal(svg, fh.x, fh.r, fh.y, { vao: Math.min(150, fh.w / 2), prof: 13, semente: 11, maxProf: Math.min(15, fh.h - 14) });
+    const funda = Math.max(0, fh.h - 26);
+    ganchos.slice(0, 2).forEach((x, i) => bola(svg, x, fh.y + 0.5, Math.min(i ? 21 : 11, funda), i ? 7 : 6, i ? '--sonoplastia' : '--producao', 7 + i * 4));
+  }
   if (celular) return;
   // a régua da agenda: um varal curto, com bolas penduradas onde o fio encosta na régua
   const fx = faixaDaAgenda(m);
@@ -406,39 +483,58 @@ function confete(pai: Element, a: Caixa, queda: number, semente: number, n: numb
   }
 }
 
-/** A contagem à mão do dia 31, na linha da contagem da fila, à direita (no vão que sobra nela). */
-function contagem({ caixa, q, camada, tema }: Medidas) {
+/** Onde vai a contagem: na Fila, a linha da contagem da fila, à direita (no vão que sobra nela); no Hoje (#310), a
+    linha da data do título, à direita do vão entre o título e o resumo. */
+function linhaDaContagem(m: Medidas): { linha: Caixa; ocupado: number; direita: number; teto: number } | null {
+  const { caixa, q } = m;
+  const fh = faixaDoHoje(m);
+  if (fh) return { linha: fh.linha, ocupado: fh.x - 28, direita: fh.r, teto: fh.teto };
   const conta = q('.fila-conta');
   const linha = caixa(conta);
   const filaTopo = caixa(q('.fila-topo'));
-  if (!conta || !linha || !filaTopo) return;
+  if (!conta || !linha || !filaTopo) return null;
   let ocupado = linha.x;
   for (const filho of conta.children) {
     const c = caixa(filho);
     if (c) ocupado = Math.max(ocupado, c.r);
   }
+  return { linha, ocupado, direita: filaTopo.r, teto: linha.y - 14 };
+}
+
+/** A contagem à mão do dia 31 (no Hoje, no dia 1º, o ano novo: "2027!"), no vão que sobra na linha dela. Devolve onde
+    ela começa (null quando não coube). */
+function contagem(m: Medidas): number | null {
+  const { camada, tema } = m;
+  const onde = linhaDaContagem(m);
+  if (!onde) return null;
+  const { linha, ocupado, direita } = onde;
   for (const curto of [false, true]) {
     const el = document.createElement('div');
-    el.className = `contagem-mao${curto ? ' curta' : ''}`;
+    el.className = `contagem-mao${curto ? ' curta' : ''}${tema.faltam ? '' : ' ano'}`;
     el.innerHTML = '<span class="contagem-mao-texto"></span><svg viewBox="0 0 100 14" preserveAspectRatio="none"><path d="M2 9 C 30 3, 70 4, 98 6 C 70 8, 40 10, 14 12"/></svg>';
-    el.firstElementChild!.textContent = textoDaContagem(tema, curto);
+    el.firstElementChild!.textContent = tema.faltam ? textoDaContagem(tema, curto) : `${tema.anoNovo}!`;
     camada.appendChild(el);
     const largura = el.offsetWidth;
-    const esq = filaTopo.r - largura;
+    const esq = direita - largura;
     if (esq < ocupado + 20) {
       el.remove();
       continue;
     }
     el.style.left = `${f(esq)}px`;
     el.style.top = `${f(linha.y + linha.h / 2 - el.offsetHeight / 2 - 1)}px`;
-    return;
+    return esq;
   }
+  return null;
 }
 
 function anoNovo(m: Medidas) {
   const { caixa, q, celular, svg, topo, tema } = m;
   const logo = caixa(q('.bib-marca .logo-app'));
-  if (logo) tacas(topo, logo.r + (celular ? 18 : 24), logo.y + logo.h * 0.58, celular ? 0.95 : 1.15);
+  // as taças no vão entre o logo e o menu do topo (26 px de largura na escala 1), sem encostar em nenhum dos dois
+  const vao = vaoDoLogo(m);
+  const escala = vao ? Math.min(celular ? 0.95 : 1.15, (vao.w - 8) / 26) : 0;
+  const noTopo = !!logo && !!vao && escala >= 0.8;
+  if (noTopo) tacas(topo, vao.x + vao.w / 2, logo.y + logo.h * 0.58, escala);
   // os fogos no fundo da agenda, abaixo da semana: um de cada vez, com o céu quieto entre eles
   const fundo = fundoDaAgenda(m);
   if (fundo) {
@@ -465,5 +561,17 @@ function anoNovo(m: Medidas) {
       confete(svg, { x, y: dir.y, w: dir.r - x, h: 170, r: dir.r, b: dir.y + 170 }, queda(dir), 8, 16);
     }
   }
-  if (tema.faltam) contagem(m);
+  // a contagem do dia 31 (no Hoje, o "2027!" do dia 1º), à direita da linha dela
+  const comContagem = !!tema.faltam || (!!tema.anoNovo && !!q('.hoje-cabeca'));
+  const inicioDaContagem = comContagem ? contagem(m) : null;
+  // sem vão no topo (o menu, #305, encosta no logo), as taças brindam na linha da contagem, logo antes dela
+  const onde = noTopo ? null : linhaDaContagem(m);
+  if (onde) {
+    // as taças vão de 20 acima a 12 abaixo do ponto delas (na escala 1): o pé assenta um pouco abaixo da linha, e o
+    // alto não passa do teto (no celular, o título logo acima): sem caber em 0,6, ficam de fora
+    const pe = onde.linha.b + 3;
+    const e = Math.min(celular ? 0.95 : 1.15, (pe - onde.teto) / 32);
+    const x = (inicioDaContagem ?? onde.direita) - 14 * e - 8;
+    if (e >= 0.6 && x - 14 * e > onde.ocupado + 20) tacas(svg, x, pe - 12 * e, e);
+  }
 }

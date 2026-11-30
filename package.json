@@ -36,6 +36,7 @@
     "e2e:pauta": "node tests/e2e/pauta.e2e.cjs",
     "e2e:textura": "node tests/e2e/textura-do-papel.e2e.cjs",
     "e2e:temas": "node tests/e2e/temas.cjs",
+    "e2e:raio-e-risco": "node tests/e2e/raio-e-risco.e2e.cjs",
     "e2e:roteiro-pela-pauta": "node tests/e2e/roteiro-pela-pauta.e2e.cjs",
     "e2e:correcoes": "node tests/e2e/correcoes.e2e.cjs",
     "e2e:producoes": "node tests/e2e/producoes.e2e.cjs",
@@ -53,6 +54,7 @@
     "e2e:minimapa": "node tests/e2e/minimapa.e2e.cjs",
     "e2e:troca-do-original": "node tests/e2e/troca-do-original.e2e.cjs",
     "e2e:botoes-de-icone": "node tests/e2e/botoes-de-icone.e2e.cjs",
+    "e2e:enfeites": "node tests/e2e/enfeites.e2e.cjs",
     "servidor": "PORT=8787 PERFIL_LOCAL=1 DESENVOLVIMENTO=1 node servidor/index.mjs",
     "start": "node servidor/index.mjs",
     "corrigir-datas": "node --experimental-strip-types servidor/corrigir-datas.mjs"

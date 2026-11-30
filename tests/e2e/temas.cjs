@@ -171,7 +171,8 @@ const estiloNaRaiz = (p) => p.evaluate(() => document.documentElement.getAttribu
 const ilustracoes = (p) =>
   p.evaluate(() =>
     [...document.querySelectorAll('.fila-festa, .claq-gigante, .confete, .lq-cena')]
-      .filter((e) => e.getBoundingClientRect().width > 0)
+      // os enfeites de fim de ano (#310) seguem a escolha da pessoa, também no Careta: o confete deles não é ilustração
+      .filter((e) => e.getBoundingClientRect().width > 0 && !e.closest('.enfeites'))
       .map((e) => e.className),
   );
 
@@ -564,7 +565,9 @@ async function escolhaLembrada(b, s) {
   console.log('  ✓ a escolha no perfil fica lembrada depois de recarregar, por pessoa');
 }
 
-(async () => {
+module.exports = { montar, lembrar, abrir, quieta, LIA, BRUNO, RITA, CHEFE, ROTEIRO };
+
+if (require.main === module) (async () => {
   const s = await montar();
   const b = await chromium.launch();
   let falhou = false;
