@@ -30,6 +30,7 @@ import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs'
 import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
 import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.mjs';
 import { criarSubpastasDaSaida } from './subpastas-da-saida.mjs';
+import { criarPastasDosFilmes } from './pastas-dos-filmes.mjs';
 import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
@@ -618,6 +619,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const regrasDaAtracao = criarRegrasDaAtracao(db);
   // as subpastas da saída de cada atração (#249): o padrão que o card mostra embaixo da saída da arte
   const subpastasDaSaida = criarSubpastasDaSaida(db);
+  /** As pastas de quem vai ao card (#312): as do filme ligado à Produção (o card do filme e o da sessão com o filme,
+      #283), gravadas na tabela dos filmes, com `doFilme` (o projeto é a pasta, como na ficha); senão, as da atração. */
+  const pastasDaProducao = async (id, daAtracao) => {
+    const filme = producoes.uma(id)?.filmeId;
+    if (filme) {
+      const p = (await pastasDosFilmes.das([filme]))[filme];
+      return { saida: p?.saida ?? '', projeto: p?.projeto ?? '', doFilme: true };
+    }
+    return daAtracao ? pastasDoCard(daAtracao) : null;
+  };
+  /** As linhas dos filmes recentes (a ficha da agenda e a lista do Padeiro) com as pastas gravadas na tabela dos filmes
+      (#312): as mesmas do card. A gravada pela regra vai só no Windows (o Mac sai dela, como no card). */
+  const comAsPastasGravadas = async (linhas) => {
+    const gravadas = await pastasDosFilmes.das((linhas.filmes ?? []).map((f) => f.__id));
+    const comElas = (f) => {
+      const g = gravadas[String(f.__id)];
+      if (!g || (!g.projeto && !g.saida)) return f;
+      const daRegra = g.origem === 'regra';
+      return { ...f, projeto_win: g.projeto, output_win: g.saida, ...(daRegra ? { projeto_mac: '', output_mac: '' } : {}) };
+    };
+    return { ...linhas, filmes: (linhas.filmes ?? []).map(comElas) };
+  };
   /** As pastas da atração no card (#233), com as subpastas da saída dela (#249), só quando tem. */
   const pastasDoCard = (a) => {
     const subpastas = subpastasDaSaida.de(a.id);
@@ -736,6 +759,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let geracao = montar(configuracao.valores());
   let { env, pracas, trello, acervo, vocabulario, pauta, cadastros, redatorProvavel, duplicadas } = geracao;
   const filmes = fazer(fabricas.filmes, env, { db, trello, abrirPg: abrir, anexos });
+  // a tabela dos filmes do PROMeiro (#312): o Projeto e a Saída de cada filme, gravados, e a regra dos caminhos dos filmes
+  const pastasDosFilmes = criarPastasDosFilmes(db, { lerFilmes: async (ids) => (await trello.filmesParaAsPastas?.(ids)) ?? [] });
 
   /* Os nomes conhecidos para o histórico (#78): o último quadro lido (as listas, os campos, as opções e as
      etiquetas) e os nomes dos quadros e das bases que o PROMeiro já leu. */
@@ -1546,6 +1571,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // depois da primeira releitura (a carga do Teable vem antes: o card que ela tem não duplica) e a cada 5 minutos
   const cardsDeFilmeProntos = releituraPronta.then(() => primeiraVerificacao).then(() => lerOsCardsDeFilme());
   const leituraDosFilmes = agendar(() => lerOsCardsDeFilme(), 5 * UM_MINUTO);
+  // #312: os filmes que já existem ganham as pastas na tabela dos filmes, uma vez (com o Teable fora, na próxima partida)
+  const pastasDosFilmesProntas = primeiraDescoberta
+    .then(() => pastasDosFilmes.preencherUmaVez())
+    .then((n) => n && console.log(`[filmes] ${n} filmes ganharam o Projeto e a Saída na tabela dos filmes (#312)`))
+    .catch((e) => console.warn(`[filmes] não preenchi as pastas dos filmes: ${e instanceof Error ? e.message : e}`));
   leituraDosFilmes?.unref?.();
 
   /* ---------- o aviso do Trello (#87): o webhook do quadro e a fila do que chegou ---------- */
@@ -4791,6 +4821,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho.startsWith('/api/filmes/previas')) return previas(req, res, caminho, eu);
     if (caminho === '/api/filmes/cadastro' || caminho.startsWith('/api/filmes/cadastro/') || caminho.startsWith('/api/filmes/exibicoes/')) return rotaDaEdicaoDoFilme(req, res, caminho, eu);
+    if (caminho === '/api/filmes/regra-dos-caminhos') {
+      // #312: a regra dos caminhos dos filmes (o Projeto e a Saída, com os tokens), na Configuração › Filmes. Ler é de
+      // quem está logado; mudar, de quem tem a permissão de filmes. Os filmes sem pasta ganham as da regra
+      if (req.method === 'GET') return json(res, 200, { regra: pastasDosFilmes.regra() });
+      if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não muda a regra dos caminhos dos filmes.' });
+      const corpo = await lerCorpo(req, 4096, 'Pedido').catch(() => null);
+      try {
+        const completados = pastasDosFilmes.mudarRegra(corpo, eu.email);
+        console.log(`[filmes] ${eu.email} mudou a regra dos caminhos dos filmes (${completados} filmes sem pasta ganharam as dela)`);
+        return json(res, 200, { regra: pastasDosFilmes.regra(), completados });
+      } catch (e) {
+        return json(res, 400, { erro: e instanceof Error ? e.message : 'A regra não é válida.' });
+      }
+    }
     if (caminho === '/api/filmes/agenda' && req.method === 'GET') {
       // a agenda de filmes da aba Filmes (#169): a leitura dos filmes recentes do Padeiro (#142), com todas as exibições
       // de cada filme, o pôster pelo caminho com login e a Produção do card da exibição. Nada do Trello. Com o Postgres
@@ -4809,7 +4854,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const p = producoes.doAviso({ card });
         return p ? { id: p.id, etapa: p.etapa, designers: p.designers } : null;
       };
-      return json(res, 200, { hoje, filmes: agendaDeFilmes({ ...linhas, hoje, poster, producao }) });
+      return json(res, 200, { hoje, filmes: agendaDeFilmes({ ...(await comAsPastasGravadas(linhas)), hoje, poster, producao }) });
     }
     if (caminho === '/api/filmes' && req.method === 'GET') {
       // os filmes dos próximos dias, com o andamento do card (a mesma produção da arte das claquetes)
@@ -4940,7 +4985,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const fogo = j ? fogoDasArtes(j) : () => null;
         extras[c.id] = {
           artesDoCard: (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })),
-          pastas: daAtracao ? pastasDoCard(daAtracao) : null,
+          pastas: await pastasDaProducao(c.id, daAtracao),
           categoria: daAtracao?.categoria ?? '',
           ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null,
         };
@@ -6195,7 +6240,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, await edicao.desfazerPoster(id, mudanca, quem));
       }
       const corpo = (await lerCorpo(req, 16 * 1024, 'Pedido').catch(() => null)) ?? {};
-      return json(res, 200, await edicao.mudar(id, corpo, quem));
+      const mudado = await edicao.mudar(id, corpo, quem);
+      // #312: o título ou o ano mudado pela ficha muda a pasta do filme: a tabela dos filmes grava de novo
+      await pastasDosFilmes.refazer(id).catch((e) => console.warn(`[filmes] não regravei as pastas de ${id}: ${e instanceof Error ? e.message : e}`));
+      return json(res, 200, mudado);
     } catch (e) {
       if (e instanceof RecusaDoFilme) return json(res, e.status, { erro: e.message });
       if (e?.status) return json(res, e.status, { erro: e.message });
@@ -6243,7 +6291,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** As pastas do projeto dos filmes do cadastro ({ id: pasta }); {} com o Teable fora (os filmes ficam "sem pasta"). */
   const projetosDosFilmes = async (ids) => {
     try {
-      return (await trello.projetosDosFilmes?.(ids)) ?? {};
+      // #312: o projeto gravado na tabela dos filmes (o mesmo do card e da ficha)
+      return Object.fromEntries(Object.entries(await pastasDosFilmes.das(ids)).filter(([, p]) => p.projeto).map(([id, p]) => [id, p.projeto]));
     } catch (e) {
       console.warn(`[padeiro] não li as pastas dos filmes: ${e instanceof Error ? e.message : e}`);
       return {};
@@ -6347,7 +6396,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const naTela = comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
     const cadastro = await atracoesDoCadastro();
     const daAtracao = naTela?.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(naTela.atracao)) : null;
-    const pastas = daAtracao ? pastasDoCard(daAtracao) : null;
+    const pastas = await pastasDaProducao(id, daAtracao);
     const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
     let naPauta = [];
     if (naTela) {
@@ -6562,7 +6611,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os filmes agora.' });
       }
       if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem as tabelas exibicoes e filmes do Teable.' });
-      const filmes = filmesRecentes({ ...linhas, hoje, poster: posterDoPadeiro });
+      // #312: as pastas gravadas na tabela dos filmes, pelo mesmo campo de sempre (projeto e output)
+      const filmes = filmesRecentes({ ...(await comAsPastasGravadas(linhas)), hoje, poster: posterDoPadeiro });
       return json(res, 200, { atualizado_em: horaDeBrasilia(), filmes });
     }
     if (caminho === '/api/padeiro/producoes' && req.method === 'GET') {
@@ -6813,6 +6863,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.relerAProducao = relerAProducao;
   /** A primeira leitura dos cards de filme (#239), e ler de novo; a última, para conferir. */
   app.cardsDeFilmeProntos = cardsDeFilmeProntos;
+  /** O preenchimento das pastas dos filmes, uma vez (#312). */
+  app.pastasDosFilmesProntas = pastasDosFilmesProntas;
   app.lerOsCardsDeFilme = lerOsCardsDeFilme;
   app.ultimaDosCardsDeFilme = () => ultimaDosFilmes;
   /** O cartão da pauta no Teams (#135): conferir os horários agora, e esperar os envios em curso. */

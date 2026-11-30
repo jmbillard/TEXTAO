@@ -810,9 +810,20 @@ A **pasta de saída** (o output, de onde a edição pega o render) e o **projeto
 de quem vê (#233: sem a troca Windows / Mac; sem saber o sistema, o Windows), com o copiar, no roteiro aberto. Saem do
 **registro do projeto** pelo card da Produção; com vários registros, vale o mais novo de cada caminho. O caminho que
 chegou do Mac ganha o do Windows pelo servidor do mesmo volume visto em outro registro. Sem projeto registrado, nada
-aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto) e vêm, por
-enquanto, só das pastas da atração no cadastro.
+aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto) e vêm das
+pastas da atração no cadastro; no card ligado a um filme, a saída e o projeto são os **caminhos do filme** (#312).
 _Evitar_: path, output (na tela, é a pasta de saída)
+
+**Caminhos do filme** (#312):
+O **Projeto** e a **Saída** de um filme, os mesmos da ficha, gravados na **tabela dos filmes** do PROMeiro (o cadastro
+dos filmes continua no Teable). Saem da **regra dos caminhos dos filmes** (Configuração › Filmes), escrita com os
+**tokens do caminho** como o tipo de projeto FILME do Padeiro (`…\FILMES\TITULOS\_{letra}_\{atracao} ({ano_producao})`).
+Os filmes que já existiam foram gravados uma vez pelo que a ficha mostrava (a pasta deles já existe); o filme que chega
+depois sai pela regra; mudar a regra só completa o filme sem pasta. O card do filme e o card da sessão ligado ao filme
+mostram esses caminhos (o projeto é a pasta do filme, sem o `.aep` da claquete), e a atração do card é a da sessão: o
+filme nunca é a atração, só o vínculo. A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
+mesmos, pelo canal de sempre.
+_Evitar_: pastas da atração (no card do filme)
 
 **Saída da arte** (no card aberto universal, #233):
 A pasta onde a arte fica e de onde a edição pega: a pasta de output da atração no cadastro. Vem em destaque (o fundo

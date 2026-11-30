@@ -79,7 +79,7 @@ function ArtesNoItem({ artes, marcar }: { artes: ArteDoCard[]; marcar?: (a: Arte
     saída inteira (sem atração, sem a pasta), não aparece. */
 function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes'] }) {
   const tipo = extras?.categoria || categoriaDaAtracao(c.atracao);
-  const saida = caminhosDoCard({ claquete: c.claquete, pastas: c.atracao ? (extras?.pastas ?? null) : null, raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
+  const saida = caminhosDoCard({ claquete: c.claquete, pastas: c.atracao || extras?.pastas?.doFilme ? (extras?.pastas ?? null) : null, raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
   if (!saida.completo || !saida.texto) return null;
   return <BotaoDeCopiar icone texto={saida.texto} rotulo="Copiar a saída da arte" descricao={`Copiar a saída da arte: ${saida.texto}`} />;
 }

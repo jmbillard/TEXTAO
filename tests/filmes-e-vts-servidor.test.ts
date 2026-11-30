@@ -43,8 +43,8 @@ describe('o card de atração da sessão (o do IBMS, ligado a um filme)', () => 
     expect(c).toMatchObject({ claquete: 'SESSAO DE SABADO 12/12 - ESPOSA DE MENTIRINHA', atracao: 'Sessão de Sábado', praca: 'G5', filme: true });
     expect(c.daPrevia).toBeUndefined();
     expect(blocoDoCard(c, PRACAS_DE_FABRICA)).toBe('G5');
-    // sem a atração na claquete, vale o filme (o card de filme antigo da produção da arte)
-    expect(producoes.naTela('2026-11-01T00:00:00.000Z', () => '')[0].atracao).toBe('ESPOSA DE MENTIRINHA (2011)');
+    // #312: a sessão fora do cadastro não vira o filme (a claquete nomeia a sessão antes do filme): fica sem atração
+    expect(producoes.naTela('2026-11-01T00:00:00.000Z', () => '')[0].atracao).toBe('');
   });
 
   it('o já gravado com o filme como atração volta à atração da sessão (uma vez só); o card da prévia não muda', () => {

@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { caminhoDaFicha, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme';
+import { caminhosDoCard } from '../src/modelo/caminhosDoCard';
+
+/* #312: os caminhos do filme (o Projeto e a Saída), pelo cadastro (os da ficha) ou pela regra com os tokens, como o
+   tipo de projeto FILME do Padeiro. Servidores inventados. */
+
+const AGORA = new Date(2026, 11, 1);
+const REGRA = { projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})' };
+const SHREK = { titulo: 'Shrek', ano_de_producao: 2001, nome_da_pasta: 'SHREK', projeto_win: '\\\\vfx-falso\\FILMES\\TITULOS\\_S_\\SHREK', output_win: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_S_\\SHREK' };
+
+describe('os caminhos do filme (#312)', () => {
+  it('pelo cadastro, como a ficha: a pasta "TÍTULO (ANO)" no último nível', () => {
+    expect(caminhoDaFicha(SHREK.projeto_win, SHREK, AGORA)).toBe('\\\\vfx-falso\\FILMES\\TITULOS\\_S_\\SHREK (2001)');
+    expect(caminhoDaFicha('cole_aqui_o_caminho', SHREK, AGORA)).toBe('');
+    expect(pastasDoFilme(SHREK, REGRA, { agora: AGORA })).toEqual({ projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_S_\\SHREK (2001)', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_S_\\SHREK (2001)', origem: 'cadastro' });
+  });
+
+  it('pela regra, com os tokens do tipo FILME: a letra sem o artigo, o título como nome de pasta e o ano de produção', () => {
+    const f = { titulo: 'O Repórter da Meia-Noite', ano_de_producao: 2023 };
+    expect(pastasDoFilme(f, REGRA, { agora: AGORA })).toEqual({ projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_R_\\O REPORTER DA MEIA NOITE (2023)', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_R_\\O REPORTER DA MEIA NOITE (2023)', origem: 'regra' });
+    // sem o ano, os parênteses somem (como no Padeiro)
+    expect(pastasDoFilme({ titulo: '90 Decibéis' }, REGRA, { agora: AGORA }).projeto).toBe('\\\\vfx-falso\\FILMES\\TITULOS\\_#_\\90 DECIBEIS');
+  });
+
+  it('o filme que chega depois sai pela regra primeiro; sem regra e sem cadastro, fica "sem regra"', () => {
+    expect(pastasDoFilme(SHREK, REGRA, { preferirRegra: true, agora: AGORA })).toMatchObject({ projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_S_\\SHREK (2001)', origem: 'regra' });
+    expect(pastasDoFilme(SHREK, { projeto: '', saida: '' }, { preferirRegra: true, agora: AGORA }).origem).toBe('cadastro');
+    expect(pastasDoFilme({ titulo: 'Sem Nada' }, { projeto: '', saida: '' }, { agora: AGORA })).toEqual({ projeto: '', saida: '', origem: 'sem regra' });
+    // o token que não se sabe não vira pasta
+    expect(pastasDoFilme({ titulo: 'X' }, { projeto: 'P:\\{claquete}', saida: '' }, { agora: AGORA }).origem).toBe('sem regra');
+  });
+
+  it('a regra do pedido: dois textos limpos, ou nada', () => {
+    expect(lerRegraDosFilmes({ projeto: '  P:\\{atracao} ', saida: 'O:\\x' })).toEqual({ projeto: 'P:\\{atracao}', saida: 'O:\\x' });
+    expect(lerRegraDosFilmes({ projeto: 3 })).toBeNull();
+    expect(lerRegraDosFilmes('lixo')).toBeNull();
+  });
+
+  it('no card, o projeto do filme é a pasta do filme (igual à ficha), sem o .aep da claquete', () => {
+    const pastas = { saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_S_\\SHREK (2001)', projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_S_\\SHREK (2001)', doFilme: true as const };
+    const c = caminhosDoCard({ claquete: 'SESSÃO DE SÁBADO 26/12 - SHREK (2001)', pastas, raizes: { saida: '', projeto: '' }, sistema: 'win', contexto: { atracao: 'Sessão de Sábado', praca: 'FILMES' } });
+    expect(c.projeto.texto).toBe(pastas.projeto);
+    expect(c.saida.texto).toBe(pastas.saida);
+    // o projeto da atração continua com o .aep da claquete
+    const daAtracao = caminhosDoCard({ claquete: 'NOVELA 20/12', pastas: { saida: 'O:\\N', projeto: 'P:\\N' }, raizes: { saida: '', projeto: '' }, sistema: 'win' });
+    expect(daAtracao.projeto.texto).toBe('P:\\N\\NOVELA 20-12.aep');
+  });
+});

@@ -30,6 +30,9 @@ export interface PastasDaAtracao {
   saida: string;
   projeto: string;
   subpastas?: SubpastaDaSaida[];
+  /** #312: as pastas são as do filme ligado ao card (as da ficha, na tabela dos filmes): o projeto é a pasta do filme,
+      sem o .aep da claquete */
+  doFilme?: true;
 }
 
 /** O ajuste à mão dos caminhos de um card (#249), só nele: cada caminho presente vale sobre o da atração. As bases são
@@ -171,7 +174,8 @@ export function caminhosDoCard({ claquete, pastas, raizes, sistema, contexto = {
     bases: basesDoCard(claquete, ajuste?.bases, sistema, ctx),
     saida: caminho(saida, raizes.saida, '', sistema, ctx),
     subpastas: subpastas.map((s): SubpastaDoCard => ({ rotulo: s.rotulo, ...(s.solta ? { solta: true as const } : {}), caminho: caminho(s.solta ? s.caminho : juntarNaBase(saida, s.caminho), s.solta ? '' : raizes.saida, '', sistema, ctx) })),
-    projeto: caminho(projeto, raizes.projeto, doProjeto(projeto, claquete), sistema, ctx),
+    // #312: o projeto do filme é a pasta dele, igual à da ficha (o ajustado à mão segue a regra do card)
+    projeto: caminho(projeto, raizes.projeto, pastas?.doFilme && ajuste?.projeto === undefined ? '' : doProjeto(projeto, claquete), sistema, ctx),
     ajustados: CAMINHOS_DO_AJUSTE.filter((q) => ajuste?.[q] !== undefined),
   };
 }

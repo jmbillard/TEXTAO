@@ -220,6 +220,9 @@ function atracaoDaSessaoNoLugarDoFilme(db) {
   if (n) console.log(`[producoes] ${n} cards de sessão voltaram à atração da sessão; o filme ficou como vínculo (#282)`);
 }
 
+/** A claquete que nomeia a sessão antes do filme, como a exibição ("SESSÃO DD/MM - TÍTULO"): a sessão é a atração (#312). */
+const SESSAO_ANTES_DO_FILME = /\S\s+\d{1,2}\/\d{1,2}\s+-\s+\S/;
+
 /** As etiquetas do card no Trello guardadas na Produção (#282), pelo nome; [] sem nenhuma ou ilegível. */
 const etiquetasDaLinha = (l) => {
   try {
@@ -1425,9 +1428,11 @@ export function criarProducoes(db) {
   }
 
   /** A atração da Produção: a escolhida no card aberto (#160; '' é a desligada) vale sobre as outras; depois a do
-      Roteiro ligado; no card da prévia (o card de filme), a do filme; depois a da claquete (`atracaoDaClaquete`: no card
-      de atração da sessão, #282, a sessão, pelo começo; o filme é só o vínculo) e, sem nenhuma, a do filme. A mesma na
-      tela de produções e na Pauta. */
+      Roteiro ligado; depois a da claquete (`atracaoDaClaquete`: a sessão, pelo começo). No card da sessão e no card do
+      filme (o da prévia), o filme é só o vínculo (o pôster e os caminhos do filme, #282, #312): a claquete que nomeia a
+      sessão antes do filme ("SESSÃO DE SÁBADO 26/12 - SHREK (2001)") com a sessão fora do cadastro deixa o card sem
+      atração, e o seletor oferece cadastrar (#281). Só o card de filme antigo da produção da arte, cuja claquete é o
+      próprio filme ("Filme da Tarde 21/11"), fica com o filme. A mesma na tela de produções e na Pauta. */
   function atracaoDaLinha(l, atracaoDaClaquete) {
     let programa = '';
     try {
@@ -1435,9 +1440,9 @@ export function criarProducoes(db) {
     } catch {
       // meta ilegível: a atração sai da claquete
     }
-    const filme = String(l.filme_titulo ?? '').trim();
     if (l.atracao != null) return l.atracao;
-    return programa || (l.card_de_filme ? filme : '') || atracaoDaClaquete(l.claquete) || filme;
+    const filme = String(l.filme_titulo ?? '').trim();
+    return programa || atracaoDaClaquete(l.claquete) || (SESSAO_ANTES_DO_FILME.test(String(l.claquete ?? '')) ? '' : filme);
   }
 
   /** O pedido avulso que acabou de chegar à Produção na Entrada (#211): criado ou juntado nas últimas 24 horas. */
