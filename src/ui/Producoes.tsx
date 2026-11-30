@@ -32,6 +32,7 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { PedidoAvulso, type PedidoDescartado, type PedidoSalvo } from './PedidoAvulso';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
+import { PosterDoFilme } from './pecasDoCard';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
 import { EtiquetasDoCard } from './Etiquetas';
 import { emCampo } from './BuscaNaLupa';
@@ -314,11 +315,6 @@ export interface FormaDoCard {
   mudou?: boolean;
 }
 
-/** O mini-pôster do filme (#223), à esquerda da claquete; sem pôster (o pedido falha), some. */
-function MiniPoster({ src }: { src: string }) {
-  const [falhou, setFalhou] = useState(false);
-  return falhou ? null : <img className="prod-poster" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />;
-}
 
 /** Os nomes do card, separados por vírgula; o seu (#299), na cor de destaque, no lugar do "você" à mão. */
 function NomesDoCard({ nomes, voce }: { nomes: string[]; voce: string | null }) {
@@ -409,7 +405,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       {item && <BolinhaDeEstado estado={c.etapa} />}
       {c.poster || linha || item ? (
         <span className="prod-identidade">
-          {c.poster && <MiniPoster src={c.poster} />}
+          {c.poster && <PosterDoFilme key={c.poster} src={c.poster} />}
           <span className="prod-identidade-texto">
             {identidade}
             {(linha || item) && <EtiquetaDaCampanha campanhas={c.campanhas} />}

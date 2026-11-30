@@ -495,6 +495,10 @@ export function criarProducoes(db) {
     // editar o filme pela ficha (#216): o título novo do cadastro e o filme trocado da exibição chegam às Produções
     renomearFilme: db.prepare('UPDATE producoes SET filme_titulo = ?, atualizada_em = ? WHERE filme_id = ?'),
     trocarFilmeDoCard: db.prepare('UPDATE producoes SET filme_id = ?, filme_titulo = ?, atualizada_em = ? WHERE card_id = ?'),
+    // #283: o filme do card (o vínculo que dá o pôster): o da Produção do card, de preferência a do card de filme
+    filmeDoCard: db.prepare("SELECT filme_id, filme_titulo FROM producoes WHERE card_id = ? AND filme_id IS NOT NULL AND filme_id <> '' AND apagada IS NULL ORDER BY card_de_filme DESC, atualizada_em DESC LIMIT 1"),
+    // #283: o vínculo do card de atração da sessão ao filme do card anexado (nunca o card de filme, que já é o filme)
+    ligarOFilme: db.prepare('UPDATE producoes SET filme_id = ?, filme_titulo = ?, atualizada_em = ? WHERE id = ? AND card_de_filme = 0'),
     daUltimaDoFilme: db.prepare('SELECT id FROM producoes WHERE filme_id = ? AND arquivada = 0 AND apagada IS NULL ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
     // a busca da tela de produções (#161): o histórico todo, também os entregues antigos, sem as arquivadas, das mais
     // recentes (pela entrega ou, sem ela, pela entrada) para as mais antigas
@@ -603,9 +607,9 @@ export function criarProducoes(db) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
     ),
     // o que o card diz e que não vira evento: o nome, a praça, as artes do checklist, o filme, a exibição, a prioridade
-    // e as etiquetas (#282)
+    // e as etiquetas (#282); o card de vários filmes (#283) perde o filme guardado
     mudarDoCardDeFilme: db.prepare(
-      `UPDATE producoes SET claquete = ?, praca = ?, marcador = ?, artes = ?, filme_id = COALESCE(?, filme_id), filme_titulo = COALESCE(?, filme_titulo), exibicao_em = COALESCE(?, exibicao_em), prioridade = ?, etiquetas_trello = ?, atualizada_em = ? WHERE id = ?`,
+      `UPDATE producoes SET claquete = ?, praca = ?, marcador = ?, artes = ?, filme_id = CASE WHEN ? THEN NULL ELSE COALESCE(?, filme_id) END, filme_titulo = CASE WHEN ? THEN NULL ELSE COALESCE(?, filme_titulo) END, exibicao_em = COALESCE(?, exibicao_em), prioridade = ?, etiquetas_trello = ?, atualizada_em = ? WHERE id = ?`,
     ),
     // as Produções dos cards de filme que o PROMeiro mantém e que podem ter saído da lista dos filmes: as abertas e as
     // entregues há pouco (as que a tela ainda mostra)
@@ -1221,8 +1225,8 @@ export function criarProducoes(db) {
           r.anotados += n;
           if (n) mudarAProducao(guardada.id, ev, agora, []);
         }
-        const mudou = guardada.claquete !== p.claquete || (guardada.praca ?? '') !== p.praca || (guardada.marcador ?? '') !== p.marcador || guardada.artes !== JSON.stringify(p.artes) || (guardada.prioridade ?? null) !== p.prioridade || (p.filmeId && guardada.filme_id !== p.filmeId) || (p.exibicaoEm && guardada.exibicao_em !== p.exibicaoEm) || (guardada.etiquetas_trello ?? '[]') !== JSON.stringify(p.etiquetas ?? []);
-        if (mudou) q.mudarDoCardDeFilme.run(p.claquete, p.praca, p.marcador, JSON.stringify(p.artes), p.filmeId, p.filmeTitulo, p.exibicaoEm, p.prioridade, JSON.stringify(p.etiquetas ?? []), agora, guardada.id);
+        const mudou = guardada.claquete !== p.claquete || (guardada.praca ?? '') !== p.praca || (guardada.marcador ?? '') !== p.marcador || guardada.artes !== JSON.stringify(p.artes) || (guardada.prioridade ?? null) !== p.prioridade || (p.filmeId && guardada.filme_id !== p.filmeId) || (p.variosFilmes && (guardada.filme_id || guardada.filme_titulo)) || (p.exibicaoEm && guardada.exibicao_em !== p.exibicaoEm) || (guardada.etiquetas_trello ?? '[]') !== JSON.stringify(p.etiquetas ?? []);
+        if (mudou) q.mudarDoCardDeFilme.run(p.claquete, p.praca, p.marcador, JSON.stringify(p.artes), p.variosFilmes ? 1 : 0, p.filmeId, p.variosFilmes ? 1 : 0, p.filmeTitulo, p.exibicaoEm, p.prioridade, JSON.stringify(p.etiquetas ?? []), agora, guardada.id);
         if (mudou || eventos.length) r.mudadas++;
       }
       db.exec('COMMIT');
@@ -1681,6 +1685,21 @@ export function criarProducoes(db) {
       if (!l || lerForaDoTrello(l.fora_do_trello) === (como ?? null)) return false;
       q.mudarForaDoTrello.run(como ? JSON.stringify({ como, em: new Date().toISOString() }) : null, id);
       return true;
+    },
+    /** O filme do card do Trello (#283), pela Produção dele: { id, titulo }, ou null sem Produção com filme. */
+    filmeDoCard(card) {
+      const l = card ? q.filmeDoCard.get(String(card)) : null;
+      return l ? { id: String(l.filme_id), titulo: String(l.filme_titulo ?? '') } : null;
+    },
+    /**
+     * O vínculo do card ao filme (#283): o card de atração da sessão com o card do filme anexado no Trello. Só o
+     * vínculo (o pôster): a atração e a praça ficam; o card de filme (o da prévia) não muda. Nada vai ao Trello.
+     * @returns se mudou
+     */
+    ligarOFilme(id, filme) {
+      const l = typeof id === 'string' && id && filme?.id ? q.doId.get(id) : null;
+      if (!l || l.card_de_filme || l.filme_id === filme.id) return false;
+      return Number(q.ligarOFilme.run(filme.id, filme.titulo || null, new Date().toISOString(), id).changes ?? 0) > 0;
     },
     /** Apaga a Produção que o Pedido avulso acabou de criar (#211, o desfazer), com os eventos dela. */
     apagarDoPedido: (id) => void q.apagarDoPedido.run(id),

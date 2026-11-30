@@ -12,6 +12,7 @@
 
    Depois de criada, a Produção acompanha o card: a etapa, os designers e as artes marcadas que mudaram no
    Trello viram eventos (o prazo não: o due que muda no Trello não é prazo), como na releitura do Teable. Pura: serve ao servidor e ao navegador. */
+import { filmeSo, variosFilmes } from './filmeDoCard.ts';
 import { eSeparadorDeSessao, ignorarCard } from './ignorarCard.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { etapaDaProducao, type Etapa } from './producao.ts';
@@ -35,6 +36,8 @@ export interface CardDeFilmeLido {
 export interface ExibicaoDoCard {
   data: string | null;
   filme: { id: string; titulo: string } | null;
+  /** #283: as exibições do card são de vários filmes (a semana, com os títulos na lista): sem filme e sem pôster */
+  variosFilmes?: boolean;
 }
 
 /** O que a regra precisa saber do quadro e da Configuração. */
@@ -72,6 +75,8 @@ export interface ProducaoDoCardDeFilme {
   exibicaoEm: string | null;
   filmeId: string | null;
   filmeTitulo: string | null;
+  /** #283: o card de vários filmes: o filme guardado antes sai (sem filme, sem pôster) */
+  variosFilmes?: boolean;
   arquivada: boolean;
   /** 'ALTA' com a prioridade alta no card; null sem ela */
   prioridade: string | null;
@@ -131,6 +136,7 @@ export function producaoDoCardDeFilme(card: CardDeFilmeLido, exibicao: ExibicaoD
     exibicaoEm: exibicao?.data ?? null,
     filmeId: exibicao?.filme?.id || null,
     filmeTitulo: exibicao?.filme?.titulo || null,
+    ...(exibicao?.variosFilmes ? { variosFilmes: true } : {}),
     arquivada: etapa === 'arquivada',
     prioridade: alta ? 'ALTA' : null,
     etiquetas: [...new Set((card.labels ?? []).map((l) => String(l?.name ?? '').trim()).filter(Boolean))],
@@ -192,7 +198,11 @@ const diaEMes = (iso: string | null) => {
  */
 export function exibicaoDoCard(card: CardDeFilmeLido, exibicoes: readonly ExibicaoLida[], filmes: readonly FilmeLido[] = []): ExibicaoDoCard | null {
   const doCard = exibicoes.find((e) => e.card === card.id);
-  if (doCard) return { data: doCard.data, filme: doCard.filme };
+  if (doCard) {
+    // #283: o pôster é de um filme só; o card das exibições de vários filmes fica sem filme
+    const filmes = exibicoes.filter((e) => e.card === card.id).map((e) => e.filme);
+    return variosFilmes(filmes) ? { data: doCard.data, filme: null, variosFilmes: true } : { data: doCard.data, filme: filmeSo(filmes) ?? doCard.filme };
+  }
   const nome = nomeComparavel(String(card.name ?? ''));
   const semCard = exibicoes.filter((e) => !e.card || e.card === card.id);
   const peloNome = nome ? semCard.find((e) => nomeComparavel(e.exibicao) === nome) : null;

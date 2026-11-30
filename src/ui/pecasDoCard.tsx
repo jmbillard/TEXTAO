@@ -81,6 +81,26 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
   );
 }
 
+/** O pôster pequeno do filme (#223, #283): o mesmo no card da lista, no card aberto e no card resumido, à esquerda da
+    claquete e alinhado pelo topo do texto dela. Só no card com um filme só; sem a imagem (o pedido falha), some, e a
+    claquete fica com a largura inteira. */
+export function PosterDoFilme({ src }: { src: string }) {
+  const [falhou, setFalhou] = useState(false);
+  return falhou ? null : <img className="prod-poster" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />;
+}
+
+/** O cabeçalho do card aberto e do resumido com o pôster do filme (#283): o pôster à esquerda, o título e a linha da
+    praça à direita dele. Sem pôster, o título e a linha como sempre, na largura inteira. */
+export function ComPosterDoFilme({ poster, children }: { poster?: string | null; children: ReactNode }) {
+  if (!poster) return <>{children}</>;
+  return (
+    <div className="cu-com-poster">
+      <PosterDoFilme key={poster} src={poster} />
+      <div className="cu-com-poster-texto">{children}</div>
+    </div>
+  );
+}
+
 /**
  * O título do card: a claquete (ou o apelido), com o código das versões pela preferência, e a versão do roteiro só a
  * partir da V2 ou de uma letra. O clique no título edita o apelido ali mesmo (Enter ou sair do campo guarda; Esc

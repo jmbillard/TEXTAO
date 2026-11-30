@@ -3,7 +3,7 @@ import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { Vagas } from './vagas';
+import { useVagas, Vagas } from './vagas';
 import { ArtesQueRecolhem, useArtesRecolhidas } from './ArtesQueRecolhem';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
@@ -428,6 +428,18 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
+  const noOriginal = vista === 'original' && temOriginal;
+  // a troca Marcações ⇄ Original (#306) são as Vagas: a página que sai fecha a vaga dela e a que entra abre a sua, nos
+  // tempos e na curva da peça (com o movimento reduzido, direto). As duas ficam montadas: o editor não pode sair da
+  // árvore, e o original, depois de aberto, não baixa nem desenha o Word de novo a cada troca
+  const vagasDaVista = useVagas([noOriginal ? 'original' : 'texto'], (k) => k);
+  // a vaga de cada vista: a classe da peça (entrando, saindo), escondida fora da tela e inerte enquanto fecha
+  const vagaDaVista = (k: 'texto' | 'original') => {
+    const v = vagasDaVista.find((x) => x.k === k);
+    return { className: `vaga-y vista-do-${k} ${v?.estado ?? ''}`, hidden: !v, inert: v?.estado === 'saindo' || undefined };
+  };
+  const originalAberto = useRef(false);
+  if (noOriginal) originalAberto.current = true;
   // a folha do texto (#257): a única ou as páginas A4, por pessoa
   const [folhaDoTexto, setFolhaDoTexto] = useState<FolhaDoRoteiro>(escolhaDaFolha);
   const escolherAFolha = (f: FolhaDoRoteiro) => {
@@ -747,7 +759,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
     [artes, saida],
   );
   const corpoDoTexto = useRef<HTMLDivElement>(null);
-  const paginas = useFolhasA4({ editor, folha: folhaRef, ligado: folhaDoTexto === 'a4' && !(vista === 'original' && temOriginal), versao: docVersao });
+  const paginas = useFolhasA4({ editor, folha: folhaRef, ligado: folhaDoTexto === 'a4' && !noOriginal, versao: docVersao });
 
   // posição relativa à área da folha (para menus e cartões)
   const relativo = useCallback((left: number, top: number) => {
@@ -1871,7 +1883,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
               </div>
             </div>
           )}
-          <article ref={folhaRef} className={`folha${paginas ? ' em-a4' : ''}`} data-ancora="folha" style={paginas ? { minHeight: paginas.n * (paginas.altura + paginas.respiro) - paginas.respiro } : undefined}>
+          <article ref={folhaRef} className={`folha${paginas ? ' em-a4' : ''}${noOriginal ? ' no-original' : ''}`} data-ancora="folha" style={paginas ? { minHeight: paginas.n * (paginas.altura + paginas.respiro) - paginas.respiro } : undefined}>
             {paginas && <FundoDasFolhas paginas={paginas} />}
             {/* o canto da folha (#240, #279): o cadeado, a folha (Coluna | Página, #257) e a vista (Marcações | Original)
                 lado a lado, na mesma altura, sem um por cima do outro */}
@@ -1908,50 +1920,59 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
                 <button className="botao" onClick={duplicarParaEditar}><Icone nome="duplicar" tam={14} /> Duplicar para editar</button>
               </div>
             )}
-            {colunas && (
-              <div className="colunas-topo rotulo">
-                <span>{colunas[0]}</span>
-                <span>{colunas[1]}</span>
+            {/* Marcações | Original (#306): cada página na vaga dela (as Vagas); a que não está à vista fica montada e escondida */}
+            <div {...vagaDaVista('texto')}>
+              <div className="vaga-dentro">
+                {colunas && (
+                  <div className="colunas-topo rotulo">
+                    <span>{colunas[0]}</span>
+                    <span>{colunas[1]}</span>
+                  </div>
+                )}
+                <div
+                  ref={corpoDoTexto}
+                  className={`${colunas ? 'corpo em-colunas' : 'corpo'} ${sincronizado ? '' : 'chegando'} ${sonorasNoTexto ? '' : 'sonoras-recolhidas'} ${temCadeado ? 'com-cadeado' : ''} ${destravado ? 'destravado' : ''}`}
+                  onContextMenu={aoMenuDeContexto}
+                  onClick={celular ? tocarNoTexto : undefined}
+                  onPointerDown={() => {
+                    arrastando.current = true;
+                    setBarra(null);
+                  }}
+                  onPointerUp={() => {
+                    arrastando.current = false;
+                    setSelVersao((v) => v + 1);
+                  }}
+                >
+                  <EditorContent editor={editor} />
+                </div>
+                <footer className="folha-fim">
+                  <div className="fim-linha"><span>fim</span></div>
+                  <p className="dicas">
+                    <span><kbd>{atalho('Mod-u')}</kbd> marca como arte</span>
+                    <span><kbd>CAIXA ALTA</kbd> é locução</span>
+                    {/* recolhe ou mostra as falas dentro do texto; sem sonoras, não aparece */}
+                    {saida.sonoras.length > 0 && (
+                      <button type="button" className="botao-texto chave-sonoras" aria-pressed={!sonorasNoTexto} onClick={() => setSonorasNoTexto((v) => !v)}>
+                        {sonorasNoTexto ? 'Esconder as sonoras' : 'Mostrar as sonoras'}
+                      </button>
+                    )}
+                  </p>
+                </footer>
               </div>
-            )}
-            <div
-              ref={corpoDoTexto}
-              className={`${colunas ? 'corpo em-colunas' : 'corpo'} ${sincronizado ? '' : 'chegando'} ${sonorasNoTexto ? '' : 'sonoras-recolhidas'} ${temCadeado ? 'com-cadeado' : ''} ${destravado ? 'destravado' : ''}`}
-              hidden={vista === 'original' && temOriginal}
-              onContextMenu={aoMenuDeContexto}
-              onClick={celular ? tocarNoTexto : undefined}
-              onPointerDown={() => {
-                arrastando.current = true;
-                setBarra(null);
-              }}
-              onPointerUp={() => {
-                arrastando.current = false;
-                setSelVersao((v) => v + 1);
-              }}
-            >
-              <EditorContent editor={editor} />
             </div>
             <svg ref={camadaDoTexto} className="camada-riscos camada-do-texto" aria-hidden="true" />
             {/* o minimapa (#257), à esquerda da folha (#279): só no computador e com o texto à vista */}
-            {!celular && editor && !(vista === 'original' && temOriginal) && <MinimapaDoRoteiro corpo={corpoDoTexto} pendentes={pendentesDoMapa} versao={docVersao} />}
-            {vista === 'original' && temOriginal && (
-              <div className="corpo-original">
-                <VisorOriginal id={inicial.id} nome={inicial.original?.nome} artes={saida.artes.map((x) => x.texto)} />
+            {!celular && editor && !noOriginal && <MinimapaDoRoteiro corpo={corpoDoTexto} pendentes={pendentesDoMapa} versao={docVersao} />}
+            {/* no original, só as páginas do Word (ou do PDF), na largura da coluna, sem a folha de trás (#306) */}
+            {temOriginal && originalAberto.current && (
+              <div {...vagaDaVista('original')}>
+                <div className="vaga-dentro">
+                  <div className="corpo-original">
+                    <VisorOriginal id={inicial.id} nome={inicial.original?.nome} artes={saida.artes.map((x) => x.texto)} inteira />
+                  </div>
+                </div>
               </div>
             )}
-            <footer className="folha-fim">
-              <div className="fim-linha"><span>fim</span></div>
-              <p className="dicas">
-                <span><kbd>{atalho('Mod-u')}</kbd> marca como arte</span>
-                <span><kbd>CAIXA ALTA</kbd> é locução</span>
-                {/* recolhe ou mostra as falas dentro do texto; sem sonoras, não aparece */}
-                {saida.sonoras.length > 0 && (
-                  <button type="button" className="botao-texto chave-sonoras" aria-pressed={!sonorasNoTexto} onClick={() => setSonorasNoTexto((v) => !v)}>
-                    {sonorasNoTexto ? 'Esconder as sonoras' : 'Mostrar as sonoras'}
-                  </button>
-                )}
-              </p>
-            </footer>
             <Decupagem saida={saida} />
           </article>
 

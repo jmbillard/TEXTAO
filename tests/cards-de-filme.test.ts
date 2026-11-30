@@ -126,6 +126,15 @@ describe('a exibição do card: o criado pelo PROMeiro (a ligação) e o legado 
   it('o card criado depois da migração casa pela ligação (o card_ID), mesmo com outro nome', () => {
     expect(exibicaoDoCard(cardDe({ name: 'renomeado' }), [lida({ card: idDoCard(1), filme: { id: 'recLigado', titulo: 'Outro' } })])).toEqual({ data: '2026-12-25T23:00:00.000Z', filme: { id: 'recLigado', titulo: 'Outro' } });
   });
+  it('#283: o card com as exibições de vários filmes (a semana, com os títulos na lista) fica sem filme, sem pôster', () => {
+    const semana = [lida({ card: idDoCard(1), filme: { id: 'recFlores', titulo: 'FLORES DE AÇO (2012)' } }), lida({ card: idDoCard(1), data: '2026-12-26T23:00:00.000Z', filme: { id: 'recComite', titulo: 'O COMITÊ DA VIDA (2021)' } })];
+    expect(exibicaoDoCard(cardDe({ name: 'SESSÃO DA TARDE 30/11 A 04/12 - TÍTULOS' }), semana)).toEqual({ data: '2026-12-25T23:00:00.000Z', filme: null, variosFilmes: true });
+    const p = producaoDoCardDeFilme(cardDe(), exibicaoDoCard(cardDe(), semana), regras);
+    expect(p).toMatchObject({ filmeId: null, filmeTitulo: null, variosFilmes: true });
+    // o mesmo filme em duas exibições do card é um filme só
+    const repetido = [lida({ card: idDoCard(1) }), lida({ card: idDoCard(1), data: '2026-12-26T23:00:00.000Z' })];
+    expect(exibicaoDoCard(cardDe(), repetido)?.filme?.id).toBe('recFilmeLy');
+  });
   it('o legado casa pelo nome da exibição, ou pela sessão, o dia e o título do nome do card', () => {
     expect(exibicaoDoCard(cardDe(), [lida({ exibicao: 'Cinema Especial 25/12 - Filme Espacial (2022) Inédito', filme: { id: 'recPeloNome', titulo: 'x' } })])?.filme?.id).toBe('recPeloNome');
     expect(exibicaoDoCard(cardDe(), [lida({ exibicao: 'outro nome' })])?.filme?.id).toBe('recFilmeLy');

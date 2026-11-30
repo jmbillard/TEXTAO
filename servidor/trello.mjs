@@ -18,6 +18,7 @@ import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { juntarNaProducao, separarPessoas } from '../src/modelo/pessoas.ts';
 import { CAMPO_DOS_DESIGNERS } from '../src/modelo/tabelasDoTeable.ts';
 import { ignorarCard, ignorarExibicao } from '../src/modelo/ignorarCard.ts';
+import { cardsAnexados, variosFilmes } from '../src/modelo/filmeDoCard.ts';
 
 /** A linha da produção da arte que não veio de um card ignorado (#214): o nome do card é a claquete. */
 const daProducao = (l) => !ignorarCard({ claquete: l?.claquete });
@@ -1262,15 +1263,22 @@ export function criarTrello(env, deps = {}) {
   }
   /**
    * O checklist do card e se ele ainda está no Trello (#297), numa leitura só (a mesma que o card aberto já fazia): o
-   * card apagado (404) vem `fora: 'apagado'`, o arquivado `fora: 'arquivado'`, sem itens.
-   * @returns { fora: null | 'apagado' | 'arquivado', itens: [{ lista, id, nome, feito }] }
+   * card apagado (404) vem `fora: 'apagado'`, o arquivado `fora: 'arquivado'`, sem itens. Na mesma leitura, os cards do
+   * Trello anexados a ele (#283: o card do filme anexado ao card da atração da sessão), pelo id ou pelo shortLink.
+   * @returns { fora: null | 'apagado' | 'arquivado', itens: [{ lista, id, nome, feito }], anexados: string[] }
    */
   async function cardComItens(card) {
-    const lido = await lerSeExistir(`/cards/${encodeURIComponent(card)}`, { fields: 'closed', checklists: 'all', checklist_fields: 'name' });
-    if (!lido) return { fora: 'apagado', itens: [] };
-    if (lido.closed) return { fora: 'arquivado', itens: [] };
+    const lido = await lerSeExistir(`/cards/${encodeURIComponent(card)}`, { fields: 'closed', checklists: 'all', checklist_fields: 'name', attachments: 'true', attachment_fields: 'url' });
+    if (!lido) return { fora: 'apagado', itens: [], anexados: [] };
+    if (lido.closed) return { fora: 'arquivado', itens: [], anexados: [] };
     const listas = Array.isArray(lido.checklists) ? lido.checklists : [];
-    return { fora: null, itens: listas.flatMap((l) => (l.checkItems ?? []).map((i) => ({ lista: String(l.id), id: String(i.id), nome: String(i.name ?? '').trim(), feito: i.state === 'complete' }))) };
+    return { fora: null, itens: listas.flatMap((l) => (l.checkItems ?? []).map((i) => ({ lista: String(l.id), id: String(i.id), nome: String(i.name ?? '').trim(), feito: i.state === 'complete' }))), anexados: cardsAnexados(lido.attachments) };
+  }
+  /** O id do card pelo id ou pelo shortLink (o link do anexo traz o shortLink); null quando o Trello não tem o card. */
+  async function idDoCard(card) {
+    if (/^[0-9a-f]{24}$/i.test(String(card ?? ''))) return String(card);
+    const lido = await lerSeExistir(`/cards/${encodeURIComponent(card)}`, { fields: 'id' });
+    return lido?.id ? String(lido.id) : null;
   }
   /** Põe no card uma etiqueta que já existe no quadro (#237: o PROMeiro não cria etiqueta). */
   const porEtiquetaNoCard = (card, etiqueta) => trello('POST', `/cards/${encodeURIComponent(card)}/idLabels`, { consulta: { value: etiqueta } });
@@ -1379,10 +1387,15 @@ export function criarTrello(env, deps = {}) {
     if (!t.exibicoes || !consultar) return new Map();
     const linhas = await sql(`SELECT "card_ID", "data_de_exibicao", "filme", "exibicao", "labels" FROM ${t.exibicoes} WHERE "card_ID" IS NOT NULL AND "card_ID" <> ''`, []);
     const porCard = new Map();
+    const filmesDoCard = new Map();
     for (const l of linhas.filter((x) => !ignorarExibicao(x))) {
       const cardId = String(l.card_ID ?? '').trim();
-      if (cardId && !porCard.has(cardId)) porCard.set(cardId, { data: instante(l.data_de_exibicao), filme: primeiroLigado(l.filme) });
+      if (!cardId) continue;
+      filmesDoCard.set(cardId, [...(filmesDoCard.get(cardId) ?? []), primeiroLigado(l.filme)]);
+      if (!porCard.has(cardId)) porCard.set(cardId, { data: instante(l.data_de_exibicao), filme: primeiroLigado(l.filme) });
     }
+    // #283: o pôster é de um filme só; o card das exibições de vários filmes (a semana) fica sem filme
+    for (const [cardId, filmes] of filmesDoCard) if (variosFilmes(filmes)) porCard.get(cardId).filme = null;
     return porCard;
   }
 
@@ -1694,5 +1707,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
 }
