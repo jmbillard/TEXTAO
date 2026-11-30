@@ -667,6 +667,12 @@
 :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto .caminho-texto { color: var(--tinta); }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a[aria-current='page']:hover { background: var(--papel); }
 :root[data-estilo='gradientes'] .caminho-bolinha { background: rgb(255 255 255 / 55%); }
+/* no celular (#313), o fundo do hover e do aberto fica no ícone, justo, e não no quadrado do toque */
+@media (max-width: 600px) {
+  :root[data-estilo='gradientes'] .caminhos-do-topo > a:is(:hover, .aberto, [aria-current='page']:hover) { background: none; }
+  :root[data-estilo='gradientes'] .caminhos-do-topo > a:hover .caminho-icone { background: rgb(255 255 255 / 16%); }
+  :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto .caminho-icone { background: var(--papel); }
+}
 :root[data-estilo='gradientes'] .barra-topo .perfil-botao { border-color: transparent; background: rgb(255 255 255 / 18%); color: #fff; }
 :root[data-estilo='gradientes'] .barra-topo .perfil-avatar { background: #fff; color: #6d28d9; }
 :root[data-estilo='gradientes'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: #fff; }
@@ -794,6 +800,14 @@
 :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 10%); color: #f4f4f4; }
 :root[data-estilo='retro'] .caminhos-do-topo > a[aria-current='page']:hover { background: none; }
 :root[data-estilo='retro'] .caminho-bolinha { background: #94b0c2; }
+@media (max-width: 600px) {
+  /* a letra pixel é mais larga: no celular, o logo na grade de 8 px dela (16 px), para sobrar lugar para o menu e a
+     tela aberta ficar à vista mesmo a 360 px (#313); o título em volta no mesmo corpo, para a linha dele não baixar o
+     logo do eixo do topo */
+  :root[data-estilo='retro'] .barra-topo :is(.bib-marca, .bib-marca .logo-app) { font-size: 16px; }
+  :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: none; }
+  :root[data-estilo='retro'] .caminhos-do-topo > a:hover .caminho-icone { background: rgb(255 255 255 / 10%); }
+}
 :root[data-estilo='retro'] .barra-topo .perfil-botao { border: 0; background: #f4f4f4; color: #1a1c2c; box-shadow: 0 -2px 0 0 #1a1c2c, 0 2px 0 0 #1a1c2c, -2px 0 0 0 #1a1c2c, 2px 0 0 0 #1a1c2c; }
 :root[data-estilo='retro'] .barra-topo .perfil-avatar { background: var(--px-destaque); color: #1a1c2c; font: 400 10px/28px var(--pixel); }
 :root[data-estilo='retro'] .barra-topo .caminho-nome .sub { top: calc(100% + 2px); }
