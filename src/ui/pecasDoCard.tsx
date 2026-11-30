@@ -209,6 +209,15 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
   );
 }
 
+/** O campo do "+ arte" quando ele é de outro item (o "+ alteração"): o nome para o leitor de tela, a dica e o tamanho. */
+export interface CampoDoMaisArte {
+  rotulo: string;
+  dica: string;
+  maximo: number;
+}
+const CAMPO_DA_ARTE: CampoDoMaisArte = { rotulo: 'O nome da arte nova', dica: 'o nome da arte', maximo: 120 };
+export const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da alteração nova', dica: 'o texto da alteração', maximo: 100 };
+
 /**
  * A lista das Alterações (#234): cada uma como a arte da Produção (a bolinha numerada depois das artes, a pronta riscada,
  * o fogo para quem é da arte), com a nota no balão de comentário da escrita, e o "+ alteração" para quem inclui. A
@@ -276,15 +285,6 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
     </>
   );
 }
-
-/** O campo do "+ arte" quando ele é de outro item (o "+ alteração"): o nome para o leitor de tela, a dica e o tamanho. */
-export interface CampoDoMaisArte {
-  rotulo: string;
-  dica: string;
-  maximo: number;
-}
-const CAMPO_DA_ARTE: CampoDoMaisArte = { rotulo: 'O nome da arte nova', dica: 'o nome da arte', maximo: 120 };
-const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da alteração nova', dica: 'o texto da alteração', maximo: 100 };
 
 /**
  * O "+ arte" do card (#160): o botão que vira o campo do nome (em maiúsculas), com "incluir" e "cancelar". Em sequência

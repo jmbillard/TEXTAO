@@ -11,7 +11,7 @@ import { ArteDaProducao } from './ArteDaProducao';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
-import { MaisArte } from './pecasDoCard';
+import { CAMPO_DA_ALTERACAO, MaisArte } from './pecasDoCard';
 import { SeletorDeAtracao, comoKey } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -339,7 +339,10 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
           ) : (
             <span className="cu-praca">{praca || 'sem praça'}</span>
           )}
-          <SeletorComIcones className="pedido-classificacao" rotulo="Arte nova ou Alteração" dado="classificacao" opcoes={OPCOES_DA_CLASSIFICACAO} escolhida={classificacao} escolher={setClassificacao} />
+          {/* #289: a classificação na cabeça, sem rótulo (o "·" da linha fica no lugar dela, fora do seletor) */}
+          <span className="pedido-classificacao-lugar">
+            <SeletorComIcones className="pedido-classificacao" rotulo="Arte nova ou Alteração" dado="classificacao" opcoes={OPCOES_DA_CLASSIFICACAO} escolhida={classificacao} escolher={setClassificacao} />
+          </span>
           <PrazoDoCard c={{ id: 'pedido', claquete, atracao, praca, etapa: 'entrada', marcador: '', designers: [], artes: { aProduzir: null, entregues: 0 }, alta: false, prazo, semCard: true, entregaEm: null }} hoje={hoje} definir={(_, p) => setPrazo(p)} convidar livre />
         </p>
       </header>
@@ -363,7 +366,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
             ) : (
               <Vazio pequeno>nenhuma arte ainda</Vazio>
             )}
-            <MaisArte incluir={incluir} rotulo={classificacao === 'alteracao' ? '+ alteração' : '+ arte'} />
+            {classificacao === 'alteracao' ? <MaisArte incluir={incluir} rotulo="+ alteração" campo={CAMPO_DA_ALTERACAO} /> : <MaisArte incluir={incluir} />}
           </Secao>
           <Secao id="pedido-anexos" titulo="Anexos" extra={anexos.length ? <span className="cu-conta">{anexos.length === 1 ? '1 anexo' : `${anexos.length} anexos`}</span> : undefined} fixa>
             <AnexosDoCard anexos={anexos} subindo={subindo} anexar={(a) => void anexar(a)} tirar={tirarAnexo} />
