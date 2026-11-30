@@ -4,8 +4,9 @@
 // responde os cadastros de redatores e editores (fictícios). Nada vai ao Teable: o rascunho fica no SQLite.
 //
 // O papel: a administradora dá à Bia o papel de Produtor da edição (a coordenação de antes; nas Pessoas, #215/#220). A Lia (que não é da coordenação)
-// não vê a entrada "Montar a pauta" no topo, e o endereço da tela a leva para a Pauta, com o aviso; a rota recusa.
-// A Bia vê a entrada ao lado da Pauta, nos caminhos do topo, e abre a tela em amanhã, com as abas da semana (o dia
+// não vê a entrada "Montar a pauta" (nem no topo, nem na Pauta), e o endereço da tela a leva para a Pauta, com o aviso;
+// a rota recusa. O topo não tem mais o Montar (#286): a Bia vê a entrada na cabeça da Pauta, como no protótipo, e abre
+// a tela (a Pauta aberta no topo, e o voltar dela leva de volta) em amanhã, com as abas da semana (o dia
 // vazio). Tudo pelo teclado: "+ posição" na Madrugada põe o foco no editor; "rui" mostra o Rui na lista (livre) e Enter
 // escolhe e vai ao horário; "22 AS 06" mostra "grava 22h às 6h" e, ao sair, vira o padrão. Não há linha livre (#199):
 // a lupa acha a claquete na lista "Das Produções" e ela é arrastada para o Rui (sai da lista), com o que o PROMeiro
@@ -181,7 +182,10 @@ async function marcarACoordenacao(api) {
 async function quemNaoEDaCoordenacao(navegador, url, api) {
   const { ctx, p, erros } = await abrir(navegador, url, LIA, '');
   await p.locator('.caminhos-do-topo .topo-pauta').first().waitFor();
-  assert.equal(await p.locator('.topo-montar').count(), 0, 'a Lia não vê a entrada');
+  assert.equal(await p.locator('.caminhos-do-topo a[href*="montar"]').count(), 0, 'a Lia não vê o Montar no topo');
+  await p.goto(`${url}#/pauta`);
+  await p.locator('.pauta-cabeca h1').waitFor();
+  assert.equal(await p.locator('.pauta-ir-montar').count(), 0, 'a Lia não vê a entrada na Pauta');
   await p.goto(`${url}#/pauta/montar`);
   await p.waitForFunction(() => location.hash === '#/pauta');
   await p.getByText('Só a coordenação monta a pauta.').waitFor();
@@ -195,11 +199,27 @@ async function quemNaoEDaCoordenacao(navegador, url, api) {
 
 async function montarPeloTeclado(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, BIA, '');
-  // a entrada, ao lado da Pauta, nos caminhos do topo
-  const entrada = p.locator('.caminhos-do-topo .topo-montar');
+  // o topo não tem o Montar (#286): a entrada mora na cabeça da Pauta
+  await p.locator('.caminhos-do-topo .topo-pauta').first().waitFor();
+  assert.equal(await p.locator('.caminhos-do-topo a[href*="montar"]').count(), 0, 'o Montar não está no topo');
+  await p.locator('.caminhos-do-topo .topo-pauta').first().click();
+  const entrada = p.locator('.pauta-cabeca .pauta-ir-montar');
   await entrada.waitFor();
+  assert.equal((await entrada.innerText()).replace(/\s+/g, ' '), 'Montar a pauta →');
   await entrada.click();
   await p.waitForFunction(() => location.hash === '#/pauta/montar');
+  // na tela do Montar, a Pauta fica aberta no topo, e o clique nela volta para a Pauta
+  const pautaNoTopo = p.locator('.caminhos-do-topo .topo-pauta');
+  await pautaNoTopo.and(p.locator('.aberto')).waitFor();
+  assert.equal(await pautaNoTopo.getAttribute('aria-current'), 'location');
+  await pautaNoTopo.click();
+  await p.waitForFunction(() => location.hash.startsWith('#/pauta') && !location.hash.includes('montar'));
+  await entrada.click();
+  await p.waitForFunction(() => location.hash === '#/pauta/montar');
+  // o voltar do Montar leva à Pauta; o endereço antigo continua abrindo o Montar
+  await p.getByRole('button', { name: 'Pauta da edição' }).click();
+  await p.waitForFunction(() => location.hash.startsWith('#/pauta') && !location.hash.includes('montar'));
+  await p.goto(`${url}#/pauta/montar`);
   await p.locator('.montar-turno').first().waitFor();
   // amanhã, vazio, com as abas da semana
   const abas = p.locator('.montar-aba');

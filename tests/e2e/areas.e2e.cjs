@@ -544,11 +544,11 @@ async function administradora(navegador, url) {
   // os caminhos do topo, em todas as áreas: levam à Pauta da edição; o "De todo mundo" saiu (#156)
   const grupo = p.locator('.barra-topo nav.caminhos-do-topo');
   assert.equal((await grupo.getAttribute('aria-label')), 'Caminhos');
-  assert.ok(await grupo.locator('.topo-pauta:not(.topo-montar)').isVisible(), 'a Pauta nos caminhos, no Editor');
+  assert.ok(await grupo.locator('.topo-pauta').isVisible(), 'a Pauta nos caminhos, no Editor');
   assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, 'sem o "De todo mundo"');
   await escolherArea(p, 'Designer');
   await p.locator('.biblioteca.fila').waitFor();
-  assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta:not(.topo-montar)').isVisible(), 'a Pauta nos caminhos, na Designer');
+  assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible(), 'a Pauta nos caminhos, na Designer');
   await capturar(p, '17-caminhos-do-topo-claro');
 
   // o menu do perfil: as áreas, administrador e, fora das áreas, as Duplicadas e os Padeiros (#220) e a Configuração
@@ -565,7 +565,7 @@ async function administradora(navegador, url) {
   await p.locator('.pagina.cadastros').waitFor();
   assert.match(hashDe(p), /^#\/cadastros\/duplicadas/);
   await p.goto(`${url}#/redator`);
-  await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta:not(.topo-montar)').click();
+  await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').click();
   await p.locator('.pagina.pauta').waitFor();
   assert.equal(hashDe(p), '#/pauta');
   assert.deepEqual(erros, [], 'administradora: erros na página');
@@ -582,7 +582,7 @@ async function soOsSeus(navegador, url) {
   // o Redator é "Roteiros" (#189)
   assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
   assert.equal(await p.locator('.de-quem').count(), 0, 'sem o filtro "de quem"');
-  assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta:not(.topo-montar)').isVisible());
+  assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible());
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Redação e edição']);
   assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
@@ -605,7 +605,7 @@ async function administradoraNoCelular(navegador, url) {
   await semRolagemDeLado(p, 'filtro de quem no celular');
   await capturar(p, '19-de-quem-no-celular-escuro');
   await p.keyboard.press('Escape');
-  assert.equal(await p.locator('.barra-topo .topo-pauta:not(.topo-montar) .caminho-nome').isVisible(), false, 'no celular, só o ícone da Pauta');
+  assert.equal(await p.locator('.barra-topo .topo-pauta .caminho-nome').isVisible(), false, 'no celular, só o ícone da Pauta');
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-fora').waitFor();
   await semRolagemDeLado(p, 'perfil no celular');
@@ -789,10 +789,10 @@ async function caminhosDoTopo(navegador, url) {
       await capturar(p, `23-caminhos-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-dica`);
       await nav.locator('.topo-producoes').blur();
       if (onde === 'computador') {
-        await nav.locator('.topo-pauta:not(.topo-montar)').hover();
+        await nav.locator('.topo-pauta').hover();
         await p.waitForTimeout(650);
-        assert.equal((await dica('.topo-pauta:not(.topo-montar)')).mostra, false, 'no hover, sem a dica: o nome à vista (#305)');
-        assert.equal(await nav.locator('.topo-pauta:not(.topo-montar)').getAttribute('aria-label'), 'Pauta da edição');
+        assert.equal((await dica('.topo-pauta')).mostra, false, 'no hover, sem a dica: o nome à vista (#305)');
+        assert.equal(await nav.locator('.topo-pauta').getAttribute('aria-label'), 'Pauta da edição');
         assert.equal((await dica('.topo-agenda')).mostra, false, 'no aberto, sem a dica');
         await p.mouse.move(0, 400);
       }

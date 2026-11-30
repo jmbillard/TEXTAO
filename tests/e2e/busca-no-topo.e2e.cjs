@@ -41,9 +41,9 @@ const sp = (dia, h) => new Date(`${dia}T${h}:00-03:00`).toISOString();
 const PAUTA = [{ id: 'recPautaBusca1', fields: { claquete: `Cozinha de Vó ${dm(1)}`, key: 'COZINHA DE VO', editor: { id: 'recCarla', title: 'Carla Noite' }, data: sp(diaSP(1), '00:00'), expediente_inicio: sp(diaSP(1), '06:00'), expediente_fim: sp(diaSP(1), '15:00'), anotacao: null, alterado_em: ha(0) } }];
 
 /** A ordem dos caminhos do topo (#238): a de todas as áreas, com o Hoje (#269) primeiro. A bolinha abre as telas de todo mundo. */
-const ORDEM_DOS_CAMINHOS = ['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar'];
+const ORDEM_DOS_CAMINHOS = ['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta'];
 /** As telas de todo mundo, depois da bolinha (#238). */
-const COMUNS = ['topo-roteiros', 'topo-pauta', 'topo-montar'];
+const COMUNS = ['topo-roteiros', 'topo-pauta'];
 /** As telas da ronda: o endereço, o que mostra que a tela chegou e o texto que a lupa busca nela. */
 const TELAS = [
   // o Hoje (#269), a tela inicial
@@ -57,7 +57,7 @@ const TELAS = [
   // as áreas do Redator e do Editor (#238): a lupa também, no mesmo lugar
   { nome: 'redator', hash: '#/redator', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
   { nome: 'editor', hash: '#/editor', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
-  // as Produções da edição (#236), na área Editor: "Produções · Roteiros, Pauta, Montar"
+  // as Produções da edição (#236), na área Editor: "Produções · Roteiros, Pauta"
   { nome: 'editor-producoes', hash: '#/editor/producoes', pronta: '.prod-cabeca', busca: 'cozinha' },
   { nome: 'pauta', hash: '#/pauta', pronta: '.pauta-cabeca', busca: 'cozinha' },
   { nome: 'montar', hash: '#/pauta/montar', pronta: '.montar-cabeca .pauta-sub', busca: 'cozinha' },

@@ -183,7 +183,7 @@ async function aEditora(navegador, url, api) {
 
 async function aProdutora(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, PAULA);
-  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
+  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta']);
   assert.deepEqual(await pracas(p), ['G5', 'RJ', 'SP', 'INTER']);
   assert.deepEqual(await naColuna(p, 'RJ', 'entrada'), [FESTA]);
   await coerente(p, 'a produtora');

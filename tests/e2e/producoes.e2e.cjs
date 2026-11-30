@@ -1346,7 +1346,7 @@ async function topoEntreAsTelas(navegador, url) {
       await ir('.topo-filmes', '.pagina.filmes', 'Filmes');
       await capturar(p, '19-topo-filmes');
     }
-    await ir('.topo-pauta:not(.topo-montar)', '.pagina.pauta', 'Pauta');
+    await ir('.topo-pauta', '.pagina.pauta', 'Pauta');
     if (onde === 'computador') await capturar(p, '20-topo-pauta');
     await ir('.topo-producoes', '.prod-pagina', 'Produções de novo');
     await ir('.topo-agenda', '.barra-topo .topo-agenda[aria-current="page"]', 'a fila de novo');

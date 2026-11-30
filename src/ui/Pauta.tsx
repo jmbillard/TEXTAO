@@ -42,6 +42,8 @@ interface Props extends EnderecoDaPauta {
   topo?: ReactNode;
   /** a volta de um roteiro aberto daqui (#228): a rolagem de antes e a ficha que estava aberta */
   volta?: Volta;
+  /** o Montar a pauta (#286), na cabeça da Pauta, como no protótipo: só para quem monta a pauta (sem ela, nada) */
+  montar?: () => void;
 }
 
 type Semana = SemanaDaPauta & LeituraDaPauta;
@@ -370,7 +372,7 @@ function InterruptorDoCodigo() {
 }
 
 /** A Pauta da edição: a Semana ou o Dia (#97), pelo endereço. */
-export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
+export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Props) {
   const visao = dia !== undefined ? 'dia' : 'semana';
   // "hoje" do Dia é o dia da pauta que está correndo (às 2h, ainda o de ontem); a grade da Semana marca o do calendário
   const [hojeDaGrade, setHojeDaGrade] = useState(() => diaEmSaoPaulo());
@@ -467,6 +469,12 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
             <div className="pauta-cabeca">
               <h1>Pauta da edição</h1>
               <div className="pauta-controles">
+                {/* o Montar a pauta (#286): saiu do topo e mora aqui, como no protótipo; só quem monta a pauta vê */}
+                {montar && (
+                  <button type="button" className="botao primario pauta-ir-montar" onClick={montar}>
+                    Montar a pauta <span aria-hidden="true">→</span>
+                  </button>
+                )}
                 {/* o Dia abre em hoje, quando hoje é desta semana; senão, na segunda */}
                 <VisaoDaPauta visao={visao} semana={() => irPara({ semana: segunda === desta ? undefined : segunda })} dia={() => irPara({ dia: visao === 'dia' ? qual : diasDaSemana(segunda).includes(hoje) ? '' : segunda })} />
                 <InterruptorDoCodigo />
