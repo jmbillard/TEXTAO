@@ -93,7 +93,6 @@ interface Props {
   /** Abre a Pauta da edição (#94): no topo, para qualquer pessoa logada. */
   pauta?: () => void;
   /** montar a pauta (#123): só para a coordenação */
-  montarPauta?: () => void;
   /** abre a tela de produções (#109), ao lado da agenda */
   producoes?: () => void;
   /** a lista das campanhas (#180), o caminho logo depois das Produções */
@@ -1058,7 +1057,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
-export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, montarPauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
+export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // os enfeites de fim de ano (#310: também no Hoje), não com a comparação aberta por cima
@@ -1413,7 +1412,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         <MarcaDoTopo hoje={hoje} />
         {seletorDeArea}
         {/* os caminhos (#156, #168): a fila (aqui, o aberto), a tela de produções (#109), a aba Filmes e a Pauta da edição (#94) */}
-        <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} montar={pauta && montarPauta} />
+        <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} />
         <span className="espaco" />
         {colegas.length > 0 && (
           <div className="na-fila" title={`Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`}>

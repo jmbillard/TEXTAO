@@ -15,7 +15,7 @@ import { CampoDaIlha } from './CampoDaIlha';
 import type { Ilha } from '../modelo/ilhas';
 import { Icone } from './icones';
 import { CaixinhaDoDesfazer } from './desfazer';
-import { BotaoDeIncluir, CartaoDeAviso, Marca, NadaNaBusca, RelativoAMao } from './pecas';
+import { BotaoDeIncluir, BotaoDeVoltar, CartaoDeAviso, Marca, NadaNaBusca, RelativoAMao } from './pecas';
 import { ConferirODia, DiaPublicado, FaixaDaPublicacao } from './ConferirPauta';
 import { AusenciasDoDia } from './AusenciasDaPauta';
 import { ColarDaPlanilha, type ColadoParaAplicar } from './ColarDaPlanilha';
@@ -738,6 +738,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
             {topo && estadoDaGravacao}
           </div>
           <div className="montar-acoes">
+            {/* a volta para a Pauta, onde o Montar mora (#286), como no protótipo */}
+            {topo && <BotaoDeVoltar rotulo="Pauta da edição" voltar={voltar} className="montar-voltar" />}
             {atual && (
               <button type="button" className="botao" onClick={() => (setColado(''), setColando(true))}>
                 ⎘ Colar da planilha

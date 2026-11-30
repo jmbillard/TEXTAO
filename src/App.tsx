@@ -655,7 +655,7 @@ export function App() {
       />
     );
 
-  // a entrada "Montar a pauta" (#123), nos caminhos do topo, só para a coordenação
+  // a entrada "Montar a pauta" (#123), na cabeça da Pauta (#286), só para a coordenação
   const descarteDaLista = { fora: descarte.fora, descartar: descarte.descartar, apaga: pode('apagar') };
   const montarAPauta = souCoordenacao() ? () => ir({ t: 'montar', dia: '' }) : undefined;
   const seletorDeArea = <SeletorDeArea areas={areas} atual={areaAgora ?? 'designer'} admin={pode('roteiros-de-todos')} trocar={irParaArea} />;
@@ -663,12 +663,13 @@ export function App() {
       (o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares), para nada pular ao trocar de tela; os
       caminhos são os da Designer, todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
   const irParaOHoje = () => ir({ t: 'hoje' });
-  const topoDaDesigner = (atual?: 'hoje' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta' | 'montar') => (
+  const topoDaDesigner = (atual?: 'hoje' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta', dentro = false) => (
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
       <CaminhosDoTopo
         atual={atual}
+        dentro={dentro}
         hoje={irParaOHoje}
         agenda={() => irParaArea('designer')}
         producoes={() => ir({ t: 'producoes' })}
@@ -676,7 +677,6 @@ export function App() {
         filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined}
         roteiros={() => ir({ t: 'roteiros' })}
         pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })}
-        montar={montarAPauta}
       />
       <span className="espaco" />
       <LupaDoTopo />
@@ -690,7 +690,7 @@ export function App() {
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
-      <CaminhosDoTopo atual={atual} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montar={montarAPauta} />
+      <CaminhosDoTopo atual={atual} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
       <span className="espaco" />
       <LupaDoTopo />
       <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
@@ -706,7 +706,9 @@ export function App() {
     tela.t === 'hoje' ? topoDoHoje()
     : tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))
     : tela.t === 'area' ? topoDaArea(tela.area)
-    : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'roteiros' || tela.t === 'pauta' || tela.t === 'montar' ? topoDaDesigner(tela.t)
+    : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'roteiros' || tela.t === 'pauta' ? topoDaDesigner(tela.t)
+    // o Montar mora na Pauta (#286): a Pauta aberta, com o clique que volta a ela
+    : tela.t === 'montar' ? topoDaDesigner('pauta', true)
     : topoComum();
 
   return (
@@ -714,7 +716,7 @@ export function App() {
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoDaTela()}>
       {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} />}
-      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montarPauta={montarAPauta} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
+      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
           key={tela.area}
@@ -766,8 +768,8 @@ export function App() {
       {tela.t === 'filmes' && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDaDesigner('filmes')} />}
       {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} avisar={avisar} />}
       {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'historico' && <HistoricoDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}
-      {tela.t === 'montar' && souCoordenacao() && <MontarPauta topo={topoDaDesigner('montar')} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
-      {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} topo={topoDaDesigner('pauta')} />}
+      {tela.t === 'montar' && souCoordenacao() && <MontarPauta topo={topoDaDesigner('pauta', true)} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
+      {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDaDesigner('pauta')} />}
       {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'portainer' && <PortainerDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
       </ProtecaoDaTela>
