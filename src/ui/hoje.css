@@ -1,7 +1,8 @@
 /* O Hoje (#269): a tela inicial. A página na largura do quadro, com a margem da barra do topo; o título "Hoje" com o dia
    e o resumo na ponta; a mesa de blocos em três colunas (as duas de trabalho e, à direita, os Avisos e a Fila). No
    tablet, as duas de trabalho lado a lado e a direita embaixo; no celular, uma coluna só: os Avisos primeiro, os blocos
-   e a Fila no fim. */
+   e a Fila no fim. Os Avisos (#270) abrem e fecham a vaga deles: o espaço até o bloco de baixo é a margem do bloco dos
+   Avisos, dentro da vaga, para nada pular quando o último sai. */
 .hoje-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 22px 32px 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
 .hoje-cabeca { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
 .hoje-cabeca h1 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0; font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); }
@@ -17,6 +18,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.62fr);
   grid-template-areas: 'c0 c1 avisos' 'c0 c1 lateral';
   grid-template-rows: auto 1fr;
+  row-gap: 0;
 }
 .hoje-mesa > .hoje-avisos { grid-area: avisos; }
 .hoje-mesa > .hoje-coluna:nth-of-type(2) { grid-area: c0; }
@@ -27,6 +29,8 @@
 .hoje-mesa > div { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 /* a coluna sem bloco não ocupa lugar (os Avisos, até chegarem, #270) */
 .hoje-mesa > div:empty { display: none; }
+/* o espaço embaixo dos Avisos vai dentro da vaga deles (fecha junto com o bloco) */
+.hoje-avisos .hoje-bloco { margin-bottom: 22px; }
 
 /* o bloco: o cartão das Produções (a mesma borda, o raio, o fundo e a sombra), sem rolar por dentro */
 .hoje-bloco { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
@@ -82,6 +86,24 @@
 .hoje-artes .pa-arte.chip .txt b { font: 500 11px/1 var(--mono); white-space: nowrap; }
 .hoje-artes .pa-arte.chip .b { min-width: 18px; height: 18px; font-size: 10px; }
 
+/* os Avisos (#270): a bolinha de quem, "Fulano citou você · 9h58", o que disse e o card; o × na quina. O clique no
+   aviso leva ao card. Sem faixa na borda: o aviso é igual aos outros itens, separado pelo fio */
+.hoje-aviso { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding-right: 12px; transition: background-color var(--rapido) var(--suave); }
+.hoje-aviso:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+.hoje-aviso-abre {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0;
+  padding: 12px 6px 12px 18px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.hoje-aviso-abre:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.hoje-aviso .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
+.hoje-aviso-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hoje-aviso-quem { font: 400 13px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.hoje-aviso-quem b { font-weight: 600; color: var(--tinta); }
+.hoje-aviso-quando { color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hoje-aviso-frase { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: 400 13px/1.45 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.hoje-aviso .prod-claquete { margin-top: 2px; }
+.hoje-aviso-tirar { margin-top: 10px; }
+
 /* a Fila no Hoje: a frase e o Revisar */
 .hoje-fila { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 18px 16px; }
 .hoje-fila p { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
@@ -92,6 +114,7 @@
   .hoje-mesa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: none; grid-template-rows: none; }
   .hoje-mesa > div, .hoje-mesa > .hoje-coluna:nth-of-type(n), .hoje-mesa:has(> .hoje-avisos:empty) > .hoje-lateral { grid-area: auto; }
   .hoje-mesa > .hoje-avisos, .hoje-mesa > .hoje-lateral { grid-column: 1 / -1; }
+  .hoje-mesa > .hoje-coluna:not(:empty) ~ .hoje-lateral { margin-top: 22px; }
 }
 /* o celular: uma coluna só, na ordem da spec (os Avisos primeiro, os blocos, a Fila no fim) */
 @media (max-width: 700px) {
@@ -99,8 +122,14 @@
   .hoje-cabeca h1 { font-size: 34px; }
   .hoje-resumo { margin-left: 0; width: 100%; }
   /* a ordem do DOM já é a do celular: os Avisos, as colunas e a Fila */
-  .hoje-mesa { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+  .hoje-mesa { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
   .hoje-mesa > div { gap: 16px; }
+  .hoje-mesa > .hoje-coluna:not(:empty) ~ div:not(:empty) { margin-top: 16px; }
+  .hoje-avisos .hoje-bloco { margin-bottom: 16px; }
+  .hoje-aviso { padding-right: 8px; }
+  .hoje-aviso-abre { padding: 12px 4px 12px 16px; }
+  /* o × no tamanho do dedo */
+  .hoje-aviso-tirar.botao-icone.pequeno { width: 40px; height: 40px; margin-top: 4px; }
   .hoje-bloco-cabeca { padding: 12px 16px 10px; }
   .prod-card.item { grid-template-columns: 8px minmax(0, 1fr); grid-template-areas: 'bol id' '. artes' '. linha' '. pe' '. acoes'; padding: 12px 16px; }
   .prod-card.item > .prod-acoes { justify-content: space-between; margin-top: 6px; }

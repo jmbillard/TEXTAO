@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { armazenamento, lerHoje, lerProducaoAberta, mudarArteDaProducao, permissoesDeQuemUsa, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, mudarArteDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { ouvirComentarios } from '../dados/comentarios';
+import { pedirConversa } from '../dados/conversaDoCard';
 import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, quandoChegou, type CardsDoHoje, type IdDoBloco } from '../modelo/hoje';
+import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard } from '../modelo/caminhosDoCard';
 import { separarAsAlteracoes, semOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -13,7 +16,9 @@ import { ProducaoAberta } from './ProducaoAberta';
 import { ArteDaProducao } from './ArteDaProducao';
 import { BotaoDeCopiar, SISTEMA_DE_QUEM_VE } from './CaminhosDaArte';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CaixinhaDoDesfazer } from './desfazer';
+import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
+import { Bolinha } from './pecasDoCard';
+import { Icone } from './icones';
 import { Conta, NadaNaBusca, Vazio } from './pecas';
 import { ItemQueAbre, NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
@@ -118,6 +123,76 @@ function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
   );
 }
 
+/** O aviso na busca da lupa: a claquete, quem e o que disse. */
+const casaOAviso = (a: AvisoDoHoje, termo: string) => {
+  const t = nomeComparavel(termo);
+  return !t || [a.claquete, a.quem.nome, a.texto].some((x) => nomeComparavel(x).includes(t));
+};
+
+/**
+ * Os Avisos do Hoje (#270): as menções e as alterações pedidas, lidos ao abrir, a cada minuto com a aba à vista, quando
+ * a aba volta e a cada comentário ao vivo. O × tira na hora (a vaga fecha) e vai ao servidor, lembrado por pessoa; o
+ * desfazer devolve. O tirado que ainda vai ao servidor não volta numa releitura do meio.
+ */
+function useAvisosDoHoje() {
+  const [avisos, setAvisos] = useState<AvisoDoHoje[] | null>(null);
+  const [recusa, setRecusa] = useState('');
+  const indo = useRef(new Set<string>());
+  useEffect(() => {
+    let vivo = true;
+    const ler = () => void lerAvisosDoHoje().then((l) => vivo && setAvisos(l.filter((a) => !indo.current.has(a.id))), () => {});
+    ler();
+    const deNovo = () => document.visibilityState === 'visible' && ler();
+    const t = setInterval(deNovo, LER_ANDAMENTO_MS);
+    document.addEventListener('visibilitychange', deNovo);
+    const parar = ouvirComentarios(ler);
+    return () => {
+      vivo = false;
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', deNovo);
+      parar();
+    };
+  }, []);
+  const mudar = (a: AvisoDoHoje, voltar: boolean) => {
+    setRecusa('');
+    indo.current.add(a.id);
+    const comEle = (l: AvisoDoHoje[] | null) => [...(l ?? []).filter((x) => x.id !== a.id), a].sort((x, y) => y.quando.localeCompare(x.quando));
+    setAvisos((l) => (voltar ? comEle(l) : (l ?? []).filter((x) => x.id !== a.id)));
+    tirarAvisoDoHoje(a.id, voltar).then(
+      () => indo.current.delete(a.id),
+      (e) => {
+        indo.current.delete(a.id);
+        setAvisos((l) => (voltar ? (l ?? []).filter((x) => x.id !== a.id) : comEle(l)));
+        setRecusa(`Não ${voltar ? 'devolveu' : 'tirou'} o aviso: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      },
+    );
+  };
+  return { avisos, recusa, recusar: setRecusa, limparRecusa: () => setRecusa(''), tirar: (a: AvisoDoHoje) => mudar(a, false), voltar: (a: AvisoDoHoje) => mudar(a, true) };
+}
+
+/** Um aviso: a bolinha de quem, "Fulano citou você · 9h58", o que disse e o card. O clique leva ao card; o × tira. */
+function AvisoNoHoje({ a, hoje, abrir, tirar }: { a: AvisoDoHoje; hoje: string; abrir: (origem: HTMLElement) => void; tirar: () => void }) {
+  const quando = quandoDoAviso(a.quando, hoje);
+  return (
+    <div className="hoje-aviso" data-aviso={a.id} data-tipo={a.tipo}>
+      <button type="button" className="hoje-aviso-abre" onClick={(e) => abrir(e.currentTarget.closest<HTMLElement>('.hoje-aviso') ?? e.currentTarget)}>
+        <Bolinha p={{ nome: a.quem.nome, email: a.quem.email, papel: '' }} />
+        <span className="hoje-aviso-texto">
+          <span className="hoje-aviso-quem">
+            <b>{a.quem.nome}</b> {oQueFez(a)}
+            {quando && <span className="hoje-aviso-quando"> · {quando}</span>}
+          </span>
+          <span className="hoje-aviso-frase">“{a.texto}”</span>
+          <span className="prod-claquete">{a.claquete}</span>
+        </span>
+      </button>
+      <button type="button" className="botao-icone pequeno hoje-aviso-tirar" aria-label={`Tirar o aviso de ${a.quem.nome}`} title="Tirar o aviso" onClick={tirar}>
+        <Icone nome="fechar" tam={14} traco={2} />
+      </button>
+    </div>
+  );
+}
+
 export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
@@ -130,6 +205,8 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const [recusaDaArte, setRecusaDaArte] = useState('');
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const [busca, setBusca] = useBuscaDaTela();
+  const avisos = useAvisosDoHoje();
+  const [caixinhaDoAviso, setCaixinhaDoAviso] = useState<Desfazivel | null>(null);
   const designer = lido?.voce.designer ?? null;
   const reler = useRef<() => void>(() => {});
   useEffect(() => {
@@ -216,6 +293,25 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
     const el = document.querySelector<HTMLElement>(`.hoje-bloco .prod-card[data-producao="${CSS.escape(aberta.card.id)}"]`);
     if (el) setAberta((a) => a && { ...a, origem: el });
   });
+  /** O clique no aviso leva ao card (o card aberto universal, crescendo do aviso); a menção abre a conversa junto. */
+  const abrirDoAviso = (a: AvisoDoHoje, origem: HTMLElement) => {
+    if (a.tipo === 'mencao') pedirConversa(a.producao);
+    void lerProducaoAberta(a.producao).then(
+      (l) => l.card && setAberta({ card: l.card, origem, inicial: l }),
+      (e) => avisos.recusar(`Não abriu o card: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`),
+    );
+  };
+  /** O × do aviso, com a caixinha do desfazer de sempre. */
+  const tirarOAviso = (a: AvisoDoHoje) => {
+    avisos.tirar(a);
+    const id = `aviso:${a.id}:${Date.now()}`;
+    setCaixinhaDoAviso({ id, texto: <>Você tirou o aviso de {a.quem.nome}.</>, desfazer: () => (setCaixinhaDoAviso(null), avisos.voltar(a)), fechar: () => setCaixinhaDoAviso((c) => (c?.id === id ? null : c)) });
+  };
+  // a caixinha é uma só: a ação nova (a etapa, o prazo) toma o lugar da do aviso
+  const outraCaixinha = prazo.desfazivel ?? etapa.caixinha;
+  useEffect(() => {
+    if (outraCaixinha) setCaixinhaDoAviso(null);
+  }, [outraCaixinha?.id]);
   const cardAberto = aberta && ([...cards.meus, ...cards.chegou].find((c) => c.id === aberta.card.id) ?? aberta.card);
 
   const meus = cards.meus.filter((c) => casa(c, busca));
@@ -260,8 +356,23 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
         </BlocoDoHoje>
       );
     if (id === 'fila') return <FilaNoHoje key={id} irParaAFila={irParaAFila} />;
-    // os Avisos (#270) entram aqui; até lá, nada
-    return null;
+    // os Avisos (#270): o bloco abre a vaga dele quando chega o primeiro e fecha quando sai o último (no celular, vêm
+    // antes dos blocos e somem quando não há nenhum)
+    const todos = avisos.avisos ?? [];
+    const lista = todos.filter((a) => casaOAviso(a, busca));
+    return (
+      <Vagas key={id} itens={todos.length ? [id] : []} chave={(k) => k}>
+        {() => (
+          <BlocoDoHoje id={id} titulo="Avisos" n={todos.length} rotulo={`${todos.length} ${todos.length === 1 ? 'aviso' : 'avisos'}`}>
+            <ul className="hoje-lista">
+              <Vagas itens={lista} chave={(a) => a.id} como="li" vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
+                {(a) => <AvisoNoHoje a={a} hoje={hoje} abrir={(origem) => abrirDoAviso(a, origem)} tirar={() => tirarOAviso(a)} />}
+              </Vagas>
+            </ul>
+          </BlocoDoHoje>
+        )}
+      </Vagas>
+    );
   };
 
   return (
@@ -291,9 +402,9 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
                 {erro}
               </p>
             )}
-            {(etapa.recusa || prazo.recusa || recusaDaArte) && (
+            {(etapa.recusa || prazo.recusa || recusaDaArte || avisos.recusa) && (
               <p className="prod-recusa" role="alert">
-                <span>{etapa.recusa || prazo.recusa || recusaDaArte}</span>
+                <span>{etapa.recusa || prazo.recusa || recusaDaArte || avisos.recusa}</span>
                 <button
                   type="button"
                   className="botao-texto"
@@ -301,6 +412,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
                     etapa.setRecusa('');
                     prazo.limparRecusa();
                     setRecusaDaArte('');
+                    avisos.limparRecusa();
                   }}
                 >
                   Fechar
@@ -327,7 +439,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
                 fechar={fechar}
               />
             )}
-            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? etapa.caixinha} />
+            <CaixinhaDoDesfazer caixinha={caixinhaDoAviso ?? outraCaixinha} />
           </main>
         </div>
       </PrazoNaTela.Provider>

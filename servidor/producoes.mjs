@@ -91,6 +91,8 @@ export function criarTabelaDasProducoes(db) {
     anotado_em TEXT NOT NULL
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS eventos_producao ON eventos (producao_id, quando)');
+  // as artes incluídas dos últimos dias (#270, os Avisos do Hoje), lidas a cada minuto por quem está no Hoje
+  db.exec('CREATE INDEX IF NOT EXISTS eventos_tipo ON eventos (tipo, quando)');
   // as colunas que chegaram com o #88, no banco que já tinha as tabelas (a consulta vazia diz se a coluna existe, sem
   // nada que só o SQLite tenha)
   const tem = (tabela, coluna) => {
@@ -443,6 +445,10 @@ export function criarProducoes(db) {
     paraContar: db.prepare('SELECT p.claquete, r.meta AS roteiro_meta FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id'),
     /* ---------- os eventos (#87) ---------- */
     eventosDe: db.prepare('SELECT * FROM eventos WHERE producao_id = ? ORDER BY quando, anotado_em'),
+    // as artes incluídas desde um instante, nas Produções não arquivadas (#270: as alterações pedidas viram aviso)
+    incluidasDesde: db.prepare(
+      "SELECT e.id, e.producao_id, e.depois, e.quem_id, e.quem_nome, e.quando FROM eventos e JOIN producoes p ON p.id = e.producao_id WHERE e.tipo = 'arte-incluida' AND e.quando >= ? AND e.desfaz IS NULL AND p.arquivada = 0 ORDER BY e.quando, e.anotado_em",
+    ),
     temAcao: db.prepare('SELECT 1 FROM eventos WHERE trello_acao = ?'),
     // o card pode ter mais de uma Produção (linhas repetidas na produção da arte): vale a mais recente
     daUltimaDoCard: db.prepare('SELECT id FROM producoes WHERE card_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
@@ -1482,6 +1488,10 @@ export function criarProducoes(db) {
     ultimaMudanca,
     ultimaDaJanela,
     /** A Produção pelo id (como a API mostra), ou null. */
+    /** As artes incluídas desde `desde` (#270), com quem incluiu (o e-mail, quando veio do PROMeiro): [{ id, producao,
+        nome, quem: { nome, email }, quando }]. */
+    incluidasDesde: (desde) =>
+      q.incluidasDesde.all(desde).map((e) => ({ id: e.id, producao: e.producao_id, nome: e.depois ?? '', quem: { nome: e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' }, quando: e.quando })),
     uma: (id) => {
       const l = q.doId.get(id);
       return l ? daLinha(l) : null;

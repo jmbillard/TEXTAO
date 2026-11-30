@@ -70,6 +70,7 @@ export function criarPedidoAvulso({ db, producoes }) {
   const q = {
     gravar: db.prepare('INSERT INTO pedidos_avulsos (id, producao, tipo, classificacao, artes, reabriu, card_criado, registro, itens_trello, quem_email, quem_nome, em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     comComentario: db.prepare('UPDATE pedidos_avulsos SET comentario = ? WHERE id = ?'),
+    doComentario: db.prepare('SELECT 1 FROM pedidos_avulsos WHERE comentario = ? LIMIT 1'),
     um: db.prepare('SELECT * FROM pedidos_avulsos WHERE id = ?'),
     desfeito: db.prepare('UPDATE pedidos_avulsos SET desfeito_em = ? WHERE id = ?'),
     recenteDe: db.prepare('SELECT 1 FROM pedidos_avulsos WHERE producao = ? AND quem_email = ? AND desfeito_em IS NULL AND em >= ? LIMIT 1'),
@@ -284,6 +285,8 @@ export function criarPedidoAvulso({ db, producoes }) {
     desfazer,
     /** O comentário do aviso ao designer, ligado ao pedido (o desfazer o apaga). */
     comComentario: (pedido, comentario) => void q.comComentario.run(comentario, pedido),
+    /** O comentário é o aviso ao designer de um pedido (#270: nos Avisos do Hoje, a alteração já diz)? */
+    ehAvisoDoPedido: (comentario) => !!q.doComentario.get(comentario),
     /** Quem pediu, há pouco, nesta Produção (#211: os anexos do rascunho sobem depois de salvar)? */
     recenteDe: (producao, email, agora = new Date()) => !!q.recenteDe.get(producao, String(email ?? '').toLowerCase(), new Date(agora.getTime() - DESFAZER_MS).toISOString()),
     /** A frase do aviso ao designer: "Pedido avulso: 2 alterações (CHROMA, SELO)." */

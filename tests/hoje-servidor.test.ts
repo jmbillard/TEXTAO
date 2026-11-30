@@ -68,8 +68,9 @@ async function preparado() {
   await app.releituraPronta;
   await app.pessoasProntas;
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
-  const ana = (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json', ...init.headers } });
-  return { db, ana, pedidosAoTrello };
+  const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
+  const ana = como('ana@empresa.com');
+  return { db, ana, dora: como('dora@empresa.com'), pedidosAoTrello };
 }
 
 describe('a leitura do Hoje (#269)', () => {
@@ -109,5 +110,59 @@ describe('a leitura do Hoje (#269)', () => {
     expect([h.meus, h.chegou]).toEqual([[], []]);
     darPapel(db, 'ana@empresa.com', 'convidado');
     expect((await ana('/api/inicio')).status).toBe(403);
+  });
+});
+
+/* Os Avisos do Hoje (#270): GET /api/inicio/avisos dá as menções na conversa do card e as alterações pedidas nos cards
+   da pessoa; POST /api/inicio/avisos { id } tira o aviso (o ×), lembrado por pessoa, e { id, voltar: true } é o
+   desfazer. Nada vai ao Trello na leitura nem no ×. */
+type Aviso = { id: string; tipo: string; quem: { nome: string; email: string }; quando: string; texto: string; n: number; producao: string; claquete: string };
+
+describe('os Avisos do Hoje (#270)', () => {
+  async function comAvisos() {
+    const p = await preparado();
+    darPapel(p.db, 'ana@empresa.com', 'designer');
+    darPapel(p.db, 'dora@empresa.com', 'designer');
+    const h = (await (await p.ana('/api/inicio')).json()) as Inicio;
+    const id = h.meus[0].id;
+    // a Dora pede uma alteração no card da Ana e a cita na conversa do card
+    expect((await p.dora('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao: id, arte: 'trocar 21h por 22h', acao: 'incluir', alteracao: true }) })).status).toBe(200);
+    expect((await p.dora(`/api/producoes/${id}/conversa`, { method: 'POST', body: JSON.stringify({ texto: '@Ana o bloco 2 entra antes do intervalo?' }) })).status).toBe(201);
+    return { ...p, id };
+  }
+  const avisos = async (f: (c: string, i?: RequestInit) => Promise<Response>) => ((await (await f('/api/inicio/avisos')).json()) as { avisos: Aviso[] }).avisos;
+
+  it('a menção e a alteração pedida chegam como aviso, com quem, quando e o card; nada vai ao Trello', async () => {
+    const { ana, id, pedidosAoTrello } = await comAvisos();
+    const antes = pedidosAoTrello.length;
+    const lista = await avisos(ana);
+    expect(lista.map((a) => [a.tipo, a.quem.nome, a.texto, a.producao, a.claquete])).toEqual([
+      ['mencao', 'Dora Lima', '@Ana o bloco 2 entra antes do intervalo?', id, 'Novela Sinfonia 20/12 SP'],
+      ['alteracao', 'Dora Lima', 'TROCAR 21H POR 22H', id, 'Novela Sinfonia 20/12 SP'],
+    ]);
+    expect(lista.every((a) => typeof a.quando === 'string' && a.quando.includes('T'))).toBe(true);
+    expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+
+  it('o aviso fica mesmo depois de a conversa ser vista, e só sai no ×, lembrado por pessoa; o desfazer devolve', async () => {
+    const { ana, dora, id } = await comAvisos();
+    // abrir a conversa do card apaga a bolinha do topo, mas não o aviso do Hoje
+    expect((await ana(`/api/producoes/${id}/conversa/visto`, { method: 'POST' })).status).toBe(200);
+    const [mencao, alteracao] = await avisos(ana);
+    expect(mencao.tipo).toBe('mencao');
+    expect((await ana('/api/inicio/avisos', { method: 'POST', body: JSON.stringify({ id: mencao.id }) })).status).toBe(200);
+    expect((await avisos(ana)).map((a) => a.id)).toEqual([alteracao.id]);
+    // de outra pessoa, nada muda: a Dora não tinha esse aviso
+    expect((await avisos(dora)).map((a) => a.id)).not.toContain(mencao.id);
+    expect((await ana('/api/inicio/avisos', { method: 'POST', body: JSON.stringify({ id: mencao.id, voltar: true }) })).status).toBe(200);
+    expect((await avisos(ana)).map((a) => a.id)).toEqual([mencao.id, alteracao.id]);
+  });
+
+  it('quem não tem aviso recebe a lista vazia; o pedido sem id é recusado; quem não vê, é recusado', async () => {
+    const { db, dora } = await comAvisos();
+    expect(await avisos(dora)).toEqual([]);
+    expect((await dora('/api/inicio/avisos', { method: 'POST', body: JSON.stringify({}) })).status).toBe(400);
+    darPapel(db, 'dora@empresa.com', 'convidado');
+    expect((await dora('/api/inicio/avisos')).status).toBe(403);
   });
 });

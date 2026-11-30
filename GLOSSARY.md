@@ -184,6 +184,15 @@ Vagas, cada um o card da Produção na forma de item (a bolinha da etapa, a claq
 os botões à direita). Clicar no item abre o card aberto universal.
 _Evitar_: widget, seção
 
+**Avisos do Hoje**:
+A coluna dos avisos da pessoa no Hoje (#270): as **menções** na conversa do card (vistas ou não) e as **alterações
+pedidas** por outra pessoa nos cards em que ela é designer (as pedidas de uma vez, um aviso só), dos últimos 14 dias,
+o mais novo primeiro. Cada aviso diz quem, quando e o card; o clique leva ao card (a menção, com a conversa aberta). O
+aviso continua ali mesmo com o card na tela e depois de a conversa ser vista: sai só no ×, com o desfazer, e a escolha
+fica lembrada por pessoa. O aviso ao designer do pedido avulso não repete a alteração que ele trouxe. Sem nenhum, o
+bloco fecha a vaga e a coluna some (no celular, os Avisos vêm antes dos blocos).
+_Evitar_: notificação, alerta. Não é a bolinha do **aviso** no topo (que some quando a pessoa vê).
+
 **Meus cards** (no Hoje):
 O bloco das Produções em que a pessoa é designer, ainda por entregar, pelo prazo: as artes (marcar e desmarcar com um
 toque), o prazo, o copiar da saída da arte e o **Entregue**, com a caixinha do desfazer de sempre. Entregue, o card sai

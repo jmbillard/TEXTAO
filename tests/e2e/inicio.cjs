@@ -14,7 +14,12 @@
 // 6. a busca na lupa do topo, no lugar de todas;
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
 //    arredondado) e nada vaza da página, nos 5 estilos, no claro e no escuro;
-// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; os blocos um embaixo do outro.
+// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; os Avisos primeiro e os blocos um embaixo
+//    do outro;
+// 9. os Avisos (#270): a alteração pedida e a menção chegam (a menção ao vivo, abrindo a vaga), com quem, quando e o
+//    card; o aviso fica mesmo com o card na tela e depois de a conversa ser vista; o clique leva ao card (a menção, com a
+//    conversa aberta); o × tira com a caixinha do desfazer, o desfazer devolve, e o tirado continua fora ao recarregar;
+//    sem avisos, o bloco fecha a vaga e, no celular, some.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:inicio
@@ -38,6 +43,7 @@ try {
 const CAPTURAS = process.env.CAPTURAS || '';
 const CHEFE = 'chefe.ficticia@exemplo.com';
 const LIA = 'lia.moraes@exemplo.com';
+const DORA = 'dora.lima@exemplo.com';
 
 const DIA = 86_400_000;
 const agora = Date.now();
@@ -54,7 +60,7 @@ const ARTE = [
 ];
 const DESIGNERS = [
   { id: 'recDesLia', fields: { designer: 'Lia Moraes', email: LIA, designer_ID: 'membroLia', status: 'ativo' } },
-  { id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', designer_ID: 'membroDora', status: 'ativo' } },
+  { id: 'recDesDora', fields: { designer: 'Dora Lima', email: DORA, designer_ID: 'membroDora', status: 'ativo' } },
 ];
 const SAIDA = '\\\\arte-ficticia\\PROMO\\OUTPUT\\COZINHA DE VO';
 const ATRACOES = [
@@ -96,10 +102,12 @@ async function montar() {
   const envCad = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, TEABLE_REDATORES: 'tblFalso_bseFalso_redatores', TEABLE_KEY_REDATORES: 'tblFalso_bseFalso_KEY_redatores', TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' };
   const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: criarCadastros(envCad, { buscar: teable }), env: { ...envCad, ...listas, TRELLO_QUADRO: 'quadroH', PAPEL_DE_QUEM_CHEGA_NO_E2E: 'convidado' } });
   await s.app.pessoasProntas;
-  for (const e of [CHEFE, LIA]) await fetch(`${s.api}/eu`, { headers: h(e) });
+  for (const e of [CHEFE, LIA, DORA]) await fetch(`${s.api}/eu`, { headers: h(e) });
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(LIA) });
-  const papel = await fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: h(CHEFE), body: JSON.stringify({ acao: 'papel', email: LIA, nome: 'Lia Moraes', papel: 'designer' }) });
-  assert.equal(papel.status, 200);
+  for (const [email, nome] of [[LIA, 'Lia Moraes'], [DORA, 'Dora Lima']]) {
+    const papel = await fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: h(CHEFE), body: JSON.stringify({ acao: 'papel', email, nome, papel: 'designer' }) });
+    assert.equal(papel.status, 200);
+  }
   assert.equal((await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h(CHEFE) })).status, 200);
   // o prazo da Cozinha de Vó: hoje, às 23h de São Paulo (o resumo conta "1 com prazo hoje")
   const cozinha = s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Cozinha de Vó%').id;
@@ -198,10 +206,58 @@ async function rodar() {
       assert.deepEqual(await lugarDaLupa(p).then((l) => (l.ok ? [] : [l.motivo])), [], 'a lupa no lugar de todas');
       await coerente(p, 'o Hoje');
       ok('as checagens do coerencia.cjs no Hoje');
-      await capturar(p, 'hoje-designer-computador-claro');
       await p.locator('.hoje-bloco[data-bloco="fila"]').getByRole('button', { name: 'Revisar' }).click();
       await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
       ok('o Revisar da Fila leva à Fila');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 9a. os Avisos chegam (#270) ---------- */
+    const cozinhaId = s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Cozinha de Vó%').id;
+    {
+      // a Dora pede uma alteração no card da Lia (antes de a Lia abrir) e, com o Hoje aberto, cita a Lia na conversa
+      const alt = await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, arte: 'trocar 21h por 22h na arte HOJE', acao: 'incluir', alteracao: true }) });
+      assert.equal(alt.status, 200);
+      const { ctx, p, erros } = await abrir(b, s);
+      const avisos = '.hoje-bloco[data-bloco="avisos"]';
+      await p.locator(`${avisos} .hoje-aviso[data-tipo="alteracao"]`).waitFor();
+      await quieta(p);
+      const medida = await movimentoDaVaga(p, {
+        item: `${avisos} .hoje-aviso[data-tipo="mencao"]`,
+        vizinho: `${avisos} .hoje-aviso[data-tipo="alteracao"]`,
+        acao: async () => assert.equal((await fetch(`${s.api}/producoes/${cozinhaId}/conversa`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ texto: '@Lia o bloco 2 entra antes do intervalo?' }) })).status, 201),
+        ms: 2500,
+      });
+      assert.deepEqual(vagaSemSalto(medida), [], 'a menção chega ao vivo, abrindo a vaga');
+      const textos = await p.locator(`${avisos} .hoje-aviso`).evaluateAll((as) => as.map((a) => a.innerText.replace(/\s+/g, ' ').trim()));
+      assert.equal(textos.length, 2);
+      assert.match(textos[0], /^DL Dora Lima citou você · \d{1,2}h\d{0,2} “@Lia o bloco 2 entra antes do intervalo\?” Cozinha de Vó/);
+      assert.match(textos[1], /^DL Dora Lima pediu uma alteração · \d{1,2}h\d{0,2} “TROCAR 21H POR 22H NA ARTE HOJE” Cozinha de Vó/);
+      assert.match(await p.locator(`${avisos} .prod-conta`).innerText(), /2/);
+      ok('a alteração pedida e a menção (ao vivo, abrindo a vaga) chegam como aviso, com quem, quando e o card');
+      await coerente(p, 'o Hoje com avisos');
+      await capturar(p, 'hoje-designer-computador-claro');
+      // o clique na menção leva ao card, com a conversa aberta; o aviso fica (o card está na tela e a conversa foi vista)
+      await p.locator(`${avisos} .hoje-aviso[data-tipo="mencao"] .hoje-aviso-abre`).click();
+      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+      assert.match(await p.locator('[role="dialog"]').innerText(), /Cozinha de Vó/);
+      await p.locator('.conversa-do-card').waitFor();
+      ok('o clique na menção leva ao card, com a conversa aberta');
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('Escape');
+      await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
+      await p.reload();
+      await p.locator(`${avisos} .hoje-aviso`).nth(1).waitFor();
+      assert.equal(await p.locator(`${avisos} .hoje-aviso`).count(), 2);
+      assert.equal(await noBloco(p, 'meus').count(), 1, 'o card dos avisos está na tela, nos Meus cards');
+      ok('o aviso fica mesmo com o card na tela e a conversa vista');
+      await p.locator(`${avisos} .hoje-aviso[data-tipo="alteracao"] .hoje-aviso-abre`).click();
+      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+      assert.match(await p.locator('[role="dialog"]').innerText(), /Cozinha de Vó/);
+      await p.keyboard.press('Escape');
+      await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
+      ok('o clique na alteração leva ao card');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -230,7 +286,7 @@ async function rodar() {
       const { ctx, p, erros } = await abrir(b, s);
       const cozinha = p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first();
       await cozinha.locator('.pa-arte.chip').first().waitFor();
-      assert.deepEqual(await cozinha.locator('.pa-arte.chip').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO']);
+      assert.deepEqual(await cozinha.locator('.pa-arte.chip').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO', 'ALTERAÇÃO: TROCAR 21H POR 22H NA ARTE HOJE'], 'as artes e a alteração pedida pela Dora (#270)');
       await cozinha.locator('.pa-arte.chip[data-arte="HOJE"] .arte-linha').click();
       await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="meus"] .pa-arte.chip[data-arte="HOJE"]')?.classList.contains('marcada'));
       // a marca vale no servidor: ao recarregar, a arte continua marcada (e o card aberto não abriu)
@@ -254,7 +310,7 @@ async function rodar() {
       assert.equal(await p.locator(cozinha).locator('.prod-mudar.voltar').count(), 0, 'no Hoje, o card seu só se entrega');
       await p.locator(cozinha).locator('.prod-mudar.entregar').click();
       await p.locator(cozinha).locator('.prod-aviso').waitFor();
-      assert.match(await p.locator(cozinha).locator('.prod-aviso').innerText(), /Faltam marcar 2 artes/);
+      assert.match(await p.locator(cozinha).locator('.prod-aviso').innerText(), /Faltam marcar 3 artes/);
       ok('o Entregue com arte faltando mostra o aviso de sempre');
       const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => p.locator(cozinha).getByRole('button', { name: 'Entregar assim mesmo' }).click(), ms: 1200 });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga dos Meus cards fecha aos poucos');
@@ -327,10 +383,53 @@ async function rodar() {
       });
       assert.deepEqual(topo, { rola: false, perfil: true }, 'o topo cabe sem rolar de lado');
       const ordem = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, Math.round(b.getBoundingClientRect().top)]));
-      assert.deepEqual(ordem.map(([b]) => b), ['meus', 'chegou', 'fila']);
+      assert.deepEqual(ordem.map(([b]) => b), ['avisos', 'meus', 'chegou', 'fila']);
       assert.ok(ordem.every(([, y], i) => i === 0 || y > ordem[i - 1][1]), 'um embaixo do outro');
       await coerente(p, `o Hoje no celular ${modo}`);
-      ok(`no celular (${modo}), o topo enxuto sem rolar de lado e os blocos um embaixo do outro`);
+      ok(`no celular (${modo}), o topo enxuto sem rolar de lado, os Avisos primeiro e os blocos um embaixo do outro`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    /* ---------- 9b. o × dos Avisos, com o desfazer, lembrado ao recarregar ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      const avisos = '.hoje-bloco[data-bloco="avisos"]';
+      const alteracao = `${avisos} .hoje-aviso[data-tipo="alteracao"]`;
+      await p.locator(alteracao).waitFor();
+      await quieta(p);
+      const medida = await movimentoDaVaga(p, { item: alteracao, acao: () => p.locator(`${alteracao} .hoje-aviso-tirar`).click() });
+      assert.deepEqual(vagaSemSalto(medida), [], 'o × fecha a vaga do aviso');
+      assert.match(await p.locator('.desfazer').innerText(), /Você tirou o aviso de Dora Lima/);
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await p.locator(`${alteracao}`).waitFor();
+      ok('o × tira o aviso (a vaga fecha), com a caixinha do desfazer; o desfazer devolve');
+      await p.locator(`${alteracao} .hoje-aviso-tirar`).click();
+      await p.locator('.desfazer').waitFor();
+      await p.locator('.desfazer .desfazer-fechar').click();
+      await p.waitForTimeout(400);
+      await p.reload();
+      await p.locator(`${avisos} .hoje-aviso[data-tipo="mencao"]`).waitFor();
+      assert.equal(await p.locator(alteracao).count(), 0, 'o aviso tirado continua fora ao recarregar');
+      ok('a escolha fica lembrada: o aviso tirado não volta ao recarregar');
+      // o último aviso: o bloco inteiro fecha a vaga, e a Fila sobe sem pular
+      await quieta(p);
+      const ultimo = await movimentoDaVaga(p, { item: avisos, vizinho: '.hoje-bloco[data-bloco="fila"]', acao: () => p.locator(`${avisos} .hoje-aviso-tirar`).click(), ms: 900 });
+      assert.deepEqual(vagaSemSalto(ultimo), [], 'o bloco dos Avisos fecha a vaga e a Fila sobe aos poucos');
+      assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none', 'sem avisos, a coluna não ocupa lugar');
+      ok('sem avisos, o bloco fecha a vaga e a coluna não ocupa lugar');
+      await p.locator('.desfazer .desfazer-fechar').click();
+      await p.waitForTimeout(400);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    {
+      const { ctx, p, erros } = await abrir(b, s, { celular: true });
+      await noBloco(p, 'meus').first().waitFor();
+      await p.waitForTimeout(600);
+      const ordem = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
+      assert.deepEqual(ordem, ['meus', 'chegou', 'fila']);
+      assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none');
+      ok('no celular, sem avisos, a coluna some e os blocos vêm primeiro');
       assert.deepEqual(erros, []);
       await ctx.close();
     }

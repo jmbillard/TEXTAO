@@ -10,6 +10,7 @@ import { registrarPracas } from '../modelo/pracas';
 import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
+import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
 import { artesDoEnvio, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
@@ -2027,6 +2028,10 @@ export interface LeituraDoHoje {
   raizes: PastasDaAtracao;
 }
 export const lerHoje = () => pedir<LeituraDoHoje>('/api/inicio');
+/** Os Avisos do Hoje (#270): as menções e as alterações pedidas, sem os tirados no ×; sem o servidor, nenhum. */
+export const lerAvisosDoHoje = () => (armazenamento.tipo === 'servidor' ? pedir<{ avisos: AvisoDoHoje[] }>('/api/inicio/avisos').then((r) => r.avisos ?? []) : Promise.resolve([] as AvisoDoHoje[]));
+/** O × do aviso (lembrado por pessoa); com `voltar`, o desfazer. */
+export const tirarAvisoDoHoje = (id: string, voltar = false) => pedir<{ ok: boolean }>('/api/inicio/avisos', { method: 'POST', body: JSON.stringify(voltar ? { id, voltar: true } : { id }) });
 export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
 /* ---------- o Pedido avulso na Entrada (#211) ---------- */
 /** O que o rascunho do pedido lê: as atrações (com as keys, para a claquete sugerida) e as praças em que a pessoa pede. */

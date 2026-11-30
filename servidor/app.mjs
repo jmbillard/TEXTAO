@@ -54,6 +54,7 @@ import { criarPreferencias } from './preferencias.mjs';
 import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs';
 import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
 import { criarConversaDoCard } from './conversa-do-card.mjs';
+import { criarAvisosDoHoje } from './avisos-do-hoje.mjs';
 import { areaDoComentario, avisosDaConversa, podeMexerNoComentario } from '../src/modelo/comentariosDoCard.ts';
 import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
@@ -95,6 +96,7 @@ import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/lis
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { cardsDoHoje } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
@@ -948,6 +950,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
   const conversaDoCard = criarConversaDoCard(db);
+  // os Avisos do Hoje (#270): os tirados no × de cada pessoa
+  const avisosTirados = criarAvisosDoHoje(db);
   // as etiquetas do card (#237): as da arte (postas e tiradas no PROMeiro, e as automáticas) e as da edição
   const etiquetas = criarEtiquetas(db);
   /** As etiquetas da arte da Produção no card: as do Trello (o status lido), as postas e tiradas no PROMeiro e as
@@ -4796,6 +4800,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: SEM_LIGACAO };
       return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce });
+    }
+    if (caminho === '/api/inicio/avisos') {
+      // os Avisos do Hoje (#270, src/modelo/avisosDoHoje.ts), para todos: as menções na conversa do card e as alterações
+      // pedidas nos cards em que a pessoa é designer, dos últimos dias, sem os tirados no ×. O POST { id } tira (o ×) e
+      // { id, voltar: true } devolve (o desfazer). Só o que o PROMeiro guarda: nada do Trello
+      if (req.method === 'POST') {
+        const corpo = (await lerCorpo(req, 1024, 'Pedido')) ?? {};
+        const id = typeof corpo.id === 'string' ? corpo.id.trim() : '';
+        if (!/^(mencao|alteracao):[\w-]{1,80}$/.test(id)) return json(res, 400, { erro: 'Falta o aviso.' });
+        if (corpo.voltar === true) avisosTirados.voltar(eu.email, id);
+        else avisosTirados.dispensar(eu.email, id);
+        return json(res, 200, { ok: true });
+      }
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const desde = new Date(Date.now() - DIAS_DOS_AVISOS * 86_400_000).toISOString();
+      const claquete = (id) => producoes.uma(id)?.claquete ?? null;
+      const mencoes = conversaDoCard
+        .mencoesDe(eu.email, desde)
+        .map((m) => ({ ...m, claquete: claquete(m.producao), doPedido: pedidoAvulso.ehAvisoDoPedido(m.comentario) }))
+        .filter((m) => m.claquete !== null);
+      const designer = pessoas.designerDoEmail(eu.email)?.nome ?? null;
+      const alteracoes = alteracoesParaAvisar(producoes.incluidasDesde(desde), { email: eu.email, designer, producao: (id) => producoes.uma(id) });
+      return json(res, 200, { avisos: avisosDoHoje({ mencoes, alteracoes, dispensados: avisosTirados.dispensados(eu.email) }) });
     }
     if (caminho === '/api/inicio') {
       // o Hoje (#269, src/modelo/hoje.ts): os blocos do Designer, para quem atribui arte. Os Meus cards (os dele, ainda

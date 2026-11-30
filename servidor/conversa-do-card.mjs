@@ -54,6 +54,11 @@ export function criarConversaDoCard(db) {
     vistoAvisos: db.prepare('UPDATE avisos_da_conversa SET visto_em = ? WHERE email = ? AND producao = ? AND visto_em IS NULL'),
     visita: db.prepare('SELECT visto_em FROM visitas_da_conversa WHERE email = ? AND producao = ?'),
     visitar: db.prepare('INSERT INTO visitas_da_conversa (email, producao, visto_em) VALUES (?, ?, ?) ON CONFLICT (email, producao) DO UPDATE SET visto_em = excluded.visto_em'),
+    // as menções da pessoa desde um instante (#270, os Avisos do Hoje), vistas ou não, dos comentários ainda à vista
+    mencoesDe: db.prepare(
+      `SELECT c.id, c.producao, c.autor_nome, c.autor_email, c.texto, c.criado_em FROM avisos_da_conversa a JOIN conversa_do_card c ON c.id = a.comentario_id
+       WHERE a.email = ? AND c.criado_em >= ? AND c.apagado_em IS NULL ORDER BY c.criado_em DESC`,
+    ),
     // os avisos não vistos, só dos comentários que ainda estão à vista
     naoVistos: db.prepare(
       `SELECT a.producao, COUNT(*) AS n, MAX(a.criado_em) AS ultimo FROM avisos_da_conversa a JOIN conversa_do_card c ON c.id = a.comentario_id
@@ -105,6 +110,9 @@ export function criarConversaDoCard(db) {
       q.visitar.run(email, producao, em);
       return Number(q.vistoAvisos.run(em, email, producao).changes);
     },
+    /** As menções da pessoa desde `desde` (#270), vistas ou não: [{ comentario, producao, autor, texto, quando }]. */
+    mencoesDe: (email, desde) =>
+      q.mencoesDe.all(String(email).toLowerCase(), desde).map((l) => ({ comentario: l.id, producao: l.producao, autor: { nome: l.autor_nome, email: l.autor_email }, texto: l.texto, quando: l.criado_em })),
     /** Os avisos não vistos da pessoa, por card (o mais recente primeiro): [{ producao, n }]. */
     naoVistos: (email) => q.naoVistos.all(email).map((l) => ({ producao: l.producao, n: Number(l.n) })),
   };
