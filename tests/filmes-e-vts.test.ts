@@ -124,6 +124,8 @@ describe('o bloco de cada card', () => {
     const siglas = PRACAS_DE_FABRICA.map((p) => p.sigla);
     expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ', 'SP']);
     expect(abertasNoComeco(siglas, ['RJ', 'SP', 'INTER'], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'FILMES', 'VTS']);
+    // todas recolhidas: as do Trello primeiro
+    expect(abertasNoComeco(siglas, siglas, 2, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ']);
   });
 });
 

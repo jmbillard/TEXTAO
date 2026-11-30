@@ -204,13 +204,15 @@ export const PRACAS_ABERTAS_NO_MAXIMO = 3;
 /** As praças abertas ao abrir a tela, da aberta há mais tempo para a mais nova, na ordem da tela: as que couberem (#210),
     até o máximo. Primeiro as que a pessoa não recolheu; com lugar sobrando, as recolhidas também abrem (o recolher diz
     quem fica de fora quando falta lugar, e a tela nunca abre toda fechada). Sem lugar nem para uma, uma abre assim mesmo.
-    As praças sem opção no Trello (#282: os Filmes, os VTs) só abrem com lugar sobrando depois das outras não recolhidas.
+    As praças sem opção no Trello (#282: os Filmes, os VTs) ficam por último em cada grupo (as não recolhidas e as
+    recolhidas): só abrem com lugar sobrando depois das outras.
     @param cabem quantas abertas cabem na largura (`quantasCabem`); sem a medida, o máximo
     @param porUltimo as siglas das praças sem opção no Trello */
 export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO, porUltimo: readonly string[] = []): string[] {
   const n = Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO));
-  const abertas = pracas.filter((p) => !recolhidos.includes(p));
-  const escolhidas = new Set([...abertas.filter((p) => !porUltimo.includes(p)), ...abertas.filter((p) => porUltimo.includes(p)), ...pracas.filter((p) => recolhidos.includes(p))].slice(0, n));
+  // as praças sem opção por último em cada grupo: as não recolhidas, depois as recolhidas
+  const emOrdem = (xs: readonly string[]) => [...xs.filter((p) => !porUltimo.includes(p)), ...xs.filter((p) => porUltimo.includes(p))];
+  const escolhidas = new Set([...emOrdem(pracas.filter((p) => !recolhidos.includes(p))), ...emOrdem(pracas.filter((p) => recolhidos.includes(p)))].slice(0, n));
   return pracas.filter((p) => escolhidas.has(p));
 }
 

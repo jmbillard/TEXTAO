@@ -337,7 +337,7 @@ const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filt
 async function blocosLadoALado(p, largura) {
   await quieta(p);
   const m = await medidasDosBlocos(p);
-  assert.deepEqual(m.blocos.map((b) => b.praca), ['G5', 'RJ', 'SP', 'INTER', '+filmes', '+vts']);
+  assert.deepEqual(m.blocos.map((b) => b.praca), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
   assert.equal(new Set(m.blocos.map((b) => b.top)).size, 1, `${largura}: os blocos ficam lado a lado`);
   for (let i = 1; i < m.blocos.length; i++) assert.ok(m.blocos[i].left >= m.blocos[i - 1].right, `${largura}: um bloco depois do outro`);
   // dentro do bloco, as três colunas lado a lado
@@ -473,7 +473,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // vertical; o nome inteiro no leitor de tela) e o fundo da coluna vazia só no cabeçalho, sem o painel cinza até o pé. #217: com os blocos dos filmes e
   // dos VTs fechados ao lado, a 1440 px cabem duas abertas
   assert.deepEqual(await recolhidos(p), largura >= 1920 ? ['INTER'] : ['SP', 'INTER'], 'sem escolha, as que cabem abertas');
-  assert.deepEqual(await p.locator('.prod-bloco.recolhido[data-tipo]').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['+filmes', '+vts'], 'os filmes e os VTs, fechados no fim');
+  assert.deepEqual(await p.locator('.prod-bloco.recolhido[data-sem-opcao]').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['FILMES', 'VTS'], 'os Filmes e os VTs (#282: praças sem opção no Trello), fechados sem escolha');
   const inter = await p.locator('.prod-bloco[data-praca="INTER"] h2').evaluate((h) => {
     const sigla = h.querySelector('.prod-sigla').getBoundingClientRect();
     const bloco = h.closest('.prod-bloco').getBoundingClientRect();
@@ -502,8 +502,8 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   assert.deepEqual(await textos(coluna(p, 'G5', 'entregue').locator('.prod-dia-nome')), ['ontem'], 'as divisórias por dia no Entregue');
 
   // um bloco por praça, na ordem das praças (a que não tem nada também), com as três colunas dentro dele
-  // #217: no fim, os filmes sem designer e os VTs, como uma praça a mais (fechados, sem escolha)
-  assert.deepEqual(await p.locator('.prod-bloco').evaluateAll((fs) => fs.map((f) => f.dataset.praca)), ['G5', 'RJ', 'SP', 'INTER', '+filmes', '+vts']);
+  // #282: os Filmes e os VTs são praças sem opção no Trello, na ordem das praças (os VTs antes do RJ), fechados sem escolha
+  assert.deepEqual(await p.locator('.prod-bloco').evaluateAll((fs) => fs.map((f) => f.dataset.praca)), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
   assert.deepEqual(await p.locator('.prod-bloco[data-praca="SP"] .prod-coluna').evaluateAll((cs) => cs.map((c) => c.dataset.coluna)), ['entrada', 'produzindo', 'entregue']);
   assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="SP"] .prod-coluna-nome')), ['Entrada', 'Produzindo', 'Entregue']);
   // no topo do bloco, a sigla, o nome e o total da praça
@@ -547,7 +547,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // as sem card ficam no bloco delas, marcadas; o filme sem designer, no bloco dos filmes (#217), recolhido: a contagem
   assert.equal(await cardDe(p, 'Cozinha de Vó').locator('.prod-sem-card').count(), 1);
   assert.equal(await festa.locator('.prod-sem-card').count(), 0);
-  assert.deepEqual(await contasRecolhido(p, '+filmes'), [1, 0, 0], 'o filme sem designer no bloco dos filmes');
+  assert.deepEqual(await contasRecolhido(p, 'FILMES'), [1, 0, 0], 'o filme sem designer no bloco dos filmes');
   assert.equal(await cardDe(p, 'Filme da Tarde').count(), 0, 'o filme não se repete na praça');
 
   await semRolagemDeLado(p, `computador ${nome}`);
@@ -616,13 +616,13 @@ async function noTablet(navegador, url) {
 async function oQueCabeEAGrade(navegador, url, api) {
   const preferir = (recolhidos) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': recolhidos, 'producoes.ordem': [] }) });
   // todas recolhidas (também os filmes e os VTs, #217): abre com as que cabem (a 1440 px, duas, com os fechados ao lado)
-  await preferir(['G5', 'RJ', 'SP', 'INTER', '+filmes', '+vts']);
+  await preferir(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
   let a = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
   await a.p.locator('.prod-bloco').first().waitFor();
   assert.deepEqual(await recolhidos(a.p), ['SP', 'INTER'], 'todas recolhidas: a tela abre com o que cabe, nunca toda fechada');
   await a.ctx.close();
   // a 1440 px cabem duas; as não recolhidas (o RJ e o SP) vêm primeiro
-  await preferir(['G5', 'INTER', '+filmes', '+vts']);
+  await preferir(['G5', 'INTER', 'FILMES', 'VTS']);
   a = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
   await a.p.locator('.prod-bloco').first().waitFor();
   assert.deepEqual(await recolhidos(a.p), ['G5', 'INTER'], '1440 px: as duas que cabem, as não recolhidas primeiro');
@@ -1045,7 +1045,7 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
 
 /** Os blocos recolhidos, na ordem da tela. */
 /** As praças recolhidas (os blocos dos filmes e dos VTs, #217, ficam de fora: são conferidos à parte). */
-const recolhidos = (p) => p.locator('.prod-bloco.recolhido:not([data-tipo])').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
+const recolhidos = (p) => p.locator('.prod-bloco.recolhido:not([data-sem-opcao])').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
 /** As contagens do bloco recolhido: Entrada, Produzindo e Entregue. */
 const contasRecolhido = async (p, praca) => (await textos(p.locator(`.prod-bloco[data-praca="${praca}"] .prod-contas-recolhido .prod-conta`))).map(Number);
 
@@ -1060,7 +1060,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   // recolher o RJ e o G5: uma coluna estreita com a sigla e as contagens; os outros blocos ficam com a largura
   let gravou = guardou();
   await p.getByRole('button', { name: 'Recolher o bloco RJ' }).click();
-  assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.recolhidos': ['RJ', 'INTER', '+filmes', '+vts'] });
+  assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.recolhidos': ['FILMES', 'VTS', 'RJ', 'INTER'] });
   gravou = guardou();
   await p.getByRole('button', { name: 'Recolher o bloco G5' }).click();
   await gravou;
@@ -1107,7 +1107,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   gravou = guardou();
   await gravarMovimento(p);
   await p.locator('.prod-bloco[data-praca="INTER"]').click();
-  assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.recolhidos': ['G5', '+filmes', '+vts'] });
+  assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.recolhidos': ['G5', 'FILMES', 'VTS'] });
   await p.waitForTimeout(350);
   const fechada = await larguraDe('G5');
   assert.deepEqual(await recolhidos(p), ['G5'], 'abrir a quarta fecha a aberta há mais tempo');
@@ -1343,7 +1343,7 @@ async function topoEntreAsTelas(navegador, url) {
 
 /** As praças na ordem da tela. */
 /** A ordem das praças na tela (sem os blocos dos filmes e dos VTs, #217, que ficam no fim). */
-const ordemNaTela = (p) => p.locator('.prod-bloco:not([data-tipo])').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
+const ordemNaTela = (p) => p.locator('.prod-bloco:not([data-sem-opcao])').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
 /** Arrasta a praça pela faixa do nome com o mouse até o meio do bloco de destino; `antes` olha a tela com ela no ar. */
 async function arrastarPraca(p, praca, destino, antes = async () => {}) {
   const faixa = p.locator(`.prod-bloco[data-praca="${praca}"]`).locator('.prod-bloco-topo, .prod-recolhido').first();
@@ -1395,7 +1395,7 @@ async function arrumarAsPracas(navegador, url) {
     assert.ok(houve.includes('deslize bloco G5') && !houve.includes('deslize bloco SP'), `a vizinha desliza para abrir o espaço (${houve})`);
     await capturar(p, '21-producoes-arrumando');
   });
-  assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.ordem': ['SP', 'G5', 'RJ', 'INTER', '+filmes', '+vts'] });
+  assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.ordem': ['SP', 'G5', 'FILMES', 'VTS', 'RJ', 'INTER'] });
   assert.equal(await p.locator('.prod-bloco.levantado').count(), 0, 'solta, ela assenta');
   assert.equal(await p.getByRole('dialog').count(), 0, 'o arrasto não abre nada');
   // Esc cancela: a ordem volta
@@ -1430,7 +1430,7 @@ async function arrumarAsPracas(navegador, url) {
   const sp = await tab.p.locator('.prod-bloco[data-praca="SP"]').boundingBox();
   const g = tab.p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT');
   await arrastarPracaNoDedo(tab.p, 'RJ', sp.x + sp.width / 2 + 60 - alca.x, 0);
-  assert.deepEqual(JSON.parse((await g).request().postData()), { 'producoes.ordem': ['SP', 'RJ', 'G5', 'INTER', '+filmes', '+vts'] }, 'no dedo, pela alça');
+  assert.deepEqual(JSON.parse((await g).request().postData()), { 'producoes.ordem': ['SP', 'RJ', 'G5', 'FILMES', 'VTS', 'INTER'] }, 'no dedo, pela alça');
   // (no tablet, a tela abre só com a praça que cabe, #210)
   assert.deepEqual(await recolhidos(tab.p), ['RJ', 'G5', 'INTER'], 'o toque do arrasto não abre a fechada');
   await capturar(tab.p, '22-producoes-tablet-arrumada');
@@ -1446,7 +1446,7 @@ async function arrumarAsPracas(navegador, url) {
   const gc = cel.p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT');
   await arrastarPracaNoDedo(cel.p, 'RJ', 0, 30 - rjNoCel.y, 1200);
   await cel.p.waitForTimeout(300);
-  assert.deepEqual(JSON.parse((await gc).request().postData()), { 'producoes.ordem': ['RJ', 'SP', 'G5', 'INTER', '+filmes', '+vts'] }, 'no celular, pela alça, de baixo para cima');
+  assert.deepEqual(JSON.parse((await gc).request().postData()), { 'producoes.ordem': ['RJ', 'SP', 'G5', 'FILMES', 'VTS', 'INTER'] }, 'no celular, pela alça, de baixo para cima');
   await semRolagemDeLado(cel.p, 'celular arrumando');
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
@@ -3034,7 +3034,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   const numero = async (p, nome) => Number(await pilula(p, nome).locator('b').textContent());
   const guardou = (p) => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && r.ok());
   const abrirOsBlocos = async (p) => {
-    for (const b of ['+filmes', '+vts']) {
+    for (const b of ['FILMES', 'VTS']) {
       await p.locator(`.prod-bloco.recolhido[data-praca="${b}"]`).click();
       await p.locator(`.prod-bloco[data-praca="${b}"]:not(.recolhido)`).waitFor();
     }
@@ -3046,21 +3046,21 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
     await cardDe(p, 'Festa na Praça').waitFor();
     // os blocos no fim, fechados sem escolha; abertos, os mesmos cabeçalhos, colunas e contagens das praças
-    assert.deepEqual(await p.locator('.prod-bloco[data-tipo]').evaluateAll((bs) => bs.map((b) => [b.dataset.praca, b.dataset.tipo, b.classList.contains('recolhido')])), [['+filmes', 'filmes', true], ['+vts', 'vts', true]]);
-    assert.deepEqual(await contasRecolhido(p, '+filmes'), [1, 0, 0]);
-    assert.deepEqual(await contasRecolhido(p, '+vts'), [1, 1, 0]);
+    assert.deepEqual(await p.locator('.prod-bloco[data-sem-opcao]').evaluateAll((bs) => bs.map((b) => [b.dataset.praca, b.classList.contains('recolhido')])), [['FILMES', true], ['VTS', true]]);
+    assert.deepEqual(await contasRecolhido(p, 'FILMES'), [1, 0, 0]);
+    assert.deepEqual(await contasRecolhido(p, 'VTS'), [1, 1, 0]);
     await abrirOsBlocos(p);
-    assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="+filmes"] .prod-bloco-topo').locator('.prod-sigla, .prod-nome, .prod-total')), ['Filmes', 'sem designer', '1 produção']);
-    assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="+vts"] .prod-bloco-topo').locator('.prod-sigla, .prod-nome, .prod-total')), ['VTs', 'acionistas, reuniões e eventos', '2 produções']);
-    assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="+vts"] .prod-coluna-nome')), ['Entrada', 'Produzindo', 'Entregue']);
-    assert.deepEqual(await claquetes(p, '+filmes', 'entrada'), [`Filme da Tarde ${dm(4)}`]);
-    assert.deepEqual(await claquetes(p, '+vts', 'entrada'), [`VT Upfront ${dm(6)}`]);
-    assert.deepEqual(await claquetes(p, '+vts', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
+    assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="FILMES"] .prod-bloco-topo').locator('.prod-sigla, .prod-nome, .prod-total')), ['Filmes', '1 produção']);
+    assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="VTS"] .prod-bloco-topo').locator('.prod-sigla, .prod-nome, .prod-total')), ['VTs', '2 produções']);
+    assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="VTS"] .prod-coluna-nome')), ['Entrada', 'Produzindo', 'Entregue']);
+    assert.deepEqual(await claquetes(p, 'FILMES', 'entrada'), [`Filme da Tarde ${dm(4)}`]);
+    assert.deepEqual(await claquetes(p, 'VTS', 'entrada'), [`VT Upfront ${dm(6)}`]);
+    assert.deepEqual(await claquetes(p, 'VTS', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
     // o card num bloco só: nem o filme nem os VTs se repetem na praça
     for (const c of ['Filme da Tarde', 'VT Upfront', 'RIO VT Convenção']) assert.equal(await cardDe(p, c).count(), 1, `${c} uma vez só`);
     // a mesma grade das praças: com espaço, os cards de uma coluna lado a lado; nada passa da borda; nada de unha
     assert.deepEqual(await passamDaBorda(p), [], 'nos blocos novos, nada passa da borda do card');
-    assert.ok(await p.locator('.prod-bloco[data-tipo], .prod-bloco[data-tipo] .prod-card').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1))), 'nada de unha (a borda esquerda grossa ou a sombra de dentro para o lado)');
+    assert.ok(await p.locator('.prod-bloco[data-sem-opcao], .prod-bloco[data-sem-opcao] .prod-card').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1))), 'nada de unha (a borda esquerda grossa ou a sombra de dentro para o lado)');
     await capturar(p, `50-producoes-filmes-e-vts-${nome}`);
 
     // os filtros: na ponta da linha do título, ao lado do da campanha, com o número de cada um
@@ -3080,7 +3080,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
       });
       const medida = await movimentoDaVaga(p, {
         item: '[data-medir="sai"]',
-        vizinho: '.prod-bloco[data-praca="+vts"] .prod-bloco-topo',
+        vizinho: '.prod-bloco[data-praca="VTS"] .prod-bloco-topo',
         acao: () => pilula(p, 'meus cards').click(),
         ms: 200,
         filmar: GRAVACOES ? join(GRAVACOES, 'producoes-filtro') : '',
@@ -3090,8 +3090,8 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.filtros': { semDesigner: false, meus: true } });
     await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
     assert.equal(await ligado(p, 'meus cards'), true);
-    assert.deepEqual(await p.locator('.prod-bloco:not(.recolhido) .prod-card').evaluateAll((cs) => cs.map((c) => c.closest('.prod-bloco').dataset.praca)), ['+vts']);
-    assert.deepEqual(await claquetes(p, '+vts', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
+    assert.deepEqual(await p.locator('.prod-bloco:not(.recolhido) .prod-card').evaluateAll((cs) => cs.map((c) => c.closest('.prod-bloco').dataset.praca)), ['VTS']);
+    assert.deepEqual(await claquetes(p, 'VTS', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
     // #266: com "meus cards", o SP (sem card da Lia) fecha; a contagem do recolhido acompanha
     assert.deepEqual(await contasRecolhido(p, 'SP'), [0, 0, 0], 'as contagens acompanham');
     await quieta(p);
@@ -3105,13 +3105,13 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     await quieta(p);
     // (#266: com os dois, abrem as praças que têm card de um ou de outro)
     assert.deepEqual(await contas(p, 'SP'), [3, 0, 0]);
-    assert.deepEqual(await contas(p, '+vts'), [1, 1, 0]);
-    assert.deepEqual(await contas(p, '+filmes'), [1, 0, 0]);
+    assert.deepEqual(await contas(p, 'VTS'), [1, 1, 0]);
+    assert.deepEqual(await contas(p, 'FILMES'), [1, 0, 0]);
 
     // só "sem designer": a Novela (da Dora e do Enzo) e o VT do Rio saem
     await pilula(p, 'meus cards').click();
     await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
-    assert.deepEqual(await contas(p, '+vts'), [1, 0, 0]);
+    assert.deepEqual(await contas(p, 'VTS'), [1, 0, 0]);
     assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 0);
     await quieta(p);
     await capturar(p, `52-producoes-sem-designer-${nome}`);
@@ -3131,33 +3131,31 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     await outra.ctx.close();
     // desliga (a G5 ficou fechada quando a Lia abriu os blocos novos: o VT do Rio, no bloco aberto, volta)
     await pilula(p, 'sem designer').click();
-    await coluna(p, '+vts', 'produzindo').locator('.prod-card', { hasText: 'RIO VT Convenção' }).waitFor();
+    await coluna(p, 'VTS', 'produzindo').locator('.prod-card', { hasText: 'RIO VT Convenção' }).waitFor();
     await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
     assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
     assert.deepEqual(erros, []);
     await ctx.close();
   }
 
-  // o filme pego sai do bloco dos filmes e vai para a praça (G5); de volta à Entrada, volta para o bloco dos filmes
+  // #282: o filme pego fica no bloco dos Filmes (o Peguei não o leva para a praça): desliza para a Produzindo de lá; de
+  // volta à Entrada, volta na mesma Entrada
   assert.equal((await preferir(limpo)).status, 200);
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: 'light' });
     await cardDe(p, 'Festa na Praça').waitFor();
-    // o G5 aberto e o bloco dos filmes aberto: fecha o RJ antes, para o G5 não ser a aberta há mais tempo que fecha
-    await p.getByRole('button', { name: 'Recolher o bloco RJ' }).click();
-    await p.locator('.prod-bloco.recolhido[data-praca="RJ"]').waitFor();
-    await p.locator('.prod-bloco.recolhido[data-praca="+filmes"]').click();
-    await p.locator('.prod-bloco[data-praca="+filmes"]:not(.recolhido)').waitFor();
+    await p.locator('.prod-bloco.recolhido[data-praca="FILMES"]').click();
+    await p.locator('.prod-bloco[data-praca="FILMES"]:not(.recolhido)').waitFor();
     await quieta(p);
     await gravarMovimento(p);
     await cardDe(p, 'Filme da Tarde').locator('.prod-mudar').click();
-    await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Filme da Tarde' }).waitFor();
+    await coluna(p, 'FILMES', 'produzindo').locator('.prod-card', { hasText: 'Filme da Tarde' }).waitFor();
     await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
-    assert.deepEqual(await contas(p, '+filmes'), [0, 0, 0], 'pego, o filme sai do bloco dos filmes');
-    assert.ok((await movimento(p)).some((m) => m.startsWith('deslize card Filme da Tarde')), 'e desliza para a praça, sem fechar a vaga');
-    assert.equal(await p.locator('.vaga-y.saindo .prod-card', { hasText: 'Filme da Tarde' }).count(), 0, 'sem a cópia fechando no bloco dos filmes');
+    assert.deepEqual(await contas(p, 'FILMES'), [0, 1, 0], 'pego, o filme fica no bloco dos Filmes, em Produzindo');
+    assert.equal(await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Filme da Tarde' }).count(), 0, 'e não vai para a praça');
+    assert.ok((await movimento(p)).some((m) => m.startsWith('deslize card Filme da Tarde')), 'e desliza para a Produzindo, sem fechar a vaga');
     await cardDe(p, 'Filme da Tarde').locator('.prod-mudar.voltar').click();
-    await coluna(p, '+filmes', 'entrada').locator('.prod-card', { hasText: 'Filme da Tarde' }).waitFor();
+    await coluna(p, 'FILMES', 'entrada').locator('.prod-card', { hasText: 'Filme da Tarde' }).waitFor();
     await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
     assert.deepEqual(erros, []);
     await ctx.close();
@@ -3193,7 +3191,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     const alturas = await cel.p.locator('.prod-filtros .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
     assert.ok(alturas.length === 2 && alturas.every((h) => h >= 44), `no celular, as pílulas com 44px (${alturas})`);
     await semRolagemDeLado(cel.p, `celular ${nome}, com os filtros`);
-    assert.deepEqual(await cel.p.locator('.prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['G5', 'RJ', 'SP', 'INTER', '+filmes', '+vts']);
+    assert.deepEqual(await cel.p.locator('.prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
     await capturar(cel.p, `53-producoes-celular-filtros-${nome}`);
     await pilula(cel.p, 'meus cards').click();
     await cel.p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
@@ -3206,7 +3204,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   }
   assert.equal((await preferir(limpo)).status, 200);
   db.prepare("DELETE FROM producoes WHERE id IN ('e2e-vt-rio', 'e2e-vt-g5')").run();
-  console.log('ok: #217: os filmes sem designer e os VTs nos blocos deles (o card num bloco só, o filme pego vai para a praça), e os filtros "sem designer" e "meus cards" (juntos, lembrados por pessoa, as vagas; com o movimento reduzido, nada anima), no computador e no celular');
+  console.log('ok: #217, #282: os Filmes e os VTs nos blocos das praças sem opção no Trello (o card num bloco só, o filme pego fica nos Filmes), e os filtros "sem designer" e "meus cards" (juntos, lembrados por pessoa, as vagas; com o movimento reduzido, nada anima), no computador e no celular');
 }
 
 /* ---------- #223, #239: a visualização (Lista ou Kanban) e o agrupamento (praça, designer ou atração) ---------- */
@@ -3281,10 +3279,10 @@ async function asVisoes(navegador, url, db, api) {
     ]);
 
     // 1. Kanban × Praça: os blocos de sempre (as praças, os filmes e os VTs); toda coluna vazia fina
-    assert.deepEqual(await blocosDoKanban(p), ['G5', 'RJ', 'SP', 'INTER', '+filmes', '+vts']);
+    assert.deepEqual(await blocosDoKanban(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
     await colunasCertas(p, 'Kanban por praça');
     // com os filmes e os VTs abertos, a área rola para o lado, sem nada cortado
-    for (const b of ['+filmes', '+vts']) {
+    for (const b of ['FILMES', 'VTS']) {
       await p.locator(`.prod-bloco.recolhido[data-praca="${b}"]`).click();
       await p.locator(`.prod-bloco[data-praca="${b}"]:not(.recolhido)`).waitFor();
     }
@@ -3313,8 +3311,8 @@ async function asVisoes(navegador, url, db, api) {
     if (tema === 'light') assert.ok((await movimento(p)).some((x) => x.startsWith('deslize card ')), 'trocar o agrupamento leva os cards para o lugar novo');
     await quieta(p);
     assert.equal(await opcao(p, 'agrupamento', 'designer').locator('.icone-do-seletor[data-escolhido]').count(), 1, 'o ícone escolhido dá o pulinho');
-    assert.deepEqual(await blocosDoKanban(p), ['sem-designer', 'designer:DORA LIMA', 'vts']);
-    assert.deepEqual(await textos(p.locator('.prod-bloco .prod-sigla')), ['Sem designer', 'Dora Lima', 'VTs']);
+    assert.deepEqual(await blocosDoKanban(p), ['sem-designer', 'designer:DORA LIMA', 'praca:FILMES', 'praca:VTS']);
+    assert.deepEqual(await textos(p.locator('.prod-bloco .prod-sigla')), ['Sem designer', 'Dora Lima', 'Filmes', 'VTs']);
     assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 1, 'a Produção de dois designers aparece uma vez só');
     assert.equal(await coluna(p, 'designer:DORA LIMA', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1);
     assert.equal(await coluna(p, 'designer:DORA LIMA', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).count(), 1);
@@ -3327,7 +3325,7 @@ async function asVisoes(navegador, url, db, api) {
     await escolher(p, 'agrupamento', 'atracao', { visualizacao: 'kanban', agrupamento: 'atracao' });
     await p.locator('.prod-bloco[data-praca="categoria:SHOWS"]').waitFor();
     await quieta(p);
-    assert.deepEqual(await blocosDoKanban(p), ['categoria:SHOWS', 'filmes', 'sem-categoria', 'vts']);
+    assert.deepEqual(await blocosDoKanban(p), ['categoria:SHOWS', 'sem-categoria', 'praca:FILMES', 'praca:VTS']);
     await colunasCertas(p, 'Kanban por atração');
     await capturar(p, `73-kanban-atracao-${nome}`);
 
@@ -3336,8 +3334,8 @@ async function asVisoes(navegador, url, db, api) {
     await p.locator('.prod-grupos').waitFor();
     await quieta(p);
     assert.equal(await p.locator('.prod-bloco').count(), 0, 'na Lista, sem os blocos');
-    assert.deepEqual(await nomesDosGrupos(p), ['Shows', 'Filmes', 'Sem categoria', 'VTs']);
-    const andando = lida.blocos.filter((b) => b.praca !== '+vts').flatMap((b) => [...b.colunas.entrada, ...b.colunas.produzindo]);
+    assert.deepEqual(await nomesDosGrupos(p), ['Shows', 'Sem categoria', 'Filmes', 'VTs']);
+    const andando = lida.blocos.filter((b) => b.praca !== 'VTS').flatMap((b) => [...b.colunas.entrada, ...b.colunas.produzindo]);
     const deShows = [...new Set(andando.map((c) => c.atracao).filter((a) => categoria(a) === 'Shows'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const shows = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Shows' }) });
     assert.deepEqual(await textos(shows.locator('.prod-grupo-parte h3')), deShows.map((a) => `${a} · ${andando.filter((c) => c.atracao === a).length}`), 'as atrações dentro da categoria');
@@ -3348,8 +3346,11 @@ async function asVisoes(navegador, url, db, api) {
     await escolher(p, 'agrupamento', 'designer', { visualizacao: 'lista', agrupamento: 'designer' });
     await p.locator('.prod-grupo[data-tipo="sem-designer"]').waitFor();
     await quieta(p);
-    assert.deepEqual(await nomesDosGrupos(p), ['Sem designer', 'Dora Lima', 'VTs']);
-    assert.deepEqual(await textos(p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-grupo-parte h3')), ['Produções · 3', 'Filmes sem designer · 1']);
+    assert.deepEqual(await nomesDosGrupos(p), ['Sem designer', 'Dora Lima', 'Filmes', 'VTs']);
+    // #282: o Sem designer numa parte só (o filme fica no grupo dos Filmes, como no bloco)
+    assert.deepEqual(await textos(p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-grupo-parte h3')), []);
+    assert.equal(await p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-card').count(), 3);
+    assert.equal(await p.locator('.prod-grupo[data-grupo="praca:FILMES"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1);
     const dora = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Dora Lima' }) });
     assert.equal((await dora.locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-designers-nomes').textContent()).trim(), 'com Enzo Prado');
     assert.deepEqual(await textos(dora.locator('.prod-carga > span:not(.prod-barra)')), ['1 em andamento']);
@@ -3377,7 +3378,7 @@ async function asVisoes(navegador, url, db, api) {
     await escolher(p, 'agrupamento', 'praca', { visualizacao: 'lista', agrupamento: 'praca' });
     await p.locator('.prod-grupo[data-grupo="G5"]').waitFor();
     await quieta(p);
-    assert.deepEqual(await p.locator('.prod-grupo').evaluateAll((gs) => gs.map((g) => g.dataset.grupo)), ['G5', 'RJ', 'SP', 'INTER', '+filmes', '+vts']);
+    assert.deepEqual(await p.locator('.prod-grupo').evaluateAll((gs) => gs.map((g) => g.dataset.grupo)), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
     assert.ok((await ordemNasLinhas(p)).every((o) => o.claqueteNoComeco && o.statusNoFim));
     await capturar(p, `76-lista-praca-${nome}`);
 
@@ -4623,6 +4624,18 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await painel.locator('.pedido-avulso').waitFor();
     // a praça: a do bloco (a Lia pede em todas: a troca de praça do card, com o SP escolhido)
     await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
+    // #282: os Filmes e os VTs depois das praças, pelo nome; e nada do seletor cortado (a primeira opção inteira, dentro
+    // do raio, dentro do card)
+    assert.deepEqual(await textos(painel.locator('.cu-pracas [role="radio"]')), ['G5', 'RJ', 'SP', 'INTER', 'Filmes', 'VTs']);
+    const corte = await painel.locator('.cu-pracas').evaluate((seg) => {
+      const s = seg.getBoundingClientRect();
+      const linha = seg.closest('.cu-linha').getBoundingClientRect();
+      const primeira = seg.querySelector('[role="radio"]').getBoundingClientRect();
+      const recorte = getComputedStyle(seg.closest('.cu-linha')).clipPath.match(/inset\(([^)]+)\)/)?.[1].split(/\s+/).map(parseFloat) ?? [0, 0, 0, 0];
+      const visivelDesde = linha.left + (recorte[3] ?? recorte[1] ?? 0);
+      return { dentro: s.left >= visivelDesde - 0.5, primeira: primeira.left >= s.left + 1, card: s.right <= seg.closest('.card-aberto').getBoundingClientRect().right };
+    });
+    assert.deepEqual(corte, { dentro: true, primeira: true, card: true }, `o seletor das praças sem o corte na esquerda (${JSON.stringify(corte)})`);
     // a classificação: a Nova é a escolhida (a opção que não está escolhida mostra só o ícone)
     assert.equal(await painel.locator('.pedido-classificacao [data-classificacao="nova"]').getAttribute('aria-checked'), 'true');
     // falta a claquete e a arte: os dois botões travados
@@ -5331,6 +5344,8 @@ async function principal() {
     else if (process.env.SO === 'claquete') await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
     // SO=atracao roda só a lista de atrações por cima e o cadastrar do card (#281)
     else if (process.env.SO === 'atracao') await aAtracaoPorCima(navegador, s.url, s.db, s.api);
+    // SO=fotos282 tira as capturas do #282 (com ANTES=1, as do código de antes), em FOTOS_282
+    else if (process.env.SO === 'fotos282') await asFotosDo282(navegador, s.url, s.db, s.app);
     // SO=fotos289 tira as capturas do #289 (com ANTES=1, as do código de antes), em FOTOS_289
     else if (process.env.SO === 'fotos289') await asFotosDo289(navegador, s.url, s.db);
     // SO=rascunho roda só o rascunho do Pedido avulso que não se perde (#289)
@@ -5389,6 +5404,125 @@ async function principal() {
     await oRascunhoDoPedido(navegador, s.url, s.db);
   }
 }
+/**
+ * #282, as capturas: as Produções com os blocos dos Filmes e dos VTs (as praças sem opção no Trello) abertos, o Pedido
+ * avulso pedido no bloco dos Filmes (o seletor de praças, sem o corte na esquerda), o card da sessão com a designer que
+ * ele ganhou do card do filme (a designer e o editor, lado a lado) e a lista de praças da Configuração (a linha da G5).
+ * Computador e celular, claro e escuro, em FOTOS_282. Com ANTES=1, o código de antes (os blocos e as praças dele).
+ */
+async function asFotosDo282(navegador, url, db, app) {
+  const PASTA = process.env.FOTOS_282;
+  const ANTES = process.env.ANTES === '1';
+  mkdirSync(PASTA, { recursive: true });
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  const agoraIso = new Date().toISOString();
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  // os cards (fictícios): dois VTs, o card da prévia com a designer (em Produzindo) e o card da sessão do IBMS, ligado
+  // ao filme, com a designer que veio do card do filme
+  const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, card_id, filme_id, filme_titulo, atracao, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  inserir.run('f282-vt-rio', `RIO VT CONVENÇÃO ${dm(5)}`, 'RJ', 'produzindo', JSON.stringify(['Lia Moraes']), JSON.stringify(['ABERTURA', 'ENCERRAMENTO']), card(70), null, null, null, agoraIso, agoraIso);
+  inserir.run('f282-vt-g5', `VT UPFRONT ${dm(6)}`, 'G5', 'entrada', '[]', JSON.stringify(['VINHETA']), card(71), null, null, null, agoraIso, agoraIso);
+  inserir.run('f282-previa', `SUPERCINE ${dm(3)} - FILME FICTÍCIO (2020)`, 'G5', 'produzindo', JSON.stringify(['Lia Moraes']), JSON.stringify(['TÍTULO', 'HOJE', 'AMANHÃ']), card(72), 'recFilmeFicticio', 'FILME FICTÍCIO (2020)', null, agoraIso, agoraIso);
+  inserir.run('f282-sessao', `SESSÃO DE SÁBADO ${dm(2)} - ESPOSA DE MENTIRINHA`, 'G5', 'produzindo', JSON.stringify(['Lia Moraes']), JSON.stringify(['TÍTULO', 'CARTÃO']), card(73), 'recFilmeEsposa', 'ESPOSA DE MENTIRINHA (2011)', null, agoraIso, agoraIso);
+  // a sessão no cadastro das atrações, com a key do começo da claquete (fictícia)
+  await app.modulos().vocabulario.renovar([{ nome: 'Sessão de Sábado', chaves: ['SESSÃO DE SÁBADO'] }]);
+  try {
+    db.prepare("UPDATE producoes SET card_de_filme = 1, etiquetas_trello = '[\"Filmes\"]' WHERE id = 'f282-previa'").run();
+  } catch {
+    /* antes do #282, sem as etiquetas: o card de filme pelo vínculo */
+  }
+  const preferir = (prefs, email = LIA) => fetch(`${url.replace(/\/$/, '')}/api/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
+  const TELAS = [
+    ['computador', { viewport: { width: 1600, height: 1000 } }],
+    ['celular', devices['iPhone 13']],
+  ];
+  const blocosSemOpcao = ANTES ? ['+filmes', '+vts'] : ['FILMES', 'VTS'];
+  for (const [tela, opcoes] of TELAS)
+    for (const tema of ['light', 'dark']) {
+      const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      // as Produções, com os blocos dos Filmes e dos VTs abertos (as outras praças fechadas, menos a G5)
+      for (const email of [LIA, EDU]) await preferir({ 'producoes.recolhidos': ['RJ', 'SP', 'INTER'], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.campanha': null, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } }, email);
+      {
+        try {
+          db.prepare('DELETE FROM rascunhos_do_pedido').run();
+        } catch {
+          /* sem rascunho guardado */
+        }
+        const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes');
+        await p.locator('.prod-bloco').first().waitFor();
+        for (const b of blocosSemOpcao) {
+          const fechado = p.locator(`.prod-bloco.recolhido[data-praca="${b}"]`);
+          if (await fechado.count()) {
+            await fechado.click();
+            await p.locator(`.prod-bloco[data-praca="${b}"]:not(.recolhido)`).waitFor();
+          }
+        }
+        await quieta(p);
+        if (tela === 'celular') await p.locator(`.prod-bloco[data-praca="${blocosSemOpcao[0]}"]`).scrollIntoViewIfNeeded();
+        await p.screenshot({ path: join(PASTA, `producoes-${nome}.png`) });
+        await ctx.close();
+      }
+      for (const [funcao, email] of [['designer', LIA], ['editor', EDU]]) {
+        // o Pedido avulso no bloco dos Filmes: o seletor das praças
+        {
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
+          await p.locator('.prod-bloco').first().waitFor();
+          try {
+            db.prepare('DELETE FROM rascunhos_do_pedido').run();
+          } catch {
+            /* sem rascunho guardado */
+          }
+          const doBloco = p.locator(`.prod-bloco[data-praca="${blocosSemOpcao[0]}"]:not(.recolhido) .prod-pedir`);
+          const fechado = p.locator(`.prod-bloco.recolhido[data-praca="${blocosSemOpcao[0]}"]`);
+          if (!ANTES && (await fechado.count())) {
+            await fechado.click();
+            await doBloco.waitFor();
+          }
+          const botao = !ANTES && (await doBloco.count()) ? doBloco : p.getByRole('button', { name: '+ pedido' }).first();
+          await botao.scrollIntoViewIfNeeded();
+          await botao.click();
+          const painel = p.getByRole('dialog');
+          await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
+          await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+          await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`SUPERCINE ${dm(3)}`);
+          await p.waitForLoadState('networkidle');
+          await capturarOCardEm(p, join(PASTA, `${funcao}-pedido-${nome}.png`));
+          await p.keyboard.press('Escape');
+          await p.keyboard.press('Escape');
+          await ctx.close();
+        }
+        // o card da sessão: a atração da sessão e a designer que veio do card do filme
+        {
+          try {
+            db.prepare('DELETE FROM rascunhos_do_pedido').run();
+          } catch {
+            /* sem rascunho guardado */
+          }
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
+          await p.locator('.prod-bloco').first().waitFor();
+          const sessao = cardDe(p, 'SESSÃO DE SÁBADO').locator('.prod-claquete');
+          await sessao.scrollIntoViewIfNeeded();
+          await sessao.click();
+          const cartao = p.getByRole('dialog');
+          await cartao.locator('.cu-colunas').waitFor();
+          await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+          await p.waitForLoadState('networkidle');
+          await capturarOCardEm(p, join(PASTA, `${funcao}-card-${nome}.png`));
+          await ctx.close();
+        }
+      }
+      // a lista de praças da Configuração (a chefe, administradora): a linha da G5 e as praças novas
+      {
+        const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/configuracao/trello', { email: CHEFE });
+        await p.locator('.cfg-praca').first().waitFor();
+        await quieta(p);
+        await p.locator('.cfg-pracas').screenshot({ path: join(PASTA, `configuracao-pracas-${nome}.png`) });
+        await ctx.close();
+      }
+    }
+  for (const peca of ['pedido', 'card']) await ladoALado(navegador, PASTA, `${peca}-computador-claro`, [`designer-${peca}-computador-claro`, `editor-${peca}-computador-claro`]);
+}
+
 /**
  * #260, o jogo único das capturas do card aberto: o mesmo card (a Festa na Praça), completo e mínimo, nas visões da
  * designer e do editor, no computador e no celular, no claro e no escuro, e as imagens lado a lado (a designer à
