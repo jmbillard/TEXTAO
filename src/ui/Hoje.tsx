@@ -27,6 +27,7 @@ import { useDesdeDaMarca } from './riscos';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS, pendentes } from './fila';
 import { dataPorExtenso, haQuantoTempo } from './util';
+import { Enfeites, useEnfeite } from './Enfeites';
 import './hoje.css';
 
 /* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Uma mesa de blocos por assunto,
@@ -212,6 +213,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const [busca, setBusca] = useBuscaDaTela();
   const avisos = useAvisosDoHoje();
+  const enfeite = useEnfeite();
   const [caixinhaDoAviso, setCaixinhaDoAviso] = useState<Desfazivel | null>(null);
   const designer = lido?.voce.designer ?? null;
   const reler = useRef<() => void>(() => {});
@@ -457,6 +459,8 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
             )}
             <CaixinhaDoDesfazer caixinha={caixinhaDoAviso ?? outraCaixinha} />
           </main>
+          {/* os enfeites de fim de ano (#310): a mesma camada da Fila, nos vãos do Hoje */}
+          {enfeite && <Enfeites tema={enfeite} />}
         </div>
       </PrazoNaTela.Provider>
     </VoceNasProducoes.Provider>
