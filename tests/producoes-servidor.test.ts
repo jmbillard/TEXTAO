@@ -931,7 +931,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     const cozinha = await (await ana(`/api/producoes/aberta?producao=${await idDe('Cozinha de Vó')}`)).json();
     expect(cozinha).toMatchObject({ producao: { claquete: 'Cozinha de Vó 20/12 SP' }, artes: [], trello: null, eventos: [] });
     // abrir só lê o checklist do card (#255: o nome e a marca das artes seguem o Trello); nada é escrito
-    expect(trello.pedidos.filter((p: { metodo: string; caminho: string }) => p.metodo !== 'GET' || !p.caminho.endsWith('/checklists'))).toEqual([]);
+    expect(trello.pedidos.filter((p: { metodo: string; caminho: string }) => p.metodo !== 'GET' || !/^\/cards\/[0-9a-f]{24}(\/checklists)?$/.test(p.caminho))).toEqual([]);
   });
 
   it('abrir a Produção mal pedida: sem login, sem a Produção, a que não existe e o método', async () => {

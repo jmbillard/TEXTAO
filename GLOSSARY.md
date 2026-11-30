@@ -558,6 +558,24 @@ voltam. A linha da produção nasce como no envio (a que o n8n já criou vale); 
 o PDF voltam ao card novo, e o card que tinha ficado ganha um comentário. A cópia passa a **recriado**.
 _Evitar_: card repetido, claquete duplicada (no envio, "duplicado" é a claquete que já tinha entrado hoje na produção)
 
+**Apagar (no card)**:
+O **Apagar** no fim de todo card aberto (#297), para quem mexe nos cards daquela praça (a mesma permissão de atribuir
+arte, na praça da Produção; o servidor recusa os outros). A confirmação fica no próprio card, com **também no Trello**
+(desligado de início; só quando o card ainda está no Trello). Apagada, a Produção sai na hora das Produções, do Hoje,
+da Pauta e das contagens, e a caixinha do desfazer fica 60 s: o desfazer devolve tudo igual. Só no PROMeiro, a linha da
+produção da arte fica no Teable: o PROMeiro guarda que a Produção foi apagada e não a mostra mais. Com o Trello, o card
+sai de lá só **depois** que a caixinha some, pelo mesmo caminho do Apagar das Duplicadas: a **cópia** vai para o
+Registro (de onde se recria) e o card é apagado no Trello, sem card que fica (nada é religado nem comentado).
+_Evitar_: excluir, arquivar (arquivar é no Trello)
+
+**Fora do Trello**:
+O card de uma Produção que foi apagado ou arquivado direto no Trello (#297). O PROMeiro descobre só nas leituras que já
+faz do card (ao abrir o card e na releitura dos checklists), sem webhook, lista, campo ou automação nova. O botão do
+Trello dá lugar à etiqueta vermelha **fora do Trello** (a `EtiquetaDeNovo` com o tom `fora`), no card aberto e no
+resumido; o card continua nas Produções até alguém apagar, e o Apagar então é só no PROMeiro. O card que volta ao
+quadro (desarquivado) perde a marca na leitura seguinte.
+_Evitar_: card perdido, card órfão
+
 **Produção**:
 O trabalho da arte de uma claquete numa praça (ou de um card de filme), com **id próprio do PROMeiro**, guardado no
 SQLite (sem nada que só o SQLite tenha, para a troca por Postgres). Tem claquete, praça, **etapa**, marcador, designers,

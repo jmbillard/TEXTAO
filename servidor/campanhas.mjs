@@ -97,7 +97,7 @@ export function criarCampanhas(db, { producoes }) {
          SUM(CASE WHEN p.etapa = 'entrada' THEN 1 ELSE 0 END) AS entrada,
          SUM(CASE WHEN p.etapa = 'produzindo' THEN 1 ELSE 0 END) AS produzindo,
          SUM(CASE WHEN p.etapa = 'entregue' THEN 1 ELSE 0 END) AS entregue
-       FROM campanhas c LEFT JOIN campanhas_producoes l ON l.campanha_id = c.id LEFT JOIN producoes p ON p.id = l.producao_id AND p.arquivada = 0 AND p.etapa <> 'arquivada'
+       FROM campanhas c LEFT JOIN campanhas_producoes l ON l.campanha_id = c.id LEFT JOIN producoes p ON p.id = l.producao_id AND p.arquivada = 0 AND p.apagada IS NULL AND p.etapa <> 'arquivada'
        WHERE c.apagada_em IS NULL
        GROUP BY c.id, c.nome, c.mexida_em ORDER BY c.mexida_em DESC, c.nome`,
     ),

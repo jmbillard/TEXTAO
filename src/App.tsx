@@ -36,6 +36,7 @@ import { TelaEditor } from './ui/TelaEditor';
 import { TelaDeEscrita } from './ui/TelaDeEscrita';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
 import { CaixinhaDoDesfazer } from './ui/desfazer';
+import { CaixinhaDoApagar } from './ui/apagarDoCard';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
 import { corDe } from './dados/colaboracao';
 import { TourDaRevisao } from './tour/TourDaRevisao';
@@ -775,6 +776,8 @@ export function App() {
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
+        {/* #297: o apagar do card aberto, que continua depois que o card fecha */}
+        <CaixinhaDoApagar />
         {aviso && (
           <div className="aviso" key={aviso.n}>
             {aviso.texto}

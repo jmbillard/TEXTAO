@@ -32,6 +32,8 @@ function trelloFalso(itens: Item[]) {
     const metodo = init.method ?? 'GET';
     if (metodo !== 'GET') estado.escritas.push(`${metodo} ${caminho} ${url.searchParams.get('state') ?? url.searchParams.get('idList') ?? ''}`.trim());
     if (metodo === 'GET' && /\/checklists$/.test(caminho)) return Response.json([{ id: 'listaArtes', name: 'ARTES PRODUZIDAS', checkItems: estado.itens }]);
+    // #297: abrir lê o card com o checklist numa leitura só (e vê se ainda está no Trello)
+    if (metodo === 'GET' && /^\/cards\/[0-9a-f]{24}$/.test(caminho)) return Response.json({ closed: false, checklists: [{ id: 'listaArtes', name: 'ARTES PRODUZIDAS', checkItems: estado.itens }] });
     const marcar = /\/checkItem\/([^/]+)$/.exec(caminho);
     if (marcar && metodo === 'PUT') estado.itens.find((i) => i.id === marcar[1])!.state = url.searchParams.get('state') as Item['state'];
     if (metodo === 'GET' && /^\/boards\/quadroFalso\/(lists|customFields|labels)$/.test(caminho)) return Response.json([]);

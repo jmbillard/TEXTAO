@@ -1919,6 +1919,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   artesDoCard?: ArteDoCard[];
   /** #255: as artes que saíram do texto do roteiro e esperam a confirmação para sair do card */
   foraDoTexto?: string[];
+  /** #297: o card não está mais no Trello (apagado ou arquivado lá): sem o link, com a marca */
+  foraDoTrello?: boolean;
   /** #160: a versão do Roteiro ligado (V1 sem versão nova) e quando ele chegou; null sem Roteiro */
   roteiro?: { versao: number; em: string; /** #255: as artes do texto (a conta do checklist), o "N no texto" */ artesNoTexto?: number; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
   /** #160: para escolher no card aberto: os designers ativos e as atrações do cadastro */
@@ -2125,6 +2127,10 @@ export const incluirAlteracao = (producao: string, texto: string) => noCardAbert
 /** As escolhas das etiquetas da arte (#237): as do quadro do Trello, sem o IGNORAR e sem as automáticas, com o tom. */
 export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: string; tom: number | null }[] }>('/api/etiquetas-da-arte')).escolhas;
 /** Pôr (ou tirar) uma etiqueta da arte (#237): o PROMeiro grava e o card do Trello recebe; a recusa traz o aviso. */
+/** Apagar a Produção no card aberto (#297): só no PROMeiro, ou também no Trello (depois do desfazer). */
+export const apagarProducao = (producao: string, trello: boolean) => pedir<{ feito: true; producao: string; trello: boolean }>('/api/producoes/apagar', { method: 'POST', body: JSON.stringify({ producao, trello }) });
+/** O desfazer do apagar (#297): a Produção volta como estava. */
+export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });
 /** Pôr (ou tirar) uma etiqueta da edição (#237) na claquete daquela posição da Pauta. */
 export const mudarEtiquetaDaEdicao = (producao: string, dia: string, claquete: string, etiqueta: string, poe: boolean) =>

@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRelerQuandoMudar } from './apagarDoCard';
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
 import { apelidoDaClaquete, useApelidos } from '../dados/apelidos';
 import { iniciais } from '../dados/colaboracao';
@@ -379,6 +380,8 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta }: Props) {
   const qual = visao === 'dia' ? diaOuHoje(dia ?? '', hoje) : segunda;
   const desta = segundaDaSemana(hojeDaGrade, hojeDaGrade);
   const { semanas, falha, tentar, reler } = useSemanas(segunda);
+  // #297: o card apagado no card aberto (e o desfazer) relê a pauta
+  useRelerQuandoMudar(reler);
   const [busca, setBusca] = useBuscaDaTela();
   const [aberta, setAberta] = useState<ClaqueteNaTela | null>(null);
   const fecharFicha = useCallback(() => setAberta(null), []);

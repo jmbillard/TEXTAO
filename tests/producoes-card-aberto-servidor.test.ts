@@ -59,6 +59,8 @@ function trelloFalso() {
     pedidos.push(p);
     if (estado.recusar?.(p)) return new Response('recusado de mentira', { status: 400 });
     if (p.metodo === 'GET' && /\/checklists$/.test(p.caminho)) return Response.json([{ id: 'listaArtes', name: 'ARTES PRODUZIDAS', checkItems: estado.itens }]);
+    // #297: abrir lê o card com o checklist numa leitura só (e vê se ainda está no Trello)
+    if (p.metodo === 'GET' && /^\/cards\/[0-9a-f]{24}$/.test(p.caminho)) return Response.json({ closed: false, checklists: [{ id: 'listaArtes', name: 'ARTES PRODUZIDAS', checkItems: estado.itens }] });
     // #237: as etiquetas do quadro (as que já existem; o PROMeiro não cria nenhuma)
     if (p.metodo === 'GET' && p.caminho === '/boards/quadroFalso/labels') return Response.json(ETIQUETAS_DO_QUADRO);
     if (p.metodo === 'GET' && /^\/boards\/quadroFalso\/(lists|customFields)$/.test(p.caminho)) return Response.json([]);
@@ -133,7 +135,7 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(a.atracoes).toEqual(['Novela das Nove', 'Show da Noite']);
     expect(a.roteiro).toBeNull();
     // abrir só lê o checklist do card (#255: o nome e a marca das artes seguem o Trello); nada é escrito
-    expect(trello.pedidos.map((p) => `${p.metodo} ${p.caminho}`)).toEqual([`GET /cards/${card(31)}/checklists`]);
+    expect(trello.pedidos.map((p) => `${p.metodo} ${p.caminho}`)).toEqual([`GET /cards/${card(31)}`]);
   });
 
   it('o card aberto universal (#233): a Produção como o card da tela, as pastas da atração e as raízes, a Pauta e as pessoas com o e-mail e o papel', async () => {

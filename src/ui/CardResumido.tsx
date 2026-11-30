@@ -8,6 +8,7 @@ import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio } from './pecas';
+import { ForaDoTrello } from './ConversaDoCard';
 import { PessoaNoCard, TituloDoCard } from './pecasDoCard';
 import { ConteudoDaProducao, Secao } from './ProducaoAberta';
 import { ArteDaProducao } from './ArteDaProducao';
@@ -85,7 +86,7 @@ export function CardResumido(props: Props) {
       ) : completo ? (
         <CompletoSemProducao {...props} pessoas={pessoas} doCard={semProducao} voltar={() => setCompleto(false)} />
       ) : (
-        <ResumoDoCard {...props} pessoas={pessoas} expandir={() => setCompleto(true)} />
+        <ResumoDoCard {...props} pessoas={pessoas} expandir={() => setCompleto(true)} foraDoTrello={!!lida?.foraDoTrello} />
       )}
     </CardAberto>
   );
@@ -194,8 +195,8 @@ function VerORoteiro({ c, abrirRoteiro }: { c: CardDaSemana; abrirRoteiro: () =>
   );
 }
 
-function ResumoDoCard(props: Props & { pessoas: readonly PessoaDoCard[]; expandir: () => void }) {
-  const { c, abrirRoteiro, liberacao, pessoas, expandir } = props;
+function ResumoDoCard(props: Props & { pessoas: readonly PessoaDoCard[]; expandir: () => void; /** #297: o card não está mais no Trello */ foraDoTrello: boolean }) {
+  const { c, abrirRoteiro, liberacao, pessoas, expandir, foraDoTrello } = props;
   const { r } = c;
   const { nomes, lista, escDoBalao } = usePessoasDoCard(c, pessoas);
   const secao = (papel: PapelNoResumo, corpo?: ReactNode) => (
@@ -218,7 +219,8 @@ function ResumoDoCard(props: Props & { pessoas: readonly PessoaDoCard[]; expandi
       <footer className="pa-pe cu-pe">
         <BotaoQueSeExpande className="botao cr-expandir" icone={<Icone nome="expandir" tam={15} traco={2} />} texto="Abrir o card completo" onClick={expandir} />
         <span className="pa-espaco" />
-        {r.trello?.url && <BotaoDoTrello href={r.trello.url} />}
+        {/* #297: o card que saiu do Trello troca o botão pela marca */}
+        {foraDoTrello ? <ForaDoTrello /> : r.trello?.url && <BotaoDoTrello href={r.trello.url} />}
       </footer>
     </div>
   );

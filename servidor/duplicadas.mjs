@@ -279,25 +279,8 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
 
     const linhaSai = relidas.get(sai);
     const linhaFica = relidas.get(fica);
-    const doPROMeiro = promeiro?.doCard(sai) ?? { roteiros: [], anexos: [], producoes: [] };
     // 1. a cópia completa do que o PROMeiro e o Teable têm do card, no registro, antes de mexer em qualquer coisa
-    const copia = {
-      codigo: codigoDoCard(sai),
-      card: sai,
-      url: `https://trello.com/c/${sai}`,
-      fica,
-      claquete: linhaSai.claquete,
-      praca: caso.praca,
-      versao: caso.versao,
-      // a linha da produção da arte inteira, como o Postgres do Teable tem
-      producaoDaArte: linhaSai.inteira ?? null,
-      registro: linhaSai.registro,
-      registroQueFica: linhaFica.registro,
-      // o que o PROMeiro guarda do card no SQLite: os envios dos roteiros, os anexos (o PDF fica guardado, pelo id) e as
-      // Produções com a linha do tempo
-      ...doPROMeiro,
-      feito: { religadas: [], roteiros: [], comentario: null },
-    };
+    const copia = copiaDoCard({ card: sai, linha: linhaSai, praca: caso.praca, versao: caso.versao, fica, registroQueFica: linhaFica.registro });
     const claquete = claqueteDoCaso(caso, relidas);
     const anotado = registro.anotar({ acao: 'apagar', caso: caso.id, claquete, praca: caso.praca, cards: caso.cards, card: sai, fica, por, copia, estado: 'em-curso' });
     const desfazer = async () => {
@@ -349,6 +332,71 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     console.log(`[duplicadas] ${por.email} apagou o card …${codigoDoCard(sai)} de ${claquete} (ficou …${codigoDoCard(fica)})`);
     return { ok: true, resultado: { registro: anotado.id, card: sai, codigo: codigoDoCard(sai), fica, religadas: copia.feito.religadas.length, roteiros: copia.feito.roteiros.length, comentou: !!copia.feito.comentario } };
   }
+  /**
+   * A cópia do card que sai do Trello, a mesma no apagar das Duplicadas e no do card aberto (#297): o que o PROMeiro e
+   * o Teable têm dele, guardada no Registro antes de mexer em qualquer coisa (é dela que o Recriar faz o card novo).
+   * Sem `fica` (o card aberto), nada passa a outro card.
+   */
+  function copiaDoCard({ card, linha, praca, versao = '', fica = null, registroQueFica = null }) {
+    const doPROMeiro = promeiro?.doCard(card) ?? { roteiros: [], anexos: [], producoes: [] };
+    return {
+      codigo: codigoDoCard(card),
+      card,
+      url: `https://trello.com/c/${card}`,
+      fica,
+      claquete: linha.claquete,
+      praca,
+      versao,
+      // a linha da produção da arte inteira, como o Postgres do Teable tem
+      producaoDaArte: linha.inteira ?? null,
+      registro: linha.registro ?? null,
+      registroQueFica,
+      // o que o PROMeiro guarda do card no SQLite: os envios dos roteiros, os anexos (o PDF fica guardado, pelo id) e as
+      // Produções com a linha do tempo
+      ...doPROMeiro,
+      feito: { religadas: [], roteiros: [], comentario: null },
+    };
+  }
+
+  /* ---------- apagar no card aberto (#297) ---------- */
+  /**
+   * Apaga um card no Trello pelo card aberto (#297, depois do desfazer): o mesmo caminho do apagar das Duplicadas, sem
+   * o card que fica (nada é religado, reapontado nem comentado). Relê a linha do card no Teable para a cópia (sem ela,
+   * a cópia leva o que o PROMeiro sabe: a claquete e a praça); guarda a cópia no Registro e só então apaga no Trello. Não
+   * depende do modo só olhar (que é da aba).
+   * @param o { card, claquete, praca, por: { email, nome } }
+   * @returns { ok, resultado: { registro, card, codigo } } | { status, erro }
+   */
+  async function apagarDoCard({ card, claquete, praca = '', por }) {
+    if (!registro) return { status: 404, erro: 'O Registro das duplicadas não está configurado.' };
+    if (!trello?.ligado || !trello.apagarCard) return { status: 503, erro: 'O Trello não está configurado neste servidor.' };
+    if (!card) return { status: 400, erro: 'Falta o card.' };
+    if (registro.apagados().has(card)) return { status: 409, erro: 'Este card já foi apagado pelo PROMeiro.' };
+    let linha = null;
+    try {
+      linha = ((await trello.producaoDosCards?.([card])) ?? []).find((l) => l.card === card) ?? null;
+    } catch (e) {
+      console.warn(`[duplicadas] não reli a linha do card apagado no card aberto: ${erroDe(e)}`);
+    }
+    const copia = copiaDoCard({ card, linha: linha ?? { claquete }, praca: linha?.praca || praca });
+    const doGrupo = grupoDoCard({ nome: copia.claquete, praca: copia.praca }, pracas);
+    copia.versao = doGrupo.versao ?? '';
+    const anotado = registro.anotar({ acao: 'apagar', caso: doGrupo.id, claquete: copia.claquete, praca: copia.praca, cards: [card], card, fica: null, por, copia, estado: 'em-curso' });
+    try {
+      await trello.apagarCard(card);
+    } catch (e) {
+      copia.erro = `apagar o card no Trello: ${erroDe(e)}`;
+      copia.naoDesfeito = [];
+      registro.concluir(anotado.id, 'falhou', copia);
+      console.warn(`[duplicadas] ${por.email} não apagou no Trello o card …${copia.codigo} (card aberto): ${copia.erro}`);
+      return { status: 502, erro: `Parei ao ${copia.erro}.` };
+    }
+    registro.concluir(anotado.id, 'feito', copia);
+    guardadas.clear();
+    console.log(`[duplicadas] ${por.email} apagou no Trello o card …${copia.codigo} de ${copia.claquete} (card aberto)`);
+    return { ok: true, resultado: { registro: anotado.id, card, codigo: copia.codigo } };
+  }
+
   /** A claquete do caso, como a lista mostra (a do card que a sugestão deixa ficar). */
   const claqueteDoCaso = (caso, relidas) => relidas.get(caso.sugestao.fica)?.claquete ?? [...relidas.values()][0]?.claquete ?? '';
 
@@ -438,9 +486,9 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
         promeiro.religarPdfs(pdfs, antigo, novo.id);
         feito.pdfs = pdfs;
       }
-      // 6. o comentário no card que tinha ficado
+      // 6. o comentário no card que tinha ficado (o apagado no card aberto, #297, não deixou nenhum)
       passo = 'comentar no card que ficou';
-      feito.comentario = await trello.comentar(fica, `Card …${copia.codigo} (${copia.claquete}) recriado por ${por.nome} pelo PROMeiro: o card novo é …${codigoDoCard(novo.id)}.`);
+      if (fica) feito.comentario = await trello.comentar(fica, `Card …${copia.codigo} (${copia.claquete}) recriado por ${por.nome} pelo PROMeiro: o card novo é …${codigoDoCard(novo.id)}.`);
     } catch (e) {
       rec.erro = `${passo}: ${erroDe(e)}`;
       rec.naoDesfeito = await desfazer();
@@ -459,5 +507,5 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     };
   }
 
-  return { ligado, soOlhar, listar, detalhe, ignorar, reabrir, apagar, recriar, registro: () => registro?.lista() ?? [], copia: (id) => registro?.copiaDe?.(id) ?? null };
+  return { ligado, soOlhar, listar, detalhe, ignorar, reabrir, apagar, apagarDoCard, recriar, registro: () => registro?.lista() ?? [], copia: (id) => registro?.copiaDe?.(id) ?? null };
 }

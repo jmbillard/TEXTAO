@@ -411,3 +411,17 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-dobra, .cu-dobra.fechada, .cu-rotulo h3 svg, .cu-status, .cu-pessoa, button.cu-titulo { transition: none !important; }
   .cu-valor.trocou > span, .cdc-caminho.novo, .cdc-caminho.novo .cdc-parte, .cu-anexo.subindo .cu-anexo-miniatura svg { animation: none !important; }
 }
+
+/* apagar no card aberto (#297): discreto no pé, como o botão do Trello (só o ícone; o nome abre no hover), e a
+   confirmação no lugar do pé, com o "também no Trello" */
+.cu-apagar { height: 34px; min-width: 34px; padding: 0 9px; border: 0; border-radius: 10px; background: none; color: var(--tinta3); font: 500 13px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.cu-apagar:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--perigo) 10%, transparent); color: var(--perigo); outline: none; }
+.cu-apagar:focus-visible { box-shadow: 0 0 0 2px var(--perigo); }
+.cu-pe .cu-trello.cu-conversa-novos { margin-right: 4px; }
+.cu-apagar-confirma { row-gap: 8px; }
+.cu-apagar-pergunta { min-width: 0; overflow-wrap: anywhere; font: 500 14px/1.35 var(--sans); }
+.cu-apagar-confirma .interruptor { font-size: 13.5px; }
+@media (max-width: 720px) {
+  .cu-apagar { height: 44px; min-width: 44px; }
+  .cu-apagar-confirma .pa-espaco { flex-basis: 100%; height: 0; }
+}

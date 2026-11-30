@@ -38,7 +38,9 @@ import {
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
-import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
+import { BotaoDaConversa, ForaDoTrello, PainelDaConversa, useConversa } from './ConversaDoCard';
+import { apagarOCard } from './apagarDoCard';
+import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
@@ -52,7 +54,7 @@ import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
 import { useDeslize, Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { BolinhaDeEstado, BotaoDoTrello, RelativoAMao, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
@@ -230,6 +232,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // #281: o "Cadastrar «nome»" do seletor de atração (o erro vai na recusa do card) e o ligar de agora, para o desfazer
   const cadastro = useCadastroDeAtracao(setRecusa);
   const ligarAgora = useRef<(nome: string) => void>(() => {});
+  // apagar no card aberto (#297): a confirmação no pé, com o "também no Trello"; apagado, o card fecha e a caixinha do
+  // desfazer (a do App, 60 s) continua
+  const [confirmaApagar, setConfirmaApagar] = useState<{ trello: boolean; indo?: boolean } | null>(null);
+  const fecharOCard = useFecharCardAberto();
   // uma caixinha por vez: a ação nova do card fecha a do cadastro
   useEffect(() => {
     if (desfazivel) cadastro.fechar();
@@ -931,9 +937,25 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       },
     );
   };
+  const apagarAgora = () => {
+    if (!confirmaApagar) return;
+    const trello = confirmaApagar.trello && !!lida?.trello && !foraDoTrello;
+    setConfirmaApagar({ ...confirmaApagar, indo: true });
+    apagarOCard(producao, apelido || card.claquete, trello).then(
+      () => fecharOCard(),
+      (e) => {
+        setConfirmaApagar(null);
+        setRecusa(`Não apagou: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      },
+    );
+  };
   // o Trello é de quem é da arte e da coordenação (o editor não tem acesso ao Trello dos designers)
   const veOTrello = pode('producoes') || pode('pauta');
-  const temPe = !!comecoDoPe || (daArte && !!etapa) || (podeEditada && !!posicao) || (veOTrello && !!lida?.trello);
+  // #297: o card que saiu do Trello troca o botão pela marca "fora do Trello"
+  const foraDoTrello = !!lida?.foraDoTrello || !!card.foraDoTrello;
+  // #297: apagar é de quem mexe nos cards da praça (o servidor confere); a confirmação fica no próprio pé
+  const podeApagar = armazenamento.tipo === 'servidor' && pode('producoes', card.praca);
+  const temPe = !!comecoDoPe || (daArte && !!etapa) || (podeEditada && !!posicao) || (veOTrello && (!!lida?.trello || foraDoTrello)) || podeApagar;
 
   const fichaDaProducao = (
     <dl className="cu-ficha">
@@ -1180,7 +1202,26 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
 
       {/* #260: o pé só com o que tem (o editor fora da Pauta não tem nada: sem a linha solta) */}
-      {temPe && (
+      {temPe && confirmaApagar ? (
+        <footer className="pa-pe cu-pe cu-apagar-confirma" role="group" aria-label="Apagar o card">
+          <span className="cu-apagar-pergunta">
+            Apagar <b>{apelido || card.claquete || 'o card'}</b>?
+          </span>
+          {/* no Trello, só o card que ainda está lá; desligado de início */}
+          {!!lida?.trello && !foraDoTrello && (
+            <Interruptor className="cu-apagar-trello" ligado={confirmaApagar.trello} mudar={(trello) => setConfirmaApagar({ ...confirmaApagar, trello })}>
+              também no Trello
+            </Interruptor>
+          )}
+          <span className="pa-espaco" />
+          <button type="button" className="botao" disabled={confirmaApagar.indo} onClick={() => setConfirmaApagar(null)}>
+            Cancelar
+          </button>
+          <button type="button" className="botao perigo-cheio cu-apagar-sim" ref={(b) => b?.focus({ preventScroll: true })} disabled={confirmaApagar.indo} onClick={apagarAgora}>
+            {confirmaApagar.indo ? 'Apagando…' : 'Apagar'}
+          </button>
+        </footer>
+      ) : temPe && (
         <footer className="pa-pe cu-pe">
           {comecoDoPe}
           {/* o Entreguei e o Voltar são da arte; quem é da edição tem o "Editei" */}
@@ -1191,9 +1232,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             </button>
           )}
           <span className="pa-espaco" />
-          {veOTrello && lida?.trello && (
-            <BotaoDoTrello href={lida.trello} className="cu-trello" />
-          )}
+          {podeApagar && <BotaoQueSeExpande className="cu-apagar" icone={<Icone nome="lixo" tam={15} traco={2} />} texto="Apagar" onClick={() => (setRecusa(''), setConfirmaApagar({ trello: false }))} />}
+          {veOTrello && (foraDoTrello ? <ForaDoTrello className="cu-trello" /> : lida?.trello && <BotaoDoTrello href={lida.trello} className="cu-trello" />)}
         </footer>
       )}
 

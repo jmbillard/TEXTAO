@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, mudarArteDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
@@ -199,7 +200,10 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const temOsDoDesigner = [...blocos.colunas[0], ...blocos.colunas[1]].some((b) => b === 'meus' || b === 'chegou');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
-  const [cards, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
+  const [cardsDoServidor, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
+  // #297: o card apagado no card aberto sai na hora (e das contagens), antes da releitura
+  const apagadas = useApagadas();
+  const cards = useMemo(() => (apagadas.size ? { meus: cardsDoServidor.meus.filter((c) => !apagadas.has(c.id)), chegou: cardsDoServidor.chegou.filter((c) => !apagadas.has(c.id)) } : cardsDoServidor), [cardsDoServidor, apagadas]);
   const [extras, setExtras] = useState<Record<string, ExtrasDoCardNoHoje>>({});
   // a marca "mudou" (#271): os cards que outra pessoa mudou depois da última vez que a pessoa os abriu
   const [mudou, setMudou] = useState<ReadonlySet<string>>(new Set());
@@ -211,6 +215,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const [caixinhaDoAviso, setCaixinhaDoAviso] = useState<Desfazivel | null>(null);
   const designer = lido?.voce.designer ?? null;
   const reler = useRef<() => void>(() => {});
+  useRelerQuandoMudar(useCallback(() => reler.current(), []));
   useEffect(() => {
     if (!temOsDoDesigner) return;
     let vivo = true;

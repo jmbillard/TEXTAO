@@ -99,6 +99,8 @@ async function principal() {
     if (metodo === 'GET' && caminho === '/batch') return Response.json(url.searchParams.get('urls').split(',').map((x) => ({ 200: structuredClone(doId(/\/cards\/([0-9a-f]{24})/.exec(x)?.[1])) })));
     const doCheck = /^\/cards\/([^/]+)\/checklists$/.exec(caminho);
     if (doCheck && metodo === 'GET') return Response.json(doId(doCheck[1])?.checklists ?? []);
+    // #297: abrir o card lê o card com o checklist numa leitura só (e vê se ele ainda está no Trello)
+    if (metodo === 'GET' && /^\/cards\/[0-9a-f]{24}$/.test(caminho)) return Response.json(structuredClone(doId(caminho.slice(7)) ?? {}));
     if (metodo === 'GET') throw new Error(`o teste não sai para a rede: ${u}`);
     escritas.push(`${metodo} ${caminho}`);
     const membro = /^\/cards\/([^/]+)\/idMembers$/.exec(caminho);

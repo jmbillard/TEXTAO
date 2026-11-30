@@ -48,7 +48,14 @@ export function criarChecklistDoCard({ producoes, trello, relogio = () => new Da
     lidas.set(id, agora.getTime());
     p = producoes.uma(id);
     try {
-      const itens = await t.itensDoCard(p.cardId);
+      // o card que saiu do Trello (#297, apagado ou arquivado lá) ganha a marca "fora do Trello"; o que voltou a perde
+      let itens;
+      if (t.cardComItens) {
+        const lido = await t.cardComItens(p.cardId);
+        producoes.marcarForaDoTrello?.(id, lido.fora);
+        if (lido.fora) return 0;
+        itens = lido.itens;
+      } else itens = await t.itensDoCard(p.cardId);
       // o card sem checklist (ou o Trello que não devolveu lista) não muda nada nem vira o "visto"
       if (!Array.isArray(itens) || !itens.length) return 0;
       const visto = producoes.checklistVisto(id);

@@ -39,6 +39,7 @@
     "e2e:roteiro-pela-pauta": "node tests/e2e/roteiro-pela-pauta.e2e.cjs",
     "e2e:correcoes": "node tests/e2e/correcoes.e2e.cjs",
     "e2e:producoes": "node tests/e2e/producoes.e2e.cjs",
+    "e2e:apagar-do-card": "node tests/e2e/apagar-do-card.e2e.cjs",
     "e2e:usabilidade": "node tests/e2e/usabilidade.e2e.cjs",
     "e2e:inicio": "node tests/e2e/inicio.cjs",
     "e2e:producoes-da-edicao": "node tests/e2e/producoes-da-edicao.e2e.cjs",

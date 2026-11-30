@@ -62,6 +62,8 @@ export interface CardDaProducao {
   campanhas?: CampanhaDoCard[];
   /** o Pedido avulso (#211) que acabou de chegar (criado ou juntado), na Entrada: o "novo" */
   pedidoNovo?: boolean;
+  /** o card que não está mais no Trello (#297, apagado ou arquivado lá): a marca "fora do Trello" */
+  foraDoTrello?: boolean;
   /** as etiquetas da arte (#237): as do Trello, as postas no PROMeiro e as automáticas */
   etiquetas?: { nome: string; automatica: boolean }[];
 }
@@ -319,4 +321,11 @@ export function diasDoEntregue(cards: readonly CardDaProducao[], hoje: string): 
     dias.set(dia, [...(dias.get(dia) ?? []), c]);
   }
   return [...dias.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([dia, cs]) => ({ dia, cards: cs.sort(ordemDosCards) }));
+}
+
+/** A tela sem os cards apagados no card aberto (#297): saem dos blocos e das contagens na hora, antes da releitura. */
+export function semOsApagados(tela: TelaDeProducoes, apagados: ReadonlySet<string>): TelaDeProducoes {
+  if (!apagados.size) return tela;
+  const fora = (c: CardDaProducao) => !apagados.has(c.producao ?? c.id);
+  return { ...tela, blocos: tela.blocos.map((b) => ({ ...b, colunas: Object.fromEntries(COLUNAS_DO_BLOCO.map((k) => [k, b.colunas[k].filter(fora)])) as Record<ColunaDoBloco, CardDaProducao[]> })) };
 }

@@ -73,6 +73,9 @@ async function montar() {
     const caminho = new URL(u).pathname;
     const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
     if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
+    // #297: abrir o card lê o card com o checklist numa leitura só (e vê se ele ainda está no Trello)
+    const doCardSo = /^\/1\/cards\/([0-9a-f]{24})$/.exec(caminho);
+    if (doCardSo && metodo === 'GET') return Response.json({ id: doCardSo[1], closed: false, checklists: [{ id: `lista-${doCardSo[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCardSo[1]) }] });
     if (metodo === 'POST' && caminho === '/1/cards') return Response.json({ id: `cafe${String(++nItem).padStart(20, '0')}`, shortUrl: 'https://trello.com/c/x' });
     if (metodo === 'POST' && caminho === '/1/checklists') return Response.json({ id: `lista-${new URL(u).searchParams.get('idCard')}` });
     if (metodo === 'GET' && /^\/1\/boards\/quadroU/.test(caminho)) return Response.json(caminho.endsWith('quadroU') ? { name: 'Quadro fictício' } : []);

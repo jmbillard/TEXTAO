@@ -35,6 +35,7 @@ import { criarFilmes } from './filmes.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
 import { criarChecklistDoCard } from './checklist-do-card.mjs';
+import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
@@ -608,7 +609,7 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, ...modulos }) {
   const fabricas = { ...FABRICAS };
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
@@ -1479,6 +1480,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /* ---------- o checklist do card (#255): as artes da Produção seguem o nome e a marca do Trello ---------- */
   // ao abrir o card e a cada 5 minutos, as Produções abertas com card (e as entregues há pouco), uma por vez: só leitura
   const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello });
+  // apagar no card aberto (#297): o Trello espera o desfazer; o que esperava numa queda do servidor volta a esperar
+  const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, prazoMs: esperaDoApagar });
+  apagarDoCard.retomar();
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -4883,7 +4887,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const desde = new Date(Date.now() - DIAS_DOS_AVISOS * 86_400_000).toISOString();
-      const claquete = (id) => producoes.uma(id)?.claquete ?? null;
+      // a Produção apagada no card aberto (#297) não traz aviso
+      const claquete = (id) => {
+        const p = producoes.uma(id);
+        return p && !p.apagada ? p.claquete : null;
+      };
       const mencoes = conversaDoCard
         .mencoesDe(eu.email, desde)
         .map((m) => ({ ...m, claquete: claquete(m.producao), doPedido: pedidoAvulso.ehAvisoDoPedido(m.comentario) }))
@@ -4968,6 +4976,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       const r = await etapaDaProducao.desfazer({ producao: corpo.producao }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
       if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
+      return json(res, r.status, r.corpo);
+    }
+    if (caminho === '/api/producoes/apagar' || caminho === '/api/producoes/devolver') {
+      // apagar no card aberto (#297): { producao, trello } apaga no PROMeiro (e, com trello, o card sai do Trello depois
+      // do desfazer); { producao } em /devolver é o desfazer. Quem mexe nos cards da praça (a permissão de atribuir
+      // arte, na praça da Produção)
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não apaga cards.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const id = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
+      const naPraca = recusaNaPraca(eu, 'producoes', id);
+      if (naPraca) return json(res, 403, { erro: naPraca });
+      const por = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
+      const r = caminho === '/api/producoes/apagar' ? apagarDoCard.apagar(id, { trello: corpo.trello === true, por }) : apagarDoCard.desfazer(id, { por });
       return json(res, r.status, r.corpo);
     }
     if (caminho === '/api/producoes/aberta') {
@@ -6781,7 +6804,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   app.conferirOCartao = () => cartaoDoTeams.conferir();
   app.cartaoEmDia = () => cartaoDoTeams.emDia();
+  // #297: o card apagado sai do Trello já, sem esperar o prazo do desfazer (os testes)
+  app.apagarNoTrelloAgora = (id) => apagarDoCard.executar(id);
   app.fechar = async () => {
+    apagarDoCard.parar();
     clearInterval(releitura);
     clearInterval(leituraDosFilmes);
     clearInterval(leituraDosChecklists);

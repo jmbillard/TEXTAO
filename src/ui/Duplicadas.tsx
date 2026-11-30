@@ -859,6 +859,13 @@ function fraseDoRegistro(a: AcaoDoRegistro) {
           <b>{a.por}</b> está apagando o card {codigo} de {caso}.
         </>
       );
+    // apagado pelo card aberto (#297): sem o card que fica
+    if (!a.fica)
+      return (
+        <>
+          <b>{a.por}</b> apagou o card {codigo} de {caso} pelo card aberto.{a.estado === 'recriado' ? ' Já foi recriado.' : ''}
+        </>
+      );
     const passaram = [a.apagado?.religadas ? plural(a.apagado.religadas, 'arte', 'artes') : '', a.apagado?.roteiros ? plural(a.apagado.roteiros, 'roteiro', 'roteiros') : ''].filter(Boolean).join(' e ');
     return (
       <>
@@ -956,7 +963,7 @@ function DialogoRecriar({ a, depois, fechar }: { a: AcaoDoRegistro; depois: () =
                 <tr>
                   <th scope="row">Trello</th>
                   <td>
-                    Um card novo na entrada{a.praca ? ` de ${a.praca}` : ''}, com a claquete, a checklist das artes, os campos que o envio preenche{a.apagado?.pdfs ? ' e o PDF do roteiro guardado' : ''}. O card …{fica}, que tinha ficado, ganha o comentário “Card …{codigo} recriado por você pelo PROMeiro”.
+                    Um card novo na entrada{a.praca ? ` de ${a.praca}` : ''}, com a claquete, a checklist das artes, os campos que o envio preenche{a.apagado?.pdfs ? ' e o PDF do roteiro guardado' : ''}.{fica ? ` O card …${fica}, que tinha ficado, ganha o comentário “Card …${codigo} recriado por você pelo PROMeiro”.` : ''}
                   </td>
                 </tr>
                 <tr>

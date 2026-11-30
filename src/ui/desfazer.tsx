@@ -22,6 +22,8 @@ export interface Desfazivel {
   fechar: () => void;
   /** Desfazendo: o botão diz "Desfazendo…" e o prazo para. */
   ocupado?: boolean;
+  /** Quanto tempo fica à vista (ms); sem ele, `PRAZO_DO_DESFAZER`. O apagar do card aberto (#297) fica 60 s. */
+  prazo?: number;
 }
 
 /** A caixinha do desfazer; `caixinha` nula fecha (com a descida). */
@@ -41,11 +43,12 @@ export function CaixinhaDoDesfazer({ caixinha, className = '' }: { caixinha: Des
   fechar.current = caixinha?.fechar;
   const id = caixinha?.id;
   const ocupado = !!caixinha?.ocupado;
+  const prazo = caixinha?.prazo ?? PRAZO_DO_DESFAZER;
   useEffect(() => {
     if (id === undefined || ocupado) return;
-    const t = setTimeout(() => fechar.current?.(), PRAZO_DO_DESFAZER);
+    const t = setTimeout(() => fechar.current?.(), prazo);
     return () => clearTimeout(t);
-  }, [id, ocupado]);
+  }, [id, ocupado, prazo]);
   const mostrada = ultima.current;
   if (!mostrada || typeof document === 'undefined') return null;
   const { c } = mostrada;
@@ -59,7 +62,7 @@ export function CaixinhaDoDesfazer({ caixinha, className = '' }: { caixinha: Des
         <Icone nome="fechar" tam={14} traco={2} />
       </button>
       {/* o trilho do tempo: recomeça quando o prazo recomeça (depois de um desfazer que não deu) */}
-      <i key={String(c.ocupado)} className={`desfazer-trilho${c.ocupado ? ' parado' : ''}`} style={{ animationDuration: `${PRAZO_DO_DESFAZER}ms` }} aria-hidden="true" />
+      <i key={String(c.ocupado)} className={`desfazer-trilho${c.ocupado ? ' parado' : ''}`} style={{ animationDuration: `${c.prazo ?? PRAZO_DO_DESFAZER}ms` }} aria-hidden="true" />
     </div>,
     document.body,
   );

@@ -2498,7 +2498,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
         [`PUT /cards/${card(4)}/checkItem/item ?state=complete`, `DELETE /checklists/lista-${card(4)}/checkItems/item`, `POST /checklists/lista-${card(4)}/checkItems ?name=AMANHÃ&pos=bottom`, `POST /checklists/lista-${card(4)}/checkItems ?name=VINHETA 5"&pos=bottom`],
         'o checklist do card espelha: marcar, apagar, desfazer e incluir',
       );
-      assert.ok(chamadasAoTrello.filter((c) => c.startsWith('GET')).every((c) => new URL(c.slice(4)).pathname === `/1/cards/${card(4)}/checklists`), 'a única leitura é o checklist do card que muda');
+      assert.ok(chamadasAoTrello.filter((c) => c.startsWith('GET')).every((c) => [`/1/cards/${card(4)}`, `/1/cards/${card(4)}/checklists`].includes(new URL(c.slice(4)).pathname)), 'a única leitura é o checklist do card que muda');
     }
     await capturar(p, `23-card-aberto-${nome}-artes`);
     // nada de unha nem de check verde
@@ -5218,6 +5218,9 @@ async function principal() {
     if (/^\/1\/cards\/[^/]+\/customField\/[^/]+\/item$/.test(caminho)) naPrioridade.push({ metodo, caminho: caminho.replace(/^\/1/, ''), corpo: init.body ? JSON.parse(String(init.body)) : null });
     const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
     if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
+    // #297: abrir o card lê o card com o checklist numa leitura só (e vê se ele ainda está no Trello)
+    const doCardSo = /^\/1\/cards\/([0-9a-f]{24})$/.exec(caminho);
+    if (doCardSo && metodo === 'GET') return Response.json({ id: doCardSo[1], closed: false, checklists: [{ id: `lista-${doCardSo[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCardSo[1]) }] });
     const doItem = /^\/1\/checklists\/lista-([^/]+)\/checkItems(?:\/([^/]+))?$/.exec(caminho);
     if (doItem) {
       const itens = itensDe(doItem[1]);
