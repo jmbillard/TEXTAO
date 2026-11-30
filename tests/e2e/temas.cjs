@@ -581,6 +581,70 @@ async function topoNasLarguras(b, s, estilo, modo) {
   }
 }
 
+/** O topo no celular (#311), a 390 e a 360 px, como administradora (que tem as três áreas): o seletor de área é só a
+    setinha, centrada na caixa de 44 px, com o nome da área no title e no aria-label; a setinha, os ícones do menu, a
+    bolinha separadora, a lupa e o perfil no mesmo eixo (o centro vertical, com 1 px de tolerância). Com TOPO=pasta, as
+    capturas do topo (com zoom: densidade 3). */
+async function topoNoCelular(b, s, estilo, modo) {
+  const nome = `${estilo}-${modo}`;
+  for (const largura of [390, 360]) {
+    const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/designer/producoes', { modo, celular: true });
+    await p.setViewportSize({ width: largura, height: 844 });
+    await p.locator('.barra-topo nav.caminhos-do-topo a.aberto').waitFor();
+    await quieta(p);
+    const r = await p.evaluate(() => {
+      const barra = document.querySelector('.barra-topo');
+      const meio = (e) => {
+        const c = e.getBoundingClientRect();
+        return c.top + c.height / 2;
+      };
+      const seletor = barra.querySelector('.seletor-area');
+      const visiveis = [...seletor.children].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
+      const seta = seletor.querySelector(':scope > svg');
+      const cs = seletor.getBoundingClientRect();
+      const ss = seta.getBoundingClientRect();
+      const nav = barra.querySelector('nav.caminhos-do-topo');
+      const icones = [...nav.querySelectorAll(':scope > a')].filter((a) => getComputedStyle(a).display !== 'none').map((a) => [a.classList[0], meio(a.querySelector('.caminho-icone svg'))]);
+      const bolinha = [...nav.querySelectorAll('.caminho-bolinha')].find((e) => getComputedStyle(e).display !== 'none');
+      return {
+        visiveis: visiveis.length,
+        rotulo: seletor.getAttribute('aria-label'),
+        dica: seletor.getAttribute('title'),
+        caixa: [cs.width, cs.height],
+        folga: [ss.left - cs.left, cs.right - ss.right, ss.top - cs.top, cs.bottom - ss.bottom],
+        eixos: [['seta', meio(seta)], ...icones, ...(bolinha ? [['bolinha', meio(bolinha)]] : []), ['lupa', meio(barra.querySelector('.lupa-do-topo svg'))], ['perfil', meio(barra.querySelector('.perfil-botao'))]],
+        vaza: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    const onde = `${nome}, celular a ${largura} px`;
+    // a captura vem antes das conferências (serve também para o antes)
+    if (TOPO && (estilo === 'classico' || modo === 'claro')) {
+      mkdirSync(TOPO, { recursive: true });
+      const zoom = await b.newContext({ viewport: { width: largura, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': CHEFE } });
+      await zoom.addCookies([{ name: 'e2e-email', value: encodeURIComponent(CHEFE), url: s.url }]);
+      await zoom.route('**/api/vocabulario', (rt) => rt.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));
+      const z = await zoom.newPage();
+      await z.goto(`${s.url}#/designer/producoes`);
+      await z.locator('.barra-topo nav.caminhos-do-topo a.aberto').waitFor();
+      await quieta(z);
+      await z.screenshot({ path: join(TOPO, `celular-${largura}-${nome}.png`), clip: { x: 0, y: 0, width: largura, height: 60 } });
+      await zoom.close();
+    }
+    assert.equal(r.visiveis, 1, `${onde}: o seletor de área só com a setinha`);
+    assert.match(r.rotulo ?? '', /designer/, `${onde}: a área no aria-label do seletor`);
+    assert.match(r.dica ?? '', /designer/, `${onde}: a área no title do seletor`);
+    assert.ok(r.caixa[0] >= 44 && r.caixa[1] >= 44, `${onde}: o seletor com 44 px de toque (${r.caixa})`);
+    assert.ok(Math.abs(r.folga[0] - r.folga[1]) <= 1 && Math.abs(r.folga[2] - r.folga[3]) <= 1, `${onde}: a setinha no meio da caixa (${r.folga})`);
+    const eixo = r.eixos[0][1];
+    const fora = r.eixos.filter(([, y]) => Math.abs(y - eixo) > 1);
+    assert.deepEqual(fora, [], `${onde}: a setinha, os ícones, a bolinha, a lupa e o perfil no mesmo eixo (${JSON.stringify(r.eixos)})`);
+    assert.equal(r.vaza, false, `${onde}: nada vaza da página`);
+    assert.deepEqual(erros, [], `${onde}: sem erro na página do topo`);
+    await ctx.close();
+  }
+  console.log(`  ✓ ${nome}: o topo no celular (390 e 360 px), o seletor só com a setinha e tudo no mesmo eixo`);
+}
+
 const NOMES = { classico: 'Clássico', gradientes: 'Gradientes', careta: 'Careta', retro: 'Retrô 8-bit', cyber: 'Cyberpunk' };
 
 /** A escolha no perfil fica lembrada: a Lia escolhe, recarrega e o tema continua; o do Bruno continua o dele. */
@@ -630,6 +694,7 @@ if (require.main === module) (async () => {
     for (const estilo of ESTILOS) for (const modo of MODOS) {
       if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
       await topoNasLarguras(b, s, estilo, modo);
+      await topoNoCelular(b, s, estilo, modo);
       if (!SO_TOPO) await umaCombinacao(b, s, estilo, modo);
     }
     if (!ANTES && !SO_TOPO) await escolhaLembrada(b, s);
