@@ -16,9 +16,9 @@ import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo 
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeSemAsVersoes } from '../modelo/pauta';
 import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, montarFaixa, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, posicaoNaContagem, resumoDosDias, semanaEncolhida, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type FaixaDeDias, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, montarFaixa, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, posicaoNaContagem, resumoDosDias, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type FaixaDeDias, type GrupoDia, type PeDoCard } from './fila';
 import { useFaixa, useTelaDeCelular } from './faixa';
-import { AbasDoCriterio, ItemQueAbre, Periodo, PeriodoQueConta, ResumoQueConta, TopoDoDia, useContagemDoPeriodo, VoltarParaHoje } from './topoDaAgenda';
+import { AbasDoCriterio, ItemQueAbre, Periodo, PeriodoQueConta, ResumoQueConta, TopoDoDia, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
@@ -36,7 +36,7 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { BolinhaDeEstado, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { BolinhaDeEstado, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -767,7 +767,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
         </span>
         {pe && <OutraData pe={pe} />}
         {doTour && <span className="nota-exemplo">só de exemplo</span>}
-        {/* na semana encolhida, a etapa vira só a bolinha de estado à direita da claquete (a mesma da linha de baixo) */}
+        {/* na semana reduzida, a etapa vira só a bolinha de estado à direita da claquete (a mesma da linha de baixo) */}
         {etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
       </button>
       {/* a etiqueta da campanha (#181), a mesma de Produções e da Pauta: a primeira e "+N"; fora do botão do card,
@@ -822,30 +822,13 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
 /** O caminho "No Trello" na própria fila: aberto e sem ida (#168). */
 const naFila = () => {};
 
-const CHAVE_SEMANA = 'promeiro:semana';
 const CHAVE_CRITERIO = 'promeiro:criterio';
 
-/** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem. Com roteiros
-    para revisar na fila, a semana encolhe; "ver a semana inteira" volta ao tamanho normal (a escolha fica no navegador).
+/** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem, sempre na forma
+    reduzida (#285: o card só com a claquete; o resto, no card aberto).
     No celular (até 600px), a semana vira a faixa de dias arrastada com o dedo, dois dias à vista, abrindo em hoje. */
-function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', eu = '' }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; lista: Resumo[]; fila: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
-  const [inteira, setInteira] = useState(() => {
-    try {
-      return localStorage.getItem(CHAVE_SEMANA) === 'inteira';
-    } catch {
-      return false;
-    }
-  });
-  const alternarInteira = () => {
-    const nova = !inteira;
-    setInteira(nova);
-    try {
-      localStorage.setItem(CHAVE_SEMANA, nova ? 'inteira' : 'encolhida');
-    } catch {
-      /* sem armazenamento: vale só nesta sessão */
-    }
-  };
-  // o critério da agenda (exibição, entrada ou entrega): a escolha fica no navegador, como a semana inteira
+function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '' }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; lista: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
+  // o critério da agenda (exibição, entrada ou entrega): a escolha fica no navegador
   const [criterio, setCriterio] = useState<CriterioDaAgenda>(() => {
     try {
       const c = localStorage.getItem(CHAVE_CRITERIO);
@@ -863,8 +846,6 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
       /* sem armazenamento: vale só nesta sessão */
     }
   };
-  const haRevisao = semanaEncolhida(fila, false);
-  const encolhida = semanaEncolhida(fila, inteira);
   const [deslocamento, setDeslocamento] = useState(0);
   const [verAnteriores, setVerAnteriores] = useState(false);
   // um card aberto por vez, no centro (CardAberto, #171): o Esc, o X e o véu fecham, e o foco volta ao card
@@ -893,12 +874,11 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
   const faixa = useFaixa(trilho, f?.dias.length ?? 0, abertura.current?.k ?? 0, f?.dias[0].iso ?? '');
   // o resumo dos dias à vista: no celular, os dois dias da faixa; no computador, a semana
   const resumo = f ? resumoDosDias(f.dias.slice(faixa.vista[0], faixa.vista[0] + 2)) : s;
-  // o filtro das prioridades: clicar no "N prioridades" mostra só os cards de prioridade (os outros fecham a vaga). Não
-  // fica guardado (recarregar volta a mostrar tudo) e desliga sozinho quando os dias à vista não têm prioridade (o
-  // número some, e com ele o botão)
-  const [soPrioridades, setSoPrioridades] = useState(false);
-  if (soPrioridades && resumo.comPrioridade === 0) setSoPrioridades(false);
-  const filtro = { ligado: soPrioridades && resumo.comPrioridade > 0, alternar: () => setSoPrioridades((x) => !x) };
+  // o filtro das prioridades (#285, o mesmo das Produções): a pílula "prioridades N" mostra só os cards de prioridade,
+  // de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das listas); não fica guardado e desliga sozinho
+  // quando os dias à vista não têm prioridade
+  const filtro = useFiltroDasPrioridades(resumo.comPrioridade);
+  const doFiltro = filtro.ligado ? 'prioridades' : 'todos';
   const agenda = filtro.ligado ? soAsPrioridades(f ?? s) : (f ?? s);
   // no computador estreito (a semana rola de lado), hoje fica à vista: com ontem antes dele; por entrada, no fim
   const rolarAteHoje = () => {
@@ -935,9 +915,9 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
   // a troca de critério: os cards voam da coluna antiga para a nova (useTrocaDeCriterio); nela, nenhuma vaga abre ou
   // fecha e o deslize ao vivo não entra
   const trocandoCriterio = useTrocaDeCriterio(secao, camadaDoVoo, criterio, f ? 0 : inicio);
-  const vista = useRef<{ agenda: typeof agenda; encolhida: boolean; criterio: CriterioDaAgenda } | null>(null);
+  const vista = useRef<{ agenda: typeof agenda; criterio: CriterioDaAgenda; filtro: boolean } | null>(null);
   const antes = vista.current;
-  const mesmaVista = !!antes && antes.agenda.dias.length === agenda.dias.length && antes.agenda.dias[0].iso === agenda.dias[0].iso && antes.encolhida === encolhida && antes.criterio === criterio;
+  const mesmaVista = !!antes && antes.agenda.dias.length === agenda.dias.length && antes.agenda.dias[0].iso === agenda.dias[0].iso && antes.criterio === criterio && antes.filtro === filtro.ligado;
   const todos = (a: typeof agenda) => [...a.dias.flatMap((d) => d.cards), ...a.semData, ...a.anteriores.flatMap((d) => d.cards)].map((c) => c.r.id);
   const deslizam = new Set(trocandoCriterio ? [...todos(agenda), ...(antes ? todos(antes.agenda) : [])] : mesmaVista ? mudancasDaSemana(antes.agenda, agenda).moveram.map((m) => m.id) : []);
   const disposicao = [...agenda.dias.map((d) => d.cards), agenda.semData].map((cs) => cs.map((c) => c.r.id).join(',')).join('|');
@@ -945,7 +925,7 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
   // dois dedos no trackpad passam a semana, como as setas (#230); no celular, a faixa de dias é do dedo
   useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: !celular && !aberto, sinal: '.coluna-corpo > *' });
   useLayoutEffect(() => {
-    vista.current = { agenda, encolhida, criterio };
+    vista.current = { agenda, criterio, filtro: filtro.ligado };
   });
   const card = (c: CardDaSemana) => (
     <CardNoTrello
@@ -961,18 +941,19 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
     />
   );
   const abas = <AbasDoCriterio criterio={criterio} mudar={mudarCriterio} />;
+  // a pílula das prioridades (#285), a mesma de "sem designer" e "meus cards" das Produções
+  const pilulaDasPrioridades = (
+    <PilulaDeFiltro ligado={filtro.ligado} n={resumo.comPrioridade} alternar={filtro.alternar}>
+      prioridades
+    </PilulaDeFiltro>
+  );
   const avulsa = (titulo: string, cards: CardDaSemana[], chave: string) => (
     <section key={chave} className={`semana-avulsa ${chave === 'sem-data' ? 'sem-data' : ''}`} aria-label={titulo}>
       <h3>{titulo}</h3>
       <ul data-grade="">
-        <Vagas como="li" itens={cards} chave={(c) => c.r.id} deslizam={deslizam}>{card}</Vagas>
+        <Vagas key={doFiltro} como="li" itens={cards} chave={(c) => c.r.id} deslizam={deslizam}>{card}</Vagas>
       </ul>
     </section>
-  );
-  const verInteira = haRevisao && (
-    <button type="button" className="botao-texto" onClick={alternarInteira}>
-      {inteira ? 'recolher a semana' : 'ver a semana inteira'}
-    </button>
   );
   const verDiasAnteriores = agenda.anteriores.length > 0 && (
     <button type="button" className="botao-texto" aria-expanded={verAnteriores} onClick={() => setVerAnteriores((v) => !v)}>
@@ -1003,7 +984,8 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
         </span>
         <span className="linha-criterio">{abas}</span>
         <span className="secao-trello-conta">
-          <ResumoQueConta {...resumo} criterio={criterio} filtro={filtro} />
+          <ResumoQueConta {...resumo} criterio={criterio} />
+          {pilulaDasPrioridades}
           <VoltarParaHoje ver={k !== f.abre && k !== f.hoje} sentido={faixa.sentido} voltar={() => faixa.ir(f.abre)} />
         </span>
       </div>
@@ -1016,14 +998,15 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
       <span className="linha-criterio">
         {abas}
         <span className="secao-trello-conta">
-          <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} comPrioridade={s.comPrioridade} criterio={criterio} filtro={filtro} />
+          <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />
+          {pilulaDasPrioridades}
         </span>
       </span>
       <span className="semana-nav">
-        {verInteira}
         <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
-        {/* o filtro das prioridades pode tirar todos os dias anteriores: o link fecha a vaga, como o "voltar para hoje" */}
-        <ItemQueAbre ver={!!verDiasAnteriores} classe="ct-anteriores">
+        {/* os dias anteriores podem acabar (a semana muda): o link fecha a vaga, como o "voltar para hoje"; o filtro das
+            prioridades troca de estalo (a `key`) */}
+        <ItemQueAbre key={doFiltro} ver={!!verDiasAnteriores} classe="ct-anteriores">
           {verDiasAnteriores}
         </ItemQueAbre>
         {/* as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles */}
@@ -1040,7 +1023,9 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
     </div>
   );
   return (
-    <section ref={secao} className={`secao-trello ${encolhida ? 'encolhida' : ''} por-${criterio}`} aria-label="Agenda">
+    // a Agenda da fila fica sempre na forma reduzida (#285): o card só com a claquete e a bolinha da etapa; o resto, no
+    // card aberto
+    <section ref={secao} className={`secao-trello encolhida por-${criterio}`} aria-label="Agenda">
       {f ? topoDoCelular(f) : topoDoComputador}
       {/* a busca da lupa vale para a agenda (#171): sem nenhum card com o termo, a agenda fica e diz, à mão */}
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
@@ -1053,7 +1038,7 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
             <section key={f ? d.iso : i} className={`coluna ${hoje ? 'hoje' : ''} ${d.fimDeSemana ? 'fim-de-semana' : ''}`} aria-label={`${d.diaDaSemana} ${d.numero}${d.marca ? `, ${d.marca}` : ''}`}>
               {f ? <TopoDoDia d={d} /> : <TopoDoDia d={d} numero={Number(eixo.dia(inicioNaContagem + i).slice(8))} marcas={!contando} escrever />}
               <ul className="coluna-corpo">
-                <Vagas key={d.iso} como="li" itens={d.cards} chave={(c) => c.r.id} deslizam={deslizam}>{card}</Vagas>
+                <Vagas key={`${d.iso}:${doFiltro}`} como="li" itens={d.cards} chave={(c) => c.r.id} deslizam={deslizam}>{card}</Vagas>
                 {!d.cards.length && <Vazio como="li" className="nada entra-suave">nada ainda</Vazio>}
               </ul>
             </section>
@@ -1061,21 +1046,20 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
         })}
       </div>
       {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data, ou o critério muda) */}
-      <Vagas itens={agenda.semData.length ? ['sem-data'] : []} chave={(k) => k}>{() => avulsa('sem data', agenda.semData, 'sem-data')}</Vagas>
-      {/* no celular, o "ver a semana inteira" e os "dias anteriores" ficam no pé da agenda; o pé fecha a vaga quando fica
-          vazio (o filtro das prioridades pode tirar os dias anteriores), mostrando o que tinha enquanto fecha */}
-      <Vagas itens={f && (verInteira || verDiasAnteriores) ? [{ k: 'pe', inteira: verInteira, anteriores: verDiasAnteriores }] : []} chave={(x) => x.k}>
+      <Vagas key={`sem-data:${doFiltro}`} itens={agenda.semData.length ? ['sem-data'] : []} chave={(k) => k}>{() => avulsa('sem data', agenda.semData, 'sem-data')}</Vagas>
+      {/* no celular, os "dias anteriores" ficam no pé da agenda; o pé fecha a vaga quando fica vazio, mostrando o que tinha
+          enquanto fecha (o filtro das prioridades, de estalo) */}
+      <Vagas key={`pe:${doFiltro}`} itens={f && verDiasAnteriores ? [{ k: 'pe', anteriores: verDiasAnteriores }] : []} chave={(x) => x.k}>
         {(x) => (
           <div className="pe-agenda">
-            {x.inteira}
-            <ItemQueAbre ver={!!x.anteriores} classe="ct-anteriores">
+            <ItemQueAbre key={doFiltro} ver={!!x.anteriores} classe="ct-anteriores">
               {x.anteriores}
             </ItemQueAbre>
           </div>
         )}
       </Vagas>
       {/* no computador, os dias anteriores abrem e fecham a vaga, como o "sem data" */}
-      {f ? verAnteriores && agenda.anteriores.map((d) => avulsa(d.titulo, d.cards, d.iso)) : <Vagas itens={verAnteriores ? agenda.anteriores : []} chave={(d) => d.iso}>{(d) => avulsa(d.titulo, d.cards, d.iso)}</Vagas>}
+      {f ? verAnteriores && agenda.anteriores.map((d) => avulsa(d.titulo, d.cards, d.iso)) : <Vagas key={`anteriores:${doFiltro}`} itens={verAnteriores ? agenda.anteriores : []} chave={(d) => d.iso}>{(d) => avulsa(d.titulo, d.cards, d.iso)}</Vagas>}
       {/* os fantasmas dos cards que saem da agenda à vista na troca de critério */}
       <div className="camada-voo" ref={camadaDoVoo} aria-hidden="true" />
     </section>
@@ -1575,7 +1559,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       </main>
       {!vazio && roteiros && (enviados.length > 0 || (!!termo && todos.some(noTrello))) && (
         <AnoNovoNaAgenda.Provider value={enfeite?.anoNovo ?? null}>
-          <NoTrello lista={enviados} busca={busca} eu={eu} fila={todos} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
+          <NoTrello lista={enviados} busca={busca} eu={eu} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
         </AnoNovoNaAgenda.Provider>
       )}
       <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />

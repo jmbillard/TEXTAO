@@ -1116,14 +1116,18 @@ kbd {
 .fila-topo:has(.convite-compacto) h2 { grid-area: titulo; }
 .fila-topo:has(.convite-compacto) .fila-conta { grid-area: conta; }
 .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 18px; }
-.convite-compacto { grid-area: convite; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 16px 18px 16px 16px; border: 1.5px dashed var(--regua-forte); border-radius: 16px; cursor: pointer; transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
-.convite-compacto:hover { border-color: var(--ultra); background: color-mix(in srgb, var(--ultra) 3%, transparent); }
-.convite-compacto .fila-vazia-icone { flex: none; width: 44px; height: 44px; border-radius: 13px; margin: 0; }
+/* #285: o upload é a ação principal da Fila e fica em destaque, sempre: o fundo tingido, a borda tracejada na cor de
+   destaque e o ícone cheio, que sobe de leve no hover (como o convite dos pôsteres) */
+.convite-compacto { grid-area: convite; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 18px 20px 18px 18px; border: 1.5px dashed color-mix(in srgb, var(--ultra) 55%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--ultra) 6%, transparent); cursor: pointer; transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+.convite-compacto:hover { border-color: var(--ultra); background: color-mix(in srgb, var(--ultra) 10%, transparent); }
+.convite-compacto .fila-vazia-icone { flex: none; width: 50px; height: 50px; border-radius: 14px; margin: 0; background: var(--ultra); color: var(--papel); transition: transform 0.35s var(--suave); }
+.convite-compacto:hover .fila-vazia-icone { transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .convite-compacto .fila-vazia-icone { transition: none; } .convite-compacto:hover .fila-vazia-icone { transform: none; } }
 .convite-compacto-texto { container: convite / inline-size; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.convite-compacto-texto .titulo-serifa { font-size: 18px; line-height: 1.2; }
+.convite-compacto-texto .titulo-serifa { font-size: 21px; line-height: 1.2; }
 .convite-compacto-texto .suave { font-size: 12.5px; white-space: nowrap; }
 .convite-compacto-acoes { flex: none; display: flex; align-items: center; gap: 8px; }
-.convite-compacto .botao { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; gap: 6px; }
+.convite-compacto .botao { height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; gap: 6px; }
 .convite-compacto .botao kbd { font-size: 11px; padding: 0 5px; }
 /* a frase mais longa ("Vamos revisar o que vem aí?") não cabia ao lado dos botões e encostava no "Escolher
    arquivos": no convite estreito, o atalho do Colar do Word (que continua valendo) sai do botão e a frase ganha o lugar */
@@ -1134,7 +1138,8 @@ kbd {
 @container convite (max-width: 225px) { .convite-compacto-texto .titulo-serifa { font-size: 16.5px; } }
 .fila-topo + .colar-form { margin: 0 0 18px auto; }
 @media (max-width: 860px) {
-  .fila-topo:has(.convite-compacto) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'titulo' 'conta' 'convite'; gap: 0; }
+  /* #285: no estreito, o convite logo abaixo do título, antes da contagem */
+  .fila-topo:has(.convite-compacto) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'titulo' 'convite' 'conta'; gap: 0; }
   .convite-compacto { margin-top: 12px; flex-wrap: wrap; }
 }
 
@@ -1718,9 +1723,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 @media (prefers-reduced-motion: reduce) { .formatos-riscados path { animation: none; } }
 
 /* prioridade: a claquete na lista de prioridade ganha uma passada de marca-texto (os cards da agenda, a ficha da fila e o
-   topo da revisão) e, na fila e na revisão, a palavra escrita ao lado */
-.prio-nota { display: inline-block; margin-left: 12px; font: 500 15px/1 var(--sans); letter-spacing: 0.01em; color: var(--ultra); white-space: nowrap; transform: translateY(-1px); transform-origin: left; }
-.secao-trello-conta .prio-nota { margin-left: 2px; font-size: 18px; }
+   topo da revisão) */
 /* o marca-texto: uma pincelada amarela translúcida (um SVG esticado, de bordas irregulares e com o veio do pincel), só na
    metade de baixo da letra. Em linha, com box-decoration-break: clone, cada linha que quebra ganha a sua passada. Três
    formas, sorteadas pelo roteiro (tracoDe); no escuro, um âmbar baixo, para a letra clara continuar lendo. A passada
@@ -1853,15 +1856,8 @@ a.ficha-marca.trello { text-decoration: none; }
    animam no código) */
 .secao-trello-topo .ct-item, .pe-agenda .ct-item, .pauta-periodo .ct-item { display: inline-block; overflow-x: clip; overflow-y: visible; white-space: pre; }
 .secao-trello-conta .ct-num, .semana-nav b .p-dia, .pauta-periodo .p-dia, .pauta-resumo .ct-num { font-variant-numeric: tabular-nums; }
-.secao-trello-conta .ct-prio { padding-right: 4px; }
-.secao-trello-conta .ct-prio .prio-nota { will-change: clip-path; }
-.secao-trello-conta .prio-filtro { position: relative; display: inline-block; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; }
-.secao-trello-conta .prio-filtro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.secao-trello-conta .prio-rot { position: relative; display: inline-block; line-height: 1; }
-/* o filtro das prioridades ligado: o risco à mão embaixo, como a aba ativa (inclinado junto com a letra) */
-.secao-trello-conta .prio-filtro .sub { position: absolute; left: 0; top: calc(100% - 1px); width: calc(100% + 2px); height: 8px; overflow: visible; pointer-events: none; transform: rotate(-4deg); transform-origin: left; }
-.secao-trello-conta .prio-filtro .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
-@media (prefers-reduced-motion: reduce) { .secao-trello-conta .prio-filtro .sub path { animation: none; stroke-dasharray: none; } }
+/* #285: as prioridades, a pílula do filtro (a mesma das Produções), logo depois do resumo */
+.secao-trello-conta .cfg-filtro { margin-left: 12px; vertical-align: middle; }
 /* na virada do mês, os meses somem no começo da contagem (antes de os dias contarem: MESES_APAGAM_MS, em fila.ts)
    e voltam no fim */
 .semana-nav b .p-mes, .pauta-periodo .p-mes { font-variant-numeric: tabular-nums; transition: opacity 140ms var(--suave); }
@@ -2953,18 +2949,17 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .biblioteca.fila { padding: 18px 16px 28px; gap: 20px; }
   .fila-topo:has(.convite-compacto) { margin-bottom: 18px; }
   .fila-topo h2 { font-size: 27px; }
-  .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 2px; }
+  .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 10px; }
   .fila-conta { gap: 0 4px; }
   .conta-filtro { min-height: 44px; padding: 0 9px; }
   /* o "R revisar o próximo" é de teclado */
   .tecla-proximo { display: none; }
 
   /* ---- o convite em duas linhas: o ícone, a frase e os formatos em cima; só o Escolher arquivos embaixo ---- */
-  .convite-compacto { margin-top: 14px; display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: 'icone texto' 'acoes acoes'; align-items: center; gap: 12px; padding: 14px; }
-  .fila-topo:has(.convite-compacto) .fila-conta:empty + .convite-compacto { margin-top: 10px; }
+  .convite-compacto { margin-top: 12px; display: grid; grid-template-columns: 50px minmax(0, 1fr); grid-template-areas: 'icone texto' 'acoes acoes'; align-items: center; gap: 12px; padding: 14px; }
   .convite-compacto .fila-vazia-icone { grid-area: icone; }
   .convite-compacto-texto { grid-area: texto; }
-  .convite-compacto-texto .titulo-serifa { font-size: 19px; }
+  .convite-compacto-texto .titulo-serifa { font-size: 20px; }
   .convite-compacto .formatos-resto { display: none; }
   .convite-compacto-acoes { grid-area: acoes; display: grid; grid-template-columns: 1fr; }
   /* no celular não há colar do Word (nem o Ctrl+V): só o arquivo */
@@ -3018,7 +3013,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* o período: a largura é a do maior período (medida em PeriodoQueConta), para as setas nunca se mexerem */
   .semana-nav b { padding: 0; text-align: center; white-space: nowrap; }
   .secao-trello-conta { grid-area: conta; display: flex; align-items: baseline; min-height: 44px; font-size: 13px; line-height: 44px; white-space: nowrap; }
-  .secao-trello-conta .prio-nota { margin-left: 0; }
+  .secao-trello-conta { align-items: center; }
+  .secao-trello-conta .cfg-filtro { height: 44px; line-height: normal; margin-left: 10px; }
   .secao-trello-conta .voltar-hoje { margin-left: auto; min-height: 44px; padding: 0; }
   .secao-trello-conta .voltar-hoje.fora { visibility: hidden; pointer-events: none; }
   /* a faixa: rolagem e encaixe por dia nativos (o navegador cuida do gesto, da inércia e do encaixe; nenhum código mexe

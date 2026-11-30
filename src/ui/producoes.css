@@ -640,6 +640,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-ferramentas { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; }
   .prod-ferramentas .prod-escolher-campanha { margin-left: auto; }
   .prod-filtros .cfg-filtro { height: 44px; }
+  /* #285: as três pílulas entram na fila das ferramentas: a que não cabe desce junto com a campanha, sem abrir uma
+     linha só para ela */
+  .prod-ferramentas { column-gap: 6px; }
+  .prod-filtros { display: contents; }
   .prod-filtro .campanha { height: 32px; }
   .prod-filtro .campanha-tirar { width: 28px; height: 28px; }
   .prod-pagina > .prod-busca { overflow: visible; margin: 0; padding: 0; }

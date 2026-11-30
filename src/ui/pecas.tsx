@@ -39,7 +39,7 @@ const TRACO_RETO = 'M2 7 H98';
 
 /**
  * O rabisco sob o que está escolhido (#171): a aba (`AbaComRabisco`), o caminho do topo, o critério e a forma das
- * agendas e o filtro das prioridades. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
+ * agendas. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
  * Clássico (o `RABISCO`), nenhum no Gradientes (o escolhido fica na cor e no peso) e a linha reta no Careta, no Retrô
  * 8-bit e no Cyberpunk (a cor e o brilho de cada um no CSS do estilo). A forma vai em `data-risco`. Quem usa dá a classe
  * (a medida e o lugar ficam no CSS de quem usa).

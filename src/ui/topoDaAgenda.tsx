@@ -168,45 +168,6 @@ const CANETA = 'cubic-bezier(0.45, 0, 0.3, 1)';
 export const escrever = (e: HTMLElement, atraso = 0) =>
   e.animate([{ clipPath: 'inset(-40% 100% -40% -8%)' }, { clipPath: 'inset(-40% -8% -40% -8%)' }], { duration: ESCREVER_MS, delay: atraso, easing: CANETA, fill: 'backwards' });
 
-/** A prioridade à mão: ao aparecer (`escreverAoAparecer`), se escreve; quando só o número muda, apaga rápido e se
-    escreve de novo. Ela não conta: a letra à mão não tem algarismos de largura fixa. */
-function PrioridadeAMao({ n, escreverAoAparecer }: { n: number; escreverAoAparecer: boolean }) {
-  const [mostrado, setMostrado] = useState(n);
-  const nota = useRef<HTMLSpanElement>(null);
-  const reescrever = useRef(false);
-  useLayoutEffect(() => {
-    // só na entrada: quem decide é quem abriu o item
-    if (escreverAoAparecer && nota.current && !semMovimento()) escrever(nota.current);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const e = nota.current;
-    if (n === mostrado || !e) return;
-    if (semMovimento()) {
-      setMostrado(n);
-      return;
-    }
-    const apagar = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out', fill: 'forwards' });
-    apagar.finished.then(
-      () => {
-        reescrever.current = true;
-        setMostrado(n);
-      },
-      () => undefined,
-    );
-    return () => apagar.cancel();
-  }, [n, mostrado]);
-  useLayoutEffect(() => {
-    if (!reescrever.current || !nota.current) return;
-    reescrever.current = false;
-    escrever(nota.current);
-  }, [mostrado]);
-  return (
-    <span ref={nota} className="prio-nota">
-      {mostrado} {mostrado === 1 ? 'prioridade' : 'prioridades'}
-    </span>
-  );
-}
-
 /** As palavras do resumo: o primeiro número e o segundo (que só aparece quando não é zero), no singular e no plural. */
 export type PalavrasDoResumo = [[string, string], [string, string]];
 /** As palavras do resumo em cada critério da Agenda. */
@@ -216,23 +177,26 @@ const PALAVRAS: Record<CriterioDaAgenda, PalavrasDoResumo> = {
   entrega: [['entregue', 'entregues'], ['a entregar', 'a entregar']],
 };
 
-/** O filtro das prioridades: o "N prioridades" vira um botão que liga e desliga, com o risco à mão embaixo enquanto
-    está ligado (como a aba ativa). */
-export interface FiltroDasPrioridades {
+/** O estado do filtro das prioridades: ligado ou não, e o alternar. */
+export interface EstadoDoFiltroDasPrioridades {
   ligado: boolean;
   alternar: () => void;
 }
 
-/** O resumo dos dias à vista, no critério da agenda: "17 cards · 9 entregues · 2 prioridades" (por exibição), "22
-    entraram · 12 já saíram" (por entrada), "10 entregues · 7 a entregar" (por entrega). Os números contam; os itens que
-    aparecem ou somem abrem ou fecham a vaga; a prioridade se escreve. Com o `filtro`, a prioridade é o botão que mostra
-    só os cards de prioridade; o resumo continua contando todos os cards dos dias à vista. Outra agenda (a de filmes,
-    #182) dá as `palavras` dela: "12 exibições · 3 inéditas". */
-export function ResumoQueConta({ total, entregues, aEntregar = 0, comPrioridade, criterio = 'exibicao', filtro, palavras }: { total: number; entregues: number; aEntregar?: number; comPrioridade: number; criterio?: CriterioDaAgenda; filtro?: FiltroDasPrioridades; palavras?: PalavrasDoResumo }) {
-  const montado = useRef(false);
-  useEffect(() => {
-    montado.current = true;
-  }, []);
+/** O filtro das prioridades (#285), o mesmo na Agenda da fila e nas Produções: a `PilulaDeFiltro` "prioridades N",
+    como "sem designer" e "meus cards", sem animação (ligado, só os cards de prioridade, de estalo). Não fica guardado
+    (recarregar volta a mostrar tudo) e desliga sozinho quando não há prioridade à vista (`n` zero). */
+export function useFiltroDasPrioridades(n: number): EstadoDoFiltroDasPrioridades {
+  const [so, setSo] = useState(false);
+  if (so && n === 0) setSo(false);
+  return { ligado: so && n > 0, alternar: () => setSo((x) => !x) };
+}
+
+/** O resumo dos dias à vista, no critério da agenda: "17 cards · 9 entregues" (por exibição), "22 entraram · 12 já
+    saíram" (por entrada), "10 entregues · 7 a entregar" (por entrega). Os números contam; o segundo item, quando
+    aparece ou some, abre ou fecha a vaga. As prioridades são o filtro ao lado (#285, a `PilulaDeFiltro`). Outra agenda
+    (a de filmes, #182) dá as `palavras` dela: "12 exibições · 3 inéditas". */
+export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'exibicao', palavras }: { total: number; entregues: number; aEntregar?: number; criterio?: CriterioDaAgenda; palavras?: PalavrasDoResumo }) {
   const [[um1, varios1], [um2, varios2]] = palavras ?? PALAVRAS[criterio];
   const [primeiro, segundo] = criterio === 'entrega' ? [entregues, aEntregar] : [total, entregues];
   return (
@@ -243,21 +207,6 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, comPrioridade,
       <ItemQueAbre ver={segundo > 0} classe="ct-entregues">
         {' · '}
         <NumeroQueConta valor={segundo} um={um2} varios={varios2} />
-      </ItemQueAbre>
-      <ItemQueAbre ver={comPrioridade > 0} classe="ct-prio" ms={220} opacidadeMs={130}>
-        {' · '}
-        {filtro ? (
-          <button type="button" className="prio-filtro" aria-pressed={filtro.ligado} title={filtro.ligado ? 'Mostrar todos os cards' : 'Mostrar só as prioridades'} onClick={filtro.alternar}>
-            <span className="prio-rot">
-              <PrioridadeAMao n={comPrioridade} escreverAoAparecer={montado.current} />
-              {filtro.ligado && (
-                <Rabisco />
-              )}
-            </span>
-          </button>
-        ) : (
-          <PrioridadeAMao n={comPrioridade} escreverAoAparecer={montado.current} />
-        )}
       </ItemQueAbre>
     </span>
   );

@@ -6,7 +6,8 @@
 // rápido, diagonal, de cima para baixo e começando num card. Quadro a quadro (requestAnimationFrame), confere que a
 // faixa nunca anda contra o movimento, que a página não rola (nem para o lado), que as colunas não se mexem por dentro e
 // que o topo (período e resumo) só troca quando a rolagem termina. Confere também que o toque abre o card e o arrasto
-// não, as setas e o "voltar para hoje", a faixa já em hoje antes de pintar, a agenda encolhida e que o tour não aparece.
+// não, as setas e o "voltar para hoje", a faixa já em hoje antes de pintar, a agenda sempre reduzida (#285) e que o tour
+// não aparece.
 // No computador, troca de semana pelas setas e pelo "voltar para hoje" e confere, quadro a quadro, que os números dos
 // dias e o período contam (os meses apagados antes, sem mês errado à vista), que o resumo conta, que os cards saem e
 // entram em vez de trocar de estalo, que as marcas do dia se escrevem, que a seta da direita não sai do lugar e que nada
@@ -257,7 +258,9 @@ async function gestos(navegador, url, nome, conferir) {
     conferir(!(await p.isVisible('.botao-atalhos')), rotulo('o "?" dos atalhos não aparece'));
     const [per, resumo] = await textoDoTopo(p);
     conferir(per === periodo(0), rotulo(`o seletor abre em hoje e amanhã: "${per}"`));
-    conferir(resumo === '4 cards · 1 entregue · 1 prioridade', rotulo(`o resumo de hoje e amanhã: "${resumo}"`));
+    conferir(resumo === '4 cards · 1 entregue', rotulo(`o resumo de hoje e amanhã: "${resumo}"`));
+    // #285: as prioridades na pílula do filtro, ao lado do resumo
+    conferir((await p.textContent('.secao-trello-conta .cfg-filtro b')) === '1', rotulo('a pílula "prioridades 1" ao lado do resumo'));
     conferir(!(await p.isVisible('.voltar-hoje')), rotulo('em hoje, o "voltar para hoje" fica escondido (com o lugar guardado)'));
     conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), rotulo('a página cabe na largura'));
     // a altura da faixa é a do dia mais alto
@@ -376,7 +379,7 @@ async function gestos(navegador, url, nome, conferir) {
     conferir((await encaixado('voltar para hoje')) === HOJE && m.inversoes === 0 && m.textoNoMeio === 0 && m.setas === 0, rotulo('"voltar para hoje" rola suave até hoje e amanhã'));
     conferir(!(await p.isVisible('.voltar-hoje')), rotulo('de volta em hoje, o "voltar para hoje" some'));
     const [, resumo2] = await textoDoTopo(p);
-    conferir(resumo2 === '4 cards · 1 entregue · 1 prioridade', rotulo('de volta em hoje, o resumo de hoje e amanhã'));
+    conferir(resumo2 === '4 cards · 1 entregue', rotulo('de volta em hoje, o resumo de hoje e amanhã'));
 
     // as pontas: a seta para no primeiro dia e no último
     await p.evaluate(() => document.querySelector('.secao-trello .semana').scrollTo({ left: 0 }));
@@ -397,19 +400,16 @@ async function gestos(navegador, url, nome, conferir) {
   }
 }
 
-/** A agenda encolhida (com revisão na fila): o card só com a claquete, e o "ver a semana inteira" no pé. */
+/** A agenda sempre reduzida (#285): com ou sem revisão na fila, o card só com a claquete (e a bolinha da etapa), e
+    nenhuma escolha entre a forma grande e a reduzida. */
 async function encolhida(navegador, url, conferir) {
   const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13');
   try {
-    conferir(await p.isVisible('.secao-trello.encolhida'), 'encolhida: com revisão na fila, a agenda encolhe');
-    conferir(await p.isVisible('.pe-agenda .botao-texto:has-text("ver a semana inteira")'), 'encolhida: "ver a semana inteira" no pé');
-    const antes = await diaAVista(p);
-    await p.click('.pe-agenda .botao-texto:has-text("ver a semana inteira")');
-    await p.waitForTimeout(400);
-    conferir(!(await p.$('.secao-trello.encolhida')) && (await diaAVista(p)) === antes, 'encolhida: "ver a semana inteira" volta ao tamanho normal, nos mesmos dias');
-    await p.click('.pe-agenda .botao-texto:has-text("recolher a semana")');
-    await p.waitForTimeout(300);
-    conferir(erros.length === 0, `encolhida: nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
+    conferir(await p.isVisible('.secao-trello.encolhida'), 'reduzida: a agenda na forma reduzida');
+    conferir((await p.locator('.secao-trello .botao-texto', { hasText: /semana inteira|recolher a semana/ }).count()) === 0, 'reduzida: sem o "ver a semana inteira" nem o "recolher a semana"');
+    const linhas = await p.locator('.secao-trello .card-semana .card-semana-linha').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).length);
+    conferir(linhas === 0, `reduzida: o card só com a claquete, sem a linha de baixo (${linhas} à vista)`);
+    conferir(erros.length === 0, `reduzida: nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
   } finally {
     await ctx.close();
   }
@@ -575,7 +575,7 @@ async function computador(navegador, url, conferir) {
       await p.waitForSelector('.secao-trello .semana .coluna');
       await p.waitForTimeout(1200);
       // a primeira carga: só anima o que o celular também anima, o resumo quando o andamento chega ("· 1 entregue" abre
-      // a vaga e a prioridade se escreve); o período, os números, as marcas do dia e os cards ficam parados
+      // a vaga); o período, os números, as marcas do dia e os cards ficam parados
       const naCarga = await p.evaluate(() => window.__animadas);
       const foraDoResumo = naCarga.filter((a) => !a.conta);
       conferir(foraDoResumo.length === 0 && (!reduzido || naCarga.length === 0), rotulo(`na primeira carga, só o resumo anima, como no celular${foraDoResumo.length ? `: ${foraDoResumo.map((a) => a.el).join(', ')}` : ''}`));
@@ -683,7 +683,7 @@ async function criterio(navegador, url, conferir) {
       const resumo = () => p.textContent('.secao-trello-conta');
       conferir((await ativa()) === 'exibicao' && (await colunaDe('agdhoje1')).endsWith(', hoje'), rotulo('abre por exibição, com o card de hoje em hoje'));
       const resumoExibicao = await resumo();
-      conferir(/^\d+ cards/.test(resumoExibicao) && resumoExibicao.includes('1 prioridade'), rotulo(`o resumo por exibição ("${resumoExibicao}")`));
+      conferir(/^\d+ cards/.test(resumoExibicao) && (await p.textContent('.secao-trello-conta .cfg-filtro b')) === '1', rotulo(`o resumo por exibição, com a pílula "prioridades 1" ("${resumoExibicao}")`));
 
       // por entrega: o card entregue ontem voa de hoje para ontem; o que ainda não saiu fica em hoje, tracejado
       await linhaDoTempoDevagar(ctx, p);
@@ -734,22 +734,18 @@ async function criterio(navegador, url, conferir) {
   }
 }
 
-/* ---------- O filtro das prioridades: o "N prioridades" do topo ---------- */
+/* ---------- O filtro das prioridades: a pílula "prioridades N" do topo (#285) ---------- */
 
-// a cada quadro: onde está o card de prioridade de hoje (o que fica), dentro da agenda e na tela (a página pode rolar
-// junto, quando a agenda encolhe no fim da página), e a altura de cada vaga de card nas colunas
+// a cada quadro: quantas vagas de card estão no meio do caminho (nem inteiras nem fechadas) e se algum card anima
 const QUADROS_DO_FILTRO = () => {
   window.__log = [];
   const laco = (window.__laco = (window.__laco ?? 0) + 1);
   const f = () => {
     if (window.__laco !== laco) return;
     const sec = document.querySelector('.secao-trello');
-    const fica = sec.querySelector('.semana [data-card="agdhoje2"]');
     window.__log.push({
-      t: performance.now(),
-      fica: fica ? Math.round((fica.getBoundingClientRect().top - sec.getBoundingClientRect().top) * 10) / 10 : null,
-      tela: fica ? Math.round(fica.getBoundingClientRect().top * 10) / 10 : null,
-      vagas: [...sec.querySelectorAll('.semana .coluna-corpo > .vaga-y')].map((v) => ({ id: v.querySelector('[data-card]')?.dataset.card, h: Math.round(v.getBoundingClientRect().height * 10) / 10 })),
+      saindo: sec.querySelectorAll('.vaga-y.saindo, .vaga-y.entrando').length,
+      animando: [...sec.querySelectorAll('[data-card]')].filter((c) => c.getAnimations().length).length,
     });
     requestAnimationFrame(f);
   };
@@ -758,38 +754,19 @@ const QUADROS_DO_FILTRO = () => {
 
 /** Os cards à vista na agenda (fora dos que estão fechando a vaga e dos fantasmas da troca de critério). */
 const cardsAVista = (p) => p.$$eval('.secao-trello [data-card]', (cs) => cs.filter((c) => !c.closest('.saindo, .camada-voo')).map((c) => c.dataset.card).sort());
+/** A pílula das prioridades: a mesma `PilulaDeFiltro` (".cfg-filtro") de "sem designer" e "meus cards". */
 const botaoDoFiltro = (p) => p.evaluate(() => {
-  const b = document.querySelector('.secao-trello-conta .prio-filtro');
-  return b && { pressionado: b.getAttribute('aria-pressed'), texto: b.textContent, risco: !!b.querySelector('svg.sub'), botao: b.tagName === 'BUTTON' };
+  const b = document.querySelector('.secao-trello-conta .cfg-filtro');
+  return b && { pressionado: b.getAttribute('aria-pressed'), nome: b.firstChild?.textContent?.trim(), numero: b.querySelector('b')?.textContent, risco: !!b.querySelector('svg'), botao: b.tagName === 'BUTTON' };
 });
+/** Nada animou na troca: nenhuma vaga no meio do caminho nem card em movimento, em nenhum quadro. */
+const deEstalo = (log) => log.every((q) => q.saindo === 0 && q.animando === 0);
 
-/**
- * Quantos quadros cada vaga que mudou passou no meio do caminho (nem inteira nem fechada) e o passo do card que fica.
- * Uma vaga que fecha ou abre de estalo passa zero quadros no meio; o card que fica, se teleporta, anda tudo num quadro.
- * O passo é medido por quadro, como o da seta (saltoDaSeta): um quadro atrasado pela máquina conta como os quadros que
- * ele cobriu, cada um de 1/60 s, e não vira salto; o teleporte, que anda tudo de uma vez, falha do mesmo jeito.
- */
-function semTeleporte(log, ids) {
-  const altura = (q, id) => q.vagas.find((v) => v.id === id)?.h ?? 0;
-  const inteira = Object.fromEntries(ids.map((id) => [id, Math.max(...log.map((q) => altura(q, id)))]));
-  const noMeio = Object.fromEntries(ids.map((id) => [id, log.filter((q) => { const h = altura(q, id); return h > 1 && h < inteira[id] - 1; }).length]));
-  const maiorPasso = (qs, campo) => {
-    let passo = 0;
-    for (let k = 1; k < qs.length; k++) passo = Math.max(passo, Math.abs(qs[k][campo] - qs[k - 1][campo]) / Math.max(1, (qs[k].t - qs[k - 1].t) / (1000 / 60)));
-    return Math.round(passo * 10) / 10;
-  };
-  const comCard = log.filter((q) => q.fica !== null);
-  const ys = comCard.map((q) => q.fica);
-  const caminho = Math.round(Math.abs(ys[ys.length - 1] - ys[0]) * 10) / 10;
-  // na tela, o card também anda com a página, que rola junto quando a agenda encolhe no fim dela
-  const naTela = comCard.map((q) => q.tela);
-  return { noMeio, menosNoMeio: Math.min(...Object.values(noMeio)), passo: maiorPasso(comCard, 'fica'), caminho, passoNaTela: maiorPasso(comCard, 'tela'), caminhoNaTela: Math.round(Math.abs(naTela[naTela.length - 1] - naTela[0]) * 10) / 10 };
-}
-
-/** O filtro das prioridades no computador (com e sem movimento reduzido) e no celular: clicar mostra só as prioridades,
-    os outros cards fecham a vaga sem teleporte, clicar de novo traz tudo de volta, o teclado liga e desliga, recarregar
-    volta sem filtro e, quando os dias à vista ficam sem prioridade, o filtro desliga sozinho. Os cards fictícios estão
-    em dias contados a partir de hoje: nada aqui depende da data em que roda. */
+/** O filtro das prioridades no computador (com e sem movimento reduzido) e no celular: a pílula "prioridades N" (a
+    mesma das Produções) liga e desliga, mostra só as prioridades de estalo (sem vaga nem deslize, #285), clicar de novo
+    traz tudo, o teclado liga e desliga, recarregar volta sem filtro e, quando os dias à vista ficam sem prioridade, o
+    número vai a zero e o filtro desliga sozinho. Os cards fictícios estão em dias contados a partir de hoje: nada aqui
+    depende da data em que roda. */
 async function filtroDasPrioridades(navegador, url, conferir) {
   const casos = [
     { nome: 'computador', reduzido: false },
@@ -814,62 +791,48 @@ async function filtroDasPrioridades(navegador, url, conferir) {
       // à vista: no computador, a semana de agora (de ontem a cinco dias depois de hoje); no celular, hoje e amanhã
       const todos = await cardsAVista(p);
       const b0 = await botaoDoFiltro(p);
-      conferir(b0?.botao && b0.pressionado === 'false' && b0.texto === '1 prioridade' && !b0.risco, rotulo(`o "1 prioridade" é um botão, desligado e sem o risco (${JSON.stringify(b0)})`));
+      conferir(b0?.botao && b0.pressionado === 'false' && b0.nome === 'prioridades' && b0.numero === '1' && !b0.risco, rotulo(`a pílula "prioridades 1", desligada e sem risco (${JSON.stringify(b0)})`));
       conferir(todos.includes('agdhoje2') && todos.length > 2, rotulo(`abre com todos os cards (${todos.length})`));
       // a etapa do card na bolinha de estado (BolinhaDeEstado, #172), a mesma da Pauta da edição
       const bolinhaDaEtapa = await p.$eval('.secao-trello [data-card="agdhoje2"] .card-semana-etapa', (e) => e.querySelector('.bolinha-estado')?.dataset.estado ?? null);
       conferir(bolinhaDaEtapa === 'aprovacao', rotulo(`a etapa na bolinha de estado compartilhada (${bolinhaDaEtapa})`));
-      const saem = (await p.$$eval('.secao-trello .semana .coluna-corpo [data-card]', (cs) => cs.map((c) => c.dataset.card))).filter((id) => id !== 'agdhoje2');
 
       const resumoAntes = await p.textContent('.secao-trello-conta > span');
-      // clicar: só a prioridade fica; os outros fecham a vaga, e o card que fica sobe até o lugar novo sem saltar
-      await linhaDoTempoDevagar(ctx, p);
+      // clicar: só a prioridade fica, de estalo
       await p.evaluate(QUADROS_DO_FILTRO);
-      await p.click('.secao-trello-conta .prio-filtro');
-      await agendaParada(p);
+      await p.click('.secao-trello-conta .cfg-filtro');
+      await p.waitForTimeout(700);
       let log = await p.evaluate(() => window.__log);
       const b1 = await botaoDoFiltro(p);
-      conferir(b1.pressionado === 'true' && b1.risco, rotulo('clicar liga o filtro: aria-pressed e o risco à mão embaixo'));
+      conferir(b1.pressionado === 'true' && !b1.risco, rotulo('clicar liga o filtro (aria-pressed), sem risco'));
       conferir(JSON.stringify(await cardsAVista(p)) === JSON.stringify(['agdhoje2']), rotulo(`clicar mostra só a prioridade (${(await cardsAVista(p)).join(', ')})`));
+      conferir(deEstalo(log), rotulo('os outros cards saem de estalo: nenhuma vaga fechando nem card deslizando'));
       conferir(!(await p.$('.secao-trello .sem-data')), rotulo('o "sem data" sem prioridade sai'));
       conferir(await p.evaluate(() => [...document.querySelectorAll('.secao-trello .coluna')].find((c) => c.getAttribute('aria-label').endsWith(', amanhã'))?.querySelector('.nada')?.textContent === 'nada ainda'), rotulo('amanhã, sem prioridade, mostra o "nada ainda"'));
       const resumoLigado = await p.textContent('.secao-trello-conta > span');
       conferir(resumoLigado === resumoAntes, rotulo(`o resumo continua contando todos os cards dos dias à vista ("${resumoLigado}")`));
-      let m = semTeleporte(log, saem);
-      if (reduzido) conferir(m.menosNoMeio === 0 && Math.max(...Object.values(m.noMeio)) === 0, rotulo('com o movimento reduzido, os outros cards só saem'));
-      else {
-        conferir(m.menosNoMeio >= 3, rotulo(`os outros cards fecham a vaga, sem sumir de estalo (cada um passa ${m.menosNoMeio} quadros ou mais no meio)`));
-        conferir(m.caminho > 0 && m.passo < m.caminho / 2 && m.passoNaTela < Math.max(m.caminho, m.caminhoNaTela) / 2, rotulo(`o card que fica sobe sem teleporte, na agenda e na tela (maior passo ${m.passo} px de ${m.caminho}; na tela, ${m.passoNaTela} px de ${m.caminhoNaTela})`));
-      }
 
-      // clicar de novo: tudo volta, abrindo as vagas
+      // clicar de novo: tudo volta, de estalo
       await p.evaluate(QUADROS_DO_FILTRO);
-      await p.click('.secao-trello-conta .prio-filtro');
-      await agendaParada(p);
+      await p.click('.secao-trello-conta .cfg-filtro');
+      await p.waitForTimeout(700);
       log = await p.evaluate(() => window.__log);
-      await linhaDoTempoDevagar(ctx, p, false);
-      const b2 = await botaoDoFiltro(p);
-      conferir(b2.pressionado === 'false' && !b2.risco, rotulo('clicar de novo desliga o filtro e tira o risco'));
+      conferir((await botaoDoFiltro(p)).pressionado === 'false', rotulo('clicar de novo desliga o filtro'));
       conferir(JSON.stringify(await cardsAVista(p)) === JSON.stringify(todos), rotulo('clicar de novo traz todos os cards de volta'));
-      m = semTeleporte(log, saem);
-      if (reduzido) conferir(Math.max(...Object.values(m.noMeio)) === 0, rotulo('com o movimento reduzido, os cards só voltam'));
-      else {
-        conferir(m.menosNoMeio >= 3, rotulo(`os cards voltam abrindo a vaga (cada um passa ${m.menosNoMeio} quadros ou mais no meio)`));
-        conferir(m.caminho > 0 && m.passo < m.caminho / 2 && m.passoNaTela < Math.max(m.caminho, m.caminhoNaTela) / 2, rotulo(`o card de prioridade desce sem teleporte, na agenda e na tela (maior passo ${m.passo} px de ${m.caminho}; na tela, ${m.passoNaTela} px de ${m.caminhoNaTela})`));
-      }
+      conferir(deEstalo(log), rotulo('os cards voltam de estalo'));
 
       // o teclado: o botão recebe o foco, e o espaço e o Enter ligam e desligam
-      await p.focus('.secao-trello-conta .prio-filtro');
+      await p.focus('.secao-trello-conta .cfg-filtro');
       await p.keyboard.press('Space');
-      await p.waitForTimeout(500);
+      await p.waitForTimeout(300);
       const comEspaco = (await botaoDoFiltro(p)).pressionado;
       await p.keyboard.press('Enter');
-      await p.waitForTimeout(500);
+      await p.waitForTimeout(300);
       conferir(comEspaco === 'true' && (await botaoDoFiltro(p)).pressionado === 'false', rotulo('o espaço liga e o Enter desliga, pelo teclado'));
 
-      // os dias à vista ficam sem prioridade: o número sai e o filtro desliga sozinho
-      await p.click('.secao-trello-conta .prio-filtro');
-      await p.waitForTimeout(500);
+      // os dias à vista ficam sem prioridade: o número vai a zero e o filtro desliga sozinho
+      await p.click('.secao-trello-conta .cfg-filtro');
+      await p.waitForTimeout(300);
       if (celular) {
         await p.evaluate((k) => {
           const s = document.querySelector('.secao-trello .semana');
@@ -878,15 +841,16 @@ async function filtroDasPrioridades(navegador, url, conferir) {
       } else await p.click('.secao-trello button[aria-label="Próxima semana"]');
       await p.waitForTimeout(1500);
       const longe = await cardsAVista(p);
-      conferir(!(await p.$('.secao-trello-conta .prio-filtro')) && longe.includes(celular ? 'agdmais5' : 'agdmais8'), rotulo(`sem prioridade à vista, o número sai e o filtro desliga sozinho (${longe.join(', ')})`));
+      const b3 = await botaoDoFiltro(p);
+      conferir(b3?.numero === '0' && b3.pressionado === 'false' && longe.includes(celular ? 'agdmais5' : 'agdmais8'), rotulo(`sem prioridade à vista, o número vai a zero e o filtro desliga sozinho (${longe.join(', ')})`));
       if (celular) await p.tap('.voltar-hoje');
       else await p.click('.secao-trello .voltar-hoje');
       await p.waitForTimeout(1500);
       conferir((await botaoDoFiltro(p))?.pressionado === 'false' && JSON.stringify(await cardsAVista(p)) === JSON.stringify(todos), rotulo('de volta em hoje, o filtro continua desligado, com todos os cards'));
 
       // recarregar volta sem filtro
-      await p.click('.secao-trello-conta .prio-filtro');
-      await p.waitForTimeout(500);
+      await p.click('.secao-trello-conta .cfg-filtro');
+      await p.waitForTimeout(300);
       await p.reload();
       await p.waitForSelector('.secao-trello .semana .coluna');
       await p.waitForTimeout(1200);
@@ -1143,12 +1107,6 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
       await fecharFicha();
       return v;
     };
-    // com revisão na fila, a agenda encolhe: a semana inteira mostra os cards
-    if (await p.isVisible('.secao-trello.encolhida')) {
-      await card.waitFor({ state: 'visible', timeout: 5000 });
-      await p.click('.pe-agenda .botao-texto:has-text("ver a semana inteira")');
-      await p.waitForTimeout(400);
-    }
     await card.waitFor({ state: 'visible', timeout: 5000 });
     // #152: o código no fim do nome, uma vez só, no padrão; nenhuma etiqueta embaixo; #156: a V1 não aparece no nome
     conferir((await nome()) === `${claquete} (H)`, rotulo(`a claquete sem código fica com a versão do roteiro, no fim do nome, sem a V1 (${await nome()})`));
@@ -1324,10 +1282,6 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
 
     // a agenda: a claquete com a letra, o card aberto com a letra e a versão, e a correção
     await levarAteAAgenda(p);
-    if (await p.isVisible('.secao-trello.encolhida')) {
-      await p.click('.pe-agenda .botao-texto:has-text("ver a semana inteira")');
-      await p.waitForTimeout(400);
-    }
     const card = p.locator('.secao-trello .semana [data-card="agdletrab"]');
     await card.waitFor({ state: 'visible', timeout: 5000 });
     const nome = async () => (await card.locator('.card-semana-claquete').innerText()).replace(/\s+/g, ' ').trim();
@@ -1424,22 +1378,13 @@ async function campanhaNaAgenda(navegador, url, conferir) {
       await p.goto(url);
       await p.waitForSelector('.secao-trello .semana .coluna');
       const card = (id) => p.locator(`.secao-trello .card-semana[data-card="${id}"]`);
-      const etiqueta = card('agdhoje1').locator('.campanhas.compacta');
-      await etiqueta.waitFor();
-      conferir((await etiqueta.locator('.campanha-nome').allTextContents()).join('|') === 'Lançamento Fictício', `${rotulo}: a etiqueta mostra a primeira campanha`);
-      conferir((await etiqueta.locator('.campanha-mais').textContent()).trim() === '+1', `${rotulo}: e "+1" das outras`);
-      conferir((await etiqueta.locator('.campanha-mais').getAttribute('title')) === 'AESP Fictícia', `${rotulo}: o título do "+1" diz quais`);
-      conferir((await card('agdhoje3').locator('.campanha-mais').count()) === 0, `${rotulo}: com uma campanha, sem "+N"`);
-      conferir((await card('agdhoje2').locator('.campanha').count()) === 0, `${rotulo}: sem campanha, sem etiqueta`);
-      // a etiqueta fica fora do botão do card (não abre o card) e sem "unha"
-      conferir((await etiqueta.evaluate((e) => !e.closest('.card-semana-abrir'))) === true, `${rotulo}: a etiqueta fica fora do botão do card`);
-      const unha = await etiqueta.locator('.campanha').evaluate((e) => ({ borda: parseFloat(getComputedStyle(e).borderLeftWidth), sombra: getComputedStyle(e).boxShadow }));
-      conferir(unha.borda === 0 && !/inset/.test(unha.sombra), `${rotulo}: sem unha`);
+      await card('agdhoje1').waitFor();
+      // #285: a agenda da fila é sempre a reduzida: no card, só a claquete; a etiqueta da campanha fica para o card aberto
+      conferir(await card('agdhoje1').locator('.campanhas').isHidden(), `${rotulo}: na agenda reduzida, a etiqueta fica para o card aberto`);
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${rotulo}: a página não rola para o lado`);
       await card('agdhoje1').scrollIntoViewIfNeeded();
       if (pasta) {
         await p.waitForTimeout(300);
-        await card('agdhoje1').screenshot({ path: `${pasta}/agenda-campanha-card-${rotulo}.png` });
         await p.screenshot({ path: `${pasta}/agenda-campanha-${rotulo}.png` });
       }
       // #171: o card abre no centro (CardAberto, o mesmo da Pauta, das Produções e dos Filmes), com todas as campanhas
@@ -1450,12 +1395,13 @@ async function campanhaNaAgenda(navegador, url, conferir) {
       await ficha.waitFor();
       conferir((await ficha.locator('.campanhas .campanha-nome').allTextContents()).join('|') === 'Lançamento Fictício|AESP Fictícia', `${rotulo}: o card aberto com todas as campanhas`);
       conferir((await p.locator('.card-aberto-camada').evaluate((c) => c.parentElement === document.body)) === true, `${rotulo}: o card aberto no centro, por cima da página`);
+      const etiqueta = ficha.locator('.campanhas').first();
+      const unha = await etiqueta.locator('.campanha').first().evaluate((e) => ({ borda: parseFloat(getComputedStyle(e).borderLeftWidth), sombra: getComputedStyle(e).boxShadow }));
+      conferir(unha.borda === 0 && !/inset/.test(unha.sombra), `${rotulo}: a etiqueta sem unha`);
       if (pasta) {
         await p.waitForTimeout(400);
         await p.screenshot({ path: `${pasta}/agenda-card-aberto-${rotulo}.png` });
       }
-      await p.keyboard.press('Escape');
-      await ficha.waitFor({ state: 'detached' });
       // o clique na etiqueta leva à página da campanha (#180), como em qualquer tela (a campanha fictícia não existe no
       // servidor: a página diz que ela não existe mais, mas o endereço é o dela)
       await etiqueta.getByRole('button', { name: 'Abrir a campanha Lançamento Fictício' }).click();
@@ -1622,6 +1568,11 @@ async function principal() {
       await apelidoPeloLapis(navegador, amb.url, conferir);
       await letraEVersaoNaAgenda(navegador, amb.url, amb.api, conferir);
       return;
+    }
+    // SO=filtro roda só o filtro das prioridades (#285)
+    if (process.env.SO === 'filtro') {
+      await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
+      return void (await filtroDasPrioridades(navegador, amb.url, conferir));
     }
     // SO=computador roda só a agenda no computador (as trocas de semana)
     if (process.env.SO === 'computador') {
