@@ -51,8 +51,16 @@ _Evitar_: modo limpo, limpo (o nome de antes)
 **Textura do papel** (#262):
 As fibras e o grão que as folhas do PROMeiro levam (a folha do roteiro, a ficha da fila, a tira de rascunho, a prévia).
 Cada pessoa escolhe **com** ou **sem** no perfil, junto do tema; fica lembrada no servidor e vem **com** de fábrica. Sem
-a textura, a folha fica **lisa**: o mesmo fundo claro e a mesma sombra.
+a textura, a folha fica **lisa**: o mesmo fundo claro e a mesma sombra. Vale no **estilo** Clássico; nos outros, a folha
+é lisa.
 _Evitar_: fundo de papel, granulado
+
+**Estilo** (o tema visual, #265):
+A pele do PROMeiro, escolhida por pessoa no perfil, ao lado do **tema** (claro ou escuro) e da **textura do papel**:
+**Clássico** (o de sempre e o de fábrica), **Gradientes**, **Careta**, **Retrô 8-bit** e **Cyberpunk**. Fica lembrado no
+servidor. O estilo muda as cores, as letras e a forma das peças, nunca o layout das telas. Fora do Clássico, a folha fica
+lisa. Cada estilo funciona no claro e no escuro: são as 10 combinações.
+_Evitar_: tema (que é o claro e o escuro), skin, pele
 
 **Enviar** (o roteiro):
 O momento em que o Roteiro escrito no PROMeiro ganha a **claquete** conferida e entra na fila, para a arte revisar, e na

@@ -237,7 +237,9 @@ async function umaCombinacao(b, s, estilo, modo) {
       }
       await abrirCard(p, 'Festa na Praça');
       await coerente(p, `${onde}: card aberto`, estilo);
-      await capturar(p, `card-${nome}-${visao}-${aparelho}`, celular);
+      // no celular, o card ocupa a tela e rola por dentro: a janela alta mostra o card inteiro na captura
+      if (celular && CAPTURAS) await p.setViewportSize({ width: 390, height: 1700 });
+      await capturar(p, `card-${nome}-${visao}-${aparelho}`);
       assert.deepEqual(erros, [], `${onde}: sem erro na página`);
       await ctx.close();
     }
