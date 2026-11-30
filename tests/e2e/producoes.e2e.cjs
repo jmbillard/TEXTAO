@@ -354,9 +354,9 @@ async function blocosLadoALado(p, largura) {
   const topos = await p.locator('.prod-bloco[data-praca="SP"] .prod-coluna').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
   assert.equal(new Set(topos).size, 1, `${largura}: no bloco, as colunas ficam lado a lado`);
   assert.deepEqual(await passamDaBorda(p), [], `${largura}: nada passa da borda do card`);
-  // no topo de cada coluna, o nome inteiro e a contagem na mesma linha
+  // no topo de cada coluna, o nome inteiro e a contagem na mesma linha (#309: a aberta sem a bolinha, o nome é a régua)
   const nomes = await p.locator('.prod-coluna:not(.fina) h3').evaluateAll((hs) =>
-    hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('i').getBoundingClientRect().top) < 12 })),
+    hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('.prod-coluna-nome').getBoundingClientRect().top) < 12 })),
   );
   assert.ok(nomes.every((n) => !n.cortado && n.linha), `${largura}: o nome da coluna e a contagem na mesma linha (${JSON.stringify(nomes)})`);
   // #210: a tela abre com o que cabe: a 1920 e a 1440 px, as três abertas e a fechada cabem e usam a largura toda (a
@@ -443,12 +443,14 @@ async function topoPreso(p, largura) {
   assert.ok(rolada.cobertas > 0 && rolada.fenda.every((o) => o === '1') && rolada.semFenda.every((o) => o === '0'), `a fenda só onde há card por baixo (${JSON.stringify(rolada)})`);
   await capturar(p, `01b-producoes-${largura}-rolada`);
   assert.ok(await p.evaluate(() => scrollY === 0), 'quem rola é a praça, não a página');
-  // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra
+  // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra a mais (#309: a sombra colada de sempre)
   const card = p.locator('.prod-card').first();
+  const sombraParada = await card.evaluate((c) => getComputedStyle(c).boxShadow);
+  assert.match(sombraParada, /rgba\(0, 0, 0/, 'o card com a sombra colada');
   await card.hover();
   await p.waitForTimeout(250);
   const hover = await card.evaluate((c) => ({ transform: getComputedStyle(c).transform, sombra: getComputedStyle(c).boxShadow }));
-  assert.deepEqual(hover, { transform: 'none', sombra: 'none' }, 'o hover não levanta o card');
+  assert.deepEqual(hover, { transform: 'none', sombra: sombraParada }, 'o hover não levanta o card');
   await p.mouse.move(2, 2);
   await colunas.evaluate((c) => (c.scrollTop = 0));
   await p.waitForTimeout(350);
@@ -479,8 +481,8 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // sem o texto de explicação (#159)
   assert.equal(await p.locator('.prod-sub').count(), 0, 'sem o texto de explicação');
   assert.equal(await p.getByText(/Um bloco por praça/).count(), 0, 'sem o texto de explicação');
-  // no máximo 3 praças abertas: a quarta (o INTER) fechada, com a sigla deitada no topo, menor (#267: nada de nome na
-  // vertical; o nome inteiro no leitor de tela) e o fundo da coluna vazia só no cabeçalho, sem o painel cinza até o pé. #217: com os blocos dos filmes e
+  // no máximo 3 praças abertas: a quarta (o INTER) fechada, com a sigla no topo, menor (#284 reaberto: na vertical,
+  // lida de baixo para cima, no computador; o nome inteiro no leitor de tela) e o fundo da coluna vazia só no cabeçalho, sem o painel cinza até o pé. #217: com os blocos dos filmes e
   // dos VTs fechados ao lado, a 1440 px cabem duas abertas
   // #284: o RJ e o INTER, sem Produção, ficam na pilha; a 1920 px cabem as três com card (os Filmes por último)
   assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'sem escolha, as que cabem abertas');
@@ -488,9 +490,9 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   const inter = await p.locator('.prod-bloco[data-praca="INTER"] h2').evaluate((h) => {
     const sigla = h.querySelector('.prod-sigla').getBoundingClientRect();
     const bloco = h.closest('.prod-bloco').getBoundingClientRect();
-    return { modo: getComputedStyle(h).writingMode, deitada: sigla.width > sigla.height, dentro: sigla.left >= bloco.left && sigla.right <= bloco.right, noTopo: sigla.top - bloco.top < 90, tam: parseFloat(getComputedStyle(h.querySelector('.prod-sigla')).fontSize), leitor: h.textContent };
+    return { modo: getComputedStyle(h).writingMode, deitada: sigla.width > sigla.height, dentro: sigla.left >= bloco.left && sigla.right <= bloco.right, noTopo: sigla.top - bloco.top < 140, tam: parseFloat(getComputedStyle(h.querySelector('.prod-sigla')).fontSize), leitor: h.textContent };
   });
-  assert.ok(inter.modo === 'horizontal-tb' && inter.deitada && inter.dentro && inter.noTopo && inter.tam < 28 && /INTER/.test(inter.leitor), `a praça fechada com a sigla deitada no topo, menor (${JSON.stringify(inter)})`);
+  assert.ok(inter.modo === 'vertical-rl' && !inter.deitada && inter.dentro && inter.noTopo && inter.tam < 28 && /INTER/.test(inter.leitor), `a praça fechada com a sigla na vertical no topo, menor (${JSON.stringify(inter)})`);
   {
     const vazias = await p.locator('.prod-bloco:not(.recolhido) .prod-coluna.fina').evaluateAll((cs) => cs.map((c) => ({ fundo: getComputedStyle(c).backgroundColor, alto: c.getBoundingClientRect().height, cabeca: c.querySelector('h3').getBoundingClientRect().height })));
     assert.ok(vazias.every((v) => v.fundo === 'rgba(0, 0, 0, 0)' && v.cabeca < v.alto), `a coluna vazia sem o painel cinza até o pé, só o cabeçalho pintado (${JSON.stringify(vazias)})`);
@@ -2279,8 +2281,8 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
 /**
  * #222, o prazo da Produção: o deadline de verdade, com dia e hora, separado da exibição. #217: no card, o prazo só
  * aparece quando existe (sem o "sem prazo" e sem a exibição, que ficam no card aberto). A Lia, Designer, não define (o
- * prazo é texto, não botão). Como Produtora do design, abre o card e clica no prazo dele: o balão do prazo (o BalaoDeEscolha, sem a busca): as horas sugeridas e a outra, os próximos dias sem os
- * domingos e, no pé, o aviso de que sem prazo o card não atrasa e a exibição. Escolhe 15h e um dia: o card mostra
+ * prazo é texto, não botão). Como Produtora do design, abre o card e clica no prazo dele: o balão do prazo (o BalaoDeEscolha, sem a busca): as horas sugeridas e a outra, os próximos dias seguidos
+ * (#293: com o domingo) e "outra data" e, no pé, a exibição. Escolhe 15h e um dia: o card mostra
  * "prazo <dia> · 15h" na hora, e a caixinha do desfazer volta ao "sem prazo". Define de novo (às 18h, a hora de
  * sempre), recarrega e o prazo fica; "Tirar o prazo" tira. O prazo que passou deixa o card atrasado (o prazo em
  * vermelho), e a exibição nunca atrasa nada. O Trello só recebe o due do card, com o dia e a hora (tirar limpa). A outra
@@ -2296,6 +2298,10 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
   };
   const papelDaLia = db.prepare('SELECT papel FROM usuarios WHERE email = ?').get(LIA)?.papel ?? 'designer';
   db.prepare("UPDATE producoes SET prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Show da Noite%' OR claquete LIKE 'Cozinha de Vó%'").run();
+  // #293: o balão de sempre, sem o prazo sugerido (que tem o passo dele, oPrazoSugerido): as entregues saem do histórico
+  // do prazo enquanto este passo roda (a etapa de mentira só aqui, e volta no fim)
+  const historico = db.prepare("SELECT id FROM producoes WHERE etapa = 'entregue'").all().map((l) => l.id);
+  for (const id of historico) db.prepare("UPDATE producoes SET etapa = 'arquivada' WHERE id = ?").run(id);
   // a Designer não define: o prazo é texto
   {
     const { ctx, p } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
@@ -2340,11 +2346,12 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await balao.locator('.cfg-escolher-busca').count(), 0, 'o balão do prazo não tem a busca');
     assert.deepEqual(await textos(balao.getByRole('radio')), ['12h', '15h', '18h', '20h']);
     assert.equal(await balao.getByRole('radio', { checked: true }).textContent(), '18h', 'sem prazo, a hora de sempre');
-    assert.equal(await balao.locator('li button').count(), 7, 'os próximos sete dias');
-    // o primeiro dia é hoje; no domingo, que o balão pula, amanhã (o teste não depende do dia em que roda)
-    const domingo = new Date().toLocaleDateString('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }) === 'Sun';
-    assert.equal((await balao.locator('li button .n').first().textContent()).trim(), domingo ? 'amanhã' : 'hoje');
-    assert.match(await balao.locator('.prazo-pe').textContent(), /Sem prazo, o card não atrasa\..*exibe/);
+    // #293: os sete dias seguidos (com o domingo) e "outra data", o calendário do mês
+    assert.equal(await balao.locator('li button').count(), 8, 'os próximos sete dias e "outra data"');
+    assert.equal((await balao.locator('li button .n').first().textContent()).trim(), 'hoje');
+    assert.equal((await balao.locator('li button .n').last().textContent()).trim(), 'outra data');
+    // #293: sem a frase de antes ("Sem prazo, o card não atrasa."); no pé, só a exibição
+    assert.match(await balao.locator('.prazo-pe').textContent(), /^exibe/);
     // a outra hora em 24h, no padrão do app (nunca "06:00 PM", o seletor do navegador)
     const outra = balao.getByRole('textbox', { name: 'Outra hora (24h)' });
     assert.equal(await outra.inputValue(), '18:00');
@@ -2413,8 +2420,193 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await ctx.close();
   }
   db.prepare("UPDATE producoes SET prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%'").run();
+  for (const id of historico) db.prepare("UPDATE producoes SET etapa = 'entregue' WHERE id = ?").run(id);
   db.prepare('UPDATE usuarios SET papel = ? WHERE email = ?').run(papelDaLia, LIA);
   console.log('ok: o prazo da Produção (#222): só quem define clica; o balão com as horas e os dias; na hora, com o desfazer; fica ao recarregar; tirar; o atrasou só do prazo; a exibição à parte; o due no Trello com a hora; a outra hora em 24h; no celular, cabe');
+}
+
+/**
+ * #293, o prazo sugerido pela exibição: com três entregues do SP (2 dias antes de ir ao ar) no histórico, o card aberto
+ * da Festa (sem prazo) mostra, no lugar do "definir o prazo", a proposta tracejada (a dica "Sugerido pela exibição");
+ * nada vai ao Trello até alguém aceitar. O calendário ao lado abre o balão: a sugestão no topo, com a marca "sugerido";
+ * os sete dias seguidos, com o domingo; o sábado e o domingo com o "plantão"; a data à direita só no "hoje" e no
+ * "amanhã"; sem a frase de antes. "outra data" troca a lista pelo calendário do mês, com as setas: um dia do mês que vem
+ * vira o prazo (e o desfazer volta à sugestão). Um toque na sugestão aceita: vira o prazo, com a caixinha do desfazer, e
+ * o due do card no Trello recebe o mesmo. As duas visões (o Produtor do design e o Produtor da edição), no computador e
+ * no celular, claro e escuro; o Pedido avulso (a exibição da claquete escrita) e os Meus cards do Hoje, pela mesma peça.
+ */
+async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
+  const PASTA = process.env.CAPTURAS_293 || CAPTURAS;
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const foto = async (p, nome, cheia = false) => {
+    if (!PASTA) return;
+    await p.waitForTimeout(350);
+    await p.mouse.move(2, 2);
+    await p.screenshot({ path: join(PASTA, `${nome}.png`), fullPage: cheia });
+  };
+  const papelDaLia = db.prepare('SELECT papel FROM usuarios WHERE email = ?').get(LIA)?.papel ?? 'designer';
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'produtor-edicao', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'produtor-edicao'").run(EDU, new Date().toISOString());
+  db.prepare("UPDATE usuarios SET papel = 'produtor', pracas = NULL WHERE email = ?").run(LIA);
+  db.prepare("UPDATE producoes SET prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%'").run();
+  // o histórico: três entregues do SP, cada uma às 12h de São Paulo, 2 dias antes de ir ao ar
+  const diaSP = (n) => new Date(Date.now() + n * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const em = new Date().toISOString();
+  const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, exibicao_em, arquivada, criada_em, atualizada_em) VALUES (?, ?, 'SP', 'entregue', '[]', ?, ?, 1, ?, ?)");
+  for (const n of [1, 2, 3]) inserir.run(`historico-293-${n}`, `Antiga ${n}`, `${diaSP(-20 - n)}T15:00:00.000Z`, diaSP(-18 - n), em, em);
+  const abrirAFesta = async (p, tocar) => {
+    await p.locator('.prod-bloco').first().waitFor();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) {
+      await tocar(sp);
+      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
+    }
+    const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+    await festa.scrollIntoViewIfNeeded();
+    await tocar(festa);
+    const painel = p.locator('.card-aberto');
+    await painel.locator('.cu-colunas').waitFor();
+    await p.locator('.card-aberto').evaluate((e) => Promise.race([Promise.allSettled(e.getAnimations({ subtree: true }).map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 3000))]));
+    return painel;
+  };
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['celular', { ...devices['iPhone 13'] }],
+  ];
+  for (const funcao of ['designer', 'editor'])
+    for (const [tela, opcoes] of TELAS)
+      for (const tema of ['light', 'dark']) {
+        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const celular = tela === 'celular';
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
+        p.setDefaultTimeout(15_000);
+        const tocar = (l) => (celular ? l.tap() : l.click());
+        chamadasAoTrello.splice(0);
+        const painel = await abrirAFesta(p, tocar);
+        assert.equal(await painel.locator('.cu').getAttribute('data-funcao'), funcao, `${nome}: a visão de quem olha`);
+        const sugerido = painel.locator('.cu-linha button.prod-prazo.sugerido');
+        await sugerido.waitFor();
+        assert.equal(await sugerido.getAttribute('title'), 'Sugerido pela exibição');
+        assert.match((await sugerido.textContent()).replace(/\s+/g, ' ').trim(), /^prazo (hoje|amanhã|[a-zá]{3} \d{1,2}\/\d{1,2}) · 18h$/, `${nome}: a sugestão no lugar do "definir o prazo"`);
+        assert.equal(await painel.getByRole('button', { name: 'definir o prazo' }).count(), 0, `${nome}: sem o "definir o prazo"`);
+        assert.equal(await sugerido.evaluate((b) => getComputedStyle(b).borderTopStyle), 'dashed', `${nome}: a sugestão tracejada`);
+        await semRolagemDeLado(p, `${nome}: a sugestão`);
+        if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-sugestao.png`));
+        // o balão, pelo calendário ao lado: a sugestão no topo
+        await tocar(painel.getByRole('button', { name: 'Escolher o prazo' }));
+        const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
+        await balao.waitFor();
+        const itens = balao.locator('li button');
+        assert.equal(await itens.count(), 9, `${nome}: a sugestão, os sete dias e "outra data"`);
+        assert.equal((await itens.first().locator('.cfg-escolher-marca').textContent()).trim(), 'sugerido');
+        assert.equal(await balao.locator('.cfg-escolher-marca', { hasText: 'plantão' }).count(), 2, `${nome}: o plantão no sábado e no domingo`);
+        assert.equal(await balao.locator('li .nota').count(), 2, `${nome}: a data à direita só no "hoje" e no "amanhã"`);
+        assert.equal(await balao.getByText('Sem prazo, o card não atrasa.').count(), 0, `${nome}: sem a frase`);
+        const caixa = await balao.boundingBox();
+        assert.ok(caixa.x >= 0 && caixa.x + caixa.width <= p.viewportSize().width, `${nome}: o balão cabe na tela`);
+        await foto(p, `${nome}-balao`);
+        // o calendário do mês, para os prazos longos
+        await tocar(balao.locator('li button', { hasText: 'outra data' }));
+        await balao.locator('.prazo-calendario').waitFor();
+        await tocar(balao.getByRole('button', { name: 'Próximo mês' }));
+        await foto(p, `${nome}-calendario`);
+        if (funcao === 'designer' && tela === 'computador' && tema === 'light') {
+          // um dia do mês que vem vira o prazo; o desfazer volta à sugestão
+          const mes = await balao.locator('.prazo-calendario-mes').textContent();
+          await balao.locator('.prazo-calendario-dia', { hasText: /^15$/ }).click();
+          await balao.waitFor({ state: 'detached' });
+          const definido = painel.locator('.cu-linha .prod-prazo:not(.sugerido)');
+          await definido.waitFor();
+          assert.match(await definido.textContent(), /15\/\d{1,2} · 18h/, `o dia 15 de ${mes} vira o prazo`);
+          await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+          await sugerido.waitFor();
+          // um toque aceita a sugestão: o prazo, a caixinha do desfazer e o due no Trello
+          chamadasAoTrello.splice(0);
+          const texto = (await sugerido.locator('b').textContent()).trim();
+          await sugerido.click();
+          await painel.locator('.cu-linha .prod-prazo.definir', { hasText: `prazo ${texto}` }).waitFor();
+          await p.locator('.desfazer', { hasText: 'Prazo de' }).waitFor();
+          await foto(p, `${nome}-aceito`);
+          const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET'));
+          assert.equal(escritas.length, 1, `o aceito vai ao Trello uma vez (${escritas.join(' | ')})`);
+          assert.match(escritas[0], new RegExp(`^PUT /cards/${card(2)} \\?due=\\d{4}-\\d{2}-\\d{2}T21:00:00\\.000Z$`), 'o due do card recebe o prazo aceito (18h de São Paulo)');
+          await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+          await sugerido.waitFor();
+        } else {
+          await p.keyboard.press('Escape');
+          await balao.waitFor({ state: 'detached' });
+          // a sugestão sozinha não vai ao Trello
+          assert.deepEqual(chamadasAoTrello.filter((c) => !c.startsWith('GET') && c.includes('due=')), [], `${nome}: a sugestão não vai ao Trello`);
+        }
+        assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+        await ctx.close();
+      }
+  if (PASTA)
+    for (const tela of ['computador', 'celular'])
+      for (const tema of ['claro', 'escuro']) await ladoALado(navegador, PASTA, `${tela}-${tema}-sugestao`, [`designer-${tela}-${tema}-sugestao`, `editor-${tela}-${tema}-sugestao`]);
+
+  // o Pedido avulso: a exibição da claquete escrita pela pessoa sugere o prazo, pela mesma peça
+  db.prepare('DELETE FROM rascunhos_do_pedido').run();
+  for (const tema of ['light', 'dark']) {
+    const n = tema === 'dark' ? 'escuro' : 'claro';
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema });
+    await p.locator('.prod-bloco').first().waitFor();
+    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) {
+      await sp.click();
+      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
+    }
+    await p.waitForLoadState('networkidle');
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pedido-avulso').waitFor();
+    await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
+    await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`ESTREIA DA SEMANA ${dm(6)} SP`);
+    await painel.getByRole('button', { name: '+ arte' }).click();
+    await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta');
+    await p.keyboard.press('Enter');
+    const sugerido = painel.locator('.cu-linha button.prod-prazo.sugerido');
+    await sugerido.waitFor();
+    await p.keyboard.press('Escape');
+    await p.mouse.move(2, 2);
+    await foto(p, `pedido-computador-${n}-sugestao`);
+    const texto = (await sugerido.locator('b').textContent()).trim();
+    await sugerido.click();
+    await painel.locator('.cu-linha .prod-prazo.definir', { hasText: `prazo ${texto}` }).waitFor();
+    await foto(p, `pedido-computador-${n}-aceito`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+    db.prepare('DELETE FROM rascunhos_do_pedido').run();
+  }
+
+  // os Meus cards do Hoje: a Lia na Festa, a sugestão no item, pela mesma peça
+  db.prepare("UPDATE producoes SET designers = '[\"Lia Moraes\"]', etapa = 'produzindo' WHERE claquete LIKE 'Festa na Praça%'").run();
+  for (const [tela, opcoes] of TELAS)
+    for (const tema of ['light', 'dark']) {
+      const n = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/');
+      const item = p.locator('.hoje-lista .prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) });
+      await item.waitFor();
+      const sugerido = item.locator('button.prod-prazo.sugerido');
+      await sugerido.waitFor();
+      await item.scrollIntoViewIfNeeded();
+      await foto(p, `hoje-${n}-sugestao`);
+      await semRolagemDeLado(p, `o Hoje ${n}`);
+      if (tela === 'computador' && tema === 'light') {
+        const texto = (await sugerido.locator('b').textContent()).trim();
+        await sugerido.click();
+        await item.locator('.prod-prazo.definir', { hasText: `prazo ${texto}` }).waitFor();
+        await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+        await sugerido.waitFor();
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  db.prepare("UPDATE producoes SET designers = '[]', etapa = 'entrada', prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%'").run();
+  db.prepare("DELETE FROM producoes WHERE id LIKE 'historico-293-%'").run();
+  db.prepare('UPDATE usuarios SET papel = ? WHERE email = ?').run(papelDaLia, LIA);
+  console.log('ok: o prazo sugerido (#293): a proposta tracejada no card aberto (as duas visões), no pedido e no Hoje; o balão com a sugestão no topo, o domingo, o plantão e o calendário do mês; aceitar vai ao due do Trello; o desfazer volta à sugestão');
 }
 
 async function oCardAberto(navegador, url, chamadasAoTrello, db) {
@@ -2473,10 +2665,11 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('option', { name: 'Domingo Show' }).click();
       await painel.locator('.pa-valor', { hasText: 'Domingo Show' }).waitFor();
       await festa.locator('.prod-atracao', { hasText: 'Domingo Show' }).waitFor();
-      // o prazo (#222): o balão do prazo (o mesmo do card), o quinto dia (pulando o domingo), às 18h
-      await painel.getByRole('button', { name: 'definir o prazo' }).click();
+      // o prazo (#222): o balão do prazo (o mesmo do card), o quinto dia, às 18h; #293: com o histórico, o balão abre
+      // pelo calendário ao lado da sugestão, que fica no topo da lista (os dias são os botões com o dia no valor)
+      await painel.getByRole('button', { name: /^(definir o prazo|Escolher o prazo)$/ }).click();
       const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
-      const dia = balao.locator('li button').nth(4);
+      const dia = balao.locator('li button[data-valor^="20"]').nth(4);
       const rotulo = `${(await dia.locator('.n').textContent()).trim()} · 18h`;
       await dia.click();
       await painel.locator('.cu-linha .prod-prazo', { hasText: rotulo }).waitFor();
@@ -5511,6 +5704,8 @@ async function principal() {
     // aberto, na Fila e na revisão
     else if (process.env.SO === 'prioridade') await aPrioridadeAMao(navegador, s.url, s.db, naPrioridade);
     else if (process.env.SO === 'prazo') await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
+    // SO=prazo-sugerido roda só o prazo sugerido (#293), com as capturas em CAPTURAS_293
+    else if (process.env.SO === 'prazo-sugerido') await oPrazoSugerido(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filmes-e-vts roda só os blocos dos filmes e dos VTs e os filtros "sem designer" e "meus cards" (#217)
     else if (process.env.SO === 'filmes-e-vts') await filmesEVtsEFiltros(navegador, s.url, s.db, s.api);
     // SO=prioridades roda só o filtro das prioridades (#285)
@@ -5572,6 +5767,7 @@ async function principal() {
     if (vale('produzindoComEspaco')) await produzindoComEspaco(navegador, s.url, s.db, s.api);
     if (vale('filmarOAcabamento')) await filmarOAcabamento(navegador, s.url, s.api);
     if (vale('oPrazo')) await oPrazo(navegador, s.url, chamadasAoTrello, s.db);
+    if (vale('oPrazoSugerido')) await oPrazoSugerido(navegador, s.url, chamadasAoTrello, s.db);
     if (vale('oCardAberto')) await oCardAberto(navegador, s.url, chamadasAoTrello, s.db);
     if (vale('filmarOCardAberto')) await filmarOCardAberto(navegador, s.url, s.db);
     if (vale('asCampanhas')) await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
@@ -5644,7 +5840,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     });
     assert.ok(forma.umaColuna && forma.empilhadas && forma.aEsquerda && !forma.vaza && forma.rolaDeLado <= 1, `as recolhidas numa coluna à esquerda, sem rolar de lado nem vazar (${JSON.stringify(forma)})`);
     // #284 reaberto: na pilha, cada recolhida é a tira de sempre (a de antes do #284): a alça e a seta no topo, uma embaixo
-    // da outra, a sigla deitada (16 px) e as contagens com as bolinhas embaixo, tudo à vista, também na vazia
+    // da outra, o nome na vertical (16 px) e as contagens com as bolinhas embaixo, tudo à vista, também na vazia
     const tiras = await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) =>
       bs.map((b) => {
         const [alca, seta, sigla, contas] = ['.prod-alca', '.prod-mostrar', '.prod-sigla', '.prod-contas-recolhido'].map((q) => b.querySelector(q));
@@ -5653,6 +5849,8 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
         return {
           praca: b.dataset.praca,
           emOrdem: r.every((x, i) => !i || x.top >= r[i - 1].bottom - 7),
+          // o nome na vertical, lido de baixo para cima (o giro do nome da coluna fina)
+          vertical: getComputedStyle(sigla.parentElement).writingMode === 'vertical-rl' && /rotate|matrix\(-1/.test(getComputedStyle(sigla.parentElement).transform) && r[2].height > r[2].width,
           centradas: r.every((x) => Math.abs(centro(x) - centro(r[0])) <= 2),
           aVista: [alca, seta].every((e) => getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity !== '0'),
           sigla: parseFloat(getComputedStyle(sigla).fontSize),
@@ -5661,7 +5859,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
         };
       }),
     );
-    assert.ok(tiras.every((t) => t.emOrdem && t.centradas && t.aVista && t.sigla === 16 && t.bolinhas === 3 && t.largura === 64), `as recolhidas com o visual de sempre (${JSON.stringify(tiras)})`);
+    assert.ok(tiras.every((t) => t.emOrdem && t.vertical && t.centradas && t.aVista && t.sigla === 16 && t.bolinhas === 3 && t.largura === 64), `as recolhidas com o visual de sempre (${JSON.stringify(tiras)})`);
     // as alças da recolhida e da aberta na mesma altura (o meio de cada uma)
     const alcas = await p.locator('.prod-alca').evaluateAll((as) => as.map((a) => { const r = a.getBoundingClientRect(); return { praca: a.closest('.prod-bloco').dataset.praca, meio: r.top + r.height / 2, visivel: getComputedStyle(a).visibility }; }));
     const daPilha = alcas.find((a) => a.praca === 'RJ');

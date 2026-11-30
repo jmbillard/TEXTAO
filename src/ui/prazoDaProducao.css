@@ -7,6 +7,14 @@ button.prod-prazo.definir:hover, button.prod-prazo.definir[aria-expanded='true']
 button.prod-prazo.definir:hover b { text-decoration: underline dotted var(--regua-forte); text-underline-offset: 3px; }
 /* a troca do valor: a mesma chegada dos campos do card aberto */
 .prod-prazo.trocou b { display: inline-block; animation: pa-valor-chega 0.35s var(--suave); }
+/* o prazo sugerido (#293): a proposta, tracejada e esmaecida, sem texto que explique (a dica diz "Sugerido pela
+   exibição"); um toque aceita. O calendário ao lado abre o balão */
+.prazo-sugerido-lugar { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+button.prod-prazo.sugerido { border: 1px dashed var(--regua-forte); background: none; padding: 1px 8px; border-radius: 999px; font: inherit; font-size: 11.5px; color: var(--tinta3); cursor: pointer; }
+button.prod-prazo.sugerido b { font-weight: 500; color: var(--tinta3); }
+button.prod-prazo.sugerido:hover { border-color: var(--tinta3); color: var(--tinta2); }
+button.prod-prazo.sugerido:hover b { color: var(--tinta); }
+.prazo-sugerido-lugar .prazo-outro { width: 24px; height: 24px; color: var(--tinta3); }
 .prazo-exibe { font-size: 11px; color: var(--tinta3); white-space: nowrap; }
 .prazo-exibe b { font-weight: 500; color: var(--tinta2); }
 
@@ -16,7 +24,24 @@ button.prod-prazo.definir:hover b { text-decoration: underline dotted var(--regu
 .prazo-balao .cfg-escolher-titulo.com-sub { padding-top: 6px; }
 .cfg-escolher.prazo-balao li .nota { color: var(--tinta3); }
 .prazo-pe { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--regua); margin-top: 6px; padding: 8px 8px 2px; }
-.prazo-sem-aviso { font-size: 12px; color: var(--tinta3); }
+.prazo-pe:not(:has(.botao-texto)) { justify-content: flex-end; }
+
+/* o calendário do mês (#293, os prazos longos): no lugar da lista dos dias, as setas do mês e a grade de domingo a
+   sábado; o plantão (o sábado e o domingo) mais claro; hoje sublinhado; o prazo atual no fundo */
+.prazo-calendario { padding: 0 4px 2px; }
+.prazo-calendario-topo { display: flex; align-items: center; gap: 4px; padding: 0 0 6px; }
+.prazo-calendario-topo .botao-icone { width: 30px; height: 30px; }
+.prazo-calendario-topo .botao-icone:disabled { opacity: 0.35; cursor: default; }
+.prazo-calendario-mes { flex: 1; text-align: center; font: 600 13px var(--sans); color: var(--tinta); }
+.prazo-calendario-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.prazo-calendario-semana { text-align: center; font: 500 11px var(--sans); color: var(--tinta3); padding: 2px 0 4px; }
+.prazo-calendario-dia { height: 34px; border: 0; border-radius: 9px; background: none; color: var(--tinta); font: 400 13.5px var(--sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+.prazo-calendario-dia:hover:not(:disabled), .prazo-calendario-dia[aria-current] { background: var(--neutro); }
+.prazo-calendario-dia[aria-current] { font-weight: 600; }
+.prazo-calendario-dia.plantao { color: var(--tinta3); }
+.prazo-calendario-dia.hoje { text-decoration: underline; text-underline-offset: 3px; }
+.prazo-calendario-dia:disabled { opacity: 0.35; cursor: default; }
+.prazo-calendario-voltar { display: block; margin: 6px 0 0 4px; font-size: 12.5px; }
 
 @media (max-width: 1100px) {
   /* o .segmento esconde o texto dos botões na tela estreita; as horas precisam dele */
@@ -25,6 +50,9 @@ button.prod-prazo.definir:hover b { text-decoration: underline dotted var(--regu
 @media (max-width: 600px) {
   .prazo-balao .prazo-horas .segmento button { height: 44px; min-width: 44px; }
   .prazo-balao .prazo-horas input { height: 44px; }
+  .prazo-calendario-dia { height: 44px; }
+  .prazo-calendario-topo .botao-icone, .prazo-sugerido-lugar .prazo-outro { width: 44px; height: 44px; }
+  button.prod-prazo.sugerido { min-height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .prod-prazo.trocou b { animation: none; }

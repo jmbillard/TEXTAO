@@ -4,6 +4,7 @@ import { ROTULO_DA_CLASSIFICACAO, claqueteSugerida, oQueFalta, rascunhoVazio, ty
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { comOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { dataDaClaquete } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { AnexosDoCard } from './AnexosDoCard';
@@ -98,6 +99,8 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
   // o editor pede sobretudo alteração; quem é da arte, arte nova (a pessoa troca no seletor)
   const [classificacao, setClassificacao] = useState<Classificacao>(() => (/editor|edicao/.test(papelDeQuemUsa()?.id ?? '') ? 'alteracao' : 'nova'));
   const [prazo, setPrazo] = useState<string | null>(null);
+  // o prazo sugerido (#293), pela exibição da claquete que a pessoa escreveu
+  const [prazoSugerido, setPrazoSugerido] = useState<string | null>(null);
   const [anexos, setAnexos] = useState<AnexoDoCard[]>([]);
   const [subindo, setSubindo] = useState<string[]>([]);
   const [menuAtracao, setMenuAtracao] = useState(false);
@@ -192,25 +195,30 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
 
   // a sugestão enquanto digita: as parecidas e a claquete igual
   const vez = useRef(0);
+  // #293: a exibição só da claquete que a pessoa escreveu (a sugerida sai do dia do prazo, ou de hoje: não é exibição)
+  const exibe = claqueteAMao ? dataDaClaquete(claquete) : '';
+  const nArtes = artes.filter((a) => a.trim()).length;
   useEffect(() => {
     if (!praca || (!atracao && !claquete.trim())) {
       setParecidas([]);
       setIgual(null);
+      setPrazoSugerido(null);
       return;
     }
     const minha = ++vez.current;
     const t = setTimeout(() => {
-      sugestoesDoPedido({ praca, atracao, claquete }).then(
+      sugestoesDoPedido({ praca, atracao, claquete, exibe, artes: String(nArtes || '') }).then(
         (r) => {
           if (minha !== vez.current) return;
           setParecidas(r.parecidas);
           setIgual(r.igual);
+          setPrazoSugerido(r.prazoSugerido ?? null);
         },
         () => {},
       );
     }, ESPERA_DA_SUGESTAO_MS);
     return () => clearTimeout(t);
-  }, [praca, atracao, claquete]);
+  }, [praca, atracao, claquete, exibe, nArtes]);
   // a escolhida que saiu da sugestão (outra praça, outra atração) deixa de ser o "juntar"; a igual vira a escolhida
   useEffect(() => {
     if (igual) {
@@ -346,7 +354,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
           <span className="pedido-classificacao-lugar">
             <SeletorComIcones className="pedido-classificacao" rotulo="Arte nova ou Alteração" dado="classificacao" opcoes={OPCOES_DA_CLASSIFICACAO} escolhida={classificacao} escolher={setClassificacao} />
           </span>
-          <PrazoDoCard c={{ id: 'pedido', claquete, atracao, praca, etapa: 'entrada', marcador: '', designers: [], artes: { aProduzir: null, entregues: 0 }, alta: false, prazo, semCard: true, entregaEm: null }} hoje={hoje} definir={(_, p) => setPrazo(p)} convidar livre />
+          <PrazoDoCard c={{ id: 'pedido', claquete, atracao, praca, etapa: 'entrada', marcador: '', designers: [], artes: { aProduzir: null, entregues: 0 }, alta: false, prazo, ...(prazoSugerido ? { prazoSugerido } : {}), exibe: exibe || null, semCard: true, entregaEm: null }} hoje={hoje} definir={(_, p) => setPrazo(p)} convidar livre />
         </p>
       </header>
 

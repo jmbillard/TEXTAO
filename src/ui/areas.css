@@ -231,12 +231,29 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 @media (max-width: 600px) {
   .caminho-area { margin-left: -4px; }
   /* os caminhos no celular (#168): só os ícones, mesmo o aberto, que fica com o fundo tingido; a bolinha antes da
-     Pauta. Com 44 px de largura e de altura (o toque, #266); com muitos, eles rolam de lado na barra */
-  .caminhos-do-topo { margin: 0; gap: 0; }
-  .caminhos-do-topo > a { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; }
-  .caminhos-do-topo > a.aberto { background: color-mix(in srgb, var(--ultra) 12%, transparent); }
+     Pauta. Cada um com 44 px de largura e de altura (o toque, #266), mas os vizinhos se encostam 4 px de cada lado
+     (#313): de ícone a ícone, 36 px, e cabem mais telas antes de rolar (o padding do nav devolve os 4 px das pontas).
+     O fundo tingido do aberto (e o do hover e o contorno do foco) fica no ícone, justo, com 6 px de folga em volta,
+     dentro do quadrado do toque; o raio é o do estilo (o Retrô, sem raio). Com muitos, eles rolam de lado na barra */
+  .caminhos-do-topo { margin: 0; gap: 0; padding: 0 4px; --esmaecer: 20px; --esmaecer-antes: 0px; --esmaecer-depois: 0px; }
+  .caminhos-do-topo > a { flex: none; width: 44px; height: 44px; margin: 0 -4px; padding: 0; justify-content: center; border-radius: 0; }
+  .caminhos-do-topo > a, .caminhos-do-topo > a:hover, .caminhos-do-topo > a.aberto { background: none; }
+  .caminhos-do-topo > a:focus-visible { outline: 0; }
+  .caminhos-do-topo .caminho-icone { padding: 6px; border-radius: 8px; transition: background-color var(--medio) var(--suave); }
+  .caminhos-do-topo > a:hover .caminho-icone { background: var(--neutro); }
+  .caminhos-do-topo > a.aberto .caminho-icone { background: color-mix(in srgb, var(--ultra) 12%, transparent); }
+  .caminhos-do-topo > a:focus-visible .caminho-icone { outline: 2px solid var(--ultra); outline-offset: 1px; }
+  .caminhos-do-topo .caminho-aviso { top: 3px; right: 2px; }
   .caminhos-do-topo .caminho-nome { display: none; }
-  .caminho-bolinha { margin: 0 1px; }
+  .caminho-bolinha { margin: 0 3px; }
+  /* as pontas da rolagem (#313): a que tem mais para rolar esmaece até sumir na borda, e nenhum ícone aparece cortado
+     em seco (useRolagemDoTopo marca as pontas e mantém a tela aberta fora do esmaecido) */
+  .caminhos-do-topo[data-mais-antes] { --esmaecer-antes: var(--esmaecer); }
+  .caminhos-do-topo[data-mais-depois] { --esmaecer-depois: var(--esmaecer); }
+  .caminhos-do-topo:is([data-mais-antes], [data-mais-depois]) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--esmaecer-antes), #000 calc(100% - var(--esmaecer-depois)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--esmaecer-antes), #000 calc(100% - var(--esmaecer-depois)), transparent);
+  }
   /* #269: só os caminhos que o papel usa (e o da tela), para o topo caber sem rolar de lado */
   .caminhos-do-topo > .fora-do-celular { display: none; }
   /* a dica do nome só no foco pelo teclado (o nome vai no aria-label): parada, ela não alarga a fila dos caminhos */

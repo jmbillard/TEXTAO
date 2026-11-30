@@ -167,6 +167,9 @@
 
 /* ---------- Careta: só cinzas, tudo em Inter ---------- */
 :root[data-estilo='careta'] {
+  /* a cor da etapa é a da bolinha de lá (#309): produzindo cheia na tinta, a entregue no cinza */
+  --etapa-produzindo: var(--tinta);
+  --etapa-entregue: var(--tinta3);
   --mesa: #f4f4f3;
   --papel: #ffffff;
   --cartao: #ffffff;
@@ -469,6 +472,8 @@
 
 /* ---------- Cyberpunk: o neon ciano e magenta ---------- */
 :root[data-estilo='cyber'] {
+  /* a cor da etapa é a da bolinha de lá (#309): quem está produzindo, no magenta */
+  --etapa-produzindo: var(--n2);
   --n1: #0b6a83;
   --n2: #b5179e;
   --n-brilho: rgb(11 106 131 / 22%);
@@ -667,6 +672,12 @@
 :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto .caminho-texto { color: var(--tinta); }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a[aria-current='page']:hover { background: var(--papel); }
 :root[data-estilo='gradientes'] .caminho-bolinha { background: rgb(255 255 255 / 55%); }
+/* no celular (#313), o fundo do hover e do aberto fica no ícone, justo, e não no quadrado do toque */
+@media (max-width: 600px) {
+  :root[data-estilo='gradientes'] .caminhos-do-topo > a:is(:hover, .aberto, [aria-current='page']:hover) { background: none; }
+  :root[data-estilo='gradientes'] .caminhos-do-topo > a:hover .caminho-icone { background: rgb(255 255 255 / 16%); }
+  :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto .caminho-icone { background: var(--papel); }
+}
 :root[data-estilo='gradientes'] .barra-topo .perfil-botao { border-color: transparent; background: rgb(255 255 255 / 18%); color: #fff; }
 :root[data-estilo='gradientes'] .barra-topo .perfil-avatar { background: #fff; color: #6d28d9; }
 :root[data-estilo='gradientes'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: #fff; }
@@ -794,6 +805,14 @@
 :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 10%); color: #f4f4f4; }
 :root[data-estilo='retro'] .caminhos-do-topo > a[aria-current='page']:hover { background: none; }
 :root[data-estilo='retro'] .caminho-bolinha { background: #94b0c2; }
+@media (max-width: 600px) {
+  /* a letra pixel é mais larga: no celular, o logo na grade de 8 px dela (16 px), para sobrar lugar para o menu e a
+     tela aberta ficar à vista mesmo a 360 px (#313); o título em volta no mesmo corpo, para a linha dele não baixar o
+     logo do eixo do topo */
+  :root[data-estilo='retro'] .barra-topo :is(.bib-marca, .bib-marca .logo-app) { font-size: 16px; }
+  :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: none; }
+  :root[data-estilo='retro'] .caminhos-do-topo > a:hover .caminho-icone { background: rgb(255 255 255 / 10%); }
+}
 :root[data-estilo='retro'] .barra-topo .perfil-botao { border: 0; background: #f4f4f4; color: #1a1c2c; box-shadow: 0 -2px 0 0 #1a1c2c, 0 2px 0 0 #1a1c2c, -2px 0 0 0 #1a1c2c, 2px 0 0 0 #1a1c2c; }
 :root[data-estilo='retro'] .barra-topo .perfil-avatar { background: var(--px-destaque); color: #1a1c2c; font: 400 10px/28px var(--pixel); }
 :root[data-estilo='retro'] .barra-topo .caminho-nome .sub { top: calc(100% + 2px); }
@@ -801,6 +820,8 @@
 /* as caixas: sem raio, com a borda em degrau e a sombra dura */
 :root[data-estilo='retro'] .prod-bloco { border: 0; box-shadow: var(--px-contorno-3), 7px 7px 0 0 var(--px-sombra); }
 :root[data-estilo='retro'] .prod-card { border: 0; box-shadow: var(--px-contorno); }
+/* nas colunas das Produções, a sombra colada junto do contorno (#309) */
+:root[data-estilo='retro'] .prod-coluna .prod-card { box-shadow: var(--px-contorno), var(--sombra-colada); }
 :root[data-estilo='retro'] :is(.botao, .cfg-filtro, .segmento, .cadeado-do-texto, .ficha, .cda-caminho, .perfil-painel, .menu-de-contexto) { border-color: transparent; box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .segmento button[aria-checked='true'] { box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .card-aberto { box-shadow: var(--px-contorno-3), 10px 10px 0 0 var(--px-sombra); }
@@ -842,6 +863,10 @@
 :root[data-estilo='cyber'] .prod-bloco { --c: 12px; border-color: var(--n-borda); box-shadow: inset 0 0 22px -8px var(--n-brilho); }
 :root[data-estilo='cyber'] .prod-card { --c: 9px; border-color: var(--regua-forte); }
 :root[data-estilo='cyber'] .prod-card:hover { border-color: var(--n1); }
+/* a sombra colada (#309): o recorte do card corta o box-shadow, então ela vai no item da lista, por drop-shadow, seguindo
+   a quina */
+:root[data-estilo='cyber'] .prod-coluna .prod-card { box-shadow: none; }
+:root[data-estilo='cyber'] .prod-coluna .vaga-dentro:has(> .prod-card) { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 18%)); }
 :root[data-estilo='cyber'] .card-aberto { --c: 14px; box-shadow: inset 0 0 0 1px var(--n-borda), inset 0 0 30px -10px var(--n-brilho); }
 /* no celular, o card aberto ocupa a tela inteira e rola até a borda: sem o recorte, que cortaria a barra na quina */
 @media (max-width: 600px) { :root[data-estilo='cyber'] .card-aberto { clip-path: none; box-shadow: none; } }

@@ -112,6 +112,8 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-escolher li button:hover:not(:disabled), .cfg-escolher li button[aria-current] { background: var(--neutro); }
 .cfg-escolher li button:disabled { opacity: 0.45; cursor: default; }
 .cfg-escolher li .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* a etiqueta discreta ao lado do nome (#293: o plantão, o sugerido) */
+.cfg-escolher-marca { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--regua-forte); color: var(--tinta3); font: 500 11px var(--sans); vertical-align: 1px; }
 .cfg-escolher li .nota { font: 500 12px var(--sans); color: var(--producao); white-space: nowrap; }
 .cfg-marcar { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--regua-forte); display: grid; place-items: center; flex: none; color: var(--no-ultra); }
 .cfg-escolher li button[aria-pressed='true'] .cfg-marcar { background: var(--ultra); border-color: var(--ultra); }

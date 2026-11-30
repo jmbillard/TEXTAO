@@ -33,6 +33,8 @@ export interface OpcaoDoBalao {
   nome: string;
   nota: string;
   desligada: boolean;
+  /** a etiqueta discreta ao lado do nome (#293: "plantão" no sábado e no domingo, "sugerido" no prazo sugerido) */
+  marca?: string;
 }
 
 export function BalaoDeEscolha({
@@ -123,7 +125,10 @@ export function BalaoDeEscolha({
                   {atual.has(o.id) && <Icone nome="certo" tam={12} traco={2.6} />}
                 </span>
               )}
-              <span className="n">{o.nome}</span>
+              <span className="n">
+                {o.nome}
+                {o.marca && <span className="cfg-escolher-marca">{o.marca}</span>}
+              </span>
               {o.nota && <span className="nota">{o.nota}</span>}
             </button>
           </li>

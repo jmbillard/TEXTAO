@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atrasou, diaEHoraDoPrazo, diasDoBalao, ehPrazo, horaCurta, horaDigitada, prazoDe, prazoDoDiaDeAntes } from '../src/modelo/prazo';
+import { atrasou, diaEHoraDoPrazo, diasDoBalao, ehPlantao, ehPrazo, mesPorExtenso, mesVizinho, semanasDoMes, horaCurta, horaDigitada, prazoDe, prazoDoDiaDeAntes } from '../src/modelo/prazo';
 
 /* O prazo da Produção (#222): o deadline, com dia e hora de São Paulo, separado da exibição. */
 describe('o prazo da Produção (#222)', () => {
@@ -49,8 +49,23 @@ describe('o prazo da Produção (#222)', () => {
     expect(atrasou({ prazo: null, etapa: 'entrada' }, agora)).toBe(false);
   });
 
-  it('os dias do balão: sete, de hoje em diante, sem os domingos', () => {
+  it('os dias do balão: sete seguidos, de hoje em diante, com o domingo (#293)', () => {
     // 28/11/2026 é sábado
-    expect(diasDoBalao('2026-11-28')).toEqual(['2026-11-28', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+    expect(diasDoBalao('2026-11-28')).toEqual(['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
+  });
+
+  it('o plantão é o sábado e o domingo (#293)', () => {
+    expect(['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'].map(ehPlantao)).toEqual([false, true, true, false]);
+  });
+
+  it('o calendário do mês (#293): as semanas de domingo a sábado, com os buracos antes do dia 1 e depois do último', () => {
+    // dezembro de 2026 começa numa terça e acaba numa quinta
+    const s = semanasDoMes('2026-12');
+    expect(s).toHaveLength(5);
+    expect(s[0]).toEqual([null, null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+    expect(s[4]).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null]);
+    expect(mesVizinho('2026-12', 1)).toBe('2027-01');
+    expect(mesVizinho('2027-01', -1)).toBe('2026-12');
+    expect(mesPorExtenso('2027-01')).toBe('janeiro de 2027');
   });
 });

@@ -210,6 +210,56 @@ function useNomesDoTopo() {
   return [nomes, setNav] as const;
 }
 
+/** O tanto que cada ponta da rolagem esmaece (`--esmaecer` em areas.css), se o CSS não disser. */
+const ESMAECER = 20;
+
+/**
+ * A rolagem do menu do topo no celular (#209, #313). As pontas: a que tem mais para rolar esmaece (`data-mais-antes`
+ * e `data-mais-depois` no nav, que ligam a máscara em areas.css), para nenhum ícone aparecer cortado em seco na borda.
+ * A tela aberta fica à vista, fora do esmaecido (rola até ela ficar no meio do menu): ao montar, ao trocar de tela e
+ * sempre que a largura do menu muda (a letra do estilo que carrega depois e alarga o logo, o aparelho que gira). A
+ * rolagem da pessoa fica como ela deixou enquanto a largura não muda.
+ */
+function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefined) {
+  useLayoutEffect(() => {
+    if (!nav) return;
+    const marcar = () => {
+      const max = nav.scrollWidth - nav.clientWidth;
+      nav.toggleAttribute('data-mais-antes', max > 1 && nav.scrollLeft > 1);
+      nav.toggleAttribute('data-mais-depois', max > 1 && nav.scrollLeft < max - 1);
+    };
+    const mostrar = () => {
+      const fundo = nav.querySelector('a[aria-current] .caminho-icone');
+      if (fundo && nav.scrollWidth > nav.clientWidth + 1) {
+        const folga = parseFloat(getComputedStyle(nav).getPropertyValue('--esmaecer')) || ESMAECER;
+        const n = nav.getBoundingClientRect();
+        const f = fundo.getBoundingClientRect();
+        // fora da vista (ou dentro do esmaecido de uma ponta): rola até ela ficar no meio do menu
+        if (f.left < n.left + folga - 0.5 || f.right > n.right - folga + 0.5) nav.scrollLeft += Math.round(f.left + f.width / 2 - (n.left + n.width / 2));
+      }
+      marcar();
+    };
+    mostrar();
+    let largura = nav.clientWidth;
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      if (nav.clientWidth === largura) return marcar();
+      largura = nav.clientWidth;
+      mostrar();
+    });
+    ro?.observe(nav);
+    nav.addEventListener('scroll', marcar, { passive: true });
+    window.addEventListener('resize', mostrar);
+    let vivo = true;
+    void document.fonts?.ready.then(() => vivo && mostrar());
+    return () => {
+      vivo = false;
+      ro?.disconnect();
+      nav.removeEventListener('scroll', marcar);
+      window.removeEventListener('resize', mostrar);
+    };
+  }, [nav, atual]);
+}
+
 /**
  * Os caminhos da linha do logo (#105, #156, #168), o menu do topo: todos com o nome quando cabem, senão só o da tela
  * atual (#305, pela medida da barra: `useNomesDoTopo`); sempre na mesma ordem e no mesmo lugar — na Designer,
@@ -232,14 +282,13 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   const chamado = producoes ? avisos.card : null;
   const [aberto, setAberto] = useState(() => abertoAntes ?? atual);
   const [nomes, medirNomes] = useNomesDoTopo();
-  /* no celular, com muitos caminhos, eles rolam de lado na barra (#209): o da tela fica à vista */
-  const mostrarOAtual = useCallback((nav: HTMLElement | null) => {
-    medirNomes(nav);
-    const agora = nav?.querySelector<HTMLElement>('a[aria-current]');
-    if (!nav || !agora || nav.scrollWidth <= nav.clientWidth) return;
-    const passa = agora.getBoundingClientRect().right - nav.getBoundingClientRect().right;
-    if (passa > 0) nav.scrollLeft += passa + 4;
+  // no celular, com muitos caminhos, eles rolam de lado na barra (#209): pontas esmaecidas e o da tela à vista (#313)
+  const [nav, setNav] = useState<HTMLElement | null>(null);
+  const pegarONav = useCallback((n: HTMLElement | null) => {
+    medirNomes(n);
+    setNav(n);
   }, [medirNomes]);
+  useRolagemDoTopo(nav, atual);
   useEffect(() => {
     abertoAntes = atual;
     if (aberto === atual) return;
@@ -272,7 +321,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   const i = caminhos.findIndex((c) => c.id === primeiraComum);
   const bolinhaNoCelular = i > 0 && caminhos.slice(0, i).some(noCelular) && caminhos.slice(i).some(noCelular);
   return (
-    <nav className="caminhos-do-topo" aria-label="Caminhos" data-nomes={nomes} ref={mostrarOAtual}>
+    <nav className="caminhos-do-topo" aria-label="Caminhos" data-nomes={nomes} ref={pegarONav}>
       {caminhos.map((c) => {
         const aviso = temAviso(c);
         const textoDoAviso =

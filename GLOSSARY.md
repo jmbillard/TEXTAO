@@ -704,6 +704,22 @@ quando o prazo passou e ela não foi entregue: só o prazo diz, e sem prazo nunc
 ia ao Trello às 18h) virou o dia às 18h.
 _Evitar_: prazo de entrega (o `due` do card do Trello, que só aparece na linha do tempo), "ao ar" ou exibição como prazo
 
+**Prazo sugerido**:
+A proposta de prazo que o PROMeiro faz ao card sem prazo (#293): o **dia de exibição** menos a **folga típica**, às 18h
+de São Paulo. A folga é quantos dias (de São Paulo) a entrega veio antes da exibição; a típica é a mediana das folgas
+dos cards entregues nos últimos 180 dias **parecidos** (a mesma praça, a mesma complexidade e o número de artes na mesma
+faixa: 1, 2–3, 4–6, 7 ou mais); com menos de 3 parecidos, vale a praça; com menos de 3 da praça, todos. A folga que não
+faz sentido (depois de ir ao ar, ou mais de 30 dias antes) fica fora; no número par, a maior das duas do meio. O dia
+que cai no **plantão** volta para a sexta, e nunca fica antes de hoje. Sem exibição (ou com ela já passada), sem
+histórico, com prazo ou na entregue, não há sugestão. É só uma proposta: até alguém aceitar (um toque, com o desfazer),
+o card **não tem prazo** (não conta nas listas, no Hoje nem no Trello); aceita, é o prazo de sempre, e vai ao due. No
+Pedido avulso, a exibição é a da claquete que a pessoa escreveu. A regra pura: `src/modelo/prazoSugerido.ts`.
+_Evitar_: prazo automático, prazo padrão
+
+**Plantão** (no prazo):
+O sábado e o domingo no balão do prazo (#293): a marca discreta "plantão" ao lado do dia. O prazo sugerido nunca cai
+nele (volta para a sexta); a pessoa pode escolher o dia do plantão à mão.
+
 **API das Produções**:
 A rota só de leitura (`GET /api/publico/producoes?de=AAAA-MM-DD&ate=AAAA-MM-DD`, #185) de onde um produtor da arte
 puxa as Produções para o dashboard dele, fora do login, com o token dela (`PRODUCOES_API_TOKEN`, que se revoga trocando
