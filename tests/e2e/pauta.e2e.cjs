@@ -317,7 +317,8 @@ async function noComputador(navegador, url, tema) {
 
   // a produção da arte aparece só na coluna de hoje; nos outros dias, só o nome
   assert.ok((await celula(p, 'Ana Ribeiro', hoje).locator('.pauta-producao').count()) > 0);
-  assert.equal(await celula(p, 'Ana Ribeiro', segunda).locator('.pauta-producao').count(), 0);
+  // (na segunda-feira, a segunda é hoje: o outro dia é a terça)
+  assert.equal(await celula(p, 'Ana Ribeiro', hoje === segunda ? mais(segunda, 1) : segunda).locator('.pauta-producao').count(), 0);
 
   // o aviso não é item da pauta: só o ⚑ com o número; o texto abre ao passar o mouse
   const avisoDeHoje = celula(p, 'Carla Duarte', hoje);
@@ -501,7 +502,9 @@ async function noComputador(navegador, url, tema) {
   await p.getByRole('button', { name: 'Semana anterior' }).click();
   await p.locator(`th.pauta-dia[data-dia="${anterior}"]`).waitFor();
   assert.equal(hash(p), `#/pauta/semana/${anterior}`);
-  assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-item .pauta-texto')), [`Esporte Antigo ${diaMes(mais(anterior, 3))}`]);
+  // (no começo da semana, anteontem e ontem caem na anterior, com as claquetes do #207)
+  const naAnterior = (d) => d >= anterior && d < segunda;
+  assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-item .pauta-texto')), [`Esporte Antigo ${diaMes(mais(anterior, 3))}`, ...(naAnterior(ANTEONTEM) ? [EDITADA, REPASSADA] : []), ...(naAnterior(ONTEM) ? [`${REPASSADA} V2`] : [])]);
   assert.equal(await p.locator('th.pauta-dia.hoje').count(), 0);
   // o "voltar para hoje" da agenda (#171): aparece fora da semana de hoje
   await p.locator('.pauta-nav .voltar-hoje:not(.fora)').waitFor();
@@ -924,9 +927,10 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal(hash(p), `#/pauta/dia/${mais(hoje, -1)}`);
   await p.keyboard.press('ArrowRight');
   await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
-  await p.locator(`.pauta-fita button[data-dia="${segunda}"]`).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(segunda) }).waitFor();
-  assert.equal(hash(p), `#/pauta/dia/${segunda}`);
+  // (TROCA: a segunda, ou a terça quando hoje é a segunda)
+  await p.locator(`.pauta-fita button[data-dia="${TROCA}"]`).click();
+  await p.locator('.pauta-periodo', { hasText: porExtenso(TROCA) }).waitFor();
+  assert.equal(hash(p), `#/pauta/dia/${TROCA}`);
   await p.locator('.pauta-nav .voltar-hoje').click();
   await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
 
