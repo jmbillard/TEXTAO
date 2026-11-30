@@ -3,6 +3,18 @@ import type { TipoEtiqueta } from '../modelo/tipos';
 
 /* Ícones de traço fino, todos no mesmo desenho da tesoura. */
 
+/**
+ * As partes do cadeado, para quem anima cada uma (o cadeado da revisão, `CadeadoDoTexto`) sem redesenhar o ícone: o
+ * desenho é um só, no centro do quadro 24 (a tinta, com o traço, vai de 4 a 20 na horizontal e de 2 a 22 na vertical).
+ * #290: o cadeado da revisão tinha o próprio desenho, 1,5 unidade à esquerda, e no círculo do botão ele ficava 1 px torto.
+ */
+export const PARTES_DO_CADEADO = {
+  caixa: 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z',
+  arco: 'M8 11V7a4 4 0 0 1 8 0v4',
+  // o buraco da chave, no meio da caixa (só no cadeado da revisão, que gira a chave)
+  buraco: 'M12 15.1v1.8',
+} as const;
+
 const D = {
   arte: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M6 14h8',
   // a edição: a tira de filme vazada em volta da agulha do playhead
@@ -62,7 +74,7 @@ const D = {
   // o Andamento do projeto: as barras subindo
   andamento: 'M4 20h16 M6 16v-3 M11 16V9 M16 16V5',
   historico: 'M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2',
-  cadeado: 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4',
+  cadeado: `${PARTES_DO_CADEADO.caixa} ${PARTES_DO_CADEADO.arco}`,
   olho: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   borracha: 'M20 20H9 M4.5 14.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 20H8l-3.5-3.5a1.4 1.4 0 0 1 0-2z',
   // a Configuração: os controles, a alça de arrastar, a padrão e o ligado à mão

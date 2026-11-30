@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BotaoQueSeExpande } from './pecas';
+import { PARTES_DO_CADEADO } from './icones';
 import './cadeadoDoTexto.css';
 
 /**
@@ -43,9 +44,10 @@ export function CadeadoDoTexto({ aberto, mudar, chacoalhar = 0 }: { aberto: bool
       } as React.ButtonHTMLAttributes<HTMLButtonElement> & { ref: React.Ref<HTMLButtonElement> }}
       icone={
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path className="arco" d="M6.5 11V7.5a4 4 0 0 1 8 0V11" />
-          <rect className="caixa" x="3.5" y="11" width="14" height="10" rx="2" />
-          <path className="buraco" d="M10.5 15.2v1.8" />
+          {/* o mesmo desenho do ícone do cadeado, no centro do quadro (#290), em partes para animar */}
+          <path className="arco" d={PARTES_DO_CADEADO.arco} />
+          <path className="caixa" d={PARTES_DO_CADEADO.caixa} />
+          <path className="buraco" d={PARTES_DO_CADEADO.buraco} />
         </svg>
       }
     />

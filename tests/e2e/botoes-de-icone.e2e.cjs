@@ -2,7 +2,9 @@
 //
 // O `BotaoQueSeExpande` fechado é só o ícone, e o ícone fica no centro do botão: o recuo do texto que abre no hover não
 // pode sobrar ao lado dele (#279 corrigiu só no cadeado; #290 corrige na peça). Mede, nos 5 estilos, no claro e no
-// escuro, o centro do ícone contra o centro do botão (±0,5 px) e que o botão fechado é quadrado ou redondo:
+// escuro, o centro do desenho do ícone (a tinta: as formas pelo getBBox, na tela, com o traço) contra o centro do botão
+// (±0,5 px, nos dois eixos) e que o botão fechado é quadrado ou redondo. A caixa do svg no centro não basta: o cadeado
+// tinha a caixa no centro e o desenho 1 px à esquerda no quadro (#290 reaberto):
 // - na Agenda, o card resumido: o expandir e o Trello; no card completo, o voltar ao resumo e o Trello;
 // - na revisão, o cadeado do canto da folha.
 // No celular (sem hover), o texto fica à vista: o ícone e o texto, juntos, no centro do botão (o mesmo recuo dos dois
@@ -44,7 +46,23 @@ async function lembrar(api, estilo) {
 /** As medidas do botão: o centro dele, o do ícone e, com o texto à vista, o recuo de cada lado do conteúdo. */
 const medir = (b) => {
   const r = b.getBoundingClientRect();
-  const icone = b.querySelector(':scope > svg').getBoundingClientRect();
+  const svg = b.querySelector(':scope > svg');
+  const icone = svg.getBoundingClientRect();
+  // a tinta: a união das caixas de cada forma desenhada (getBBox), levadas à tela pela matriz dela (getScreenCTM, que
+  // inclui as transformações do CSS) e acrescidas de meio traço de cada lado. O centro dela é o que o olho vê no círculo
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const f of svg.querySelectorAll('path, rect, circle, ellipse, line, polyline, polygon')) {
+    const est = getComputedStyle(f);
+    if (est.display === 'none' || est.visibility === 'hidden') continue;
+    const bb = f.getBBox();
+    const m = f.getScreenCTM();
+    const meio = est.stroke && est.stroke !== 'none' ? (parseFloat(est.strokeWidth) || 0) / 2 : 0;
+    for (const [px, py] of [[bb.x - meio, bb.y - meio], [bb.x + bb.width + meio, bb.y - meio], [bb.x - meio, bb.y + bb.height + meio], [bb.x + bb.width + meio, bb.y + bb.height + meio]]) {
+      const q = new DOMPoint(px, py).matrixTransform(m);
+      x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+    }
+  }
+  const tinta = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, largura: x1 - x0, altura: y1 - y0 };
   const caixa = b.querySelector('.botao-que-se-expande-texto');
   const aberto = Number(getComputedStyle(caixa).opacity) > 0.5;
   const faixa = document.createRange();
@@ -55,8 +73,12 @@ const medir = (b) => {
   return {
     largura: r.width,
     altura: r.height,
-    dx: icone.left + icone.width / 2 - (r.left + r.width / 2),
-    dy: icone.top + icone.height / 2 - (r.top + r.height / 2),
+    // a caixa do svg (o que #290 mediu primeiro) e a tinta (o desenho de verdade, #290 reaberto)
+    dxCaixa: icone.left + icone.width / 2 - (r.left + r.width / 2),
+    dyCaixa: icone.top + icone.height / 2 - (r.top + r.height / 2),
+    dx: tinta.x - (r.left + r.width / 2),
+    dy: tinta.y - (r.top + r.height / 2),
+    tinta,
     aberto,
     // o conteúdo (o ícone e o texto) no centro: o mesmo recuo dos dois lados
     lados: aberto ? esq - r.left - (r.right - dir) : 0,
@@ -77,7 +99,7 @@ async function conferirBotao(p, seletor, onde, conferir, { celular, nome }) {
     conferir(Math.abs(m.lados) <= TOLERANCIA * 2, `${onde}: o ícone e o texto no centro do botão (diferença dos recuos ${fmt(m.lados)}px)`);
   } else {
     conferir(!m.aberto, `${onde}: fechado, só o ícone`);
-    conferir(Math.abs(m.dx) <= TOLERANCIA && Math.abs(m.dy) <= TOLERANCIA, `${onde}: o ícone no centro (dx ${fmt(m.dx)}, dy ${fmt(m.dy)}; ${fmt(m.largura)}×${fmt(m.altura)})`);
+    conferir(Math.abs(m.dx) <= TOLERANCIA && Math.abs(m.dy) <= TOLERANCIA, `${onde}: o desenho do ícone (a tinta) no centro (dx ${fmt(m.dx)}, dy ${fmt(m.dy)}; a caixa do svg dx ${fmt(m.dxCaixa)}, dy ${fmt(m.dyCaixa)}; ${fmt(m.largura)}×${fmt(m.altura)})`);
     conferir(Math.abs(m.largura - m.altura) <= 1, `${onde}: fechado, quadrado ou redondo (${fmt(m.largura)}×${fmt(m.altura)})`);
   }
   if (CAPTURAS) {

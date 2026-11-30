@@ -22,10 +22,10 @@
 .cadeado-do-texto.aberto { color: var(--ultra-tinta); background: var(--ultra-suave); border-color: color-mix(in srgb, var(--ultra) 30%, transparent); }
 
 .cadeado-do-texto svg { overflow: visible; flex: none; }
-.cadeado-do-texto .arco { transform-box: view-box; transform-origin: 14.5px 11px; }
+.cadeado-do-texto .arco { transform-box: view-box; transform-origin: 16px 11px; }
 .cadeado-do-texto .caixa { transition: fill 0.3s var(--suave); }
 .cadeado-do-texto.aberto .caixa { fill: color-mix(in srgb, var(--ultra) 22%, transparent); }
-.cadeado-do-texto .buraco { transform-box: view-box; transform-origin: 10.5px 16px; }
+.cadeado-do-texto .buraco { transform-box: view-box; transform-origin: 12px 16px; }
 
 /* abrir: o arco sobe e gira para fora, em volta da perna da direita; a caixa dá um pulinho */
 .cadeado-do-texto.aberto .arco { animation: cadeado-abre 0.6s var(--suave) both; }
