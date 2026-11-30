@@ -569,7 +569,11 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-bloco { scroll-snap-align: start; }
   /* #223: as ferramentas descem quando não cabem; a linha densa em duas linhas */
   .prod-cabeca { flex-wrap: wrap; row-gap: 8px; }
-  .prod-ferramentas { flex-wrap: wrap; }
+  /* #307: as ferramentas podem encolher até a largura da página e quebram por dentro (as pílulas do #285 entram na fila,
+     como no celular), sem passar da tela nem rolar a página de lado */
+  .prod-ferramentas { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; }
+  .prod-ferramentas .prod-escolher-campanha { margin-left: auto; }
+  .prod-filtros { display: contents; }
   .prod-card.linha { grid-template-columns: minmax(0, 1fr) auto 100px; grid-template-areas: 'id linha status' 'pe pe acoes' 'quem quem acoes'; }
   .prod-grupo-topo .prod-barra { display: none; }
 }

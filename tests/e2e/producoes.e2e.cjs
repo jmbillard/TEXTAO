@@ -5520,6 +5520,12 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
     for (const tema of ['light', 'dark']) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: LIA });
+      // #307: as ferramentas da cabeça (as pílulas do #285 e a Campanha) quebram dentro da página, sem rolar de lado
+      // (no aparelho de toque, a página larga demais alarga a janela, o innerWidth junto: a régua é a largura do aparelho)
+      await p.locator('.prod-filtros .cfg-filtro').last().waitFor();
+      if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `307-cabeca-${nome}.png`) });
+      const larga = await p.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(larga <= p.viewportSize().width + 1, `${nome}: as Produções da designer sem rolar de lado (${larga}px numa tela de ${p.viewportSize().width}px)`);
       await abrirAFesta(p, (l) => l.tap());
       await p.locator('.cu-conversa').tap();
       const lado = p.locator('.conversa-do-card');
