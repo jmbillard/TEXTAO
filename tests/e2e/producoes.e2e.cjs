@@ -354,9 +354,9 @@ async function blocosLadoALado(p, largura) {
   const topos = await p.locator('.prod-bloco[data-praca="SP"] .prod-coluna').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
   assert.equal(new Set(topos).size, 1, `${largura}: no bloco, as colunas ficam lado a lado`);
   assert.deepEqual(await passamDaBorda(p), [], `${largura}: nada passa da borda do card`);
-  // no topo de cada coluna, o nome inteiro e a contagem na mesma linha
+  // no topo de cada coluna, o nome inteiro e a contagem na mesma linha (#309: a aberta sem a bolinha, o nome é a régua)
   const nomes = await p.locator('.prod-coluna:not(.fina) h3').evaluateAll((hs) =>
-    hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('i').getBoundingClientRect().top) < 12 })),
+    hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('.prod-coluna-nome').getBoundingClientRect().top) < 12 })),
   );
   assert.ok(nomes.every((n) => !n.cortado && n.linha), `${largura}: o nome da coluna e a contagem na mesma linha (${JSON.stringify(nomes)})`);
   // #210: a tela abre com o que cabe: a 1920 e a 1440 px, as três abertas e a fechada cabem e usam a largura toda (a
@@ -443,12 +443,14 @@ async function topoPreso(p, largura) {
   assert.ok(rolada.cobertas > 0 && rolada.fenda.every((o) => o === '1') && rolada.semFenda.every((o) => o === '0'), `a fenda só onde há card por baixo (${JSON.stringify(rolada)})`);
   await capturar(p, `01b-producoes-${largura}-rolada`);
   assert.ok(await p.evaluate(() => scrollY === 0), 'quem rola é a praça, não a página');
-  // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra
+  // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra a mais (#309: a sombra colada de sempre)
   const card = p.locator('.prod-card').first();
+  const sombraParada = await card.evaluate((c) => getComputedStyle(c).boxShadow);
+  assert.match(sombraParada, /rgba\(0, 0, 0/, 'o card com a sombra colada');
   await card.hover();
   await p.waitForTimeout(250);
   const hover = await card.evaluate((c) => ({ transform: getComputedStyle(c).transform, sombra: getComputedStyle(c).boxShadow }));
-  assert.deepEqual(hover, { transform: 'none', sombra: 'none' }, 'o hover não levanta o card');
+  assert.deepEqual(hover, { transform: 'none', sombra: sombraParada }, 'o hover não levanta o card');
   await p.mouse.move(2, 2);
   await colunas.evaluate((c) => (c.scrollTop = 0));
   await p.waitForTimeout(350);

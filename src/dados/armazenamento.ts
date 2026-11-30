@@ -1,4 +1,5 @@
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
+import type { RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { Comentario } from '../modelo/comentarios';
 import type { EtiquetaDaEdicao } from '../modelo/etiquetas';
 import type { AjusteDosCaminhos, PastasDaAtracao, QualCaminho, SubpastaDaSaida } from '../modelo/caminhosDoCard';
@@ -2337,6 +2338,9 @@ export const desfazerPosterDaCampanha = (id: string, mudanca: string) => postar<
 
 /** Os pôsteres das prévias postos à mão no PROMeiro (pela Configuração, a seção Filmes): a prévia (quais já têm cópia)
     e um lote gravado. Só administradores. */
+/** A regra dos caminhos dos filmes (#312): o Projeto e a Saída, com os tokens; gravar completa os filmes sem pasta. */
+export const lerRegraDosCaminhosDosFilmes = () => pedir<{ regra: RegraDosCaminhosDosFilmes }>('/api/filmes/regra-dos-caminhos');
+export const gravarRegraDosCaminhosDosFilmes = (regra: RegraDosCaminhosDosFilmes) => pedir<{ regra: RegraDosCaminhosDosFilmes; completados: number }>('/api/filmes/regra-dos-caminhos', { method: 'PUT', body: JSON.stringify(regra) });
 export const conferirPosteresDoPacote = (recs: string[]) => pedir<{ jaTem: string[]; invalidos: string[] }>('/api/filmes/posteres/conferir', { method: 'POST', body: JSON.stringify({ recs }) });
 export const gravarPosteresDoPacote = (posteres: { rec: string; mime: string; dados: string }[]) =>
   pedir<{ gravados: string[]; recusados: { rec: string; motivo: string }[] }>('/api/filmes/posteres', { method: 'POST', body: JSON.stringify({ posteres }) });
