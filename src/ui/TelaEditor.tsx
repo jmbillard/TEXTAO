@@ -433,7 +433,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   // tempos e na curva da peça (com o movimento reduzido, direto). As duas ficam montadas: o editor não pode sair da
   // árvore, e o original, depois de aberto, não baixa nem desenha o Word de novo a cada troca
   const vagasDaVista = useVagas([noOriginal ? 'original' : 'texto'], (k) => k);
-  const vagaDa = (k: 'texto' | 'original') => vagasDaVista.find((x) => x.k === k);
+  // a vaga de cada vista: a classe da peça (entrando, saindo), escondida fora da tela e inerte enquanto fecha
+  const vagaDaVista = (k: 'texto' | 'original') => {
+    const v = vagasDaVista.find((x) => x.k === k);
+    return { className: `vaga-y vista-do-${k} ${v?.estado ?? ''}`, hidden: !v, inert: v?.estado === 'saindo' || undefined };
+  };
   const originalAberto = useRef(false);
   if (noOriginal) originalAberto.current = true;
   // a folha do texto (#257): a única ou as páginas A4, por pessoa
@@ -1917,7 +1921,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
               </div>
             )}
             {/* Marcações | Original (#306): cada página na vaga dela (as Vagas); a que não está à vista fica montada e escondida */}
-            <div className={`vaga-y vista-do-texto ${vagaDa('texto')?.estado ?? ''}`} hidden={!vagaDa('texto')} inert={vagaDa('texto')?.estado === 'saindo' || undefined}>
+            <div {...vagaDaVista('texto')}>
               <div className="vaga-dentro">
                 {colunas && (
                   <div className="colunas-topo rotulo">
@@ -1961,7 +1965,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
             {!celular && editor && !noOriginal && <MinimapaDoRoteiro corpo={corpoDoTexto} pendentes={pendentesDoMapa} versao={docVersao} />}
             {/* no original, só as páginas do Word (ou do PDF), na largura da coluna, sem a folha de trás (#306) */}
             {temOriginal && originalAberto.current && (
-              <div className={`vaga-y vista-do-original ${vagaDa('original')?.estado ?? ''}`} hidden={!vagaDa('original')} inert={vagaDa('original')?.estado === 'saindo' || undefined}>
+              <div {...vagaDaVista('original')}>
                 <div className="vaga-dentro">
                   <div className="corpo-original">
                     <VisorOriginal id={inicial.id} nome={inicial.original?.nome} artes={saida.artes.map((x) => x.texto)} inteira />
