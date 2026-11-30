@@ -1,11 +1,11 @@
 import { createContext, useContext, useState } from 'react';
 import { semAcento } from '../modelo/vocabularios';
-import { iniciais, primeiroNome } from '../dados/colaboracao';
+import { primeiroNome } from '../dados/colaboracao';
 import { lerDemanda } from '../modelo/escala';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type DeForaDaPauta } from '../modelo/pauta';
 import type { ItemArrastado } from './arrastar';
-import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
+import { DIAS_DA_SEMANA, RetratoDaPauta, partes } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { motivoDaClaquete } from '../dados/armazenamento';
@@ -169,9 +169,7 @@ export function SemEscala({ pessoas, destinos, escalar, arraste: { iniciar, arra
             {(nome) => (
             <div className={`coluna-pessoa${arrastado?.tipo === 'pessoa' && arrastado.id === nome ? ' indo' : ''}`} onPointerDown={iniciar({ tipo: 'pessoa', id: nome })}>
               <Alca />
-              <span className="pauta-avatar" aria-hidden="true">
-                {iniciais(nome)}
-              </span>
+              <RetratoDaPauta nome={nome} />
               <strong>{nome}</strong>
               <EscolherDestino rotulo="Escalar na…" titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />
             </div>

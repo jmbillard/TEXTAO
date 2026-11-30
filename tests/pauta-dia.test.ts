@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoraNaRegua, diaDaPautaAgora, noArAgora } from '../src/modelo/pauta';
+import { agoraNaRegua, diaDaPautaAgora, fileiraNoAr, noArAgora, type FileiraDaSemana } from '../src/modelo/pauta';
 
 /* A régua do Dia da pauta (#97): das 6h às 6h do dia seguinte, em São Paulo. O turno que passa da meia-noite continua
    no ar na régua do dia em que começou; a linha do "agora" só aparece no dia da régua. */
@@ -34,5 +34,19 @@ describe('a régua do Dia', () => {
     expect(diaDaPautaAgora(sp('2026-11-25', '05:59'))).toBe('2026-11-24');
     expect(diaDaPautaAgora(sp('2026-11-25', '06:00'))).toBe('2026-11-25');
     expect(diaDaPautaAgora(sp('2026-11-25', '23:30'))).toBe('2026-11-25');
+  });
+
+  it('a fileira da Semana no ar (#287): o turno do dia da pauta de agora está correndo; o que sobrou nunca', () => {
+    const celula = (dia: string, turno: typeof tarde | null) => ({ dia, turno, diferente: false, itens: [], infos: [], avisos: [] });
+    const bruno: FileiraDaSemana = { editor: 'Bruno', turno: tarde, celulas: [celula('2026-11-23', null), celula('2026-11-24', tarde)] };
+    const carla: FileiraDaSemana = { editor: 'Carla', turno: noite, celulas: [celula('2026-11-24', noite), celula('2026-11-25', noite)] };
+    expect(fileiraNoAr(bruno, sp('2026-11-24', '15:30'))).toBe(true);
+    expect(fileiraNoAr(bruno, sp('2026-11-23', '15:30'))).toBe(false);
+    // a madrugada ainda é do turno do dia anterior
+    expect(fileiraNoAr(carla, sp('2026-11-25', '03:00'))).toBe(true);
+    expect(fileiraNoAr(carla, sp('2026-11-24', '15:30'))).toBe(false);
+    // a semana que não tem o dia de agora
+    expect(fileiraNoAr(bruno, sp('2026-12-01', '15:30'))).toBe(false);
+    expect(fileiraNoAr({ ...bruno, editor: '' }, sp('2026-11-24', '15:30'))).toBe(false);
   });
 });

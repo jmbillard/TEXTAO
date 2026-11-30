@@ -23,12 +23,15 @@
    com a parte da coluna arredondada por cima (::before), e assim os cards que passam por baixo nunca aparecem no canto. Com
    espaço, os cards de uma coluna ficam em grade (a largura de um card entre --card-min e o dobro; as vagas sobrando ficam
    vazias, sem esticar). O "Entreguei" e o "Voltar para a Entrada" são setas na mesma linha, e o nome se abre ao lado no
-   hover e no foco (no celular, sempre à vista, com 44 px). */
+   hover e no foco (no celular, sempre à vista, com 44 px).
+   #284: as recolhidas empilhadas numa coluna só, à esquerda (a pilha; no celular, em cima); as colunas bem mais largas;
+   as divisórias de data em todas as colunas, cada uma um item da lista, que recolhe e abre o grupo. */
 
 .pagina.producoes {
   /* #239: a largura de leitura de cada coluna larga e a da fina; o mínimo do bloco aberto vem delas, e passou da
-     largura, a área rola para o lado. O --bloco-min fica só para a medida de quantas praças abrem na chegada (#210) */
-  --coluna-min: 200px; --coluna-fina: 34px; --bloco-por-dentro: 22px; --bloco-min: 420px; --card-min: 176px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
+     largura, a área rola para o lado. O --bloco-min fica só para a medida de quantas praças abrem na chegada (#210).
+     #284: bem mais largas, para a claquete, a atração e o pôster caberem sem quebrar em quatro linhas */
+  --coluna-min: 260px; --coluna-fina: 34px; --bloco-por-dentro: 22px; --bloco-min: 560px; --card-min: 236px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
 /* a linha do logo é a da fila (#159): a mesma largura e as mesmas margens, para nada pular ao trocar de tela */
 .pagina.producoes .barra-topo { flex: none; box-sizing: border-box; width: 100%; }
 .prod-pagina { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 14px var(--margem) 0; }
@@ -65,8 +68,18 @@
   flex: 1 1 auto; min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--bloco-min), 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch;
   margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 16px; scroll-padding-inline: var(--margem);
-  position: relative; transition: grid-template-columns var(--dur) var(--suave);
+  /* #284: sem a transição da lista das larguras: quem desliza ao abrir e fechar é o bloco (o FLIP da tela), da pilha para a
+     frente das abertas e de volta */
+  position: relative;
 }
+/* #284: as praças recolhidas, empilhadas numa coluna só à esquerda, na ordem das praças. A pilha rola por dentro quando
+   não cabe na altura (sem a barra, que passaria sobre os cantos dos blocos); a recolhida no ar sai dela sem ser cortada */
+/* (a folga por dentro, devolvida na margem, deixa a sombra e o contorno dos estilos, como o degrau do retrô, sem corte) */
+.prod-pilha { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
+.prod-pilha::-webkit-scrollbar { display: none; }
+@media (min-width: 601px) { .prod-pilha { margin: -3px -10px -10px -3px; padding: 3px 10px 10px 3px; } }
+.prod-pilha:has(> .prod-bloco.levantado) { overflow: visible; }
+.prod-pilha > .prod-bloco { flex: none; }
 /* com a busca aberta (#161), a lista dos achados fica no lugar dos blocos; fechada, eles voltam subindo de leve */
 .prod-pagina > .prod-blocos[hidden] { display: none; }
 .prod-pagina > .prod-blocos.voltando { animation: voltar-blocos 0.3s var(--suave) both; }
@@ -117,6 +130,18 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-recolhido { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 6px 14px; user-select: none; -webkit-user-select: none; }
 .prod-recolhido .prod-alca { margin: 0 0 -6px; }
 .prod-recolhido .prod-mostrar { margin: 0; }
+/* #284: na pilha, a alça e a seta lado a lado no topo, com a alça na altura da alça das abertas (o meio do topo do bloco
+   aberto, --topo-do-bloco); a sigla e as contagens embaixo */
+@media (min-width: 601px) {
+  .prod-recolhido { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; gap: 10px 0; padding: calc(var(--topo-do-bloco) / 2 + 7px - 14px) 4px 12px; }
+  .prod-recolhido .prod-alca { grid-column: 1; grid-row: 1; margin: 0; }
+  .prod-recolhido .prod-mostrar { grid-column: 2; grid-row: 1; }
+  .prod-recolhido h2, .prod-contas-recolhido { grid-column: 1 / -1; }
+}
+/* a vazia (#284): não abre nem se arrasta; a seta e a alça somem, mas guardam o lugar */
+.prod-bloco.recolhido[data-vazio] { cursor: default; }
+.prod-bloco.recolhido[data-vazio]:hover { border-color: var(--regua); background: var(--cartao); }
+.prod-bloco.recolhido[data-vazio] :is(.prod-alca, .prod-mostrar) { visibility: hidden; }
 /* fechada, a sigla fica deitada no topo do bloco, menor (#267: nada de nome na vertical); o nome inteiro vai no title e
    no leitor de tela. Chega esmaecendo */
 .prod-recolhido h2 { display: block; max-width: 100%; margin: 0; text-align: center; }
@@ -196,10 +221,21 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-nada { margin: 2px 4px; }
 /* o "nada aqui" na vaga da lista (#217) ocupa a linha toda da grade */
 .prod-cards > .vaga-y:has(> .vaga-dentro > .prod-nada) { grid-column: 1 / -1; }
-/* as divisórias por dia no Entregue (#159): o dia curto e um fio até a borda */
-.prod-dia + .prod-dia { margin-top: 10px; }
-.prod-dia-nome { display: flex; align-items: center; gap: 8px; margin: 2px 2px 6px 10px; font: 600 11px var(--sans); color: var(--tinta3); }
+/* as divisórias por dia (#159; #284: em todas as colunas): o dia curto e um fio até a borda. O dia é o botão que recolhe e
+   abre o grupo (a seta gira; recolhida, a contagem ao lado); os cards fecham e abrem a vaga */
+/* (a divisória é um item da lista da coluna, numa vaga dela, na linha toda da grade; a de depois de outro grupo ganha um
+   respiro em cima) */
+.prod-cards > .vaga-y:has(> .vaga-dentro > .prod-dia) { grid-column: 1 / -1; }
+.prod-cards > .vaga-y:not(:first-child) > .vaga-dentro > .prod-dia { padding-top: 4px; }
+.prod-dia-nome { display: flex; align-items: center; gap: 8px; margin: 2px 2px 0 4px; font: 600 11px var(--sans); color: var(--tinta3); }
 .prod-dia-nome::after { content: ''; flex: 1; height: 1px; background: var(--regua-forte); }
+.prod-dia-botao { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 24px; margin: 0; padding: 0 6px 0 2px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.prod-dia-botao > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prod-dia-botao:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
+.prod-dia-botao svg { flex: none; transition: transform var(--medio) var(--suave); }
+.prod-dia[data-recolhido] .prod-dia-botao svg { transform: rotate(-90deg); }
+.prod-dia-botao .prod-conta { margin-left: 2px; }
+.prod-cards:empty { display: none; }
 /* "hoje" e "ontem" à mão (#167); o hoje na cor de destaque, como na agenda */
 .prod-dia-nome.mao { font: 500 13px/1 var(--sans); color: var(--tinta2); }
 .prod-dia-nome.mao.hoje { color: var(--ultra-tinta); }
@@ -550,7 +586,8 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   /* #217: o nome alinhado com o texto do card (10 px da coluna, a borda e os 12 px de dentro do card) */
   .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px -1px; font-size: 12px; letter-spacing: 0.06em; background: none; }
   .prod-recente { padding-left: 14px; }
-  .prod-dia-nome { margin-left: 13px; }
+  .prod-dia-nome { margin-left: 7px; }
+  .prod-dia-botao { height: 44px; }
   .prod-coluna h3::before { display: none; }
   /* no celular, a página rola inteira: as colunas não rolam por dentro */
   .prod-bloco { min-height: auto; }
@@ -576,8 +613,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-recolhido .prod-alca { margin: 0; }
   .prod-recolhido h2 { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; text-align: left; }
   .prod-bloco.chegando .prod-recolhido h2 { animation-name: surgir-recolhido; }
-  .prod-recolhido .prod-sigla { font-size: 22px; text-align: left; }
-  .prod-recolhido .prod-nome { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 13px; }
+  .prod-recolhido .prod-sigla { flex: none; font-size: 22px; text-align: left; }
+  .prod-recolhido .prod-nome { min-width: 0; }
+  .prod-recolhido .prod-nome { position: static; width: auto; height: auto; overflow: hidden; text-overflow: ellipsis; clip-path: none; font-size: 13px; }
   .prod-bloco.chegando:not(.recolhido) .prod-bloco-topo h2 { animation-name: surgir-recolhido; }
   .prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: 0; }
   .prod-colunas, .prod-colunas.fina { grid-template-columns: minmax(0, 1fr); }
@@ -648,6 +686,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-mudar.seta svg { transition: none !important; }
   .prod-mudar.seta:is(:hover, :focus-visible) svg { transform: none !important; }
   .prod-mudar.voltar.seta svg, .prod-mudar.voltar.seta:is(:hover, :focus-visible) svg { transform: scaleX(-1) !important; }
+  .prod-dia-botao svg { transition: none !important; }
   /* #223: nas visões, nada anima: nem a volta da busca, nem a barrinha, nem as setas */
   .pagina.producoes .prod-grupos.voltando { animation: none !important; }
   .prod-barra i, .prod-grupo-chev svg, .prod-mais svg, .prod-grupo-topo.recolhe { transition: none !important; }

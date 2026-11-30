@@ -115,8 +115,12 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
       const naAlca = !!alvo.closest('.prod-alca');
       if (e.pointerType !== 'mouse' && !naAlca) return;
       if (!naAlca && alvo.closest('button, a, input')) return;
-      const bloco = e.currentTarget.closest<HTMLElement>('.prod-bloco');
-      if (!bloco) return;
+      const pega0 = e.currentTarget.closest<HTMLElement>('.prod-bloco');
+      if (!pega0) return;
+      // #284: a recolhida (na pilha) arrastada para fora dela abre no lugar onde fica; de volta à pilha, fecha. O bloco
+      // muda de elemento ao abrir e ao fechar: é achado de novo a cada vez, pela praça
+      const fechada = !atual.current.includes(praca);
+      const oBloco = () => raiz.querySelector<HTMLElement>(`.prod-bloco[data-praca="${CSS.escape(praca)}"]`) ?? pega0;
       if (naAlca) e.preventDefault();
       const { eixo: no } = regras.current;
       const de = [...atual.current];
@@ -130,13 +134,16 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
         const r = raiz.getBoundingClientRect();
         return no === 'x' ? p.x - r.left + raiz.scrollLeft : p.y - r.top + raiz.scrollTop;
       };
-      const pega = naArea(inicio) - lugar(bloco);
+      const pega = naArea(inicio) - lugar(pega0);
 
       const colocar = () => {
+        const bloco = oBloco();
         const centro = naArea(ultimo) - pega + tamanho(bloco) / 2;
         const outros = [...raiz.querySelectorAll<HTMLElement>(':scope > .prod-bloco')].filter((b) => b !== bloco);
         const i = outros.filter((b) => lugar(b) + tamanho(b) / 2 < centro).length;
-        const nova = moverAPraca(atual.current, praca, i);
+        const pilha = raiz.querySelector<HTMLElement>(':scope > .prod-pilha');
+        const naPilha = fechada && !!pilha && naArea(ultimo) < lugar(pilha) + tamanho(pilha);
+        const nova = naPilha ? atual.current.filter((p) => p !== praca) : moverAPraca(atual.current, praca, i);
         if (nova.join('\n') !== atual.current.join('\n')) {
           atual.current = nova;
           regras.current.mudar(nova);
@@ -192,6 +199,7 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
         addEventListener('click', engolir, { capture: true, once: true });
         setTimeout(() => removeEventListener('click', engolir, { capture: true }), 0);
         // a praça assenta no lugar dela, de onde estava no ar
+        const bloco = oBloco();
         const noAr = bloco.style.transform;
         bloco.style.transform = '';
         setLevantada(null);

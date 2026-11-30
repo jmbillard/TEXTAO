@@ -100,7 +100,7 @@ import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/pagina
 import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { cardsDoHoje, cardsQueMudaram } from '../src/modelo/hoje.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
-import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
@@ -4438,6 +4438,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DA_VISAO) {
           // a visão da tela de produções (#223), de todo mundo: { 'producoes.visao': { visao, layout } }
           const recusa = recusaDaVisao(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DOS_DIAS) {
+          // as divisórias por dia das Produções (#284), de todo mundo: { 'producoes.dias': { 'SP/entregue/2026-11-27': true } }
+          const recusa = recusaDosDias(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
