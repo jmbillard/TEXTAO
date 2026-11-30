@@ -236,6 +236,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // desfazer (a do App, 60 s) continua
   const [confirmaApagar, setConfirmaApagar] = useState<{ trello: boolean; indo?: boolean } | null>(null);
   const fecharOCard = useFecharCardAberto();
+  // o foco vai para o "Apagar" da confirmação quando ela abre (só então: ligar o Trello não o tira do interruptor)
+  const botaoDeApagar = useRef<HTMLButtonElement>(null);
+  const confirmando = !!confirmaApagar;
+  useEffect(() => {
+    if (confirmando) botaoDeApagar.current?.focus({ preventScroll: true });
+  }, [confirmando]);
   // uma caixinha por vez: a ação nova do card fecha a do cadastro
   useEffect(() => {
     if (desfazivel) cadastro.fechar();
@@ -1217,7 +1223,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           <button type="button" className="botao" disabled={confirmaApagar.indo} onClick={() => setConfirmaApagar(null)}>
             Cancelar
           </button>
-          <button type="button" className="botao perigo-cheio cu-apagar-sim" ref={(b) => b?.focus({ preventScroll: true })} disabled={confirmaApagar.indo} onClick={apagarAgora}>
+          <button type="button" className="botao perigo-cheio cu-apagar-sim" ref={botaoDeApagar} disabled={confirmaApagar.indo} onClick={apagarAgora}>
             {confirmaApagar.indo ? 'Apagando…' : 'Apagar'}
           </button>
         </footer>

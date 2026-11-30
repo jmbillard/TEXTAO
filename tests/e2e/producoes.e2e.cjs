@@ -703,7 +703,9 @@ const designersDe = async (c) => ((await c.locator('.prod-designers').count()) ?
 
 /** As chamadas ao Trello sem as leituras do checklist do card (#255: o espelho da entrega lê o checklist antes de
     marcar; ler pode, e as escritas continuam conferidas uma a uma). */
-const semAsLeituras = (chamadas) => chamadas.filter((c) => !(c.startsWith('GET ') && /\/checklists\?/.test(c)));
+// a leitura do checklist do card (#255), que desde o #297 é a do card com o checklist (e o "fora do Trello")
+const ehLeituraDoChecklist = (c) => c.startsWith('GET ') && (/\/checklists\?/.test(c) || /\/cards\/[0-9a-f]{24}\?fields=closed&checklists=all/.test(c));
+const semAsLeituras = (chamadas) => chamadas.filter((c) => !ehLeituraDoChecklist(c));
 
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
@@ -5128,7 +5130,7 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   assert.deepEqual(lia.aoTrello, [], 'nada vai ao Trello pelo navegador (a Lia)');
   assert.deepEqual(edu.aoTrello, [], 'nada vai ao Trello pelo navegador (o Edu)');
   // (abrir o card só lê o checklist dele, #255)
-  assert.deepEqual(chamadasAoTrello.slice(antesNoTrello).filter((c) => !c.startsWith('GET ') || !/\/checklists\?/.test(c)), [], 'nada vai ao Trello pelo servidor');
+  assert.deepEqual(chamadasAoTrello.slice(antesNoTrello).filter((c) => !ehLeituraDoChecklist(c)), [], 'nada vai ao Trello pelo servidor');
   assert.deepEqual(lia.erros, []);
   assert.deepEqual(edu.erros, []);
   await lia.ctx.close();
