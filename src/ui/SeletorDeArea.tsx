@@ -1,10 +1,11 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
 import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
 import { lerAvisos, ouvirComentarios } from '../dados/comentarios';
 import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
 import { AREAS, type Area } from '../modelo/areas';
+import { nomesDoTopo, type NomesDoTopo } from '../modelo/nomesDoTopo';
 import { Rabisco } from './pecas';
 import { Icone, type NomeIcone } from './icones';
 import { IconeDoSeletor } from './IconeDoSeletor';
@@ -143,9 +144,74 @@ const COMUNS: IdDoCaminho[] = ['roteiros', 'pauta', 'montar'];
 /** O caminho aberto na última linha do logo montada: a tela nova abre com ele e anima a troca (#168). Cada tela monta o
     próprio topo, então a memória fica fora do componente. */
 let abertoAntes: IdDoCaminho | undefined;
+/** O que o topo de antes mostrava (#305): todos os nomes ou só o do aberto. A tela nova começa igual, sem piscar. */
+let nomesAntes: NomesDoTopo = 'ativo';
+
+/** A largura de uma caixa com as margens. */
+function comMargens(e: Element) {
+  const c = getComputedStyle(e);
+  return e.getBoundingClientRect().width + (parseFloat(c.marginLeft) || 0) + (parseFloat(c.marginRight) || 0);
+}
 
 /**
- * Os caminhos da linha do logo (#105, #156, #168): só os ícones, sempre na mesma ordem e no mesmo lugar — na Designer,
+ * Todos os nomes ou só o do aberto (#305), pela medida real da barra do topo (o ResizeObserver; a regra em
+ * `nomesDoTopo`): o espaço que sobra para os caminhos é a barra menos o logo, o seletor de área, quem está na fila, a
+ * lupa, o perfil e os vãos; a largura com todos os nomes é a dos caminhos sem os nomes, mais o texto de cada um. Mede
+ * de novo quando a barra, um vizinho ou os caminhos mudam (o papel trocado muda quantos são) e quando a letra carrega.
+ * No celular, só os ícones: não mede.
+ */
+function useNomesDoTopo() {
+  const [nomes, setNomes] = useState<NomesDoTopo>(nomesAntes);
+  const [nav, setNav] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const barra = nav?.parentElement;
+    if (!nav || !barra || typeof ResizeObserver === 'undefined') return;
+    const medir = () => {
+      if (!window.matchMedia('(min-width: 601px)').matches) return;
+      const cb = getComputedStyle(barra);
+      const filhos = [...barra.children].filter((e) => {
+        const c = getComputedStyle(e);
+        return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed';
+      });
+      const vaos = (parseFloat(cb.columnGap) || 0) * Math.max(0, filhos.length - 1);
+      // o espaço (`.espaco`, flex: 1) é a sobra: não conta
+      const outros = filhos.reduce((soma, e) => (e === nav || e.classList.contains('espaco') ? soma : soma + comMargens(e)), 0);
+      const disponivel = barra.clientWidth - (parseFloat(cb.paddingLeft) || 0) - (parseFloat(cb.paddingRight) || 0) - outros - vaos - (comMargens(nav) - nav.getBoundingClientRect().width);
+      const soma = (sel: string) => [...nav.querySelectorAll(sel)].reduce((s, e) => s + e.getBoundingClientRect().width, 0);
+      // arredondada para cima, +1 pelo arredondamento das caixas
+      const comTodos = Math.ceil(nav.getBoundingClientRect().width - soma('.caminho-nome') + soma('.caminho-texto')) + 1;
+      setNomes((atual) => (nomesAntes = nomesDoTopo({ disponivel, comTodos, atual })));
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    const observar = () => {
+      ro.disconnect();
+      ro.observe(barra);
+      for (const e of barra.children) ro.observe(e);
+      for (const e of nav.querySelectorAll('.caminho-texto')) ro.observe(e);
+    };
+    observar();
+    // quem está com a fila aberta e os caminhos de outro papel entram e saem da barra
+    const mo = new MutationObserver(() => {
+      observar();
+      medir();
+    });
+    mo.observe(barra, { childList: true });
+    mo.observe(nav, { childList: true });
+    void document.fonts?.ready.then(medir);
+    window.addEventListener('resize', medir);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener('resize', medir);
+    };
+  }, [nav]);
+  return [nomes, setNav] as const;
+}
+
+/**
+ * Os caminhos da linha do logo (#105, #156, #168), o menu do topo: todos com o nome quando cabem, senão só o da tela
+ * atual (#305, pela medida da barra: `useNomesDoTopo`); sempre na mesma ordem e no mesmo lugar — na Designer,
  * "No Trello · Produções · Campanhas (#180) · Filmes · Pauta da edição"; no Redator e no Editor, só a Pauta. O da tela atual não some: se
  * abre com o texto, como as abas dos Cadastros, e a largura anima (a tela nova começa com o caminho da anterior aberto e
  * troca no quadro seguinte). Só para a coordenação, "Montar a pauta" (#123) vem depois da Pauta. A única bolinha
@@ -163,13 +229,15 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   // a menção na conversa de um card (#246): a bolinha nas Produções, e o clique leva ao card com a conversa aberta
   const chamado = producoes ? avisos.card : null;
   const [aberto, setAberto] = useState(() => abertoAntes ?? atual);
+  const [nomes, medirNomes] = useNomesDoTopo();
   /* no celular, com muitos caminhos, eles rolam de lado na barra (#209): o da tela fica à vista */
   const mostrarOAtual = useCallback((nav: HTMLElement | null) => {
+    medirNomes(nav);
     const agora = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
     if (!nav || !agora || nav.scrollWidth <= nav.clientWidth) return;
     const passa = agora.getBoundingClientRect().right - nav.getBoundingClientRect().right;
     if (passa > 0) nav.scrollLeft += passa + 4;
-  }, []);
+  }, [medirNomes]);
   useEffect(() => {
     abertoAntes = atual;
     if (aberto === atual) return;
@@ -203,7 +271,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   const i = caminhos.findIndex((c) => c.id === primeiraComum);
   const bolinhaNoCelular = i > 0 && caminhos.slice(0, i).some(noCelular) && caminhos.slice(i).some(noCelular);
   return (
-    <nav className="caminhos-do-topo" aria-label="Caminhos" ref={mostrarOAtual}>
+    <nav className="caminhos-do-topo" aria-label="Caminhos" data-nomes={nomes} ref={mostrarOAtual}>
       {caminhos.map((c) => {
         const aviso = temAviso(c);
         const textoDoAviso =
