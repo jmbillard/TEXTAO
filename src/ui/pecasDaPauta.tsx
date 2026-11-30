@@ -19,11 +19,37 @@ import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { reconhecerPraca } from '../modelo/pracas';
+import { iniciais } from '../dados/colaboracao';
 
 /* As peças da Pauta da edição que a Semana (#94) e o Dia (#97) usam igual: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o
    comportamento dos cards da agenda, #162), a ficha da claquete no card aberto do centro (#160) e, do #99, o aviso da
    cópia de reserva, o resumo do administrador e a releitura. */
+
+/**
+ * O retrato do editor na Pauta (a bolinha das iniciais): a linha da Semana, a coluna do Dia, o fora no dia e o sem
+ * escala do Montar. Com `noAr` (#287), o anel na cor de destaque em volta (no Retrô e no Cyber, quadrado como o retrato), no lugar
+ * do antigo "no ar agora" escrito; o leitor de tela ouve "no ar agora".
+ * @param nome o editor ('' é o que sobrou sem editor: o traço)
+ */
+export function RetratoDaPauta({ nome, noAr = false }: { nome: string; noAr?: boolean }) {
+  const leitura = noAr ? { role: 'img', 'aria-label': 'no ar agora', title: 'no ar agora' } : { 'aria-hidden': true };
+  return (
+    <span className={`pauta-avatar${noAr ? ' no-ar' : ''}`} {...leitura}>
+      {nome ? iniciais(nome) : '–'}
+    </span>
+  );
+}
+
+/** O "agora" da Pauta, que anda a cada minuto (o anel de quem está no ar, #287). */
+export function useAgoraDoMinuto(): number {
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const relogio = setInterval(() => setAgora(Date.now()), 60_000);
+    return () => clearInterval(relogio);
+  }, []);
+  return agora;
+}
 
 /** O instante que a Pauta espera a leitura da Produção antes de abrir o card (o mesmo das Produções). */
 const ESPERA_PARA_ABRIR_MS = 350;

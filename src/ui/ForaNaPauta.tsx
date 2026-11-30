@@ -1,6 +1,6 @@
-import { iniciais } from '../dados/colaboracao';
 import type { ForaNaPauta } from '../modelo/ausencias';
 import { Vazio } from './pecas';
+import { RetratoDaPauta } from './pecasDaPauta';
 
 /* Quem está fora no dia, na Pauta da edição (#128, no desenho do #162): uma folha ao lado do "Minha pauta", com cada
    pessoa uma vez e a etiqueta "fora". Todos veem só "fora"; o motivo e a observação vêm do servidor só para a coordenação
@@ -23,9 +23,7 @@ export function ForaNaPautaTela({ fora, dia }: { fora: readonly ForaNaPauta[] | 
         <ul className="pauta-fora-lista">
           {doDia.map((p) => (
             <li key={p.editor} className="pauta-fora-pessoa">
-              <span className="pauta-avatar" aria-hidden="true">
-                {iniciais(p.editor)}
-              </span>
+              <RetratoDaPauta nome={p.editor} />
               <span className="pauta-fora-nome">{p.editor}</span>
               <span className="pauta-etiqueta" title={p.observacao}>
                 {p.motivo ?? 'fora'}

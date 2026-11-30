@@ -814,6 +814,46 @@ const coluna = (p, nome) => p.locator('.pauta-coluna', { has: p.locator('.pauta-
 const DIAS_POR_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const porExtenso = (iso) => `${DIAS_POR_EXTENSO[new Date(`${iso}T12:00:00Z`).getUTCDay()]}, ${Number(iso.slice(8))} de ${MESES[Number(iso.slice(5, 7)) - 1]}`;
 
+/** O anel do no ar agora (#287): o retrato com o contorno na cor de destaque (com folga, na forma do retrato) e o nome
+    na mesma cor; o leitor de tela ouve "no ar agora". */
+async function oAnelDoNoAr(p, onde, rotulo) {
+  const r = await onde.locator('.pauta-avatar.no-ar').evaluate((e) => {
+    const c = getComputedStyle(e);
+    const nome = getComputedStyle(e.closest('.pauta-coluna, tr').querySelector('.pauta-nome'));
+    const ultra = document.createElement('span');
+    ultra.style.color = 'var(--ultra)';
+    document.body.append(ultra);
+    const cor = getComputedStyle(ultra).color;
+    ultra.remove();
+    return { estilo: c.outlineStyle, largura: parseFloat(c.outlineWidth), folga: parseFloat(c.outlineOffset), anel: c.outlineColor, nome: nome.color, cor, rotulo: e.getAttribute('aria-label') };
+  });
+  assert.equal(r.estilo, 'solid', `${rotulo}: o anel`);
+  assert.ok(r.largura >= 2 && r.folga >= 1, `${rotulo}: o anel com folga (${JSON.stringify(r)})`);
+  assert.equal(r.anel, r.cor, `${rotulo}: o anel na cor de destaque`);
+  assert.equal(r.nome, r.cor, `${rotulo}: o nome na cor do anel`);
+  assert.equal(r.rotulo, 'no ar agora', `${rotulo}: o leitor de tela ouve "no ar agora"`);
+}
+
+/** As cabeças das colunas do Dia niveladas (#287): todas da mesma altura, e as listas começando na mesma linha. */
+async function cabecasNiveladas(p, rotulo) {
+  // as colunas entram em cascata (pauta-entra): a medida depois que assentam
+  await p.locator('.pauta-colunas').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+  const m = await p.locator('.pauta-coluna').evaluateAll((cs) =>
+    cs.map((c) => {
+      const topo = c.querySelector('.pauta-coluna-topo').getBoundingClientRect();
+      const corpo = c.querySelector('.pauta-coluna-corpo').getBoundingClientRect();
+      const nome = c.querySelector('.pauta-coluna-nome').getBoundingClientRect();
+      return { editor: c.dataset.editor, alto: topo.height, base: topo.bottom, lista: corpo.top, nome: nome.height };
+    }),
+  );
+  assert.ok(m.length >= 3, `${rotulo}: as colunas (${JSON.stringify(m)})`);
+  // (até 1 px de arredondamento)
+  for (const k of ['alto', 'base', 'lista', 'nome']) {
+    const v = m.map((c) => c[k]);
+    assert.ok(Math.max(...v) - Math.min(...v) <= 1, `${rotulo}: ${k} igual em todas as cabeças (${JSON.stringify(m)})`);
+  }
+}
+
 /** A Carla (editora, com o e-mail no cadastro): o "Minha pauta" no alto, a linha "você" na Semana e, no Dia, a coluna
     dela primeiro, depois o que sobrou e a equipe. */
 async function oDia(navegador, url, tema, teable, api) {
@@ -821,7 +861,10 @@ async function oDia(navegador, url, tema, teable, api) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
   await p.locator('.pauta-grade').waitFor();
 
-  // a Semana da Carla: "você" na linha dela, e o "Minha pauta" de hoje no alto
+  // a Semana da Carla: "você" na linha dela, e o "Minha pauta" de hoje no alto; às 15:30, o anel no retrato do Bruno,
+  // como no Dia (#287)
+  assert.deepEqual(await textos(p.locator('tr.no-ar .pauta-nome')), ['Bruno Teixeira']);
+  await oAnelDoNoAr(p, p.locator('tr.no-ar'), `semana ${nome}`);
   assert.equal((await p.locator('tr.eu .pauta-nome').textContent()).trim(), 'Carla Duarte');
   assert.equal((await p.locator('tr.eu .voce-a-mao').textContent()).trim(), 'você');
   const minha = p.locator('.pauta-minha');
@@ -863,7 +906,14 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.ok(larguras.every((l) => l >= 220), `as colunas do Dia têm largura (${larguras})`);
   const larguraDaMesa = await p.locator('.pauta-minha').evaluate((e) => e.getBoundingClientRect().width);
   assert.ok(larguraDaMesa > 600, `o "Minha pauta" ocupa a mesa (${larguraDaMesa})`);
-  assert.equal((await coluna(p, 'Bruno Teixeira').locator('.pauta-no-ar').textContent()).trim(), 'no ar agora');
+  // #287: o "no ar agora" é o anel no retrato e o nome na cor de destaque, sem a linha de texto
+  await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira'), `dia ${nome}`);
+  assert.equal(await p.locator('.pauta-colunas').getByText('no ar agora', { exact: true }).count(), 0, 'sem o texto "no ar agora"');
+  assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-avatar.no-ar').count(), 0, 'a Ana já saiu: sem o anel');
+  // o ⚑ da Carla na primeira linha, ao lado do nome; as cabeças niveladas (a da Ana com a ilha dividida, a do que
+  // sobrou sem bandeirinha) e as listas começando na mesma linha
+  assert.equal(await coluna(p, 'Carla Duarte').locator('.pauta-coluna-nome .pauta-aviso-botao').count(), 1, 'o ⚑ na linha do nome');
+  await cabecasNiveladas(p, `dia ${nome}`);
   // a ilha de cada editor (da planilha) e o aviso de dois editores na mesma sala, no mesmo turno (a regra do Montar)
   assert.equal((await coluna(p, 'Bruno Teixeira').locator('.pauta-coluna-ilha').textContent()).trim(), 'AVID 30');
   assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-coluna-ilha').textContent()).trim(), 'AVID 22');
@@ -956,7 +1006,7 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.deepEqual(erros, [], `dia ${nome}: erros na página`);
   assert.deepEqual(aoTrello, [], 'nada vai ao Trello');
   await ctx.close();
-  console.log(`ok: computador ${nome}: o "Minha pauta" da Carla com a contagem (que vira quando a arte chega), "você" na Semana; Semana → Dia: a fita, a coluna dela primeiro, o que sobrou, a equipe pelo turno, no ar agora, a ficha, anterior e próximo, volta à Semana`);
+  console.log(`ok: computador ${nome}: o "Minha pauta" da Carla com a contagem (que vira quando a arte chega), "você" na Semana; Semana → Dia: a fita, a coluna dela primeiro, o que sobrou, a equipe pelo turno, o anel do no ar e as cabeças niveladas (#287), a ficha, anterior e próximo, volta à Semana`);
 }
 
 /** No celular, o Dia da Carla abre na coluna dela, e as colunas rolam para o lado. */
@@ -974,6 +1024,9 @@ async function oDiaNoCelular(navegador, url, tema) {
   });
   assert.ok(m.rola, `${nome}: as colunas rolam para o lado`);
   assert.ok(m.eu >= 0 && m.direita <= m.largura + 1, `${nome}: abre na coluna da Carla (${JSON.stringify(m)})`);
+  // #287: no celular também, as cabeças niveladas e o anel no Bruno
+  await cabecasNiveladas(p, `dia ${nome}`);
+  await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira'), `dia ${nome}`);
   await capturar(p, `09-dia-${nome}`);
   // a ficha no celular: a tela toda
   await cardDe(p.locator('.pauta-coluna.eu'), 'Festa da Vila').locator('.pauta-claquete-botao').tap();
@@ -997,6 +1050,59 @@ async function estiloDaCarla(api, estilo) {
   const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ 'tema.estilo': estilo }) });
   assert.ok(r.ok, `o estilo ${estilo}: ${r.status}`);
 }
+/** As cabeças do Dia nos 5 estilos (#287), claro e escuro, no computador e no celular: niveladas, com o anel do no ar
+    no Bruno às 15:30 (no Retrô e no Cyber, quadrado como o retrato). As capturas vêm antes das checagens (o "antes" sai mesmo com
+    elas falhando), e as falhas aparecem juntas no fim. */
+async function asCabecasNosEstilos(navegador, url, api) {
+  const prefixo = process.env.PREFIXO || 'depois';
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  const falhas = [];
+  try {
+    for (const estilo of ESTILOS) {
+      await estiloDaCarla(api, estilo);
+      for (const tema of ['light', 'dark']) {
+        for (const [aparelho, opcoes] of [['computador', { viewport: { width: 1440, height: 1000 } }], ['celular', iphone]]) {
+          const onde = `cabeças, ${estilo}, ${tema === 'dark' ? 'escuro' : 'claro'}, ${aparelho}`;
+          const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 }, '#/pauta/dia', AS_15_30, CARLA);
+          await p.locator('.pauta-colunas').waitFor();
+          await p.waitForFunction((e) => (e === 'classico' ? !document.documentElement.dataset.estilo : document.documentElement.dataset.estilo === e), estilo);
+          await p.waitForTimeout(500);
+          // no celular, a faixa rola até o Bruno (o anel à vista)
+          if (aparelho === 'celular') await coluna(p, 'Bruno Teixeira').evaluate((c) => c.closest('.pauta-faixa').scrollTo({ left: c.offsetLeft - 8 }));
+          if (CAPTURAS) {
+            mkdirSync(CAPTURAS, { recursive: true });
+            const nome = `${prefixo}-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}-${aparelho}`;
+            const f = await p.locator('.pauta-colunas').boundingBox();
+            const largura = p.viewportSize().width;
+            await p.locator('.pauta-colunas').scrollIntoViewIfNeeded();
+            const g = await p.locator('.pauta-colunas').boundingBox();
+            await p.screenshot({ path: join(CAPTURAS, `${nome}-zoom.png`), clip: { x: 0, y: Math.max(0, g.y - 12), width: largura, height: Math.min(aparelho === 'computador' ? 300 : 340, f.height + 24) } });
+            await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
+          }
+          try {
+            await cabecasNiveladas(p, onde);
+            await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira'), onde);
+            const raio = await coluna(p, 'Bruno Teixeira').locator('.pauta-avatar.no-ar').evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius));
+            const quadrado = ['retro', 'cyber'].includes(estilo);
+            assert.ok(quadrado ? raio === 0 : raio > 0, `${onde}: o retrato ${quadrado ? 'quadrado' : 'redondo'} (${raio})`);
+            assert.deepEqual(await unhas(p.locator('.pauta-colunas')), [], `${onde}: sem unha`);
+            assert.deepEqual(await checksVerdes(p), [], `${onde}: nenhum check verde`);
+            await semRolagemDeLado(p, onde);
+            assert.deepEqual(erros, [], `${onde}: erros na página`);
+          } catch (e) {
+            falhas.push(e.message);
+          }
+          await ctx.close();
+        }
+      }
+    }
+  } finally {
+    await estiloDaCarla(api, 'classico');
+  }
+  assert.deepEqual(falhas, [], 'as cabeças nos estilos');
+  console.log('ok: as cabeças do Dia nos 5 estilos, claro e escuro, computador e celular: niveladas, o anel do no ar (quadrado no Retrô e no Cyber, como o retrato), sem unha');
+}
+
 async function aFitaDosDias(navegador, url, api) {
   const prefixo = process.env.PREFIXO || 'depois';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
@@ -1967,6 +2073,14 @@ async function principal() {
     if (process.env.SO === 'vagas') return void (await noComputador(navegador, s.url, 'light'));
     // SO=fita roda só a fita dos dias (#308)
     if (process.env.SO === 'fita') return void (await aFitaDosDias(navegador, s.url, s.api));
+    // SO=cabecas roda só as cabeças do Dia nos 5 estilos (#287)
+    if (process.env.SO === 'cabecas') return void (await asCabecasNosEstilos(navegador, s.url, s.api));
+    // SO=dia roda só o Dia da Carla, no computador e no celular (#287, as cabeças niveladas)
+    if (process.env.SO === 'dia') {
+      for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api);
+      for (const tema of ['light', 'dark']) await oDiaNoCelular(navegador, s.url, tema);
+      return;
+    }
     await aSemanaNoSafari(navegador, s.url);
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);
@@ -1977,6 +2091,7 @@ async function principal() {
     for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api);
     for (const tema of ['light', 'dark']) await oDiaNoCelular(navegador, s.url, tema);
     await aFitaDosDias(navegador, s.url, s.api);
+    await asCabecasNosEstilos(navegador, s.url, s.api);
     await aEscolhaLembrada(navegador, s.url);
     await oResumoEACopia(navegador, s.url, teable);
     await oCodigoDasVersoes(navegador, s.url);

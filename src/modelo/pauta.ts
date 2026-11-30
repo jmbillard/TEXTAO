@@ -576,6 +576,14 @@ export function noArAgora(dia: string, turno: Turno | null, agora: Date | number
   return !!turno && m !== null && m >= naRegua(turno.inicio) && m < fimNaRegua(turno);
 }
 
+/** A fileira da Semana está no ar agora (#287): o editor está no turno do dia da pauta de agora (o anel no retrato,
+    como no Dia). O que sobrou não tem turno. */
+export function fileiraNoAr(f: Pick<FileiraDaSemana, 'editor' | 'celulas'>, agora: Date | number = Date.now()): boolean {
+  const dia = diaDaPautaAgora(agora);
+  const celula = f.celulas.find((c) => c.dia === dia);
+  return !!f.editor && !!celula && noArAgora(dia, celula.turno, agora);
+}
+
 /* ---------- o cruzamento com a produção da arte (#96) ---------- */
 
 /** Até quantos dias antes do dia da pauta a Produção ainda é desta claquete (a mesma chave volta no ano seguinte), e

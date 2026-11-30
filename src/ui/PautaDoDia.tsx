@@ -1,17 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { iniciais } from '../dados/colaboracao';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { colunasDoDia, diasDaSemana, ehDaPessoa, noArAgora, segundaDaSemana, type ColunaDoDia, type LinhaDaPauta } from '../modelo/pauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ContaDoDia, ListaDaPauta } from './MesaDaPauta';
-import { Avisos, DIAS_DA_SEMANA, IlhaDividida, partes, relativoA, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
+import { Avisos, DIAS_DA_SEMANA, IlhaDividida, RetratoDaPauta, partes, relativoA, turnoEscrito, useAgoraDoMinuto, type AbrirClaquete } from './pecasDaPauta';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { useDiaQueConta } from './trocaDaPauta';
 import { RelativoAMao, VoceAMao } from './pecas';
 
 /* O Dia da Pauta da edição (#97, no desenho do #162): a fita com os dias da semana e, embaixo, cada editor numa
    coluna. A coluna de quem vê vem primeiro ("você"), depois a do que sobrou sem editor ("quem puder") e então a equipe,
-   na ordem de início do turno daquele dia. No topo da coluna, o nome, o turno com a contagem "N de M" e, quando o turno
-   está no ar, "no ar agora" à mão; os avisos ficam no ⚑. No celular e no tablet, as colunas rolam para o lado. */
+   na ordem de início do turno daquele dia. No topo da coluna (#287, todas da mesma altura), o retrato e o nome com o ⚑ dos
+   avisos, depois o turno, a ilha e a contagem "N de M"; quando o turno está no ar, o anel no retrato e o nome na cor de
+   destaque. No celular e no tablet, as colunas rolam para o lado. */
 
 /** Uma aba da fita: "SEG 16/11". Na troca de semana, a aba fica no lugar e o número conta junto com o período
     (SemanaQueConta, #170), como as colunas da agenda; o tom de hoje volta quando a contagem termina. Sem bolinha antes
@@ -57,31 +57,27 @@ function Coluna({ c, dia, agora, voce, escala, abrir, i }: { c: ColunaDoDia; dia
   const naIlha = sobra ? null : naEscala(escala, dia, c.editor);
   return (
     <section className={`pauta-coluna desliza${eu ? ' eu' : ''}${sobra ? ' sobra sem-editor' : ''}${noAr ? ' no-ar' : ''}`} data-editor={c.editor} aria-label={c.editor || 'sem editor'} style={{ '--i': i } as CSSProperties}>
+      {/* a mesma estrutura em todas as cabeças (#287): o retrato e o nome com o ⚑, depois o turno, a ilha e a contagem */}
       <header className="pauta-coluna-topo">
         <span className="pauta-coluna-nome">
-          <span className="pauta-avatar" aria-hidden="true">
-            {c.editor ? iniciais(c.editor) : '–'}
-          </span>
+          <RetratoDaPauta nome={c.editor} noAr={noAr} />
           <span className="pauta-nome">{nome}</span>
           {eu && <VoceAMao />}
-        </span>
-        <span className="pauta-coluna-linha">
-          <span className="pauta-turno">{sobra ? 'quem puder' : turnoEscrito(c.turno) || 'sem horário'}</span>
-          {sobra ? <span className="pauta-coluna-conta">{c.itens.length}</span> : <ContaDoDia itens={c.itens} rotulo={false} />}
-        </span>
-        {(noAr || !!naIlha?.ilha || c.avisos.length > 0 || (!sobra && c.infos.length > 0)) && (
-          <span className="pauta-coluna-linha">
-            <span className="pauta-coluna-onde">
-              {naIlha?.ilha && <span className="pauta-coluna-ilha">{naIlha.ilha}</span>}
-              {noAr && <span className="pauta-no-ar">no ar agora</span>}
-            </span>
+          {(c.avisos.length > 0 || (!sobra && c.infos.length > 0)) && (
             <span className="pauta-coluna-recados">
               {c.avisos.length > 0 && <Avisos avisos={c.avisos} rotulo={c.editor || 'sem editor'} />}
               {/* a info que não é de claquete fica na posição (#172) */}
               {!sobra && c.infos.length > 0 && <BalaoDeInfo textos={c.infos} rotulo={c.editor} />}
             </span>
+          )}
+        </span>
+        <span className="pauta-coluna-linha">
+          <span className="pauta-coluna-onde">
+            <span className="pauta-turno">{sobra ? 'quem puder' : turnoEscrito(c.turno) || 'sem horário'}</span>
+            {naIlha?.ilha && <span className="pauta-coluna-ilha">{naIlha.ilha}</span>}
           </span>
-        )}
+          {sobra ? <span className="pauta-coluna-conta">{c.itens.length}</span> : <ContaDoDia itens={c.itens} rotulo={false} />}
+        </span>
         <IlhaDividida escala={naIlha} />
       </header>
       <div className="pauta-coluna-corpo">
@@ -96,12 +92,8 @@ function Coluna({ c, dia, agora, voce, escala, abrir, i }: { c: ColunaDoDia; dia
  * @param linhas as linhas da semana (ficam as do dia)
  */
 export function ColunasDoDia({ linhas, dia, voce, escala, abrir, comSobra = true }: { linhas: readonly LinhaDaPauta[]; dia: string; voce: string | null | undefined; escala?: readonly EscalaNaPauta[]; abrir: AbrirClaquete; comSobra?: boolean }) {
-  const [agora, setAgora] = useState(() => Date.now());
-  // o "agora" anda: o "no ar agora" a cada minuto
-  useEffect(() => {
-    const relogio = setInterval(() => setAgora(Date.now()), 60_000);
-    return () => clearInterval(relogio);
-  }, []);
+  // o "agora" anda: o anel de quem está no ar a cada minuto
+  const agora = useAgoraDoMinuto();
   const faixa = useRef<HTMLDivElement>(null);
   const doDia = linhas.filter((l) => l.dia === dia);
   // o recado do dia (o aviso sem editor) não é da coluna do que sobrou: vai no alto, no recado

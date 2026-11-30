@@ -27,6 +27,10 @@
 .pauta-nada { padding: 6px 2px; }
 
 .pauta-avatar { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 10.5px var(--sans); letter-spacing: 0.02em; }
+/* o RetratoDaPauta no ar agora (#287): o anel na cor de destaque, com uma folga, que segue a forma do retrato (no Retrô e
+   no Cyber, quadrado); o nome ao lado na mesma cor */
+.pauta-avatar.no-ar { outline: 2px solid var(--ultra); outline-offset: 2px; }
+:is(.pauta-coluna.no-ar, tr.no-ar) .pauta-nome { color: var(--ultra); }
 .pauta-qtd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--neutro); color: var(--tinta2); font: 600 11px var(--sans); letter-spacing: 0; vertical-align: 1px; }
 .pauta-etiqueta { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 6px; background: var(--neutro); color: var(--tinta2); font: italic 500 11.5px var(--sans); white-space: nowrap; }
 
@@ -198,23 +202,34 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 
 /* ---------- o Dia: um editor por coluna ---------- */
 .pauta-faixa { overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -8px; padding: 0 8px 10px; }
-.pauta-colunas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 12px; width: max-content; min-width: 100%; align-items: start; }
-.pauta-coluna { min-width: 0; padding-bottom: 12px; border-radius: 14px; background: color-mix(in srgb, var(--neutro) 70%, transparent); }
+/* as cabeças niveladas (#287): cada coluna ocupa as duas linhas da grade (a cabeça e o corpo) por subgrid, e a linha
+   da cabeça fica com a altura da mais alta (a ilha dividida); a coluna não pinta nada (ela estica até o corpo mais
+   comprido), quem pinta são a cabeça e o corpo, cada um com metade do raio */
+.pauta-colunas { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: minmax(220px, 1fr); column-gap: 12px; row-gap: 0; width: max-content; min-width: 100%; }
+.pauta-coluna { --fundo-da-coluna: color-mix(in srgb, var(--neutro) 70%, transparent); display: grid; grid-row: span 2; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.pauta-coluna > .pauta-coluna-topo { border-radius: 14px 14px 0 0; background: var(--fundo-da-coluna); }
+.pauta-coluna > .pauta-coluna-corpo { align-self: start; padding-bottom: 12px; border-radius: 0 0 14px 14px; background: var(--fundo-da-coluna); }
 .pauta-corpo.estreia .pauta-coluna { animation: pauta-entra 0.26s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
-.pauta-coluna.eu { background: color-mix(in srgb, var(--ultra-suave) 55%, var(--mesa)); }
-.pauta-coluna.sobra { background: transparent; box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
-.pauta-coluna-topo { display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 10px; border-bottom: 2px solid var(--regua-forte); }
+.pauta-coluna.eu { --fundo-da-coluna: color-mix(in srgb, var(--ultra-suave) 55%, var(--mesa)); }
+.pauta-coluna.sobra { --fundo-da-coluna: transparent; }
+/* o contorno do que sobrou, por dentro da cabeça e do corpo (a linha de baixo da cabeça cai sobre a régua dela); o
+   corpo corta a linha de cima, para a emenda ficar só a régua da cabeça */
+.pauta-coluna.sobra > :is(.pauta-coluna-topo, .pauta-coluna-corpo) { outline: 1.5px solid var(--regua-forte); outline-offset: -1.5px; }
+.pauta-coluna.sobra > .pauta-coluna-corpo { clip-path: inset(1.5px -24px -24px -24px); }
+.pauta-coluna-topo { display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 12px 10px; border-bottom: 2px solid var(--regua-forte); }
 .pauta-coluna.eu .pauta-coluna-topo { border-bottom-color: var(--ultra); }
-.pauta-coluna-nome { display: flex; align-items: center; gap: 9px; min-width: 0; font: 600 14px/1.25 var(--sans); color: var(--tinta); }
+.pauta-coluna-nome { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-width: 0; min-height: 28px; font: 600 14px/1.25 var(--sans); color: var(--tinta); }
 .pauta-coluna-nome .pauta-avatar { background: var(--cartao); }
 .pauta-coluna.eu .pauta-coluna-nome .pauta-avatar { background: var(--ultra); color: var(--no-ultra, #fff); }
-.pauta-coluna-nome .pauta-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pauta-coluna-nome .pauta-nome { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pauta-coluna-nome:has(.balao-info-texto) .pauta-nome { flex-basis: 0; flex-grow: 1; }
 .pauta-coluna.sobra .pauta-nome { font-weight: 500; font-style: italic; color: var(--tinta3); }
 .pauta-coluna-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
-/* o ⚑ e o balão da info (#172) à direita; o texto da info abre embaixo, na largura da coluna */
+/* o ⚑ e o balão da info (#172) na primeira linha, à direita do nome (#287); o texto da info abre embaixo, na largura
+   da coluna */
 .pauta-coluna-recados { display: contents; }
-.pauta-coluna-linha:has(> .pauta-coluna-recados) { flex-wrap: wrap; justify-content: flex-start; row-gap: 4px; }
-.pauta-coluna-linha:has(> .pauta-coluna-recados) > :first-child { margin-right: auto; }
+.pauta-coluna-recados > :first-child { margin-left: auto; }
+.pauta-coluna-recados .balao-info-texto { order: 1; }
 .pauta-coluna-linha .pauta-turno { font-size: 12px; color: var(--tinta2); }
 .pauta-coluna.sobra .pauta-turno { font-style: italic; }
 .pauta-coluna-conta { font: 400 12px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
@@ -223,7 +238,6 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 .pauta-coluna .pauta-conta-num em { font-size: 12px; }
 .pauta-coluna .pauta-conta-bolinhas { margin: 0; gap: 3px; }
 .pauta-coluna .pauta-conta-bolinhas i { width: 6px; height: 6px; }
-.pauta-no-ar { font: 500 13.5px/1 var(--sans); color: var(--ultra); white-space: nowrap; }
 .pauta-coluna-corpo { padding: 10px 10px 0; }
 
 /* ---------- a busca: os achados aparecem e somem recolhendo ---------- */
@@ -315,7 +329,7 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
 /* a escala do dia, da planilha (o mock-up aprovado): a ilha e o turno ao lado do horário e o aviso de dois editores
    na mesma ilha, com a bolinha da falta e o fundo levemente tingido (sem "unha") */
 .pauta-meta-parte::before { content: '·'; margin-right: 10px; color: var(--tinta3); }
-.pauta-coluna-onde { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.pauta-coluna-onde { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
 .pauta-coluna-ilha { font: italic 500 12px var(--mono); color: var(--tinta3); white-space: nowrap; }
 .pauta-ilha-dividida { display: flex; align-items: baseline; gap: 6px; width: fit-content; max-width: 100%; margin-top: 8px; padding: 4px 9px 4px 8px; border-radius: 8px; background: var(--falta-fundo); font: 500 11.5px/1.35 var(--sans); color: var(--falta); animation: pauta-ilha-dividida-entra 0.32s var(--suave, ease-out) both; }
 .pauta-ilha-dividida .bolinha-estado { transform: translateY(-1px); }
