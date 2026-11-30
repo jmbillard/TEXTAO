@@ -6,7 +6,8 @@
 // rápido, diagonal, de cima para baixo e começando num card. Quadro a quadro (requestAnimationFrame), confere que a
 // faixa nunca anda contra o movimento, que a página não rola (nem para o lado), que as colunas não se mexem por dentro e
 // que o topo (período e resumo) só troca quando a rolagem termina. Confere também que o toque abre o card e o arrasto
-// não, as setas e o "voltar para hoje", a faixa já em hoje antes de pintar, a agenda encolhida e que o tour não aparece.
+// não, as setas e o "voltar para hoje", a faixa já em hoje antes de pintar, a agenda sempre reduzida (#285) e que o tour
+// não aparece.
 // No computador, troca de semana pelas setas e pelo "voltar para hoje" e confere, quadro a quadro, que os números dos
 // dias e o período contam (os meses apagados antes, sem mês errado à vista), que o resumo conta, que os cards saem e
 // entram em vez de trocar de estalo, que as marcas do dia se escrevem, que a seta da direita não sai do lugar e que nada
@@ -21,7 +22,7 @@
 process.env.TZ = 'America/Sao_Paulo';
 const { writeFileSync } = require('node:fs');
 const { subir, contexto } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, folgasDoRisco } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -397,19 +398,16 @@ async function gestos(navegador, url, nome, conferir) {
   }
 }
 
-/** A agenda encolhida (com revisão na fila): o card só com a claquete, e o "ver a semana inteira" no pé. */
+/** A agenda sempre reduzida (#285): com ou sem revisão na fila, o card só com a claquete (e a bolinha da etapa), e
+    nenhuma escolha entre a forma grande e a reduzida. */
 async function encolhida(navegador, url, conferir) {
   const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13');
   try {
-    conferir(await p.isVisible('.secao-trello.encolhida'), 'encolhida: com revisão na fila, a agenda encolhe');
-    conferir(await p.isVisible('.pe-agenda .botao-texto:has-text("ver a semana inteira")'), 'encolhida: "ver a semana inteira" no pé');
-    const antes = await diaAVista(p);
-    await p.click('.pe-agenda .botao-texto:has-text("ver a semana inteira")');
-    await p.waitForTimeout(400);
-    conferir(!(await p.$('.secao-trello.encolhida')) && (await diaAVista(p)) === antes, 'encolhida: "ver a semana inteira" volta ao tamanho normal, nos mesmos dias');
-    await p.click('.pe-agenda .botao-texto:has-text("recolher a semana")');
-    await p.waitForTimeout(300);
-    conferir(erros.length === 0, `encolhida: nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
+    conferir(await p.isVisible('.secao-trello.encolhida'), 'reduzida: a agenda na forma reduzida');
+    conferir((await p.locator('.secao-trello .botao-texto', { hasText: /semana inteira|recolher a semana/ }).count()) === 0, 'reduzida: sem o "ver a semana inteira" nem o "recolher a semana"');
+    const linhas = await p.locator('.secao-trello .card-semana .card-semana-linha').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).length);
+    conferir(linhas === 0, `reduzida: o card só com a claquete, sem a linha de baixo (${linhas} à vista)`);
+    conferir(erros.length === 0, `reduzida: nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
   } finally {
     await ctx.close();
   }
@@ -810,6 +808,9 @@ async function filtroDasPrioridades(navegador, url, conferir) {
         await p.waitForSelector('.secao-trello .semana .coluna');
         await p.waitForTimeout(1200);
       }
+      // #285: a agenda reduzida acaba a página logo depois dela; sem um respiro embaixo, toda vaga que fecha faz o
+      // navegador encostar a rolagem no fim, e o passo "na tela" mediria a rolagem da página, não o card
+      await p.evaluate(() => (document.body.style.paddingBottom = '100vh'));
       await levarAteAAgenda(p);
       // à vista: no computador, a semana de agora (de ontem a cinco dias depois de hoje); no celular, hoje e amanhã
       const todos = await cardsAVista(p);
@@ -830,12 +831,17 @@ async function filtroDasPrioridades(navegador, url, conferir) {
       let log = await p.evaluate(() => window.__log);
       const b1 = await botaoDoFiltro(p);
       conferir(b1.pressionado === 'true' && b1.risco, rotulo('clicar liga o filtro: aria-pressed e o risco à mão embaixo'));
+      // #285: o risco fica abaixo das letras, sem encostar nas descendentes (o "p" de "prioridade")
+      const folgas = await folgasDoRisco(p);
+      const doFiltro = folgas.find((f) => /prioridade/.test(f.texto));
+      conferir(!!doFiltro && doFiltro.folga >= 0, rotulo(`o risco embaixo do "1 prioridade", sem cobrir a letra (folga ${doFiltro?.folga} px)`));
       conferir(JSON.stringify(await cardsAVista(p)) === JSON.stringify(['agdhoje2']), rotulo(`clicar mostra só a prioridade (${(await cardsAVista(p)).join(', ')})`));
       conferir(!(await p.$('.secao-trello .sem-data')), rotulo('o "sem data" sem prioridade sai'));
       conferir(await p.evaluate(() => [...document.querySelectorAll('.secao-trello .coluna')].find((c) => c.getAttribute('aria-label').endsWith(', amanhã'))?.querySelector('.nada')?.textContent === 'nada ainda'), rotulo('amanhã, sem prioridade, mostra o "nada ainda"'));
       const resumoLigado = await p.textContent('.secao-trello-conta > span');
       conferir(resumoLigado === resumoAntes, rotulo(`o resumo continua contando todos os cards dos dias à vista ("${resumoLigado}")`));
       let m = semTeleporte(log, saem);
+      if (process.env.LOG_DO_FILTRO) require('node:fs').writeFileSync(`${process.env.LOG_DO_FILTRO}-${nome.replace(/\s/g, '')}${reduzido ? '-r' : ''}.json`, JSON.stringify(log));
       if (reduzido) conferir(m.menosNoMeio === 0 && Math.max(...Object.values(m.noMeio)) === 0, rotulo('com o movimento reduzido, os outros cards só saem'));
       else {
         conferir(m.menosNoMeio >= 3, rotulo(`os outros cards fecham a vaga, sem sumir de estalo (cada um passa ${m.menosNoMeio} quadros ou mais no meio)`));
@@ -1143,12 +1149,6 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
       await fecharFicha();
       return v;
     };
-    // com revisão na fila, a agenda encolhe: a semana inteira mostra os cards
-    if (await p.isVisible('.secao-trello.encolhida')) {
-      await card.waitFor({ state: 'visible', timeout: 5000 });
-      await p.click('.pe-agenda .botao-texto:has-text("ver a semana inteira")');
-      await p.waitForTimeout(400);
-    }
     await card.waitFor({ state: 'visible', timeout: 5000 });
     // #152: o código no fim do nome, uma vez só, no padrão; nenhuma etiqueta embaixo; #156: a V1 não aparece no nome
     conferir((await nome()) === `${claquete} (H)`, rotulo(`a claquete sem código fica com a versão do roteiro, no fim do nome, sem a V1 (${await nome()})`));
@@ -1324,10 +1324,6 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
 
     // a agenda: a claquete com a letra, o card aberto com a letra e a versão, e a correção
     await levarAteAAgenda(p);
-    if (await p.isVisible('.secao-trello.encolhida')) {
-      await p.click('.pe-agenda .botao-texto:has-text("ver a semana inteira")');
-      await p.waitForTimeout(400);
-    }
     const card = p.locator('.secao-trello .semana [data-card="agdletrab"]');
     await card.waitFor({ state: 'visible', timeout: 5000 });
     const nome = async () => (await card.locator('.card-semana-claquete').innerText()).replace(/\s+/g, ' ').trim();
@@ -1424,22 +1420,13 @@ async function campanhaNaAgenda(navegador, url, conferir) {
       await p.goto(url);
       await p.waitForSelector('.secao-trello .semana .coluna');
       const card = (id) => p.locator(`.secao-trello .card-semana[data-card="${id}"]`);
-      const etiqueta = card('agdhoje1').locator('.campanhas.compacta');
-      await etiqueta.waitFor();
-      conferir((await etiqueta.locator('.campanha-nome').allTextContents()).join('|') === 'Lançamento Fictício', `${rotulo}: a etiqueta mostra a primeira campanha`);
-      conferir((await etiqueta.locator('.campanha-mais').textContent()).trim() === '+1', `${rotulo}: e "+1" das outras`);
-      conferir((await etiqueta.locator('.campanha-mais').getAttribute('title')) === 'AESP Fictícia', `${rotulo}: o título do "+1" diz quais`);
-      conferir((await card('agdhoje3').locator('.campanha-mais').count()) === 0, `${rotulo}: com uma campanha, sem "+N"`);
-      conferir((await card('agdhoje2').locator('.campanha').count()) === 0, `${rotulo}: sem campanha, sem etiqueta`);
-      // a etiqueta fica fora do botão do card (não abre o card) e sem "unha"
-      conferir((await etiqueta.evaluate((e) => !e.closest('.card-semana-abrir'))) === true, `${rotulo}: a etiqueta fica fora do botão do card`);
-      const unha = await etiqueta.locator('.campanha').evaluate((e) => ({ borda: parseFloat(getComputedStyle(e).borderLeftWidth), sombra: getComputedStyle(e).boxShadow }));
-      conferir(unha.borda === 0 && !/inset/.test(unha.sombra), `${rotulo}: sem unha`);
+      await card('agdhoje1').waitFor();
+      // #285: a agenda da fila é sempre a reduzida: no card, só a claquete; a etiqueta da campanha fica para o card aberto
+      conferir(await card('agdhoje1').locator('.campanhas').isHidden(), `${rotulo}: na agenda reduzida, a etiqueta fica para o card aberto`);
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${rotulo}: a página não rola para o lado`);
       await card('agdhoje1').scrollIntoViewIfNeeded();
       if (pasta) {
         await p.waitForTimeout(300);
-        await card('agdhoje1').screenshot({ path: `${pasta}/agenda-campanha-card-${rotulo}.png` });
         await p.screenshot({ path: `${pasta}/agenda-campanha-${rotulo}.png` });
       }
       // #171: o card abre no centro (CardAberto, o mesmo da Pauta, das Produções e dos Filmes), com todas as campanhas
@@ -1450,12 +1437,13 @@ async function campanhaNaAgenda(navegador, url, conferir) {
       await ficha.waitFor();
       conferir((await ficha.locator('.campanhas .campanha-nome').allTextContents()).join('|') === 'Lançamento Fictício|AESP Fictícia', `${rotulo}: o card aberto com todas as campanhas`);
       conferir((await p.locator('.card-aberto-camada').evaluate((c) => c.parentElement === document.body)) === true, `${rotulo}: o card aberto no centro, por cima da página`);
+      const etiqueta = ficha.locator('.campanhas').first();
+      const unha = await etiqueta.locator('.campanha').first().evaluate((e) => ({ borda: parseFloat(getComputedStyle(e).borderLeftWidth), sombra: getComputedStyle(e).boxShadow }));
+      conferir(unha.borda === 0 && !/inset/.test(unha.sombra), `${rotulo}: a etiqueta sem unha`);
       if (pasta) {
         await p.waitForTimeout(400);
         await p.screenshot({ path: `${pasta}/agenda-card-aberto-${rotulo}.png` });
       }
-      await p.keyboard.press('Escape');
-      await ficha.waitFor({ state: 'detached' });
       // o clique na etiqueta leva à página da campanha (#180), como em qualquer tela (a campanha fictícia não existe no
       // servidor: a página diz que ela não existe mais, mas o endereço é o dela)
       await etiqueta.getByRole('button', { name: 'Abrir a campanha Lançamento Fictício' }).click();
@@ -1622,6 +1610,11 @@ async function principal() {
       await apelidoPeloLapis(navegador, amb.url, conferir);
       await letraEVersaoNaAgenda(navegador, amb.url, amb.api, conferir);
       return;
+    }
+    // SO=filtro roda só o filtro das prioridades (#285)
+    if (process.env.SO === 'filtro') {
+      await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
+      return void (await filtroDasPrioridades(navegador, amb.url, conferir));
     }
     // SO=computador roda só a agenda no computador (as trocas de semana)
     if (process.env.SO === 'computador') {

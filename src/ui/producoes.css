@@ -58,6 +58,11 @@
 /* o card de fora da campanha escolhida esmaece antes de o filtro valer; os que ficam deslizam (o FLIP) */
 /* os filtros "sem designer" e "meus cards" (#217): as pílulas das Pessoas (a PilulaDeFiltro), ao lado da campanha */
 .prod-filtros { display: flex; align-items: center; gap: 6px; margin-right: 4px; }
+/* #285: o "N prioridades" da Agenda da fila (o `FiltroDasPrioridades`), na ponta das pílulas; aparece e some abrindo e
+   fechando a vaga de lado (o `ItemQueAbre`), sem cortar o risco embaixo */
+.prod-filtros .ct-item { display: inline-block; overflow-x: clip; overflow-y: visible; white-space: pre; }
+.prod-filtros .prod-prio { padding: 0 4px 0 6px; }
+.prod-filtros .prio-filtro .prio-rot { font-size: 16px; }
 .prod-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
 
 /* ---------- os blocos lado a lado ---------- */
@@ -602,6 +607,12 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-ferramentas { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; }
   .prod-ferramentas .prod-escolher-campanha { margin-left: auto; }
   .prod-filtros .cfg-filtro { height: 44px; }
+  .prod-filtros .prio-filtro { display: inline-flex; align-items: center; min-height: 44px; }
+  /* #285: as pílulas e o "N prioridades" entram na fila das ferramentas: o que não cabe desce junto com a campanha, sem
+     abrir uma linha só para ela */
+  .prod-ferramentas { column-gap: 6px; }
+  .prod-filtros { display: contents; }
+  .prod-filtros .prod-prio { padding: 0 4px; }
   .prod-filtro .campanha { height: 32px; }
   .prod-filtro .campanha-tirar { width: 28px; height: 28px; }
   .prod-pagina > .prod-busca { overflow: visible; margin: 0; padding: 0; }

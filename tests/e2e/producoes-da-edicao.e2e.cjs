@@ -46,8 +46,9 @@ const FESTA = `RIO Festa da Vila ${diaMes(hoje)}`;
 const EDITORES = { Carla: { id: 'recEdCarla', title: 'Carla Duarte' }, Bruno: { id: 'recEdBruno', title: 'Bruno Regis' }, Rui: { id: 'recEdRui', title: 'Rui Moraes' } };
 const naPauta = (id, claquete, editor, dia) => ({ id, fields: { claquete, key: claquete.toUpperCase(), editor: EDITORES[editor], data: sp(dia, '00:00'), expediente_inicio: sp(dia, '06:00'), expediente_fim: sp(dia, '15:00'), anotacao: null, alterado_em: sp(dia, '05:00') } });
 const PAUTA = [naPauta('recPtShow', SHOW, 'Carla', hoje), naPauta('recPtNovela', NOVELA, 'Bruno', hoje), naPauta('recPtCozinha', COZINHA, 'Carla', ontem), naPauta('recPtFesta', FESTA, 'Rui', hoje)];
-const arte = (id, claquete) => ({ id, fields: { card_ID: '', claquete, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA | HOJE', praca: null, filme: null, data_entrada: sp(mais(hoje, -2), '10:00') } });
-const ARTE = [arte('recArShow', SHOW), arte('recArNovela', NOVELA), arte('recArCozinha', COZINHA), arte('recArFesta', FESTA)];
+const arte = (id, claquete, extra = {}) => ({ id, fields: { card_ID: '', claquete, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA | HOJE', praca: null, filme: null, data_entrada: sp(mais(hoje, -2), '10:00'), ...extra } });
+// a Novela (do Bruno) com a prioridade ALTA da arte: o filtro das prioridades (#285)
+const ARTE = [arte('recArShow', SHOW), arte('recArNovela', NOVELA, { prioridade: 'ALTA' }), arte('recArCozinha', COZINHA), arte('recArFesta', FESTA)];
 
 async function entrar(navegador, url, email, opcoes = {}) {
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
@@ -181,6 +182,36 @@ async function aEditora(navegador, url, api) {
   console.log('ok: a editora vê a praça dela, pega, entrega, desfaz, filtra, busca, abre o card e pede arte');
 }
 
+/** O filtro das prioridades na edição (#285): o mesmo "N prioridades" da Agenda da fila e das Produções do design. Liga
+    e desliga, só a de prioridade fica (as outras fecham a vaga), não fica lembrado e, com "meus cards" (a Carla não
+    tem prioridade), some e desliga sozinho. */
+async function asPrioridades(navegador, url) {
+  const { ctx, p, erros } = await entrar(navegador, url, CARLA);
+  const prio = p.locator('.prod-filtros .prio-filtro');
+  await prio.waitFor();
+  assert.equal((await prio.textContent()).trim(), '1 prioridade');
+  assert.equal(await prio.getAttribute('aria-pressed'), 'false');
+  assert.equal(await prio.locator('svg.rabisco').count(), 0, 'desligado, sem o risco');
+  const lembrou = [];
+  p.on('request', (r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/eu/preferencias' && lembrou.push(r.postData()));
+  await prio.click();
+  await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
+  assert.equal(await prio.getAttribute('aria-pressed'), 'true');
+  const todos = await p.evaluate(() => [...document.querySelectorAll('.prod-bloco .vaga-y:not(.saindo) .prod-claquete-texto')].map((e) => e.textContent.trim()));
+  assert.deepEqual(todos, [NOVELA], `ligado, só a de prioridade (${todos})`);
+  await capturar(p, '07-editora-prioridades');
+  // com "meus cards", nenhuma prioridade da Carla à vista: o número some e o filtro desliga sozinho
+  await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
+  await prio.waitFor({ state: 'detached' });
+  await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
+  await prio.waitFor();
+  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'voltou desligado');
+  assert.ok(lembrou.every((d) => !/prioridade/.test(d ?? '')), 'o filtro das prioridades não fica lembrado');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: #285, o filtro das prioridades na edição: liga, só a de prioridade, desliga sozinho sem prioridade à vista');
+}
+
 async function aProdutora(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, PAULA);
   assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
@@ -249,6 +280,7 @@ async function principal() {
   let falhou = false;
   try {
     await aEditora(navegador, s.url, s.api);
+    await asPrioridades(navegador, s.url);
     await aProdutora(navegador, s.url);
     await asCapturas(navegador, s.url);
   } catch (e) {

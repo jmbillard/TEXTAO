@@ -1116,14 +1116,18 @@ kbd {
 .fila-topo:has(.convite-compacto) h2 { grid-area: titulo; }
 .fila-topo:has(.convite-compacto) .fila-conta { grid-area: conta; }
 .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 18px; }
-.convite-compacto { grid-area: convite; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 16px 18px 16px 16px; border: 1.5px dashed var(--regua-forte); border-radius: 16px; cursor: pointer; transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
-.convite-compacto:hover { border-color: var(--ultra); background: color-mix(in srgb, var(--ultra) 3%, transparent); }
-.convite-compacto .fila-vazia-icone { flex: none; width: 44px; height: 44px; border-radius: 13px; margin: 0; }
+/* #285: o upload é a ação principal da Fila e fica em destaque, sempre: o fundo tingido, a borda tracejada na cor de
+   destaque e o ícone cheio, que sobe de leve no hover (como o convite dos pôsteres) */
+.convite-compacto { grid-area: convite; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 18px 20px 18px 18px; border: 1.5px dashed color-mix(in srgb, var(--ultra) 55%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--ultra) 6%, transparent); cursor: pointer; transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+.convite-compacto:hover { border-color: var(--ultra); background: color-mix(in srgb, var(--ultra) 10%, transparent); }
+.convite-compacto .fila-vazia-icone { flex: none; width: 50px; height: 50px; border-radius: 14px; margin: 0; background: var(--ultra); color: var(--papel); transition: transform 0.35s var(--suave); }
+.convite-compacto:hover .fila-vazia-icone { transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .convite-compacto .fila-vazia-icone { transition: none; } .convite-compacto:hover .fila-vazia-icone { transform: none; } }
 .convite-compacto-texto { container: convite / inline-size; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.convite-compacto-texto .titulo-serifa { font-size: 18px; line-height: 1.2; }
+.convite-compacto-texto .titulo-serifa { font-size: 21px; line-height: 1.2; }
 .convite-compacto-texto .suave { font-size: 12.5px; white-space: nowrap; }
 .convite-compacto-acoes { flex: none; display: flex; align-items: center; gap: 8px; }
-.convite-compacto .botao { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; gap: 6px; }
+.convite-compacto .botao { height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; gap: 6px; }
 .convite-compacto .botao kbd { font-size: 11px; padding: 0 5px; }
 /* a frase mais longa ("Vamos revisar o que vem aí?") não cabia ao lado dos botões e encostava no "Escolher
    arquivos": no convite estreito, o atalho do Colar do Word (que continua valendo) sai do botão e a frase ganha o lugar */
@@ -1134,7 +1138,8 @@ kbd {
 @container convite (max-width: 225px) { .convite-compacto-texto .titulo-serifa { font-size: 16.5px; } }
 .fila-topo + .colar-form { margin: 0 0 18px auto; }
 @media (max-width: 860px) {
-  .fila-topo:has(.convite-compacto) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'titulo' 'conta' 'convite'; gap: 0; }
+  /* #285: no estreito, o convite logo abaixo do título, antes da contagem */
+  .fila-topo:has(.convite-compacto) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'titulo' 'convite' 'conta'; gap: 0; }
   .convite-compacto { margin-top: 12px; flex-wrap: wrap; }
 }
 
@@ -1458,8 +1463,15 @@ kbd {
 .abas-cad .rot b { font: 600 12px var(--mono); color: var(--ultra); margin-left: 3px; }
 .abas-cad sup { font: 600 10.5px var(--mono); color: var(--tinta3); margin-left: -4px; align-self: flex-start; margin-top: 2px; }
 .abas-cad button[aria-selected='true'] { color: var(--ultra); }
-.abas-cad .sub { position: absolute; left: -4px; top: calc(100% + 1px); width: calc(100% + 10px); height: 8px; overflow: visible; }
-.abas-cad .sub path, .caminho-nome .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
+/* o Rabisco (pecas.tsx), a peça: embaixo do texto, sem encostar nas descendentes, em qualquer altura de linha (#285).
+   O topo sai do meio da caixa do dono (a linha de base fica no meio da caixa da letra, centrada na linha) mais a metade
+   da caixa da letra (`--rabisco-letra`: a Inter, das ascendentes às descendentes, 1,21 em) e a folga; com a altura de
+   linha normal, dá o mesmo 100% + 1 px de antes. O dono é uma linha só, `position: relative`, na fonte do texto. Quem
+   usa dá só o lado (left e width) */
+.rabisco { position: absolute; top: calc(50% + var(--rabisco-letra, 0.605em) + 1px); height: 8px; overflow: visible; pointer-events: none; }
+.rabisco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
+@media (prefers-reduced-motion: reduce) { .rabisco path { animation: none; stroke-dasharray: none; } }
+.abas-cad .sub { left: -4px; width: calc(100% + 10px); }
 @keyframes rabiscar-aba { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 /* as ilhas repetidas de antes da regra (#165): o fundo tingido, a etiqueta e o juntar com conferência */
@@ -1625,7 +1637,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .folha-rascunho.assentando .seta-form, .folha-rascunho.assentando .nota, .folha-rascunho.assentando .ibeam-cad { opacity: 0; transition: opacity 0.25s var(--suave); animation: none; }
 .folha-rascunho.assentando .digitando { background: transparent; transition: background 0.4s var(--suave); }
 @media (prefers-reduced-motion: reduce) {
-  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .abas-cad .sub path, .ibeam-cad, .item-cad.chegou { animation: none; }
+  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .ibeam-cad, .item-cad.chegou { animation: none; }
 }
 
 /* ---------- a comemoração de uma lista que zerou (ui/Comemoracao.tsx): o Sem cadastro zerado ----------
@@ -1844,9 +1856,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .abas-criterio button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .abas-criterio button[aria-selected='true'] { color: var(--ultra); font-weight: 600; }
 .abas-criterio .rot { position: relative; display: inline-block; }
-.abas-criterio .sub { position: absolute; left: -4px; top: calc(100% + 1px); width: calc(100% + 8px); height: 8px; overflow: visible; pointer-events: none; }
-.abas-criterio .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
-@media (prefers-reduced-motion: reduce) { .abas-criterio .sub path { animation: none; stroke-dasharray: none; } }
+.abas-criterio .sub { left: -4px; width: calc(100% + 8px); }
 
 /* o topo que conta, no celular e no computador (ui/topoDaAgenda.tsx): algarismos de largura fixa (nada em volta se mexe
    quando os números contam); os itens que aparecem ou somem abrem ou fecham a vaga de lado (a largura e a opacidade
@@ -1855,13 +1865,14 @@ a.ficha-marca.trello { text-decoration: none; }
 .secao-trello-conta .ct-num, .semana-nav b .p-dia, .pauta-periodo .p-dia, .pauta-resumo .ct-num { font-variant-numeric: tabular-nums; }
 .secao-trello-conta .ct-prio { padding-right: 4px; }
 .secao-trello-conta .ct-prio .prio-nota { will-change: clip-path; }
-.secao-trello-conta .prio-filtro { position: relative; display: inline-block; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; }
-.secao-trello-conta .prio-filtro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.secao-trello-conta .prio-rot { position: relative; display: inline-block; line-height: 1; }
-/* o filtro das prioridades ligado: o risco à mão embaixo, como a aba ativa (inclinado junto com a letra) */
-.secao-trello-conta .prio-filtro .sub { position: absolute; left: 0; top: calc(100% - 1px); width: calc(100% + 2px); height: 8px; overflow: visible; pointer-events: none; transform: rotate(-4deg); transform-origin: left; }
-.secao-trello-conta .prio-filtro .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
-@media (prefers-reduced-motion: reduce) { .secao-trello-conta .prio-filtro .sub path { animation: none; stroke-dasharray: none; } }
+/* o filtro das prioridades (`FiltroDasPrioridades`, topoDaAgenda.tsx), a mesma peça na Agenda da fila e nas Produções
+   (#285): o "N prioridades" que liga e desliga, com o Rabisco embaixo, sem cobrir a letra, enquanto está ligado. O
+   tamanho da letra fica no dono do rabisco (o `.prio-rot`), para ele medir a letra certa */
+.prio-filtro { position: relative; display: inline-block; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; }
+.prio-filtro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.prio-filtro .prio-rot { position: relative; display: inline-block; font-size: 18px; line-height: 1; }
+.prio-filtro .prio-nota { font-size: inherit; }
+.prio-filtro .sub { left: 0; width: calc(100% + 2px); }
 /* na virada do mês, os meses somem no começo da contagem (antes de os dias contarem: MESES_APAGAM_MS, em fila.ts)
    e voltam no fim */
 .semana-nav b .p-mes, .pauta-periodo .p-mes { font-variant-numeric: tabular-nums; transition: opacity 140ms var(--suave); }
@@ -2953,18 +2964,17 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .biblioteca.fila { padding: 18px 16px 28px; gap: 20px; }
   .fila-topo:has(.convite-compacto) { margin-bottom: 18px; }
   .fila-topo h2 { font-size: 27px; }
-  .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 2px; }
+  .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 10px; }
   .fila-conta { gap: 0 4px; }
   .conta-filtro { min-height: 44px; padding: 0 9px; }
   /* o "R revisar o próximo" é de teclado */
   .tecla-proximo { display: none; }
 
   /* ---- o convite em duas linhas: o ícone, a frase e os formatos em cima; só o Escolher arquivos embaixo ---- */
-  .convite-compacto { margin-top: 14px; display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: 'icone texto' 'acoes acoes'; align-items: center; gap: 12px; padding: 14px; }
-  .fila-topo:has(.convite-compacto) .fila-conta:empty + .convite-compacto { margin-top: 10px; }
+  .convite-compacto { margin-top: 12px; display: grid; grid-template-columns: 50px minmax(0, 1fr); grid-template-areas: 'icone texto' 'acoes acoes'; align-items: center; gap: 12px; padding: 14px; }
   .convite-compacto .fila-vazia-icone { grid-area: icone; }
   .convite-compacto-texto { grid-area: texto; }
-  .convite-compacto-texto .titulo-serifa { font-size: 19px; }
+  .convite-compacto-texto .titulo-serifa { font-size: 20px; }
   .convite-compacto .formatos-resto { display: none; }
   .convite-compacto-acoes { grid-area: acoes; display: grid; grid-template-columns: 1fr; }
   /* no celular não há colar do Word (nem o Ctrl+V): só o arquivo */

@@ -12,6 +12,9 @@ export const semDesigner = (c: Pick<CardDaProducao, 'designers'>) => !c.designer
 export const ehDoDesigner = (c: Pick<CardDaProducao, 'designers'>, designer: string | null | undefined) =>
   !!designer && c.designers.some((d) => nomeComparavel(d) === nomeComparavel(designer));
 
+/** Todos os cards da tela, de todos os blocos e colunas. */
+const cardsDaTela = (tela: TelaDeProducoes) => tela.blocos.flatMap((b) => [...b.colunas.entrada, ...b.colunas.produzindo, ...b.colunas.entregue]);
+
 /* ---------- os filtros "sem designer" e "meus cards" ---------- */
 
 export interface FiltrosDasProducoes {
@@ -44,8 +47,23 @@ export function soComOsFiltros<T extends TelaDeProducoes>(tela: T, f: FiltrosDas
 
 /** Quantas Produções da tela cada filtro mostra sozinho (o número da pílula). */
 export function contasDosFiltros(tela: TelaDeProducoes, voce: string | null): Record<keyof FiltrosDasProducoes, number> {
-  const todos = tela.blocos.flatMap((b) => [...b.colunas.entrada, ...b.colunas.produzindo, ...b.colunas.entregue]);
+  const todos = cardsDaTela(tela);
   return { semDesigner: todos.filter(semDesigner).length, meus: todos.filter((c) => ehDoDesigner(c, voce)).length };
+}
+
+/* ---------- o filtro das prioridades (#285): o mesmo "N prioridades" da Agenda da fila ---------- */
+
+/** Quantos cards de prioridade (a ALTA) a tela tem: o número do "N prioridades". */
+export const contaDasPrioridades = (tela: TelaDeProducoes): number => cardsDaTela(tela).filter((c) => c.alta).length;
+
+/** Ligado, a tela só com os cards de prioridade, nos mesmos blocos e colunas (o vazio fica, vazio); desligado, a tela
+    como veio. Vale junto com os outros filtros: ele filtra o que eles deixaram. Não fica lembrado (como na Agenda). */
+export function soAsPrioridadesDaTela<T extends TelaDeProducoes>(tela: T, ligado: boolean): T {
+  if (!ligado) return tela;
+  return {
+    ...tela,
+    blocos: tela.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.filter((c) => c.alta), produzindo: b.colunas.produzindo.filter((c) => c.alta), entregue: b.colunas.entregue.filter((c) => c.alta) } })),
+  };
 }
 
 /** A chave das preferências da pessoa com os filtros ligados ({ semDesigner, meus }); sem ela, nenhum. */

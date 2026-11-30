@@ -176,7 +176,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 /* com todos os nomes à vista (#305), os outros na cor e no peso do caminho; o aberto segue com a cor, o peso e o rabisco */
 .caminhos-do-topo > a:not(.aberto) .caminho-texto { color: inherit; font-weight: 500; }
 .caminhos-do-topo > a.aberto .caminho-nome { grid-template-columns: 1fr; opacity: 1; transition: grid-template-columns 0.5s var(--suave), opacity 0.3s 0.1s var(--suave); }
-.caminho-nome .sub { position: absolute; left: 5px; top: calc(100% + 1px); width: calc(100% - 6px); height: 8px; overflow: visible; }
+.caminho-nome .sub { left: 5px; width: calc(100% - 6px); }
 /* o traço do rabisco é o das abas dos Cadastros (estilos.css); aqui, só começa depois, com o nome já abrindo */
 .caminho-nome .sub path { animation-delay: 0.22s; }
 /* a bolinha antes da Pauta, que é de todo mundo */

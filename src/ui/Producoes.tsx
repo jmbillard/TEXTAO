@@ -9,7 +9,7 @@ import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, comOCard, semOsApagados, siglaDoBloco, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { contasDosFiltros, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
+import { contaDasPrioridades, contasDosFiltros, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { GruposDasProducoes } from './GruposDasProducoes';
@@ -18,6 +18,7 @@ import { Vagas } from './vagas';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
+import { FiltroDasPrioridades, ItemQueAbre, useFiltroDasPrioridades } from './topoDaAgenda';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
@@ -1109,7 +1110,25 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const filtroVisto = filtro && { id: filtro.id, nome: nomeDoFiltro(filtro, lido) };
   // os filtros "sem designer" e "meus cards" (#217) sobre o da campanha; o número de cada um conta o que ele mostra
   // na edição (#236), só o "meus cards": as claquetes do próprio editor na pauta
-  const vista = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
+  const filtrada = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
+  // o filtro das prioridades (#285), o mesmo da Agenda da fila (a peça e o comportamento): o "N prioridades" conta as
+  // de prioridade do que os outros filtros deixaram; ligado, só elas (as outras fecham a vaga, como nos outros filtros).
+  // Não fica lembrado e desliga sozinho sem prioridade à vista
+  const nPrioridades = filtrada ? contaDasPrioridades(filtrada) : 0;
+  const prioridades = useFiltroDasPrioridades(nPrioridades);
+  const filtroDasPrioridades = {
+    ligado: prioridades.ligado,
+    alternar: () => {
+      prioridades.alternar();
+      setRefiltrou(true);
+    },
+  };
+  const vista = filtrada && soAsPrioridadesDaTela(filtrada, prioridades.ligado);
+  // como na Agenda, o "N prioridades" se escreve quando aparece, não na chegada da tela
+  const filtrosNaTela = useRef(false);
+  useEffect(() => {
+    if (filtrada) filtrosNaTela.current = true;
+  });
   const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
   const blocosDasPracas = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocosDasPracas.map((b) => b.praca);
@@ -1303,6 +1322,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                       meus cards
                     </PilulaDeFiltro>
                   )}
+                  {/* #285: o "N prioridades" da Agenda da fila, a mesma peça; aparece e some abrindo e fechando a vaga */}
+                  <ItemQueAbre ver={nPrioridades > 0} classe="prod-prio" ms={220} opacidadeMs={130}>
+                    <FiltroDasPrioridades n={nPrioridades} filtro={filtroDasPrioridades} escreverAoAparecer={filtrosNaTela.current} />
+                  </ItemQueAbre>
                 </span>
               )}
               {/* o Pedido avulso (#211) na Lista, onde não há a coluna Entrada; no Kanban, o "+ pedido" fica na Entrada de cada bloco */}

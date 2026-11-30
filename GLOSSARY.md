@@ -218,6 +218,8 @@ A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só r
 
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
+Sempre na forma reduzida (#285): o card só com a claquete e a bolinha da etapa; o resto fica no card aberto. Não há
+mais a escolha entre a forma grande e a reduzida.
 "No Trello" continua só onde diz o estado de verdade do card no Trello (o card aberto da Agenda, o lado do card que
 já existe na comparação, o link do card na revisão).
 _Evitar_: No Trello (como nome da tela ou da seção)
@@ -624,7 +626,8 @@ quem tem "Atribuir arte e mudar a prioridade" (na praça; o servidor confere), c
 linha do tempo. Ele **vale mais que a lista até a lista seguinte mudar aquela claquete** (ela entra ou sai da lista):
 aí vale a lista. O Roteiro e as Produções dele mudam juntos (a claquete é uma só), e o card no Trello espelha no campo
 Prioridade que já tem: a ALTA ou vazio. O "N prioridades" do topo da agenda continua: é a conta e o filtro, não um
-texto na claquete.
+texto na claquete. O mesmo filtro está nas Produções (do design e da edição, #285): liga e desliga, não fica lembrado e
+desliga sozinho sem prioridade à vista.
 _Evitar_: MÉDIA, prioridade alta (na tela), urgência
 
 **Etapa** (da Produção):

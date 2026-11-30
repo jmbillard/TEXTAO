@@ -216,11 +216,33 @@ const PALAVRAS: Record<CriterioDaAgenda, PalavrasDoResumo> = {
   entrega: [['entregue', 'entregues'], ['a entregar', 'a entregar']],
 };
 
-/** O filtro das prioridades: o "N prioridades" vira um botão que liga e desliga, com o risco à mão embaixo enquanto
-    está ligado (como a aba ativa). */
-export interface FiltroDasPrioridades {
+/** O estado do filtro das prioridades: ligado ou não, e o alternar. */
+export interface EstadoDoFiltroDasPrioridades {
   ligado: boolean;
   alternar: () => void;
+}
+
+/** O estado do filtro das prioridades (#285), o mesmo na Agenda da fila e nas Produções: não fica guardado (recarregar
+    volta a mostrar tudo) e desliga sozinho quando não há prioridade à vista (`n` zero: o número some, e com ele o
+    botão). */
+export function useFiltroDasPrioridades(n: number): EstadoDoFiltroDasPrioridades {
+  const [so, setSo] = useState(false);
+  if (so && n === 0) setSo(false);
+  return { ligado: so && n > 0, alternar: () => setSo((x) => !x) };
+}
+
+/** O filtro das prioridades (#285), a peça única da Agenda da fila e das Produções: o "N prioridades" é um botão que liga
+    e desliga (`aria-pressed`), e ligado leva o `Rabisco` embaixo (a forma do estilo), como a aba ativa. Quem usa faz o
+    item aparecer e sumir (o `ItemQueAbre`) e mostra só as prioridades. */
+export function FiltroDasPrioridades({ n, filtro, escreverAoAparecer = false }: { n: number; filtro: EstadoDoFiltroDasPrioridades; escreverAoAparecer?: boolean }) {
+  return (
+    <button type="button" className="prio-filtro" aria-pressed={filtro.ligado} title={filtro.ligado ? 'Mostrar todos os cards' : 'Mostrar só as prioridades'} onClick={filtro.alternar}>
+      <span className="prio-rot">
+        <PrioridadeAMao n={n} escreverAoAparecer={escreverAoAparecer} />
+        {filtro.ligado && <Rabisco />}
+      </span>
+    </button>
+  );
 }
 
 /** O resumo dos dias à vista, no critério da agenda: "17 cards · 9 entregues · 2 prioridades" (por exibição), "22
@@ -228,7 +250,7 @@ export interface FiltroDasPrioridades {
     aparecem ou somem abrem ou fecham a vaga; a prioridade se escreve. Com o `filtro`, a prioridade é o botão que mostra
     só os cards de prioridade; o resumo continua contando todos os cards dos dias à vista. Outra agenda (a de filmes,
     #182) dá as `palavras` dela: "12 exibições · 3 inéditas". */
-export function ResumoQueConta({ total, entregues, aEntregar = 0, comPrioridade, criterio = 'exibicao', filtro, palavras }: { total: number; entregues: number; aEntregar?: number; comPrioridade: number; criterio?: CriterioDaAgenda; filtro?: FiltroDasPrioridades; palavras?: PalavrasDoResumo }) {
+export function ResumoQueConta({ total, entregues, aEntregar = 0, comPrioridade, criterio = 'exibicao', filtro, palavras }: { total: number; entregues: number; aEntregar?: number; comPrioridade: number; criterio?: CriterioDaAgenda; filtro?: EstadoDoFiltroDasPrioridades; palavras?: PalavrasDoResumo }) {
   const montado = useRef(false);
   useEffect(() => {
     montado.current = true;
@@ -247,14 +269,7 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, comPrioridade,
       <ItemQueAbre ver={comPrioridade > 0} classe="ct-prio" ms={220} opacidadeMs={130}>
         {' · '}
         {filtro ? (
-          <button type="button" className="prio-filtro" aria-pressed={filtro.ligado} title={filtro.ligado ? 'Mostrar todos os cards' : 'Mostrar só as prioridades'} onClick={filtro.alternar}>
-            <span className="prio-rot">
-              <PrioridadeAMao n={comPrioridade} escreverAoAparecer={montado.current} />
-              {filtro.ligado && (
-                <Rabisco />
-              )}
-            </span>
-          </button>
+          <FiltroDasPrioridades n={comPrioridade} filtro={filtro} escreverAoAparecer={montado.current} />
         ) : (
           <PrioridadeAMao n={comPrioridade} escreverAoAparecer={montado.current} />
         )}

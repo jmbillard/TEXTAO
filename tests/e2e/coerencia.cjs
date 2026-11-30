@@ -112,6 +112,34 @@ async function riscosRetos(p) {
   );
 }
 
+/**
+ * O Rabisco abaixo das letras (#285): para cada risco à vista (o `svg.rabisco`, a peça), a folga em px entre o fundo da
+ * caixa das letras do dono (a caixa do texto, das ascendentes às descendentes, pelo Range) e o topo do traço (o caminho
+ * menos a metade da espessura). Negativa, o risco cobre a letra. Devolve [{ texto, folga }], só dos donos com texto.
+ */
+async function folgasDoRisco(p) {
+  return p.evaluate(() =>
+    [...document.querySelectorAll('svg.rabisco')]
+      .filter((svg) => svg.getBoundingClientRect().width > 0)
+      .map((svg) => {
+        const dono = svg.parentElement;
+        const caminho = svg.querySelector('path');
+        const r = caminho.getBoundingClientRect();
+        const traco = parseFloat(getComputedStyle(caminho).strokeWidth) || 0;
+        const faixa = document.createRange();
+        let fundo = -Infinity;
+        const andar = document.createTreeWalker(dono, NodeFilter.SHOW_TEXT);
+        for (let n = andar.nextNode(); n; n = andar.nextNode()) {
+          if (!n.textContent.trim()) continue;
+          faixa.selectNodeContents(n);
+          for (const q of faixa.getClientRects()) fundo = Math.max(fundo, q.bottom);
+        }
+        return { texto: dono.textContent.trim(), folga: Math.round((r.top - traco / 2 - fundo) * 10) / 10 };
+      })
+      .filter((x) => x.texto),
+  );
+}
+
 /* O gesto de lado do trackpad (#230), o mesmo em toda agenda: o arrasto de dois dedos e a inércia que o trackpad manda
    depois, um evento da roda por quadro (o `wheel` de verdade, pelo CDP: o contêiner que rola rola mesmo). */
 const ARRASTO_DE_LADO = [3, 6, 12, 20, 28, 30, 30, 26];
@@ -384,4 +412,4 @@ async function opcoesDoBalao(alvo) {
   return nomes;
 }
 
-module.exports = { escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+module.exports = { escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, folgasDoRisco, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
