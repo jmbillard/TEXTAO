@@ -176,6 +176,26 @@ async function osCaminhosDoFilme(navegador, s) {
             await copiar.click();
             assert.equal(await p.evaluate(() => navigator.clipboard.readText()), PASTAS_DO_ESPACIAL.saida, `${nome}: o copiar da saída`);
           }
+          // #304: ajustada à mão, a saída volta "ao do filme" (e não "ao da atração"), no modo de edição do caminho
+          if (!ANTES && funcao === 'designer') {
+            const caixa = secao.locator('[data-caminho="saida"]');
+            await tocar(caixa.locator('.cdc-editar'));
+            const campo = secao.getByRole('combobox', { name: /O caminho: Saída da arte/ });
+            await campo.fill('\\\\arte-ficticia\\AJUSTE\\TESTE');
+            const gravou = () => p.waitForResponse((r) => /caminhos/.test(r.url()) && r.request().method() !== 'GET');
+            await Promise.all([gravou(), campo.press('Enter')]);
+            await secao.locator('[data-caminho="saida"][data-ajustado]').waitFor();
+            await tocar(caixa.locator('.cdc-editar'));
+            const voltar = caixa.getByRole('button', { name: 'voltar ao do filme' });
+            await voltar.waitFor();
+            confere((await secao.getByRole('button', { name: /voltar a[os] da atração/ }).count()) === 0, `${nome}: nada de "voltar ao da atração" no card do filme`);
+            if (CAPTURAS) await (celular ? p.screenshot({ path: join(CAPTURAS, `depois-${nome}-voltar-ao-do-filme.png`) }) : painel.locator('.cu').screenshot({ path: join(CAPTURAS, `depois-${nome}-voltar-ao-do-filme.png`) }));
+            // a volta gravada antes de fechar (a próxima tela abre o mesmo card)
+            await Promise.all([gravou(), tocar(voltar)]);
+            await secao.locator('[data-caminho="saida"]:not([data-ajustado])').waitFor();
+            const devolta = await caminhoNoCard(secao, 'saida');
+            confere(devolta?.texto.includes('FILME ESPACIAL (2022)'), `${nome}: de volta à saída do filme (${devolta?.texto})`);
+          }
           confere(await semUnha(p), `${nome}: nada de unha`);
           confere(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: sem rolar para o lado`);
           assert.deepEqual(erros, []);
