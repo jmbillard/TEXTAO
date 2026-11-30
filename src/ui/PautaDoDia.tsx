@@ -14,13 +14,13 @@ import { RelativoAMao, VoceAMao } from './pecas';
    está no ar, "no ar agora" à mão; os avisos ficam no ⚑. No celular e no tablet, as colunas rolam para o lado. */
 
 /** Uma aba da fita: "SEG 16/11". Na troca de semana, a aba fica no lugar e o número conta junto com o período
-    (SemanaQueConta, #170), como as colunas da agenda; a pinta de hoje volta quando a contagem termina. */
+    (SemanaQueConta, #170), como as colunas da agenda; o tom de hoje volta quando a contagem termina. Sem bolinha antes
+    do dia (#308): a aba branca já marca a aberta, e "hoje" e "amanhã" vão à mão. */
 function DiaDaFita({ d, i, aberto, hoje, rel, ir }: { d: string; i: number; aberto: boolean; hoje: boolean; rel: string; ir: (d: string) => void }) {
   const { contado, contando } = useDiaQueConta(d, i);
   const p = partes(contado);
   return (
     <button type="button" className={hoje && !contando ? 'hoje' : ''} aria-current={aberto} data-dia={d} onClick={() => !aberto && ir(d)}>
-      <span className="pauta-fita-pinta" aria-hidden="true" />
       {DIAS_DA_SEMANA[partes(d).semana]} <span className="pauta-fita-num">{`${String(p.dia).padStart(2, '0')}/${String(p.mes + 1).padStart(2, '0')}`}</span>
       {/* hoje, amanhã e ontem à mão, como no Montar a pauta e na agenda (#171); some enquanto o número conta */}
       {!contando && <RelativoAMao rel={rel} className="pauta-fita-rel" />}
@@ -28,7 +28,7 @@ function DiaDaFita({ d, i, aberto, hoje, rel, ir }: { d: string; i: number; aber
   );
 }
 
-/** A fita dos dias da semana (só no Dia): a aba do dia aberto, a bolinha laranja em hoje. */
+/** A fita dos dias da semana (só no Dia): a aba do dia aberto, mais alta e branca; hoje no tom de destaque. */
 export function FitaDosDias({ dia, hoje, ir }: { dia: string; hoje: string; ir: (d: string) => void }) {
   const fita = useRef<HTMLElement>(null);
   const dias = diasDaSemana(segundaDaSemana(dia, hoje));
