@@ -3,6 +3,7 @@
    exibição nos cards já entregues parecidos. É só uma proposta: nunca vira prazo sozinha, não conta nas listas, no
    Hoje nem no Trello até alguém aceitar. O mesmo módulo serve ao servidor e ao navegador: só sintaxe que o Node apaga. */
 import { HORA_PADRAO, diaEHoraDoPrazo, ehDia, ehPlantao, prazoDe } from './prazo.ts';
+import { nomeComparavel } from './ligarPeloNome.ts';
 
 /** Um card já entregue do histórico, como a regra precisa dele. */
 export interface EntregaDoHistorico {
@@ -57,7 +58,7 @@ export function faixaDeArtes(n: number | null): number | null {
   return n <= 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4;
 }
 
-const comparavel = (s: string | null | undefined) => String(s ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const comparavel = (s: string | null | undefined) => nomeComparavel(s ?? '');
 
 /** A folga típica do card: a mediana das folgas do grupo mais estreito que basta (os parecidos, só a praça, todos). */
 export function folgaTipica(card: CardParaSugerir, historico: readonly EntregaDoHistorico[]): { dias: number; grupo: 'parecidos' | 'praca' | 'todos'; n: number } | null {
