@@ -1,0 +1,176 @@
+// Ponta a ponta dos botões de ícone que abrem o texto no hover (#290), rodado à parte do vitest: `npm run e2e:botoes-de-icone`.
+//
+// O `BotaoQueSeExpande` fechado é só o ícone, e o ícone fica no centro do botão: o recuo do texto que abre no hover não
+// pode sobrar ao lado dele (#279 corrigiu só no cadeado; #290 corrige na peça). Mede, nos 5 estilos, no claro e no
+// escuro, o centro do ícone contra o centro do botão (±0,5 px) e que o botão fechado é quadrado ou redondo:
+// - na Agenda, o card resumido: o expandir e o Trello; no card completo, o voltar ao resumo e o Trello;
+// - na revisão, o cadeado do canto da folha.
+// No celular (sem hover), o texto fica à vista: o ícone e o texto, juntos, no centro do botão (o mesmo recuo dos dois
+// lados). O cadeado não existe no celular (o texto é de leitura).
+//
+// Com CAPTURAS=<pasta>, guarda as capturas de perto (densidade 2) de cada botão e uma do card por estilo; o prefixo das
+// capturas vem de PREFIXO (padrão "depois"). Com SO=classico,cyber, só esses estilos.
+//
+// Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:botoes-de-icone
+process.env.TZ = 'America/Sao_Paulo';
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { semearAgenda, aparelho, levarAteAAgenda, ANDAMENTO_DO_RESUMO, prepararOResumo } = require('./agenda-celular.e2e.cjs');
+const cadeado = require('./cadeado.e2e.cjs');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:botoes-de-icone');
+  process.exit(2);
+}
+
+const LIA = 'lia.moraes@exemplo.com';
+const CAPTURAS = process.env.CAPTURAS || '';
+const PREFIXO = process.env.PREFIXO || 'depois';
+const ESTILOS = ['classico', 'gradientes', 'careta', 'retro', 'cyber'].filter((e) => !process.env.SO || process.env.SO.split(',').includes(e));
+const MODOS = ['claro', 'escuro'];
+const TOLERANCIA = 0.5;
+const medidas = [];
+
+/** Guarda o estilo da Lia no servidor (a preferência `tema.estilo`). */
+async function lembrar(api, estilo) {
+  const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ 'tema.estilo': estilo }) });
+  if (!r.ok) throw new Error(`o estilo ${estilo}: ${r.status}`);
+}
+
+/** As medidas do botão: o centro dele, o do ícone e, com o texto à vista, o recuo de cada lado do conteúdo. */
+const medir = (b) => {
+  const r = b.getBoundingClientRect();
+  const icone = b.querySelector(':scope > svg').getBoundingClientRect();
+  const caixa = b.querySelector('.botao-que-se-expande-texto');
+  const aberto = Number(getComputedStyle(caixa).opacity) > 0.5;
+  const faixa = document.createRange();
+  faixa.selectNodeContents(caixa);
+  const texto = faixa.getBoundingClientRect();
+  const esq = Math.min(icone.left, aberto ? texto.left : Infinity);
+  const dir = Math.max(icone.right, aberto ? texto.right : -Infinity);
+  return {
+    largura: r.width,
+    altura: r.height,
+    dx: icone.left + icone.width / 2 - (r.left + r.width / 2),
+    dy: icone.top + icone.height / 2 - (r.top + r.height / 2),
+    aberto,
+    // o conteúdo (o ícone e o texto) no centro: o mesmo recuo dos dois lados
+    lados: aberto ? esq - r.left - (r.right - dir) : 0,
+  };
+};
+
+async function conferirBotao(p, seletor, onde, conferir, { celular, nome }) {
+  const b = p.locator(seletor).first();
+  await b.waitFor({ timeout: 8000 });
+  await b.scrollIntoViewIfNeeded();
+  if (!celular) await p.mouse.move(2, 2);
+  await p.waitForTimeout(450);
+  const m = await b.evaluate(medir);
+  medidas.push({ onde, ...m });
+  const fmt = (x) => x.toFixed(2);
+  if (celular) {
+    conferir(m.aberto, `${onde}: no toque, o texto à vista`);
+    conferir(Math.abs(m.lados) <= TOLERANCIA * 2, `${onde}: o ícone e o texto no centro do botão (diferença dos recuos ${fmt(m.lados)}px)`);
+  } else {
+    conferir(!m.aberto, `${onde}: fechado, só o ícone`);
+    conferir(Math.abs(m.dx) <= TOLERANCIA && Math.abs(m.dy) <= TOLERANCIA, `${onde}: o ícone no centro (dx ${fmt(m.dx)}, dy ${fmt(m.dy)}; ${fmt(m.largura)}×${fmt(m.altura)})`);
+    conferir(Math.abs(m.largura - m.altura) <= 1, `${onde}: fechado, quadrado ou redondo (${fmt(m.largura)}×${fmt(m.altura)})`);
+  }
+  if (CAPTURAS) {
+    mkdirSync(CAPTURAS, { recursive: true });
+    const r = await b.boundingBox();
+    const folga = 14;
+    await p.screenshot({ path: join(CAPTURAS, `${PREFIXO}-${nome}.png`), clip: { x: Math.max(0, r.x - folga), y: Math.max(0, r.y - folga), width: r.width + folga * 2, height: r.height + folga * 2 } });
+  }
+}
+
+async function naAgenda(navegador, amb, estilo, modo, celular, conferir) {
+  const aparelhoNome = celular ? 'celular' : 'computador';
+  const sufixo = `${estilo}-${modo}-${aparelhoNome}`;
+  const ctx = await navegador.newContext({
+    ...(celular ? aparelho('iPhone 13') : { viewport: { width: 1440, height: 900 } }),
+    colorScheme: modo === 'escuro' ? 'dark' : 'light',
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
+    ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}),
+  });
+  const erros = [];
+  try {
+    await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: { programas: [], redatores: ['Redator Fictício'], editores: [], pauta: [] } }));
+    await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_DO_RESUMO }));
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => erros.push(String(e)));
+    await p.goto(`${amb.url}#/designer`);
+    await p.waitForSelector('.secao-trello .semana .coluna');
+    await p.waitForTimeout(1000);
+    await levarAteAAgenda(p);
+    const tocar = (l) => (celular ? l.tap() : l.click());
+    const abrir = p.locator('.secao-trello .semana [data-card="agdhoje2"] .card-semana-abrir');
+    await abrir.scrollIntoViewIfNeeded();
+    await tocar(abrir);
+    await p.locator('.card-aberto .cr').waitFor({ timeout: 8000 });
+    await p.waitForTimeout(700);
+    const onde = (t) => `${estilo}, ${modo}, ${aparelhoNome}: ${t}`;
+    await conferirBotao(p, '.card-aberto .cr .cr-expandir', onde('o expandir do card resumido'), conferir, { celular, nome: `expandir-${sufixo}` });
+    await conferirBotao(p, '.card-aberto .cr .botao-do-trello', onde('o Trello do card resumido'), conferir, { celular, nome: `trello-resumo-${sufixo}` });
+    if (CAPTURAS && !celular) await p.locator('.card-aberto').screenshot({ path: join(CAPTURAS, `${PREFIXO}-card-resumido-${sufixo}.png`) });
+    await tocar(p.locator('.card-aberto .cr .cr-expandir'));
+    await p.locator('.card-aberto .cu-colunas').waitFor({ timeout: 8000 });
+    await p.waitForTimeout(800);
+    await conferirBotao(p, '.card-aberto .cr-recolher', onde('o voltar ao resumo do card completo'), conferir, { celular, nome: `recolher-${sufixo}` });
+    // o Trello do card completo, quando a Produção tem o card (no resumo de teste, pode não ter)
+    if (await p.locator('.card-aberto .cu-colunas .botao-do-trello').count()) await conferirBotao(p, '.card-aberto .cu-colunas .botao-do-trello', onde('o Trello do card completo'), conferir, { celular, nome: `trello-completo-${sufixo}` });
+    conferir(erros.length === 0, onde(`sem erro na página (${erros.join(' | ')})`));
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function naRevisao(navegador, amb, estilo, modo, conferir) {
+  const { ctx, p, erros } = await cadeado.abrir(navegador, amb.url, LIA, 'botoes-cadeado', { colorScheme: modo === 'escuro' ? 'dark' : 'light', ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+  try {
+    await p.waitForTimeout(600);
+    const onde = `${estilo}, ${modo}, computador: o cadeado da revisão`;
+    await conferirBotao(p, '.canto-da-folha .cadeado-do-texto', onde, conferir, { celular: false, nome: `cadeado-${estilo}-${modo}-computador` });
+    conferir(erros.length === 0, `${onde}: sem erro na página (${erros.join(' | ')})`);
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function principal() {
+  const amb = await subir();
+  const navegador = await chromium.launch();
+  let falhou = false;
+  const conferir = (ok, oque) => {
+    console.log(`${ok ? 'ok  ' : 'FALHOU'} ${oque}`);
+    if (!ok) falhou = true;
+  };
+  try {
+    await semearAgenda(amb.api);
+    prepararOResumo(amb.db);
+    await cadeado.semear(amb.api, 'botoes-cadeado');
+    await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
+    for (const estilo of ESTILOS) {
+      await lembrar(amb.api, estilo);
+      for (const modo of MODOS) {
+        for (const celular of [false, true]) await naAgenda(navegador, amb, estilo, modo, celular, conferir);
+        await naRevisao(navegador, amb, estilo, modo, conferir);
+      }
+    }
+  } catch (e) {
+    conferir(false, e instanceof Error ? e.stack ?? e.message : String(e));
+  } finally {
+    await navegador.close();
+    await amb.descer();
+  }
+  if (CAPTURAS) require('node:fs').writeFileSync(join(CAPTURAS, `${PREFIXO}-medidas.json`), JSON.stringify(medidas, null, 1));
+  process.exit(falhou ? 1 : 0);
+}
+
+if (require.main === module) void principal();

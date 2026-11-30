@@ -35,11 +35,13 @@
 .cr-completo .cr-roteiro { margin-left: 0; }
 
 /* o expandir: o ícone, e o texto que se abre no hover e no foco (a BotaoQueSeExpande) */
-.cr-expandir { height: 34px; padding: 0 9px; }
+/* #290: fechado, quadrado (34 × 34), com o ícone no centro */
+.cr-expandir { height: 34px; min-width: 34px; padding: 0 8px; }
 
 @media (max-width: 600px) {
   .cr-roteiro { margin-left: 0; }
   .cr-roteiro .cu-ver-roteiro, .cr-expandir { height: 44px; }
+  .cr-expandir { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card-aberto:has(> .card-aberto-rolar > .cr), .card-aberto:has(> .card-aberto-rolar > .cu) { transition: none; }

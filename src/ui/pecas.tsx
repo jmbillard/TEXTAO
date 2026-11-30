@@ -115,7 +115,8 @@ export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligad
 /**
  * O botão que se expande (#239, #240): à vista, só o ícone; no hover e no foco do teclado, o texto se abre ao lado dele,
  * deslizando (a coluna da grade de 0fr a 1fr), como o botão do Trello do card aberto. No toque (sem hover), o texto fica
- * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello).
+ * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello). #290: fechado, o ícone fica
+ * no centro do botão (o vão até o texto fica dentro da coluna que se abre, no CSS da peça).
  * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregue →")
  */
 export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title, botao }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string; /** o resto do botão (o cadeado, #240: o ref, o aria-pressed, o pointerdown que não tira a seleção) */ botao?: React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } }) {

@@ -263,7 +263,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
                         className={`cu-nota${dela.length ? ' tem' : ''}`}
                         aria-expanded={aberta}
                         aria-label={`${dela.length ? 'A nota' : 'Escrever uma nota'}: ${semOPrefixo(a.nome)}`}
-                        title={dela.length ? 'O que muda nesta alteração' : 'Sem nota (opcional)'}
+                        title={dela.length ? 'Nota' : 'Escrever uma nota'}
                         onClick={() => setNotaAberta(aberta ? null : a.nome)}
                       >
                         <Icone nome="comentario" tam={15} traco={2} />

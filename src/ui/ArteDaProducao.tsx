@@ -38,12 +38,12 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
       </button>
       {extra}
       {fogo && !chip && (
-      <button type="button" className="cx" disabled={!subirFogo} aria-label={`Complexidade ${NIVEL[a.fogo]}`} title={`Complexidade: ${NIVEL[a.fogo]}${subirFogo ? ' · clique sobe um nível' : ''}`} onClick={subirFogo}>
+      <button type="button" className="cx" disabled={!subirFogo} aria-label={`Complexidade ${NIVEL[a.fogo]}`} title={`Complexidade: ${NIVEL[a.fogo]}`} onClick={subirFogo}>
         <FogoComTroca n={a.fogo} />
       </button>
       )}
       {apagar && !chip && (
-        <button type="button" className="tirar-arte" aria-label={`Apagar ${nome}`} title="Apagar a arte (sai do checklist)" onClick={apagar}>
+        <button type="button" className="tirar-arte" aria-label={`Apagar ${nome}`} title="Apagar a arte" onClick={apagar}>
           <Icone nome="lixo" tam={15} traco={1.7} />
         </button>
       )}

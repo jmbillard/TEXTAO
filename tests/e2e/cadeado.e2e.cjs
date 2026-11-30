@@ -231,6 +231,8 @@ async function principal() {
   }
 }
 
+module.exports = { semear, abrir };
+
 if (require.main === module)
   principal().then(
     () => process.exit(0),

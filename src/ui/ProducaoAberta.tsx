@@ -1046,7 +1046,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           {/* as etiquetas da arte (#237), junto do estado; quem atribui arte põe e tira pelo balão */}
           <EtiquetasDoCard lista={etiquetasDaArte} className="cu-etiquetas" />
           {podeMudar && (
-            <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da arte" title="Pôr ou tirar uma etiqueta da arte" aria-expanded={menu === 'etiquetas-arte'} onClick={abrirMenu('etiquetas-arte')}>
+            <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da arte" title="Etiquetas da arte" aria-expanded={menu === 'etiquetas-arte'} onClick={abrirMenu('etiquetas-arte')}>
               <Icone nome="etiqueta" tam={13} traco={2} />
             </button>
           )}
@@ -1072,7 +1072,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               <span className="cu-etiquetas-de">edição</span>
               <EtiquetasDoCard lista={etiquetasDaEdicao} />
               {podeEtiquetasDaEdicao && (
-                <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da edição" title="Pôr ou tirar uma etiqueta da edição" aria-expanded={menu === 'etiquetas-edicao'} onClick={abrirMenu('etiquetas-edicao')}>
+                <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da edição" title="Etiquetas da edição" aria-expanded={menu === 'etiquetas-edicao'} onClick={abrirMenu('etiquetas-edicao')}>
                   <Icone nome="etiqueta" tam={13} traco={2} />
                 </button>
               )}

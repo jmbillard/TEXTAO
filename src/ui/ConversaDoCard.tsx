@@ -153,7 +153,7 @@ export function BotaoDaConversa({ conversa }: { conversa: Conversa }) {
       className={`cu-conversa${novos ? ' com-novos' : ''}${aberto ? ' aberta' : ''}`}
       aria-expanded={aberto}
       aria-label={`Conversa: ${plural(n, 'comentário', 'comentários')}${novos ? `, ${plural(novos, 'novo', 'novos')} para você` : ''}`}
-      title={aberto ? 'Fechar a conversa' : 'A conversa do card (fica só no PROMeiro)'}
+      title={aberto ? 'Fechar a conversa' : 'Conversa'}
       data-sacudidas={sacudidas}
       onClick={alternar}
     >
@@ -242,7 +242,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
                 </button>
               )}
               {podeApagar && (
-                <button type="button" className="botao-texto" aria-label="Apagar o comentário" title={meu ? 'Apagar' : 'Apagar (administrador)'} onClick={() => (conversa.apagar(c), apagado(c))}>
+                <button type="button" className="botao-texto" aria-label="Apagar o comentário" title="Apagar" onClick={() => (conversa.apagar(c), apagado(c))}>
                   <Icone nome="lixo" tam={13} traco={1.9} />
                 </button>
               )}

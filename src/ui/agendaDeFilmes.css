@@ -149,7 +149,7 @@
 /* editar o filme pela ficha (#216): o Editar no topo, o título que edita ali mesmo (o TituloDoCard, na letra da
    ficha), o ano e o título original, o soltar do pôster embaixo da capa, a troca do filme da exibição e o histórico */
 .ficha-filme-acoes { display: inline-flex; align-items: center; gap: 6px; }
-.ficha-filme-editar { height: 32px; padding: 0 9px; border: 0; border-radius: 999px; background: none; color: var(--tinta2); font: 600 12.5px var(--sans); cursor: pointer; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.ficha-filme-editar { height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--tinta2); font: 600 12.5px var(--sans); cursor: pointer; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .ficha-filme-editar:hover, .ficha-filme-editar:focus-visible { background: var(--neutro); color: var(--tinta); }
 .ficha-filme-editar.ligado { background: var(--tinta); color: var(--papel); }
 .ficha-filme-editar.ligado .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }

@@ -170,7 +170,7 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, rot
             )}
           </Vagas>
           {anexar && (
-            <button type="button" className={`cu-soltar${soltando ? ' sobre' : ''}`} data-soltar-aqui="" aria-label={conviteDeSoltar()} title={conviteDeSoltar()} onClick={seletor.abrir}>
+            <button type="button" className={`cu-soltar${soltando ? ' sobre' : ''}`} data-soltar-aqui="" aria-label={conviteDeSoltar()} title="Anexar" onClick={seletor.abrir}>
               <Icone nome="mais" tam={lista ? 16 : 22} traco={2} />
             </button>
           )}

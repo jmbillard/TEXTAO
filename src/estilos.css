@@ -3630,10 +3630,14 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    parado. */
 /* o botão que se expande (BotaoQueSeExpande, #239): só o ícone; no hover e no foco, o texto se abre ao lado, deslizando.
    No toque (sem hover), o texto fica à vista */
-.botao-que-se-expande { display: inline-flex; align-items: center; }
+.botao-que-se-expande { display: inline-flex; align-items: center; justify-content: center; gap: 0; }
 .botao-que-se-expande-texto { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns var(--medio) var(--suave), opacity var(--medio) var(--suave); }
-.botao-que-se-expande-texto > span { min-width: 0; overflow: hidden; padding-left: 6px; white-space: nowrap; }
-.botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span { padding: 0 6px 0 0; }
+.botao-que-se-expande-texto > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+/* #290: o vão entre o ícone e o texto fica dentro da coluna que se abre (não é recuo da caixa): fechado, a coluna tem 0 px
+   e o ícone fica no centro do botão, em todo botão desta peça; aberto, o vão desliza junto com o texto */
+.botao-que-se-expande-texto > span::before { content: ''; display: inline-block; width: 6px; }
+.botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::before { content: none; }
+.botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::after { content: ''; display: inline-block; width: 6px; }
 .botao-que-se-expande:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
 @media (hover: none) { .botao-que-se-expande .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .botao-que-se-expande-texto { transition: none !important; } }

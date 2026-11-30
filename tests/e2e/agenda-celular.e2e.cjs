@@ -1655,5 +1655,5 @@ async function principal() {
   process.exit(falhou ? 1 : 0);
 }
 
-module.exports = { semearAgenda, semearRevisao, abrirNoCelular, aparelho, levarAteAAgenda, ANDAMENTO };
+module.exports = { semearAgenda, semearRevisao, abrirNoCelular, aparelho, levarAteAAgenda, ANDAMENTO, ANDAMENTO_DO_RESUMO, prepararOResumo };
 if (require.main === module) void principal();

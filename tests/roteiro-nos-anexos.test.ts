@@ -55,13 +55,13 @@ describe('o roteiro nos Anexos do card (#252)', () => {
     expect(caixa.querySelectorAll('.cu-anexo')).toHaveLength(1);
   });
 
-  it('#260: a zona de soltar é só o ícone de mais, com o texto no title e no aria-label (nenhum texto à vista)', () => {
+  it('#260: a zona de soltar é só o ícone de mais, com o convite no aria-label e só o nome da ação no title (#290; nenhum texto à vista)', () => {
     act(() => raiz.render(createElement(AnexosDoCard, { anexos: [PDF], subindo: [], roteiro: ROTEIRO, anexar: nada })));
     const soltar = caixa.querySelector<HTMLButtonElement>('.cu-soltar')!;
     expect(soltar.textContent).toBe('');
     expect(soltar.querySelector('svg')).not.toBeNull();
     expect(soltar.getAttribute('aria-label')).toMatch(/Cole uma imagem|Escolher um arquivo/);
-    expect(soltar.title).toBe(soltar.getAttribute('aria-label'));
+    expect(soltar.title).toBe('Anexar');
   });
 
   it('#260: em lista (a coluna estreita), uma linha por anexo, o roteiro primeiro e a zona de soltar no fim', () => {
