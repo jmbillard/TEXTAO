@@ -38,18 +38,18 @@ describe('quais claquetes entram', () => {
     expect(t.blocos.flatMap((b) => [...b.colunas.entrada, ...b.colunas.produzindo, ...b.colunas.entregue]).map((c) => c.id)).toEqual(['a']);
   });
 
-  it('a Entrada é de hoje em diante; o Entregue, dos últimos 3 dias; o editando fica até ser entregue', () => {
+  it('a Entrada é de hoje em diante; o Entregue, dos últimos 7 dias (#284); o editando fica até ser entregue', () => {
     const t = ler([
       linha('ontem', 'Show 1', { dia: '2026-11-24' }),
       linha('amanha', 'Show 2', { dia: '2026-11-26' }),
-      linha('ed-antes', 'Show 3', { dia: '2026-11-22', editada: true }),
-      linha('ed-ok', 'Show 4', { dia: '2026-11-23', editada: true }),
+      linha('ed-antes', 'Show 3', { dia: '2026-11-18', editada: true }),
+      linha('ed-ok', 'Show 4', { dia: '2026-11-19', editada: true }),
       linha('editando', 'Show 5', { dia: '2026-11-21', editando: true }),
     ]);
     expect(ids(t, 'G5', 'entrada')).toEqual(['amanha']);
     expect(ids(t, 'G5', 'entregue')).toEqual(['ed-ok']);
     expect(ids(t, 'G5', 'produzindo')).toEqual(['editando']);
-    expect(t.entregueDias).toBe(3);
+    expect(t.entregueDias).toBe(7);
   });
 
   it('cada editor vê só a sua praça (a da Produção da claquete), de todos os editores dela', () => {
@@ -123,10 +123,10 @@ describe('meus cards', () => {
 
 describe('os dias lidos', () => {
   it('do primeiro dia do Entregue até uma semana adiante, e as segundas-feiras dessas semanas', () => {
-    expect(dosDiasDaEdicao(HOJE)).toEqual({ de: '2026-11-23', ate: '2026-12-01' });
-    // quarta, 25/11: a semana de 23/11 e a de 30/11
-    expect(semanasDaEdicao(HOJE)).toEqual(['2026-11-23', '2026-11-30']);
-    // segunda, 23/11: o Entregue pega o sábado e o domingo da semana de antes
-    expect(semanasDaEdicao('2026-11-23')).toEqual(['2026-11-16', '2026-11-23']);
+    expect(dosDiasDaEdicao(HOJE)).toEqual({ de: '2026-11-19', ate: '2026-12-01' });
+    // quarta, 25/11: o Entregue de 7 dias (#284) começa na quinta, 19/11: a semana de 16/11, a de 23/11 e a de 30/11
+    expect(semanasDaEdicao(HOJE)).toEqual(['2026-11-16', '2026-11-23', '2026-11-30']);
+    // segunda, 30/11: o Entregue começa na terça, 24/11, da semana de antes
+    expect(semanasDaEdicao('2026-11-30')).toEqual(['2026-11-23', '2026-11-30']);
   });
 });

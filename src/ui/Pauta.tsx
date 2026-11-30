@@ -2,8 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { useRelerQuandoMudar } from './apagarDoCard';
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
 import { apelidoDaClaquete, useApelidos } from '../dados/apelidos';
-import { iniciais } from '../dados/colaboracao';
-import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehDaPessoa, gradeDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type CelulaDaSemana, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
+import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehDaPessoa, fileiraNoAr, gradeDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type CelulaDaSemana, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ilhaDaSemana } from '../modelo/escalaNaPauta';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -16,7 +15,7 @@ import { useDeslize, Vagas } from './vagas';
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { escrever, Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { dataPorExtenso, semMovimento } from './util';
-import { Avisos, ClaqueteAberta, ReaparicoesDaPauta, DIAS_DA_SEMANA, SobreALeitura, VisaoDaPauta, diaEscrito, hashDaPauta, partes, relativoA, turnoEscrito, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
+import { Avisos, ClaqueteAberta, ReaparicoesDaPauta, DIAS_DA_SEMANA, RetratoDaPauta, SobreALeitura, VisaoDaPauta, diaEscrito, hashDaPauta, partes, relativoA, turnoEscrito, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { diaDoNumero, EIXO_DA_SEMANA, EIXO_DO_DIA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useDiaQueConta, useTrocaDaPauta } from './trocaDaPauta';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
@@ -194,6 +193,7 @@ function TopoDoDiaDaGrade({ d, i, hoje, irPara }: { d: string; i: number; hoje: 
 /** A Semana editor × dia, como no mock-up: a pessoa com "você" e a linha tingida; "sem editor · sobrou" no fim. */
 function GradeDaSemana({ dados, hoje, voce, irPara, abrir, comSobra }: { dados: Semana; hoje: string; voce: string | null | undefined; irPara: Props['irPara']; abrir: AbrirClaquete; comSobra: boolean }) {
   const rolagem = useRef<HTMLDivElement>(null);
+  const agora = useAgoraDoMinuto();
   const grade = gradeDaSemana(dados);
   // "sem editor · sobrou" no fim, só para a coordenação e os editores (#172, veOQueSobrou)
   const fileiras = !comSobra ? grade.filter((f) => f.editor) : grade.some((f) => !f.editor) ? grade : [...grade, { editor: '', turno: null, celulas: dados.dias.map((dia) => ({ dia, turno: null, diferente: false, itens: [], infos: [], avisos: [] })) }];
@@ -223,15 +223,15 @@ function GradeDaSemana({ dados, hoje, voce, irPara, abrir, comSobra }: { dados: 
         <tbody>
           {fileiras.map((f, i) => {
             const eu = ehDaPessoa(f.editor, voce);
+            // o anel de quem está no ar agora, como no Dia (#287)
+            const noAr = fileiraNoAr(f, agora);
             const claquetes = f.celulas.reduce((n, c) => n + c.itens.filter((l) => l.tipo === 'claquete').length, 0);
             return (
-              <tr key={f.editor || '(sem editor)'} className={`${f.editor ? '' : 'sem-editor'}${eu ? ' eu' : ''}`} style={{ '--i': i } as CSSProperties}>
+              <tr key={f.editor || '(sem editor)'} className={`${f.editor ? '' : 'sem-editor'}${eu ? ' eu' : ''}${noAr ? ' no-ar' : ''}`} style={{ '--i': i } as CSSProperties}>
                 <th scope="row" className="pauta-editor">
                   <div className="desliza">
                     <span className="pauta-editor-linha">
-                      <span className="pauta-avatar" aria-hidden="true">
-                        {f.editor ? iniciais(f.editor) : '–'}
-                      </span>
+                      <RetratoDaPauta nome={f.editor} noAr={noAr} />
                       <span className="pauta-nome">{f.editor || 'sem editor'}</span>
                       {eu && <VoceAMao />}
                     </span>

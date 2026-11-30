@@ -13,8 +13,10 @@ export const COLUNAS_DO_BLOCO = ['entrada', 'produzindo', 'entregue'] as const;
 export type ColunaDoBloco = (typeof COLUNAS_DO_BLOCO)[number];
 export const ROTULO_DA_COLUNA: Record<ColunaDoBloco, string> = { entrada: 'Entrada', produzindo: 'Produzindo', entregue: 'Entregue' };
 
-/** Quantos dias o Entregue mostra (os entregues mais velhos saem da tela). */
-export const DIAS_DO_ENTREGUE = 3;
+/** Quantos dias o Entregue mostra (os entregues mais velhos saem da tela; #284: uma semana). */
+export const DIAS_DO_ENTREGUE = 7;
+/** Do Entregue, quantos dias (os mais novos: hoje, ontem e anteontem) começam abertos; os mais antigos, recolhidos (#284). */
+export const DIAS_ABERTOS_DO_ENTREGUE = 3;
 
 /** Uma Produção como o card da tela mostra. */
 export interface CardDaProducao {
@@ -54,6 +56,8 @@ export interface CardDaProducao {
   /** o mini-pôster do filme (#223), o caminho com login; ausente sem filme do cadastro */
   poster?: string;
   entregaEm: string | null;
+  /** o instante em que entrou na Entrada (#284: a divisória da Entrada); ausente quando a tela não sabe */
+  entradaEm?: string | null;
   /** as versões da chamada (#121), prontas: as do roteiro dela, ou o código do apelido ou da claquete */
   versoesDaChamada?: VersoesDaChamada;
   /** as versões lidas do roteiro dela (#152), vazia sem roteiro: a conta das versões refeita na tela quando o apelido
@@ -224,11 +228,27 @@ export function abertasComOsMeus(blocos: readonly Pick<BlocoDaPraca, 'praca' | '
   return comCard.slice(0, Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO)));
 }
 
-/** Quantas praças abertas cabem na largura (#210), com as outras fechadas ao lado e os vãos entre todas. */
+/** Quantas praças abertas cabem na largura (#210), com os vãos entre elas; as fechadas ficam empilhadas numa coluna só
+    à esquerda (#284), que só ocupa lugar quando há alguma fechada. */
 export function quantasCabem(largura: number, total: number, { aberta, fechada, vao }: { aberta: number; fechada: number; vao: number }): number {
-  for (let n = total; n > 0; n--) if (n * aberta + (total - n) * fechada + (total - 1) * vao <= largura) return n;
+  for (let n = total; n > 0; n--) if (n * aberta + (n - 1) * vao + (n < total ? fechada + vao : 0) <= largura) return n;
   return 0;
 }
+
+/** O bloco sem nenhuma Produção (#284): não abre, fica na pilha das recolhidas com as contagens em zero. */
+export const blocoVazio = (b: Pick<BlocoDaPraca, 'colunas'>) => COLUNAS_DO_BLOCO.every((k) => !b.colunas[k].length);
+
+/** A pilha das recolhidas (#284): numa coluna só, na ordem das praças (a da Configuração), com as praças sem opção no
+    Trello (os Filmes, os VTs) no fim. A ordem arrumada arrastando vale só para as abertas. */
+export const naOrdemDaPilha = <T extends Pick<BlocoDaPraca, 'semOpcao'>>(blocos: readonly T[]): T[] => [...blocos.filter((b) => !b.semOpcao), ...blocos.filter((b) => b.semOpcao)];
+
+/** A ordem das abertas com a que abriu na frente (#284): abrir uma recolhida a leva para a primeira posição das abertas,
+    e as outras ficam na ordem delas, uma casa para a direita. */
+export const naFrente = (ordem: readonly string[], praca: string): string[] => moverAPraca(ordem, praca, 0);
+
+/** A ordem inteira a partir da das abertas (#284, o arrasto mexe só nelas): as abertas na ordem nova e, depois, as outras
+    na ordem de antes. */
+export const ordemComAsAbertas = (ordem: readonly string[], abertas: readonly string[]): string[] => [...abertas, ...ordem.filter((p) => !abertas.includes(p))];
 
 /** Abrir a praça: ela vira a mais nova; passando do máximo, fecha a aberta há mais tempo. */
 export function abrirAPraca(abertas: readonly string[], praca: string, maximo = PRACAS_ABERTAS_NO_MAXIMO): string[] {
@@ -307,17 +327,83 @@ export function nomeDoFiltro(filtro: CampanhaDoCard, tela: TelaDeProducoes | nul
   return filtro.nome;
 }
 
-/* ---------- as divisórias por dia no Entregue (#159) ---------- */
+/* ---------- as divisórias por dia (#159; #284: em todas as colunas, recolhíveis) ---------- */
 
-/** O Entregue agrupado pelo dia da entrega (em São Paulo), do mais novo para o mais velho; em cada dia, a ordem dos cards.
-    O card sem o instante da entrega (o que acabou de ir, antes da resposta do servidor) fica em `hoje`. */
-export function diasDoEntregue(cards: readonly CardDaProducao[], hoje: string): { dia: string; cards: CardDaProducao[] }[] {
-  const dias = new Map<string, CardDaProducao[]>();
+/** O dia do card na coluna (AAAA-MM-DD, em São Paulo): na Entrada, o dia em que entrou (sem ele, o da exibição, como na
+    edição, e sem nenhum, hoje); em Produzindo, o dia do prazo e, sem prazo, o dia em que vai ao ar (sem nenhum dos dois,
+    null: "sem data", no fim); no Entregue, o dia da entrega (sem o instante, o que acabou de ir, hoje). */
+export function diaNaColuna(c: CardDaProducao, k: ColunaDoBloco, hoje: string): string | null {
+  if (k === 'entrada') return c.entradaEm ? diaDoPrazo(c.entradaEm) : (c.exibe ?? hoje);
+  if (k === 'produzindo') return c.prazo ? diaDoPrazo(c.prazo) : (c.exibe ?? null);
+  return c.entregaEm ? diaDoPrazo(c.entregaEm) : hoje;
+}
+
+export interface DiaDaColuna {
+  /** o dia (AAAA-MM-DD); null é o "sem data" da Produzindo */
+  dia: string | null;
+  cards: CardDaProducao[];
+}
+
+/** A coluna agrupada pelo dia de cada card (`diaNaColuna`); em cada dia, a ordem dos cards. A Entrada e o Entregue, do
+    mais novo para o mais velho (o que acabou de chegar em cima); a Produzindo, do prazo mais perto para o mais longe (o
+    atrasado em cima), com o "sem data" no fim. */
+export function diasDaColuna(cards: readonly CardDaProducao[], k: ColunaDoBloco, hoje: string): DiaDaColuna[] {
+  const dias = new Map<string | null, CardDaProducao[]>();
   for (const c of cards) {
-    const dia = c.entregaEm ? diaDoPrazo(c.entregaEm) : hoje;
+    const dia = diaNaColuna(c, k, hoje);
     dias.set(dia, [...(dias.get(dia) ?? []), c]);
   }
-  return [...dias.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([dia, cs]) => ({ dia, cards: cs.sort(ordemDosCards) }));
+  const subindo = k === 'produzindo';
+  return [...dias.entries()]
+    .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : subindo ? a.localeCompare(b) : b.localeCompare(a)))
+    .map(([dia, cs]) => ({ dia, cards: cs.sort(ordemDosCards) }));
+}
+
+/** O Entregue agrupado pelo dia da entrega, do mais novo para o mais velho (`diasDaColuna`). */
+export const diasDoEntregue = (cards: readonly CardDaProducao[], hoje: string) => diasDaColuna(cards, 'entregue', hoje);
+
+/** A chave das preferências da pessoa com as divisórias que ela recolheu ou abriu (#284): { "SP/entregue/2026-11-27":
+    true } (true, recolhida); sem a chave, cada uma como começa (`diaRecolhido`). */
+export const CHAVE_DOS_DIAS = 'producoes.dias';
+/** A chave de uma divisória: o bloco (a praça ou o grupo), a coluna e o dia ("sem-data" no sem data). */
+export const chaveDoDia = (bloco: string, k: ColunaDoBloco, dia: string | null) => `${bloco}/${k}/${dia ?? 'sem-data'}`;
+const DIAS_NO_MAXIMO = 300;
+const CHAVE_DO_DIA_NO_MAXIMO = 80;
+const ehMapaDeDias = (valor: unknown): valor is Record<string, boolean> =>
+  !!valor && typeof valor === 'object' && !Array.isArray(valor) && Object.keys(valor).length <= DIAS_NO_MAXIMO && Object.entries(valor).every(([k, v]) => k.length <= CHAVE_DO_DIA_NO_MAXIMO && typeof v === 'boolean');
+
+/** A recusa das divisórias lembradas: '' quando vale (o mapa da chave para recolhida, também vazio). */
+export const recusaDosDias = (valor: unknown): string => (ehMapaDeDias(valor) ? '' : 'Divisórias inválidas: mande o mapa de cada divisória para recolhida (true) ou aberta (false).');
+
+/** As divisórias que a pessoa recolheu ou abriu; a lembrada que já não vale conta como nenhuma. */
+export const diasDe = (preferencias: Record<string, unknown> | undefined): Record<string, boolean> => {
+  const lembrados = preferencias?.[CHAVE_DOS_DIAS];
+  return ehMapaDeDias(lembrados) ? { ...lembrados } : {};
+};
+
+const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** A divisória começa recolhida? Só os dias mais antigos do Entregue (fora os `DIAS_ABERTOS_DO_ENTREGUE` mais novos). */
+export const diaRecolhidoDeInicio = (k: ColunaDoBloco, dia: string | null, hoje: string) => k === 'entregue' && !!dia && dia < somarDias(hoje, -(DIAS_ABERTOS_DO_ENTREGUE - 1));
+
+/** A divisória está recolhida: como a pessoa deixou, ou, sem escolha, como começa. */
+export function diaRecolhido(bloco: string, k: ColunaDoBloco, dia: string | null, hoje: string, lembrados: Readonly<Record<string, boolean>>): boolean {
+  return lembrados[chaveDoDia(bloco, k, dia)] ?? diaRecolhidoDeInicio(k, dia, hoje);
+}
+
+/** As divisórias lembradas com a escolha nova: a igual ao começo sai (não precisa lembrar), e as de dias que já saíram
+    da tela (mais de duas semanas para trás) também, para a lista não crescer. */
+export function lembrarODia(lembrados: Readonly<Record<string, boolean>>, bloco: string, k: ColunaDoBloco, dia: string | null, recolhido: boolean, hoje: string): Record<string, boolean> {
+  const limite = somarDias(hoje, -2 * DIAS_DO_ENTREGUE);
+  const novos: Record<string, boolean> = {};
+  for (const [chave, v] of Object.entries(lembrados)) {
+    const d = /\/(\d{4}-\d{2}-\d{2})$/.exec(chave)?.[1];
+    if (!d || d >= limite) novos[chave] = v;
+  }
+  const chave = chaveDoDia(bloco, k, dia);
+  if (recolhido === diaRecolhidoDeInicio(k, dia, hoje)) delete novos[chave];
+  else novos[chave] = recolhido;
+  return novos;
 }
 
 /** A tela sem os cards apagados no card aberto (#297): saem dos blocos e das contagens na hora, antes da releitura. */
