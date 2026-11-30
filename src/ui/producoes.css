@@ -265,8 +265,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* a claquete quebra a linha onde precisar: nunca é cortada */
 .prod-claquete { font: 600 12.5px/1.3 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
 /* a folga do pincel do marca-texto (padding e margem de 4 px, em cada linha que quebra) fica dentro da claquete, como na
-   trilha da revisão: nada passa da borda, também no card estreito (#210) */
-.prod-claquete:has(> .marca-texto) { padding-inline: 4px; margin-inline: -4px; }
+   trilha da revisão: nada passa da borda, também no card estreito (#210). O marca-texto vem dentro do grifo da
+   prioridade (#247), que pode envolvê-lo: a folga vale com ele também (#307) */
+.prod-claquete:has(> .marca-texto, > .grifo-prioridade > .marca-texto) { padding-inline: 4px; margin-inline: -4px; }
 .prod-atracao { font: 500 12px/1.3 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 /* a etiqueta da campanha (#178), embaixo da atração */
 .prod-card > .campanhas { display: flex; min-width: 0; }
