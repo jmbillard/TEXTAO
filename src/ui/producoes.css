@@ -135,6 +135,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
    contagens), só com a alça na altura da alça das abertas: o meio do que fica abaixo do respiro de 14 px do topo do
    bloco aberto (--topo-do-bloco); a alça tem 20 px de linha */
 @media (min-width: 601px) { .prod-recolhido { padding-top: calc(var(--topo-do-bloco) / 2 + 7px - 10px); } }
+/* #284 reaberto: no computador, o nome da recolhida na vertical, lido de baixo para cima, centrado na tira (o mesmo giro do
+   nome da coluna fina); no celular, a linha deitada de sempre */
+@media (min-width: 601px) { .prod-recolhido h2 { writing-mode: vertical-rl; transform: rotate(180deg); max-width: none; max-height: 220px; } }
 /* a vazia (#284): não abre nem se arrasta; a alça e a seta ficam como nas outras (o mesmo visual), sem reagir */
 .prod-bloco.recolhido[data-vazio], .prod-bloco.recolhido[data-vazio] :is(.prod-alca, .prod-mostrar) { cursor: default; }
 .prod-bloco.recolhido[data-vazio]:hover { border-color: var(--regua); background: var(--cartao); }
