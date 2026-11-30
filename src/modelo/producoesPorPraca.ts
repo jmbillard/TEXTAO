@@ -38,6 +38,10 @@ export interface CardDaProducao {
   /** o prazo (#222): o deadline que alguém definiu, o instante ISO com dia e hora; null sem prazo. Nem a exibição nem a
       claquete são prazo (a chamada passa antes dela), e o "atrasou" vem só dele (src/modelo/prazo.ts) */
   prazo: string | null;
+  /** o prazo sugerido (#293, src/modelo/prazoSugerido.ts): a exibição menos a folga típica dos parecidos, o instante
+      ISO; só uma proposta, para aceitar com um toque (não é prazo: não conta nas listas, no Hoje nem no Trello). Ausente
+      com prazo, na entregue, sem exibição ou sem histórico */
+  prazoSugerido?: string;
   /** o dia em que vai ao ar (AAAA-MM-DD; a exibição ligada ou a data da claquete), à parte e menor; null sem ele */
   exibe?: string | null;
   /** o e-mail de quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222) */

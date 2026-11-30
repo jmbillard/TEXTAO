@@ -2075,8 +2075,8 @@ export const anexarNoRascunhoDoPedido = (arquivo: File, nome = arquivo.name) =>
   pedir<{ anexo: AnexoDoCard }>('/api/producoes/pedido/anexo', { method: 'POST', body: arquivo, headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome) } });
 export const tirarDoRascunhoDoPedido = (anexo: string) => pedir<{ ok: boolean }>('/api/producoes/pedido/anexo/tirar', { method: 'POST', body: JSON.stringify({ anexo }) });
 /** As Produções parecidas com o rascunho, enquanto a pessoa digita, e a claquete igual (que trava o criar). */
-export const sugestoesDoPedido = (r: { praca: string; atracao: string; claquete: string }) =>
-  pedir<{ parecidas: CardDaProducao[]; igual: { id: string; claquete: string } | null }>(`/api/producoes/pedido/sugestoes?${new URLSearchParams(r).toString()}`);
+export const sugestoesDoPedido = (r: { praca: string; atracao: string; claquete: string; /** #293: a exibição (AAAA-MM-DD) e as artes, para o prazo sugerido */ exibe?: string; artes?: string }) =>
+  pedir<{ parecidas: CardDaProducao[]; igual: { id: string; claquete: string } | null; prazoSugerido?: string }>(`/api/producoes/pedido/sugestoes?${new URLSearchParams(r).toString()}`);
 /** O que salvar o pedido responde: o registro (para o desfazer), o card como a tela mostra e a frase das artes. */
 export interface RespostaDoPedido {
   pedido: string;

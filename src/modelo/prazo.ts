@@ -7,7 +7,7 @@
 export const HORAS_DO_PRAZO = ['12:00', '15:00', '18:00', '20:00'] as const;
 /** A hora de quem escolhe o dia sem ter escolhido a hora (e a do prazo de antes, que era só o dia). */
 export const HORA_PADRAO = '18:00';
-/** Quantos dias o balão oferece, de hoje em diante, sem os domingos. */
+/** Quantos dias seguidos o balão oferece, de hoje em diante (com o domingo, #293); depois deles, o calendário do mês. */
 export const DIAS_DO_BALAO = 7;
 
 const FUSO = 'America/Sao_Paulo';
@@ -66,14 +66,36 @@ export function prazoDoDiaDeAntes(v: string | null | undefined): string | null {
 export const atrasou = (c: { prazo?: string | null; etapa: string }, agora: number = Date.now()): boolean =>
   !!c.prazo && c.etapa !== 'entregue' && ehPrazo(c.prazo) && Date.parse(c.prazo) < agora;
 
-/** Os dias do balão do prazo: de hoje em diante, sem os domingos. */
+/** O dia do plantão (#293): o sábado e o domingo. */
+export const ehPlantao = (dia: string) => [0, 6].includes(new Date(`${dia}T12:00:00Z`).getUTCDay());
+
+/** Os dias do balão do prazo: de hoje em diante, seguidos, com o domingo (#293: o sábado e o domingo são o plantão). */
 export function diasDoBalao(hoje: string, n = DIAS_DO_BALAO): string[] {
-  const dias: string[] = [];
-  for (let t = Date.parse(`${hoje}T12:00:00Z`); dias.length < n; t += 86_400_000) {
-    const d = new Date(t);
-    if (d.getUTCDay() !== 0) dias.push(d.toISOString().slice(0, 10));
-  }
-  return dias;
+  return Array.from({ length: n }, (_, i) => vizinho(hoje, i));
+}
+
+/* ---------- o calendário do mês do balão do prazo (#293: os prazos longos) ---------- */
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** O mês (AAAA-MM) `n` meses depois (antes, com `n` negativo). */
+export function mesVizinho(mes: string, n: number): string {
+  const [a, m] = mes.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+}
+/** "dezembro de 2026", do mês AAAA-MM. */
+export function mesPorExtenso(mes: string): string {
+  const [a, m] = mes.split('-').map(Number);
+  return `${MESES[m - 1]} de ${a}`;
+}
+/** As semanas do mês (AAAA-MM), de domingo a sábado: cada dia AAAA-MM-DD, e null nos buracos antes do 1 e depois do último. */
+export function semanasDoMes(mes: string): (string | null)[][] {
+  const primeiro = `${mes}-01`;
+  const antes = new Date(`${primeiro}T12:00:00Z`).getUTCDay();
+  const dias: (string | null)[] = Array.from({ length: antes }, () => null);
+  for (let d = primeiro; d.startsWith(mes); d = vizinho(d, 1)) dias.push(d);
+  while (dias.length % 7) dias.push(null);
+  return Array.from({ length: dias.length / 7 }, (_, i) => dias.slice(i * 7, i * 7 + 7));
 }
 
 /* ---------- como a tela escreve (o mesmo no card, na linha da busca e no card aberto) ---------- */

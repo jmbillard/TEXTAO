@@ -84,7 +84,7 @@ afterEach(async () => {
   parar = null;
 });
 
-type Card = { id: string; claquete: string; atracao: string; prazo: string | null; criadaPor?: string; designers: string[]; artes: { aProduzir: number | null; entregues: number } };
+type Card = { id: string; claquete: string; atracao: string; prazo: string | null; prazoSugerido?: string; criadaPor?: string; designers: string[]; artes: { aProduzir: number | null; entregues: number } };
 type Evento = { tipo: string; campo?: string; antes: string | null; depois: string | null; quem: string | null; origem?: string; desfez?: boolean };
 type ArteDoCard = { nome: string; itens: string[]; feita: boolean; fogo: number | null };
 type Linha = { fogo_das_artes: string };
@@ -337,6 +337,26 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(rc.feito.trello).toEqual([]);
     expect(rc.aviso).toMatch(/O prazo mudou só no PROMeiro: o Trello recusou/);
     expect((await daClaquete('Novela Sinfonia')).prazo).toBe(prazo);
+  });
+
+  it('o prazo sugerido (#293): a proposta pela exibição vem à parte, não é prazo nem vai ao Trello; aceitar é definir o prazo, e ele vai ao due', async () => {
+    const { db, pedir, novela, daClaquete, escritas } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'produtor');
+    // sem histórico, nada de sugestão
+    expect((await daClaquete('Novela Sinfonia')).prazoSugerido).toBeUndefined();
+    // três entregues de SP, cada uma 2 dias antes de ir ao ar
+    const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, exibicao_em, criada_em, atualizada_em) VALUES (?, ?, 'SP', 'entregue', '[]', ?, ?, ?, ?)");
+    for (const n of [1, 2, 3]) inserir.run(`antiga${n}`, `Antiga ${n}`, ha(10 + n), new Date(Date.now() - (8 + n) * DIA).toISOString().slice(0, 10), ha(20), ha(20));
+    const comSugestao = await daClaquete('Novela Sinfonia');
+    expect(comSugestao.prazo).toBeNull();
+    expect(comSugestao.prazoSugerido).toMatch(/^\d{4}-\d{2}-\d{2}T21:00:00\.000Z$/);
+    // a sugestão não vai ao Trello
+    expect(escritas()).toEqual([]);
+    // aceitar: o prazo do card é a sugestão, o due no Trello recebe o mesmo, e a sugestão sai
+    const r = await (await pedir('prazo', { producao: novela, prazo: comSugestao.prazoSugerido })).json();
+    expect(r.producao).toMatchObject({ prazo: comSugestao.prazoSugerido });
+    expect(r.producao.prazoSugerido).toBeUndefined();
+    expect(escritas()).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(31)}`, consulta: { due: comSugestao.prazoSugerido } }]);
   });
 
   it('o prazo (#222): só quem tem a permissão (na praça da Produção) ou quem criou a Produção; o servidor confere', async () => {

@@ -24,7 +24,7 @@ import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, PilulaDeFilt
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
 import { diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
-import { PrazoDoCardNaTela, PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
+import { PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from './PrazoDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -314,6 +314,8 @@ export interface FormaDoCard {
   artes?: ReactNode;
   depoisDoPrazo?: ReactNode;
   antesDosBotoes?: ReactNode;
+  /** no item dos Meus cards do Hoje (#293): sem prazo, quem define vê o prazo sugerido, para aceitar com um toque */
+  sugerirPrazo?: boolean;
   /** a marca "mudou" (#271): outra pessoa mudou o card depois da última vez que você o abriu; a etiqueta dos novos, no
       lugar do "novo", que entra e sai pela vaga (sem a opção, a tela não tem a marca) */
   mudou?: boolean;
@@ -338,7 +340,7 @@ function NomesDoCard({ nomes, voce }: { nomes: string[]; voce: string | null }) 
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180)
     @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div
     @param forma a forma nas visões por grupo (#223): a linha densa, o status no fim e o "com" do designer do grupo */
-export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, mudou } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
+export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, mudou, sugerirPrazo = false } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
@@ -424,11 +426,11 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       {/* as artes do item (#269), no lugar da conta */}
       {listaDeArtes}
       {/* o prazo (#222), só quando existe (#217: sem o "sem prazo" e sem a exibição, que ficam no card aberto) */}
-      {((artes && !listaDeArtes) || (c.prazo && c.etapa !== 'entregue') || depoisDoPrazo) && (
+      {((artes && !listaDeArtes) || temPrazoAVista(c, sugerirPrazo) || depoisDoPrazo) && (
         <span className="prod-linha">
           {artes && !listaDeArtes && <span className="prod-artes">{artes}</span>}
           <span className="prod-quando">
-            <PrazoDoCardNaTela c={c} hoje={hoje} />
+            <PrazoDoCardNaTela c={c} hoje={hoje} sugerir={sugerirPrazo} />
           </span>
           {depoisDoPrazo}
         </span>

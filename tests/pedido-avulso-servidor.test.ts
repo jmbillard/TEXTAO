@@ -307,6 +307,20 @@ describe('o Pedido avulso (#211)', () => {
     expect((rascunho as unknown as { nomes: Record<string, string> }).nomes).toEqual({ FILMES: 'Filmes', VTS: 'VTs' });
   });
 
+  it('o prazo sugerido do rascunho (#293): pela exibição escrita na claquete e as artes; sem a exibição, nenhum', async () => {
+    const { db, edu } = await preparado();
+    darPapel(db, 'edu@empresa.com', 'editor');
+    const em = new Date().toISOString();
+    const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, exibicao_em, criada_em, atualizada_em) VALUES (?, ?, 'SP', 'entregue', '[]', ?, ?, ?, ?)");
+    // três entregues de SP há 10 dias, ao meio-dia de São Paulo, que foram ao ar 2 dias depois
+    const dia = (n: number) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    for (const n of [1, 2, 3]) inserir.run(`antiga${n}`, `Antiga ${n}`, `${dia(10)}T15:00:00.000Z`, dia(8), em, em);
+    const ler = async (q: string) => (await (await edu(`/api/producoes/pedido/sugestoes?${q}`)).json()) as { prazoSugerido?: string };
+    // uma quarta-feira bem à frente: 2 dias antes é a segunda, às 18h de São Paulo
+    expect((await ler('praca=SP&claquete=festa&exibe=2030-01-09&artes=1')).prazoSugerido).toBe('2030-01-07T21:00:00.000Z');
+    expect((await ler('praca=SP&claquete=festa')).prazoSugerido).toBeUndefined();
+  });
+
   it('#282: o pedido dos VTs ganha o "VT" na frente e fica na praça que a claquete diz; o dos Filmes nasce com a etiqueta Filmes que já existe', async () => {
     const { db, pedir, trello } = await preparado();
     darPapel(db, 'edu@empresa.com', 'editor');
