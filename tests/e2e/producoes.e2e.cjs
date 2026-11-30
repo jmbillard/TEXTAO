@@ -479,8 +479,8 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // sem o texto de explicação (#159)
   assert.equal(await p.locator('.prod-sub').count(), 0, 'sem o texto de explicação');
   assert.equal(await p.getByText(/Um bloco por praça/).count(), 0, 'sem o texto de explicação');
-  // no máximo 3 praças abertas: a quarta (o INTER) fechada, com a sigla deitada no topo, menor (#267: nada de nome na
-  // vertical; o nome inteiro no leitor de tela) e o fundo da coluna vazia só no cabeçalho, sem o painel cinza até o pé. #217: com os blocos dos filmes e
+  // no máximo 3 praças abertas: a quarta (o INTER) fechada, com a sigla no topo, menor (#284 reaberto: na vertical,
+  // lida de baixo para cima, no computador; o nome inteiro no leitor de tela) e o fundo da coluna vazia só no cabeçalho, sem o painel cinza até o pé. #217: com os blocos dos filmes e
   // dos VTs fechados ao lado, a 1440 px cabem duas abertas
   // #284: o RJ e o INTER, sem Produção, ficam na pilha; a 1920 px cabem as três com card (os Filmes por último)
   assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'sem escolha, as que cabem abertas');
@@ -488,9 +488,9 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   const inter = await p.locator('.prod-bloco[data-praca="INTER"] h2').evaluate((h) => {
     const sigla = h.querySelector('.prod-sigla').getBoundingClientRect();
     const bloco = h.closest('.prod-bloco').getBoundingClientRect();
-    return { modo: getComputedStyle(h).writingMode, deitada: sigla.width > sigla.height, dentro: sigla.left >= bloco.left && sigla.right <= bloco.right, noTopo: sigla.top - bloco.top < 90, tam: parseFloat(getComputedStyle(h.querySelector('.prod-sigla')).fontSize), leitor: h.textContent };
+    return { modo: getComputedStyle(h).writingMode, deitada: sigla.width > sigla.height, dentro: sigla.left >= bloco.left && sigla.right <= bloco.right, noTopo: sigla.top - bloco.top < 140, tam: parseFloat(getComputedStyle(h.querySelector('.prod-sigla')).fontSize), leitor: h.textContent };
   });
-  assert.ok(inter.modo === 'horizontal-tb' && inter.deitada && inter.dentro && inter.noTopo && inter.tam < 28 && /INTER/.test(inter.leitor), `a praça fechada com a sigla deitada no topo, menor (${JSON.stringify(inter)})`);
+  assert.ok(inter.modo === 'vertical-rl' && !inter.deitada && inter.dentro && inter.noTopo && inter.tam < 28 && /INTER/.test(inter.leitor), `a praça fechada com a sigla na vertical no topo, menor (${JSON.stringify(inter)})`);
   {
     const vazias = await p.locator('.prod-bloco:not(.recolhido) .prod-coluna.fina').evaluateAll((cs) => cs.map((c) => ({ fundo: getComputedStyle(c).backgroundColor, alto: c.getBoundingClientRect().height, cabeca: c.querySelector('h3').getBoundingClientRect().height })));
     assert.ok(vazias.every((v) => v.fundo === 'rgba(0, 0, 0, 0)' && v.cabeca < v.alto), `a coluna vazia sem o painel cinza até o pé, só o cabeçalho pintado (${JSON.stringify(vazias)})`);
@@ -5644,7 +5644,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     });
     assert.ok(forma.umaColuna && forma.empilhadas && forma.aEsquerda && !forma.vaza && forma.rolaDeLado <= 1, `as recolhidas numa coluna à esquerda, sem rolar de lado nem vazar (${JSON.stringify(forma)})`);
     // #284 reaberto: na pilha, cada recolhida é a tira de sempre (a de antes do #284): a alça e a seta no topo, uma embaixo
-    // da outra, a sigla deitada (16 px) e as contagens com as bolinhas embaixo, tudo à vista, também na vazia
+    // da outra, o nome na vertical (16 px) e as contagens com as bolinhas embaixo, tudo à vista, também na vazia
     const tiras = await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) =>
       bs.map((b) => {
         const [alca, seta, sigla, contas] = ['.prod-alca', '.prod-mostrar', '.prod-sigla', '.prod-contas-recolhido'].map((q) => b.querySelector(q));
@@ -5653,6 +5653,8 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
         return {
           praca: b.dataset.praca,
           emOrdem: r.every((x, i) => !i || x.top >= r[i - 1].bottom - 7),
+          // o nome na vertical, lido de baixo para cima (o giro do nome da coluna fina)
+          vertical: getComputedStyle(sigla.parentElement).writingMode === 'vertical-rl' && /rotate|matrix\(-1/.test(getComputedStyle(sigla.parentElement).transform) && r[2].height > r[2].width,
           centradas: r.every((x) => Math.abs(centro(x) - centro(r[0])) <= 2),
           aVista: [alca, seta].every((e) => getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity !== '0'),
           sigla: parseFloat(getComputedStyle(sigla).fontSize),
@@ -5661,7 +5663,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
         };
       }),
     );
-    assert.ok(tiras.every((t) => t.emOrdem && t.centradas && t.aVista && t.sigla === 16 && t.bolinhas === 3 && t.largura === 64), `as recolhidas com o visual de sempre (${JSON.stringify(tiras)})`);
+    assert.ok(tiras.every((t) => t.emOrdem && t.vertical && t.centradas && t.aVista && t.sigla === 16 && t.bolinhas === 3 && t.largura === 64), `as recolhidas com o visual de sempre (${JSON.stringify(tiras)})`);
     // as alças da recolhida e da aberta na mesma altura (o meio de cada uma)
     const alcas = await p.locator('.prod-alca').evaluateAll((as) => as.map((a) => { const r = a.getBoundingClientRect(); return { praca: a.closest('.prod-bloco').dataset.praca, meio: r.top + r.height / 2, visivel: getComputedStyle(a).visibility }; }));
     const daPilha = alcas.find((a) => a.praca === 'RJ');
