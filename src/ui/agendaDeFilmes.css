@@ -50,9 +50,8 @@
 @keyframes voltar-agenda { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
 
 /* por data: a semana da Agenda (.semana, as sete colunas; estreita, ela rola de lado). As colunas ficam no
-   lugar quando a semana troca (ui/trocaDeSemana.ts); depois da primeira troca, o pôster entra com ela, não em cascata */
-.filmes-dias .coluna-corpo { min-height: 300px; gap: 7px; }
-.filmes-dias.trocou .poster-filme, .filmes-dias.trocou .cartaz { animation: none; }
+   lugar quando a semana troca (ui/trocaDeSemana.ts) */
+.filmes-dias .coluna-corpo { min-height: 300px; }
 /* a busca (ui/ListaDeAchados.tsx, a mesma de Produções): no lugar da agenda; cada linha com a capa pequena, o título,
    a sessão, o dia e, na bolinha, se já passou, se passa hoje ou se vai passar */
 .agenda-filmes > .filmes-busca { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; animation: chegar-busca var(--dur) var(--suave) both; }
@@ -86,19 +85,22 @@
 .filmes-sessoes { display: flex; flex-direction: column; gap: 18px; }
 .faixa-sessao h3 { margin: 0 0 8px 6px; display: flex; align-items: baseline; gap: 8px; font: 400 21px/1.2 var(--serifa); color: var(--tinta); }
 .faixa-sessao-conta { font: 500 13px/1 var(--sans); color: var(--tinta3); }
-.faixa-sessao ul { list-style: none; margin: 0; padding: 8px; display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 7px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); scrollbar-width: thin; }
+.faixa-sessao ul { list-style: none; margin: 0; padding: 8px; display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 8px; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); scrollbar-width: thin; }
 .faixa-sessao li { scroll-snap-align: start; }
 
 /* o pôster: o card fechado da agenda (borda fina, sem sombra; o hover só acende a borda) */
-.poster-filme { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px 6px 9px; border-radius: 10px; background: var(--papel); border: 1px solid var(--regua); cursor: pointer; transition: border-color var(--medio) var(--suave), background-color var(--medio) var(--suave); animation: chegar-poster 0.46s var(--suave) both; animation-delay: calc(var(--i, 0) * 45ms); }
-.poster-filme:hover { border-color: var(--regua-forte); }
-@keyframes chegar-poster { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
-.poster-filme-capa { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--neutro); cursor: pointer; }
-.poster-filme-capa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+/* #304: o pôster parado e sem moldura (o tema do papel e do muro saiu): nada de entrada, balanço ou sobe e desce, nem
+   no hover nem no foco. O pôster leva o raio do tema; o hover acende só o contorno dele (o outline, que não mexe em
+   nada) e o foco do teclado é o contorno no tom de destaque. Embaixo, o título e a linha numa área de altura fixa:
+   todos os cards da fila do mesmo tamanho, alinhados pelo topo. */
+.poster-filme { position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
+.poster-filme-capa { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--neutro); cursor: pointer; outline: 1.5px solid transparent; outline-offset: 2px; transition: outline-color var(--medio) var(--suave); }
+.poster-filme:hover .poster-filme-capa { outline-color: var(--regua-forte); }
+.poster-filme-capa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 3px; }
 .poster-filme-capa img, .ficha-filme-capa img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--suave); }
 .poster-filme-capa img.carregou, .ficha-filme-capa img.carregou { opacity: 1; }
-.poster-filme-titulo { margin: 6px 3px 0; font: 600 13px/1.25 var(--sans); color: var(--tinta); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.poster-filme-linha { margin: 0 3px; display: flex; align-items: baseline; gap: 6px; font-size: 11.5px; color: var(--tinta3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.poster-filme-titulo { flex: none; height: 2.5em; margin: 8px 2px 0; font: 600 13px/1.25 var(--sans); color: var(--tinta); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.poster-filme-linha { flex: none; height: 1.4em; margin: 1px 2px 0; font: 400 11.5px/1.4 var(--sans); color: var(--tinta3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .poster-filme-rel { font: 500 11.5px/1 var(--sans); color: var(--ultra); }
 
 /* sem pôster: o título sobre o papel tingido, com a cara de capa (nunca a imagem quebrada) */
@@ -123,9 +125,9 @@
 .ficha-filme .rotulo { font: 600 11px var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 .ficha-filme-corpo { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 22px; margin-top: 14px; }
 .ficha-filme-capa { position: relative; align-self: start; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--neutro); box-shadow: var(--sombra-folha); }
-.ficha-filme h2 { margin: 0 0 4px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
-.ficha-filme-ano { font: 500 16.5px/1 var(--sans); color: var(--tinta3); }
-.ficha-filme-pasta { margin: 0; font: 500 12.5px var(--mono); color: var(--tinta3); }
+.ficha-filme h2 { margin: 0 0 4px; font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
+/* #304: o ano discreto, logo depois da última palavra do título (nunca sozinho na quebra do meio dele) */
+.ficha-filme-ano { margin-left: 10px; font: 500 16.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
 .ficha-filme h3 { margin: 20px 0 8px; font: 600 11px var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 .ficha-filme-exibicoes { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); overflow: hidden; }
 .ficha-filme-exibicoes li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 12px; padding: 10px 14px; border-bottom: 1px solid var(--regua); font-size: 13.5px; }
@@ -157,8 +159,10 @@
 .ficha-filme-capa.subindo { opacity: 0.55; transition: opacity var(--medio) var(--suave); }
 .ficha-filme-soltar.cu-soltar { width: 100%; min-height: 86px; }
 .ficha-filme .cu-titulo-linha { min-height: 0; margin: 0 0 4px; }
-.ficha-filme .cu-titulo-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
-.ficha-filme .cu-titulo { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; }
+/* #304: o título é um bloco que quebra dentro da caixa (o longo também, com o ano junto): sem a largura do conteúdo
+   (o max-content do card universal), que empurrava o título para fora da ficha */
+.ficha-filme .cu-titulo-h { display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; }
+.ficha-filme .cu-titulo-h > .cu-titulo { display: block; width: auto; max-width: calc(100% + 6px); font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; }
 .ficha-filme .cu-titulo-campo { height: 42px; font: 400 26px/1.15 var(--serifa); }
 .ficha-filme-original { margin: 0 0 4px; font: italic 400 15px var(--serifa); color: var(--tinta2); }
 .ficha-filme-campos { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; }
@@ -174,9 +178,9 @@
 .ficha-filme-balao .cfg-escolher-titulo span { font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
-  .poster-filme, .poster-esperando, .soltar.da-previa .soltar-cartao, .soltar.da-previa .fila-vazia-icone, .soltar-formiga rect, .convite-previa.subindo .fila-vazia-icone svg { animation: none !important; }
+  .poster-esperando, .soltar.da-previa .soltar-cartao, .soltar.da-previa .fila-vazia-icone, .soltar-formiga rect, .convite-previa.subindo .fila-vazia-icone svg { animation: none !important; }
   .convite-previa .fila-vazia-icone { transition: none; }
-  .poster-filme-capa img, .ficha-filme-capa img { transition: none; }
+  .poster-filme-capa img, .ficha-filme-capa img, .poster-filme-capa { transition: none; }
 }
 
 /* ---------- no celular ---------- */
@@ -199,13 +203,12 @@
 }
 /* no celular, a capa pequena ao lado do título; as exibições embaixo, na largura toda */
 @media (max-width: 600px) {
-  .ficha-filme-corpo { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: 'capa titulo' 'capa original' 'capa pasta' 'capa campos' 'rotulo rotulo' 'lista lista'; grid-template-rows: auto auto auto 1fr auto auto; gap: 0 14px; }
+  .ficha-filme-corpo { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: 'capa titulo' 'capa original' 'capa campos' 'rotulo rotulo' 'lista lista'; grid-template-rows: auto auto 1fr auto auto; gap: 0 14px; }
   .ficha-filme-dados { display: contents; }
   .ficha-filme-lado { grid-area: capa; }
   .ficha-filme-dados > .cu-titulo-linha { grid-area: titulo; align-self: end; }
   .ficha-filme-dados > .apelido-erro { grid-column: 1 / -1; }
   .ficha-filme-original { grid-area: original; }
-  .ficha-filme-pasta { grid-area: pasta; align-self: start; }
   .ficha-filme-campos { grid-area: campos; align-self: start; }
   .ficha-filme-soltar.cu-soltar { min-height: 64px; padding: 6px; font-size: 11.5px; }
   .ficha-filme-dados h3 { grid-area: rotulo; }
@@ -222,36 +225,21 @@
 @media (prefers-reduced-motion: reduce) {
   .agenda-filmes-corpo.voltando, .agenda-filmes > .filmes-busca, .filmes-busca .prod-achado { animation: esmaecer-filmes 0.18s ease-out both !important; animation-delay: 0ms !important; }
   .agenda-filmes > .filmes-busca.saindo { animation: sumir-filmes 0.18s ease-out both !important; }
-  .filmes-dias .poster-filme.hoje:hover .poster-filme-capa { transform: none; }
 }
 @keyframes esmaecer-filmes { from { opacity: 0; } }
 @keyframes sumir-filmes { to { opacity: 0; } }
 
-/* ================= o pôster na agenda (#264): um eco do lambe-lambe (#184, #208, #229) =================
-   O pôster do filme é a imagem, no card do app (a borda fina; o hover só acende a borda). O eco do cartaz é a
-   colagem: entra preso embaixo, com a parte de cima caída para frente, até esticar. O resto é do app: a etiqueta
-   "inédito", a sessão no título em serifa e, por sessão, a data na linha embaixo. Nada de parede, fita, rasgo,
-   amassado, tarja, cor própria ou Bebas Neue; nada de faixa na borda esquerda. */
-.filmes-dias .coluna-corpo { padding: 10px 8px 12px; gap: 8px; }
-/* na agenda, a entrada é a colagem do cartaz (e não a subida do card) */
-.agenda-filmes-corpo .poster-filme { animation: none; }
-.cartaz { transform-origin: 50% 100%; animation: colar 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
-@keyframes colar {
-  0% { opacity: 0; transform: perspective(520px) rotateX(-80deg); }
-  14% { opacity: 1; }
-  62% { transform: perspective(520px) rotateX(-9deg); }
-  82% { transform: perspective(520px) rotateX(-2deg); }
-  100% { transform: perspective(520px) rotateX(0deg); }
-}
-/* o que passa hoje: o card com a borda no tom de destaque, e a data em laranja (por sessão) */
-.poster-filme.hoje { border-color: color-mix(in srgb, var(--ultra) 45%, var(--regua)); }
-.poster-filme.hoje:hover { border-color: var(--ultra); }
+/* ================= o pôster na agenda (#264, #304) =================
+   O pôster do filme é a imagem, parado e sem moldura (#304). O resto é do app: a etiqueta "inédito", a sessão no
+   título em serifa e, por sessão, a data na linha embaixo. Nada de parede, fita, rasgo, amassado, tarja, colagem,
+   cor própria ou Bebas Neue; nada de faixa na borda esquerda. */
+.filmes-dias .coluna-corpo { padding: 10px 8px 12px; gap: 14px; --vaga-gap: 14px; }
+/* o que passa hoje: o contorno do pôster no tom de destaque, e a data em laranja (por sessão) */
+.poster-filme.hoje .poster-filme-capa { outline-color: color-mix(in srgb, var(--ultra) 50%, transparent); }
+.poster-filme.hoje:hover .poster-filme-capa { outline-color: var(--ultra); }
+.poster-filme.hoje .poster-filme-capa:focus-visible { outline-color: var(--ultra); }
 .poster-filme.hoje .poster-filme-linha.data { color: var(--ultra-tinta); font-weight: 600; }
 /* o que já passou: a capa esmaecida (o hover devolve); o título também */
-.poster-filme.passou .cartaz > img, .poster-filme.passou .cartaz > .capa-sem-poster { opacity: 0.55; filter: saturate(0.4); transition: opacity 0.25s var(--suave), filter 0.25s var(--suave); }
+.poster-filme.passou .poster-filme-capa > img, .poster-filme.passou .poster-filme-capa > .capa-sem-poster { opacity: 0.55; filter: saturate(0.4); transition: opacity 0.25s var(--suave), filter 0.25s var(--suave); }
 .poster-filme.passou .poster-filme-titulo { opacity: 0.6; }
-.poster-filme.passou:hover .cartaz > img, .poster-filme.passou:hover .cartaz > .capa-sem-poster { opacity: 1; filter: none; }
-@media (prefers-reduced-motion: reduce) {
-  .cartaz { animation: none !important; }
-}
-
+.poster-filme.passou:hover .poster-filme-capa > img, .poster-filme.passou:hover .poster-filme-capa > .capa-sem-poster { opacity: 1; filter: none; }
