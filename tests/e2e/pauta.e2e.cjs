@@ -317,7 +317,8 @@ async function noComputador(navegador, url, tema) {
 
   // a produção da arte aparece só na coluna de hoje; nos outros dias, só o nome
   assert.ok((await celula(p, 'Ana Ribeiro', hoje).locator('.pauta-producao').count()) > 0);
-  assert.equal(await celula(p, 'Ana Ribeiro', segunda).locator('.pauta-producao').count(), 0);
+  // (na segunda-feira, a segunda é hoje: o outro dia é a terça)
+  assert.equal(await celula(p, 'Ana Ribeiro', hoje === segunda ? mais(segunda, 1) : segunda).locator('.pauta-producao').count(), 0);
 
   // o aviso não é item da pauta: só o ⚑ com o número; o texto abre ao passar o mouse
   const avisoDeHoje = celula(p, 'Carla Duarte', hoje);
@@ -501,7 +502,9 @@ async function noComputador(navegador, url, tema) {
   await p.getByRole('button', { name: 'Semana anterior' }).click();
   await p.locator(`th.pauta-dia[data-dia="${anterior}"]`).waitFor();
   assert.equal(hash(p), `#/pauta/semana/${anterior}`);
-  assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-item .pauta-texto')), [`Esporte Antigo ${diaMes(mais(anterior, 3))}`]);
+  // (no começo da semana, anteontem e ontem caem na anterior, com as claquetes do #207)
+  const naAnterior = (d) => d >= anterior && d < segunda;
+  assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-item .pauta-texto')), [`Esporte Antigo ${diaMes(mais(anterior, 3))}`, ...(naAnterior(ANTEONTEM) ? [EDITADA, REPASSADA] : []), ...(naAnterior(ONTEM) ? [`${REPASSADA} V2`] : [])]);
   assert.equal(await p.locator('th.pauta-dia.hoje').count(), 0);
   // o "voltar para hoje" da agenda (#171): aparece fora da semana de hoje
   await p.locator('.pauta-nav .voltar-hoje:not(.fora)').waitFor();
@@ -924,9 +927,10 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal(hash(p), `#/pauta/dia/${mais(hoje, -1)}`);
   await p.keyboard.press('ArrowRight');
   await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
-  await p.locator(`.pauta-fita button[data-dia="${segunda}"]`).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(segunda) }).waitFor();
-  assert.equal(hash(p), `#/pauta/dia/${segunda}`);
+  // (TROCA: a segunda, ou a terça quando hoje é a segunda)
+  await p.locator(`.pauta-fita button[data-dia="${TROCA}"]`).click();
+  await p.locator('.pauta-periodo', { hasText: porExtenso(TROCA) }).waitFor();
+  assert.equal(hash(p), `#/pauta/dia/${TROCA}`);
   await p.locator('.pauta-nav .voltar-hoje').click();
   await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
 
@@ -978,6 +982,70 @@ async function oDiaNoCelular(navegador, url, tema) {
   assert.deepEqual(erros, [], `dia ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: ${nome}: o Dia da Carla abre na coluna dela, as colunas rolam para o lado, a ficha na tela toda`);
+}
+
+/** A fita dos dias (#308), nos 5 estilos, no claro e no escuro, no computador e no celular: nenhuma aba tem a bolinha,
+    a aba do dia aberto é mais alta que as outras e o contorno dela (o anel de 1px) fica inteiro dentro da área visível
+    da fita, que rola para o lado e por isso corta o que passa da caixa; no computador, a fita não rola. Com
+    CAPTURAS=pasta, guarda o zoom da fita (prefixo em PREFIXO, padrão "depois"). */
+const ESTILOS = ['classico', 'gradientes', 'careta', 'retro', 'cyber'];
+/** Guarda o estilo da Carla no servidor (a preferência `tema.estilo`). */
+async function estiloDaCarla(api, estilo) {
+  const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ 'tema.estilo': estilo }) });
+  assert.ok(r.ok, `o estilo ${estilo}: ${r.status}`);
+}
+async function aFitaDosDias(navegador, url, api) {
+  const prefixo = process.env.PREFIXO || 'depois';
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  try {
+    for (const estilo of ESTILOS) {
+      await estiloDaCarla(api, estilo);
+      for (const tema of ['light', 'dark']) {
+        for (const [aparelho, opcoes] of [['computador', { viewport: { width: 1440, height: 1000 } }], ['celular', iphone]]) {
+          const onde = `fita, ${estilo}, ${tema === 'dark' ? 'escuro' : 'claro'}, ${aparelho}`;
+          const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 3 }, '#/pauta/dia', AS_15_30, CARLA);
+          await p.locator('.pauta-fita [aria-current="true"]').waitFor();
+          await p.waitForFunction((e) => (e === 'classico' ? !document.documentElement.dataset.estilo : document.documentElement.dataset.estilo === e), estilo);
+          await p.waitForTimeout(400);
+          // as capturas antes das checagens: o "antes" sai mesmo com elas falhando
+          if (CAPTURAS) {
+            mkdirSync(CAPTURAS, { recursive: true });
+            const nome = `${prefixo}-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}-${aparelho}`;
+            const f = await p.locator('.pauta-fita').boundingBox();
+            const largura = p.viewportSize().width;
+            await p.screenshot({ path: join(CAPTURAS, `${nome}-zoom.png`), clip: { x: Math.max(0, f.x - 12), y: Math.max(0, f.y - 16), width: Math.min(largura - Math.max(0, f.x - 12), aparelho === 'computador' ? 760 : largura), height: f.height + 32 } });
+            await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
+          }
+          assert.equal(await p.locator('.pauta-fita-pinta').count(), 0, `${onde}: nenhuma aba tem a bolinha`);
+          const m = await p.locator('.pauta-fita').evaluate((f) => {
+            const caixa = f.getBoundingClientRect();
+            // a área visível da fita: a caixa do preenchimento (o que passa dela é cortado pela rolagem)
+            const vis = { top: caixa.top + f.clientTop, left: caixa.left + f.clientLeft, bottom: caixa.top + f.clientTop + f.clientHeight, right: caixa.left + f.clientLeft + f.clientWidth };
+            const aba = f.querySelector('[aria-current="true"]');
+            const a = aba.getBoundingClientRect();
+            // o anel do contorno (box-shadow 0 0 0 Npx) passa N px da caixa da aba
+            const anel = Math.max(0, ...getComputedStyle(aba).boxShadow.split(/,(?![^(]*\))/).map((s) => parseFloat((s.replace(/rgba?\([^)]*\)/g, '').match(/-?[\d.]+px/g) || [])[3]) || 0));
+            const outras = [...f.querySelectorAll('button:not([aria-current="true"])')].map((b) => b.getBoundingClientRect().height);
+            return { vis, aba: { top: a.top - anel, left: a.left - anel, bottom: a.bottom + anel, right: a.right + anel }, anel, alta: a.height, outras: Math.max(...outras), rola: f.scrollWidth > f.clientWidth, rolaEmPe: f.scrollHeight > f.clientHeight };
+          });
+          assert.ok(m.anel >= 1, `${onde}: a aba aberta tem o contorno (${m.anel})`);
+          assert.ok(m.alta > m.outras, `${onde}: a aba aberta é mais alta que as outras (${m.alta} × ${m.outras})`);
+          assert.ok(m.aba.top >= m.vis.top - 0.01 && m.aba.bottom <= m.vis.bottom + 0.01, `${onde}: o contorno da aba aberta sem corte em cima e embaixo (${JSON.stringify(m)})`);
+          if (aparelho === 'computador') {
+            assert.ok(!m.rola, `${onde}: a fita não rola para o lado`);
+            assert.ok(m.aba.left >= m.vis.left - 0.01 && m.aba.right <= m.vis.right + 0.01, `${onde}: o contorno da aba aberta sem corte dos lados (${JSON.stringify(m)})`);
+          }
+          assert.ok(!m.rolaEmPe, `${onde}: a fita não rola em pé`);
+          await semRolagemDeLado(p, onde);
+          assert.deepEqual(erros, [], `${onde}: erros na página`);
+          await ctx.close();
+        }
+      }
+    }
+  } finally {
+    await estiloDaCarla(api, 'classico');
+  }
+  console.log('ok: a fita dos dias nos 5 estilos, claro e escuro, computador e celular: sem bolinha, a aba aberta mais alta e o contorno dela inteiro, sem rolagem nova');
 }
 
 /** Espera o servidor guardar a escolha (o PUT das preferências). */
@@ -1891,6 +1959,8 @@ async function principal() {
     if (process.env.SO === 'sobrou') return void (await oSobrouPorPerfil(navegador, s.url, s.api));
     // SO=vagas roda só o computador claro, com as vagas da busca (#261)
     if (process.env.SO === 'vagas') return void (await noComputador(navegador, s.url, 'light'));
+    // SO=fita roda só a fita dos dias (#308)
+    if (process.env.SO === 'fita') return void (await aFitaDosDias(navegador, s.url, s.api));
     await aSemanaNoSafari(navegador, s.url);
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);
@@ -1900,6 +1970,7 @@ async function principal() {
     await entradaNoCelular(navegador, s.url);
     for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api);
     for (const tema of ['light', 'dark']) await oDiaNoCelular(navegador, s.url, tema);
+    await aFitaDosDias(navegador, s.url, s.api);
     await aEscolhaLembrada(navegador, s.url);
     await oResumoEACopia(navegador, s.url, teable);
     await oCodigoDasVersoes(navegador, s.url);
