@@ -12,6 +12,7 @@ import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
+import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
 import { artesDoEnvio, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
 import { manterAsDuas, substituirVersao } from '../modelo/versoes';
@@ -2050,8 +2051,19 @@ export interface RascunhoDoPedidoLido {
   pracas: string[];
   /** a praça da pessoa, quando é uma só ('' sem ela) */
   praca: string;
+  /** o pedido em criação da pessoa (#289), com os anexos já enviados; null sem ele */
+  rascunho: (RascunhoGuardado & { anexos: AnexoDoCard[] }) | null;
 }
 export const lerORascunhoDoPedido = () => pedir<RascunhoDoPedidoLido>('/api/producoes/pedido');
+/** Guarda o pedido em criação (#289; o vazio apaga); `voltar`: os anexos do descarte desfeito. `keepalive` na saída da página. */
+export const guardarORascunhoDoPedido = (rascunho: RascunhoGuardado, { voltar, keepalive }: { voltar?: string[]; keepalive?: boolean } = {}) =>
+  pedir<{ rascunho: RascunhoDoPedidoLido['rascunho'] }>('/api/producoes/pedido/rascunho', { method: 'PUT', body: JSON.stringify(voltar ? { rascunho, voltar } : { rascunho }), keepalive });
+/** Descarta o pedido em criação (#289): responde o descartado e os anexos tirados (para o desfazer). */
+export const descartarORascunhoDoPedido = () => pedir<{ rascunho: RascunhoGuardado | null; anexos: string[] }>('/api/producoes/pedido/rascunho', { method: 'DELETE' });
+/** Os anexos do pedido em criação (#289): sobem na hora (ficam no PROMeiro, com a pessoa, até salvar) e saem. */
+export const anexarNoRascunhoDoPedido = (arquivo: File, nome = arquivo.name) =>
+  pedir<{ anexo: AnexoDoCard }>('/api/producoes/pedido/anexo', { method: 'POST', body: arquivo, headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome) } });
+export const tirarDoRascunhoDoPedido = (anexo: string) => pedir<{ ok: boolean }>('/api/producoes/pedido/anexo/tirar', { method: 'POST', body: JSON.stringify({ anexo }) });
 /** As Produções parecidas com o rascunho, enquanto a pessoa digita, e a claquete igual (que trava o criar). */
 export const sugestoesDoPedido = (r: { praca: string; atracao: string; claquete: string }) =>
   pedir<{ parecidas: CardDaProducao[]; igual: { id: string; claquete: string } | null }>(`/api/producoes/pedido/sugestoes?${new URLSearchParams(r).toString()}`);

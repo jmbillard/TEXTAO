@@ -301,4 +301,86 @@ describe('o Pedido avulso (#211)', () => {
     expect(rascunho.atracoes.map((a) => a.nome)).toContain('Novela das Nove');
     expect(rascunho.pracas).toContain('SP');
   });
+
+  /* #289: o rascunho não se perde. Por pessoa, no servidor: o que a pessoa escreveu (a praça, o prazo, a claquete, a
+     atração, a classificação, as artes) e os anexos já enviados; volta igual em qualquer tela, recarregada ou não, e
+     some quando o card é criado (ou juntado) ou quando a pessoa descarta (com o desfazer). */
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+  const RASCUNHO = { praca: 'SP', prazo: '2026-12-05T18:00:00.000Z', claquete: 'NOVELA 05/12 CHROMA', claqueteAMao: true, atracao: 'Novela das Nove', classificacao: 'alteracao', artes: ['CHROMA 1', 'CHROMA 2'], aberto: true };
+  type Lido = { rascunho: (typeof RASCUNHO & { anexos: { id: string; nome: string; caminho: string }[] }) | null };
+  const lerRascunho = async (quem: (c: string, i?: RequestInit) => Promise<Response>) => ((await (await quem('/api/producoes/pedido')).json()) as Lido).rascunho;
+  const guardar = (quem: (c: string, i?: RequestInit) => Promise<Response>, corpo: unknown) => quem('/api/producoes/pedido/rascunho', { method: 'PUT', body: JSON.stringify(corpo) });
+  const anexarNoRascunho = (quem: (c: string, i?: RequestInit) => Promise<Response>, nome: string) =>
+    quem('/api/producoes/pedido/anexo', { method: 'POST', body: new Uint8Array(PNG), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome) } });
+
+  it('o rascunho (#289): guardado por pessoa, volta igual; o vazio não fica; outra pessoa não vê', async () => {
+    const { db, edu, ana } = await preparado();
+    darPapel(db, 'edu@empresa.com', 'editor');
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect(await lerRascunho(edu)).toBeNull();
+    expect((await guardar(edu, { rascunho: RASCUNHO })).status).toBe(200);
+    expect(await lerRascunho(edu)).toEqual({ ...RASCUNHO, anexos: [] });
+    expect(await lerRascunho(ana)).toBeNull();
+    // o que vem a mais ou estragado é limpo: a classificação que não existe vira a Nova, as artes repetidas saem
+    await guardar(edu, { rascunho: { ...RASCUNHO, classificacao: 'outra', artes: ['a', 'A', 7], prazo: 'ontem', lixo: 1 } });
+    expect(await lerRascunho(edu)).toEqual({ ...RASCUNHO, classificacao: 'nova', artes: ['A'], prazo: null, anexos: [] });
+    // o rascunho sem nada escrito (só a praça e a classificação) não fica
+    await guardar(edu, { rascunho: { praca: 'SP', classificacao: 'nova', claquete: '', artes: [], aberto: true } });
+    expect(await lerRascunho(edu)).toBeNull();
+    // o redator não pede arte
+    darPapel(db, 'edu@empresa.com', 'redator');
+    expect((await guardar(edu, { rascunho: RASCUNHO })).status).toBe(403);
+  });
+
+  it('os anexos do rascunho (#289): guardados já, voltam com ele; tirar tira; criar leva para a Produção (e o Trello) e o rascunho some', async () => {
+    const { db, edu, pedir, trello, aberta } = await preparado();
+    darPapel(db, 'edu@empresa.com', 'editor');
+    await guardar(edu, { rascunho: RASCUNHO });
+    const r1 = await anexarNoRascunho(edu, 'referencia.png');
+    expect(r1.status).toBe(200);
+    const a1 = ((await r1.json()) as { anexo: { id: string; nome: string; caminho: string } }).anexo;
+    const a2 = ((await (await anexarNoRascunho(edu, 'outra.png')).json()) as { anexo: { id: string } }).anexo;
+    expect((await lerRascunho(edu))?.anexos.map((a) => a.nome)).toEqual(['referencia.png', 'outra.png']);
+    // o endereço abre o arquivo (a prévia do anexo no rascunho)
+    expect((await edu(a1.caminho)).status).toBe(200);
+    expect((await edu('/api/producoes/pedido/anexo/tirar', { method: 'POST', body: JSON.stringify({ anexo: a2.id }) })).status).toBe(200);
+    expect((await lerRascunho(edu))?.anexos.map((a) => a.nome)).toEqual(['referencia.png']);
+    // nada foi ao Trello antes de salvar
+    expect(trello.pedidos.some((p) => p.caminho.endsWith('/attachments'))).toBe(false);
+    const r = await pedir({ acao: 'criar', claquete: RASCUNHO.claquete, praca: 'SP', artes: RASCUNHO.artes, classificacao: 'alteracao', atracao: RASCUNHO.atracao, prazo: RASCUNHO.prazo });
+    expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+    const novo = trello.estado.cards[0].id;
+    expect(trello.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/cards/${novo}/attachments`)).toHaveLength(1);
+    const a = (await aberta(r.corpo.producao!.id)) as Aberta & { anexos?: { nome: string }[] };
+    expect(a.anexos?.map((x) => x.nome)).toEqual(['referencia.png']);
+    expect(a.eventos.some((e) => e.tipo === 'anexo-incluido' && e.campo === 'referencia.png')).toBe(true);
+    expect(await lerRascunho(edu)).toBeNull();
+  });
+
+  it('juntar também leva os anexos do rascunho e apaga o rascunho', async () => {
+    const { db, edu, pedir, novela, aberta } = await preparado();
+    darPapel(db, 'edu@empresa.com', 'designer');
+    await guardar(edu, { rascunho: { ...RASCUNHO, claquete: 'NOVELA', classificacao: 'nova', artes: ['VINHETA'] } });
+    await anexarNoRascunho(edu, 'referencia.png');
+    expect((await pedir({ acao: 'juntar', producao: novela, artes: ['VINHETA'], classificacao: 'nova', praca: 'SP' })).status).toBe(200);
+    expect(((await aberta(novela)) as Aberta & { anexos?: { nome: string }[] }).anexos?.map((x) => x.nome)).toEqual(['referencia.png']);
+    expect(await lerRascunho(edu)).toBeNull();
+  });
+
+  it('descartar o rascunho (#289): some, com os anexos; o desfazer devolve tudo, igual', async () => {
+    const { db, edu } = await preparado();
+    darPapel(db, 'edu@empresa.com', 'editor');
+    await guardar(edu, { rascunho: RASCUNHO });
+    await anexarNoRascunho(edu, 'referencia.png');
+    const antes = await lerRascunho(edu);
+    const d = await edu('/api/producoes/pedido/rascunho', { method: 'DELETE' });
+    expect(d.status).toBe(200);
+    const descartado = (await d.json()) as { rascunho: typeof RASCUNHO; anexos: string[] };
+    expect(descartado.anexos).toHaveLength(1);
+    expect(await lerRascunho(edu)).toBeNull();
+    // o desfazer: o rascunho de volta, com os anexos
+    await guardar(edu, { rascunho: descartado.rascunho, voltar: descartado.anexos });
+    expect(await lerRascunho(edu)).toEqual(antes);
+  });
 });
+

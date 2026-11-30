@@ -968,9 +968,11 @@ na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo regis
 **Pedido avulso** (#211):
 O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas
 de uma atração, um ajuste pedido pela edição). Começa como rascunho, com a claquete, a praça e ao menos uma arte, e é
-**Nova** ou **Alteração**. Ao salvar, ou é **juntado a uma Produção** que já existe, da mesma atração e da mesma praça
-(a Nova vai para as artes do pedido, a Alteração para a lista de Alterações; a entregue volta para a Entrada), ou vira
+**Arte nova** ou **Alteração**. Ao salvar, ou é **juntado a uma Produção** que já existe, da mesma atração e da mesma praça
+(a Arte nova vai para as artes do pedido, a Alteração para a lista de Alterações; a entregue volta para a Entrada), ou vira
 uma Produção nova, com o card no Trello. A claquete igual à de uma Produção aberta na mesma praça só pode ser juntada.
+O rascunho não se perde (#289): é guardado por pessoa (com os anexos já enviados) e volta igual depois de sair das
+Produções; some quando o card é criado ou juntado, ou quando a pessoa o **descarta** (com o desfazer).
 _Evitar_: pedido na Entrada, demanda, correção
 
 **Alteração** (no card aberto universal, #234):

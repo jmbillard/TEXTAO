@@ -1,7 +1,7 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido } from '../dados/armazenamento';
+import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
@@ -28,7 +28,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDeNovo } from './ConversaDoCard';
-import { PedidoAvulso, type PedidoSalvo } from './PedidoAvulso';
+import { PedidoAvulso, type PedidoDescartado, type PedidoSalvo } from './PedidoAvulso';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
@@ -786,8 +786,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // o arrasto em curso (#112)
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   // o Pedido avulso (#211): o rascunho aberto (do "+ pedido" de que bloco) e o salvo, com a caixinha do desfazer
-  const [pedido, setPedido] = useState<{ origem: HTMLElement | null; praca: string; vez: number } | null>(null);
+  const [pedido, setPedido] = useState<{ origem: HTMLElement | null; praca: string; vez: number; lido?: RascunhoDoPedidoLido } | null>(null);
   const [pedidoSalvo, setPedidoSalvo] = useState<(PedidoSalvo & { vez: number; desfazendo?: boolean }) | null>(null);
+  // o rascunho descartado (#289), com a caixinha do desfazer
+  const [pedidoDescartado, setPedidoDescartado] = useState<(PedidoDescartado & { vez: number; desfazendo?: boolean }) | null>(null);
   // os blocos recolhidos (#113), lembrados por pessoa; as praças abertas (no máximo 3, #159), da aberta há mais tempo
   // para a mais nova, que valem depois do primeiro clique; e a Produção aberta (o card como estava ao abrir)
   const [recolhidosLembrados] = useState(blocosRecolhidos);
@@ -1027,6 +1029,29 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
      Salvo, o card (o novo ou o juntado) entra na tela na hora e a caixinha oferece desfazer; a tela é relida. */
   const pedeArte = armazenamento.tipo === 'servidor' && pode('pedir-arte');
   const pedir = pedeArte ? (praca: string, el: HTMLElement) => setPedido({ origem: el, praca, vez: Date.now() }) : undefined;
+  // #289: o pedido em criação que estava aberto quando a pessoa saiu (outra tela, recarregar) reabre ao voltar, igual
+  useEffect(() => {
+    if (!pedeArte) return;
+    let vivo = true;
+    lerORascunhoDoPedido().then(
+      (l) => vivo && l.rascunho?.aberto && setPedido((x) => x ?? { origem: null, praca: l.rascunho!.praca, vez: Date.now(), lido: l }),
+      () => {},
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [pedeArte]);
+  const descartouOPedido = useCallback((d: PedidoDescartado) => setPedidoDescartado({ ...d, vez: Date.now() }), []);
+  /** O desfazer do descarte (#289): o rascunho volta, com os anexos, e o pedido reabre igual. */
+  const desfazerODescarte = (d: PedidoDescartado & { vez: number }) => {
+    setPedidoDescartado({ ...d, desfazendo: true });
+    guardarORascunhoDoPedido({ ...d.rascunho, aberto: true }, { voltar: d.anexos })
+      .then(
+        () => setPedido({ origem: null, praca: d.rascunho.praca, vez: Date.now() }),
+        (e) => setRecusa(`Não desfez o descarte: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`),
+      )
+      .finally(() => setPedidoDescartado(null));
+  };
   // (o rascunho salvo se fecha pelo card aberto, voltando ao botão; quem fecha é o `fechar` dele)
   const salvouOPedido = useCallback((s: PedidoSalvo) => {
     setRecusa(s.resposta.aviso ?? '');
@@ -1359,8 +1384,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
               />
             )}
             {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} escala={pauta.escala} fechar={fecharNaPauta} reler={relerAPauta} />}
-            {pedido && <PedidoAvulso key={pedido.vez} origem={pedido.origem} praca={pedido.praca} salvou={salvouOPedido} fechar={() => setPedido((x) => (x?.vez === pedido.vez ? null : x))} />}
-            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b>{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (etapa.desfazivel && { id: etapa.desfazivel.vez, texto: etapa.desfazivel.texto, desfazer: () => desfazer(etapa.desfazivel!), fechar: () => setDesfazivel(null) })} />
+            {pedido && <PedidoAvulso key={pedido.vez} origem={pedido.origem} praca={pedido.praca} lido={pedido.lido} salvou={salvouOPedido} descartou={descartouOPedido} fechar={() => setPedido((x) => (x?.vez === pedido.vez ? null : x))} />}
+            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoDescartado && { id: pedidoDescartado.vez, texto: <>Descartou o pedido{pedidoDescartado.rascunho.claquete ? <> <b>{pedidoDescartado.rascunho.claquete}</b></> : null}</>, desfazer: () => desfazerODescarte(pedidoDescartado), fechar: () => setPedidoDescartado(null), ocupado: !!pedidoDescartado.desfazendo }) ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b>{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (etapa.desfazivel && { id: etapa.desfazivel.vez, texto: etapa.desfazivel.texto, desfazer: () => desfazer(etapa.desfazivel!), fechar: () => setDesfazivel(null) })} />
           </>
         )}
       </main>

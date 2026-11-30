@@ -298,13 +298,17 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
 
   /** Uma mudança: na hora (`naHora`), e com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. O
       Trello que falhou (a ação ficou só no PROMeiro) aparece no aviso de sempre. */
+  // #289: as artes em sequência (o Enter abre o campo da próxima) mandam um pedido atrás do outro; a resposta de um
+  // pedido que já tem outro depois não desfaz na tela o que o mais novo pôs na hora (a do último traz tudo)
+  const ultimoPedido = useRef(0);
   const agir = async (oQue: string, pedir: () => Promise<Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>, naHora?: (l: Lida) => Lida) => {
     const antes = lida;
+    const vez = ++ultimoPedido.current;
     setRecusa('');
-    if (naHora && lida) setLida(naHora(lida));
+    if (naHora) setLida((l) => l && naHora(l));
     try {
       const r = await pedir();
-      if (r.aberta) setLida(r.aberta);
+      if (r.aberta && vez === ultimoPedido.current) setLida(r.aberta);
       if (r.producao) mudou(r.producao);
       if (r.aviso) setRecusa(r.aviso);
       return true;
