@@ -5643,6 +5643,25 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
       return { umaColuna: new Set(bs.map((r) => Math.round(r.left))).size === 1, empilhadas: bs.every((r, i) => !i || r.top >= bs[i - 1].bottom), aEsquerda: bs[0].right <= primeiraAberta.left, vaza: pi.scrollWidth > pi.clientWidth, rolaDeLado: a.scrollWidth - a.clientWidth, larguraDaPilha: pi.getBoundingClientRect().width };
     });
     assert.ok(forma.umaColuna && forma.empilhadas && forma.aEsquerda && !forma.vaza && forma.rolaDeLado <= 1, `as recolhidas numa coluna à esquerda, sem rolar de lado nem vazar (${JSON.stringify(forma)})`);
+    // #284 reaberto: na pilha, cada recolhida é a tira de sempre (a de antes do #284): a alça e a seta no topo, uma embaixo
+    // da outra, a sigla deitada (16 px) e as contagens com as bolinhas embaixo, tudo à vista, também na vazia
+    const tiras = await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) =>
+      bs.map((b) => {
+        const [alca, seta, sigla, contas] = ['.prod-alca', '.prod-mostrar', '.prod-sigla', '.prod-contas-recolhido'].map((q) => b.querySelector(q));
+        const r = [alca, seta, sigla, contas].map((e) => e.getBoundingClientRect());
+        const centro = (x) => x.left + x.width / 2;
+        return {
+          praca: b.dataset.praca,
+          emOrdem: r.every((x, i) => !i || x.top >= r[i - 1].bottom - 7),
+          centradas: r.every((x) => Math.abs(centro(x) - centro(r[0])) <= 2),
+          aVista: [alca, seta].every((e) => getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity !== '0'),
+          sigla: parseFloat(getComputedStyle(sigla).fontSize),
+          bolinhas: contas.querySelectorAll('li > i').length,
+          largura: Math.round(b.getBoundingClientRect().width),
+        };
+      }),
+    );
+    assert.ok(tiras.every((t) => t.emOrdem && t.centradas && t.aVista && t.sigla === 16 && t.bolinhas === 3 && t.largura === 64), `as recolhidas com o visual de sempre (${JSON.stringify(tiras)})`);
     // as alças da recolhida e da aberta na mesma altura (o meio de cada uma)
     const alcas = await p.locator('.prod-alca').evaluateAll((as) => as.map((a) => { const r = a.getBoundingClientRect(); return { praca: a.closest('.prod-bloco').dataset.praca, meio: r.top + r.height / 2, visivel: getComputedStyle(a).visibility }; }));
     const daPilha = alcas.find((a) => a.praca === 'RJ');
@@ -5823,7 +5842,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     for (const id of escondidas) arquivar.run(0, id);
     for (const email of [LIA, EDU]) await preferir(limpo, email);
   }
-  console.log('ok: #284: as recolhidas numa pilha à esquerda (a vazia não abre, as alças na mesma altura), o abrir e o fechar deslizando, as divisórias de data recolhíveis e lembradas, e "2/2 artes"');
+  console.log('ok: #284: as recolhidas numa pilha à esquerda, com o visual de sempre (a vazia não abre, as alças na mesma altura), o abrir e o fechar deslizando, as divisórias de data recolhíveis e lembradas, e "2/2 artes"');
 }
 
 /**
