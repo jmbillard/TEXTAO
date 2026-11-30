@@ -7,7 +7,7 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
-import { BotoesDaEtapa, CardDaTela, VoceNasProducoes, useEtapaDoCard } from './Producoes';
+import { BotoesDaEtapa, CardDaTela, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { ArteDaProducao } from './ArteDaProducao';
@@ -118,9 +118,6 @@ function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
   );
 }
 
-/** Quanto o clique espera a Produção ser lida antes de abrir o card aberto (o mesmo das Produções). */
-const ESPERA_PARA_ABRIR_MS = 350;
-
 export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
@@ -191,11 +188,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   };
 
   /** Abrir o card (o mesmo card aberto das Produções), lido antes por um instante para crescer já com a altura dele. */
-  const abrir = (card: CardDaProducao, origem: HTMLElement) => {
-    let inicial: ProducaoLida | null = null;
-    const pedido = lerProducaoAberta(card.id).then((l) => (inicial = l), () => null);
-    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => setAberta({ card, origem, inicial }));
-  };
+  const abrir = (card: CardDaProducao, origem: HTMLElement) => void lidaParaAbrir(card.id).then((inicial) => setAberta({ card, origem, inicial }));
   const fechar = useCallback(() => {
     setAberta(null);
     // o que mudou lá dentro (as artes, os caminhos) volta para os blocos

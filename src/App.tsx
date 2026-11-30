@@ -376,14 +376,14 @@ export function App() {
       if (!o) return ir(padrao);
       const destino = telaDoHash(o.hash);
       ir(destino);
-      // a Pauta e as Produções (#252) refazem a rolagem e abrem a ficha (o card) de novo
+      // a Pauta, as Produções (#252) e o Hoje (#269) refazem a rolagem e abrem a ficha (o card) de novo
       if (destino.t === 'pauta' || destino.t === 'producoes' || destino.t === 'hoje') setVolta({ rolagem: o.rolagem, ficha: o.ficha });
       else rolarQuandoCouber(o.rolagem);
     },
     [ir],
   );
   const rotuloDaLeitura = origemDoRoteiro.current ? rotuloDaVolta(origemDoRoteiro.current.hash) : 'Roteiros';
-  // a volta vale para a Pauta (ou as Produções) que monta agora; fora delas, some
+  // a volta vale para a Pauta (ou as Produções, ou o Hoje, #269) que monta agora; fora delas, some
   useEffect(() => {
     if (tela.t !== 'pauta' && tela.t !== 'producoes' && tela.t !== 'hoje') setVolta(null);
   }, [tela.t]);

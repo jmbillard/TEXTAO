@@ -206,6 +206,14 @@ interface Desfazivel {
 }
 /** Quanto o clique espera a Produção ser lida antes de abrir o card aberto (#160); depois disso, abre e lê lá. */
 const ESPERA_PARA_ABRIR_MS = 350;
+/** A Produção lida para o card aberto crescer do card já com a altura dela (#160): espera a leitura por um instante
+    (`ESPERA_PARA_ABRIR_MS`); sem ela a tempo, null, e o card aberto lê ao abrir. As Produções e o Hoje (#269). */
+export async function lidaParaAbrir(id: string): Promise<ProducaoLida | null> {
+  let inicial: ProducaoLida | null = null;
+  const pedido = lerProducaoAberta(id).then((l) => (inicial = l), () => null);
+  await Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]);
+  return inicial;
+}
 
 /** A frase da caixinha: o que a mudança fez. */
 function fraseDaMudanca(c: CardDaProducao, etapa: ColunaDoBloco) {
@@ -787,9 +795,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       if (linha) setNaPauta({ linha, origem, peloLapis: false });
       return;
     }
-    let inicial: ProducaoLida | null = null;
-    const pedido = lerProducaoAberta(card.id).then((l) => (inicial = l), () => null);
-    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => setAberta({ card, origem, inicial }));
+    void lidaParaAbrir(card.id).then((inicial) => setAberta({ card, origem, inicial }));
   }, [edicao]);
   const algumAberto = !!aberta || !!naPauta;
   // a volta da tela do roteiro (#252, a regra do #228): o card aberto fica anunciado para a saída e, na volta, a
