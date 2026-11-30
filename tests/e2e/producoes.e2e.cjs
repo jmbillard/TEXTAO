@@ -5687,8 +5687,13 @@ async function principal() {
     // SO=campanhas roda só as campanhas (#178)
     // SO=tablet roda só o tablet
     else if (process.env.SO === 'tablet') await noTablet(navegador, s.url);
-    // SO=recolher roda só o recolher e o abrir a Produção (#113)
-    else if (process.env.SO === 'recolher') await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
+    // SO=recolher roda o recolher e o abrir a Produção (#113), depois dos botões e do arrastar: a Produção aberta é a
+    // Novela que eles deixam de volta na Entrada, com o que a Lia fez na linha do tempo (#307)
+    else if (process.env.SO === 'recolher') {
+      await osBotoes(navegador, s.url, chamadasAoTrello);
+      await arrastarEDesfazer(navegador, s.url, chamadasAoTrello, trelloFalso);
+      await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
+    }
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
