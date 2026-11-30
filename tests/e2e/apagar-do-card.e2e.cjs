@@ -7,8 +7,8 @@
 //   confirmação, com "também no Trello" desligado. Apagar fecha o card, o Show sai da coluna e da contagem na hora, e a
 //   caixinha do desfazer (60 s) o devolve igual. De novo, com o Trello ligado: nada sai do Trello até o prazo passar;
 //   passado, o card sai do Trello e a cópia vai para o Registro das Duplicadas, e o Show não volta ao recarregar.
-// - A Novela foi apagada direto no Trello: abrir o card põe a etiqueta vermelha "fora do Trello" no lugar do botão do
-//   Trello, e o Apagar não oferece o Trello.
+// - A Novela foi apagada direto no Trello: abrir o card mostra o mesmo botão do Trello, desativado (sem link, sem texto à
+//   vista), com "Fora do Trello" só no title e no aria-label; não há etiqueta. O Apagar não oferece o Trello.
 // - A Carla (Editor do SP) abre os mesmos cards pela edição: sem o Apagar (não mexe nos cards da arte).
 // - Capturas da designer e do editor (o card com o Apagar e a confirmação, o card fora do Trello), no computador e no
 //   celular, no claro e no escuro, e a designer e o editor lado a lado. Nada de unha nem de ✓ verde, nada vaza.
@@ -142,8 +142,20 @@ async function asCapturas(navegador, url) {
         await fecharCard(p);
         const novela = await abrirCard(p, 'Novela Sinfonia');
         if (!ANTES && quem === 'designer') {
-          await novela.locator('.cu-pe .cu-conversa-novos.fora', { hasText: 'fora do Trello' }).waitFor();
-          assert.equal(await novela.locator('.cu-pe .botao-do-trello').count(), 0, 'sem o botão do Trello');
+          const trello = novela.locator('.cu-pe .botao-do-trello');
+          await trello.waitFor();
+          assert.equal(await trello.count(), 1, 'o mesmo botão do Trello');
+          assert.equal(await trello.evaluate((b) => b.tagName), 'BUTTON', 'sem link para o Trello');
+          assert.ok(await trello.isDisabled(), 'o botão desativado');
+          assert.equal(await trello.getAttribute('title'), 'Fora do Trello', '"Fora do Trello" no title');
+          assert.equal(await trello.getAttribute('aria-label'), 'Fora do Trello', '"Fora do Trello" no aria-label');
+          assert.equal(await trello.locator('.botao-que-se-expande-texto').evaluate((e) => Number(getComputedStyle(e).opacity)), 0, 'sem texto à vista (nem no toque)');
+          assert.equal(await novela.locator('.cu-pe .cu-conversa-novos').count(), 0, 'sem etiqueta');
+          const paginas = navegador.contexts().flatMap((c) => c.pages()).length;
+          await trello.click({ force: true });
+          await p.waitForTimeout(300);
+          assert.equal(navegador.contexts().flatMap((c) => c.pages()).length, paginas, 'clicar não abre nada');
+          assert.equal(await p.locator('.card-aberto-camada').count(), 1, 'clicar não fecha o card');
           await coerente(p, `${quem} ${nome}, fora do Trello`);
         }
         await capturar(p, `${quem}-${nome}-fora-do-trello`);
