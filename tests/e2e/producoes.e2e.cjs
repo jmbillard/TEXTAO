@@ -149,7 +149,8 @@ const ARTE = [
 async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { relogio = false, email = LIA, vocab = VOCAB } = {}) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: vocab }));
+  // vocab null: o vocabulário de verdade do servidor (#281: a atração cadastrada entra nele)
+  if (vocab) await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: vocab }));
   await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
   const p = await ctx.newPage();
   if (relogio) await p.clock.install();
@@ -4348,6 +4349,12 @@ async function aAtracaoPorCima(navegador, url, db, api) {
             const cadastro = async () => (await (await fetch(`${api}/cadastros`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json()).atracoes.map((a) => a.nome);
             assert.ok((await cadastro()).includes(novo), `${nome}: a atração nova no Teable`);
             assert.equal(db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(festaId).atracao, novo, `${nome}: ligada ao card`);
+            // a atração nova já está na lista do próprio card, sem reabrir
+            await painel.locator('.cu-ficha .pa-valor').first().click();
+            await p.locator('.menu-ligar input').fill(novo.split(' ').slice(0, 2).join(' '));
+            await p.getByRole('option', { name: novo, exact: true }).waitFor();
+            await p.keyboard.press('Escape');
+            await p.locator('.menu-ligar').waitFor({ state: 'detached' });
             if (funcao === 'editor') {
               await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
               await painel.locator('.pa-valor', { hasText: 'Festa na Praça' }).waitFor();
@@ -4431,6 +4438,12 @@ async function aAtracaoPorCima(navegador, url, db, api) {
       await painel.locator('.pa-valor', { hasText: novo }).waitFor();
       await p.waitForFunction((n) => (document.querySelector('.pedido-claquete')?.value ?? '').startsWith(n), novo.toUpperCase());
       await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
+      // na lista do próprio rascunho, sem reabrir
+      await painel.getByRole('button', { name: /Atração/ }).click();
+      await p.locator('.menu-ligar input').fill('Quermesse');
+      await p.getByRole('option', { name: novo, exact: true }).waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('.menu-ligar').waitFor({ state: 'detached' });
       // a atração nova está na lista do card aberto (as outras telas)
       await p.keyboard.press('Escape');
       await painel.waitFor({ state: 'detached' });
@@ -4447,6 +4460,95 @@ async function aAtracaoPorCima(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET atracao = 'Festa na Praça' WHERE id = ?").run(festaId);
   assert.deepEqual(falhas, [], 'a lista por cima em todas as telas');
   console.log('ok: a lista de atrações por cima e o cadastrar do card (#281)');
+}
+
+/**
+ * #281, o ligar da claquete: na revisão do editor (o "cadastrar" da claquete) e na fila (o "cadastrar a atração" da
+ * ficha), o mesmo "Cadastrar «nome»" do card. A atração nasce no Teable de mentira com a key da claquete, a claquete (e
+ * a ficha da fila) passa a mostrar a atração, e reabrir o ligar já mostra a nova na lista. Na revisão, o Desfazer da
+ * caixinha volta ao de antes e tira o cadastro. Capturas em CAPTURAS.
+ */
+async function oCadastrarNaClaquete(navegador, url, db, api) {
+  const PASTA = CAPTURAS;
+  const em = new Date().toISOString();
+  const doc = { type: 'doc', content: [PARAGRAFO('LOC: a festa junina fictícia.')] };
+  const roteiro = (id, claquete) => {
+    const meta = { claquete, programa: '', redator: 'Rita Sousa', selo: 'A12' };
+    db.prepare('INSERT OR REPLACE INTO roteiros (id, dono_email, dono_nome, meta, doc, n_artes, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, CHEFE, 'Chefe', JSON.stringify(meta), JSON.stringify(doc), 0, em, em);
+  };
+  roteiro('roteiro-quadrilha-e2e', `QUADRILHA DA SERRA ${dm(4)} SP`);
+  roteiro('roteiro-sarau-e2e', `SARAU DO BAIRRO ${dm(5)} SP`);
+  db.prepare("UPDATE usuarios SET papel = 'designer' WHERE email = ?").run(LIA);
+  const cadastro = async () => (await (await fetch(`${api}/cadastros`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json()).atracoes;
+  const foto = async (p, nome) => PASTA && (await p.waitForTimeout(250), await p.screenshot({ path: join(PASTA, `${nome}.png`) }));
+
+  // 1. a revisão do editor: o "cadastrar" da claquete
+  for (const tema of ['light', 'dark']) {
+    const sufixo = tema === 'dark' ? 'escuro' : 'claro';
+    const novo = `Quadrilha da Serra ${tema === 'dark' ? 'Noite' : 'Dia'}`;
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema, deviceScaleFactor: 2 }, '#/editor/r/roteiro-quadrilha-e2e', { vocab: null });
+    p.setDefaultTimeout(15_000);
+    const claquete = p.locator('section.claquete');
+    await claquete.getByRole('button', { name: 'cadastrar' }).click();
+    const balao = p.getByRole('dialog', { name: 'Ligar a uma atração' });
+    await balao.locator('.menu-ligar input').fill(novo);
+    const opcao = balao.getByRole('option', { name: `Cadastrar «${novo}»` });
+    await opcao.waitFor();
+    await foto(p, `depois-claquete-revisao-${sufixo}-cadastrar`);
+    await opcao.click();
+    await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
+    await claquete.locator('.cadastrar-c').waitFor({ state: 'detached' });
+    assert.match(await claquete.innerText(), new RegExp(novo), `revisão ${sufixo}: a atração na claquete`);
+    const nova = (await cadastro()).find((a) => a.nome === novo);
+    assert.ok(nova, `revisão ${sufixo}: a atração nova no Teable`);
+    assert.deepEqual(nova.keys.map((k) => k.key), ['QUADRILHA DA SERRA'], `revisão ${sufixo}: com a key da claquete`);
+    await foto(p, `depois-claquete-revisao-${sufixo}-cadastrada`);
+    // o Desfazer volta a claquete sem atração e tira o cadastro (a key fica livre para a próxima volta)
+    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+    await claquete.getByRole('button', { name: 'cadastrar' }).waitFor();
+    await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'));
+    assert.ok(!(await cadastro()).some((a) => a.nome === novo), `revisão ${sufixo}: o desfazer tira o cadastro`);
+    // e o roteiro guardado volta sem a atração
+    const programa = () => JSON.parse(db.prepare('SELECT meta FROM roteiros WHERE id = ?').get('roteiro-quadrilha-e2e').meta).programa ?? '';
+    for (let t = 0; programa() && t < 50; t++) await p.waitForTimeout(200);
+    assert.equal(programa(), '', `revisão ${sufixo}: o roteiro guardado sem a atração`);
+    assert.deepEqual(erros, [], `revisão ${sufixo}: sem erro na página`);
+    await ctx.close();
+  }
+
+  // 2. a fila: o "cadastrar a atração" da ficha do roteiro
+  {
+    const novo = 'Sarau do Bairro';
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: 'light', deviceScaleFactor: 2 }, '#/designer', { vocab: null });
+    p.setDefaultTimeout(15_000);
+    const ficha = p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).first();
+    await ficha.getByRole('button', { name: /cadastrar a atração/ }).click();
+    const balao = p.getByRole('dialog', { name: 'Ligar a uma atração' });
+    await balao.locator('.menu-ligar input').fill(novo);
+    const opcao = balao.getByRole('option', { name: `Cadastrar «${novo}»` });
+    await opcao.waitFor();
+    await foto(p, 'depois-claquete-fila-claro-cadastrar');
+    await opcao.click();
+    await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
+    const nova = (await cadastro()).find((a) => a.nome === novo);
+    assert.ok(nova, 'fila: a atração nova no Teable');
+    assert.deepEqual(nova.keys.map((k) => k.key), ['SARAU DO BAIRRO'], 'fila: com a key da claquete');
+    // a fila reconhece o roteiro: a ficha sai do "cadastrar a atração"
+    await ficha.getByRole('button', { name: /cadastrar a atração/ }).waitFor({ state: 'detached' });
+    await foto(p, 'depois-claquete-fila-claro-cadastrada');
+    assert.deepEqual(erros, [], 'fila: sem erro na página');
+    await ctx.close();
+  }
+  // a cadastrada pela fila já está na lista do ligar da revisão
+  {
+    const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, '#/editor/r/roteiro-quadrilha-e2e', { vocab: null });
+    await p.locator('section.claquete').getByRole('button', { name: 'cadastrar' }).click();
+    const balao = p.getByRole('dialog', { name: 'Ligar a uma atração' });
+    await balao.locator('.menu-ligar input').fill('sarau');
+    await balao.getByRole('option', { name: 'Sarau do Bairro', exact: true }).waitFor();
+    await ctx.close();
+  }
+  console.log('ok: o "Cadastrar «nome»" no ligar da claquete, na revisão e na fila (#281)');
 }
 
 /* ---------- #211: o Pedido avulso na Entrada ---------- */
@@ -4924,6 +5026,8 @@ async function principal() {
     // SO=visoes roda só as visões por designer e por atração (#223)
     else if (process.env.SO === 'visoes') await asVisoes(navegador, s.url, s.db, s.api);
     // SO=pedido roda só o Pedido avulso na Entrada (#211)
+    // SO=claquete roda só o cadastrar no ligar da claquete (#281)
+    else if (process.env.SO === 'claquete') await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
     // SO=atracao roda só a lista de atrações por cima e o cadastrar do card (#281)
     else if (process.env.SO === 'atracao') await aAtracaoPorCima(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'pedido') await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
@@ -4974,6 +5078,7 @@ async function principal() {
     await asVisoes(navegador, s.url, s.db, s.api);
     await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     await aAtracaoPorCima(navegador, s.url, s.db, s.api);
+    await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);
   }
 }

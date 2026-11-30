@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cadastrar as gravarCadastro, pode, removerCadastro, temCadastros } from '../dados/armazenamento';
+import { atualizarVocabulario, cadastrar as gravarCadastro, pode, removerCadastro, temCadastros } from '../dados/armazenamento';
 import type { Desfazivel } from './desfazer';
 import { comoKey } from './pecasDosCadastros';
 
@@ -27,12 +27,15 @@ export function useCadastroDeAtracao(avisar: (texto: string) => void) {
       avisar(e instanceof Error ? e.message : 'Não consegui cadastrar.');
       throw e;
     }
+    // a atração nova já vale em todas as listas desta tela (a claquete, a revisão, o vocabulário), sem recarregar
+    await atualizarVocabulario();
     const voltar = await ligar(feita.nome);
     const id = Date.now();
     const desfazer = async () => {
       setCaixinha((c) => (c && c.id === id ? { ...c, ocupado: true } : c));
       try {
         await removerCadastro('atracoes', feita.id);
+        await atualizarVocabulario();
         voltar?.();
         setCaixinha((c) => (c && c.id === id ? null : c));
       } catch (e) {
