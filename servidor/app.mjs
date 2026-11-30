@@ -34,6 +34,7 @@ import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
+import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
 import { criarChecklistDoCard } from './checklist-do-card.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarProducoes } from './producoes.mjs';
@@ -1485,7 +1486,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /* ---------- o checklist do card (#255): as artes da Produção seguem o nome e a marca do Trello ---------- */
   // ao abrir o card e a cada 5 minutos, as Produções abertas com card (e as entregues há pouco), uma por vez: só leitura
-  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello });
+  // #283: o card do filme anexado ao card da atração da sessão vira o vínculo (o pôster), na mesma leitura do card
+  const filmeDoAnexo = criarFilmeDoAnexo({ producoes, trello: () => trello });
+  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar });
   // apagar no card aberto (#297): o Trello espera o desfazer; o que esperava numa queda do servidor volta a esperar
   const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, prazoMs: esperaDoApagar });
   apagarDoCard.retomar();

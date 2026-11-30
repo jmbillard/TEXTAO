@@ -23,6 +23,11 @@
 .cu-balao-nota { margin: 4px 10px 8px; font: 400 12px var(--sans); color: var(--tinta3); }
 @media (max-width: 600px) { .cu-etiqueta-mais { width: 36px; height: 36px; } }
 .cu-marcador { letter-spacing: 0.04em; text-transform: none; font-weight: 500; font-size: 12px; color: var(--tinta2); }
+/* #283: o pôster pequeno do filme (a peça `PosterDoFilme`, a mesma da lista), à esquerda do título e da linha da praça,
+   alinhado pelo topo do texto da claquete (a folga do botão do título e a meia entrelinha dele); sem pôster, nada disso */
+.prod-poster { flex: none; width: 26px; height: 38px; margin-top: var(--topo-do-texto, 0px); border-radius: 3px; object-fit: cover; background: var(--neutro); box-shadow: 0 0 0 1px rgb(0 0 0 / 8%); }
+.cu-com-poster { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; --topo-do-texto: 8px; }
+.cu-com-poster-texto { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; min-width: 0; }
 .cu-titulo-linha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 34px; }
 .cu-titulo-h { margin: 0; display: contents; }
 .cu-titulo, .cu-titulo-lendo { margin: 0 0 0 -6px; padding: 2px 6px; border: 0; border-radius: 8px; background: none; text-align: left; font: 600 22px/1.25 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
@@ -398,6 +403,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* ---------- celular ---------- */
 @media (max-width: 600px) {
   .cu-titulo, .cu-titulo-campo, .cu-titulo-lendo { font-size: 19px; }
+  /* #283: o título menor: o pôster sobe junto com o topo do texto */
+  .cu-com-poster { --topo-do-texto: 6px; }
   .cu-napauta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
   .cu-ver-roteiro { height: 44px; }
   .cu-pe .botao { height: 44px; }

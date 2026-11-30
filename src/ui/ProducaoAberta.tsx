@@ -56,7 +56,7 @@ import { useDeslize, Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ComPosterDoFilme, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -1129,45 +1129,49 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         </span>
         <BotaoDaConversa conversa={conversa} />
         <FecharOCardAberto rotulo="Fechar a Produção" />
-        <TituloDoCard alvo={alvo} claquete={card.claquete} apelido={apelido} podeMudar={armazenamento.tipo === 'servidor'} versaoDoRoteiro={versaoDoRoteiro} editar={editarApelido}>
-          {/* a prioridade (#247): só o grifo no título, e o menu do clique direito */}
-          <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'}>
-            {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} /> : 'Sem claquete'}
-          </GrifoDaPrioridade>
-        </TituloDoCard>
-        <p className="cu-linha">
-          {pracas && pracas.opcoes.length > 1 ? (
-            <span className="segmento cu-pracas" role="radiogroup" aria-label="A Produção de cada praça">
-              {pracas.opcoes.map((o) => (
-                <button key={o.id} type="button" role="radio" aria-checked={o.id === card.id} onClick={() => o.id !== card.id && pracas.trocar(o.id)}>
-                  {o.praca || 'sem praça'}
-                </button>
-              ))}
-            </span>
-          ) : (
-            <span className="cu-praca">{card.praca || 'sem praça'}</span>
-          )}
-          <PrazoDoCard c={card} hoje={hoje} definir={prazo.definir} convidar />
-          <Exibe c={card} hoje={hoje} vaiAoAr />
-          {/* as diárias da peça (#225), discretas, para a arte e a coordenação */}
-          {(daArte || pode('pauta')) && lida?.diarias && <span className="cu-diarias">{diariasEscritas(lida.diarias)}</span>}
-          {/* o tempo e o selo do roteiro (#233), à vista de todos: é o editor quem fecha a chamada no tempo */}
-          {/* #260: o tempo e o selo juntos, um item só da linha: o selo nunca cai sozinho na linha de baixo */}
-          {(tempo || selo) && (
-            <span className="cu-tempo-e-selo">
-              {tempo && (
-                <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
-                  {tempo.texto}
-                </span>
-              )}
-              {selo && (
-                <span className="cu-selo" title={`Selo: ${selo}`}>
-                  {seloCurto(selo)}
-                </span>
-              )}
-            </span>
-          )}
-        </p>
+        {/* #283: o pôster do filme (o card com um filme só), à esquerda do título e da linha, como na lista. A leitura do
+            card aberto vale sobre o card da lista: ela lê o card do filme anexado no Trello, que a lista ainda não viu */}
+        <ComPosterDoFilme poster={lida?.card ? lida.card.poster : card.poster}>
+          <TituloDoCard alvo={alvo} claquete={card.claquete} apelido={apelido} podeMudar={armazenamento.tipo === 'servidor'} versaoDoRoteiro={versaoDoRoteiro} editar={editarApelido}>
+            {/* a prioridade (#247): só o grifo no título, e o menu do clique direito */}
+            <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'}>
+              {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} /> : 'Sem claquete'}
+            </GrifoDaPrioridade>
+          </TituloDoCard>
+          <p className="cu-linha">
+            {pracas && pracas.opcoes.length > 1 ? (
+              <span className="segmento cu-pracas" role="radiogroup" aria-label="A Produção de cada praça">
+                {pracas.opcoes.map((o) => (
+                  <button key={o.id} type="button" role="radio" aria-checked={o.id === card.id} onClick={() => o.id !== card.id && pracas.trocar(o.id)}>
+                    {o.praca || 'sem praça'}
+                  </button>
+                ))}
+              </span>
+            ) : (
+              <span className="cu-praca">{card.praca || 'sem praça'}</span>
+            )}
+            <PrazoDoCard c={card} hoje={hoje} definir={prazo.definir} convidar />
+            <Exibe c={card} hoje={hoje} vaiAoAr />
+            {/* as diárias da peça (#225), discretas, para a arte e a coordenação */}
+            {(daArte || pode('pauta')) && lida?.diarias && <span className="cu-diarias">{diariasEscritas(lida.diarias)}</span>}
+            {/* o tempo e o selo do roteiro (#233), à vista de todos: é o editor quem fecha a chamada no tempo */}
+            {/* #260: o tempo e o selo juntos, um item só da linha: o selo nunca cai sozinho na linha de baixo */}
+            {(tempo || selo) && (
+              <span className="cu-tempo-e-selo">
+                {tempo && (
+                  <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
+                    {tempo.texto}
+                  </span>
+                )}
+                {selo && (
+                  <span className="cu-selo" title={`Selo: ${selo}`}>
+                    {seloCurto(selo)}
+                  </span>
+                )}
+              </span>
+            )}
+          </p>
+        </ComPosterDoFilme>
       </header>
 
       {(recusa || prazo.recusa || recusaDaTela) && (
