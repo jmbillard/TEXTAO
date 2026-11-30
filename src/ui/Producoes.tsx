@@ -1,5 +1,5 @@
 import { artesNaClaquete } from '../modelo/pauta';
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
@@ -18,7 +18,7 @@ import { Vagas } from './vagas';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
-import { BolinhaDeEstado, BotaoQueSeExpande, Conta, PilulaDeFiltro, tracoDe, Vazio, VoceAMao } from './pecas';
+import { BolinhaDeEstado, BotaoQueSeExpande, Conta, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -84,8 +84,9 @@ import { CASCATA_MS } from './cena';
    nome preso da coluna mantém a quina redonda com os cards passando por baixo; a tela abre com o que couber expandido;
    o prazo é o escolhido no card aberto ou o dia da claquete (nunca a exibição) e, sem ele, nada; o "Entreguei" e o
    "Voltar para a Entrada" são setas na mesma linha; o card mostra o redator e o editor do Roteiro ligado.
-   #217: os filmes sem designer e os VTs ganham blocos próprios, no fim, como uma praça a mais (as mesmas colunas, a
-   mesma grade e a mesma rolagem; recolhem e se arrastam como as praças); o card fica só no bloco dele. E os filtros
+   #217, #282: os Filmes e os VTs são praças sem opção no Trello (a regra e a ordem da Configuração), com o bloco delas
+   (as mesmas colunas, a mesma grade e a mesma rolagem; recolhem e se arrastam como as praças, e só abrem com lugar
+   sobrando depois das outras); o card fica só no bloco dele, com ou sem designer. E os filtros
    "sem designer" e "meus cards", na ponta da linha do título, ao lado do da campanha, valem na tela inteira e ficam
    lembrados por pessoa. Com qualquer filtro (também o da campanha), os cards que saem e os que voltam fecham e abrem
    a vaga (as Vagas, como a Fila), e os que ficam deslizam para o lugar novo.
@@ -319,6 +320,20 @@ function MiniPoster({ src }: { src: string }) {
   return falhou ? null : <img className="prod-poster" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />;
 }
 
+/** Os nomes do card, separados por vírgula; o seu (#299), na cor de destaque, no lugar do "você" à mão. */
+function NomesDoCard({ nomes, voce }: { nomes: string[]; voce: string | null }) {
+  return (
+    <>
+      {nomes.map((n, i) => (
+        <Fragment key={n}>
+          {i > 0 && ', '}
+          {voce && nomeComparavel(n) === nomeComparavel(voce) ? <span className="prod-nome-seu">{n}</span> : n}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 /** O card da Produção (o da Agenda), o mesmo na tela de Produções e na página da campanha (#180).
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180)
     @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div
@@ -332,7 +347,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete'}</span>;
   const artes = artesEscritas(c.artes);
   const arrastar = acoes?.arrastar ?? null;
-  // o seu card (#171): o fundo levemente tingido e o "você" à mão, como a sua linha na Pauta
+  // o seu card (#171): o fundo levemente tingido; o seu nome na cor de destaque (#299, sem o "você" à mão)
   const voce = useContext(VoceNasProducoes);
   const seu = !!voce && (voce.papel === 'editor' ? nomeComparavel(c.editor ?? '') === nomeComparavel(voce.nome) : c.designers.some((d) => nomeComparavel(d) === nomeComparavel(voce.nome)));
   // nos grupos por designer (#223), o designer do grupo já está no título: o card diz só os outros, "com Fulano"
@@ -430,24 +445,24 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
           {c.editor && (
             <span className="prod-editor" title="Editor" aria-label={`Editor: ${c.editor}`}>
               <Icone nome="edicao" tam={12} traco={2} />
-              {c.editor}
+              {/* nas Produções da edição (#236), o seu card é o da sua claquete na pauta: o seu nome na cor (#299) */}
+              <NomesDoCard nomes={[c.editor]} voce={voce?.papel === 'editor' ? voce.nome : null} />
             </span>
           )}
-          {/* nas Produções da edição (#236), o seu card é o da sua claquete na pauta: o "você" ao lado do editor */}
-          {seu && voce?.papel === 'editor' && <VoceAMao />}
         </span>
       )}
-      {(designers.length > 0 || (seu && voce?.papel === 'designer' && !item) || c.marcador || !!c.etiquetas?.length || c.semCard) && (
+      {(designers.length > 0 || c.marcador || !!c.etiquetas?.length || c.semCard) && (
         <span className="prod-pe">
           {/* os designers (#217): o ícone de pessoa antes do nome, como o lápis do redator e a claquete do editor */}
           {designers.length > 0 && (
             <span className="prod-designers" title={designerDoGrupo ? `Também com ${designers.join(', ')}` : designers.length > 1 ? 'Designers' : 'Designer'}>
               <Icone nome="pessoa" tam={12} traco={2} />
-              <span className="prod-designers-nomes">{designerDoGrupo ? `com ${designers.join(', ')}` : designers.join(', ')}</span>
+              <span className="prod-designers-nomes">
+                {designerDoGrupo && 'com '}
+                <NomesDoCard nomes={designers} voce={voce?.papel === 'designer' ? voce.nome : null} />
+              </span>
             </span>
           )}
-          {/* no item do Hoje (#269), o card seu já está nos Meus cards, no fundo tingido */}
-          {seu && voce?.papel === 'designer' && !item && <VoceAMao />}
           {/* as etiquetas da arte (#237); sem a lista (a tela de antes), o marcador */}
           {c.etiquetas ? <EtiquetasDoCard lista={c.etiquetas} /> : c.marcador && <span className="prod-marcador">{c.marcador}</span>}
           {c.semCard && <span className="prod-sem-card">sem card</span>}
@@ -523,7 +538,7 @@ function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: 
   const sigla = siglaDoBloco(b);
   const chegando = useChegando();
   return (
-    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-tipo={b.tipo} aria-labelledby={id} onClick={bloco.alternar} title={`Mostrar ${b.tipo ? `${sigla} ${b.nome}` : b.nome}`}>
+    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} onClick={bloco.alternar} title={`Mostrar ${b.semOpcao ? sigla : b.nome}`}>
       <div className="prod-recolhido" onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
         {bloco.ordenavel && <Alca />}
         <button type="button" className="prod-mostrar" aria-expanded={false} aria-label={`Mostrar o bloco ${sigla}`}>
@@ -556,7 +571,7 @@ interface PropsDoBloco {
   /** o "+ pedido" da Entrada (#211), para quem pede arte (na praça do bloco); sem ele, sem o botão */
   pedir?: (praca: string, el: HTMLElement) => void;
 }
-const idDoBloco = (b: BlocoDaPraca) => `bloco-${(b.tipo ?? (b.praca || 'sem-praca')).replace(/[^\w-]+/g, '-')}`;
+const idDoBloco = (b: BlocoDaPraca) => `bloco-${(b.praca || 'sem-praca').replace(/[^\w-]+/g, '-')}`;
 
 /** O bloco da praça: o recolhido ou o aberto (cada um com a chegada dele, #159). */
 function Bloco(props: PropsDoBloco) {
@@ -577,7 +592,7 @@ const larguraDasColunas = (finas: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.
 export const minimoDoBloco = (finas: readonly ColunaDoBloco[]) => `calc(${COLUNAS_DO_BLOCO.length - finas.length} * var(--coluna-min) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
 
 function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
-  // o card arrastado muda de coluna só no bloco dele (o filme sem designer no dos filmes, o VT no dos VTs, #217)
+  // o card arrastado muda de coluna só no bloco dele (o filme no dos Filmes, o VT no dos VTs, #282)
   const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
   const sigla = siglaDoBloco(b);
   const aceita = (k: ColunaDoBloco) => !!arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k);
@@ -597,7 +612,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
     </ul>
   );
   return (
-    <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-tipo={b.tipo} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas) } as CSSProperties}>
+    <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas) } as CSSProperties}>
       <header className={`prod-bloco-topo${bloco.ordenavel ? '' : ' fixo'}`} onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
         {bloco.ordenavel && <Alca />}
         <h2 id={id}>
@@ -644,7 +659,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
               )}
               {/* o Pedido avulso (#211): o rascunho no card aberto, que cresce do botão */}
               {k === 'entrada' && pedir && (
-                <button type="button" className="botao-texto prod-pedir" title={`Pedir arte sem roteiro${b.tipo ? '' : ` no ${sigla}`}`} onClick={(e) => pedir(b.tipo ? '' : b.praca, e.currentTarget)}>
+                <button type="button" className="botao-texto prod-pedir" title={`Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}`} onClick={(e) => pedir(b.praca, e.currentTarget)}>
                   + pedido
                 </button>
               )}
@@ -1108,7 +1123,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const cardsAVista = vista && !porPraca ? todosOsCards(vista) : [];
   const grupos = porPraca ? gruposPorPraca(blocosDasPracas) : escolha.agrupamento === 'designer' ? gruposPorDesigner(cardsAVista, designer) : gruposPorAtracao(cardsAVista, categoriaDaAtracao);
   const blocos = porPraca ? blocosDasPracas : blocosDosGrupos(grupos);
-  /** O bloco do card no agrupamento à vista: a praça dele (o filme sem designer e o VT nos deles, #217) ou o grupo. */
+  /** O bloco do card no agrupamento à vista: a praça dele (a sem opção no Trello que bate nele, #282) ou o grupo. */
   const grupoDoCard = new Map(porPraca ? [] : grupos.flatMap((g) => [...g.secoes.flatMap((x) => x.cards), ...g.entregues].map((c) => [c.id, g.chave] as const)));
   const blocoDe = (c: CardDaProducao) => (porPraca ? blocoDoCard(c) : (grupoDoCard.get(c.id) ?? ''));
   const caixaDosGrupos = useRef<HTMLDivElement>(null);
@@ -1128,7 +1143,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
   const aVista = porPraca && cabem === null ? [] : blocos;
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
-  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO))).filter((p) => pracas.includes(p));
+  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO, blocosDasPracas.filter((b) => b.semOpcao).map((b) => b.praca)))).filter((p) => pracas.includes(p));
   /** O bloco do Kanban aberto: a praça (no máximo 3, #159) ou o grupo (todos, menos os que a pessoa recolheu, #239). */
   const abertasParaOPedido = useRef({ abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO });
   abertasParaOPedido.current = { abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO };
@@ -1369,7 +1384,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   hoje={hoje}
                   acoes={acoes}
                   solta={solta}
-                  pedir={pedir && (porPraca && !b.tipo ? (pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
+                  pedir={pedir && (porPraca ? (b.semOpcao || pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
                   bloco={{ recolhido: !aberto(b.praca), alternar: () => (porPraca ? alternar(b.praca) : alternarNo(setGruposRecolhidos)(b.praca)), abrir: abrirAProducao, levantado: porPraca && reordenar.levantada === b.praca, arrastar: reordenar.iniciar(b.praca), cascata: chegando ? i : 0, deslizam, ordenavel: porPraca }}
                 />
               ))}

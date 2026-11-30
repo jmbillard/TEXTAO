@@ -40,16 +40,15 @@ interface Props {
   voltando: boolean;
 }
 
-/** O que vai no retrato do grupo: as iniciais do designer, o "?" do Sem designer, "VT" e as duas letras da categoria (a
-    praça, que já é a sigla, não tem retrato). */
+/** O que vai no retrato do grupo: as iniciais do designer, o "?" do Sem designer e as duas letras da categoria e da
+    praça sem opção no Trello ("VT", "Fi"; a praça, que já é a sigla, não tem retrato). */
 function retrato(g: GrupoDasProducoes) {
   if (g.tipo === "sem-designer") return "?";
-  if (g.tipo === "vts") return "VT";
   if (g.tipo === "designer") return iniciais(g.nome).toUpperCase();
   return g.nome.slice(0, 2);
 }
 
-/** A cabeça do grupo: o retrato, o nome (com o "você" à mão no seu grupo e a nota dos VTs), a contagem e a carga. */
+/** A cabeça do grupo: o retrato, o nome (com o "você" à mão no seu grupo e a nota), a contagem e a carga. */
 function Cabeca({
   g,
   id,

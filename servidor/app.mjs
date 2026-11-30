@@ -45,9 +45,9 @@ import { eventosDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
-import { MARCA_TODAS, pracasDaConfiguracao, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
+import { MARCA_TODAS, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, contarArtes, fogoNoNivel, versoesLidas } from './artes.mjs';
-import { conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
+import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
 import { criarNomesNovos, nomeNovoDoPedido } from './nomes-novos.mjs';
@@ -725,6 +725,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas });
     return g;
+  }
+  // #282, uma vez só: a coleção de praças salva antes ganha os Filmes e os VTs (sem opção no Trello)
+  try {
+    completarAsPracasSemOpcao(db, configuracao);
+  } catch (e) {
+    console.warn(`[configuração] não completei as praças com os Filmes e os VTs: ${e instanceof Error ? e.message : e}`);
   }
   let geracao = montar(configuracao.valores());
   let { env, pracas, trello, acervo, vocabulario, pauta, cadastros, redatorProvavel, duplicadas } = geracao;
@@ -2445,6 +2451,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
       const estado = r.duplicado ? 'duplicado' : 'enviado';
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+      // os membros que o card ganhou do card do filme (#282): os designers da Produção (pelo nome do cadastro do designer)
+      if (r.card?.id && r.membros?.length) {
+        const porMembro = new Map(pessoas.designersAtivos().filter((d) => d.membro).map((d) => [d.membro, d.nome]));
+        producoes.designersDoEnvio(r.card.id, r.membros.map((m) => porMembro.get(m.id) || m.nome));
+      }
       // o que entra no acervo da atração quando o card sair: só as artes novas (as que já existiam, não), com o tipo (sigla)
       // e a complexidade (1–3; a sem marca, 1)
       if (estado === 'enviado' && Array.isArray(corpo.artes))
@@ -3783,8 +3794,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return {
       eu: eu.email,
       papeis: papeis.papeis(),
-      // as praças da Configuração, para escolher as de cada pessoa
-      pracas: pracasParaONavegador(pracas).map((p) => p.sigla).filter(Boolean),
+      // as praças da Configuração, para escolher as de cada pessoa (as do Trello: a sem opção, #282, é só um bloco)
+      pracas: pracasDoTrello(pracas).map((p) => p.sigla).filter(Boolean),
       pessoas: lista,
       administradores,
       quemJaEntrou: usuarios.filter((u) => !administradores.some((a) => a.email === u.email)).map((u) => ({ email: u.email, nome: u.nome })),
@@ -5135,7 +5146,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, atracaoDaClaquete));
       const nome = pessoas.designerDoEmail(eu.email)?.nome || (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
-      const ctx = { trello, pracas, email: eu.email, nome, pode: (praca) => pode(eu, 'pedir-arte', praca), aTela, atracaoDaClaquete };
+      const ctx = { trello, pracas, email: eu.email, nome, pode: (praca) => pode(eu, 'pedir-arte', praca), aTela, atracaoDaClaquete, etiquetasDoQuadro };
       const o = doPedido[1] ?? '';
       const doRascunho = chaveDoRascunho(eu.email);
       const oRascunho = () => {
@@ -5143,8 +5154,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return r && { ...r, anexos: anexos.doCard(doRascunho) };
       };
       if (req.method === 'GET' && !o) {
-        const minhas = pracas.filter((x) => pode(eu, 'pedir-arte', x.sigla)).map((x) => x.sigla);
-        return json(res, 200, { atracoes: programas.map((x) => ({ nome: x.nome, chaves: x.chaves ?? [] })), pracas: minhas, praca: eu.pracas?.length === 1 ? eu.pracas[0] : (minhas.length === 1 ? minhas[0] : ''), rascunho: oRascunho() });
+        // as praças do Trello em que a pessoa pede e, depois delas, as sem opção no Trello (#282: os Filmes, os VTs), que
+        // ficam com a praça que a claquete diz (o servidor confere ao criar)
+        const doTrello = pracasDoTrello(pracas).filter((x) => pode(eu, 'pedir-arte', x.sigla)).map((x) => x.sigla);
+        const minhas = doTrello.length ? [...doTrello, ...pracas.filter((x) => x.semOpcao).map((x) => x.sigla)] : [];
+        return json(res, 200, { atracoes: programas.map((x) => ({ nome: x.nome, chaves: x.chaves ?? [] })), pracas: minhas, nomes: Object.fromEntries(pracas.filter((x) => x.semOpcao).map((x) => [x.sigla, x.nome])), praca: eu.pracas?.length === 1 ? eu.pracas[0] : (doTrello.length === 1 ? doTrello[0] : ''), rascunho: oRascunho() });
       }
       // o rascunho (#289): PUT { rascunho, voltar? (os anexos do descarte desfeito) } guarda (o vazio apaga); DELETE
       // descarta, com os anexos (tirados: o desfazer devolve), e responde o que foi descartado
@@ -5181,7 +5195,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       if (req.method === 'GET' && o === 'sugestoes') {
         const b = new URL(req.url, 'http://x').searchParams;
-        const r = pedidoAvulso.sugestoes({ praca: (b.get('praca') ?? '').slice(0, 20), atracao: (b.get('atracao') ?? '').slice(0, 120), claquete: (b.get('claquete') ?? '').slice(0, 120) }, { atracaoDaClaquete });
+        const r = pedidoAvulso.sugestoes({ praca: (b.get('praca') ?? '').slice(0, 20), atracao: (b.get('atracao') ?? '').slice(0, 120), claquete: (b.get('claquete') ?? '').slice(0, 120) }, { atracaoDaClaquete, pracas });
         return json(res, 200, { parecidas: r.parecidas.map((c) => comAsVersoes(c)), igual: r.igual });
       }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });

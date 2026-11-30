@@ -75,6 +75,8 @@ export interface ProducaoDoCardDeFilme {
   arquivada: boolean;
   /** 'ALTA' com a prioridade alta no card; null sem ela */
   prioridade: string | null;
+  /** as etiquetas do card, pelo nome (#282: a regra "tem a etiqueta" das praças sem opção no Trello) */
+  etiquetas: string[];
 }
 
 /** As etiquetas que são status da arte (o resto, a etiqueta de todos e a da sessão, não é andamento). */
@@ -131,6 +133,7 @@ export function producaoDoCardDeFilme(card: CardDeFilmeLido, exibicao: ExibicaoD
     filmeTitulo: exibicao?.filme?.titulo || null,
     arquivada: etapa === 'arquivada',
     prioridade: alta ? 'ALTA' : null,
+    etiquetas: [...new Set((card.labels ?? []).map((l) => String(l?.name ?? '').trim()).filter(Boolean))],
   };
 }
 

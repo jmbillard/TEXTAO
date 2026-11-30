@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { acharCampo, acharLista, acharOpcao, casar, conferirPracas, desfazerAMao, estadoDasPracas, ligarPeloNome, nomeComparavel } from '../src/modelo/ligarPeloNome';
-import { PRACAS_DE_FABRICA } from '../src/modelo/pracas';
+import { PRACAS_DE_FABRICA as TODAS_DE_FABRICA } from '../src/modelo/pracas';
+
+/* As praças do Trello de fábrica (sem os Filmes e os VTs, #282, que não têm opção; à parte, no fim). */
+const PRACAS_DE_FABRICA = TODAS_DE_FABRICA.filter((p) => !p.semOpcao);
 
 /* Listas, campos e opções fictícios: os ids e os nomes de verdade ficam só no Trello. */
 const lista = (id: string, nome: string, arquivada = false) => ({ id, nome, arquivada });
@@ -224,5 +227,44 @@ describe('conferir: a praça que nunca é reconhecida', () => {
     const c = { pracas: comIds({}).map((p) => (p.sigla === 'SP' ? { ...p, regra: null } : p)), campoPraca: 'cPraca', aMao: [] };
     const r = conferirPracas(c, c, QUADRO);
     expect(r.itens.find((i) => i.titulo === 'SP: sem regra')).toMatchObject({ tipo: 'aviso', detalhe: 'nenhuma claquete vai ser de SP.' });
+  });
+});
+
+describe('a praça sem opção no Trello (#282: os Filmes, os VTs)', () => {
+  const ligadas = comIds({ G5: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' }, RJ: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' }, SP: { entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' }, INTER: { entrada: 'lIN', saida: 'lINs', opcao: 'oIN' } });
+  const semOpcao = TODAS_DE_FABRICA.filter((p) => p.semOpcao).map((p) => ({ ...p }));
+  const antes = { pracas: ligadas, campoPraca: 'cPraca', aMao: ['G5.entrada', 'G5.saida'] };
+  const comElas = { ...antes, pracas: [ligadas[0], ...semOpcao, ...ligadas.slice(1)] };
+
+  it('sem opção e sem lista não é exceção: a lista vazia é a da praça do card', () => {
+    const e = estadoDasPracas(comElas, QUADRO);
+    expect(e.excecoes.filter((l) => /^(FILMES|VTS)\./.test(l.chave))).toEqual([]);
+    expect(e.pracas.find((p) => p.sigla === 'VTS')!.opcao).toMatchObject({ id: '', problema: '', como: '' });
+    expect(e.resumo).toMatch(/^6 praças/);
+  });
+
+  it('ligar pelo nome não procura opção para ela', () => {
+    const l = ligarPeloNome({ ...comElas, pracas: comElas.pracas.map((p) => (p.semOpcao ? { ...p, opcao: '' } : p)) }, QUADRO, { primeiraVez: false });
+    expect(l.pracas.filter((p) => p.semOpcao).map((p) => p.opcao)).toEqual(['', '']);
+  });
+
+  it('a nova passa na conferência sem lista e sem opção, e o que muda diz que é sem opção no Trello (nenhuma opção a criar)', () => {
+    const r = conferirPracas(comElas, antes, QUADRO);
+    expect(r.ok).toBe(true);
+    expect(r.itens.filter((i) => i.titulo.endsWith('sem opção no Trello')).map((i) => i.titulo)).toEqual(['FILMES: sem opção no Trello', 'VTS: sem opção no Trello']);
+    expect(r.muda.filter((m) => m.oque.startsWith('Praça nova'))).toEqual([
+      { oque: 'Praça nova FILMES', antes: '—', depois: 'tem a etiqueta FILMES ou FILME · sem opção no Trello · depois de G5' },
+      { oque: 'Praça nova VTS', antes: '—', depois: 'começa com VT ou RIO VT · sem opção no Trello · depois de FILMES' },
+    ]);
+    expect(r.muda.some((m) => m.oque === 'Campo Praça')).toBe(false);
+    // nenhuma claquete muda de praça por ela
+    const comClaquetes = conferirPracas(comElas, antes, QUADRO, { dias: 90, claquetes: ['VT FESTA 3/12', 'RIO VT CONVENCAO', 'SHOW SP'] });
+    expect(comClaquetes.claquetes?.mudam).toEqual([]);
+  });
+
+  it('com a lista escolhida (uma que já existe), ela vale e é conferida como as outras', () => {
+    const r = conferirPracas({ ...comElas, pracas: comElas.pracas.map((p) => (p.sigla === 'FILMES' ? { ...p, entrada: 'lVelha' } : p)) }, antes, QUADRO);
+    expect(r.ok).toBe(false);
+    expect(r.itens.find((i) => i.titulo === 'FILMES: entrada')).toMatchObject({ tipo: 'erro' });
   });
 });

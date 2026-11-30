@@ -680,7 +680,7 @@ export function criarTrello(env, deps = {}) {
     ]);
     const filme = await tentar('achar o card do filme', () => cardDoFilme(atracao?.nome, m.dataExibicao));
     // o card do filme é lido antes dos campos: a complexidade do card é a maior entre a dele e a da revisão
-    const doFilme = filme ? await tentar('ler o card do filme', () => trello('GET', `/cards/${filme.card}`, { consulta: { fields: 'id,idMembers', customFieldItems: 'true' } })) : null;
+    const doFilme = filme ? await tentar('ler o card do filme', () => trello('GET', `/cards/${filme.card}`, { consulta: { fields: 'id,idMembers', members: 'true', member_fields: 'fullName', customFieldItems: 'true' } })) : null;
     const complexidade = Math.max(complexidadeDoCard(listaDeArtes), nivelDoFilme(doFilme));
 
     // o card é o que importa: sem ele, o envio falhou (a checklist que falhar vira aviso)
@@ -703,7 +703,9 @@ export function criarTrello(env, deps = {}) {
       await tentar('ligar ao card do filme', async () => {
         await trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } });
         if (!doFilme) return;
-        if (doFilme.idMembers?.length) await trello('PUT', `/cards/${card.id}`, { consulta: { idMembers: doFilme.idMembers.join(',') } });
+        // os membros do card do filme, um a um (como o "Peguei"): o card fica com os mesmos membros, e o membro que entra
+        // é o que a produção da arte acompanha (#282: o designer do filme é o designer da Produção da sessão)
+        for (const membro of doFilme.idMembers ?? []) await trello('POST', `/cards/${card.id}/idMembers`, { consulta: { value: membro } });
         for (const item of doFilme.customFieldItems ?? []) {
           if (!c.campos.doFilme.includes(item.idCustomField)) continue;
           // a complexidade já foi ao card, a maior entre a do filme e a da revisão: o card fica igual à produção da arte
@@ -750,7 +752,9 @@ export function criarTrello(env, deps = {}) {
       }),
     );
 
-    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos };
+    // os membros que o card ganhou do card do filme (#282): o PROMeiro os põe como designers da Produção
+    const membros = (doFilme?.members ?? []).filter((m) => m?.id && (doFilme.idMembers ?? []).includes(m.id)).map((m) => ({ id: String(m.id), nome: String(m.fullName ?? '').trim() }));
+    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos, ...(membros.length ? { membros } : {}) };
   }
 
   /**
@@ -816,7 +820,7 @@ export function criarTrello(env, deps = {}) {
    * @param p { claquete, praca (a sigla), artes (os itens do checklist), atracao (o nome, ou ''), prazo (ISO ou null) }
    * @returns { card: { id, url }, registro (a linha do Teable, ou null), avisos }
    */
-  async function criarCardDoPedido({ claquete, praca = '', artes = [], atracao = '', prazo = null, entrada: daConfiguracao = '' }, agora = new Date()) {
+  async function criarCardDoPedido({ claquete, praca = '', artes = [], atracao = '', prazo = null, entrada: daConfiguracao = '', etiquetas = [] }, agora = new Date()) {
     if (!c.chave || !c.token) throw new Error('O Trello não está configurado (TRELLO_KEY e TRELLO_TOKEN)');
     const avisos = [];
     const tentar = async (o_que, f) => {
@@ -834,7 +838,8 @@ export function criarTrello(env, deps = {}) {
     const lista = (vt && c.listas.VT) || entradaDaPraca || c.listas.padrao;
     if (!lista) throw new Error(`Não há lista de entrada para ${praca || daPraca.sigla} no Trello (TRELLO_LISTA_${praca || daPraca.sigla})`);
     if (!(vt && c.listas.VT) && !entradaDaPraca) avisos.push(`sem TRELLO_LISTA_${daPraca.sigla}: o card de ${daPraca.sigla} foi para a lista padrão (TRELLO_LISTA)`);
-    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, []), data: prazo || undefined, checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
+    // a etiqueta que já existe no quadro (#282: a dos Filmes, pelo pedido dos Filmes)
+    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, []), etiquetas, data: prazo || undefined, checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
     const achada = await tentar('achar a atração', () => acharAtracao(claquete, atracao));
     const entrada = agora.toISOString();
     await Promise.all([

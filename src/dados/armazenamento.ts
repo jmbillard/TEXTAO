@@ -2051,6 +2051,8 @@ export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/a
 export interface RascunhoDoPedidoLido {
   atracoes: { nome: string; chaves: string[] }[];
   pracas: string[];
+  /** o nome das praças sem opção no Trello (#282: FILMES → Filmes, VTS → VTs), que o seletor mostra no lugar da sigla */
+  nomes?: Record<string, string>;
   /** a praça da pessoa, quando é uma só ('' sem ela) */
   praca: string;
   /** o pedido em criação da pessoa (#289), com os anexos já enviados; null sem ele */

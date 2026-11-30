@@ -282,13 +282,14 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(corpo.entregueDias).toBe(3);
     expect(corpo.blocos.map((f) => [f.praca, f.nome])).toEqual([
       ['G5', 'Rede (G5)'],
+      // #282: os Filmes e os VTs são praças sem opção no Trello, na ordem das praças (os VTs antes do RJ)
+      ['FILMES', 'Filmes'],
+      ['VTS', 'VTs'],
       ['RJ', 'Rio'],
       ['SP', 'São Paulo'],
       ['INTER', 'Internacional'],
-      // #217: os filmes sem designer e os VTs, no fim, como uma praça a mais
-      ['+filmes', 'sem designer'],
-      ['+vts', 'acionistas, reuniões e eventos'],
     ]);
+    expect(corpo.blocos.filter((b) => (b as { semOpcao?: boolean }).semOpcao).map((b) => b.praca)).toEqual(['FILMES', 'VTS']);
     // a praça sem nada também tem o bloco, com as colunas vazias
     expect(daPraca(corpo, 'INTER').colunas).toEqual({ entrada: [], produzindo: [], entregue: [] });
   });
@@ -387,16 +388,16 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(cozinha).not.toHaveProperty('filme');
   });
 
-  it('#217: o filme sem designer fica no bloco dos filmes, e o VT no dos VTs, nunca repetidos na praça', async () => {
+  it('#282: o filme (a etiqueta FILME) fica no bloco dos Filmes, e o VT no dos VTs, nunca repetidos na praça', async () => {
     const { corpo } = await tela();
-    const filmes = daPraca(corpo, '+filmes');
+    const filmes = daPraca(corpo, 'FILMES');
     expect(filmes.colunas.entrada).toHaveLength(1);
     expect(filmes.colunas.entrada[0]).toMatchObject({ claquete: `Filme da Tarde ${dm(4)}`, filme: true, semCard: true, atracao: 'Filme da Tarde', prazo: null, exibe: diaIso(4) });
-    expect(claquetes(daPraca(corpo, '+vts').colunas.entrada)).toEqual([`RIO VT Convenção ${dm(5)}`]);
+    expect(claquetes(daPraca(corpo, 'VTS').colunas.entrada)).toEqual([`RIO VT Convenção ${dm(5)}`]);
     // #223: o mini-pôster do filme, pelo caminho com login (o mesmo da agenda de filmes); sem filme, nenhum
     expect(filmes.colunas.entrada[0].poster).toBe('/api/filmes/poster/recFilme9');
     expect(JSON.stringify(daPraca(corpo, 'SP'))).not.toMatch(/poster/);
-    const nasPracas = corpo.blocos.filter((b) => !b.praca.startsWith('+')).flatMap((b) => Object.values(b.colunas).flat());
+    const nasPracas = corpo.blocos.filter((b) => !['FILMES', 'VTS'].includes(b.praca)).flatMap((b) => Object.values(b.colunas).flat());
     expect(JSON.stringify(nasPracas)).not.toMatch(/Filme da Tarde|VT Convenção/);
   });
 

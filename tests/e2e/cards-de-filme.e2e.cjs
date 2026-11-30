@@ -120,16 +120,19 @@ async function principal() {
     for (const tema of ['light', 'dark']) {
       const nome = tema === 'dark' ? 'escuro' : 'claro';
       const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
+      // #282: os cards de filme no bloco dos Filmes (a praça sem opção no Trello), com ou sem designer
+      await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
+      const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
+      if (await filmes.count()) await filmes.click();
+      await p.locator('.prod-bloco[data-praca="FILMES"]:not(.recolhido)').waitFor();
       await cardDe(p, 'FILME ESPACIAL').waitFor();
-      // o card de filme com designer em produção: na praça dele, em Produzindo, uma vez só
-      assert.deepEqual(await claquetes(p, 'SP', 'produzindo'), [ESPACIAL]);
+      // o card de filme com designer em produção: nos Filmes, em Produzindo, uma vez só (não na praça do campo)
+      assert.deepEqual(await claquetes(p, 'FILMES', 'produzindo'), [ESPACIAL]);
+      assert.deepEqual(await claquetes(p, 'SP', 'produzindo'), []);
       assert.equal(await cardDe(p, 'FILME ESPACIAL').count(), 1);
       assert.match(await cardDe(p, 'FILME ESPACIAL').innerText(), /Caio Prates/);
-      // o legado sem designer: no bloco dos filmes sem designer (abre o bloco recolhido)
-      const filmes = p.locator('.prod-bloco.recolhido[data-praca="+filmes"]');
-      if (await filmes.count()) await filmes.click();
-      await p.locator('.prod-bloco[data-praca="+filmes"]:not(.recolhido)').waitFor();
-      assert.deepEqual(await claquetes(p, '+filmes', 'entrada'), [MAGO]);
+      // o legado sem designer: também nos Filmes, na Entrada
+      assert.deepEqual(await claquetes(p, 'FILMES', 'entrada'), [MAGO]);
       // o separador e o IGNORAR não aparecem
       assert.equal(await cardDe(p, 'SUPERCINE').count(), 0);
       assert.equal(await p.locator('.prod-claquete').evaluateAll((es) => es.filter((e) => e.textContent.trim() === 'CINEMA ESPECIAL').length), 0);
@@ -140,19 +143,23 @@ async function principal() {
       await ctx.close();
     }
 
-    // a Lia pega o filme sem designer: entra no card do Trello, e o card sai do bloco dos filmes para a praça
+    // a Lia pega o filme sem designer: entra no card do Trello, e o card fica nos Filmes (#282: o Peguei não o leva
+    // para a praça), em Produzindo
     {
       const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1920, height: 1000 }, colorScheme: 'light' });
-      const filmes = p.locator('.prod-bloco.recolhido[data-praca="+filmes"]');
-      await cardDe(p, 'FILME ESPACIAL').waitFor();
+      await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
+      const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
       if (await filmes.count()) await filmes.click();
+      await cardDe(p, 'FILME ESPACIAL').waitFor();
       await cardDe(p, 'DOUTOR MAGO').getByRole('button', { name: /Peguei/ }).click();
-      await coluna(p, 'SP', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
+      await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
       assert.ok(escritas.includes(`POST /cards/${idDoCard(3)}/idMembers`), 'a Lia entrou no card do Trello');
       // a próxima leitura do Trello não desfaz
       await s.app.lerOsCardsDeFilme();
       await p.reload();
-      await coluna(p, 'SP', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
+      await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
+      if (await filmes.count()) await filmes.click();
+      await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
       assert.match(await cardDe(p, 'DOUTOR MAGO').innerText(), /Lia Moraes/);
       await capturar(p, '02-cards-de-filme-pegou');
       assert.deepEqual(erros, []);
@@ -168,7 +175,7 @@ async function principal() {
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    console.log('ok: #239: os cards de filme do Trello nas Produções (o criado pelo PROMeiro na praça, o legado sem designer no bloco dos filmes, o separador e o IGNORAR de fora, o "Peguei" espelhado no card), claro e escuro, no computador e no celular');
+    console.log('ok: #239, #282: os cards de filme do Trello nas Produções (todos no bloco dos Filmes, com ou sem designer, o separador e o IGNORAR de fora, o "Peguei" espelhado no card), claro e escuro, no computador e no celular');
   } catch (e) {
     falhou = true;
     console.error(e);

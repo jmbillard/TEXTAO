@@ -39,6 +39,7 @@
  *   eventos novos (marcados com o que desfazem). Só se ninguém mudou a etapa ou os designers depois.
  */
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
+import { pracaDasListas } from '../src/modelo/pracas.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { ORIGEM_PADEIRO, ORIGEM_PROMEIRO, artesDoChecklist } from './producoes.mjs';
 
@@ -188,7 +189,7 @@ export function criarEtapaDaProducao({ producoes }) {
       const comMembro = mudancas.length > 1;
       if (comMembro && !designer.membro) return { status: 403, corpo: { erro: SEM_MEMBRO } };
       if (!trello?.config?.chave || !trello?.config?.token) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
-      const praca = pracas.find((x) => x.sigla === p.praca);
+      const praca = pracaDasListas(p, pracas);
       const passos = [];
       // o card volta para a lista de onde saiu: a entrega o levou à saída; a volta de Entregue, à entrada
       if (u.depois === 'entregue') passos.push(passoDeMover(p, 'entrada', 'saida', praca, trello));
@@ -245,7 +246,7 @@ export function criarEtapaDaProducao({ producoes }) {
   async function gravarPeloPadeiro(p, mudancas, { trello, pracas, designer, quem, quando, acao, desfaz = null }) {
     const feito = { eventos: mudancas.map((m) => m.tipo), trello: [] };
     if (p.cardId) {
-      const praca = pracas.find((x) => x.sigla === p.praca);
+      const praca = pracaDasListas(p, pracas);
       const passos = [];
       for (const m of mudancas.filter((x) => !producoes.atrasado(p.id, { ...x, quando }))) {
         if (m.tipo === 'etapa' && m.depois === 'entregue') passos.push(passoDeMover(p, 'saida', 'entrada', praca, trello));
@@ -345,7 +346,7 @@ export function criarEtapaDaProducao({ producoes }) {
 
   /** Os passos no Trello para levar a Produção à etapa, em ordem. */
   function passosDaMudanca(p, etapa, { trello, pracas, membro }) {
-    const praca = pracas.find((x) => x.sigla === p.praca);
+    const praca = pracaDasListas(p, pracas);
     if (etapa === 'entregue') return [passoDeMover(p, 'saida', 'entrada', praca, trello)];
     if (etapa === 'produzindo') return [passoDoMembro(p, true, membro, trello)];
     return [...(p.etapa === 'entregue' ? [passoDeMover(p, 'entrada', 'saida', praca, trello)] : []), passoDoMembro(p, false, membro, trello)];

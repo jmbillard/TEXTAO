@@ -90,8 +90,8 @@ const estadoNaPauta = async (api, claquete) => {
 
 async function aEditora(navegador, url, api) {
   const { ctx, p, erros } = await entrar(navegador, url, CARLA);
-  // o menu da área de editor (#236, #238): Produções, a bolinha, Roteiros e Pauta (sem a permissão "pauta", sem o Montar)
-  assert.deepEqual(await caminhos(p), ['topo-producoes', '•', 'topo-roteiros', 'topo-pauta']);
+  // o menu da área de editor (#236, #238, #269): o Hoje, Produções, a bolinha, Roteiros e Pauta (sem a permissão "pauta", sem o Montar)
+  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta']);
   assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('href'), '#/editor/producoes');
   assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
   // só a praça dela, com as claquetes de todos os editores do SP
@@ -102,6 +102,19 @@ async function aEditora(navegador, url, api) {
   assert.deepEqual(await p.locator('.prod-visualizacao [data-visualizacao]').evaluateAll((l) => l.map((e) => e.dataset.visualizacao)), ['lista', 'kanban']);
   assert.deepEqual(await p.locator('.prod-agrupamento [data-agrupamento]').evaluateAll((l) => l.map((e) => e.dataset.agrupamento)), ['praca', 'atracao']);
   await coerente(p, 'a editora');
+  // #299: o card dela (o Show, a claquete dela na pauta) sem o "você", com o nome na cor de destaque; o do Bruno, sem
+  assert.equal(await p.locator('.prod-card .voce-a-mao').count(), 0, 'o card não leva o "você"');
+  assert.equal((await cardDe(p, SHOW).locator('.prod-editor .prod-nome-seu').textContent()).trim(), 'Carla Duarte');
+  assert.equal(await cardDe(p, NOVELA).locator('.prod-nome-seu').count(), 0, 'o card do Bruno sem a cor');
+  const cores = await cardDe(p, SHOW).evaluate((c) => {
+    const ultra = document.createElement('span');
+    ultra.style.color = 'var(--ultra-tinta)';
+    c.append(ultra);
+    const r = { seu: getComputedStyle(c.querySelector('.prod-nome-seu')).color, ultra: getComputedStyle(ultra).color };
+    ultra.remove();
+    return r;
+  });
+  assert.equal(cores.seu, cores.ultra, 'o nome dela na cor de destaque');
   await capturar(p, '01-editora-computador-claro');
 
   // Peguei: Produzindo, com a caixinha do desfazer, e a Pauta diz "editando"
@@ -170,7 +183,7 @@ async function aEditora(navegador, url, api) {
 
 async function aProdutora(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, PAULA);
-  assert.deepEqual(await caminhos(p), ['topo-producoes', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
+  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
   assert.deepEqual(await pracas(p), ['G5', 'RJ', 'SP', 'INTER']);
   assert.deepEqual(await naColuna(p, 'RJ', 'entrada'), [FESTA]);
   await coerente(p, 'a produtora');
@@ -187,6 +200,11 @@ async function asCapturas(navegador, url) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       for (const [quem, email] of [['editora', CARLA], ['produtora', PAULA]]) {
         const { ctx, p, erros } = await entrar(navegador, url, email, { ...opcoes, colorScheme: tema });
+        // o rascunho do Pedido avulso da editora (#289) reabre ao voltar à tela: fecha para ver os cards
+        if (await p.locator('.card-aberto-camada').count()) {
+          await p.keyboard.press('Escape');
+          await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+        }
         await coerente(p, `${quem} ${nome}`);
         await capturar(p, `10-${quem}-${nome}`);
         await cardDe(p, 'Cozinha de Vó').click();

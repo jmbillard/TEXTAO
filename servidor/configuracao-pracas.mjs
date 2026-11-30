@@ -2,8 +2,8 @@
    quadro do Trello lido (as listas e os campos), o que o PROMeiro liga pelo nome e o estado de cada ligação. Conferir
    e salvar passam pela mesma conferência; com erro, nada é salvo. As regras de ligar e conferir são as do módulo
    compartilhado com o navegador (src/modelo/ligarPeloNome.ts). */
-import { pracasDaConfiguracao } from '../src/modelo/pracas.ts';
-import { CAMPO_PRACA, CHAVE_DO_CAMPO, PONTAS, acharOpcao, chaveDa, conferirPracas, estadoDasPracas, ligarPeloNome, pracasNovas } from '../src/modelo/ligarPeloNome.ts';
+import { comAsSemOpcaoDeFabrica, pracaSalva, pracasDaConfiguracao } from '../src/modelo/pracas.ts';
+import { CAMPO_PRACA, CHAVE_DO_CAMPO, PONTAS, acharOpcao, chaveDa, conferirPracas, descreverRegra, estadoDasPracas, ligarPeloNome, pracasNovas } from '../src/modelo/ligarPeloNome.ts';
 import { eDoCard } from '../src/modelo/ligarOCard.ts';
 import { eDosFilmes } from '../src/modelo/ligarOsFilmes.ts';
 
@@ -102,10 +102,11 @@ export async function lerSecaoPracas(trello, env, lido) {
 export function secaoDoPedido(corpo) {
   const bruto = corpo?.pracas;
   if (!bruto || !Array.isArray(bruto.pracas) || !bruto.pracas.length) return null;
-  const pracas = bruto.pracas.map((p) => pracasDaConfiguracao({ PRACAS: JSON.stringify([p]) })[0]);
+  const pracas = bruto.pracas.map((p) => pracaSalva(p));
   if (!pracas.every((p, i) => p && p.sigla === String(bruto.pracas[i]?.sigla ?? '').trim().toUpperCase())) return null;
-  // cada uma lida sozinha vira a padrão: a padrão é a marcada (ou a primeira)
-  const padrao = Math.max(0, bruto.pracas.findIndex((p) => p?.padrao === true));
+  // a padrão é a marcada (ou a primeira do Trello: a sem opção no Trello, #282, nunca é a padrão)
+  const marcada = pracas.findIndex((p, i) => p && !p.semOpcao && bruto.pracas[i]?.padrao === true);
+  const padrao = marcada >= 0 ? marcada : Math.max(0, pracas.findIndex((p) => p && !p.semOpcao));
   pracas.forEach((p, i) => (p.padrao = i === padrao));
   const ids = [bruto.campoPraca, ...pracas.flatMap((p) => PONTAS.map((ponta) => p[ponta]))];
   if (!ids.every((x) => x === undefined || x === '' || ID_DO_TRELLO.test(String(x)))) return null;
@@ -130,7 +131,11 @@ export async function conferirSecaoPracas(trello, env, nova, recentes, lido) {
  * @returns a seção com as opções preenchidas, e as siglas cuja opção foi criada agora
  */
 export async function criarOpcoesDasNovas(trello, env, nova) {
-  const novas = pracasNovas(nova, pracasSalvas(env)).filter((sigla) => !nova.pracas.find((p) => p.sigla === sigla).opcao);
+  // a praça sem opção no Trello (#282: os Filmes, os VTs) não cria opção
+  const novas = pracasNovas(nova, pracasSalvas(env)).filter((sigla) => {
+    const p = nova.pracas.find((x) => x.sigla === sigla);
+    return !p.opcao && !p.semOpcao;
+  });
   if (!novas.length || !nova.campoPraca) return { secao: nova, criadas: [] };
   const quadro = await lerQuadro(trello, env, nova.pracas);
   const campo = quadro?.campos.find((c) => c.id === nova.campoPraca);
@@ -161,3 +166,35 @@ export const mudancasDaSecao = (nova) => ({
   TRELLO_CAMPO_PRACA: nova.campoPraca,
   LIGADO_A_MAO: JSON.stringify(nova.aMao),
 });
+
+/**
+ * #282, uma vez só: a coleção de praças salva antes dos Filmes e dos VTs ganha as duas, como praças sem opção no Trello
+ * (nada muda no Trello: nenhuma opção, nenhuma lista), com a linha no histórico da Configuração. Sem coleção salva,
+ * valem as de fábrica, que já têm as duas.
+ * @param configuracao a configuração viva (servidor/configuracao.mjs)
+ * @returns as siglas que entraram ([] quando nada mudou)
+ */
+export function completarAsPracasSemOpcao(db, configuracao) {
+  db.exec('CREATE TABLE IF NOT EXISTS pracas_migracoes (nome TEXT PRIMARY KEY, em TEXT NOT NULL)');
+  const nome = 'filmes-e-vts-282';
+  if (db.prepare('SELECT 1 FROM pracas_migracoes WHERE nome = ?').get(nome)) return [];
+  const marcar = () => db.prepare('INSERT INTO pracas_migracoes (nome, em) VALUES (?, ?)').run(nome, new Date().toISOString());
+  const valores = configuracao.valores();
+  if (!configuracao.salvos().has('PRACAS')) {
+    marcar();
+    return [];
+  }
+  const antes = pracasDaConfiguracao(valores);
+  const depois = comAsSemOpcaoDeFabrica(antes);
+  const novas = depois.filter((p) => !antes.some((a) => a.sigla === p.sigla));
+  if (novas.length) {
+    const linhas = novas.map((p) => {
+      const i = depois.indexOf(p);
+      return { oque: `Praça nova ${p.sigla}`, antes: '—', depois: [descreverRegra(p.regra), 'sem opção no Trello', depois[i + novas.length] ? `antes de ${depois[i + novas.length].sigla}` : ''].filter(Boolean).join(' · ') };
+    });
+    configuracao.salvar({ PRACAS: JSON.stringify(depois) }, { por: 'PROMeiro (#282)', descrever: () => linhas });
+    console.log(`[configuração] as praças sem opção no Trello entraram na coleção salva: ${novas.map((p) => p.sigla).join(', ')} (#282)`);
+  }
+  marcar();
+  return novas.map((p) => p.sigla);
+}

@@ -199,10 +199,9 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
   const estaAberto = controlado ? aberto : local;
   return (
     <span className="cu-pessoa-lugar">
-      <button ref={botao} type="button" className={`cu-pessoa${voce ? ' voce' : ''}`} aria-expanded={estaAberto} aria-haspopup="dialog" title={p.nome} onClick={() => (controlado ? alternar?.() : setLocal((v) => !v))}>
+      <button ref={botao} type="button" className={`cu-pessoa${voce ? ' voce' : ''}`} aria-label={voce ? `${p.nome} (você)` : undefined} aria-expanded={estaAberto} aria-haspopup="dialog" title={p.nome} onClick={() => (controlado ? alternar?.() : setLocal((v) => !v))}>
         <Bolinha p={p} />
         <span className="cu-nome">{nomeInteiro ? p.nome : p.nome.split(/\s+/)[0]}</span>
-        {voce && <span className="cu-voce"> (você)</span>}
       </button>
       {estaAberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} tirar={tirar} trocar={trocar} fechar={() => (controlado ? fechar?.() : setLocal(false))} />}
     </span>

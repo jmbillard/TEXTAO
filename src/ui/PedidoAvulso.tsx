@@ -329,15 +329,18 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
         </div>
         <p className="cu-linha">
           {(lido?.pracas.length ?? 0) > 1 ? (
-            <span className="segmento cu-pracas" role="radiogroup" aria-label="A praça do pedido">
-              {lido!.pracas.map((p) => (
-                <button key={p} type="button" role="radio" aria-checked={p === praca} onClick={() => setPraca(p)}>
-                  {p}
-                </button>
-              ))}
+            // o "·" da linha fica no lugar, fora do seletor: a primeira opção inteira, dentro do raio (#282)
+            <span className="pedido-pracas-lugar">
+              <span className="segmento cu-pracas" role="radiogroup" aria-label="A praça do pedido">
+                {lido!.pracas.map((p) => (
+                  <button key={p} type="button" role="radio" aria-checked={p === praca} onClick={() => setPraca(p)}>
+                    {lido!.nomes?.[p] ?? p}
+                  </button>
+                ))}
+              </span>
             </span>
           ) : (
-            <span className="cu-praca">{praca || 'sem praça'}</span>
+            <span className="cu-praca">{(praca && lido?.nomes?.[praca]) || praca || 'sem praça'}</span>
           )}
           {/* #289: a classificação na cabeça, sem rótulo (o "·" da linha fica no lugar dela, fora do seletor) */}
           <span className="pedido-classificacao-lugar">
@@ -425,7 +428,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
         {igual && (
           <p className="pedido-igual cu-aviso" role="note">
             <BolinhaDeEstado estado="falta" />
-            Já existe {igual.claquete} aberta no {praca}: junte o pedido a ela, ou mude a claquete (ex.: {igual.claquete} CHROMA).
+            Já existe {igual.claquete} aberta {lido?.nomes?.[praca] ? `em ${lido.nomes[praca]}` : `no ${praca}`}: junte o pedido a ela, ou mude a claquete (ex.: {igual.claquete} CHROMA).
           </p>
         )}
         <span className="pedido-botoes">

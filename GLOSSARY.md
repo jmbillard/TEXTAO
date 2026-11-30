@@ -325,12 +325,18 @@ produzidas para cada filme (o título no template) entram no acervo dele como as
 
 **Filme**:
 Um título da grade que passa numa sessão, sem claquete própria; mora na tabela `filmes`. Lançamento com claquete
-própria é atração, não filme.
+própria é atração, não filme. Nas Produções (#282), o **card de filme** é o que a **prévia** gera no começo do mês, com
+a etiqueta Filmes no Trello: fica no bloco dos **Filmes** (uma praça sem opção no Trello) em todas as etapas, com ou sem
+designer. O card de **atração da sessão** (o que chega pelo IBMS: Supercine, Sessão de Sábado, S.TARDE…) é a atração
+que vai passar o filme, não o filme: fica na praça da exibição, mostra a atração da sessão (reconhecida pelo começo da
+claquete), e o filme é só o vínculo (dá o pôster).
+_Evitar_: filme (para o card da sessão)
 
 **VT**:
-A peça exibida para acionistas, em reuniões e em eventos (#217). Reconhecido pela claquete: começa com a palavra "VT",
-também depois da praça escrita no começo ("VT Upfront 2027", "RIO VT Convenção"); o "vt" no meio de uma palavra ("VTV",
-"Convite") ou fora do começo não conta. Nas Produções, fica no bloco dos VTs, não na praça.
+A peça exibida para acionistas, em reuniões e em eventos (#217). Reconhecido pela claquete, pela regra da praça **VTs**
+(#282, sem opção no Trello): começa com "VT" ou "RIO VT" ("VT Upfront 2027", "RIO VT Convenção"); o "vt" no meio de uma
+palavra ("VTV", "Convite") ou fora do começo não conta. Nas Produções, fica no bloco dos VTs em todas as etapas, não na
+praça; o card no Trello fica com a praça que a claquete diz.
 _Evitar_: vídeo, institucional (quando for o VT)
 
 **Exibição**:
@@ -379,7 +385,8 @@ O cartão no Trello de uma claquete (ou de um filme), com o checklist das artes.
 
 **Praça**:
 Para quem é a claquete (G5, SP, RJ, INTER) e, por isso, para onde vai o card: cada praça tem a sua entrada, a sua
-saída e a sua opção no campo Praça. A praça é dado, não código: cada uma diz como aparece no nome da claquete (termina
+saída e a sua opção no campo Praça. O **G5** é a rede: o que entra nele é comum a todas as praças; a **RJ** é só do
+Rio e a **SP** só de São Paulo (a edição do G5 continua em EDIT RJ). A praça é dado, não código: cada uma diz como aparece no nome da claquete (termina
 em " SP"; começa com "RIO " e um separador) e como pode vir escrita (o **também lida como**: "REDE" é a G5). A ordem
 das praças decide quando duas regras batem ("RIO SHOW SP" é do Rio) e uma é a **praça padrão**, a que vale quando
 nenhuma bate. Sem nada salvo na Configuração, valem as **praças de fábrica** (as de sempre). A sigla vale antes do
@@ -390,7 +397,14 @@ A **praça nova** nasce na Configuração (sigla, nome, regra; entrada e saída 
 salvar, a conferência conta as **claquetes recentes** (as da fila do PROMeiro e as da produção da arte, nos últimos 90
 dias) que mudariam de praça; ao salvar, o PROMeiro cria a opção dela no campo Praça do Trello (se o Trello recusa, nada
 é salvo). Os fluxos do n8n têm as praças escritas dentro: a tela avisa quais ajustar.
-_Evitar_: região, emissora
+A **praça sem opção no Trello** (#282: os **Filmes** e os **VTs**) é só o bloco das Produções, com regra, ordem e
+"também lida como" como as outras: não cria opção no campo Praça nem lista (usa as listas que já existem, escolhidas na
+Configuração, como a G5 usa as do RJ; sem elas, as da praça do card), não diz a praça da claquete (o card no Trello
+continua com a praça dele) e nunca é a padrão. Além de "termina em" e "começa com", ela pode ter a regra **tem a
+etiqueta** (a do card no Trello, que o PROMeiro sabe pelo status da produção da arte, pelo card de filme e pelo pedido;
+o card da prévia conta mesmo sem a etiqueta). A ordem decide também aqui: os VTs antes do RJ, para "RIO VT …" ser VT.
+Na tela, a criação mostra "sem opção no Trello"; no Pedido avulso, elas vêm no seletor depois das praças.
+_Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
 **Configuração**:
 A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Pauta e
@@ -730,9 +744,9 @@ sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **red
 prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
 e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entreguei" e o "Voltar
 para a Entrada" são setas para os lados, na mesma linha; o "Peguei" continua escrito.
-#217: no fim, depois das praças, dois blocos a mais, com as mesmas colunas, a mesma grade e a mesma rolagem: os
-**filmes sem designer** (o filme ainda sem nenhum designer, à vista para alguém pegar) e os **VTs**. Cada card fica num
-bloco só: o VT no dos VTs, o filme sem designer no dos filmes, o resto na praça (o filme pego vai para a praça). Os
+#217, #282: os blocos dos **Filmes** e dos **VTs** vêm das praças sem opção no Trello, na ordem das praças, com as
+mesmas colunas, a mesma grade e a mesma rolagem (só abrem com lugar sobrando depois das outras). Cada card fica num
+bloco só, com ou sem designer: o card da prévia nos Filmes, o VT nos VTs, o resto na praça (o Peguei não muda o bloco). Os
 filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) valem na tela inteira e ficam lembrados por
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
 card, a volta e a entrega são "← Entrada" e "Entregue →"; o prazo só aparece quando existe, e a exibição fica só no card
@@ -991,6 +1005,9 @@ de uma atração, um ajuste pedido pela edição). Começa como rascunho, com a 
 uma Produção nova, com o card no Trello. A claquete igual à de uma Produção aberta na mesma praça só pode ser juntada.
 O rascunho não se perde (#289): é guardado por pessoa (com os anexos já enviados) e volta igual depois de sair das
 Produções; some quando o card é criado ou juntado, ou quando a pessoa o **descarta** (com o desfazer).
+A praça do pedido pode ser também uma sem opção no Trello (#282: **Filmes** e **VTs**, depois das praças no seletor),
+com a regra do bloco: o de filme nasce com a etiqueta Filmes que já existe no quadro; o de VT ganha o "VT" na frente da
+claquete que não começa com ele. Os dois ficam no Trello com a praça que a claquete diz.
 _Evitar_: pedido na Entrada, demanda, correção
 
 **Alteração** (no card aberto universal, #234):

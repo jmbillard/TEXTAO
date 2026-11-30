@@ -40,7 +40,7 @@ function naoLidaMais(nome, portainer) {
 const limpo = (v) => String(v ?? '').trim();
 
 /** As variáveis de cada praça de fábrica (a coleção PRACAS as substitui). */
-const DAS_PRACAS = new Set(['TRELLO_PRACAS', 'TRELLO_CAMPO_PRACA', ...PRACAS_DE_FABRICA.flatMap((p) => [`TRELLO_LISTA_${p.sigla}`, `TRELLO_SAIDA_${p.sigla}`])]);
+const DAS_PRACAS = new Set(['TRELLO_PRACAS', 'TRELLO_CAMPO_PRACA', ...PRACAS_DE_FABRICA.filter((p) => !p.semOpcao).flatMap((p) => [`TRELLO_LISTA_${p.sigla}`, `TRELLO_SAIDA_${p.sigla}`])]);
 const DO_CARD = new Set(VARIAVEIS_DO_CARD);
 const DOS_FILMES = new Set(VARIAVEIS_DOS_FILMES);
 const DA_TABELA = new Map(TABELAS_DO_TEABLE.filter((t) => t.variavel).map((t) => [t.variavel, t.nome]));
@@ -82,7 +82,7 @@ export function listaDoPortainer({ portainer, salvos, valores, descoberta }) {
     if (DAS_PRACAS.has(nome) || nome === 'TRELLO_LISTA') {
       if (nome === 'TRELLO_LISTA') {
         // a reserva: a praça sem entrada vai para ela (com as praças salvas, cada uma diz a sua)
-        const sem = (pracas ?? pracasDaConfiguracao(valores)).filter((p) => !limpo(p.entrada)).map((p) => p.sigla);
+        const sem = (pracas ?? pracasDaConfiguracao(valores)).filter((p) => !p.semOpcao && !limpo(p.entrada)).map((p) => p.sigla);
         if (salvos.has(nome) || (pracas && !sem.length)) r.podeApagar.push({ nome, porque: 'toda praça tem a sua entrada, salva em Praças' });
         else r.aindaNao.push({ nome, porque: sem.length ? `é a reserva de quem não tem entrada: ${sem.join(', ')}` : 'sem valor salvo em Praças' });
       } else if (pracas || salvos.has(nome)) r.podeApagar.push({ nome, porque: 'salva em Praças' });
