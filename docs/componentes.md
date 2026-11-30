@@ -48,6 +48,9 @@ um no claro e no escuro. Fora do Clássico, a raiz leva `data-estilo` e os token
   4,5:1 nas 10 combinações.
 - As regras de sempre valem nos cinco: nada de unha, nada de check verde, nada vaza, nenhuma barra de rolagem sobre canto
   arredondado nem sobre a quina cortada do Cyberpunk (o recorte só nas peças que não rolam; o `e2e:temas` confere).
+- **A barra do topo pintada** (Gradientes, Retrô) leva tudo o que mora nela na tinta clara: o logo, o caminho da área (a
+  barra, o nome e a setinha), os caminhos e a lupa. Uma peça nova no topo ganha a cor dela ali; o `e2e:temas` mede o
+  contraste de cada peça contra o fundo de verdade, nas visões da designer, do editor e da administradora.
 
 | Peça | Clássico | Gradientes | Careta | Retrô 8-bit | Cyberpunk |
 |---|---|---|---|---|---|

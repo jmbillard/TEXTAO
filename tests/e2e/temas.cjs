@@ -120,7 +120,7 @@ async function montar() {
   s.db.exec('PRAGMA foreign_keys = ON');
   s.campanha = 'camp-temas-fim-de-ano';
   // a 1440 px cabem duas praças abertas: a G5 e o SP (o da Festa, com a prioridade), com o RJ recolhido
-  for (const e of [LIA, BRUNO]) assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(e), body: JSON.stringify({ 'producoes.recolhidos': ['RJ'] }) })).status, 200);
+  for (const e of [LIA, BRUNO, CHEFE]) assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(e), body: JSON.stringify({ 'producoes.recolhidos': ['RJ'] }) })).status, 200);
   return s;
 }
 
@@ -193,6 +193,88 @@ const rolagemNasQuinas = (p) =>
     return fora;
   });
 
+/** As peças da barra do topo e o contraste mínimo de cada uma: o texto 4,5:1; o logo (a letra grande) e os ícones 2,5:1;
+    a barra "/" do caminho da área, o traço que separa, 1,3:1. Os pisos do logo, dos ícones e da barra são os do Clássico
+    (o logo e o ícone do caminho aberto em --ultra; a barra em --regua-forte), que não muda: os temas ficam pelo menos
+    tão legíveis quanto ele. */
+const PECAS_DO_TOPO_E_CONTRASTE = [
+  ['.barra-topo .logo-app', 'o logo', 2.5],
+  ['.barra-topo .logo-app b', 'o PROM do logo', 2.5],
+  ['.barra-topo .caminho-area-barra', 'a barra da área', 1.3],
+  ['.barra-topo .seletor-area-nome', 'o nome da área', 4.5],
+  ['.barra-topo .seletor-area > svg', 'a setinha da área', 2.5],
+  ['.barra-topo .seletor-area-icone svg', 'o ícone da área', 2.5],
+  ['.barra-topo .caminhos-do-topo > a .caminho-icone svg', 'o ícone de um caminho', 2.5],
+  ['.barra-topo .caminhos-do-topo > a .caminho-texto', 'o nome de um caminho', 4.5],
+  ['.barra-topo .lupa-do-topo svg', 'a lupa', 2.5],
+  ['.barra-topo .perfil-nome', 'o nome no perfil', 4.5],
+  ['.barra-topo .perfil-avatar', 'as iniciais no perfil', 4.5],
+];
+
+/**
+ * O contraste da barra do topo (#265): a cor de cada peça contra o fundo de verdade atrás dela (a faixa pintada do tema,
+ * a pílula do caminho aberto, o perfil). O fundo é medido na tela: a barra é fotografada sem as letras e sem os ícones,
+ * e o fundo de cada peça é a cor do meio (a mediana) da caixa dela. Devolve o que fica abaixo do mínimo; vazio é o certo.
+ */
+async function contrasteDoTopo(p, mostrar = false) {
+  const pecas = await p.evaluate((lista) => {
+    const fora = [];
+    for (const [seletor, nome, minimo] of lista)
+      for (const e of document.querySelectorAll(seletor)) {
+        const r = e.getBoundingClientRect();
+        const cs = getComputedStyle(e);
+        if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none') continue;
+        let opacidade = 1;
+        for (let x = e; x; x = x.parentElement) opacidade *= Number(getComputedStyle(x).opacity);
+        if (opacidade < 0.05) continue;
+        // a peça à vista de verdade: no meio dela, o que aparece é ela (no celular, os caminhos rolam por baixo do perfil)
+        const cima = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const pedaco = (x) => x?.closest('.barra-topo > *');
+        if (!cima || pedaco(cima) !== pedaco(e)) continue;
+        fora.push({ nome, minimo, cor: cs.color, opacidade, caixa: { x: r.x, y: r.y, w: r.width, h: r.height } });
+      }
+    return fora;
+  }, PECAS_DO_TOPO_E_CONTRASTE);
+  const sem = await p.addStyleTag({ content: '.barra-topo, .barra-topo * { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; } .barra-topo svg { opacity: 0 !important; } .barra-topo *, .barra-topo *::before, .barra-topo *::after { transition: none !important; animation: none !important; }' });
+  await p.waitForTimeout(60);
+  const foto = (await p.screenshot()).toString('base64');
+  await sem.evaluate((e) => e.remove());
+  return p.evaluate(
+    async ({ foto, pecas, mostrar }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${foto}`;
+      await img.decode();
+      const k = img.width / innerWidth;
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const rgb = (t) => t.match(/[\d.]+/g).map(Number);
+      const luz = ([r, gg, b]) => [r, gg, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const contraste = (a, b) => {
+        const [x, y] = [luz(a), luz(b)].sort((m, n) => n - m);
+        return (x + 0.05) / (y + 0.05);
+      };
+      const ruins = [];
+      for (const pc of pecas) {
+        const { data } = g.getImageData(Math.round(pc.caixa.x * k), Math.round(pc.caixa.y * k), Math.max(1, Math.round(pc.caixa.w * k)), Math.max(1, Math.round(pc.caixa.h * k)));
+        const canais = [[], [], []];
+        for (let i = 0; i < data.length; i += 4) for (let j = 0; j < 3; j++) canais[j].push(data[i + j]);
+        const fundo = canais.map((v) => v.sort((a, b) => a - b)[v.length >> 1]);
+        const [r, gg, b, a = 1] = rgb(pc.cor);
+        const alfa = a * pc.opacidade;
+        const tinta = [r, gg, b].map((v, i) => v * alfa + fundo[i] * (1 - alfa));
+        const n = contraste(tinta, fundo);
+        if (mostrar) ruins.push(`${pc.nome}: ${n.toFixed(2)}`);
+        else if (n < pc.minimo) ruins.push(`${pc.nome}: ${n.toFixed(2)}:1 (mínimo ${pc.minimo}:1; ${pc.cor} sobre rgb(${fundo.join(' ')}))`);
+      }
+      return ruins;
+    },
+    { foto, pecas, mostrar },
+  );
+}
+
 /** As conferências de coerência numa tela (a mesma lista em todas). */
 async function coerente(p, onde, estilo) {
   await quieta(p);
@@ -204,6 +286,9 @@ async function coerente(p, onde, estilo) {
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra de rolagem sobre canto arredondado`);
+  // a barra do topo legível: o logo, o caminho da área (a barra, o nome e a setinha), os caminhos, a lupa e o perfil
+  // (com o card aberto, o véu cobre a barra: ela é conferida na tela de trás)
+  if ((await p.locator('.barra-topo').count()) && !(await p.locator('.card-aberto-camada').count())) assert.deepEqual(await contrasteDoTopo(p), [], `${onde}: o contraste da barra do topo`);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
   if (estilo === 'careta') assert.deepEqual(await ilustracoes(p), [], `${onde}: no Careta, nenhuma ilustração`);
   if (estilo === 'cyber') assert.deepEqual(await rolagemNasQuinas(p), [], `${onde}: nenhuma barra de rolagem na quina cortada`);
@@ -222,18 +307,25 @@ async function abrirCard(p, claquete) {
 
 async function umaCombinacao(b, s, estilo, modo) {
   const nome = `${estilo}-${modo}`;
-  if (!ANTES) for (const e of [LIA, BRUNO, RITA]) await lembrar(s, e, estilo);
+  if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
 
   // as Produções e o card aberto, nas duas visões, no computador e no celular
   for (const celular of [false, true]) {
     const aparelho = celular ? 'celular' : 'computador';
-    for (const [visao, email] of [['designer', LIA], ['editor', BRUNO]]) {
+    // as três visões (#265): a da designer, a do editor e a da administradora (o caminho da área de cada uma)
+    for (const [visao, email] of [['designer', LIA], ['editor', BRUNO], ['admin', CHEFE]]) {
       const { ctx, p, erros } = await abrir(b, s, email, '#/designer/producoes', { modo, celular });
       await p.locator('.prod-card').first().waitFor({ timeout: 10000 });
       const onde = `${nome} ${aparelho} ${visao}`;
       if (visao === 'designer') {
         await coerente(p, `${onde}: Produções`, estilo);
         await capturar(p, `producoes-${nome}-${aparelho}`);
+      }
+      if (visao === 'admin') {
+        await coerente(p, `${onde}: Produções`, estilo);
+        assert.deepEqual(erros, [], `${onde}: sem erro na página`);
+        await ctx.close();
+        continue;
       }
       await abrirCard(p, 'Festa na Praça');
       await coerente(p, `${onde}: card aberto`, estilo);

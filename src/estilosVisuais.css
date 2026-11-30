@@ -653,6 +653,11 @@
 :root[data-estilo='gradientes'] .barra-topo .lupa-do-topo,
 :root[data-estilo='gradientes'] .barra-topo .caminho-area-barra { color: rgb(255 255 255 / 88%); }
 :root[data-estilo='gradientes'] .barra-topo .caminho-texto { color: #fff; }
+/* o caminho da área (a barra, o nome e a setinha) sobre a faixa: em branco, como os caminhos */
+:root[data-estilo='gradientes'] .barra-topo .caminho-area-barra { color: rgb(255 255 255 / 55%); }
+:root[data-estilo='gradientes'] .barra-topo .seletor-area,
+:root[data-estilo='gradientes'] .barra-topo .seletor-area svg { color: #fff; }
+:root[data-estilo='gradientes'] .barra-topo .seletor-area:is(:hover, [aria-expanded='true']) { background: rgb(255 255 255 / 16%); color: #fff; }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 16%); color: #fff; }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto { background: var(--papel); color: var(--ultra); }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto .caminho-texto { color: var(--tinta); }
@@ -776,6 +781,11 @@
 :root[data-estilo='retro'] .barra-topo .caminho-area-barra,
 :root[data-estilo='retro'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: var(--topo-tinta); }
 :root[data-estilo='retro'] .barra-topo .caminho-texto { color: #f4f4f4; }
+/* o caminho da área (a barra, o nome e a setinha) sobre a faixa de console */
+:root[data-estilo='retro'] .barra-topo .caminho-area-barra { color: #94b0c2; }
+:root[data-estilo='retro'] .barra-topo .seletor-area { color: #f4f4f4; }
+:root[data-estilo='retro'] .barra-topo .seletor-area svg { color: var(--topo-tinta); }
+:root[data-estilo='retro'] .barra-topo .seletor-area:is(:hover, [aria-expanded='true']) { background: rgb(255 255 255 / 10%); color: #f4f4f4; }
 :root[data-estilo='retro'] .caminhos-do-topo > a.aberto { color: var(--px-destaque); }
 :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 10%); color: #f4f4f4; }
 :root[data-estilo='retro'] .caminhos-do-topo > a[aria-current='page']:hover { background: none; }
