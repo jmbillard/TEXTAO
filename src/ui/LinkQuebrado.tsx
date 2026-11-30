@@ -60,6 +60,8 @@ export function LinkQuebrado({ caso, voltar, buscar, abrir, verPrevias, tentar }
   let titulo: ReactNode;
   let acoes: ReactNode;
   if (caso.tipo === 'erro') {
+    // #267: o servidor fora do ar com o mesmo desenho e a mesma moldura dos outros casos (a claquete, sem o sorteio)
+    cena = <Claquete caso="fora" />;
     titulo = 'Não consegui falar com o servidor.';
     acoes = (
       <>
@@ -126,7 +128,7 @@ export function LinkQuebrado({ caso, voltar, buscar, abrir, verPrevias, tentar }
       </span>
     );
   return (
-    <div className={`lq-pagina ${caso.tipo === 'erro' ? 'lq-simples' : ''}`}>
+    <div className="lq-pagina">
       <section className="lq" aria-labelledby="lq-titulo" data-caso={lapide ? (lapide.substituto && abrir ? 'nova' : 'lapide') : caso.tipo} data-variante={sorteia ? variante : undefined}>
         {cena}
         <h1 id="lq-titulo" className="titulo-serifa lq-titulo">
@@ -326,7 +328,7 @@ const Rotulo = ({ x, y, children }: { x: number; y: number; children: string }) 
   </text>
 );
 
-function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova'; lapide?: Lapide }) {
+function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova' | 'fora'; lapide?: Lapide }) {
   const mao = criarMao();
   const risco = (x: number, y: number, w: number) => <Traco d={mao([[x, y], [x + w * 0.3, y - 3], [x + w * 0.6, y + 2], [x + w, y - 2]], 1.4)} cor="var(--lq-giz)" larg={2} />;
   const comLapide = caso === 'lapide' || caso === 'nova';
@@ -360,6 +362,15 @@ function Claquete({ caso, lapide }: { caso: CasoDoDesenho | 'lapide' | 'nova'; l
       <>
         <Giz x={196} y={154} tam={26}>?</Giz>
         <Nota x={4} y={40}>esperando a cena…</Nota>
+      </>
+    );
+  else if (caso === 'fora')
+    // o servidor fora do ar (#267): a claquete em branco, esperando o sinal
+    s = (
+      <>
+        <g opacity={0.35}>{risco(100, 110, 90)}</g>
+        <Giz x={196} y={154} tam={26}>…</Giz>
+        <Nota x={4} y={40}>sem sinal do set</Nota>
       </>
     );
   else if (caso === 'vencida')

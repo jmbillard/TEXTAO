@@ -152,11 +152,11 @@ export function PaginaDoAndamento({ celular }: { celular: boolean }) {
           {p && (
             <>
               <Criterios p={p} atual={atual} busca={busca} ve={ve} />
-              <Secao id="esperando" titulo="Esperando você" n={p.esperando.length} vazio="Nada esperando você.">
-                <Tickets tickets={p.esperando.filter(ve)} busca={busca} comEspera />
+              <Secao id="esperando" titulo="Esperando você" n={p.esperando.length}>
+                <Tickets tickets={p.esperando.filter(ve)} busca={busca} comEspera vazio="Nada esperando você." />
               </Secao>
-              <Secao id="em-andamento" titulo="Em andamento e próximos" n={p.emAndamento.length} vazio={atual ? `Nada aberto na etapa ${atual.ordem}.` : 'Todas as etapas estão prontas.'}>
-                <Tickets tickets={p.emAndamento.filter(ve)} busca={busca} />
+              <Secao id="em-andamento" titulo="Em andamento e próximos" n={p.emAndamento.length}>
+                <Tickets tickets={p.emAndamento.filter(ve)} busca={busca} vazio={atual ? `Nada aberto na etapa ${atual.ordem}.` : 'Todas as etapas estão prontas.'} />
                 {p.semEtapa.length > 0 && (
                   <details className="and-sem-etapa">
                     <summary>
@@ -166,8 +166,8 @@ export function PaginaDoAndamento({ celular }: { celular: boolean }) {
                   </details>
                 )}
               </Secao>
-              <Secao id="fechados" titulo="Fechados na semana" n={p.fechadosNaSemana.length} vazio="Nada fechou nos últimos 7 dias.">
-                <Tickets tickets={p.fechadosNaSemana.filter(ve)} busca={busca} comData />
+              <Secao id="fechados" titulo="Fechados na semana" n={p.fechadosNaSemana.length}>
+                <Tickets tickets={p.fechadosNaSemana.filter(ve)} busca={busca} comData vazio="Nada fechou nos últimos 7 dias." />
               </Secao>
             </>
           )}
@@ -177,14 +177,15 @@ export function PaginaDoAndamento({ celular }: { celular: boolean }) {
   );
 }
 
-function Secao({ id, titulo, n, vazio, children }: { id: string; titulo: string; n: number; vazio: string; children: React.ReactNode }) {
+function Secao({ id, titulo, n, children }: { id: string; titulo: string; n: number; children: React.ReactNode }) {
   return (
     <section className="cfg-secao and-secao" aria-labelledby={`and-${id}`} data-secao={id}>
       <header className="cfg-secao-topo">
         <h2 id={`and-${id}`}>{titulo}</h2>
         <span className="and-n">{n}</span>
       </header>
-      <div className="cfg-secao-corpo">{n ? children : <Vazio>{vazio}</Vazio>}</div>
+      {/* #267: a lista fica montada também vazia, e o vazio entra pela vaga dela (as Vagas), sem aparecer de estalo */}
+      <div className="cfg-secao-corpo">{children}</div>
     </section>
   );
 }
@@ -253,11 +254,10 @@ function Criterios({ p, atual, busca, ve }: { p: PainelDaMeta; atual: EtapaDoPai
   );
 }
 
-function Tickets({ tickets, busca, comEspera = false, comData = false, denso = false }: { tickets: TicketDoPainel[]; busca: string; comEspera?: boolean; comData?: boolean; denso?: boolean }) {
-  if (!tickets.length) return <Vazio pequeno>{busca.trim() ? `Nenhum ticket com “${busca.trim()}”.` : 'Nenhum ticket.'}</Vazio>;
+function Tickets({ tickets, busca, comEspera = false, comData = false, denso = false, vazio = 'Nenhum ticket.' }: { tickets: TicketDoPainel[]; busca: string; comEspera?: boolean; comData?: boolean; denso?: boolean; vazio?: string }) {
   return (
     <ul className={`and-tickets${denso ? ' denso' : ''}`}>
-      <Vagas como="li" itens={tickets} chave={(t) => String(t.numero)}>
+      <Vagas como="li" itens={tickets} chave={(t) => String(t.numero)} vazio={<Vazio pequeno>{busca.trim() ? `Nenhum ticket com “${busca.trim()}”.` : vazio}</Vazio>}>
         {(t) => (
         <div className="and-ticket" data-numero={t.numero} data-sit={t.situacao}>
           <BolinhaDeEstado estado={BOLINHA[t.situacao]} />

@@ -10,7 +10,7 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { BolinhaDeEstado, tracoDe } from './pecas';
 import { Bolinha } from './pecasDoCard';
 import { plural, semMovimento, trocarComTransicao } from './util';
-import { Vagas } from './vagas';
+import { Vagas, useDeslize } from './vagas';
 import './ganttDaCampanha.css';
 
 /* O Gantt das peças da campanha (#256; o protótipo aprovado é a alternativa C, com os agrupamentos da A e da B): cada
@@ -121,12 +121,16 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
   // a posição de cada linha na cascata da entrada, contada na ordem da tela
   const ordem = new Map(grupos.flatMap((g) => g.pecas.map((p) => `${g.chave}|${p.id}`)).map((k, i) => [k, i]));
   const trocar = (e: Partial<EscolhaDoGantt>) => trocarComTransicao(() => escolher(e));
+  // #267: trocar o agrupamento desliza cada peça do lugar de antes para o novo (o FLIP das Vagas, `useDeslize`, pelo
+  // data-card da linha), como as visões das Produções; os grupos novos chegam, sem contar como vagas (a key)
+  const linhas = useRef<HTMLDivElement>(null);
+  useDeslize(linhas, '.gantt-peca[data-card]', escolha.agrupamento, true);
   return (
     <section className="gantt" aria-label="O Gantt das peças">
       <div className="gantt-ferramentas">
         <span className="gantt-escolhas">
           <SeletorComIcones className="gantt-escala" rotulo="Escala" dado="escala" opcoes={OPCOES_DA_ESCALA} escolhida={escolha.escala} escolher={(escala) => trocar({ escala })} />
-          <SeletorComIcones className="gantt-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO} escolhida={escolha.agrupamento} escolher={(agrupamento) => trocar({ agrupamento })} />
+          <SeletorComIcones className="gantt-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO} escolhida={escolha.agrupamento} escolher={(agrupamento) => escolher({ agrupamento })} />
           {filtros}
         </span>
         <Minimapa pecas={pecas} barras={barras} n={n} hoje={h} dias={dias} janela={janela} irPara={irPara} />
@@ -134,10 +138,10 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
       <div ref={rolo} className="gantt-rolo">
         <div className={`gantt-trilho${semana ? ' em-semana' : ''}`} style={{ '--n': n } as CSSProperties} data-agrupamento={escolha.agrupamento}>
           <Cabecalho dias={dias} hoje={h} semana={semana} canto={escolha.agrupamento === 'pessoa' ? 'Pessoa · carga do dia' : 'Peça'} />
-          <div className="gantt-linhas">
+          <div ref={linhas} className="gantt-linhas">
             <Fundo dias={dias} hoje={h} />
             {/* o grupo e a peça que entram com um filtro abrem a vaga, e os que saem fecham (#261); a troca de escala ou de
-                agrupamento é a transição da página (a key do agrupamento: os grupos novos não contam como vagas) */}
+                agrupamento, o deslize das peças (a key do agrupamento: os grupos novos não contam como vagas) */}
             <Vagas key={escolha.agrupamento} itens={grupos} chave={(g) => g.chave} vazio={<div className="gantt-vazio">{vazio}</div>}>
               {(g) => (
                 <Grupo g={g} dias={dias} hoje={hoje} agora={agora} inicio={inicio} semana={semana}>
@@ -292,7 +296,7 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCa
   const longe = Math.max(b.ate, b.prazo ?? -1, b.exibe ?? -1);
   const dirOuEsq = longe + 4 <= n - 1 ? { gridColumn: `${col(longe + 1)} / span 4` } : b.ent >= 4 ? { gridColumn: `${col(b.ent - 4)} / ${col(b.ent)}` } : null;
   return (
-    <div className={`gantt-grid gantt-linha gantt-peca${p.arquivada ? ' arquivada' : ''}`} data-producao={p.id} onClick={(e) => abrir(p, e.currentTarget)}>
+    <div className={`gantt-grid gantt-linha gantt-peca${p.arquivada ? ' arquivada' : ''}`} data-producao={p.id} data-card={p.id} onClick={(e) => abrir(p, e.currentTarget)}>
       <div className="gantt-nome">
         <b className="gantt-claq">
           <GrifoDaPrioridade alvo={{ producoes: [p.id] }} alta={p.alta} praca={p.praca} traco={tracoDe(p.id)} nome={nome}>

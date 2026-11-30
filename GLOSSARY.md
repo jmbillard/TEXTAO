@@ -865,7 +865,7 @@ Quando a atração troca a identidade: as artes do acervo dela deixam de valer (
 
 **Correção de grafia**:
 A troca de uma grafia antiga pelo padrão nos dados que o PROMeiro não gravou (a pauta da edição, as atrações, o
-acervo), numa tela de manutenção só de administradores: lista as correções "de → para" para conferir, aplica no Teable
+acervo), numa página da **Configuração** ao lado da Pauta e escala (#267), de quem tem a manutenção: lista as correções "de → para" para conferir, aplica no Teable
 e guarda o valor antigo para desfazer. Na entrada não precisa: o PROMeiro aceita qualquer grafia e grava sempre no
 padrão. Na pauta da edição, é a única escrita do PROMeiro além do **publicar** do Produtor, e só na base do
 PROMeiro (a tabela da pauta de outra base só mostra as propostas). A linha que mudou no Teable depois da proposta não é

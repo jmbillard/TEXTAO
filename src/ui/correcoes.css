@@ -2,16 +2,21 @@
    O código que sai fica riscado em vermelho; o que entra, em verde; o não reconhecido, marcado. Claro e escuro pelas
    variáveis do app; no celular, cada linha vira um cartão. */
 
-.cor-resumo { margin: 0 0 6px; max-width: 70ch; font: 400 17px/1.5 var(--sans); color: var(--tinta2); }
-.cor-resumo b { color: var(--tinta); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cor-linha { margin: 6px 0 16px; max-width: 86ch; font: 400 13.5px/1.5 var(--sans); color: var(--tinta3); }
 .cor-vazio { margin-bottom: 4px; }
 .cor-conta { font: 600 12.5px var(--sans); color: var(--tinta3); background: var(--neutro); border-radius: 99px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
 
-.cor-tabela { width: 100%; border-collapse: collapse; font: 400 14px var(--sans); color: var(--tinta2); }
-.cor-tabela th { text-align: left; font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); padding: 6px 14px 6px 0; border-bottom: 1px solid var(--regua); }
-.cor-tabela td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--regua); vertical-align: top; }
-.cor-tabela tr:last-child td { border-bottom: 0; }
+/* #267: a tabela densa das Pessoas (.cfg-tabela-pessoas), em <table>: o cartão de papel com a régua e o raio de 14 px, o
+   cabeçalho de 40 px em caixa-alta pequena sobre a régua forte, as linhas de 42 px em 13,5 px, separadas pela régua, e
+   o hover tingido de leve */
+.cor-tabela { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); font: 400 13.5px var(--sans); color: var(--tinta2); }
+.cor-tabela th { height: 40px; padding: 0 12px 0 0; text-align: left; vertical-align: middle; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); border-bottom: 1px solid var(--regua-forte); }
+.cor-tabela td { height: 42px; padding: 7px 12px 7px 0; border-top: 1px solid var(--regua); vertical-align: middle; transition: background-color var(--rapido) var(--suave); }
+.cor-tabela :is(th, td):first-child { padding-left: 14px; }
+.cor-tabela tbody tr:first-child td { border-top: 0; }
+.cor-tabela tbody tr:hover td { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.cor-tabela tbody tr:last-child td:first-child { border-bottom-left-radius: 13px; }
+.cor-tabela tbody tr:last-child td:last-child { border-bottom-right-radius: 13px; }
 .cor-tabela .cor-dia { width: 150px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--tinta3); }
 .cor-tabela .cor-editor { width: 170px; }
 .cor-sem { color: var(--tinta3); font-style: italic; }
@@ -72,12 +77,11 @@
 .cor-registro .cfg-falha { margin: 6px 0 0; }
 
 /* ---------- no celular ---------- */
-.no-celular .cor-resumo { font-size: 15.5px; }
 .no-celular .cor-tabela thead { display: none; }
 .no-celular .cor-tabela, .no-celular .cor-tabela tbody, .no-celular .cor-tabela tr, .no-celular .cor-tabela td { display: block; width: auto; }
-.no-celular .cor-tabela tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--regua); }
+.no-celular .cor-tabela tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 14px; border-bottom: 1px solid var(--regua); }
 .no-celular .cor-tabela tr:last-child { border-bottom: 0; }
-.no-celular .cor-tabela td { padding: 0; border: 0; }
+.no-celular .cor-tabela td, .no-celular .cor-tabela :is(th, td):first-child { height: auto; padding: 0; border: 0; }
 .no-celular .cor-tabela .cor-dia { width: auto; font-size: 12.5px; }
 .no-celular .cor-tabela .cor-editor { width: auto; font-size: 12.5px; text-align: right; }
 .no-celular .cor-tabela .cor-claquetes { grid-column: 1 / -1; }
@@ -91,3 +95,5 @@
 .no-celular .cor-fichas td.cor-num::before { content: attr(data-rotulo) " "; font-weight: 400; color: var(--tinta3); }
 .cor-etiquetas:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .cor-fichas .cor-marcar { width: 44px; }
+.cor-grupo .cor-tabela { border: 0; border-radius: 0; background: none; }
+.cor-grupo .cor-tabela :is(th, td):first-child { padding-left: 0; }

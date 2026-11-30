@@ -21,15 +21,16 @@ import type {
   PaginaDoRegistro,
   PropostaDaPauta,
 } from "../modelo/correcaoDeGrafia";
-import { Icone } from "./icones";
-import { Marca } from "./pecas";
 import { CaixinhaDoDesfazer } from "./desfazer";
 import { diaDaAgenda, instanteDaAgenda } from "./util";
-import { useTelaDeCelular } from "./faixa";
+import { CabecaDaPagina } from "./pecasDaConfiguracao";
+import type { ResumoDaPagina } from "./ColunaDaConfiguracao";
 import "./configuracao.css";
 import "./correcoes.css";
 
-/* A correção de grafia (#114), só para administradores (menu do perfil, junto de Cadastros e Configuração): as
+/* A correção de grafia (#114), de quem tem a manutenção: desde o #267, uma página da Configuração, ao lado da Pauta e
+   escala (#/configuracao/grafia; o menu do perfil e o endereço antigo, #/correcoes, levam para lá), com a cabeça das
+   páginas e as tabelas (`.cor-tabela`) no desenho da tabela densa das Pessoas. As
    claquetes da pauta da edição inteira com o código de versão fora do padrão, "de → para", com o dia e o editor da
    linha, em páginas; os códigos que a pauta não reconhece, à parte, sem correção. Nesta fatia, só para conferir. No
    computador e no celular (no celular, cada linha vira um cartão).
@@ -45,9 +46,7 @@ import "./correcoes.css";
    lista, e a caixinha de desfazer (e o registro) recria as fichas que saíram. */
 
 interface Props {
-  voltar: () => void;
-  /** a barra do topo do app (#264: como as outras telas, com o logo, os caminhos, a lupa e o perfil) */
-  topo?: React.ReactNode;
+  celular: boolean;
 }
 
 /** "sex 27/11", o dia no padrão da agenda (#171) */
@@ -114,8 +113,7 @@ const Claquete = ({
   </span>
 );
 
-export function CorrecaoDeGrafia({ voltar, topo }: Props) {
-  const celular = useTelaDeCelular();
+export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
   const [paginas, setPaginas] = useState<Record<GrupoDaPauta, number>>({
     corrigir: 1,
     "nao-reconhecido": 1,
@@ -232,25 +230,8 @@ export function CorrecaoDeGrafia({ voltar, topo }: Props) {
   useEffect(() => carregarAtracoes(paginaAtr), [carregarAtracoes, paginaAtr]);
 
   return (
-    <div
-      className={`pagina configuracao correcoes ${celular ? "no-celular" : ""}`}
-    >
-      {topo ?? (
-        <header className="cad-topo">
-          <button className="voltar-cad" onClick={voltar}>
-            <Icone nome="voltar" tam={16} /> Fila
-          </button>
-          <Marca />
-          <span />
-        </header>
-      )}
-      <main className="cfg">
-        <div className="cfg-cabeca">
-          <h1>Correção de grafia</h1>
-          <span className="cfg-so-admin">
-            <Icone nome="cadeado" tam={13} /> administradores
-          </span>
-        </div>
+    <div className="correcoes">
+      <CabecaDaPagina titulo="Correção de grafia" quem="quem tem a manutenção" resumo={resumoDaCorrecao(falha, resumo, atracoes)} celular={celular} />
         {falha ? (
           <p className="cfg-falha" role="alert">
             {falha}{" "}
@@ -268,46 +249,6 @@ export function CorrecaoDeGrafia({ voltar, topo }: Props) {
           <p className="cfg-lendo">Lendo a pauta da edição…</p>
         ) : (
           <>
-            <p className="cor-resumo">
-              {resumo.corrigir ? (
-                <>
-                  <b>{plural(resumo.corrigir, "proposta", "propostas")}</b> de
-                  correção na pauta da edição
-                </>
-              ) : (
-                "Nenhuma proposta de correção na pauta da edição"
-              )}
-              {resumo.naoReconhecido > 0 && (
-                <>
-                  {" "}
-                  e <b>
-                    {plural(resumo.naoReconhecido, "código", "códigos")}
-                  </b>{" "}
-                  não{" "}
-                  {resumo.naoReconhecido === 1 ? "reconhecido" : "reconhecidos"}
-                </>
-              )}
-              .
-              {atracoes && (
-                <>
-                  {" "}
-                  {atracoes.total ? (
-                    <>
-                      <b>
-                        {plural(
-                          atracoes.total,
-                          "grupo de atrações parecidas",
-                          "grupos de atrações parecidas",
-                        )}
-                      </b>
-                      .
-                    </>
-                  ) : (
-                    "Nenhuma atração parecida com outra."
-                  )}
-                </>
-              )}
-            </p>
             <p className="cor-linha">
               A pauta inteira, lida do Teable. O padrão das versões é uma letra
               por versão, maiúscula, entre parênteses, no fim da claquete: (A)
@@ -415,9 +356,32 @@ export function CorrecaoDeGrafia({ voltar, topo }: Props) {
           desfazer={desfazer}
           ocupado={desfazendo || aplicando}
         />
-      </main>
     </div>
   );
+}
+
+/** A linha da cabeça da página (#267): as propostas em negrito (o que pede você) e o resto. */
+function resumoDaCorrecao(
+  falha: string,
+  resumo: { corrigir: number; naoReconhecido: number } | null,
+  atracoes: PaginaDasAtracoes | null,
+): ResumoDaPagina {
+  if (falha) return { n: 0, cor: "falta", destaque: "não consegui ler a pauta", partes: [] };
+  if (!resumo) return { n: 0, cor: "ok", destaque: "", partes: ["lendo…"] };
+  const n = resumo.corrigir + (atracoes?.total ?? 0);
+  return {
+    n,
+    cor: n ? "tem" : "ok",
+    destaque: [
+      resumo.corrigir && plural(resumo.corrigir, "proposta de correção", "propostas de correção"),
+      atracoes?.total && plural(atracoes.total, "grupo de atrações parecidas", "grupos de atrações parecidas"),
+    ].filter(Boolean).join(" · "),
+    partes: [
+      !resumo.corrigir && "a pauta da edição no padrão",
+      resumo.naoReconhecido > 0 && plural(resumo.naoReconhecido, "código não reconhecido", "códigos não reconhecidos"),
+      atracoes && !atracoes.total && "nenhuma atração parecida com outra",
+    ].filter((x): x is string => !!x),
+  };
 }
 
 /** As páginas de uma lista: "Anteriores", "página N de M" e "Próximas" (nada com uma página só). */

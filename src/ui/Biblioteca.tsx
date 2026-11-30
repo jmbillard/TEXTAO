@@ -122,14 +122,14 @@ function EscolhaDeCursor({ email, cor }: { email: string; cor: string }) {
             type="button"
             role="radio"
             aria-checked={atual === c.id}
-            title={c.nome}
             onClick={() => {
               escolherCursor(c.id);
               setAtual(c.id);
               avisarCursorMudou();
             }}
           >
-            <Cursor id={c.id} cor={cor} tamanho={34} />
+            <Cursor id={c.id} cor={cor} tamanho={18} />
+            <span className="cursor-nome">{c.nome}</span>
           </button>
         ))}
       </div>
@@ -1479,14 +1479,11 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
             <section className="lista">
               <div className="fila-topo">
                 <div className="fila-titulo">
-                  <h2 className="titulo-serifa">
-                    {nPendentes || !lendo ? (
-                      nPendentes ? <><em>{nPendentes}</em> {nPendentes === 1 ? 'roteiro na fila' : 'roteiros na fila'}</> : <TituloEmDia z={filaZerada} />
-                    ) : (
-                      <>Lendo <em>1</em> roteiro</>
-                    )}
-                  </h2>
+                  {/* #267: o cabeçalho das telas ("Fila", como "Roteiros"), com a contagem no subtítulo; zerada, o "Fila em dia"
+                      da festa */}
+                  <h2 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h2>
                   <p className="fila-conta">
+                    {nPendentes > 0 && <span className="fila-total">{plural(nPendentes, 'roteiro na fila', 'roteiros na fila')}</span>}
                     {nPendentes - paraRevisar > 0 && filtro('prontos', <><i className="ponto ok" />{plural(nPendentes - paraRevisar, 'pronto', 'prontos')}</>)}
                     {paraRevisar > 0 && filtro('revisar', <><i className="ponto revisar" />{paraRevisar} para revisar</>)}
                     {proximoParaRevisar.current && (

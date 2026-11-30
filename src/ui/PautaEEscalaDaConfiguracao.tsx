@@ -12,7 +12,7 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { FormDaIlha, ICONE_DAS_ILHAS, IlhasRepetidas, type EstadoDasIlhas } from './IlhasNosCadastros';
 import { emOrdem, ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { NadaNaBusca } from './pecas';
-import { CabecaDaPagina, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, SecaoCurta, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -180,7 +180,7 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
 /** A página Pauta e escala (#218), de quem monta a pauta: os turnos da edição e da arte, as ilhas (de quem cuida
     delas), a escala da arte (#224, de quem tem a escala da arte) e o cartão do Teams. A busca da lupa acha o turno, a
     ilha, o horário ou a pessoa da arte. */
-export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos, escalaDaArte = false, avisar = () => {} }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; escalaDaArte?: boolean; avisar?: (texto: string) => void }) {
+export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos, escalaDaArte = false, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; escalaDaArte?: boolean; avisar?: (texto: string) => void; grafia?: () => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const [achouNaArte, setAchouNaArte] = useState(true);
   const p = e.daPauta;
@@ -189,6 +189,7 @@ export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos, e
   const veArte = turnos && veTurnos(e.rascunhoDaArte, 'turnos da arte');
   const veIlhas = !ilhas.dados || ilhas.dados.ilhas.some((i) => casaComABusca(busca, rotuloDaIlha(i), i.nome, i.tipo)) || casaComABusca(busca, 'ilhas');
   const veTeams = turnos && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
+  const veGrafia = !!grafia && casaComABusca(busca, 'correção de grafia claquete versão atrações parecidas');
   return (
     <>
       <CabecaDaPagina titulo="Pauta e escala" quem="quem tem pauta ou escala" resumo={resumo} celular={celular} />
@@ -221,7 +222,24 @@ export function PaginaDaPauta({ e, ilhas, resumo, celular, turnos, nomesNovos, e
               </div>
             </section>
           )}
-          {busca && !(escalaDaArte && achouNaArte) && !veEdicao && !veArte && !veIlhas && !veTeams && <NadaNaBusca termo={busca} onde="na Pauta e escala" />}
+          {/* a Correção de grafia (#267): a página ao lado, de quem tem a manutenção */}
+          {veGrafia && (
+            <SecaoCurta
+              id="grafia"
+              titulo="Correção de grafia"
+              ajuda="As claquetes da pauta da edição com o código de versão fora do padrão, de → para, e as atrações que parecem ser a mesma. Marque, aplique e desfaça."
+              cor="ok"
+              resumo="o padrão das versões"
+              acao={
+                <button type="button" className="botao-texto cfg-abrir" onClick={grafia}>
+                  Abrir
+                </button>
+              }
+            >
+              {null}
+            </SecaoCurta>
+          )}
+          {busca && !(escalaDaArte && achouNaArte) && !veEdicao && !veArte && !veIlhas && !veTeams && !veGrafia && <NadaNaBusca termo={busca} onde="na Pauta e escala" />}
         </div>
       )}
     </>

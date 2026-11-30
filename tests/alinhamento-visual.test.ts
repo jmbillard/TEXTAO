@@ -55,4 +55,31 @@ describe('o alinhamento visual das telas (#264)', () => {
     for (const pagina of ['.biblioteca', '.cad', '.importar', '.barra-topo', '.secao-trello', '.previa'])
       expect(css, pagina).toMatch(new RegExp(`\\${pagina} \\{[^}]*max-width: var\\(--largura-(leitura|quadro)\\)`));
   });
+
+  // #267: o que sobrou do alinhamento
+  it('as Produções: a praça fechada sem nome na vertical e a fenda pelo token, sem o --fenda de cor própria', () => {
+    const css = ler(join(RAIZ, 'src', 'ui', 'producoes.css'));
+    expect(css).not.toMatch(/--fenda/);
+    const recolhido = [...css.matchAll(/\.prod-recolhido h2 \{([^}]*)\}/g)].map((m) => m[1]).join(' ');
+    expect(recolhido).not.toMatch(/writing-mode:\s*vertical/);
+  });
+
+  it('o Montar a pauta: a foto da planilha e os turnos sem a mono nem a serifa', () => {
+    const lado = ler(join(RAIZ, 'src', 'ui', 'ladoALado.css'));
+    expect(lado).not.toMatch(/var\(--mono\)/);
+    const montar = ler(join(RAIZ, 'src', 'ui', 'montarPauta.css'));
+    expect(montar).not.toMatch(/\.montar-turno-(cab h2|h) \{[^}]*var\(--(mono|serifa)\)/);
+  });
+
+  it('nenhum botão de escolha em laranja cheio (o .cats) e as amostras do tema sem a sombra de cor própria', () => {
+    const css = ler(join(RAIZ, 'src', 'estilos.css'));
+    expect(css).not.toMatch(/\.cats button\[aria-(checked|pressed)='true'\][^{]*\{[^}]*background: var\(--ultra\)/);
+    expect(css).not.toMatch(/\.amostra-tema[^{]*\{[^}]*box-shadow/);
+  });
+
+  it('a Correção de grafia é uma página da Configuração, e não uma tela à parte', () => {
+    const app = ler(join(RAIZ, 'src', 'App.tsx'));
+    expect(app).not.toMatch(/t: 'correcoes'/);
+    expect(ler(join(RAIZ, 'src', 'ui', 'Configuracao.tsx'))).toMatch(/PaginaDaCorrecaoDeGrafia/);
+  });
 });

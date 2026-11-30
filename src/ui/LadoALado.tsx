@@ -119,6 +119,7 @@ export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
           <details className="lado-foto">
             <summary>A foto crua da aba {foto.aba}</summary>
             <div className="lado-grade">
+              <div className="lado-grade-rola">
               <table>
                 <tbody>
                   {foto.linhas.map((l, i) => (
@@ -130,6 +131,7 @@ export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </details>
         </div>

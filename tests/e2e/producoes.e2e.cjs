@@ -464,12 +464,24 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // sem o texto de explicação (#159)
   assert.equal(await p.locator('.prod-sub').count(), 0, 'sem o texto de explicação');
   assert.equal(await p.getByText(/Um bloco por praça/).count(), 0, 'sem o texto de explicação');
-  // no máximo 3 praças abertas: a quarta (o INTER) fechada, com o nome na vertical, menor. #217: com os blocos dos filmes e
+  // no máximo 3 praças abertas: a quarta (o INTER) fechada, com a sigla deitada no topo, menor (#267: nada de nome na
+  // vertical; o nome inteiro no leitor de tela) e o fundo da coluna vazia só no cabeçalho, sem o painel cinza até o pé. #217: com os blocos dos filmes e
   // dos VTs fechados ao lado, a 1440 px cabem duas abertas
   assert.deepEqual(await recolhidos(p), largura >= 1920 ? ['INTER'] : ['SP', 'INTER'], 'sem escolha, as que cabem abertas');
   assert.deepEqual(await p.locator('.prod-bloco.recolhido[data-tipo]').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['+filmes', '+vts'], 'os filmes e os VTs, fechados no fim');
-  const inter = await p.locator('.prod-bloco[data-praca="INTER"] h2').evaluate((h) => ({ modo: getComputedStyle(h).writingMode, alto: h.getBoundingClientRect().height > h.getBoundingClientRect().width, tam: parseFloat(getComputedStyle(h.querySelector('.prod-sigla')).fontSize) }));
-  assert.ok(inter.modo === 'vertical-rl' && inter.alto && inter.tam < 28, `a praça fechada com o nome na vertical, menor (${JSON.stringify(inter)})`);
+  const inter = await p.locator('.prod-bloco[data-praca="INTER"] h2').evaluate((h) => {
+    const sigla = h.querySelector('.prod-sigla').getBoundingClientRect();
+    const bloco = h.closest('.prod-bloco').getBoundingClientRect();
+    return { modo: getComputedStyle(h).writingMode, deitada: sigla.width > sigla.height, dentro: sigla.left >= bloco.left && sigla.right <= bloco.right, noTopo: sigla.top - bloco.top < 90, tam: parseFloat(getComputedStyle(h.querySelector('.prod-sigla')).fontSize), leitor: h.textContent };
+  });
+  assert.ok(inter.modo === 'horizontal-tb' && inter.deitada && inter.dentro && inter.noTopo && inter.tam < 28 && /INTER/.test(inter.leitor), `a praça fechada com a sigla deitada no topo, menor (${JSON.stringify(inter)})`);
+  {
+    const vazias = await p.locator('.prod-bloco:not(.recolhido) .prod-coluna.fina').evaluateAll((cs) => cs.map((c) => ({ fundo: getComputedStyle(c).backgroundColor, alto: c.getBoundingClientRect().height, cabeca: c.querySelector('h3').getBoundingClientRect().height })));
+    assert.ok(vazias.every((v) => v.fundo === 'rgba(0, 0, 0, 0)' && v.cabeca < v.alto), `a coluna vazia sem o painel cinza até o pé, só o cabeçalho pintado (${JSON.stringify(vazias)})`);
+    // e a praça fechada tem a altura do que mostra, sem o cartão vazio até o pé
+    const fechada = await p.locator('.prod-bloco.recolhido[data-praca="INTER"]').evaluate((b) => ({ alto: b.getBoundingClientRect().height, area: b.parentElement.getBoundingClientRect().height }));
+    assert.ok(fechada.alto < fechada.area * 0.7, `a praça fechada na altura do que mostra (${JSON.stringify(fechada)})`);
+  }
   assert.deepEqual(await contasRecolhido(p, 'INTER'), [0, 0, 0], 'a fechada com o resumo das contagens');
   // a coluna vazia é fina (#239: toda, com e sem espaço); a com card, não
   const larguraDa = (praca, k) => coluna(p, praca, k).evaluate((c) => c.getBoundingClientRect().width);
@@ -1644,7 +1656,7 @@ async function filmar(navegador, url, db, api) {
     await p.waitForTimeout(500);
     await p.mouse.up();
     await p.waitForTimeout(1300);
-    // abrir a quarta praça: a mais antiga fecha, deslizando, e o nome gira para a vertical
+    // abrir a quarta praça: a mais antiga fecha, deslizando, e a sigla fica deitada no topo
     await p.locator('.prod-bloco[data-praca="INTER"]').click();
     await p.waitForTimeout(1300);
     await p.getByRole('button', { name: 'Recolher o bloco RJ' }).click();

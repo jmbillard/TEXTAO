@@ -14,6 +14,11 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:agenda
 // Com MEDICAO=arquivo.json, grava os números de cada gesto.
+//
+// #267: o relógio do teste fica no fuso de São Paulo, o mesmo do app. Sem isso, entre 21h e meia-noite de São Paulo
+// (meia-noite e 3h em UTC, o fuso do contêiner), o "hoje" do teste já era o dia seguinte, e o prazo "daqui a 2 dias"
+// saía como "faltam 3 dias". O app conta certo, pelo dia de São Paulo (tests/card-resumido.test.ts).
+process.env.TZ = 'America/Sao_Paulo';
 const { writeFileSync } = require('node:fs');
 const { subir, contexto } = require('./tour.e2e.cjs');
 const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');

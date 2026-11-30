@@ -16,16 +16,23 @@
 .lado-pos { min-width: 0; padding: 8px 10px; border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao); }
 .lado-pos-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 4px; }
 .lado-pos-cab b { font: 600 14px var(--sans); color: var(--tinta); }
-.lado-turno { font: 500 11.5px var(--mono); color: var(--tinta3); }
+.lado-turno { font: 500 12px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
 .lado-onde { display: inline-block; padding: 0 6px; border-radius: 6px; font: 600 10.5px/17px var(--sans); background: var(--ultra-suave); color: var(--ultra); }
 .lado-onde.planilha { background: color-mix(in srgb, var(--falta) 12%, transparent); color: var(--falta); }
 .lado-campos { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12.5px; }
 .lado-campos th, .lado-campos td { padding: 3px 6px 3px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .lado-campos thead th { white-space: nowrap; overflow-wrap: normal; font: 600 10.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta3); }
 .lado-campos tbody th { width: 76px; font-weight: 600; color: var(--tinta3); }
-.lado-campos td { font-family: var(--mono); color: var(--tinta); }
+.lado-campos td { color: var(--tinta); font-variant-numeric: tabular-nums; }
 .lado-fora { margin: 0; }
 .lado-foto summary { cursor: pointer; font-weight: 600; }
-.lado-grade { max-height: 360px; margin-top: 6px; overflow: auto; border: 1px solid var(--regua); border-radius: 8px; }
-.lado-grade table { border-collapse: collapse; font: 400 11.5px var(--mono); }
-.lado-grade td { min-width: 24px; max-width: 220px; padding: 2px 6px; border: 1px solid var(--regua); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tinta2); }
+/* a foto crua (#267): a tabela densa do app (o cartão de papel com a régua, as linhas separadas pela régua, em Inter),
+   e não a grade mono de planilha; a rolagem num filho de dentro, longe dos cantos */
+.lado-grade { margin-top: 6px; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); overflow: hidden; }
+.lado-grade-rola { max-height: 360px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+.lado-grade table { min-width: 100%; border-collapse: collapse; font: 400 12.5px var(--sans); font-variant-numeric: tabular-nums; }
+/* a régua na linha inteira (a linha da planilha pode ter menos células que as outras) */
+.lado-grade tr + tr { border-top: 1px solid var(--regua); }
+.lado-grade td { min-width: 24px; max-width: 220px; height: 32px; padding: 0 12px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tinta2); }
+.lado-grade td:first-child { padding-left: 12px; }
+.lado-grade tr:hover td { background: color-mix(in srgb, var(--neutro) 45%, transparent); }

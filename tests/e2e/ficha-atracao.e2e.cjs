@@ -295,7 +295,9 @@ async function noComputador(navegador, url, tema) {
   const lista = p.locator('.lista-acervo');
   await lista.locator('.arte-acervo').first().waitFor();
   assert.equal(await lista.locator('.arte-acervo').count(), 24);
-  assert.deepEqual(await lista.locator('.filtro-tipos button').allTextContents(), ['Todos · 24', 'RDP · 12', 'CRT · 6', 'LETT · 2', 'FOTO · 1', 'sem tipo · 3']);
+  // #267: os filtros pela PilulaDeFiltro (o nome e o número pequeno; ligada, preta), sem o laranja cheio
+  assert.deepEqual(await lista.locator('.filtro-tipos .cfg-filtro').allTextContents(), ['Todos24', 'RDP12', 'CRT6', 'LETT2', 'FOTO1', 'sem tipo3']);
+  assert.equal(await lista.locator('.filtro-tipos .cfg-filtro[aria-pressed="true"]').evaluate((b) => getComputedStyle(b).backgroundColor === getComputedStyle(document.body).color || getComputedStyle(b).backgroundColor), true, 'a ligada é preta (a tinta), não laranja');
   await capturar(p, `acervo-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
   await lista.locator('.filtro-tipos button', { hasText: 'sem tipo' }).click();
   assert.deepEqual(await lista.locator('.arte-acervo .t').allTextContents(), ['PLATEIA', 'SABADO 7 15', 'VEM AÍ']);

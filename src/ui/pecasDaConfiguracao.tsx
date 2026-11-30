@@ -237,3 +237,19 @@ export const casaComABusca = (busca: string, ...textos: (string | null | undefin
   const q = nomeComparavel(busca.trim());
   return !q || textos.some((t) => !!t && nomeComparavel(t).includes(q));
 };
+
+/** Uma seção curta (o Sistema; a Correção de grafia na Pauta e escala, #267): o título, o "?", o estado e, à direita, a ação (abrir a página inteira). */
+export function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: { id: string; titulo: string; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; acao?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="cfg-secao" aria-labelledby={`cfg-${id}`} data-secao={id}>
+      <header className="cfg-secao-topo">
+        <h2 id={`cfg-${id}`}>{titulo}</h2>
+        <Ajuda texto={ajuda} />
+        <span className={`cfg-estado ${cor}`}>{resumo}</span>
+        <span className="espaco" />
+        {acao}
+      </header>
+      <div className="cfg-secao-corpo">{children}</div>
+    </section>
+  );
+}

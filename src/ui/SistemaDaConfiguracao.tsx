@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
@@ -10,7 +10,7 @@ import { quandoFoi } from './HistoricoDaConfiguracao';
 import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { Ajuda, CabecaDaPagina, LinhaForaDoAr, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import { Ajuda, CabecaDaPagina, LinhaForaDoAr, SecaoCurta, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -238,22 +238,6 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
     c.avisos.length && (c.avisos.length === 1 ? 'falta algo numa tabela do Teable' : `${c.avisos.length} problemas nas tabelas do Teable`),
     s.banco && resumoDoBanco(s.banco).cor === 'falta' && 'a cópia do backup fora não está em dia',
   ].filter((x): x is string => typeof x === 'string' && !!x);
-}
-
-/** Uma seção curta do Sistema: o título, o "?", o estado e, à direita, a ação (abrir a página inteira). */
-function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: { id: string; titulo: string; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; acao?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="cfg-secao" aria-labelledby={`cfg-${id}`} data-secao={id}>
-      <header className="cfg-secao-topo">
-        <h2 id={`cfg-${id}`}>{titulo}</h2>
-        <Ajuda texto={ajuda} />
-        <span className={`cfg-estado ${cor}`}>{resumo}</span>
-        <span className="espaco" />
-        {acao}
-      </header>
-      <div className="cfg-secao-corpo">{children}</div>
-    </section>
-  );
 }
 
 /** O Andamento (#242), o painel da meta, numa linha: a etapa atual, o que espera o usuário; "Abrir" leva ao painel. */

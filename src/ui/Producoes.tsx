@@ -68,7 +68,7 @@ import { CASCATA_MS } from './cena';
    e ali se mudam a atração, o prazo, os designers e as artes; o card da tela muda junto.
    #159: o topo é o mesmo das outras telas e não se mexe; sem o texto de explicação. No máximo 3 praças abertas: abrir
    mais uma fecha a aberta há mais tempo. A pessoa arruma as praças arrastando pela faixa do nome, e a ordem fica
-   lembrada como os recolhidos. A praça fechada mostra o nome na vertical. A Produzindo vazia fica fina e se abre com um
+   lembrada como os recolhidos. A praça fechada mostra a sigla deitada no topo (#267). A Produzindo vazia fica fina e se abre com um
    card no ar (ou com o "Peguei"); o Entregue tem as divisórias por dia. E movimento em tudo: a praça que abre e fecha,
    o card que muda de coluna, a coluna que se abre e a ordem das praças deslizam (src/ui/movimentoDasProducoes.ts).
    #161: com o mouse sobre um card, o espaço faz o mesmo que o "Peguei" (como no Trello), com a caixinha de desfazer; no
@@ -483,7 +483,7 @@ interface DoBloco {
   ordenavel: boolean;
 }
 
-/** O bloco recolhido (#113): uma coluna estreita com a sigla e o nome na vertical (#159) e a contagem de cada coluna;
+/** O bloco recolhido (#113): uma coluna estreita com a sigla deitada no topo (#267; o nome inteiro só no leitor de tela) e a contagem de cada coluna;
     um clique mostra de novo. */
 function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: DoBloco }) {
   const sigla = siglaDoBloco(b);

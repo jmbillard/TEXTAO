@@ -30,6 +30,12 @@ describe('o card resumido da Agenda (#241)', () => {
       // o prazo de amanhã cedo ainda é amanhã (o dia de São Paulo, não 24 horas)
       expect(faltaParaOPrazo('2026-11-30T11:00:00.000Z', agora)).toEqual({ texto: 'falta 1 dia', atrasou: false });
     });
+    it('à noite, quando em UTC já é o dia seguinte, conta pelo dia de São Paulo (#267)', () => {
+      // domingo, 29/11, 22h20 de São Paulo (segunda, 30/11, 1h20 em UTC): o prazo de terça, 1/12, 12h, faltam 2 dias
+      const noite = Date.parse('2026-11-30T01:20:00.000Z');
+      expect(faltaParaOPrazo('2026-12-01T15:00:00.000Z', noite)).toEqual({ texto: 'faltam 2 dias', atrasou: false });
+      expect(faltaParaOPrazo('2026-11-30T15:00:00.000Z', noite)).toEqual({ texto: 'falta 1 dia', atrasou: false });
+    });
     it('"hoje" no dia do prazo, até a hora dele; depois, "atrasou"', () => {
       expect(faltaParaOPrazo('2026-11-29T21:00:00.000Z', agora)).toEqual({ texto: 'hoje', atrasou: false });
       expect(faltaParaOPrazo('2026-11-29T12:00:00.000Z', agora)).toEqual({ texto: 'atrasou', atrasou: true });

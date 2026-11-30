@@ -96,7 +96,7 @@
   animation: gantt-crescer 0.46s var(--suave) backwards; animation-delay: calc(var(--i, 0) * 30ms);
   transition: filter var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);
 }
-.gantt-barra.entrada { background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--regua-forte) 55%, transparent) 5px 6px); }
+/* #267: a hachura fica só no atraso; a entrada é o neutro liso (a etapa já vai na bolinha e no fundo) */
 .gantt-barra.produzindo { --b-fundo: color-mix(in srgb, var(--ultra) 20%, var(--papel)); --b-borda: color-mix(in srgb, var(--ultra) 50%, transparent); }
 .gantt-barra.entregue { --b-fundo: color-mix(in srgb, var(--ok) 22%, var(--papel)); --b-borda: color-mix(in srgb, var(--ok) 42%, transparent); }
 .gantt-peca:hover .gantt-barra, .gantt-barra:focus-visible { filter: brightness(0.97) saturate(1.15); box-shadow: inset 0 0 0 1.5px var(--b-borda); outline: none; }

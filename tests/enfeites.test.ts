@@ -43,26 +43,30 @@ describe('o tema de cada data', () => {
   });
 });
 
-describe('a escolha de desligar os enfeites', () => {
+describe('a escolha de ligar os enfeites (#267: desligados de fábrica)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
   });
-  it('vem ligada; desligada no perfil, fica desligada depois de recarregar', () => {
-    expect(enfeitesLigados()).toBe(true);
-    ligarEnfeites(false);
+  it('vem desligada; ligada no perfil, fica ligada depois de recarregar, e desliga de novo', () => {
     expect(enfeitesLigados()).toBe(false);
     ligarEnfeites(true);
     expect(enfeitesLigados()).toBe(true);
+    ligarEnfeites(false);
+    expect(enfeitesLigados()).toBe(false);
   });
-  it('sem armazenamento no navegador, os enfeites ficam ligados e desligar não quebra', () => {
+  it('quem tinha desligado antes continua desligado', () => {
+    localStorage.setItem('promeiro.enfeites', 'desligados');
+    expect(enfeitesLigados()).toBe(false);
+  });
+  it('sem armazenamento no navegador, os enfeites ficam desligados e ligar não quebra', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('bloqueado');
     });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('bloqueado');
     });
-    expect(enfeitesLigados()).toBe(true);
-    expect(() => ligarEnfeites(false)).not.toThrow();
+    expect(enfeitesLigados()).toBe(false);
+    expect(() => ligarEnfeites(true)).not.toThrow();
   });
 });

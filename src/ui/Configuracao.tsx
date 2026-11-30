@@ -17,6 +17,7 @@ import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
 import { PaginaDoSistema, errosDoSistema } from './SistemaDaConfiguracao';
 import { PaginaDasPessoas } from './PessoasDaConfiguracao';
 import { PaginaDoAndamento } from './Andamento';
+import { PaginaDaCorrecaoDeGrafia } from './CorrecaoDeGrafia';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
 import type { AtracaoNova } from './pecasDosCadastros';
 import './configuracao.css';
@@ -31,8 +32,9 @@ import './configuracao.css';
 
 interface Props {
   /** a página pedida no endereço (#/configuracao/pauta); sem ela, a primeira que a pessoa vê. O Andamento (#242,
-      #/configuracao/andamento) é uma página do Sistema, só do admin */
-  pagina?: IdDaPagina | 'andamento';
+      #/configuracao/andamento) é uma página do Sistema, só do admin; a Correção de grafia (#267, #/configuracao/grafia),
+      uma página ao lado da Pauta e escala, de quem tem a manutenção */
+  pagina?: IdDaPagina | 'andamento' | 'grafia';
   irPara: (pagina: IdDaPagina) => void;
   /** abre o Histórico (#78), a página inteira */
   historico: () => void;
@@ -40,6 +42,8 @@ interface Props {
   portainer: () => void;
   /** abre o Andamento (#242), o painel da meta, dentro do Sistema */
   andamento: () => void;
+  /** abre a Correção de grafia (#267), ao lado da Pauta e escala */
+  grafia?: () => void;
   avisar: (texto: string) => void;
   /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
   topo?: ReactNode;
@@ -47,14 +51,16 @@ interface Props {
   atracaoNova?: Partial<AtracaoNova> & { claquete?: string };
 }
 
-export function Configuracao({ pagina, irPara, historico, portainer, andamento, avisar, topo, atracaoNova }: Props) {
+export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, atracaoNova }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
   const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-arte'] as const).filter((p) => pode(p)), []);
   const paginas = paginasQueVe(permissoes);
   // o Andamento (#242) mora no Sistema: a coluna marca o Sistema
   const noAndamento = pagina === 'andamento' && admin;
-  const aberta = (noAndamento ? 'sistema' : paginaQueAbre(pagina, permissoes)) ?? 'pauta';
+  // a Correção de grafia (#267) mora ao lado da Pauta e escala: a coluna marca a Pauta e escala (ou a primeira que a pessoa vê)
+  const naGrafia = pagina === 'grafia' && pode('manutencao');
+  const aberta = (noAndamento ? 'sistema' : naGrafia ? paginaQueAbre('pauta', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'pauta';
   const e = useEstadoDaConfiguracao({ avisar, admin, pauta: permissoes.includes('pauta'), celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'pauta'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
@@ -89,7 +95,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
   const principal = useRef<HTMLElement>(null);
-  const vista = noAndamento ? 'andamento' : aberta;
+  const vista = noAndamento ? 'andamento' : naGrafia ? 'grafia' : aberta;
   const paginaAntes = useRef(vista);
   useLayoutEffect(() => {
     if (paginaAntes.current === vista) return;
@@ -108,6 +114,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
         <main className="cfg" data-pagina={vista} ref={principal}>
           {noAndamento ? (
             <PaginaDoAndamento celular={celular} />
+          ) : naGrafia ? (
+            <PaginaDaCorrecaoDeGrafia celular={celular} />
           ) : aberta === 'atracoes' ? (
             <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
           ) : e.falha ? (
@@ -118,7 +126,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
               </button>
             </p>
           ) : aberta === 'pauta' ? (
-            <PaginaDaPauta e={e} ilhas={ilhas} resumo={resumos.pauta} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} escalaDaArte avisar={avisar} />
+            <PaginaDaPauta e={e} ilhas={ilhas} resumo={resumos.pauta} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} escalaDaArte avisar={avisar} grafia={pode('manutencao') ? grafia : undefined} />
           ) : aberta === 'pessoas' ? (
             <PaginaDasPessoas e={e} resumo={resumos.pessoas} celular={celular} avisar={avisar} />
           ) : aberta === 'filmes' ? (

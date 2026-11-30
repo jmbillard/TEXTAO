@@ -97,8 +97,8 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-bloco-topo:hover .prod-alca, .prod-recolhido:hover .prod-alca, .prod-bloco.levantado .prod-alca { opacity: 1; }
 @media (hover: none) { .prod-alca { opacity: 0.8; width: 24px; font-size: 16px; } }
 /* o nome da praça aberta chega deitando, de onde estava em pé na fechada */
-.prod-bloco.chegando:not(.recolhido) .prod-bloco-topo h2 { animation: deitar-nome var(--dur) var(--suave) both; transform-origin: 0 50%; }
-@keyframes deitar-nome { from { opacity: 0; transform: rotate(-90deg) translateX(-12px); } 60% { opacity: 1; } }
+/* o nome chega esmaecendo, aberto ou fechado: deitado nos dois (#267) */
+.prod-bloco.chegando:not(.recolhido) .prod-bloco-topo h2 { animation: surgir-recolhido var(--dur) var(--suave) both; }
 .prod-bloco-topo h2 { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin: 0; }
 .prod-sigla { font: 400 28px/1 var(--serifa); color: var(--tinta); }
 .prod-nome { font: 500 13px var(--sans); color: var(--tinta3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -111,19 +111,18 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 }
 .prod-recolher:hover, .prod-mostrar:hover { background: var(--neutro); color: var(--tinta); }
 .prod-bloco.recolhido { cursor: pointer; }
+/* #267: fechada, a praça tem a altura do que mostra (a sigla e as contagens), e não um cartão vazio até o pé */
+@media (min-width: 601px) { .prod-bloco.recolhido { align-self: flex-start; } }
 .prod-bloco.recolhido:hover { border-color: var(--regua-forte); background: color-mix(in srgb, var(--cartao) 70%, var(--neutro)); }
 .prod-recolhido { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 6px 14px; user-select: none; -webkit-user-select: none; }
 .prod-recolhido .prod-alca { margin: 0 0 -6px; }
 .prod-recolhido .prod-mostrar { margin: 0; }
-/* fechada, o nome vai para a vertical (lido de baixo para cima) e fica menor (#159); chega girando, de onde estava deitado */
-.prod-recolhido h2 {
-  display: flex; align-items: center; gap: 8px; margin: 0; max-height: 220px; overflow: hidden;
-  writing-mode: vertical-rl; transform: rotate(180deg);
-}
-.prod-bloco.chegando .prod-recolhido h2 { animation: levantar-nome var(--dur) var(--suave) both; }
-.prod-recolhido .prod-sigla { display: block; font-size: 17px; white-space: nowrap; }
-.prod-recolhido .prod-nome { font-size: 11.5px; }
-@keyframes levantar-nome { from { opacity: 0.2; transform: rotate(270deg) translateY(10px); } 60% { opacity: 1; } }
+/* fechada, a sigla fica deitada no topo do bloco, menor (#267: nada de nome na vertical); o nome inteiro vai no title e
+   no leitor de tela. Chega esmaecendo */
+.prod-recolhido h2 { display: block; max-width: 100%; margin: 0; text-align: center; }
+.prod-bloco.chegando .prod-recolhido h2 { animation: surgir-recolhido var(--dur) var(--suave) both; }
+.prod-recolhido .prod-sigla { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 16px; white-space: nowrap; }
+.prod-recolhido .prod-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes surgir-recolhido { from { opacity: 0; } }
 .prod-contas-recolhido { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .prod-contas-recolhido li { display: flex; align-items: center; gap: 5px; }
@@ -148,6 +147,13 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-coluna:has(.prod-card.deslizando) { overflow: visible; }
 @keyframes surgir-coluna { from { opacity: 0; transform: translateY(8px); } }
 .prod-coluna.fina { padding: 0; }
+/* #267: a coluna vazia não é um painel cinza até o pé: o fundo fica só no cabeçalho (o nome e o zero); o resto da altura
+   continua sendo dela (o alvo do arrasto), sem pintar. Aberta, o fundo volta deslizando */
+@media (min-width: 601px) {
+  .prod-coluna { transition: background-color var(--medio) var(--suave); }
+  .prod-coluna.fina { background: transparent; }
+  .prod-coluna.fina h3::before { border-radius: 10px; }
+}
 .prod-coluna.fina h3 { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 10px 0; }
 .prod-coluna.fina .prod-conta { order: -1; min-width: 20px; padding: 0 4px; }
 .prod-coluna.fina h3 i { order: -2; }
@@ -170,17 +176,15 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* a fenda (#167): uma sombra bem leve embaixo do cabeçalho preso, só onde há card passando por baixo dele */
 /* #217: só na largura dos cards (o cabeçalho passa 6 px de cada lado), afinando nas pontas, sem chegar às bordas */
 .prod-coluna h3::after {
-  content: ''; position: absolute; left: 6px; right: 6px; top: 100%; height: 10px; pointer-events: none;
-  background: linear-gradient(var(--fenda), transparent); opacity: 0; transition: opacity var(--medio) var(--suave);
+  content: ''; position: absolute; left: 6px; right: 6px; pointer-events: none;
+  /* #267: a sombra do que se ergue um pouco (--sombra-leve), cortada para aparecer só embaixo do cabeçalho */
+  top: calc(100% - 2px); height: 2px; box-shadow: var(--sombra-leve); clip-path: inset(2px -4px -8px -4px); opacity: 0; transition: opacity var(--medio) var(--suave);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
 .prod-coluna[data-coberta] h3::after { opacity: 1; }
 /* com a área rolada, o cabeçalho baixa */
 .prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 6px; padding-bottom: 6px; }
-.pagina.producoes { --fenda: rgb(26 25 22 / 9%); }
-:root[data-theme='dark'] .pagina.producoes { --fenda: rgb(0 0 0 / 42%); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pagina.producoes { --fenda: rgb(0 0 0 / 42%); } }
 .prod-coluna-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-coluna[data-coluna='entregue'] h3 i { background: var(--ok); }
 .prod-conta { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta2); font: 600 11.5px/20px var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
@@ -574,10 +578,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-bloco.recolhido { padding: 0; }
   .prod-recolhido { position: static; flex-direction: row; gap: 12px; padding: 10px 12px; }
   .prod-recolhido .prod-alca { margin: 0; }
-  .prod-recolhido h2 { flex: 1; writing-mode: horizontal-tb; transform: none; max-height: none; }
+  .prod-recolhido h2 { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; text-align: left; }
   .prod-bloco.chegando .prod-recolhido h2 { animation-name: surgir-recolhido; }
   .prod-recolhido .prod-sigla { font-size: 22px; text-align: left; }
-  .prod-recolhido .prod-nome { font-size: 13px; }
+  .prod-recolhido .prod-nome { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 13px; }
   .prod-bloco.chegando:not(.recolhido) .prod-bloco-topo h2 { animation-name: surgir-recolhido; }
   .prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: 0; }
   .prod-colunas, .prod-colunas.fina { grid-template-columns: minmax(0, 1fr); }

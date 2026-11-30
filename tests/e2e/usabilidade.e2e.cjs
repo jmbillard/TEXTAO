@@ -279,6 +279,54 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await depois.ctx.close();
     }
 
+    /* ---------- 3, no celular (#267): a confirmação do Entregar com uma linha só acima dela ---------- */
+    {
+      const { ctx, p } = await abrir(b, s, LIA, { largura: 390, altura: 844, celular: true, hash: '#/designer/producoes' });
+      await p.locator('.prod-card').first().waitFor();
+      // o "meus cards" fica lembrado da volta de antes: liga só se estiver desligado
+      const meus = p.locator('button.cfg-filtro', { hasText: 'meus cards' });
+      if ((await meus.getAttribute('aria-pressed')) !== 'true') await meus.click();
+      const cartao = p.locator('.prod-card', { hasText: 'Cozinha de Vó' });
+      await cartao.waitFor();
+      await cartao.locator('.prod-claquete, b, strong').first().click();
+      const modal = p.locator('section.card-aberto');
+      await modal.waitFor();
+      await p.waitForTimeout(500);
+      await modal.locator('button.entregar').click();
+      const assim = modal.locator('.cu-pe').getByRole('button', { name: 'Entregar assim mesmo' });
+      await assim.waitFor();
+      await p.waitForTimeout(400);
+      if (process.env.CAPTURAS) await p.screenshot({ path: require('node:path').join(process.env.CAPTURAS, 'entregar-celular.png') });
+      {
+        for (const [nome, quanto] of [['meio', 0.5], ['fim', 1]]) {
+          await p.evaluate((q) => { const r = [...document.querySelectorAll('section.card-aberto *')].find((e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (r) r.scrollTop = (r.scrollHeight - r.clientHeight) * q; }, quanto);
+          await p.waitForTimeout(300);
+          if (process.env.CAPTURAS) await p.screenshot({ path: require('node:path').join(process.env.CAPTURAS, `entregar-celular-${nome}.png`) });
+          // a régua de uma seção que rola por baixo não aparece logo acima da linha do pé: fica uma linha só
+          const duas = await p.evaluate(() => {
+            const pe = document.querySelector('section.card-aberto .cu-pe').getBoundingClientRect().top;
+            return [...document.querySelectorAll('section.card-aberto .cu-secao')].map((e) => e.getBoundingClientRect().top).filter((t) => t > pe - 24 && t < pe).map((t) => Math.round(pe - t));
+          });
+          const visivel = await p.evaluate(() => {
+            const pe = document.querySelector('section.card-aberto .cu-pe').getBoundingClientRect().top;
+            const sec = [...document.querySelectorAll('section.card-aberto .cu-secao')].find((e) => { const t = e.getBoundingClientRect().top; return t > pe - 24 && t < pe; });
+            if (!sec) return null;
+            const t = sec.getBoundingClientRect().top + 0.5;
+            // a faixa do pé não pega o clique (pointer-events: none): só para a conta, ela passa a pegar
+            const teste = document.createElement('style');
+            teste.textContent = '.card-aberto .cu-pe::before { pointer-events: auto !important; }';
+            document.head.append(teste);
+            const quem = document.elementFromPoint(200, t);
+            teste.remove();
+            return quem?.closest('.cu-pe') ? 'coberta' : `à vista (${quem?.className})`;
+          });
+          assert.ok(visivel === null || visivel === 'coberta', `${nome}: uma linha só acima da confirmação (a régua da seção a ${duas.join(', ')} px do pé: ${visivel})`);
+        }
+      }
+      ok('3. no celular, uma linha só acima da confirmação do Entregar, com o card rolado no meio e no fim');
+      await ctx.close();
+    }
+
     /* ---------- 8: a proteção de erro por tela ---------- */
     {
       const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });

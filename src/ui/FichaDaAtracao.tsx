@@ -4,7 +4,7 @@ import { SUBTIPOS_ARTE } from '../modelo/tipos';
 import { Icone } from './icones';
 import { ImportarNoComputador } from './ImportarAcervo';
 import { chaveDeBusca } from './util';
-import { NadaNaBusca } from './pecas';
+import { NadaNaBusca, PilulaDeFiltro } from './pecas';
 import { BuscaNaLupa } from './BuscaNaLupa';
 
 /* A ficha da atração nos Cadastros: o acervo dela (as artes prontas), só para consultar. No computador, a seção Acervo
@@ -92,12 +92,15 @@ export function ListaDoAcervo({ nome, acervo, voltar }: { nome: string; acervo: 
       {!acervo && <p className="cad-vazio">Lendo o acervo…</p>}
       {acervo && (
         <>
-          <div className="filtro-tipos cats" role="group" aria-label="Filtrar por tipo">
-            <button type="button" aria-pressed={tipo === null} onClick={() => setTipo(null)}>Todos · {acervo.total}</button>
+          {/* #267: os filtros pela PilulaDeFiltro (a das Pessoas e das Produções: o nome e o número pequeno; ligada, preta) */}
+          <div className="filtro-tipos cfg-filtros" role="group" aria-label="Filtrar por tipo">
+            <PilulaDeFiltro ligado={tipo === null} n={acervo.total} alternar={() => setTipo(null)}>
+              Todos
+            </PilulaDeFiltro>
             {acervo.porTipo.map((t) => (
-              <button key={t.tipo} type="button" className={t.tipo ? '' : 'sem'} aria-pressed={tipo === t.tipo} onClick={() => setTipo(tipo === t.tipo ? null : t.tipo)}>
-                {nomeDoTipo(t.tipo)} · {t.n}
-              </button>
+              <PilulaDeFiltro key={t.tipo} ligado={tipo === t.tipo} n={t.n} alternar={() => setTipo(tipo === t.tipo ? null : t.tipo)}>
+                {nomeDoTipo(t.tipo)}
+              </PilulaDeFiltro>
             ))}
           </div>
           <LinhasDoAcervo artes={lista} vazio={busca.trim() ? <NadaNaBusca termo={busca} className="cad-nada" /> : 'Nenhuma arte deste tipo.'} />

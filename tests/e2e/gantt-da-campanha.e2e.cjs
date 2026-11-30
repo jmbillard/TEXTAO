@@ -150,8 +150,13 @@ async function noComputador(navegador, url, id) {
     assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
     await capturar(p, 'computador-praca-claro');
 
+    // #267: trocar o agrupamento desliza as peças do lugar de antes para o novo (o deslize das Vagas), sem trocar de estalo
+    const antesDaTroca = await p.locator('.gantt-peca[data-card]').evaluateAll((ls) => Object.fromEntries(ls.map((l) => [l.dataset.card, Math.round(l.getBoundingClientRect().top)])));
     await p.locator('.gantt-agrupamento [data-agrupamento="atracao"]').click();
     await p.waitForFunction(() => document.querySelector('.gantt-trilho')?.dataset.agrupamento === 'atracao');
+    const noMeio = await p.locator('.gantt-peca[data-card]').evaluateAll((ls) => ls.map((l) => ({ id: l.dataset.card, deslizando: l.classList.contains('deslizando') || l.getAnimations().some((a) => a.playState === 'running' && String(a.effect?.getKeyframes?.()[0]?.transform ?? '').includes('translate')) })));
+    assert.ok(noMeio.some((x) => x.deslizando && x.id in antesDaTroca), `as peças deslizam na troca do agrupamento (${JSON.stringify(noMeio)})`);
+    await p.waitForTimeout(400);
     assert.equal(await p.locator('.gantt-grupo').count(), 3, 'três atrações (Vem pro Show, Show da Virada e a sem atração)');
     await regrasDeUI(p, 'por atração');
     await capturar(p, 'computador-atracao-claro');

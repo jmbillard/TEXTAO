@@ -193,20 +193,20 @@ const rolagemNasQuinas = (p) =>
     return fora;
   });
 
-/** As peças da barra do topo e o contraste mínimo de cada uma: o texto 4,5:1; o logo (a letra grande) e os ícones 2,5:1;
-    a barra "/" do caminho da área, o traço que separa, 1,3:1. Os pisos do logo, dos ícones e da barra são os do Clássico
-    (o logo e o ícone do caminho aberto em --ultra; a barra em --regua-forte), que não muda: os temas ficam pelo menos
-    tão legíveis quanto ele. */
+/** As peças da barra do topo e o contraste mínimo de cada uma: o texto 4,5:1; o logo (a letra grande) e os ícones 3:1
+    (#267: o --ultra do Clássico desceu um tom, e o logo e o ícone do caminho aberto, na pílula tingida do celular, passam
+    de 3:1; antes, o piso era 2,5:1 por causa dele); a barra "/" do caminho da área, o traço que separa, 1,3:1 (a
+    --regua-forte do Clássico). Os temas ficam pelo menos tão legíveis quanto o Clássico. */
 const PECAS_DO_TOPO_E_CONTRASTE = [
-  ['.barra-topo .logo-app', 'o logo', 2.5],
-  ['.barra-topo .logo-app b', 'o PROM do logo', 2.5],
+  ['.barra-topo .logo-app', 'o logo', 3],
+  ['.barra-topo .logo-app b', 'o PROM do logo', 3],
   ['.barra-topo .caminho-area-barra', 'a barra da área', 1.3],
   ['.barra-topo .seletor-area-nome', 'o nome da área', 4.5],
-  ['.barra-topo .seletor-area > svg', 'a setinha da área', 2.5],
-  ['.barra-topo .seletor-area-icone svg', 'o ícone da área', 2.5],
-  ['.barra-topo .caminhos-do-topo > a .caminho-icone svg', 'o ícone de um caminho', 2.5],
+  ['.barra-topo .seletor-area > svg', 'a setinha da área', 3],
+  ['.barra-topo .seletor-area-icone svg', 'o ícone da área', 3],
+  ['.barra-topo .caminhos-do-topo > a .caminho-icone svg', 'o ícone de um caminho', 3],
   ['.barra-topo .caminhos-do-topo > a .caminho-texto', 'o nome de um caminho', 4.5],
-  ['.barra-topo .lupa-do-topo svg', 'a lupa', 2.5],
+  ['.barra-topo .lupa-do-topo svg', 'a lupa', 3],
   ['.barra-topo .perfil-nome', 'o nome no perfil', 4.5],
   ['.barra-topo .perfil-avatar', 'as iniciais no perfil', 4.5],
 ];

@@ -14,7 +14,8 @@
   --regua: #e7e3da;
   --regua-forte: #d6d1c5;
   --neutro: #efede7;
-  --ultra: #e2532b;
+  /* #267: um tom abaixo, para o logo e o ícone do caminho aberto (na pílula tingida do celular) passarem de 3:1 */
+  --ultra: #d44b25;
   --ultra-suave: #fde5da;
   --ultra-tinta: #a83a18;
   --realce: #fde5da;
@@ -40,7 +41,8 @@
   /* o azul do Trello (#240): o botão do Trello, em todo o app */
   --trello: #0c66e4;
   --trello-fundo: #e9f2ff;
-  --perigo: #a33a2a;
+  /* #267: o perigo mais sóbrio (menos saturado), com o texto acima de 4,5:1 */
+  --perigo: #934034;
   --sombra-menu: 0 0 0 1px rgb(26 25 22 / 8%), 0 6px 14px rgb(26 25 22 / 8%), 0 18px 40px rgb(26 25 22 / 14%);
   --sombra-folha: 0 1px 2px rgb(26 25 22 / 4%), 0 12px 32px rgb(26 25 22 / 5%);
   /* a sombra curta do que se ergue um pouco do fundo (#264): a opção escolhida do segmento, a bolinha do interruptor */
@@ -89,7 +91,7 @@
     --ok-fundo: #1d3326;
     --trello: #579dff;
     --trello-fundo: #1c2b41;
-    --perigo: #ef9a8c;
+    --perigo: #e0a89f;
     --claquete-borda: 0 0 0 1px #34312b;
     --contorno-cursor: #8a867d;
     --orelha-linha: #5c5850;
@@ -131,7 +133,7 @@
   --ok-fundo: #1d3326;
   --trello: #579dff;
   --trello-fundo: #1c2b41;
-  --perigo: #ef9a8c;
+  --perigo: #e0a89f;
   --claquete-borda: 0 0 0 1px #34312b;
   --contorno-cursor: #8a867d;
   --orelha-linha: #5c5850;
@@ -1025,7 +1027,8 @@ kbd {
    ========================================================= */
 .fila-topo { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 14px; }
 .fila-topo h2 { font-size: 28px; }
-.fila-topo h2 em { font: 600 0.9em var(--sans); font-style: normal; font-variant-numeric: tabular-nums; color: var(--tinta); }
+/* #267: quantos estão na fila, no subtítulo, com o número do app */
+.fila-conta .fila-total { font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
 .fila-conta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 13.5px; color: var(--tinta2); }
 .fila-conta span { display: inline-flex; align-items: center; gap: 7px; }
 .ponto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -1215,11 +1218,15 @@ kbd {
 
 /* escolha do cursor, no menu do perfil */
 .escolha-cursor { border-top: 1px solid var(--regua); margin-top: 12px; padding-top: 12px; }
-.escolha-cursor-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-.escolha-cursor-grade button { display: grid; place-items: center; height: 48px; border: 1px solid transparent; border-radius: 10px; background: var(--neutro); padding: 0; transition: border-color var(--rapido) var(--suave), transform var(--rapido) var(--suave); }
-.escolha-cursor-grade button:hover { transform: translateY(-1px); border-color: var(--regua-forte); }
-.escolha-cursor-grade button[aria-checked='true'] { border-color: var(--ultra); background: var(--ultra-suave); }
-.escolha-cursor-grade svg { transform: translate(2px, 2px); }
+/* #267: o cursor numa lista de nomes, como as opções de um menu: o ponteiro pequeno, na sua cor (é o que os colegas
+   veem), e o nome; o escolhido no fundo tingido, sem o quadro grande de cada desenho */
+.escolha-cursor-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; margin-top: 6px; }
+.escolha-cursor-grade button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 8px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font: 500 13px var(--sans); text-align: left; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.escolha-cursor-grade button:hover { background: var(--neutro); color: var(--tinta); }
+.escolha-cursor-grade button[aria-checked='true'] { background: var(--ultra-suave); color: var(--tinta); }
+.escolha-cursor-grade button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.escolha-cursor-grade .cursor-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.escolha-cursor-grade svg { flex: none; }
 /* respiro para a orelha dobrada não cobrir o botão */
 .ficha { padding-right: 30px; }
 @media (max-width: 860px) { .ficha { padding-right: 22px; } }
@@ -1345,10 +1352,16 @@ kbd {
 .escolha-tema-opcoes button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 4px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--tinta2); font: 500 12px var(--sans); cursor: pointer; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .escolha-tema-opcoes button:hover { color: var(--tinta); }
 .escolha-tema-opcoes button[aria-checked='true'] { background: var(--cartao); color: var(--tinta); box-shadow: var(--sombra-leve); }
-.amostra-tema { width: 38px; height: 24px; border-radius: 5px; border: 1px solid var(--regua-forte); overflow: hidden; display: block; }
-.amostra-tema.claro { background: linear-gradient(#f1efe9 0 30%, #fffefb 30%); box-shadow: inset 8px -6px 0 -4px #e2532b; }
-.amostra-tema.escuro { background: linear-gradient(#121110 0 30%, #211f1c 30%); box-shadow: inset 8px -6px 0 -4px #ff8a5c; }
-.amostra-tema.sistema { background: linear-gradient(135deg, #fffefb 0 50%, #211f1c 50%); }
+/* #267: a amostra mostra o tema que ela escolhe, nos dois temas: a mesa, o papel e o laranja de cada um, em variáveis
+   da própria amostra (os valores de --mesa, --papel e --ultra do claro e do escuro); o laranja é um pontinho, sem sombra */
+.amostra-tema {
+  --claro-mesa: #f1efe9; --claro-papel: #fffefb; --claro-ultra: #d44b25; --escuro-mesa: #121110; --escuro-papel: #211f1c; --escuro-ultra: #ff8a5c;
+  position: relative; width: 38px; height: 24px; border-radius: 5px; border: 1px solid var(--regua-forte); overflow: hidden; display: block;
+}
+.amostra-tema::after { content: ''; position: absolute; left: 5px; bottom: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--amostra-ultra, transparent); }
+.amostra-tema.claro { --amostra-ultra: var(--claro-ultra); background: linear-gradient(var(--claro-mesa) 0 30%, var(--claro-papel) 30%); }
+.amostra-tema.escuro { --amostra-ultra: var(--escuro-ultra); background: linear-gradient(var(--escuro-mesa) 0 30%, var(--escuro-papel) 30%); }
+.amostra-tema.sistema { background: linear-gradient(135deg, var(--claro-papel) 0 50%, var(--escuro-papel) 50%); }
 
 /* ---------- Trello ---------- */
 .ficha-trello {
@@ -1493,7 +1506,13 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .cats { display: flex; flex-wrap: wrap; gap: 6px; }
 .cats button { font: 500 13px var(--sans); padding: 6px 11px; border-radius: 999px; border: 1px solid var(--regua-forte); color: var(--tinta2); background: none; cursor: pointer; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .cats button:hover { border-color: var(--tinta3); color: var(--tinta); }
-.cats button[aria-checked='true'], .cats button[aria-pressed='true'] { background: var(--ultra); color: #fff; border-color: var(--ultra); }
+/* #267: nada de laranja cheio. A escolha de uma (radiogroup: a categoria, o tipo da ilha, o acervo) é o segmento do app
+   (o fundo neutro e a escolhida no cartão, erguida); o ligar e desligar (aria-pressed) é a pílula preta da PilulaDeFiltro */
+.cats button[aria-pressed='true'] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.cats[role='radiogroup'] { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--neutro); }
+.cats[role='radiogroup'] button { border-color: transparent; border-radius: 8px; padding: 5px 11px; }
+.cats[role='radiogroup'] button:hover { border-color: transparent; }
+.cats[role='radiogroup'] button[aria-checked='true'] { background: var(--cartao); color: var(--tinta); box-shadow: var(--sombra-leve); }
 .caminhos-cad { border: 1px dashed var(--regua-forte); border-radius: 10px; padding: 12px 12px 4px; margin-bottom: 14px; }
 .caminhos-cad .titulo { font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); margin-bottom: 10px; }
 .previa-caminho { font: 500 11.5px/1.6 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; margin-bottom: 8px; }
@@ -1534,8 +1553,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .trilha-cad b { color: var(--tinta); font-weight: 600; }
 .trilha-cad svg { flex: none; }
 .filtro-tipos { padding: 10px 18px; border-bottom: 1px solid var(--regua); }
-.filtro-tipos button { padding: 4px 10px; font-size: 12.5px; }
-.filtro-tipos button.sem:not([aria-pressed='true']) { color: var(--falta); }
+.filtro-tipos .cfg-filtro { height: 28px; padding: 0 11px; font-size: 12.5px; }
 .arte-acervo { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 18px; border-top: 1px solid var(--regua); }
 .filtro-tipos + .arte-acervo { border-top: 0; }
 .arte-acervo .t { font: 600 14px var(--sans); color: var(--tinta); text-transform: uppercase; overflow-wrap: anywhere; }

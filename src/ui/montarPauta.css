@@ -27,8 +27,10 @@
 .montar-turno { margin-bottom: 16px; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
 .montar-turno-cab { display: flex; align-items: baseline; gap: 12px; padding: 10px 14px 9px; }
 .montar-turno:has(.montar-celulas) .montar-turno-cab { border-bottom: 1px solid var(--regua); }
-.montar-turno-cab h2 { font: 400 22px/1 var(--serifa); margin: 0; }
-.montar-turno-h { font: 500 11.5px var(--mono); color: var(--tinta3); }
+/* #267: o turno é o nome do bloco, na Inter (como a cabeça dos grupos e das praças), e o horário é o número do app (Inter,
+   tabular), e não a serifa e a mono */
+.montar-turno-cab h2 { font: 600 16px/1.2 var(--sans); margin: 0; color: var(--tinta); }
+.montar-turno-h { font: 500 12.5px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; }
 .montar-turno-cab .espaco { flex: 1; min-width: 8px; }
 .montar-turno-cab .botao-texto { margin-left: auto; white-space: nowrap; }
 .montar-celulas { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); border-radius: 0 0 14px 14px; }

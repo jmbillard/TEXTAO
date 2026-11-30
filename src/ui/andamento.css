@@ -13,10 +13,13 @@
 .andamento a:hover { color: var(--ultra-tinta); text-decoration-color: currentColor; }
 
 /* ---------- a trilha ---------- */
-.and-trilha { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
-.and-etapa { position: relative; padding-top: 28px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.and-etapa::before { content: ''; position: absolute; top: 9px; left: 0; right: -12px; height: 2px; background: var(--regua); }
-.and-etapa:last-child::before { right: 0; }
+.and-trilha { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 80ch; }
+/* #267: as etapas em lista vertical, uma por linha (o número e o nome, o resumo embaixo, em 12,5 px), e não a linha de seis
+   colunas estreitas; o fio desce de uma bolinha para a outra */
+.and-etapa { position: relative; padding: 0 0 16px 32px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.and-etapa::before { content: ''; position: absolute; top: 22px; bottom: 0; left: 9px; width: 2px; background: var(--regua); }
+.and-etapa:last-child { padding-bottom: 0; }
+.and-etapa:last-child::before { display: none; }
 .and-etapa[data-sit='pronta']::before { background: var(--ok); }
 .and-ponto { position: absolute; top: 0; left: 0; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--regua-forte); background: var(--papel); }
 .and-etapa[data-sit='pronta'] .and-ponto { border-color: var(--ok); background: var(--ok); }
@@ -58,11 +61,8 @@
 .and-sem-etapa summary small { font-weight: 400; color: var(--tinta3); }
 
 /* ---------- o celular: só consulta ---------- */
-.no-celular .and-trilha { grid-template-columns: 1fr; gap: 0; }
-.no-celular .and-etapa { padding: 0 0 16px 32px; }
-.no-celular .and-etapa::before { top: 22px; bottom: 0; left: 9px; right: auto; width: 2px; height: auto; }
-.no-celular .and-etapa:last-child::before { display: none; }
 .no-celular .and-criterio .and-tickets { margin-left: 0; }
 .no-celular .and-ticket { flex-wrap: wrap; row-gap: 2px; }
 .no-celular .and-titulo { flex-basis: calc(100% - 70px); white-space: normal; }
 .no-celular .and-sit, .no-celular .and-quando, .no-celular .and-etiqueta { margin-left: 66px; }
+.and-tickets:empty { display: none; }

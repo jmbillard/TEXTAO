@@ -86,7 +86,7 @@ const PAUTA = [
   linha('Show Extra 28/11 (XYZ)', 'Bruno Teixeira', '2026-11-27'),
 ];
 
-async function abrir(navegador, url, opcoes, { email = LIA, hash = '#/correcoes' } = {}) {
+async function abrir(navegador, url, opcoes, { email = LIA, hash = '#/configuracao/grafia' } = {}) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
@@ -130,15 +130,20 @@ async function noComputador(navegador, url, teable, tema) {
   await p.locator('.perfil-painel .perfil-link', { hasText: 'Correção de grafia' }).click();
   await grupo(p, 'corrigir').locator('.cor-tabela').waitFor();
   await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();
-  assert.equal(new URL(p.url()).hash, '#/correcoes');
+  // #267: uma página da Configuração, ao lado da Pauta e escala (a coluna marca a Pauta e escala)
+  assert.equal(new URL(p.url()).hash, '#/configuracao/grafia');
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Correção de grafia');
+  assert.equal((await p.locator('.cfg-coluna [aria-current="page"]').getAttribute('data-pagina')), 'pauta');
   // #264: a barra do topo de todas as telas (o logo, os caminhos, a lupa e o perfil), e não a barra própria
-  await p.locator('.pagina.correcoes .barra-topo').waitFor();
-  assert.equal(await p.locator('.pagina.correcoes .cad-topo').count(), 0, 'sem a barra própria ("‹ Fila" e o logo)');
+  await p.locator('.pagina.configuracao .barra-topo').waitFor();
+  assert.equal(await p.locator('.pagina.configuracao .cad-topo').count(), 0, 'sem a barra própria ("‹ Fila" e o logo)');
   assert.equal(await p.locator('.barra-topo .perfil-botao').count(), 1, 'o perfil no lugar de sempre');
+  // #267: a tabela no desenho da tabela densa das Pessoas (o cartão com raio de 14 px, o cabeçalho de 40 px)
+  const densa = await grupo(p, 'corrigir').locator('.cor-tabela').evaluate((t) => ({ raio: getComputedStyle(t).borderTopLeftRadius, cabeca: Math.round(t.querySelector('th').getBoundingClientRect().height), letra: getComputedStyle(t.querySelector('td')).fontSize }));
+  assert.deepEqual(densa, { raio: '14px', cabeca: 40, letra: '13.5px' }, `a tabela densa (${JSON.stringify(densa)})`);
 
-  // o resumo no topo: a pauta e as atrações
-  assert.equal((await p.locator('.cor-resumo').textContent()).replace(/\s+/g, ' ').trim(), '3 propostas de correção na pauta da edição e 1 código não reconhecido. 2 grupos de atrações parecidas.');
+  // o resumo no topo, na cabeça das páginas: a pauta e as atrações
+  assert.equal((await p.locator('.cfg-resumo').textContent()).replace(/\s+/g, ' ').trim(), '3 propostas de correção · 2 grupos de atrações parecidas · 1 código não reconhecido');
 
   // "de → para", com o dia e o editor; a mais recente primeiro; só o código muda
   const corrigir = grupo(p, 'corrigir');
@@ -196,7 +201,7 @@ async function naoSaoAMesma(navegador, url, teable) {
   await p.reload();
   await grupoDeAtracoes(p, 'recAtrE2e1+recAtrE2e2').waitFor();
   assert.equal(await antartida.count(), 0, 'o grupo marcado não volta');
-  assert.match((await p.locator('.cor-resumo').textContent()).replace(/\s+/g, ' '), /1 grupo de atrações parecidas\./);
+  assert.match((await p.locator('.cfg-resumo').textContent()).replace(/\s+/g, ' '), /1 grupo de atrações parecidas/);
   // guardado no PROMeiro: nada foi ao Teable para gravar
   assert.deepEqual(teable.estado.pedidos.filter((x) => !x.startsWith('GET ')), []);
   assert.deepEqual(erros, []);
@@ -400,7 +405,7 @@ async function juntarEDesfazer(navegador, url, teable) {
   const registro = grupo(p, 'registro');
   await registro.locator('tbody tr', { hasText: '→ A Clínica' }).waitFor();
   assert.equal((await registro.locator('tbody tr .cor-de-para').first().textContent()).trim(), 'A Clínica + Clinica → A Clínica: 2 artes do acervo, 1 key e 1 regra');
-  assert.match((await p.locator('.cor-resumo').textContent()).replace(/\s+/g, ' '), /Nenhuma atração parecida com outra\./);
+  assert.match((await p.locator('.cfg-resumo').textContent()).replace(/\s+/g, ' '), /nenhuma atração parecida com outra/);
   await capturar(p, '09-juntadas');
   // desfazer: a ficha que saiu volta (com outro id), com as artes e a key; a que ficou volta ao nome de antes
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();

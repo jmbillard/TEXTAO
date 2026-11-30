@@ -33,8 +33,6 @@
 .lq-acoes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 16px; margin-top: 4px; }
 .lq-acoes .botao { height: auto; min-height: 38px; }
 .lq-buscar span { overflow-wrap: anywhere; text-align: left; }
-.lq-simples .lq { gap: 14px; }
-.lq-simples .lq .lq-titulo { font-size: 26px; }
 
 /* o desenho: traço à mão */
 .lq-mao { fill: none; stroke-linecap: round; stroke-linejoin: round; }

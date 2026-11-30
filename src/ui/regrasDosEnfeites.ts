@@ -35,23 +35,25 @@ export function temaDaData(agora: Date): TemaDaData | null {
   return null;
 }
 
-/* ---------- a escolha de desligar, guardada no navegador ---------- */
+/* ---------- a escolha de ligar, guardada no navegador ---------- */
+/* #267: desligados de fábrica (o app sóbrio, igual para todos); quem quiser liga no perfil. Quem tinha desligado antes
+   ("desligados") continua desligado. */
 
 const CHAVE = 'promeiro.enfeites';
 const AVISO = 'promeiro:enfeites';
 
 export function enfeitesLigados(): boolean {
   try {
-    return localStorage.getItem(CHAVE) !== 'desligados';
+    return localStorage.getItem(CHAVE) === 'ligados';
   } catch {
-    return true;
+    return false;
   }
 }
 
 export function ligarEnfeites(ligados: boolean) {
   try {
-    if (ligados) localStorage.removeItem(CHAVE);
-    else localStorage.setItem(CHAVE, 'desligados');
+    if (ligados) localStorage.setItem(CHAVE, 'ligados');
+    else localStorage.removeItem(CHAVE);
   } catch {
     /* sem armazenamento: vale só até recarregar */
   }

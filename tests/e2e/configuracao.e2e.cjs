@@ -2355,6 +2355,9 @@ async function andamento(navegador, url, github, tema) {
   assert.deepEqual(await etapas.evaluateAll((xs) => xs.map((x) => x.dataset.sit)), ['atual', 'futura', 'futura', 'futura', 'futura', 'futura']);
   assert.equal(await p.locator('.and-etapa[aria-current="step"] strong').textContent(), 'Espelho');
   assert.equal((await etapas.first().locator('.and-selo').textContent()).trim(), '1 de 3 critérios');
+  // #267: as etapas em lista vertical também no computador (uma por linha, o resumo sem quebrar em colunas de 10 px)
+  const tops = await etapas.evaluateAll((xs) => xs.map((x) => Math.round(x.getBoundingClientRect().top)));
+  assert.ok(tops.every((t, i) => i === 0 || t > tops[i - 1]), `as etapas uma embaixo da outra (${tops.join(', ')})`);
   // 2. os critérios de saída da etapa 1, com a bolinha e os tickets que apoiam cada um
   const criterios = p.locator(`${ANDAMENTO('criterios')} .and-criterio`);
   assert.equal(await criterios.count(), 3);
@@ -2413,6 +2416,9 @@ async function andamento(navegador, url, github, tema) {
   await p.waitForTimeout(100);
   await semVagaFechando();
   assert.deepEqual(await numeros(p.locator(`${ANDAMENTO('em-andamento')} > .cfg-secao-corpo > .and-tickets .and-ticket`)), [303, 302]);
+  // #267: o "nenhum ticket" da lista que a busca esvaziou entra pela vaga dela (as Vagas), como os tickets, e não de estalo
+  const vazios = await p.locator('.andamento .and-tickets').evaluateAll((ls) => ls.filter((l) => /Nenhum ticket com/.test(l.textContent)).map((l) => !!l.querySelector('.vaga-y') && [...l.querySelectorAll('.vaga-y')].some((v) => /Nenhum ticket com/.test(v.textContent))));
+  assert.ok(vazios.length > 0 && vazios.every(Boolean), `o vazio da busca entra pela vaga (${JSON.stringify(vazios)})`);
   assert.equal(await criterios.count(), 2, 'o critério do celeiro e o da balança (pelo trinco)');
   await capturar(p, `97-andamento-busca-${nome}`);
   await lupa(p).press('Escape');
