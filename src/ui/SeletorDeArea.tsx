@@ -33,8 +33,8 @@ export function SeletorDeArea({ areas, atual, admin, trocar }: { areas: readonly
   return (
     <span className="caminho-area" ref={caixa}>
       <span className="caminho-area-barra" aria-hidden="true">/</span>
-      <button type="button" className="seletor-area" aria-haspopup="menu" aria-expanded={aberto} aria-label={`Área: ${atual}. Trocar de área`} title="Trocar de área" onClick={() => setAberto((v) => !v)}>
-        {/* no celular, o ícone da área no lugar do nome, para os caminhos do topo caberem (#168) */}
+      <button type="button" className="seletor-area" aria-haspopup="menu" aria-expanded={aberto} aria-label={`Área: ${atual}. Trocar de área`} title={`Área: ${atual}. Trocar de área`} onClick={() => setAberto((v) => !v)}>
+        {/* no tablet, o ícone da área no lugar do nome (#168); no celular, só a setinha (#311) */}
         <span className="seletor-area-icone" aria-hidden="true"><Icone nome={ICONE[atual]} tam={20} /></span>
         <span className="seletor-area-nome">{atual}</span>
         <Icone nome="baixo" tam={14} traco={2.2} />
