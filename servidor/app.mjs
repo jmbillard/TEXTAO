@@ -70,6 +70,7 @@ import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, tituloLimpo } 
 import { ancoraValida, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
+import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
 import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
 import { andamentoDaArte, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
@@ -5146,7 +5147,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (doPedido) {
       // o Pedido avulso na Entrada (#211), para quem tem a permissão "pedir arte" (na praça; o servidor confere):
       //   GET  …/pedido → { atracoes: [{ nome, chaves }], pracas (as siglas em que a pessoa pede), praca (a dela) }
-      //   GET  …/pedido/sugestoes?praca&atracao&claquete → { parecidas (cards da tela), igual }
+      //   GET  …/pedido/sugestoes?praca&atracao&claquete&exibe&artes → { parecidas (cards da tela), igual, prazoSugerido? (#293) }
       //   POST …/pedido { acao: 'juntar', producao, artes, classificacao } ou { acao: 'criar', claquete, praca, artes,
       //        classificacao, atracao?, prazo? } → { pedido, producao, frase, aviso? }
       //   POST …/pedido/desfazer { pedido } → { desfeito, producao, aviso? }
@@ -5205,7 +5206,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method === 'GET' && o === 'sugestoes') {
         const b = new URL(req.url, 'http://x').searchParams;
         const r = pedidoAvulso.sugestoes({ praca: (b.get('praca') ?? '').slice(0, 20), atracao: (b.get('atracao') ?? '').slice(0, 120), claquete: (b.get('claquete') ?? '').slice(0, 120) }, { atracaoDaClaquete, pracas });
-        return json(res, 200, { parecidas: r.parecidas.map((c) => comAsVersoes(c)), igual: r.igual });
+        // o prazo sugerido (#293) pela exibição que a pessoa escreveu na claquete, e as artes do rascunho
+        const exibe = b.get('exibe') ?? '';
+        const prazoSugerido = ehDiaDoPrazo(exibe) ? producoes.sugerirPrazo({ praca: b.get('praca') ?? '', artes: Number(b.get('artes') ?? '') || null, exibe }) : null;
+        return json(res, 200, { parecidas: r.parecidas.map((c) => comAsVersoes(c)), igual: r.igual, ...(prazoSugerido ? { prazoSugerido } : {}) });
       }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};

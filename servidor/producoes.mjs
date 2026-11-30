@@ -35,12 +35,13 @@ import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { separarPessoas } from '../src/modelo/pessoas.ts';
-import { eventosDaReleitura } from '../src/modelo/eventosDoTeable.ts';
+import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDoTeable.ts';
 import { eventosDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { artesAgrupadas, artesDaProducao } from './trello.mjs';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
-import { prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
+import { hojeEmSaoPaulo, prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
+import { prazoSugerido } from '../src/modelo/prazoSugerido.ts';
 import { diaNoAr } from './api-das-producoes.mjs';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { fogoNoNivel } from './artes.mjs';
@@ -323,7 +324,7 @@ const altaDaLinha = (l) => prioridadeQueVale(ehAlta(l.prioridade), lerAjuste(l.p
 const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (lista(l.artes_apagadas).length || lista(l.artes_novas).length ? null : l.artes_quantidade) ?? null;
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
+const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
   COALESCE((SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1),
     -- a Produção que nasceu de um Pedido avulso (#211): quem pediu
     (SELECT ev.quem_id FROM eventos ev WHERE ev.producao_id = p.id AND ev.tipo = 'pedido' AND ev.campo = 'criado' ORDER BY ev.quando LIMIT 1)) AS criada_por
@@ -361,6 +362,8 @@ const PEDIDO_NOVO_MS = 24 * 3_600_000;
 
 /** Quantas Produções cada página da busca da tela de produções traz (#161). */
 export const POR_PAGINA_DA_BUSCA = 30;
+/** Quantos dias de entregas o prazo sugerido (#293) lê: os últimos meses, que dizem como a equipe trabalha agora. */
+export const DIAS_DO_HISTORICO = 180;
 
 /** A origem dos eventos feitos na tela de produções (#110). */
 export const ORIGEM_PROMEIRO = 'PROMeiro';
@@ -503,6 +506,12 @@ export function criarProducoes(db) {
     // a busca da tela de produções (#161): o histórico todo, também os entregues antigos, sem as arquivadas, das mais
     // recentes (pela entrega ou, sem ela, pela entrada) para as mais antigas
     daBusca: db.prepare(`${DA_TELA} WHERE p.arquivada = 0 AND p.apagada IS NULL ORDER BY COALESCE(p.entrega_em, p.entrada_em, p.criada_em) DESC, p.criada_em DESC`),
+    // o histórico do prazo sugerido (#293): as entregues dos últimos meses, com a entrega, a exibição e o que as faz
+    // parecidas (a praça, a complexidade e as artes)
+    historicoDoPrazo: db.prepare(
+      `SELECT p.praca, p.complexidade, p.claquete, p.exibicao_em, p.entrada_em, p.entrega_em, p.artes, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade
+       FROM producoes p WHERE p.etapa = 'entregue' AND p.entrega_em IS NOT NULL AND p.entrega_em >= ? AND p.apagada IS NULL`,
+    ),
     // a Produção mudada na tela (#110), para a tela mostrar sem reler tudo
     umaNaTela: db.prepare(`${DA_TELA} WHERE p.id = ? AND p.arquivada = 0 AND p.apagada IS NULL`),
     // a Produção da campanha (#180): como o card da tela, também a arquivada (que continua na campanha)
@@ -1447,10 +1456,34 @@ export function criarProducoes(db) {
     return !!u && (u.campo === 'criado' || u.campo === 'juntado') && Date.now() - Date.parse(u.quando) < PEDIDO_NOVO_MS;
   }
 
+  /** O histórico do prazo sugerido (#293, src/modelo/prazoSugerido.ts): as entregues dos últimos `DIAS_DO_HISTORICO`
+      dias, com a entrega, a exibição (a mesma do card, `diaNoAr`), a praça, a complexidade e as artes. */
+  function historicoDoPrazo() {
+    return q.historicoDoPrazo.all(new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString()).flatMap((l) => {
+      const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em);
+      return exibe ? [{ praca: l.praca ?? '', complexidade: nivelDaComplexidade(l.complexidade), artes: artesAProduzir(l), entregaEm: l.entrega_em, exibe }] : [];
+    });
+  }
+
+  /** O prazo sugerido (#293) de um card que ainda não é Produção (o rascunho do Pedido avulso): a praça, as artes e a
+      exibição (AAAA-MM-DD); sem a complexidade, vale o grupo da praça. null sem sugestão. */
+  function sugerirPrazo({ praca, artes, exibe }) {
+    return prazoSugerido({ praca: praca ?? '', complexidade: null, artes: Number.isInteger(artes) && artes > 0 ? artes : null, exibe, prazo: null, etapa: 'entrada' }, historicoDoPrazo(), hojeEmSaoPaulo());
+  }
+
   function paraATela(atracaoDaClaquete) {
+    // o histórico do prazo sugerido, lido uma vez por leitura (e só quando algum card precisa)
+    let historico = null;
+    const sugerido = (l, exibe) => {
+      if (l.prazo_em || l.etapa === 'entregue' || !exibe) return null;
+      historico ??= historicoDoPrazo();
+      return prazoSugerido({ praca: l.praca ?? '', complexidade: nivelDaComplexidade(l.complexidade), artes: artesAProduzir(l), exibe, prazo: null, etapa: l.etapa }, historico, hojeEmSaoPaulo());
+    };
     return (l) => {
       // o dia em que vai ao ar (#222): a exibição ligada ou a data da claquete; só para mostrar, nunca é prazo
       const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em);
+      // o prazo sugerido (#293): a proposta pela exibição, para aceitar com um toque; nunca é prazo até alguém aceitar
+      const sugestao = sugerido(l, exibe);
       return {
         id: l.id,
         claquete: l.claquete,
@@ -1465,6 +1498,7 @@ export function criarProducoes(db) {
         // o prazo (#222): o deadline que alguém definiu, com dia e hora; sem ele, nenhum. Nem a exibição nem a claquete
         // são prazo: o "atrasou" vem só dele
         prazo: l.prazo_em || null,
+        ...(sugestao ? { prazoSugerido: sugestao } : {}),
         // a exibição (#222), à parte e menor: o dia em que vai ao ar (a ligada ou, sem ela, a data da claquete)
         exibe,
         // quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222)
@@ -1582,6 +1616,7 @@ export function criarProducoes(db) {
     doRoteiro,
     naTela,
     umaNaTela,
+    sugerirPrazo,
     daCampanha,
     naBusca,
     paraOPadeiro,
