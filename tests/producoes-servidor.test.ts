@@ -256,7 +256,7 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     // G5: produzindo, entregue ontem (fica), entregue há 5 dias (sai) e um filme sem card
     registro('recTela4', { card_ID: card(14), claquete: `Novela Sinfonia ${dm(2)}`, status: '["PRODUZINDO","AGUARDANDO MATERIAL"]', designers: '["Designer Um","Designer Dois"]', artes: 'HOJE | AMANHÃ', data_entrada: ha(2) }),
     registro('recTela5', { card_ID: card(15), claquete: `Jogo Final ${dm(0)}`, status: '["FINALIZADO"]', designers: '["Designer Um"]', entregue: true, data_entrada: ha(3), data_entrega: ha(1) }),
-    registro('recTela6', { card_ID: card(16), claquete: `Jogo Antigo ${dm(-4)}`, status: '["FINALIZADO"]', designers: '["Designer Dois"]', entregue: true, data_entrada: ha(8), data_entrega: ha(5) }),
+    registro('recTela6', { card_ID: card(16), claquete: `Jogo Antigo ${dm(-9)}`, status: '["FINALIZADO"]', designers: '["Designer Dois"]', entregue: true, data_entrada: ha(12), data_entrega: ha(9) }),
     registro('recTela8', { card_ID: '', claquete: `Filme da Tarde ${dm(4)}`, status: '["FILME"]', designers: null, filme: [{ id: 'recFilme9', title: 'Filme da Tarde' }], data_entrada: ha(1) }),
     // RJ: arquivada (sai)
     registro('recTela7', { card_ID: card(17), claquete: `RIO Show ${dm(2)}`, status: '["PRODUZINDO"]', designers: '["Designer Um"]', arquivado: true, data_entrada: ha(2) }),
@@ -279,7 +279,7 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
   it('qualquer pessoa logada lê; um bloco por praça, na ordem das praças, com as três colunas', async () => {
     const { r, corpo } = await tela();
     expect(r.status).toBe(200);
-    expect(corpo.entregueDias).toBe(3);
+    expect(corpo.entregueDias).toBe(7);
     expect(corpo.blocos.map((f) => [f.praca, f.nome])).toEqual([
       ['G5', 'Rede (G5)'],
       // #282: os Filmes e os VTs são praças sem opção no Trello, na ordem das praças (os VTs antes do RJ)
@@ -374,7 +374,7 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(cozinha).not.toHaveProperty('letraEVersao');
   });
 
-  it('o Entregue mostra só os entregues dos últimos 3 dias; as arquivadas não aparecem', async () => {
+  it('o Entregue mostra só os entregues dos últimos 7 dias (#284); as arquivadas não aparecem', async () => {
     const { corpo } = await tela();
     expect(claquetes(daPraca(corpo, 'G5').colunas.entregue)).toEqual([`Jogo Final ${dm(0)}`]);
     expect(daPraca(corpo, 'RJ').colunas).toEqual({ entrada: [], produzindo: [], entregue: [] });

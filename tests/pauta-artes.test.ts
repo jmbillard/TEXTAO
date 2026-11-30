@@ -11,9 +11,9 @@ describe('as artes prontas da claquete', () => {
   it('escreve quantas estão prontas como o card de Produções: nenhuma, algumas ou todas', () => {
     expect(artesNaClaquete(3, 0)).toBe('3 artes');
     expect(artesNaClaquete(1, 0)).toBe('1 arte');
-    expect(artesNaClaquete(3, 2)).toBe('2 de 3 artes');
-    expect(artesNaClaquete(3, 3)).toBe('3 de 3 artes');
-    expect(artesNaClaquete(1, 1)).toBe('1 de 1 arte');
+    expect(artesNaClaquete(3, 2)).toBe('2/3 artes');
+    expect(artesNaClaquete(3, 3)).toBe('3/3 artes');
+    expect(artesNaClaquete(1, 1)).toBe('1/1 arte');
     expect(artesNaClaquete(null, 0)).toBe('');
   });
   it('o resumo soma as prontas das praças, sem passar das artes de cada uma', () => {
