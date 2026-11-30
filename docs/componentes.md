@@ -56,7 +56,7 @@ um no claro e no escuro. Fora do Clássico, a raiz leva `data-estilo` e os token
 |---|---|---|---|---|---|
 | Títulos (`--serifa`) | a Newsreader | a Inter pesada (800) | a Inter (600) | a Pixelify Sans; os títulos grandes e o logo na Silkscreen | a Chakra Petch, em caixa-alta nos títulos de tela |
 | Claquete e caminho (`--mono`) | a IBM Plex Mono | a mono | a Inter | a mono | a mono |
-| `Rabisco` (aba, caminho do topo, critério) | à mão, `--ultra` | à mão, no gradiente laranja → rosa → lilás | a linha reta, sem a escrita | em degraus, as tirinhas em quadros | o traço neon com a quina |
+| `Rabisco` (aba, caminho do topo, critério; #292) | à mão, `--ultra` | nenhum: o escolhido fica na cor e no peso | a linha reta, sem a escrita | a linha reta, `--ultra` (no topo, o amarelo da faixa) | a linha reta em neon |
 | `GrifoDaPrioridade` | o marca-texto amarelo | o marca-texto no gradiente | sem grifo: a etiqueta "Alta" depois do título | o bloco amarelo com o degrau da sombra | o sublinhado magenta com o tingido |
 | `Riscado` (a arte feita) | à mão | à mão | reto | reto | reto |
 | `Claquete` | a preta com a ripa de cores | o gradiente fundo, a ripa listrada | o cartão neutro, sem a ripa | a pixel art, a ripa em listras duras | o painel escuro com o fio ciano, a ripa ciano e magenta |
@@ -65,6 +65,7 @@ um no claro e no escuro. Fora do Clássico, a raiz leva `data-estilo` e os token
 | Etiquetas (`etiqueta-do-card`, marcadores) | a pílula tingida | a pílula | o cinza neutro de canto curto | quadradas | chanfradas, com o fio no tom |
 | `NumeroCirculado` | o círculo à caneta | a pílula no gradiente | o quadrinho neutro | o quadradinho laranja com a borda em degrau | o quadro chanfrado em magenta |
 | Ilustrações (fila zerada, comemoração, link quebrado) | as cenas | as cenas | o ícone simples, sem animação | as cenas | as cenas |
+| Cantos (#292) | os raios de sempre | os raios de sempre | os raios de sempre | nenhum raio, em nada (o elemento, o `::before` e o `::after`, e o `rx` da borda de soltar): o `e2e:raio-e-risco` mede | sem raio: as quinas chanfradas nas peças que não rolam |
 | Textura do papel | a escolha do perfil | lisa | lisa | lisa | lisa |
 | Barra do topo | a mesa | a faixa no gradiente, de ponta a ponta | a mesa | a faixa de console | o fio neon embaixo |
 
@@ -97,7 +98,7 @@ um no claro e no escuro. Fora do Clássico, a raiz leva `data-estilo` e os token
 | `NadaNaBusca` | `pecas.tsx` | O vazio da busca: "nada com “x”", com onde se buscou. | Toda busca sem resultado. |
 | `PilulaDeFiltro` | `pecas.tsx` | A pílula de um filtro: o nome e o número pequeno; ligada, preta (`aria-pressed`). Um clique liga e desliga. | Os filtros de uma lista: as Pessoas (por papel, por praça), as Produções ("sem designer" e "meus cards", #217) e os tipos do acervo da ficha da atração (#267). Nada de pílula laranja cheia: a escolha de uma (o `.cats` com `radiogroup`, a categoria da atração) é o segmento (o fundo neutro e a escolhida no cartão). |
 | `AbaComRabisco` | `pecas.tsx` | A aba das listas com abas (`abas-cad`): fechada, o ícone (ou o nome, com `mostrarNome`) e o número pequeno, com o nome no title e no aria-label (#226); ativa, o nome com o número em laranja e o rabisco que se escreve embaixo (o `Rabisco`). | As abas de uma lista: as Duplicadas e os Padeiros, as Pessoas e papéis e os Roteiros. |
-| `Rabisco` | `pecas.tsx` | O rabisco sob o que está escolhido, com a opção por tema dentro dele (#265): à mão, no gradiente, reto, em degraus ou neon. Quem usa dá a classe (`sub`) e o lugar. | A `AbaComRabisco`, o caminho aberto do topo, as abas do critério e da forma das agendas e o filtro das prioridades. |
+| `Rabisco` | `pecas.tsx` | O rabisco sob o que está escolhido, com a forma por estilo dentro dele (#292, `riscoDoEstilo`): à mão no Clássico, nenhum no Gradientes e a linha reta no Careta, no Retrô e no Cyberpunk (a forma em `data-risco`; o `e2e:raio-e-risco` confere). Quem usa dá a classe (`sub`) e o lugar. | A `AbaComRabisco`, o caminho aberto do topo, as abas do critério e da forma das agendas e o filtro das prioridades. |
 
 **O lugar da lupa** (#209; `estilos.css`, perto de `.lupa-do-topo`). A lupa mora na barra do topo do app (`.barra-topo`:
 o logo, o seletor de área, os caminhos e o perfil), logo à esquerda do perfil, e fica no mesmo lugar (x e y) em todas as

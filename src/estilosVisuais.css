@@ -627,11 +627,15 @@
 /* =========================================================
    As peças por tema
    As peças com a forma que muda (o grifo, o rabisco, a claquete, os botões principais, a bolinha e as etiquetas):
-   a opção por tema de cada uma, por cima do desenho de sempre. O que muda o DOM (o rabisco em degraus, o traço neon, a
+   a opção por tema de cada uma, por cima do desenho de sempre. O que muda o DOM (o risco reto ou nenhum, a
    etiqueta "Alta" do Careta, o ícone no lugar das ilustrações) fica dentro da própria peça (useEstiloVisual).
    ========================================================= */
 
 /* ---------- o que vale nos quatro ---------- */
+/* o risco do escolhido (#292, o Rabisco): a linha reta no Careta, no Retrô e no Cyberpunk (a peça desenha; no
+   Gradientes, a peça não desenha nada), sem a escrita e sem inclinar; a cor é a do risco de sempre, e o tema a troca */
+:root[data-estilo] .rabisco-reto { transform: none; }
+:root[data-estilo] .rabisco-reto path { stroke-width: 2; stroke-linecap: butt; animation: none; stroke-dasharray: none; }
 /* a mesa com o fundo do tema (o gradiente suave, o xadrez de pixel, a grade neon); no Careta, a mesa lisa */
 :root[data-estilo] body { background: var(--mesa-fundo, var(--mesa)); }
 /* a faixa do topo de ponta a ponta (Gradientes, Retrô, Cyberpunk): a barra fica na largura do quadro e a faixa vai até
@@ -694,8 +698,6 @@
 :root[data-estilo='gradientes'] .bolinha-estado:is(.produzindo, .escrevendo, .salvou) { background: var(--grad-vivo); }
 /* as etiquetas: pílulas */
 :root[data-estilo='gradientes'] :is(.etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo) { border-radius: 999px; }
-/* o rabisco: o traço no gradiente (o gradiente vem da peça) */
-:root[data-estilo='gradientes'] .rabisco-gradientes path { stroke-width: 2.8; }
 /* a claquete: o gradiente fundo, com a ripa listrada */
 :root[data-estilo='gradientes'] .claquete { border-radius: 16px; background: var(--grad-claquete); color: #fff; }
 :root[data-estilo='gradientes'] .claquete .ripa { border-radius: 16px 16px 0 0; background: repeating-linear-gradient(115deg, #fff 0 12px, transparent 12px 24px), linear-gradient(90deg, #fb923c, #f472b6, #a78bfa); border-bottom: 0; box-shadow: none; }
@@ -718,8 +720,6 @@
   background: var(--neutro); color: var(--tinta); font: 700 10.5px/1 var(--sans); letter-spacing: 0.02em; white-space: nowrap;
   box-shadow: inset 0 0 0 1px var(--regua-forte);
 }
-/* sem rabisco: a linha reta (a peça desenha), sem a escrita */
-:root[data-estilo='careta'] .rabisco-careta path { stroke-width: 2; stroke-linecap: butt; animation: none; stroke-dasharray: none; }
 /* sem as animações extras: o pulinho do ícone escolhido, o círculo à caneta que se escreve */
 :root[data-estilo='careta'] .icone-do-seletor[data-escolhido] { animation: none; }
 :root[data-estilo='careta'] .icone-do-seletor[data-escolhido] > * { animation: none; }
@@ -763,7 +763,11 @@
   --px-contorno-3: 0 -3px 0 0 var(--px-borda), 0 3px 0 0 var(--px-borda), -3px 0 0 0 var(--px-borda), 3px 0 0 0 var(--px-borda);
 }
 /* nada redondo: o pixel é quadrado (a bolinha, o avatar e o interruptor também) */
-:root[data-estilo='retro'] :is(*, *::before, *::after) { border-radius: 0 !important; }
+:root[data-estilo='retro'] *,
+:root[data-estilo='retro'] *::before,
+:root[data-estilo='retro'] *::after { border-radius: 0 !important; }
+/* o raio que mora no SVG (a borda tracejada da área de soltar) também */
+:root[data-estilo='retro'] .soltar-formiga rect { rx: 0; }
 /* os ícones no traço reto, sem suavizar */
 :root[data-estilo='retro'] svg { stroke-linecap: square; stroke-linejoin: miter; }
 /* a letra pixel nos títulos, no logo e nas siglas; nos rótulos, a pixel pequena */
@@ -793,10 +797,7 @@
 :root[data-estilo='retro'] .barra-topo .perfil-botao { border: 0; background: #f4f4f4; color: #1a1c2c; box-shadow: 0 -2px 0 0 #1a1c2c, 0 2px 0 0 #1a1c2c, -2px 0 0 0 #1a1c2c, 2px 0 0 0 #1a1c2c; }
 :root[data-estilo='retro'] .barra-topo .perfil-avatar { background: var(--px-destaque); color: #1a1c2c; font: 400 10px/28px var(--pixel); }
 :root[data-estilo='retro'] .barra-topo .caminho-nome .sub { top: calc(100% + 2px); }
-:root[data-estilo='retro'] .barra-topo .rabisco-retro { fill: var(--px-destaque); }
-/* o rabisco em degraus: as tirinhas aparecem em quadros */
-:root[data-estilo='retro'] .rabisco-retro { fill: var(--ultra); animation: rabisco-degraus 0.4s 0.2s steps(5) both; }
-@keyframes rabisco-degraus { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+:root[data-estilo='retro'] .barra-topo .rabisco-reto path { stroke: var(--px-destaque); }
 /* as caixas: sem raio, com a borda em degrau e a sombra dura */
 :root[data-estilo='retro'] .prod-bloco { border: 0; box-shadow: var(--px-contorno-3), 7px 7px 0 0 var(--px-sombra); }
 :root[data-estilo='retro'] .prod-card { border: 0; box-shadow: var(--px-contorno); }
@@ -828,7 +829,10 @@
    Cyberpunk
    ========================================================= */
 /* sem raio: os cantos são chanfrados (o recorte) nas peças que não rolam; a área que rola fica longe da quina */
-:root[data-estilo='cyber'] :is(*, *::before, *::after) { border-radius: 0 !important; }
+:root[data-estilo='cyber'] *,
+:root[data-estilo='cyber'] *::before,
+:root[data-estilo='cyber'] *::after { border-radius: 0 !important; }
+:root[data-estilo='cyber'] .soltar-formiga rect { rx: 0; }
 :root[data-estilo='cyber'] :where(.prod-bloco, .prod-card, .card-aberto, .botao, .cfg-filtro, .perfil-botao, .segmento, .cadeado-do-texto, .numero-circulado, .etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .ficha, .cda-caminho, .prod-mudar) {
   --c: 7px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
 }
@@ -859,9 +863,9 @@
 :root[data-estilo='cyber'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); text-transform: uppercase; letter-spacing: 0.08em; }
 :root[data-estilo='cyber'] .prod-mudar.entregar.seta { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); }
 :root[data-estilo='cyber'] :is(.prod-acoes, .cu-pe .botao.primario) { filter: drop-shadow(0 0 6px var(--n-brilho)); }
-/* o rabisco e o grifo em neon (o brilho fica parado: nada pisca) */
-:root[data-estilo='cyber'] .rabisco-cyber { filter: drop-shadow(0 0 3px var(--n1)); }
-:root[data-estilo='cyber'] .rabisco-cyber path { stroke: var(--n1); stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; }
+/* o risco reto e o grifo em neon (o brilho fica parado: nada pisca) */
+:root[data-estilo='cyber'] .rabisco-reto { filter: drop-shadow(0 0 3px var(--n1)); }
+:root[data-estilo='cyber'] .rabisco-reto path { stroke: var(--n1); }
 :root[data-estilo='cyber'] .marca-texto { padding: 0 3px; margin: 0 -3px; background: linear-gradient(var(--n2), var(--n2)) 0 100% / 100% 2px no-repeat, linear-gradient(color-mix(in srgb, var(--n2) 22%, transparent), color-mix(in srgb, var(--n2) 22%, transparent)) 0 100% / 100% 56% no-repeat; animation-name: grifo-neon; }
 @keyframes grifo-neon { from { background-size: 0% 2px, 0% 56%; } }
 /* os números: o quadro chanfrado em magenta */
@@ -883,7 +887,7 @@
 
 /* ---------- o movimento reduzido: o grifo, o rabisco e o traço dos temas também param ---------- */
 @media (prefers-reduced-motion: reduce) {
-  :root[data-estilo] :is(.rabisco-retro, .marca-texto) { animation: none; }
+  :root[data-estilo] .marca-texto { animation: none; }
 }
 
 /* ---------- a escolha do tema, no perfil (todos os temas) ----------

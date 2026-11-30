@@ -564,7 +564,9 @@ async function escolhaLembrada(b, s) {
   console.log('  ✓ a escolha no perfil fica lembrada depois de recarregar, por pessoa');
 }
 
-(async () => {
+module.exports = { montar, lembrar, abrir, quieta, LIA, BRUNO, RITA, CHEFE, ROTEIRO };
+
+if (require.main === module) (async () => {
   const s = await montar();
   const b = await chromium.launch();
   let falhou = false;
