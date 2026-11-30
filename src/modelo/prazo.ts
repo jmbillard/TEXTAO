@@ -113,6 +113,24 @@ export function diaComASemana(dia: string) {
 export function diaEscrito(dia: string, hoje: string) {
   return dia === hoje ? 'hoje' : dia === vizinho(hoje, 1) ? 'amanhã' : dia === vizinho(hoje, -1) ? 'ontem' : diaComASemana(dia);
 }
+const DIAS_POR_EXTENSO = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+/** Quantos dias do dia `de` ao dia `ate` (AAAA-MM-DD). */
+const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000);
+/**
+ * O quando de um evento que já passou, como a linha do tempo escreve (#295), pelo relógio de São Paulo: "hoje 12:18",
+ * "ontem 17:40"; até seis dias atrás, o dia da semana ("seg 09:12"); antes disso, a data ("24/11 09:12", com o ano
+ * quando é outro). O `completo` ("segunda-feira, 30/11/2026 às 09:12") vai no `title`.
+ */
+export function quandoEscrito(iso: string, agora: number = Date.now()): { curto: string; completo: string } {
+  if (Number.isNaN(Date.parse(iso))) return { curto: iso, completo: iso };
+  const { dia, hora } = diaEHoraDoPrazo(iso);
+  const hoje = new Date(agora).toLocaleDateString('en-CA', { timeZone: FUSO });
+  const [a, m, d] = dia.split('-');
+  const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
+  const atras = diasEntre(dia, hoje);
+  const quando = atras === 0 ? 'hoje' : atras === 1 ? 'ontem' : atras > 1 && atras < 7 ? DIAS_CURTOS[semana] : `${d}/${m}${a === hoje.slice(0, 4) ? '' : `/${a}`}`;
+  return { curto: `${quando} ${hora}`, completo: `${DIAS_POR_EXTENSO[semana]}, ${d}/${m}/${a} às ${hora}` };
+}
 /** O prazo como a tela escreve (#222): "seg 30/11 · 15h", "hoje · 12h". O de antes, só o dia: "sex 4/12". */
 export function prazoEscrito(prazo: string, hoje = hojeEmSaoPaulo()) {
   if (!ehPrazo(prazo)) return ehDia(prazo) ? diaEscrito(prazo, hoje) : prazo;
