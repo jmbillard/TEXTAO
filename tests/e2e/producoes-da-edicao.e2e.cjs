@@ -182,30 +182,30 @@ async function aEditora(navegador, url, api) {
   console.log('ok: a editora vê a praça dela, pega, entrega, desfaz, filtra, busca, abre o card e pede arte');
 }
 
-/** O filtro das prioridades na edição (#285): o mesmo "N prioridades" da Agenda da fila e das Produções do design. Liga
-    e desliga, só a de prioridade fica (as outras fecham a vaga), não fica lembrado e, com "meus cards" (a Carla não
-    tem prioridade), some e desliga sozinho. */
+/** O filtro das prioridades na edição (#285): a mesma pílula "prioridades N" da Agenda da fila e das Produções do
+    design. Liga e desliga, só a de prioridade fica (de estalo), não fica lembrado e, com "meus cards" (a Carla não tem
+    prioridade), vai a zero e desliga sozinho. */
 async function asPrioridades(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, CARLA);
-  const prio = p.locator('.prod-filtros .prio-filtro');
+  const prio = p.locator('.prod-filtros .cfg-filtro', { hasText: 'prioridades' });
   await prio.waitFor();
-  assert.equal((await prio.textContent()).trim(), '1 prioridade');
+  assert.equal((await prio.locator('b').textContent()).trim(), '1');
   assert.equal(await prio.getAttribute('aria-pressed'), 'false');
-  assert.equal(await prio.locator('svg.rabisco').count(), 0, 'desligado, sem o risco');
   const lembrou = [];
   p.on('request', (r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/eu/preferencias' && lembrou.push(r.postData()));
   await prio.click();
-  await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
+  await p.waitForTimeout(300);
   assert.equal(await prio.getAttribute('aria-pressed'), 'true');
   const todos = await p.evaluate(() => [...document.querySelectorAll('.prod-bloco .vaga-y:not(.saindo) .prod-claquete-texto')].map((e) => e.textContent.trim()));
   assert.deepEqual(todos, [NOVELA], `ligado, só a de prioridade (${todos})`);
   await capturar(p, '07-editora-prioridades');
-  // com "meus cards", nenhuma prioridade da Carla à vista: o número some e o filtro desliga sozinho
+  // com "meus cards", nenhuma prioridade da Carla à vista: o número vai a zero e o filtro desliga sozinho
   await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
-  await prio.waitFor({ state: 'detached' });
+  await p.waitForFunction(() => [...document.querySelectorAll('.prod-filtros .cfg-filtro')].find((b) => /prioridades/.test(b.textContent))?.querySelector('b')?.textContent === '0');
+  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'desligou sozinho');
   await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
-  await prio.waitFor();
-  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'voltou desligado');
+  await p.waitForTimeout(300);
+  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'continua desligado');
   assert.ok(lembrou.every((d) => !/prioridade/.test(d ?? '')), 'o filtro das prioridades não fica lembrado');
   assert.deepEqual(erros, []);
   await ctx.close();

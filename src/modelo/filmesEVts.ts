@@ -38,12 +38,14 @@ const algumLigado = (f: FiltrosDasProducoes, voce: string | null) => f.semDesign
 /** A tela só com as Produções que passam nos filtros, nos mesmos blocos (o vazio fica, vazio); sem filtro ligado, a
     tela como veio. As contagens saem das colunas, então acompanham. */
 export function soComOsFiltros<T extends TelaDeProducoes>(tela: T, f: FiltrosDasProducoes, voce: string | null): T {
-  if (!algumLigado(f, voce)) return tela;
-  return {
-    ...tela,
-    blocos: tela.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.filter((c) => passaNosFiltros(c, f, voce)), produzindo: b.colunas.produzindo.filter((c) => passaNosFiltros(c, f, voce)), entregue: b.colunas.entregue.filter((c) => passaNosFiltros(c, f, voce)) } })),
-  };
+  return algumLigado(f, voce) ? soOsQue(tela, (c) => passaNosFiltros(c, f, voce)) : tela;
 }
+
+/** A tela só com os cards que passam, nos mesmos blocos e colunas (o vazio fica, vazio). */
+const soOsQue = <T extends TelaDeProducoes>(tela: T, passa: (c: CardDaProducao) => boolean): T => ({
+  ...tela,
+  blocos: tela.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.filter(passa), produzindo: b.colunas.produzindo.filter(passa), entregue: b.colunas.entregue.filter(passa) } })),
+});
 
 /** Quantas Produções da tela cada filtro mostra sozinho (o número da pílula). */
 export function contasDosFiltros(tela: TelaDeProducoes, voce: string | null): Record<keyof FiltrosDasProducoes, number> {
@@ -59,11 +61,7 @@ export const contaDasPrioridades = (tela: TelaDeProducoes): number => cardsDaTel
 /** Ligado, a tela só com os cards de prioridade, nos mesmos blocos e colunas (o vazio fica, vazio); desligado, a tela
     como veio. Vale junto com os outros filtros: ele filtra o que eles deixaram. Não fica lembrado (como na Agenda). */
 export function soAsPrioridadesDaTela<T extends TelaDeProducoes>(tela: T, ligado: boolean): T {
-  if (!ligado) return tela;
-  return {
-    ...tela,
-    blocos: tela.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.filter((c) => c.alta), produzindo: b.colunas.produzindo.filter((c) => c.alta), entregue: b.colunas.entregue.filter((c) => c.alta) } })),
-  };
+  return ligado ? soOsQue(tela, (c) => c.alta) : tela;
 }
 
 /** A chave das preferências da pessoa com os filtros ligados ({ semDesigner, meus }); sem ela, nenhum. */

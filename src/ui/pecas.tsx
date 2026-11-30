@@ -39,18 +39,16 @@ const TRACO_RETO = 'M2 7 H98';
 
 /**
  * O rabisco sob o que está escolhido (#171): a aba (`AbaComRabisco`), o caminho do topo, o critério e a forma das
- * agendas e o filtro das prioridades. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
+ * agendas. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
  * Clássico (o `RABISCO`), nenhum no Gradientes (o escolhido fica na cor e no peso) e a linha reta no Careta, no Retrô
- * 8-bit e no Cyberpunk (a cor e o brilho de cada um no CSS do estilo). A forma vai em `data-risco`. O lugar na altura é
- * da peça (#285, a classe `rabisco`): sempre abaixo das letras, sem encostar nas descendentes, qualquer que seja a altura
- * de linha do dono (o `position: relative` de uma linha só, na fonte do texto). Quem usa dá a classe e o lado (left e
- * width, no CSS de quem usa).
+ * 8-bit e no Cyberpunk (a cor e o brilho de cada um no CSS do estilo). A forma vai em `data-risco`. Quem usa dá a classe
+ * (a medida e o lugar ficam no CSS de quem usa).
  */
 export function Rabisco({ className = 'sub' }: { className?: string }) {
   const forma = riscoDoEstilo(useEstiloVisual());
   if (forma === 'nenhum') return null;
   return (
-    <svg className={`rabisco ${className}${forma === 'reto' ? ' rabisco-reto' : ''}`} data-risco={forma} viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
+    <svg className={forma === 'reto' ? `${className} rabisco-reto` : className} data-risco={forma} viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
       <path pathLength={1} d={forma === 'reto' ? TRACO_RETO : RABISCO} />
     </svg>
   );

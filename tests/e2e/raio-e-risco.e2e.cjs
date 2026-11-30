@@ -7,15 +7,11 @@
 //     `border-radius` acima de 0 ou recorte redondo, e nenhum retângulo de SVG à vista com `rx` (as colunas, os cards,
 //     o painel e os botões são contados, para a conferência não passar vazia); no Clássico, a coluna continua redonda;
 // (b) o risco da tela e da aba escolhidas: à mão no Clássico, nenhum no Gradientes e a linha reta (sem inclinar) no
-//     Careta, no Retrô e no Cyberpunk, no menu do topo, na aba da Configuração e no filtro das prioridades ligado das
-//     Produções (#285);
-// (c) #285: nenhum risco cobre a letra: o traço fica abaixo das descendentes (`folgasDoRisco`, no coerencia.cjs), no
-//     topo, nas abas e no "N prioridades".
+//     Careta, no Retrô e no Cyberpunk, no menu do topo e na aba da Configuração.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:raio-e-risco
 const assert = require('node:assert/strict');
 const { montar, lembrar, abrir, quieta, LIA, BRUNO, RITA, CHEFE } = require('./temas.cjs');
-const { folgasDoRisco } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -63,14 +59,6 @@ const riscoDe = (p, seletor) =>
     return { forma: svg.dataset.risco, d: svg.querySelector('path').getAttribute('d'), inclinado: getComputedStyle(svg).transform !== 'none', visivel: svg.getBoundingClientRect().width > 4 };
   }, seletor);
 
-/** Nenhum risco à vista cobre a letra (#285): o traço fica abaixo das descendentes, com folga. */
-async function riscoAbaixoDasLetras(p, onde, minimo = 1) {
-  const folgas = await folgasDoRisco(p);
-  for (const f of folgas) assert.ok(f.folga >= 0, `${onde}: o risco de "${f.texto}" cobre a letra (folga ${f.folga} px)`);
-  assert.ok(folgas.length >= minimo, `${onde}: ${minimo} risco(s) medido(s), ${folgas.length} à vista`);
-  return folgas;
-}
-
 function conferirRisco(r, estilo, onde) {
   assert.ok(r, `${onde}: o escolhido está à vista`);
   assert.equal(r.forma, RISCO[estilo], `${onde}: o risco ${RISCO[estilo]}`);
@@ -90,17 +78,6 @@ async function umEstilo(b, s, estilo, modo) {
     await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
     await quieta(p);
     conferirRisco(await riscoDe(p, '.caminhos-do-topo > a.aberto'), estilo, `${nome}: o topo nas Produções`);
-    // #285: o filtro das prioridades ligado, o mesmo da Agenda da fila: o risco do estilo, abaixo das letras (no
-    // Gradientes, nenhum risco)
-    await p.locator('.prod-filtros .prio-filtro').click();
-    await p.waitForFunction(() => document.querySelector('.prod-filtros .prio-filtro')?.getAttribute('aria-pressed') === 'true');
-    await quieta(p);
-    conferirRisco(await riscoDe(p, '.prod-filtros .prio-rot'), estilo, `${nome}: o filtro das prioridades nas Produções`);
-    const minimo = RISCO[estilo] === 'nenhum' ? 0 : 2;
-    const folgas = await riscoAbaixoDasLetras(p, `${nome}: o topo e o filtro das prioridades nas Produções`, minimo);
-    console.log(`    ${nome}: as folgas do risco nas Produções, ${folgas.map((f) => `${f.texto} ${f.folga} px`).join('; ') || 'nenhum risco'}`);
-    await p.locator('.prod-filtros .prio-filtro').click();
-    await quieta(p);
     if (estilo === 'retro') {
       const n = await contar(p, ['.prod-coluna', '.prod-card', '.botao, button']);
       for (const [k, v] of Object.entries(n)) assert.ok(v > 0, `${nome}: ${k} à vista nas Produções`);
@@ -126,7 +103,6 @@ async function umEstilo(b, s, estilo, modo) {
     await p.locator('.pauta-cabeca').first().waitFor({ timeout: 15000 });
     await quieta(p);
     conferirRisco(await riscoDe(p, '.caminhos-do-topo > a.aberto'), estilo, `${nome}: o topo na Pauta`);
-    await riscoAbaixoDasLetras(p, `${nome}: o topo na Pauta`, RISCO[estilo] === 'nenhum' ? 0 : 1);
     if (estilo === 'retro') assert.deepEqual(await arredondados(p), [], `${nome}: na Pauta, nada arredondado`);
     assert.deepEqual(erros, [], `${nome}: a Pauta sem erro na página`);
     await ctx.close();
@@ -141,12 +117,11 @@ async function umEstilo(b, s, estilo, modo) {
     await p.locator('[role=tab][aria-selected=false]').first().click();
     await quieta(p);
     conferirRisco(await riscoDe(p, '[role=tab][aria-selected=true] .rot'), estilo, `${nome}: a aba Papéis`);
-    await riscoAbaixoDasLetras(p, `${nome}: a aba da Configuração`, RISCO[estilo] === 'nenhum' ? 0 : 1);
     if (estilo === 'retro') assert.deepEqual(await arredondados(p), [], `${nome}: na Configuração, nada arredondado`);
     assert.deepEqual(erros, [], `${nome}: a Configuração sem erro na página`);
     await ctx.close();
   }
-  console.log(`  ✓ ${nome}: o risco ${RISCO[estilo]} no topo, nas abas e no filtro das prioridades, abaixo das letras${estilo === 'retro' ? '; nada arredondado nas Produções, no card aberto, na Pauta e na Configuração' : ''}`);
+  console.log(`  ✓ ${nome}: o risco ${RISCO[estilo]} no topo e nas abas${estilo === 'retro' ? '; nada arredondado nas Produções, no card aberto, na Pauta e na Configuração' : ''}`);
 }
 
 (async () => {

@@ -164,7 +164,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           <AbasDaForma forma={forma} mudar={mudar} />
           {agenda && (
             <span className="secao-trello-conta agenda-filmes-conta">
-              <ResumoQueConta total={resumo.total} entregues={resumo.entregues} comPrioridade={0} palavras={PALAVRAS} />
+              <ResumoQueConta total={resumo.total} entregues={resumo.entregues} palavras={PALAVRAS} />
               {!porData && <span className="agenda-filmes-daqui"> daqui em diante</span>}
             </span>
           )}

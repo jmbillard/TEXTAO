@@ -1463,15 +1463,8 @@ kbd {
 .abas-cad .rot b { font: 600 12px var(--mono); color: var(--ultra); margin-left: 3px; }
 .abas-cad sup { font: 600 10.5px var(--mono); color: var(--tinta3); margin-left: -4px; align-self: flex-start; margin-top: 2px; }
 .abas-cad button[aria-selected='true'] { color: var(--ultra); }
-/* o Rabisco (pecas.tsx), a peça: embaixo do texto, sem encostar nas descendentes, em qualquer altura de linha (#285).
-   O topo sai do meio da caixa do dono (a linha de base fica no meio da caixa da letra, centrada na linha) mais a metade
-   da caixa da letra (`--rabisco-letra`: a Inter, das ascendentes às descendentes, 1,21 em) e a folga; com a altura de
-   linha normal, dá o mesmo 100% + 1 px de antes. O dono é uma linha só, `position: relative`, na fonte do texto. Quem
-   usa dá só o lado (left e width) */
-.rabisco { position: absolute; top: calc(50% + var(--rabisco-letra, 0.605em) + 1px); height: 8px; overflow: visible; pointer-events: none; }
-.rabisco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
-@media (prefers-reduced-motion: reduce) { .rabisco path { animation: none; stroke-dasharray: none; } }
-.abas-cad .sub { left: -4px; width: calc(100% + 10px); }
+.abas-cad .sub { position: absolute; left: -4px; top: calc(100% + 1px); width: calc(100% + 10px); height: 8px; overflow: visible; }
+.abas-cad .sub path, .caminho-nome .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
 @keyframes rabiscar-aba { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 /* as ilhas repetidas de antes da regra (#165): o fundo tingido, a etiqueta e o juntar com conferência */
@@ -1637,7 +1630,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .folha-rascunho.assentando .seta-form, .folha-rascunho.assentando .nota, .folha-rascunho.assentando .ibeam-cad { opacity: 0; transition: opacity 0.25s var(--suave); animation: none; }
 .folha-rascunho.assentando .digitando { background: transparent; transition: background 0.4s var(--suave); }
 @media (prefers-reduced-motion: reduce) {
-  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .ibeam-cad, .item-cad.chegou { animation: none; }
+  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .abas-cad .sub path, .ibeam-cad, .item-cad.chegou { animation: none; }
 }
 
 /* ---------- a comemoração de uma lista que zerou (ui/Comemoracao.tsx): o Sem cadastro zerado ----------
@@ -1730,9 +1723,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 @media (prefers-reduced-motion: reduce) { .formatos-riscados path { animation: none; } }
 
 /* prioridade: a claquete na lista de prioridade ganha uma passada de marca-texto (os cards da agenda, a ficha da fila e o
-   topo da revisão) e, na fila e na revisão, a palavra escrita ao lado */
-.prio-nota { display: inline-block; margin-left: 12px; font: 500 15px/1 var(--sans); letter-spacing: 0.01em; color: var(--ultra); white-space: nowrap; transform: translateY(-1px); transform-origin: left; }
-.secao-trello-conta .prio-nota { margin-left: 2px; font-size: 18px; }
+   topo da revisão) */
 /* o marca-texto: uma pincelada amarela translúcida (um SVG esticado, de bordas irregulares e com o veio do pincel), só na
    metade de baixo da letra. Em linha, com box-decoration-break: clone, cada linha que quebra ganha a sua passada. Três
    formas, sorteadas pelo roteiro (tracoDe); no escuro, um âmbar baixo, para a letra clara continuar lendo. A passada
@@ -1856,23 +1847,17 @@ a.ficha-marca.trello { text-decoration: none; }
 .abas-criterio button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .abas-criterio button[aria-selected='true'] { color: var(--ultra); font-weight: 600; }
 .abas-criterio .rot { position: relative; display: inline-block; }
-.abas-criterio .sub { left: -4px; width: calc(100% + 8px); }
+.abas-criterio .sub { position: absolute; left: -4px; top: calc(100% + 1px); width: calc(100% + 8px); height: 8px; overflow: visible; pointer-events: none; }
+.abas-criterio .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
+@media (prefers-reduced-motion: reduce) { .abas-criterio .sub path { animation: none; stroke-dasharray: none; } }
 
 /* o topo que conta, no celular e no computador (ui/topoDaAgenda.tsx): algarismos de largura fixa (nada em volta se mexe
    quando os números contam); os itens que aparecem ou somem abrem ou fecham a vaga de lado (a largura e a opacidade
    animam no código) */
 .secao-trello-topo .ct-item, .pe-agenda .ct-item, .pauta-periodo .ct-item { display: inline-block; overflow-x: clip; overflow-y: visible; white-space: pre; }
 .secao-trello-conta .ct-num, .semana-nav b .p-dia, .pauta-periodo .p-dia, .pauta-resumo .ct-num { font-variant-numeric: tabular-nums; }
-.secao-trello-conta .ct-prio { padding-right: 4px; }
-.secao-trello-conta .ct-prio .prio-nota { will-change: clip-path; }
-/* o filtro das prioridades (`FiltroDasPrioridades`, topoDaAgenda.tsx), a mesma peça na Agenda da fila e nas Produções
-   (#285): o "N prioridades" que liga e desliga, com o Rabisco embaixo, sem cobrir a letra, enquanto está ligado. O
-   tamanho da letra fica no dono do rabisco (o `.prio-rot`), para ele medir a letra certa */
-.prio-filtro { position: relative; display: inline-block; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; }
-.prio-filtro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.prio-filtro .prio-rot { position: relative; display: inline-block; font-size: 18px; line-height: 1; }
-.prio-filtro .prio-nota { font-size: inherit; }
-.prio-filtro .sub { left: 0; width: calc(100% + 2px); }
+/* #285: as prioridades, a pílula do filtro (a mesma das Produções), logo depois do resumo */
+.secao-trello-conta .cfg-filtro { margin-left: 12px; vertical-align: middle; }
 /* na virada do mês, os meses somem no começo da contagem (antes de os dias contarem: MESES_APAGAM_MS, em fila.ts)
    e voltam no fim */
 .semana-nav b .p-mes, .pauta-periodo .p-mes { font-variant-numeric: tabular-nums; transition: opacity 140ms var(--suave); }
@@ -3028,7 +3013,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* o período: a largura é a do maior período (medida em PeriodoQueConta), para as setas nunca se mexerem */
   .semana-nav b { padding: 0; text-align: center; white-space: nowrap; }
   .secao-trello-conta { grid-area: conta; display: flex; align-items: baseline; min-height: 44px; font-size: 13px; line-height: 44px; white-space: nowrap; }
-  .secao-trello-conta .prio-nota { margin-left: 0; }
+  .secao-trello-conta { align-items: center; }
+  .secao-trello-conta .cfg-filtro { height: 44px; line-height: normal; margin-left: 10px; }
   .secao-trello-conta .voltar-hoje { margin-left: auto; min-height: 44px; padding: 0; }
   .secao-trello-conta .voltar-hoje.fora { visibility: hidden; pointer-events: none; }
   /* a faixa: rolagem e encaixe por dia nativos (o navegador cuida do gesto, da inércia e do encaixe; nenhum código mexe

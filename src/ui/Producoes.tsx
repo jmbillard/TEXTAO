@@ -18,7 +18,7 @@ import { Vagas } from './vagas';
 import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
-import { FiltroDasPrioridades, ItemQueAbre, useFiltroDasPrioridades } from './topoDaAgenda';
+import { useFiltroDasPrioridades } from './topoDaAgenda';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
@@ -1111,24 +1111,13 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // os filtros "sem designer" e "meus cards" (#217) sobre o da campanha; o número de cada um conta o que ele mostra
   // na edição (#236), só o "meus cards": as claquetes do próprio editor na pauta
   const filtrada = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
-  // o filtro das prioridades (#285), o mesmo da Agenda da fila (a peça e o comportamento): o "N prioridades" conta as
-  // de prioridade do que os outros filtros deixaram; ligado, só elas (as outras fecham a vaga, como nos outros filtros).
+  // o filtro das prioridades (#285), o mesmo da Agenda da fila: a pílula "prioridades N" conta as de prioridade do que
+  // os outros filtros deixaram; ligado, só elas, de estalo (sem vaga nem deslize: a troca remonta os blocos, pela `key`).
   // Não fica lembrado e desliga sozinho sem prioridade à vista
   const nPrioridades = filtrada ? contaDasPrioridades(filtrada) : 0;
   const prioridades = useFiltroDasPrioridades(nPrioridades);
-  const filtroDasPrioridades = {
-    ligado: prioridades.ligado,
-    alternar: () => {
-      prioridades.alternar();
-      setRefiltrou(true);
-    },
-  };
+  const doFiltro = prioridades.ligado ? 'prioridades' : 'todos';
   const vista = filtrada && soAsPrioridadesDaTela(filtrada, prioridades.ligado);
-  // como na Agenda, o "N prioridades" se escreve quando aparece, não na chegada da tela
-  const filtrosNaTela = useRef(false);
-  useEffect(() => {
-    if (filtrada) filtrosNaTela.current = true;
-  });
   const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
   const blocosDasPracas = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocosDasPracas.map((b) => b.praca);
@@ -1206,6 +1195,14 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // #223, #239: trocar a visualização ou o agrupamento leva cada card do lugar de antes para o novo (o que não estava à
   // vista chega subindo); com o movimento reduzido, nada anima
   useDeslize(pagina, '.prod-card[data-producao]', 'data-producao', `${escolha.visualizacao}/${escolha.agrupamento}`, { maximo: Infinity, esmaecer: false });
+  // #285: a troca do filtro das prioridades é de estalo: os blocos remontam (a `key`) e o deslize dos cards que ficaram
+  // não entra (depois dos deslizes acima, que já começaram neste quadro)
+  const filtroAntes = useRef(doFiltro);
+  useLayoutEffect(() => {
+    if (filtroAntes.current === doFiltro) return;
+    filtroAntes.current = doFiltro;
+    for (const e of pagina.current?.querySelectorAll<HTMLElement>('.prod-card') ?? []) for (const a of e.getAnimations()) a.cancel();
+  });
   // a Produção aberta acompanha a tela (a mudança e a releitura); a que saiu da tela fica como estava
   const cardAberto = aberta && (lido?.blocos.flatMap((b) => COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k])).find((c) => c.id === aberta.card.id) ?? aberta.card);
   // o card aberto volta para o card da tela (#160): o que mudou de coluna é outro elemento, achado de novo
@@ -1322,10 +1319,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                       meus cards
                     </PilulaDeFiltro>
                   )}
-                  {/* #285: o "N prioridades" da Agenda da fila, a mesma peça; aparece e some abrindo e fechando a vaga */}
-                  <ItemQueAbre ver={nPrioridades > 0} classe="prod-prio" ms={220} opacidadeMs={130}>
-                    <FiltroDasPrioridades n={nPrioridades} filtro={filtroDasPrioridades} escreverAoAparecer={filtrosNaTela.current} />
-                  </ItemQueAbre>
+                  {/* #285: as prioridades, a mesma pílula (e o mesmo filtro) da Agenda da fila */}
+                  <PilulaDeFiltro ligado={prioridades.ligado} n={nPrioridades} alternar={prioridades.alternar}>
+                    prioridades
+                  </PilulaDeFiltro>
                 </span>
               )}
               {/* o Pedido avulso (#211) na Lista, onde não há a coluna Entrada; no Kanban, o "+ pedido" fica na Entrada de cada bloco */}
@@ -1373,6 +1370,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} {...(edicao ? { fonte: buscarNaEdicao } : {})} />}
             {!kanban && (
               <GruposDasProducoes
+                key={doFiltro}
                 caixa={caixaDosGrupos}
                 oculto={presenca.montado}
                 voltando={voltando}
@@ -1397,7 +1395,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             >
               {aVista.map((b, i) => (
                 <Bloco
-                  key={b.praca || '—'}
+                  key={`${b.praca || '—'}:${doFiltro}`}
                   b={b}
                   entregueDias={lido.entregueDias}
                   hoje={hoje}

@@ -75,7 +75,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto, folgasDoRisco } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -3049,22 +3049,37 @@ async function filmarOFiltro(navegador, url, api) {
  * com o movimento reduzido, nada anima. No computador (1920 px) e no celular, claro e escuro.
  */
 /**
- * #285: o filtro das prioridades nas Produções, a mesma peça e o mesmo comportamento da Agenda da fila: o "N prioridades"
- * na ponta da linha do título, depois de "sem designer" e "meus cards"; ligado, só os cards de prioridade (os outros
- * fecham a vaga, sem salto) e o Rabisco embaixo, abaixo das letras; vale junto com os outros filtros (o número conta o
- * que eles deixaram); sem prioridade à vista, some e desliga sozinho; não fica lembrado. No celular, no tamanho do dedo
- * e sem rolar para o lado.
+ * #285: o filtro das prioridades nas Produções, a mesma pílula e o mesmo comportamento da Agenda da fila: "prioridades N"
+ * na ponta da linha do título, depois de "sem designer" e "meus cards" (a `PilulaDeFiltro`); ligado, só os cards de
+ * prioridade, de estalo (nenhuma vaga fechando nem card deslizando); vale junto com os outros filtros (o número conta o
+ * que eles deixaram); sem prioridade à vista, o número vai a zero e desliga sozinho; não fica lembrado. No celular, no
+ * tamanho do dedo e sem rolar para o lado.
  */
 async function oFiltroDasPrioridades(navegador, url, db, api) {
   // o palco: só a Festa com a prioridade ALTA, sem ajuste à mão; nenhuma da Lia
-  db.prepare("UPDATE producoes SET prioridade = NULL, prioridade_a_mao = NULL").run();
+  db.prepare('UPDATE producoes SET prioridade = NULL, prioridade_a_mao = NULL').run();
   db.prepare("UPDATE producoes SET prioridade = 'ALTA' WHERE claquete LIKE 'Festa na Praça%'").run();
   db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Show da Noite%'").run();
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
   const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false } };
   const pilula = (p, nome) => p.locator('.prod-filtros .cfg-filtro', { hasText: nome });
-  const prio = (p) => p.locator('.prod-filtros .prio-filtro');
+  const prio = (p) => pilula(p, 'prioridades');
+  const numero = async (p) => (await prio(p).locator('b').textContent()).trim();
   const aVista = (p) => p.evaluate(() => [...document.querySelectorAll('.prod-bloco:not(.recolhido) .vaga-y:not(.saindo) .prod-card .prod-claquete-texto')].map((e) => e.textContent.replace(/\s+/g, ' ').trim().replace(/ \d.*$/, '')));
+  // a cada quadro, durante a troca: as vagas no meio do caminho e os cards em movimento (devem ficar em zero)
+  const vigiar = (p) =>
+    p.evaluate(() => {
+      window.__trocas = [];
+      const f = () => {
+        window.__trocas.push(document.querySelectorAll('.prod-cards > .vaga-y.saindo, .prod-cards > .vaga-y.entrando').length + [...document.querySelectorAll('.prod-card')].filter((c) => c.getAnimations().length).length);
+        if (window.__trocas.length < 40) requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+  const deEstalo = async (p) => {
+    await p.waitForFunction(() => window.__trocas.length >= 40);
+    return (await p.evaluate(() => window.__trocas)).every((n) => n === 0);
+  };
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
@@ -3073,42 +3088,41 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await quieta(p);
     const lembrou = [];
     p.on('request', (r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/eu/preferencias' && lembrou.push(r.postData() ?? ''));
-    // a mesma peça da Fila, depois das pílulas, desligada
+    // a mesma pílula de "sem designer" e "meus cards", depois delas, desligada
     await prio(p).waitFor();
-    assert.equal((await prio(p).textContent()).trim(), '1 prioridade');
+    assert.equal(await numero(p), '1');
     assert.equal(await prio(p).getAttribute('aria-pressed'), 'false');
-    assert.equal(await prio(p).locator('svg.rabisco').count(), 0, 'desligado, sem o risco');
-    assert.ok(await p.locator('.prod-filtros > .cfg-filtro ~ .prod-prio .prio-filtro').count(), 'na ponta, depois de "sem designer" e "meus cards"');
-    // ligar: os outros fecham a vaga, sem salto (o Show da Noite, vizinho da Festa no SP)
+    assert.deepEqual(await p.locator('.prod-filtros .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.firstChild.textContent.trim())), ['sem designer', 'meus cards', 'prioridades'], 'na ponta, depois de "sem designer" e "meus cards"');
+    // ligar: só a de prioridade, de estalo
     const antes = await aVista(p);
     assert.ok(antes.length > 1 && antes.includes('Festa na Praça'), `abre com todos (${antes})`);
-    if (tema === 'light') {
-      await p.evaluate(() => [...document.querySelectorAll('.prod-card')].find((c) => /Show da Noite/.test(c.textContent)).setAttribute('data-medir', 'sai'));
-      const medida = await movimentoDaVaga(p, { item: '[data-medir="sai"]', vizinho: '.prod-bloco[data-praca="SP"] .prod-bloco-topo', acao: () => prio(p).click(), ms: 200 });
-      assert.deepEqual(vagaSemSalto(medida), [], '#285, as vagas do filtro das prioridades');
-    } else await prio(p).click();
-    await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
-    await quieta(p);
+    await vigiar(p);
+    await prio(p).click();
+    assert.ok(await deEstalo(p), 'ligar troca os cards de estalo: nenhuma vaga fechando nem card deslizando');
     assert.equal(await prio(p).getAttribute('aria-pressed'), 'true');
+    assert.equal(await prio(p).locator('svg').count(), 0, 'sem risco');
     assert.deepEqual(await aVista(p), ['Festa na Praça'], 'ligado, só a de prioridade');
     assert.deepEqual(await contas(p, 'SP'), [1, 0, 0], 'as contagens acompanham');
-    assert.equal(await prio(p).locator('.prio-rot > svg.rabisco').count(), 1, 'ligado, o Rabisco embaixo');
-    const folgas = (await folgasDoRisco(p)).filter((f) => /prioridade/.test(f.texto));
-    assert.ok(folgas.length === 1 && folgas[0].folga >= 0, `o risco abaixo das letras (${JSON.stringify(folgas)})`);
     await capturar(p, `60-producoes-prioridades-${nome}`);
     // junto com "sem designer": a Festa continua (sem designer); com "meus cards" só, nenhuma prioridade da Lia
     await pilula(p, 'sem designer').click();
     await quieta(p);
-    assert.equal((await prio(p).textContent()).trim(), '1 prioridade');
+    assert.equal(await numero(p), '1');
     assert.deepEqual(await aVista(p), ['Festa na Praça']);
     await pilula(p, 'sem designer').click();
     await pilula(p, 'meus cards').click();
-    await prio(p).waitFor({ state: 'detached' });
+    await p.waitForFunction(() => [...document.querySelectorAll('.prod-filtros .cfg-filtro')].find((b) => /prioridades/.test(b.textContent))?.querySelector('b')?.textContent === '0');
+    assert.equal(await prio(p).getAttribute('aria-pressed'), 'false', 'sem prioridade à vista, o número vai a zero e desliga sozinho');
     await pilula(p, 'meus cards').click();
-    await prio(p).waitFor();
-    assert.equal(await prio(p).getAttribute('aria-pressed'), 'false', 'sem prioridade à vista, desligou sozinho');
     await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
     await quieta(p);
+    assert.equal(await prio(p).getAttribute('aria-pressed'), 'false', 'continua desligado');
+    // desligar: tudo volta, de estalo
+    await prio(p).click();
+    await quieta(p);
+    await vigiar(p);
+    await prio(p).click();
+    assert.ok(await deEstalo(p), 'desligar traz os cards de estalo');
     assert.deepEqual((await aVista(p)).sort(), [...antes].sort(), 'tudo volta');
     // não fica lembrado: ligado e recarregado, volta desligado
     await prio(p).click();
@@ -3119,27 +3133,24 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     assert.deepEqual(erros, []);
     await ctx.close();
   }
-  // no celular: no tamanho do dedo, sem rolar para o lado, o risco abaixo das letras
+  // no celular: no tamanho do dedo, sem rolar para o lado
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').waitFor();
     await prio(cel.p).waitFor();
-    assert.ok((await prio(cel.p).boundingBox()).height >= 44, 'no celular, o "N prioridades" com 44px');
+    assert.ok((await prio(cel.p).boundingBox()).height >= 44, 'no celular, a pílula com 44px');
     await prio(cel.p).click();
-    await cel.p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
     await quieta(cel.p);
     assert.deepEqual(await aVista(cel.p), ['Festa na Praça']);
     await semRolagemDeLado(cel.p, `celular ${nome}, com o filtro das prioridades`);
-    const folgas = (await folgasDoRisco(cel.p)).filter((f) => /prioridade/.test(f.texto));
-    assert.ok(folgas.length === 1 && folgas[0].folga >= 0, `no celular, o risco abaixo das letras (${JSON.stringify(folgas)})`);
     await capturar(cel.p, `61-producoes-celular-prioridades-${nome}`);
     assert.deepEqual(cel.erros, []);
     await cel.ctx.close();
   }
   assert.equal((await preferir(limpo)).status, 200);
-  console.log('ok: #285, o filtro das prioridades nas Produções (a peça da Fila: liga e desliga, as vagas, com os outros filtros, desliga sozinho, não fica lembrado, o risco abaixo das letras), no computador e no celular');
+  console.log('ok: #285, o filtro das prioridades nas Produções (a pílula da Fila: liga e desliga de estalo, com os outros filtros, desliga sozinho, não fica lembrado), no computador e no celular');
 }
 
 async function filmesEVtsEFiltros(navegador, url, db, api) {

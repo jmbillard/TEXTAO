@@ -1,12 +1,12 @@
-/* O filtro das prioridades (#285): o "N prioridades" que liga e desliga, a mesma peça e o mesmo comportamento na Agenda
-   da fila e nas Produções. Ligado, o Rabisco embaixo (a forma do estilo); o estado não fica guardado e desliga sozinho
+/* O filtro das prioridades (#285): a pílula "prioridades N" (a `PilulaDeFiltro`, a mesma de "sem designer" e "meus
+   cards"), com o mesmo estado na Agenda da fila e nas Produções: liga e desliga, não fica guardado e desliga sozinho
    quando não há prioridade à vista. Nas Produções, só os cards de prioridade ficam (junto com os outros filtros). */
 import { createElement, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FiltroDasPrioridades, useFiltroDasPrioridades } from '../src/ui/topoDaAgenda';
-import { Rabisco } from '../src/ui/pecas';
+import { useFiltroDasPrioridades } from '../src/ui/topoDaAgenda';
+import { PilulaDeFiltro } from '../src/ui/pecas';
 import { contaDasPrioridades, soAsPrioridadesDaTela } from '../src/modelo/filmesEVts';
 import type { CardDaProducao, TelaDeProducoes } from '../src/modelo/producoesPorPraca';
 
@@ -24,47 +24,35 @@ afterEach(() => {
   caixa.remove();
 });
 
-/** A tela de teste: o número de prioridades à vista muda pelo botão de fora; sem prioridade, o botão sai (como no
-    `ItemQueAbre` de quem usa). */
+/** A tela de teste: a pílula com o estado do filtro; o número de prioridades à vista muda pelo botão de fora. */
 function Tela({ inicial }: { inicial: number }) {
   const [n, setN] = useState(inicial);
   const filtro = useFiltroDasPrioridades(n);
-  return createElement('div', null, createElement('button', { className: 'zerar', onClick: () => setN(0) }), createElement('span', { className: 'estado' }, filtro.ligado ? 'ligado' : 'desligado'), n > 0 && createElement(FiltroDasPrioridades, { n, filtro }));
+  return createElement('div', null, createElement('button', { className: 'zerar', onClick: () => setN(0) }), createElement(PilulaDeFiltro, { ligado: filtro.ligado, n, alternar: filtro.alternar, children: 'prioridades' }));
 }
 
-const botao = () => caixa.querySelector<HTMLButtonElement>('.prio-filtro');
+const pilula = () => caixa.querySelector<HTMLButtonElement>('.cfg-filtro');
 
-describe('a peça do filtro das prioridades', () => {
-  it('o "N prioridades" é um botão que liga e desliga, com o Rabisco só ligado', () => {
+describe('o filtro das prioridades', () => {
+  it('a pílula "prioridades N" liga e desliga, sem nenhum risco', () => {
     act(() => raiz.render(createElement(Tela, { inicial: 2 })));
-    expect(botao()?.textContent).toBe('2 prioridades');
-    expect(botao()?.getAttribute('aria-pressed')).toBe('false');
-    expect(botao()?.querySelector('svg.rabisco')).toBeNull();
-    act(() => botao()!.click());
-    expect(botao()?.getAttribute('aria-pressed')).toBe('true');
-    expect(caixa.querySelector('.estado')?.textContent).toBe('ligado');
-    // o risco é o Rabisco, a peça (com o lugar na altura dela), dentro do dono do texto
-    expect(botao()?.querySelector('.prio-rot > svg.rabisco.sub')).not.toBeNull();
-    act(() => botao()!.click());
-    expect(botao()?.getAttribute('aria-pressed')).toBe('false');
-  });
-
-  it('no singular, "1 prioridade"', () => {
-    act(() => raiz.render(createElement(Tela, { inicial: 1 })));
-    expect(botao()?.textContent).toBe('1 prioridade');
+    expect(pilula()?.textContent).toBe('prioridades2');
+    expect(pilula()?.querySelector('b')?.textContent).toBe('2');
+    expect(pilula()?.getAttribute('aria-pressed')).toBe('false');
+    act(() => pilula()!.click());
+    expect(pilula()?.getAttribute('aria-pressed')).toBe('true');
+    expect(caixa.querySelector('svg')).toBeNull();
+    act(() => pilula()!.click());
+    expect(pilula()?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('desliga sozinho quando não há prioridade à vista', () => {
     act(() => raiz.render(createElement(Tela, { inicial: 1 })));
-    act(() => botao()!.click());
-    expect(caixa.querySelector('.estado')?.textContent).toBe('ligado');
+    act(() => pilula()!.click());
+    expect(pilula()?.getAttribute('aria-pressed')).toBe('true');
     act(() => caixa.querySelector<HTMLButtonElement>('.zerar')!.click());
-    expect(caixa.querySelector('.estado')?.textContent).toBe('desligado');
-  });
-
-  it('o Rabisco leva a classe da peça, que o põe abaixo das letras', () => {
-    act(() => raiz.render(createElement(Rabisco)));
-    expect(caixa.querySelector('svg')?.classList.contains('rabisco')).toBe(true);
+    expect(pilula()?.getAttribute('aria-pressed')).toBe('false');
+    expect(pilula()?.querySelector('b')?.textContent).toBe('0');
   });
 });
 
