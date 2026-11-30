@@ -97,6 +97,7 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     tirarDoCard: db.prepare("UPDATE anexos SET tirado_em = ? WHERE tipo = 'card' AND id = ?"),
     voltarDoCard: db.prepare("UPDATE anexos SET tirado_em = NULL WHERE tipo = 'card' AND id = ?"),
     noTrello: db.prepare("UPDATE anexos SET trello = ?, trello_falha = ? WHERE tipo = 'card' AND id = ?"),
+    passar: db.prepare("UPDATE anexos SET chave = ?, card = ? WHERE tipo = 'card' AND id = ? AND chave = ?"),
     esquecerTirados: db.prepare("DELETE FROM anexos WHERE tipo = 'card' AND tirado_em IS NOT NULL AND tirado_em < ?"),
   };
   const iso = () => new Date(agora()).toISOString();
@@ -296,6 +297,8 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
       q.tirarDoCard.run(iso(), id);
     },
     voltarDoCard: (id) => q.voltarDoCard.run(id),
+    /** O anexo do rascunho do Pedido avulso (#289, chave: a do rascunho) passa para a Produção salva; false se não era dele. */
+    passarParaAProducao: (id, de, producao, card = null) => q.passar.run(String(producao).slice(0, 100), card ? String(card).slice(0, 64) : null, String(id), String(de)).changes > 0,
     /** O espelho no Trello: o id do anexo lá (null quando saiu), ou o motivo da falha. */
     noTrello: (id, { trello = null, falha = null } = {}) => q.noTrello.run(trello, falha ? String(falha).slice(0, 300) : null, id),
     /** O PDF mais recente guardado para o card da Produção (a V2 vale no lugar da anterior), ou null. */

@@ -209,6 +209,15 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
   );
 }
 
+/** O campo do "+ arte" quando ele é de outro item (o "+ alteração"): o nome para o leitor de tela, a dica e o tamanho. */
+export interface CampoDoMaisArte {
+  rotulo: string;
+  dica: string;
+  maximo: number;
+}
+const CAMPO_DA_ARTE: CampoDoMaisArte = { rotulo: 'O nome da arte nova', dica: 'o nome da arte', maximo: 120 };
+export const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da alteração nova', dica: 'o texto da alteração', maximo: 100 };
+
 /**
  * A lista das Alterações (#234): cada uma como a arte da Produção (a bolinha numerada depois das artes, a pronta riscada,
  * o fogo para quem é da arte), com a nota no balão de comentário da escrita, e o "+ alteração" para quem inclui. A
@@ -230,12 +239,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
   escreverNota?: (a: ArteDoCard) => (texto: string) => Promise<void>;
   avisar: (t: string) => void;
 }) {
-  const [nova, setNova] = useState<string | null>(null);
   const [notaAberta, setNotaAberta] = useState<string | null>(null);
-  const guardar = (texto: string) => {
-    setNova(null);
-    if (texto.trim()) incluir?.(texto.trim());
-  };
   return (
     <>
       {alteracoes.length ? (
@@ -277,55 +281,25 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
           </Vagas>
         </ol>
       ) : null /* #255: sem alteração, só o "+ alteração" */}
-      {incluir &&
-        (nova === null ? (
-          <button type="button" className="botao-texto pa-nova-arte cu-nova-alteracao" onClick={() => setNova('')}>
-            + alteração
-          </button>
-        ) : (
-          <form
-            className="pa-nova-arte-campo"
-            onSubmit={(e) => {
-              e.preventDefault();
-              guardar(nova);
-            }}
-          >
-            <input
-              autoFocus
-              value={nova}
-              maxLength={100}
-              placeholder="o texto da alteração"
-              aria-label="O texto da alteração nova"
-              onChange={(e) => setNova(e.target.value.toUpperCase())}
-              onKeyDown={(e) => {
-                if (e.key !== 'Escape') return;
-                e.preventDefault();
-                e.stopPropagation();
-                setNova(null);
-              }}
-            />
-            <button type="submit" className="botao">
-              incluir
-            </button>
-            <button type="button" className="botao-texto" onClick={() => setNova(null)}>
-              cancelar
-            </button>
-          </form>
-        ))}
+      {incluir && <MaisArte incluir={incluir} rotulo="+ alteração" campo={CAMPO_DA_ALTERACAO} className="cu-nova-alteracao" />}
     </>
   );
 }
 
 /**
- * O "+ arte" do card (#160): o botão que vira o campo do nome (em maiúsculas), com "incluir" e "cancelar"; o Esc
- * desiste. Ao incluir, o campo volta a ser o botão. O mesmo no card aberto e no rascunho do Pedido avulso (#211).
+ * O "+ arte" do card (#160): o botão que vira o campo do nome (em maiúsculas), com "incluir" e "cancelar". Em sequência
+ * (#289): o Enter (e o "incluir") grava o item e já deixa o campo do próximo aberto, vazio e com o foco; o Enter no
+ * campo vazio, o Esc e o "cancelar" encerram, sem item vazio. A mesma peça nas artes e nas alterações do card aberto e
+ * no rascunho do Pedido avulso (#211).
  * @param incluir recebe o nome (já sem espaço sobrando; o vazio só fecha o campo)
+ * @param campo o do "+ alteração" (sem ele, o da arte)
  */
-export function MaisArte({ incluir, rotulo = '+ arte' }: { incluir: (nome: string) => void; rotulo?: string }) {
+export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, className = '' }: { incluir: (nome: string) => void; rotulo?: string; campo?: CampoDoMaisArte; className?: string }) {
   const [nova, setNova] = useState<string | null>(null);
+  const entrada = useRef<HTMLInputElement>(null);
   if (nova === null)
     return (
-      <button type="button" className="botao-texto pa-nova-arte" onClick={() => setNova('')}>
+      <button type="button" className={`botao-texto pa-nova-arte${className ? ` ${className}` : ''}`} onClick={() => setNova('')}>
         {rotulo}
       </button>
     );
@@ -335,16 +309,20 @@ export function MaisArte({ incluir, rotulo = '+ arte' }: { incluir: (nome: strin
       onSubmit={(e) => {
         e.preventDefault();
         const n = nova.trim();
-        setNova(null);
-        if (n) incluir(n);
+        if (!n) return setNova(null);
+        incluir(n);
+        // o campo do próximo: o mesmo, vazio, com o foco (o "incluir" clicado também volta para ele)
+        setNova('');
+        entrada.current?.focus();
       }}
     >
       <input
+        ref={entrada}
         autoFocus
         value={nova}
-        maxLength={120}
-        placeholder="o nome da arte"
-        aria-label="O nome da arte nova"
+        maxLength={campo.maximo}
+        placeholder={campo.dica}
+        aria-label={campo.rotulo}
         onChange={(e) => setNova(e.target.value.toUpperCase())}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;

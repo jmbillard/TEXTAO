@@ -101,7 +101,7 @@ import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/mode
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
-import { criarPedidoAvulso } from './pedido-avulso.mjs';
+import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
@@ -5067,7 +5067,39 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = await prioridade.mudar(corpo, { trello, email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => pode(eu, 'producoes', praca), roteiroDe });
       return json(res, r.status, r.corpo);
     }
-    const doPedido = /^\/api\/producoes\/pedido(?:\/(sugestoes|desfazer))?$/.exec(caminho);
+    /** Espelha o anexo do card nos anexos do card do Trello (#235); a falha fica guardada com o motivo e vira o aviso. */
+    const espelharOAnexo = async (p, a) => {
+      if (!p.cardId) return '';
+      try {
+        if (!trello?.config?.chave || !trello?.config?.token) throw new Error('o Trello não está configurado');
+        const arquivo = anexos.arquivoDoCard(a.id);
+        anexos.noTrello(a.id, { trello: await trello.anexarNoCard(p.cardId, { nome: arquivo.nome, mime: arquivo.mime, dados: arquivo.dados }) });
+        return '';
+      } catch (e) {
+        const motivo = e instanceof Error ? e.message : String(e);
+        anexos.noTrello(a.id, { falha: motivo });
+        return `O anexo ${a.nome} ficou só no PROMeiro: o Trello não recebeu (${motivo}).`;
+      }
+    };
+    /** Recebe o arquivo do corpo (o nome em x-arquivo), conferido pela regra dos anexos do card: { nome, dados } ou a recusa. */
+    const arquivoDoCorpo = async (req) => {
+      let nome = '';
+      try {
+        nome = nomeDoAnexo(decodeURIComponent(String(req.headers['x-arquivo'] ?? '')));
+      } catch {
+        return { recusa: { status: 400, corpo: { erro: 'O nome do arquivo veio malformado.' } } };
+      }
+      let dados;
+      try {
+        dados = await lerBinario(req, LIMITE_DO_ANEXO);
+      } catch (e) {
+        if (e?.status === 413) return { recusa: { status: 413, corpo: { erro: `${nome || 'O arquivo'} é grande demais: o anexo vai até ${tamanhoEscrito(LIMITE_DO_ANEXO)}.` } } };
+        throw e;
+      }
+      const recusa = recusaDoAnexo({ nome, tamanho: dados.length, inicio: dados.subarray(0, 1024) });
+      return recusa ? { recusa: { status: 400, corpo: { erro: recusa } } } : { nome, dados };
+    };
+    const doPedido = /^\/api\/producoes\/pedido(?:\/(sugestoes|desfazer|rascunho|anexo|anexo\/tirar))?$/.exec(caminho);
     if (doPedido) {
       // o Pedido avulso na Entrada (#211), para quem tem a permissão "pedir arte" (na praça; o servidor confere):
       //   GET  …/pedido → { atracoes: [{ nome, chaves }], pracas (as siglas em que a pessoa pede), praca (a dela) }
@@ -5082,9 +5114,47 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const nome = pessoas.designerDoEmail(eu.email)?.nome || (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
       const ctx = { trello, pracas, email: eu.email, nome, pode: (praca) => pode(eu, 'pedir-arte', praca), aTela, atracaoDaClaquete };
       const o = doPedido[1] ?? '';
+      const doRascunho = chaveDoRascunho(eu.email);
+      const oRascunho = () => {
+        const r = pedidoAvulso.rascunhoDe(eu.email);
+        return r && { ...r, anexos: anexos.doCard(doRascunho) };
+      };
       if (req.method === 'GET' && !o) {
         const minhas = pracas.filter((x) => pode(eu, 'pedir-arte', x.sigla)).map((x) => x.sigla);
-        return json(res, 200, { atracoes: programas.map((x) => ({ nome: x.nome, chaves: x.chaves ?? [] })), pracas: minhas, praca: eu.pracas?.length === 1 ? eu.pracas[0] : (minhas.length === 1 ? minhas[0] : '') });
+        return json(res, 200, { atracoes: programas.map((x) => ({ nome: x.nome, chaves: x.chaves ?? [] })), pracas: minhas, praca: eu.pracas?.length === 1 ? eu.pracas[0] : (minhas.length === 1 ? minhas[0] : ''), rascunho: oRascunho() });
+      }
+      // o rascunho (#289): PUT { rascunho, voltar? (os anexos do descarte desfeito) } guarda (o vazio apaga); DELETE
+      // descarta, com os anexos (tirados: o desfazer devolve), e responde o que foi descartado
+      if (o === 'rascunho') {
+        if (req.method === 'DELETE') {
+          const r = pedidoAvulso.rascunhoDe(eu.email);
+          const tirados = anexos.doCard(doRascunho).map((a) => a.id);
+          for (const id of tirados) anexos.tirarDoCard(id);
+          pedidoAvulso.apagarRascunho(eu.email);
+          return json(res, 200, { rascunho: r, anexos: tirados });
+        }
+        if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+        const corpo = (await lerCorpo(req, 16_384, 'Rascunho')) ?? {};
+        for (const id of Array.isArray(corpo.voltar) ? corpo.voltar.slice(0, 50) : []) if (anexos.umDoCard(id)?.producao === doRascunho) anexos.voltarDoCard(id);
+        pedidoAvulso.guardarRascunho(eu.email, corpo.rascunho, anexos.doCard(doRascunho).length);
+        return json(res, 200, { rascunho: oRascunho() });
+      }
+      // os anexos do rascunho (#289): incluir (POST …/pedido/anexo, o arquivo no corpo e o nome em x-arquivo) e tirar
+      // ({ anexo }); ficam no PROMeiro, ligados à pessoa, até o pedido ser salvo
+      if (o === 'anexo' || o === 'anexo/tirar') {
+        if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+        if (o === 'anexo/tirar') {
+          const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+          const a = anexos.umDoCard(String(corpo.anexo ?? ''));
+          if (!a || a.producao !== doRascunho) return json(res, 404, { erro: 'Esse anexo não está no seu pedido.' });
+          anexos.tirarDoCard(a.id);
+          return json(res, 200, { ok: true });
+        }
+        const recebido = await arquivoDoCorpo(req);
+        if (recebido.recusa) return json(res, recebido.recusa.status, recebido.recusa.corpo);
+        const novo = anexos.guardarDoCard({ producao: doRascunho, nome: recebido.nome, mime: tipoAceito(recebido.nome).mime, dados: recebido.dados, quem: nome });
+        const { producao: _p, card: _c, trello: _t, tirado: _x, ...comoMostra } = anexos.umDoCard(novo.id);
+        return json(res, 200, { anexo: comoMostra });
       }
       if (req.method === 'GET' && o === 'sugestoes') {
         const b = new URL(req.url, 'http://x').searchParams;
@@ -5108,6 +5178,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       else return json(res, 400, { erro: 'O pedido é juntar ou criar.' });
       if (r.status !== 200 && r.status !== 201) return json(res, r.status, r.corpo);
       const id = r.corpo.producao?.id;
+      // o rascunho (#289) vira o pedido: os anexos já enviados passam para a Produção (e o card do Trello, como o
+      // incluir do card aberto), e o rascunho some
+      const salva = id ? producoes.uma(id) : null;
+      if (salva) {
+        const avisos = [];
+        for (const a of anexos.doCard(doRascunho)) {
+          if (!anexos.passarParaAProducao(a.id, doRascunho, salva.id, salva.cardId)) continue;
+          producoes.doPROMeiro(salva.id, [{ tipo: 'anexo-incluido', campo: a.nome, antes: null, depois: a.nome }], { email: eu.email, nome });
+          const aviso = await espelharOAnexo(salva, a);
+          if (aviso) avisos.push(aviso);
+        }
+        if (avisos.length) r.corpo.aviso = [r.corpo.aviso, ...avisos].filter(Boolean).join(' ');
+      }
+      pedidoAvulso.apagarRascunho(eu.email);
       // as automáticas da arte (#237): a Alteração que entrou (ou a solta, no card novo) põe a "Alteração"
       if (id) await sincronizarAutomaticas(id);
       // o aviso ao designer (#246, como numa menção): quem já está na Produção juntada recebe a bolinha no topo
@@ -5254,38 +5338,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!p) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
       const quem = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
       const semTrello = !trello?.config?.chave || !trello?.config?.token;
-      /** Espelha o anexo nos anexos do card do Trello; a falha fica guardada com o motivo e vira o aviso. */
-      const espelhar = async (a) => {
-        if (!p.cardId) return '';
-        try {
-          if (semTrello) throw new Error('o Trello não está configurado');
-          const arquivo = anexos.arquivoDoCard(a.id);
-          anexos.noTrello(a.id, { trello: await trello.anexarNoCard(p.cardId, { nome: arquivo.nome, mime: arquivo.mime, dados: arquivo.dados }) });
-          return '';
-        } catch (e) {
-          const motivo = e instanceof Error ? e.message : String(e);
-          anexos.noTrello(a.id, { falha: motivo });
-          return `O anexo ${a.nome} ficou só no PROMeiro: o Trello não recebeu (${motivo}).`;
-        }
-      };
+      const espelhar = (a) => espelharOAnexo(p, a);
       let aviso = '';
       let anexo;
       if (o === 'incluir') {
-        let nome = '';
-        try {
-          nome = nomeDoAnexo(decodeURIComponent(String(req.headers['x-arquivo'] ?? '')));
-        } catch {
-          return json(res, 400, { erro: 'O nome do arquivo veio malformado.' });
-        }
-        let dados;
-        try {
-          dados = await lerBinario(req, LIMITE_DO_ANEXO);
-        } catch (e) {
-          if (e?.status === 413) return json(res, 413, { erro: `${nome || 'O arquivo'} é grande demais: o anexo vai até ${tamanhoEscrito(LIMITE_DO_ANEXO)}.` });
-          throw e;
-        }
-        const recusa = recusaDoAnexo({ nome, tamanho: dados.length, inicio: dados.subarray(0, 1024) });
-        if (recusa) return json(res, 400, { erro: recusa });
+        const recebido = await arquivoDoCorpo(req);
+        if (recebido.recusa) return json(res, recebido.recusa.status, recebido.recusa.corpo);
+        const { nome, dados } = recebido;
         const novo = anexos.guardarDoCard({ producao: p.id, card: p.cardId, nome, mime: tipoAceito(nome).mime, dados, quem: quem.nome });
         producoes.doPROMeiro(p.id, [{ tipo: 'anexo-incluido', campo: novo.nome, antes: null, depois: novo.nome }], quem);
         aviso = await espelhar(novo);

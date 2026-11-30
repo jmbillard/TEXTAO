@@ -4403,6 +4403,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
   // o Pedido avulso: o mesmo seletor, por cima, e o mesmo cadastrar (a atração nova sugere a claquete)
   for (const tema of ['light', 'dark']) {
     const nome = `${ANTES ? 'antes' : 'depois'}-pedido-avulso-${tema === 'dark' ? 'escuro' : 'claro'}`;
+    if (!ANTES) db.prepare('DELETE FROM rascunhos_do_pedido').run();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema, deviceScaleFactor: 2 });
     await abrirAsPracas(p, ['SP']);
     const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
@@ -4607,7 +4608,10 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await p.waitForLoadState('networkidle');
     return painel;
   };
+  // o rascunho guardado (#289) de um passo (o fechado no Esc) não passa para o seguinte
+  const semRascunho = () => db.prepare('DELETE FROM rascunhos_do_pedido').run();
   for (const tema of ['light', 'dark']) {
+    semRascunho();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     await abrirOSP(p);
     const antes = chamadasAoTrello.length;
@@ -4632,9 +4636,9 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     assert.equal(sugerida, `DOMINGO SHOW ${dm(0)}`);
     // editável: a pessoa completa a claquete
     await claquete.fill(`${sugerida} CHROMA ${tema === 'light' ? 'CLARO' : 'ESCURO'}`);
-    // as artes, pelo mesmo "+ arte" do card
+    // as artes, pelo mesmo "+ arte" do card (#289: o Enter já abre o campo da próxima)
+    await painel.getByRole('button', { name: '+ arte' }).click();
     for (const arte of ['chroma 1', 'chroma 2']) {
-      await painel.getByRole('button', { name: '+ arte' }).click();
       await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill(arte);
       await p.keyboard.press('Enter');
     }
@@ -4667,7 +4671,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await parecida.locator('.prod-card').click();
     assert.equal(await parecida.getAttribute('aria-checked'), 'true');
     await painel.getByRole('button', { name: '+ alteração' }).click();
-    await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill(`selo ${tema}`);
+    await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).fill(`selo ${tema}`);
     await p.keyboard.press('Enter');
     // a alteração aparece como na lista Alterações do card
     await painel.locator('.cu-alteracoes li', { hasText: `SELO ${tema.toUpperCase()}` }).waitFor();
@@ -4697,6 +4701,9 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     assert.equal(await painel.getByRole('button', { name: 'Criar card novo' }).isDisabled(), true, 'a claquete igual trava o criar');
     await painel.getByRole('button', { name: `Juntar a ${festa}` }).waitFor();
     await capturar(p, `211-pedido-claquete-igual-${tema === 'light' ? 'claro' : 'escuro'}`);
+    // #289: o primeiro Esc encerra o campo da próxima arte; o segundo fecha o pedido
+    await p.keyboard.press('Escape');
+    await painel.getByRole('textbox', { name: 'O nome da arte nova' }).waitFor({ state: 'detached' });
     await p.keyboard.press('Escape');
     await painel.waitFor({ state: 'detached' });
     assert.ok(chamadasAoTrello.slice(antes).some((c) => c.startsWith('POST /cards')), 'o servidor escreveu no Trello');
@@ -4705,6 +4712,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
   }
 
   // no celular: o rascunho ocupa a tela, sem rolar para o lado
+  semRascunho();
   {
     const { ctx, p } = await abrir(navegador, url, { ...devices['iPhone 13'] });
     await p.locator('.prod-bloco').first().waitFor();
@@ -4726,6 +4734,273 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await ctx.close();
   }
   db.prepare("UPDATE usuarios SET papel = 'designer' WHERE email = ?").run(LIA);
+}
+
+/* ---------- #289: o rascunho do Pedido avulso que não se perde, e o "+ arte" em sequência ---------- */
+/**
+ * O Pedido avulso: a Lia escolhe a praça, a Alteração (na cabeça, sem a linha "O pedido"), a atração, a claquete, três
+ * alterações seguidas só pelo teclado (o Enter no vazio encerra) e um anexo. Vai a outra tela e volta: o pedido reabre
+ * igual. Recarrega: igual. Fechado no ×, não reabre sozinho, e o "+ pedido" o devolve. "Descartar" tira (o desfazer
+ * devolve igual); criado, o anexo vai para a Produção e o rascunho some. No card aberto, três artes (a designer) e três
+ * alterações (o editor) seguidas só pelo teclado. Sem unha, sem rolar para o lado.
+ */
+async function oRascunhoDoPedido(navegador, url, db) {
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  db.prepare('DELETE FROM rascunhos_do_pedido').run();
+  const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+  const abrirOSP = async () => {
+    await p.locator('.prod-bloco').first().waitFor();
+    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) {
+      await sp.click();
+      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
+    }
+  };
+  const painel = p.getByRole('dialog');
+  const claquete = painel.getByRole('textbox', { name: 'A claquete do pedido' });
+  /** O pedido como está na tela: a praça, a classificação, a atração, a claquete, as artes e os anexos. */
+  const comoEsta = async () => ({
+    praca: (await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]').textContent()).trim(),
+    classificacao: await painel.locator('.pedido-classificacao [role="radio"][aria-checked="true"]').getAttribute('data-classificacao'),
+    atracao: (await painel.locator('.pa-valor').textContent()).trim(),
+    claquete: await claquete.inputValue(),
+    artes: (await painel.locator('.pa-artes li .pa-arte-nome, .pa-artes li').allTextContents()).length,
+    nomes: await painel.locator('.pa-artes li').evaluateAll((l) => l.map((e) => (e.textContent.match(/TROCAR O SELO|NOVA VINHETA|CHROMA FINAL/) ?? [''])[0])),
+    anexos: await painel.locator('.cu-anexo:not(.subindo)').evaluateAll((l) => l.map((e) => e.getAttribute('data-anexo') ?? e.textContent.trim())),
+  });
+  /** Espera o rascunho ser guardado (o instante depois da última mudança). */
+  const guardado = () => p.waitForResponse((r) => r.url().endsWith('/api/producoes/pedido/rascunho') && r.request().method() === 'PUT');
+  await abrirOSP();
+  await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  // a cabeça: a praça, o "Arte nova | Alteração" (sem rótulo) e o prazo; sem a linha "O pedido"
+  assert.equal(await painel.locator('.cu-cabeca .cu-linha .pedido-classificacao').count(), 1, 'a classificação na cabeça, na linha da praça e do prazo');
+  assert.equal(await painel.locator('#pedido-classificacao, [data-secao="pedido-classificacao"]').count(), 0, 'sem a linha "O pedido"');
+  assert.equal(await painel.getByText('O pedido', { exact: true }).count(), 0, 'sem o rótulo "O pedido"');
+  assert.equal(await painel.locator('.pedido-classificacao [data-classificacao="nova"]').getAttribute('aria-label'), 'Arte nova');
+  assert.equal((await painel.locator('.pedido-classificacao [aria-checked="true"]').innerText()).trim(), 'Arte nova', 'a escolhida com o nome');
+  assert.equal((await painel.locator('.pedido-classificacao [aria-checked="false"]').innerText()).trim(), '', 'a outra só no ícone');
+  // o pedido: o RJ, a Alteração, a atração e a claquete
+  await painel.locator('.cu-pracas [role="radio"]', { hasText: 'RJ' }).click();
+  await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
+  await painel.getByRole('button', { name: /Atração/ }).click();
+  await painel.locator('.menu-ligar input').fill('domingo');
+  await painel.locator('.menu-ligar li', { hasText: 'Domingo Show' }).click();
+  await p.waitForFunction(() => /^DOMINGO SHOW/.test(document.querySelector('.pedido-claquete')?.value ?? ''));
+  await claquete.fill('DOMINGO SHOW RASCUNHO');
+  // três alterações seguidas só pelo teclado: o Enter grava e abre o campo da próxima, com o foco
+  await painel.getByRole('button', { name: '+ alteração' }).click();
+  for (const nome of ['trocar o selo', 'nova vinheta', 'chroma final']) {
+    await p.keyboard.type(nome);
+    await p.keyboard.press('Enter');
+    await painel.locator('.pa-artes li', { hasText: nome.toUpperCase() }).waitFor();
+    assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'O texto da alteração nova', `depois de ${nome}, o foco no campo da próxima`);
+    assert.equal(await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).inputValue(), '');
+  }
+  await capturar(p, '289-pedido-proximo-campo');
+  // o Enter no vazio encerra, sem item vazio
+  await p.keyboard.press('Enter');
+  await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).waitFor({ state: 'detached' });
+  assert.equal(await painel.locator('.pa-artes li').count(), 3, 'nenhum item vazio');
+  // o anexo sobe na hora
+  const soltar = painel.locator('.cu-secao[data-secao="pedido-anexos"] .cu-soltar, #pedido-anexos .cu-soltar').first();
+  const [escolha] = await Promise.all([p.waitForEvent('filechooser'), soltar.click()]);
+  await escolha.setFiles({ name: 'referencia.pdf', mimeType: 'application/pdf', buffer: PDF_DE_MENTIRA });
+  await painel.locator('.cu-anexo:not(.subindo)', { hasText: 'referencia.pdf' }).waitFor();
+  await painel.locator('.cu-anexo.subindo').waitFor({ state: 'detached' });
+  assert.deepEqual(await unhas(painel), [], 'o pedido sem unha');
+  await semRolagemDeLado(p, 'o pedido (#289)');
+  await guardado().catch(() => {});
+  await p.waitForLoadState('networkidle');
+  const antes = await comoEsta();
+  assert.deepEqual({ ...antes, anexos: antes.anexos.length }, { praca: 'RJ', classificacao: 'alteracao', atracao: 'Domingo Show', claquete: 'DOMINGO SHOW RASCUNHO', artes: antes.artes, nomes: ['TROCAR O SELO', 'NOVA VINHETA', 'CHROMA FINAL'], anexos: 1 });
+
+  // outra tela, e a volta: reaberto, igual
+  await p.evaluate(() => (location.hash = '#/filmes'));
+  await p.locator('.prod-pagina').waitFor({ state: 'detached' });
+  await p.evaluate(() => (location.hash = '#/designer/producoes'));
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await p.waitForFunction(() => document.querySelectorAll('.pedido-avulso .pa-artes li').length === 3);
+  assert.deepEqual(await comoEsta(), antes, 'de outra tela, o pedido volta igual');
+  // recarregar: reaberto, igual
+  await p.reload();
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await p.waitForFunction(() => document.querySelectorAll('.pedido-avulso .pa-artes li').length === 3);
+  assert.deepEqual(await comoEsta(), antes, 'recarregado, o pedido volta igual');
+  // a claquete mudada logo antes de recarregar também fica (a saída da página guarda)
+  await claquete.fill('DOMINGO SHOW RASCUNHO 2');
+  await p.reload();
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
+  // fechado no ×: não reabre sozinho; o "+ pedido" o devolve
+  await painel.getByRole('button', { name: 'Fechar o pedido' }).click();
+  await painel.waitFor({ state: 'detached' });
+  await p.reload();
+  await abrirOSP();
+  await p.waitForLoadState('networkidle');
+  assert.equal(await painel.count(), 0, 'fechado no ×, não reabre sozinho');
+  await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
+  assert.equal((await comoEsta()).praca, 'RJ', 'o "+ pedido" devolve o rascunho, com a praça dele');
+  // reaberto pelo "+ pedido", volta a reabrir sozinho se a pessoa sai com ele aberto
+  await p.waitForResponse((r) => r.url().endsWith('/api/producoes/pedido/rascunho') && r.request().method() === 'PUT');
+  await p.evaluate(() => (location.hash = '#/filmes'));
+  await p.locator('.prod-pagina').waitFor({ state: 'detached' });
+  await p.evaluate(() => (location.hash = '#/designer/producoes'));
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor({ timeout: 10000 });
+  await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
+  // descartar: some; o desfazer devolve igual
+  await painel.getByRole('button', { name: 'Descartar' }).click();
+  await painel.waitFor({ state: 'detached' });
+  await p.locator('.desfazer', { hasText: 'Descartou o pedido' }).getByRole('button', { name: 'Desfazer' }).click();
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
+  assert.deepEqual(await comoEsta(), { ...antes, claquete: 'DOMINGO SHOW RASCUNHO 2' }, 'o desfazer do descarte devolve igual');
+  // criado: o anexo vai para a Produção, e o rascunho some
+  await painel.getByRole('button', { name: 'Criar card novo' }).click();
+  await painel.waitFor({ state: 'detached' });
+  await p.locator('.desfazer', { hasText: 'Criou o card' }).waitFor();
+  const criada = db.prepare("SELECT id FROM producoes WHERE claquete = 'DOMINGO SHOW RASCUNHO 2'").get();
+  assert.ok(criada, 'a Produção nasceu');
+  assert.equal(db.prepare("SELECT count(*) AS n FROM anexos WHERE tipo = 'card' AND chave = ? AND tirado_em IS NULL").get(criada.id).n, 1, 'o anexo foi para a Produção');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM rascunhos_do_pedido').get().n, 0, 'o rascunho sumiu');
+  await p.reload();
+  await abrirOSP();
+  await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  assert.equal(await claquete.inputValue(), '', 'o pedido novo começa vazio');
+  await p.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  // no card aberto: três artes (a designer) e três alterações (o editor) seguidas só pelo teclado
+  const agoraIso = new Date().toISOString();
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  for (const [email, botao, campo, nomes] of [[LIA, '+ arte', 'O nome da arte nova', ['abertura um', 'abertura dois', 'abertura tres']], [EDU, '+ alteração', 'O texto da alteração nova', ['ajuste um', 'ajuste dois', 'ajuste tres']]]) {
+    const o = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email });
+    await o.p.locator('.prod-bloco').first().waitFor();
+    const sp = o.p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) await sp.click();
+    await cardDe(o.p, 'Festa na Praça').locator('.prod-claquete').click();
+    const card = o.p.getByRole('dialog');
+    await card.locator('.cu-colunas').waitFor();
+    await o.p.waitForLoadState('networkidle');
+    // a seção das alterações pode começar fechada (a escolha guardada)
+    const secao = card.locator(`.cu-secao[data-secao="${email === EDU ? 'alteracoes' : 'artes'}"]`);
+    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+    const mais = secao.getByRole('button', { name: botao, exact: true });
+    await mais.scrollIntoViewIfNeeded();
+    await mais.click();
+    for (const nome of nomes) {
+      await o.p.keyboard.type(nome);
+      await o.p.keyboard.press('Enter');
+      assert.equal(await o.p.evaluate(() => document.activeElement?.getAttribute('aria-label')), campo, `${email}: depois de ${nome}, o foco no campo da próxima`);
+    }
+    for (const nome of nomes) await card.locator('.pa-artes li', { hasText: nome.toUpperCase() }).waitFor();
+    await o.p.waitForLoadState('networkidle');
+    for (const nome of nomes) assert.equal(await card.locator('.pa-artes li', { hasText: nome.toUpperCase() }).count(), 1, `${email}: ${nome} uma vez, depois das respostas`);
+    await o.p.keyboard.press('Escape');
+    await card.getByRole('textbox', { name: campo }).waitFor({ state: 'detached' });
+    assert.ok(await card.count(), `${email}: o Esc encerra o campo sem fechar o card`);
+    assert.deepEqual(o.erros, []);
+    await o.ctx.close();
+  }
+  console.log('ok: #289: o rascunho do pedido volta igual (outra tela, recarregar, o +pedido, o desfazer do descartar), o anexo vai para a Produção, e três itens seguidos só pelo teclado no pedido e no card aberto (designer e editor)');
+}
+
+/**
+ * As capturas do #289 (antes e depois): o Pedido avulso (a cabeça com a classificação, a lista com o campo do próximo
+ * item aberto) e o card aberto com o campo do próximo item, nas visões designer (a Lia, as artes) e editor (o Edu, as
+ * alterações), no computador e no celular, no claro e no escuro, e o lado a lado no computador claro. Com ANTES=1, o
+ * código de antes (o campo fecha a cada item: o "+" é clicado de novo). As capturas em FOTOS_289.
+ */
+async function asFotosDo289(navegador, url, db) {
+  const PASTA = process.env.FOTOS_289;
+  const ANTES = process.env.ANTES === '1';
+  mkdirSync(PASTA, { recursive: true });
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  const agoraIso = new Date().toISOString();
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['celular', devices['iPhone 13']],
+  ];
+  /** Dois itens pelo "+" e o campo do próximo aberto (antes, o "+" de novo a cada item). */
+  const doisEOProximo = async (p, lugar, botao, nomes) => {
+    const mais = lugar.getByRole('button', { name: botao, exact: true });
+    await mais.scrollIntoViewIfNeeded();
+    await mais.click();
+    for (const nome of nomes) {
+      await p.keyboard.type(nome);
+      await p.keyboard.press('Enter');
+      await lugar.locator('.pa-artes li', { hasText: nome.toUpperCase() }).waitFor();
+      if (ANTES) await mais.click();
+    }
+    await p.waitForLoadState('networkidle');
+    await lugar.locator('.pa-nova-arte-campo input').scrollIntoViewIfNeeded();
+  };
+  let n = 0;
+  for (const [funcao, email] of [['designer', LIA], ['editor', EDU]])
+    for (const [tela, opcoes] of TELAS)
+      for (const tema of ['light', 'dark']) {
+        const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        // o Pedido avulso
+        {
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
+          await p.locator('.prod-bloco').first().waitFor();
+          const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+          if (tela === 'computador' && (await kanban.count()) && (await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
+          // um pedido que tenha ficado de outra captura sai (o rascunho por pessoa)
+          try {
+            db.prepare('DELETE FROM rascunhos_do_pedido').run();
+          } catch {
+            /* antes do #289, não havia rascunho guardado */
+          }
+          const botao = p.getByRole('button', { name: '+ pedido' }).first();
+          await botao.scrollIntoViewIfNeeded();
+          await botao.click();
+          const painel = p.getByRole('dialog');
+          await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
+          // o crescer do card (só as animações que acabam: o "guardando…" gira sem fim)
+          await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+          await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`DOMINGO SHOW CHROMA ${++n}`);
+          const alteracao = funcao === 'editor';
+          await doisEOProximo(p, painel, alteracao ? '+ alteração' : '+ arte', alteracao ? ['trocar o selo', 'tirar a data'] : ['chroma 1', 'chroma 2']);
+          await capturarOCardEm(p, join(PASTA, `${funcao}-pedido-${nome}.png`));
+          await p.keyboard.press('Escape');
+          await painel.locator('.pa-nova-arte-campo').waitFor({ state: 'detached' });
+          await p.keyboard.press('Escape');
+          await painel.waitFor({ state: 'detached' });
+          await p.waitForLoadState('networkidle');
+          await ctx.close();
+        }
+        // o card aberto
+        {
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
+          await p.locator('.prod-bloco').first().waitFor();
+          const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+          if (await sp.count()) await sp.click();
+          const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+          await festa.scrollIntoViewIfNeeded();
+          await festa.click();
+          const card = p.getByRole('dialog');
+          await card.locator('.cu-colunas').waitFor();
+          // o crescer do card (só as animações que acabam: o "guardando…" gira sem fim)
+          await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+          await p.waitForLoadState('networkidle');
+          const secao = card.locator(`.cu-secao[data-secao="${funcao === 'editor' ? 'alteracoes' : 'artes'}"]`);
+          if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+          await doisEOProximo(p, secao, funcao === 'editor' ? '+ alteração' : '+ arte', funcao === 'editor' ? [`ajuste ${++n}`, `ajuste ${++n}`] : [`abertura ${++n}`, `abertura ${++n}`]);
+          await capturarOCardEm(p, join(PASTA, `${funcao}-card-${nome}.png`));
+          await ctx.close();
+        }
+      }
+  for (const peca of ['pedido', 'card']) await ladoALado(navegador, PASTA, `${peca}-computador-claro`, [`designer-${peca}-computador-claro`, `editor-${peca}-computador-claro`]);
 }
 
 async function aConversa(navegador, url, db, api, chamadasAoTrello) {
@@ -5051,6 +5326,10 @@ async function principal() {
     else if (process.env.SO === 'claquete') await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
     // SO=atracao roda só a lista de atrações por cima e o cadastrar do card (#281)
     else if (process.env.SO === 'atracao') await aAtracaoPorCima(navegador, s.url, s.db, s.api);
+    // SO=fotos289 tira as capturas do #289 (com ANTES=1, as do código de antes), em FOTOS_289
+    else if (process.env.SO === 'fotos289') await asFotosDo289(navegador, s.url, s.db);
+    // SO=rascunho roda só o rascunho do Pedido avulso que não se perde (#289)
+    else if (process.env.SO === 'rascunho') await oRascunhoDoPedido(navegador, s.url, s.db);
     else if (process.env.SO === 'pedido') await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     // SO=fotos tira o jogo único das capturas do card aberto (#260), nas pastas de FOTOS (ou de CAPTURAS)
     else if (process.env.SO === 'fotos') await oJogoDeFotos(navegador, s.url, s.db, s.api, itensDe);
@@ -5101,6 +5380,8 @@ async function principal() {
     await aAtracaoPorCima(navegador, s.url, s.db, s.api);
     await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
     await filmar(navegador, s.url, s.db, s.api);
+    // #289, por último: as artes e as alterações que ele inclui no card da Festa ficam
+    await oRascunhoDoPedido(navegador, s.url, s.db);
   }
 }
 /**

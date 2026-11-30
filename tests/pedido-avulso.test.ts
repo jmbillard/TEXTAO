@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesDoChecklistDoPedido, artesLimpas, claqueteIgual, claqueteSugerida, fraseDasArtes, oQueFalta, producoesParecidas, type ProducaoParecida } from '../src/modelo/pedidoAvulso';
+import { ROTULO_DA_CLASSIFICACAO, artesDoChecklistDoPedido, artesLimpas, claqueteIgual, claqueteSugerida, fraseDasArtes, oQueFalta, producoesParecidas, rascunhoLimpo, rascunhoVazio, type ProducaoParecida } from '../src/modelo/pedidoAvulso';
 
 /* O Pedido avulso (#211): o rascunho com a claquete sugerida, a sugestão das Produções parecidas (só da mesma praça, dos
    últimos 14 dias ou que ainda vão ao ar, as abertas primeiro, até 6), a claquete igual que trava o "criar card novo" e
@@ -66,7 +66,7 @@ describe('a claquete igual', () => {
 
 describe('o rascunho', () => {
   it('pede a claquete, a praça, ao menos uma arte e a classificação', () => {
-    expect(oQueFalta({ claquete: '', praca: '', artes: [], classificacao: '' })).toEqual(['a claquete', 'a praça', 'ao menos uma arte', 'se é Nova ou Alteração']);
+    expect(oQueFalta({ claquete: '', praca: '', artes: [], classificacao: '' })).toEqual(['a claquete', 'a praça', 'ao menos uma arte', 'se é Arte nova ou Alteração']);
     expect(oQueFalta({ claquete: 'ALTAS 05/12', praca: 'RJ', artes: ['  '], classificacao: 'nova' })).toEqual(['ao menos uma arte']);
     expect(oQueFalta({ claquete: 'ALTAS 05/12', praca: 'RJ', artes: ['chroma'], classificacao: 'alteracao' })).toEqual([]);
   });
@@ -80,5 +80,20 @@ describe('o rascunho', () => {
   it('a frase das artes', () => {
     expect(fraseDasArtes(1, 'alteracao')).toBe('1 alteração');
     expect(fraseDasArtes(2, 'nova')).toBe('2 artes novas');
+  });
+});
+
+describe('o rascunho guardado (#289)', () => {
+  it('a classificação se chama "Arte nova" ou "Alteração"', () => {
+    expect(ROTULO_DA_CLASSIFICACAO).toEqual({ nova: 'Arte nova', alteracao: 'Alteração' });
+  });
+  it('o rascunho sem nada escrito pela pessoa não se guarda; a claquete sugerida sozinha não conta', () => {
+    const base = rascunhoLimpo({ praca: 'SP', classificacao: 'alteracao', aberto: true });
+    expect(rascunhoVazio(base)).toBe(true);
+    expect(rascunhoVazio({ ...base, claquete: 'SUGERIDA 05/12' })).toBe(true);
+    expect(rascunhoVazio({ ...base, claquete: 'MINHA', claqueteAMao: true })).toBe(false);
+    expect(rascunhoVazio({ ...base, artes: ['VINHETA'] })).toBe(false);
+    expect(rascunhoVazio({ ...base, atracao: 'Domingo Show' })).toBe(false);
+    expect(rascunhoVazio(base, 1)).toBe(false);
   });
 });

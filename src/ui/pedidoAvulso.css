@@ -1,7 +1,7 @@
 /* O rascunho do Pedido avulso (#211), no card aberto: as peças do card universal (o cabeçalho, as seções, a ficha) e,
    embaixo, o pé com o que falta e os dois caminhos de salvar. */
 .pedido-avulso .pedido-claquete { flex: 1 1 280px; }
-.pedido-classificacao { justify-self: start; }
+.pedido-classificacao-lugar { display: inline-flex; align-items: center; }
 .pedido-parecidas { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .pedido-parecida { border-radius: 10px; outline: 2px solid transparent; outline-offset: 1px; transition: outline-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
 .pedido-parecida .prod-card { cursor: pointer; }

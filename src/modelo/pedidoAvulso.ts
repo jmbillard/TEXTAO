@@ -1,16 +1,17 @@
 /* O Pedido avulso (#211, GLOSSARY): o pedido de arte feito direto nas Produções, sem roteiro. Começa como rascunho (a
-   claquete, a praça e ao menos uma arte, Nova ou Alteração) e, ao salvar, ou é juntado a uma Produção que já existe (da
+   claquete, a praça e ao menos uma arte, Arte nova ou Alteração) e, ao salvar, ou é juntado a uma Produção que já existe (da
    mesma atração e da mesma praça) ou vira uma Produção nova, com o card no Trello. Aqui fica o que é puro: a claquete
    sugerida, as Produções parecidas que a sugestão mostra enquanto a pessoa digita, a claquete igual (que trava o
    "criar card novo"), o que falta no rascunho e as artes como vão ao checklist. O mesmo módulo serve ao servidor e ao
    navegador: só sintaxe que o Node apaga. */
 import { comOPrefixo, semOPrefixo } from './alteracoes.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import { ehPrazo } from './prazo.ts';
 
 /** A classificação do pedido: arte nova (vai para as artes do pedido) ou alteração (vai para a lista Alterações). */
 export const CLASSIFICACOES = ['nova', 'alteracao'] as const;
 export type Classificacao = (typeof CLASSIFICACOES)[number];
-export const ROTULO_DA_CLASSIFICACAO: Record<Classificacao, string> = { nova: 'Nova', alteracao: 'Alteração' };
+export const ROTULO_DA_CLASSIFICACAO: Record<Classificacao, string> = { nova: 'Arte nova', alteracao: 'Alteração' };
 export const ehClassificacao = (x: unknown): x is Classificacao => CLASSIFICACOES.includes(x as Classificacao);
 
 /** Até quantas Produções parecidas a sugestão mostra. */
@@ -130,13 +131,50 @@ export function artesLimpas(artes: readonly unknown[]): string[] {
   return limpas;
 }
 
+/**
+ * O rascunho guardado (#289): o pedido em criação, por pessoa, no servidor, para voltar igual depois de sair das
+ * Produções (outra tela, recarregar, fechar sem querer). Os anexos já enviados ficam à parte (no servidor, ligados à
+ * pessoa) e voltam com ele. `aberto`: o pedido estava aberto quando a pessoa saiu (volta aberto).
+ */
+export interface RascunhoGuardado {
+  praca: string;
+  prazo: string | null;
+  claquete: string;
+  /** a claquete foi escrita à mão (não muda mais com a atração e o prazo) */
+  claqueteAMao: boolean;
+  atracao: string;
+  classificacao: Classificacao;
+  artes: string[];
+  aberto: boolean;
+}
+
+const texto = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** O rascunho como fica guardado, do que veio (o que sobra sai, o estragado vira o padrão). */
+export function rascunhoLimpo(x: unknown): RascunhoGuardado {
+  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  return {
+    praca: texto(r.praca, 20),
+    prazo: ehPrazo(r.prazo) ? r.prazo : null,
+    claquete: texto(r.claquete, CLAQUETE_NO_MAXIMO).toUpperCase(),
+    claqueteAMao: r.claqueteAMao === true,
+    atracao: texto(r.atracao, 120),
+    classificacao: ehClassificacao(r.classificacao) ? r.classificacao : 'nova',
+    artes: artesLimpas(Array.isArray(r.artes) ? r.artes.slice(0, ARTES_NO_MAXIMO) : []),
+    aberto: r.aberto === true,
+  };
+}
+
+/** O rascunho sem nada escrito pela pessoa (a praça e a classificação são as de partida): não se guarda. */
+export const rascunhoVazio = (r: RascunhoGuardado, anexos = 0): boolean => !anexos && !r.artes.length && !r.atracao && !r.prazo && !(r.claqueteAMao && r.claquete);
+
 /** O que falta no rascunho para salvar (as frases da tela, na ordem dos campos); [] quando está completo. */
 export function oQueFalta(r: Pick<RascunhoDoPedido, 'claquete' | 'praca' | 'artes' | 'classificacao'>): string[] {
   const falta: string[] = [];
   if (!nomeComparavel(r.claquete ?? '')) falta.push('a claquete');
   if (!String(r.praca ?? '').trim()) falta.push('a praça');
   if (!artesLimpas(r.artes ?? []).length) falta.push('ao menos uma arte');
-  if (!ehClassificacao(r.classificacao)) falta.push('se é Nova ou Alteração');
+  if (!ehClassificacao(r.classificacao)) falta.push('se é Arte nova ou Alteração');
   return falta;
 }
 

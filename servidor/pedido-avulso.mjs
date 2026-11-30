@@ -16,9 +16,13 @@
  *
  * Tudo entra na linha do tempo (o evento "pedido": criado, juntado ou desfeito, com a classificação). O registro de cada
  * pedido (para o desfazer) fica na tabela pedidos_avulsos, no SQLite (entra no backup). O SQL é portável.
+ *
+ * O rascunho (#289): o pedido em criação, por pessoa, na tabela rascunhos_do_pedido (a regra do que fica, pura, em
+ * src/modelo/pedidoAvulso.ts). Os anexos já enviados ficam nos anexos do card, com a chave do rascunho da pessoa
+ * (chaveDoRascunho), e passam para a Produção ao salvar.
  */
 import { randomUUID } from 'node:crypto';
-import { ARTES_NO_MAXIMO, CLAQUETE_NO_MAXIMO, DIAS_DA_SUGESTAO, artesDoChecklistDoPedido, claqueteIgual, ehClassificacao, fraseDasArtes, producoesParecidas } from '../src/modelo/pedidoAvulso.ts';
+import { ARTES_NO_MAXIMO, CLAQUETE_NO_MAXIMO, DIAS_DA_SUGESTAO, artesDoChecklistDoPedido, claqueteIgual, ehClassificacao, fraseDasArtes, producoesParecidas, rascunhoLimpo, rascunhoVazio } from '../src/modelo/pedidoAvulso.ts';
 import { semOPrefixo } from '../src/modelo/alteracoes.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -39,6 +43,9 @@ const lerLista = (json) => {
     return [];
   }
 };
+
+/** A chave dos anexos do rascunho da pessoa (#289), nos anexos do card (a Produção ainda não existe). */
+export const chaveDoRascunho = (email) => `pedido:${String(email ?? '').trim().toLowerCase()}`;
 
 /** O dia de hoje ("AAAA-MM-DD"), no fuso de São Paulo. */
 const hojeEmSaoPaulo = (agora) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -66,6 +73,11 @@ export function criarPedidoAvulso({ db, producoes }) {
       desfeito_em TEXT
     );
     CREATE INDEX IF NOT EXISTS pedidos_avulsos_producao ON pedidos_avulsos (producao, em);
+    CREATE TABLE IF NOT EXISTS rascunhos_do_pedido (
+      email TEXT PRIMARY KEY,
+      valor TEXT NOT NULL,
+      em TEXT NOT NULL
+    );
   `);
   const q = {
     gravar: db.prepare('INSERT INTO pedidos_avulsos (id, producao, tipo, classificacao, artes, reabriu, card_criado, registro, itens_trello, quem_email, quem_nome, em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
@@ -73,12 +85,15 @@ export function criarPedidoAvulso({ db, producoes }) {
     doComentario: db.prepare('SELECT 1 FROM pedidos_avulsos WHERE comentario = ? LIMIT 1'),
     um: db.prepare('SELECT * FROM pedidos_avulsos WHERE id = ?'),
     desfeito: db.prepare('UPDATE pedidos_avulsos SET desfeito_em = ? WHERE id = ?'),
+    rascunho: db.prepare('SELECT valor FROM rascunhos_do_pedido WHERE email = ?'),
+    guardarRascunho: db.prepare('INSERT INTO rascunhos_do_pedido (email, valor, em) VALUES (?, ?, ?) ON CONFLICT (email) DO UPDATE SET valor = excluded.valor, em = excluded.em'),
+    apagarRascunho: db.prepare('DELETE FROM rascunhos_do_pedido WHERE email = ?'),
     recenteDe: db.prepare('SELECT 1 FROM pedidos_avulsos WHERE producao = ? AND quem_email = ? AND desfeito_em IS NULL AND em >= ? LIMIT 1'),
   };
 
   /** O que vem do corpo: a classificação e as artes do checklist, ou a recusa. */
   function doCorpo({ artes, classificacao }) {
-    if (!ehClassificacao(classificacao)) return { recusa: { status: 400, corpo: { erro: 'O pedido é Nova ou Alteração.' } } };
+    if (!ehClassificacao(classificacao)) return { recusa: { status: 400, corpo: { erro: 'O pedido é Arte nova ou Alteração.' } } };
     const itens = artesDoChecklistDoPedido(Array.isArray(artes) ? artes.slice(0, ARTES_NO_MAXIMO) : [], classificacao);
     if (!itens.length) return { recusa: { status: 400, corpo: { erro: 'O pedido precisa de ao menos uma arte.' } } };
     return { classificacao, itens };
@@ -278,7 +293,33 @@ export function criarPedidoAvulso({ db, producoes }) {
     return { status: 200, corpo: { desfeito: 'juntar', producao: ctx.aTela(p.id), comentario: r.comentario ?? null, ...(aviso ? { aviso } : {}) } };
   }
 
+  const minusculo = (email) => String(email ?? '').trim().toLowerCase();
+  /** O rascunho da pessoa (#289), limpo, ou null. */
+  function rascunhoDe(email) {
+    const l = q.rascunho.get(minusculo(email));
+    if (!l) return null;
+    try {
+      return rascunhoLimpo(JSON.parse(l.valor));
+    } catch {
+      return null;
+    }
+  }
+  /** Guarda o rascunho da pessoa; o vazio (com `anexos` = quantos ela já enviou) apaga. @returns o guardado, ou null */
+  function guardarRascunho(email, valor, anexos = 0) {
+    const r = rascunhoLimpo(valor);
+    if (rascunhoVazio(r, anexos)) {
+      q.apagarRascunho.run(minusculo(email));
+      return null;
+    }
+    q.guardarRascunho.run(minusculo(email), JSON.stringify(r), new Date().toISOString());
+    return r;
+  }
+  const apagarRascunho = (email) => void q.apagarRascunho.run(minusculo(email));
+
   return {
+    rascunhoDe,
+    guardarRascunho,
+    apagarRascunho,
     sugestoes,
     juntar,
     criar,
