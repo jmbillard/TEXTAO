@@ -3645,7 +3645,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .botao-do-trello { height: 34px; padding: 0 9px; border: 0; border-radius: 10px; background: none; color: var(--trello); font: 500 13px var(--sans); text-decoration: none; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .botao-do-trello:is(:hover, :focus-visible):not(:disabled) { background: var(--trello-fundo); outline: none; }
 .botao-do-trello:focus-visible { box-shadow: 0 0 0 2px var(--trello); }
-.botao-do-trello:disabled { cursor: default; opacity: 0.7; }
+/* desligado (#297 reaberto): o ícone na tinta apagada do tema, sem o azul do Trello, e bem esmaecido: lê como desligado de longe */
+.botao-do-trello:disabled { cursor: default; color: var(--tinta3); opacity: 0.45; background: none; }
 /* parado (sem link, ou o card fora do Trello, #297): só o ícone, nem no toque o texto aparece (o porquê fica no title) */
 .botao-do-trello:disabled .botao-que-se-expande-texto { grid-template-columns: 0fr; opacity: 0; }
 .botao-do-trello.pequeno { height: 28px; padding: 0 7px; border-radius: 8px; font-size: 12.5px; }
