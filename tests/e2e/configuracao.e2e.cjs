@@ -301,13 +301,27 @@ async function noComputador(navegador, url, app, tema) {
   await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
-  assert.match(await p.locator('.cfg-resumo').textContent(), /4 praças/);
+  assert.match(await p.locator('.cfg-resumo').textContent(), /6 praças/);
 
   // tudo ligado: a tela quase vazia, só a linha de estado e as regras; sem barra
-  assert.equal(await resumo(p), '4 praças · tudo ligado');
+  assert.equal(await resumo(p), '6 praças · tudo ligado');
   assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 0);
-  assert.deepEqual(await ordem(p), ['G5', 'RJ', 'SP', 'INTER']);
+  assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
   assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-regra > *')), ['quando a claquete não diz', 'também REDE MG DF PE', 'FESTA 3/11 → G5']);
+  // #282: os Filmes e os VTs, praças sem opção no Trello, com a regra delas e a marca; os VTs antes do RJ
+  assert.deepEqual(await textos(regra(p, 'FILMES').locator('.cfg-regra > *')), ['tem a etiqueta FILMES ou FILME', 'FESTA 3/11 + FILMES → FILMES']);
+  assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-regra > *')), ['começa com VT ou RIO VT', 'VT FESTA 3/11 → VTS']);
+  assert.deepEqual(await textos(p.locator('.cfg-praca .cfg-marca.sem-opcao')), ['sem opção no Trello', 'sem opção no Trello']);
+  // nada sobreposto na ponta da linha: o "padrão" e o "regra" da G5 lado a lado (ou um embaixo do outro), em toda largura
+  for (const largura of [1440, 1100, 900]) {
+    await p.setViewportSize({ width: largura, height: 1000 });
+    const caixas = await regra(p, 'G5').locator('.cfg-marcas > *').evaluateAll((es) => es.map((e) => e.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom })));
+    const sobrepostas = caixas.some((a, i) => caixas.some((b, j) => j > i && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5));
+    assert.ok(caixas.length === 2 && !sobrepostas, `a ${largura} px, o "padrão" e o "regra" da G5 sem sobreposição (${JSON.stringify(caixas)})`);
+    const linha = await regra(p, 'G5').locator('.cfg-praca-linha').evaluate((l) => l.getBoundingClientRect().right);
+    assert.ok(caixas.every((c) => c.r <= linha + 0.5), `a ${largura} px, nada passa da linha`);
+  }
+  await p.setViewportSize({ width: 1440, height: 1000 });
   assert.deepEqual(await textos(regra(p, 'RJ').locator('.cfg-regra > *')), ['começa com RIO', 'RIO FESTA 3/11 → RJ']);
   assert.deepEqual(await textos(regra(p, 'INTER').locator('.cfg-regra > *')), ['termina em INTER ou INTERNACIONAL', 'também INTERNACIONAL', 'FESTA 3/11 INTER → INTER']);
   assert.equal(await regra(p, 'G5').locator('.cfg-marca.padrao').count(), 1);
@@ -330,7 +344,7 @@ async function noComputador(navegador, url, app, tema) {
   await recomecar(app, { excecoes: true });
   await p.reload();
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
-  assert.equal(await resumo(p), '4 praças · 1 em dobro · 2 à mão');
+  assert.equal(await resumo(p), '6 praças · 1 em dobro · 2 à mão');
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'INTER: duas listas de saída']);
   assert.deepEqual(await textos(p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto span`)), ['ligada à mão · dividida com RJ', '"INTER ENTREGUE" e "INTER ENTREGUE (2025)". Qual vale?']);
   assert.equal(await regra(p, 'G5').locator('.cfg-marca.mao').count(), 1);
@@ -352,7 +366,7 @@ async function noComputador(navegador, url, app, tema) {
   await escolher.locator('li button', { hasText: /^INTER ENTREGUE$/ }).click();
   assert.equal(await escolher.count(), 0);
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'INTER usa "INTER ENTREGUE" na saída']);
-  assert.equal(await resumo(p), '4 praças · tudo ligado · 3 à mão');
+  assert.equal(await resumo(p), '6 praças · tudo ligado · 3 à mão');
   assert.equal(await barra(p), '1 mudança');
 
   // as regras editáveis: SP também termina em PAULISTA; o RJ é arrastado para depois de SP
@@ -363,9 +377,9 @@ async function noComputador(navegador, url, app, tema) {
   assert.deepEqual(await textos(regra(p, 'SP').locator('.cfg-ed.regra')), ['termina em SP ou PAULISTA']);
   await regra(p, 'RJ').locator('.cfg-alca').dragTo(regra(p, 'SP'));
   // o arrastar do HTML (o Chromium do Playwright arrasta); as setas na alça são o mesmo caminho pelo teclado
-  const arrastou = (await ordem(p))[1] === 'SP';
+  const arrastou = (await ordem(p)).indexOf('SP') < (await ordem(p)).indexOf('RJ');
   if (!arrastou) await regra(p, 'RJ').locator('.cfg-alca').press('ArrowDown');
-  assert.deepEqual(await ordem(p), ['G5', 'SP', 'RJ', 'INTER']);
+  assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'SP', 'RJ', 'INTER']);
   // a ordem vale no exemplo: "RIO FESTA 3/11" continua do Rio (a regra do começo não bate com a do fim)
   assert.deepEqual(await textos(regra(p, 'RJ').locator('.cfg-exemplo')), ['RIO FESTA 3/11 → RJ']);
   assert.equal(await barra(p), '3 mudanças');
@@ -384,7 +398,7 @@ async function noComputador(navegador, url, app, tema) {
   await capturar(p, `06-conferir-erro-${nome}`);
   await dialogo.locator('.botao', { hasText: 'Voltar' }).click();
   const eu0 = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
-  assert.deepEqual(eu0.pracas.map((x) => x.sigla), ['G5', 'RJ', 'SP', 'INTER'], 'nada foi salvo');
+  assert.deepEqual(eu0.pracas.map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER'], 'nada foi salvo');
   await regra(p, 'INTER').locator('.cfg-editor').getByLabel('Palavras da regra').fill('INTER INTERNACIONAL');
   await regra(p, 'INTER').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
   assert.equal(await barra(p), '3 mudanças');
@@ -394,7 +408,7 @@ async function noComputador(navegador, url, app, tema) {
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
   const linhasDoQueMuda = await dialogo.locator('.cfg-muda tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).filter(Boolean).join(' | ')));
   assert.deepEqual(linhasDoQueMuda, [
-    'Ordem | G5, RJ, SP, INTER | G5, SP, RJ, INTER',
+    'Ordem | G5, FILMES, VTS, RJ, SP, INTER | G5, FILMES, VTS, SP, RJ, INTER',
     'SP: regra | termina em SP | termina em SP ou PAULISTA',
     'INTER: saída | — | INTER ENTREGUE (à mão)',
   ]);
@@ -404,12 +418,12 @@ async function noComputador(navegador, url, app, tema) {
   assert.equal(await p.locator('.cfg-modal').count(), 0);
   assert.equal(await barra(p), '');
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
-  assert.deepEqual(eu.pracas.map((x) => x.sigla), ['G5', 'SP', 'RJ', 'INTER']);
+  assert.deepEqual(eu.pracas.map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'SP', 'RJ', 'INTER']);
   assert.deepEqual(eu.pracas.find((x) => x.sigla === 'SP').regra, { onde: 'fim', palavras: ['SP', 'PAULISTA'] });
   await p.reload();
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
-  assert.equal(await resumo(p), '4 praças · tudo ligado · 3 à mão');
-  assert.deepEqual(await ordem(p), ['G5', 'SP', 'RJ', 'INTER']);
+  assert.equal(await resumo(p), '6 praças · tudo ligado · 3 à mão');
+  assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'SP', 'RJ', 'INTER']);
   await capturar(p, `08-salvo-${nome}`);
 
   assert.deepEqual(erros, [], `computador ${nome}: erros na página`);
@@ -422,7 +436,7 @@ async function novaPraca(navegador, url, app, tema) {
   await recomecar(app, { excecoes: false });
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
   await p.locator('.cfg-praca').first().waitFor();
-  assert.equal(await resumo(p), '4 praças · tudo ligado');
+  assert.equal(await resumo(p), '6 praças · tudo ligado');
 
   // + Nova praça: a sigla (as palavras da regra seguem a sigla), o nome; as listas ligam pelo nome
   await p.locator('.cfg-mais .botao-texto', { hasText: '+ Nova praça' }).click();
@@ -450,7 +464,7 @@ async function novaPraca(navegador, url, app, tema) {
   assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-exemplo')), ['FESTA 3/11 → G5']);
   assert.deepEqual(await textos(p.locator('.cfg-n8n strong')), ['O n8n ainda não conhece MG']);
   assert.match(await p.locator('.cfg-n8n').textContent(), /PROMO: UPLOAD ROTEIROS · BATCH: TRELLO CARDS → DB · PROMO: DB · PROMO: CLAQUETES DUPLICADAS/);
-  assert.equal(await resumo(p), '5 praças · tudo ligado');
+  assert.equal(await resumo(p), '7 praças · tudo ligado');
   assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 1, 'só o aviso do n8n: entrada e saída ligadas pelo nome');
   await p.locator(`${PRACAS} .cfg-ver-tudo`).click();
   assert.deepEqual(await textos(p.locator('.cfg-tudo-l[data-chave="MG.entrada"] > span')), ['Entrada', 'MG ENTRADA', 'achado pelo nome · trocar']);
@@ -485,13 +499,13 @@ async function novaPraca(navegador, url, app, tema) {
   assert.deepEqual(pedidosAoTrello.filter((x) => x.startsWith('POST')), ['POST /1/customField/cPraca/options']);
   assert.deepEqual(CAMPOS[0].options.map((o) => o.value.text), ['G5', 'SP', 'RJ', 'INTER', 'MG']);
   assert.equal(await p.locator('.cfg-praca.nova').count(), 0);
-  assert.deepEqual(await ordem(p), ['G5', 'RJ', 'SP', 'INTER', 'MG']);
+  assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER', 'MG']);
   assert.deepEqual(await textos(regra(p, 'MG').locator('.cfg-regra > *')), ['termina em MG', 'FESTA 3/11 MG → MG']);
-  assert.equal(await resumo(p), '5 praças · tudo ligado');
+  assert.equal(await resumo(p), '7 praças · tudo ligado');
   // o aviso do n8n continua na tela depois de salvar
   assert.deepEqual(await textos(p.locator('.cfg-n8n strong')), ['O n8n ainda não conhece MG']);
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
-  assert.deepEqual(eu.pracas.map((x) => x.sigla), ['G5', 'RJ', 'SP', 'INTER', 'MG']);
+  assert.deepEqual(eu.pracas.map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER', 'MG']);
   await capturar(p, `14-nova-praca-salva-${nome}`);
   pedidosAoTrello.length = 0;
 
@@ -860,6 +874,51 @@ async function semSerAdministrador(navegador, url) {
   console.log('ok: sem ser administrador, só as Atrações; sem as outras páginas e sem a API');
 }
 
+/** #282: a praça nova sem opção no Trello (só o bloco das Produções): a criação mostra isso, a regra pode ser "tem a
+    etiqueta", e salvar não cria opção no campo Praça nem mexe no Trello (nem o aviso do n8n). */
+async function novaSemOpcao(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  // (a MG do passo da praça nova fica: as seções seguintes contam com ela; no fim, as praças voltam a como estavam)
+  const antes = app.modulos().env.PRACAS ?? null;
+  pedidosAoTrello.length = 0;
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
+  await p.locator('.cfg-praca').first().waitFor();
+  await p.locator('.cfg-mais .botao-texto', { hasText: '+ Nova praça' }).click();
+  const linha = p.locator('.cfg-praca.nova');
+  await linha.waitFor();
+  // de começo, com opção no Trello e sem "tem a etiqueta"
+  const opcaoNoTrello = linha.getByRole('radiogroup', { name: 'A opção da praça no Trello' });
+  assert.deepEqual(await textos(opcaoNoTrello.locator('[aria-checked="true"]')), ['com opção no Trello']);
+  assert.deepEqual(await textos(linha.getByRole('radiogroup', { name: 'Onde a praça aparece' }).locator('button')), ['termina em', 'começa com']);
+  await opcaoNoTrello.getByRole('radio', { name: 'sem opção no Trello' }).click();
+  assert.deepEqual(await textos(linha.getByRole('radiogroup', { name: 'Onde a praça aparece' }).locator('button')), ['termina em', 'começa com', 'tem a etiqueta']);
+  await linha.getByLabel('Sigla da praça nova').fill('EVENTOS');
+  await linha.getByRole('radio', { name: 'tem a etiqueta' }).click();
+  await linha.getByLabel('Etiquetas da regra').fill('EVENTO');
+  await linha.getByLabel('Nome da praça nova').fill('Eventos');
+  assert.deepEqual(await textos(linha.locator('.cfg-exemplo')), ['FESTA 3/11 + EVENTO → EVENTOS']);
+  assert.equal(await p.locator('.cfg-n8n').count(), 0, 'o n8n não muda: nada de aviso');
+  await semRolagemDeLado(p, `computador ${nome}, praça sem opção`);
+  await capturar(p, `15-nova-sem-opcao-${nome}`);
+  await p.locator('.cfg-barra-salvar').click();
+  const dialogo = p.locator('.cfg-modal');
+  await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
+  assert.ok((await textos(dialogo.locator('.cfg-checks li strong'))).includes('EVENTOS: sem opção no Trello'));
+  const linhas = await dialogo.locator('.cfg-muda tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).filter(Boolean).join(' | ')));
+  assert.deepEqual(linhas, [`Praça nova EVENTOS | — | tem a etiqueta EVENTO · sem opção no Trello · depois de ${JSON.parse(antes ?? '[{"sigla":"INTER"}]').at(-1).sigla}`]);
+  await capturar(p, `16-nova-sem-opcao-conferir-${nome}`);
+  await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
+  await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
+  assert.deepEqual(pedidosAoTrello.filter((x) => !x.startsWith('GET')), [], 'nada vai ao Trello: nenhuma opção, nenhuma lista');
+  assert.deepEqual(await textos(regra(p, 'EVENTOS').locator('.cfg-marca.sem-opcao')), ['sem opção no Trello']);
+  const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
+  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'EVENTOS'), { sigla: 'EVENTOS', nome: 'Eventos', padrao: false, regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true });
+  assert.deepEqual(erros, [], `praça sem opção ${nome}: erros na página`);
+  await ctx.close();
+  await app.mudarConfiguracao({ PRACAS: antes }).antigaFechada;
+  console.log(`ok: praça nova sem opção no Trello ${nome}: a criação mostra, "tem a etiqueta", conferir e salvar sem nada no Trello`);
+}
+
 async function noCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
@@ -867,7 +926,7 @@ async function noCelular(navegador, url, tema) {
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
   assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
-  assert.equal(await resumo(p), '4 praças · tudo ligado · 3 à mão');
+  assert.equal(await resumo(p), '6 praças · tudo ligado · 3 à mão');
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'INTER usa "INTER ENTREGUE" na saída']);
   // só consulta: nada de Escolher, desfazer, alça, regra que abre ou barra
   assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-alca, button.cfg-ed, .cfg-barra').count(), 0);
@@ -1363,7 +1422,7 @@ async function prepararHistorico(app, url, teable) {
   const g5NoRio = { ...pracas.proposta, aMao: [...pracas.proposta.aMao, 'G5.entrada'], pracas: pracas.proposta.pracas.map((x) => (x.sigla === 'G5' ? { ...x, entrada: 'lRJ' } : x)) };
   await comoLia(url, '/api/configuracao/salvar', { pracas: g5NoRio });
   const praca = (sigla) => g5NoRio.pracas.find((x) => x.sigla === sigla);
-  await comoLia(url, '/api/configuracao/salvar', { pracas: { ...g5NoRio, pracas: ['G5', 'SP', 'RJ', 'INTER'].map(praca) } });
+  await comoLia(url, '/api/configuracao/salvar', { pracas: { ...g5NoRio, pracas: ['G5', 'FILMES', 'VTS', 'SP', 'RJ', 'INTER'].map(praca) } });
   LISTAS.find((l) => l.id === 'lG5').closed = true;
 }
 
@@ -1382,7 +1441,7 @@ async function historico(navegador, url, app, teable, tema) {
   // a mais nova primeiro: quem, quando e o antigo → o novo com os nomes (não os ids)
   const ordem = linhaDoHistorico(p, 0);
   assert.match((await ordem.locator('.cfg-hist-q').textContent()).replace(/\s+/g, ' '), /^hoje, \d\d:\d\d Lia Moraes$/);
-  assert.deepEqual(await textos(ordem.locator('.cfg-hist-l')), ['Praças · Ordem G5, RJ, SP, INTER → G5, SP, RJ, INTER']);
+  assert.deepEqual(await textos(ordem.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, RJ, SP, INTER → G5, FILMES, VTS, SP, RJ, INTER']);
   assert.equal(await ordem.locator('.botao', { hasText: 'Voltar' }).isDisabled(), false);
   const g5 = linhaDoHistorico(p, 1);
   assert.deepEqual(await textos(g5.locator('.cfg-hist-l')), ['Praças · G5: entrada G5 ENTRADA → RIO ENTRADA (à mão)']);
@@ -1402,10 +1461,10 @@ async function historico(navegador, url, app, teable, tema) {
   // voltar: aplica na hora (a ordem de antes vale no app inteiro) e entra no histórico, marcada
   await ordem.locator('.botao', { hasText: 'Voltar' }).click();
   await p.locator('.aviso', { hasText: 'Voltou' }).waitFor();
-  assert.deepEqual(JSON.parse(app.modulos().env.PRACAS).map((x) => x.sigla), ['G5', 'RJ', 'SP', 'INTER']);
+  assert.deepEqual(JSON.parse(app.modulos().env.PRACAS).map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
   const voltou = linhaDoHistorico(p, 0);
   assert.equal(await voltou.getAttribute('class'), 'voltou');
-  assert.deepEqual(await textos(voltou.locator('.cfg-hist-l')), ['Praças · Ordem G5, SP, RJ, INTER → G5, RJ, SP, INTER']);
+  assert.deepEqual(await textos(voltou.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, SP, RJ, INTER → G5, FILMES, VTS, RJ, SP, INTER']);
   assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d\d:\d\d$/);
   // a linha de que voltou já é o que vale
   assert.equal((await linhaDoHistorico(p, 1).locator('.cfg-hist-acao').textContent()).trim(), 'vale agora');
@@ -1430,7 +1489,7 @@ async function historicoNoCelular(navegador, url, app, teable, tema) {
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(`${HIST} tr`).first().waitFor();
   assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
-  assert.deepEqual(await textos(linhaDoHistorico(p, 0).locator('.cfg-hist-l')), ['Praças · Ordem G5, RJ, SP, INTER → G5, SP, RJ, INTER']);
+  assert.deepEqual(await textos(linhaDoHistorico(p, 0).locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, RJ, SP, INTER → G5, FILMES, VTS, SP, RJ, INTER']);
   // só consulta: nada de voltar
   assert.equal(await p.locator(`${HIST} button, .cfg-hist-acao`).count(), 0);
   await semRolagemDeLado(p, `histórico no celular ${nome}`);
@@ -2544,6 +2603,7 @@ async function principal() {
         body: JSON.stringify({ roteiro: { meta: { claquete }, doc: { type: 'doc', content: [{ type: 'paragraph' }] } }, nArtes: 0 }),
       });
     if (rodar('novaPraca')) for (const tema of ['light', 'dark']) await novaPraca(navegador, s.url, s.app, tema);
+    if (rodar('novaSemOpcao')) for (const tema of ['light', 'dark']) await novaSemOpcao(navegador, s.url, s.app, tema);
     if (rodar('secaoCard')) for (const tema of ['light', 'dark']) await secaoCard(navegador, s.url, s.app, tema);
     if (rodar('cardNoCelular')) for (const tema of ['light', 'dark']) await cardNoCelular(navegador, s.url, tema);
     if (rodar('secaoFilmes')) for (const tema of ['light', 'dark']) await secaoFilmes(navegador, s.url, s.app, tema);

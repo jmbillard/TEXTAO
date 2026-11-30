@@ -455,7 +455,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-grupo { flex: none; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
 /* o Sem designer pede atenção (o fundo levemente tingido de --falta); os VTs, à parte, no neutro. Nada de unha */
 .prod-grupo.tom-sem-designer { background: color-mix(in srgb, var(--falta-fundo) 55%, var(--cartao)); }
-.prod-grupo.tom-vts { background: color-mix(in srgb, var(--neutro) 55%, var(--cartao)); }
+.prod-grupo.tom-sem-opcao { background: color-mix(in srgb, var(--neutro) 55%, var(--cartao)); }
 /* a cabeça: o retrato, o nome, a contagem à mão e, na ponta, a carga */
 .prod-grupo-topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-width: 0; }
 .prod-grupo-topo.recolhe { cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color var(--rapido) var(--suave); }
@@ -466,7 +466,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-grupo[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
 .prod-grupo-retrato { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11.5px/1 var(--sans); }
 .prod-grupo-retrato.sem-designer { background: var(--falta-fundo); color: var(--falta); }
-.prod-grupo-retrato:is(.vts, .categoria, .filmes, .sem-categoria) { border-radius: 8px; font-size: 10.5px; letter-spacing: 0.04em; }
+.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) { border-radius: 8px; font-size: 10.5px; letter-spacing: 0.04em; }
 .prod-grupo-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; font: 400 22px/1.15 var(--serifa); color: var(--tinta); }
 .prod-grupo-nome > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* a nota (a dos VTs) cede o lugar ao nome: ela é que se corta */

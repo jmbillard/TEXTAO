@@ -35,6 +35,8 @@ const atracoes = () => [registro('recAtrNovela', { atracao: 'Novela das Nove', c
 const ETIQUETAS_DO_QUADRO = [
   { id: 'lbIgnorar', name: 'IGNORAR', color: 'black' },
   { id: 'lbAlteracao', name: 'ALTERAÇÃO', color: 'orange' },
+  // #282: a etiqueta dos Filmes, que já existe no quadro
+  { id: 'lbFilmes', name: 'Filmes', color: 'purple' },
 ];
 type Pedido = { metodo: string; caminho: string; consulta: Record<string, string>; corpo: Record<string, string> };
 type Item = { id: string; name: string; state: 'complete' | 'incomplete'; card: string };
@@ -300,6 +302,29 @@ describe('o Pedido avulso (#211)', () => {
     const rascunho = (await (await edu('/api/producoes/pedido')).json()) as { atracoes: { nome: string }[]; pracas: string[] };
     expect(rascunho.atracoes.map((a) => a.nome)).toContain('Novela das Nove');
     expect(rascunho.pracas).toContain('SP');
+    // #282: os Filmes e os VTs depois das praças, com o nome deles
+    expect(rascunho.pracas.slice(-2)).toEqual(['FILMES', 'VTS']);
+    expect((rascunho as unknown as { nomes: Record<string, string> }).nomes).toEqual({ FILMES: 'Filmes', VTS: 'VTs' });
+  });
+
+  it('#282: o pedido dos VTs ganha o "VT" na frente e fica na praça que a claquete diz; o dos Filmes nasce com a etiqueta Filmes que já existe', async () => {
+    const { db, pedir, trello } = await preparado();
+    darPapel(db, 'edu@empresa.com', 'editor');
+    const vt = await pedir({ acao: 'criar', claquete: 'festa acionistas 3/12 sp', praca: 'VTS', artes: ['vinheta'], classificacao: 'nova' });
+    expect(vt.status, JSON.stringify(vt.corpo)).toBe(201);
+    expect(vt.corpo.producao).toMatchObject({ claquete: 'VT FESTA ACIONISTAS 3/12 SP', praca: 'SP' });
+    expect(trello.estado.cards.at(-1)).toMatchObject({ nome: 'VT FESTA ACIONISTAS 3/12 SP', lista: 'entradaSP' });
+    // nada de opção nova no campo Praça nem lista nova
+    expect(trello.pedidos.some((p) => p.metodo === 'POST' && /customField\/[^/]+\/options|^\/lists$|^\/labels$/.test(p.caminho))).toBe(false);
+    const filme = await pedir({ acao: 'criar', claquete: 'supercine 5/12 sp', praca: 'FILMES', artes: ['título'], classificacao: 'nova' });
+    expect(filme.status, JSON.stringify(filme.corpo)).toBe(201);
+    expect(filme.corpo.producao).toMatchObject({ claquete: 'SUPERCINE 5/12 SP', praca: 'SP', etiquetasDoTrello: ['FILMES'] });
+    const post = trello.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/cards').at(-1)!;
+    expect(post.corpo.idLabels).toBe('lbFilmes');
+    // a mesma claquete de novo nos Filmes: só se junta
+    const igual = await pedir({ acao: 'criar', claquete: 'SUPERCINE 5/12 SP', praca: 'FILMES', artes: ['outra'], classificacao: 'nova' });
+    expect(igual.status).toBe(409);
+    expect(igual.corpo.erro).toMatch(/em Filmes/);
   });
 
   /* #289: o rascunho não se perde. Por pessoa, no servidor: o que a pessoa escreveu (a praça, o prazo, a claquete, a

@@ -1,12 +1,16 @@
 /* As praças como dado: cada uma diz como aparece no nome da claquete, como pode vir escrita (no "PGM:", no nome do
    arquivo, na opção do campo Praça do Trello) e para onde o card dela vai (a entrada, a saída e a opção do campo
    Praça). Uma é a padrão: a que vale quando nenhuma regra bate. A ordem decide quando duas regras batem.
+   A praça sem opção no Trello (#282: os Filmes e os VTs) é só um bloco das Produções: não tem opção no campo Praça, usa
+   listas que já existem e não diz a praça da claquete (a do card no Trello continua a que ele tem). A regra dela pode
+   ser também "tem a etiqueta" (a do card no Trello).
    O mesmo módulo serve ao navegador e ao servidor (o servidor importa este .ts direto): só sintaxe que o Node apaga,
    sem importar nada. */
 
-/** Como a praça aparece no nome da claquete: termina em uma das palavras (" SP") ou começa por uma delas ("RIO "). */
+/** Como a praça aparece no nome da claquete: termina em uma das palavras (" SP") ou começa por uma delas ("RIO "); ou,
+    só na praça sem opção no Trello (#282), o card tem uma das etiquetas ("FILMES"). */
 export interface RegraDaPraca {
-  onde: 'fim' | 'comeco';
+  onde: 'fim' | 'comeco' | 'etiqueta';
   palavras: string[];
 }
 
@@ -25,6 +29,9 @@ export interface Praca {
   saida: string;
   /** A opção da praça no campo Praça do Trello (id). */
   opcao: string;
+  /** A praça sem opção no Trello (#282): só um bloco das Produções (os Filmes, os VTs), que não diz a praça da claquete
+      nem cria opção no campo Praça. Ausente nas outras. */
+  semOpcao?: true;
 }
 
 /** A palavra que, no fim da claquete, diz "todas as praças" ("QUEM AMA 20/11 PRACAS"): não é uma praça. */
@@ -33,13 +40,19 @@ export const MARCA_TODAS = 'PRACAS';
 const sem = { entrada: '', saida: '', opcao: '' };
 
 /** As praças de fábrica: as de sempre, na ordem em que as regras são conferidas (o Rio antes de SP: "RIO SHOW SP" é
-    do Rio). Valem enquanto nenhuma coleção de praças foi salva na Configuração. */
+    do Rio; os VTs antes do Rio: "RIO VT …" é VT). Os Filmes e os VTs (#282) são praças sem opção no Trello: só os
+    blocos das Produções; os Filmes antes das regras da claquete, para o card da prévia nunca ir para uma praça. Valem enquanto nenhuma coleção de praças foi salva na Configuração. */
 export const PRACAS_DE_FABRICA: readonly Praca[] = Object.freeze([
   { sigla: 'G5', nome: 'Rede (G5)', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], ...sem },
+  { sigla: 'FILMES', nome: 'Filmes', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true },
+  { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], ...sem, semOpcao: true },
   { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], ...sem },
   { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP'] }, tambem: [], ...sem },
   { sigla: 'INTER', nome: 'Internacional', padrao: false, regra: { onde: 'fim', palavras: ['INTER', 'INTERNACIONAL'] }, tambem: ['INTERNACIONAL'], ...sem },
 ] satisfies Praca[]);
+
+/** As praças que dizem a praça da claquete e têm opção no campo Praça do Trello: todas, menos as sem opção (#282). */
+export const pracasDoTrello = (pracas: readonly Praca[]): Praca[] => pracas.filter((p) => !p.semOpcao);
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const comparavel = (s: string) =>
@@ -56,32 +69,35 @@ export const alternativa = (palavras: string[]) =>
     .map(escapar)
     .join('|');
 
-/** A praça padrão: a marcada, ou a primeira. */
-export const pracaPadrao = (pracas: readonly Praca[]): Praca => pracas.find((p) => p.padrao) ?? pracas[0];
+/** A praça padrão: a marcada, ou a primeira (nunca uma sem opção no Trello, #282). */
+export const pracaPadrao = (pracas: readonly Praca[]): Praca => {
+  const doTrello = pracasDoTrello(pracas);
+  return doTrello.find((p) => p.padrao) ?? doTrello[0] ?? pracas[0];
+};
 
-/** As siglas, na ordem das praças (o seletor da claquete). */
-export const siglasDasPracas = (pracas: readonly Praca[]) => pracas.map((p) => p.sigla);
+/** As siglas, na ordem das praças (o seletor da claquete): só as do Trello. */
+export const siglasDasPracas = (pracas: readonly Praca[]) => pracasDoTrello(pracas).map((p) => p.sigla);
 
 /** A praça desta sigla (sem caixa), ou undefined. */
 export const pracaDaSigla = (pracas: readonly Praca[], sigla: string) => pracas.find((p) => comparavel(p.sigla) === comparavel(sigla));
 
 /** Como a praça pode vir escrita num texto (o "PGM:", o nome do arquivo): a sigla e o "também lida como" de cada uma,
     na ordem das praças. */
-export const comoAsPracasAparecem = (pracas: readonly Praca[]) => [...new Set(pracas.flatMap((p) => [p.sigla, ...p.tambem]))];
+export const comoAsPracasAparecem = (pracas: readonly Praca[]) => [...new Set(pracasDoTrello(pracas).flatMap((p) => [p.sigla, ...p.tambem]))];
 
 /** As palavras que, no começo da claquete, dizem a praça ("RIO"). */
-export const palavrasDoComeco = (pracas: readonly Praca[]) => pracas.flatMap((p) => (p.regra?.onde === 'comeco' ? p.regra.palavras : []));
+export const palavrasDoComeco = (pracas: readonly Praca[]) => pracasDoTrello(pracas).flatMap((p) => (p.regra?.onde === 'comeco' ? p.regra.palavras : []));
 
 /** As palavras que, no fim da claquete, dizem a praça: as regras "termina em", as siglas e o "também lida como". */
 export const palavrasDoFim = (pracas: readonly Praca[]) => [
-  ...new Set(pracas.flatMap((p) => [...(p.regra?.onde === 'fim' ? p.regra.palavras : []), p.sigla, ...p.tambem])),
+  ...new Set(pracasDoTrello(pracas).flatMap((p) => [...(p.regra?.onde === 'fim' ? p.regra.palavras : []), p.sigla, ...p.tambem])),
 ];
 
 /** A regra bate na claquete? "Começa com": a palavra e um separador ("RIO ", "Rio(", "Rio_"; não "RIOS");
     "termina em": um espaço e a palavra (" SP"). */
 function bate(regra: RegraDaPraca, claquete: string): boolean {
   const palavras = alternativa(regra.palavras);
-  if (!palavras) return false;
+  if (!palavras || regra.onde === 'etiqueta') return false;
   return regra.onde === 'comeco' ? new RegExp(`^(?:${palavras})[^\\p{L}\\d]`, 'iu').test(claquete) : new RegExp(` (?:${palavras})$`, 'iu').test(claquete);
 }
 
@@ -90,18 +106,73 @@ function bate(regra: RegraDaPraca, claquete: string): boolean {
     "RIO SHOW REDE" continua do Rio.) */
 export function reconhecerPraca(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const c = String(claquete ?? '').trim();
-  const pelaRegra = pracas.find((p) => p.regra && bate(p.regra, c));
-  const peloTambem = pelaRegra ? null : pracas.find((p) => bate({ onde: 'fim', palavras: p.tambem }, c));
+  const doTrello = pracasDoTrello(pracas);
+  const pelaRegra = doTrello.find((p) => p.regra && bate(p.regra, c));
+  const peloTambem = pelaRegra ? null : doTrello.find((p) => bate({ onde: 'fim', palavras: p.tambem }, c));
   return (pelaRegra ?? peloTambem ?? pracaPadrao(pracas)).sigla;
+}
+
+/* ---------- a regra da praça no card (#282) ---------- */
+
+/** O que a regra da praça olha no card: a claquete, as etiquetas do card no Trello e se ele foi criado pela prévia. */
+export interface CardParaARegra {
+  claquete: string;
+  /** os nomes das etiquetas do card no Trello (as que o PROMeiro sabe) */
+  etiquetasDoTrello?: readonly string[];
+  /** o card criado pela prévia (o card de filme): conta como tendo a etiqueta, mesmo que ela falte no Trello */
+  daPrevia?: boolean;
+}
+
+/** Sem caixa, acento e pontuação, com os espaços em um só ("Rio-VT" → "RIO VT"). */
+const semPontuacao = (s: string) => comparavel(s).replace(/[^A-Z0-9]+/g, ' ').trim();
+
+/** A regra bate no card? "Começa com": a palavra inteira no começo da claquete ("RIO VT Festa", "VT-Festa"; não "VTV");
+    "termina em": a palavra inteira no fim; "tem a etiqueta": uma das etiquetas do card (o card da prévia conta). */
+export function bateNoCard(regra: RegraDaPraca | null, card: CardParaARegra): boolean {
+  const palavras = (regra?.palavras ?? []).map(semPontuacao).filter(Boolean);
+  if (!regra || !palavras.length) return false;
+  if (regra.onde === 'etiqueta') return !!card.daPrevia || (card.etiquetasDoTrello ?? []).some((e) => palavras.includes(semPontuacao(e)));
+  const nome = semPontuacao(card.claquete);
+  return palavras.some((w) => (regra.onde === 'comeco' ? nome === w || nome.startsWith(`${w} `) : nome === w || nome.endsWith(` ${w}`)));
+}
+
+/**
+ * A praça sem opção no Trello em que o card fica (#282: os Filmes, os VTs), ou null quando ele fica na praça dele. As
+ * regras são conferidas na ordem das praças, e a primeira que bate decide: sendo de uma praça do Trello, o card fica na
+ * dele ("RIO VT …" com o RJ antes dos VTs é do RJ); sem nenhuma, o "também lida como" das sem opção (no fim da claquete).
+ */
+export function pracaSemOpcaoDoCard(card: CardParaARegra, pracas: readonly Praca[] = pracasRegistradas()): Praca | null {
+  const pelaRegra = pracas.find((p) => bateNoCard(p.regra, card));
+  if (pelaRegra) return pelaRegra.semOpcao ? pelaRegra : null;
+  return pracas.find((p) => p.semOpcao && bateNoCard({ onde: 'fim', palavras: p.tambem }, card)) ?? null;
+}
+
+/** As listas do card no Trello (a entrada e a saída): as da praça sem opção em que ele fica (#282), as que ela tiver
+    (listas que já existem, como a G5 usa as do RJ); o que ela não tiver, as da praça dele. undefined sem as duas. */
+export function pracaDasListas(card: CardParaARegra & { praca: string | null }, pracas: readonly Praca[] = pracasRegistradas()): Praca | undefined {
+  const daPraca = pracas.find((p) => p.sigla === card.praca);
+  const semOpcao = pracaSemOpcaoDoCard(card, pracas);
+  if (!semOpcao || (!semOpcao.entrada && !semOpcao.saida)) return daPraca;
+  return { ...(daPraca ?? semOpcao), entrada: semOpcao.entrada || daPraca?.entrada || '', saida: semOpcao.saida || daPraca?.saida || '' };
+}
+
+/** A claquete com a marca da praça sem opção (#282, o pedido avulso): a primeira palavra da regra "começa com" na
+    frente ("Festa" → "VT Festa") ou a da "termina em" no fim, quando a claquete ainda não bate. A da etiqueta, como veio. */
+export function claqueteDaPraca(claquete: string, praca: Praca): string {
+  const c = String(claquete ?? '').trim();
+  const r = praca.regra;
+  if (!r || r.onde === 'etiqueta' || !r.palavras.length || bateNoCard(r, { claquete: c })) return c;
+  return r.onde === 'comeco' ? `${r.palavras[0]} ${c}`.trim() : `${c} ${r.palavras[0]}`.trim();
 }
 
 /** A praça de uma grafia lida ("REDE", "sp", a opção "Internacional" do Trello): a praça da sigla ou, sem nenhuma,
     a do "também lida como"; o que não é de nenhuma vira a padrão. */
 export function normalizarPraca(lida: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const t = comparavel(lida);
+  const doTrello = pracasDoTrello(pracas);
   // a sigla vale antes do "também lida como" de outra: criada a MG, "MG" é dela, mesmo com a G5 ainda lendo MG
-  const daSigla = pracas.find((p) => comparavel(p.sigla) === t);
-  return (daSigla ?? pracas.find((p) => p.tambem.some((x) => comparavel(x) === t)) ?? pracaPadrao(pracas)).sigla;
+  const daSigla = doTrello.find((p) => comparavel(p.sigla) === t);
+  return (daSigla ?? doTrello.find((p) => p.tambem.some((x) => comparavel(x) === t)) ?? pracaPadrao(pracas)).sigla;
 }
 
 /** O texto sem a praça escrita no começo ("RIO FESTA 19 11" → "FESTA 19 11"): a palavra e os espaços depois dela. */
@@ -138,31 +209,36 @@ export function pracasDeFabrica(env: Ambiente = {}): Praca[] {
     ...p,
     regra: p.regra && { ...p.regra, palavras: [...p.regra.palavras] },
     tambem: [...p.tambem],
-    entrada: String(env[`TRELLO_LISTA_${p.sigla}`] ?? '').trim(),
-    saida: String(env[`TRELLO_SAIDA_${p.sigla}`] ?? '').trim(),
-    opcao: opcoes[p.sigla] ?? '',
+    // a praça sem opção no Trello (#282) não tem variável nem opção: as listas dela se escolhem na Configuração
+    entrada: p.semOpcao ? '' : String(env[`TRELLO_LISTA_${p.sigla}`] ?? '').trim(),
+    saida: p.semOpcao ? '' : String(env[`TRELLO_SAIDA_${p.sigla}`] ?? '').trim(),
+    opcao: p.semOpcao ? '' : (opcoes[p.sigla] ?? ''),
   }));
 }
 
 const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => comparavel(String(x ?? ''))).filter(Boolean) : []);
 
 /** Uma praça salva, com o que faltar preenchido; null se não tem sigla. */
-function pracaSalva(v: unknown): Praca | null {
+export function pracaSalva(v: unknown): Praca | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
   const sigla = comparavel(String(o.sigla ?? ''));
   if (!sigla) return null;
   const r = o.regra as Record<string, unknown> | null | undefined;
   const palavras = textos(r?.palavras);
+  const semOpcao = o.semOpcao === true;
+  // "tem a etiqueta" é só da praça sem opção no Trello (#282)
+  const onde = r?.onde === 'fim' || r?.onde === 'comeco' || (r?.onde === 'etiqueta' && semOpcao) ? r.onde : null;
   return {
     sigla,
     nome: String(o.nome ?? '').trim() || sigla,
-    padrao: o.padrao === true,
-    regra: r && (r.onde === 'fim' || r.onde === 'comeco') && palavras.length ? { onde: r.onde, palavras } : null,
+    padrao: o.padrao === true && !semOpcao,
+    regra: onde && palavras.length ? { onde, palavras } : null,
     tambem: textos(o.tambem),
     entrada: String(o.entrada ?? '').trim(),
     saida: String(o.saida ?? '').trim(),
-    opcao: String(o.opcao ?? '').trim(),
+    opcao: semOpcao ? '' : String(o.opcao ?? '').trim(),
+    ...(semOpcao ? { semOpcao: true as const } : {}),
   };
 }
 
@@ -179,9 +255,23 @@ export function pracasDaConfiguracao(env: Ambiente = {}): Praca[] {
   }
   const lidas = (Array.isArray(salvas) ? salvas : []).map(pracaSalva).filter((p): p is Praca => !!p);
   const unicas = lidas.filter((p, i) => lidas.findIndex((o) => o.sigla === p.sigla) === i);
-  if (!unicas.length) return pracasDeFabrica(env);
-  const padrao = unicas.find((p) => p.padrao) ?? unicas[0];
+  if (!unicas.some((p) => !p.semOpcao)) return pracasDeFabrica(env);
+  const padrao = unicas.find((p) => p.padrao) ?? unicas.find((p) => !p.semOpcao)!;
   return unicas.map((p) => ({ ...p, padrao: p === padrao }));
+}
+
+/**
+ * A coleção salva antes do #282 com as praças sem opção no Trello de fábrica (os Filmes e os VTs) que ela não tem: as
+ * duas antes da primeira praça do Trello com regra (os VTs antes do RIO, para "RIO VT …" ser VT), na ordem de fábrica.
+ * A coleção que já tem uma praça sem opção (ou a sigla de uma delas) fica como está.
+ */
+export function comAsSemOpcaoDeFabrica(pracas: readonly Praca[]): Praca[] {
+  const faltam = PRACAS_DE_FABRICA.filter((f) => f.semOpcao && !pracas.some((p) => p.sigla === f.sigla));
+  if (!faltam.length || pracas.some((p) => p.semOpcao)) return [...pracas];
+  const copias = faltam.map((f) => ({ ...f, regra: f.regra && { ...f.regra, palavras: [...f.regra.palavras] }, tambem: [...f.tambem] }));
+  const i = pracas.findIndex((p) => !p.semOpcao && p.regra);
+  const onde = i < 0 ? pracas.length : i;
+  return [...pracas.slice(0, onde), ...copias, ...pracas.slice(onde)];
 }
 
 /** O que o navegador precisa saber das praças (sem os ids do Trello). */

@@ -103,7 +103,7 @@ if (!process.env.REDIS_URL) console.log('[cache] sem REDIS_URL: cache e avisos d
   else if (faltam.length) console.log(`[trello] envio desligado: falta ${faltam.join(', ')}`);
   else {
     const sem = [
-      ...c.pracas.filter((p) => !p.entrada).map((p) => `TRELLO_LISTA_${p.sigla} (${p.sigla} vai ${c.listas.padrao ? 'para a TRELLO_LISTA' : 'falhar: sem lista'})`),
+      ...c.pracas.filter((p) => !p.entrada && !p.semOpcao).map((p) => `TRELLO_LISTA_${p.sigla} (${p.sigla} vai ${c.listas.padrao ? 'para a TRELLO_LISTA' : 'falhar: sem lista'})`),
       !c.pg.producao && 'a tabela ARTE_producao na base do Teable (sem conferir duplicados)',
       !c.teable.producao && 'TEABLE_ARTE_PRODUCAO (sem registrar a entrada)',
       c.pgInvalidos.length && `nomes inválidos no Postgres (${c.pgInvalidos.join(', ')}): use só letras, números e _`,

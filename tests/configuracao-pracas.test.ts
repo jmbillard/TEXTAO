@@ -98,17 +98,22 @@ function trelloFalso() {
 }
 
 let fechar: (() => Promise<void>) | null = null;
+/** Fecha o servidor do teste no meio dele (a subida de novo, com o mesmo banco). */
+async function fecharOServidor() {
+  await fechar?.();
+  fechar = null;
+}
 afterEach(async () => {
   await fechar?.();
   fechar = null;
 });
 
-async function comServidor(env: Record<string, string> = PORTAINER, producao: LinhaDaProducao[] = []) {
+async function comServidor(env: Record<string, string> = PORTAINER, producao: LinhaDaProducao[] = [], db = abrirBanco(':memory:')) {
   const falso = trelloFalso();
   // só a leitura das claquetes recentes da produção responde; o resto (a produção de hoje, o redator) vem vazio
   const consultar = async (sql: string) => (/"claquete", "data_entrada" FROM/.test(sql) && /now\(\) -/.test(sql) ? producao : []);
   // a ARTE_producao no Postgres vem do Teable (#76), quando o teste dá o endereço dele
-  const app = criarApp({ db: abrirBanco(':memory:'), env, buscarNoTeable: teableFalso({ ARTE_producao: 'producao' }, { base: 'promo' }), trello: (e: Record<string, string>) => criarTrello(e, { buscar: falso.buscar, consultar }) });
+  const app = criarApp({ db, env, buscarNoTeable: teableFalso({ ARTE_producao: 'producao' }, { base: 'promo' }), trello: (e: Record<string, string>) => criarTrello(e, { buscar: falso.buscar, consultar }) });
   await app.tabelasProntas;
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
@@ -162,6 +167,9 @@ describe('a seção Praças: o estado', () => {
     expect(s.quadro).toMatchObject({ id: 'quadroFalso', de: 'lista' });
     expect(s.salvo.pracas.map((p) => [p.sigla, p.entrada, p.saida, p.opcao])).toEqual([
       ['G5', 'lRJ', 'lRJs', 'oG5'],
+      // #282: os Filmes e os VTs, sem opção no Trello e sem lista (vale a da praça do card): nada a ligar
+      ['FILMES', '', '', ''],
+      ['VTS', '', '', ''],
       ['RJ', 'lRJ', 'lRJs', 'oRJ'],
       ['SP', 'lSP', 'lSPs', 'oSP'],
       ['INTER', 'lIN', '', 'oINTER'],
@@ -172,7 +180,7 @@ describe('a seção Praças: o estado', () => {
       ['G5.saida', 'mao', '', 'RJ', ''],
       ['INTER.saida', '', 'dobro', '', 'lINs,lINs2'],
     ]);
-    expect(s.estado.resumo).toBe('4 praças · 1 em dobro · 2 à mão');
+    expect(s.estado.resumo).toBe('6 praças · 1 em dobro · 2 à mão');
     expect(app.modulos().env.PRACAS).toBeUndefined();
   });
 
@@ -185,6 +193,8 @@ describe('a seção Praças: o estado', () => {
     expect(s.proposta.campoPraca).toBe('cPraca');
     expect(s.proposta.pracas.map((p) => [p.sigla, p.entrada, p.saida, p.opcao])).toEqual([
       ['G5', '', '', 'oG5'],
+      ['FILMES', '', '', ''],
+      ['VTS', '', '', ''],
       ['RJ', 'lRJ', 'lRJs', 'oRJ'],
       ['SP', 'lSP', 'lSPs', 'oSP'],
       ['INTER', 'lIN', '', 'oINTER'],
@@ -226,7 +236,7 @@ describe('a seção Praças: conferir e salvar', () => {
     const depois = await lerSecao(chefe);
     expect(depois.primeiraVez).toBe(false);
     expect(depois.estado.excecoes.map((l) => `${l.chave}:${l.como}`)).toEqual(['G5.entrada:mao', 'G5.saida:mao', 'INTER.saida:mao']);
-    expect(depois.estado.resumo).toBe('4 praças · tudo ligado · 3 à mão');
+    expect(depois.estado.resumo).toBe('6 praças · tudo ligado · 3 à mão');
   });
 
   it('conferir com erro (lista arquivada, opção que não existe) não salva nada; salvar também recusa', async () => {
@@ -319,7 +329,7 @@ describe('a praça nova', () => {
     expect(falso.pedidos.filter((p) => p.startsWith('POST'))).toEqual(['POST /customField/cPraca/options']);
     expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oINTER:INTER', 'oNova4:MG']);
     const depois = await lerSecao(chefe);
-    expect(depois.salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'RJ', 'SP', 'INTER', 'MG']);
+    expect(depois.salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER', 'MG']);
     expect(depois.estado.pracas.find((p) => p.sigla === 'MG')).toMatchObject({ entrada: { nome: 'MG ENTRADA', como: 'nome' }, saida: { nome: 'MG PRONTO' }, opcao: { id: 'oNova4', nome: 'MG' } });
     // o navegador recebe a praça nova: a claquete "… MG" é da MG (e a G5, que também lia MG, deixa de ser)
     const eu = await (await chefe('/api/eu')).json();
@@ -355,7 +365,7 @@ describe('a praça nova', () => {
     expect(r.status).toBe(502);
     expect((await r.json()).erro).toMatch(/nada foi salvo/);
     expect(app.modulos().env.PRACAS).toBeUndefined();
-    expect((await lerSecao(chefe)).salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    expect((await lerSecao(chefe)).salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
     falso.falhas.criarOpcao = false;
     expect((await chefe('/api/configuracao/salvar', { pracas: comNova(s.proposta) })).status).toBe(200);
     expect((await lerSecao(chefe)).salvo.pracas.find((p) => p.sigla === 'MG')?.opcao).toBe('oNova4');
@@ -369,5 +379,54 @@ describe('a praça nova', () => {
     expect((await chefe('/api/configuracao/salvar', { pracas: comNova(s.proposta) })).status).toBe(200);
     expect(falso.opcoesDoCampo().filter((o) => o.endsWith(':MG'))).toEqual(['oNova4:MG']);
     expect((await lerSecao(chefe)).salvo.pracas.find((p) => p.sigla === 'MG')?.opcao).toBe('oNova4');
+  });
+});
+
+describe('as praças sem opção no Trello (#282: os Filmes, os VTs)', () => {
+  it('salvar uma praça sem opção não cria opção no campo Praça nem mexe no Trello; o n8n e as claquetes não mudam', async () => {
+    const { chefe, falso } = await comServidor();
+    const s = await lerSecao(chefe);
+    const nova = { sigla: 'EVENTOS', nome: 'Eventos', padrao: false, regra: { onde: 'comeco', palavras: ['EV'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true };
+    const pedido = { ...s.proposta, pracas: [...s.proposta.pracas, nova] };
+    const conferido = await (await chefe('/api/configuracao/conferir', { pracas: pedido })).json();
+    expect(conferido.pracas?.ok ?? conferido.ok).toBe(true);
+    const antes = falso.pedidos.length;
+    expect((await chefe('/api/configuracao/salvar', { pracas: pedido })).status).toBe(200);
+    expect(falso.pedidos.slice(antes).filter((p) => !p.startsWith('GET'))).toEqual([]);
+    expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oINTER:INTER']);
+    const depois = await lerSecao(chefe);
+    expect(depois.salvo.pracas.find((p) => p.sigla === 'EVENTOS')).toMatchObject({ semOpcao: true, opcao: '', padrao: false });
+    // "tem a etiqueta" e a padrão marcada não pegam na praça do Trello
+    const errada = { ...s.proposta, pracas: s.proposta.pracas.map((p) => (p.sigla === 'SP' ? { ...p, regra: { onde: 'etiqueta', palavras: ['X'] } } : p.sigla === 'FILMES' ? { ...p, padrao: true } : { ...p, padrao: false })) };
+    expect((await chefe('/api/configuracao/salvar', { pracas: errada })).status).toBe(200);
+    const lidas = (await lerSecao(chefe)).salvo.pracas;
+    expect(lidas.find((p) => p.sigla === 'SP')!.regra).toBeNull();
+    expect(lidas.find((p) => p.padrao)!.sigla).toBe('G5');
+  });
+
+  it('a coleção salva antes ganha os Filmes e os VTs uma vez só, com a linha no histórico; tirados depois, não voltam', async () => {
+    const db = abrirBanco(':memory:');
+    {
+      const { chefe } = await comServidor(PORTAINER, [], db);
+      const s = await lerSecao(chefe);
+      // a coleção de antes do #282: só as praças do Trello
+      const antigas = { ...s.proposta, pracas: s.proposta.pracas.filter((p) => !p.semOpcao) };
+      expect((await chefe('/api/configuracao/salvar', { pracas: antigas })).status).toBe(200);
+      db.exec('DELETE FROM pracas_migracoes');
+      await fecharOServidor();
+    }
+    {
+      const { chefe } = await comServidor(PORTAINER, [], db);
+      const s = await lerSecao(chefe);
+      expect(s.salvo.pracas.map((p) => [p.sigla, !!p.semOpcao])).toEqual([['G5', false], ['FILMES', true], ['VTS', true], ['RJ', false], ['SP', false], ['INTER', false]]);
+      const historico = await (await chefe('/api/configuracao/historico')).json();
+      const linhas = (historico.entradas ?? historico).flatMap((e: { linhas: { oque: string }[] }) => e.linhas.map((l) => l.oque));
+      expect(linhas).toEqual(expect.arrayContaining(['Praça nova FILMES', 'Praça nova VTS']));
+      // a pessoa tira os VTs: na próxima subida, eles não voltam
+      expect((await chefe('/api/configuracao/salvar', { pracas: { ...s.salvo, pracas: s.salvo.pracas.filter((p) => p.sigla !== 'VTS') } })).status).toBe(200);
+      await fecharOServidor();
+    }
+    const { chefe } = await comServidor(PORTAINER, [], db);
+    expect((await lerSecao(chefe)).salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'RJ', 'SP', 'INTER']);
   });
 });

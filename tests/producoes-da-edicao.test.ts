@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCO_DOS_FILMES, BLOCO_DOS_VTS, comOCard } from '../src/modelo/producoesPorPraca.ts';
+import { comOCard } from '../src/modelo/producoesPorPraca.ts';
 import { PRACAS_DE_FABRICA } from '../src/modelo/pracas.ts';
 import type { LinhaDaPauta, ProducaoNaPauta } from '../src/modelo/pauta.ts';
 import { COLUNA_DA_EDICAO, EDICAO_DA_COLUNA, contaDasMinhas, dosDiasDaEdicao, estadoDaLinha, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../src/modelo/producoesDaEdicao.ts';
@@ -78,11 +78,14 @@ describe('quais claquetes entram', () => {
     expect(t.blocos.find((b) => b.praca === 'G5')!.colunas.entrada).toEqual([]);
   });
 
-  it('nada de bloco de filmes; o dos VTs só quando há VT', () => {
-    expect(ler([linha('a', 'Show A')]).blocos.map((b) => b.praca)).not.toContain(BLOCO_DOS_FILMES);
-    expect(ler([linha('a', 'Show A')]).blocos.map((b) => b.praca)).not.toContain(BLOCO_DOS_VTS);
+  it('os blocos das praças sem opção no Trello (#282) só com card: nada de Filmes; o dos VTs só quando há VT', () => {
+    expect(ler([linha('a', 'Show A')]).blocos.map((b) => b.praca)).not.toContain('FILMES');
+    expect(ler([linha('a', 'Show A')]).blocos.map((b) => b.praca)).not.toContain('VTS');
     const comVT = ler([linha('vt', 'VT Upfront 2027')]);
-    expect(ids(comVT, BLOCO_DOS_VTS, 'entrada')).toEqual(['vt']);
+    expect(ids(comVT, 'VTS', 'entrada')).toEqual(['vt']);
+    // o VT de quem é só do SP: o bloco dos VTs com o VT dele
+    const doSP = ler([linha('vt', 'VT Upfront 2027 SP', { producoes: [producao('p-vt', 'SP')] })], { minhasPracas: ['SP'] });
+    expect(doSP.blocos.map((b) => b.praca)).toEqual(['VTS', 'SP']);
   });
 });
 

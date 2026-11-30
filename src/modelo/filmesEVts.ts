@@ -1,36 +1,11 @@
-/* Os filmes sem designer, os VTs e os filtros "sem designer" e "meus cards" das Produções (#217). Aqui fica o que é
-   puro: a regra do VT (pela claquete), a do filme (a Produção ligada a um filme) e os dois filtros, que valem na tela
-   inteira. As mesmas peças servem à Lista (os blocos por praça) e às outras visões (#223). O mesmo módulo serve ao
-   servidor e ao navegador: só sintaxe que o Node apaga. */
+/* Os filtros "sem designer" e "meus cards" das Produções (#217), que valem na tela inteira. Os blocos dos Filmes e dos VTs
+   vêm das praças sem opção no Trello (#282, src/modelo/pracas.ts). As mesmas peças servem à Lista (os blocos por
+   praça) e às outras visões (#223). O mesmo módulo serve ao servidor e ao navegador: só sintaxe que o Node apaga. */
 import { nomeComparavel } from './ligarPeloNome.ts';
-import { palavrasDoComeco, pracasRegistradas, type Praca } from './pracas.ts';
 import type { CardDaProducao, TelaDeProducoes } from './producoesPorPraca.ts';
-
-/**
- * O VT (a peça exibida para acionistas, em reuniões e eventos): a claquete que começa com a palavra "VT", também depois
- * da praça escrita no começo ("RIO VT …"; a regra "começa com" das praças). Sem caixa, acento e pontuação: "VT-Festa" e
- * "vt festa" são VT; o "vt" no meio de uma palavra ("VTV", "Convite") ou fora do começo não é.
- */
-export function ehVT(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): boolean {
-  let nome = nomeComparavel(claquete);
-  for (const palavra of palavrasDoComeco(pracas).map(nomeComparavel).filter(Boolean)) {
-    // só a palavra inteira com o separador ("RIO VT"; não "RIOVT"): o nome comparável já trocou a pontuação por espaço
-    if (nome.startsWith(`${palavra} `)) {
-      nome = nome.slice(palavra.length + 1);
-      break;
-    }
-  }
-  return nome === 'VT' || nome.startsWith('VT ');
-}
-
-/** O filme: a Produção ligada a um filme (o card de filme). */
-export const ehFilme = (c: Pick<CardDaProducao, 'filme'>) => !!c.filme;
 
 /** A Produção sem nenhum designer. */
 export const semDesigner = (c: Pick<CardDaProducao, 'designers'>) => !c.designers.length;
-
-/** O filme que ainda não tem designer: fica à vista, para alguém pegar. */
-export const filmeSemDesigner = (c: Pick<CardDaProducao, 'filme' | 'designers'>) => ehFilme(c) && semDesigner(c);
 
 /** A Produção é do designer? Qualquer um dos designers dela conta (a de vários designers é de todos), sem caixa nem
     acento. Sem designer (a pessoa não ligada), não. */

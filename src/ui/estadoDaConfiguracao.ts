@@ -197,7 +197,9 @@ export function useEstadoDaConfiguracao({ avisar, admin, pauta, celular }: { avi
       setConferencia(null);
       setEditando(null);
       setNova(null);
-      if (novas.length) setN8nPendente((p) => [...new Set([...p, ...novas])]);
+      // a praça sem opção no Trello (#282) não muda nada no n8n
+      const doTrello = novas.filter((sigla) => !completo?.pracas.find((p) => p.sigla === sigla)?.semOpcao);
+      if (doTrello.length) setN8nPendente((p) => [...new Set([...p, ...doTrello])]);
       avisar('Salvo. Já vale.');
     } catch (e) {
       setConferencia({ ...conferencia, salvando: false });
@@ -241,7 +243,7 @@ export function useEstadoDaConfiguracao({ avisar, admin, pauta, celular }: { avi
     setNova,
     mudarNova,
     desistirDaNova,
-    n8n: [...new Set([...n8nPendente, ...novas])].filter(Boolean),
+    n8n: [...new Set([...n8nPendente, ...novas.filter((sigla) => !completo?.pracas.find((p) => p.sigla === sigla)?.semOpcao)])].filter(Boolean),
     editando,
     setEditando,
     mudarPraca,

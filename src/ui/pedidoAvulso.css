@@ -2,6 +2,10 @@
    embaixo, o pé com o que falta e os dois caminhos de salvar. */
 .pedido-avulso .pedido-claquete { flex: 1 1 280px; }
 .pedido-classificacao-lugar { display: inline-flex; align-items: center; }
+/* #282: o seletor de praças dentro do lugar dele (o "·" fica fora, e a primeira opção, inteira dentro do raio); com
+   muitas praças, ele quebra em vez de vazar do card */
+.pedido-pracas-lugar { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.pedido-pracas-lugar > .segmento { flex-wrap: wrap; min-width: 0; }
 .pedido-parecidas { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .pedido-parecida { border-radius: 10px; outline: 2px solid transparent; outline-offset: 1px; transition: outline-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
 .pedido-parecida .prod-card { cursor: pointer; }

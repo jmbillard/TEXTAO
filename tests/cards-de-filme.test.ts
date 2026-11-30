@@ -51,6 +51,8 @@ describe('a Produção do card de filme', () => {
       filmeTitulo: 'Filme Espacial (2022)',
       arquivada: false,
       prioridade: null,
+      // #282: as etiquetas do card (a regra "tem a etiqueta" dos Filmes)
+      etiquetas: ['FILME', 'CINEMA ESPECIAL', 'PRODUZINDO'],
     });
   });
 

@@ -44,14 +44,15 @@ describe('a escolha da visão, guardada por pessoa (#239: a visualização e o a
 });
 
 describe('por praça (#239): os blocos de hoje como grupos, para a Lista', () => {
-  it('um grupo por bloco, na ordem dos blocos (a da pessoa), com os Filmes sem designer e os VTs; os entregues à parte', () => {
-    const blocos = blocosDasProducoes([card('a', { praca: 'SP' }), card('b', { praca: 'SP', etapa: 'produzindo', prazo: '2026-11-30T15:00:00.000Z' }), card('e', { praca: 'SP', etapa: 'entregue', entregaEm: '2026-11-28T12:00:00.000Z' }), card('f', { filme: true }), card('vt', { claquete: 'VT Festa' })], PRACAS_DE_FABRICA);
+  it('um grupo por bloco, na ordem dos blocos (a da pessoa), com os das praças sem opção (#282: Filmes, VTs); os entregues à parte', () => {
+    const blocos = blocosDasProducoes([card('a', { praca: 'SP' }), card('b', { praca: 'SP', etapa: 'produzindo', prazo: '2026-11-30T15:00:00.000Z' }), card('e', { praca: 'SP', etapa: 'entregue', entregaEm: '2026-11-28T12:00:00.000Z' }), card('f', { daPrevia: true }), card('vt', { claquete: 'VT Festa' })], PRACAS_DE_FABRICA);
     const g = gruposPorPraca(blocos);
-    expect(g.map((x) => [x.chave, x.tipo, x.nome, x.nota ?? ''])).toEqual(blocos.map((b) => [b.praca, b.tipo === 'filmes' ? 'filmes' : b.tipo === 'vts' ? 'vts' : 'praca', siglaDoBloco(b), b.nome === siglaDoBloco(b) ? '' : b.nome]));
+    expect(g.map((x) => [x.chave, x.tipo, x.nome, x.nota ?? ''])).toEqual(blocos.map((b) => [b.praca, b.semOpcao ? 'sem-opcao' : 'praca', siglaDoBloco(b), b.nome === siglaDoBloco(b) ? '' : b.nome]));
     const sp = g.find((x) => x.chave === 'SP')!;
     expect(ids(sp)).toEqual([['', ['b', 'a']]]);
     expect(sp.entregues.map((c) => c.id)).toEqual(['e']);
-    expect(ids(g.find((x) => x.tipo === 'filmes')!)).toEqual([['', ['f']]]);
+    expect(ids(g.find((x) => x.chave === 'FILMES')!)).toEqual([['', ['f']]]);
+    expect(g.find((x) => x.chave === 'FILMES')!.nome).toBe('Filmes');
   });
 });
 
@@ -62,7 +63,8 @@ describe('o Kanban por designer e por atração (#239): uma faixa de colunas por
     expect(b.map((x) => [x.praca, siglaDoBloco(x), x.nome])).toEqual([
       ['sem-designer', 'Sem designer', 'Sem designer'],
       ['designer:DORA LIMA', 'Dora Lima', 'Dora Lima'],
-      ['vts', 'VTs', 'acionistas, reuniões e eventos'],
+      ['praca:FILMES', 'Filmes', 'Filmes'],
+      ['praca:VTS', 'VTs', 'VTs'],
     ]);
     const dora = b[1];
     expect([dora.colunas.entrada, dora.colunas.produzindo, dora.colunas.entregue].map((cs) => cs.map((c) => c.id))).toEqual([['a'], ['b'], ['e']]);
@@ -72,7 +74,7 @@ describe('o Kanban por designer e por atração (#239): uma faixa de colunas por
 
 describe('todos os cards da tela', () => {
   it('de todos os blocos e colunas, cada um uma vez só', () => {
-    const tela = { entregueDias: 3, voce: { designer: null }, blocos: blocosDasProducoes([card('a'), card('b', { etapa: 'entregue' }), card('vt', { claquete: 'VT Festa' }), card('f', { filme: true })], PRACAS_DE_FABRICA) };
+    const tela = { entregueDias: 3, voce: { designer: null }, blocos: blocosDasProducoes([card('a'), card('b', { etapa: 'entregue' }), card('vt', { claquete: 'VT Festa' }), card('f', { daPrevia: true })], PRACAS_DE_FABRICA) };
     expect(todosOsCards(tela).map((c) => c.id).sort()).toEqual(['a', 'b', 'f', 'vt']);
   });
 });
@@ -80,42 +82,43 @@ describe('todos os cards da tela', () => {
 describe('por designer', () => {
   const cards = [
     card('semA', { prazo: '2026-12-02T15:00:00.000Z' }),
-    card('filmeSem', { filme: true }),
+    card('filmeSem', { daPrevia: true }),
     card('liaA', { designers: ['Lia Moraes'], etapa: 'produzindo' }),
     card('duas', { designers: ['Dora Lima', 'Lia Moraes'] }),
     card('doraEntregue', { designers: ['Dora Lima'], etapa: 'entregue', entregaEm: '2026-11-28T15:00:00.000Z' }),
     card('doraEntregueHoje', { designers: ['dora lima'], etapa: 'entregue', entregaEm: '2026-11-29T12:00:00.000Z' }),
-    card('filmeDora', { filme: true, designers: ['Dora Lima'] }),
+    card('filmeDora', { daPrevia: true, designers: ['Dora Lima'] }),
+    card('sessaoDora', { filme: true, designers: ['Dora Lima'] }),
     card('vtLia', { claquete: 'RIO VT Convenção', designers: ['Lia Moraes'] }),
     card('vtSem', { claquete: 'VT Upfront' }),
     card('abel', { designers: ['Abel Souza'] }),
   ];
 
-  it('o Sem designer sempre primeiro, com os filmes sem designer à parte; você depois; os outros pelo nome; os VTs no fim', () => {
+  it('o Sem designer sempre primeiro; você depois; os outros pelo nome; no fim, um grupo por praça sem opção (#282: Filmes, VTs)', () => {
     const g = gruposPorDesigner(cards, 'Lia Moraes', PRACAS_DE_FABRICA);
     expect(g.map((x) => [x.tipo, x.nome])).toEqual([
       ['sem-designer', 'Sem designer'],
       ['designer', 'Lia Moraes'],
       ['designer', 'Abel Souza'],
       ['designer', 'Dora Lima'],
-      ['vts', 'VTs'],
+      ['sem-opcao', 'Filmes'],
+      ['sem-opcao', 'VTs'],
     ]);
-    expect(ids(g[0])).toEqual([['Produções', ['semA']], ['Filmes sem designer', ['filmeSem']]]);
-    expect(g[0].secoes.map((s) => s.chave)).toEqual(['producoes', 'filmes']);
-    expect(g[4].nota).toBe('acionistas, reuniões e eventos');
+    expect(ids(g[0])).toEqual([['', ['semA']]]);
+    expect(ids(g[4])).toEqual([['', ['filmeDora', 'filmeSem']]]);
   });
 
-  it('a Produção de vários designers aparece uma vez só, no grupo do primeiro; o filme com designer fica com ele', () => {
+  it('a Produção de vários designers aparece uma vez só, no grupo do primeiro; o card da sessão ligado ao filme fica com o designer', () => {
     const g = gruposPorDesigner(cards, 'Lia Moraes', PRACAS_DE_FABRICA);
     const dora = g.find((x) => x.nome === 'Dora Lima')!;
-    expect(ids(dora)).toEqual([['', ['duas', 'filmeDora']]]);
+    expect(ids(dora)).toEqual([['', ['duas', 'sessaoDora']]]);
     expect(dora.designer).toBe('Dora Lima');
     expect(ids(g.find((x) => x.nome === 'Lia Moraes')!)).toEqual([['', ['liaA']]]);
     const todos = g.flatMap((x) => [...x.secoes.flatMap((s) => s.cards), ...x.entregues]).map((c) => c.id);
     expect(todos.sort()).toEqual(cards.map((c) => c.id).sort());
   });
 
-  it('o VT fica só no grupo dos VTs (como o bloco do #217), também o que tem designer', () => {
+  it('o VT fica só no grupo dos VTs (como o bloco), também o que tem designer', () => {
     const g = gruposPorDesigner(cards, 'Lia Moraes', PRACAS_DE_FABRICA);
     expect(ids(g.at(-1)!)).toEqual([['', ['vtLia', 'vtSem']]]);
   });
@@ -125,13 +128,13 @@ describe('por designer', () => {
     const dora = g.find((x) => x.nome === 'Dora Lima')!;
     expect(dora.entregues.map((c) => c.id)).toEqual(['doraEntregueHoje', 'doraEntregue']);
     // sem você, os designers só pelo nome
-    expect(g.map((x) => x.nome)).toEqual(['Sem designer', 'Abel Souza', 'Dora Lima', 'Lia Moraes', 'VTs']);
+    expect(g.map((x) => x.nome)).toEqual(['Sem designer', 'Abel Souza', 'Dora Lima', 'Lia Moraes', 'Filmes', 'VTs']);
   });
 
-  it('sem nenhum card, os grupos fixos ficam (o Sem designer e os VTs), vazios', () => {
+  it('sem nenhum card, os grupos fixos ficam (o Sem designer e os das praças sem opção), vazios', () => {
     const g = gruposPorDesigner([], 'Lia Moraes', PRACAS_DE_FABRICA);
-    expect(g.map((x) => x.tipo)).toEqual(['sem-designer', 'vts']);
-    expect(g[0].secoes.map((s) => s.cards.length)).toEqual([0, 0]);
+    expect(g.map((x) => x.tipo)).toEqual(['sem-designer', 'sem-opcao', 'sem-opcao']);
+    expect(g.every((x) => !x.secoes.length && !x.entregues.length)).toBe(true);
   });
 
   it('"com" diz os outros designers do card, fora o do grupo', () => {
@@ -149,29 +152,29 @@ describe('por atração', () => {
     card('cora', { atracao: 'Coração de Ferro' }),
     card('copa', { atracao: 'Copa do Brasil' }),
     card('copaEntregue', { atracao: 'Copa do Brasil', etapa: 'entregue', entregaEm: '2026-11-28T15:00:00.000Z' }),
-    card('filme', { atracao: 'Operação Litoral', filme: true }),
+    card('filme', { atracao: 'Operação Litoral', daPrevia: true }),
     card('sessao', { atracao: 'Sessão da Tarde', filme: true }),
     card('semCat', { atracao: 'Show Novo' }),
     card('semAtracao'),
     card('vt', { claquete: 'VT Upfront', atracao: 'Comercial' }),
   ];
 
-  it('os grupos são as categorias pelo nome; depois os Filmes, as sem categoria e os VTs', () => {
+  it('os grupos são as categorias pelo nome; depois as sem categoria e um grupo por praça sem opção (#282: Filmes, VTs)', () => {
     const g = gruposPorAtracao(cards, categoriaDe, PRACAS_DE_FABRICA);
     expect(g.map((x) => [x.tipo, x.nome])).toEqual([
       ['categoria', 'Esportes'],
       ['categoria', 'Novelas'],
-      ['filmes', 'Filmes'],
       ['sem-categoria', 'Sem categoria'],
-      ['vts', 'VTs'],
+      ['sem-opcao', 'Filmes'],
+      ['sem-opcao', 'VTs'],
     ]);
   });
 
-  it('as atrações dentro, pelo nome, com os cards na ordem do prazo; o filme de categoria "Filmes" fica no grupo dos filmes', () => {
+  it('as atrações dentro, pelo nome, com os cards na ordem do prazo; a categoria "Filmes" fica no grupo dos Filmes', () => {
     const g = gruposPorAtracao(cards, categoriaDe, PRACAS_DE_FABRICA);
     expect(ids(g[1])).toEqual([['Coração de Ferro', ['cora']], ['Vale do Sol', ['vale2', 'vale1']]]);
-    expect(ids(g[2])).toEqual([['Operação Litoral', ['filme']], ['Sessão da Tarde', ['sessao']]]);
-    expect(ids(g[3])).toEqual([['Show Novo', ['semCat']], ['sem atração', ['semAtracao']]]);
+    expect(ids(g[3])).toEqual([['Operação Litoral', ['filme']], ['Sessão da Tarde', ['sessao']]]);
+    expect(ids(g[2])).toEqual([['Show Novo', ['semCat']], ['sem atração', ['semAtracao']]]);
     expect(ids(g[4])).toEqual([['Comercial', ['vt']]]);
     expect(g[0].entregues.map((c) => c.id)).toEqual(['copaEntregue']);
     expect(ids(g[0])).toEqual([['Copa do Brasil', ['copa']]]);

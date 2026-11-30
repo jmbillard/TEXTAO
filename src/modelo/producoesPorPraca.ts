@@ -4,8 +4,7 @@
    Produções do PROMeiro, sem ler o Trello; o navegador só desenha. O mesmo módulo serve aos dois: só sintaxe que o
    Node apaga. */
 import type { CampanhaDoCard } from './campanhas.ts';
-import { ehVT, filmeSemDesigner } from './filmesEVts.ts';
-import { pracasRegistradas, type Praca } from './pracas.ts';
+import { pracaSemOpcaoDoCard, pracasRegistradas, type Praca } from './pracas.ts';
 import type { VersoesDaChamada } from './versoesDoRoteiro.ts';
 import type { Versao } from './pauta.ts';
 
@@ -46,8 +45,12 @@ export interface CardDaProducao {
   editor?: string;
   /** sem card no Trello (a linha sem card, o filme sem card) */
   semCard: boolean;
-  /** a Produção ligada a um filme (o card de filme, #217); ausente nas outras */
+  /** a Produção ligada a um filme (#217): o vínculo que dá o pôster; não decide o bloco (#282). Ausente nas outras */
   filme?: boolean;
+  /** as etiquetas do card no Trello que o PROMeiro sabe (#282: a regra "tem a etiqueta"), pelo nome; ausente sem elas */
+  etiquetasDoTrello?: string[];
+  /** o card criado pela prévia (o card de filme, #282): conta como tendo a etiqueta dos filmes */
+  daPrevia?: boolean;
   /** o mini-pôster do filme (#223), o caminho com login; ausente sem filme do cadastro */
   poster?: string;
   entregaEm: string | null;
@@ -69,12 +72,11 @@ export interface CardDaProducao {
 }
 
 export interface BlocoDaPraca {
-  /** a sigla da praça; nos blocos dos filmes sem designer e dos VTs (#217), a chave deles (`BLOCO_DOS_FILMES`,
-      `BLOCO_DOS_VTS`), que vale como a sigla nos recolhidos e na ordem */
+  /** a sigla da praça (também a da praça sem opção no Trello, #282: FILMES, VTS), que vale nos recolhidos e na ordem */
   praca: string;
   nome: string;
-  /** os blocos que não são praça (#217): os filmes sem designer e os VTs; ausente na praça */
-  tipo?: 'filmes' | 'vts';
+  /** o bloco de uma praça sem opção no Trello (#282: os Filmes, os VTs); ausente nas outras */
+  semOpcao?: true;
   /** o título do bloco do Kanban por grupo (#239): o nome do designer, da categoria; ausente na praça */
   titulo?: string;
   colunas: Record<ColunaDoBloco, CardDaProducao[]>;
@@ -128,50 +130,40 @@ export function ordemDosCards(a: CardDaProducao, b: CardDaProducao): number {
 
 const vazias = (): Record<ColunaDoBloco, CardDaProducao[]> => ({ entrada: [], produzindo: [], entregue: [] });
 
-/* ---------- os blocos dos filmes sem designer e dos VTs (#217) ---------- */
+/* ---------- o bloco de cada card (#217, #282) ---------- */
 
-/** As chaves dos dois blocos que não são praça: começam com "+", que nenhuma sigla de praça tem. */
-export const BLOCO_DOS_FILMES = '+filmes';
-export const BLOCO_DOS_VTS = '+vts';
-const BLOCOS_A_MAIS: readonly BlocoDaPraca[] = [
-  { praca: BLOCO_DOS_FILMES, nome: 'sem designer', tipo: 'filmes', colunas: vazias() },
-  { praca: BLOCO_DOS_VTS, nome: 'acionistas, reuniões e eventos', tipo: 'vts', colunas: vazias() },
-];
-
-/** O bloco do card (a chave): o VT no dos VTs; o filme sem designer no dos filmes; o resto, na praça dele. Um card fica
-    num bloco só, nunca repetido na praça. O VT vem antes do filme (um filme nunca é VT). */
-export function blocoDoCard(c: CardDaProducao, pracas: readonly Praca[] = pracasRegistradas()): string {
-  if (ehVT(c.claquete, pracas)) return BLOCO_DOS_VTS;
-  if (filmeSemDesigner(c)) return BLOCO_DOS_FILMES;
-  return c.praca;
+/** O bloco do card (a sigla): o da praça sem opção no Trello cuja regra bate nele (os Filmes, os VTs, #282), com ou
+    sem designer; senão, o da praça dele. Um card fica num bloco só, nunca repetido na praça. */
+export function blocoDoCard(c: Pick<CardDaProducao, 'claquete' | 'praca' | 'etiquetasDoTrello' | 'daPrevia'>, pracas: readonly Praca[] = pracasRegistradas()): string {
+  return pracaSemOpcaoDoCard(c, pracas)?.sigla ?? c.praca;
 }
 
-/** O que o bloco mostra como sigla: a da praça ("—" sem praça), "Filmes" ou "VTs". */
-export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'tipo' | 'titulo'>) => b.titulo ?? (b.tipo === 'filmes' ? 'Filmes' : b.tipo === 'vts' ? 'VTs' : b.praca || '—');
+/** O que o bloco mostra como sigla: o título do grupo; a da praça ("—" sem praça); o nome, na praça sem opção no
+    Trello ("Filmes", "VTs"), que não tem nome à parte. */
+export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'nome' | 'semOpcao' | 'titulo'>) => b.titulo ?? (b.semOpcao ? b.nome : b.praca || '—');
 
 /**
- * Os blocos da tela: um por praça, na ordem das praças (também a praça sem nenhuma Produção), um para cada praça que a
- * Produção diz e a Configuração não tem mais ("sem praça" para a vazia) e, no fim, os blocos dos filmes sem designer e
- * dos VTs (#217), sempre, como uma praça a mais. Cada card vai para o bloco dele (`blocoDoCard`) e para a coluna da
- * etapa dele, na ordem do prazo. Quem chama já tirou as arquivadas e os entregues antigos.
+ * Os blocos da tela: um por praça, na ordem das praças (também a praça sem nenhuma Produção, e as sem opção no Trello,
+ * #282) e um para cada praça que a Produção diz e a Configuração não tem mais ("sem praça" para a vazia). Cada card vai
+ * para o bloco dele (`blocoDoCard`) e para a coluna da etapa dele, na ordem do prazo. Quem chama já tirou as arquivadas
+ * e os entregues antigos.
  */
 export function blocosDasProducoes(cards: readonly CardDaProducao[], pracas: readonly Praca[]): BlocoDaPraca[] {
-  const blocos = new Map<string, BlocoDaPraca>(pracas.map((p) => [p.sigla, { praca: p.sigla, nome: p.nome, colunas: vazias() }]));
-  const aMais = new Map(BLOCOS_A_MAIS.map((b) => [b.praca, { ...b, colunas: vazias() }]));
+  const blocos = new Map<string, BlocoDaPraca>(pracas.map((p) => [p.sigla, { praca: p.sigla, nome: p.nome, ...(p.semOpcao ? { semOpcao: true as const } : {}), colunas: vazias() }]));
   for (const c of cards) {
     if (!COLUNAS_DO_BLOCO.includes(c.etapa)) continue;
     const chave = blocoDoCard(c, pracas);
-    if (!aMais.has(chave) && !blocos.has(chave)) blocos.set(chave, { praca: chave, nome: chave || 'sem praça', colunas: vazias() });
-    (aMais.get(chave) ?? blocos.get(chave)!).colunas[c.etapa].push(c);
+    if (!blocos.has(chave)) blocos.set(chave, { praca: chave, nome: chave || 'sem praça', colunas: vazias() });
+    blocos.get(chave)!.colunas[c.etapa].push(c);
   }
-  const todos = [...blocos.values(), ...aMais.values()];
+  const todos = [...blocos.values()];
   for (const b of todos) for (const k of COLUNAS_DO_BLOCO) b.colunas[k].sort(ordemDosCards);
   return todos;
 }
 
 /**
  * A tela com o card no lugar da etapa dele (#110): tirado de onde estava (em qualquer bloco) e posto na coluna da etapa,
- * no bloco dele (`blocoDoCard`: o filme que ganha designer vai para a praça, #217), na ordem do prazo. Serve para
+ * no bloco dele (`blocoDoCard`), na ordem do prazo. Serve para
  * mostrar a mudança na hora e para voltar atrás. Sem o bloco, o card só sai de onde estava.
  */
 export function comOCard(tela: TelaDeProducoes, card: CardDaProducao, pracas: readonly Praca[] = pracasRegistradas()): TelaDeProducoes {
@@ -212,18 +204,23 @@ export const PRACAS_ABERTAS_NO_MAXIMO = 3;
 /** As praças abertas ao abrir a tela, da aberta há mais tempo para a mais nova, na ordem da tela: as que couberem (#210),
     até o máximo. Primeiro as que a pessoa não recolheu; com lugar sobrando, as recolhidas também abrem (o recolher diz
     quem fica de fora quando falta lugar, e a tela nunca abre toda fechada). Sem lugar nem para uma, uma abre assim mesmo.
-    @param cabem quantas abertas cabem na largura (`quantasCabem`); sem a medida, o máximo */
-export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO): string[] {
+    As praças sem opção no Trello (#282: os Filmes, os VTs) ficam por último em cada grupo (as não recolhidas e as
+    recolhidas): só abrem com lugar sobrando depois das outras.
+    @param cabem quantas abertas cabem na largura (`quantasCabem`); sem a medida, o máximo
+    @param porUltimo as siglas das praças sem opção no Trello */
+export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO, porUltimo: readonly string[] = []): string[] {
   const n = Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO));
-  const escolhidas = new Set([...pracas.filter((p) => !recolhidos.includes(p)), ...pracas.filter((p) => recolhidos.includes(p))].slice(0, n));
+  // as praças sem opção por último em cada grupo: as não recolhidas, depois as recolhidas
+  const emOrdem = (xs: readonly string[]) => [...xs.filter((p) => !porUltimo.includes(p)), ...xs.filter((p) => porUltimo.includes(p))];
+  const escolhidas = new Set([...emOrdem(pracas.filter((p) => !recolhidos.includes(p))), ...emOrdem(pracas.filter((p) => recolhidos.includes(p)))].slice(0, n));
   return pracas.filter((p) => escolhidas.has(p));
 }
 
 /** "Meus cards" (#266): com o filtro ligado, abrem só as praças em que a pessoa tem card (os blocos já vêm filtrados), até
     as que cabem, na ordem da tela; sem card dela em nenhuma, as de sempre (`abertasNoComeco`). */
-export function abertasComOsMeus(blocos: readonly Pick<BlocoDaPraca, 'praca' | 'colunas'>[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO): string[] {
+export function abertasComOsMeus(blocos: readonly Pick<BlocoDaPraca, 'praca' | 'colunas' | 'semOpcao'>[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO): string[] {
   const comCard = blocos.filter((b) => COLUNAS_DO_BLOCO.some((k) => b.colunas[k].length > 0)).map((b) => b.praca);
-  if (!comCard.length) return abertasNoComeco(blocos.map((b) => b.praca), recolhidos, cabem);
+  if (!comCard.length) return abertasNoComeco(blocos.map((b) => b.praca), recolhidos, cabem, blocos.filter((b) => b.semOpcao).map((b) => b.praca));
   return comCard.slice(0, Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO)));
 }
 
