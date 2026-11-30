@@ -59,9 +59,12 @@ describe('propostaDaClaquete: os códigos inteiros', () => {
   });
 });
 
-describe('propostaDaClaquete: as combinações ficam na ordem escrita', () => {
+describe('propostaDaClaquete: as combinações vão para a ordem de exibição, M D P N A H (#280)', () => {
   it.each([
     ['Novela Sol 28/11 (ah)', 'Novela Sol 28/11 (AH)'],
+    ['Novela Sol 28/11 (HA)', 'Novela Sol 28/11 (AH)'],
+    ['Show da Tarde 4/12 NAHP', 'Show da Tarde 4/12 (PNAH)'],
+    ['Show da Tarde 4/12 (AHPD)', 'Show da Tarde 4/12 (DPAH)'],
     ['Show da Tarde 4/12 NAH', 'Show da Tarde 4/12 (NAH)'],
     ['Show da Tarde 4/12 (Dp)', 'Show da Tarde 4/12 (DP)'],
     ['Show da Tarde 4/12 pnah', 'Show da Tarde 4/12 (PNAH)'],

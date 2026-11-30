@@ -37,7 +37,7 @@ describe('versoesDaChamada: o que foi feito à mão vence', () => {
     expect([codigo(v), v.de]).toEqual(['PN', 'mao']);
     expect(v.lista.map((x) => x.rotulo)).toEqual(['próxima sex', 'nesta sex']);
     // o aviso continua a comparar com o roteiro
-    expect(v.conflito).toMatchObject({ daClaquete: '(NP)', doRoteiro: '(A)' });
+    expect(v.conflito).toMatchObject({ daClaquete: '(PN)', doRoteiro: '(A)' });
   });
 
   it('a claquete sem código e sem versão no roteiro recebe as versões à mão', () => {
@@ -52,8 +52,10 @@ describe('versoesDaChamada: o que foi feito à mão vence', () => {
 });
 
 describe('codigoAMao: o código digitado no apelido', () => {
-  it('vira o padrão: maiúsculas, sem parênteses, na ordem escrita; DIA é D, MÊS é M, MNT inteiro', () => {
+  it('vira o padrão: maiúsculas, sem parênteses, na ordem de exibição (#280); DIA é D, MÊS é M, MNT inteiro', () => {
     expect(codigoAMao('ah')).toEqual({ codigo: 'AH' });
+    expect(codigoAMao('ha')).toEqual({ codigo: 'AH' });
+    expect(codigoAMao('nahp')).toEqual({ codigo: 'PNAH' });
     expect(codigoAMao(' (pnah) ')).toEqual({ codigo: 'PNAH' });
     expect(codigoAMao('dia')).toEqual({ codigo: 'D' });
     expect(codigoAMao('Mês')).toEqual({ codigo: 'M' });
@@ -76,7 +78,7 @@ describe('nomeComOSufixo: o código colado no fim do nome, uma vez só, no padr�
   const versoes = (claquete: string, artes: string[] = [], mao?: string) => versoesDaChamada({ lidas: lidas(artes, claquete), claquete, apelido: '', mao, dia: DIA }).lista;
 
   it('ligado: o nome sem o código de antes e o código no padrão no fim', () => {
-    expect(nomeComOSufixo('CHAMADA_CODIGO_27/11 (ha)', versoes('CHAMADA_CODIGO_27/11 (ha)'), true)).toBe('CHAMADA_CODIGO_27/11 (HA)');
+    expect(nomeComOSufixo('CHAMADA_CODIGO_27/11 (ha)', versoes('CHAMADA_CODIGO_27/11 (ha)'), true)).toBe('CHAMADA_CODIGO_27/11 (AH)');
     expect(nomeComOSufixo('Show 27/11 AH', versoes('Show 27/11 AH'), true)).toBe('Show 27/11 (AH)');
     // as versões à mão trocam o código do nome, que não aparece duas vezes
     expect(nomeComOSufixo('Show 27/11 (H)', versoes('Show 27/11 (H)', [], 'AH'), true)).toBe('Show 27/11 (AH)');

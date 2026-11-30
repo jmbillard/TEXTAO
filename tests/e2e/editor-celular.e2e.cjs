@@ -483,17 +483,18 @@ async function versoesEApelido(navegador, url, api) {
   assert.equal(await p.locator('.claquete .apelido-claquete').count(), 0, 'sem a linha do apelido na claquete');
   // as versões que a claquete sabe (#152): o código do nome vale, e o aviso compara com o roteiro, calculado das artes
   // marcadas, com o dia sozinho a conferir
-  assert.match(await p.locator('.claquete .conflito-versoes').innerText(), new RegExp(`^o roteiro diz \\(AH${letra}\\), a claquete diz \\(A\\)`), 'o aviso compara os dois códigos');
+  assert.match(await p.locator('.claquete .conflito-versoes').innerText(), new RegExp(`^o roteiro diz \\(${letra}AH\\), a claquete diz \\(A\\)`), 'o aviso compara os dois códigos');
   const topo = () => p.locator('.topo .trilha').innerText().then((t) => t.replace(/\s+/g, ' ').trim());
   assert.ok((await topo()).endsWith('(A)'), 'o topo com o código no fim do nome, sem o "?"');
   assert.equal(await p.locator('.codigo-versoes').count(), 0, 'nenhuma etiqueta separada');
   await semRolagemDeLado(p, 'Galaxy S24, com o aviso das versões');
 
-  // as versões à mão guardadas pela rota, como antes: o topo mostra o código delas; a claquete da ficha continua a original
+  // as versões à mão guardadas pela rota, como antes: o topo mostra o código delas, na ordem de exibição (#280: escrito
+  // "AHN", sai "NAH"); a claquete da ficha continua a original
   const deu = await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: `AH${letra}` }) });
   assert.ok(deu.ok, 'as versões à mão pela rota');
   await p.reload();
-  await p.waitForFunction((c) => document.querySelector('.topo .trilha')?.textContent?.includes(c), `(AH${letra})`, { timeout: 5000 });
+  await p.waitForFunction((c) => document.querySelector('.topo .trilha')?.textContent?.includes(c), `(${letra}AH)`, { timeout: 5000 });
   assert.equal(await p.locator('.claquete .campo-c.nome input').inputValue(), claquete, 'a claquete da ficha continua a original');
   assert.equal(((await topo()).match(/\(/g) ?? []).length, 1, 'o código não aparece duas vezes');
 
@@ -502,10 +503,10 @@ async function versoesEApelido(navegador, url, api) {
   await p.getByRole('textbox', { name: 'Apelido da claquete' }).fill('CANTA BRASIL, A FINAL (AH)');
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.querySelector('.topo .trilha')?.textContent?.includes('A FINAL'), null, { timeout: 5000 });
-  assert.equal(await topo(), `CANTA BRASIL, A FINAL (AH${letra})`, 'o topo: o apelido sem o código dele e o das versões à mão');
+  assert.equal(await topo(), `CANTA BRASIL, A FINAL (${letra}AH)`, 'o topo: o apelido sem o código dele e o das versões à mão');
   assert.match((await p.locator('.topo .cu-titulo').getAttribute('title')) ?? '', new RegExp(`^Claquete: ${claquete.replace(/[()/]/g, '\\$&')}`), 'a original aparece ao passar o mouse');
   const guardados = await (await fetch(`${api}/apelidos`, { headers: h })).json();
-  assert.deepEqual(guardados.map((a) => [a.original, a.apelido, a.versoes]), [[claquete, 'CANTA BRASIL, A FINAL (AH)', `AH${letra}`]], 'o servidor guarda o apelido, as versões à mão e a original');
+  assert.deepEqual(guardados.map((a) => [a.original, a.apelido, a.versoes]), [[claquete, 'CANTA BRASIL, A FINAL (AH)', `${letra}AH`]], 'o servidor guarda o apelido, as versões à mão e a original');
 
   // o campo vazio volta ao original
   await p.locator('.topo .cu-titulo').tap();
@@ -519,11 +520,11 @@ async function versoesEApelido(navegador, url, api) {
   await p.reload();
   await p.waitForFunction(() => /a claquete diz \(A\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
 
-  // marcar "NESTE SÁBADO" com o dedo: a versão escrita entra na hora no aviso, na ordem do padrão
+  // marcar "NESTE SÁBADO" com o dedo: a versão escrita entra na hora no aviso, na ordem de exibição
   if (letra === 'N') {
     await selecionarNoTexto(p, 1, LOC_ABERTURA.indexOf('NESTE'), LOC_ABERTURA.indexOf(','));
     await p.locator(BALAO).getByRole('button', { name: 'Arte', exact: true }).tap();
-    await p.waitForFunction(() => /o roteiro diz \(AHN\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
+    await p.waitForFunction(() => /o roteiro diz \(NAH\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
   }
   assert.deepEqual(erros, [], 'Galaxy S24, versões e apelido: erros na página');
   await ctx.close();

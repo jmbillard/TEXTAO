@@ -9,13 +9,13 @@
    O apelido é o nome que o PROMeiro mostra no lugar da claquete, só dentro dele, um por claquete (#154): o Trello e o
    Teable continuam com a claquete original, e o apelido nunca entra na chave dos cruzamentos (a pauta com as Produções,
    as Duplicadas). */
-import { codigoDasVersoes, dataDaVersao, lerVersoes, MESES, SEMANA_CURTA, type Versao } from './pauta.ts';
+import { codigoDasVersoes, dataDaVersao, lerVersoes, MESES, ORDEM_DAS_VERSOES, SEMANA_CURTA, type Versao } from './pauta.ts';
 import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
 
-/** A ordem das letras do padrão: as versões lidas vêm sempre nela. */
-const ORDEM = ['A', 'H', 'N', 'P', 'D', 'M'] as const;
+/** A ordem das letras do padrão, a de exibição (M D P N A H, #280): as versões lidas vêm sempre nela. */
+const ORDEM = ORDEM_DAS_VERSOES;
 type Letra = (typeof ORDEM)[number];
 
 /** Sem acento e em maiúsculas; o "ª" e o "º" viram letra ("4ª" → "4A"). */
@@ -70,7 +70,7 @@ function lerNaArte(letra: Letra, arte: string, diaDaClaquete: number | null): st
 }
 
 /**
- * As versões da chamada que as artes do roteiro dizem, na ordem das letras do padrão (A H N P D M), uma vez cada. Aceita
+ * As versões da chamada que as artes do roteiro dizem, na ordem de exibição (M D P N A H, #280), uma vez cada. Aceita
  * qualquer caixa, com ou sem acento, e as grafias da casa ("NESTA 4ª", "AMANHA", "DIA 28/11"). Com data na claquete, o
  * dia da semana de "NESTA" e "PRÓXIMA" é conferido por ela (no ano mais perto de `hoje`); sem data, vale o da arte.
  * @param artes os textos das artes da revisão (as do envio)
@@ -105,7 +105,7 @@ function soODiaDaSemana(textos: readonly string[], data: Date, hoje: string): Ve
   return { codigo: letra, rotulo: rotuloDaSemana(letra, dia), conhecida: true, aConferir: true };
 }
 
-/** As letras de um código, na ordem do padrão ("ha" → "AH", "DIA" → "D", "MÊS" → "M"); null para MNT e o desconhecido. */
+/** As letras de um código, na ordem de exibição ("ha" → "AH", "DIA" → "D", "MÊS" → "M"); null para MNT e o desconhecido. */
 function letrasDoCodigo(versoes: readonly Versao[]): string | null {
   const lidas = versoes.map((v) => comparavel(v.codigo));
   if (versoes.some((v) => !v.conhecida) || lidas.includes('MNT')) return null;
@@ -243,8 +243,8 @@ export function versoesDaChamada({ lidas, claquete, apelido, mao = '', dia }: { 
 
 /**
  * O código das versões digitado à mão no apelido (#152), no padrão em que fica guardado: maiúsculas, sem parênteses, uma
- * letra por versão na ordem escrita ("pnah" → "PNAH"), DIA vira D, MÊS vira M, MNT fica inteiro. O vazio ('' ou "()")
- * tira as versões à mão (volta ao valor inicial). O código que o PROMeiro não conhece é recusado.
+ * letra por versão na ordem de exibição ("pnah" → "PNAH", "ha" → "AH", #280), DIA vira D, MÊS vira M, MNT fica
+ * inteiro. O vazio ('' ou "()") tira as versões à mão (volta ao valor inicial). O código que o PROMeiro não conhece é recusado.
  */
 export function codigoAMao(texto: unknown): { codigo: string } | { recusa: string } {
   const recusa = { recusa: 'Código das versões desconhecido: use A, H, N, P, D e M (uma vez cada), DIA, MÊS ou MNT.' };

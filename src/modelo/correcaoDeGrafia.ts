@@ -2,8 +2,8 @@
    aplicar. Regras puras, as mesmas no servidor e no navegador (só sintaxe que o Node apaga).
 
    Na pauta da edição (#114), só o código de versão no fim da claquete muda: vai para o padrão, uma letra por versão,
-   maiúscula, entre parênteses, no fim e na ordem escrita. DIA vira (D), MES e MÊS viram (M), MNT continua (MNT). O
-   código é achado pela mesma leitura da pauta (lerVersoes): o que ela não reconhece não é corrigido, só apontado.
+   maiúscula, entre parênteses, no fim e na ordem de exibição (M D P N A H, #280: "(HA)" vai para "(AH)"). DIA vira
+   (D), MES e MÊS viram (M), MNT continua (MNT). O código é achado pela mesma leitura da pauta (lerVersoes): o que ela não reconhece não é corrigido, só apontado.
 
    Nas atrações (#116), as fichas que parecem ser a mesma atração vêm juntas num grupo, com o motivo; o administrador
    decide se são a mesma (juntar, #117) ou não ("não são a mesma", guardado no servidor). */

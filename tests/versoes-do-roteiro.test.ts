@@ -41,8 +41,9 @@ describe('versoesDoRoteiro: cada versão', () => {
     expect(rotulos(['ESTREIA EM JANEIRO'], 'Série Nova 5/1')).toEqual(['em janeiro']);
   });
 
-  it('as versões vêm na ordem das letras do padrão (A H N P D M), uma vez cada, seja qual for a ordem das artes', () => {
-    expect(letras(['EM JANEIRO', 'DIA 28', 'HOJE', 'AMANHÃ', 'HOJE À NOITE'], 'Série 28/1')).toBe('AHDM');
+  it('as versões vêm na ordem de exibição (M D P N A H, #280), uma vez cada, seja qual for a ordem das artes', () => {
+    expect(letras(['EM JANEIRO', 'DIA 28', 'HOJE', 'AMANHÃ', 'HOJE À NOITE'], 'Série 28/1')).toBe('MDAH');
+    expect(letras(['HOJE', 'AMANHÃ', 'NESTA QUARTA'])).toBe('NAH');
   });
 
   it('as artes sem dia de exibição não dão versão', () => {

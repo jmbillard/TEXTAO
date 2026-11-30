@@ -1159,10 +1159,11 @@ _Evitar_: escala da edição, pauta, plantão (no sentido da edição)
 
 **Versões da chamada** (o código de dia, na pauta):
 É assim que a equipe chama o código de dia (AH, NAH, PNAH): o código no fim da claquete da pauta, entre parênteses ou, depois da data, sem eles, em qualquer caixa e com ou sem
-acento. Cada letra é uma versão, na ordem em que aparece: A amanhã, H hoje, N nesta <dia da semana>, P próxima <dia da
-semana>, D dia X, M em <mês> (AH = amanhã e hoje). DIA (= D), MES/MÊS (= M) e MNT (manutenção da grade) são
+acento. Cada letra é uma versão: A amanhã, H hoje, N nesta <dia da semana>, P próxima <dia da
+semana>, D dia X, M em <mês> (AH = amanhã e hoje). O PROMeiro as lê, mostra, guarda no padrão e compara sempre na
+**ordem de exibição**, M D P N A H, qualquer que seja a ordem escrita ("(HA)" é "(AH)", "(NAHP)" é "(PNAH)"; #280). DIA (= D), MES/MÊS (= M) e MNT (manutenção da grade) são
 inteiros. O dia da semana, o número e o mês saem da data da claquete; sem ela, do dia da linha. O padrão, para onde a
-**correção de grafia** leva as outras grafias, é uma letra por versão, maiúscula, entre parênteses ("(DP)", "(M)"), e
+**correção de grafia** leva as outras grafias, é uma letra por versão, maiúscula, na ordem de exibição, entre parênteses ("(DP)", "(M)"), e
 (MNT). A claquete sempre sabe as versões dela (as do **apelido**: à mão, senão o código do nome, senão as do
 roteiro). Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
@@ -1173,7 +1174,7 @@ só o nome. Nunca há etiqueta separada embaixo do nome. Um código desconhecido
 muda; a claquete guardada, a chave e o que vai ao Trello e ao Teable continuam como estão, e a rota da Produção do
 Padeiro manda o código como dado.
 As **versões lidas** do roteiro saem das artes marcadas na revisão que dizem quando o programa vai ao ar ("NESTA
-QUARTA" é N, "AMANHÃ, 22H30" é A, "DIA 28" é D, "EM JANEIRO" é M), na ordem das letras, com o dia da semana conferido
+QUARTA" é N, "AMANHÃ, 22H30" é A, "DIA 28" é D, "EM JANEIRO" é M), na ordem de exibição, com o dia da semana conferido
 pela data da claquete. Só o dia ("SÁBADO, 22H") é N se a data da claquete cai nos próximos 7 dias e P se cai depois,
 com um "?" para conferir; o horário sozinho não é versão. Quando discordam das versões que valem (as do nome ou as
 feitas à mão), um aviso discreto compara os dois códigos ("o roteiro diz (AH), a claquete diz (A)") e oferece usar as

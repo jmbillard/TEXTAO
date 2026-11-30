@@ -317,6 +317,22 @@ export function diaQueVaiAoAr(claquete: string, diaDaLinha: string): string | nu
 /** Uma combinação de letras, cada uma uma versão, sem repetir. */
 const LETRAS = /^(?!.*(.).*\1)[AHNPDM]{1,6}$/;
 const INTEIROS = new Set(['DIA', 'MES', 'MNT']);
+
+/** A ordem de exibição das versões (#280): M D P N A H, do mais longe ao mais perto. A única ordem do PROMeiro: a leitura,
+    o padrão (o sufixo, a correção de grafia, o código à mão), a comparação e a dica saem nela, qualquer que seja a
+    ordem escrita. */
+export const ORDEM_DAS_VERSOES = ['M', 'D', 'P', 'N', 'A', 'H'] as const;
+/** A letra do padrão de um código (DIA é D, MES e MÊS são M); o resto como está, sem acento e em maiúsculas. */
+const letraDoPadrao = (codigo: string): string => {
+  const c = semAcento(codigo);
+  return c === 'DIA' ? 'D' : c === 'MES' ? 'M' : c;
+};
+/** As versões na ordem de exibição (estável); o MNT e o código desconhecido ficam como estão. */
+export function versoesNaOrdem<V extends { codigo: string }>(versoes: readonly V[]): V[] {
+  const posicao = (v: V) => (ORDEM_DAS_VERSOES as readonly string[]).indexOf(letraDoPadrao(v.codigo));
+  if (versoes.some((v) => posicao(v) < 0)) return [...versoes];
+  return [...versoes].sort((a, b) => posicao(a) - posicao(b));
+}
 const conhecido = (bruto: string) => LETRAS.test(semAcento(bruto)) || INTEIROS.has(semAcento(bruto));
 
 /**
@@ -364,7 +380,8 @@ function rotuloDaVersao(codigo: string, data: Date | null): string {
 }
 
 /**
- * As versões da chamada no fim da claquete, na ordem em que aparecem, e a claquete sem o código.
+ * As versões da chamada no fim da claquete, na ordem de exibição (ORDEM_DAS_VERSOES, #280: "(HA)" lê A e H), e a
+ * claquete sem o código.
  * - O código vem entre parênteses no fim ("(AH)", "( AH )"); depois da data, também sem parênteses ("4/12 NAH"), mas
  *   aí só um código conhecido (a praça e a versão da arte no fim, "SP", "B", não são código).
  * - Cada letra é uma versão: A amanhã, H hoje, N nesta <dia da semana>, P próxima <dia da semana>, D dia X, M em <mês>
@@ -393,19 +410,18 @@ export function lerVersoes(claquete: string, diaDaLinha: string): { versoes: Ver
   if (!conhecido(bruto)) return { versoes: [{ codigo: bruto, rotulo: bruto, conhecida: false }], semVersao };
   const quando = dataDaVersao(texto, diaDaLinha);
   if (INTEIROS.has(codigo)) return { versoes: [{ codigo: bruto, rotulo: rotuloDaVersao(codigo, quando), conhecida: true }], semVersao };
-  return { versoes: [...bruto].map((letra) => ({ codigo: letra, rotulo: rotuloDaVersao(semAcento(letra), quando), conhecida: true })), semVersao };
+  return { versoes: versoesNaOrdem([...bruto].map((letra) => ({ codigo: letra, rotulo: rotuloDaVersao(semAcento(letra), quando), conhecida: true }))), semVersao };
 }
 
 /**
- * O código das versões como o PROMeiro mostra: o do padrão, uma letra maiúscula por versão, na ordem escrita, entre
- * parênteses ("(AH)", "(PNAH)"); DIA vira D, MES e MÊS viram M, MNT fica inteiro. O código desconhecido aparece cru,
- * entre parênteses. '' sem versão.
+ * O código das versões como o PROMeiro mostra: o do padrão, uma letra maiúscula por versão, na ordem de exibição
+ * (ORDEM_DAS_VERSOES, #280), entre parênteses ("(HA)" sai "(AH)", "(NAHP)" sai "(PNAH)"); DIA vira D, MES e MÊS viram
+ * M, MNT fica inteiro. O código desconhecido aparece cru, entre parênteses. '' sem versão.
  */
 export function codigoDasVersoes(versoes: readonly Versao[]): string {
   if (!versoes.length) return '';
   if (versoes.some((v) => !v.conhecida)) return `(${versoes.map((v) => v.codigo).join('')})`;
-  const letra = (c: string) => (c === 'DIA' ? 'D' : c === 'MES' ? 'M' : c);
-  return `(${versoes.map((v) => letra(semAcento(v.codigo))).join('')})`;
+  return `(${versoesNaOrdem(versoes).map((v) => letraDoPadrao(v.codigo)).join('')})`;
 }
 
 /** O nome que a tela mostra, sem o código de versão no fim (a mesma leitura da Pauta, lerVersoes): o código volta,
@@ -413,9 +429,10 @@ export function codigoDasVersoes(versoes: readonly Versao[]): string {
     mudam. Sem código, o nome como está. */
 export const nomeSemAsVersoes = (nome: string): string => lerVersoes(nome, '').semVersao;
 
-/** O que o código quer dizer, para a dica ao passar o mouse: "amanhã e hoje", "amanhã, hoje e nesta sex". */
+/** O que o código quer dizer, para a dica ao passar o mouse, na ordem de exibição (#280): "amanhã e hoje", "nesta sex,
+    amanhã e hoje". */
 export function leituraDasVersoes(versoes: readonly Versao[]): string {
-  const rotulos = versoes.map((v) => (v.conhecida ? `${v.rotulo}${v.aConferir ? '?' : ''}` : `${v.codigo}, que o PROMeiro não conhece`));
+  const rotulos = versoesNaOrdem(versoes).map((v) => (v.conhecida ? `${v.rotulo}${v.aConferir ? '?' : ''}` : `${v.codigo}, que o PROMeiro não conhece`));
   return rotulos.length > 1 ? `${rotulos.slice(0, -1).join(', ')} e ${rotulos[rotulos.length - 1]}` : (rotulos[0] ?? '');
 }
 

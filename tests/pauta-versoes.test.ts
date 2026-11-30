@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codigoDasVersoes, leituraDasVersoes, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type ProducaoNaPauta } from '../src/modelo/pauta';
+import { codigoDasVersoes, leituraDasVersoes, lerVersoes, ORDEM_DAS_VERSOES, nomeSemAsVersoes, resumoDaProducao, type ProducaoNaPauta } from '../src/modelo/pauta';
 
 /* As versões da chamada na pauta da edição (#95): o código no fim da claquete, uma letra por versão (A amanhã, H hoje,
    N nesta <dia>, P próxima <dia>, D dia X) ou um código inteiro (DIA, MES/MÊS, MNT). O dia da semana, o número e o
@@ -51,7 +51,7 @@ describe('lerVersoes: os códigos inteiros', () => {
   });
 });
 
-describe('lerVersoes: as combinações saem na ordem das letras', () => {
+describe('lerVersoes: as combinações saem na ordem de exibição', () => {
   it.each([
     ['Novela Sol 28/11 (AH)', ['amanhã', 'hoje']],
     ['Show da Tarde 4/12 (NAH)', ['nesta sex', 'amanhã', 'hoje']],
@@ -74,7 +74,7 @@ describe('lerVersoes: as datas', () => {
 
   it('sem data na claquete, valem o dia, o número e o mês da linha da pauta', () => {
     expect(rotulos('Especial de Verão (MES)', '2026-11-24')).toEqual(['em novembro']);
-    expect(rotulos('Especial de Verão (ND)', '2026-11-24')).toEqual(['nesta ter', 'dia 24']);
+    expect(rotulos('Especial de Verão (ND)', '2026-11-24')).toEqual(['dia 24', 'nesta ter']);
   });
 
   it('a claquete de janeiro numa pauta de dezembro é do ano seguinte', () => {
@@ -167,10 +167,10 @@ describe('lerVersoes: o código desconhecido aparece cru', () => {
 describe('codigoDasVersoes: a tela mostra só o código no padrão', () => {
   const codigo = (claquete: string) => codigoDasVersoes(lerVersoes(claquete, '2026-11-26').versoes);
 
-  it('uma letra maiúscula por versão, na ordem escrita, entre parênteses', () => {
+  it('uma letra maiúscula por versão, na ordem de exibição (#280), entre parênteses', () => {
     expect(codigo('Show da Tarde 27/11 (AH)')).toBe('(AH)');
     expect(codigo('Show da Tarde 27/11 (pnah)')).toBe('(PNAH)');
-    expect(codigo('Show da Tarde 27/11 ( há )')).toBe('(HA)');
+    expect(codigo('Show da Tarde 27/11 ( há )')).toBe('(AH)');
     expect(codigo('Show da Tarde 27/11 nah')).toBe('(NAH)');
   });
 
@@ -188,7 +188,7 @@ describe('codigoDasVersoes: a tela mostra só o código no padrão', () => {
 
   it('a dica diz o que o código quer dizer', () => {
     expect(leituraDasVersoes(lerVersoes('Show da Tarde 27/11 (AH)', '2026-11-26').versoes)).toBe('amanhã e hoje');
-    expect(leituraDasVersoes(lerVersoes('Show da Tarde 27/11 (AHN)', '2026-11-26').versoes)).toBe('amanhã, hoje e nesta sex');
+    expect(leituraDasVersoes(lerVersoes('Show da Tarde 27/11 (AHN)', '2026-11-26').versoes)).toBe('nesta sex, amanhã e hoje');
     expect(leituraDasVersoes(lerVersoes('Show da Tarde 27/11 (MNT)', '2026-11-26').versoes)).toBe('manutenção da grade');
   });
 });
@@ -213,5 +213,46 @@ describe('a letra e a versão do roteiro na claquete da pauta (#166)', () => {
   it('vale a da Produção que entrou por último; a A V1 não mostra nada', () => {
     expect(resumoDaProducao([producao('a', '2026-11-20T10:00:00Z', 'V2'), producao('b', '2026-11-21T10:00:00Z', 'B')])?.letraEVersao).toBe('B');
     expect(resumoDaProducao([producao('a', '2026-11-22T10:00:00Z'), producao('b', '2026-11-21T10:00:00Z', 'B')])?.letraEVersao).toBe('');
+  });
+});
+
+describe('as versões sempre na ordem de exibição, M D P N A H (#280)', () => {
+  const codigo = (claquete: string) => codigoDasVersoes(lerVersoes(claquete, '2026-11-26').versoes);
+
+  it('uma ordem só, exportada do modelo', () => {
+    expect(ORDEM_DAS_VERSOES).toEqual(['M', 'D', 'P', 'N', 'A', 'H']);
+  });
+
+  it.each([
+    ['Novela Sol 28/11 (HA)', '(AH)'],
+    ['Show da Tarde 4/12 (NAHP)', '(PNAH)'],
+    ['Show da Tarde 4/12 (AHPD)', '(DPAH)'],
+    ['Festival 3/1 (HM)', '(MH)'],
+    ['Show da Tarde 4/12 ( há )', '(AH)'],
+    ['Show da Tarde 4/12 hna', '(NAH)'],
+  ])('%s sai %s', (claquete, esperado) => {
+    expect(codigo(claquete)).toBe(esperado);
+  });
+
+  it('a leitura já sai na ordem, com a grafia de cada letra', () => {
+    expect(codigos('Show da Tarde 4/12 (aHpD)')).toEqual(['D', 'p', 'a', 'H']);
+  });
+
+  it('a dica lista na mesma ordem', () => {
+    expect(leituraDasVersoes(lerVersoes('Show da Tarde 27/11 (HA)', '2026-11-26').versoes)).toBe('amanhã e hoje');
+    expect(leituraDasVersoes(lerVersoes('Show da Tarde 4/12 (AHPD)', '2026-11-26').versoes)).toBe('dia 4, próxima sex, amanhã e hoje');
+  });
+
+  it('o código montado à mão (fora da leitura) também sai na ordem', () => {
+    const v = (c: string) => ({ codigo: c, rotulo: c, conhecida: true });
+    expect(codigoDasVersoes([v('H'), v('A')])).toBe('(AH)');
+    expect(leituraDasVersoes([v('hoje'), v('amanhã')].map((x, i) => ({ ...x, codigo: ['H', 'A'][i] })))).toBe('amanhã e hoje');
+  });
+
+  it('DIA e MÊS como hoje; MNT e o desconhecido ficam como estão', () => {
+    expect(codigo('Show da Tarde 27/11 (dia)')).toBe('(D)');
+    expect(codigo('Festival 3/1 (MÊS)')).toBe('(M)');
+    expect(codigo('Grade da Noite 27/11 (mnt)')).toBe('(MNT)');
+    expect(codigo('Show da Tarde 28/11 (XyZ)')).toBe('(XyZ)');
   });
 });
