@@ -47,12 +47,12 @@ import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao } from './ArteDaProducao';
-import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
+import { linhaDoTempoDoCard, type ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
-import { useDeslize, Vagas } from './vagas';
+import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
@@ -71,7 +71,7 @@ import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/
 import { lerVersoes } from '../modelo/pauta';
 import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
-import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
+import { diaComASemana, diaEscrito as diaRelativo, quandoEscrito } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
 import { diariasEscritas } from '../modelo/diarias';
 import { pessoaPeloNome } from '../modelo/cardResumido';
@@ -159,8 +159,20 @@ export function ProducaoAberta(props: Props) {
   );
 }
 
-/** "26/11 14:02", no fuso de São Paulo. */
-const instanteCurto = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+/** Um evento da linha do tempo (#295): a bolinha, quem fez e o quê (quebra dentro da linha) e o quando relativo na
+    ponta, com a data completa no `title`. A mesma peça na lista aberta e no resumo da recolhida (só spans: vai dentro
+    do botão do resumo). */
+function ItemDoTempo({ i, ultimo = false, chave }: { i: ItemDaLinhaDoTempo; ultimo?: boolean; /** a chave do item na lista (o e2e acha o que entrou por ela) */ chave?: string }) {
+  const q = quandoEscrito(i.quando);
+  return (
+    <span className={`cu-tempo-item${i.doPROMeiro ? ' promeiro' : ''}${ultimo ? ' ultimo' : ''}`} data-card={chave}>
+      <span className="cu-tempo-texto">{i.texto}</span>
+      <time dateTime={i.quando} title={q.completo}>
+        {q.curto}
+      </time>
+    </span>
+  );
+}
 const diaCurto = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 /** O campo que acabou de mudar pisca de leve (a troca), esse tempo. */
 const TROCA_MS = 450;
@@ -331,10 +343,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     }
   };
   const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
-  // a linha do tempo é uma grade: o item novo entra no fim abrindo a vaga e os outros deslizam (o FLIP, #261); antes da
-  // volta sem o card, para os ganchos serem sempre os mesmos
-  const listaDoTempo = useRef<HTMLOListElement>(null);
-  useDeslize(listaDoTempo, '[data-card]', lida ? linhaDoTempoDoCard(lida.eventos).map((i) => `${i.quando}|${i.texto}`).join('\n') : '', abertas.has('tempo'));
 
   if (!card)
     return (
@@ -1034,10 +1042,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   );
 
   const tempoAberto = abertas.has('tempo');
-  const resumoDoTempo = [...itensDoTempo]
-    .reverse()
-    .map((i) => `${i.texto} ${instanteCurto(i.quando)}`)
-    .join(' · ');
+  // recolhida, só o último evento, inteiro (#295)
+  const resumoDoTempo = itensDoTempo[0] ? <ItemDoTempo i={itensDoTempo[0]} ultimo /> : '';
 
   return (
     <div className="pa cu" data-producao={card.id} data-funcao={funcao} onKeyDown={escDoMenu}>
@@ -1192,15 +1198,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <div className="cu-tempo pa-tempo">
         <Secao id="tempo" titulo="Linha do tempo" resumo={resumoDoTempo || 'nada ainda'} aberta={tempoAberto} alternar={() => alternar('tempo')}>
           {itensDoTempo.length ? (
-            // o que acontece com o card aberto entra no fim abrindo a vaga, e os outros deslizam para o lugar novo (#261)
-            <ol className="pa-tempo-lista cu-tempo-lista" ref={listaDoTempo}>
-              <Vagas como="li" itens={[...itensDoTempo].reverse()} chave={(i) => `${i.quando}|${i.texto}`}>
-                {(i) => (
-                  <div className={`cu-tempo-item${i.doPROMeiro ? ' promeiro' : ''}`} data-card={`${i.quando}|${i.texto}`}>
-                    <span>{i.texto}</span>
-                    <time dateTime={i.quando}>{instanteCurto(i.quando)}</time>
-                  </div>
-                )}
+            // #295: vertical, a mais recente primeiro: o que acontece com o card aberto entra no topo abrindo a vaga; uns 8
+            // à vista, e o resto rola dentro da lista
+            <ol className="pa-tempo-lista cu-tempo-lista" aria-label="Linha do tempo">
+              <Vagas como="li" itens={itensDoTempo} chave={(i) => `${i.quando}|${i.texto}`}>
+                {(i) => <ItemDoTempo i={i} ultimo={i === itensDoTempo[0]} chave={`${i.quando}|${i.texto}`} />}
               </Vagas>
             </ol>
           ) : (
@@ -1278,7 +1280,7 @@ const versaoDaLinha = (l: LinhaDoCardNaPauta) => sufixoDasVersoes(lerVersoes(l.c
  * grade única; fechada, o corpo vira a linha do resumo (o clique abre). A `acao` fica à vista mesmo fechada (o "Ver o
  * roteiro"). O corpo dobra (a altura que desliza); com o movimento reduzido, só troca.
  */
-export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; extra?: ReactNode; resumo?: string; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {
+export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {
   const corpo = `cu-corpo-${id}`;
   if (fixa)
     return (
