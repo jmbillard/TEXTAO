@@ -2,7 +2,7 @@
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { areaDoHoje, blocosDoHoje, caminhosDoPapel, cardsDoHoje, comOCardNoHoje, comPrazoHoje, quandoChegou } from '../src/modelo/hoje';
+import { areaDoHoje, blocosDoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -108,5 +108,38 @@ describe('a barra do topo do Hoje', () => {
     expect(areaDoHoje(doPapel('produtor-edicao'))).toBe('editor');
     expect(areaDoHoje(doPapel('redator'))).toBe('redator');
     expect(areaDoHoje(['ver'])).toBe('designer');
+  });
+});
+
+describe('a marca "mudou" (#271)', () => {
+  const eu = { email: 'lia@empresa.com', nomes: ['Lia Moraes'] };
+  const dora = { email: 'dora@empresa.com', nome: 'Dora Lima' };
+  const m = (producao: string, quando: string, quem: MudancaDoCard['quem'] = dora, tipo = 'arte-marcada'): MudancaDoCard => ({ producao, quando, quem, tipo });
+
+  it('o card que outra pessoa mudou depois da última vez que a pessoa o abriu está marcado; o de antes, não', () => {
+    const abertos = { a: '2026-11-30T12:00:00.000Z', b: '2026-11-30T12:00:00.000Z' };
+    const mudancas = [m('a', '2026-11-30T12:05:00.000Z'), m('b', '2026-11-30T11:59:00.000Z')];
+    expect(cardsQueMudaram(mudancas, { abertos, eu })).toEqual(['a']);
+  });
+
+  it('o que a própria pessoa mudou não marca (pelo e-mail ou pelo nome, como o Trello grava)', () => {
+    const abertos = { a: '2026-11-30T12:00:00.000Z' };
+    const depois = '2026-11-30T13:00:00.000Z';
+    expect(cardsQueMudaram([m('a', depois, { email: 'LIA@empresa.com', nome: '' })], { abertos, eu })).toEqual([]);
+    expect(cardsQueMudaram([m('a', depois, { email: '', nome: 'lia moraes' })], { abertos, eu })).toEqual([]);
+    // a releitura da produção da arte (sem quem) é mudança de outra pessoa
+    expect(cardsQueMudaram([m('a', depois, null, 'campo')], { abertos, eu })).toEqual(['a']);
+  });
+
+  it('o card que a pessoa nunca abriu não tem marca; abrir o projeto no After não é mudança do card', () => {
+    const depois = '2026-11-30T13:00:00.000Z';
+    expect(cardsQueMudaram([m('nunca', depois)], { abertos: {}, eu })).toEqual([]);
+    expect(cardsQueMudaram([m('a', depois, dora, 'abriu-o-projeto')], { abertos: { a: '2026-11-30T12:00:00.000Z' }, eu })).toEqual([]);
+  });
+
+  it('cada card aparece uma vez só, na ordem em que chegou', () => {
+    const abertos = { a: '2026-11-30T12:00:00.000Z', b: '2026-11-30T12:00:00.000Z' };
+    const mudancas = [m('b', '2026-11-30T12:01:00.000Z'), m('a', '2026-11-30T12:02:00.000Z'), m('b', '2026-11-30T12:03:00.000Z')];
+    expect(cardsQueMudaram(mudancas, { abertos, eu })).toEqual(['b', 'a']);
   });
 });

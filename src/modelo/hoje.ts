@@ -116,3 +116,33 @@ export function areaDoHoje(permissoes: readonly Permissao[]): Area {
   if (permissoes.includes('editar')) return 'editor';
   return permissoes.includes('escrever') ? 'redator' : 'designer';
 }
+
+/** Uma mudança na linha do tempo do card, como o servidor lê: quem (null na releitura da produção da arte), quando o
+    PROMeiro ficou sabendo e o tipo do evento. */
+export interface MudancaDoCard {
+  producao: string;
+  quem: { email: string; nome: string } | null;
+  quando: string;
+  tipo: string;
+}
+
+/** O que não muda o card: abrir o projeto no After (#147) é só a pessoa trabalhando nele. */
+const NAO_MUDA_O_CARD = new Set(['abriu-o-projeto']);
+
+/**
+ * A marca "mudou" (#271): os cards que outra pessoa (ou a releitura da produção da arte) mudou depois da última vez que
+ * a pessoa os abriu (`abertos`, o instante por card). O card que ela nunca abriu não tem marca; o que ela mesma mudou
+ * (pelo e-mail ou por um dos nomes dela, como o Trello grava) não conta. Cada card uma vez, na ordem das mudanças.
+ */
+export function cardsQueMudaram(mudancas: readonly MudancaDoCard[], { abertos, eu }: { abertos: Readonly<Record<string, string>>; eu: { email: string; nomes: readonly string[] } }): string[] {
+  const email = eu.email.trim().toLowerCase();
+  const nomes = new Set(eu.nomes.filter(Boolean).map(nomeComparavel));
+  const minha = (q: MudancaDoCard['quem']) => !!q && ((!!q.email && q.email.trim().toLowerCase() === email) || (!!q.nome && nomes.has(nomeComparavel(q.nome))));
+  const mudou = new Set<string>();
+  for (const m of mudancas) {
+    const aberto = abertos[m.producao];
+    if (!aberto || NAO_MUDA_O_CARD.has(m.tipo) || minha(m.quem) || Date.parse(m.quando) <= Date.parse(aberto)) continue;
+    mudou.add(m.producao);
+  }
+  return [...mudou];
+}

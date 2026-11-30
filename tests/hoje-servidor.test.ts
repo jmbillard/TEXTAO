@@ -32,6 +32,7 @@ afterEach(async () => {
 type Card = { id: string; claquete: string; etapa: string; designers: string[] };
 type Inicio = {
   voce: { designer: string | null };
+  mudou: string[];
   meus: Card[];
   chegou: Card[];
   extras: Record<string, { artesDoCard?: { nome: string; feita: boolean }[]; pastas?: { saida: string } | null; categoria?: string; ajusteDosCaminhos?: unknown; entradaEm?: string | null }>;
@@ -164,5 +165,57 @@ describe('os Avisos do Hoje (#270)', () => {
     expect((await dora('/api/inicio/avisos', { method: 'POST', body: JSON.stringify({}) })).status).toBe(400);
     darPapel(db, 'dora@empresa.com', 'convidado');
     expect((await dora('/api/inicio/avisos')).status).toBe(403);
+  });
+});
+
+/* A marca "mudou" (#271): POST /api/inicio/aberto { producao } guarda, por pessoa, quando ela abriu o card (o card
+   aberto universal manda ao abrir e ao fechar); GET /api/inicio diz, em `mudou`, os cards dos blocos que outra pessoa
+   mudou depois disso. Nada vai ao Trello. */
+describe('a marca "mudou" do Hoje (#271)', () => {
+  const depoisDeUmInstante = () => new Promise((ok) => setTimeout(ok, 5));
+  const mudou = async (f: (c: string, i?: RequestInit) => Promise<Response>) => ((await (await f('/api/inicio')).json()) as Inicio).mudou;
+  const abriu = (f: (c: string, i?: RequestInit) => Promise<Response>, producao: string) => f('/api/inicio/aberto', { method: 'POST', body: JSON.stringify({ producao }) });
+
+  it('o card que outra pessoa mudou depois da última abertura ganha a marca, e abrir de novo a tira; nada vai ao Trello', async () => {
+    const { db, ana, dora, pedidosAoTrello } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    darPapel(db, 'dora@empresa.com', 'designer');
+    const h = (await (await ana('/api/inicio')).json()) as Inicio;
+    const id = h.meus[0].id;
+    expect(h.mudou).toEqual([]);
+    const antes = pedidosAoTrello.length;
+    expect((await abriu(ana, id)).status).toBe(200);
+    expect(pedidosAoTrello.slice(antes)).toEqual([]);
+    await depoisDeUmInstante();
+    expect((await dora('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao: id, arte: 'HOJE', acao: 'marcar' }) })).status).toBe(200);
+    expect(await mudou(ana)).toEqual([id]);
+    // é por pessoa: a Dora, que mudou, não tem a marca
+    expect(await mudou(dora)).toEqual([]);
+    await depoisDeUmInstante();
+    expect((await abriu(ana, id)).status).toBe(200);
+    expect(await mudou(ana)).toEqual([]);
+  });
+
+  it('o que a própria pessoa muda não marca, e o card que ela nunca abriu também não', async () => {
+    const { db, ana, dora } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    darPapel(db, 'dora@empresa.com', 'designer');
+    const h = (await (await ana('/api/inicio')).json()) as Inicio;
+    const [meu, chegou] = [h.meus[0].id, h.chegou[0].id];
+    expect((await abriu(ana, meu)).status).toBe(200);
+    await depoisDeUmInstante();
+    expect((await ana('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao: meu, arte: 'HOJE', acao: 'marcar' }) })).status).toBe(200);
+    // a Dora mexe no card que chegou, que a Ana nunca abriu
+    expect((await dora('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao: chegou, arte: 'VINHETA', acao: 'marcar' }) })).status).toBe(200);
+    expect(await mudou(ana)).toEqual([]);
+  });
+
+  it('o pedido sem a Produção, ou com uma que não existe, é recusado; quem não vê, é recusado', async () => {
+    const { db, ana } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await ana('/api/inicio/aberto', { method: 'POST', body: JSON.stringify({}) })).status).toBe(400);
+    expect((await abriu(ana, 'nao-existe')).status).toBe(404);
+    darPapel(db, 'ana@empresa.com', 'convidado');
+    expect((await abriu(ana, 'qualquer')).status).toBe(403);
   });
 });

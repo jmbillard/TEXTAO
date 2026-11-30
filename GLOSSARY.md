@@ -202,6 +202,15 @@ do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma id
 O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, com quando cada card chegou e o
 **Peguei**: o card vai para os Meus cards, com o desfazer.
 
+**Mudou** (a marca, no Hoje):
+A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou a releitura da produção da arte) depois
+da última vez que a pessoa abriu o card: o PROMeiro guarda, por pessoa, quando ela abriu cada card (o card aberto
+universal, de qualquer tela, ao abrir e ao fechar), e conta as mudanças da linha do tempo pelo instante em que soube
+delas. O que a própria pessoa mudou não conta, abrir o projeto no After também não, e o card que ela nunca abriu não tem
+marca. Abrir o card (pela claquete ou pelo aviso) tira a marca. É a mesma etiqueta do "novo" (a `EtiquetaDeNovo`), no
+mesmo lugar. Fica só no Hoje.
+_Evitar_: atualizado, alterado (a **alteração** é o pedido de mudança na arte)
+
 **Fila**:
 A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só roteiros: os filmes da grade não entram.
 É também o nome do caminho do topo que abre a tela (antes "No Trello"); na mesma tela, embaixo, fica a **Agenda**.

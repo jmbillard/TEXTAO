@@ -2026,8 +2026,18 @@ export interface LeituraDoHoje {
   chegou: CardDaProducao[];
   extras: Record<string, ExtrasDoCardNoHoje>;
   raizes: PastasDaAtracao;
+  /** a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que você os abriu */
+  mudou?: string[];
 }
-export const lerHoje = () => pedir<LeituraDoHoje>('/api/inicio');
+/** O "abriu o card" que ainda vai ao servidor (#271): a leitura do Hoje espera por ele, para a marca não voltar. */
+let abrindo: Promise<unknown> = Promise.resolve();
+export const lerHoje = () => abrindo.then(() => pedir<LeituraDoHoje>('/api/inicio'));
+/** A pessoa abriu (ou fechou) o card (#271): o instante fica guardado por pessoa e a marca "mudou" sai. Sem o servidor,
+    nada; a falha não atrapalha o card. */
+export function marcarCardAberto(producao: string): void {
+  if (armazenamento.tipo !== 'servidor') return;
+  abrindo = Promise.all([abrindo, pedir<{ ok: boolean }>('/api/inicio/aberto', { method: 'POST', body: JSON.stringify({ producao }) }).catch(() => null)]);
+}
 /** Os Avisos do Hoje (#270): as menções e as alterações pedidas, sem os tirados no ×; sem o servidor, nenhum. */
 export const lerAvisosDoHoje = () => (armazenamento.tipo === 'servidor' ? pedir<{ avisos: AvisoDoHoje[] }>('/api/inicio/avisos').then((r) => r.avisos ?? []) : Promise.resolve([] as AvisoDoHoje[]));
 /** O × do aviso (lembrado por pessoa); com `voltar`, o desfazer. */

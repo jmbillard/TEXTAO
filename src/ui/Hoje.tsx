@@ -201,6 +201,8 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
   const [cards, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
   const [extras, setExtras] = useState<Record<string, ExtrasDoCardNoHoje>>({});
+  // a marca "mudou" (#271): os cards que outra pessoa mudou depois da última vez que a pessoa os abriu
+  const [mudou, setMudou] = useState<ReadonlySet<string>>(new Set());
   const [erro, setErro] = useState('');
   const [recusaDaArte, setRecusaDaArte] = useState('');
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
@@ -219,6 +221,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
           setLido(d);
           setCards({ meus: d.meus, chegou: d.chegou });
           setExtras(d.extras);
+          setMudou(new Set(d.mudou ?? []));
           setErro('');
           setHoje(hojeEmSaoPaulo());
         },
@@ -264,12 +267,18 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
     );
   };
 
+  /** Abrir o card limpa a marca "mudou" na hora (#271); o card aberto guarda no servidor que a pessoa o viu. */
+  const tirarAMarca = (id: string) => setMudou((m) => (m.has(id) ? new Set([...m].filter((x) => x !== id)) : m));
   /** Abrir o card (o mesmo card aberto das Produções), lido antes por um instante para crescer já com a altura dele. */
-  const abrir = (card: CardDaProducao, origem: HTMLElement) => void lidaParaAbrir(card.id).then((inicial) => setAberta({ card, origem, inicial }));
+  const abrir = (card: CardDaProducao, origem: HTMLElement) => {
+    tirarAMarca(card.id);
+    void lidaParaAbrir(card.id).then((inicial) => setAberta({ card, origem, inicial }));
+  };
   const fechar = useCallback(() => {
     setAberta(null);
-    // o que mudou lá dentro (as artes, os caminhos) volta para os blocos
-    reler.current();
+    // o que mudou lá dentro (as artes, os caminhos) volta para os blocos; depois de o card aberto sair, para a leitura
+    // esperar o "fechou o card" (#271) e a marca não voltar
+    setTimeout(() => reler.current(), 0);
   }, []);
   // a volta da tela do roteiro (a regra do #228, como nas Produções): o card aberto fica anunciado para a saída e, na
   // volta, a rolagem de antes e o card de novo
@@ -281,6 +290,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
     const id = volta.ficha;
     rolarQuandoCouber(volta.rolagem, () => {
       const origem = document.querySelector<HTMLElement>(`.hoje-bloco .prod-card[data-producao="${CSS.escape(id)}"]`);
+      tirarAMarca(id);
       void lerProducaoAberta(id).then(
         (l) => l.card && setAberta({ card: l.card, origem, inicial: l }),
         () => {},
@@ -296,6 +306,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   /** O clique no aviso leva ao card (o card aberto universal, crescendo do aviso); a menção abre a conversa junto. */
   const abrirDoAviso = (a: AvisoDoHoje, origem: HTMLElement) => {
     if (a.tipo === 'mencao') pedirConversa(a.producao);
+    tirarAMarca(a.producao);
     void lerProducaoAberta(a.producao).then(
       (l) => l.card && setAberta({ card: l.card, origem, inicial: l }),
       (e) => avisos.recusar(`Não abriu o card: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`),
@@ -328,8 +339,8 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
       abrir={(el) => abrir(c, el)}
       forma={
         seu
-          ? { forma: 'item', designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} /> }
-          : { forma: 'item', depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span> }
+          ? { forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} /> }
+          : { forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span> }
       }
     />
   );

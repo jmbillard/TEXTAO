@@ -307,6 +307,9 @@ export interface FormaDoCard {
   artes?: ReactNode;
   depoisDoPrazo?: ReactNode;
   antesDosBotoes?: ReactNode;
+  /** a marca "mudou" (#271): outra pessoa mudou o card depois da última vez que você o abriu; a etiqueta dos novos, no
+      lugar do "novo", que entra e sai pela vaga (sem a opção, a tela não tem a marca) */
+  mudou?: boolean;
 }
 
 /** O mini-pôster do filme (#223), à esquerda da claquete; sem pôster (o pedido falha), some. */
@@ -319,7 +322,7 @@ function MiniPoster({ src }: { src: string }) {
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180)
     @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div
     @param forma a forma nas visões por grupo (#223): a linha densa, o status no fim e o "com" do designer do grupo */
-export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
+export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, mudou } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
@@ -348,6 +351,13 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       <ConflitoDoCard versoes={versoes} />
       {/* o Pedido avulso que acabou de chegar à Entrada (#211): o "novo", a mesma etiqueta dos novos da conversa */}
       {c.pedidoNovo && c.etapa === 'entrada' && <EtiquetaDeNovo className="prod-pedido-novo" texto="novo" titulo="Pedido avulso que acabou de chegar" />}
+      {/* a marca "mudou" (#271): a mesma etiqueta, no mesmo lugar; some quando o card é aberto. Só onde a tela a usa (o
+          Hoje): nas outras, nem a vaga */}
+      {mudou !== undefined && (
+        <Vagas eixo="x" itens={mudou ? ['mudou'] : []} chave={(k) => k}>
+          {() => <EtiquetaDeNovo className="prod-pedido-novo prod-mudou" texto="mudou" titulo="Mudou desde a última vez que você abriu o card" />}
+        </Vagas>
+      )}
       <span className="prod-atracao">{c.atracao || 'sem atração'}</span>
     </>
   );

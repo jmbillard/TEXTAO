@@ -55,6 +55,7 @@ import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs
 import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
 import { criarConversaDoCard } from './conversa-do-card.mjs';
 import { criarAvisosDoHoje } from './avisos-do-hoje.mjs';
+import { criarCardsAbertos } from './cards-abertos.mjs';
 import { areaDoComentario, avisosDaConversa, podeMexerNoComentario } from '../src/modelo/comentariosDoCard.ts';
 import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
@@ -95,7 +96,7 @@ import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { cardsDoHoje } from '../src/modelo/hoje.ts';
+import { cardsDoHoje, cardsQueMudaram } from '../src/modelo/hoje.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
@@ -952,6 +953,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const conversaDoCard = criarConversaDoCard(db);
   // os Avisos do Hoje (#270): os tirados no × de cada pessoa
   const avisosTirados = criarAvisosDoHoje(db);
+  // a marca "mudou" do Hoje (#271): quando cada pessoa abriu cada card
+  const cardsAbertos = criarCardsAbertos(db);
   // as etiquetas do card (#237): as da arte (postas e tiradas no PROMeiro, e as automáticas) e as da edição
   const etiquetas = criarEtiquetas(db);
   /** As etiquetas da arte da Produção no card: as do Trello (o status lido), as postas e tiradas no PROMeiro e as
@@ -4801,6 +4804,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: SEM_LIGACAO };
       return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce });
     }
+    if (caminho === '/api/inicio/aberto') {
+      // a marca "mudou" do Hoje (#271): o card aberto universal (de qualquer tela) manda { producao } ao abrir e ao fechar;
+      // fica guardado por pessoa quando ela viu o card. Só o que o PROMeiro guarda: nada do Trello
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 1024, 'Pedido')) ?? {};
+      const id = typeof corpo.producao === 'string' ? corpo.producao.trim() : '';
+      if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
+      if (!producoes.uma(id)) return json(res, 404, { erro: 'Produção não encontrada.' });
+      cardsAbertos.abrir(eu.email, id);
+      return json(res, 200, { ok: true });
+    }
     if (caminho === '/api/inicio/avisos') {
       // os Avisos do Hoje (#270, src/modelo/avisosDoHoje.ts), para todos: as menções na conversa do card e as alterações
       // pedidas nos cards em que a pessoa é designer, dos últimos dias, sem os tirados no ×. O POST { id } tira (o ×) e
@@ -4834,7 +4848,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const cadastro = await atracoesDoCadastro();
       const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
-      if (!designer) return json(res, 200, { voce: { designer: null }, meus: [], chegou: [], extras: {}, raizes });
+      if (!designer) return json(res, 200, { voce: { designer: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [] });
       const abertas = producoes.naTela(new Date().toISOString(), (claquete) => atracaoPelaClaquete(claquete, programas, pracas)).filter((c) => c.etapa !== 'entregue');
       const { meus, chegou } = cardsDoHoje(comAsVersoesDeTodos(abertas), { designer, pega: (praca) => pode(eu, 'producoes', praca) });
       const extras = {};
@@ -4850,7 +4864,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         };
       }
       for (const c of chegou) extras[c.id] = { entradaEm: producoes.daCampanha(c.id)?.entradaEm ?? null };
-      return json(res, 200, { voce: { designer }, meus, chegou, extras, raizes });
+      // a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que esta pessoa os abriu
+      const abertos = cardsAbertos.abertos(eu.email, [...meus, ...chegou].map((c) => c.id));
+      const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
+      const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer, eu.nome ?? ''] } });
+      return json(res, 200, { voce: { designer }, meus, chegou, extras, raizes, mudou });
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico

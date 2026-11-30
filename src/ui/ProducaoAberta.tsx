@@ -8,6 +8,7 @@ import {
   armazenamento,
   lembrarSecaoDoCard,
   lerProducaoAberta,
+  marcarCardAberto,
   manterForaDoTexto,
   mudarArteDaProducao,
   incluirAlteracao,
@@ -244,6 +245,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const daArte = funcao === 'designer';
   // lida de novo quando a mudança da tela (ou a releitura) traz outra etapa ou outros designers: há eventos novos
   const versao = `${producao}|${card?.etapa ?? ''}|${card?.designers.join('|') ?? ''}`;
+  // a marca "mudou" do Hoje (#271): abrir o card (de qualquer tela) e fechá-lo guardam que a pessoa o viu
+  useEffect(() => {
+    marcarCardAberto(producao);
+    return () => marcarCardAberto(producao);
+  }, [producao]);
   useEffect(() => {
     let vivo = true;
     lerProducaoAberta(producao).then(

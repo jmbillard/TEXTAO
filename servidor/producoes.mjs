@@ -449,6 +449,8 @@ export function criarProducoes(db) {
     incluidasDesde: db.prepare(
       "SELECT e.id, e.producao_id, e.depois, e.quem_id, e.quem_nome, e.quando FROM eventos e JOIN producoes p ON p.id = e.producao_id WHERE e.tipo = 'arte-incluida' AND e.quando >= ? AND e.desfaz IS NULL AND p.arquivada = 0 ORDER BY e.quando, e.anotado_em",
     ),
+    // as mudanças do card depois de um instante (#271, a marca "mudou" do Hoje), pelo instante em que o PROMeiro soube
+    mudancasDepoisDe: db.prepare('SELECT producao_id, tipo, quem_id, quem_nome, anotado_em FROM eventos WHERE producao_id = ? AND anotado_em > ? ORDER BY anotado_em'),
     temAcao: db.prepare('SELECT 1 FROM eventos WHERE trello_acao = ?'),
     // o card pode ter mais de uma Produção (linhas repetidas na produção da arte): vale a mais recente
     daUltimaDoCard: db.prepare('SELECT id FROM producoes WHERE card_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
@@ -1487,6 +1489,10 @@ export function criarProducoes(db) {
     atrasado,
     ultimaMudanca,
     ultimaDaJanela,
+    /** As mudanças do card depois de `desde` (#271), pelo instante em que o PROMeiro soube (o evento do Trello que chega
+        atrasado conta quando chegou): [{ producao, tipo, quem: { email, nome } | null, quando }]. */
+    mudancasDepoisDe: (id, desde) =>
+      q.mudancasDepoisDe.all(id, desde).map((e) => ({ producao: e.producao_id, tipo: e.tipo, quem: e.quem_id || e.quem_nome ? { nome: e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' } : null, quando: e.anotado_em })),
     /** A Produção pelo id (como a API mostra), ou null. */
     /** As artes incluídas desde `desde` (#270), com quem incluiu (o e-mail, quando veio do PROMeiro): [{ id, producao,
         nome, quem: { nome, email }, quando }]. */

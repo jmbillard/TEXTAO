@@ -20,11 +20,14 @@
 //    card; o aviso fica mesmo com o card na tela e depois de a conversa ser vista; o clique leva ao card (a menção, com a
 //    conversa aberta); o × tira com a caixinha do desfazer, o desfazer devolve, e o tirado continua fora ao recarregar;
 //    sem avisos, o bloco fecha a vaga e, no celular, some.
+// 10. a marca "mudou" (#271): o card que outra pessoa mudou depois da última vez que a Lia o abriu ganha a etiqueta
+//    (a mesma do "novo"), que continua ao recarregar; abrir o card (pela claquete ou pelo aviso) a tira, e ela não volta
+//    ao recarregar; as checagens de coerência com a marca, nos 5 estilos, no claro e no escuro, e no celular.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:inicio
 // Com CAPTURAS=pasta, grava as capturas do Hoje (densidade 2): o computador e o celular, claro e escuro, no Clássico, e
-// uma por estilo no computador claro; e o topo do celular.
+// uma por estilo no computador claro; e o topo do celular. As do "mudou" (#271) saem com o nome `mudou-…`.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -202,6 +205,7 @@ async function rodar() {
       assert.match(await p.locator('.hoje-resumo').innerText(), /1 card seu.*1 com prazo hoje/s);
       assert.match(await p.locator('.hoje-bloco[data-bloco="fila"]').innerText(), /2 roteiros para revisar · o mais antigo chegou /);
       assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none', 'sem avisos, a coluna não ocupa lugar (#270)');
+      assert.equal(await p.locator('.prod-mudou').count(), 0, 'o card que a Lia nunca abriu não tem a marca "mudou" (#271)');
       ok('Meus cards com o card da Lia, Chegou com os dois sem designer, o resumo e a Fila');
       assert.deepEqual(await lugarDaLupa(p).then((l) => (l.ok ? [] : [l.motivo])), [], 'a lupa no lugar de todas');
       await coerente(p, 'o Hoje');
@@ -432,6 +436,87 @@ async function rodar() {
       ok('no celular, sem avisos, a coluna some e os blocos vêm primeiro');
       assert.deepEqual(erros, []);
       await ctx.close();
+    }
+    /* ---------- 10. a marca "mudou" (#271) ---------- */
+    {
+      const mudou = (p) => p.locator('.hoje-bloco .prod-card').evaluateAll((cs) => cs.filter((c) => c.querySelector('.vaga-x:not(.saindo) .prod-mudou')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
+      const doraMuda = async (corpo) => assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, ...corpo }) })).status, 200);
+      const { ctx, p, erros } = await abrir(b, s);
+      await noBloco(p, 'meus').first().waitFor();
+      await p.waitForTimeout(400);
+      assert.deepEqual(await mudou(p), [], 'a Lia já abriu a Cozinha de Vó depois das mudanças da Dora: sem a marca');
+      // a Dora marca uma arte no card da Lia: ao ler de novo, a marca aparece só nele
+      await p.waitForTimeout(20);
+      await doraMuda({ arte: 'AMANHÃ', acao: 'marcar' });
+      await p.reload();
+      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+      assert.deepEqual(await mudou(p), [`Cozinha de Vó ${dm(0)} SP`]);
+      assert.equal(await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').innerText(), 'mudou');
+      assert.equal(await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').getAttribute('class'), 'cu-conversa-novos prod-pedido-novo prod-mudou', 'a etiqueta dos novos, a mesma do "novo"');
+      ok('o card que a Dora mudou depois da última abertura ganha a marca "mudou" (a etiqueta dos novos)');
+      await coerente(p, 'o Hoje com a marca');
+      await capturar(p, 'mudou-computador-claro');
+      await p.reload();
+      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+      ok('a marca continua ao recarregar');
+      // abrir pela claquete tira a marca; fechar e recarregar não a traz de volta
+      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-card .prod-atracao').first().click();
+      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
+      await p.waitForFunction(() => !document.querySelector('.hoje-bloco .vaga-x:not(.saindo) .prod-mudou'));
+      await p.waitForTimeout(600);
+      assert.deepEqual(await mudou(p), [], 'abrir o card tira a marca');
+      await p.reload();
+      await noBloco(p, 'meus').first().waitFor();
+      await p.waitForTimeout(600);
+      assert.deepEqual(await mudou(p), [], 'e ela não volta ao recarregar');
+      ok('abrir o card pela claquete tira a marca, e ela não volta ao recarregar');
+      // a Dora pede uma alteração: o aviso e a marca; abrir pelo aviso também tira a marca
+      await p.waitForTimeout(20);
+      await doraMuda({ arte: 'trocar o selo', acao: 'incluir', alteracao: true });
+      await p.reload();
+      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+      await p.locator('.hoje-bloco[data-bloco="avisos"] .hoje-aviso[data-tipo="alteracao"] .hoje-aviso-abre').click();
+      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
+      await p.waitForTimeout(600);
+      assert.deepEqual(await mudou(p), [], 'abrir pelo aviso tira a marca');
+      await p.reload();
+      await p.locator('.hoje-bloco[data-bloco="avisos"] .hoje-aviso').first().waitFor();
+      await p.waitForTimeout(600);
+      assert.deepEqual(await mudou(p), [], 'e ela não volta ao recarregar');
+      ok('abrir o card pelo aviso tira a marca, e ela não volta ao recarregar');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    {
+      // a marca de novo, para as checagens nos 5 estilos, no claro e no escuro, e no celular
+      await new Promise((ok) => setTimeout(ok, 20));
+      assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, arte: 'DOMINGO', acao: 'marcar' }) })).status, 200);
+      for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+        assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
+        for (const modo of ['claro', 'escuro']) {
+          const { ctx, p, erros } = await abrir(b, s, { modo });
+          await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+          await coerente(p, `o Hoje com a marca no ${estilo} ${modo}`);
+          if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'mudou-computador-escuro');
+          if (estilo !== 'classico' && modo === 'claro') await capturar(p, `mudou-computador-claro-${estilo}`);
+          assert.deepEqual(erros, []);
+          await ctx.close();
+        }
+      }
+      assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
+      for (const modo of ['claro', 'escuro']) {
+        const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
+        await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+        await coerente(p, `o Hoje com a marca no celular ${modo}`);
+        await capturar(p, `mudou-celular-${modo}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+      ok('a marca nos 5 estilos, no claro e no escuro, e no celular: as checagens de coerência e nada vaza');
     }
     console.log('\nTudo certo no Hoje.');
   } finally {
