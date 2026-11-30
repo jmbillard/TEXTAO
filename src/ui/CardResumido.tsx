@@ -10,7 +10,7 @@ import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio } from './pecas';
 import { ComPosterDoFilme, PessoaNoCard, TituloDoCard } from './pecasDoCard';
 import { ConteudoDaProducao, Secao } from './ProducaoAberta';
-import { ArteDaProducao } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import { LinhaDoTempoDoCard } from './LinhaDoTempo';
 import type { CardDaSemana, EtapaDoCard } from './fila';
@@ -262,11 +262,11 @@ function CompletoSemProducao(props: Props & { pessoas: readonly PessoaDoCard[]; 
         <div className="cu-principal">
           <Secao id="artes" titulo="Artes" extra={artes?.length ? <span className="cu-conta">{artes.length}</span> : undefined} resumo={artes?.map((a) => a.texto).join(' · ') || 'sem a lista de artes'} aberta={!fechadas.has('artes')} alternar={alternar('artes')}>
             {artes?.length ? (
-              <ol className="artes so-lista pa-artes cu-artes sem-fogo">
+              <ListaDasArtes n={artes.length} fogo={false}>
                 {artes.map((a, i) => (
                   <ArteDaProducao key={a.texto} arte={{ nome: a.texto, itens: [a.texto], feita: false, fogo: 1 }} n={i + 1} fogo={false} />
                 ))}
-              </ol>
+              </ListaDasArtes>
             ) : (
               <Vazio pequeno>{artes ? 'sem a lista de artes' : 'lendo o roteiro…'}</Vazio>
             )}

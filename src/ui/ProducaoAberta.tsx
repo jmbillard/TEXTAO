@@ -46,7 +46,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
-import { ArteDaProducao } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { linhaDoTempoDoCard, type ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
@@ -654,7 +654,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {!lida ? (
           <p className="pa-lendo">Lendo as artes…</p>
         ) : artes.length || apagada ? (
-          <ol className={`artes so-lista pa-artes cu-artes${daArte ? '' : ' sem-fogo'}`}>
+          <ListaDasArtes n={artes.length} fogo={daArte} apagar={podeMudar && daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
               {(a) => {
                 const n = artes.findIndex((x) => x.nome === a.nome) + 1;
@@ -671,7 +671,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                 );
               }}
             </Vagas>
-          </ol>
+          </ListaDasArtes>
         ) : (
           <Vazio pequeno>sem a lista de artes</Vazio>
         )}

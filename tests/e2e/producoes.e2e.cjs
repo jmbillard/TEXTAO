@@ -69,6 +69,9 @@
 // "+ N entregues"; os filtros e a busca valem; trocar de visão desliza os cards; com o movimento reduzido, nada anima. No
 // computador, no tablet e no celular, claro e escuro, sem rolar a página para o lado e sem unha.
 //
+// #301, os títulos das colunas das artes ("arte", "complexidade" e "IA"), alinhados às colunas, só para quem tem o fogo e
+// com ao menos um item; a IA de cada arte desligada (sem clique, sem guardar nada).
+//
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:producoes
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2). Com VIDEO=pasta, grava o vídeo do movimento (#159).
 const assert = require('node:assert/strict');
@@ -2722,6 +2725,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // #174: a Novela não tem Roteiro, e toda arte tem o fogo do mesmo jeito (começa na vela)
     const fogos = () => painel.locator('.pa-arte').evaluateAll((l) => l.map((e) => e.querySelector('.cx .fogo')?.getAttribute('class') ?? 'sem fogo'));
     assert.deepEqual(await fogos(), tema === 'light' ? ['fogo n1', 'fogo n1'] : ['fogo n1', 'fogo n2', 'fogo n1'], `${nome}: o fogo em todas as artes da Novela, sem Roteiro`);
+    await asColunasDasArtes(painel, nome, chamadasAoTrello, db);
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('.arte-linha').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
@@ -6565,6 +6569,62 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
   console.log(`ok: o jogo único das capturas do card (${tirou.size}${PASTA ? `, e os lados a lados, em ${PASTA}` : ''})`);
 }
 
+/**
+ * #301: a linha dos títulos das colunas das artes ("arte", "complexidade" e "IA"), alinhada às colunas, e a IA de cada
+ * arte desligada (o brilho parado, "uso de IA" no title e no aria-label), que não faz nada ao clicar; sem alterações, a
+ * lista delas não tem títulos.
+ */
+async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
+  const secao = painel.locator('.cu-secao[data-secao="artes"]');
+  const titulos = secao.locator('.pa-titulos');
+  assert.equal(await titulos.count(), 1, `${nome}: a linha dos títulos das artes`);
+  assert.deepEqual((await titulos.locator('.pa-titulo').allInnerTexts()).map((t) => t.trim().toLowerCase()), ['arte', 'complexidade', 'ia'], `${nome}: os títulos das colunas`);
+  assert.equal(await painel.locator('.cu-secao[data-secao="alteracoes"] .pa-titulos').count(), 0, `${nome}: sem alterações, sem títulos`);
+  const ias = secao.locator('.pa-arte .pa-ia');
+  assert.equal(await ias.count(), await secao.locator('.pa-arte').count(), `${nome}: a IA em cada arte`);
+  for (const ia of await ias.all()) {
+    assert.ok(await ia.isDisabled(), `${nome}: a IA desligada`);
+    assert.equal(await ia.getAttribute('title'), 'uso de IA');
+    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA');
+    assert.equal(await ia.locator('svg').count(), 1, `${nome}: o brilho na IA`);
+  }
+  // alinhados às colunas: o "arte" no começo da bolinha, o "complexidade" pelo fim do fogo, o "IA" no meio do brilho
+  const linha = secao.locator('.pa-arte').first();
+  const [arte, cx, ia, b, fogo, brilho] = await Promise.all([titulos.locator('.pa-titulo-arte'), titulos.locator('.pa-titulo-cx'), titulos.locator('.pa-titulo-ia'), linha.locator('.b'), linha.locator('.cx'), linha.locator('.pa-ia')].map((l) => l.boundingBox()));
+  assert.ok(Math.abs(arte.x + 4 - b.x) <= 2, `${nome}: "arte" sobre a bolinha (${arte.x}, ${b.x})`);
+  assert.ok(Math.abs(cx.x + cx.width - (fogo.x + fogo.width)) <= 1, `${nome}: "complexidade" sobre o fogo (${cx.x + cx.width}, ${fogo.x + fogo.width})`);
+  assert.ok(Math.abs(ia.x + ia.width / 2 - (brilho.x + brilho.width / 2)) <= 1, `${nome}: "IA" sobre o brilho`);
+  // os títulos não se encostam: o texto do "complexidade" termina antes do "IA" e começa depois do "arte"
+  const [txtArte, txtCx, txtIa] = await titulos.locator('.pa-titulo').evaluateAll((l) => l.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = r.getBoundingClientRect(); return { x: c.left, fim: c.right }; }));
+  assert.ok(txtArte.fim < txtCx.x && txtCx.fim < txtIa.x, `${nome}: os títulos sem encostar (${JSON.stringify([txtArte, txtCx, txtIa])})`);
+  // o brilho no centro do botão: a tinta (o getBBox do desenho, na tela), não só a caixa do svg (o #298)
+  const centro = await secao.locator('.pa-arte .pa-ia').first().evaluate((bt) => {
+    const svg = bt.querySelector('svg');
+    const caixa = svg.getBBox();
+    const m = svg.getScreenCTM();
+    const r = bt.getBoundingClientRect();
+    return { dx: m.a * (caixa.x + caixa.width / 2) + m.e - (r.left + r.width / 2), dy: m.d * (caixa.y + caixa.height / 2) + m.f - (r.top + r.height / 2) };
+  });
+  assert.ok(Math.abs(centro.dx) <= 0.5 && Math.abs(centro.dy) <= 0.5, `${nome}: o brilho no centro do botão (${JSON.stringify(centro)})`);
+  // sem espaço para os nomes, o título das colunas vira só o ícone, com o nome no title
+  const estreito = await titulos.evaluate(async (t) => {
+    t.style.width = '200px';
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const ve = (s) => [...t.querySelectorAll(s)].map((e) => getComputedStyle(e).display !== 'none');
+    const r = { textos: ve('.pa-titulo-cx .pa-titulo-texto, .pa-titulo-ia .pa-titulo-texto'), icones: ve('.pa-titulo-cx .pa-titulo-icone, .pa-titulo-ia .pa-titulo-icone'), titles: [...t.querySelectorAll('.pa-titulo-cx, .pa-titulo-ia')].map((e) => e.title) };
+    t.style.width = '';
+    return r;
+  });
+  assert.deepEqual(estreito, { textos: [false, false], icones: [true, true], titles: ['complexidade', 'uso de IA'] }, `${nome}: estreito, só os ícones`);
+  // o clique na IA não faz nada: nada vai ao Trello e nada muda na Produção
+  const antes = db.prepare("SELECT artes, artes_marcadas, fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get();
+  const chamadas = chamadasAoTrello.length;
+  await ias.first().click({ force: true });
+  await painel.page().waitForTimeout(300);
+  assert.equal(chamadasAoTrello.length, chamadas, `${nome}: a IA não chama o Trello`);
+  assert.deepEqual(db.prepare("SELECT artes, artes_marcadas, fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get(), antes, `${nome}: a IA não guarda nada`);
+}
+
 /** As regras do card numa captura (#260). */
 async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
@@ -6573,6 +6633,14 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
   const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   assert.deepEqual(unhas, [], `${nome}: nenhuma unha`);
+  // #301: os títulos das colunas e a IA só para quem tem o fogo (a designer), um por lista com itens; dentro do card
+  const listas = await painel.locator('.cu-secao[data-secao="artes"], .cu-secao[data-secao="alteracoes"]').evaluateAll((l) => l.filter((s) => s.querySelector('.pa-arte')).length);
+  assert.equal(await painel.locator('.pa-titulos').count(), funcao === 'designer' ? listas : 0, `${nome}: os títulos das colunas`);
+  assert.equal(await painel.locator('.pa-ia').count(), funcao === 'designer' ? await painel.locator('.pa-arte').count() : 0, `${nome}: a IA em cada arte`);
+  for (const t of await painel.locator('.pa-titulos').all()) {
+    const fora = await t.evaluate((e) => { const c = e.getBoundingClientRect(); return [...e.querySelectorAll('.pa-titulo > *, .pa-titulo-arte')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map((x) => x.textContent); });
+    assert.deepEqual(fora, [], `${nome}: os títulos das colunas não vazam`);
+  }
   // a mesma arrumação nas duas funções (o item 11): Caminhos na larga para a designer, Anexos na estreita, em lista
   const larga = await painel.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao));
   const estreita = await painel.locator('.cu-lado > .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao));

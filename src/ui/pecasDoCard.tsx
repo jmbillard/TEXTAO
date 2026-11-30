@@ -5,7 +5,7 @@ import type { Comentario } from '../modelo/comentarios';
 import { corDe, iniciais } from '../dados/colaboracao';
 import { semOPrefixo } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
-import { ArteDaProducao } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
 import { Icone } from './icones';
@@ -263,7 +263,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
   return (
     <>
       {alteracoes.length ? (
-        <ol className={`artes so-lista pa-artes cu-artes cu-alteracoes${fogo ? '' : ' sem-fogo'}`}>
+        <ListaDasArtes n={alteracoes.length} fogo={fogo} apagar={!!apagar} primeira="alteração" className="cu-alteracoes">
           <Vagas itens={[...alteracoes]} chave={(a) => a.nome}>
             {(a) => {
               const n = antes + alteracoes.findIndex((x) => x.nome === a.nome) + 1;
@@ -299,7 +299,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
               );
             }}
           </Vagas>
-        </ol>
+        </ListaDasArtes>
       ) : null /* #255: sem alteração, só o "+ alteração" */}
       {incluir && <MaisArte incluir={incluir} rotulo="+ alteração" campo={CAMPO_DA_ALTERACAO} className="cu-nova-alteracao" />}
     </>
