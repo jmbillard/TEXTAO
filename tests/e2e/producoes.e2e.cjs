@@ -2066,6 +2066,21 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           assert.equal(await painel.locator('.cda-saida .cdc-texto').getAttribute('aria-label'), '\\\\arte-ficticia\\PROMO\\OUTPUT\\atração', `${nome}: a raiz das atrações antes do que falta`);
           assert.equal(await painel.locator('.cda-saida .copiar-caminho').count(), 0, 'sem a atração, não copia');
           await capturarOCard(p, `${n++}-sem-atracao-${nome}`);
+          // #300: o convite sem a frase de explicação, só o botão
+          assert.equal((await painel.locator('.cu-convite').innerText()).trim(), 'Ligar a atração', 'o convite sem texto explicativo');
+          // #300: os "+ …" (o BotaoDeIncluir) sem sublinhado; ele aparece no hover e no foco do teclado, com o foco à vista
+          const sublinhado = (l) => l.evaluate((e) => getComputedStyle(e).textDecorationLine);
+          const maisArte = painel.getByRole('button', { name: '+ arte' });
+          for (const rotulo of ['+ descrição', '+ arte', '+ alteração']) assert.equal(await sublinhado(painel.getByRole('button', { name: rotulo })), 'none', `${rotulo} sem sublinhado`);
+          await maisArte.hover();
+          assert.equal(await sublinhado(maisArte), 'underline', 'o sublinhado no hover');
+          await p.mouse.move(2, 2);
+          assert.equal(await sublinhado(maisArte), 'none');
+          await painel.getByRole('button', { name: '+ descrição' }).focus();
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Shift+Tab');
+          const foco = await painel.getByRole('button', { name: '+ descrição' }).evaluate((e) => ({ foco: e.matches(':focus-visible'), contorno: getComputedStyle(e).outlineStyle, linha: getComputedStyle(e).textDecorationLine }));
+          assert.deepEqual(foco, { foco: true, contorno: 'solid', linha: 'underline' }, 'o foco do teclado à vista, com o sublinhado');
           await painel.locator('.cu-convite').getByRole('button', { name: 'Ligar a atração' }).click();
           await painel.getByRole('textbox', { name: 'Buscar atração' }).fill('festa');
           await painel.getByRole('option', { name: 'Festa na Praça' }).click();

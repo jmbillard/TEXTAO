@@ -7,7 +7,7 @@ import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { TabelaDosPapeis } from './PapeisDaConfiguracao';
-import { AbaComRabisco, BolinhaDeAviso, Interruptor, NadaNaBusca, PilulaDeFiltro, Vazio, useSaida } from './pecas';
+import { AbaComRabisco, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
 import { CabecaDaPagina, LinhaForaDoAr, plural } from './pecasDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
@@ -321,9 +321,9 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasD
           as pessoas <b>{comPapel.length}</b>
         </h3>
         {podeMudar && (
-          <button type="button" className="botao-texto cfg-mais-pessoa" onClick={(e) => setAdicionando(e.currentTarget)}>
+          <BotaoDeIncluir className="cfg-mais-pessoa" onClick={(e) => setAdicionando(e.currentTarget)}>
             + Adicionar pelo e-mail
-          </button>
+          </BotaoDeIncluir>
         )}
       </div>
       <div className="cfg-filtros" role="group" aria-label="Filtrar por papel">

@@ -15,7 +15,7 @@ import { CampoDaIlha } from './CampoDaIlha';
 import type { Ilha } from '../modelo/ilhas';
 import { Icone } from './icones';
 import { CaixinhaDoDesfazer } from './desfazer';
-import { CartaoDeAviso, Marca, NadaNaBusca, RelativoAMao } from './pecas';
+import { BotaoDeIncluir, CartaoDeAviso, Marca, NadaNaBusca, RelativoAMao } from './pecas';
 import { ConferirODia, DiaPublicado, FaixaDaPublicacao } from './ConferirPauta';
 import { AusenciasDoDia } from './AusenciasDaPauta';
 import { ColarDaPlanilha, type ColadoParaAplicar } from './ColarDaPlanilha';
@@ -812,9 +812,9 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                       {t.horario} · {doTurno.length} {doTurno.length === 1 ? 'posição' : 'posições'}
                     </span>
                     <span className="espaco" />
-                    <button type="button" className="botao-texto" onClick={() => novaPosicao(t)}>
+                    <BotaoDeIncluir onClick={() => novaPosicao(t)}>
                       + posição
-                    </button>
+                    </BotaoDeIncluir>
                   </div>
                   {doTurno.length > 0 && (
                     <div className="montar-celulas">
@@ -1153,9 +1153,9 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
           ))}
         </ul>
       )}
-      <button type="button" className="botao-texto montar-mais-aviso" onClick={() => novoAviso()}>
+      <BotaoDeIncluir className="montar-mais-aviso" onClick={() => novoAviso()}>
         + aviso
-      </button>
+      </BotaoDeIncluir>
     </div>
   );
 }
@@ -1200,9 +1200,9 @@ function LinhaDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, mai
         {travada ? (
           <SoParaLer motivo={travada} />
         ) : (
-          <button type="button" className="botao-texto montar-mais-info" onClick={maisInfo}>
+          <BotaoDeIncluir className="montar-mais-info" onClick={maisInfo}>
             + info
-          </button>
+          </BotaoDeIncluir>
         )}
       </span>
     </li>

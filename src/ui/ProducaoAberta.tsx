@@ -54,7 +54,7 @@ import { useDesdeDaMarca } from './riscos';
 import { Icone } from './icones';
 import { useDeslize, Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
@@ -736,23 +736,21 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           mudar={podeMudar ? mudarCaminho : undefined}
           referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x)}
         />
-        {semAtracao && (
+        {/* #300: sem a frase de explicação, só os botões; quem só lê não tem o convite */}
+        {semAtracao && podeMudar && (
           <div className="cu-convite">
-            <span>Ligue a atração para os caminhos ficarem completos.</span>
             {/* #266: a atração sugerida pela claquete, para ligar ali mesmo com um clique */}
-            {podeMudar && sugerida && (
+            {sugerida && (
               <button type="button" className="botao cu-sugerida" onClick={() => ligarAtracao(sugerida)}>
                 Ligar {sugerida}
               </button>
             )}
-            {podeMudar && (
-              <span className="cu-pessoa-lugar">
-                <button type="button" className="botao" aria-expanded={menu === 'atracao-convite'} onClick={abrirMenu('atracao-convite')}>
-                  {sugerida ? 'Outra atração' : 'Ligar a atração'}
-                </button>
-                {menuDaAtracao(menu === 'atracao-convite')}
-              </span>
-            )}
+            <span className="cu-pessoa-lugar">
+              <button type="button" className="botao" aria-expanded={menu === 'atracao-convite'} onClick={abrirMenu('atracao-convite')}>
+                {sugerida ? 'Outra atração' : 'Ligar a atração'}
+              </button>
+              {menuDaAtracao(menu === 'atracao-convite')}
+            </span>
           </div>
         )}
       </Secao>
@@ -802,9 +800,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         return podeAlteracao ? (
           <div className="cu-mais-descricao">
             <span aria-hidden="true" />
-            <button type="button" className="botao-texto" onClick={comecarDescricao}>
+            <BotaoDeIncluir onClick={comecarDescricao}>
               + descrição
-            </button>
+            </BotaoDeIncluir>
           </div>
         ) : null;
       return (

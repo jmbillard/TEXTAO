@@ -221,6 +221,9 @@ kbd {
 .botao-texto { border: 0; background: none; padding: 2px 0; font-weight: 500; font-size: 13px; color: var(--tinta2); text-decoration: underline; text-decoration-color: var(--regua-forte); text-underline-offset: 3px; }
 .botao-texto:hover { color: var(--tinta); text-decoration-color: currentColor; }
 .botao-texto.perigo { color: var(--perigo); }
+/* o link de incluir, o "+ …" (BotaoDeIncluir, #300): sem sublinhado; ele aparece no hover e no foco do teclado */
+.botao-texto.botao-de-incluir { text-decoration-line: none; }
+.botao-texto.botao-de-incluir:hover, .botao-texto.botao-de-incluir:focus-visible { text-decoration-line: underline; text-decoration-color: currentColor; }
 
 .selo {
   width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0; background: var(--neutro); color: var(--tinta2);

@@ -6,6 +6,7 @@ import { TopoDaSecao, casaComABusca } from './pecasDaConfiguracao';
 import { Icone } from './icones';
 import { plural } from './util';
 import { Vagas } from './vagas';
+import { BotaoDeIncluir } from './pecas';
 
 /* A lista das etiquetas da edição (#237), na Configuração › Pauta e escala: quem monta a pauta (a permissão "pauta")
    inclui, renomeia, tira e escolhe a cor de cada uma, de um dos seis tons da paleta do app. As automáticas (Aguardando
@@ -89,9 +90,9 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
         </ul>
         {podeMudar && rascunho && (
           <div className="cfg-mais cfg-etiquetas-acoes">
-            <button type="button" className="botao-texto" onClick={() => setRascunho((r) => r && [...r, { id: `etiqueta-${Date.now().toString(36)}-${++novas}`, nome: '', cor: r.length % TONS }])}>
+            <BotaoDeIncluir onClick={() => setRascunho((r) => r && [...r, { id: `etiqueta-${Date.now().toString(36)}-${++novas}`, nome: '', cor: r.length % TONS }])}>
               + Nova etiqueta
-            </button>
+            </BotaoDeIncluir>
             {mudou && (
               <>
                 {recusa && <span className="cfg-falha">{recusa}</span>}

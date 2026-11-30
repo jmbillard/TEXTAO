@@ -11,7 +11,7 @@ import { EstadoDoCartao, ListaDosHorarios } from './CartaoDoTeamsDaConfiguracao'
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { FormDaIlha, ICONE_DAS_ILHAS, IlhasRepetidas, type EstadoDasIlhas } from './IlhasNosCadastros';
 import { emOrdem, ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
-import { NadaNaBusca } from './pecas';
+import { BotaoDeIncluir, NadaNaBusca } from './pecas';
 import { CabecaDaPagina, SecaoCurta, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
@@ -119,9 +119,9 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
         ))}
         {pode && !tipos.length && !busca && (
           <div className="cfg-mais">
-            <button type="button" className="botao-texto" onClick={() => (abrir(null), setAberto(true))}>
+            <BotaoDeIncluir onClick={() => (abrir(null), setAberto(true))}>
               + Nova ilha
-            </button>
+            </BotaoDeIncluir>
           </div>
         )}
         {pode && aberto && <FormDaIlha estado={estado} desenho={<DesenhoDaIlha />} fechar={() => setAberto(false)} />}

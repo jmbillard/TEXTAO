@@ -4,7 +4,7 @@ import { PERMISSOES, PERMISSOES_COM_PRACA, TEMAS_DAS_PERMISSOES, recusaDaHeranca
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
 import { Icone } from './icones';
-import { AbaComRabisco, Interruptor, NadaNaBusca } from './pecas';
+import { AbaComRabisco, BotaoDeIncluir, Interruptor, NadaNaBusca } from './pecas';
 import { casaComABusca, plural } from './pecasDaConfiguracao';
 import { Vagas } from './vagas';
 
@@ -150,9 +150,9 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
         </span>
       </form>
     ) : (
-      <button type="button" className="botao-texto cfg-mais-papel" onClick={() => setCriando(true)}>
+      <BotaoDeIncluir className="cfg-mais-papel" onClick={() => setCriando(true)}>
         + Novo papel
-      </button>
+      </BotaoDeIncluir>
     ));
 
   // no celular: um papel por vez, escolhido nas abas com o rabisco

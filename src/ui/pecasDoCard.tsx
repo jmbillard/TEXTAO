@@ -9,6 +9,7 @@ import { ArteDaProducao } from './ArteDaProducao';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
 import { Icone } from './icones';
+import { BotaoDeIncluir } from './pecas';
 import { Vagas } from './vagas';
 import './cardUniversal.css';
 
@@ -298,9 +299,9 @@ export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, cl
   const entrada = useRef<HTMLInputElement>(null);
   if (nova === null)
     return (
-      <button type="button" className={`botao-texto pa-nova-arte${className ? ` ${className}` : ''}`} onClick={() => setNova('')}>
+      <BotaoDeIncluir className={`pa-nova-arte${className ? ` ${className}` : ''}`} onClick={() => setNova('')}>
         {rotulo}
-      </button>
+      </BotaoDeIncluir>
     );
   return (
     <form
