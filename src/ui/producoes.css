@@ -24,7 +24,7 @@
    espaço, os cards de uma coluna ficam em grade (a largura de um card entre --card-min e o dobro; as vagas sobrando ficam
    vazias, sem esticar). O "Entreguei" e o "Voltar para a Entrada" são setas na mesma linha, e o nome se abre ao lado no
    hover e no foco (no celular, sempre à vista, com 44 px).
-   #284: as recolhidas empilhadas numa coluna só, à esquerda (a pilha; no celular, em cima); as colunas bem mais largas;
+   #284: as recolhidas empilhadas numa coluna só, à esquerda (a pilha; no celular, em cima), cada uma com o visual de sempre; as colunas bem mais largas;
    as divisórias de data em todas as colunas, cada uma um item da lista, que recolhe e abre o grupo. */
 
 .pagina.producoes {
@@ -79,7 +79,8 @@
 .prod-pilha::-webkit-scrollbar { display: none; }
 @media (min-width: 601px) { .prod-pilha { margin: -3px -10px -10px -3px; padding: 3px 10px 10px 3px; } }
 .prod-pilha:has(> .prod-bloco.levantado) { overflow: visible; }
-.prod-pilha > .prod-bloco { flex: none; }
+/* (na pilha, cada recolhida tem a largura da coluna, a mesma de antes: --bloco-recolhido) */
+.prod-pilha > .prod-bloco, .prod-pilha > .prod-bloco.recolhido { flex: none; align-self: stretch; }
 /* com a busca aberta (#161), a lista dos achados fica no lugar dos blocos; fechada, eles voltam subindo de leve */
 .prod-pagina > .prod-blocos[hidden] { display: none; }
 .prod-pagina > .prod-blocos.voltando { animation: voltar-blocos 0.3s var(--suave) both; }
@@ -130,18 +131,14 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-recolhido { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 6px 14px; user-select: none; -webkit-user-select: none; }
 .prod-recolhido .prod-alca { margin: 0 0 -6px; }
 .prod-recolhido .prod-mostrar { margin: 0; }
-/* #284: na pilha, a alça e a seta lado a lado no topo, com a alça na altura da alça das abertas (o meio do topo do bloco
-   aberto, --topo-do-bloco); a sigla e as contagens embaixo */
-@media (min-width: 601px) {
-  .prod-recolhido { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; gap: 10px 0; padding: calc(var(--topo-do-bloco) / 2 + 7px - 14px) 4px 12px; }
-  .prod-recolhido .prod-alca { grid-column: 1; grid-row: 1; margin: 0; }
-  .prod-recolhido .prod-mostrar { grid-column: 2; grid-row: 1; }
-  .prod-recolhido h2, .prod-contas-recolhido { grid-column: 1 / -1; }
-}
-/* a vazia (#284): não abre nem se arrasta; a seta e a alça somem, mas guardam o lugar */
-.prod-bloco.recolhido[data-vazio] { cursor: default; }
+/* #284: na pilha, cada recolhida é a tira de sempre (a alça e a seta no topo, uma embaixo da outra, a sigla e as
+   contagens), só com a alça na altura da alça das abertas: o meio do que fica abaixo do respiro de 14 px do topo do
+   bloco aberto (--topo-do-bloco); a alça tem 20 px de linha */
+@media (min-width: 601px) { .prod-recolhido { padding-top: calc(var(--topo-do-bloco) / 2 + 7px - 10px); } }
+/* a vazia (#284): não abre nem se arrasta; a alça e a seta ficam como nas outras (o mesmo visual), sem reagir */
+.prod-bloco.recolhido[data-vazio], .prod-bloco.recolhido[data-vazio] :is(.prod-alca, .prod-mostrar) { cursor: default; }
 .prod-bloco.recolhido[data-vazio]:hover { border-color: var(--regua); background: var(--cartao); }
-.prod-bloco.recolhido[data-vazio] :is(.prod-alca, .prod-mostrar) { visibility: hidden; }
+.prod-bloco.recolhido[data-vazio] .prod-mostrar:hover { background: none; color: var(--tinta3); }
 /* fechada, a sigla fica deitada no topo do bloco, menor (#267: nada de nome na vertical); o nome inteiro vai no title e
    no leitor de tela. Chega esmaecendo */
 .prod-recolhido h2 { display: block; max-width: 100%; margin: 0; text-align: center; }
