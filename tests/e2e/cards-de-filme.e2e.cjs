@@ -124,7 +124,8 @@ const caminhoNoCard = async (secao, qual) => {
 async function osCaminhosDoFilme(navegador, s) {
   s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
   const TELAS = [
-    ['computador', { viewport: { width: 1440, height: 900 } }],
+    // alto o bastante para o card do filme (cinco artes) caber inteiro na captura
+    ['computador', { viewport: { width: 1440, height: 1300 } }],
     ['celular', devices['iPhone 13']],
   ];
   const CARDS_DO_FILME = [

@@ -43,7 +43,8 @@ const pasta = (v: unknown) => {
   const t = String(v ?? '').trim();
   return t && !SEM_CAMINHO.test(t) ? t : '';
 };
-const anoDe = (v: unknown) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+/** O ano de produção do filme como número; null sem ele. */
+export const anoDe = (v: unknown) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /** O contexto dos tokens de um filme: o título no {atracao} (e na {letra}), o ano de produção e o tipo FILME. */
 const contextoDoFilme = (f: FilmeDoCadastro, agora: Date) => ({ atracao: String(f.titulo ?? ''), anoProducao: anoDe(f.ano_de_producao), tipo: 'FILME', agora });

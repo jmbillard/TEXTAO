@@ -7,7 +7,7 @@
    - Mudar a regra completa só os filmes "sem regra": o gravado não muda (a pasta dele já existe no servidor).
    O cadastro dos filmes continua no Teable (só leitura aqui); nada vai ao Trello. */
 
-import { REGRA_VAZIA, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme.ts';
+import { REGRA_VAZIA, anoDe, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme.ts';
 
 const PREENCHIDO = 'pastas-dos-filmes-312';
 
@@ -40,7 +40,6 @@ export function criarPastasDosFilmes(db, { lerFilmes, agora = () => new Date() }
 
   const regra = () => lerRegraDosFilmes(q.regra.get() ?? null) ?? REGRA_VAZIA;
   const preenchido = () => !!q.preenchido.get(PREENCHIDO);
-  const anoDe = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
   /** Grava o filme do cadastro: pelo cadastro (o preenchimento) ou pela regra primeiro (o filme que chegou depois). */
   function gravarDoCadastro(l, preferirRegra) {
