@@ -32,12 +32,13 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
 }
 
 /** Os caminhos do topo, pela ordem fixa (#168, #238): o Hoje (#269) primeiro. */
-export type IdDoCaminho = 'hoje' | 'agenda' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta' | 'montar';
+export type IdDoCaminho = 'hoje' | 'agenda' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta';
 
 /**
  * Os caminhos que o papel usa no dia (o topo do celular, #269, que cabe sem rolar de lado): o Hoje sempre; a Fila para
  * quem revisa a arte; as Produções para quem atribui arte ou edita (as Produções da edição); os Roteiros para quem
- * escreve; a Pauta para quem edita, monta a pauta ou escreve. Filmes, Campanhas e o Montar ficam no computador.
+ * escreve; a Pauta para quem edita, monta a pauta ou escreve. Filmes e Campanhas ficam no computador. O Montar a
+ * pauta não é caminho do topo (#286): entra pela Pauta.
  */
 export function caminhosDoPapel(permissoes: readonly Permissao[]): IdDoCaminho[] {
   const tem = (p: Permissao) => permissoes.includes(p);
@@ -49,7 +50,6 @@ export function caminhosDoPapel(permissoes: readonly Permissao[]): IdDoCaminho[]
     campanhas: false,
     roteiros: tem('escrever'),
     pauta: tem('editar') || tem('pauta') || tem('escrever'),
-    montar: false,
   };
   return (Object.keys(usa) as IdDoCaminho[]).filter((id) => usa[id]);
 }

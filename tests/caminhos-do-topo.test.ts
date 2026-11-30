@@ -1,5 +1,5 @@
 /* Os caminhos do topo (#168): só os ícones, sempre na mesma ordem e no mesmo lugar; o da tela atual se abre com o
-   texto, como as abas dos Cadastros. A bolinha separadora abre as telas comuns (Roteiros, Pauta, Montar; #238), e o
+   texto, como as abas dos Cadastros. A bolinha separadora abre as telas comuns (Roteiros e Pauta; #238; o Montar mora na Pauta, #286), e o
    aviso de filme para revisar vai no ícone dos Filmes. */
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -92,10 +92,10 @@ describe('os caminhos do topo', () => {
   });
 
   it('a bolinha abre as telas comuns (#238), mesmo sem nada antes; sem tela comum, não há bolinha', async () => {
-    await montar({ ...todos, montar: nada, atual: 'agenda' });
-    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', '•', 'topo-pauta', 'topo-montar']);
-    await montar({ pauta: nada, montar: nada });
-    expect(filhos()).toEqual(['•', 'topo-pauta', 'topo-montar']);
+    await montar({ ...todos, atual: 'agenda' });
+    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', '•', 'topo-pauta']);
+    await montar({ pauta: nada });
+    expect(filhos()).toEqual(['•', 'topo-pauta']);
     await montar({ agenda: nada, producoes: nada, atual: 'agenda' });
     expect(filhos()).toEqual(['topo-agenda', 'topo-producoes']);
   });
@@ -147,17 +147,33 @@ describe('os caminhos do topo', () => {
     expect(caixa.querySelector('nav a.topo-roteiros')!.getAttribute('href')).toBe('#/redator');
   });
 
-  it('a ordem (#238): Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros, Pauta e Montar', async () => {
-    await montar({ ...todos, campanhas: nada, roteiros: nada, montar: nada, atual: 'campanhas' });
-    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
-    expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta da edição', 'Montar a pauta']);
+  it('a ordem (#238): Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros e Pauta (o Montar não é caminho, #286)', async () => {
+    await montar({ ...todos, campanhas: nada, roteiros: nada, atual: 'campanhas' });
+    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta']);
+    expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta da edição']);
+    expect(caixa.querySelector('nav a[href*="montar"]')).toBeNull();
   });
 
-  it('#266: o rótulo curto ("Pauta", "Montar") é o que o aberto mostra, e cabe no nome acessível', async () => {
-    await montar({ ...todos, campanhas: nada, roteiros: nada, montar: nada, atual: 'campanhas' });
+  it('#286: numa tela de dentro (o Montar, na Pauta), a Pauta fica aberta e o clique volta a ela', async () => {
+    const pauta = vi.fn();
+    await montar({ ...todos, pauta, atual: 'pauta', dentro: true });
+    expect(abertos()).toEqual(['topo-pauta']);
+    const a = caixa.querySelector<HTMLAnchorElement>('nav a.topo-pauta')!;
+    expect(a.getAttribute('aria-current')).toBe('location');
+    act(() => a.click());
+    expect(pauta).toHaveBeenCalledTimes(1);
+    // na própria Pauta, o clique não faz nada
+    await montar({ ...todos, pauta, atual: 'pauta' });
+    expect(caixa.querySelector('nav a.topo-pauta')!.getAttribute('aria-current')).toBe('page');
+    act(() => caixa.querySelector<HTMLAnchorElement>('nav a.topo-pauta')!.click());
+    expect(pauta).toHaveBeenCalledTimes(1);
+  });
+
+  it('#266: o rótulo curto ("Pauta") é o que o aberto mostra, e cabe no nome acessível', async () => {
+    await montar({ ...todos, campanhas: nada, roteiros: nada, atual: 'campanhas' });
     const as = [...caixa.querySelectorAll('nav a')];
     const rotulos = as.map((a) => a.querySelector('.caminho-texto')?.firstChild?.textContent);
-    expect(rotulos).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta', 'Montar']);
+    expect(rotulos).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta']);
     // o texto à vista faz parte do nome acessível (o axe: label-content-name-mismatch)
     as.forEach((a, i) => expect(a.getAttribute('aria-label')).toContain(rotulos[i]));
   });

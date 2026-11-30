@@ -262,6 +262,8 @@ async function noComputador(navegador, url, tema) {
   assert.equal((await p.locator('.pauta-cabeca h1').textContent()).trim(), 'Pauta da edição');
   // sem o texto embaixo do título (#162)
   assert.equal(await p.locator('.pauta-cabeca p, .pauta-sub').count(), 0, 'sem o texto embaixo do título');
+  // o Montar a pauta mora na cabeça da Pauta (#286), só para quem monta: a Lia não vê
+  assert.equal(await p.locator('.pauta-ir-montar').count(), 0, 'a Lia não vê a entrada do Montar');
   assert.equal(await p.locator('.pauta-visao [aria-checked="true"]').textContent(), 'Semana');
 
   // a semana de hoje, de segunda a domingo; hoje marcado à mão
@@ -788,20 +790,21 @@ async function aInfoNoBalao(navegador, url) {
   console.log('ok: a info (#172): fora da lista, no balão da claquete ou da posição; laranja e cheio; o clique abre ali mesmo, Esc e o clique fora fecham (computador e celular, claro e escuro)');
 }
 
-/** Na fila do celular, a entrada da pauta é só o ícone, e cabe no topo. */
+/** No celular, a entrada da pauta é só o ícone, e cabe no topo. Pela Carla (editora): no celular, o topo só mostra os
+    caminhos que o papel usa (#269), e a Pauta não é do papel da Lia (designer). */
 async function entradaNoCelular(navegador, url) {
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const { ctx, p, erros } = await abrir(navegador, url, iphone, '');
+  const { ctx, p, erros } = await abrir(navegador, url, iphone, '', null, CARLA);
   const entrada = p.locator('.barra-topo .topo-pauta');
   await entrada.waitFor();
   assert.equal(await entrada.locator('.caminho-nome').isVisible(), false, 'no celular, só o ícone');
-  await semRolagemDeLado(p, 'fila no celular');
+  await semRolagemDeLado(p, 'o topo no celular');
   await entrada.tap();
   await p.locator('.pauta-grade').waitFor();
   assert.equal(hash(p), '#/pauta');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: celular: a entrada no topo da fila (o ícone) abre a pauta');
+  console.log('ok: celular: a entrada no topo (o ícone) abre a pauta');
 }
 
 /* ---------- o Dia (#97) e o "Minha pauta" (#162) ---------- */
@@ -1122,6 +1125,9 @@ async function oResumoEACopia(navegador, url, teable) {
     assert.match(await p.locator('.pauta-copia').textContent(), /O banco do Teable não respondeu: esta é a cópia da pauta das \d{2}:\d{2}/);
     // o administrador pode tudo (#203), também montar a pauta: vê o que sobrou sem editor
     assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-nome')), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte', 'sem editor']);
+    // e vê a entrada do Montar a pauta na cabeça da Pauta (#286), que saiu do topo
+    assert.equal(await p.locator('.pauta-cabeca .pauta-ir-montar').count(), 1, 'o administrador vê o Montar na Pauta');
+    assert.equal(await p.locator('.caminhos-do-topo a[href*="montar"]').count(), 0, 'o Montar não está no topo');
     await capturar(p, '11-semana-copia-e-resumo-escuro');
   } finally {
     teable.estado.fora = false;
