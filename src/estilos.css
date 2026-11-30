@@ -1908,7 +1908,7 @@ a.ficha-marca.trello { text-decoration: none; }
   padding: 10px 14px; border-radius: 10px; background: var(--falta-fundo); color: var(--falta); font: 400 13.5px/1.45 var(--sans);
 }
 .nada-na-agenda { margin: 2px 6px 12px; }
-/* o "você" à mão (VoceAMao): a sua linha na Pauta, o seu card em Produções */
+/* o "você" à mão (VoceAMao): a sua linha na Pauta, a cabeça do seu grupo nas Produções (o card leva o nome na cor, #299) */
 .rel-a-mao { display: inline-block; font: 500 14.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ultra-tinta); }
 .voce-a-mao { display: inline-block; margin-left: 2px; font: 500 13px/1 var(--sans); color: var(--ultra-tinta); }
 /* o número da sua tarefa, circulado à caneta (NumeroCirculado, #171); o círculo se escreve ao chegar */
@@ -2219,7 +2219,7 @@ a.ficha-marca.trello { text-decoration: none; }
 .nav-folha .botao-texto { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; justify-self: start; }
 .nav-folha .botao-texto:last-child { justify-self: end; }
 .nav-folha .restam { display: inline; text-align: center; }
-.folha > .nav-folha + .corpo { padding-top: 30px; }
+.folha > .nav-folha + .corpo, .folha > .nav-folha + .vista-do-texto > .vaga-dentro > .corpo:first-child { padding-top: 30px; }
 @media (max-width: 640px) { .nav-folha { padding: 10px 14px; } }
 
 /* + quantos faltam, escrito à mão; e as duas setas iguais, uma espelhada */
@@ -2353,6 +2353,24 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 .visor-original { position: relative; }
 .visor-docx { height: min(82vh, 1100px); border-radius: 4px; overflow: hidden; }
 .visor-docx > * { height: 100%; }
+/* Marcações ⇄ Original (#306): as duas páginas são vagas (as Vagas); a que não está à vista fica montada, escondida */
+.folha > .vista-do-texto[hidden], .folha > .vista-do-original[hidden] { display: none; }
+/* no Original, sai a folha de trás (o papel, a borda e a sombra): ficam só as páginas do Word (ou do PDF), na largura
+   da coluna, com a proporção da página. Quem rola é a tela, não o visor: nenhuma barra sobre o canto arredondado.
+   O canto da folha fica no fluxo (o texto não pula na troca) e a página sobe por baixo dele: o seletor fica no canto,
+   sobre a margem de cima da página */
+.folha { --altura-do-canto: 44px; }
+.pagina.editor .folha.no-original, .folha.no-original { background: none; border-color: transparent; box-shadow: none; }
+.folha.no-original > .canto-da-folha ~ .vista-do-original { margin-top: calc(-1 * var(--altura-do-canto)); }
+.folha > .vista-do-original > .vaga-dentro > .corpo-original { padding: 0; }
+/* o visor recorta só dos lados: a margem de que o docx-editor sai (abaixo) não pode passar da tela no celular */
+.visor-docx.inteira { height: auto; overflow: visible; overflow-x: clip; border-radius: 0; }
+.visor-docx.inteira > * { height: auto; }
+/* o docx-editor deixa 24 px em volta das páginas (o encaixe na largura desconta os dos lados): o visor sai deles por
+   igual, para a página, centrada, ficar na largura da coluna e começar no alto da folha */
+.visor-docx.inteira .docx-editor.docx-editor__scroll-container { overflow: visible; scrollbar-gutter: auto; padding: 0; width: calc(100% + 48px); margin: -24px; }
+/* a página do Word como a do PDF (.pagina-pdf): o canto e a sombra da folha */
+.visor-docx.inteira .docx-page { border-radius: 4px; box-shadow: var(--sombra-folha); }
 /* O docx-editor recorta o texto de uma caixa de texto na área de dentro das margens internas. A tabela lá dentro, que
    o Word recua pela margem da célula, perdia a borda da esquerda e a de baixo (#51). O Word só recorta no contorno da
    caixa, e esse recorte (o da .docx-drawing-textbox) continua. */
@@ -3126,6 +3144,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* a navegação da fila e o Texto/Original, no alto da folha: alvos de 44px */
   .pagina.editor .nav-folha .botao-icone { width: 44px; height: 44px; }
   .pagina.editor .vista-folha button { height: 38px; }
+  /* no celular, a página encolhe e a margem de cima dela fica mais baixa que o seletor: a página começa embaixo do canto */
+  .pagina.editor .folha { --altura-do-canto: 0px; }
   /* marcar e desmarcar no texto (#44): o balão embaixo do trecho, sem sombra (a borda o separa do texto), alvos de 44px */
   .barra-flutuante.balao-celular { padding: 4px; border-radius: 12px; border: 1px solid var(--regua); box-shadow: none; transform-origin: top center; }
   .balao-celular button { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 9px; font-size: 15px; }

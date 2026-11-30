@@ -147,7 +147,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-pessoa-lugar { position: relative; display: inline-flex; }
 .cu-pessoa { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px 0 3px; border: 0; border-radius: 999px; background: none; font: 500 14px var(--sans); color: var(--tinta); white-space: nowrap; transition: background-color var(--rapido) var(--suave); }
 .cu-pessoa:hover, .cu-pessoa[aria-expanded='true'] { background: var(--neutro); }
-.cu-voce { margin-left: -4px; font-weight: 400; color: var(--tinta3); }
+/* a sua pessoa no card (#299): o nome na cor de destaque, sem o "(você)" */
+.cu-pessoa.voce .cu-nome { color: var(--ultra-tinta); }
 .cu-bolinha { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--cor); color: #fff; font: 600 10px/1 var(--sans); letter-spacing: 0.02em; }
 :root[data-theme='dark'] .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; } }

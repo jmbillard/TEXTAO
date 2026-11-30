@@ -162,15 +162,21 @@ describe('os caminhos do topo', () => {
     as.forEach((a, i) => expect(a.getAttribute('aria-label')).toContain(rotulos[i]));
   });
 
-  it('#288: só o caminho aberto mostra o nome, em qualquer largura; os outros, só o ícone, com a dica', () => {
+  it('#305: todos os nomes quando cabem (data-nomes="todos"), senão só o do aberto; com todos à vista, sem a dica', () => {
     const css = readFileSync(join(__dirname, '..', 'src', 'ui', 'areas.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    // o nome abre (a coluna vai a 1fr) só no aberto; nenhuma regra abre o dos outros (o "rótulo à vista" do #266 saiu)
+    // o nome abre (a coluna vai a 1fr) no aberto e, quando cabem (a medida da barra), em todos; nenhum ponto de quebra
     const abrem = [...css.matchAll(/([^{}]*)\{[^{}]*grid-template-columns: 1fr;[^{}]*opacity: 1;/g)].map((m) => m[1].trim()).filter((sel) => sel.includes('.caminho-nome'));
-    expect(abrem).toEqual(['.caminhos-do-topo > a.aberto .caminho-nome']);
-    // a dica com o nome volta para os fechados no hover e no foco: só o aberto, sem aviso, fica sem ela
+    expect(abrem).toEqual(['.caminhos-do-topo > a.aberto .caminho-nome', ".caminhos-do-topo[data-nomes='todos'] > a .caminho-nome"]);
+    // a dica com o nome: só para quem está só com o ícone (o aberto e, com todos à vista, todos ficam sem ela, fora o aviso)
     const semDica = [...css.matchAll(/([^{}]*::after)\s*\{[^{}]*display: none;/g)].map((m) => m[1].trim()).filter((sel) => sel.startsWith('.caminhos-do-topo'));
     expect(semDica).toContain('.caminhos-do-topo > a.aberto:not(:has(.caminho-aviso))::after');
+    expect(semDica).toContain(".caminhos-do-topo[data-nomes='todos'] > a:not(:has(.caminho-aviso))::after");
     expect(semDica).not.toContain('.caminhos-do-topo > a:not(:has(.caminho-aviso))::after');
+  });
+
+  it('#305: sem a medida da barra (antes do primeiro ResizeObserver), começa só com o nome do aberto', async () => {
+    await montar({ ...todos, atual: 'agenda' });
+    expect(caixa.querySelector('nav')!.getAttribute('data-nomes')).toBe('ativo');
   });
 
   it('#266: no tablet e no celular, o ícone tem 44 px de toque', () => {

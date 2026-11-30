@@ -32,7 +32,8 @@ export function SeletorDoOriginal({ vista, mudar, nome, naNav = false }: { vista
   );
 }
 
-export function VisorOriginal({ id, nome, artes, reserva, anotacao, lado, circular }: {
+/** `inteira` (#306): na revisão, só as páginas do Word, na largura da coluna, sem rolagem por dentro (o PDF já é assim). */
+export function VisorOriginal({ id, nome, artes, reserva, anotacao, lado, circular, inteira }: {
   id: string;
   nome?: string;
   artes: string[];
@@ -40,6 +41,7 @@ export function VisorOriginal({ id, nome, artes, reserva, anotacao, lado, circul
   anotacao?: string;
   lado?: 'esquerda' | 'direita';
   circular?: boolean;
+  inteira?: boolean;
 }) {
   const [docx, setDocx] = useState<Uint8Array | null>(null);
   const [estado, setEstado] = useState<'lendo' | 'pronto' | 'erro'>('lendo');
@@ -75,7 +77,7 @@ export function VisorOriginal({ id, nome, artes, reserva, anotacao, lado, circul
       )}
       {docx ? (
         <Suspense fallback={aviso}>
-          <VisorDocx dados={docx} artes={artes} />
+          <VisorDocx dados={docx} artes={artes} inteira={inteira} />
         </Suspense>
       ) : (
         aviso
