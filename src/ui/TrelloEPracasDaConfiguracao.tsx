@@ -6,7 +6,7 @@ import { pracaSemOpcaoDoCard, reconhecerPraca, type Praca, type RegraDaPraca } f
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { NadaNaBusca } from './pecas';
+import { BotaoDeIncluir, NadaNaBusca } from './pecas';
 import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
@@ -140,9 +140,9 @@ export function SecaoDasPracas(props: PropsDaSecao) {
         {props.n8n.length > 0 && <AvisoDoN8n siglas={props.n8n} />}
         {podeMudar && !props.nova && (
           <div className="cfg-mais">
-            <button type="button" className="botao-texto" onClick={props.novaPraca}>
+            <BotaoDeIncluir onClick={props.novaPraca}>
               + Nova praça
-            </button>
+            </BotaoDeIncluir>
           </div>
         )}
         {verTudo && estado && <TudoDasPracas {...props} estado={estado} />}

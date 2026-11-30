@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
@@ -226,6 +226,13 @@ export function NumeroCirculado({ children, traco = 0, className = '' }: { child
       </svg>
     </span>
   );
+}
+
+/** O link de incluir, o "+ …" (#300): o texto discreto, sem sublinhado; o sublinhado aparece só no hover e no foco do
+    teclado (o foco sempre visível). O mesmo em todo o app: o "+ arte", o "+ alteração" e o "+ descrição" do card, o
+    "+ pedido" da Entrada e os "+ Novo…" da Configuração e do Montar a pauta. */
+export function BotaoDeIncluir({ className = '', type = 'button', ...resto }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type={type} className={`botao-texto botao-de-incluir${className ? ` ${className}` : ''}`} {...resto} />;
 }
 
 /** O "você" à mão, em --ultra, ao lado do que é seu (a sua linha na Pauta e a cabeça do seu grupo nas Produções, #171; o card leva o seu nome na cor, #299). */

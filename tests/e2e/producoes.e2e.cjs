@@ -116,6 +116,9 @@ const prazo = (n) => {
 
 // ids de card fictícios (24 caracteres hexadecimais)
 const card = (n) => `c0ffee${String(n).padStart(18, '0')}`;
+// #283: os cards do Trello anexados a um card (o card do filme anexado ao card da atração da sessão) e o shortLink → id
+const ANEXOS_NO_TRELLO = new Map();
+const SHORT_LINKS = new Map();
 // a hora da última mudança no Teable (a entrada ou a entrega, a mais nova): a releitura do servidor, a cada minuto,
 // só traz de novo o que mudou depois da carga, como no Teable; sem ela, trazia tudo e desfazia o que o teste mudou (#183)
 const linha = (id, fields) => ({
@@ -2066,6 +2069,21 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           assert.equal(await painel.locator('.cda-saida .cdc-texto').getAttribute('aria-label'), '\\\\arte-ficticia\\PROMO\\OUTPUT\\atração', `${nome}: a raiz das atrações antes do que falta`);
           assert.equal(await painel.locator('.cda-saida .copiar-caminho').count(), 0, 'sem a atração, não copia');
           await capturarOCard(p, `${n++}-sem-atracao-${nome}`);
+          // #300: o convite sem a frase de explicação, só o botão
+          assert.equal((await painel.locator('.cu-convite').innerText()).trim(), 'Ligar a atração', 'o convite sem texto explicativo');
+          // #300: os "+ …" (o BotaoDeIncluir) sem sublinhado; ele aparece no hover e no foco do teclado, com o foco à vista
+          const sublinhado = (l) => l.evaluate((e) => getComputedStyle(e).textDecorationLine);
+          const maisArte = painel.getByRole('button', { name: '+ arte' });
+          for (const rotulo of ['+ descrição', '+ arte', '+ alteração']) assert.equal(await sublinhado(painel.getByRole('button', { name: rotulo })), 'none', `${rotulo} sem sublinhado`);
+          await maisArte.hover();
+          assert.equal(await sublinhado(maisArte), 'underline', 'o sublinhado no hover');
+          await p.mouse.move(2, 2);
+          assert.equal(await sublinhado(maisArte), 'none');
+          await painel.getByRole('button', { name: '+ descrição' }).focus();
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Shift+Tab');
+          const foco = await painel.getByRole('button', { name: '+ descrição' }).evaluate((e) => ({ foco: e.matches(':focus-visible'), contorno: getComputedStyle(e).outlineStyle, linha: getComputedStyle(e).textDecorationLine }));
+          assert.deepEqual(foco, { foco: true, contorno: 'solid', linha: 'underline' }, 'o foco do teclado à vista, com o sublinhado');
           await painel.locator('.cu-convite').getByRole('button', { name: 'Ligar a atração' }).click();
           await painel.getByRole('textbox', { name: 'Buscar atração' }).fill('festa');
           await painel.getByRole('option', { name: 'Festa na Praça' }).click();
@@ -5248,7 +5266,10 @@ async function principal() {
     if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
     // #297: abrir o card lê o card com o checklist numa leitura só (e vê se ele ainda está no Trello)
     const doCardSo = /^\/1\/cards\/([0-9a-f]{24})$/.exec(caminho);
-    if (doCardSo && metodo === 'GET') return Response.json({ id: doCardSo[1], closed: false, checklists: [{ id: `lista-${doCardSo[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCardSo[1]) }] });
+    if (doCardSo && metodo === 'GET') return Response.json({ id: doCardSo[1], closed: false, checklists: [{ id: `lista-${doCardSo[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCardSo[1]) }], attachments: ANEXOS_NO_TRELLO.get(doCardSo[1]) ?? [] });
+    // #283: o card pelo shortLink do anexo (o id dele)
+    const doShortLink = /^\/1\/cards\/([A-Za-z0-9]{8})$/.exec(caminho);
+    if (doShortLink && metodo === 'GET' && SHORT_LINKS.has(doShortLink[1])) return Response.json({ id: SHORT_LINKS.get(doShortLink[1]) });
     const doItem = /^\/1\/checklists\/lista-([^/]+)\/checkItems(?:\/([^/]+))?$/.exec(caminho);
     if (doItem) {
       const itens = itensDe(doItem[1]);
@@ -5359,6 +5380,8 @@ async function principal() {
     else if (process.env.SO === 'atracao') await aAtracaoPorCima(navegador, s.url, s.db, s.api);
     // SO=fotos282 tira as capturas do #282 (com ANTES=1, as do código de antes), em FOTOS_282
     else if (process.env.SO === 'fotos282') await asFotosDo282(navegador, s.url, s.db, s.app);
+    // SO=fotos283 tira as capturas do #283 (com ANTES=1, as do código de antes), em FOTOS_283
+    else if (process.env.SO === 'fotos283') await asFotosDo283(navegador, s.url, s.db, s.api, chamadasAoTrello, s.app);
     // SO=fotos289 tira as capturas do #289 (com ANTES=1, as do código de antes), em FOTOS_289
     else if (process.env.SO === 'fotos289') await asFotosDo289(navegador, s.url, s.db);
     // SO=rascunho roda só o rascunho do Pedido avulso que não se perde (#289)
@@ -5415,6 +5438,8 @@ async function principal() {
     await filmar(navegador, s.url, s.db, s.api);
     // #289, por último: as artes e as alterações que ele inclui no card da Festa ficam
     await oRascunhoDoPedido(navegador, s.url, s.db);
+    // #283: o pôster do filme no card aberto, no resumido e na lista (os cards dele ficam de fora dos passos de antes)
+    await asFotosDo283(navegador, s.url, s.db, s.api, chamadasAoTrello, s.app);
   }
 }
 /**
@@ -5534,6 +5559,189 @@ async function asFotosDo282(navegador, url, db, app) {
       }
     }
   for (const peca of ['pedido', 'card']) await ladoALado(navegador, PASTA, `${peca}-computador-claro`, [`designer-${peca}-computador-claro`, `editor-${peca}-computador-claro`]);
+}
+
+/**
+ * #283, o pôster do filme no card aberto, no card resumido e na lista, alinhado pelo topo da claquete. O card da atração
+ * da sessão (Sessão de Sábado) tem o card do filme anexado no Trello de mentira (pelo shortLink): abrir o card lê o anexo
+ * (só leituras: nada é escrito no Trello) e o card ganha o pôster desse filme, na lista e no card aberto; a atração e a
+ * praça continuam as da sessão. O card da semana (vários filmes, os títulos na lista) fica sem pôster, com a claquete na
+ * largura inteira. O pôster (o mesmo nos três lugares) começa no topo do texto da claquete. Designer e editor, no
+ * computador e no celular, claro e escuro; as capturas (com FOTOS_283) e as imagens lado a lado. Com ANTES=1, só as
+ * capturas do código de antes (sem as conferências).
+ */
+async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
+  const PASTA = process.env.FOTOS_283 || '';
+  const ANTES = process.env.ANTES === '1';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  const agoraIso = new Date().toISOString();
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  // o pôster do filme (fictício), guardado no PROMeiro como a cópia do pôster
+  {
+    const ctx = await navegador.newContext({ viewport: { width: 400, height: 500 } });
+    const p = await ctx.newPage();
+    await p.setContent(`<div id="poster" style="width:260px;height:380px;display:grid;place-items:end center;padding-bottom:40px;box-sizing:border-box;background:linear-gradient(160deg,#f4b740,#d9480f 55%,#3b1d5a);font:800 34px/1 system-ui,sans-serif;color:#fff;text-align:center">O GRANDE<br>FICTÍCIO</div>`);
+    const dados = await p.locator('#poster').screenshot();
+    await ctx.close();
+    db.prepare("DELETE FROM anexos WHERE tipo = 'poster' AND chave = 'recFicticio283'").run();
+    db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, origem, em, conferido_em) VALUES ('poster-283', 'poster', 'recFicticio283', 'recFicticio283.png', 'image/png', ?, 'previa', ?, ?)").run(dados, agoraIso, agoraIso);
+  }
+  // os cards (fictícios): o card do filme (o da prévia, nos Filmes), o da atração da sessão (na G5, com o card do filme
+  // anexado no Trello) e o card da semana, com vários filmes
+  const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, card_id, filme_id, filme_titulo, atracao, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  inserir.run('f283-previa', `SESSÃO DE SÁBADO ${dm(0)} - O GRANDE FICTÍCIO (2001)`, 'G5', 'entrada', '[]', JSON.stringify(['TÍTULO', 'HOJE']), card(76), 'recFicticio283', 'O GRANDE FICTÍCIO (2001)', null, agoraIso, agoraIso);
+  inserir.run('f283-sessao', `SESSÃO DE SÁBADO ${dm(0)}`, 'G5', 'produzindo', JSON.stringify(['Lia Moraes']), JSON.stringify(['TÍTULO', 'CARTÃO']), card(77), null, null, null, agoraIso, agoraIso);
+  inserir.run('f283-semana', `SESSÃO DA TARDE ${dm(1)} A ${dm(5)} - TÍTULOS`, 'G5', 'entrada', '[]', JSON.stringify(['TÍTULO']), card(78), null, null, null, agoraIso, agoraIso);
+  try {
+    db.prepare("UPDATE producoes SET card_de_filme = 1, etiquetas_trello = '[\"Filmes\"]' WHERE id IN ('f283-previa', 'f283-semana')").run();
+  } catch {
+    /* antes do #282, sem as etiquetas */
+  }
+  // a sessão no cadastro das atrações, com a key do começo da claquete (fictícia)
+  await app.modulos().vocabulario.renovar([{ nome: 'Sessão de Sábado', chaves: ['SESSÃO DE SÁBADO'] }]);
+  SHORT_LINKS.set('GrFc2830', card(76));
+  ANEXOS_NO_TRELLO.set(card(77), [{ url: 'https://trello.com/1/cards/x/attachments/y/download/roteiro.pdf' }, { url: 'https://trello.com/c/GrFc2830/76-o-grande-ficticio' }]);
+  // o roteiro da sessão na agenda da fila (o card resumido), ligado ao card da sessão
+  const cab = { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CHEFE };
+  const hojeIso = new Date(agora).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const metaDaSessao = { claquete: `SESSÃO DE SÁBADO ${dm(0)}`, titulo: `SESSÃO DE SÁBADO ${dm(0)}`, programa: '', tipoPrograma: 'filme', dataExibicao: hojeIso, capitulo: null, edicao: '', praca: 'G5', redator: 'Rita Sousa', editor: 'Edu Lopes', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: TEXTO FICTÍCIO DA SESSÃO.' }] }] };
+  const r = await fetch(`${api}/roteiros/f283rot`, { method: 'PUT', headers: cab, body: JSON.stringify({ roteiro: { id: 'f283rot', meta: metaDaSessao, doc, revisao: 1, criadoEm: agoraIso, atualizadoEm: agoraIso, publico: true }, nArtes: 2 }) });
+  assert.ok(r.ok, `o roteiro da sessão: ${r.status}`);
+  const t = await fetch(`${api}/roteiros/f283rot/trello`, { method: 'POST', headers: cab, body: JSON.stringify({ jaEsta: { card: card(77) } }) });
+  assert.ok(t.ok, `o roteiro da sessão no card: ${t.status}`);
+  const ANDAMENTO_283 = { f283rot: { status: ['PRODUZINDO'], designers: ['Lia Moraes'], entregue: false, entrega: null, entrada: agoraIso, producao: 'f283-sessao' } };
+
+  const preferir = (prefs, email = LIA) => fetch(`${url.replace(/\/$/, '')}/api/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
+  for (const email of [LIA, EDU]) await preferir({ 'producoes.recolhidos': ['RJ', 'SP', 'INTER', 'VTS'], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.campanha': null, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } }, email);
+  /** O topo do texto da primeira linha da claquete (o das maiúsculas) e o do pôster ao lado dela (px). */
+  const alinhamento = (raiz, seletorDoTexto) =>
+    raiz.evaluate((e, sel) => {
+      const img = e.querySelector('.prod-poster');
+      const texto = e.querySelector(sel);
+      if (!img || !texto) return null;
+      const no = document.createTreeWalker(texto, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) }).nextNode();
+      const faixa = document.createRange();
+      faixa.setStart(no, 0);
+      faixa.setEnd(no, 1);
+      const letra = faixa.getBoundingClientRect();
+      // o topo das maiúsculas (o que o olho vê como o topo do texto): a caixa da letra começa na subida da fonte, acima dele
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = getComputedStyle(no.parentElement).font;
+      const m = ctx.measureText('H');
+      const poster = img.getBoundingClientRect();
+      return { poster: poster.top, texto: letra.top + (letra.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent, carregou: img.complete && img.naturalWidth > 0, esquerda: poster.right <= letra.left };
+    }, seletorDoTexto);
+  const conferirAlinhado = (a, onde) => {
+    if (ANTES) return;
+    assert.ok(a, `${onde}: o pôster ao lado da claquete`);
+    assert.ok(a.carregou, `${onde}: o pôster carregou`);
+    assert.ok(a.esquerda, `${onde}: o pôster à esquerda da claquete`);
+    assert.ok(Math.abs(a.poster - a.texto) <= 1.5, `${onde}: o pôster alinhado pelo topo do texto da claquete (pôster ${a.poster.toFixed(1)}, texto ${a.texto.toFixed(1)})`);
+  };
+  const TELAS = [
+    ['computador', { viewport: { width: 1600, height: 1000 } }],
+    ['celular', devices['iPhone 13']],
+  ];
+  const trelloAntes = chamadasAoTrello.length;
+  for (const [tela, opcoes] of TELAS)
+    for (const tema of ['light', 'dark']) {
+      const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      for (const [funcao, email] of [['designer', LIA], ['editor', EDU]]) {
+        // o card aberto da sessão: o pôster do filme anexado, ao lado da claquete
+        {
+          const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
+          await p.locator('.prod-bloco').first().waitFor();
+          const sessao = p.locator('.prod-card[data-producao="f283-sessao"]');
+          await sessao.scrollIntoViewIfNeeded();
+          await sessao.locator('.prod-claquete').click();
+          const cartao = p.getByRole('dialog');
+          await cartao.locator('.cu-colunas').waitFor();
+          await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+          await p.waitForLoadState('networkidle');
+          if (!ANTES) await cartao.locator('.cu-com-poster .prod-poster').waitFor();
+          await p.waitForFunction(() => [...document.querySelectorAll('.card-aberto .prod-poster')].every((i) => i.complete));
+          conferirAlinhado(await alinhamento(cartao.locator('.cu-cabeca'), '.cu-titulo-h'), `${funcao}, ${nome}: o card aberto`);
+          if (!ANTES) {
+            // a atração e a praça continuam as da sessão (o filme é só o vínculo)
+            assert.equal((await cartao.locator('.cu-praca').first().textContent()).trim(), 'G5', `${funcao}, ${nome}: a praça da sessão`);
+            assert.equal((await cartao.locator('.cu-ficha .pa-valor').first().textContent()).trim(), 'Sessão de Sábado', `${funcao}, ${nome}: a atração da sessão`);
+            const vaza = await cartao.locator('.cu-com-poster').evaluate((e) => {
+              const caixa = e.getBoundingClientRect();
+              return [...e.querySelectorAll('.cu-titulo, .cu-linha > *')].map((x) => x.getBoundingClientRect()).filter((r) => r.width && r.right > caixa.right + 1).length;
+            });
+            assert.equal(vaza, 0, `${funcao}, ${nome}: nada vaza do cabeçalho com o pôster`);
+            assert.deepEqual(erros, [], `${funcao}, ${nome}: sem erro na página`);
+          }
+          if (PASTA) await capturarOCardEm(p, join(PASTA, `${funcao}-card-aberto-${nome}.png`));
+          await ctx.close();
+        }
+        // a lista: o pôster da sessão (depois de aberta) e o do card do filme, alinhados; o card da semana sem pôster
+        {
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
+          await p.locator('.prod-bloco').first().waitFor();
+          const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
+          if (await filmes.count()) {
+            await filmes.click();
+            await p.locator('.prod-bloco[data-praca="FILMES"]:not(.recolhido)').waitFor();
+          }
+          await quieta(p);
+          await p.waitForFunction(() => [...document.querySelectorAll('.prod-poster')].every((i) => i.complete));
+          const sessao = p.locator('.prod-card[data-producao="f283-sessao"]');
+          const previa = p.locator('.prod-card[data-producao="f283-previa"]');
+          const semana = p.locator('.prod-card[data-producao="f283-semana"]');
+          conferirAlinhado(await alinhamento(sessao, '.prod-claquete-texto'), `${funcao}, ${nome}: a sessão na lista`);
+          conferirAlinhado(await alinhamento(previa, '.prod-claquete-texto'), `${funcao}, ${nome}: o card do filme na lista`);
+          if (!ANTES) {
+            assert.equal(await semana.locator('.prod-poster, .prod-identidade').count(), 0, `${funcao}, ${nome}: o card da semana sem pôster`);
+            // sem pôster, a claquete usa a largura inteira do card
+            const larguras = await semana.evaluate((e) => {
+              const c = e.querySelector('.prod-claquete').getBoundingClientRect();
+              const st = getComputedStyle(e);
+              return { claquete: c.width, card: e.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) };
+            });
+            assert.ok(larguras.claquete >= larguras.card - 1, `${funcao}, ${nome}: a claquete sem pôster na largura inteira (${larguras.claquete} de ${larguras.card})`);
+          }
+          if (PASTA && funcao === 'designer') {
+            await sessao.scrollIntoViewIfNeeded();
+            await p.screenshot({ path: join(PASTA, `lista-${nome}.png`) });
+            const blocos = p.locator('.prod-bloco[data-praca="G5"], .prod-bloco[data-praca="FILMES"]');
+            if (tela === 'computador') {
+              const caixas = await blocos.evaluateAll((es) => es.map((e) => e.getBoundingClientRect().toJSON()));
+              const x = Math.min(...caixas.map((c) => c.x));
+              const y = Math.min(...caixas.map((c) => c.y));
+              await p.screenshot({ path: join(PASTA, `lista-blocos-${nome}.png`), clip: { x, y, width: Math.max(...caixas.map((c) => c.right)) - x, height: Math.min(900, Math.max(...caixas.map((c) => c.bottom)) - y) } });
+            }
+          }
+          await ctx.close();
+        }
+        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete
+        {
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer', { email });
+          await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_283 }));
+          await p.reload();
+          await p.waitForSelector('.secao-trello .semana .coluna');
+          await p.waitForTimeout(900);
+          await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
+          const abrirCard = p.locator('.secao-trello .semana [data-card="f283rot"] .card-semana-abrir');
+          await abrirCard.scrollIntoViewIfNeeded();
+          await abrirCard.click();
+          const resumo = p.locator('.card-aberto .cr');
+          await resumo.waitFor({ timeout: 8000 });
+          await p.waitForLoadState('networkidle');
+          await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+          if (!ANTES) await resumo.locator('.cu-com-poster .prod-poster').waitFor();
+          await p.waitForFunction(() => [...document.querySelectorAll('.card-aberto .prod-poster')].every((i) => i.complete));
+          conferirAlinhado(await alinhamento(resumo.locator('.cu-cabeca'), '.cu-titulo-h'), `${funcao}, ${nome}: o card resumido`);
+          if (PASTA) await capturarOCardEm(p, join(PASTA, `${funcao}-card-resumido-${nome}.png`));
+          await ctx.close();
+        }
+      }
+    }
+  // abrir o card só lê o Trello (o card com os anexos e o id do shortLink): nada escrito, nada anexado
+  if (!ANTES) assert.deepEqual(chamadasAoTrello.slice(trelloAntes).filter((c) => !c.startsWith('GET ')), [], 'o pôster não escreve nada no Trello');
+  if (PASTA) for (const peca of ['card-aberto', 'card-resumido']) await ladoALado(navegador, PASTA, `${peca}-computador-claro`, [`designer-${peca}-computador-claro`, `editor-${peca}-computador-claro`]);
 }
 
 /**

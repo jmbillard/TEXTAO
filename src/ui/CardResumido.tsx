@@ -8,7 +8,7 @@ import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio } from './pecas';
-import { PessoaNoCard, TituloDoCard } from './pecasDoCard';
+import { ComPosterDoFilme, PessoaNoCard, TituloDoCard } from './pecasDoCard';
 import { ConteudoDaProducao, Secao } from './ProducaoAberta';
 import { ArteDaProducao } from './ArteDaProducao';
 import { CaminhosDoCard } from './CaminhosDaArte';
@@ -85,7 +85,7 @@ export function CardResumido(props: Props) {
       ) : completo ? (
         <CompletoSemProducao {...props} pessoas={pessoas} doCard={semProducao} voltar={() => setCompleto(false)} />
       ) : (
-        <ResumoDoCard {...props} pessoas={pessoas} expandir={() => setCompleto(true)} foraDoTrello={!!lida?.foraDoTrello} />
+        <ResumoDoCard {...props} pessoas={pessoas} expandir={() => setCompleto(true)} foraDoTrello={!!lida?.foraDoTrello} poster={lida?.card?.poster} />
       )}
     </CardAberto>
   );
@@ -131,7 +131,7 @@ function usePessoasDoCard(c: CardDaSemana, pessoas: readonly PessoaDoCard[]) {
 
 /** O cabeçalho do card resumido e do completo sem Produção: o estado, o título com a rubrica de quem revisou e a linha
     da praça e das datas. */
-function CabecaDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar, pedidoDoLapis, eu, extra }: Props) {
+function CabecaDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar, pedidoDoLapis, eu, extra, poster }: Props & { /** #283: o pôster do filme da Produção (o card com um filme só) */ poster?: string | null }) {
   const { r, etapa, andamento } = c;
   const estado = etapa ?? 'entrada';
   const datas = datasDoResumo({ entrada: c.entrada, entrega: andamento?.entrega, prazo: andamento?.prazo });
@@ -145,35 +145,38 @@ function CabecaDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar,
         {!!andamento?.campanhas?.length && <EtiquetaDaCampanha campanhas={andamento.campanhas} modo="todas" />}
       </span>
       <FecharOCardAberto rotulo="Fechar o card" />
-      <div className="cr-titulo">
-        <TituloDoCard key={pedidoDoLapis} id={titulo} alvo={{ roteiro: r.id }} claquete={claquete} apelido={apelido} podeMudar={podeApelidar} versaoDoRoteiro={marca.replace(' ', ' · ')} editar={pedidoDoLapis > 0}>
-          {nome}
-        </TituloDoCard>
-        {rev && (
-          <span className="card-semana-rubrica cr-rubrica" title={`Revisado por ${r.revisadoPor?.nome}`}>
-            <small>rev.</small> {rev}
-          </span>
-        )}
-      </div>
-      {extra}
-      <p className="cu-linha">
-        {r.meta.praca && <span className="cu-praca">{r.meta.praca}</span>}
-        {datas.entrou && (
-          <span className="cr-data">
-            entrou <b>{datas.entrou}</b>
-          </span>
-        )}
-        {datas.entregue && (
-          <span className="cr-data">
-            entregue <b>{datas.entregue}</b>
-          </span>
-        )}
-        {datas.prazo && (
-          <span className={`prod-prazo cr-prazo${datas.prazo.atrasou ? ' passou' : ''}`}>
-            prazo <b>{datas.prazo.quando}</b> · <span className="cr-falta">{datas.prazo.falta}</span>
-          </span>
-        )}
-      </p>
+      {/* #283: o pôster do filme, à esquerda do título e da linha, como na lista e no card aberto */}
+      <ComPosterDoFilme poster={poster}>
+        <div className="cr-titulo">
+          <TituloDoCard key={pedidoDoLapis} id={titulo} alvo={{ roteiro: r.id }} claquete={claquete} apelido={apelido} podeMudar={podeApelidar} versaoDoRoteiro={marca.replace(' ', ' · ')} editar={pedidoDoLapis > 0}>
+            {nome}
+          </TituloDoCard>
+          {rev && (
+            <span className="card-semana-rubrica cr-rubrica" title={`Revisado por ${r.revisadoPor?.nome}`}>
+              <small>rev.</small> {rev}
+            </span>
+          )}
+        </div>
+        {extra}
+        <p className="cu-linha">
+          {r.meta.praca && <span className="cu-praca">{r.meta.praca}</span>}
+          {datas.entrou && (
+            <span className="cr-data">
+              entrou <b>{datas.entrou}</b>
+            </span>
+          )}
+          {datas.entregue && (
+            <span className="cr-data">
+              entregue <b>{datas.entregue}</b>
+            </span>
+          )}
+          {datas.prazo && (
+            <span className={`prod-prazo cr-prazo${datas.prazo.atrasou ? ' passou' : ''}`}>
+              prazo <b>{datas.prazo.quando}</b> · <span className="cr-falta">{datas.prazo.falta}</span>
+            </span>
+          )}
+        </p>
+      </ComPosterDoFilme>
     </header>
   );
 }
@@ -194,7 +197,7 @@ function VerORoteiro({ c, abrirRoteiro }: { c: CardDaSemana; abrirRoteiro: () =>
   );
 }
 
-function ResumoDoCard(props: Props & { pessoas: readonly PessoaDoCard[]; expandir: () => void; /** #297: o card não está mais no Trello */ foraDoTrello: boolean }) {
+function ResumoDoCard(props: Props & { pessoas: readonly PessoaDoCard[]; expandir: () => void; /** #297: o card não está mais no Trello */ foraDoTrello: boolean; /** #283: o pôster do filme */ poster?: string | null }) {
   const { c, abrirRoteiro, liberacao, pessoas, expandir, foraDoTrello } = props;
   const { r } = c;
   const { nomes, lista, escDoBalao } = usePessoasDoCard(c, pessoas);

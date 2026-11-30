@@ -3,6 +3,7 @@ import { DOS_TURNOS, type QualTurno } from '../modelo/turnos';
 import { useRef } from 'react';
 import { Icone } from './icones';
 import { useDeslize, Vagas } from './vagas';
+import { BotaoDeIncluir } from './pecas';
 import './turnosDaConfiguracao.css';
 
 /* A lista das seções Turnos da edição (#124) e Turnos da arte (#175) da Configuração, como a das praças: cada turno com o nome e o horário padrão de uma
@@ -85,9 +86,9 @@ export function ListaDosTurnos({ qual = 'edicao', turnos, podeMudar, mudar }: Pr
       </ul>
       {podeMudar && (
         <div className="cfg-turnos-mais">
-          <button type="button" className="botao-texto" onClick={() => mudar([...turnos, { id: '', nome: '', horario: '' }])}>
+          <BotaoDeIncluir onClick={() => mudar([...turnos, { id: '', nome: '', horario: '' }])}>
             + Novo turno
-          </button>
+          </BotaoDeIncluir>
         </div>
       )}
     </>

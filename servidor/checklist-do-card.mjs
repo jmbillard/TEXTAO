@@ -23,9 +23,11 @@ export const DIAS_DAS_ENTREGUES = 3;
 /**
  * @param producoes o módulo das Produções (servidor/producoes.mjs)
  * @param trello () => o módulo do Trello de agora (servidor/trello.mjs: itensDoCard, ler, config)
+ * @param anexados (id, cards) => o que fazer com os cards do Trello anexados ao card, da mesma leitura (#283: o filme
+ *   do card de atração da sessão, servidor/filme-do-anexo.mjs)
  * @returns { sincronizar(id), releitura() }
  */
-export function criarChecklistDoCard({ producoes, trello, relogio = () => new Date() }) {
+export function criarChecklistDoCard({ producoes, trello, anexados = null, relogio = () => new Date() }) {
   const lidas = new Map();
 
   /**
@@ -54,6 +56,8 @@ export function criarChecklistDoCard({ producoes, trello, relogio = () => new Da
         const lido = await t.cardComItens(p.cardId);
         producoes.marcarForaDoTrello?.(id, lido.fora);
         if (lido.fora) return 0;
+        // os cards anexados (#283), na mesma leitura: o card do filme anexado ao card da atração da sessão
+        if (anexados && lido.anexados?.length) await anexados(id, lido.anexados);
         itens = lido.itens;
       } else itens = await t.itensDoCard(p.cardId);
       // o card sem checklist (ou o Trello que não devolveu lista) não muda nada nem vira o "visto"

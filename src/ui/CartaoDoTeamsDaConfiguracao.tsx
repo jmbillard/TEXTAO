@@ -2,6 +2,7 @@ import { DIAS_DA_SEMANA, ORDEM_NA_TELA, horaNoPadrao, type HorarioDoCartao } fro
 import type { CartaoDoTeamsDaConfiguracao } from '../dados/armazenamento';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
+import { BotaoDeIncluir } from './pecas';
 import './cartaoDoTeamsDaConfiguracao.css';
 
 /* A seção "Cartão do Teams" da Configuração (#135): a linha de estado (o segredo que falta no Portainer, ou o último
@@ -98,9 +99,9 @@ export function ListaDosHorarios({ horarios, podeMudar, mudar }: Props) {
       )}
       {podeMudar && (
         <div className="cfg-teams-mais">
-          <button type="button" className="botao-texto" onClick={() => mudar([...horarios, { hora: '', dias: [1, 2, 3, 4, 5], pauta: 'hoje' }])}>
+          <BotaoDeIncluir onClick={() => mudar([...horarios, { hora: '', dias: [1, 2, 3, 4, 5], pauta: 'hoje' }])}>
             + Novo horário
-          </button>
+          </BotaoDeIncluir>
         </div>
       )}
     </>

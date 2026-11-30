@@ -45,7 +45,7 @@ import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfaz
 import { FichaNoCelular, ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
 import { Icone } from './icones';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
-import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, NadaNaBusca, Vazio } from './pecas';
 import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
 import { ACERVOS, ChipKey, Chips, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
 import { Vagas } from './vagas';
@@ -421,9 +421,9 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
             <div className="cfg-lista-topo">
               <h3 className="cfg-grupo">comuns a redação, design e edição</h3>
               {pode.mudar && (
-                <button type="button" className="botao-texto cfg-mais-pessoa" onClick={(e) => abrirNova(e.currentTarget)}>
+                <BotaoDeIncluir className="cfg-mais-pessoa" onClick={(e) => abrirNova(e.currentTarget)}>
                   + Nova atração
-                </button>
+                </BotaoDeIncluir>
               )}
             </div>
             <div className="cfg-filtros" role="group" aria-label="Filtrar por categoria">

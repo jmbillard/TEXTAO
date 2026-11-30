@@ -329,7 +329,11 @@ própria é atração, não filme. Nas Produções (#282), o **card de filme** �
 a etiqueta Filmes no Trello: fica no bloco dos **Filmes** (uma praça sem opção no Trello) em todas as etapas, com ou sem
 designer. O card de **atração da sessão** (o que chega pelo IBMS: Supercine, Sessão de Sábado, S.TARDE…) é a atração
 que vai passar o filme, não o filme: fica na praça da exibição, mostra a atração da sessão (reconhecida pelo começo da
-claquete), e o filme é só o vínculo (dá o pôster).
+claquete), e o filme é só o vínculo (dá o pôster). O vínculo vem de como a equipe liga os dois no Trello: o **card do
+filme anexado** ao card da atração (#283). O PROMeiro lê o anexo na leitura do card que já faz (o card aberto e a
+releitura do checklist) e guarda o filme da Produção do card do filme; nada vira anexo no PROMeiro e nada muda no
+Trello. O **pôster** é de um **filme só**: o card com vários filmes (a semana da Sessão da Tarde, com os títulos na
+lista) fica sem filme e sem pôster; o card de filme não ganha o vínculo de outro card.
 _Evitar_: filme (para o card da sessão)
 
 **VT**:
