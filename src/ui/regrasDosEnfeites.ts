@@ -1,4 +1,4 @@
-/* Os enfeites de fim de ano da tela inicial (fila e agenda): o Natal de 1º a 25 de dezembro e o Ano Novo de 26 de
+/* Os enfeites de fim de ano do Hoje (a tela inicial), da Fila e da Agenda: o Natal de 1º a 25 de dezembro e o Ano Novo de 26 de
    dezembro a 1º de janeiro, sempre pelo relógio de Brasília. No dia 2 de janeiro tudo some. Quem não quiser desliga
    no perfil ("Enfeites"); a escolha fica só neste navegador. */
 
@@ -35,25 +35,25 @@ export function temaDaData(agora: Date): TemaDaData | null {
   return null;
 }
 
-/* ---------- a escolha de ligar, guardada no navegador ---------- */
-/* #267: desligados de fábrica (o app sóbrio, igual para todos); quem quiser liga no perfil. Quem tinha desligado antes
-   ("desligados") continua desligado. */
+/* ---------- a escolha de desligar, guardada no navegador ---------- */
+/* #310: ligados de fábrica (quem nunca mexeu vê os enfeites); quem não quiser desliga no perfil, e só essa escolha fica
+   guardada ("desligados"). O "ligados" guardado no #267 (quando vinham desligados) vale como nada guardado. */
 
 const CHAVE = 'promeiro.enfeites';
 const AVISO = 'promeiro:enfeites';
 
 export function enfeitesLigados(): boolean {
   try {
-    return localStorage.getItem(CHAVE) === 'ligados';
+    return localStorage.getItem(CHAVE) !== 'desligados';
   } catch {
-    return false;
+    return true;
   }
 }
 
 export function ligarEnfeites(ligados: boolean) {
   try {
-    if (ligados) localStorage.setItem(CHAVE, 'ligados');
-    else localStorage.removeItem(CHAVE);
+    if (ligados) localStorage.removeItem(CHAVE);
+    else localStorage.setItem(CHAVE, 'desligados');
   } catch {
     /* sem armazenamento: vale só até recarregar */
   }

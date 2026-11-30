@@ -25,8 +25,8 @@ import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meu
 import { aplicarTema, temaSalvo, type Tema } from './tema';
 import { EscolhaDaTextura } from './TexturaDoPapel';
 import { EscolhaDoEstilo } from './EstiloVisual';
-import { AnoNovoNaAgenda, Enfeites, useTemaDaData } from './Enfeites';
-import { enfeitesLigados, ligarEnfeites, ouvirEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
+import { AnoNovoNaAgenda, Enfeites, useEnfeite, useEnfeitesLigados, useTemaDaData } from './Enfeites';
+import { ligarEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
 import { sair, type Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
@@ -201,8 +201,13 @@ function EscolhaDeTema() {
   );
 }
 
-/** Os enfeites de fim de ano (só aparece quando a data tem tema): ligados ou não, guardado neste navegador. */
-function EscolhaDeEnfeites({ tema, ligados }: { tema: TemaDeFimDeAno; ligados: boolean }) {
+/** Os enfeites de fim de ano (só aparece quando a data tem tema): ligados (de fábrica, #310) ou não, guardado neste
+    navegador. No perfil de toda tela. */
+function EscolhaDeEnfeites() {
+  const data = useTemaDaData();
+  const ligados = useEnfeitesLigados();
+  if (!data) return null;
+  const tema: TemaDeFimDeAno = data.tema;
   return (
     <div className="escolha-tema escolha-enfeites">
       <div className="rotulo">Enfeites {tema === 'natal' ? 'de Natal' : 'de Ano Novo'}</div>
@@ -252,7 +257,7 @@ function AreasDoPerfil() {
 }
 
 /** Quem está usando. Com login na porta, só mostra; sem ele, deixa a pessoa se identificar. */
-export function Perfil({ identidade, definirPerfil, cadastros, filmes, configuracao, correcoes, aoMudarCor, enfeites }: Pick<Props, 'identidade' | 'definirPerfil'> & { cadastros?: () => void; filmes?: () => void; configuracao?: () => void; correcoes?: () => void; aoMudarCor?: () => void; enfeites?: { tema: TemaDeFimDeAno; ligados: boolean } }) {
+export function Perfil({ identidade, definirPerfil, cadastros, filmes, configuracao, correcoes, aoMudarCor }: Pick<Props, 'identidade' | 'definirPerfil'> & { cadastros?: () => void; filmes?: () => void; configuracao?: () => void; correcoes?: () => void; aoMudarCor?: () => void }) {
   const meuEmail = identidade?.email ?? '';
   const [minhaCor, setMinhaCor] = useState(() => corDe(meuEmail));
   useEffect(() => setMinhaCor(corDe(meuEmail)), [meuEmail]);
@@ -357,7 +362,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
           <EscolhaDaTextura />
           <EscolhaDoEstilo />
           <EscolhaDoCodigoDasVersoes />
-          {enfeites && <EscolhaDeEnfeites {...enfeites} />}
+          <EscolhaDeEnfeites />
           {meuEmail && (
             <EscolhaDeCor
               email={meuEmail}
@@ -1083,11 +1088,9 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
 export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, montarPauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
-  // os enfeites de fim de ano: só na tela inicial, e não com a comparação aberta por cima
-  const temaDaData = useTemaDaData();
-  const [enfeitesSim, setEnfeitesSim] = useState(enfeitesLigados);
-  useEffect(() => ouvirEnfeites(setEnfeitesSim), []);
-  const enfeite = enfeitesSim && !aoFundo ? temaDaData : null;
+  // os enfeites de fim de ano (#310: também no Hoje), não com a comparação aberta por cima
+  const enfeiteLigado = useEnfeite();
+  const enfeite = aoFundo ? null : enfeiteLigado;
   // tirar da fila: some na hora, mas só é apagado depois de alguns segundos, para dar tempo de desfazer
   const [saindo, setSaindo] = useState<Resumo | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<'prontos' | 'revisar' | null>(null);
@@ -1450,7 +1453,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} enfeites={temaDaData ? { tema: temaDaData.tema, ligados: enfeitesSim } : undefined} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (

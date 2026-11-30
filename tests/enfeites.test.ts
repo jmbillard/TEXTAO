@@ -43,30 +43,40 @@ describe('o tema de cada data', () => {
   });
 });
 
-describe('a escolha de ligar os enfeites (#267: desligados de fábrica)', () => {
+describe('a escolha de desligar os enfeites (#310: ligados de fábrica)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
   });
-  it('vem desligada; ligada no perfil, fica ligada depois de recarregar, e desliga de novo', () => {
-    expect(enfeitesLigados()).toBe(false);
-    ligarEnfeites(true);
+  it('sem nada guardado, vêm ligados', () => {
     expect(enfeitesLigados()).toBe(true);
+  });
+  it('desligados no perfil, ficam desligados depois de recarregar (a escolha guardada é a de desligar)', () => {
     ligarEnfeites(false);
+    expect(localStorage.getItem('promeiro.enfeites')).toBe('desligados');
     expect(enfeitesLigados()).toBe(false);
   });
-  it('quem tinha desligado antes continua desligado', () => {
-    localStorage.setItem('promeiro.enfeites', 'desligados');
-    expect(enfeitesLigados()).toBe(false);
+  it('ligados de novo, não fica nada guardado', () => {
+    ligarEnfeites(false);
+    ligarEnfeites(true);
+    expect(localStorage.getItem('promeiro.enfeites')).toBeNull();
+    expect(enfeitesLigados()).toBe(true);
   });
-  it('sem armazenamento no navegador, os enfeites ficam desligados e ligar não quebra', () => {
+  it('quem tinha ligado no #267 continua com eles ligados', () => {
+    localStorage.setItem('promeiro.enfeites', 'ligados');
+    expect(enfeitesLigados()).toBe(true);
+  });
+  it('sem armazenamento no navegador, os enfeites ficam ligados e desligar não quebra', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('bloqueado');
     });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('bloqueado');
     });
-    expect(enfeitesLigados()).toBe(false);
-    expect(() => ligarEnfeites(true)).not.toThrow();
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('bloqueado');
+    });
+    expect(enfeitesLigados()).toBe(true);
+    expect(() => ligarEnfeites(false)).not.toThrow();
   });
 });

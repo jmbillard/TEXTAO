@@ -1,4 +1,4 @@
-/* Os enfeites de fim de ano da tela inicial (Enfeites.tsx): uma camada por cima da página, que não recebe o mouse
+/* Os enfeites de fim de ano do Hoje, da Fila e da Agenda (Enfeites.tsx): uma camada por cima da página, que não recebe o mouse
    (só as bolas e as taças, para o balanço e o brinde). Nada fica sobre os cards nem sobre o texto; nada muda o
    layout; nada pisca rápido. Traço à mão nos tokens do app, sem sombra. */
 :root { --fio: #9b968b; --neve: #fffefb; --halo-lampada: 0; }
@@ -55,6 +55,9 @@
 
 /* ---------- Ano Novo: taças, fogos, confete e contagem ---------- */
 .enfeites .tacas .copo { fill: none; stroke: var(--tinta2); stroke-width: 1.2; }
+/* sobre a faixa do topo escura (Retrô) ou colorida (Gradientes), o copo na cor do logo */
+:root[data-estilo='retro'] .enfeites .no-topo .tacas .copo { stroke: #f4f4f4; }
+:root[data-estilo='gradientes'] .enfeites .no-topo .tacas .copo { stroke: #fff; }
 .enfeites .tacas .bebida { fill: color-mix(in srgb, var(--producao) 45%, transparent); stroke: none; }
 .enfeites .tacas .tinim { stroke: var(--producao); stroke-width: 1.2; }
 .enfeites .tacas .bolha { fill: var(--producao); opacity: 0; animation: enfeite-bolha 3.6s ease-in infinite; animation-delay: var(--atraso, 0s); }
@@ -93,6 +96,9 @@
 .enfeites .contagem-mao { position: absolute; font: 500 15px/1 var(--sans); color: var(--ultra); white-space: nowrap; }
 .enfeites .contagem-mao svg { position: absolute; left: -2px; top: calc(100% - 1px); width: calc(100% + 4px); height: 7px; overflow: visible; }
 .enfeites .contagem-mao svg path { stroke: var(--ultra); stroke-width: 1.6; vector-effect: non-scaling-stroke; opacity: 0.7; }
+/* o dia 1º no Hoje (#310): o ano novo no lugar da contagem, em dourado, como o "2027!" da agenda */
+.enfeites .contagem-mao.ano { font-weight: 600; font-size: 17px; color: var(--producao); }
+.enfeites .contagem-mao.ano svg path { stroke: var(--producao); }
 
 /* o dia 1º na agenda: "2027!" à mão, em dourado, no lugar do "amanhã" (dia 31) ou do "hoje" (dia 1º). A palavra fica
    na página, transparente, e guarda o lugar: o layout não muda */

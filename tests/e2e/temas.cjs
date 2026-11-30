@@ -171,7 +171,8 @@ const estiloNaRaiz = (p) => p.evaluate(() => document.documentElement.getAttribu
 const ilustracoes = (p) =>
   p.evaluate(() =>
     [...document.querySelectorAll('.fila-festa, .claq-gigante, .confete, .lq-cena')]
-      .filter((e) => e.getBoundingClientRect().width > 0)
+      // os enfeites de fim de ano (#310) seguem a escolha da pessoa, também no Careta: o confete deles não é ilustração
+      .filter((e) => e.getBoundingClientRect().width > 0 && !e.closest('.enfeites'))
       .map((e) => e.className),
   );
 
