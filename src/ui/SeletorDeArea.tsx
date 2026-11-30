@@ -214,11 +214,11 @@ function useNomesDoTopo() {
 const ESMAECER = 20;
 
 /**
- * A rolagem do menu do topo no celular (#209, #313). As pontas: a que tem mais para rolar esmaece
- * (`data-mais-antes` e `data-mais-depois` no nav, que ligam a máscara em areas.css), para nenhum ícone aparecer cortado
- * em seco na borda. A tela aberta fica à vista, fora do esmaecido: rola até ela ao montar, ao trocar de tela e sempre
- * que a largura do menu muda (a letra do estilo que carrega depois e alarga o logo, o aparelho que gira). A rolagem
- * da pessoa fica como ela deixou enquanto a largura não muda.
+ * A rolagem do menu do topo no celular (#209, #313). As pontas: a que tem mais para rolar esmaece (`data-mais-antes`
+ * e `data-mais-depois` no nav, que ligam a máscara em areas.css), para nenhum ícone aparecer cortado em seco na borda.
+ * A tela aberta fica à vista, fora do esmaecido (rola até ela ficar no meio do menu): ao montar, ao trocar de tela e
+ * sempre que a largura do menu muda (a letra do estilo que carrega depois e alarga o logo, o aparelho que gira). A
+ * rolagem da pessoa fica como ela deixou enquanto a largura não muda.
  */
 function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefined) {
   useLayoutEffect(() => {
@@ -234,10 +234,8 @@ function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefine
         const folga = parseFloat(getComputedStyle(nav).getPropertyValue('--esmaecer')) || ESMAECER;
         const n = nav.getBoundingClientRect();
         const f = fundo.getBoundingClientRect();
-        const antes = n.left + folga - f.left;
-        const depois = f.right - (n.right - folga);
-        if (antes > 0) nav.scrollLeft -= Math.ceil(antes);
-        else if (depois > 0) nav.scrollLeft += Math.ceil(depois);
+        // fora da vista (ou dentro do esmaecido de uma ponta): rola até ela ficar no meio do menu
+        if (f.left < n.left + folga - 0.5 || f.right > n.right - folga + 0.5) nav.scrollLeft += Math.round(f.left + f.width / 2 - (n.left + n.width / 2));
       }
       marcar();
     };

@@ -591,7 +591,8 @@ function conferirARolagem(r, onde, estilo) {
   assert.ok(r.pintado && !r.linkPintado, `${onde}: o fundo tingido no ícone, não no quadrado do toque`);
   assert.ok(r.dentro, `${onde}: o fundo tingido dentro do quadrado do toque`);
   for (const lado of r.folga) assert.ok(lado >= 5.5 && lado <= 8.5, `${onde}: o fundo justo ao ícone, com 6 a 8 px de folga (${r.folga})`);
-  if (estilo === 'retro') assert.equal(r.raio, 0, `${onde}: no Retrô, o fundo sem raio`);
+  // o Retrô e o Cyberpunk não têm raio em nada (estilosVisuais.css)
+  if (estilo === 'retro' || estilo === 'cyber') assert.equal(r.raio, 0, `${onde}: no ${estilo === 'retro' ? 'Retrô' : 'Cyberpunk'}, o fundo sem raio`);
   else assert.ok(r.raio > 0, `${onde}: o fundo com o raio do estilo`);
 }
 
