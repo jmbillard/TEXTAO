@@ -12,6 +12,9 @@
         if (t === 'claro' || t === 'escuro') document.documentElement.setAttribute('data-theme', t === 'escuro' ? 'dark' : 'light');
         // a cópia da textura do papel (#262): a folha não pisca com a textura antes da preferência chegar
         if (localStorage.getItem('promeiro.textura') === 'sem') document.documentElement.setAttribute('data-textura', 'sem');
+        // a cópia do tema visual (#265): fora do Clássico, a tela não pisca no Clássico antes da preferência chegar
+        var e = localStorage.getItem('promeiro.estilo');
+        if (e === 'gradientes' || e === 'careta' || e === 'retro' || e === 'cyber') document.documentElement.setAttribute('data-estilo', e);
       } catch (e) {}
     </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

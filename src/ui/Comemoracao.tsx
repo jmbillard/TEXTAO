@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { criarPalco, escreverFrase, FraseAMao, sorteio, SUAVE } from './cena';
 import type { Tira } from './regrasDaComemoracao';
 import { semMovimento } from './util';
+import { useEstiloVisual } from './EstiloVisual';
 
 /*
   A comemoração de uma lista que zerou: a claquete gigante se desenha no meio da lista vazia e bate; na batida, as
@@ -308,7 +309,9 @@ export function Comemoracao({
   aoBater?: () => void;
   aoAcabar?: () => void;
 }) {
-  const [rodando, setRodando] = useState(() => animar && !semMovimento());
+  // no Careta (#265), sem a ilustração nem a animação extra: a frase, parada, como com o movimento reduzido
+  const careta = useEstiloVisual() === 'careta';
+  const [rodando, setRodando] = useState(() => animar && !semMovimento() && !careta);
   const raiz = useRef<HTMLDivElement>(null);
   const claq = useRef<HTMLDivElement>(null);
   const confete = useRef<HTMLDivElement>(null);

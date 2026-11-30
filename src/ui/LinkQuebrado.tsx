@@ -6,6 +6,7 @@ import type { Lapide, Leitura } from '../dados/armazenamento';
 import { Icone } from './icones';
 import { diaEMes, lembrarVariante, partesDaClaquete, varianteDaVez, type Variante } from './linkQuebrado';
 import { SetaCurvaEm } from './setaCurva';
+import { useEstiloVisual } from './EstiloVisual';
 import './linkQuebrado.css';
 
 export type CasoQuebrado =
@@ -116,6 +117,14 @@ export function LinkQuebrado({ caso, voltar, buscar, abrir, verPrevias, tentar }
       );
   }
 
+  // no Careta (#265), sem a ilustração: o ícone simples do caso
+  const careta = useEstiloVisual() === 'careta';
+  if (careta && (cena || caso.tipo === 'erro'))
+    cena = (
+      <span className="lq-icone" aria-hidden="true">
+        <Icone nome={caso.tipo === 'erro' ? 'atencao' : lapide ? (lapide.substituto && abrir ? 'refazer' : 'lixo') : caso.tipo === 'sem-permissao' ? 'cadeado' : caso.tipo === 'nao-existe' ? 'lupa' : caso.tipo === 'apagado' ? 'lixo' : 'relogio'} tam={26} />
+      </span>
+    );
   return (
     <div className={`lq-pagina ${caso.tipo === 'erro' ? 'lq-simples' : ''}`}>
       <section className="lq" aria-labelledby="lq-titulo" data-caso={lapide ? (lapide.substituto && abrir ? 'nova' : 'lapide') : caso.tipo} data-variante={sorteia ? variante : undefined}>

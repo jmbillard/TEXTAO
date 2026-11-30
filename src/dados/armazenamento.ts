@@ -1206,6 +1206,16 @@ export async function lembrarTexturaDoPapel(textura: TexturaDoPapel): Promise<bo
   return guardarEAvisar(CHAVE_DA_TEXTURA, textura);
 }
 
+/** O tema visual (#265): a escolha da pessoa no perfil; sem escolha, o Clássico. */
+export const estiloVisual = (): EstiloVisual => estiloDe(minhasPreferencias);
+
+/** A pessoa escolheu o tema no perfil: vale na hora, em todas as telas, e o servidor guarda, por pessoa, para qualquer
+    aparelho. Devolve se ficou guardado. */
+export async function lembrarEstiloVisual(estilo: EstiloVisual): Promise<boolean> {
+  if (estiloVisual() === estilo) return true;
+  return guardarEAvisar(CHAVE_DO_ESTILO, estilo);
+}
+
 /** A coluna das páginas da Configuração recolhida (#218), lembrada por pessoa. */
 export const colunaDaConfiguracaoRecolhida = (): boolean => colunaRecolhida(minhasPreferencias);
 
@@ -1393,6 +1403,7 @@ import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDa
 import { CHAVE_DO_GANTT, ganttDe, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
 import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
+import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVisual';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };

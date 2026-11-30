@@ -1,0 +1,348 @@
+// Ponta a ponta dos temas visuais (#265), rodado à parte do vitest: `npm run e2e:temas`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello de
+// mentira e pessoas fictícias: a Lia (Designer), o Bruno (Editor) e a Rita (Redatora). Passa pelas 10 combinações (os
+// 5 temas, Clássico, Gradientes, Careta, Retrô 8-bit e Cyberpunk, no claro e no escuro) nas telas principais: as
+// Produções, o card aberto (nas visões da designer e do editor), a Fila, a Pauta, os Roteiros e a folha do roteiro, as
+// Campanhas (a lista e a página) e o perfil. Em cada uma: a raiz com o tema (`data-estilo`, nenhum no Clássico), as
+// conferências de coerência (nada de check verde, nenhum risco reto, nada de letra à mão nem texto inclinado, nenhuma
+// barra de rolagem sobre canto arredondado, nada vaza da página) e, no Careta, nenhuma ilustração. No perfil, a escolha
+// do tema é o SeletorComIcones (a opção não escolhida só com o ícone); a Lia escolhe um tema, recarrega a página e ele
+// continua (a preferência dela no servidor), e o do Bruno continua o dele.
+//
+// Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
+// NODE_PATH=$(npm root -g) npm run e2e:temas
+// Com CAPTURAS=pasta, grava as capturas (densidade 2) das Produções e do card aberto (designer e editor), no computador
+// e no celular, em cada combinação. Com ANTES=1, só o Clássico e sem mexer no tema (as capturas de antes do #265, para
+// comparar com as de depois). Com SO=retro,cyber, só esses temas.
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { checksVerdes, letraAMao, riscosRetos, rolagemNosCantos, textosInclinados } = require('./coerencia.cjs');
+const RAIZ = join(__dirname, '..', '..');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:temas');
+  process.exit(2);
+}
+
+const CHEFE = 'chefe.ficticia@exemplo.com';
+const LIA = 'lia.moraes@exemplo.com';
+const BRUNO = 'bruno.teixeira@exemplo.com';
+const RITA = 'rita.sousa@exemplo.com';
+const CAPTURAS = process.env.CAPTURAS || '';
+const ANTES = !!process.env.ANTES;
+const ESTILOS = ANTES ? ['classico'] : ['classico', 'gradientes', 'careta', 'retro', 'cyber'].filter((e) => !process.env.SO || process.env.SO.split(',').includes(e));
+const MODOS = ['claro', 'escuro'];
+const CHAVE = 'tema.estilo';
+const ROTEIRO = 'temas-roteiro-1';
+
+const DIA = 86_400_000;
+const agora = Date.now();
+const dm = (n) => new Date(agora + n * DIA).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+const diaSP = (n) => new Date(agora + n * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const ha = (n) => new Date(agora - n * DIA).toISOString();
+const sp = (dia, h) => new Date(`${dia}T${h}:00-03:00`).toISOString();
+const card = (n) => `c0ffee${String(n).padStart(18, '0')}`;
+const linha = (id, fields) => ({ id, fields: { status: '[]', designers: null, arquivado: false, entregue: false, praca: null, filme: null, ...fields } });
+
+const ARTE = [
+  linha('recT1', { card_ID: card(1), claquete: `Show da Noite ${dm(1)} SP`, artes: 'HOJE | AMANHÃ | DOMINGO', data_entrada: ha(1) }),
+  linha('recT2', { card_ID: card(2), claquete: `Festa na Praça ${dm(2)} SP`, artes: 'HOJE', prioridade: 'ALTA', data_entrada: ha(1) }),
+  linha('recT3', { card_ID: card(3), claquete: `Cozinha de Vó ${dm(0)} SP`, artes: 'HOJE | AMANHÃ', status: '["PRODUZINDO"]', designers: '["Lia Moraes"]', data_entrada: ha(2) }),
+  linha('recT4', { card_ID: card(4), claquete: `Novela Sinfonia ${dm(1)} (AH)`, status: '["PRODUZINDO","AGUARDANDO MATERIAL"]', designers: '["Dora Lima"]', artes: 'HOJE | AMANHÃ', data_entrada: ha(2) }),
+  linha('recT5', { card_ID: card(5), claquete: `Jogo Final ${dm(-1)}`, status: '["FINALIZADO"]', designers: '["Dora Lima"]', entregue: true, data_entrada: ha(3), data_entrega: ha(1) }),
+  linha('recT7', { card_ID: card(7), claquete: `Rio Verão ${dm(3)}`, artes: 'VINHETA', data_entrada: ha(0.5) }),
+];
+const DESIGNERS = [
+  { id: 'recDesLia', fields: { designer: 'Lia Moraes', email: LIA, designer_ID: 'membroLia', status: 'ativo' } },
+  { id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', designer_ID: 'membroDora', status: 'ativo' } },
+];
+const ATRACOES = [
+  { id: 'recAtr1', fields: { atracao: 'Show da Noite', categoria: 'Variedades', output_win: '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOW DA NOITE' } },
+  { id: 'recAtr2', fields: { atracao: 'Festa na Praça', categoria: 'Variedades', output_win: '\\\\arte-ficticia\\PROMO\\OUTPUT\\FESTA NA PRACA' } },
+  { id: 'recAtr3', fields: { atracao: 'Cozinha de Vó', categoria: 'Variedades', output_win: '\\\\arte-ficticia\\PROMO\\OUTPUT\\COZINHA DE VO' } },
+];
+const PAUTA = [
+  { id: 'recPautaT1', fields: { claquete: `Cozinha de Vó ${dm(0)} SP`, key: `COZINHA DE VÓ ${dm(0)} SP`, editor: { id: 'recBruno', title: 'Bruno Teixeira' }, data: sp(diaSP(0), '00:00'), expediente_inicio: sp(diaSP(0), '14:00'), expediente_fim: sp(diaSP(0), '22:00'), anotacao: null, alterado_em: ha(0.1) } },
+  { id: 'recPautaT2', fields: { claquete: `Show da Noite ${dm(1)} SP`, key: `SHOW DA NOITE ${dm(1)} SP`, editor: { id: 'recBruno', title: 'Bruno Teixeira' }, data: sp(diaSP(0), '00:00'), expediente_inicio: sp(diaSP(0), '14:00'), expediente_fim: sp(diaSP(0), '22:00'), anotacao: null, alterado_em: ha(0.1) } },
+];
+
+const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
+
+async function montar() {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests/fixtures/teable-falso.mjs'));
+  const { comTabelas } = await import(join(RAIZ, 'servidor/tabelas-do-teable.mjs'));
+  const { criarCadastros } = await import(join(RAIZ, 'servidor/cadastros.mjs'));
+  const registros = { ARTE_producao: ARTE, designers: DESIGNERS, atracoes: ATRACOES, EDICAO_producao: PAUTA, redatores: [{ id: 'recRedRita', fields: { redator: 'Rita Sousa', email: RITA } }], KEY_redatores: [], editores: [{ id: 'recEdBruno', fields: { editor: 'Bruno Teixeira', email: BRUNO } }], KEY_editores: [] };
+  const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e', EDICAO_producao: 'pauta_e2e', redatores: 'redatores_e2e', KEY_redatores: 'kred_e2e', editores: 'editores_e2e', KEY_editores: 'kedi_e2e' }, { registros });
+  const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+  const checklists = new Map();
+  let nItem = 0;
+  const itensDe = (id) => {
+    if (!checklists.has(id)) checklists.set(id, String(ARTE.find((l) => l.fields.card_ID === id)?.fields.artes ?? '').split('|').map((a) => a.trim()).filter(Boolean).map((name, i) => ({ id: `item${++nItem}`, name, state: i === 0 ? 'complete' : 'incomplete' })));
+    return checklists.get(id);
+  };
+  // o Trello de mentira: só responde, nada sai para a rede
+  const buscar = async (u, init = {}) => {
+    const metodo = init.method ?? 'GET';
+    const caminho = new URL(u).pathname;
+    const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
+    if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
+    if (metodo === 'GET' && /^\/1\/boards\/quadroT/.test(caminho)) return Response.json(caminho.endsWith('quadroT') ? { name: 'Quadro fictício' } : []);
+    return Response.json(metodo === 'GET' ? [] : {});
+  };
+  const listas = { TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_G5: 'entradaG5', TRELLO_SAIDA_G5: 'saidaG5', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ' };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroT' }, consultar: teable.consultar, buscar };
+  const envCad = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, TEABLE_REDATORES: 'tblFalso_bseFalso_redatores', TEABLE_KEY_REDATORES: 'tblFalso_bseFalso_KEY_redatores', TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' };
+  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: criarCadastros(envCad, { buscar: teable }), env: { ...envCad, ...listas, TRELLO_QUADRO: 'quadroT', PAPEL_DE_QUEM_CHEGA_NO_E2E: 'convidado' } });
+  await s.app.pessoasProntas;
+  for (const e of [CHEFE, LIA, BRUNO, RITA]) await fetch(`${s.api}/eu`, { headers: h(e) });
+  for (const e of [LIA, BRUNO, RITA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(e) });
+  const papel = (email, nome, p) => fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: h(CHEFE), body: JSON.stringify({ acao: 'papel', email, nome, papel: p }) }).then((r) => r.status);
+  assert.deepEqual([await papel(LIA, 'Lia Moraes', 'designer'), await papel(BRUNO, 'Bruno Teixeira', 'editor'), await papel(RITA, 'Rita Sousa', 'redator')], [200, 200, 200]);
+  assert.equal((await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h(CHEFE) })).status, 200);
+  // o roteiro da Rita, sendo escrito
+  assert.equal((await fetch(`${s.api}/roteiros-escritos`, { method: 'POST', headers: h(RITA), body: JSON.stringify({ id: ROTEIRO, titulo: 'Festa na Praça, a chamada' }) })).status, 201);
+  // a campanha, com duas Produções
+  const idDe = (inicio) => s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get(`${inicio}%`).id;
+  const comoLia = (caminho, corpo) => fetch(`${s.api}${caminho}`, { method: 'POST', headers: h(LIA), body: JSON.stringify(corpo) }).then((r) => r.json());
+  const { campanha } = await comoLia('/campanhas', { nome: 'Fim de Ano' });
+  await comoLia(`/campanhas/${campanha.id}/producoes`, { producoes: ['Show da Noite', 'Festa na Praça'].map(idDe), liga: true });
+  // o id fixo: o tom da etiqueta sai do id, e as capturas de antes e de depois saem iguais
+  s.db.exec('PRAGMA foreign_keys = OFF');
+  s.db.prepare('UPDATE campanhas SET id = ? WHERE id = ?').run('camp-temas-fim-de-ano', campanha.id);
+  s.db.prepare('UPDATE campanhas_producoes SET campanha_id = ? WHERE campanha_id = ?').run('camp-temas-fim-de-ano', campanha.id);
+  s.db.exec('PRAGMA foreign_keys = ON');
+  s.campanha = 'camp-temas-fim-de-ano';
+  // a 1440 px cabem duas praças abertas: a G5 e o SP (o da Festa, com a prioridade), com o RJ recolhido
+  for (const e of [LIA, BRUNO]) assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(e), body: JSON.stringify({ 'producoes.recolhidos': ['RJ'] }) })).status, 200);
+  return s;
+}
+
+/** Guarda o tema da pessoa no servidor (a preferência `tema.estilo`). */
+async function lembrar(s, email, estilo) {
+  const r = await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(email), body: JSON.stringify({ [CHAVE]: estilo }) });
+  assert.equal(r.status, 200, `o tema ${estilo} guardado para ${email}`);
+}
+
+const COMPUTADOR = { viewport: { width: 1440, height: 900 } };
+const CELULAR = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+
+async function abrir(b, s, email, hash, { modo, celular = false } = {}) {
+  const ctx = await b.newContext({ ...(celular ? CELULAR : COMPUTADOR), locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(s.url + hash);
+  await p.locator('.barra-topo .perfil').first().waitFor({ timeout: 15000 });
+  return { ctx, p, erros };
+}
+
+/** Espera o movimento da tela parar (as animações que têm fim, fora o trilho da caixinha do desfazer). */
+const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
+
+async function capturar(p, nome, inteira = false) {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await quieta(p);
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
+}
+
+/** O tema na raiz: o atributo data-estilo (nenhum no Clássico). */
+const estiloNaRaiz = (p) => p.evaluate(() => document.documentElement.getAttribute('data-estilo'));
+
+/** As ilustrações à vista (as cenas das telas de exceção e da fila zerada): no Careta, nenhuma. */
+const ilustracoes = (p) =>
+  p.evaluate(() =>
+    [...document.querySelectorAll('.fila-festa, .claq-gigante, .confete, .lq-cena')]
+      .filter((e) => e.getBoundingClientRect().width > 0)
+      .map((e) => e.className),
+  );
+
+/**
+ * As quinas cortadas do Cyberpunk (o recorte do `clip-path`, de `--c` px): nenhuma área que rola com a barra à vista
+ * encosta na quina de baixo à direita (a de cima à direita fica inteira) de uma peça recortada em volta dela (a barra seria cortada
+ * na diagonal). Vazio é o certo.
+ */
+const rolagemNasQuinas = (p) =>
+  p.evaluate(() => {
+    const fora = [];
+    for (const no of document.querySelectorAll('*')) {
+      const cs = getComputedStyle(no);
+      if (!/auto|scroll/.test(cs.overflowY) || no.scrollHeight <= no.clientHeight + 1 || cs.scrollbarWidth === 'none') continue;
+      const r = no.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      for (let acima = no; acima && acima !== document.documentElement; acima = acima.parentElement) {
+        const as = getComputedStyle(acima);
+        if (as.clipPath === 'none') continue;
+        const c = parseFloat(as.getPropertyValue('--c')) || 0;
+        const a = acima.getBoundingClientRect();
+        const direita = a.right - r.right;
+        // a barra (a faixa da direita da área) fica fora do triângulo da quina: a distância até a quina, somada, passa de c
+        if (direita + (a.bottom - r.bottom) < c) fora.push(`${no.className} na quina de ${acima.className}`);
+      }
+    }
+    return fora;
+  });
+
+/** As conferências de coerência numa tela (a mesma lista em todas). */
+async function coerente(p, onde, estilo) {
+  await quieta(p);
+  // as capturas de antes do #265 só fotografam
+  if (ANTES) return;
+  assert.equal(await estiloNaRaiz(p), estilo === 'classico' ? null : estilo, `${onde}: o tema na raiz`);
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
+  assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
+  assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
+  assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra de rolagem sobre canto arredondado`);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
+  if (estilo === 'careta') assert.deepEqual(await ilustracoes(p), [], `${onde}: no Careta, nenhuma ilustração`);
+  if (estilo === 'cyber') assert.deepEqual(await rolagemNasQuinas(p), [], `${onde}: nenhuma barra de rolagem na quina cortada`);
+}
+
+/** Abre o card da claquete nas Produções e espera ele assentar. */
+async function abrirCard(p, claquete) {
+  const cartao = p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) }).first();
+  await cartao.waitFor({ timeout: 10000 });
+  await cartao.locator('.prod-claquete').first().click();
+  const painel = p.locator('section.card-aberto');
+  await painel.waitFor();
+  await quieta(p);
+  return painel;
+}
+
+async function umaCombinacao(b, s, estilo, modo) {
+  const nome = `${estilo}-${modo}`;
+  if (!ANTES) for (const e of [LIA, BRUNO, RITA]) await lembrar(s, e, estilo);
+
+  // as Produções e o card aberto, nas duas visões, no computador e no celular
+  for (const celular of [false, true]) {
+    const aparelho = celular ? 'celular' : 'computador';
+    for (const [visao, email] of [['designer', LIA], ['editor', BRUNO]]) {
+      const { ctx, p, erros } = await abrir(b, s, email, '#/designer/producoes', { modo, celular });
+      await p.locator('.prod-card').first().waitFor({ timeout: 10000 });
+      const onde = `${nome} ${aparelho} ${visao}`;
+      if (visao === 'designer') {
+        await coerente(p, `${onde}: Produções`, estilo);
+        await capturar(p, `producoes-${nome}-${aparelho}`);
+      }
+      await abrirCard(p, 'Festa na Praça');
+      await coerente(p, `${onde}: card aberto`, estilo);
+      await capturar(p, `card-${nome}-${visao}-${aparelho}`, celular);
+      assert.deepEqual(erros, [], `${onde}: sem erro na página`);
+      await ctx.close();
+    }
+  }
+
+  // as outras telas principais, no computador
+  const telas = [
+    ['Fila', LIA, '#/designer', '.barra-topo .perfil'],
+    ['Pauta', BRUNO, '#/pauta', '.pauta-cabeca'],
+    ['Roteiros', RITA, '#/roteiros', '.meus-roteiros'],
+    ['Folha do roteiro', RITA, `#/roteiros/${ROTEIRO}`, '.folha-escrita'],
+    ['Campanhas', LIA, '#/campanhas', '.barra-topo .perfil'],
+    ['Campanha', LIA, `#/campanhas/${s.campanha}`, '.barra-topo .perfil'],
+  ];
+  for (const [tela, email, hash, pronto] of telas) {
+    const { ctx, p, erros } = await abrir(b, s, email, hash, { modo });
+    await p.locator(pronto).first().waitFor({ timeout: 10000 });
+    await p.waitForTimeout(300);
+    await coerente(p, `${nome}: ${tela}`, estilo);
+    await capturar(p, `outras/${tela.toLowerCase().replace(/ /g, '-')}-${nome}`);
+    assert.deepEqual(erros, [], `${nome}: ${tela} sem erro na página`);
+    await ctx.close();
+  }
+
+  // o perfil
+  {
+    const { ctx, p, erros } = await abrir(b, s, LIA, '#/designer/producoes', { modo });
+    await p.locator('.perfil-botao').click();
+    await p.locator('.perfil-painel').waitFor();
+    await coerente(p, `${nome}: perfil`, estilo);
+    if (!ANTES) {
+      const seletor = p.getByRole('radiogroup', { name: 'Estilo' });
+      await seletor.waitFor();
+      assert.equal(await seletor.locator('[aria-checked="true"]').getAttribute('aria-label'), NOMES[estilo], `${nome}: o perfil mostra o tema escolhido`);
+      // o SeletorComIcones: a opção não escolhida mostra só o ícone (o nome fica no title e no aria-label)
+      const nomesAVista = await seletor.locator('button[aria-checked="false"] .seletor-com-icones-nome').evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().width > 1).length);
+      assert.equal(nomesAVista, 0, `${nome}: as opções não escolhidas só com o ícone`);
+      // nada vaza do painel: o seletor e o nome da escolhida cabem nele
+      const vaza = await seletor.evaluate((e) => {
+        const painel = e.closest('.perfil-painel-rolar').getBoundingClientRect();
+        const nome = e.querySelector('[aria-checked="true"] .seletor-com-icones-nome');
+        return e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > painel.right + 1 || nome.scrollWidth > nome.clientWidth + 1;
+      });
+      assert.equal(vaza, false, `${nome}: o seletor do tema cabe no painel`);
+    }
+    await capturar(p, `outras/perfil-${nome}`);
+    assert.deepEqual(erros, [], `${nome}: perfil sem erro na página`);
+    await ctx.close();
+  }
+  console.log(`  ✓ ${nome}: Produções, card (designer e editor, computador e celular), Fila, Pauta, Roteiros, folha, Campanhas e perfil`);
+}
+
+const NOMES = { classico: 'Clássico', gradientes: 'Gradientes', careta: 'Careta', retro: 'Retrô 8-bit', cyber: 'Cyberpunk' };
+
+/** A escolha no perfil fica lembrada: a Lia escolhe, recarrega e o tema continua; o do Bruno continua o dele. */
+async function escolhaLembrada(b, s) {
+  await lembrar(s, LIA, 'classico');
+  await lembrar(s, BRUNO, 'classico');
+  const { ctx, p, erros } = await abrir(b, s, LIA, '#/designer/producoes', { modo: 'claro' });
+  assert.equal(await estiloNaRaiz(p), null, 'sem escolha, o Clássico: nenhum data-estilo');
+  await p.locator('.perfil-botao').click();
+  await p.locator('.perfil-painel').waitFor();
+  for (const estilo of ['careta', 'cyber']) {
+    await p.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio', { name: NOMES[estilo], exact: true }).click();
+    await p.waitForFunction((e) => document.documentElement.getAttribute('data-estilo') === e, estilo);
+  }
+  // a escolha chega ao servidor
+  await p.waitForFunction(async () => ((await (await fetch('/api/eu')).json()).preferencias ?? {})['tema.estilo'] === 'cyber');
+  await p.reload();
+  await p.locator('.barra-topo .perfil').first().waitFor();
+  assert.equal(await estiloNaRaiz(p), 'cyber', 'depois de recarregar, o Cyberpunk continua');
+  // sem a cópia do navegador, quem manda é o servidor
+  await p.evaluate(() => localStorage.removeItem('promeiro.estilo'));
+  await p.reload();
+  await p.locator('.prod-card').first().waitFor();
+  await p.waitForFunction(() => document.documentElement.getAttribute('data-estilo') === 'cyber');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  const bruno = await abrir(b, s, BRUNO, '#/designer/producoes', { modo: 'claro' });
+  await bruno.p.locator('.prod-card').first().waitFor();
+  assert.equal(await estiloNaRaiz(bruno.p), null, 'o tema é da Lia: o Bruno continua no Clássico');
+  await bruno.ctx.close();
+  // de volta ao Clássico pelo perfil: a raiz fica sem o atributo
+  const volta = await abrir(b, s, LIA, '#/designer/producoes', { modo: 'claro' });
+  await volta.p.locator('.perfil-botao').click();
+  await volta.p.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio', { name: 'Clássico', exact: true }).click();
+  await volta.p.waitForFunction(() => !document.documentElement.hasAttribute('data-estilo'));
+  await volta.ctx.close();
+  console.log('  ✓ a escolha no perfil fica lembrada depois de recarregar, por pessoa');
+}
+
+(async () => {
+  const s = await montar();
+  const b = await chromium.launch();
+  let falhou = false;
+  try {
+    for (const estilo of ESTILOS) for (const modo of MODOS) await umaCombinacao(b, s, estilo, modo);
+    if (!ANTES) await escolhaLembrada(b, s);
+    console.log('e2e temas: ok');
+  } catch (e) {
+    falhou = true;
+    console.error(e);
+  } finally {
+    await b.close();
+    await s.descer();
+  }
+  process.exit(falhou ? 1 : 0);
+})();

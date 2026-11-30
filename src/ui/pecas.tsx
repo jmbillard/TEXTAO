@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
@@ -7,6 +7,7 @@ import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
 import { Icone } from './icones';
 import { RABISCO } from './cena';
+import { useEstiloVisual } from './EstiloVisual';
 
 /** Os traços do círculo à caneta (viewBox 0 0 64 44, pathLength 1): a contagem de artes da fila e o pôster da prévia. */
 export const RABISCOS = [
@@ -29,6 +30,47 @@ export function Riscado({ children, traco = 0, className = '' }: { children: Rea
       {children}
       <svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d={RISCOS[traco % RISCOS.length]} /></svg>
     </span>
+  );
+}
+
+/** Os degraus do rabisco do Retrô 8-bit (#265): tirinhas de 4 × 2 em alturas que sobem e descem (viewBox 0 0 64 6). */
+const DEGRAUS = [3, 2, 2, 1, 1, 2, 3, 3, 2, 2, 1, 2, 3, 4, 3, 2];
+/** O traço do Cyberpunk: a linha reta com o degrau da quina (viewBox 0 0 100 14). */
+const TRACO_NEON = 'M1 11 H74 L80 5 H99';
+/** A linha reta do Careta. */
+const TRACO_RETO = 'M2 7 H98';
+
+/**
+ * O rabisco sob o que está escolhido (#171): a aba (`AbaComRabisco`), o caminho do topo, o critério e a forma das
+ * agendas e o filtro das prioridades. Uma peça só, com a opção por tema dentro dela (#265): à mão no Clássico (o
+ * `RABISCO`), à mão no gradiente laranja → rosa → lilás no Gradientes, a linha reta no Careta, em degraus no Retrô 8-bit
+ * e o traço neon com a quina no Cyberpunk. Quem usa dá a classe (a medida e o lugar ficam no CSS de quem usa).
+ */
+export function Rabisco({ className = 'sub' }: { className?: string }) {
+  const estilo = useEstiloVisual();
+  const id = `rabisco-${useId().replace(/[^\w-]/g, '')}`;
+  if (estilo === 'retro')
+    return (
+      <svg className={`${className} rabisco-retro`} viewBox="0 0 64 6" preserveAspectRatio="none" shapeRendering="crispEdges" aria-hidden="true">
+        {DEGRAUS.map((y, i) => (
+          <rect key={i} x={i * 4} y={y} width={4} height={2} />
+        ))}
+      </svg>
+    );
+  const d = estilo === 'careta' ? TRACO_RETO : estilo === 'cyber' ? TRACO_NEON : RABISCO;
+  return (
+    <svg className={estilo === 'classico' ? className : `${className} rabisco-${estilo}`} viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
+      {estilo === 'gradientes' && (
+        <defs>
+          <linearGradient id={id} x1="0" x2="1">
+            <stop offset="0" style={{ stopColor: 'var(--g1)' }} />
+            <stop offset="0.52" style={{ stopColor: 'var(--g2)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--g3)' }} />
+          </linearGradient>
+        </defs>
+      )}
+      <path pathLength={1} d={d} style={estilo === 'gradientes' ? { stroke: `url(#${id})` } : undefined} />
+    </svg>
   );
 }
 
@@ -387,7 +429,9 @@ export function TituloQueSeEscreve({ frases }: { frases: string[] }) {
   const [i, setI] = useState(() => Math.floor(Math.random() * frases.length));
   const [n, setN] = useState(0);
   const [apagando, setApagando] = useState(false);
-  const calmo = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // no Careta (#265), sem as animações extras: a frase fica parada, como com o movimento reduzido
+  const careta = useEstiloVisual() === 'careta';
+  const calmo = careta || (typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const frase = frases[i % frases.length];
   useEffect(() => {
     if (calmo) {
@@ -908,9 +952,7 @@ export function AbaComRabisco({ nome, icone, aba, classe, mostrarNome = false }:
       {aba.ativa ? (
         <span className="rot">
           {nome} <b>{aba.total}</b>
-          <svg className="sub" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
-            <path pathLength={1} d={RABISCO} />
-          </svg>
+          <Rabisco />
         </span>
       ) : mostrarNome ? (
         <span className="rot-fechada">

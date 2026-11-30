@@ -4,7 +4,7 @@ import { lerAvisos, ouvirComentarios } from '../dados/comentarios';
 import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
 import { AREAS, type Area } from '../modelo/areas';
-import { RABISCO } from './cena';
+import { Rabisco } from './pecas';
 import { Icone, type NomeIcone } from './icones';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import './areas.css';
@@ -231,9 +231,7 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
                   <span className="caminho-texto">
                     {c.curto ?? c.nome}
                     {c.id === aberto && (
-                      <svg className="sub" viewBox="0 0 100 14" preserveAspectRatio="none">
-                        <path pathLength={1} d={RABISCO} />
-                      </svg>
+                      <Rabisco />
                     )}
                   </span>
                 </span>

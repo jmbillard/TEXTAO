@@ -3,6 +3,7 @@ import { criarPalco, escreverFrase, FraseAMao, RABISCO, sorteio, SUAVE, type Pal
 import { escolherCena, memoriaDaFila, type Cena } from './filaZerada';
 import { CHAMA_DA_VELA } from './fogo';
 import { plural, semMovimento } from './util';
+import { useEstiloVisual } from './EstiloVisual';
 
 /*
   A comemoração da fila zerada: a última ficha sai, o título vira "Fila em dia" e, entre o título e o No Trello, uma
@@ -120,7 +121,9 @@ export function TituloEmDia({ z }: { z: FilaZerada }) {
   const { festa } = z;
   const el = useRef<HTMLSpanElement>(null);
   const risco = useRef<SVGPathElement>(null);
-  const comRisco = !!festa && (festa.fase === 'recolhendo' || festa.fase === 'risco');
+  // no Careta (#265), sem o rabisco no título
+  const careta = useEstiloVisual() === 'careta';
+  const comRisco = !careta && !!festa && (festa.fase === 'recolhendo' || festa.fase === 'risco');
   // o título acabou de virar: entra num esmaecer curto, em vez de trocar de estalo
   const entra = festa?.naHora ? festa.n : 0;
   useLayoutEffect(() => {
@@ -151,8 +154,20 @@ export function TituloEmDia({ z }: { z: FilaZerada }) {
 /** A área da cena, entre o título e o No Trello. */
 export function CenaDaFilaZerada({ z }: { z: FilaZerada }) {
   const { festa } = z;
+  const careta = useEstiloVisual() === 'careta';
   if (!festa?.cena || (festa.fase !== 'cena' && festa.fase !== 'recolhendo')) return null;
+  // no Careta (#265), sem a cena: a área não abre, e a festa passa direto ao fim
+  if (careta) return <SemCena key={festa.n} n={festa.n} recolher={z.recolher} acabar={z.acabar} />;
   return <Area key={festa.n} n={festa.n} cena={festa.cena} bilhete={festa.bilhete} recolher={z.recolher} acabar={z.acabar} />;
+}
+
+/** A fila zerada no Careta (#265): sem a ilustração nem a animação; só avisa o fim, como a cena faria. */
+function SemCena({ n, recolher, acabar }: { n: number; recolher: (n: number) => void; acabar: (n: number) => void }) {
+  useEffect(() => {
+    recolher(n);
+    acabar(n);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function Area({ n, cena, bilhete, recolher, acabar }: { n: number; cena: Cena; bilhete: string; recolher: (n: number) => void; acabar: (n: number) => void }) {

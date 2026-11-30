@@ -106,6 +106,7 @@ import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { CHAVE_DA_FOLHA, recusaDaFolha } from '../src/modelo/folhaDoRoteiro.ts';
 import { CHAVE_DA_TEXTURA, recusaDaTextura } from '../src/modelo/texturaDoPapel.ts';
+import { CHAVE_DO_ESTILO, recusaDoEstilo } from '../src/modelo/estiloVisual.ts';
 import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanhas.mjs';
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
@@ -4345,6 +4346,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DA_TEXTURA) {
           // a textura do papel (#262), de todo mundo, no perfil: { 'papel.textura': com | sem }
           const recusa = recusaDaTextura(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DO_ESTILO) {
+          // o tema visual (#265), de todo mundo, no perfil: { 'tema.estilo': classico | gradientes | careta | retro | cyber }
+          const recusa = recusaDoEstilo(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

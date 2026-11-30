@@ -1,0 +1,884 @@
+/* Os temas visuais (#265): Clássico, Gradientes, Careta, Retrô 8-bit e Cyberpunk, cada um no claro e no escuro. A
+   escolha é da pessoa, no perfil (EstiloVisual.tsx); fora do Clássico, a raiz leva data-estilo e os tokens do tema valem
+   por cima dos de estilos.css. O Clássico é o app de sempre: nada aqui vale sem o atributo (os temas só acrescentam).
+   O escuro de cada tema vem duas vezes, como o de estilos.css: o que segue o sistema e o escolhido no perfil.
+   O contraste do texto (o --tinta3 e o --ultra-tinta, 4,5:1 ou mais) é conferido em tests/contraste-dos-tokens.test.ts,
+   nas 10 combinações. */
+
+/* =========================================================
+   Os tokens por tema
+   ========================================================= */
+/* ---------- Gradientes: laranja → rosa → lilás ---------- */
+:root[data-estilo='gradientes'] {
+  --serifa: var(--sans);
+  --mesa: #faf6f5;
+  --papel: #ffffff;
+  --cartao: #ffffff;
+  --segmento-ativo: #ffffff;
+  --tinta: #1d1626;
+  --tinta2: #574e63;
+  --tinta3: #675e75;
+  --regua: #ede6ef;
+  --regua-forte: #ddd2e2;
+  --neutro: #f5eff6;
+  --ultra: #d6246e;
+  --ultra-suave: #fde4ef;
+  --ultra-tinta: #9d174d;
+  --no-ultra: #ffffff;
+  --realce: #fde4ef;
+  --folha: #ffffff;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(60 20 80 / 22%);
+  --edicao: #2f7a4f;
+  --locutor: #8a4b14;
+  --sonoplastia: #8a3a62;
+  --producao: #7a5a12;
+  --falta: #a3410f;
+  --falta-fundo: #fdeee4;
+  --ok: #2f7a4f;
+  --ok-fundo: #e4f2e9;
+  --perigo: #a33a2a;
+  --claquete-borda: 0 0 0 0 transparent;
+  --sombra-menu: 0 0 0 1px rgb(60 20 80 / 7%), 0 8px 18px rgb(120 30 90 / 8%), 0 24px 48px rgb(90 30 140 / 14%);
+  --sombra-folha: 0 1px 2px rgb(60 20 80 / 5%), 0 14px 34px rgb(150 40 110 / 7%);
+  --sombra-leve: 0 1px 3px rgb(60 20 80 / 14%);
+  --g1: #f97316;
+  --g2: #ec4899;
+  --g3: #8b5cf6;
+  --grad-vivo: linear-gradient(115deg, var(--g1) 0%, var(--g2) 52%, var(--g3) 100%);
+  --grad-forte: linear-gradient(115deg, #c2410c 0%, #be185d 52%, #6d28d9 100%);
+  --grad-forte-tinta: #ffffff;
+  --grad-texto: linear-gradient(100deg, #c2410c 0%, #be185d 50%, #6d28d9 100%);
+  --grad-lavado: linear-gradient(115deg, rgb(249 115 22 / 11%), rgb(236 72 153 / 10%) 52%, rgb(139 92 246 / 12%));
+  --grad-vazio: linear-gradient(160deg, rgb(249 115 22 / 7%), rgb(236 72 153 / 6%) 50%, rgb(139 92 246 / 9%));
+  --grad-topo: linear-gradient(115deg, #c2410c 0%, #be185d 52%, #6d28d9 100%);
+  --grad-claquete: linear-gradient(115deg, #9a3412 0%, #9d174d 52%, #5b21b6 100%);
+  --sombra-gradiente: 0 6px 16px -6px rgb(190 24 93 / 45%);
+  --mesa-fundo: radial-gradient(900px 520px at 0% 0%, rgb(249 115 22 / 9%), transparent 70%), radial-gradient(900px 620px at 100% 10%, rgb(139 92 246 / 10%), transparent 70%), radial-gradient(800px 600px at 50% 100%, rgb(236 72 153 / 7%), transparent 70%), #faf6f5;
+  --marca-texto-0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23fb923c' stop-opacity='.62'/%3E%3Cstop offset='.5' stop-color='%23f472b6' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23a78bfa' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4 7 C 40 3, 90 6, 130 4 S 186 3, 196 6 L 199 13 L 195 20 L 198 29 C 170 35, 120 33, 80 35 S 20 36, 5 34 L 1 26 L 4 19 L 2 12 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --marca-texto-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23fb923c' stop-opacity='.62'/%3E%3Cstop offset='.5' stop-color='%23f472b6' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23a78bfa' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2 9 C 30 5, 70 7, 110 5 S 180 6, 197 4 L 195 12 L 199 21 L 196 31 C 150 34, 110 36, 70 34 S 22 33, 3 35 L 5 27 L 1 18 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --marca-texto-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23fb923c' stop-opacity='.62'/%3E%3Cstop offset='.5' stop-color='%23f472b6' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23a78bfa' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M5 5 C 50 7, 100 3, 140 6 S 185 7, 198 8 L 196 16 L 199 24 L 195 33 C 160 31, 120 36, 75 33 S 25 35, 2 32 L 4 23 L 1 14 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-estilo='gradientes']:not([data-theme='light']) {
+    --serifa: var(--sans);
+    --mesa: #110d16;
+    --papel: #1b1622;
+    --cartao: #201a28;
+    --segmento-ativo: #3a3045;
+    --tinta: #f3eef6;
+    --tinta2: #c6bccf;
+    --tinta3: #a297ae;
+    --regua: #2f2739;
+    --regua-forte: #463b52;
+    --neutro: #2a2333;
+    --ultra: #f472b6;
+    --ultra-suave: #43172f;
+    --ultra-tinta: #fbcfe8;
+    --no-ultra: #2a0a1c;
+    --realce: #33172a;
+    --folha: #1b1622;
+    --folha-fibras: none;
+    --folha-grao: none;
+    --folha-sombra: rgb(0 0 0 / 80%);
+    --edicao: #86d1a4;
+    --locutor: #e3a871;
+    --sonoplastia: #dc9cc0;
+    --producao: #d9bd6e;
+    --falta: #f0ae7a;
+    --falta-fundo: #3a2418;
+    --ok: #86d1a4;
+    --ok-fundo: #1d3326;
+    --perigo: #ef9a8c;
+    --claquete-borda: 0 0 0 0 transparent;
+    --sombra-menu: 0 0 0 1px rgb(255 255 255 / 8%), 0 18px 44px rgb(0 0 0 / 60%);
+    --sombra-folha: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 14px 34px rgb(0 0 0 / 40%);
+    --sombra-leve: 0 1px 2px rgb(0 0 0 / 45%);
+    --g1: #fb923c;
+    --g2: #f472b6;
+    --g3: #a78bfa;
+    --grad-vivo: linear-gradient(115deg, var(--g1) 0%, var(--g2) 52%, var(--g3) 100%);
+    --grad-forte: linear-gradient(115deg, #fb923c 0%, #f472b6 52%, #a78bfa 100%);
+    --grad-forte-tinta: #1b0d22;
+    --grad-texto: linear-gradient(100deg, #fdba74 0%, #f9a8d4 50%, #c4b5fd 100%);
+    --grad-lavado: linear-gradient(115deg, rgb(251 146 60 / 13%), rgb(244 114 182 / 11%) 52%, rgb(167 139 250 / 14%));
+    --grad-vazio: linear-gradient(160deg, rgb(251 146 60 / 7%), rgb(244 114 182 / 6%) 50%, rgb(167 139 250 / 9%));
+    --grad-topo: linear-gradient(115deg, #7c2d12 0%, #831843 52%, #4c1d95 100%);
+    --grad-claquete: linear-gradient(115deg, #7c2d12 0%, #831843 52%, #4c1d95 100%);
+    --sombra-gradiente: 0 6px 18px -6px rgb(244 114 182 / 40%);
+    --mesa-fundo: radial-gradient(900px 520px at 0% 0%, rgb(251 146 60 / 10%), transparent 70%), radial-gradient(900px 620px at 100% 10%, rgb(167 139 250 / 13%), transparent 70%), radial-gradient(800px 600px at 50% 100%, rgb(244 114 182 / 8%), transparent 70%), #110d16;
+    --marca-texto-0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f97316' stop-opacity='.55'/%3E%3Cstop offset='.5' stop-color='%23ec4899' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%238b5cf6' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4 7 C 40 3, 90 6, 130 4 S 186 3, 196 6 L 199 13 L 195 20 L 198 29 C 170 35, 120 33, 80 35 S 20 36, 5 34 L 1 26 L 4 19 L 2 12 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+    --marca-texto-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f97316' stop-opacity='.55'/%3E%3Cstop offset='.5' stop-color='%23ec4899' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%238b5cf6' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2 9 C 30 5, 70 7, 110 5 S 180 6, 197 4 L 195 12 L 199 21 L 196 31 C 150 34, 110 36, 70 34 S 22 33, 3 35 L 5 27 L 1 18 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+    --marca-texto-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f97316' stop-opacity='.55'/%3E%3Cstop offset='.5' stop-color='%23ec4899' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%238b5cf6' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M5 5 C 50 7, 100 3, 140 6 S 185 7, 198 8 L 196 16 L 199 24 L 195 33 C 160 31, 120 36, 75 33 S 25 35, 2 32 L 4 23 L 1 14 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+  }
+}
+:root[data-estilo='gradientes'][data-theme='dark'] {
+  --serifa: var(--sans);
+  --mesa: #110d16;
+  --papel: #1b1622;
+  --cartao: #201a28;
+  --segmento-ativo: #3a3045;
+  --tinta: #f3eef6;
+  --tinta2: #c6bccf;
+  --tinta3: #a297ae;
+  --regua: #2f2739;
+  --regua-forte: #463b52;
+  --neutro: #2a2333;
+  --ultra: #f472b6;
+  --ultra-suave: #43172f;
+  --ultra-tinta: #fbcfe8;
+  --no-ultra: #2a0a1c;
+  --realce: #33172a;
+  --folha: #1b1622;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(0 0 0 / 80%);
+  --edicao: #86d1a4;
+  --locutor: #e3a871;
+  --sonoplastia: #dc9cc0;
+  --producao: #d9bd6e;
+  --falta: #f0ae7a;
+  --falta-fundo: #3a2418;
+  --ok: #86d1a4;
+  --ok-fundo: #1d3326;
+  --perigo: #ef9a8c;
+  --claquete-borda: 0 0 0 0 transparent;
+  --sombra-menu: 0 0 0 1px rgb(255 255 255 / 8%), 0 18px 44px rgb(0 0 0 / 60%);
+  --sombra-folha: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 14px 34px rgb(0 0 0 / 40%);
+  --sombra-leve: 0 1px 2px rgb(0 0 0 / 45%);
+  --g1: #fb923c;
+  --g2: #f472b6;
+  --g3: #a78bfa;
+  --grad-vivo: linear-gradient(115deg, var(--g1) 0%, var(--g2) 52%, var(--g3) 100%);
+  --grad-forte: linear-gradient(115deg, #fb923c 0%, #f472b6 52%, #a78bfa 100%);
+  --grad-forte-tinta: #1b0d22;
+  --grad-texto: linear-gradient(100deg, #fdba74 0%, #f9a8d4 50%, #c4b5fd 100%);
+  --grad-lavado: linear-gradient(115deg, rgb(251 146 60 / 13%), rgb(244 114 182 / 11%) 52%, rgb(167 139 250 / 14%));
+  --grad-vazio: linear-gradient(160deg, rgb(251 146 60 / 7%), rgb(244 114 182 / 6%) 50%, rgb(167 139 250 / 9%));
+  --grad-topo: linear-gradient(115deg, #7c2d12 0%, #831843 52%, #4c1d95 100%);
+  --grad-claquete: linear-gradient(115deg, #7c2d12 0%, #831843 52%, #4c1d95 100%);
+  --sombra-gradiente: 0 6px 18px -6px rgb(244 114 182 / 40%);
+  --mesa-fundo: radial-gradient(900px 520px at 0% 0%, rgb(251 146 60 / 10%), transparent 70%), radial-gradient(900px 620px at 100% 10%, rgb(167 139 250 / 13%), transparent 70%), radial-gradient(800px 600px at 50% 100%, rgb(244 114 182 / 8%), transparent 70%), #110d16;
+  --marca-texto-0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f97316' stop-opacity='.55'/%3E%3Cstop offset='.5' stop-color='%23ec4899' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%238b5cf6' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4 7 C 40 3, 90 6, 130 4 S 186 3, 196 6 L 199 13 L 195 20 L 198 29 C 170 35, 120 33, 80 35 S 20 36, 5 34 L 1 26 L 4 19 L 2 12 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --marca-texto-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f97316' stop-opacity='.55'/%3E%3Cstop offset='.5' stop-color='%23ec4899' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%238b5cf6' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2 9 C 30 5, 70 7, 110 5 S 180 6, 197 4 L 195 12 L 199 21 L 196 31 C 150 34, 110 36, 70 34 S 22 33, 3 35 L 5 27 L 1 18 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --marca-texto-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f97316' stop-opacity='.55'/%3E%3Cstop offset='.5' stop-color='%23ec4899' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%238b5cf6' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M5 5 C 50 7, 100 3, 140 6 S 185 7, 198 8 L 196 16 L 199 24 L 195 33 C 160 31, 120 36, 75 33 S 25 35, 2 32 L 4 23 L 1 14 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* ---------- Careta: só cinzas, tudo em Inter ---------- */
+:root[data-estilo='careta'] {
+  --mesa: #f4f4f3;
+  --papel: #ffffff;
+  --cartao: #ffffff;
+  --segmento-ativo: #ffffff;
+  --tinta: #18181b;
+  --tinta2: #52525b;
+  --tinta3: #62626b;
+  --regua: #e6e6e8;
+  --regua-forte: #d4d4d8;
+  --neutro: #f0f0f1;
+  --ultra: #3f3f46;
+  --ultra-suave: #ececee;
+  --ultra-tinta: #18181b;
+  --no-ultra: #ffffff;
+  --realce: #ececee;
+  --folha: #ffffff;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(24 24 27 / 22%);
+  --edicao: #52525b;
+  --locutor: #52525b;
+  --sonoplastia: #52525b;
+  --producao: #52525b;
+  --falta: #52525b;
+  --falta-fundo: #f1f1f2;
+  --ok: #8a8a93;
+  --ok-fundo: #f0f0f1;
+  --trello: #52525b;
+  --trello-fundo: #f0f0f1;
+  --perigo: #8f2d2d;
+  --claquete-borda: 0 0 0 0 transparent;
+  --orelha-linha: var(--regua-forte);
+  --sombra-menu: 0 0 0 1px rgb(24 24 27 / 9%), 0 10px 30px rgb(24 24 27 / 12%);
+  --sombra-folha: 0 1px 2px rgb(24 24 27 / 5%);
+  --sombra-leve: 0 1px 2px rgb(24 24 27 / 12%);
+  --campanha-0: #3f3f46;
+  --campanha-1: #71717a;
+  --campanha-2: #52525b;
+  --campanha-3: #a1a1aa;
+  --campanha-4: #27272a;
+  --campanha-5: #62626b;
+  --serifa: var(--sans);
+  --mono: var(--sans);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-estilo='careta']:not([data-theme='light']) {
+    --mesa: #111113;
+    --papel: #18181b;
+    --cartao: #1d1d21;
+    --segmento-ativo: #3a3a41;
+    --tinta: #ececef;
+    --tinta2: #b4b4bc;
+    --tinta3: #94949e;
+    --regua: #2a2a30;
+    --regua-forte: #3f3f46;
+    --neutro: #26262b;
+    --ultra: #d4d4d8;
+    --ultra-suave: #2c2c32;
+    --ultra-tinta: #f4f4f5;
+    --no-ultra: #18181b;
+    --realce: #2c2c32;
+    --folha: #18181b;
+    --folha-fibras: none;
+    --folha-grao: none;
+    --folha-sombra: rgb(0 0 0 / 80%);
+    --edicao: #a1a1aa;
+    --locutor: #a1a1aa;
+    --sonoplastia: #a1a1aa;
+    --producao: #a1a1aa;
+    --falta: #a1a1aa;
+    --falta-fundo: #26262b;
+    --ok: #71717a;
+    --ok-fundo: #26262b;
+    --trello: #b4b4bc;
+    --trello-fundo: #26262b;
+    --perigo: #e0a3a3;
+    --claquete-borda: 0 0 0 0 transparent;
+    --orelha-linha: var(--regua-forte);
+    --sombra-menu: 0 0 0 1px rgb(255 255 255 / 8%), 0 14px 36px rgb(0 0 0 / 55%);
+    --sombra-folha: 0 0 0 0 transparent;
+    --sombra-leve: 0 1px 2px rgb(0 0 0 / 40%);
+    --campanha-0: #d4d4d8;
+    --campanha-1: #a1a1aa;
+    --campanha-2: #b4b4bc;
+    --campanha-3: #e4e4e7;
+    --campanha-4: #8f8f98;
+    --campanha-5: #c4c4cc;
+    --serifa: var(--sans);
+    --mono: var(--sans);
+  }
+}
+:root[data-estilo='careta'][data-theme='dark'] {
+  --mesa: #111113;
+  --papel: #18181b;
+  --cartao: #1d1d21;
+  --segmento-ativo: #3a3a41;
+  --tinta: #ececef;
+  --tinta2: #b4b4bc;
+  --tinta3: #94949e;
+  --regua: #2a2a30;
+  --regua-forte: #3f3f46;
+  --neutro: #26262b;
+  --ultra: #d4d4d8;
+  --ultra-suave: #2c2c32;
+  --ultra-tinta: #f4f4f5;
+  --no-ultra: #18181b;
+  --realce: #2c2c32;
+  --folha: #18181b;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(0 0 0 / 80%);
+  --edicao: #a1a1aa;
+  --locutor: #a1a1aa;
+  --sonoplastia: #a1a1aa;
+  --producao: #a1a1aa;
+  --falta: #a1a1aa;
+  --falta-fundo: #26262b;
+  --ok: #71717a;
+  --ok-fundo: #26262b;
+  --trello: #b4b4bc;
+  --trello-fundo: #26262b;
+  --perigo: #e0a3a3;
+  --claquete-borda: 0 0 0 0 transparent;
+  --orelha-linha: var(--regua-forte);
+  --sombra-menu: 0 0 0 1px rgb(255 255 255 / 8%), 0 14px 36px rgb(0 0 0 / 55%);
+  --sombra-folha: 0 0 0 0 transparent;
+  --sombra-leve: 0 1px 2px rgb(0 0 0 / 40%);
+  --campanha-0: #d4d4d8;
+  --campanha-1: #a1a1aa;
+  --campanha-2: #b4b4bc;
+  --campanha-3: #e4e4e7;
+  --campanha-4: #8f8f98;
+  --campanha-5: #c4c4cc;
+  --serifa: var(--sans);
+  --mono: var(--sans);
+}
+
+/* ---------- Retrô 8-bit: a paleta de 16 cores de console (a "Sweetie 16") ---------- */
+:root[data-estilo='retro'] {
+  --mesa: #a9c0cf;
+  --papel: #f4f4f4;
+  --cartao: #f4f4f4;
+  --segmento-ativo: #f4f4f4;
+  --tinta: #1a1c2c;
+  --tinta2: #333c57;
+  --tinta3: #394860;
+  --regua: #c6d3dc;
+  --regua-forte: #94b0c2;
+  --neutro: #dfe7ec;
+  --ultra: #b13e53;
+  --ultra-suave: #ffe3c2;
+  --ultra-tinta: #7a2337;
+  --no-ultra: #f4f4f4;
+  --realce: #ffe3c2;
+  --folha: #f4f4f4;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(26 28 44 / 30%);
+  --edicao: #257179;
+  --locutor: #8c2c40;
+  --sonoplastia: #5d275d;
+  --producao: #5d275d;
+  --falta: #8c2c40;
+  --falta-fundo: #ffe3c2;
+  --ok: #257179;
+  --ok-fundo: #d3ece6;
+  --trello: #29366f;
+  --trello-fundo: #dfe7ec;
+  --perigo: #8c2c40;
+  --claquete-borda: 0 0 0 0 transparent;
+  --campanha-0: #b13e53;
+  --campanha-1: #3b5dc9;
+  --campanha-2: #257179;
+  --campanha-3: #5d275d;
+  --campanha-4: #a0582f;
+  --campanha-5: #29366f;
+  --sombra-menu: 0 0 0 0 transparent;
+  --sombra-folha: 0 0 0 0 transparent;
+  --sombra-leve: none;
+  --px-borda: #1a1c2c;
+  --px-sombra: rgb(26 28 44 / 30%);
+  --px-destaque: #ffcd75;
+  --px-destaque-2: #ef7d57;
+  --btn-fundo: #3b5dc9;
+  --btn-tinta: #f4f4f4;
+  --topo-fundo: #333c57;
+  --topo-tinta: #dfe7ec;
+  --mesa-fundo: conic-gradient(#a9c0cf 25%, #a1b9c9 0 50%, #a9c0cf 0 75%, #a1b9c9 0) 0 0 / 4px 4px;
+  --serifa: 'Pixelify Sans', var(--sans);
+  --pixel: 'Silkscreen', var(--mono);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-estilo='retro']:not([data-theme='light']) {
+    --mesa: #1a1c2c;
+    --papel: #262b44;
+    --cartao: #262b44;
+    --segmento-ativo: #3e4766;
+    --tinta: #f4f4f4;
+    --tinta2: #c6d3dc;
+    --tinta3: #a3bccb;
+    --regua: #333c57;
+    --regua-forte: #566c86;
+    --neutro: #1f2338;
+    --ultra: #ef7d57;
+    --ultra-suave: #4a2333;
+    --ultra-tinta: #ffcd75;
+    --no-ultra: #1a1c2c;
+    --realce: #4a2333;
+    --folha: #262b44;
+    --folha-fibras: none;
+    --folha-grao: none;
+    --folha-sombra: rgb(0 0 0 / 45%);
+    --edicao: #38b764;
+    --locutor: #ffcd75;
+    --sonoplastia: #c9a0dc;
+    --producao: #ffcd75;
+    --falta: #ffcd75;
+    --falta-fundo: #3d2a2a;
+    --ok: #38b764;
+    --ok-fundo: #1c3a33;
+    --trello: #41a6f6;
+    --trello-fundo: #29366f;
+    --perigo: #ffa58a;
+    --claquete-borda: 0 0 0 0 transparent;
+    --campanha-0: #ef7d57;
+    --campanha-1: #41a6f6;
+    --campanha-2: #38b764;
+    --campanha-3: #c9a0dc;
+    --campanha-4: #ffcd75;
+    --campanha-5: #73eff7;
+    --sombra-menu: 0 0 0 0 transparent;
+    --sombra-folha: 0 0 0 0 transparent;
+    --sombra-leve: none;
+    --px-borda: #566c86;
+    --px-sombra: rgb(0 0 0 / 45%);
+    --px-destaque: #ffcd75;
+    --px-destaque-2: #ef7d57;
+    --btn-fundo: #ffcd75;
+    --btn-tinta: #1a1c2c;
+    --topo-fundo: #29366f;
+    --topo-tinta: #c6d3dc;
+    --mesa-fundo: conic-gradient(#1a1c2c 25%, #1e2134 0 50%, #1a1c2c 0 75%, #1e2134 0) 0 0 / 4px 4px;
+    --serifa: 'Pixelify Sans', var(--sans);
+    --pixel: 'Silkscreen', var(--mono);
+  }
+}
+:root[data-estilo='retro'][data-theme='dark'] {
+  --mesa: #1a1c2c;
+  --papel: #262b44;
+  --cartao: #262b44;
+  --segmento-ativo: #3e4766;
+  --tinta: #f4f4f4;
+  --tinta2: #c6d3dc;
+  --tinta3: #a3bccb;
+  --regua: #333c57;
+  --regua-forte: #566c86;
+  --neutro: #1f2338;
+  --ultra: #ef7d57;
+  --ultra-suave: #4a2333;
+  --ultra-tinta: #ffcd75;
+  --no-ultra: #1a1c2c;
+  --realce: #4a2333;
+  --folha: #262b44;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(0 0 0 / 45%);
+  --edicao: #38b764;
+  --locutor: #ffcd75;
+  --sonoplastia: #c9a0dc;
+  --producao: #ffcd75;
+  --falta: #ffcd75;
+  --falta-fundo: #3d2a2a;
+  --ok: #38b764;
+  --ok-fundo: #1c3a33;
+  --trello: #41a6f6;
+  --trello-fundo: #29366f;
+  --perigo: #ffa58a;
+  --claquete-borda: 0 0 0 0 transparent;
+  --campanha-0: #ef7d57;
+  --campanha-1: #41a6f6;
+  --campanha-2: #38b764;
+  --campanha-3: #c9a0dc;
+  --campanha-4: #ffcd75;
+  --campanha-5: #73eff7;
+  --sombra-menu: 0 0 0 0 transparent;
+  --sombra-folha: 0 0 0 0 transparent;
+  --sombra-leve: none;
+  --px-borda: #566c86;
+  --px-sombra: rgb(0 0 0 / 45%);
+  --px-destaque: #ffcd75;
+  --px-destaque-2: #ef7d57;
+  --btn-fundo: #ffcd75;
+  --btn-tinta: #1a1c2c;
+  --topo-fundo: #29366f;
+  --topo-tinta: #c6d3dc;
+  --mesa-fundo: conic-gradient(#1a1c2c 25%, #1e2134 0 50%, #1a1c2c 0 75%, #1e2134 0) 0 0 / 4px 4px;
+  --serifa: 'Pixelify Sans', var(--sans);
+  --pixel: 'Silkscreen', var(--mono);
+}
+
+/* ---------- Cyberpunk: o neon ciano e magenta ---------- */
+:root[data-estilo='cyber'] {
+  --n1: #0b6a83;
+  --n2: #b5179e;
+  --n-brilho: rgb(11 106 131 / 22%);
+  --n-brilho2: rgb(181 23 158 / 18%);
+  --mesa: #e6ebf3;
+  --papel: #f6f8fc;
+  --cartao: #ffffff;
+  --segmento-ativo: #ffffff;
+  --tinta: #0a0f1e;
+  --tinta2: #36415a;
+  --tinta3: #4c5873;
+  --regua: #d6deea;
+  --regua-forte: #b9c6dc;
+  --neutro: #edf1f8;
+  --ultra: #b5179e;
+  --ultra-suave: #fbe3f6;
+  --ultra-tinta: #86106f;
+  --no-ultra: #ffffff;
+  --realce: #fbe3f6;
+  --folha: #f6f8fc;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(10 15 30 / 22%);
+  --edicao: #047857;
+  --locutor: #a3410f;
+  --sonoplastia: #86106f;
+  --producao: #7a5a12;
+  --falta: #a3410f;
+  --falta-fundo: #fdeee4;
+  --ok: #047857;
+  --ok-fundo: #dcf3ea;
+  --trello: #0e7490;
+  --trello-fundo: #e0f2f7;
+  --perigo: #b42318;
+  --claquete-borda: 0 0 0 0 transparent;
+  --campanha-0: #b5179e;
+  --campanha-1: #0e7490;
+  --campanha-2: #047857;
+  --campanha-3: #6d28d9;
+  --campanha-4: #7a5a12;
+  --campanha-5: #1d4ed8;
+  --n-borda: color-mix(in srgb, var(--n1) 55%, var(--cartao));
+  --sombra-menu: 0 0 0 1px var(--n-borda);
+  --sombra-folha: 0 0 0 0 transparent;
+  --sombra-leve: 0 0 0 1px var(--n-borda);
+  --btn-tinta: #ffffff;
+  --mesa-fundo: linear-gradient(rgb(14 116 144 / 7%) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgb(14 116 144 / 7%) 1px, transparent 1px) 0 0 / 32px 32px, radial-gradient(800px 500px at 100% 0%, rgb(181 23 158 / 8%), transparent 70%), #e6ebf3;
+  --serifa: 'Chakra Petch', var(--sans);
+  --tecnica: 'Chakra Petch', var(--sans);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-estilo='cyber']:not([data-theme='light']) {
+    --n1: #00e5ff;
+    --n2: #ff3fd8;
+    --n-brilho: rgb(0 229 255 / 26%);
+    --n-brilho2: rgb(255 63 216 / 22%);
+    --mesa: #06070c;
+    --papel: #0c0f18;
+    --cartao: #0f1320;
+    --segmento-ativo: #1c2438;
+    --tinta: #e8f4ff;
+    --tinta2: #aebbd3;
+    --tinta3: #8d9bb8;
+    --regua: #1d2540;
+    --regua-forte: #2c3858;
+    --neutro: #131a2b;
+    --ultra: #ff3fd8;
+    --ultra-suave: #2c0b29;
+    --ultra-tinta: #ff9be9;
+    --no-ultra: #12030f;
+    --realce: #2c0b29;
+    --folha: #0c0f18;
+    --folha-fibras: none;
+    --folha-grao: none;
+    --folha-sombra: rgb(0 0 0 / 70%);
+    --edicao: #3dffa8;
+    --locutor: #ffb86b;
+    --sonoplastia: #ff9be9;
+    --producao: #ffd166;
+    --falta: #ffb86b;
+    --falta-fundo: #2a1d0e;
+    --ok: #3dffa8;
+    --ok-fundo: #0b2a20;
+    --trello: #00e5ff;
+    --trello-fundo: #0b2730;
+    --perigo: #ff7a8a;
+    --claquete-borda: 0 0 0 0 transparent;
+    --campanha-0: #ff3fd8;
+    --campanha-1: #00e5ff;
+    --campanha-2: #3dffa8;
+    --campanha-3: #b69cff;
+    --campanha-4: #ffd166;
+    --campanha-5: #7aa2ff;
+    --n-borda: color-mix(in srgb, var(--n1) 45%, var(--cartao));
+    --sombra-menu: 0 0 0 1px var(--n-borda);
+    --sombra-folha: 0 0 0 0 transparent;
+    --sombra-leve: 0 0 0 1px var(--n-borda);
+    --btn-tinta: #031018;
+    --mesa-fundo: linear-gradient(rgb(0 229 255 / 5%) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgb(0 229 255 / 5%) 1px, transparent 1px) 0 0 / 32px 32px, radial-gradient(800px 500px at 100% 0%, rgb(255 63 216 / 10%), transparent 70%), radial-gradient(800px 500px at 0% 100%, rgb(0 229 255 / 8%), transparent 70%), #06070c;
+    --serifa: 'Chakra Petch', var(--sans);
+    --tecnica: 'Chakra Petch', var(--sans);
+  }
+}
+:root[data-estilo='cyber'][data-theme='dark'] {
+  --n1: #00e5ff;
+  --n2: #ff3fd8;
+  --n-brilho: rgb(0 229 255 / 26%);
+  --n-brilho2: rgb(255 63 216 / 22%);
+  --mesa: #06070c;
+  --papel: #0c0f18;
+  --cartao: #0f1320;
+  --segmento-ativo: #1c2438;
+  --tinta: #e8f4ff;
+  --tinta2: #aebbd3;
+  --tinta3: #8d9bb8;
+  --regua: #1d2540;
+  --regua-forte: #2c3858;
+  --neutro: #131a2b;
+  --ultra: #ff3fd8;
+  --ultra-suave: #2c0b29;
+  --ultra-tinta: #ff9be9;
+  --no-ultra: #12030f;
+  --realce: #2c0b29;
+  --folha: #0c0f18;
+  --folha-fibras: none;
+  --folha-grao: none;
+  --folha-sombra: rgb(0 0 0 / 70%);
+  --edicao: #3dffa8;
+  --locutor: #ffb86b;
+  --sonoplastia: #ff9be9;
+  --producao: #ffd166;
+  --falta: #ffb86b;
+  --falta-fundo: #2a1d0e;
+  --ok: #3dffa8;
+  --ok-fundo: #0b2a20;
+  --trello: #00e5ff;
+  --trello-fundo: #0b2730;
+  --perigo: #ff7a8a;
+  --claquete-borda: 0 0 0 0 transparent;
+  --campanha-0: #ff3fd8;
+  --campanha-1: #00e5ff;
+  --campanha-2: #3dffa8;
+  --campanha-3: #b69cff;
+  --campanha-4: #ffd166;
+  --campanha-5: #7aa2ff;
+  --n-borda: color-mix(in srgb, var(--n1) 45%, var(--cartao));
+  --sombra-menu: 0 0 0 1px var(--n-borda);
+  --sombra-folha: 0 0 0 0 transparent;
+  --sombra-leve: 0 0 0 1px var(--n-borda);
+  --btn-tinta: #031018;
+  --mesa-fundo: linear-gradient(rgb(0 229 255 / 5%) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgb(0 229 255 / 5%) 1px, transparent 1px) 0 0 / 32px 32px, radial-gradient(800px 500px at 100% 0%, rgb(255 63 216 / 10%), transparent 70%), radial-gradient(800px 500px at 0% 100%, rgb(0 229 255 / 8%), transparent 70%), #06070c;
+  --serifa: 'Chakra Petch', var(--sans);
+  --tecnica: 'Chakra Petch', var(--sans);
+}
+
+/* =========================================================
+   As peças por tema
+   As peças com a forma que muda (o grifo, o rabisco, a claquete, os botões principais, a bolinha e as etiquetas):
+   a opção por tema de cada uma, por cima do desenho de sempre. O que muda o DOM (o rabisco em degraus, o traço neon, a
+   etiqueta "Alta" do Careta, o ícone no lugar das ilustrações) fica dentro da própria peça (useEstiloVisual).
+   ========================================================= */
+
+/* ---------- o que vale nos quatro ---------- */
+/* a mesa com o fundo do tema (o gradiente suave, o xadrez de pixel, a grade neon); no Careta, a mesa lisa */
+:root[data-estilo] body { background: var(--mesa-fundo, var(--mesa)); }
+/* a faixa do topo de ponta a ponta (Gradientes, Retrô, Cyberpunk): a barra fica na largura do quadro e a faixa vai até
+   as bordas da janela, pintada no fundo da página atrás dela (a barra é a primeira coisa da página: 76 px; no celular,
+   60 px) */
+:root[data-estilo] body { --altura-do-topo: 76px; }
+@media (max-width: 600px) { :root[data-estilo] body { --altura-do-topo: 60px; } }
+:root:is([data-estilo='gradientes'], [data-estilo='retro'], [data-estilo='cyber']) body:has(.pagina > .barra-topo) {
+  background: var(--faixa-do-topo) 0 0 / 100% var(--altura-do-topo) no-repeat, var(--mesa-fundo, var(--mesa));
+}
+
+/* =========================================================
+   Gradientes
+   ========================================================= */
+:root[data-estilo='gradientes'] body { --faixa-do-topo: var(--grad-topo); }
+:root[data-estilo='gradientes'] .barra-topo .logo-app,
+:root[data-estilo='gradientes'] .barra-topo .logo-app b { color: #fff; }
+:root[data-estilo='gradientes'] .caminhos-do-topo > a,
+:root[data-estilo='gradientes'] .barra-topo .lupa-do-topo,
+:root[data-estilo='gradientes'] .barra-topo .caminho-area-barra { color: rgb(255 255 255 / 88%); }
+:root[data-estilo='gradientes'] .barra-topo .caminho-texto { color: #fff; }
+:root[data-estilo='gradientes'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 16%); color: #fff; }
+:root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto { background: var(--papel); color: var(--ultra); }
+:root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto .caminho-texto { color: var(--tinta); }
+:root[data-estilo='gradientes'] .caminhos-do-topo > a[aria-current='page']:hover { background: var(--papel); }
+:root[data-estilo='gradientes'] .caminho-bolinha { background: rgb(255 255 255 / 55%); }
+:root[data-estilo='gradientes'] .barra-topo .perfil-botao { border-color: transparent; background: rgb(255 255 255 / 18%); color: #fff; }
+:root[data-estilo='gradientes'] .barra-topo .perfil-avatar { background: #fff; color: #6d28d9; }
+:root[data-estilo='gradientes'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: #fff; }
+/* os títulos: a Inter pesada no lugar da serifa */
+:root[data-estilo='gradientes'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .cu-titulo, .cab-titulo) { font-weight: 800; letter-spacing: -0.035em; }
+/* os botões principais (Peguei, Entreguei, Enviar): o gradiente forte, em pílula, com a sombra no tom */
+:root[data-estilo='gradientes'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) {
+  border-color: transparent; border-radius: 999px; background: var(--grad-forte) 0 0 / 125% 100%; color: var(--grad-forte-tinta); box-shadow: var(--sombra-gradiente);
+  transition: background-position 0.5s var(--suave), opacity var(--rapido);
+}
+:root[data-estilo='gradientes'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)):hover { background-position: 100% 0; opacity: 1; }
+:root[data-estilo='gradientes'] .prod-mudar.entregar.seta { border-color: transparent; background: var(--grad-forte); color: var(--grad-forte-tinta); }
+:root[data-estilo='gradientes'] .prod-mudar.seta { border-radius: 999px; }
+/* as caixas mais redondas */
+:root[data-estilo='gradientes'] .prod-bloco { border-radius: 22px; }
+:root[data-estilo='gradientes'] .prod-card { border-radius: 14px; }
+:root[data-estilo='gradientes'] .prod-coluna.vazia { background: var(--grad-vazio), var(--neutro); }
+:root[data-estilo='gradientes'] :is(.segmento, .segmento button, .cfg-filtro) { border-radius: 999px; }
+:root[data-estilo='gradientes'] .segmento button[aria-checked='true'] { color: var(--ultra-tinta); }
+/* o card aberto: o lavado do gradiente no alto */
+@media (min-width: 601px) { :root[data-estilo='gradientes'] .card-aberto { border-radius: 22px; padding-block: 22px; } }
+:root[data-estilo='gradientes'] .card-aberto { background: linear-gradient(transparent 30%, var(--papel)) no-repeat 0 0 / 100% 180px, var(--grad-lavado) no-repeat 0 0 / 100% 180px, var(--papel); }
+:root[data-estilo='gradientes'] .cu-rotulo h3 { color: var(--ultra-tinta); }
+/* os números de destaque: a pílula no gradiente, sem o círculo à caneta */
+:root[data-estilo='gradientes'] .numero-circulado { border-radius: 999px; background: var(--grad-forte); color: var(--grad-forte-tinta); }
+:root[data-estilo='gradientes'] .numero-circulado svg { display: none; }
+:root[data-estilo='gradientes'] .prod-conta { background: color-mix(in srgb, var(--g2) 12%, transparent); color: var(--ultra-tinta); }
+/* a bolinha de quem está produzindo: o gradiente vivo */
+:root[data-estilo='gradientes'] .bolinha-estado:is(.produzindo, .escrevendo, .salvou) { background: var(--grad-vivo); }
+/* as etiquetas: pílulas */
+:root[data-estilo='gradientes'] :is(.etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo) { border-radius: 999px; }
+/* o rabisco: o traço no gradiente (o gradiente vem da peça) */
+:root[data-estilo='gradientes'] .rabisco-gradientes path { stroke-width: 2.8; }
+/* a claquete: o gradiente fundo, com a ripa listrada */
+:root[data-estilo='gradientes'] .claquete { border-radius: 16px; background: var(--grad-claquete); color: #fff; }
+:root[data-estilo='gradientes'] .claquete .ripa { border-radius: 16px 16px 0 0; background: repeating-linear-gradient(115deg, #fff 0 12px, transparent 12px 24px), linear-gradient(90deg, #fb923c, #f472b6, #a78bfa); border-bottom: 0; box-shadow: none; }
+:root[data-estilo='gradientes'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: rgb(255 255 255 / 28%); }
+:root[data-estilo='gradientes'] .claquete .campo-c small { color: rgb(255 255 255 / 82%); }
+/* o pôster da campanha e as telas vazias: o gradiente suave */
+:root[data-estilo='gradientes'] :is(.fila-vazia, .lq-pagina, .dia-vazio) { background-image: var(--grad-vazio); border-radius: 22px; }
+
+/* =========================================================
+   Careta
+   ========================================================= */
+/* os títulos: a Inter, firme e sem enfeite */
+:root[data-estilo='careta'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .cu-titulo, .cab-titulo) { font-weight: 600; letter-spacing: -0.02em; }
+:root[data-estilo='careta'] .logo-app { color: var(--tinta2); }
+/* sem grifo: a prioridade é a etiqueta "Alta" (a peça a põe depois do título) */
+:root[data-estilo='careta'] .marca-texto { padding: 0; margin: 0; background: none; animation: none; }
+.etiqueta-prioridade { display: none; }
+:root[data-estilo='careta'] .etiqueta-prioridade {
+  display: inline-flex; align-items: center; vertical-align: 2px; height: 18px; margin-left: 6px; padding: 0 6px; border-radius: 4px;
+  background: var(--neutro); color: var(--tinta); font: 700 10.5px/1 var(--sans); letter-spacing: 0.02em; white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--regua-forte);
+}
+/* sem rabisco: a linha reta (a peça desenha), sem a escrita */
+:root[data-estilo='careta'] .rabisco-careta path { stroke-width: 2; stroke-linecap: butt; animation: none; stroke-dasharray: none; }
+/* sem as animações extras: o pulinho do ícone escolhido, o círculo à caneta que se escreve */
+:root[data-estilo='careta'] .icone-do-seletor[data-escolhido] { animation: none; }
+:root[data-estilo='careta'] .icone-do-seletor[data-escolhido] > * { animation: none; }
+:root[data-estilo='careta'] .numero-circulado { border-radius: 4px; padding: 0 5px; background: var(--neutro); color: var(--tinta); font-weight: 700; }
+:root[data-estilo='careta'] .numero-circulado svg { display: none; }
+/* sem a claquete preta: o cartão neutro */
+:root[data-estilo='careta'] .claquete { border-radius: 8px; background: var(--cartao); color: var(--tinta); box-shadow: 0 0 0 1px var(--regua-forte); }
+:root[data-estilo='careta'] .claquete .ripa { height: 0; border: 0; box-shadow: none; background: none; }
+:root[data-estilo='careta'] .claquete .quadro { padding-top: 8px; }
+:root[data-estilo='careta'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: var(--regua); }
+:root[data-estilo='careta'] .claquete .campo-c small { color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete :is(.campo-c div, .campo-c input, .campo-c .campo-data button, .linha-tempo) { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete :is(.linha-tempo .modo-tempo, .tempo-c .estimada) { color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c .campo-data button.vago, .campo-selo .duvida) { color: var(--tinta3); }
+:root[data-estilo='careta'] .ficha-celular .ripa-botao { color: var(--tinta2); }
+/* as pessoas e as campanhas sem cor: só cinzas (a escolha da cor de destaque, no perfil, continua com as cores) */
+:root[data-estilo='careta'] [style*='--cor']:not(.escolha-cor-grade button, .amostra-cor) { --cor: var(--tinta2) !important; }
+/* a bolinha diz o estado pela forma: a entrada vazada, produzindo cheia, a entregue quadrada */
+:root[data-estilo='careta'] .bolinha-estado.entrada { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
+:root[data-estilo='careta'] .bolinha-estado:is(.produzindo, .escrevendo, .salvou) { background: var(--tinta); }
+:root[data-estilo='careta'] .bolinha-estado:is(.entregue, .ok, .falta) { border-radius: 1px; background: var(--tinta3); }
+/* as etiquetas: o cinza neutro, de canto curto */
+:root[data-estilo='careta'] .etiqueta-do-card[data-tom] { background: var(--neutro); color: var(--tinta2); }
+:root[data-estilo='careta'] :is(.etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .prod-conta) { border-radius: 4px; }
+/* as caixas de canto curto */
+:root[data-estilo='careta'] .prod-bloco { border-radius: 8px; }
+:root[data-estilo='careta'] :is(.prod-card, .prod-coluna) { border-radius: 6px; }
+:root[data-estilo='careta'] :is(.botao, .prod-mudar, .cfg-filtro, .perfil-botao) { border-radius: 6px; }
+:root[data-estilo='careta'] .segmento { border-radius: 8px; }
+:root[data-estilo='careta'] .segmento button { border-radius: 6px; }
+:root[data-estilo='careta'] .perfil-avatar { border-radius: 6px; }
+@media (min-width: 601px) { :root[data-estilo='careta'] .card-aberto { border-radius: 10px; } }
+/* as exceções: o ícone simples no lugar da ilustração */
+.lq-icone { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: var(--neutro); color: var(--tinta2); }
+
+/* =========================================================
+   Retrô 8-bit
+   ========================================================= */
+:root[data-estilo='retro'] {
+  --px-contorno: 0 -2px 0 0 var(--px-borda), 0 2px 0 0 var(--px-borda), -2px 0 0 0 var(--px-borda), 2px 0 0 0 var(--px-borda);
+  --px-contorno-3: 0 -3px 0 0 var(--px-borda), 0 3px 0 0 var(--px-borda), -3px 0 0 0 var(--px-borda), 3px 0 0 0 var(--px-borda);
+}
+/* nada redondo: o pixel é quadrado (a bolinha, o avatar e o interruptor também) */
+:root[data-estilo='retro'] :is(*, *::before, *::after) { border-radius: 0 !important; }
+/* os ícones no traço reto, sem suavizar */
+:root[data-estilo='retro'] svg { stroke-linecap: square; stroke-linejoin: miter; }
+/* a letra pixel nos títulos, no logo e nas siglas; nos rótulos, a pixel pequena */
+:root[data-estilo='retro'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--pixel); font-weight: 700; letter-spacing: 0; }
+:root[data-estilo='retro'] .titulo-serifa { font-size: 30px; }
+:root[data-estilo='retro'] .prod-cabeca h1 { font-size: 32px; }
+:root[data-estilo='retro'] .prod-sigla { font-size: 22px; }
+:root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
+:root[data-estilo='retro'] :is(.prod-conta, .numero-circulado) { font-family: var(--pixel); font-weight: 400; }
+/* a barra do topo: a faixa de título do console */
+:root[data-estilo='retro'] body { --faixa-do-topo: linear-gradient(var(--topo-fundo) calc(100% - 4px), var(--px-borda) 0); }
+:root[data-estilo='retro'] .barra-topo .logo-app { color: #f4f4f4; }
+:root[data-estilo='retro'] .barra-topo .logo-app b { color: var(--px-destaque); }
+:root[data-estilo='retro'] .caminhos-do-topo > a,
+:root[data-estilo='retro'] .barra-topo .caminho-area-barra,
+:root[data-estilo='retro'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: var(--topo-tinta); }
+:root[data-estilo='retro'] .barra-topo .caminho-texto { color: #f4f4f4; }
+:root[data-estilo='retro'] .caminhos-do-topo > a.aberto { color: var(--px-destaque); }
+:root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 10%); color: #f4f4f4; }
+:root[data-estilo='retro'] .caminhos-do-topo > a[aria-current='page']:hover { background: none; }
+:root[data-estilo='retro'] .caminho-bolinha { background: #94b0c2; }
+:root[data-estilo='retro'] .barra-topo .perfil-botao { border: 0; background: #f4f4f4; color: #1a1c2c; box-shadow: 0 -2px 0 0 #1a1c2c, 0 2px 0 0 #1a1c2c, -2px 0 0 0 #1a1c2c, 2px 0 0 0 #1a1c2c; }
+:root[data-estilo='retro'] .barra-topo .perfil-avatar { background: var(--px-destaque); color: #1a1c2c; font: 400 10px/28px var(--pixel); }
+:root[data-estilo='retro'] .barra-topo .caminho-nome .sub { top: calc(100% + 2px); }
+:root[data-estilo='retro'] .barra-topo .rabisco-retro { fill: var(--px-destaque); }
+/* o rabisco em degraus: as tirinhas aparecem em quadros */
+:root[data-estilo='retro'] .rabisco-retro { fill: var(--ultra); animation: rabisco-degraus 0.4s 0.2s steps(5) both; }
+@keyframes rabisco-degraus { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* as caixas: sem raio, com a borda em degrau e a sombra dura */
+:root[data-estilo='retro'] .prod-bloco { border: 0; box-shadow: var(--px-contorno-3), 7px 7px 0 0 var(--px-sombra); }
+:root[data-estilo='retro'] .prod-card { border: 0; box-shadow: var(--px-contorno); }
+:root[data-estilo='retro'] :is(.botao, .cfg-filtro, .segmento, .ficha, .cda-caminho, .perfil-painel, .menu-de-contexto) { border-color: transparent; box-shadow: var(--px-contorno); }
+:root[data-estilo='retro'] .segmento button[aria-checked='true'] { box-shadow: var(--px-contorno); }
+:root[data-estilo='retro'] .card-aberto { box-shadow: var(--px-contorno-3), 10px 10px 0 0 var(--px-sombra); }
+/* os botões principais: o botão de console, com a sombra dura que afunda no clique */
+:root[data-estilo='retro'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) {
+  border-color: transparent; background: var(--btn-fundo); color: var(--btn-tinta); text-transform: uppercase; font-size: 11px; box-shadow: var(--px-contorno), 4px 4px 0 0 var(--px-sombra);
+}
+:root[data-estilo='retro'] :is(.botao.primario, .prod-mudar.pegar, .prod-mudar.entregar):active:not(:disabled) { transform: translate(2px, 2px); box-shadow: var(--px-contorno); }
+:root[data-estilo='retro'] .prod-mudar.entregar.seta { background: var(--btn-fundo); color: var(--btn-tinta); }
+/* o grifo: o bloco amarelo com o degrau da sombra, passando em quadros */
+:root[data-estilo='retro'] .marca-texto { padding: 0 3px; margin: 0 -3px; color: #1a1c2c; background: linear-gradient(var(--px-destaque), var(--px-destaque)) 0 0 / 100% 100% no-repeat; box-shadow: 3px 3px 0 0 var(--px-destaque-2); animation-name: grifo-degraus; animation-timing-function: steps(6); }
+:root[data-estilo='retro'] .marca-texto :is(.sufixo-versoes, .claquete-texto) { color: inherit; }
+@keyframes grifo-degraus { from { background-size: 0% 100%; box-shadow: none; } }
+/* os números de destaque: o quadradinho com a borda em degrau */
+:root[data-estilo='retro'] .numero-circulado { padding: 0 4px; margin: 0 4px; background: var(--px-destaque-2); color: #1a1c2c; box-shadow: var(--px-contorno); }
+:root[data-estilo='retro'] .numero-circulado svg { display: none; }
+/* a bolinha: o pixel quadrado */
+:root[data-estilo='retro'] .bolinha-estado { width: 7px; height: 7px; }
+/* a claquete em pixel art: a ripa em listras duras, o corpo com a borda vazada */
+:root[data-estilo='retro'] .claquete { background: #1a1c2c; box-shadow: 0 -3px 0 0 #566c86, 0 3px 0 0 #566c86, -3px 0 0 0 #566c86, 3px 0 0 0 #566c86, 8px 8px 0 0 var(--px-sombra); }
+:root[data-estilo='retro'] .claquete .ripa { background: repeating-linear-gradient(90deg, #ffcd75 0 12px, #1a1c2c 12px 24px, #ef7d57 24px 36px, #1a1c2c 36px 48px); border-bottom: 3px solid #566c86; box-shadow: none; }
+:root[data-estilo='retro'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: #333c57; border-width: 2px; }
+:root[data-estilo='retro'] .claquete .campo-c small { font-size: 9px; color: #94b0c2; }
+
+/* =========================================================
+   Cyberpunk
+   ========================================================= */
+/* sem raio: os cantos são chanfrados (o recorte) nas peças que não rolam; a área que rola fica longe da quina */
+:root[data-estilo='cyber'] :is(*, *::before, *::after) { border-radius: 0 !important; }
+:root[data-estilo='cyber'] :where(.prod-bloco, .prod-card, .card-aberto, .botao, .cfg-filtro, .perfil-botao, .segmento, .numero-circulado, .etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .ficha, .cda-caminho, .prod-mudar) {
+  --c: 7px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+/* o foco fica por dentro do recorte */
+:root[data-estilo='cyber'] :where(.prod-card, .botao, .cfg-filtro, .perfil-botao, .prod-mudar, .segmento button):focus-visible { outline-offset: -3px; }
+/* o fio neon das caixas, por dentro (nada de unha: igual nos quatro lados) */
+:root[data-estilo='cyber'] .prod-bloco { --c: 12px; border-color: var(--n-borda); box-shadow: inset 0 0 22px -8px var(--n-brilho); }
+:root[data-estilo='cyber'] .prod-card { --c: 9px; border-color: var(--regua-forte); }
+:root[data-estilo='cyber'] .prod-card:hover { border-color: var(--n1); }
+:root[data-estilo='cyber'] .card-aberto { --c: 14px; box-shadow: inset 0 0 0 1px var(--n-borda), inset 0 0 30px -10px var(--n-brilho); }
+/* no celular, o card aberto ocupa a tela inteira e rola até a borda: sem o recorte, que cortaria a barra na quina */
+@media (max-width: 600px) { :root[data-estilo='cyber'] .card-aberto { clip-path: none; box-shadow: none; } }
+:root[data-estilo='cyber'] :is(.botao, .cfg-filtro, .perfil-botao, .segmento) { border-color: var(--n-borda); }
+:root[data-estilo='cyber'] .segmento button[aria-checked='true'] { box-shadow: inset 0 0 0 1px var(--n-borda); color: var(--tinta); }
+:root[data-estilo='cyber'] .segmento button[aria-checked='true'] svg { color: var(--n1); }
+/* a letra técnica nos títulos, no logo e nos rótulos */
+:root[data-estilo='cyber'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--tecnica); font-weight: 700; letter-spacing: 0.02em; }
+:root[data-estilo='cyber'] :is(.prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .camp-titulo) { text-transform: uppercase; }
+:root[data-estilo='cyber'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .prod-coluna-nome, .campo-c small, .prod-conta, .cfg-filtro, .botao, .prod-mudar) { font-family: var(--tecnica); }
+:root[data-estilo='cyber'] :is(.cu-rotulo h3, .cu-ficha dt) { color: var(--n1); letter-spacing: 0.16em; }
+:root[data-estilo='cyber'] .logo-app { color: var(--n1); }
+:root[data-estilo='cyber'] .prod-conta { background: transparent; box-shadow: inset 0 0 0 1px var(--n-borda); color: var(--n1); }
+/* a barra do topo: o fio neon embaixo, de ponta a ponta */
+:root[data-estilo='cyber'] body { --faixa-do-topo: linear-gradient(transparent calc(100% - 1px), var(--n-borda) 0); }
+:root[data-estilo='cyber'] .caminhos-do-topo > a.aberto { color: var(--n1); }
+:root[data-estilo='cyber'] .caminho-bolinha { transform: rotate(45deg); background: var(--n2); }
+/* os botões principais: o neon cheio, em caixa-alta */
+:root[data-estilo='cyber'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); text-transform: uppercase; letter-spacing: 0.08em; }
+:root[data-estilo='cyber'] .prod-mudar.entregar.seta { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); }
+:root[data-estilo='cyber'] :is(.prod-acoes, .cu-pe .botao.primario) { filter: drop-shadow(0 0 6px var(--n-brilho)); }
+/* o rabisco e o grifo em neon (o brilho fica parado: nada pisca) */
+:root[data-estilo='cyber'] .rabisco-cyber { filter: drop-shadow(0 0 3px var(--n1)); }
+:root[data-estilo='cyber'] .rabisco-cyber path { stroke: var(--n1); stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; }
+:root[data-estilo='cyber'] .marca-texto { padding: 0 3px; margin: 0 -3px; background: linear-gradient(var(--n2), var(--n2)) 0 100% / 100% 2px no-repeat, linear-gradient(color-mix(in srgb, var(--n2) 22%, transparent), color-mix(in srgb, var(--n2) 22%, transparent)) 0 100% / 100% 56% no-repeat; animation-name: grifo-neon; }
+@keyframes grifo-neon { from { background-size: 0% 2px, 0% 56%; } }
+/* os números: o quadro chanfrado em magenta */
+:root[data-estilo='cyber'] .numero-circulado { --c: 5px; padding: 0 5px; background: var(--ultra-suave); color: var(--ultra-tinta); box-shadow: inset 0 0 0 1px var(--n2); }
+:root[data-estilo='cyber'] .numero-circulado svg { display: none; }
+/* a bolinha: o losango, e a de quem está produzindo acesa */
+:root[data-estilo='cyber'] .bolinha-estado { transform: rotate(45deg) scale(0.9); }
+:root[data-estilo='cyber'] .bolinha-estado.produzindo { background: var(--n2); box-shadow: 0 0 6px var(--n2); }
+:root[data-estilo='cyber'] .bolinha-estado.entregue { box-shadow: 0 0 5px var(--ok); }
+:root[data-estilo='cyber'] .perfil-avatar { clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+/* as etiquetas: o fio no tom */
+:root[data-estilo='cyber'] :is(.etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo) { --c: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tom, var(--n1)) 55%, transparent); }
+/* a claquete: o painel escuro chanfrado, a ripa em listras ciano e magenta */
+:root[data-estilo='cyber'] .claquete { background: #0c0f18; color: #e8f4ff; box-shadow: inset 0 0 0 1px #00e5ff, inset 0 0 26px -8px rgb(0 229 255 / 35%); }
+:root[data-estilo='cyber'] .claquete .ripa { height: 18px; background: repeating-linear-gradient(115deg, #00e5ff 0 9px, #0c0f18 9px 15px, #ff3fd8 15px 24px, #0c0f18 24px 30px); border-bottom: 1px solid #00e5ff; box-shadow: none; }
+:root[data-estilo='cyber'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: rgb(0 229 255 / 22%); }
+:root[data-estilo='cyber'] .claquete .campo-c small { color: #7fdfff; letter-spacing: 0.18em; }
+:root[data-estilo='cyber'] .claquete :is(.campo-c.nome div, .campo-c.nome input) { color: #00e5ff; }
+
+/* ---------- o movimento reduzido: o grifo, o rabisco e o traço dos temas também param ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-estilo] :is(.rabisco-retro, .marca-texto) { animation: none; }
+}
+
+/* ---------- a escolha do tema, no perfil (todos os temas) ----------
+   O SeletorComIcones na largura do painel: as quatro não escolhidas dividem o que sobra, só com o ícone; a escolhida
+   leva o nome inteiro (nada vaza do painel). */
+.escolha-estilo .seletor-com-icones { width: 100%; }
+.escolha-estilo .seletor-com-icones button { flex: 1 1 0; min-width: 0; padding: 0 4px; justify-content: center; }
+.escolha-estilo .seletor-com-icones button[aria-checked='true'] { flex: 0 0 auto; padding: 0 10px; }

@@ -27,11 +27,43 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
 - **A mono é só para claquete, caminho e código** (#264). Título e aba vão na tipografia de título do app: o dia
   das abas da Pauta e do Montar como o `TopoDoDia` (o dia da semana pequeno e o número na serifa), o nome da prévia
   (`nomeDaPrevia`) e o resumo final da sequência na serifa.
-- **As fontes são as três do app** (#264): Inter, Newsreader (os títulos) e a mono. A Bebas Neue saiu com o lambe-lambe:
+- **As fontes são as três do app** (#264): Inter, Newsreader (os títulos) e a mono. Os temas visuais (#265) trocam a
+  dos títulos pelo token `--serifa` (e somam a Silkscreen e a Pixelify Sans do Retrô e a Chakra Petch do Cyberpunk). A Bebas Neue saiu com o lambe-lambe:
   a agenda de filmes é o pôster no card do app (`.poster-filme`), com o eco do cartaz só na entrada (a colagem, `.cartaz`).
 - **O número do app** (#264): Inter, peso 600, algarismos tabulares (`font-variant-numeric: tabular-nums`), na cor do
   texto em volta. Nada de número em serifa nem em itálico (as contagens "3 artes", "1 envio", "1 roteiro na fila", os
   números da campanha, do placar da conferência e do Sistema); o `--ultra` só quando o número é estado ou é seu.
+
+## Os temas visuais (#265)
+
+Cada pessoa escolhe a pele do app no perfil (`EscolhaDoEstilo`, em `EstiloVisual.tsx`, lembrada no servidor em
+`tema.estilo`): **Clássico** (o padrão, o app de sempre), **Gradientes**, **Careta**, **Retrô 8-bit** e **Cyberpunk**, cada
+um no claro e no escuro. Fora do Clássico, a raiz leva `data-estilo` e os tokens do tema valem por cima dos de sempre
+(`src/estilosVisuais.css`); no Clássico, nada muda. O layout das telas é o mesmo em todos: o tema só troca a pele.
+
+- **Uma peça nova usa os tokens** (`--mesa`, `--papel`, `--tinta`, `--ultra`…, e `--serifa`/`--mono` para a letra) e já
+  vale nos cinco. Quando a forma muda por tema, a opção fica **dentro da própria peça** (`useEstiloVisual()` para o que
+  muda o DOM; uma regra `:root[data-estilo='…'] .peca` em `estilosVisuais.css` para o que é só pele), nunca uma cópia.
+- **Nada vale sem o `data-estilo`** em `estilosVisuais.css` (o teste `contraste-dos-tokens` confere), e o texto passa de
+  4,5:1 nas 10 combinações.
+- As regras de sempre valem nos cinco: nada de unha, nada de check verde, nada vaza, nenhuma barra de rolagem sobre canto
+  arredondado nem sobre a quina cortada do Cyberpunk (o recorte só nas peças que não rolam; o `e2e:temas` confere).
+
+| Peça | Clássico | Gradientes | Careta | Retrô 8-bit | Cyberpunk |
+|---|---|---|---|---|---|
+| Títulos (`--serifa`) | a Newsreader | a Inter pesada (800) | a Inter (600) | a Pixelify Sans; os títulos grandes e o logo na Silkscreen | a Chakra Petch, em caixa-alta nos títulos de tela |
+| Claquete e caminho (`--mono`) | a IBM Plex Mono | a mono | a Inter | a mono | a mono |
+| `Rabisco` (aba, caminho do topo, critério) | à mão, `--ultra` | à mão, no gradiente laranja → rosa → lilás | a linha reta, sem a escrita | em degraus, as tirinhas em quadros | o traço neon com a quina |
+| `GrifoDaPrioridade` | o marca-texto amarelo | o marca-texto no gradiente | sem grifo: a etiqueta "Alta" depois do título | o bloco amarelo com o degrau da sombra | o sublinhado magenta com o tingido |
+| `Riscado` (a arte feita) | à mão | à mão | reto | reto | reto |
+| `Claquete` | a preta com a ripa de cores | o gradiente fundo, a ripa listrada | o cartão neutro, sem a ripa | a pixel art, a ripa em listras duras | o painel escuro com o fio ciano, a ripa ciano e magenta |
+| Botões principais (`.botao.primario`, Peguei, Entreguei) | a tinta | o gradiente forte em pílula | a tinta, canto curto | o botão de console com a sombra dura | o neon cheio, em caixa-alta |
+| `BolinhaDeEstado` | a bolinha na cor do estado | produzindo no gradiente vivo | a forma diz o estado: vazada, cheia, quadrada | o pixel quadrado | o losango; produzindo acesa |
+| Etiquetas (`etiqueta-do-card`, marcadores) | a pílula tingida | a pílula | o cinza neutro de canto curto | quadradas | chanfradas, com o fio no tom |
+| `NumeroCirculado` | o círculo à caneta | a pílula no gradiente | o quadrinho neutro | o quadradinho laranja com a borda em degrau | o quadro chanfrado em magenta |
+| Ilustrações (fila zerada, comemoração, link quebrado) | as cenas | as cenas | o ícone simples, sem animação | as cenas | as cenas |
+| Textura do papel | a escolha do perfil | lisa | lisa | lisa | lisa |
+| Barra do topo | a mesa | a faixa no gradiente, de ponta a ponta | a mesa | a faixa de console | o fio neon embaixo |
 
 ## Cards e listas
 
@@ -61,7 +93,8 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
 | `ListaDeAchados` | `ListaDeAchados.tsx` | A lista dos achados no lugar do que a tela mostrava: o topo, a dica, o fio que corre enquanto busca, as linhas em cascata. | A busca que troca a tela pelos achados (Produções, agenda de filmes, Campanhas). A `BuscaDasProducoes` com `fonte` busca sem o servidor (as Produções da edição, #236). |
 | `NadaNaBusca` | `pecas.tsx` | O vazio da busca: "nada com “x”", com onde se buscou. | Toda busca sem resultado. |
 | `PilulaDeFiltro` | `pecas.tsx` | A pílula de um filtro: o nome e o número pequeno; ligada, preta (`aria-pressed`). Um clique liga e desliga. | Os filtros de uma lista: as Pessoas (por papel, por praça) e as Produções ("sem designer" e "meus cards", #217). |
-| `AbaComRabisco` | `pecas.tsx` | A aba das listas com abas (`abas-cad`): fechada, o ícone (ou o nome, com `mostrarNome`) e o número pequeno, com o nome no title e no aria-label (#226); ativa, o nome com o número em laranja e o rabisco que se escreve embaixo. | As abas de uma lista: as Duplicadas e os Padeiros, as Pessoas e papéis e os Roteiros. |
+| `AbaComRabisco` | `pecas.tsx` | A aba das listas com abas (`abas-cad`): fechada, o ícone (ou o nome, com `mostrarNome`) e o número pequeno, com o nome no title e no aria-label (#226); ativa, o nome com o número em laranja e o rabisco que se escreve embaixo (o `Rabisco`). | As abas de uma lista: as Duplicadas e os Padeiros, as Pessoas e papéis e os Roteiros. |
+| `Rabisco` | `pecas.tsx` | O rabisco sob o que está escolhido, com a opção por tema dentro dele (#265): à mão, no gradiente, reto, em degraus ou neon. Quem usa dá a classe (`sub`) e o lugar. | A `AbaComRabisco`, o caminho aberto do topo, as abas do critério e da forma das agendas e o filtro das prioridades. |
 
 **O lugar da lupa** (#209; `estilos.css`, perto de `.lupa-do-topo`). A lupa mora na barra do topo do app (`.barra-topo`:
 o logo, o seletor de área, os caminhos e o perfil), logo à esquerda do perfil, e fica no mesmo lugar (x e y) em todas as
@@ -150,6 +183,7 @@ no peso, no tamanho e na cor da hierarquia em volta, e reto. A Caveat saiu do ap
 | `MinimapaComJanela` | `Minimapa.tsx` | O minimapa com a janela (#257): o desenho inteiro de algo que rola e, por cima, a janela do trecho à vista. O clique leva até o ponto (o trecho fica no meio, deslizando), arrastar a janela rola junto e as setas andam (com Shift, o passo grande; Início e Fim vão às pontas). `eixo="x"` (deitado) ou `"y"` (em pé); quem usa desenha o conteúdo dentro e dá as classes. | O minimapa do Gantt da campanha e o do editor do roteiro. Todo minimapa novo usa esta peça. |
 | `MinimapaDoRoteiro` | `MinimapaDoRoteiro.tsx`, `modelo/minimapa.ts` | O minimapa do editor do roteiro (#257), como o do VS Code: o texto em miniatura (um tracinho por palavra, numa tela), as artes na cor da arte, as etiquetas na cor do tipo e as artes pendentes (sem o tipo, a arte longa) em vermelho; com as páginas A4, as divisões. Numa coluna própria de 80px entre a folha e a lateral (fora da folha: no A4, não cruza o vão), preso embaixo do topo; o desenho espera a digitação parar. Só no computador largo: sem espaço para a coluna (a tela média, o celular), some, e a folha fica como era. | Na tela do roteiro (`TelaEditor`). |
 | `useFolhasA4`, `FundoDasFolhas` | `FolhasA4.tsx`, `editor/folhasA4.ts`, `modelo/folhaDoRoteiro.ts` | A folha do texto (#257): a folha única ou as páginas A4, pelo `SeletorComIcones` no canto da folha, lembrada por pessoa (`roteiro.folha`). No A4, os vãos das quebras são decorações (só de ver: o documento não muda) postos depois que a digitação para, e as folhas, com a margem, o respiro e a sombra, são desenhadas atrás do texto. Imprimir e exportar não mudam. | Na tela do roteiro, no computador e no celular. |
+| `EscolhaDoEstilo` · `ligarEstiloVisual` · `useEstiloVisual` | `EstiloVisual.tsx`, `modelo/estiloVisual.ts`, `estilosVisuais.css` | O tema visual (#265): "Estilo" no perfil, depois do tema (claro/escuro) e da textura do papel, no `SeletorComIcones` (a pena, o brilho, a folha lisa, o controle e o chip), lembrado por pessoa (`tema.estilo`, conferido pelo servidor); de fábrica, o Clássico. Fora dele, a raiz leva `data-estilo`; o navegador guarda uma cópia para a tela não piscar (o index.html a aplica). `useEstiloVisual` dá o tema às peças que mudam de forma. | Toda peça cuja forma muda por tema (veja "Os temas visuais"). |
 | `EscolhaDaTextura` · `ligarTexturaDoPapel` | `TexturaDoPapel.tsx`, `modelo/texturaDoPapel.ts` | A textura do papel (#262): "Textura do papel: com / sem" no perfil, logo depois do tema e no mesmo desenho dele (a amostra e o nome), lembrada por pessoa (`papel.textura`, conferida pelo servidor); de fábrica, com. Sem ela, a raiz leva `data-textura="sem"` e os tokens `--folha-fibras` e `--folha-grao` viram nada: a folha fica lisa, com o fundo e a sombra. | Toda folha com textura usa os dois tokens (nunca o arquivo do grão direto). |
 | `IconeDaCampanha` · `PosterDaCampanha` | `PosterDaCampanha.tsx` | O ícone da campanha (#256): o pôster dela, ou o megafone no tom dela. O `PosterDaCampanha` é o do topo da página: quem mexe clica e abre a área tracejada (`cu-soltar`) para colar, soltar (o `useAnexarNaJanela`, com o "Pode soltar") ou escolher a imagem, e o "Tirar o pôster"; trocar e tirar com a `CaixinhaDoDesfazer`. | O topo da página da campanha e o cartão da lista das campanhas. |
 | `Conta` | `pecas.tsx` | A **etiqueta de contagem** do app (#264): o número pequeno, tabular, numa pílula tingida de leve (sem círculo), que pula de leve quando muda. | As colunas por etapa, os blocos recolhidos, o cartão da lista das campanhas e a cabeça dos grupos das Produções (#223). |
@@ -190,7 +224,7 @@ no peso, no tamanho e na cor da hierarquia em volta, e reto. A Caveat saiu do ap
 
 | Peça | Onde mora | O que é | Quando usar |
 |---|---|---|---|
-| `SeletorComIcones` | `IconeDoSeletor.tsx` | O segmento com ícones: a opção que não está escolhida mostra só o ícone (o nome no title e no aria-label); a escolhida, o ícone e o nome, que entra esmaecendo (com o movimento reduzido, sem animação). O ícone é o `IconeDoSeletor`. | Todo seletor com ícone em segmento (#226): o Texto · Colunas · Folha da escrita; o Texto · Original e a Folha única · Páginas A4 da revisão; a Visualização (Lista · Kanban) e o Agrupamento das Produções (#239); a Escala e o Agrupamento do Gantt; o Nova · Alteração do Pedido avulso; a Exibição dos Roteiros (por dia · quadro · por estado). |
+| `SeletorComIcones` | `IconeDoSeletor.tsx` | O segmento com ícones: a opção que não está escolhida mostra só o ícone (o nome no title e no aria-label); a escolhida, o ícone e o nome, que entra esmaecendo (com o movimento reduzido, sem animação). O ícone é o `IconeDoSeletor`. | Todo seletor com ícone em segmento (#226): o Estilo do perfil (#265); o Texto · Colunas · Folha da escrita; o Texto · Original e a Folha única · Páginas A4 da revisão; a Visualização (Lista · Kanban) e o Agrupamento das Produções (#239); a Escala e o Agrupamento do Gantt; o Nova · Alteração do Pedido avulso; a Exibição dos Roteiros (por dia · quadro · por estado). |
 | `IconeDoSeletor` | `IconeDoSeletor.tsx` | O ícone de uma opção de seletor (#232): quando ela vira a escolhida, o pulinho (sobe, gira de leve e volta), o mesmo de antes do caminho do topo; com o movimento reduzido, parado. | Todo seletor com ícone: os caminhos do topo, a coluna da Configuração (o nome continua à vista), a `AbaComRabisco` e o Texto · Colunas · Folha da escrita. |
 | `useTopoQueVolta` | `topoQueVolta.ts` | A barra do topo que volta (#232): rola com a página e, rolando para cima, volta presa no alto, deslizando; rolando para baixo, sai. A regra pura é `estadoDoTopo`. | A Configuração. |
 | `CaminhosDoTopo` | `SeletorDeArea.tsx` | Os caminhos da linha do logo, sempre na mesma ordem e no mesmo lugar: Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros, Pauta e Montar (#238). A bolinha abre as telas de todo mundo, mesmo sem nada antes: o redator vê "· Roteiros, Pauta"; o editor, "Produções · Roteiros, Pauta" (#236: `producoesEm` leva às Produções da edição). | O topo de toda tela de área. |

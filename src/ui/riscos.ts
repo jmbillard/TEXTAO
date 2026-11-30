@@ -19,6 +19,10 @@ export interface Risco {
   atraso: number;
 }
 
+/** Os temas sem traço à mão (#265): no Careta, no Retrô 8-bit e no Cyberpunk o risco é reto (a amplitude zero), ainda
+ *  na camada SVG (nunca o `line-through`); no Clássico e no Gradientes, à mão. */
+export const riscoReto = () => typeof document !== 'undefined' && ['careta', 'retro', 'cyber'].includes(document.documentElement.getAttribute('data-estilo') ?? '');
+
 /** O tempo da escrita do trecho inteiro, linha a linha. */
 export const DURACAO_DO_RISCO = 0.4;
 const DURACAO_MINIMA = 0.12;
@@ -146,7 +150,7 @@ export function desenharRiscos(svg: SVGSVGElement, trechos: TrechoRiscado[], ago
     const meio = m ? meioDasLetras(m, texto) : (linhas[0].bottom - linhas[0].top) / 2 - fs * 0.16;
     const decorrido = t.desde === undefined ? undefined : (agora - t.desde) / 1000;
     const escrever = decorrido !== undefined && decorrido < DURACAO_DO_RISCO;
-    for (const r of tracarRiscos(linhas, { origem: { x: 0, y: 0 }, meio, fs, tracos: RISCOS_DE_LINHA, semente: t.semente, decorrido: escrever ? decorrido : undefined }))
+    for (const r of tracarRiscos(linhas, { origem: { x: 0, y: 0 }, meio, fs, tracos: RISCOS_DE_LINHA, semente: t.semente, amplitude: riscoReto() ? 0 : undefined, decorrido: escrever ? decorrido : undefined }))
       paths.push(
         escrever
           ? `<path pathLength="1" class="escrever" style="--dur:${r.dur.toFixed(3)}s;--atraso:${r.atraso.toFixed(3)}s" d="${r.d}"/>`
@@ -185,10 +189,14 @@ export function useCamadaDeRiscos(svg: React.RefObject<SVGSVGElement | null>, tr
     if (alvo) ro?.observe(alvo);
     let vivo = true;
     document.fonts?.ready.then(() => vivo && redesenhar());
+    // o tema mudou (#265): o risco fica reto ou volta a ser à mão
+    const tema = typeof MutationObserver === 'undefined' ? null : new MutationObserver(redesenhar);
+    tema?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-estilo'] });
     return () => {
       vivo = false;
       cancelAnimationFrame(quadro.current);
       ro?.disconnect();
+      tema?.disconnect();
     };
   }, [svg, redesenhar]);
   return redesenhar;

@@ -24,6 +24,7 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
 import { aplicarTema, temaSalvo, type Tema } from './tema';
 import { EscolhaDaTextura } from './TexturaDoPapel';
+import { EscolhaDoEstilo } from './EstiloVisual';
 import { AnoNovoNaAgenda, Enfeites, useTemaDaData } from './Enfeites';
 import { enfeitesLigados, ligarEnfeites, ouvirEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
 import { sair, type Identidade } from '../dados/identidade';
@@ -294,6 +295,8 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
       </button>
       {aberto && (
         <div className="perfil-painel" role="dialog" aria-label="Seu perfil">
+          {/* a área que rola fica dentro do raio do painel (#254) */}
+          <div className="perfil-painel-rolar">
           {identidade?.origem === 'acesso' || identidade?.origem === 'senha' ? (
             <>
               <strong>{identidade.nome}</strong>
@@ -349,6 +352,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
           )}
           <EscolhaDeTema />
           <EscolhaDaTextura />
+          <EscolhaDoEstilo />
           <EscolhaDoCodigoDasVersoes />
           {enfeites && <EscolhaDeEnfeites {...enfeites} />}
           {meuEmail && (
@@ -364,6 +368,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             />
           )}
           <EscolhaDeCursor email={meuEmail} cor={minhaCor} />
+          </div>
         </div>
       )}
     </div>

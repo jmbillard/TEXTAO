@@ -1,16 +1,19 @@
 // @vitest-environment node
 /* O contraste do texto de apoio (#266): o --tinta3 (as datas, as contagens, os estados) e a tinta do laranja
    (--ultra-tinta, o "hoje" e o "você" à mão) passam de 4,5:1 sobre os fundos do app, no claro e no escuro. A conta é a
-   da WCAG; os valores vêm dos tokens de estilos.css, então um tema novo (#265) cai aqui se ficar abaixo. */
+   da WCAG; os valores vêm dos tokens de estilos.css e, nos temas visuais (#265), de estilosVisuais.css: as 10
+   combinações (os 5 temas no claro e no escuro) caem aqui se ficarem abaixo. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const css = readFileSync(join(__dirname, '..', 'src', 'estilos.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const ler = (arquivo: string) => readFileSync(join(__dirname, '..', 'src', arquivo), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = ler('estilos.css');
+const temas = ler('estilosVisuais.css');
 
 /** Os tokens de um bloco (o :root do claro, o do escuro escolhido no perfil). */
-function tokens(seletor: RegExp): Record<string, string> {
-  const bloco = seletor.exec(css)?.[1] ?? '';
+function tokens(seletor: RegExp, de = css): Record<string, string> {
+  const bloco = seletor.exec(de)?.[1] ?? '';
   return Object.fromEntries([...bloco.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1], m[2].toLowerCase()]));
 }
 const CLARO = tokens(/^:root \{([\s\S]*?)\n\}/m);
@@ -39,5 +42,64 @@ describe('o contraste do texto de apoio (#266)', () => {
   it('o escuro que segue o sistema tem o mesmo --tinta3 do escolhido no perfil', () => {
     const sistema = /prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme='light'\]\) \{([\s\S]*?)\n {2}\}/.exec(css)?.[1] ?? '';
     expect(/--tinta3:\s*(#\w+)/.exec(sistema)?.[1]).toBe(ESCURO.tinta3);
+  });
+});
+
+describe('o contraste nos temas visuais (#265)', () => {
+  const ESTILOS = ['gradientes', 'careta', 'retro', 'cyber'];
+  // o Clássico é o :root de sempre; os outros, os tokens do tema por cima dele
+  const combinacoes: [string, Record<string, string>][] = [['classico claro', CLARO], ['classico escuro', ESCURO]];
+  for (const e of ESTILOS) {
+    combinacoes.push([`${e} claro`, { ...CLARO, ...tokens(new RegExp(`^:root\\[data-estilo='${e}'\\] \\{([\\s\\S]*?)\\n\\}`, 'm'), temas) }]);
+    combinacoes.push([`${e} escuro`, { ...ESCURO, ...tokens(new RegExp(`^:root\\[data-estilo='${e}'\\]\\[data-theme='dark'\\] \\{([\\s\\S]*?)\\n\\}`, 'm'), temas) }]);
+  }
+
+  it('são as 10 combinações, cada tema com o claro e o escuro', () => {
+    expect(combinacoes).toHaveLength(10);
+    for (const e of ESTILOS) {
+      expect(temas, e).toMatch(new RegExp(`:root\\[data-estilo='${e}'\\] \\{`));
+      expect(temas, e).toMatch(new RegExp(`:root\\[data-estilo='${e}'\\]\\[data-theme='dark'\\] \\{`));
+    }
+  });
+
+  for (const [nome, t] of combinacoes)
+    it(`${nome}: o texto (--tinta, --tinta2, --tinta3 e --ultra-tinta) passa de 4,5:1 sobre a mesa, o papel, o cartão, o neutro e o tingido`, () => {
+      for (const texto of ['tinta', 'tinta2', 'tinta3', 'ultra-tinta'])
+        for (const fundo of ['mesa', 'papel', 'cartao', 'neutro', 'ultra-suave']) {
+          expect(t[texto], `--${texto}`).toMatch(/^#/);
+          expect(contraste(t[texto], t[fundo]), `--${texto} sobre --${fundo}`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+  it('o escuro de cada tema que segue o sistema é o mesmo do escolhido no perfil', () => {
+    for (const e of ESTILOS) {
+      const sistema = tokens(new RegExp(`:root\\[data-estilo='${e}'\\]:not\\(\\[data-theme='light'\\]\\) \\{([\\s\\S]*?)\\n {2}\\}`), temas);
+      const perfil = tokens(new RegExp(`^:root\\[data-estilo='${e}'\\]\\[data-theme='dark'\\] \\{([\\s\\S]*?)\\n\\}`, 'm'), temas);
+      expect(Object.keys(perfil).length, e).toBeGreaterThan(10);
+      expect(sistema, e).toEqual(perfil);
+    }
+  });
+
+  it('o Clássico não muda: nenhuma regra dos temas vale sem o data-estilo na raiz', () => {
+    const seletores = [...temas.replace(/@media[^{]*\{/g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((sel) => sel && !sel.startsWith('@') && !/^(from|to|\d+%)/.test(sel));
+    // as partes da lista de seletores, separadas pelas vírgulas de fora dos parênteses
+    const partes = (sel: string) => {
+      const fora: string[] = [];
+      let fundo = 0;
+      let atual = '';
+      for (const c of sel) {
+        if (c === ',' && !fundo) {
+          fora.push(atual);
+          atual = '';
+          continue;
+        }
+        if (c === '(') fundo++;
+        if (c === ')') fundo--;
+        atual += c;
+      }
+      return [...fora, atual];
+    };
+    const soltos = seletores.filter((sel) => partes(sel).some((parte) => !/data-estilo|^\.(escolha-estilo|lq-icone|etiqueta-prioridade)\b/.test(parte.trim())));
+    expect(soltos).toEqual([]);
   });
 });

@@ -13,10 +13,9 @@ import { quando as quandoNoCard, useAnexarNaJanela } from './AnexosDoCard';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { TituloDoCard } from './pecasDoCard';
-import { RABISCO } from './cena';
 import { Icone } from './icones';
 import { ListaDeAchados } from './ListaDeAchados';
-import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio, useSeletorDeArquivos } from './pecas';
+import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Rabisco, Vazio, useSeletorDeArquivos } from './pecas';
 import { relativoA } from './pecasDaPauta';
 import { ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
@@ -319,9 +318,7 @@ function AbasDaForma({ forma, mudar }: { forma: FormaDaAgenda; mudar: (f: FormaD
           <span className="rot">
             {NOME_DA_FORMA[f]}
             {f === forma && (
-              <svg className="sub" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
-                <path pathLength={1} d={RABISCO} />
-              </svg>
+              <Rabisco />
             )}
           </span>
         </button>

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { CRITERIOS, duracaoDoPeriodo, NOME_DO_CRITERIO, periodoNaContagem, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
-import { RABISCO, SEM_ESTALO, SUAVE } from './cena';
+import { SEM_ESTALO, SUAVE } from './cena';
+import { Rabisco } from './pecas';
 import { semMovimento } from './util';
 import { AnoNovoNaAgenda } from './Enfeites';
 
@@ -250,9 +251,7 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, comPrioridade,
             <span className="prio-rot">
               <PrioridadeAMao n={comPrioridade} escreverAoAparecer={montado.current} />
               {filtro.ligado && (
-                <svg className="sub" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
-                  <path pathLength={1} d={RABISCO} />
-                </svg>
+                <Rabisco />
               )}
             </span>
           </button>
@@ -283,9 +282,7 @@ export function AbasDoCriterio({ criterio, mudar }: { criterio: CriterioDaAgenda
           <span className="rot">
             {NOME_DO_CRITERIO[k]}
             {k === criterio && (
-              <svg className="sub" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
-                <path pathLength={1} d={RABISCO} />
-              </svg>
+              <Rabisco />
             )}
           </span>
         </button>

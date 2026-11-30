@@ -8,6 +8,7 @@ import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { MarcaTexto } from './pecas';
 import { passadas } from './passadaDoGrifo';
 import { semMovimento } from './util';
+import { useEstiloVisual } from './EstiloVisual';
 import './grifoDaPrioridade.css';
 
 /* A prioridade na claquete (#247), a peça única: o grifo (o marca-texto) no título, em todo lugar onde a claquete
@@ -53,6 +54,8 @@ export function usePrioridadeNaTela(alvo: AlvoDaPrioridade, alta: boolean): bool
  */
 export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depois, itens = [], children }: { alvo: AlvoDaPrioridade; alta: boolean; praca?: string | null; traco: number; nome: string; depois?: ReactNode; itens?: ItemDoMenu[]; children: ReactNode }) {
   const alta = usePrioridadeNaTela(alvo, daTela);
+  // no Careta (#265), sem o grifo: a prioridade vira a etiqueta "Alta", logo depois do título
+  const etiqueta = useEstiloVisual() === 'careta' && alta ? <span className="etiqueta-prioridade" title={COM_PRIORIDADE}>Alta</span> : null;
   const podeMudar = armazenamento.tipo === 'servidor' && pode('producoes', praca || null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
@@ -130,6 +133,7 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
       <span className="grifo-prioridade" data-prioridade={alta ? 'com' : 'sem'} data-passada={fase ?? undefined}>
         {texto}
         {depois}
+        {etiqueta}
       </span>
     );
   return (
@@ -173,6 +177,7 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
       >
         {texto}
         {depois}
+        {etiqueta}
       </span>
       {/* o menu e a caixinha vão para o corpo da página, mas no React continuam dentro do título: o clique neles não
           sobe para o botão onde a peça está (abrir o card, o campo do apelido) */}

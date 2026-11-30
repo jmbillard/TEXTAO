@@ -5,12 +5,23 @@ import '@fontsource-variable/newsreader';
 import '@fontsource-variable/newsreader/wght-italic.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
+// as letras dos temas visuais (#265), só baixadas quando o tema que as usa está ligado: as pixel do Retrô 8-bit e a
+// técnica do Cyberpunk
+import '@fontsource/silkscreen/latin-400.css';
+import '@fontsource/silkscreen/latin-700.css';
+import '@fontsource/pixelify-sans/latin-600.css';
+import '@fontsource/chakra-petch/latin-600.css';
+import '@fontsource/chakra-petch/latin-700.css';
 import './estilos.css';
+import './estilosVisuais.css';
 import { App } from './App';
 import { ligarTexturaDoPapel } from './ui/TexturaDoPapel';
+import { ligarEstiloVisual } from './ui/EstiloVisual';
 
 // a textura do papel (#262) segue a preferência da pessoa desde a chegada do servidor
 ligarTexturaDoPapel();
+// o tema visual (#265) também
+ligarEstiloVisual();
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
