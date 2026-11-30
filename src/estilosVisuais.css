@@ -803,7 +803,8 @@
 @media (max-width: 600px) {
   /* a letra pixel é mais larga: no celular, o logo na grade de 8 px dela (16 px), para sobrar lugar para o menu e a
      tela aberta ficar à vista mesmo a 360 px (#313) */
-  :root[data-estilo='retro'] .barra-topo .bib-marca .logo-app { font-size: 16px; }
+  /* o título em volta no mesmo corpo, para a linha dele não baixar o logo do eixo do topo */
+  :root[data-estilo='retro'] .barra-topo :is(.bib-marca, .bib-marca .logo-app) { font-size: 16px; }
   :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: none; }
   :root[data-estilo='retro'] .caminhos-do-topo > a:hover .caminho-icone { background: rgb(255 255 255 / 10%); }
 }
