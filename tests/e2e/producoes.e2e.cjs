@@ -3139,7 +3139,14 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     assert.deepEqual(await aVista(p), ['Festa na Praça'], 'ligado, só a de prioridade');
     assert.deepEqual(await contas(p, 'SP'), [1, 0, 0], 'as contagens acompanham');
     await capturar(p, `60-producoes-prioridades-${nome}`);
+    // desligar: tudo volta, de estalo
+    await vigiar(p);
+    await prio(p).click();
+    assert.ok(await deEstalo(p), 'desligar traz os cards de estalo');
+    const depois = await aVista(p);
+    assert.deepEqual([...depois].sort(), [...antes].sort(), `tudo volta (${antes} → ${depois})`);
     // junto com "sem designer": a Festa continua (sem designer); com "meus cards" só, nenhuma prioridade da Lia
+    await prio(p).click();
     await pilula(p, 'sem designer').click();
     await quieta(p);
     assert.equal(await numero(p), '1');
@@ -3152,13 +3159,6 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
     await quieta(p);
     assert.equal(await prio(p).getAttribute('aria-pressed'), 'false', 'continua desligado');
-    // desligar: tudo volta, de estalo
-    await prio(p).click();
-    await quieta(p);
-    await vigiar(p);
-    await prio(p).click();
-    assert.ok(await deEstalo(p), 'desligar traz os cards de estalo');
-    assert.deepEqual((await aVista(p)).sort(), [...antes].sort(), 'tudo volta');
     // não fica lembrado: ligado e recarregado, volta desligado
     await prio(p).click();
     await p.reload();
@@ -3357,7 +3357,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').waitFor();
     const alturas = await cel.p.locator('.prod-filtros .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
-    assert.ok(alturas.length === 2 && alturas.every((h) => h >= 44), `no celular, as pílulas com 44px (${alturas})`);
+    assert.ok(alturas.length === 3 && alturas.every((h) => h >= 44), `no celular, as pílulas com 44px (${alturas})`);
     await semRolagemDeLado(cel.p, `celular ${nome}, com os filtros`);
     // (#284: as recolhidas na pilha, em cima; as com Produção abertas, até três, os VTs por último)
     assert.deepEqual(await cel.p.locator('.prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['RJ', 'INTER', 'VTS', 'G5', 'FILMES', 'SP']);
