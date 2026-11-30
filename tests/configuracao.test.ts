@@ -236,7 +236,9 @@ describe('as praças da configuração', () => {
   it('sem coleção salva, valem as de fábrica: o navegador as recebe no /api/eu, sem os ids do Trello', async () => {
     const { ana } = await comServidor(COM_PRACA);
     const eu = await ana('/api/eu').then((r) => r.json());
-    expect(eu.pracas.map((p: { sigla: string }) => p.sigla)).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    expect(eu.pracas.map((p: { sigla: string }) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
+    // #282: os Filmes e os VTs, praças sem opção no Trello
+    expect(eu.pracas.filter((p: { semOpcao?: boolean }) => p.semOpcao).map((p: { sigla: string }) => p.sigla)).toEqual(['FILMES', 'VTS']);
     expect(eu.pracas.find((p: { sigla: string }) => p.sigla === 'RJ')).toMatchObject({ regra: { onde: 'comeco', palavras: ['RIO'] }, entrada: '', saida: '', opcao: '' });
     expect(eu.pracas.find((p: { padrao: boolean }) => p.padrao).tambem).toEqual(['REDE', 'MG', 'DF', 'PE']);
   });

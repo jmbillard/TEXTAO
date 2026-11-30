@@ -64,12 +64,14 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-ed code { font: 600 12px var(--mono); color: var(--tinta); }
 .cfg-exemplo { font: 500 11.5px var(--mono); color: var(--tinta3); white-space: nowrap; }
 .cfg-exemplo b { color: var(--ultra); }
-.cfg-marcas { display: flex; gap: 6px; align-items: center; justify-content: flex-end; white-space: nowrap; }
+.cfg-marcas { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; justify-content: flex-end; white-space: nowrap; min-width: 0; }
 .no-celular .cfg-marcas { grid-column: 2; justify-content: flex-start; }
 .no-celular .cfg-marcas:empty { display: none; }
 .cfg-marca { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--sans); border-radius: 99px; padding: 2px 8px; }
 .cfg-marca.padrao { color: var(--ultra-tinta); background: var(--ultra-suave); }
 .cfg-marca.mao { color: var(--tinta2); background: var(--neutro); }
+/* a praça sem opção no Trello (#282: os Filmes, os VTs) */
+.cfg-marca.sem-opcao { color: var(--tinta2); background: var(--neutro); }
 .cfg-dica-ordem { margin: -4px 0 0; font: 400 13px var(--sans); color: var(--tinta3); }
 
 /* o editor da regra */
@@ -555,9 +557,10 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-tp-linha .cfg-papel-da-pessoa, .cfg-tp-linha .cfg-pracas-da-pessoa { height: 26px; padding: 0 10px; font-size: 12.5px; }
 .cfg-tp-linha .cfg-selo-voce, .cfg-tp-linha .cfg-selo-mestra { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; }
 .cfg-selo-voce { color: var(--ultra-tinta); background: var(--ultra-suave); }
-.cfg-marca { width: 16px; height: 16px; margin: 0; accent-color: var(--tinta); cursor: pointer; }
-.cfg-marca:disabled { cursor: default; opacity: 0.4; }
-.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+/* a caixinha de marcar das Pessoas (só o input: a .cfg-marca das praças é a etiqueta "padrão", #282) */
+input.cfg-marca { width: 16px; height: 16px; margin: 0; accent-color: var(--tinta); cursor: pointer; }
+input.cfg-marca:disabled { cursor: default; opacity: 0.4; }
+input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 
 /* a barra das marcadas: a pílula preta, presa ao pé da tabela enquanto ela rola, como a caixinha do desfazer */
 .cfg-selecao { position: sticky; bottom: 18px; z-index: 3; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 8px 10px 8px 18px; border-radius: 14px; background: var(--tinta); color: var(--papel); box-shadow: var(--sombra-menu); font: 600 14px var(--sans); animation: surgir 0.25s var(--suave); flex-wrap: wrap; }

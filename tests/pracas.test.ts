@@ -47,7 +47,8 @@ describe('uma praça nova, a ordem e a padrão', () => {
 
   it('quando duas regras batem, vale a primeira na ordem', () => {
     expect(reconhecerPraca('RIO SHOW 5/12 SP', PRACAS_DE_FABRICA)).toBe('RJ');
-    const spAntes = [PRACAS_DE_FABRICA[0], PRACAS_DE_FABRICA[2], PRACAS_DE_FABRICA[1], PRACAS_DE_FABRICA[3]];
+    const de = (sigla: string) => PRACAS_DE_FABRICA.find((p) => p.sigla === sigla)!;
+    const spAntes = [de('G5'), de('SP'), de('RJ'), de('INTER')];
     expect(reconhecerPraca('RIO SHOW 5/12 SP', spAntes)).toBe('SP');
   });
 
@@ -91,6 +92,9 @@ describe('as praças da configuração', () => {
     const pracas = pracasDaConfiguracao({ TRELLO_LISTA_SP: 'listaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_G5: 'listaRJ', TRELLO_PRACAS: 'G5=opG5, SP=opSP' });
     expect(pracas.map((p) => [p.sigla, p.padrao, p.entrada, p.saida, p.opcao])).toEqual([
       ['G5', true, 'listaRJ', '', 'opG5'],
+      // #282: os Filmes e os VTs, sem opção no Trello, sem variável
+      ['FILMES', false, '', '', ''],
+      ['VTS', false, '', '', ''],
       ['RJ', false, '', '', ''],
       ['SP', false, 'listaSP', 'saidaSP', 'opSP'],
       ['INTER', false, '', '', ''],

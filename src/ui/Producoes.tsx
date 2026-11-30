@@ -84,8 +84,9 @@ import { CASCATA_MS } from './cena';
    nome preso da coluna mantém a quina redonda com os cards passando por baixo; a tela abre com o que couber expandido;
    o prazo é o escolhido no card aberto ou o dia da claquete (nunca a exibição) e, sem ele, nada; o "Entreguei" e o
    "Voltar para a Entrada" são setas na mesma linha; o card mostra o redator e o editor do Roteiro ligado.
-   #217: os filmes sem designer e os VTs ganham blocos próprios, no fim, como uma praça a mais (as mesmas colunas, a
-   mesma grade e a mesma rolagem; recolhem e se arrastam como as praças); o card fica só no bloco dele. E os filtros
+   #217, #282: os Filmes e os VTs são praças sem opção no Trello (a regra e a ordem da Configuração), com o bloco delas
+   (as mesmas colunas, a mesma grade e a mesma rolagem; recolhem e se arrastam como as praças, e só abrem com lugar
+   sobrando depois das outras); o card fica só no bloco dele, com ou sem designer. E os filtros
    "sem designer" e "meus cards", na ponta da linha do título, ao lado do da campanha, valem na tela inteira e ficam
    lembrados por pessoa. Com qualquer filtro (também o da campanha), os cards que saem e os que voltam fecham e abrem
    a vaga (as Vagas, como a Fila), e os que ficam deslizam para o lugar novo.
@@ -523,7 +524,7 @@ function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: 
   const sigla = siglaDoBloco(b);
   const chegando = useChegando();
   return (
-    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-tipo={b.tipo} aria-labelledby={id} onClick={bloco.alternar} title={`Mostrar ${b.tipo ? `${sigla} ${b.nome}` : b.nome}`}>
+    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} onClick={bloco.alternar} title={`Mostrar ${b.semOpcao ? sigla : b.nome}`}>
       <div className="prod-recolhido" onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
         {bloco.ordenavel && <Alca />}
         <button type="button" className="prod-mostrar" aria-expanded={false} aria-label={`Mostrar o bloco ${sigla}`}>
@@ -556,7 +557,7 @@ interface PropsDoBloco {
   /** o "+ pedido" da Entrada (#211), para quem pede arte (na praça do bloco); sem ele, sem o botão */
   pedir?: (praca: string, el: HTMLElement) => void;
 }
-const idDoBloco = (b: BlocoDaPraca) => `bloco-${(b.tipo ?? (b.praca || 'sem-praca')).replace(/[^\w-]+/g, '-')}`;
+const idDoBloco = (b: BlocoDaPraca) => `bloco-${(b.praca || 'sem-praca').replace(/[^\w-]+/g, '-')}`;
 
 /** O bloco da praça: o recolhido ou o aberto (cada um com a chegada dele, #159). */
 function Bloco(props: PropsDoBloco) {
@@ -577,7 +578,7 @@ const larguraDasColunas = (finas: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.
 export const minimoDoBloco = (finas: readonly ColunaDoBloco[]) => `calc(${COLUNAS_DO_BLOCO.length - finas.length} * var(--coluna-min) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
 
 function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
-  // o card arrastado muda de coluna só no bloco dele (o filme sem designer no dos filmes, o VT no dos VTs, #217)
+  // o card arrastado muda de coluna só no bloco dele (o filme no dos Filmes, o VT no dos VTs, #282)
   const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
   const sigla = siglaDoBloco(b);
   const aceita = (k: ColunaDoBloco) => !!arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k);
@@ -597,7 +598,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
     </ul>
   );
   return (
-    <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-tipo={b.tipo} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas) } as CSSProperties}>
+    <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas) } as CSSProperties}>
       <header className={`prod-bloco-topo${bloco.ordenavel ? '' : ' fixo'}`} onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
         {bloco.ordenavel && <Alca />}
         <h2 id={id}>
@@ -644,7 +645,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
               )}
               {/* o Pedido avulso (#211): o rascunho no card aberto, que cresce do botão */}
               {k === 'entrada' && pedir && (
-                <button type="button" className="botao-texto prod-pedir" title={`Pedir arte sem roteiro${b.tipo ? '' : ` no ${sigla}`}`} onClick={(e) => pedir(b.tipo ? '' : b.praca, e.currentTarget)}>
+                <button type="button" className="botao-texto prod-pedir" title={`Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}`} onClick={(e) => pedir(b.praca, e.currentTarget)}>
                   + pedido
                 </button>
               )}
@@ -1108,7 +1109,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const cardsAVista = vista && !porPraca ? todosOsCards(vista) : [];
   const grupos = porPraca ? gruposPorPraca(blocosDasPracas) : escolha.agrupamento === 'designer' ? gruposPorDesigner(cardsAVista, designer) : gruposPorAtracao(cardsAVista, categoriaDaAtracao);
   const blocos = porPraca ? blocosDasPracas : blocosDosGrupos(grupos);
-  /** O bloco do card no agrupamento à vista: a praça dele (o filme sem designer e o VT nos deles, #217) ou o grupo. */
+  /** O bloco do card no agrupamento à vista: a praça dele (a sem opção no Trello que bate nele, #282) ou o grupo. */
   const grupoDoCard = new Map(porPraca ? [] : grupos.flatMap((g) => [...g.secoes.flatMap((x) => x.cards), ...g.entregues].map((c) => [c.id, g.chave] as const)));
   const blocoDe = (c: CardDaProducao) => (porPraca ? blocoDoCard(c) : (grupoDoCard.get(c.id) ?? ''));
   const caixaDosGrupos = useRef<HTMLDivElement>(null);
@@ -1128,7 +1129,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
   const aVista = porPraca && cabem === null ? [] : blocos;
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
-  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO))).filter((p) => pracas.includes(p));
+  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO, blocosDasPracas.filter((b) => b.semOpcao).map((b) => b.praca)))).filter((p) => pracas.includes(p));
   /** O bloco do Kanban aberto: a praça (no máximo 3, #159) ou o grupo (todos, menos os que a pessoa recolheu, #239). */
   const abertasParaOPedido = useRef({ abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO });
   abertasParaOPedido.current = { abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO };
@@ -1369,7 +1370,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   hoje={hoje}
                   acoes={acoes}
                   solta={solta}
-                  pedir={pedir && (porPraca && !b.tipo ? (pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
+                  pedir={pedir && (porPraca ? (b.semOpcao || pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
                   bloco={{ recolhido: !aberto(b.praca), alternar: () => (porPraca ? alternar(b.praca) : alternarNo(setGruposRecolhidos)(b.praca)), abrir: abrirAProducao, levantado: porPraca && reordenar.levantada === b.praca, arrastar: reordenar.iniciar(b.praca), cascata: chegando ? i : 0, deslizam, ordenavel: porPraca }}
                 />
               ))}

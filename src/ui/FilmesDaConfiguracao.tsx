@@ -294,7 +294,7 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
   const [busca, setBusca] = useBuscaDaTela();
   const pronto = e.secoes && e.rascunhoFilmes && e.completo;
   const props: PropsDosFilmes | null = pronto
-    ? { secao: e.secoes!.filmes, rascunho: e.rascunhoFilmes!, estado: e.estadoFilmes, pracas: e.completo!.pracas, quadro: e.quadro, podeMudar: e.podeMudar, escolher: e.setEscolhaFilmes, desfazer: e.desfazerNosFilmes, mudar: e.mudarFilmes }
+    ? { secao: e.secoes!.filmes, rascunho: e.rascunhoFilmes!, estado: e.estadoFilmes, pracas: e.completo!.pracas.filter((p) => !p.semOpcao), quadro: e.quadro, podeMudar: e.podeMudar, escolher: e.setEscolhaFilmes, desfazer: e.desfazerNosFilmes, mudar: e.mudarFilmes }
     : null;
   const estado = e.estadoFilmes;
   const vePara = casaComABusca(busca, 'para onde vai o card praça lista etiqueta de todos', estado?.lista.nome, estado?.etiqueta.nome, e.rascunhoFilmes?.praca);

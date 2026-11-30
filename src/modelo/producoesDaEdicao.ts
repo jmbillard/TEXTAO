@@ -9,7 +9,7 @@
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { segundaDaSemana, type LinhaDaPauta, type ProducaoNaPauta } from './pauta.ts';
 import { pracasRegistradas, reconhecerPraca, type Praca } from './pracas.ts';
-import { BLOCO_DOS_FILMES, BLOCO_DOS_VTS, COLUNAS_DO_BLOCO, DIAS_DO_ENTREGUE, blocosDasProducoes, type CardDaProducao, type ColunaDoBloco, type TelaDeProducoes } from './producoesPorPraca.ts';
+import { COLUNAS_DO_BLOCO, DIAS_DO_ENTREGUE, blocosDasProducoes, type CardDaProducao, type ColunaDoBloco, type TelaDeProducoes } from './producoesPorPraca.ts';
 
 /** O estado da edição (o de servidor/editadas.mjs). */
 export type EstadoDaEdicao = 'entrada' | 'editando' | 'editada';
@@ -87,8 +87,8 @@ const entraNoDia = (l: LinhaDaPauta, hoje: string) => {
   return l.dia >= hoje;
 };
 
-/** A tela das Produções da edição: os blocos das praças que a pessoa vê (na ordem da Configuração, também a vazia) e,
-    havendo VT, o bloco dos VTs; nada do bloco dos filmes sem designer (o filme da pauta tem praça). */
+/** A tela das Produções da edição: os blocos das praças que a pessoa vê (na ordem da Configuração, também a vazia) e
+    os das praças sem opção no Trello (#282: os VTs) só com card (o filme da pauta não tem a etiqueta dos filmes). */
 export function telaDaEdicao(linhas: readonly LinhaDaPauta[], { hoje, pracas, minhasPracas, todas }: OpcoesDaEdicao): TelaDeProducoes {
   const minhas = todas || !minhasPracas ? null : new Set(minhasPracas.map((p) => p.trim().toUpperCase()));
   const vejo = (praca: string) => !minhas || minhas.has(praca.toUpperCase());
@@ -98,7 +98,7 @@ export function telaDaEdicao(linhas: readonly LinhaDaPauta[], { hoje, pracas, mi
     const p = producaoDaLinha(l, pracas);
     if (p && vejo(p.praca)) cards.push(cardDaLinha(l, p));
   }
-  const blocos = blocosDasProducoes(cards, pracas.filter((p) => vejo(p.sigla))).filter((b) => b.praca !== BLOCO_DOS_FILMES && (b.praca !== BLOCO_DOS_VTS || COLUNAS_DO_BLOCO.some((k) => b.colunas[k].length)));
+  const blocos = blocosDasProducoes(cards, pracas.filter((p) => p.semOpcao || vejo(p.sigla))).filter((b) => !b.semOpcao || COLUNAS_DO_BLOCO.some((k) => b.colunas[k].length));
   return { entregueDias: DIAS_DO_ENTREGUE, blocos, voce: { designer: null } };
 }
 

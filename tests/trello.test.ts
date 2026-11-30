@@ -71,6 +71,7 @@ function falsos(opcoes: { falharCard?: boolean; falharChecklist?: boolean } = {}
       return ok({
         id: 'cardFilme',
         idMembers: ['m1', 'm2'],
+        members: [{ id: 'm1', fullName: 'Dora L.' }, { id: 'm2', fullName: 'Caio P.' }],
         customFieldItems: [
           { idCustomField: 'cComplexidade', idValue: 'opMedia' },
           { idCustomField: 'cIA', value: { checked: 'true' } },
@@ -275,10 +276,13 @@ describe('envio para o Trello', () => {
   it('sessão de filmes: liga ao card do filme, copia membros e os campos combinados', async () => {
     const { buscar, pedidos } = falsos();
     const t = criarTrello(ENV, { buscar, consultar: banco({ sessao: true }).consultar });
-    await t.enviar({ meta: { ...meta, claquete: 'Sessão da Tarde 19/11', praca: 'G5' }, artes: ['X'], original: { ...original, nome: 'sessao.pdf', tipo: 'application/pdf' } });
+    const r = await t.enviar({ meta: { ...meta, claquete: 'Sessão da Tarde 19/11', praca: 'G5' }, artes: ['X'], original: { ...original, nome: 'sessao.pdf', tipo: 'application/pdf' } });
     expect((pedidos.find((p) => p.url.pathname === '/1/cards' && p.metodo === 'POST')!.corpo as { idList: string }).idList).toBe('listaG5');
     expect(pedidos.find((p) => p.url.pathname === '/1/cards/card1/attachments' && p.url.searchParams.get('url'))!.url.searchParams.get('url')).toBe('https://trello.com/c/cardFilme');
-    expect(pedidos.find((p) => p.metodo === 'PUT' && p.url.pathname === '/1/cards/card1')!.url.searchParams.get('idMembers')).toBe('m1,m2');
+    // #282: os membros do card do filme entram um a um (como o "Peguei"), e o envio diz quem entrou: os designers da Produção
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.url.pathname === '/1/cards/card1/idMembers').map((p) => p.url.searchParams.get('value'))).toEqual(['m1', 'm2']);
+    expect(pedidos.some((p) => p.metodo === 'PUT' && p.url.pathname === '/1/cards/card1' && p.url.searchParams.get('idMembers'))).toBe(false);
+    expect(r.membros).toEqual([{ id: 'm1', nome: 'Dora L.' }, { id: 'm2', nome: 'Caio P.' }]);
     expect(campoPut(pedidos, 'cComplexidade')).toEqual({ idValue: 'opMedia' });
     expect(campoPut(pedidos, 'cIA')).toEqual({ value: { checked: 'true' } });
     expect(campoPut(pedidos, 'cOutroQualquer')).toBeUndefined();

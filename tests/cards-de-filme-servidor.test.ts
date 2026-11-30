@@ -144,9 +144,13 @@ async function preparado(c = cenario()) {
 
 describe('os cards de filme nas Produções (#239)', () => {
   it('o card de filme com designer em produção aparece como Produção da praça, com as artes, o filme e o pôster, sem prazo (o due não é prazo)', async () => {
-    const { doCard } = await preparado();
-    const [espacial] = await doCard('CINEMA ESPECIAL');
-    expect(espacial).toMatchObject({ claquete: ESPACIAL, praca: 'SP', etapa: 'produzindo', designers: ['Ana Souza'], filme: true, poster: '/api/filmes/poster/recFilmeEspacial', prazo: null, artes: { aProduzir: 5, entregues: 0 }, semCard: false });
+    const { doCard, ana } = await preparado();
+    const espacial = (await doCard('CINEMA ESPECIAL')).find((x) => x.claquete === ESPACIAL);
+    expect(espacial).toMatchObject({ claquete: ESPACIAL, praca: 'SP', etapa: 'produzindo', designers: ['Ana Souza'], filme: true, poster: '/api/filmes/poster/recFilmeEspacial', prazo: null, artes: { aProduzir: 5, entregues: 0 }, semCard: false, daPrevia: true });
+    // #282: o card da prévia fica no bloco dos Filmes, com designer, em Produzindo (não na praça do campo)
+    const tela = (await (await ana('/api/producoes/por-praca')).json()) as { blocos: { praca: string; colunas: Record<string, { claquete: string }[]> }[] };
+    expect(tela.blocos.find((b) => b.praca === 'FILMES')!.colunas.produzindo.map((c) => c.claquete)).toContain(ESPACIAL);
+    expect(tela.blocos.find((b) => b.praca === 'SP')!.colunas.produzindo.map((c) => c.claquete)).not.toContain(ESPACIAL);
   });
 
   it('o card legado do FilmeBOT (a exibição sem o card) casa pelo nome e, sem designer, fica na Entrada (o bloco dos filmes sem designer)', async () => {

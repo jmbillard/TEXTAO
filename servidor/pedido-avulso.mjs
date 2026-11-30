@@ -28,6 +28,8 @@ import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
 import { executar } from './etapa-da-producao.mjs';
+import { claqueteDaPraca, pracaDasListas, pracaDaSigla, reconhecerPraca } from '../src/modelo/pracas.ts';
+import { blocoDoCard } from '../src/modelo/producoesPorPraca.ts';
 
 /** Até quando quem pediu desfaz o pedido (a caixinha fica 8 s; o servidor dá folga para a rede e a releitura). */
 export const DESFAZER_MS = 10 * 60_000;
@@ -99,19 +101,23 @@ export function criarPedidoAvulso({ db, producoes }) {
     return { classificacao, itens };
   }
 
-  /** As Produções que a sugestão e a claquete igual leem, de agora. */
-  function candidatas(agora, atracaoDaClaquete) {
+  /** As Produções que a sugestão e a claquete igual leem, de agora, com a praça do bloco delas (#282: a praça sem opção
+      no Trello em que ficam, os Filmes, os VTs; o pedido é feito no bloco). */
+  function candidatas(agora, atracaoDaClaquete, pracas) {
     const hoje = hojeEmSaoPaulo(agora);
     const desde = new Date(agora.getTime() - (DIAS_DA_SUGESTAO + 1) * 86_400_000).toISOString();
-    return { hoje, lista: producoes.paraOPedido(desde, hoje, atracaoDaClaquete) };
+    const lista = producoes.paraOPedido(desde, hoje, atracaoDaClaquete);
+    return { hoje, lista: pracas ? lista.map((c) => ({ ...c, praca: blocoDoCard(c, pracas) })) : lista };
   }
 
   /**
    * As Produções parecidas com o rascunho (#211, a regra pura): { praca, atracao, claquete } e a claquete igual.
    * @returns { parecidas: [card da tela], igual: { id, claquete } | null }
    */
-  function sugestoes({ praca = '', atracao = '', claquete = '' }, { atracaoDaClaquete = () => '', agora = new Date() } = {}) {
-    const { hoje, lista } = candidatas(agora, atracaoDaClaquete);
+  function sugestoes({ praca = '', atracao = '', claquete = '' }, { atracaoDaClaquete = () => '', agora = new Date(), pracas = null } = {}) {
+    const escolhida = pracas ? pracaDaSigla(pracas, praca) : null;
+    if (escolhida?.semOpcao) claquete = claqueteDaPraca(claquete, escolhida);
+    const { hoje, lista } = candidatas(agora, atracaoDaClaquete, pracas);
     const igual = claqueteIgual(lista, claquete, praca);
     return { parecidas: producoesParecidas(lista, { praca, atracao, claquete }, hoje), igual: igual ? { id: igual.id, claquete: igual.claquete } : null };
   }
@@ -134,7 +140,8 @@ export function criarPedidoAvulso({ db, producoes }) {
     const p = typeof corpo.producao === 'string' && corpo.producao ? producoes.uma(corpo.producao.trim().slice(0, 100)) : null;
     if (!p || p.arquivada) return NAO_ESTA;
     if (!ctx.pode(p.praca)) return { status: 403, corpo: { erro: 'Pedir arte nesta praça não é do seu papel.' } };
-    if (corpo.praca && nomeComparavel(String(corpo.praca)) !== nomeComparavel(p.praca)) return { status: 400, corpo: { erro: `O pedido é do ${corpo.praca}: só se junta a uma Produção da mesma praça.` } };
+    // a praça do pedido é a do bloco (#282: a Produção dos Filmes se junta pelo pedido dos Filmes)
+    if (corpo.praca && nomeComparavel(String(corpo.praca)) !== nomeComparavel(p.praca) && nomeComparavel(String(corpo.praca)) !== nomeComparavel(blocoDoCard(p, ctx.pracas))) return { status: 400, corpo: { erro: `O pedido é do ${corpo.praca}: só se junta a uma Produção da mesma praça.` } };
     const novos = c.itens.filter((item) => producoes.mudancasDaArte(p.id, item, 'incluir'));
     if (!novos.length) return { status: 409, corpo: { erro: 'Essas artes já estão na Produção.', producao: ctx.aTela(p.id) } };
     const reabriu = p.etapa === 'entregue';
@@ -162,7 +169,7 @@ export function criarPedidoAvulso({ db, producoes }) {
             };
           });
         if (reabriu) {
-          const praca = ctx.pracas.find((x) => x.sigla === p.praca);
+          const praca = pracaDasListas(p, ctx.pracas);
           const entrada = praca?.entrada || ctx.trello.config.listas?.padrao || '';
           if (!entrada) passos.push({ erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de entrada na Configuração.` });
           else passos.push({ nome: 'card-movido', fazer: () => ctx.trello.moverCard(p.cardId, entrada), desfazer: praca?.saida ? () => ctx.trello.moverCard(p.cardId, praca.saida) : null });
@@ -185,33 +192,43 @@ export function criarPedidoAvulso({ db, producoes }) {
   }
 
   /**
-   * Criar o card novo: { claquete, praca, artes, classificacao, atracao?, prazo? }.
-   * @param ctx { trello, email, nome, pracas, pode, aTela, atracoes: [{ nome }], atracaoDaClaquete, agora? }
+   * Criar o card novo: { claquete, praca, artes, classificacao, atracao?, prazo? }. A praça sem opção no Trello (#282: os
+   * Filmes, os VTs) é o bloco: o card leva a marca dela (a etiqueta Filmes que já existe no quadro; o "VT" na frente da
+   * claquete que não começa com ele), vai para a entrada dela (a lista que já existe) e fica com a praça que a claquete
+   * diz no Trello (a de sempre: nada de opção nova).
+   * @param ctx { trello, email, nome, pracas, pode, aTela, atracoes: [{ nome }], atracaoDaClaquete, etiquetasDoQuadro?, agora? }
    * @returns { status: 201, corpo: { pedido, producao, aviso? } } ou a recusa (a claquete igual: 409 com `igual`)
    */
   async function criar(corpo, ctx) {
     const c = doCorpo(corpo);
     if (c.recusa) return c.recusa;
-    const claquete = typeof corpo.claquete === 'string' ? corpo.claquete.replace(/\s+/g, ' ').trim().toUpperCase().slice(0, CLAQUETE_NO_MAXIMO) : '';
-    if (!nomeComparavel(claquete)) return { status: 400, corpo: { erro: 'Falta a claquete.' } };
-    const praca = ctx.pracas.find((x) => nomeComparavel(x.sigla) === nomeComparavel(String(corpo.praca ?? '')));
-    if (!praca) return { status: 400, corpo: { erro: 'A praça do pedido não é uma das praças da Configuração.' } };
+    const digitada = typeof corpo.claquete === 'string' ? corpo.claquete.replace(/\s+/g, ' ').trim().toUpperCase().slice(0, CLAQUETE_NO_MAXIMO) : '';
+    if (!nomeComparavel(digitada)) return { status: 400, corpo: { erro: 'Falta a claquete.' } };
+    const escolhida = ctx.pracas.find((x) => nomeComparavel(x.sigla) === nomeComparavel(String(corpo.praca ?? '')));
+    if (!escolhida) return { status: 400, corpo: { erro: 'A praça do pedido não é uma das praças da Configuração.' } };
+    const claquete = escolhida.semOpcao ? claqueteDaPraca(digitada, escolhida).slice(0, CLAQUETE_NO_MAXIMO) : digitada;
+    // a praça do card no Trello: a escolhida ou, na sem opção, a que a claquete diz
+    const praca = escolhida.semOpcao ? (pracaDaSigla(ctx.pracas, reconhecerPraca(claquete, ctx.pracas)) ?? escolhida) : escolhida;
+    const etiquetas = escolhida.semOpcao && escolhida.regra?.onde === 'etiqueta' ? escolhida.regra.palavras : [];
     if (!ctx.pode(praca.sigla)) return { status: 403, corpo: { erro: 'Pedir arte nesta praça não é do seu papel.' } };
     const pedida = typeof corpo.atracao === 'string' ? corpo.atracao.trim() : '';
     const atracao = pedida ? (ctx.atracoes ?? []).find((a) => nomeComparavel(a.nome) === nomeComparavel(pedida)) : null;
     if (pedida && !atracao) return { status: 404, corpo: { erro: `A atração ${pedida} não está no cadastro das atrações.` } };
     if (corpo.prazo != null && !ehPrazo(corpo.prazo)) return { status: 400, corpo: { erro: 'O prazo precisa ter o dia e a hora (o instante ISO).' } };
     const prazo = corpo.prazo ? new Date(corpo.prazo).toISOString() : null;
-    const { lista } = candidatas(ctx.agora ?? new Date(), ctx.atracaoDaClaquete ?? (() => ''));
-    const igual = claqueteIgual(lista, claquete, praca.sigla);
-    if (igual) return { status: 409, corpo: { erro: `Já existe ${igual.claquete} aberta no ${praca.sigla}: junte o pedido a ela, ou mude a claquete.`, igual: { id: igual.id, claquete: igual.claquete } } };
+    const { lista } = candidatas(ctx.agora ?? new Date(), ctx.atracaoDaClaquete ?? (() => ''), ctx.pracas);
+    const igual = claqueteIgual(lista, claquete, escolhida.sigla);
+    if (igual) return { status: 409, corpo: { erro: `Já existe ${igual.claquete} aberta ${escolhida.semOpcao ? `em ${escolhida.nome}` : `no ${escolhida.sigla}`}: junte o pedido a ela, ou mude a claquete.`, igual: { id: igual.id, claquete: igual.claquete } } };
 
     let card = null;
     let registro = null;
     let aviso = '';
     try {
       if (semTrello(ctx.trello) || !ctx.trello.criarCardDoPedido) throw new Error('o Trello não está configurado');
-      const r = await ctx.trello.criarCardDoPedido({ claquete, praca: praca.sigla, artes: c.itens, atracao: atracao?.nome ?? '', prazo, entrada: praca.entrada ?? '' });
+      // a etiqueta da praça sem opção (#282), a que já existe no quadro (pelo nome); sem ela, o card sai sem
+      const doQuadro = etiquetas.length ? await Promise.resolve(ctx.etiquetasDoQuadro?.()).catch(() => []) : [];
+      const idsDasEtiquetas = (doQuadro ?? []).filter((e) => etiquetas.some((n) => nomeComparavel(n) === nomeComparavel(e.nome))).map((e) => e.id).slice(0, 1);
+      const r = await ctx.trello.criarCardDoPedido({ claquete, praca: praca.sigla, artes: c.itens, atracao: atracao?.nome ?? '', prazo, entrada: (escolhida.semOpcao && escolhida.entrada) || praca.entrada || '', etiquetas: idsDasEtiquetas });
       card = r.card;
       registro = r.registro;
       if (r.avisos?.length) console.warn(`[pedido] o card de ${claquete} saiu com avisos: ${r.avisos.join('; ')}`);
@@ -220,7 +237,7 @@ export function criarPedidoAvulso({ db, producoes }) {
       console.warn(`[pedido] o card de ${claquete} não foi criado no Trello: ${motivo(e)}`);
     }
     const quem = { email: ctx.email, nome: ctx.nome };
-    const id = producoes.criarDoPedido({ claquete, praca: praca.sigla, artes: c.itens, atracao: atracao?.nome ?? null, prazo, cardId: card?.id ?? null, registro, classificacao: c.classificacao, quem });
+    const id = producoes.criarDoPedido({ claquete, praca: praca.sigla, artes: c.itens, atracao: atracao?.nome ?? null, prazo, cardId: card?.id ?? null, registro, classificacao: c.classificacao, quem, etiquetas: etiquetas.slice(0, 1) });
     const pedido = registrar({ producao: id, tipo: 'criar', classificacao: c.classificacao, itens: c.itens, card: card?.id ?? null, registro }, quem);
     return { status: 201, corpo: { pedido, producao: ctx.aTela(id), frase: fraseDasArtes(c.itens.length, c.classificacao), ...(aviso ? { aviso } : {}) } };
   }
@@ -279,7 +296,7 @@ export function criarPedidoAvulso({ db, producoes }) {
           .filter((i) => postos.some((x) => x.id === i.id) && saemK.has(chaveDeArte(i.nome)))
           .map((i) => ({ nome: 'item-apagado', fazer: () => ctx.trello.apagarItemDoCard(i.lista, i.id), desfazer: () => ctx.trello.incluirItemNoCard(p.cardId, i.lista, i.nome, i.feito) }));
         if (volta) {
-          const praca = ctx.pracas.find((x) => x.sigla === p.praca);
+          const praca = pracaDasListas(p, ctx.pracas);
           if (praca?.saida) passos.push({ nome: 'card-movido', fazer: () => ctx.trello.moverCard(p.cardId, praca.saida), desfazer: praca.entrada ? () => ctx.trello.moverCard(p.cardId, praca.entrada) : null });
         }
         const x = await executar(p, passos);
