@@ -158,7 +158,7 @@ function comMargens(e: Element) {
  * `nomesDoTopo`): o espaço que sobra para os caminhos é a barra menos o logo, o seletor de área, quem está na fila, a
  * lupa, o perfil e os vãos; a largura com todos os nomes é a dos caminhos sem os nomes, mais o texto de cada um. Mede
  * de novo quando a barra, um vizinho ou os caminhos mudam (o papel trocado muda quantos são) e quando a letra carrega.
- * No celular, só os ícones: não mede.
+ * No celular, só os ícones: fica só com o do aberto (que lá também esconde o nome).
  */
 function useNomesDoTopo() {
   const [nomes, setNomes] = useState<NomesDoTopo>(nomesAntes);
@@ -167,7 +167,8 @@ function useNomesDoTopo() {
     const barra = nav?.parentElement;
     if (!nav || !barra || typeof ResizeObserver === 'undefined') return;
     const medir = () => {
-      if (!window.matchMedia('(min-width: 601px)').matches) return;
+      // no celular, só os ícones: nenhum nome à vista, e a dica no foco
+      if (!window.matchMedia('(min-width: 601px)').matches) return void setNomes((nomesAntes = 'ativo'));
       const cb = getComputedStyle(barra);
       const filhos = [...barra.children].filter((e) => {
         const c = getComputedStyle(e);
