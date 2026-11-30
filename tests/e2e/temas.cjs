@@ -284,6 +284,60 @@ async function contrasteDoTopo(p, mostrar = false) {
   );
 }
 
+/** A cor da etapa de cada coluna, em cada tema (#309): a mesma da BolinhaDeEstado. */
+const COR_DA_ETAPA = {
+  classico: { entrada: '--tinta3', produzindo: '--ultra', entregue: '--ok' },
+  gradientes: { entrada: '--tinta3', produzindo: '--ultra', entregue: '--ok' },
+  careta: { entrada: '--tinta3', produzindo: '--tinta', entregue: '--tinta3' },
+  retro: { entrada: '--tinta3', produzindo: '--ultra', entregue: '--ok' },
+  cyber: { entrada: '--tinta3', produzindo: '--n2', entregue: '--ok' },
+};
+
+/** As colunas das Produções (#309): a aberta sem a bolinha e com o fundo tingido a 13% da cor da etapa (a coluna e a
+    parte arredondada da cabeça presa); a recolhida com a bolinha; os cards com a sombra colada (no Cyberpunk, no item
+    da lista, por drop-shadow); o "seu card" com o fundo dele por cima da coluna. Devolve o que estiver fora. */
+const colunasTingidas = (p, estilo) =>
+  p.evaluate((cores) => {
+    const erros = [];
+    const sonda = document.createElement('div');
+    document.body.append(sonda);
+    const corDe = (css) => {
+      sonda.style.background = 'none';
+      sonda.style.background = css;
+      return getComputedStyle(sonda).backgroundColor;
+    };
+    const celular = innerWidth <= 600;
+    const colunas = [...document.querySelectorAll('.prod-coluna')];
+    if (!colunas.some((c) => !c.classList.contains('fina'))) erros.push('nenhuma coluna aberta');
+    for (const c of colunas) {
+      const k = c.dataset.coluna;
+      const onde = `${c.getAttribute('aria-label')}`;
+      const bolinha = c.querySelector('h3 > .bolinha-estado');
+      const bolinhaVisivel = !!bolinha && getComputedStyle(bolinha).display !== 'none';
+      if (c.classList.contains('fina')) {
+        if (!bolinhaVisivel) erros.push(`${onde}: a recolhida sem a bolinha`);
+        continue;
+      }
+      if (bolinhaVisivel) erros.push(`${onde}: a aberta com a bolinha`);
+      const esperado = corDe(`color-mix(in srgb, var(${cores[k]}) 13%, var(--neutro))`);
+      const fundo = getComputedStyle(c).backgroundColor;
+      if (fundo !== esperado) erros.push(`${onde}: o fundo ${fundo}, e não ${esperado}`);
+      if (fundo === corDe('var(--neutro)')) erros.push(`${onde}: o fundo sem a tinta`);
+      if (!celular) {
+        const cabeca = getComputedStyle(c.querySelector('h3'), '::before').backgroundColor;
+        if (cabeca !== esperado) erros.push(`${onde}: a cabeça presa ${cabeca}, e não ${esperado}`);
+      }
+      for (const card of c.querySelectorAll('.prod-card')) {
+        const nome = card.querySelector('.prod-claquete')?.textContent ?? '?';
+        const sombra = document.documentElement.dataset.estilo === 'cyber' ? getComputedStyle(card.parentElement).filter : getComputedStyle(card).boxShadow;
+        if (!/rgba\(0, 0, 0/.test(sombra)) erros.push(`${onde} · ${nome}: sem a sombra colada (${sombra})`);
+        if (card.classList.contains('seu') && getComputedStyle(card).backgroundColor === fundo) erros.push(`${onde} · ${nome}: o seu card sem o fundo dele`);
+      }
+    }
+    sonda.remove();
+    return erros;
+  }, COR_DA_ETAPA[estilo]);
+
 /** As conferências de coerência numa tela (a mesma lista em todas). */
 async function coerente(p, onde, estilo) {
   await quieta(p);
@@ -328,6 +382,7 @@ async function umaCombinacao(b, s, estilo, modo) {
       const onde = `${nome} ${aparelho} ${visao}`;
       if (visao === 'designer') {
         await coerente(p, `${onde}: Produções`, estilo);
+        if (!ANTES) assert.deepEqual(await colunasTingidas(p, estilo), [], `${onde}: as colunas tingidas pela etapa e os cards com a sombra`);
         await capturar(p, `producoes-${nome}-${aparelho}`);
       }
       if (visao === 'admin') {

@@ -47,6 +47,14 @@
   --sombra-folha: 0 1px 2px rgb(26 25 22 / 4%), 0 12px 32px rgb(26 25 22 / 5%);
   /* a sombra curta do que se ergue um pouco do fundo (#264): a opção escolhida do segmento, a bolinha do interruptor */
   --sombra-leve: 0 1px 2px rgb(26 25 22 / 12%);
+  /* a sombra bem colada do card nas colunas das Produções (#309) */
+  --sombra-colada: 0 1px 1px rgb(0 0 0 / 8%), 0 2px 5px rgb(0 0 0 / 12%);
+  /* a cor de cada etapa (#309): a mesma da BolinhaDeEstado (os temas que trocam a bolinha trocam aqui também); a coluna
+     aberta das Produções leva o fundo tingido dela, a --tinta-da-etapa por cima do --neutro */
+  --etapa-entrada: var(--tinta3);
+  --etapa-produzindo: var(--ultra);
+  --etapa-entregue: var(--ok);
+  --tinta-da-etapa: 13%;
   /* as duas larguras de página (#264): a de leitura (listas, formulários, cadastros) e a de quadros e grades (as
      agendas, a Pauta, as prévias, a barra do topo) */
   --largura-leitura: 1060px;
@@ -103,6 +111,7 @@
     --sombra-menu: 0 0 0 1px rgb(255 255 255 / 8%), 0 18px 40px rgb(0 0 0 / 55%);
     --sombra-folha: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 12px 32px rgb(0 0 0 / 35%);
     --sombra-leve: 0 1px 2px rgb(0 0 0 / 40%);
+    --sombra-colada: 0 1px 1px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 60%);
     --tour-veu: rgb(0 0 0 / 28%);
   }
 }
@@ -145,6 +154,7 @@
   --sombra-menu: 0 0 0 1px rgb(255 255 255 / 8%), 0 18px 40px rgb(0 0 0 / 55%);
   --sombra-folha: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 12px 32px rgb(0 0 0 / 35%);
   --sombra-leve: 0 1px 2px rgb(0 0 0 / 40%);
+  --sombra-colada: 0 1px 1px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 60%);
   --tour-veu: rgb(0 0 0 / 28%);
 }
 

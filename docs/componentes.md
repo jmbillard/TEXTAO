@@ -16,9 +16,13 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
   escolhida num menu ou seletor, e nunca em `--ok`.
 - **Toda tela de lista ou agenda tem a busca na lupa do topo, no lugar de todas** (veja abaixo).
 - **O laranja `--ultra` é o destaque**: o que é seu, o que é agora, o número da sua tarefa.
-- **As sombras são três tokens** (#264): `--sombra-folha` (a folha, o cartão que sobe no hover, o pôster),
-  `--sombra-menu` (o que flutua: menus, balões) e `--sombra-leve` (o que se ergue um pouco: a fenda sob o cabeçalho preso das colunas das Produções, #267; a opção escolhida do
-  segmento, a bolinha do interruptor, a página ativa da coluna). Nada de `box-shadow` com cor própria; o contorno
+- **As sombras são quatro tokens** (#264): `--sombra-folha` (a folha, o cartão que sobe no hover, o pôster),
+  `--sombra-menu` (o que flutua: menus, balões), `--sombra-leve` (o que se ergue um pouco: a fenda sob o cabeçalho preso das colunas das Produções, #267; a opção escolhida do
+  segmento, a bolinha do interruptor, a página ativa da coluna) e `--sombra-colada` (o card nas colunas das Produções,
+  bem junto do fundo, #309; no Cyberpunk, por `drop-shadow` no item, porque o recorte corta o `box-shadow`).
+- **A cor da etapa** (#309): `--etapa-entrada`, `--etapa-produzindo` e `--etapa-entregue`, as mesmas da
+  `BolinhaDeEstado` em cada tema. A coluna aberta das Produções leva o fundo tingido dela (`--tinta-da-etapa`, 13% por
+  cima do `--neutro`) e fica sem a bolinha; a recolhida mantém a bolinha. Nada de `box-shadow` com cor própria; o contorno
   de foco e as linhas desenhadas com `box-shadow` (1px de régua) não são sombra.
 - **Duas larguras de página** (#264), em tokens: `--largura-leitura` (1060 px: as listas, os formulários, os Cadastros,
   a Fila e os Roteiros, a Configuração, o Importar, o começo dos Filmes) e `--largura-quadro` (1680 px: a barra do topo,
