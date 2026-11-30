@@ -118,7 +118,19 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-valor.vazio { font-style: italic; font-weight: 400; color: var(--tinta3); }
 .cu-valor.trocou > span { animation: cu-troca 0.45s var(--suave); }
 @keyframes cu-troca { from { opacity: 0; transform: translateY(4px); } }
-.cu-menu-atracao { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
+/* #281: o seletor de atração por cima do card (o mesmo no Pedido avulso): preso embaixo do botão, sem mover nada; o
+   SeletorDeAtracao desliza de lado para caber no card e, sem lugar embaixo, abre para cima. Abre e fecha animado. */
+.seletor-atracao { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; width: 300px; max-width: calc(100vw - 32px); transform-origin: top left; animation: seletor-atracao-abre 0.18s var(--suave) both; }
+.seletor-atracao.para-cima { top: auto; bottom: calc(100% + 4px); transform-origin: bottom left; }
+.seletor-atracao.saindo { animation: seletor-atracao-fecha 0.14s var(--suave) both; pointer-events: none; }
+.seletor-atracao .escolha-nome-menu { position: static; width: auto; max-width: none; animation: none; }
+.seletor-atracao .pa-desligar { display: block; width: calc(100% + 16px); margin: 4px -8px -8px; padding: 10px 18px; border: 0; border-top: 1px dashed var(--regua-forte); border-radius: 0 0 12px 12px; background: none; text-align: left; font: 500 12.5px var(--sans); color: var(--tinta3); cursor: pointer; }
+.seletor-atracao .pa-desligar:hover { color: var(--perigo); }
+@keyframes seletor-atracao-abre { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+@keyframes seletor-atracao-fecha { to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.seletor-atracao.para-cima { animation-name: seletor-atracao-abre-cima; }
+@keyframes seletor-atracao-abre-cima { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .seletor-atracao, .seletor-atracao.saindo { animation-duration: 0.01s; } }
 .cu-ficha .pa-menu-campanha { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
 .cu-mais-texto { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font-size: 12.5px; font-weight: 500; }
 .cu-mais-texto:hover, .cu-mais-texto[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
@@ -167,7 +179,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 
 /* ---------- os caminhos, o roteiro e a edição ---------- */
 .cu-convite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 13px; color: var(--tinta2); }
-.cu-convite .cu-menu-atracao { top: calc(100% + 4px); }
 .cu-roteiro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 34px; }
 .cu-suave { font-size: 12.5px; color: var(--tinta3); }
 .cu-edicao { display: grid; gap: 10px; }

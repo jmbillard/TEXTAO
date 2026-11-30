@@ -375,10 +375,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .pa-datas .menu-item.ativo small { color: inherit; opacity: 0.75; }
 .pa-outro-dia { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 6px 4px 0; border-top: 1px solid var(--regua); font: 500 12.5px var(--sans); color: var(--tinta3); }
 .pa-outro-dia input { font: 500 13px var(--sans); color: var(--tinta); background: var(--papel); border: 1px solid var(--regua); border-radius: 8px; padding: 3px 6px; }
-.pa-menu-atracao { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; }
-.pa-menu-atracao .escolha-nome-menu { position: static; width: 280px; }
-.pa-desligar { display: block; width: 280px; margin-top: -4px; padding: 8px 12px; border: 0; border-radius: 0 0 12px 12px; background: var(--cartao); box-shadow: var(--sombra-menu); clip-path: inset(0 -20px -20px -20px); text-align: left; font: 500 12.5px var(--sans); color: var(--tinta3); cursor: pointer; }
-.pa-desligar:hover { color: var(--perigo); }
 
 /* as artes no esquema da janela do After: a bolinha laranja numerada, a feita riscada, o fogo, apagar */
 .pa-parte h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta2); }

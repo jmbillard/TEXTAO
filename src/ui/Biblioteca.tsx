@@ -40,6 +40,7 @@ import { BolinhaDeEstado, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrasta
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
+import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ehDoTour } from '../tour/exemplo';
 import { CardResumido } from './CardResumido';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -450,6 +451,8 @@ interface RedatorNaFicha {
 
 function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, producao, mandar, cadastrarAtracao, avisar, ligou, redator }: { r: Resumo; nova: boolean; ordem: number; prioridade?: boolean; abrir: () => void; acoes: React.ReactNode; agora: { nome: string; email: string }[]; eu?: string; versao?: VersaoNova; producao?: JaNaProducao; mandar?: () => Promise<void>; cadastrarAtracao?: (nova?: AtracaoNova) => void; avisar?: (t: string) => void; ligou?: () => void; redator?: RedatorNaFicha }) {
   const [ligando, setLigando] = useState(false);
+  // #281: o "Cadastrar «nome»" do ligar (o mesmo seletor do card), com a caixinha do desfazer
+  const cadastroDaAtracao = useCadastroDeAtracao(avisar ?? (() => {}));
   // "Substituir a anterior" (no celular) pergunta antes se a chamada já foi liberada para exibição (#166)
   const [perguntando, setPerguntando] = useState(false);
   // no padrão da casa, mesmo o roteiro guardado antes dele (só a exibição; o nome guardado fica)
@@ -618,13 +621,19 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
                   avisar={avisar}
                   fechar={() => setLigando(false)}
                   nova={(n) => (setLigando(false), cadastrarAtracao(n))}
-                  ligado={() => (setLigando(false), ligou?.())}
+                  cadastrar={cadastroDaAtracao.cadastrar}
+                  ligado={() => {
+                    setLigando(false);
+                    ligou?.();
+                    return () => ligou?.();
+                  }}
                 />
               )}
             </span>
           )}
         </span>
       )}
+      <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
     </div>
   );
 }

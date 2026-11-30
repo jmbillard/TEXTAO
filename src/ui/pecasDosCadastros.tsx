@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { acentuar } from '../modelo/acento';
 import { zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
 import { semAcento } from '../modelo/vocabularios';
+import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
 import { Icone } from './icones';
-import { plural } from './util';
+import { plural, semMovimento } from './util';
 import { linhaDoTotal } from './regrasDaComemoracao';
 
 /* As peças dos cadastros das atrações (#220: vieram da tela Cadastros, que saiu): a key como a pauta escreve, o nome
@@ -88,38 +89,64 @@ export function previaDoCaminho(formula: string, valores: Record<string, string>
  * A busca para ligar um nome de uma lista (a atração do cadastro; #178, a campanha do card aberto): o campo, o "+ Nova"
  * preso embaixo dele e a lista filtrada sem caixa e acento, pelas setas e pelo Enter.
  * @param dica o que o campo pede (padrão: "Buscar atração"); rotuloDaNova, o botão de criar (padrão: "+ Nova atração")
+ * @param cadastrar #281: sem o nome na lista, a última opção é "Cadastrar «nome»" (a busca como foi escrita; a de grafia
+ *   parecida vem antes, e cadastrar mesmo assim vai com `outra`). Enquanto grava, "Cadastrando «nome»…".
+ * @param pe o que vem embaixo da lista, dentro da caixa (o "Desligar a atração")
  */
-export function MenuLigar({ atracoes, ligar, nova, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração' }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string }) {
+export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração', pe }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; cadastrar?: (nome: string, outra: boolean) => Promise<unknown>; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string; pe?: ReactNode }) {
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
+  const [cadastrando, setCadastrando] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
   const t = semAcento(busca.trim());
   const achadas = atracoes.filter((a) => !t || semAcento(a).includes(t));
-  // -1 é o "+ Nova atração", preso embaixo da busca; sem nenhuma achada, ele já vem marcado
+  // #281: o nome que não está na lista se cadastra dali; a de grafia parecida aparece primeiro
+  const oferta = cadastrar ? cadastroDaBusca(busca, atracoes) : null;
+  const lista = oferta?.parecida && !achadas.includes(oferta.parecida) ? [oferta.parecida, ...achadas] : achadas;
+  // -1 é o "+ Nova atração", preso embaixo da busca; sem nenhuma achada, ele já vem marcado. O "Cadastrar «nome»" é o
+  // depois da última da lista
   const NOVA = -1;
+  const CADASTRAR = lista.length;
   useEffect(() => {
     if (dentro) return; // dentro de um balão, quem fecha com o clique fora é o balão
     const fora = (e: MouseEvent) => !caixa.current?.contains(e.target as Node) && fechar();
     document.addEventListener('mousedown', fora);
     return () => document.removeEventListener('mousedown', fora);
   }, [fechar, dentro]);
-  useEffect(() => setMarcado(achadas.length || !nova ? 0 : NOVA), [busca]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lista = useRef<HTMLUListElement>(null);
+  // o foco no campo sem rolar a página: quem abre a lista arruma o lugar dela antes (#281)
+  useEffect(() => campo.current?.focus({ preventScroll: true }), []);
+  useEffect(() => setMarcado(lista.length ? 0 : oferta ? CADASTRAR : nova ? NOVA : 0), [busca]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ul = useRef<HTMLUListElement>(null);
+  // a marcada à vista rolando só a lista (o scrollIntoView rolaria também o card e a página atrás, #281)
   useEffect(() => {
-    lista.current?.querySelector('.marcado')?.scrollIntoView({ block: 'nearest' });
+    const l = ul.current;
+    const m = l?.querySelector<HTMLElement>('.marcado');
+    if (!l || !m) return;
+    if (m.offsetTop < l.scrollTop) l.scrollTop = m.offsetTop;
+    else if (m.offsetTop + m.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = m.offsetTop + m.offsetHeight - l.clientHeight;
   }, [marcado]);
-  const escolher = (k: number) => (k >= 0 && k < achadas.length ? ligar(achadas[k]) : nova?.(busca));
+  const fazerOCadastro = () => {
+    if (!oferta || !cadastrar || cadastrando) return;
+    setCadastrando(true);
+    cadastrar(oferta.nome, !!oferta.parecida).then(
+      () => setCadastrando(false),
+      () => setCadastrando(false),
+    );
+  };
+  const escolher = (k: number) => (k >= 0 && k < lista.length ? ligar(lista[k]) : k === CADASTRAR && oferta ? fazerOCadastro() : nova?.(busca));
+  const ultima = lista.length - (oferta ? 0 : 1);
   return (
     <div className="escolha-nome-menu menu-ligar" ref={caixa}>
       <input
-        autoFocus
+        ref={campo}
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
         placeholder={dica}
         aria-label={dica}
         onKeyDown={(e) => {
           if (e.key === 'Escape') fechar();
-          else if (e.key === 'ArrowDown') (e.preventDefault(), setMarcado((m) => Math.min(achadas.length - 1, m + 1)));
+          else if (e.key === 'ArrowDown') (e.preventDefault(), setMarcado((m) => Math.min(ultima, m + 1)));
           else if (e.key === 'ArrowUp') (e.preventDefault(), setMarcado((m) => Math.max(nova ? NOVA : 0, m - 1)));
           else if (e.key === 'Enter') (e.preventDefault(), escolher(marcado));
         }}
@@ -129,14 +156,91 @@ export function MenuLigar({ atracoes, ligar, nova, fechar, dentro = false, dica 
           {rotuloDaNova}
         </button>
       )}
-      <ul role="listbox" ref={lista}>
-        {achadas.map((a, k) => (
+      <ul role="listbox" aria-label={dica} ref={ul}>
+        {lista.map((a, k) => (
           <li key={a} role="option" aria-selected={k === marcado} className={k === marcado ? 'marcado' : ''} onMouseEnter={() => setMarcado(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(k)}>
             {a}
           </li>
         ))}
-        {!achadas.length && <li className="vazio-ligar">Nenhuma com “{busca}”</li>}
+        {oferta && (
+          <li
+            role="option"
+            aria-selected={marcado === CADASTRAR}
+            aria-disabled={cadastrando || undefined}
+            className={`cadastrar-ligar${marcado === CADASTRAR ? ' marcado' : ''}${cadastrando ? ' cadastrando' : ''}`}
+            onMouseEnter={() => setMarcado(CADASTRAR)}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={fazerOCadastro}
+          >
+            <Icone nome="mais" tam={14} traco={2.2} />
+            <span>{cadastrando ? `Cadastrando «${oferta.nome}»…` : `Cadastrar «${oferta.nome}»`}</span>
+          </li>
+        )}
+        {!lista.length && !oferta && busca.trim() && <li className="vazio-ligar">Nenhuma com “{busca}”</li>}
       </ul>
+      {pe}
+    </div>
+  );
+}
+
+/** Quanto tempo a lista do seletor leva para sumir ao fechar. */
+const SAIDA_DO_SELETOR_MS = 140;
+
+/**
+ * O seletor de atração (#281), o mesmo em todo lugar que liga uma atração (o card aberto, na ficha e no convite dos
+ * caminhos; o Pedido avulso): o `MenuLigar` flutuando por cima, preso embaixo do botão que abriu, sem mover nada da
+ * página. Abre e fecha animado; não passa da janela nem do card aberto (desliza de lado para caber e, sem lugar
+ * embaixo, abre para cima). Com `cadastrar`, o "Cadastrar «nome»"; com `desligar`, o "Desligar a atração" no pé.
+ */
+export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar, fechar }: { aberto: boolean; atracoes: string[]; ligar: (nome: string) => void; cadastrar?: (nome: string, outra: boolean) => Promise<unknown>; desligar?: () => void; fechar: () => void }) {
+  const [montado, setMontado] = useState(aberto);
+  useEffect(() => {
+    if (aberto) return setMontado(true);
+    const t = setTimeout(() => setMontado(false), semMovimento() ? 0 : SAIDA_DO_SELETOR_MS);
+    return () => clearTimeout(t);
+  }, [aberto]);
+  const caixa = useRef<HTMLDivElement>(null);
+  const visivel = aberto || montado;
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!aberto || !el) return;
+    el.style.translate = '';
+    el.classList.remove('para-cima');
+    // as medidas sem a animação de abrir (a escala e o deslize): o canto de cima à esquerda e o tamanho de verdade
+    const canto = el.getBoundingClientRect();
+    const botao = el.parentElement?.getBoundingClientRect();
+    const top = botao ? botao.bottom + 4 : canto.top;
+    const r = { left: canto.left, right: canto.left + el.offsetWidth, top, bottom: top + el.offsetHeight, height: el.offsetHeight };
+    const card = el.closest('.card-aberto')?.getBoundingClientRect();
+    const rolar = el.closest('.card-aberto-rolar')?.getBoundingClientRect();
+    const folga = 8;
+    // de lado: dentro do card (e da janela)
+    const direita = Math.min(card?.right ?? innerWidth, innerWidth) - folga;
+    const esquerda = Math.max(card?.left ?? 0, 0) + folga;
+    let dx = r.right > direita ? direita - r.right : 0;
+    if (r.left + dx < esquerda) dx = esquerda - r.left;
+    if (dx) el.style.translate = `${Math.round(dx)}px 0`;
+    // sem lugar embaixo (na parte do card à vista) e com lugar em cima, abre para cima
+    const embaixo = Math.min(rolar?.bottom ?? innerHeight, innerHeight) - folga;
+    const emCima = Math.max(rolar?.top ?? 0, 0) + folga;
+    if (r.bottom > embaixo && botao && botao.top - r.height - 4 >= emCima) el.classList.add('para-cima');
+  }, [aberto]);
+  if (!visivel) return null;
+  return (
+    <div className={`seletor-atracao${aberto ? '' : ' saindo'}`} ref={caixa} inert={!aberto || undefined}>
+      <MenuLigar
+        atracoes={atracoes}
+        ligar={ligar}
+        cadastrar={cadastrar}
+        fechar={fechar}
+        pe={
+          desligar && (
+            <button type="button" className="pa-desligar" onMouseDown={(e) => e.preventDefault()} onClick={desligar}>
+              Desligar a atração
+            </button>
+          )
+        }
+      />
     </div>
   );
 }

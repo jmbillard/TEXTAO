@@ -42,7 +42,8 @@ import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
-import { MenuLigar, atracaoSugerida } from './pecasDosCadastros';
+import { MenuLigar, SeletorDeAtracao, atracaoSugerida } from './pecasDosCadastros';
+import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
@@ -226,6 +227,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   }, []);
   // a conversa do card (#246): o balão do cabeçalho e o painel ao lado; o erro vai na recusa do card
   const conversa = useConversa(producao, setRecusa);
+  // #281: o "Cadastrar «nome»" do seletor de atração (o erro vai na recusa do card) e o ligar de agora, para o desfazer
+  const cadastro = useCadastroDeAtracao(setRecusa);
+  const ligarAgora = useRef<(nome: string) => void>(() => {});
+  // uma caixinha por vez: a ação nova do card fecha a do cadastro
+  useEffect(() => {
+    if (desfazivel) cadastro.fechar();
+  }, [desfazivel]); // eslint-disable-line react-hooks/exhaustive-deps
   // o estado da edição mudado aqui, antes de a leitura voltar ("dia|claquete" → estado)
   const [marcadas, setMarcadas] = useState<ReadonlyMap<string, EstadoDaEdicao>>(new Map());
   const funcao: FuncaoNoCard = funcaoDeQuemUsa();
@@ -441,6 +449,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       if (nome) setCaminhosNovos(true);
     });
   };
+  // #281: a atração cadastrada pelo seletor fica ligada; o desfazer volta à de antes (pelo card de agora)
+  ligarAgora.current = ligarAtracao;
+  const ligarACadastrada = (nome: string) => {
+    const antes = card.atracao;
+    ligarAtracao(nome);
+    return () => ligarAgora.current(antes);
+  };
   /** Um caminho do card ajustado à mão, só neste card (#249), ou de volta ao da atração (null): muda na hora, com a
       caixinha do desfazer (que põe o de antes) e o evento na linha do tempo. */
   const NOME_DO_CAMINHO: Record<QualCaminho, [string, boolean]> = { bases: ['As bases', true], saida: ['A saída da arte', false], projeto: ['O projeto', false], subpastas: ['As subpastas da saída', true] };
@@ -583,18 +598,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     </span>
   );
 
-  /** A busca para ligar a atração (o MenuLigar do cadastro), na ficha e no convite dos caminhos. */
   // #266: a atração que a claquete sugere, quando falta ligar uma
   const sugerida = semAtracao ? atracaoSugerida(card.claquete, lida?.atracoes ?? []) : '';
-  const menuDaAtracao = (
-    <div className="pa-menu-atracao cu-menu-atracao">
-      <MenuLigar atracoes={lida?.atracoes ?? []} ligar={ligarAtracao} fechar={fecharMenu} />
-      {card.atracao && (
-        <button type="button" className="pa-desligar" onMouseDown={(e) => e.preventDefault()} onClick={() => ligarAtracao('')}>
-          Desligar a atração
-        </button>
-      )}
-    </div>
+  /** O seletor de atração (#281), na ficha e no convite dos caminhos: por cima do card, com o "Cadastrar «nome»". */
+  const menuDaAtracao = (aberto: boolean) => (
+    <SeletorDeAtracao
+      aberto={aberto}
+      atracoes={lida?.atracoes ?? []}
+      ligar={ligarAtracao}
+      cadastrar={cadastro.cadastrar && ((nome, outra) => cadastro.cadastrar!(nome, { outra, ligar: ligarACadastrada }))}
+      desligar={card.atracao ? () => ligarAtracao('') : undefined}
+      fechar={fecharMenu}
+    />
   );
 
   /* ---------- as seções ---------- */
@@ -719,7 +734,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                 <button type="button" className="botao" aria-expanded={menu === 'atracao-convite'} onClick={abrirMenu('atracao-convite')}>
                   {sugerida ? 'Outra atração' : 'Ligar a atração'}
                 </button>
-                {menu === 'atracao-convite' && menuDaAtracao}
+                {menuDaAtracao(menu === 'atracao-convite')}
               </span>
             )}
           </div>
@@ -926,7 +941,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             {podeMudar && <Icone nome="baixo" tam={12} traco={2} />}
           </button>
         </span>
-        {menu === 'atracao' && menuDaAtracao}
+        {menuDaAtracao(menu === 'atracao')}
       </dd>
       {/* #260: o vazio é só o "+" para quem liga; para quem só lê, a linha vazia some */}
       {(podeCampanhas || campanhasDoCard.length > 0) && (
@@ -1193,7 +1208,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }

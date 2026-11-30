@@ -162,6 +162,11 @@ const RECUSA_DO_TOUR = { erro: 'Este é o roteiro de exemplo do tour: ele não �
 const nomeDoEmail = (email) =>
   email.split('@')[0].split(/[._-]+/).filter(Boolean).map((p) => p[0].toUpperCase() + p.slice(1)).join(' ');
 
+/** #281: as atrações cadastradas agora (id → quem e quando), que quem cadastrou desfaz sem a permissão de apagar, até
+    o fim deste prazo (a caixinha do desfazer, com folga para a rede). */
+const CADASTRADAS_AGORA = new Map();
+const PRAZO_DO_DESFAZER_DO_CADASTRO = 60_000;
+
 export function abrirBanco(caminho) {
   const db = new DatabaseSync(caminho);
   db.exec(`
@@ -3310,6 +3315,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           tipo === 'atracoes' ? await cadastros.novaAtracao(corpo) : tipo === 'redatores' ? await cadastros.novoRedator(corpo) : await cadastros.novoEditor(corpo);
         if (tipo === 'atracoes') acervo.esquecerAcervos?.();
         console.log(`[cadastros] ${eu.email} cadastrou ${singular}: ${feito.nome}`);
+        // #281: quem cadastrou a atração agora (do card, do pedido avulso, da revisão) desfaz pela caixinha do desfazer
+        if (tipo === 'atracoes' && feito?.id) CADASTRADAS_AGORA.set(feito.id, { email: eu.email, em: Date.now() });
         return json(res, 200, feito);
       }
       if (id && !REC.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
@@ -3355,7 +3362,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, feito);
       }
       if (req.method === 'DELETE') {
-        if (!pode(eu, 'apagar')) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove cadastros.' });
+        // #281: sem o apagar, só o desfazer do cadastro que a própria pessoa acabou de fazer
+        const agora = tipo === 'atracoes' && !sub ? CADASTRADAS_AGORA.get(id) : null;
+        const desfazendo = !!agora && agora.email === eu.email && Date.now() - agora.em <= PRAZO_DO_DESFAZER_DO_CADASTRO;
+        if (!pode(eu, 'apagar') && !desfazendo) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove cadastros.' });
+        if (agora && (desfazendo || pode(eu, 'apagar'))) CADASTRADAS_AGORA.delete(id);
         if (sub === 'keys') {
           if (!REC.test(keyId ?? '')) return json(res, 400, { erro: 'Identificador inválido.' });
           await cadastros.remover({ atracao: 'keyAtracao', redator: 'keyRedator', editor: 'keyEditor' }[singular], keyId);

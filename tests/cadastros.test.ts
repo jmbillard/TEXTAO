@@ -328,6 +328,20 @@ describe('rotas dos cadastros', () => {
     expect((await ana('/api/cadastros/atracoes/recA2/keys', { method: 'POST', body: JSON.stringify({ key: 'colina 2' }) })).status).toBe(200);
   });
 
+  it('#281: quem cadastrou a atração agora desfaz o cadastro, sem a permissão de apagar', async () => {
+    const bia = como('bia@empresa.com');
+    const r = await ana('/api/cadastros/atracoes', { method: 'POST', body: JSON.stringify({ nome: 'Arraial da Vila', keys: ['ARRAIAL DA VILA'] }) });
+    expect(r.status).toBe(200);
+    const { id } = await r.json();
+    // outra pessoa sem o apagar não desfaz o cadastro dos outros, e quem cadastrou não remove a atração antiga
+    expect((await bia(`/api/cadastros/atracoes/${id}`, { method: 'DELETE' })).status).toBe(403);
+    expect((await ana('/api/cadastros/atracoes/recA1', { method: 'DELETE' })).status).toBe(403);
+    expect((await ana(`/api/cadastros/atracoes/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await (await ana('/api/cadastros')).json()).atracoes.some((a: { nome: string }) => a.nome === 'Arraial da Vila')).toBe(false);
+    // desfeito uma vez, não remove de novo
+    expect((await ana(`/api/cadastros/atracoes/${id}`, { method: 'DELETE' })).status).toBe(403);
+  });
+
   it('todos trocam o acervo de uma atração; o acervo desconhecido é recusado', async () => {
     const r = await ana('/api/cadastros/atracoes/recA1', { method: 'PATCH', body: JSON.stringify({ acervo: 'sem' }) });
     expect(r.status).toBe(200);

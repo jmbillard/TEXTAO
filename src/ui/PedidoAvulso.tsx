@@ -11,7 +11,9 @@ import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { MaisArte } from './pecasDoCard';
-import { MenuLigar } from './pecasDosCadastros';
+import { SeletorDeAtracao, comoKey } from './pecasDosCadastros';
+import { useCadastroDeAtracao } from './cadastroDeAtracao';
+import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { PrazoDoCard } from './PrazoDaProducao';
 import { Secao } from './ProducaoAberta';
@@ -82,6 +84,19 @@ function RascunhoDoPedido({ daColuna, salvou }: { daColuna: string; salvou: (s: 
   const [juntarA, setJuntarA] = useState<CardDaProducao | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [recusa, setRecusa] = useState('');
+  // #281: a atração cadastrada pelo seletor entra na lista do rascunho (com a key do nome, a da claquete sugerida) e
+  // fica escolhida; o desfazer tira o cadastro e volta à de antes
+  const cadastro = useCadastroDeAtracao(setRecusa);
+  const ligarACadastrada = (nome: string) => {
+    const antes = atracao;
+    setLido((l) => l && { ...l, atracoes: [...l.atracoes.filter((a) => a.nome !== nome), { nome, chaves: [comoKey(nome)] }] });
+    setAtracao(nome);
+    setMenuAtracao(false);
+    return () => {
+      setLido((l) => l && { ...l, atracoes: l.atracoes.filter((a) => a.nome !== nome) });
+      setAtracao(antes);
+    };
+  };
 
   useEffect(() => {
     let vivo = true;
@@ -256,31 +271,25 @@ function RascunhoDoPedido({ daColuna, salvou }: { daColuna: string; salvou: (s: 
                     <Icone nome="baixo" tam={12} traco={2} />
                   </button>
                 </span>
-                {menuAtracao && (
-                  <div className="pa-menu-atracao cu-menu-atracao">
-                    <MenuLigar
-                      atracoes={(lido?.atracoes ?? []).map((a) => a.nome)}
-                      ligar={(nome) => {
-                        setAtracao(nome);
-                        setMenuAtracao(false);
-                      }}
-                      fechar={() => setMenuAtracao(false)}
-                    />
-                    {atracao && (
-                      <button
-                        type="button"
-                        className="pa-desligar"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
+                {/* #281: o mesmo seletor do card, por cima, com o "Cadastrar «nome»" */}
+                <SeletorDeAtracao
+                  aberto={menuAtracao}
+                  atracoes={(lido?.atracoes ?? []).map((a) => a.nome)}
+                  ligar={(nome) => {
+                    setAtracao(nome);
+                    setMenuAtracao(false);
+                  }}
+                  cadastrar={cadastro.cadastrar && ((nome, outra) => cadastro.cadastrar!(nome, { outra, ligar: ligarACadastrada }))}
+                  desligar={
+                    atracao
+                      ? () => {
                           setAtracao('');
                           setMenuAtracao(false);
-                        }}
-                      >
-                        Desligar a atração
-                      </button>
-                    )}
-                  </div>
-                )}
+                        }
+                      : undefined
+                  }
+                  fechar={() => setMenuAtracao(false)}
+                />
               </dd>
             </dl>
           </div>
@@ -324,6 +333,7 @@ function RascunhoDoPedido({ daColuna, salvou }: { daColuna: string; salvou: (s: 
           </button>
         </span>
       </footer>
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha} />
     </div>
   );
 }

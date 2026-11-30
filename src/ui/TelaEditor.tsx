@@ -1,4 +1,6 @@
 import { duracaoLegivel } from '../modelo/trecho';
+import { useCadastroDeAtracao } from './cadastroDeAtracao';
+import { CaixinhaDoDesfazer } from './desfazer';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Vagas } from './vagas';
@@ -536,6 +538,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   const revisao = useRef(inicial.revisao);
   const metaRef = useRef(meta);
   metaRef.current = meta;
+  // #281: o "Cadastrar «nome»" do ligar da claquete (o mesmo seletor do card), com a caixinha do desfazer
+  const cadastroDaAtracao = useCadastroDeAtracao(avisar);
   const aoClicar = useRef<(pos: number) => void>(() => {});
 
   const editor = useEditor({
@@ -1448,10 +1452,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
                 avisar={avisar}
                 fechar={fechar}
                 nova={(n) => (fechar(), cadastrarAtracao(meta.programa.trim() || meta.claquete, n))}
+                cadastrar={cadastroDaAtracao.cadastrar}
                 ligado={(nome) => {
                   fechar();
+                  const antes = metaRef.current;
                   const p = programasConhecidos().find((x) => x.nome === nome);
                   mudarMeta({ programa: nome, ...(p ? { tipoPrograma: p.tipo } : {}) });
+                  return () => mudarMeta({ programa: antes.programa, tipoPrograma: antes.tipoPrograma });
                 }}
               />
             )
@@ -2044,7 +2051,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
       ) : (
         <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} />
       )}
-
+      <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
     </div>
   );
 }

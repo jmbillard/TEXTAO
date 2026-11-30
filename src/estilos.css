@@ -2410,6 +2410,11 @@ html.com-cursor-meu { min-height: 100%; }
 .menu-ligar .nova-ligar.marcado { background: var(--ultra-suave); }
 .menu-ligar ul { border-top: 1px dashed var(--regua-forte); padding-top: 4px; }
 .escolha-nome-menu li.vazio-ligar { color: var(--tinta3); cursor: default; }
+/* #281: o "Cadastrar «nome»" no fim da lista: o ícone e o nome em laranja, o nome longo quebra dentro da caixa */
+.escolha-nome-menu li.cadastrar-ligar { justify-content: flex-start; gap: 8px; color: var(--ultra); font-weight: 600; overflow-wrap: anywhere; }
+.escolha-nome-menu li.cadastrar-ligar svg { flex: none; }
+.escolha-nome-menu li.cadastrar-ligar.marcado { background: var(--ultra-suave); }
+.escolha-nome-menu li.cadastrar-ligar.cadastrando { cursor: progress; opacity: 0.7; }
 .ignorar-key { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; border: 0; background: none; color: var(--tinta3); cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), background var(--rapido) var(--suave); }
 .item-cad.sem-cad:hover .ignorar-key, .ignorar-key:focus-visible { opacity: 1; }
 .ignorar-key:hover { color: var(--perigo); background: none; }

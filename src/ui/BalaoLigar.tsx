@@ -3,11 +3,12 @@ import { darKey, lerCadastros, sugerirLigacao, type AtracaoCadastro } from '../d
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { MenuLigar, comoKey, nomeDaAtracaoNova, type AtracaoNova } from './pecasDosCadastros';
 import { plural } from './util';
+import type { CadastrarAtracao } from './cadastroDeAtracao';
 
 /** Ligar a key de uma claquete a uma atração sem sair da fila ou da revisão: a key já vem da claquete (dá para
     encurtar), a atração parecida aparece escrita à mão e a busca acha o resto. "+ Nova atração" leva aos cadastros
     com o nome (o da busca, ou o da key) e a key. */
-export function BalaoLigar({ claquete, ligado, nova, fechar, avisar, aberto }: { claquete: string; ligado: (nome: string) => void; nova: (atracao: AtracaoNova) => void; fechar: () => void; avisar: (t: string) => void; aberto?: string }) {
+export function BalaoLigar({ claquete, ligado, nova, cadastrar, fechar, avisar, aberto }: { claquete: string; ligado: (nome: string) => void | (() => void); nova: (atracao: AtracaoNova) => void; cadastrar?: CadastrarAtracao; fechar: () => void; avisar: (t: string) => void; aberto?: string }) {
   const [key, setKey] = useState('');
   const [sugestao, setSugestao] = useState('');
   const [atracoes, setAtracoes] = useState<AtracaoCadastro[] | null>(null);
@@ -44,6 +45,13 @@ export function BalaoLigar({ claquete, ligado, nova, fechar, avisar, aberto }: {
     }
   };
 
+  /** #281: a atração cadastrada pelo "Cadastrar «nome»" já nasce com a key: a fila reconhece os roteiros dela. */
+  const cadastrada = async (nome: string) => {
+    const n = await reconhecerNaFila(nome, aberto).catch(() => 0);
+    if (n > 0) avisar(`${plural(n, 'roteiro reconhecido', 'roteiros reconhecidos')} na fila.`);
+    return ligado(nome);
+  };
+
   const nomes = (atracoes ?? []).map((a) => a.nome).sort((x, y) => x.localeCompare(y, 'pt-BR'));
   return (
     <div className="balao-ligar" ref={caixa} role="dialog" aria-label="Ligar a uma atração" onKeyDown={(e) => e.key === 'Escape' && fechar()}>
@@ -60,7 +68,7 @@ export function BalaoLigar({ claquete, ligado, nova, fechar, avisar, aberto }: {
       {atracoes === null ? (
         <p className="balao-carregando">Carregando as atrações…</p>
       ) : (
-        <MenuLigar dentro atracoes={nomes} ligar={(n) => void ligar(n)} nova={(busca) => nova({ nome: nomeDaAtracaoNova(busca, key, [claquete], nomes), key: comoKey(key) })} fechar={fechar} />
+        <MenuLigar dentro atracoes={nomes} ligar={(n) => void ligar(n)} nova={(busca) => nova({ nome: nomeDaAtracaoNova(busca, key, [claquete], nomes), key: comoKey(key) })} cadastrar={cadastrar && ((n, outra) => cadastrar(n, { outra, key, ligar: cadastrada }))} fechar={fechar} />
       )}
     </div>
   );
