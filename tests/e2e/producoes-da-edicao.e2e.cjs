@@ -184,7 +184,9 @@ async function aEditora(navegador, url, api) {
 async function aProdutora(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, PAULA);
   assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar']);
-  assert.deepEqual(await pracas(p), ['G5', 'RJ', 'SP', 'INTER']);
+  // (#284: as sem claquete, a G5 e o INTER, na pilha das recolhidas, à esquerda; as outras abertas)
+  assert.deepEqual(await pracas(p), ['G5', 'INTER', 'RJ', 'SP']);
+  assert.deepEqual(await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['G5', 'INTER']);
   assert.deepEqual(await naColuna(p, 'RJ', 'entrada'), [FESTA]);
   await coerente(p, 'a produtora');
   await capturar(p, '06-produtora-computador-claro');

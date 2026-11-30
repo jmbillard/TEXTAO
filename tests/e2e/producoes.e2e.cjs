@@ -2678,7 +2678,7 @@ async function produzindoComEspaco(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Show da Noite%'").run();
   const preferir = (recolhidos) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': recolhidos, 'producoes.ordem': [] }) });
   const colunas = (p) =>
-    p.locator('.prod-bloco:not(.recolhido) .prod-coluna').evaluateAll((cs) => cs.map((c) => ({ coluna: `${c.closest('.prod-bloco').dataset.praca}/${c.dataset.coluna}`, cards: c.querySelectorAll('.prod-card').length, fina: c.classList.contains('fina'), w: c.getBoundingClientRect().width, nada: c.querySelector('.prod-nada') ? getComputedStyle(c.querySelector('.prod-nada')).display : 'none' })));
+    p.locator('.prod-bloco:not(.recolhido) .prod-coluna').evaluateAll((cs) => cs.map((c) => ({ coluna: `${c.closest('.prod-bloco').dataset.praca}/${c.dataset.coluna}`, cards: Number(c.querySelector('h3 .prod-conta').textContent), fina: c.classList.contains('fina'), w: c.getBoundingClientRect().width, nada: c.querySelector('.prod-nada') ? getComputedStyle(c.querySelector('.prod-nada')).display : 'none' })));
   const certas = async (p, onde) => {
     for (const c of await colunas(p)) assert.ok(c.cards ? !c.fina && c.w > 150 : c.fina && c.w < 50 && c.nada === 'none', `${onde}: ${c.coluna}, a vazia fina e a com card larga (${JSON.stringify(c)})`);
   };
