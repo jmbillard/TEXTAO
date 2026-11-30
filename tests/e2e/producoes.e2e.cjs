@@ -4332,7 +4332,8 @@ async function aAtracaoPorCima(navegador, url, db, api) {
           try {
             assert.deepEqual(await lugares(painel), antes, `${nome}: a busca não move nada no card`);
             await dentro(p, `${nome} (cadastrar)`);
-            assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+            // (as colunas das Produções atrás do card, com os cards que os outros testes deixaram, não são do card)
+            assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
             assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
             assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
           } catch (e) {
@@ -4363,6 +4364,35 @@ async function aAtracaoPorCima(navegador, url, db, api) {
   if (PASTA) await ladoALado(navegador, PASTA, `${ANTES ? 'antes' : 'depois'}-computador-claro`, [`${ANTES ? 'antes' : 'depois'}-designer-computador-claro-cadastrar`, `${ANTES ? 'antes' : 'depois'}-editor-computador-claro-cadastrar`]);
 
   await visao('designer');
+  // os cinco estilos, claro e escuro: a lista por cima com o "Cadastrar «nome»", sem vazar e sem rolagem no canto
+  if (!ANTES) {
+    const estilo = (e) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'tema.estilo': e }) });
+    for (const e of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
+      for (const tema of ['light', 'dark']) {
+        const nome = `depois-estilo-${e}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        assert.equal((await estilo(e)).status, 200, `${nome}: o estilo guardado`);
+        const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema, deviceScaleFactor: 2 });
+        await abrirAsPracas(p, ['SP']);
+        await cardDe(p, 'Festa na Praça').locator('.prod-claquete').click();
+        const painel = p.getByRole('dialog');
+        await painel.locator('.cu-ficha .pa-valor:not([disabled])').first().waitFor();
+        await parar(p);
+        await painel.locator('.cu-ficha .pa-valor').first().click();
+        await p.locator('.menu-ligar input').fill('Arraial dos Estilos');
+        await p.getByRole('option', { name: 'Cadastrar «Arraial dos Estilos»' }).waitFor();
+        await parar(p);
+        await foto(p, nome);
+        try {
+          await dentro(p, nome);
+          assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+        } catch (err) {
+          falhas.push(err.message);
+        }
+        assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+        await ctx.close();
+      }
+    await estilo('classico');
+  }
   // o Pedido avulso: o mesmo seletor, por cima, e o mesmo cadastrar (a atração nova sugere a claquete)
   for (const tema of ['light', 'dark']) {
     const nome = `${ANTES ? 'antes' : 'depois'}-pedido-avulso-${tema === 'dark' ? 'escuro' : 'claro'}`;
@@ -4382,6 +4412,11 @@ async function aAtracaoPorCima(navegador, url, db, api) {
     await parar(p);
     await foto(p, `${nome}-lista`);
     const novo = `Quermesse ${tema === 'dark' ? 'da Noite' : 'do Dia'}`;
+    // a atração cadastrada pelo card (a da designer, que ficou) já está na lista do pedido
+    if (!ANTES) {
+      await p.locator('.menu-ligar input').fill('Arraial da Vila');
+      await p.getByRole('option', { name: 'Arraial da Vila Mesa Dia', exact: true }).waitFor();
+    }
     await p.locator('.menu-ligar input').fill(novo);
     await p.waitForTimeout(250);
     await foto(p, `${nome}-cadastrar`);
@@ -4827,7 +4862,7 @@ async function principal() {
   // passos arrumam as Produções direto no SQLite, e uma releitura que caísse no meio de um passo trazia de volta o que
   // estava no Teable falso, mais vezes quanto mais lenta a máquina (#183). A releitura tem os testes dela no Vitest; a
   // "releitura a cada minuto" conferida aqui é a da tela, pelo relógio do navegador
-  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env) => criarCadastros(env, { buscar: teable }), env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas, TRELLO_QUADRO: 'quadroE2e', ...CADASTRO_DAS_ATRACOES } });
+  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env, o) => criarCadastros(env, { ...o, buscar: teable }), env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas, TRELLO_QUADRO: 'quadroE2e', ...CADASTRO_DAS_ATRACOES } });
   await s.app.pessoasProntas;
   // o Roteiro (fictício) enviado para o card da Festa diz a atração
   const em = new Date().toISOString();

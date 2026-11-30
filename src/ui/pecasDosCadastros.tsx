@@ -5,7 +5,8 @@ import { semAcento } from '../modelo/vocabularios';
 import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
 import { Icone } from './icones';
-import { plural, semMovimento } from './util';
+import { plural } from './util';
+import { usePresenca } from './BuscaDasProducoes';
 import { linhaDoTotal } from './regrasDaComemoracao';
 
 /* As peças dos cadastros das atrações (#220: vieram da tela Cadastros, que saiu): a key como a pauta escreve, o nome
@@ -193,14 +194,9 @@ const SAIDA_DO_SELETOR_MS = 140;
  * embaixo, abre para cima). Com `cadastrar`, o "Cadastrar «nome»"; com `desligar`, o "Desligar a atração" no pé.
  */
 export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar, fechar }: { aberto: boolean; atracoes: string[]; ligar: (nome: string) => void; cadastrar?: (nome: string, outra: boolean) => Promise<unknown>; desligar?: () => void; fechar: () => void }) {
-  const [montado, setMontado] = useState(aberto);
-  useEffect(() => {
-    if (aberto) return setMontado(true);
-    const t = setTimeout(() => setMontado(false), semMovimento() ? 0 : SAIDA_DO_SELETOR_MS);
-    return () => clearTimeout(t);
-  }, [aberto]);
+  // a saída animada: montado um pouco além do fechar (a mesma presença da busca das Produções)
+  const { montado: visivel } = usePresenca(aberto, SAIDA_DO_SELETOR_MS);
   const caixa = useRef<HTMLDivElement>(null);
-  const visivel = aberto || montado;
   useLayoutEffect(() => {
     const el = caixa.current;
     if (!aberto || !el) return;
