@@ -386,11 +386,13 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
         <>
           {vePara && <SecaoDosFilmes {...props} />}
           {estado && (veSessoes || !busca) && <SecaoDasSessoes {...props} estado={estado} busca={busca} />}
-          {veCaminhos && <SecaoDosCaminhos podeMudar={props.podeMudar} />}
           {estado && vePrevia && <SecaoDaPrevia {...props} estado={estado} />}
           {busca && !vePara && !veSessoes && !vePrevia && !veCaminhos && <NadaNaBusca termo={busca} onde="nos Filmes" />}
         </>
       )}
+      {/* #312: a regra dos caminhos dos filmes não depende do quadro do Trello */}
+      {/* quem abre a Configuração › Filmes (o admin) muda a regra; no celular, só lê, como o resto da página */}
+      {veCaminhos && <SecaoDosCaminhos podeMudar={!celular} />}
       {e.escolhaFilmes && e.quadro && e.rascunhoFilmes && (
         <EscolherNosFilmes escolha={e.escolhaFilmes} quadro={e.quadro} rascunho={e.rascunhoFilmes} estado={e.estadoFilmes} ligar={(id) => e.ligarNosFilmes(e.escolhaFilmes!.chave, id)} fechar={e.fecharEscolhaFilmes} />
       )}
