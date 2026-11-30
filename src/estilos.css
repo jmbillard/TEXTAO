@@ -2332,16 +2332,18 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 .menu-opcoes-botao:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ultra-suave); background: var(--neutro); }
 /* imagem que veio no roteiro: no tamanho dela, até a largura da coluna, com o canto da folha */
 .texto img.imagem-roteiro { display: inline-block; max-width: min(100%, 360px); height: auto; margin: 6px 0; border-radius: 3px; vertical-align: top; box-shadow: 0 0 0 1px var(--regua); }
-/* Texto | Original, no alto da folha, à direita */
+/* Marcações | Original, no alto da folha, à direita */
 .folha { position: relative; }
 .vista-folha { position: absolute; top: 12px; right: 18px; z-index: 3; }
 .vista-folha button { height: 26px; padding: 0 10px; font-size: 12.5px; }
 /* na linha das setas da fila, depois da seta do próximo */
 .vista-folha.na-nav { position: static; }
-/* o canto da folha (#240): o Texto | Original e o cadeado numa linha, sem se sobrepor */
+/* o canto da folha (#240, #279): o cadeado, o Coluna | Página e o Marcações | Original numa linha, sem se sobrepor */
 /* no fluxo, em cima do texto: nem um por cima do outro, nem por cima da primeira linha (no celular, o texto vai até a borda) */
 .canto-da-folha { position: relative; z-index: 3; display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 18px 0; }
 .canto-da-folha > .vista-folha, .canto-da-folha > .cadeado-do-texto { position: static; }
+/* #279: o cadeado na altura dos seletores (estica até a do segmento, em todo estilo), redondo, com o ícone no centro */
+.canto-da-folha > .cadeado-do-texto { align-self: stretch; height: auto; min-width: 32px; padding: 0 7px; justify-content: center; }
 .nav-folha .nav-direita { justify-self: end; display: flex; align-items: center; gap: 10px; }
 /* o original: a página do Word dentro da folha, com as artes do PROMeiro pintadas por cima */
 :root { --realce-original: rgb(226 83 43 / 0.22); }

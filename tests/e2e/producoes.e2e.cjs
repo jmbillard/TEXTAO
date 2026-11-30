@@ -3483,7 +3483,7 @@ async function asVisoes(navegador, url, db, api) {
  * ali mesmo (como o card aberto) e o botão do Trello, a peça única no azul do Trello. A claquete preta: sem o "?" no fim,
  * a prioridade logo depois do nome, sem as pessoas e sem a linha do apelido. As informações: o status (a etapa), o
  * andamento, o redator, o editor (da Pauta, sem "incluir") e o designer com as bolinhas e o balão. A alteração incluída
- * na revisão vai para a lista própria e para o checklist do Trello com "ALTERAÇÃO: ". O Texto | Original e o cadeado no
+ * na revisão vai para a lista própria e para o checklist do Trello com "ALTERAÇÃO: ". O Marcações | Original e o cadeado no
  * canto da folha não se sobrepõem, nada se cruza e nenhum risco é reto. No computador e no celular, no claro e no escuro,
  * com as capturas.
  */
@@ -3493,7 +3493,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   const doc = { type: 'doc', content: [P('LOC: A FESTA ESTÁ CHEGANDO.'), P({ a: 'HOJE', id: 'f1' }), P('LOC: NA PRAÇA, COM A BANDA.'), P({ a: 'SÁBADO, DEPOIS DO JORNAL', id: 'f2' })] };
   const dia = new Date(agora + 3 * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const meta = { claquete: `Festa na Praça ${dm(3)} SP`, titulo: 'Festa na Praça', programa: 'Festa na Praça', tipoPrograma: 'shows', dataExibicao: dia, capitulo: null, edicao: '', praca: 'SP', redator: 'Rita Sousa', editor: 'Edu Lopes', locutor: 'Locutor Fictício', selo: 'A12', duracaoAlvoSeg: 30, duracaoModo: 'max', layout: 'padrao', status: 'rascunho' };
-  // veio da redação (o escrito de onde saiu) e do Word (o original, para o Texto | Original no canto da folha)
+  // veio da redação (o escrito de onde saiu) e do Word (o original, para o Marcações | Original no canto da folha)
   // a Lia (a designer, ligada ao cadastro) revisa o roteiro dela
   db.prepare('UPDATE roteiros SET meta = ?, doc = ?, escrito_de = ?, dono_email = ?, dono_nome = ?, ydoc = NULL WHERE id = ?').run(JSON.stringify(meta), JSON.stringify(doc), 'escrito-ficticio-e2e', LIA, 'Lia Moraes', ID);
   db.prepare("INSERT OR REPLACE INTO originais (roteiro_id, nome, tipo, dados, em) VALUES (?, 'festa-na-praca.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ?, ?)").run(ID, Buffer.from('docx fictício'), new Date().toISOString());
@@ -3503,7 +3503,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
 
   const regras = [
     { onde: 'o canto da folha', filhos: '.canto-da-folha' },
-    // o Texto | Original e o cadeado não ficam por cima do texto
+    // o Marcações | Original e o cadeado não ficam por cima do texto
     // (o minimapa, #257, fica no recuo da direita do corpo, ao lado do texto: o e2e dele confere que não cobre o texto)
     { onde: 'a folha', filhos: 'article.folha', exceto: ['camada-riscos', 'minimapa-trilho'] },
     { onde: 'o topo', filhos: '.topo-esq' },
@@ -3587,8 +3587,15 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${onde} (${tema}): nada de check verde`}`);
       await semRolagemDeLado(p, `${onde} (${tema})`);
       if (!celular) {
-        // o canto da folha: o cadeado (só o ícone) antes do Texto | Original com ícones (a não escolhida só com o ícone)
-        assert.deepEqual(await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => (e.classList.contains('cadeado-do-texto') ? 'cadeado' : e.classList.contains('vista-folha') ? 'seletor' : e.classList.contains('folha-do-texto') ? 'folha' : e.className))), ['cadeado', 'seletor', 'folha'], 'o cadeado antes do seletor (e a folha, #257, no fim)');
+        // o canto da folha (#279): o cadeado (só o ícone), o Coluna | Página e o Marcações | Original, com ícones (a não
+        // escolhida só com o ícone), todos na mesma altura e no mesmo centro
+        assert.deepEqual(await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => (e.classList.contains('cadeado-do-texto') ? 'cadeado' : e.classList.contains('vista-folha') ? 'seletor' : e.classList.contains('folha-do-texto') ? 'folha' : e.className))), ['cadeado', 'folha', 'seletor'], 'o cadeado, a folha (#257) e o seletor da vista');
+        assert.deepEqual(await p.locator('.canto-da-folha [role="radio"]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))), ['Coluna', 'Página', 'Marcações', 'Original'], 'os nomes do canto da folha (#279)');
+        const caixas = await p.locator('.canto-da-folha > *').evaluateAll((es) => es.map((e) => e.getBoundingClientRect()).map((b) => ({ altura: b.height, centro: b.top + b.height / 2 })));
+        for (const c of caixas.slice(1)) {
+          assert.ok(Math.abs(c.altura - caixas[0].altura) < 0.5, `o cadeado na altura dos seletores (${JSON.stringify(caixas)})`);
+          assert.ok(Math.abs(c.centro - caixas[0].centro) < 0.5, `o cadeado no centro dos seletores (${JSON.stringify(caixas)})`);
+        }
         assert.equal(await p.locator('.canto-da-folha .vista-folha button[aria-checked="false"] .seletor-com-icones-nome').isVisible(), false, 'o Original não escolhido só com o ícone');
         const cadeado = p.locator('.canto-da-folha .cadeado-do-texto');
         const fechado = (await cadeado.boundingBox()).width;

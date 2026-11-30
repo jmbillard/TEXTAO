@@ -52,6 +52,9 @@
 
 /* o estado ao lado do ícone (a `BotaoQueSeExpande`): no hover e no foco */
 .cadeado-do-texto .botao-que-se-expande-texto > span { font: 500 12px/1 var(--sans); }
+/* #279: fechado, o recuo do texto não sobra ao lado do ícone (o ícone fica no centro do botão); aberto, volta */
+.cadeado-do-texto:not(:is(:hover, :focus-visible)) .botao-que-se-expande-texto > span { padding-left: 0; }
+@media (hover: none) { .cadeado-do-texto .botao-que-se-expande-texto > span { padding-left: 6px; } }
 
 /* a tentativa de digitar com o texto travado */
 .cadeado-do-texto.chacoalha { animation: cadeado-chacoalha 0.45s var(--suave); }

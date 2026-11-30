@@ -388,7 +388,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .folha-aberta .cab { padding: 24px 20px 12px; }
   .folha-aberta .corpo { padding: 4px 20px 24px; }
   .folha-aberta .cab-titulo { font-size: 28px; }
-  /* o Texto | Original sai do canto e fica acima da claquete, sem passar por cima dela */
+  /* o Marcações | Original sai do canto e fica acima da claquete, sem passar por cima dela */
   .folha-aberta .vista-folha { position: static; width: max-content; margin: 14px 14px -10px auto; }
 }
 

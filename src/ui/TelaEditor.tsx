@@ -54,8 +54,7 @@ import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, useProducaoDoR
 import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
-import { FundoDasFolhas, useFolhasA4 } from './FolhasA4';
-import { SeletorComIcones } from './IconeDoSeletor';
+import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
 import { TituloDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
@@ -1736,7 +1735,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
     </div>
   ) : null;
 
-  // Texto | Original: no computador, quando a folha tem as setas da fila, ele entra na linha delas, depois da seta do
+  // Marcações | Original: no computador, quando a folha tem as setas da fila, ele entra na linha delas, depois da seta do
   // próximo (solto no canto, ficava por cima da seta e ela aparecia através do "Original")
   const comNav = !!(vizinhos.anterior || vizinhos.seguinte || proximo.total > 0);
   const seletorNaNav = temOriginal && comNav && !celular;
@@ -1867,25 +1866,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
           )}
           <article ref={folhaRef} className={`folha${paginas ? ' em-a4' : ''}`} data-ancora="folha" style={paginas ? { minHeight: paginas.n * (paginas.altura + paginas.respiro) - paginas.respiro } : undefined}>
             {paginas && <FundoDasFolhas paginas={paginas} />}
-            {/* o canto da folha (#240): o cadeado, o Texto | Original e a folha (#257: única ou A4) lado a lado, sem um
-                por cima do outro */}
+            {/* o canto da folha (#240, #279): o cadeado, a folha (Coluna | Página, #257) e a vista (Marcações | Original)
+                lado a lado, na mesma altura, sem um por cima do outro */}
             {(vista === 'texto' || (temOriginal && !seletorNaNav)) && (
               <div className="canto-da-folha">
                 {temCadeado && vista === 'texto' && cadeado}
+                {vista === 'texto' && <SeletorDaFolha folha={folhaDoTexto} mudar={escolherAFolha} />}
                 {temOriginal && !seletorNaNav && seletorDaVista}
-                {vista === 'texto' && (
-                  <SeletorComIcones
-                    rotulo="A folha"
-                    className="folha-do-texto"
-                    dado="folha"
-                    escolhida={folhaDoTexto}
-                    escolher={escolherAFolha}
-                    opcoes={[
-                      { id: 'unica', nome: 'Folha única', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'O texto numa folha só, comprida' },
-                      { id: 'a4', nome: 'Páginas A4', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'O texto dividido em páginas A4' },
-                    ]}
-                  />
-                )}
               </div>
             )}
             {comNav && (
@@ -1938,7 +1925,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
               <EditorContent editor={editor} />
             </div>
             <svg ref={camadaDoTexto} className="camada-riscos camada-do-texto" aria-hidden="true" />
-            {/* o minimapa (#257), na borda direita do texto: só no computador e com o texto à vista */}
+            {/* o minimapa (#257), à esquerda da folha (#279): só no computador e com o texto à vista */}
             {!celular && editor && !(vista === 'original' && temOriginal) && <MinimapaDoRoteiro corpo={corpoDoTexto} pendentes={pendentesDoMapa} versao={docVersao} />}
             {vista === 'original' && temOriginal && (
               <div className="corpo-original">

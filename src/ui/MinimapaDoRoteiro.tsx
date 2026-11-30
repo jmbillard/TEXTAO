@@ -4,7 +4,7 @@ import { MinimapaComJanela, type JanelaDoMapa } from './Minimapa';
 import { semMovimento } from './util';
 import './minimapa.css';
 
-/* O minimapa do roteiro (#257), como o do VS Code: o texto em miniatura na borda direita da folha, preso enquanto a
+/* O minimapa do roteiro (#257), como o do VS Code: o texto em miniatura à esquerda da folha (#279), preso enquanto a
    página rola, com a janela do trecho à vista (a peça comum `MinimapaComJanela`, a mesma do Gantt da campanha). As
    artes na cor da arte no texto, as etiquetas na cor do tipo delas e as artes pendentes (sem o tipo, a arte longa) em
    vermelho. O desenho é uma tela (canvas) refeita só depois que a digitação para (nunca a cada tecla): a medida do

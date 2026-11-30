@@ -126,8 +126,9 @@ _Evitar_: arte, anexo
 
 **Cadeado** (do texto, na revisão):
 Na revisão, o texto do Roteiro fica como chegou (travado): só se marcam e classificam as artes. O cadeado, no canto da
-folha, destrava a edição do texto para quem pode editar, só para quem o abriu e só enquanto está no roteiro: ao sair,
-volta a travar. A mudança chega aos colegas pela sala ao vivo. Fica fora do celular, onde o texto é só de leitura.
+folha (antes dos seletores **Coluna · Página** e **Marcações · Original**, na altura deles), destrava a edição do
+texto para quem pode editar, só para quem o abriu e só enquanto está no roteiro: ao sair, volta a travar. A mudança
+chega aos colegas pela sala ao vivo. Fica fora do celular, onde o texto é só de leitura.
 _Evitar_: modo de edição, desbloquear
 
 **Letra da chamada** (A, B, C…):

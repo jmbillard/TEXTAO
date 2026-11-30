@@ -12,7 +12,7 @@ export const ehDocx = (nome?: string) => /\.docx$/i.test(nome ?? '');
 export const ehPdf = (nome?: string) => /\.pdf$/i.test(nome ?? '');
 
 /**
- * O botão do original (Texto | Original): troca a folha entre o texto e o arquivo como chegou (Word ou PDF). O mesmo na
+ * O botão do original (Marcações | Original, #279): troca a folha entre o texto e o arquivo como chegou (Word ou PDF). O mesmo na
  * revisão e no roteiro aberto para ler (#228). Na revisão, com as setas da fila, entra na linha delas (`naNav`). É o
  * `SeletorComIcones` (#240): a opção que não está escolhida mostra só o ícone (o texto corrido, o documento).
  */
@@ -25,7 +25,7 @@ export function SeletorDoOriginal({ vista, mudar, nome, naNav = false }: { vista
       escolher={mudar}
       dado="vista"
       opcoes={[
-        { id: 'texto', nome: 'Texto', icone: <Icone nome="corrido" tam={14} traco={2} />, dica: 'O texto, para revisar' },
+        { id: 'texto', nome: 'Marcações', icone: <Icone nome="corrido" tam={14} traco={2} />, dica: 'Marcações: o texto com as artes, para revisar' },
         { id: 'original', nome: 'Original', icone: <Icone nome="arquivo" tam={14} traco={2} />, dica: `Como chegou: ${nome ?? ''}` },
       ]}
     />

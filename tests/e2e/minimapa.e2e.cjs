@@ -1,8 +1,8 @@
 // Ponta a ponta do minimapa do roteiro (#257), rodado à parte do vitest: `npm run e2e:minimapa`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, dados fictícios) e abre dois roteiros no editor, no
-// computador, no claro e no escuro: um curto e um longo (centenas de parágrafos). Confere que o minimapa fica à direita
-// do texto, dentro da folha (nada vaza), preso enquanto a página rola e com a janela acompanhando; que a miniatura tem
+// computador, no claro e no escuro: um curto e um longo (centenas de parágrafos). Confere que o minimapa fica à esquerda (#279)
+// da folha (nada vaza), preso enquanto a página rola e com a janela acompanhando; que a miniatura tem
 // as artes na cor da arte, as etiquetas na cor do tipo e as artes pendentes em vermelho; que o clique leva até o ponto e
 // que arrastar a janela rola o texto; que digitar no roteiro longo não redesenha a cada tecla e que o desenho é rápido;
 // sem unha, sem texto explicativo e sem barra de rolagem sobre canto arredondado. No celular, o minimapa não aparece.
@@ -141,9 +141,12 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
     const mapa = p.locator('.minimapa-roteiro');
     await mapa.waitFor();
     await esperarODesenho(p);
-    // a coluna própria, entre a folha e a lateral (fora da folha), com uns 80px; a folha com a largura de antes
+    // a coluna própria, à esquerda da folha (fora dela, #279), com uns 80px; a folha com a largura de antes
     const [m, folha, lado] = await Promise.all([mapa.boundingBox(), p.locator('article.folha').boundingBox(), p.locator('aside.lado').boundingBox()]);
-    assert.ok(m.x >= folha.x + folha.width + 16 && m.x + m.width <= lado.x - 16, `${nome}: o minimapa entre a folha e a lateral (${JSON.stringify({ m, folha, lado })})`);
+    // #279: à esquerda da folha, a 24px dela; a folha e a lateral no vão de sempre
+    assert.ok(Math.abs(folha.x - (m.x + m.width) - 24) <= 1.5 && m.x >= 0, `${nome}: o minimapa à esquerda da folha (${JSON.stringify({ m, folha, lado })})`);
+    assert.ok(lado.x - (folha.x + folha.width) <= 30, `${nome}: a folha e a lateral no vão de sempre, com o minimapa (${folha.x + folha.width} → ${lado.x})`);
+    assert.equal(Math.round(folha.y), Math.round(lado.y), `${nome}: a folha e a lateral alinhadas no alto`);
     assert.ok(Math.abs(m.width - 80) <= 1, `${nome}: o minimapa com 80px (${m.width})`);
     assert.ok(folha.width <= 761, `${nome}: a folha não fica mais larga que antes (${folha.width})`);
     assert.equal((await mapa.innerText()).trim(), '', `${nome}: sem texto explicativo`);
@@ -302,7 +305,7 @@ async function principal() {
     await escolherAFolha(s.api, 'unica');
     await naTelaMedia(navegador, s.url, longo);
     await noCelular(navegador, s.url, longo);
-    console.log('ok: o minimapa do roteiro (#257): à direita do texto, preso ao rolar, as marcas na cor do tipo e as pendências em vermelho, o clique e o arrasto, a digitação sem redesenho a cada tecla e nada no celular');
+    console.log('ok: o minimapa do roteiro (#257): à esquerda da folha (#279), preso ao rolar, as marcas na cor do tipo e as pendências em vermelho, o clique e o arrasto, a digitação sem redesenho a cada tecla e nada no celular');
   } finally {
     await navegador.close();
     await s.descer();

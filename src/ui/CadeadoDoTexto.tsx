@@ -3,7 +3,8 @@ import { BotaoQueSeExpande } from './pecas';
 import './cadeadoDoTexto.css';
 
 /**
- * O cadeado da revisão (#188): no canto da folha, antes do Texto | Original, só o ícone (#240); o estado (travado ou
+ * O cadeado da revisão (#188): no canto da folha, antes do Coluna | Página e do Marcações | Original, só o ícone (#240), na
+ * altura deles (#279); o estado (travado ou
  * destravado) abre ao lado no hover e no foco. Troca com um clique. Abrir levanta o arco e o gira para fora; fechar o traz de volta e encaixa. `chacoalhar` muda a cada
  * tentativa de digitar com o texto travado: o cadeado balança, para mostrar onde se destrava. Com o movimento
  * reduzido, a troca é seca.

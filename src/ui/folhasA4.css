@@ -8,6 +8,6 @@
 .quebra-de-folha { display: block; pointer-events: none; user-select: none; }
 .folha.em-a4 .corpo.destravado { background-color: transparent; box-shadow: none; }
 @media print { .folhas-a4-fundo, .quebra-de-folha { display: none !important; } .folha.em-a4 { background: var(--papel); } }
-/* o seletor da folha, no canto da folha, do tamanho do Texto | Original */
+/* o seletor da folha (Coluna | Página), no canto da folha, do tamanho do Marcações | Original */
 .folha-do-texto button { height: 26px; padding: 0 10px; font-size: 12.5px; }
 @media (max-width: 600px) { .pagina.editor .folha-do-texto button { height: 38px; } }

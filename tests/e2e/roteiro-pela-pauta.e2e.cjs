@@ -13,7 +13,7 @@
 // - A chefe pela Pauta: o mesmo envio, com "O texto de agora", que leva à folha de escrita.
 // - No celular: a ficha e o envio, sem rolar para o lado. Claro e escuro, sem "unha" e sem ✓ verde.
 // - O roteiro anexado pela redação (#228), a Festa: o "Ver o roteiro" da ficha abre o roteiro só para ler, com a folha
-//   no centro (no computador, no tablet e no celular), o botão do original (Texto | Original, o mesmo da revisão) e a
+//   no centro (no computador, no tablet e no celular), o botão do original (Marcações | Original, o mesmo da revisão) e a
 //   lateral à esquerda: a lista das artes que recolhe, os caminhos da arte (o copiar e a troca Windows / Mac) e os
 //   blocos de decupagem (cada timecode com o copiar; o clique leva à linha). O voltar diz "Pauta" e volta ao mesmo dia,
 //   na mesma visão e na mesma rolagem, com a ficha aberta. No celular, a lateral em seções recolhíveis acima da folha.
@@ -382,13 +382,13 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   await caminhos.locator('.cab-que-recolhe').click();
   await p.waitForFunction(() => !document.querySelector('.caminhos-da-revisao')?.hasAttribute('data-recolhida'));
 
-  // o botão do original: o mesmo Texto | Original da revisão
+  // o botão do original: o mesmo Marcações | Original da revisão
   const seletor = p.locator('.vista-folha');
   await seletor.getByRole('radio', { name: 'Original' }).click();
   await p.locator('.corpo-original .visor-original').waitFor({ timeout: 15000 });
   await p.waitForTimeout(600);
   await capturar(p, `08-roteiro-anexado-original-${nome}`);
-  await seletor.getByRole('radio', { name: 'Texto' }).click();
+  await seletor.getByRole('radio', { name: 'Marcações' }).click();
   await folha.locator('.corpo .texto').waitFor();
 
   // o tablet: sem rolar para o lado

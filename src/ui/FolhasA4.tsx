@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Editor } from '@tiptap/react';
 import { blocosDoTexto, CHAVE_DAS_FOLHAS, pluginDasFolhas, porAsQuebras, quebrasAgora, type QuebraNoDoc } from '../editor/folhasA4';
-import { medidasDoA4, paginasAte, quebrasDasFolhas, type MedidasDasPaginas } from '../modelo/folhaDoRoteiro';
+import { medidasDoA4, paginasAte, quebrasDasFolhas, type FolhaDoRoteiro, type MedidasDasPaginas } from '../modelo/folhaDoRoteiro';
+import { SeletorComIcones } from './IconeDoSeletor';
+import { Icone } from './icones';
 import './folhasA4.css';
 
 /* As páginas A4 no editor do roteiro (#257): com `ligado`, mede a altura dos blocos do texto e põe os vãos das quebras
@@ -130,5 +132,25 @@ export function FundoDasFolhas({ paginas }: { paginas: PaginasNaTela }) {
         <div key={k} className="folha-a4" style={{ top: k * (paginas.altura + paginas.respiro), height: paginas.altura }} />
       ))}
     </div>
+  );
+}
+
+/**
+ * O seletor da folha, no canto da folha (#257): Coluna | Página (#279: a folha única, uma coluna comprida, ou as páginas
+ * A4). Os ids (`unica`, `a4`) são os da preferência gravada.
+ */
+export function SeletorDaFolha({ folha, mudar }: { folha: FolhaDoRoteiro; mudar: (f: FolhaDoRoteiro) => void }) {
+  return (
+    <SeletorComIcones
+      rotulo="A folha"
+      className="folha-do-texto"
+      dado="folha"
+      escolhida={folha}
+      escolher={mudar}
+      opcoes={[
+        { id: 'unica', nome: 'Coluna', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'Coluna: o texto numa folha só, comprida' },
+        { id: 'a4', nome: 'Página', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Página: o texto dividido em páginas A4' },
+      ]}
+    />
   );
 }
