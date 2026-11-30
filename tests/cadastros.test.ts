@@ -342,6 +342,25 @@ describe('rotas dos cadastros', () => {
     expect((await ana(`/api/cadastros/atracoes/${id}`, { method: 'DELETE' })).status).toBe(403);
   });
 
+  it('#281: o desfazer do cadastro volta os roteiros que ganharam a atração (os reconhecidos pela key e o ligado à mão)', async () => {
+    const guardar = (id: string, claquete: string, programa: string, automatico = false) =>
+      ana(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { meta: { claquete, programa }, doc: { type: 'doc', content: [] } }, nArtes: 0, ...(automatico ? { automatico: true } : {}) }) });
+    const programa = async (id: string) => (await (await ana(`/api/roteiros/${id}`)).json()).meta.programa;
+    // dois sem atração (a fila os reconhece pela key) e um com outra atração, ligado à mão na revisão; e um de fora
+    for (const [id, claquete, antes] of [['rot-junina-1', 'FESTA JUNINA 05/12', ''], ['rot-junina-2', 'FESTA JUNINA 06/12', ''], ['rot-junina-3', 'FESTA JUNINA 07/12', 'Show da Noite'], ['rot-colina', 'COLINA 08/12', 'A Casa da Colina']])
+      expect((await guardar(id, claquete, antes)).status).toBe(200);
+    const r = await ana('/api/cadastros/atracoes', { method: 'POST', body: JSON.stringify({ nome: 'Festa Junina', keys: ['FESTA JUNINA'] }) });
+    const { id } = await r.json();
+    expect((await guardar('rot-junina-1', 'FESTA JUNINA 05/12', 'Festa Junina', true)).status).toBe(200);
+    expect((await guardar('rot-junina-2', 'FESTA JUNINA 06/12', 'Festa Junina', true)).status).toBe(200);
+    expect((await guardar('rot-junina-3', 'FESTA JUNINA 07/12', 'Festa Junina')).status).toBe(200);
+    expect((await ana(`/api/cadastros/atracoes/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(await programa('rot-junina-1')).toBe('');
+    expect(await programa('rot-junina-2')).toBe('');
+    expect(await programa('rot-junina-3')).toBe('Show da Noite');
+    expect(await programa('rot-colina')).toBe('A Casa da Colina');
+  });
+
   it('todos trocam o acervo de uma atração; o acervo desconhecido é recusado', async () => {
     const r = await ana('/api/cadastros/atracoes/recA1', { method: 'PATCH', body: JSON.stringify({ acervo: 'sem' }) });
     expect(r.status).toBe(200);

@@ -4478,6 +4478,7 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
   };
   roteiro('roteiro-quadrilha-e2e', `QUADRILHA DA SERRA ${dm(4)} SP`);
   roteiro('roteiro-sarau-e2e', `SARAU DO BAIRRO ${dm(5)} SP`);
+  roteiro('roteiro-sarau-2-e2e', `SARAU DO BAIRRO ${dm(6)} SP`);
   db.prepare("UPDATE usuarios SET papel = 'designer' WHERE email = ?").run(LIA);
   const cadastro = async () => (await (await fetch(`${api}/cadastros`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json()).atracoes;
   const foto = async (p, nome) => PASTA && (await p.waitForTimeout(250), await p.screenshot({ path: join(PASTA, `${nome}.png`) }));
@@ -4533,9 +4534,29 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
     const nova = (await cadastro()).find((a) => a.nome === novo);
     assert.ok(nova, 'fila: a atração nova no Teable');
     assert.deepEqual(nova.keys.map((k) => k.key), ['SARAU DO BAIRRO'], 'fila: com a key da claquete');
-    // a fila reconhece o roteiro: a ficha sai do "cadastrar a atração"
-    await ficha.getByRole('button', { name: /cadastrar a atração/ }).waitFor({ state: 'detached' });
+    // a fila reconhece os dois roteiros pela key: as fichas saem do "cadastrar a atração"
+    const programa = (id) => JSON.parse(db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(id).meta).programa ?? '';
+    const esperar = async (cond, oque) => {
+      for (let t = 0; !cond() && t < 75; t++) await p.waitForTimeout(200);
+      assert.ok(cond(), oque);
+    };
+    await esperar(() => programa('roteiro-sarau-e2e') === novo && programa('roteiro-sarau-2-e2e') === novo, 'fila: os dois roteiros reconhecidos pela key');
+    assert.equal(await p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).getByRole('button', { name: /cadastrar a atração/ }).count(), 0, 'fila: as fichas do Sarau sem o "cadastrar a atração"');
     await foto(p, 'depois-claquete-fila-claro-cadastrada');
+    // o Desfazer: o cadastro sai e os dois roteiros voltam sem atração (nenhum aponta para a removida)
+    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+    await esperar(() => programa('roteiro-sarau-e2e') === '' && programa('roteiro-sarau-2-e2e') === '', 'fila: o desfazer volta os dois roteiros sem atração');
+    assert.ok(!(await cadastro()).some((a) => a.nome === novo), 'fila: o desfazer tira o cadastro');
+    await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'));
+    await p.reload();
+    await p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).first().getByRole('button', { name: /cadastrar a atração/ }).waitFor();
+    assert.equal(await p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).getByRole('button', { name: /cadastrar a atração/ }).count(), 2, 'fila: as duas fichas voltam a pedir a atração');
+    await foto(p, 'depois-claquete-fila-claro-desfeita');
+    // de novo, para a revisão ver a cadastrada na lista dela
+    await ficha.getByRole('button', { name: /cadastrar a atração/ }).click();
+    await balao.locator('.menu-ligar input').fill(novo);
+    await balao.getByRole('option', { name: `Cadastrar «${novo}»` }).click();
+    await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
     assert.deepEqual(erros, [], 'fila: sem erro na página');
     await ctx.close();
   }

@@ -136,6 +136,7 @@ import { cardDaConfiguracao } from '../src/modelo/ligarOCard.ts';
 import { conferirAVolta, descreverMudanca, secoesDe } from './configuracao-historico.mjs';
 import { CHAVE_DA_VIRADA, criarPautaNoTeable } from './pauta-no-teable.mjs';
 import { SENHA_MINIMA, confereSenha, cookieDaSessao, criarLimite, criarSessoes, hashDaSenha, sessaoDoPedido } from './acesso-local.mjs';
+import { criarCadastrosDesfaziveis } from './cadastros-desfaziveis.mjs';
 import { VARIAVEIS_DOS_FILMES, conferirSecaoDosFilmes, filmesDoPedido, filmesSalvos, migracaoDoIgnorar, mudancasDosFilmes, secaoDosFilmes, sessoesDoCadastro } from './configuracao-filmes.mjs';
 
 const MSG_SINC = 0;
@@ -161,11 +162,6 @@ const RECUSA_DO_TOUR = { erro: 'Este é o roteiro de exemplo do tour: ele não �
 
 const nomeDoEmail = (email) =>
   email.split('@')[0].split(/[._-]+/).filter(Boolean).map((p) => p[0].toUpperCase() + p.slice(1)).join(' ');
-
-/** #281: as atrações cadastradas agora (id → quem e quando), que quem cadastrou desfaz sem a permissão de apagar, até
-    o fim deste prazo (a caixinha do desfazer, com folga para a rede). */
-const CADASTRADAS_AGORA = new Map();
-const PRAZO_DO_DESFAZER_DO_CADASTRO = 60_000;
 
 export function abrirBanco(caminho) {
   const db = new DatabaseSync(caminho);
@@ -1147,6 +1143,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   // as áreas de trabalho (#101): quem é quem pelo e-mail nos cadastros
   const areas = criarAreas();
+  // #281: o desfazer do cadastro de uma atração (quem cadastrou, sem a permissão de apagar) e o que ela ganhou nesse meio-tempo
+  const cadastrosDesfaziveis = criarCadastrosDesfaziveis();
   // montar a pauta (#123): o papel de coordenação e o rascunho do dia, no SQLite (nada vai ao Teable)
   const escala = criarEscala(db);
   // os papéis e as pessoas do PROMeiro (#203, ADR 0009): no SQLite, independentes do Teable
@@ -1943,6 +1941,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const agora = new Date().toISOString();
       q.conteudo.run(meta, doc, linha.n_artes, agora, id);
       q.versoesLidas.run(JSON.stringify(versoesLidas(r.meta, r.doc)), id);
+      cadastrosDesfaziveis.roteiroMudou(id, JSON.parse(linha.meta)?.programa ?? '', r.meta?.programa ?? '');
       versionar(id, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, meta, doc, '', agora);
     }
     const e = cod.createEncoder();
@@ -1969,6 +1968,49 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     doc.destroy();
   }
   /** Copia os metadados para o documento compartilhado do roteiro (na memória, se a sala estiver aberta, ou no banco). */
+  /**
+   * #281: o desfazer do cadastro de uma atração devolve o que a ganhou nesse meio-tempo (`volta`, de
+   * cadastrosDesfaziveis.desfazer): as Produções ligadas pelo card voltam à atração de antes (pelo mesmo ligar do card,
+   * com o Teable e a linha do tempo) e os roteiros voltam ao programa de antes. Um roteiro que aponta para a atração e
+   * não foi anotado (gravado por outro caminho) fica sem atração: ela não existia antes do cadastro.
+   */
+  /**
+   * Liga (ou desliga, com '') a atração de uma Produção, como o card aberto (#160): o Teable, o evento na linha do tempo e
+   * o card. A Produção que ganha uma atração recém-cadastrada fica anotada para o desfazer do cadastro (#281). Sem `ctx`,
+   * o de quem pede (o designer ligado ao e-mail).
+   */
+  async function ligarAtracaoNaProducao(corpo, eu, ctx = null) {
+    const programas = ctx ? null : ((await vocabulario.ler().catch(() => null))?.programas ?? []);
+    const base = ctx ?? { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela: (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))) };
+    const antes = typeof corpo?.producao === 'string' ? (producoes.uma(corpo.producao.trim())?.atracao ?? '') : '';
+    const r = await cardDaProducao.atracao(corpo, {
+      ...base,
+      atracoes: (await atracoesDoCadastro()).map((a) => ({ nome: a.nome, id: a.id })),
+      // o link `atracao` da linha do card no Teable (#173), pela escrita do projeto do Padeiro (#144)
+      atracaoNoTeable: (cardId, mudanca) => projetoDoPadeiro.ligarAAtracao(env, trello, cardId, mudanca),
+    });
+    if (r.status === 200) cadastrosDesfaziveis.producaoMudou(String(corpo.producao).trim(), antes, typeof corpo.atracao === 'string' ? corpo.atracao : '');
+    return r;
+  }
+  async function voltarDoCadastro(volta, eu) {
+    if (!volta) return;
+    for (const pr of volta.producoes) {
+      const r = await ligarAtracaoNaProducao({ producao: pr.id, atracao: pr.antes }, eu).catch((e) => ({ status: 500, corpo: { erro: String(e) } }));
+      if (r.status !== 200) console.warn(`[cadastros] o desfazer de ${volta.nome} não voltou a Produção ${pr.id}: ${r.corpo?.erro ?? r.status}`);
+    }
+    const antes = new Map(volta.roteiros.map((x) => [x.id, x.antes]));
+    const mesma = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+    const comONome = db.prepare('SELECT id, meta FROM roteiros WHERE meta LIKE ?').all(`%${volta.nome.replace(/[%_]/g, '')}%`);
+    for (const linha of comONome) {
+      const meta = JSON.parse(linha.meta);
+      if (!mesma(meta.programa, volta.nome)) continue;
+      meta.programa = antes.get(linha.id) ?? '';
+      q.soMeta.run(JSON.stringify(meta), new Date().toISOString(), linha.id);
+      // a sala aberta (ou guardada) também: senão a próxima gravação traria a atração de volta
+      metaNoYdoc(linha.id, meta);
+    }
+    console.log(`[cadastros] ${eu.email} desfez o cadastro de ${volta.nome}: ${comONome.length} roteiro(s), ${volta.producoes.length} Produção(ões) de volta`);
+  }
   function metaNoYdoc(id, meta) {
     const sala = salas.get(id);
     let doc = sala?.doc;
@@ -3316,7 +3358,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (tipo === 'atracoes') acervo.esquecerAcervos?.();
         console.log(`[cadastros] ${eu.email} cadastrou ${singular}: ${feito.nome}`);
         // #281: quem cadastrou a atração agora (do card, do pedido avulso, da revisão) desfaz pela caixinha do desfazer
-        if (tipo === 'atracoes' && feito?.id) CADASTRADAS_AGORA.set(feito.id, { email: eu.email, em: Date.now() });
+        if (tipo === 'atracoes' && feito?.id) cadastrosDesfaziveis.cadastrou(feito.id, feito.nome, eu.email);
         return json(res, 200, feito);
       }
       if (id && !REC.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
@@ -3362,11 +3404,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, feito);
       }
       if (req.method === 'DELETE') {
-        // #281: sem o apagar, só o desfazer do cadastro que a própria pessoa acabou de fazer
-        const agora = tipo === 'atracoes' && !sub ? CADASTRADAS_AGORA.get(id) : null;
-        const desfazendo = !!agora && agora.email === eu.email && Date.now() - agora.em <= PRAZO_DO_DESFAZER_DO_CADASTRO;
+        // #281: sem o apagar, só o desfazer do cadastro que a própria pessoa acabou de fazer; o desfazer devolve o que
+        // ganhou a atração nesse meio-tempo (os roteiros e as Produções voltam ao de antes)
+        const desfazendo = tipo === 'atracoes' && !sub && cadastrosDesfaziveis.podeDesfazer(id, eu.email);
         if (!pode(eu, 'apagar') && !desfazendo) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove cadastros.' });
-        if (agora && (desfazendo || pode(eu, 'apagar'))) CADASTRADAS_AGORA.delete(id);
+        if (desfazendo) await voltarDoCadastro(cadastrosDesfaziveis.desfazer(id), eu);
+        else if (tipo === 'atracoes' && !sub) cadastrosDesfaziveis.esquecer(id);
         if (sub === 'keys') {
           if (!REC.test(keyId ?? '')) return json(res, 400, { erro: 'Identificador inválido.' });
           await cadastros.remover({ atracao: 'keyAtracao', redator: 'keyRedator', editor: 'keyEditor' }[singular], keyId);
@@ -5105,13 +5148,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const ctx = { trello, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email), aTela, soAlteracao };
       const o = doCardAberto[1];
       let r;
-      if (o === 'atracao')
-        r = await cardDaProducao.atracao(corpo, {
-          ...ctx,
-          atracoes: (await atracoesDoCadastro()).map((a) => ({ nome: a.nome, id: a.id })),
-          // o link `atracao` da linha do card no Teable (#173), pela escrita do projeto do Padeiro (#144)
-          atracaoNoTeable: (cardId, mudanca) => projetoDoPadeiro.ligarAAtracao(env, trello, cardId, mudanca),
-        });
+      if (o === 'atracao') r = await ligarAtracaoNaProducao(corpo, eu, ctx);
       else if (o === 'designer') r = await cardDaProducao.designer(corpo, { ...ctx, designers: pessoas.designersAtivos() });
       else if (o === 'arte') r = await cardDaProducao.arte(corpo, ctx);
       else r = fogoNaTela(corpo, ctx);
@@ -5646,6 +5683,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         else if (atual && !pelaSala && atual.meta !== meta && !salas.get(id)?.conexoes.size) metaNoYdoc(id, r.meta);
         versionar(id, eu, meta, doc, motivo, agora);
         db.exec('COMMIT');
+        // #281: o roteiro que ganhou uma atração recém-cadastrada fica anotado para o desfazer do cadastro
+        if (atual) cadastrosDesfaziveis.roteiroMudou(id, JSON.parse(atual.meta)?.programa ?? '', r.meta?.programa ?? '');
       } catch (e) {
         db.exec('ROLLBACK');
         throw e;
