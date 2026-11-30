@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* A tela de produções (#159): no máximo 3 praças abertas, a ordem das praças arrumada arrastando e o Entregue com as
    divisórias por dia. A regra é pura; a tela só desenha. */
@@ -42,6 +42,8 @@ describe('no máximo 3 praças abertas', () => {
     expect(quantasCabem(1872, 4, medidas)).toBe(4);
     expect(quantasCabem(300, 4, medidas)).toBe(0);
     expect(quantasCabem(1000, 0, medidas)).toBe(0);
+    // #284: as fechadas ficam numa coluna só, à esquerda: com seis praças, cabem três abertas (1260 + 24 + 64 + 12)
+    expect(quantasCabem(1392, 6, medidas)).toBe(3);
   });
 
   it('abrir a quarta fecha a aberta há mais tempo; abrir de novo uma aberta a faz a mais nova', () => {
@@ -69,6 +71,80 @@ describe('a ordem das praças', () => {
     expect(ordemDe({ 'producoes.ordem': ['SP', 'RJ'] })).toEqual(['SP', 'RJ']);
     expect(ordemDe({ 'producoes.ordem': 'SP' })).toEqual([]);
     expect(ordemDe(undefined)).toEqual([]);
+  });
+});
+
+/* #284: as recolhidas numa pilha à esquerda, na ordem das praças; a que abre vai para a frente das abertas; a vazia não
+   abre. */
+describe('a pilha das recolhidas', () => {
+  const bloco = (praca: string, n = 1, semOpcao = false) => ({ praca, nome: praca, ...(semOpcao ? { semOpcao: true as const } : {}), colunas: { entrada: Array.from({ length: n }, () => ({ id: praca }) as CardDaProducao), produzindo: [], entregue: [] } });
+
+  it('na ordem das praças, com os Filmes e os VTs no fim', () => {
+    expect(naOrdemDaPilha([bloco('FILMES', 1, true), bloco('G5'), bloco('VTS', 1, true), bloco('SP')]).map((b) => b.praca)).toEqual(['G5', 'SP', 'FILMES', 'VTS']);
+  });
+
+  it('a praça sem nenhuma Produção é vazia', () => {
+    expect(blocoVazio(bloco('G5', 0))).toBe(true);
+    expect(blocoVazio(bloco('G5', 1))).toBe(false);
+  });
+
+  it('abrir leva a praça para a frente; o arrasto das abertas guarda a ordem inteira', () => {
+    expect(naFrente(['G5', 'RJ', 'SP', 'INTER'], 'SP')).toEqual(['SP', 'G5', 'RJ', 'INTER']);
+    expect(naFrente(['G5', 'RJ'], 'INTER')).toEqual(['INTER', 'G5', 'RJ']);
+    expect(ordemComAsAbertas(['G5', 'RJ', 'SP', 'INTER'], ['SP', 'G5'])).toEqual(['SP', 'G5', 'RJ', 'INTER']);
+  });
+});
+
+describe('as divisórias por dia em todas as colunas (#284)', () => {
+  const card = (id: string, campos: Partial<CardDaProducao>): CardDaProducao => ({
+    id, claquete: id, atracao: '', praca: 'SP', etapa: 'entrada', marcador: '', designers: [], artes: { aProduzir: null, entregues: 0 }, alta: false, prazo: null, semCard: false, entregaEm: null, ...campos,
+  });
+  const hoje = '2026-11-27';
+
+  it('a Entrada pelo dia em que entrou, do mais novo para o mais velho (sem ele, a exibição; sem nada, hoje)', () => {
+    const dias = diasDaColuna([card('a', { entradaEm: '2026-11-25T15:00:00Z' }), card('b', { entradaEm: '2026-11-27T01:00:00Z' }), card('c', { exibe: '2026-11-28' }), card('d', {})], 'entrada', hoje);
+    expect(dias.map((d) => [d.dia, d.cards.map((c) => c.id)])).toEqual([
+      ['2026-11-28', ['c']],
+      ['2026-11-27', ['d']],
+      ['2026-11-26', ['b']],
+      ['2026-11-25', ['a']],
+    ]);
+  });
+
+  it('a Produzindo pelo prazo e, sem prazo, pela exibição, do mais perto ao mais longe, com o sem data no fim', () => {
+    const dias = diasDaColuna([card('a', { prazo: '2026-11-30T15:00:00Z' }), card('b', { exibe: '2026-11-28' }), card('c', {}), card('d', { prazo: '2026-11-26T15:00:00Z' }), card('e', { prazo: '2026-11-28T12:00:00Z', exibe: '2026-12-01' })], 'produzindo', hoje);
+    expect(dias.map((d) => [d.dia, d.cards.map((c) => c.id)])).toEqual([
+      ['2026-11-26', ['d']],
+      ['2026-11-28', ['e', 'b']],
+      ['2026-11-30', ['a']],
+      [null, ['c']],
+    ]);
+  });
+
+  it('o Entregue começa com os 3 dias mais novos abertos e os mais antigos recolhidos; a escolha da pessoa vale', () => {
+    expect(['2026-11-27', '2026-11-26', '2026-11-25', '2026-11-24', '2026-11-21'].map((d) => diaRecolhido('SP', 'entregue', d, hoje, {}))).toEqual([false, false, false, true, true]);
+    expect(diaRecolhido('SP', 'entrada', '2026-11-20', hoje, {})).toBe(false);
+    expect(diaRecolhido('SP', 'produzindo', null, hoje, {})).toBe(false);
+    const lembrados = { [chaveDoDia('SP', 'entregue', '2026-11-24')]: false, [chaveDoDia('SP', 'produzindo', null)]: true };
+    expect(diaRecolhido('SP', 'entregue', '2026-11-24', hoje, lembrados)).toBe(false);
+    expect(diaRecolhido('SP', 'produzindo', null, hoje, lembrados)).toBe(true);
+    expect(diaRecolhido('RJ', 'produzindo', null, hoje, lembrados)).toBe(false);
+  });
+
+  it('lembrar guarda só o que difere do começo e esquece os dias que já saíram da tela', () => {
+    expect(lembrarODia({}, 'SP', 'entrada', '2026-11-27', true, hoje)).toEqual({ 'SP/entrada/2026-11-27': true });
+    expect(lembrarODia({ 'SP/entrada/2026-11-27': true }, 'SP', 'entrada', '2026-11-27', false, hoje)).toEqual({});
+    expect(lembrarODia({}, 'SP', 'entregue', '2026-11-22', false, hoje)).toEqual({ 'SP/entregue/2026-11-22': false });
+    expect(lembrarODia({ 'SP/entrada/2026-10-01': true, 'G5/produzindo/sem-data': true }, 'RJ', 'entrada', hoje, true, hoje)).toEqual({ 'G5/produzindo/sem-data': true, 'RJ/entrada/2026-11-27': true });
+  });
+
+  it('o lembrado que não vale conta como nenhum', () => {
+    expect(diasDe({ 'producoes.dias': { 'SP/entrada/2026-11-27': true } })).toEqual({ 'SP/entrada/2026-11-27': true });
+    expect(diasDe({ 'producoes.dias': ['SP'] })).toEqual({});
+    expect(diasDe({ 'producoes.dias': { x: 'sim' } })).toEqual({});
+    expect(diasDe(undefined)).toEqual({});
+    expect(recusaDosDias({})).toBe('');
+    expect(recusaDosDias(null)).not.toBe('');
   });
 });
 

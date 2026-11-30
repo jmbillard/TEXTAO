@@ -353,7 +353,7 @@ async function noComputador(navegador, url, tema) {
   // a claquete com a produção da arte (#96): a etapa, as artes, o designer, a praça e o marca-texto da prioridade ALTA
   const show = itemDo(`Show da Tarde ${diaMes(hoje)}`).first();
   // #255: o card Entregue (Arte OK) conta como tudo pronto: "2 de 2"
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 de 2 artes · Dora Lima · G5');
+  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2/2 artes · Dora Lima · G5');
   assert.equal(await show.locator('.marca-texto').count(), 1);
   const novela = cardDe(celula(p, 'Ana Ribeiro', hoje), 'Novela Sol');
   assert.equal((await novela.locator('.pauta-producao').textContent()).trim(), 'Entrada');
@@ -935,7 +935,7 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal(await doBruno.locator('.pauta-tarefa').count(), 0, 'no Dia, nenhuma tarefa');
   assert.equal(await doBruno.locator('.pauta-item', { hasText: 'Filme Sem Card' }).count(), 0, 'nem a claquete sem Produção');
   const show = doBruno.locator('.pauta-claquete', { has: p.locator('.pauta-texto', { hasText: new RegExp(`^Show da Tarde ${diaMes(hoje)}$`) }) });
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 de 2 artes · Dora Lima · G5');
+  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2/2 artes · Dora Lima · G5');
   assert.equal(await p.locator('.pauta-colunas .pauta-item', { hasText: 'Redator vem acompanhar' }).count(), 0);
   await capturar(p, `08-dia-${nome}`);
 

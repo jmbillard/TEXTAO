@@ -789,11 +789,12 @@ export function resumoDaProducao(producoes: readonly ProducaoNaPauta[] | undefin
 }
 
 /** As artes com as prontas, como o card de Produções escreve (a mesma conta, o mesmo texto, #171): "3 artes"; com arte
-    marcada no checklist, "1 de 3 artes"; '' sem a lista. O card de Produções e a claquete da Pauta usam esta. */
+    marcada no checklist, "1/3 artes" (#284); '' sem a lista. O card de Produções e a claquete da Pauta usam esta. */
 export function artesNaClaquete(artes: number | null, prontas: number): string {
   if (artes === null) return '';
   const total = `${artes} ${artes === 1 ? 'arte' : 'artes'}`;
-  return prontas ? `${Math.min(prontas, artes)} de ${total}` : total;
+  // #284: curta, "5/5 artes"
+  return prontas ? `${Math.min(prontas, artes)}/${total}` : total;
 }
 
 /** A etapa por extenso, fora da Pauta (a Agenda de filmes). */

@@ -1,13 +1,13 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, comOCard, semOsApagados, siglaDoBloco, diasDoEntregue, faltaArte, naOrdem, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, faltaArte, lembrarODia, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contasDosFiltros, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
@@ -96,7 +96,10 @@ import { CASCATA_MS } from './cena';
    blocos de sempre, com os filmes e os VTs), por designer ou por atração; no Kanban, cada grupo é um bloco. A escolha
    fica nas preferências da pessoa. Os filtros, a campanha e a busca valem em todas; ao trocar, os cards deslizam do
    lugar de antes para o novo (com o movimento reduzido, nada anima). Toda coluna vazia fica fina (#239), e o mínimo de
-   cada bloco vem das colunas dele: passou da largura, a área rola para o lado. */
+   cada bloco vem das colunas dele: passou da largura, a área rola para o lado.
+   #284: as praças recolhidas ficam empilhadas numa coluna só, à esquerda, na ordem das praças (a vazia fica lá e não
+   abre); abrir leva a praça para a frente das abertas, deslizando. As colunas são mais largas, e todas têm as divisórias
+   de data, recolhíveis (o Entregue com 7 dias, os mais antigos recolhidos), lembradas por pessoa. */
 
 /** As opções dos dois seletores (#239), independentes: a visualização e o agrupamento. A que não está escolhida mostra
     só o ícone. */
@@ -148,7 +151,7 @@ async function lerAsDaEdicao(): Promise<{ tela: TelaDeProducoes; pauta: PautaDaE
 export { diaEscrito, hojeEmSaoPaulo, prazoEscrito };
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-/** "3 artes"; com arte marcada no checklist, "1 de 3 artes"; sem a lista, nada (a mesma da claquete da Pauta). */
+/** "3 artes"; com arte marcada no checklist, "1/3 artes" (#284); sem a lista, nada (a mesma da claquete da Pauta). */
 const artesEscritas = ({ aProduzir, entregues }: CardDaProducao['artes']) => artesNaClaquete(aProduzir, entregues);
 
 /** O que o botão diz e a classe dele, pela etapa para onde leva (o rótulo é o do card aberto). #217: no card, a volta e
@@ -305,7 +308,7 @@ export interface FormaDoCard {
   forma?: 'card' | 'linha' | 'item';
   status?: boolean;
   designerDoGrupo?: string;
-  /** no item (#269): as artes no lugar da conta ("1 de 3 artes"), o que vem depois do prazo (quando chegou) e o que vem
+  /** no item (#269): as artes no lugar da conta ("1/3 artes"), o que vem depois do prazo (quando chegou) e o que vem
       antes dos botões (o copiar da saída) */
   artes?: ReactNode;
   depoisDoPrazo?: ReactNode;
@@ -526,18 +529,26 @@ interface DoBloco {
   deslizam: ReadonlySet<string>;
   /** a ordem se arruma arrastando (#159): só as praças; os grupos do Kanban (#239) seguem a ordem deles, sem a alça */
   ordenavel: boolean;
+  /** a praça sem nenhuma Produção (#284): fica na pilha, não abre nem se arrasta */
+  vazio: boolean;
+  /** as divisórias por dia (#284): a recolhida e o clique que recolhe ou abre */
+  diaRecolhido: (k: ColunaDoBloco, dia: string | null) => boolean;
+  alternarDia: (k: ColunaDoBloco, dia: string | null) => void;
 }
 
 /** O bloco recolhido (#113): uma coluna estreita com a sigla deitada no topo (#267; o nome inteiro só no leitor de tela) e a contagem de cada coluna;
-    um clique mostra de novo. */
+    um clique mostra de novo. #284: as recolhidas ficam empilhadas numa coluna só, à esquerda (a `prod-pilha`); a vazia
+    (sem nenhuma Produção) fica na pilha, com as contagens em zero, e não abre. */
 function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: DoBloco }) {
   const sigla = siglaDoBloco(b);
   const chegando = useChegando();
+  const abre = !bloco.vazio;
   return (
-    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} onClick={bloco.alternar} title={`Mostrar ${b.semOpcao ? sigla : b.nome}`}>
-      <div className="prod-recolhido" onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
+    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} data-vazio={bloco.vazio ? '' : undefined} aria-labelledby={id} onClick={abre ? bloco.alternar : undefined} title={abre ? `Mostrar ${b.semOpcao ? sigla : b.nome}` : undefined}>
+      <div className="prod-recolhido" onPointerDown={bloco.ordenavel && abre ? bloco.arrastar : undefined}>
+        {/* a alça fica no lugar também na vazia (sem arrastar), para as siglas da pilha ficarem na mesma linha */}
         {bloco.ordenavel && <Alca />}
-        <button type="button" className="prod-mostrar" aria-expanded={false} aria-label={`Mostrar o bloco ${sigla}`}>
+        <button type="button" className="prod-mostrar" aria-expanded={false} aria-label={`Mostrar o bloco ${sigla}`} disabled={!abre}>
           <Icone nome="direita" tam={16} traco={2.2} />
         </button>
         <h2 id={id}>
@@ -600,10 +611,18 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
   // os cards nas vagas (#217): o que entra ou sai com um filtro abre ou fecha a vaga, como na Fila; o que só mudou de
   // coluna ou de bloco desliza (useDeslize da tela)
   // (a lista fica montada também vazia, com o "nada aqui" numa vaga, para o último card que sai fechar a dele)
-  const cardsDe = (cs: CardDaProducao[], vazio?: ReactNode) => (
+  /* #284: a coluna é uma lista só, com as divisórias de data entre os cards (as Vagas): o card que entra ou sai abre ou
+     fecha a vaga dele, a divisória que fica sem card fecha a dela, e recolher a divisória fecha as vagas dos cards dela.
+     A lista fica montada também vazia, com o "nada aqui" numa vaga, para o último que sai fechar a dele */
+  const itensDa = (k: ColunaDoBloco): ItemDaColuna[] =>
+    diasDaColuna(b.colunas[k], k, hoje).flatMap((d) => {
+      const recolhida = bloco.diaRecolhido(k, d.dia);
+      return [{ tipo: 'dia' as const, dia: d.dia, n: d.cards.length, recolhida }, ...(recolhida ? [] : d.cards.map((c) => ({ tipo: 'card' as const, c })))];
+    });
+  const listaDa = (k: ColunaDoBloco) => (
     <ul className="prod-cards">
-      <Vagas como="li" itens={cs} chave={(c) => c.id} deslizam={bloco.deslizam} vazio={vazio}>
-        {(c) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoes(c)} abrir={(el) => bloco.abrir(c, el)} />}
+      <Vagas como="li" itens={itensDa(k)} chave={(x) => (x.tipo === 'dia' ? `dia:${x.dia ?? 'sem-data'}` : x.c.id)} deslizam={bloco.deslizam} vazio={<Vazio className="prod-nada">nada aqui</Vazio>}>
+        {(x) => (x.tipo === 'dia' ? <DivisoriaDoDia dia={x.dia} n={x.n} hoje={hoje} recolhida={x.recolhida} alternar={() => bloco.alternarDia(k, x.dia)} /> : <CardDaTela como="div" c={x.c} hoje={hoje} acoes={acoes(x.c)} abrir={(el) => bloco.abrir(x.c, el)} />)}
       </Vagas>
     </ul>
   );
@@ -660,22 +679,35 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
                 </BotaoDeIncluir>
               )}
             </h3>
-            {k === 'entregue' && b.colunas[k].length ? (
-              // as divisórias por dia (#159): o dia da entrega, do mais novo para o mais velho
-              diasDoEntregue(b.colunas[k], hoje).map((d) => (
-                <div key={d.dia} className="prod-dia" data-dia={d.dia}>
-                  {/* "hoje" e "ontem" à mão (#167); os outros dias, curtos */}
-                  <h4 className={`prod-dia-nome${d.dia === hoje ? ' mao hoje' : d.dia === vizinho(hoje, -1) ? ' mao' : ''}`}>{diaEscrito(d.dia, hoje)}</h4>
-                  {cardsDe(d.cards)}
-                </div>
-              ))
-            ) : (
-              cardsDe(b.colunas[k], <Vazio className="prod-nada">nada aqui</Vazio>)
-            )}
+            {/* as divisórias por dia (#159; #284: em todas as colunas, recolhíveis): na Entrada, o dia em que entrou; em
+                Produzindo, o prazo (ou a exibição); no Entregue, a entrega */}
+            {listaDa(k)}
           </section>
         ))}
       </div>
     </section>
+  );
+}
+
+/** Um item da lista da coluna (#284): a divisória do dia ou o card. */
+type ItemDaColuna = { tipo: 'dia'; dia: string | null; n: number; recolhida: boolean } | { tipo: 'card'; c: CardDaProducao };
+
+/** A divisória do dia (#159; #284: em todas as colunas e recolhível): o dia curto ("hoje", "ontem" e "amanhã" à mão,
+    #167) e o fio até a borda; o clique recolhe ou abre o grupo (os cards fecham e abrem a vaga, com as Vagas), e a
+    recolhida mostra a contagem. O que está recolhido fica lembrado por pessoa. */
+function DivisoriaDoDia({ dia, n, hoje, recolhida, alternar }: { dia: string | null; n: number; hoje: string; recolhida: boolean; alternar: () => void }) {
+  const mao = dia === hoje ? ' mao hoje' : dia === vizinho(hoje, -1) || dia === vizinho(hoje, 1) ? ' mao' : '';
+  const nome = dia ? diaEscrito(dia, hoje) : 'sem data';
+  return (
+    <div className="prod-dia" data-dia={dia ?? 'sem-data'} data-recolhido={recolhida || undefined}>
+      <h4 className={`prod-dia-nome${mao}`}>
+        <button type="button" className="prod-dia-botao" aria-expanded={!recolhida} aria-label={`${recolhida ? 'Mostrar' : 'Recolher'} ${nome}: ${plural(n, 'card', 'cards')}`} onClick={alternar}>
+          <Icone nome="baixo" tam={12} traco={2.4} />
+          <span>{nome}</span>
+          {recolhida && <Conta n={n} rotulo={plural(n, 'card', 'cards')} />}
+        </button>
+      </h4>
+    </div>
   );
 }
 
@@ -929,6 +961,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     void lembrarVisaoDasProducoes(nova);
   };
   const [gruposRecolhidos, setGruposRecolhidos] = useState<ReadonlySet<string>>(() => new Set(recolhidosLembrados));
+  // as divisórias por dia recolhidas ou abertas pela pessoa (#284), lembradas por pessoa
+  const [diasEscolhidos, setDiasEscolhidos] = useState<Readonly<Record<string, boolean>>>(diasLembrados);
   const [entreguesAbertos, setEntreguesAbertos] = useState<ReadonlySet<string>>(new Set());
   const alternarNo = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void) => (chave: string) =>
     set((s) => {
@@ -1113,6 +1147,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
   const blocosDasPracas = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocosDasPracas.map((b) => b.praca);
+  // a praça sem nenhuma Produção (#284) não abre: fica na pilha das recolhidas e não ocupa o lugar de uma aberta
+  const vazias = new Set(blocosDasPracas.filter(blocoVazio).map((b) => b.praca));
+  const pracasQueAbrem = pracas.filter((p) => !vazias.has(p));
   // os agrupamentos (#223, #239): por praça, os blocos de sempre (na ordem da pessoa, com os filmes e os VTs, #217); por
   // designer e por atração, os mesmos cards (com os filtros e a campanha) em grupos. No Kanban, cada grupo é um bloco com
   // as colunas da etapa; na Lista, um grupo com as linhas
@@ -1130,40 +1167,66 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [cabem, setCabem] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = area.current;
-    if (cabem !== null || !el || !pracas.length || presenca.montado) return;
+    if (cabem !== null || !el || !blocosDasPracas.length || presenca.montado) return;
     if (noCelular) return setCabem(PRACAS_ABERTAS_NO_MAXIMO);
     const cs = getComputedStyle(el);
     const largura = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    setCabem(quantasCabem(largura, pracas.length, { aberta: parseFloat(cs.getPropertyValue('--bloco-min')) || 0, fechada: parseFloat(cs.getPropertyValue('--bloco-recolhido')) || 0, vao: parseFloat(cs.columnGap) || 0 }));
+    setCabem(quantasCabem(largura, pracasQueAbrem.length, { aberta: parseFloat(cs.getPropertyValue('--bloco-min')) || 0, fechada: parseFloat(cs.getPropertyValue('--bloco-recolhido')) || 0, vao: parseFloat(cs.columnGap) || 0 }));
   });
   // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
   const aVista = porPraca && cabem === null ? [] : blocos;
+  // os Filmes e os VTs (#282) só abrem com lugar sobrando; #284: o que a pessoa abriu (com a ordem dela guardada) vale
+  // como as outras praças, na ordem dela
+  const porUltimo = blocosDasPracas.filter((b) => b.semOpcao && (!ordem.length || recolhidosLembrados.includes(b.praca))).map((b) => b.praca);
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
-  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO, blocosDasPracas.filter((b) => b.semOpcao).map((b) => b.praca)))).filter((p) => pracas.includes(p));
+  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracasQueAbrem, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO, porUltimo))).filter((p) => pracasQueAbrem.includes(p));
   /** O bloco do Kanban aberto: a praça (no máximo 3, #159) ou o grupo (todos, menos os que a pessoa recolheu, #239). */
   const abertasParaOPedido = useRef({ abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO });
   abertasParaOPedido.current = { abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO };
   const aberto = (chave: string) => (porPraca ? abertasAgora.includes(chave) : !gruposRecolhidos.has(chave));
   /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. Abrir a quarta fecha
-      a aberta há mais tempo (#159); as fechadas são as recolhidas. */
+      a aberta há mais tempo (#159); as fechadas são as recolhidas. #284: a que abre vai para a primeira posição das
+      abertas (a ordem fica guardada); a vazia não abre. */
   const alternar = (praca: string) => {
-    const n = abertasAgora.includes(praca) ? abertasAgora.filter((p) => p !== praca) : abrirAPraca(abertasAgora, praca);
-    setAbertas(n);
-    void lembrarRecolhidos(pracas.filter((p) => !n.includes(p)));
+    if (abertasAgora.includes(praca)) return mudarAsAbertas(pracas.filter((p) => p !== praca && abertasAgora.includes(p)), true);
+    if (vazias.has(praca)) return;
+    mudarAsAbertas(naFrente(pracas.filter((p) => abertasAgora.includes(p)), praca), true);
   };
-  // arrumar as praças arrastando (#159): a ordem muda na hora; solta, o servidor guarda
-  const reordenar = useReordenar(area, pracas, noCelular ? 'y' : 'x', setOrdem, (o) => {
-    setOrdem(o);
-    void lembrarOrdemDasPracas(o);
-  });
+  /** As praças abertas, na ordem da tela (#284): as que entram abrem (passando do máximo, fecha a aberta há mais tempo),
+      as que saem fecham, e a ordem das abertas vale na ordem inteira. `guardar`: o servidor guarda para a pessoa. */
+  function mudarAsAbertas(novas: readonly string[], guardar: boolean) {
+    let n = abertasAgora.filter((p) => novas.includes(p));
+    for (const p of novas) if (!abertasAgora.includes(p)) n = abrirAPraca(n, p);
+    const novaOrdem = ordemComAsAbertas(pracas, novas);
+    setAbertas(n);
+    setOrdem(novaOrdem);
+    if (!guardar) return;
+    void lembrarRecolhidos(pracas.filter((p) => !n.includes(p)));
+    void lembrarOrdemDasPracas(novaOrdem);
+  }
+  // as abertas, na ordem da pessoa; as recolhidas, na pilha à esquerda, na ordem das praças (#284)
+  const blocosAbertos = aVista.filter((b) => aberto(b.praca) && !(porPraca && vazias.has(b.praca)));
+  const pilha = porPraca ? naOrdemDaPilha((vista?.blocos ?? []).filter((b) => !blocosAbertos.includes(b) && aVista.some((x) => x.praca === b.praca))) : aVista.filter((b) => !blocosAbertos.includes(b));
+  // arrumar as praças arrastando (#159): a ordem das abertas muda na hora; solta, o servidor guarda. #284: a recolhida
+  // arrastada para fora da pilha abre no lugar onde fica
+  const reordenar = useReordenar(area, blocosAbertos.map((b) => b.praca), noCelular ? 'y' : 'x', (o) => mudarAsAbertas(o, false), (o) => mudarAsAbertas(o, true));
+  /** Recolher ou abrir a divisória do dia (#284): muda na hora, e o servidor guarda para a pessoa. */
+  const alternarDia = (bloco: string, k: ColunaDoBloco, dia: string | null) => {
+    const n = lembrarODia(diasEscolhidos, bloco, k, dia, !diaRecolhido(bloco, k, dia, hoje, diasEscolhidos), hoje);
+    setDiasEscolhidos(n);
+    void lembrarOsDias(n);
+  };
+  /** Os cards à vista na coluna do bloco aberto: sem os das divisórias recolhidas (#284). */
+  const cardsVisiveis = (b: BlocoDaPraca, k: ColunaDoBloco) => diasDaColuna(b.colunas[k], k, hoje).flatMap((d) => (diaRecolhido(b.praca, k, d.dia, hoje, diasEscolhidos) ? [] : d.cards));
   // a rolagem da área (#167): o "últimos dias" some, o cabeçalho da coluna baixa e a fenda aparece sobre o que rolou
   useRolagemDosBlocos(area);
   // o deslize (#159): a praça que muda de lugar, e o card que muda de coluna (e os vizinhos que abrem o espaço)
-  useDeslize(area, ':scope > .prod-bloco:not(.levantado)', 'data-praca', pracas.join('\n'));
+  // #284: também a praça que abre (da pilha para a frente das abertas) e a que fecha (de volta ao lugar dela na pilha)
+  useDeslize(area, '.prod-bloco:not(.levantado)', 'data-praca', `${pilha.map((b) => b.praca).join('\n')}|${blocosAbertos.map((b) => b.praca).join('\n')}`);
   // o card que muda de coluna (ou de bloco: o filme que ganhou designer, #217) desliza; o que entra ou sai da tela abre ou
   // fecha a vaga (as Vagas da coluna), sem a chegada daqui. #179: num filtro, que é um gesto da pessoa, todos deslizam
   // (na Lista, todos os cards estão na tela, também os dos recolhidos, dentro da dobra)
-  const aVistaAgora = new Set(blocos.flatMap((b) => (!kanban || aberto(b.praca) ? COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id)) : [])));
+  const aVistaAgora = new Set(blocos.flatMap((b) => (!kanban ? COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id)) : aberto(b.praca) ? COLUNAS_DO_BLOCO.flatMap((k) => cardsVisiveis(b, k).map((c) => c.id)) : [])));
   const aVistaAntes = useRef<ReadonlySet<string>>(new Set());
   const deslizam = new Set([...aVistaAgora].filter((id) => aVistaAntes.current.has(id)));
   useLayoutEffect(() => {
@@ -1173,7 +1236,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     area,
     '.vaga-y:not(.saindo) > .vaga-dentro > .prod-card',
     'data-producao',
-    blocos.map((b) => (aberto(b.praca) ? COLUNAS_DO_BLOCO.map((k) => b.colunas[k].map((c) => c.id).join(',')).join('/') : '')).join('|'),
+    blocos.map((b) => (aberto(b.praca) ? COLUNAS_DO_BLOCO.map((k) => cardsVisiveis(b, k).map((c) => c.id).join(',')).join('/') : '')).join('|'),
     { chegada: false, ...(refiltrou ? { maximo: Infinity } : {}) },
   );
   // #223: na Lista, o mesmo: o card que muda de grupo ou de parte desliza; o que entra ou sai abre ou fecha a vaga
@@ -1259,6 +1322,31 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     const a = acoes(c);
     return a && { ...a, arrastar: null };
   };
+  /** O bloco da tela (o da pilha ou o aberto), com o que ele faz. */
+  const blocoDaTela = (b: BlocoDaPraca, i: number) => (
+    <Bloco
+      key={b.praca || '—'}
+      b={b}
+      entregueDias={lido?.entregueDias ?? 0}
+      hoje={hoje}
+      acoes={acoes}
+      solta={solta}
+      pedir={pedir && (porPraca ? (b.semOpcao || pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
+      bloco={{
+        recolhido: !blocosAbertos.includes(b),
+        alternar: () => (porPraca ? alternar(b.praca) : alternarNo(setGruposRecolhidos)(b.praca)),
+        abrir: abrirAProducao,
+        levantado: porPraca && reordenar.levantada === b.praca,
+        arrastar: reordenar.iniciar(b.praca),
+        cascata: chegando ? i : 0,
+        deslizam,
+        ordenavel: porPraca,
+        vazio: blocoVazio(b),
+        diaRecolhido: (k, dia) => diaRecolhido(b.praca, k, dia, hoje, diasEscolhidos),
+        alternarDia: (k, dia) => alternarDia(b.praca, k, dia),
+      }}
+    />
+  );
   const solta: Soltar = {
     arrasto,
     blocoDe,
@@ -1369,21 +1457,16 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
               ref={area}
               hidden={presenca.montado}
               className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}${voltando ? ' voltando' : ''}`}
-              // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola
-              style={{ gridTemplateColumns: aVista.map((b) => (aberto(b.praca) ? `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)` : 'minmax(var(--bloco-recolhido), 0fr)')).join(' ') }}
+              // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
+              // #284: as recolhidas numa coluna só, à esquerda
+              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)`)].join(' ') }}
             >
-              {aVista.map((b, i) => (
-                <Bloco
-                  key={b.praca || '—'}
-                  b={b}
-                  entregueDias={lido.entregueDias}
-                  hoje={hoje}
-                  acoes={acoes}
-                  solta={solta}
-                  pedir={pedir && (porPraca ? (b.semOpcao || pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
-                  bloco={{ recolhido: !aberto(b.praca), alternar: () => (porPraca ? alternar(b.praca) : alternarNo(setGruposRecolhidos)(b.praca)), abrir: abrirAProducao, levantado: porPraca && reordenar.levantada === b.praca, arrastar: reordenar.iniciar(b.praca), cascata: chegando ? i : 0, deslizam, ordenavel: porPraca }}
-                />
-              ))}
+              {pilha.length > 0 && (
+                <div className="prod-pilha" aria-label="As praças recolhidas">
+                  {pilha.map((b, i) => blocoDaTela(b, i))}
+                </div>
+              )}
+              {blocosAbertos.map((b, i) => blocoDaTela(b, pilha.length + i))}
             </div>
             )}
             {cardAberto && aberta && (
