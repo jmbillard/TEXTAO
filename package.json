@@ -40,6 +40,7 @@
     "e2e:correcoes": "node tests/e2e/correcoes.e2e.cjs",
     "e2e:producoes": "node tests/e2e/producoes.e2e.cjs",
     "e2e:usabilidade": "node tests/e2e/usabilidade.e2e.cjs",
+    "e2e:inicio": "node tests/e2e/inicio.cjs",
     "e2e:producoes-da-edicao": "node tests/e2e/producoes-da-edicao.e2e.cjs",
     "e2e:cards-de-filme": "node tests/e2e/cards-de-filme.e2e.cjs",
     "e2e:campanhas": "node tests/e2e/campanhas.e2e.cjs",

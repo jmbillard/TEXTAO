@@ -7,7 +7,7 @@ import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ause
 import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguracao';
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
-import { pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
@@ -357,6 +357,8 @@ export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPape
 /** O Convidado sem o OK (#203): só a tela de espera. */
 export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermissoes.includes('ver');
 /** Quem está usando vê a Configuração (e o Andamento): o menu do perfil mostra as duas. */
+/** As permissões de quem usa (#269: os blocos do Hoje e os caminhos do celular); sem o servidor, todas. */
+export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (minhasPermissoes.filter(ehPermissao) as Permissao[]) : TODAS);
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(minhasPermissoes) : []);
@@ -2007,6 +2009,24 @@ export interface CardSemProducao {
   pessoas: { nome: string; email: string; papel: string }[];
 }
 export const lerCardSemProducao = (roteiro: string) => pedir<CardSemProducao>(`/api/roteiros/${encodeURIComponent(roteiro)}/card`);
+/** O que um card dos blocos do Hoje traz a mais (#269): nos Meus cards, as artes do checklist e o que o caminho da saída
+    pede; no Chegou, quando entrou. */
+export interface ExtrasDoCardNoHoje {
+  artesDoCard?: ArteDoCard[];
+  pastas?: PastasDaAtracao | null;
+  categoria?: string;
+  ajusteDosCaminhos?: AjusteDosCaminhos | null;
+  entradaEm?: string | null;
+}
+/** A leitura do Hoje (#269): os blocos do Designer (os Meus cards e o que Chegou) e as raízes das pastas. */
+export interface LeituraDoHoje {
+  voce: { designer: string | null };
+  meus: CardDaProducao[];
+  chegou: CardDaProducao[];
+  extras: Record<string, ExtrasDoCardNoHoje>;
+  raizes: PastasDaAtracao;
+}
+export const lerHoje = () => pedir<LeituraDoHoje>('/api/inicio');
 export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
 /* ---------- o Pedido avulso na Entrada (#211) ---------- */
 /** O que o rascunho do pedido lê: as atrações (com as keys, para a claquete sugerida) e as praças em que a pessoa pede. */

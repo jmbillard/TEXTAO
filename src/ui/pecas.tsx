@@ -466,6 +466,29 @@ export const Marca = () => (
   </span>
 );
 
+/** O logo na barra do topo (#269): leva ao Hoje, a tela inicial. */
+export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
+  return (
+    <h1 className="bib-marca">
+      {hoje ? (
+        <a
+          href="#/"
+          className="marca-hoje"
+          title="Hoje"
+          onClick={(e) => {
+            e.preventDefault();
+            hoje();
+          }}
+        >
+          <Marca />
+        </a>
+      ) : (
+        <Marca />
+      )}
+    </h1>
+  );
+}
+
 /** Uma telinha que mostra onde a arte entra no quadro. Sem tipo, fica tracejada. */
 export function Miniatura({ subtipo }: { subtipo: string }) {
   return <span className="mini" data-subtipo={normalizarSubtipo(subtipo) || 'vazio'} aria-hidden="true" />;

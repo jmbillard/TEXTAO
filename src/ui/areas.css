@@ -248,6 +248,10 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .caminhos-do-topo > a.aberto { background: color-mix(in srgb, var(--ultra) 12%, transparent); }
   .caminhos-do-topo .caminho-nome { display: none; }
   .caminho-bolinha { margin: 0 1px; }
+  /* #269: só os caminhos que o papel usa (e o da tela), para o topo caber sem rolar de lado */
+  .caminhos-do-topo > .fora-do-celular { display: none; }
+  /* a dica do nome só no foco pelo teclado (o nome vai no aria-label): parada, ela não alarga a fila dos caminhos */
+  .caminhos-do-topo > a:not(:has(.caminho-aviso)):not(:focus-visible)::after { display: none; }
   /* o seletor é o ícone da área, sem a barra: o nome dela fica no menu e no aria-label */
   .seletor-area { height: 44px; gap: 2px; padding: 0 4px 0 6px; top: 0; }
   .seletor-area-icone { display: inline-flex; }

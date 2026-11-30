@@ -1,0 +1,113 @@
+/* O Hoje (#269): a tela inicial. A página na largura do quadro, com a margem da barra do topo; o título "Hoje" com o dia
+   e o resumo na ponta; a mesa de blocos em três colunas (as duas de trabalho e, à direita, os Avisos e a Fila). No
+   tablet, as duas de trabalho lado a lado e a direita embaixo; no celular, uma coluna só: os Avisos primeiro, os blocos
+   e a Fila no fim. */
+.hoje-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 22px 32px 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
+.hoje-cabeca { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
+.hoje-cabeca h1 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0; font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); }
+.hoje-cabeca h1 small { font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); }
+/* o resumo: o número do app (Inter, 600, tabular) e a palavra em cinza */
+.hoje-resumo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 0 auto; font: 400 13px var(--sans); color: var(--tinta3); }
+.hoje-resumo .ct-num { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta); }
+.hoje-resumo-prazo .ct-num { color: var(--ultra-tinta, var(--ultra)); }
+.hoje-falha { margin: 0; color: var(--falta); }
+
+.hoje-mesa {
+  display: grid; align-items: start; gap: 22px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.62fr);
+  grid-template-areas: 'c0 c1 avisos' 'c0 c1 lateral';
+  grid-template-rows: auto 1fr;
+}
+.hoje-mesa > .hoje-avisos { grid-area: avisos; }
+.hoje-mesa > .hoje-coluna:nth-of-type(2) { grid-area: c0; }
+.hoje-mesa > .hoje-coluna:nth-of-type(3) { grid-area: c1; }
+.hoje-mesa > .hoje-lateral { grid-area: lateral; }
+/* sem os Avisos, a Fila sobe para o alto da coluna da direita */
+.hoje-mesa:has(> .hoje-avisos:empty) > .hoje-lateral { grid-row: 1 / span 2; }
+.hoje-mesa > div { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+/* a coluna sem bloco não ocupa lugar (os Avisos, até chegarem, #270) */
+.hoje-mesa > div:empty { display: none; }
+
+/* o bloco: o cartão das Produções (a mesma borda, o raio, o fundo e a sombra), sem rolar por dentro */
+.hoje-bloco { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
+.hoje-bloco-cabeca { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 12px 18px 10px; border-bottom: 1px solid var(--regua); }
+.hoje-bloco-cabeca h2 { margin: 0; font: 400 24px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
+.hoje-bloco-sub { font: 500 13px var(--sans); color: var(--tinta3); }
+.hoje-bloco-cabeca .prod-conta { align-self: center; }
+.hoje-bloco-corpo > .vazio-a-mao { margin: 0; padding: 14px 18px; }
+
+/* a lista: os itens um embaixo do outro, separados por um fio (as Vagas abrem e fecham o espaço) */
+.hoje-lista { list-style: none; margin: 0; padding: 0; --vaga-gap: 0px; }
+.hoje-lista > li + li { box-shadow: 0 -1px 0 var(--regua); }
+.hoje-lista .vazio-a-mao { margin: 0; padding: 14px 18px; }
+
+/* o item (#269, o `CardDaTela` na forma `item`): a bolinha da etapa à esquerda, a claquete e a atração numa linha, as
+   artes, o prazo e quando chegou embaixo, e os botões à direita. Sem a moldura do card; o seu, no fundo tingido */
+.prod-card.item {
+  display: grid; grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-areas: 'bol id acoes' '. artes acoes' '. linha acoes' '. pe acoes';
+  align-items: center; gap: 4px 12px; padding: 12px 18px; border: 0; border-radius: 0; background: transparent;
+}
+.prod-card.item:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+.prod-card.item.seu { background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
+.prod-card.item.seu:hover { background: color-mix(in srgb, var(--ultra-suave) 65%, transparent); }
+.prod-card.item > .bolinha-estado { grid-area: bol; align-self: start; margin-top: 5px; }
+.prod-card.item > .prod-identidade { grid-area: id; }
+.prod-card.item .prod-identidade-texto { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.prod-card.item .prod-atracao { font: 500 12px/1.3 var(--sans); color: var(--tinta2); }
+.prod-card.item > .hoje-artes { grid-area: artes; }
+.prod-card.item > .prod-linha { grid-area: linha; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 14px; margin: 0; font-size: 12px; }
+.prod-card.item > .prod-pe { grid-area: pe; margin: 0; }
+.prod-card.item > .prod-acoes { grid-area: acoes; margin: 0; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.prod-card.item > .prod-acoes .prod-mudar { width: auto; height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
+/* no item, o destino da seta fica escrito ("Entregue →"): há lugar, e o Hoje é a tela de agir */
+.prod-card.item .prod-mudar.seta .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
+.prod-card.item .prod-mudar.seta .botao-que-se-expande-texto > span { font-size: 13px; }
+.prod-card.item > .prod-aviso { grid-column: 2 / -1; }
+.prod-card.item .prod-quando { margin-left: 0; align-items: flex-start; text-align: left; }
+.prod-card.item .prod-quando:empty { display: none; }
+.prod-card.item .prod-artes { font-size: 12px; }
+.hoje-chegou { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+
+/* as artes do item: as pílulas da arte (a `ArteDaProducao` com `chip`), a bolinha numerada e o nome; a feita, riscada */
+.artes.so-lista.pa-artes.hoje-artes { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; margin: 2px 0; padding: 0; --vaga-gap: 4px; }
+.artes.so-lista.pa-artes.hoje-artes li.pa-arte.chip { display: inline-flex; padding: 0; border-radius: 12px; }
+.artes.so-lista.pa-artes.hoje-artes li.pa-arte.chip:hover { background: none; }
+.hoje-artes .pa-arte.chip .arte-linha {
+  flex: none; gap: 5px; height: 24px; padding: 0 8px 0 3px; border: 1px solid var(--regua); border-radius: 12px; background: var(--papel);
+  transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave);
+}
+.hoje-artes .pa-arte.chip .arte-linha:not(:disabled):hover { border-color: var(--regua-forte); background: var(--papel); }
+.hoje-artes .pa-arte.chip .arte-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.hoje-artes .pa-arte.chip .txt b { font: 500 11px/1 var(--mono); white-space: nowrap; }
+.hoje-artes .pa-arte.chip .b { min-width: 18px; height: 18px; font-size: 10px; }
+
+/* a Fila no Hoje: a frase e o Revisar */
+.hoje-fila { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 18px 16px; }
+.hoje-fila p { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
+.hoje-fila .ct-num { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta); }
+
+/* o tablet: as duas colunas de trabalho lado a lado, os Avisos em cima e a Fila embaixo */
+@media (max-width: 1100px) {
+  .hoje-mesa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: none; grid-template-rows: none; }
+  .hoje-mesa > div, .hoje-mesa > .hoje-coluna:nth-of-type(n), .hoje-mesa:has(> .hoje-avisos:empty) > .hoje-lateral { grid-area: auto; }
+  .hoje-mesa > .hoje-avisos, .hoje-mesa > .hoje-lateral { grid-column: 1 / -1; }
+}
+/* o celular: uma coluna só, na ordem da spec (os Avisos primeiro, os blocos, a Fila no fim) */
+@media (max-width: 700px) {
+  .hoje-pagina { padding: 16px 16px 64px; gap: 16px; }
+  .hoje-cabeca h1 { font-size: 34px; }
+  .hoje-resumo { margin-left: 0; width: 100%; }
+  /* a ordem do DOM já é a do celular: os Avisos, as colunas e a Fila */
+  .hoje-mesa { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+  .hoje-mesa > div { gap: 16px; }
+  .hoje-bloco-cabeca { padding: 12px 16px 10px; }
+  .prod-card.item { grid-template-columns: 8px minmax(0, 1fr); grid-template-areas: 'bol id' '. artes' '. linha' '. pe' '. acoes'; padding: 12px 16px; }
+  .prod-card.item > .prod-acoes { justify-content: space-between; margin-top: 6px; }
+  .prod-card.item > .prod-acoes .prod-mudar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; }
+  .prod-card.item > .prod-acoes .prod-mudar:last-child { margin-left: auto; }
+  /* a pílula no tamanho do dedo */
+  .hoje-artes .pa-arte.chip .arte-linha { height: 40px; min-height: 40px; border-radius: 20px; padding: 0 12px 0 8px; }
+  .artes.so-lista.pa-artes.hoje-artes li.pa-arte.chip { border-radius: 20px; }
+  .prod-card.item .prod-artes { font-size: 12px; }
+}

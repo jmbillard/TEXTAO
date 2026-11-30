@@ -36,7 +36,9 @@ describe('o voltar do roteiro aberto (#228)', () => {
     expect(rotuloDaVolta('#/redator')).toBe('Roteiros');
     expect(rotuloDaVolta('#/roteiros')).toBe('Roteiros');
     expect(rotuloDaVolta('#/filmes')).toBe('Filmes');
-    expect(rotuloDaVolta('')).toBe('Fila');
+    // a raiz é o Hoje (#269)
+    expect(rotuloDaVolta('')).toBe('Hoje');
+    expect(rotuloDaVolta('#/')).toBe('Hoje');
     expect(rotuloDaVolta('#/designer')).toBe('Fila');
   });
 

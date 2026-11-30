@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { listarPrevias } from '../dados/armazenamento';
+import { listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
+import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
 import { lerAvisos, ouvirComentarios } from '../dados/comentarios';
 import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
@@ -60,7 +61,7 @@ export function SeletorDeArea({ areas, atual, admin, trocar }: { areas: readonly
               {a.id === atual && <span className="area-certo"><Icone nome="certo" tam={16} traco={2.4} /></span>}
             </button>
           ))}
-          <p className="areas-menu-pe">{admin ? 'Como administrador, você vê as três. ' : ''}O PROMeiro abre na última que você usou.</p>
+          {admin && <p className="areas-menu-pe">Como administrador, você vê as três.</p>}
         </div>
       )}
     </span>
@@ -123,8 +124,8 @@ function useAvisosDoTopo(ligado: boolean) {
   return ligado ? avisos : { roteiros: false, card: null };
 }
 
-/** Os caminhos do topo, pela ordem fixa (#168). */
-export type IdDoCaminho = 'agenda' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta' | 'montar';
+/** Os caminhos do topo, pela ordem fixa (#168); o Hoje (#269) primeiro. */
+export type { IdDoCaminho };
 
 interface Caminho {
   id: IdDoCaminho;
@@ -155,7 +156,7 @@ let abertoAntes: IdDoCaminho | undefined;
  * "#/redator"). No Editor (#236), as Produções da edição (`producoesEm` "#/editor/producoes") e os Roteiros da área
  * ("#/editor"): "Produções · Roteiros, Pauta, Montar".
  */
-export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/producoes', campanhas, filmes, roteiros, roteirosEm = '#/roteiros', pauta, montar, atual }: { agenda?: () => void; producoes?: () => void; producoesEm?: string; campanhas?: () => void; filmes?: () => void; roteiros?: () => void; roteirosEm?: string; pauta?: () => void; montar?: () => void; atual?: IdDoCaminho }) {
+export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/designer/producoes', campanhas, filmes, roteiros, roteirosEm = '#/roteiros', pauta, montar, atual }: { hoje?: () => void; agenda?: () => void; producoes?: () => void; producoesEm?: string; campanhas?: () => void; filmes?: () => void; roteiros?: () => void; roteirosEm?: string; pauta?: () => void; montar?: () => void; atual?: IdDoCaminho }) {
   const revisar = useFilmesParaRevisar(!!filmes);
   const avisos = useAvisosDoTopo(!!roteiros || !!producoes);
   const comentado = !!roteiros && avisos.roteiros;
@@ -176,7 +177,11 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
     let q = requestAnimationFrame(() => (q = requestAnimationFrame(() => setAberto(atual))));
     return () => cancelAnimationFrame(q);
   }, [atual]);
+  // no celular (#269), só os caminhos que o papel usa, para o topo caber sem rolar de lado; o da tela fica sempre
+  const doPapel = caminhosDoPapel(permissoesDeQuemUsa());
   const caminhos: Caminho[] = [
+    // o Hoje (#269), a tela inicial: o primeiro, com o calendário
+    ...(hoje ? [{ id: 'hoje' as const, href: '#/', nome: 'Hoje', icone: 'calendario' as const, ir: hoje }] : []),
     ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'quadro' as const, ir: agenda }] : []),
     ...(producoes ? [{ id: 'producoes' as const, href: producoesEm, nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
     // a ordem (#238), uma regra só para todas as áreas: Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros, Pauta e Montar
@@ -190,11 +195,17 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
   ];
   if (!caminhos.length) return null;
   const primeiraComum = caminhos.find((c) => COMUNS.includes(c.id))?.id;
+  // a mesma bolinha: o filme para revisar (#156), o comentário novo para a pessoa (#192) e a menção na conversa (#246)
+  const temAviso = (c: Caminho) => (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado) || (c.id === 'producoes' && !!chamado);
+  // no celular, o caminho fica à vista quando é do papel, quando é o da tela ou quando tem aviso (o aviso não se esconde)
+  const noCelular = (c: Caminho) => c.id === atual || doPapel.includes(c.id) || temAviso(c);
+  // a bolinha some no celular quando não há caminho à vista antes ou depois dela
+  const i = caminhos.findIndex((c) => c.id === primeiraComum);
+  const bolinhaNoCelular = i > 0 && caminhos.slice(0, i).some(noCelular) && caminhos.slice(i).some(noCelular);
   return (
     <nav className="caminhos-do-topo" aria-label="Caminhos" ref={mostrarOAtual}>
       {caminhos.map((c) => {
-        // a mesma bolinha: o filme para revisar (#156) e o comentário novo para a pessoa (#192)
-        const aviso = (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado) || (c.id === 'producoes' && !!chamado);
+        const aviso = temAviso(c);
         const textoDoAviso =
           c.id === 'filmes'
             ? ['Filmes, com filme para revisar', 'Filmes: há filme esperando revisão']
@@ -206,9 +217,9 @@ export function CaminhosDoTopo({ agenda, producoes, producoesEm = '#/designer/pr
         return (
           <Fragment key={c.id}>
             {/* as telas de todo mundo (#238): a bolinha abre o grupo, mesmo sem nada antes ("· Roteiros, Pauta") */}
-            {c.id === primeiraComum && <i className="caminho-bolinha" aria-hidden="true" />}
+            {c.id === primeiraComum && <i className={`caminho-bolinha${bolinhaNoCelular ? '' : ' fora-do-celular'}`} aria-hidden="true" />}
             <a
-              className={`${classe}${c.id === aberto ? ' aberto' : ''}`}
+              className={`${classe}${c.id === aberto ? ' aberto' : ''}${noCelular(c) ? '' : ' fora-do-celular'}`}
               href={c.href}
               aria-label={aviso ? textoDoAviso[0] : c.nome}
               aria-current={agora ? 'page' : undefined}

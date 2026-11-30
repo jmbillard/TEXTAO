@@ -283,15 +283,22 @@ const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).clo
 
 /** O designer da pessoa logada (#171): o card em que ela é designer fica destacado, como a sua linha na Pauta. Nas
     Produções da edição (#236), o editor: o card da claquete dela na pauta. */
-const VoceNasProducoes = createContext<{ nome: string; papel: 'designer' | 'editor' } | null>(null);
+export const VoceNasProducoes = createContext<{ nome: string; papel: 'designer' | 'editor' } | null>(null);
 
 /** A forma do card nas visões (#223): o card (a Lista, as raias e a página da campanha) ou a linha densa (os grupos
     empilhados); com o status, a bolinha e o rótulo da etapa no fim (nos grupos, onde a coluna não diz); com o designer
     do grupo, o card diz só os outros, "com Fulano". */
 export interface FormaDoCard {
-  forma?: 'card' | 'linha';
+  /** `item` (#269): o item dos blocos do Hoje, a bolinha da etapa à esquerda, a claquete e a atração numa linha, embaixo as
+      artes e o prazo, e os botões à direita */
+  forma?: 'card' | 'linha' | 'item';
   status?: boolean;
   designerDoGrupo?: string;
+  /** no item (#269): as artes no lugar da conta ("1 de 3 artes"), o que vem depois do prazo (quando chegou) e o que vem
+      antes dos botões (o copiar da saída) */
+  artes?: ReactNode;
+  depoisDoPrazo?: ReactNode;
+  antesDosBotoes?: ReactNode;
 }
 
 /** O mini-pôster do filme (#223), à esquerda da claquete; sem pôster (o pedido falha), some. */
@@ -304,7 +311,7 @@ function MiniPoster({ src }: { src: string }) {
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180)
     @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div
     @param forma a forma nas visões por grupo (#223): a linha densa, o status no fim e o "com" do designer do grupo */
-export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
+export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
@@ -319,6 +326,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   // nos grupos por designer (#223), o designer do grupo já está no título: o card diz só os outros, "com Fulano"
   const designers = designerDoGrupo ? comQuem(c, designerDoGrupo) : c.designers;
   const linha = forma === 'linha';
+  const item = forma === 'item';
   // a claquete vem primeiro (#223); com o pôster do filme ou na linha, a claquete e a atração ficam juntas, à direita dele
   const identidade = (
     <>
@@ -337,7 +345,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   );
   return (
     <Tag
-      className={`prod-card${linha ? ' linha' : ''}${c.alta ? ' alta' : ''}${seu ? ' seu' : ''}${arrastar ? ' arrastavel' : ''}`}
+      className={`prod-card${linha ? ' linha' : ''}${item ? ' item' : ''}${c.alta ? ' alta' : ''}${seu ? ' seu' : ''}${arrastar ? ' arrastavel' : ''}`}
       data-producao={c.id}
       data-etapa={c.etapa}
       draggable={!!arrastar}
@@ -363,12 +371,14 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
         }
       }}
     >
-      {c.poster || linha ? (
+      {/* no item do Hoje (#269), a etapa na bolinha à esquerda */}
+      {item && <BolinhaDeEstado estado={c.etapa} />}
+      {c.poster || linha || item ? (
         <span className="prod-identidade">
           {c.poster && <MiniPoster src={c.poster} />}
           <span className="prod-identidade-texto">
             {identidade}
-            {linha && <EtiquetaDaCampanha campanhas={c.campanhas} />}
+            {(linha || item) && <EtiquetaDaCampanha campanhas={c.campanhas} />}
           </span>
         </span>
       ) : (
@@ -376,18 +386,21 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       )}
       {/* a etiqueta da campanha (#178): a primeira ligada e "+N" das outras; sempre montada, para a que chega carimbar.
           O clique abre a página da campanha, como em todas as telas (#171); o filtro é o botão "Campanha" do topo */}
-      {!linha && <EtiquetaDaCampanha campanhas={c.campanhas} />}
+      {!linha && !item && <EtiquetaDaCampanha campanhas={c.campanhas} />}
+      {/* as artes do item (#269), no lugar da conta */}
+      {listaDeArtes}
       {/* o prazo (#222), só quando existe (#217: sem o "sem prazo" e sem a exibição, que ficam no card aberto) */}
-      {(artes || (c.prazo && c.etapa !== 'entregue')) && (
+      {((artes && !listaDeArtes) || (c.prazo && c.etapa !== 'entregue') || depoisDoPrazo) && (
         <span className="prod-linha">
-          {artes && <span className="prod-artes">{artes}</span>}
+          {artes && !listaDeArtes && <span className="prod-artes">{artes}</span>}
           <span className="prod-quando">
             <PrazoDoCardNaTela c={c} hoje={hoje} />
           </span>
+          {depoisDoPrazo}
         </span>
       )}
-      {/* o redator e o editor do Roteiro ligado (#210) */}
-      {(c.redator || c.editor) && (
+      {/* o redator e o editor do Roteiro ligado (#210); no item do Hoje, não (o card aberto mostra) */}
+      {!item && (c.redator || c.editor) && (
         <span className="prod-quem">
           {c.redator && (
             <span className="prod-redator" title="Redator" aria-label={`Redator: ${c.redator}`}>
@@ -405,7 +418,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
           {seu && voce?.papel === 'editor' && <VoceAMao />}
         </span>
       )}
-      {(designers.length > 0 || (seu && voce?.papel === 'designer') || c.marcador || !!c.etiquetas?.length || c.semCard) && (
+      {(designers.length > 0 || (seu && voce?.papel === 'designer' && !item) || c.marcador || !!c.etiquetas?.length || c.semCard) && (
         <span className="prod-pe">
           {/* os designers (#217): o ícone de pessoa antes do nome, como o lápis do redator e a claquete do editor */}
           {designers.length > 0 && (
@@ -414,7 +427,8 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
               <span className="prod-designers-nomes">{designerDoGrupo ? `com ${designers.join(', ')}` : designers.join(', ')}</span>
             </span>
           )}
-          {seu && voce?.papel === 'designer' && <VoceAMao />}
+          {/* no item do Hoje (#269), o card seu já está nos Meus cards, no fundo tingido */}
+          {seu && voce?.papel === 'designer' && !item && <VoceAMao />}
           {/* as etiquetas da arte (#237); sem a lista (a tela de antes), o marcador */}
           {c.etiquetas ? <EtiquetasDoCard lista={c.etiquetas} /> : c.marcador && <span className="prod-marcador">{c.marcador}</span>}
           {c.semCard && <span className="prod-sem-card">sem card</span>}
@@ -423,9 +437,10 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       {acoes?.aviso ? (
         <AvisoDeFalta aviso={acoes.aviso} indo={acoes.indo} />
       ) : (
-        acoes && (
-          <span className={`prod-acoes${acoes.para.some((e) => DO_BOTAO[e].seta) ? ' setas' : ''}`}>
-            {acoes.para.map((etapa) => (
+        (acoes || antesDosBotoes) && (
+          <span className={`prod-acoes${acoes?.para.some((e) => DO_BOTAO[e].seta) ? ' setas' : ''}`}>
+            {antesDosBotoes}
+            {acoes?.para.map((etapa) => (
               <BotaoDeMudar key={etapa} etapa={etapa} acoes={acoes} />
             ))}
           </span>
@@ -444,7 +459,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
 }
 
 /** Os botões da etapa no card aberto (#160): os mesmos do card, com o aviso de arte faltando. */
-function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
+export function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
   if (!acoes) return null;
   if (acoes.aviso) return <AvisoDeFalta aviso={acoes.aviso} indo={acoes.indo} focar />;
   return (
@@ -634,18 +649,124 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
   );
 }
 
-export function Producoes({ topo, edicao = false, volta = null }: Props) {
-  const [lido, setLido] = useState<TelaDeProducoes | null>(null);
-  const [erro, setErro] = useState('');
-  const [hoje, setHoje] = useState(hojeEmSaoPaulo);
+/** O Peguei, o Entregue e a volta para a Entrada de um card (#110, #111, #112), com o desfazer: a peça única das
+    Produções e do Hoje (#269). A tela muda na hora (`aplicar`); com a resposta, fica o card que o servidor diz;
+    recusado, volta atrás, diz o motivo e lê de novo (`reler`). A entrega com arte faltando volta com as que faltam: o
+    card fica onde estava, com o aviso. Feita, a caixinha de desfazer abre com ela. */
+export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string | null; aplicar: (c: CardDaProducao) => void; reler: () => void }) {
   // a recusa da última mudança (o motivo), e os cards com a mudança a caminho do servidor
   const [recusa, setRecusa] = useState('');
   const [indo, setIndo] = useState<ReadonlySet<string>>(new Set());
   // o aviso de arte faltando (#111) aberto em cada card: as artes que faltam
   const [avisos, setAvisos] = useState<ReadonlyMap<string, string[]>>(new Map());
-  // o arrasto em curso e a caixinha de desfazer (#112)
-  const [arrasto, setArrasto] = useState<Arrasto | null>(null);
+  // a caixinha de desfazer (#112)
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
+  const aplicarAgora = useRef(aplicar);
+  aplicarAgora.current = aplicar;
+  const relerAgora = useRef(reler);
+  relerAgora.current = reler;
+  const comAviso = useCallback(
+    (id: string, faltam: string[] | null) =>
+      setAvisos((m) => {
+        const n = new Map(m);
+        if (faltam) n.set(id, faltam);
+        else n.delete(id);
+        return n;
+      }),
+    [],
+  );
+  const comIndo = useCallback(
+    (id: string, sim: boolean) =>
+      setIndo((s) => {
+        const n = new Set(s);
+        if (sim) n.add(id);
+        else n.delete(id);
+        return n;
+      }),
+    [],
+  );
+  /** Pegar, voltar ou entregar, como o designer ligado à pessoa. */
+  const mudar = useCallback(
+    (c: CardDaProducao, etapa: ColunaDoBloco, assimMesmo = false) => {
+      if (!designer) return;
+      const eu = nomeComparavel(designer);
+      const outros = c.designers.filter((d) => nomeComparavel(d) !== eu);
+      const designers = etapa === 'produzindo' ? [...outros, designer] : etapa === 'entrada' ? outros : c.designers;
+      const naHora: CardDaProducao = { ...c, etapa, designers };
+      // o card que já mostra arte faltando espera o servidor (que pode devolver o aviso), para não ir e voltar
+      const naHoraMesmo = etapa !== 'entregue' || assimMesmo || !faltaArte(c);
+      setRecusa('');
+      setDesfazivel(null);
+      comAviso(c.id, null);
+      comIndo(c.id, true);
+      if (naHoraMesmo) aplicarAgora.current(naHora);
+      mudarEtapaDaProducao(c.id, etapa, assimMesmo)
+        .then(
+          (r) => {
+            if (r.faltam?.length) {
+              aplicarAgora.current(r.producao ?? c);
+              comAviso(c.id, r.faltam);
+            } else {
+              const depois = r.producao ?? naHora;
+              aplicarAgora.current(depois);
+              setDesfazivel({ antes: c, depois, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
+            }
+          },
+          (e) => {
+            aplicarAgora.current(c);
+            setRecusa(`Não mudou ${c.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+            // o motivo pode ser a tela velha (alguém mudou antes): lê de novo
+            relerAgora.current();
+          },
+        )
+        .finally(() => comIndo(c.id, false));
+    },
+    [designer, comAviso, comIndo],
+  );
+  /** Desfazer (#112): o card volta na hora para onde estava; o servidor faz a ação contrária. Recusado, o card fica
+      como estava depois da mudança, e a tela diz o motivo. */
+  const desfazer = (d: Desfazivel) => {
+    setDesfazivel(null);
+    setRecusa('');
+    comIndo(d.antes.id, true);
+    aplicarAgora.current(d.antes);
+    desfazerEtapaDaProducao(d.antes.id)
+      .then(
+        (r) => aplicarAgora.current(r.producao ?? d.antes),
+        (e) => {
+          aplicarAgora.current(d.depois);
+          setRecusa(`Não desfez ${d.antes.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+          relerAgora.current();
+        },
+      )
+      .finally(() => comIndo(d.antes.id, false));
+  };
+  /** Os botões do card: para onde ele vai (`para` filtra, o Hoje só entrega), a mudança a caminho e o aviso de arte
+      faltando (fora, com `semAviso`: o card aberto mostra o dele no pé, #266); `arrastar` é o das colunas (#112). */
+  const acoes = (c: CardDaProducao, { semAviso = false, arrastar = null, para = (e) => e }: { semAviso?: boolean; arrastar?: ((sim: boolean) => void) | null; para?: (etapas: readonly ColunaDoBloco[]) => readonly ColunaDoBloco[] } = {}): Acoes => {
+    // o aviso fica só enquanto o card não foi entregue (a releitura pode trazer a entrega feita por outra pessoa)
+    const faltam = c.etapa === 'entregue' || semAviso ? undefined : avisos.get(c.id);
+    const vai = indo.has(c.id);
+    return {
+      para: para(BOTOES_DO_CARD[c.etapa]),
+      indo: vai,
+      fazer: (etapa) => mudar(c, etapa),
+      aviso: faltam ? { faltam, entregar: () => mudar(c, 'entregue', true), voltar: () => comAviso(c.id, null) } : null,
+      // nada de arrastar o card com a mudança a caminho ou com o aviso aberto
+      arrastar: vai || faltam ? null : arrastar,
+    };
+  };
+  /** A caixinha do desfazer da última mudança, para a `CaixinhaDoDesfazer`. */
+  const caixinha = desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) };
+  return { recusa, setRecusa, indo, comIndo, desfazivel, setDesfazivel, mudar, desfazer, acoes, caixinha };
+}
+
+export function Producoes({ topo, edicao = false, volta = null }: Props) {
+  const [lido, setLido] = useState<TelaDeProducoes | null>(null);
+  const [erro, setErro] = useState('');
+  const [hoje, setHoje] = useState(hojeEmSaoPaulo);
+  // o arrasto em curso (#112)
+  const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   // o Pedido avulso (#211): o rascunho aberto (do "+ pedido" de que bloco) e o salvo, com a caixinha do desfazer
   const [pedido, setPedido] = useState<{ origem: HTMLElement | null; praca: string; vez: number } | null>(null);
   const [pedidoSalvo, setPedidoSalvo] = useState<(PedidoSalvo & { vez: number; desfazendo?: boolean }) | null>(null);
@@ -856,61 +977,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const editor = edicao ? (pauta?.editor ?? null) : null;
   const mexe = edicao ? armazenamento.tipo === 'servidor' && pode('editar') : !!designer;
   const voce = edicao ? editor && { nome: editor, papel: 'editor' as const } : designer && { nome: designer, papel: 'designer' as const };
-  const comAviso = (id: string, faltam: string[] | null) =>
-    setAvisos((m) => {
-      const n = new Map(m);
-      if (faltam) n.set(id, faltam);
-      else n.delete(id);
-      return n;
-    });
-  const comIndo = (id: string, sim: boolean) =>
-    setIndo((s) => {
-      const n = new Set(s);
-      if (sim) n.add(id);
-      else n.delete(id);
-      return n;
-    });
-  /** Pegar, voltar ou entregar: a tela muda na hora; com a resposta, fica o card que o servidor diz; recusado, volta
-      atrás. A entrega com arte faltando volta com as que faltam: o card fica onde estava, com o aviso. Feita, a
-      caixinha de desfazer abre com ela (#112). */
-  const mudar = useCallback(
-    (c: CardDaProducao, etapa: ColunaDoBloco, assimMesmo = false) => {
-      if (edicao) return mudarAEdicao(c, etapa);
-      if (!designer) return;
-      const eu = nomeComparavel(designer);
-      const outros = c.designers.filter((d) => nomeComparavel(d) !== eu);
-      const designers = etapa === 'produzindo' ? [...outros, designer] : etapa === 'entrada' ? outros : c.designers;
-      const naHora: CardDaProducao = { ...c, etapa, designers };
-      // o card que já mostra arte faltando espera o servidor (que pode devolver o aviso), para não ir e voltar
-      const naHoraMesmo = etapa !== 'entregue' || assimMesmo || !faltaArte(c);
-      setRecusa('');
-      setDesfazivel(null);
-      comAviso(c.id, null);
-      comIndo(c.id, true);
-      if (naHoraMesmo) setLido((t) => t && comOCard(t, naHora));
-      mudarEtapaDaProducao(c.id, etapa, assimMesmo)
-        .then(
-          (r) => {
-            if (r.faltam?.length) {
-              setLido((t) => t && comOCard(t, r.producao ?? c));
-              comAviso(c.id, r.faltam);
-            } else {
-              const depois = r.producao ?? naHora;
-              setLido((t) => t && comOCard(t, depois));
-              setDesfazivel({ antes: c, depois, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
-            }
-          },
-          (e) => {
-            setLido((t) => t && comOCard(t, c));
-            setRecusa(`Não mudou ${c.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-            // o motivo pode ser a tela velha (alguém mudou antes): lê de novo
-            reler.current();
-          },
-        )
-        .finally(() => comIndo(c.id, false));
-    },
-    [designer, edicao],
-  );
+  /** Pegar, voltar ou entregar (a peça única, `useEtapaDoCard`); nas Produções da edição (#236), o estado da edição. */
+  const etapa = useEtapaDoCard({ designer, aplicar: (c) => setLido((t) => t && comOCard(t, c)), reler: () => reler.current() });
+  const { recusa, setRecusa, comIndo, setDesfazivel } = etapa;
+  const mudar = (c: CardDaProducao, para: ColunaDoBloco, assimMesmo = false) => (edicao ? mudarAEdicao(c, para) : etapa.mudar(c, para, assimMesmo));
   /** O estado da edição da claquete (#236), pelo card da tela: o mesmo do "Editei" e do estado do cabeçalho do card aberto
       (a rota do #233). Muda na hora, com a caixinha do desfazer; recusado, volta atrás e diz o motivo. Depois, a pauta é
       relida (o card aberto e a Pauta dizem o mesmo). */
@@ -936,25 +1006,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       )
       .finally(() => comIndo(c.id, false));
   }
-  /** Desfazer (#112): o card volta na hora para onde estava; o servidor faz a ação contrária. Recusado, o card fica
-      como estava depois da mudança, e a tela diz o motivo. */
-  const desfazer = (d: Desfazivel) => {
-    if (edicao) return mudarAEdicao(d.depois, d.antes.etapa, d);
-    setDesfazivel(null);
-    setRecusa('');
-    comIndo(d.antes.id, true);
-    setLido((t) => t && comOCard(t, d.antes));
-    desfazerEtapaDaProducao(d.antes.id)
-      .then(
-        (r) => setLido((t) => t && comOCard(t, r.producao ?? d.antes)),
-        (e) => {
-          setLido((t) => t && comOCard(t, d.depois));
-          setRecusa(`Não desfez ${d.antes.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-          reler.current();
-        },
-      )
-      .finally(() => comIndo(d.antes.id, false));
-  };
+  const desfazer = (d: Desfazivel) => (edicao ? mudarAEdicao(d.depois, d.antes.etapa, d) : etapa.desfazer(d));
   /* O Pedido avulso (#211): quem pede arte (na praça do bloco, quando ele é de uma praça) abre o rascunho no card aberto.
      Salvo, o card (o novo ou o juntado) entra na tela na hora e a caixinha oferece desfazer; a tela é relida. */
   const pedeArte = armazenamento.tipo === 'servidor' && pode('pedir-arte');
@@ -990,18 +1042,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   };
   const acoes = (c: CardDaProducao, noCardAberto = false): Acoes | null => {
     if (!mexe) return null;
-    // o aviso fica só enquanto o card não foi entregue (a releitura pode trazer a entrega feita por outra pessoa); com o
-    // card aberto, só no pé dele, não também no card do quadro atrás do véu (#266)
-    const faltam = c.etapa === 'entregue' || (!noCardAberto && aberta?.card.id === c.id) ? undefined : avisos.get(c.id);
-    const vai = indo.has(c.id);
-    return {
-      para: BOTOES_DO_CARD[c.etapa],
-      indo: vai,
-      fazer: (etapa) => mudar(c, etapa),
-      aviso: faltam ? { faltam, entregar: () => mudar(c, 'entregue', true), voltar: () => comAviso(c.id, null) } : null,
-      // no celular, só os botões; e nada de arrastar o card com a mudança a caminho ou com o aviso aberto
-      arrastar: noCelular || vai || faltam ? null : (sim) => setArrasto(sim ? { card: c, sobre: null } : null),
-    };
+    const a = etapa.acoes(c, { semAviso: !noCardAberto && aberta?.card.id === c.id, arrastar: (sim) => setArrasto(sim ? { card: c, sobre: null } : null) });
+    // no celular, só os botões (#112)
+    return { ...a, fazer: (para) => mudar(c, para), aviso: a.aviso && { ...a.aviso, entregar: () => mudar(c, 'entregue', true) }, arrastar: noCelular ? null : a.arrastar };
   };
   // o filtro por campanha (#179): as praças de sempre, só com as Produções dela; o nome, o das etiquetas (a renomeada)
   const daCampanha = lido && soDaCampanha(lido, filtro?.id ?? null);
@@ -1301,7 +1344,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             )}
             {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} escala={pauta.escala} fechar={fecharNaPauta} reler={relerAPauta} />}
             {pedido && <PedidoAvulso key={pedido.vez} origem={pedido.origem} praca={pedido.praca} salvou={salvouOPedido} fechar={() => setPedido((x) => (x?.vez === pedido.vez ? null : x))} />}
-            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b>{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) })} />
+            <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b>{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (etapa.desfazivel && { id: etapa.desfazivel.vez, texto: etapa.desfazivel.texto, desfazer: () => desfazer(etapa.desfazivel!), fechar: () => setDesfazivel(null) })} />
           </>
         )}
       </main>

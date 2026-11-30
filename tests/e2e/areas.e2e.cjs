@@ -10,7 +10,7 @@
 //
 // O seletor de área (#101), "PROMeiro / designer ▾" na linha do logo: o Caio (redator e editor nos cadastros, pelo
 // e-mail) entra na raiz e cai na Designer (a fila); troca para o Redator e para o Editor, cada um com o endereço
-// próprio e os "meus roteiros" dele por dia; recarregada a raiz, o PROMeiro volta na última área. A Joana, sem
+// próprio e os "meus roteiros" dele por dia; recarregada a raiz, o PROMeiro abre no Hoje (#269). A Joana, sem
 // cadastro, tem uma área só e não vê o seletor. A administradora sem cadastro vê as três e o aviso de "meus roteiros"
 // vazio. No celular (escuro), a Mariana (redatora, ligada pelo "É") troca de área pelo seletor.
 //
@@ -169,8 +169,8 @@ async function escolherArea(p, nome) {
 }
 
 async function trocarDeArea(navegador, url) {
-  const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
-  // a primeira entrada, na raiz: a Designer, que é a fila de hoje
+  const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/designer', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  // na Fila (#/designer): a área Designer (a raiz é o Hoje, #269, com a barra da área do trabalho da pessoa)
   await p.locator('.seletor-area').waitFor();
   assert.equal(await nomeDaArea(p), 'designer');
   assert.ok(await p.locator('.topo-pauta').isVisible(), 'a Pauta da edição continua no topo');
@@ -204,17 +204,12 @@ async function trocarDeArea(navegador, url) {
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   console.log('ok: "PROMeiro / designer ▾" troca para o Redator e o Editor, cada um com o endereço e os roteiros dele');
 
-  // recarregar na raiz: o PROMeiro abre na última área usada (guardada no servidor)
+  // recarregar na raiz (#269): o PROMeiro abre no Hoje, a tela inicial de todos (o "abrir na última área" saiu)
   await p.goto(url);
-  await p.locator('.meus-roteiros .ficha').first().waitFor();
-  assert.equal(hashDe(p), '#/editor');
-  assert.equal(await nomeDaArea(p), 'editor');
-  // em outro navegador (outro aparelho), também
-  const outro = await entrar(navegador, url, '', CAIO, { viewport: { width: 1280, height: 800 } });
-  await outro.p.locator('.meus-roteiros').waitFor();
-  assert.equal(hashDe(outro.p), '#/editor');
-  await outro.ctx.close();
-  console.log('ok: a raiz abre na última área usada, depois de recarregar e em outro navegador');
+  await p.locator('.hoje-mesa').waitFor();
+  assert.equal(hashDe(p), '');
+  assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('aria-label'), 'Hoje');
+  console.log('ok: a raiz abre no Hoje, também depois de usar outra área');
   await semRolagemDeLado(p, 'áreas no computador');
   assert.deepEqual(erros, [], 'áreas: erros na página');
   assert.deepEqual(aoTrello, [], 'nada é lido do Trello');
@@ -470,7 +465,8 @@ async function roteiroAberto(navegador, url, db) {
 
 async function umaAreaSo(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '', OUTRA, { viewport: { width: 1440, height: 900 } });
-  await p.locator('.biblioteca.fila').waitFor();
+  // a raiz é o Hoje (#269)
+  await p.locator('.hoje-mesa').waitFor();
   await p.waitForTimeout(300);
   assert.equal(await p.locator('.seletor-area').count(), 0, 'sem cadastro, uma área só: sem o seletor');
   assert.equal(hashDe(p), '');
@@ -653,7 +649,8 @@ async function comFilmes(navegador, url, opcoes, estado) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/designer`);
-  await p.locator('.barra-topo nav.caminhos-do-topo .topo-filmes').waitFor();
+  // (no celular, os Filmes só ficam à vista com o aviso, #269)
+  await p.locator('.barra-topo nav.caminhos-do-topo .topo-filmes').waitFor({ state: 'attached' });
   return { ctx, p, erros };
 }
 
@@ -696,7 +693,7 @@ async function faixaDosEstados(navegador, url) {
         // os caminhos: a bolinha e as telas de todo mundo; no Redator, "· Roteiros, Pauta"; no Editor (#236), as
         // Produções da edição antes: "Produções · Roteiros, Pauta"
         const caminhos = await p.evaluate(() => [...document.querySelectorAll('.caminhos-do-topo > *')].map((e) => (e.tagName === 'A' ? e.classList[0] : '•')));
-        const esperados = area === 'redator' ? ['•', 'topo-roteiros', 'topo-pauta'] : ['topo-producoes', '•', 'topo-roteiros', 'topo-pauta'];
+        const esperados = area === 'redator' ? ['topo-hoje', '•', 'topo-roteiros', 'topo-pauta'] : ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta'];
         assert.deepEqual(caminhos.slice(0, esperados.length), esperados, `${sufixo}: os caminhos (${caminhos.join(' ')})`);
         // a lupa no topo, em toda área
         assert.ok(await p.locator('.barra-topo .lupa-do-topo .busca.lupa').isVisible(), `${sufixo}: a lupa no topo`);
@@ -727,11 +724,12 @@ async function caminhosDoTopo(navegador, url) {
       const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
       // os Roteiros (#238) depois da bolinha, com as telas de todo mundo, logo antes da Pauta
       // #266: o rótulo curto ("Pauta"); o nome inteiro segue no aria-label
-      assert.deepEqual(nomes.slice(0, 6), ['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta'], `${onde}: Fila · Produções · Filmes · Campanhas · Roteiros · Pauta (#238, #266)`);
+      assert.deepEqual(nomes.slice(0, 7), ['Hoje', 'Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta'], `${onde}: Hoje · Fila · Produções · Filmes · Campanhas · Roteiros · Pauta (#238, #266, #269)`);
       // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora abre as telas de todo mundo (#238)
-      const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? e.className : `• ${e.className}`)));
-      assert.deepEqual(filhos.slice(0, 7), ['topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '• caminho-bolinha', 'topo-roteiros', 'topo-pauta'], `${onde}: a bolinha antes dos Roteiros e da Pauta`);
-      assert.equal(await nav.locator('[aria-current="page"]').getAttribute('class'), 'topo-agenda aberto', `${onde}: o caminho da fila é o atual`);
+      // (no celular, os caminhos que a designer não usa levam o fora-do-celular, #269: a ordem é a mesma)
+      const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? [e.classList[0], e.classList.contains('aberto') ? 'aberto' : ''].filter(Boolean).join(' ') : `• ${e.classList[0]}`)));
+      assert.deepEqual(filhos.slice(0, 8), ['topo-hoje', 'topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '• caminho-bolinha', 'topo-roteiros', 'topo-pauta'], `${onde}: a bolinha antes dos Roteiros e da Pauta`);
+      assert.equal(await nav.locator('[aria-current="page"]').evaluate((a) => a.classList[0]), 'topo-agenda', `${onde}: o caminho da fila é o atual`);
       assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, `${onde}: sem o "De todo mundo"`);
       assert.equal(await nav.evaluate((n) => getComputedStyle(n).borderLeftWidth), '0px', `${onde}: sem a linha vertical`);
       // nada de unha: nenhum caminho com faixa na borda esquerda
@@ -773,7 +771,8 @@ async function caminhosDoTopo(navegador, url) {
       // a prévia toda enviada: na próxima pergunta (a página recarrega), a bolinha volta a ser neutra
       estado.pendente = false;
       await p.reload();
-      await nav.locator('.topo-filmes').waitFor();
+      // sem o aviso, no celular, os Filmes ficam no computador (#269: só os caminhos que a designer usa)
+      await nav.locator('.topo-filmes').waitFor({ state: onde === 'celular' ? 'hidden' : 'visible' });
       await p.waitForTimeout(400);
       assert.equal(await nav.locator('.caminho-aviso').count(), 0, `${onde}, ${tema}: sem filme para revisar, sem o aviso`);
       assert.equal(await nav.locator('.topo-filmes').getAttribute('aria-label'), 'Filmes');
@@ -797,9 +796,11 @@ async function caminhosDoTopo(navegador, url) {
         await p.mouse.move(0, 400);
       }
       await capturar(p, `22-caminhos-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-neutra`);
-      // Filmes leva à aba Filmes
-      await nav.locator('.topo-filmes').click();
-      await p.waitForFunction(() => location.hash === '#/filmes');
+      // Filmes leva à aba Filmes (no celular, sem o aviso, ele fica no computador)
+      if (onde === 'computador') {
+        await nav.locator('.topo-filmes').click();
+        await p.waitForFunction(() => location.hash === '#/filmes');
+      }
       assert.deepEqual(erros, [], `${onde}, ${tema}: erros na página`);
       await ctx.close();
     }

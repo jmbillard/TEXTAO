@@ -339,6 +339,7 @@ async function umaCombinacao(b, s, estilo, modo) {
 
   // as outras telas principais, no computador
   const telas = [
+    ['Hoje', LIA, '#/', '.hoje-mesa'],
     ['Fila', LIA, '#/designer', '.barra-topo .perfil'],
     ['Pauta', BRUNO, '#/pauta', '.pauta-cabeca'],
     ['Roteiros', RITA, '#/roteiros', '.meus-roteiros'],

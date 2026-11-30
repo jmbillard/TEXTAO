@@ -254,6 +254,9 @@ kbd {
 .barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; }
 .barra-topo .bib-marca { margin: 0; line-height: 1; }
 .barra-topo .bib-marca .logo-app { font-size: 28px; }
+/* o logo leva ao Hoje (#269) */
+.marca-hoje { display: inline-block; color: inherit; text-decoration: none; border-radius: 8px; }
+.marca-hoje:focus-visible { outline: 2px solid var(--ultra); outline-offset: 3px; }
 .barra-topo .na-fila { margin-right: 6px; }
 /* a entrada da Pauta da edição (#94), ao lado do logo; no celular, só o ícone */
 .biblioteca.fila { padding-top: 44px; }

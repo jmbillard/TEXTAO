@@ -36,7 +36,7 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { BolinhaDeEstado, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, Marca, NadaNaBusca, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { BolinhaDeEstado, CONVITES_FILA_VAZIA, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -103,6 +103,8 @@ interface Props {
   buscaInicial?: string;
   /** O caminho "PROMeiro / designer ▾" das áreas de trabalho (#101), logo depois do logo. */
   seletorDeArea?: React.ReactNode;
+  /** o Hoje (#269), a tela inicial: o primeiro caminho e o logo */
+  hoje?: () => void;
 }
 
 
@@ -1069,7 +1071,7 @@ function NoTrello({ lista, fila, andamento, abrir, tirar, corrigir, busca = '', 
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
-export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, montarPauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea }: Props) {
+export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, montarPauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // os enfeites de fim de ano: só na tela inicial, e não com a comparação aberta por cima
@@ -1423,10 +1425,10 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   return (
     <div className="pagina" inert={aoFundo || undefined} aria-hidden={aoFundo || undefined}>
       <header className="barra-topo">
-        <h1 className="bib-marca"><Marca /></h1>
+        <MarcaDoTopo hoje={hoje} />
         {seletorDeArea}
         {/* os caminhos (#156, #168): a fila (aqui, o aberto), a tela de produções (#109), a aba Filmes e a Pauta da edição (#94) */}
-        <CaminhosDoTopo atual="agenda" agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} montar={pauta && montarPauta} />
+        <CaminhosDoTopo atual="agenda" hoje={hoje} agenda={naFila} producoes={producoes} campanhas={campanhas} filmes={temFilmes() ? filmes : undefined} roteiros={irAosRoteiros} pauta={pauta} montar={pauta && montarPauta} />
         <span className="espaco" />
         {colegas.length > 0 && (
           <div className="na-fila" title={`Também com a fila aberta: ${colegas.map((c) => c.nome).join(', ')}`}>

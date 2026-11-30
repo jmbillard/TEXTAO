@@ -169,6 +169,30 @@ _Evitar_: total de artes (a lista do editor mostra todas, com as riscadas)
 **Tipo da arte**:
 A forma da arte (cartão, rodapé, lettering, foto…), guardada no acervo pela sigla (`CRT`, `RDP`…).
 
+**Hoje**:
+A tela inicial de todos (#269, a spec #268), na raiz (`#/`), no lugar da Fila como entrada; quem não tem o OK continua
+na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o logo leva a ele. A tela é uma mesa de
+**blocos do Hoje**, escolhidos pelas permissões da pessoa (nunca pelo nome do papel): duas colunas de trabalho e, à
+direita, os **Avisos** (#270) e a **Fila** (quantos roteiros esperam a revisão, com o Revisar). No celular, uma coluna
+só: os Avisos primeiro, os blocos e a Fila no fim, e o topo mostra só os caminhos que o papel usa (os outros ficam no
+computador). Os do Designer (de quem atribui arte): **Meus cards** e **Chegou**. A lupa do topo busca nos blocos.
+_Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
+
+**Bloco do Hoje**:
+Um assunto do Hoje, no cartão das Produções: o título, o que ele é ao lado ("Entrada") e a contagem; os itens nas
+Vagas, cada um o card da Produção na forma de item (a bolinha da etapa, a claquete e a atração, as artes e o prazo,
+os botões à direita). Clicar no item abre o card aberto universal.
+_Evitar_: widget, seção
+
+**Meus cards** (no Hoje):
+O bloco das Produções em que a pessoa é designer, ainda por entregar, pelo prazo: as artes (marcar e desmarcar com um
+toque), o prazo, o copiar da saída da arte e o **Entregue**, com a caixinha do desfazer de sempre. Entregue, o card sai
+do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma ideia, numa tela de todos os cards).
+
+**Chegou** (no Hoje):
+O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, com quando cada card chegou e o
+**Peguei**: o card vai para os Meus cards, com o desfazer.
+
 **Fila**:
 A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só roteiros: os filmes da grade não entram.
 É também o nome do caminho do topo que abre a tela (antes "No Trello"); na mesma tela, embaixo, fica a **Agenda**.
@@ -1173,7 +1197,7 @@ Uma visão do mesmo PROMeiro, com o mesmo login: **Designer** (a fila, a agenda,
 **ligação pelo e-mail**). Todo mundo tem a Designer; o cadastro de redator dá a Redator e o de editor, a Editor; o
 administrador tem as três. Não é permissão: qualquer pessoa logada abre qualquer endereço. Fica no topo, na linha do
 logo, como o caminho **"PROMeiro / designer ▾"** (o **seletor de área**), que some para quem tem uma área só. Cada área
-tem o seu endereço; a raiz abre a última usada. No Redator e no Editor, a pessoa escolhe no topo da lista a
+tem o seu endereço; a raiz é o **Hoje** (#269: o "abrir na última área usada" saiu). No Redator e no Editor, a pessoa escolhe no topo da lista a
 **exibição** de "meus roteiros": **por dia** (pela data de exibição), **quadro** (uma coluna por estado do ciclo) ou
 **por estado** (uma lista agrupada, boa no celular), lembrada por pessoa e por área, sem aviso. O administrador vê no
 Editor os roteiros **de todos**, com o filtro **"de quem"** (uma pessoa, pelo nome do cadastro). Em **"Roteiros"** (o

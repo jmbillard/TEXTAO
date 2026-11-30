@@ -10,14 +10,15 @@ import './producoes.css';
    e na ficha da claquete da Pauta (o mock-up: as artes da claquete), lá só para ler: sem `marcar`, `subirFogo` e
    `apagar`, nada é clicável. Sem `fogo` (o card aberto universal para quem não é da arte, #233), sem o fogo. A alteração
    (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`. Vai dentro
-   da `ol.artes.so-lista.pa-artes`. */
+   da `ol.artes.so-lista.pa-artes`. Com `chip` (#269), a pílula dos blocos do Hoje: a bolinha numerada e o nome, lado a lado
+   com as outras (sem o fogo nem o apagar, que ficam no card aberto). */
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, alteracao = false, marcar, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; rotulo?: string; extra?: ReactNode; alteracao?: boolean; marcar?: () => void; subirFogo?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, alteracao = false, chip = false, marcar, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; alteracao?: boolean; marcar?: () => void; subirFogo?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
   return (
-    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}`} data-arte={a.nome}>
+    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}`} data-arte={a.nome}>
       <button type="button" className="arte-linha" disabled={!marcar} title={marcar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : a.feita ? 'Feita' : undefined} aria-pressed={a.feita} onClick={marcar}>
         <span className="b" data-marca={a.feita ? 'existe' : 'produzir'}>
           <span className="num">{n || ''}</span>
@@ -36,12 +37,12 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
         </span>
       </button>
       {extra}
-      {fogo && (
+      {fogo && !chip && (
       <button type="button" className="cx" disabled={!subirFogo} aria-label={`Complexidade ${NIVEL[a.fogo]}`} title={`Complexidade: ${NIVEL[a.fogo]}${subirFogo ? ' · clique sobe um nível' : ''}`} onClick={subirFogo}>
         <FogoComTroca n={a.fogo} />
       </button>
       )}
-      {apagar && (
+      {apagar && !chip && (
         <button type="button" className="tirar-arte" aria-label={`Apagar ${nome}`} title="Apagar a arte (sai do checklist)" onClick={apagar}>
           <Icone nome="lixo" tam={15} traco={1.7} />
         </button>

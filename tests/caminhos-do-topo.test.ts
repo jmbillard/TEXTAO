@@ -9,7 +9,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const previas = vi.hoisted(() => ({ lista: [] as { paginas: number; diasParaApagar: number | null }[] }));
-vi.mock('../src/dados/armazenamento', () => ({ listarPrevias: () => Promise.resolve(previas.lista) }));
+// as permissões de quem usa (#269: os caminhos que o papel usa no celular); de início, as da Designer
+const quem = vi.hoisted(() => ({ permissoes: ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'pedir-arte', 'campanhas'] as string[] }));
+vi.mock('../src/dados/armazenamento', () => ({ listarPrevias: () => Promise.resolve(previas.lista), permissoesDeQuemUsa: () => quem.permissoes }));
 // os avisos de comentário (#192): os roteiros com aviso não visto da pessoa
 // e os da conversa do card (#246): os cards em que chamaram a pessoa
 const avisos = vi.hoisted(() => ({ roteiros: {} as Record<string, { n: number; mencao: boolean }>, cards: {} as Record<string, { n: number; claquete: string }> }));
@@ -53,6 +55,32 @@ function abertos() {
 }
 
 describe('os caminhos do topo', () => {
+  it('o Hoje (#269) vem primeiro, com o calendário, e o endereço da raiz', async () => {
+    await montar({ ...todos, hoje: nada, atual: 'hoje' });
+    expect(filhos()).toEqual(['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-filmes', '•', 'topo-pauta']);
+    const hoje = caixa.querySelector('nav a.topo-hoje')!;
+    expect([hoje.getAttribute('href'), hoje.getAttribute('aria-label'), hoje.getAttribute('aria-current')]).toEqual(['#/', 'Hoje', 'page']);
+  });
+
+  it('no celular (#269), só os caminhos que o papel usa, e o da tela em que a pessoa está', async () => {
+    const noCelular = () => [...caixa.querySelectorAll('nav > *')].filter((e) => !e.classList.contains('fora-do-celular')).map((e) => (e.tagName === 'A' ? e.classList[0] : '•'));
+    await montar({ ...todos, hoje: nada, campanhas: nada, atual: 'hoje' });
+    expect(noCelular()).toEqual(['topo-hoje', 'topo-agenda', 'topo-producoes']);
+    // nas Campanhas, o caminho dela fica à vista
+    await montar({ ...todos, hoje: nada, campanhas: nada, atual: 'campanhas' });
+    expect(noCelular()).toEqual(['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-campanhas']);
+    // a redatora: Hoje · Roteiros e Pauta, com a bolinha entre eles
+    quem.permissoes = ['ver', 'revisar', 'escrever', 'campanhas'];
+    await montar({ hoje: nada, roteiros: nada, pauta: nada, atual: 'hoje' });
+    expect(noCelular()).toEqual(['topo-hoje', '•', 'topo-roteiros', 'topo-pauta']);
+    quem.permissoes = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'pedir-arte', 'campanhas'];
+    // o caminho com aviso não se esconde: o filme para revisar acende os Filmes também no celular
+    previas.lista = [{ paginas: 1, diasParaApagar: null }];
+    await montar({ ...todos, hoje: nada, atual: 'hoje' });
+    await quadros(() => !!caixa.querySelector('nav a.topo-filmes .caminho-aviso'));
+    expect(noCelular()).toEqual(['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-filmes']);
+  });
+
   it('ficam sempre na mesma ordem, com o da tela atual no lugar e marcado', async () => {
     for (const atual of ['agenda', 'producoes', 'filmes', 'pauta'] as const) {
       await montar({ ...todos, atual });

@@ -216,7 +216,8 @@ const comecarAMedirOsIcones = (p) =>
       const icones = [...document.querySelectorAll('.barra-topo nav.caminhos-do-topo .caminho-icone')];
       // no celular, os caminhos rolam de lado na barra para mostrar o da tela (#209): a medida é dentro do nav, sem a rolagem
       const rolou = document.querySelector('.barra-topo nav.caminhos-do-topo')?.scrollLeft ?? 0;
-      quadros.push([Math.round(performance.now() - inicio), ...icones.map((i) => i.getBoundingClientRect().left + rolou)]); // [ms, x...]
+      // (o caminho que o papel não usa fica escondido no celular, #269: sem lugar, null)
+      quadros.push([Math.round(performance.now() - inicio), ...icones.map((i) => (i.getBoundingClientRect().width ? i.getBoundingClientRect().left + rolou : null))]); // [ms, x...]
       if (performance.now() - inicio < 1200) requestAnimationFrame(medir);
     };
     medir();
@@ -232,6 +233,8 @@ async function iconesSemPulo(p, comNome, onde) {
   const quadros = todos.filter((q) => q.length === n);
   for (let j = 1; j < n; j++) {
     const xs = quadros.map((q) => q[j]);
+    // o escondido no celular (#269) não tem lugar para medir
+    if (xs.some((x) => x === null)) continue;
     const [de, para] = [xs[0], xs[xs.length - 1]];
     if (!comNome || j === 1) {
       assert.ok(Math.max(...xs) - Math.min(...xs) <= 1, `${onde}: o ícone ${j} parado`);
@@ -561,7 +564,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // os caminhos do topo (#156, #168, #180, #189, #210, #231): "Fila · Produções · Roteiros · Campanhas · Pauta da edição", com
   // as Produções abertas e a bolinha antes das telas de todo mundo (#238), sem o "De todo mundo"
   const caminhos = p.locator('.barra-topo nav.caminhos-do-topo');
-  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 5), ['Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
+  assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 6), ['Hoje', 'Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
   assert.equal(await caminhos.locator('[aria-current="page"]').getAttribute('aria-label'), 'Produções', 'as Produções são o caminho atual');
   assert.equal(await caminhos.locator('.caminho-bolinha').count(), 1, 'uma bolinha só');
   assert.equal(await caminhos.locator('.caminho-bolinha + .topo-roteiros + .topo-pauta').count(), 1, 'a bolinha antes dos Roteiros e da Pauta');
@@ -1300,7 +1303,8 @@ async function topoEntreAsTelas(navegador, url) {
     const erros = [];
     p.on('pageerror', (e) => erros.push(String(e)));
     await p.goto(`${url}#/designer`);
-    await p.locator('.barra-topo .topo-filmes').waitFor();
+    // (no celular, os Filmes ficam no computador, #269: só os caminhos que o papel usa)
+    await p.locator('.barra-topo .topo-filmes').waitFor({ state: 'attached' });
     await p.locator('.barra-topo .seletor-area').waitFor();
     const naFila = await posicoesDoTopo(p);
     const ordem = await caminhosNaOrdem(p);
@@ -3902,7 +3906,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
 
   // ---- a Fila: o card da agenda (o Roteiro), com o apelido no mesmo menu
   {
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/');
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer');
     const doCard = p.locator(`.card-semana[data-card="${ID}"] .card-semana-claquete .grifo-prioridade`);
     await doCard.waitFor({ timeout: 30000 });
     assert.equal(await doCard.getAttribute('data-prioridade'), 'sem', 'Fila: a Festa começa sem prioridade (fora da lista do e-mail)');

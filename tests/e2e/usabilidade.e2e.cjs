@@ -94,7 +94,7 @@ async function montar() {
   return s;
 }
 
-async function abrir(b, s, email, { largura = 1440, altura = 900, celular = false, hash = '#/' } = {}) {
+async function abrir(b, s, email, { largura = 1440, altura = 900, celular = false, hash = '#/designer' } = {}) {
   const ctx = await b.newContext({ viewport: { width: largura, height: altura }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
@@ -126,7 +126,9 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       ok(`1. no computador, os ${rotulos.length} caminhos com o rótulo à vista (${rotulos.map((r) => r.nome).join(', ')})`);
       await ctx.close();
       const cel = await abrir(b, s, LIA, { largura: 390, altura: 844, celular: true, hash: '#/designer/producoes' });
-      const tamanhos = await cel.p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.map((a) => [a.getBoundingClientRect().width, a.getBoundingClientRect().height]));
+      // #269: no celular, só os caminhos que a designer usa (os outros ficam no computador)
+      const tamanhos = await cel.p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.map((a) => [a.getBoundingClientRect().width, a.getBoundingClientRect().height]).filter(([w]) => w > 0));
+      assert.ok(tamanhos.length >= 3, 'os caminhos da designer no celular');
       for (const [w, h] of tamanhos) assert.ok(w >= 44 && h >= 44, `ícone do topo com ${w}×${h}`);
       assert.equal(await cel.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'sem rolar de lado');
       ok('1. no celular, os ícones do topo com 44×44');

@@ -23,7 +23,8 @@ export function rotuloDaVolta(hash: string): string {
   if (/^#\/campanhas\//.test(hash)) return 'Campanha';
   if (/^#\/(redator|editor|roteiros)(\/|$)/.test(hash)) return 'Roteiros';
   if (/^#\/filmes(\/|$)/.test(hash)) return 'Filmes';
-  if (/^#?\/?$/.test(hash) || /^#\/designer\/?$/.test(hash)) return 'Fila';
+  if (/^#?\/?$/.test(hash)) return 'Hoje';
+  if (/^#\/designer\/?$/.test(hash)) return 'Fila';
   return 'Voltar';
 }
 

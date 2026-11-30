@@ -1002,7 +1002,7 @@ async function aEscolhaLembrada(navegador, url) {
   const deVolta = guardou(p);
   await p.getByRole('radio', { name: 'Semana', exact: true }).click();
   await deVolta;
-  await p.goto(`${url}#/`);
+  await p.goto(`${url}#/designer`);
   await p.locator('.barra-topo .topo-pauta').click();
   await p.locator('.pauta-grade').waitFor();
   assert.equal(hash(p), '#/pauta');
@@ -1077,7 +1077,7 @@ async function oCodigoDasVersoes(navegador, url) {
   const festa = `Festa da Vila(Prologo)${diaMes(mais(segunda, 2))}`;
   assert.deepEqual(await nomesComVersoes(daCarla), [`${festa} (AH)`], 'ligada: o código no fim do nome');
   // desligada no menu do perfil: só o nome, em todo lugar da Pauta (e o interruptor da Pauta concorda)
-  await p.goto(`${url}#/`);
+  await p.goto(`${url}#/designer`);
   await mostrarOCodigo(p, false);
   await p.goto(`${url}#/pauta`);
   await p.locator('.pauta-grade').waitFor();

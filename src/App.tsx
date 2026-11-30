@@ -18,7 +18,7 @@ import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, souCoordenacao, temTrello, temFilmes, lembrarArea, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, souCoordenacao, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { interpretar, lerArquivo, type Importacao } from './importar';
@@ -27,7 +27,9 @@ import { exportar, pendencias, roteiroDoJson, travamTrello } from './modelo/expo
 import { roteiroDoEnvio, type ClaqueteConferida } from './modelo/enviar';
 import { textoDoTrecho } from './modelo/trecho';
 import { docVazio, metaVazia, novoId, type ArteDoAcervo, type Pessoa, type Roteiro } from './modelo/tipos';
-import { AvisoDeSoltar, Marca } from './ui/pecas';
+import { AvisoDeSoltar, MarcaDoTopo } from './ui/pecas';
+import { Hoje } from './ui/Hoje';
+import { areaDoHoje } from './modelo/hoje';
 import { chaveDeArte } from './modelo/diferencas';
 import { Biblioteca, Perfil } from './ui/Biblioteca';
 import { TelaEditor } from './ui/TelaEditor';
@@ -53,7 +55,7 @@ const ENVIO_AUTOMATICO = false;
 /** As páginas da Configuração que não são de assunto: o Histórico e o Portainer, só do administrador. */
 const ehPaginaDoAdmin = (p: string | undefined) => p === 'historico' || p === 'portainer';
 
-type Tela = { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'cadastros'; aba: AbaDaManutencao } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina; atracaoNova?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean };
+type Tela = { t: 'hoje' } | { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'cadastros'; aba: AbaDaManutencao } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina; atracaoNova?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean };
 
 /** Um arquivo solto na fila que não deu para ler. Some ao recarregar. */
 export interface Falha {
@@ -71,6 +73,8 @@ const lerLocal = (chave: string) => {
 };
 
 const telaDoHash = (h: string = location.hash): Tela => {
+  // o Hoje (#269): a raiz é a tela inicial de todos; a Fila é #/designer
+  if (/^#?\/?$/.test(h)) return { t: 'hoje' };
   const m = /^#\/r\/(.+)$/.exec(h);
   if (m) return { t: 'editor', id: decodeURIComponent(m[1]) };
   const k = /^#\/comparar\/(.+)$/.exec(h);
@@ -115,17 +119,16 @@ const telaDoHash = (h: string = location.hash): Tela => {
   const c = /^#\/cadastros(?:\/(atracoes|redatores|editores|ilhas|duplicadas|padeiros))?\/?$/.exec(h);
   if (c?.[1] === 'duplicadas' || c?.[1] === 'padeiros') return { t: 'cadastros', aba: c[1] };
   if (c?.[1] === 'ilhas') return { t: 'configuracao', pagina: 'pauta' };
-  return c ? { t: 'configuracao', pagina: 'atracoes' } : { t: 'biblioteca' };
+  return c ? { t: 'configuracao', pagina: 'atracoes' } : { t: 'hoje' };
 };
 /** O endereço de cada tela (o caminho inverso de `telaDoHash`). */
-const hashDaTela = (nova: Tela) => nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'cadastros' ? `#/cadastros/${nova.aba}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : '#/';
-/** O endereço aponta para uma tela que o app não conhece (e caiu na fila). */
-const hashDesconhecido = () => telaDoHash().t === 'biblioteca' && !/^#?\/?$/.test(location.hash) && !/^#\/designer\/?$/.test(location.hash);
-/** O endereço é a raiz (sem tela escolhida): o PROMeiro abre na última área usada. */
-const naRaiz = () => /^#?\/?$/.test(location.hash);
-/** A área da tela: a fila é a Designer; as telas de fora das áreas (Cadastros, Pauta…) não contam. */
-const areaDaTela = (t: Tela): Area | null => (t.t === 'producoes' && t.edicao ? 'editor' : t.t === 'biblioteca' || t.t === 'producoes' ? 'designer' : t.t === 'area' ? t.area : null);
-const AVISO_DO_HASH = 'Esse endereço não existe mais. Você está na fila.';
+const hashDaTela = (nova: Tela) => nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'cadastros' ? `#/cadastros/${nova.aba}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : nova.t === 'hoje' ? '#/' : '#/designer';
+/** O endereço aponta para uma tela que o app não conhece (e caiu no Hoje, #269). */
+const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(location.hash);
+/** A área da tela: a fila é a Designer; o Hoje (#269), a do trabalho da pessoa; as telas de fora das áreas (Cadastros,
+    Pauta…) não contam. */
+const areaDaTela = (t: Tela): Area | null => (t.t === 'hoje' ? areaDoHoje(permissoesDeQuemUsa()) : t.t === 'producoes' && t.edicao ? 'editor' : t.t === 'biblioteca' || t.t === 'producoes' ? 'designer' : t.t === 'area' ? t.area : null);
+const AVISO_DO_HASH = 'Esse endereço não existe mais. Você está no Hoje.';
 
 /** O texto do arquivo como chegou, parágrafo a parágrafo, com o sublinhado do redator (para o PDF do card). */
 const textosOriginais = new Map<string, TextoOriginal>();
@@ -226,15 +229,7 @@ export function App() {
       setSemLogin(!!s.semLogin);
       setEntrar(!!s.entrar);
       setAreas(s.areas);
-      // a raiz abre na última área usada (a Designer é a própria fila)
-      if (naRaiz() && ehAreaDosRoteiros(s.area)) {
-        try {
-          history.replaceState(null, '', `#/${s.area}`);
-        } catch {
-          /* páginas embutidas podem não permitir mudar o endereço */
-        }
-        setTela({ t: 'area', area: s.area });
-      }
+      // #269: o PROMeiro abre no Hoje (a raiz); o "abrir na última área usada" saiu
       setPronto(true);
       setSessao((n) => n + 1);
       // #266: o convite só para quem revisa a arte na Fila (a equipe da arte: revisar e as Produções); a Produtora da
@@ -319,7 +314,7 @@ export function App() {
     } catch {
       /* páginas embutidas podem não permitir mudar o endereço */
     }
-    setTela({ t: 'biblioteca' });
+    setTela({ t: 'hoje' });
   }, [configuracaoFechada, avisar]);
   useEffect(() => {
     if (!aviso) return;
@@ -369,8 +364,8 @@ export function App() {
   if (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro) listaDosRoteiros.current = 'redator';
   if (tela.t === 'roteiros' && !tela.id) listaDosRoteiros.current = 'roteiros';
   const listaDaFolha = listaDosRoteiros.current ?? (areas.includes('redator') ? 'redator' : 'roteiros');
-  // a área em que a pessoa está fica lembrada no servidor: é nela que o PROMeiro abre da próxima vez; os Roteiros (#189)
-  // são da área de onde vieram
+  // a área em que a pessoa está (o seletor e a barra das telas de fora das áreas); os Roteiros (#189) são da área de onde
+  // vieram
   const areaAgora = tela.t === 'roteiros' && tela.envio ? null : tela.t === 'roteiros' ? (tela.id ? listaDaFolha : 'roteiros') === 'redator' ? 'redator' : 'designer' : areaDaTela(tela);
   const voltarAosRoteiros = useCallback(() => ir(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' }), [ir, listaDaFolha]);
   // o voltar do roteiro aberto para ler (#228): para de onde a pessoa veio (a Pauta refaz a rolagem e a ficha; as
@@ -382,7 +377,7 @@ export function App() {
       const destino = telaDoHash(o.hash);
       ir(destino);
       // a Pauta e as Produções (#252) refazem a rolagem e abrem a ficha (o card) de novo
-      if (destino.t === 'pauta' || destino.t === 'producoes') setVolta({ rolagem: o.rolagem, ficha: o.ficha });
+      if (destino.t === 'pauta' || destino.t === 'producoes' || destino.t === 'hoje') setVolta({ rolagem: o.rolagem, ficha: o.ficha });
       else rolarQuandoCouber(o.rolagem);
     },
     [ir],
@@ -390,14 +385,11 @@ export function App() {
   const rotuloDaLeitura = origemDoRoteiro.current ? rotuloDaVolta(origemDoRoteiro.current.hash) : 'Roteiros';
   // a volta vale para a Pauta (ou as Produções) que monta agora; fora delas, some
   useEffect(() => {
-    if (tela.t !== 'pauta' && tela.t !== 'producoes') setVolta(null);
+    if (tela.t !== 'pauta' && tela.t !== 'producoes' && tela.t !== 'hoje') setVolta(null);
   }, [tela.t]);
   const abrirNaRevisao = useCallback((id: string) => ir({ t: 'editor', id }, { substituir: true }), [ir]);
   const abrirEscrito = useCallback((id: string) => ir({ t: 'roteiros', id }), [ir]);
   const levarAEscrita = useCallback((id: string) => ir({ t: 'roteiros', id }, { substituir: true }), [ir]);
-  useEffect(() => {
-    if (pronto && areaAgora) void lembrarArea(areaAgora).catch(() => {});
-  }, [pronto, areaAgora]);
   // o "Buscar na fila" do link quebrado: a fila abre de novo, já com a busca
   const [buscaNaFila, setBuscaNaFila] = useState<{ termo: string; n: number } | null>(null);
   const buscarNaFila = useCallback(
@@ -669,12 +661,14 @@ export function App() {
   /** A linha do logo das telas da Designer fora da fila (#159): Produções, Filmes e a Pauta da edição. É a mesma da fila
       (o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares), para nada pular ao trocar de tela; os
       caminhos são os da Designer, todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
-  const topoDaDesigner = (atual?: 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta' | 'montar') => (
+  const irParaOHoje = () => ir({ t: 'hoje' });
+  const topoDaDesigner = (atual?: 'hoje' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta' | 'montar') => (
     <header className="barra-topo">
-      <h1 className="bib-marca"><Marca /></h1>
+      <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
       <CaminhosDoTopo
         atual={atual}
+        hoje={irParaOHoje}
         agenda={() => irParaArea('designer')}
         producoes={() => ir({ t: 'producoes' })}
         campanhas={() => ir({ t: 'campanhas' })}
@@ -691,11 +685,11 @@ export function App() {
 
   /** A linha do logo do Redator e do Editor: o caminho "Roteiros" (#189) é a própria área; no Editor (#236), antes dela,
       as Produções da edição. */
-  const topoDaArea = (area: AreaDosRoteiros, atual: 'roteiros' | 'producoes' = 'roteiros') => (
+  const topoDaArea = (area: AreaDosRoteiros, atual: 'hoje' | 'roteiros' | 'producoes' = 'roteiros') => (
     <header className="barra-topo">
-      <h1 className="bib-marca"><Marca /></h1>
+      <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
-      <CaminhosDoTopo atual={atual} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montar={montarAPauta} />
+      <CaminhosDoTopo atual={atual} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montar={montarAPauta} />
       <span className="espaco" />
       <LupaDoTopo />
       <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
@@ -706,8 +700,10 @@ export function App() {
       com a lupa no lugar de todas. */
   const topoComum = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora) : topoDaDesigner());
   /** A barra do topo da tela em que a pessoa está, com o caminho dela marcado: a que fica quando a tela cai (#266). */
+  const topoDoHoje = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora, 'hoje') : topoDaDesigner('hoje'));
   const topoDaTela = () =>
-    tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))
+    tela.t === 'hoje' ? topoDoHoje()
+    : tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))
     : tela.t === 'area' ? topoDaArea(tela.area)
     : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'roteiros' || tela.t === 'pauta' || tela.t === 'montar' ? topoDaDesigner(tela.t)
     : topoComum();
@@ -716,7 +712,8 @@ export function App() {
     <ProvedorDaBuscaDaTela>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoDaTela()}>
-      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montarPauta={montarAPauta} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
+      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} />}
+      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} montarPauta={montarAPauta} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
           key={tela.area}
@@ -764,7 +761,7 @@ export function App() {
       {ondeEsta && tour && tour.fase !== 'fora' && <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />}
       {/* #266: as Produções têm o painel de atalhos delas */}
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
-      {tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} fazerTour={noCelular ? undefined : refazerTour} />}
+      {tela.t !== 'hoje' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} fazerTour={noCelular ? undefined : refazerTour} />}
       {tela.t === 'filmes' && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDaDesigner('filmes')} />}
       {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} avisar={avisar} />}
       {tela.t === 'configuracao' && souAdministrador() && tela.pagina === 'historico' && <HistoricoDaConfiguracao voltar={() => ir({ t: 'configuracao', pagina: 'sistema' })} avisar={avisar} />}

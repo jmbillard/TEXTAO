@@ -1,0 +1,349 @@
+// Ponta a ponta do Hoje, a tela inicial (#269), rodado à parte do vitest: `npm run e2e:inicio`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello de
+// mentira e pessoas fictícias: a Lia (Designer), com um card dela (Cozinha de Vó) e dois que chegaram sem designer.
+// Confere, no navegador:
+// 1. a Lia abre o PROMeiro e cai no Hoje: o "Hoje" é o primeiro caminho do topo, marcado; os links antigos (a Fila em
+//    #/designer, as Produções) continuam, e o logo leva de volta ao Hoje;
+// 2. Meus cards e Chegou: o Peguei leva o card do Chegou para os Meus cards (a vaga fecha num e abre no outro), com a
+//    caixinha do desfazer; o desfazer devolve;
+// 3. marcar a arte pelo Hoje (fica marcada ao recarregar) e copiar a saída da arte;
+// 4. o Entregue: com arte faltando, o aviso de sempre; "Entregar assim mesmo" tira o card dos Meus cards; o desfazer
+//    devolve;
+// 5. o clique no card abre o card aberto universal das Produções;
+// 6. a busca na lupa do topo, no lugar de todas;
+// 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
+//    arredondado) e nada vaza da página, nos 5 estilos, no claro e no escuro;
+// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; os blocos um embaixo do outro.
+//
+// Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
+// NODE_PATH=$(npm root -g) npm run e2e:inicio
+// Com CAPTURAS=pasta, grava as capturas do Hoje (densidade 2): o computador e o celular, claro e escuro, no Clássico, e
+// uma por estilo no computador claro; e o topo do celular.
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('./coerencia.cjs');
+const RAIZ = join(__dirname, '..', '..');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:inicio');
+  process.exit(2);
+}
+
+const CAPTURAS = process.env.CAPTURAS || '';
+const CHEFE = 'chefe.ficticia@exemplo.com';
+const LIA = 'lia.moraes@exemplo.com';
+
+const DIA = 86_400_000;
+const agora = Date.now();
+const dm = (n) => new Date(agora + n * DIA).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+const ha = (n) => new Date(agora - n * DIA).toISOString();
+const card = (n) => `c0ffee${String(n).padStart(18, '0')}`;
+const linha = (id, fields) => ({ id, fields: { status: '[]', designers: null, arquivado: false, entregue: false, praca: null, filme: null, ...fields } });
+
+const ARTE = [
+  linha('recH1', { card_ID: card(1), claquete: `Show da Noite ${dm(1)} SP`, artes: 'HOJE | AMANHÃ', data_entrada: ha(1) }),
+  linha('recH2', { card_ID: card(2), claquete: `Cozinha de Vó ${dm(0)} SP`, artes: 'HOJE | AMANHÃ | DOMINGO', status: '["PRODUZINDO"]', designers: '["Lia Moraes"]', data_entrada: ha(2) }),
+  linha('recH3', { card_ID: card(3), claquete: `Novela Sinfonia ${dm(1)} (AH)`, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', artes: 'HOJE', data_entrada: ha(2) }),
+  linha('recH4', { card_ID: card(4), claquete: `Rio Verão ${dm(3)} SP`, artes: 'VINHETA', data_entrada: ha(0.2) }),
+];
+const DESIGNERS = [
+  { id: 'recDesLia', fields: { designer: 'Lia Moraes', email: LIA, designer_ID: 'membroLia', status: 'ativo' } },
+  { id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', designer_ID: 'membroDora', status: 'ativo' } },
+];
+const SAIDA = '\\\\arte-ficticia\\PROMO\\OUTPUT\\COZINHA DE VO';
+const ATRACOES = [
+  { id: 'recAtr1', fields: { atracao: 'Show da Noite', categoria: 'Variedades', output_win: '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOW DA NOITE' } },
+  { id: 'recAtr2', fields: { atracao: 'Cozinha de Vó', categoria: 'Variedades', output_win: SAIDA } },
+];
+
+const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
+
+async function montar() {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests/fixtures/teable-falso.mjs'));
+  const { comTabelas } = await import(join(RAIZ, 'servidor/tabelas-do-teable.mjs'));
+  const { criarCadastros } = await import(join(RAIZ, 'servidor/cadastros.mjs'));
+  const registros = { ARTE_producao: ARTE, designers: DESIGNERS, atracoes: ATRACOES, EDICAO_producao: [], redatores: [], KEY_redatores: [], editores: [], KEY_editores: [] };
+  const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e', EDICAO_producao: 'pauta_e2e', redatores: 'redatores_e2e', KEY_redatores: 'kred_e2e', editores: 'editores_e2e', KEY_editores: 'kedi_e2e' }, { registros });
+  const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+  const checklists = new Map();
+  let nItem = 0;
+  const itensDe = (id) => {
+    if (!checklists.has(id)) checklists.set(id, String(ARTE.find((l) => l.fields.card_ID === id)?.fields.artes ?? '').split('|').map((a) => a.trim()).filter(Boolean).map((name) => ({ id: `item${++nItem}`, name, state: 'incomplete' })));
+    return checklists.get(id);
+  };
+  const buscar = async (u, init = {}) => {
+    const metodo = init.method ?? 'GET';
+    const caminho = new URL(u).pathname;
+    const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
+    if (doCheck && metodo === 'GET') return Response.json([{ id: `lista-${doCheck[1]}`, name: 'ARTES PRODUZIDAS', checkItems: itensDe(doCheck[1]) }]);
+    const doItem = /^\/1\/cards\/([^/]+)\/checkItem\/([^/]+)$/.exec(caminho);
+    if (doItem && metodo === 'PUT') {
+      const item = itensDe(doItem[1]).find((i) => i.id === doItem[2]);
+      if (item) item.state = new URL(u).searchParams.get('state') ?? item.state;
+      return Response.json(item ?? {});
+    }
+    if (metodo === 'GET' && /^\/1\/boards\/quadroH/.test(caminho)) return Response.json(caminho.endsWith('quadroH') ? { name: 'Quadro fictício' } : []);
+    return Response.json(metodo === 'GET' ? [] : {});
+  };
+  const listas = { TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_G5: 'entradaG5', TRELLO_SAIDA_G5: 'saidaG5', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ' };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroH' }, consultar: teable.consultar, buscar };
+  const envCad = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, TEABLE_REDATORES: 'tblFalso_bseFalso_redatores', TEABLE_KEY_REDATORES: 'tblFalso_bseFalso_KEY_redatores', TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' };
+  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: criarCadastros(envCad, { buscar: teable }), env: { ...envCad, ...listas, TRELLO_QUADRO: 'quadroH', PAPEL_DE_QUEM_CHEGA_NO_E2E: 'convidado' } });
+  await s.app.pessoasProntas;
+  for (const e of [CHEFE, LIA]) await fetch(`${s.api}/eu`, { headers: h(e) });
+  await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(LIA) });
+  const papel = await fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: h(CHEFE), body: JSON.stringify({ acao: 'papel', email: LIA, nome: 'Lia Moraes', papel: 'designer' }) });
+  assert.equal(papel.status, 200);
+  assert.equal((await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h(CHEFE) })).status, 200);
+  // o prazo da Cozinha de Vó: hoje, às 23h de São Paulo (o resumo conta "1 com prazo hoje")
+  const cozinha = s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Cozinha de Vó%').id;
+  const hojeSP = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  s.db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run(new Date(`${hojeSP}T23:00:00-03:00`).toISOString(), cozinha);
+  // a atração ligada no card (o vocabulário do Teable de mentira não tem as keys): é dela a pasta de saída
+  for (const nome of ['Cozinha de Vó', 'Show da Noite']) s.db.prepare('UPDATE producoes SET atracao = ? WHERE claquete LIKE ?').run(nome, `${nome}%`);
+  // dois roteiros na fila, esperando a revisão (o bloco da Fila)
+  const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: HOJE' }] }] };
+  for (const [i, nome] of ['CHAMADA_FICTICIA', 'TEASER_FICTICIO'].entries()) {
+    const id = `roteiro-hoje-${i}`;
+    const quando = ha(0.3 + i * 0.1);
+    const dia = new Date(agora + 2 * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const meta = { claquete: `${nome}_${dm(2)}`, titulo: nome, programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: dia, capitulo: null, edicao: '', praca: 'SP', redator: '', editor: '', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho', revisar: ['redator'] };
+    const r = await fetch(`${s.api}/roteiros/${id}`, { method: 'PUT', headers: h(CHEFE), body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: quando, atualizadoEm: quando, publico: true }, nArtes: 1 }) });
+    assert.ok(r.ok, `o roteiro ${id} na fila: ${r.status}`);
+  }
+  return s;
+}
+
+async function abrir(b, s, { hash = '#/', celular = false, modo = 'claro' } = {}) {
+  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(s.url + hash);
+  await p.locator('.barra-topo .perfil').first().waitFor({ timeout: 15000 });
+  return { ctx, p, erros };
+}
+const ok = (t) => console.log(`  ✓ ${t}`);
+const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
+async function capturar(p, nome, inteira = true) {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await quieta(p);
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
+}
+const noBloco = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .prod-card`);
+const claquetes = (p, bloco) => noBloco(p, bloco).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
+/** O seletor do card do bloco, pelo começo da claquete (o `data-producao` dele). */
+const doCard = async (p, bloco, inicio) => {
+  const id = await p.locator(`.hoje-bloco[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs, inicio) => cs.find((c) => c.querySelector('.prod-claquete')?.textContent?.trim().startsWith(inicio))?.dataset.producao, inicio);
+  assert.ok(id, `${inicio} em ${bloco}`);
+  return `.hoje-bloco[data-bloco="${bloco}"] .prod-card[data-producao="${id}"]`;
+};
+const vazaDeLado = (p) => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+async function coerente(p, onde) {
+  await quieta(p);
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
+  assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
+  assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
+  assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
+  assert.equal(await vazaDeLado(p), false, `${onde}: nada vaza para o lado`);
+  const regras = [
+    { onde: 'a mesa', filhos: '.hoje-mesa' },
+    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco' },
+    { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
+    { onde: 'as artes', itens: '.pa-arte.chip', bloco: '.prod-card.item' },
+  ];
+  assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
+}
+
+async function rodar() {
+  const s = await montar();
+  const b = await chromium.launch();
+  try {
+    /* ---------- 1. a entrada, o topo e os links antigos ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      await p.locator('.hoje-mesa').waitFor();
+      await noBloco(p, 'meus').first().waitFor();
+      assert.equal(await p.locator('.caminhos-do-topo > a').first().getAttribute('aria-label'), 'Hoje', 'o Hoje é o primeiro caminho');
+      assert.equal(await p.locator('.caminhos-do-topo > a[aria-current="page"]').getAttribute('aria-label'), 'Hoje', 'marcado no Hoje');
+      assert.match(await p.locator('.hoje-cabeca h1').innerText(), /^Hoje/);
+      ok('a designer abre o PROMeiro e cai no Hoje, com o "Hoje" primeiro no topo e marcado');
+      await p.goto(`${s.url}#/designer`);
+      await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
+      assert.equal(await p.locator('.hoje-mesa').count(), 0);
+      await p.goto(`${s.url}#/designer/producoes`);
+      await p.locator('.prod-pagina').waitFor();
+      ok('os links antigos continuam: a Fila (#/designer) e as Produções');
+      await p.locator('.barra-topo .marca-hoje').click();
+      await p.locator('.hoje-mesa').waitFor();
+      assert.equal(new URL(p.url()).hash, '#/');
+      ok('o logo leva ao Hoje');
+      assert.deepEqual(await claquetes(p, 'meus'), [`Cozinha de Vó ${dm(0)} SP`]);
+      assert.deepEqual((await claquetes(p, 'chegou')).sort(), [`Rio Verão ${dm(3)} SP`, `Show da Noite ${dm(1)} SP`].sort());
+      assert.match(await p.locator('.hoje-resumo').innerText(), /1 card seu.*1 com prazo hoje/s);
+      assert.match(await p.locator('.hoje-bloco[data-bloco="fila"]').innerText(), /2 roteiros para revisar · o mais antigo chegou /);
+      assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none', 'sem avisos, a coluna não ocupa lugar (#270)');
+      ok('Meus cards com o card da Lia, Chegou com os dois sem designer, o resumo e a Fila');
+      assert.deepEqual(await lugarDaLupa(p).then((l) => (l.ok ? [] : [l.motivo])), [], 'a lupa no lugar de todas');
+      await coerente(p, 'o Hoje');
+      ok('as checagens do coerencia.cjs no Hoje');
+      await capturar(p, 'hoje-designer-computador-claro');
+      await p.locator('.hoje-bloco[data-bloco="fila"]').getByRole('button', { name: 'Revisar' }).click();
+      await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
+      ok('o Revisar da Fila leva à Fila');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 2. o Peguei no Chegou, com as Vagas e o desfazer ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      await noBloco(p, 'chegou').first().waitFor();
+      const show = await doCard(p, 'chegou', 'Show da Noite');
+      const medida = await movimentoDaVaga(p, { item: show, vizinho: '.hoje-bloco[data-bloco="chegou"] .vaga-y:last-child', acao: () => p.locator(show).getByRole('button', { name: 'Peguei' }).click() });
+      assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Chegou fecha aos poucos');
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="meus"] .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
+      assert.match(await p.locator('.desfazer').innerText(), /Você pegou Show da Noite/);
+      ok('o Peguei leva o card do Chegou aos Meus cards (a vaga fecha num e abre no outro), com a caixinha do desfazer');
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
+      await p.waitForTimeout(400);
+      assert.deepEqual(await claquetes(p, 'meus'), [`Cozinha de Vó ${dm(0)} SP`]);
+      ok('o desfazer devolve o card ao Chegou');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 3. marcar a arte e copiar a saída ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      const cozinha = p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first();
+      await cozinha.locator('.pa-arte.chip').first().waitFor();
+      assert.deepEqual(await cozinha.locator('.pa-arte.chip').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO']);
+      await cozinha.locator('.pa-arte.chip[data-arte="HOJE"] .arte-linha').click();
+      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="meus"] .pa-arte.chip[data-arte="HOJE"]')?.classList.contains('marcada'));
+      // a marca vale no servidor: ao recarregar, a arte continua marcada (e o card aberto não abriu)
+      assert.equal(await p.locator('[role="dialog"]').count(), 0, 'marcar a arte não abre o card');
+      await p.waitForTimeout(600);
+      await p.reload();
+      await p.locator('.hoje-bloco[data-bloco="meus"] .pa-arte.chip[data-arte="HOJE"].marcada').waitFor();
+      ok('marcar a arte pelo Hoje (riscada, e continua marcada ao recarregar)');
+      await p.locator('.hoje-bloco[data-bloco="meus"] .copiar-caminho-icone').click();
+      assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA);
+      ok('copiar a saída da arte copia o caminho da pasta de saída');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 4. o Entregue, com o aviso de arte faltando e o desfazer ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      await noBloco(p, 'meus').first().waitFor();
+      const cozinha = await doCard(p, 'meus', 'Cozinha de Vó');
+      assert.equal(await p.locator(cozinha).locator('.prod-mudar.voltar').count(), 0, 'no Hoje, o card seu só se entrega');
+      await p.locator(cozinha).locator('.prod-mudar.entregar').click();
+      await p.locator(cozinha).locator('.prod-aviso').waitFor();
+      assert.match(await p.locator(cozinha).locator('.prod-aviso').innerText(), /Faltam marcar 2 artes/);
+      ok('o Entregue com arte faltando mostra o aviso de sempre');
+      const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => p.locator(cozinha).getByRole('button', { name: 'Entregar assim mesmo' }).click(), ms: 1200 });
+      assert.deepEqual(vagaSemSalto(medida), [], 'a vaga dos Meus cards fecha aos poucos');
+      await p.locator('.desfazer').waitFor();
+      assert.match(await p.locator('.desfazer').innerText(), /foi entregue/);
+      assert.deepEqual(await claquetes(p, 'meus'), []);
+      ok('"Entregar assim mesmo" tira o card dos Meus cards, com a caixinha do desfazer');
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
+      ok('o desfazer devolve o card aos Meus cards');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 5. o card aberto e 6. a busca ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      const cozinha = p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first();
+      await cozinha.waitFor();
+      await cozinha.locator('.prod-atracao').click();
+      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+      assert.match(await p.locator('[role="dialog"]').innerText(), /Cozinha de Vó/);
+      ok('o clique no card abre o card aberto universal das Produções');
+      await p.keyboard.press('Escape');
+      await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
+      await p.keyboard.press('/');
+      await p.keyboard.type('rio');
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-card').length === 1);
+      await p.waitForTimeout(400);
+      assert.deepEqual(await claquetes(p, 'chegou'), [`Rio Verão ${dm(3)} SP`]);
+      assert.match(await p.locator('.hoje-bloco[data-bloco="meus"]').innerText(), /nada com “rio”/);
+      ok('a busca na lupa do topo filtra os blocos');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 7. os 5 estilos, no claro e no escuro ---------- */
+    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+      assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
+      for (const modo of ['claro', 'escuro']) {
+        const { ctx, p, erros } = await abrir(b, s, { modo });
+        await noBloco(p, 'meus').first().waitFor();
+        await p.waitForTimeout(300);
+        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+        await coerente(p, `o Hoje no ${estilo} ${modo}`);
+        if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'hoje-designer-computador-escuro');
+        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-designer-computador-claro-${estilo}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    }
+    assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
+    ok('os 5 estilos, no claro e no escuro: as checagens de coerência e nada vaza');
+
+    /* ---------- 8. o celular ---------- */
+    for (const modo of ['claro', 'escuro']) {
+      const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
+      await noBloco(p, 'meus').first().waitFor();
+      await capturar(p, `hoje-designer-celular-${modo}`);
+      if (CAPTURAS && modo === 'claro') {
+        mkdirSync(CAPTURAS, { recursive: true });
+        await p.locator('.barra-topo').screenshot({ path: join(CAPTURAS, 'topo-celular-designer.png') });
+      }
+      const caminhos = await p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.filter((a) => a.getBoundingClientRect().width > 0).map((a) => a.getAttribute('aria-label')));
+      assert.deepEqual(caminhos, ['Hoje', 'Fila', 'Produções'], 'no celular, só os caminhos da designer');
+      const topo = await p.evaluate(() => {
+        const nav = document.querySelector('.barra-topo .caminhos-do-topo');
+        const perfil = document.querySelector('.barra-topo .perfil').getBoundingClientRect();
+        return { rola: nav.scrollWidth > nav.clientWidth + 1, perfil: perfil.right <= innerWidth };
+      });
+      assert.deepEqual(topo, { rola: false, perfil: true }, 'o topo cabe sem rolar de lado');
+      const ordem = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, Math.round(b.getBoundingClientRect().top)]));
+      assert.deepEqual(ordem.map(([b]) => b), ['meus', 'chegou', 'fila']);
+      assert.ok(ordem.every(([, y], i) => i === 0 || y > ordem[i - 1][1]), 'um embaixo do outro');
+      await coerente(p, `o Hoje no celular ${modo}`);
+      ok(`no celular (${modo}), o topo enxuto sem rolar de lado e os blocos um embaixo do outro`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    console.log('\nTudo certo no Hoje.');
+  } finally {
+    await b.close();
+    await s.descer();
+  }
+}
+
+module.exports = { montar, abrir };
+if (require.main === module)
+  rodar().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

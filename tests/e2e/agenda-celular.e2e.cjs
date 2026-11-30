@@ -1585,6 +1585,8 @@ async function gestoNaSemana(navegador, url, conferir) {
 
 async function principal() {
   const amb = await subir();
+  // a agenda mora na Fila, em #/designer (a raiz é o Hoje, #269)
+  amb.url = `${amb.url}#/designer`;
   const navegador = await chromium.launch();
   let falhou = false;
   const conferir = (ok, oque) => {

@@ -260,7 +260,7 @@ async function principal() {
   try {
     await semear(amb.api);
     conferir((await tourVisto(amb.api)) === null, 'antes: o servidor diz que a Lia não viu o tour');
-    const { ctx, p, proibidos, erros } = await contexto(navegador, amb.url);
+    const { ctx, p, proibidos, erros } = await contexto(navegador, `${amb.url}#/designer`);
     await balaoPronto(p);
     await p.click('.tour-balao .botao.primario:has-text("Começar")');
     await fazerOTour(p);

@@ -94,6 +94,7 @@ import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
+import { cardsDoHoje } from '../src/modelo/hoje.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
@@ -4795,6 +4796,34 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: SEM_LIGACAO };
       return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce });
+    }
+    if (caminho === '/api/inicio') {
+      // o Hoje (#269, src/modelo/hoje.ts): os blocos do Designer, para quem atribui arte. Os Meus cards (os dele, ainda
+      // por entregar) com as artes do checklist e o que o caminho da saída pede (as pastas da atração, o ajuste do card e
+      // a categoria), e o que Chegou (a Entrada sem designer, nas praças em que ele pega) com quando entrou. Só o que o
+      // PROMeiro guarda: nada do Trello
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const designer = pode(eu, 'producoes') ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null;
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const cadastro = await atracoesDoCadastro();
+      const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
+      if (!designer) return json(res, 200, { voce: { designer: null }, meus: [], chegou: [], extras: {}, raizes });
+      const abertas = producoes.naTela(new Date().toISOString(), (claquete) => atracaoPelaClaquete(claquete, programas, pracas)).filter((c) => c.etapa !== 'entregue');
+      const { meus, chegou } = cardsDoHoje(comAsVersoesDeTodos(abertas), { designer, pega: (praca) => pode(eu, 'producoes', praca) });
+      const extras = {};
+      for (const c of meus) {
+        const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
+        const j = producoes.naJanela(c.id);
+        const fogo = j ? fogoDasArtes(j) : () => null;
+        extras[c.id] = {
+          artesDoCard: (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })),
+          pastas: daAtracao ? pastasDoCard(daAtracao) : null,
+          categoria: daAtracao?.categoria ?? '',
+          ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null,
+        };
+      }
+      for (const c of chegou) extras[c.id] = { entradaEm: producoes.daCampanha(c.id)?.entradaEm ?? null };
+      return json(res, 200, { voce: { designer }, meus, chegou, extras, raizes });
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico

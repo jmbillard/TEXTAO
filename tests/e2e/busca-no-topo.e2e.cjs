@@ -40,12 +40,14 @@ const ARTE = [
 const sp = (dia, h) => new Date(`${dia}T${h}:00-03:00`).toISOString();
 const PAUTA = [{ id: 'recPautaBusca1', fields: { claquete: `Cozinha de Vó ${dm(1)}`, key: 'COZINHA DE VO', editor: { id: 'recCarla', title: 'Carla Noite' }, data: sp(diaSP(1), '00:00'), expediente_inicio: sp(diaSP(1), '06:00'), expediente_fim: sp(diaSP(1), '15:00'), anotacao: null, alterado_em: ha(0) } }];
 
-/** A ordem dos caminhos do topo (#238): a de todas as áreas. A bolinha abre as telas de todo mundo. */
-const ORDEM_DOS_CAMINHOS = ['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar'];
+/** A ordem dos caminhos do topo (#238): a de todas as áreas, com o Hoje (#269) primeiro. A bolinha abre as telas de todo mundo. */
+const ORDEM_DOS_CAMINHOS = ['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta', 'topo-montar'];
 /** As telas de todo mundo, depois da bolinha (#238). */
 const COMUNS = ['topo-roteiros', 'topo-pauta', 'topo-montar'];
 /** As telas da ronda: o endereço, o que mostra que a tela chegou e o texto que a lupa busca nela. */
 const TELAS = [
+  // o Hoje (#269), a tela inicial
+  { nome: 'hoje', hash: '#/', pronta: '.hoje-mesa', busca: 'cozinha' },
   // a fila pelo endereço da Designer: a ronda passa pelas áreas do Redator e do Editor, e a área fica lembrada
   { nome: 'fila', hash: '#/designer', pronta: '.fila-topo', busca: 'domingo' },
   { nome: 'producoes', hash: '#/designer/producoes', pronta: '.prod-cabeca', busca: 'cozinha' },
@@ -111,7 +113,7 @@ async function ronda(navegador, url, idCampanha, opcoes, sufixo) {
       assert.deepEqual(caminhos, naOrdem, `${sufixo}, ${t.nome}: os caminhos na ordem (${caminhos.join(' ')})`);
       const comum = caminhos.findIndex((c) => COMUNS.includes(c));
       if (comum >= 0) assert.equal(caminhos[comum - 1], '•', `${sufixo}, ${t.nome}: a bolinha antes das telas de todo mundo (${caminhos.join(' ')})`);
-      if (t.nome === 'redator') assert.deepEqual(caminhos.slice(0, 3), ['•', 'topo-roteiros', 'topo-pauta'], `${sufixo}: o Redator vê "· Roteiros, Pauta" (${caminhos.join(' ')})`);
+      if (t.nome === 'redator') assert.deepEqual(caminhos.slice(0, 4), ['topo-hoje', '•', 'topo-roteiros', 'topo-pauta'], `${sufixo}: o Redator vê "Hoje · Roteiros, Pauta" (${caminhos.join(' ')})`);
       if (t.nome === 'fila') assert.ok(['topo-agenda', 'topo-producoes', 'topo-roteiros', 'topo-campanhas', 'topo-pauta'].every((c) => caminhos.includes(c)), `${sufixo}: os caminhos da Designer (${caminhos.join(' ')})`);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.lupa-do-topo').getBoundingClientRect().right <= innerWidth), `${sufixo}, ${t.nome}: a lupa dentro da tela, sem rolar para o lado`);
       await capturar(p, `${t.nome}-${sufixo}`);
@@ -169,7 +171,7 @@ async function oResultadoNaTela(navegador, url) {
 async function semBusca(navegador, url, opcoes, sufixo) {
   const { ctx, p } = await abrir(navegador, url, opcoes);
   try {
-    await p.goto(`${url}#/`);
+    await p.goto(`${url}#/designer`);
     await p.locator('.barra-topo .perfil').waitFor();
     await p.waitForTimeout(600);
     const lugar = await lugarDaLupa(p, { semBusca: true });
