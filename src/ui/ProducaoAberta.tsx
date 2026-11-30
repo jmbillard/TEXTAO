@@ -38,7 +38,7 @@ import {
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
-import { BotaoDaConversa, ForaDoTrello, PainelDaConversa, useConversa } from './ConversaDoCard';
+import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { apagarOCard } from './apagarDoCard';
 import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
@@ -957,7 +957,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   // o Trello é de quem é da arte e da coordenação (o editor não tem acesso ao Trello dos designers)
   const veOTrello = pode('producoes') || pode('pauta');
-  // #297: o card que saiu do Trello troca o botão pela marca "fora do Trello"
+  // #297: o card que saiu do Trello mostra o mesmo botão, parado ("Fora do Trello" só no title)
   const foraDoTrello = !!lida?.foraDoTrello || !!card.foraDoTrello;
   // #297: apagar é de quem mexe nos cards da praça (o servidor confere); a confirmação fica no próprio pé
   const podeApagar = armazenamento.tipo === 'servidor' && pode('producoes', card.praca);
@@ -1239,7 +1239,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           )}
           <span className="pa-espaco" />
           {podeApagar && <BotaoQueSeExpande className="cu-apagar" icone={<Icone nome="lixo" tam={15} traco={2} />} texto="Apagar" onClick={() => (setRecusa(''), setConfirmaApagar({ trello: false }))} />}
-          {veOTrello && (foraDoTrello ? <ForaDoTrello className="cu-trello" /> : lida?.trello && <BotaoDoTrello href={lida.trello} className="cu-trello" />)}
+          {veOTrello && (foraDoTrello || lida?.trello) && <BotaoDoTrello href={lida?.trello ?? undefined} fora={foraDoTrello} className="cu-trello" />}
         </footer>
       )}
 

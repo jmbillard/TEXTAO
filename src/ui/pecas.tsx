@@ -143,16 +143,19 @@ export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '
  * "Abrir no Trello" no hover e no foco (o `BotaoQueSeExpande`, com `href`); no toque, o texto fica à vista. Sem `href`
  * (o card que entrou pelo upload antigo, sem link), o ícone fica parado, com o porquê no `title`.
  * @param pequeno o ícone menor, para as linhas e os cards densos
+ * @param fora o card que saiu do Trello (#297, apagado ou arquivado lá): o mesmo botão, parado, com "Fora do Trello"
+ *   só no `title` e no `aria-label` (sem link, sem texto à vista, sem cor nova)
  */
-export function BotaoDoTrello({ href, texto = 'Abrir no Trello', title, pequeno = false, lado = 'depois', className = '' }: { href?: string; texto?: string; title?: string; pequeno?: boolean; lado?: 'antes' | 'depois'; className?: string }) {
+export function BotaoDoTrello({ href, texto = 'Abrir no Trello', title, pequeno = false, lado = 'depois', className = '', fora = false }: { href?: string; texto?: string; title?: string; pequeno?: boolean; lado?: 'antes' | 'depois'; className?: string; fora?: boolean }) {
+  const link = fora ? undefined : href;
   return (
     <BotaoQueSeExpande
       icone={<Icone nome="quadro" tam={pequeno ? 14 : 16} traco={pequeno ? 2.2 : 1.9} />}
-      texto={texto}
-      href={href}
+      texto={fora ? 'Fora do Trello' : texto}
+      href={link}
       lado={lado}
-      disabled={!href}
-      title={title}
+      disabled={!link}
+      title={fora ? 'Fora do Trello' : title}
       className={`botao-do-trello${pequeno ? ' pequeno' : ''}${className ? ` ${className}` : ''}`}
     />
   );

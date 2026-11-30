@@ -3646,6 +3646,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .botao-do-trello:is(:hover, :focus-visible):not(:disabled) { background: var(--trello-fundo); outline: none; }
 .botao-do-trello:focus-visible { box-shadow: 0 0 0 2px var(--trello); }
 .botao-do-trello:disabled { cursor: default; opacity: 0.7; }
+/* parado (sem link, ou o card fora do Trello, #297): só o ícone, nem no toque o texto aparece (o porquê fica no title) */
+.botao-do-trello:disabled .botao-que-se-expande-texto { grid-template-columns: 0fr; opacity: 0; }
 .botao-do-trello.pequeno { height: 28px; padding: 0 7px; border-radius: 8px; font-size: 12.5px; }
 @media (hover: none) { .botao-do-trello { min-height: 44px; } }
 /* o seletor com ícones (SeletorComIcones): a opção que não está escolhida mostra só o ícone (o nome no title e no

@@ -19,8 +19,6 @@
   display: inline-block; padding: 2px 7px; border-radius: 9px 9px 9px 3px; background: var(--tinta); color: var(--papel);
   font: 600 11px/1.3 var(--sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
 }
-/* #297: a marca "fora do Trello", a mesma etiqueta em vermelho (o card que não está mais no Trello) */
-.cu-conversa-novos.fora { background: var(--perigo); color: var(--papel); }
 
 /* o painel */
 .conversa-do-card {

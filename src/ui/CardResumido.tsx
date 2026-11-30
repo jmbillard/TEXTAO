@@ -8,7 +8,6 @@ import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio } from './pecas';
-import { ForaDoTrello } from './ConversaDoCard';
 import { PessoaNoCard, TituloDoCard } from './pecasDoCard';
 import { ConteudoDaProducao, Secao } from './ProducaoAberta';
 import { ArteDaProducao } from './ArteDaProducao';
@@ -219,8 +218,8 @@ function ResumoDoCard(props: Props & { pessoas: readonly PessoaDoCard[]; expandi
       <footer className="pa-pe cu-pe">
         <BotaoQueSeExpande className="botao cr-expandir" icone={<Icone nome="expandir" tam={15} traco={2} />} texto="Abrir o card completo" onClick={expandir} />
         <span className="pa-espaco" />
-        {/* #297: o card que saiu do Trello troca o botão pela marca */}
-        {foraDoTrello ? <ForaDoTrello /> : r.trello?.url && <BotaoDoTrello href={r.trello.url} />}
+        {/* #297: o card que saiu do Trello mostra o mesmo botão, parado */}
+        {(foraDoTrello || r.trello?.url) && <BotaoDoTrello href={r.trello?.url} fora={foraDoTrello} />}
       </footer>
     </div>
   );

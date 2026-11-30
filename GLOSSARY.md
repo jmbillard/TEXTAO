@@ -571,9 +571,9 @@ _Evitar_: excluir, arquivar (arquivar é no Trello)
 **Fora do Trello**:
 O card de uma Produção que foi apagado ou arquivado direto no Trello (#297). O PROMeiro descobre só nas leituras que já
 faz do card (ao abrir o card e na releitura dos checklists), sem webhook, lista, campo ou automação nova. O botão do
-Trello dá lugar à etiqueta vermelha **fora do Trello** (a `EtiquetaDeNovo` com o tom `fora`), no card aberto e no
+Trello fica **desativado** (o mesmo ícone, parado, sem link), com "Fora do Trello" só no `title`, no card aberto e no
 resumido; o card continua nas Produções até alguém apagar, e o Apagar então é só no PROMeiro. O card que volta ao
-quadro (desarquivado) perde a marca na leitura seguinte.
+quadro (desarquivado) volta a ter o botão ativo na leitura seguinte.
 _Evitar_: card perdido, card órfão
 
 **Produção**:

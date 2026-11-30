@@ -350,12 +350,9 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
 
 /** A etiqueta dos novos (#246): a tinta cheia, como um balãozinho de mensagem ("2 novos"). A mesma no balão da conversa,
     na linha dos novos do painel e no Pedido avulso que acabou de chegar à Entrada (#211). */
-/** A marca "fora do Trello" (#297): a `EtiquetaDeNovo` vermelha, no lugar do botão do Trello do card que saiu de lá. */
-export const ForaDoTrello = ({ className = '' }: { className?: string }) => <EtiquetaDeNovo tom="fora" texto="fora do Trello" titulo="O card foi apagado ou arquivado no Trello" className={className} />;
-
-export function EtiquetaDeNovo({ texto, titulo, className = '', tom }: { texto: string; titulo?: string; className?: string; /** #297: "fora" é a marca vermelha "fora do Trello" */ tom?: 'fora' }) {
+export function EtiquetaDeNovo({ texto, titulo, className = '' }: { texto: string; titulo?: string; className?: string }) {
   return (
-    <span className={`cu-conversa-novos${tom ? ` ${tom}` : ''}${className ? ` ${className}` : ''}`} title={titulo}>
+    <span className={`cu-conversa-novos${className ? ` ${className}` : ''}`} title={titulo}>
       {texto}
     </span>
   );
