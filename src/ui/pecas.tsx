@@ -228,7 +228,7 @@ export function NumeroCirculado({ children, traco = 0, className = '' }: { child
   );
 }
 
-/** O "você" à mão, em --ultra, ao lado do que é seu (a sua linha na Pauta, o seu card em Produções, #171). */
+/** O "você" à mão, em --ultra, ao lado do que é seu (a sua linha na Pauta e a cabeça do seu grupo nas Produções, #171; o card leva o seu nome na cor, #299). */
 export function VoceAMao() {
   return <span className="voce-a-mao">você</span>;
 }

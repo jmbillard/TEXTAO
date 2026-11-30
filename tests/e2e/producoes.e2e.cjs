@@ -931,9 +931,22 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.ok(forma.fechar, 'a caixinha tem o ×');
   assert.equal(forma.duracao, 8000, 'o trilho do tempo leva 8 s');
   assert.equal(forma.altura, 2, 'o trilho é um fio de 2 px');
-  // #171: o seu card: a Lia pegou, o card fica tingido de --ultra com o "você" à mão, como a sua linha na Pauta
+  // #171: o seu card: a Lia pegou, o card fica tingido de --ultra, como a sua linha na Pauta; #299: sem o "você", o
+  // nome dela na cor de destaque (a mesma do "você" de antes, --ultra-tinta), e o dos outros na tinta de sempre
   assert.ok(await novela().evaluate((c) => c.classList.contains('seu')), 'o card que a Lia pegou é o dela');
-  assert.equal((await novela().locator('.voce-a-mao').textContent()).trim(), 'você');
+  assert.equal(await p.locator('.prod-card .voce-a-mao').count(), 0, 'o card não leva o "você"');
+  assert.equal((await novela().locator('.prod-designers .prod-nome-seu').textContent()).trim(), 'Lia Moraes');
+  const cores = await novela().evaluate((c) => {
+    const ultra = document.createElement('span');
+    ultra.style.color = 'var(--ultra-tinta)';
+    c.append(ultra);
+    const r = { seu: getComputedStyle(c.querySelector('.prod-nome-seu')).color, outros: getComputedStyle(c.querySelector('.prod-designers-nomes')).color, ultra: getComputedStyle(ultra).color };
+    ultra.remove();
+    return r;
+  });
+  assert.equal(cores.seu, cores.ultra, 'o seu nome na cor de destaque');
+  assert.notEqual(cores.outros, cores.ultra, 'os outros nomes, não');
+  assert.equal(await p.locator('.prod-card:not(.seu) .prod-nome-seu').count(), 0, 'o card dos outros sem a cor');
   const fundos = await novela().evaluate((c) => [getComputedStyle(c).backgroundColor, getComputedStyle(c.closest('.prod-coluna').querySelector('.prod-card:not(.seu)') ?? document.body).backgroundColor]);
   assert.notEqual(fundos[0], fundos[1], 'o seu card tem o fundo tingido');
   assert.equal(await p.locator('.prod-card.seu').count(), await p.locator('.prod-card', { has: p.locator('.prod-designers', { hasText: 'Lia Moraes' }) }).count(), 'só os cards da Lia');

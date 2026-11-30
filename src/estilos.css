@@ -1908,7 +1908,7 @@ a.ficha-marca.trello { text-decoration: none; }
   padding: 10px 14px; border-radius: 10px; background: var(--falta-fundo); color: var(--falta); font: 400 13.5px/1.45 var(--sans);
 }
 .nada-na-agenda { margin: 2px 6px 12px; }
-/* o "você" à mão (VoceAMao): a sua linha na Pauta, o seu card em Produções */
+/* o "você" à mão (VoceAMao): a sua linha na Pauta, a cabeça do seu grupo nas Produções (o card leva o nome na cor, #299) */
 .rel-a-mao { display: inline-block; font: 500 14.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ultra-tinta); }
 .voce-a-mao { display: inline-block; margin-left: 2px; font: 500 13px/1 var(--sans); color: var(--ultra-tinta); }
 /* o número da sua tarefa, circulado à caneta (NumeroCirculado, #171); o círculo se escreve ao chegar */
