@@ -113,7 +113,7 @@ function usePessoasDoCard(c: CardDaSemana, pessoas: readonly PessoaDoCard[]) {
       <span className="cu-pessoas">
         {nomes[papel].map((n) => {
           const chave = `${papel}:${n}`;
-          return <PessoaNoCard key={chave} nomeInteiro p={pessoaPeloNome(pessoas, n, PAPEL[papel])} aberto={aberta === chave} alternar={() => setAberta((a) => (a === chave ? null : chave))} fechar={() => setAberta(null)} />;
+          return <PessoaNoCard key={chave} p={pessoaPeloNome(pessoas, n, PAPEL[papel])} aberto={aberta === chave} alternar={() => setAberta((a) => (a === chave ? null : chave))} fechar={() => setAberta(null)} />;
         })}
       </span>
     ) : (
@@ -154,7 +154,7 @@ function CabecaDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar,
           </TituloDoCard>
           {rev && (
             <span className="card-semana-rubrica cr-rubrica" title={`Revisado por ${r.revisadoPor?.nome}`}>
-              <small>rev.</small> {rev}
+              <small>rev.</small> <b>{rev}</b>
             </span>
           )}
         </div>

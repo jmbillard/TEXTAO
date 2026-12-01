@@ -9,8 +9,11 @@
 .cr-titulo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
 .cr-titulo > .cu-titulo-linha { flex: 0 1 auto; min-width: 0; }
 .cr-titulo > .cu-original, .cr-titulo > .apelido-erro { flex-basis: 100%; }
-.cr-rubrica { flex: none; max-width: 100%; font-size: 23px; }
-.cr-rubrica small { font-size: 17px; }
+/* #336: a rubrica é texto de apoio, no tamanho e na cor da linha da praça e das datas (o "rev." como o "entrou", o
+   nome como o valor), não do peso do título */
+.cr-rubrica { flex: none; max-width: 100%; font-size: 13px; color: var(--tinta2); }
+.cr-rubrica small { font-size: inherit; color: inherit; }
+.cr-rubrica b { font-weight: 500; color: var(--tinta); }
 
 /* as datas: o valor em tinta, o rótulo discreto; o prazo vermelho quando atrasou */
 .cr .cu-linha b { font-weight: 500; color: var(--tinta); }
@@ -26,7 +29,13 @@
 .cr:not(.cr-completo) .cr-secoes > .cu-secao { padding: 8px 0; }
 @media (min-width: 700px) { .cr:not(.cr-completo) .cr-secoes > .cu-secao { grid-template-columns: 112px minmax(0, 1fr); } }
 .cr-pessoas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 34px; }
-.cr-roteiro { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
+/* #336: o Redator e o "Ver o roteiro" na mesma linha, mesmo com nome longo: a pessoa encolhe (o nome curto, com
+   reticências se ainda não couber; o inteiro no title e no balão) e o roteiro fica à direita */
+.cr-pessoas:has(> .cr-roteiro) { flex-wrap: nowrap; }
+.cr-pessoas:has(> .cr-roteiro) > .cu-pessoas { flex: 0 1 auto; min-width: 0; }
+.cr-pessoas:has(> .cr-roteiro) .cu-pessoa-lugar, .cr-pessoas:has(> .cr-roteiro) .cu-pessoa { min-width: 0; max-width: 100%; }
+.cr-pessoas:has(> .cr-roteiro) .cu-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cr-roteiro { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 12px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .cr-roteiro .cu-ver-roteiro { gap: 7px; margin-left: 0; }
 .cr .card-semana-liberacao { margin-top: 4px; padding: 12px 0 0; border-top: 1px solid var(--regua); }
 
@@ -39,8 +48,13 @@
 .cr-expandir { height: 34px; min-width: 34px; padding: 0 8px; }
 
 @media (max-width: 600px) {
-  .cr-roteiro { margin-left: 0; }
   .cr-roteiro .cu-ver-roteiro, .cr-expandir { height: 44px; }
+  /* #336: no celular não cabem a pessoa, o dia e o botão numa linha: a pessoa e o "Ver o roteiro" ficam juntos, e o
+     "roteiro de …" desce para a linha de baixo, embaixo do botão */
+  .cr-pessoas:has(> .cr-roteiro) { flex-wrap: wrap; }
+  .cr-pessoas:has(> .cr-roteiro) > .cu-pessoas { flex: 1 1 0; }
+  .cr-pessoas > .cr-roteiro { display: contents; }
+  .cr-pessoas > .cr-roteiro > .cu-suave { order: 2; flex-basis: 100%; text-align: right; }
   .cr-expandir { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
