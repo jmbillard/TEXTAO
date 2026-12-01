@@ -84,15 +84,74 @@ describe('#345: o ⌘U e o importador não partem um endereço', () => {
 
 describe('#345: acertar a pontuação de uma marca leva o nome limpo ao card, como acerto', () => {
   it('a marca acertada (". 1 VAGA" vira "1 VAGA") renomeia o item do card que ainda tem a pontuação', async () => {
-    const { acertosDaPontuacao } = await import('../src/modelo/checklistDoCard');
-    expect(acertosDaPontuacao({ visto: ['. 1 VAGA NO REALITY 27', 'PAREDAO'], agora: ['1 VAGA NO REALITY 27', 'PAREDAO'], artes: ['. 1 VAGA NO REALITY 27', 'PAREDAO'] })).toEqual([{ antes: '. 1 VAGA NO REALITY 27', depois: '1 VAGA NO REALITY 27' }]);
+    const { acertosDoTexto } = await import('../src/modelo/checklistDoCard');
+    expect(acertosDoTexto({ visto: ['. 1 VAGA NO REALITY 27', 'PAREDAO'], agora: ['1 VAGA NO REALITY 27', 'PAREDAO'], artes: ['. 1 VAGA NO REALITY 27', 'PAREDAO'] })).toEqual([{ antes: '. 1 VAGA NO REALITY 27', depois: '1 VAGA NO REALITY 27' }]);
   });
   it('o card que já tem o nome limpo, a marca que continua com a sobra e o nome que mudou de verdade não são acerto', async () => {
-    const { acertosDaPontuacao } = await import('../src/modelo/checklistDoCard');
-    expect(acertosDaPontuacao({ visto: ['. 1 VAGA'], agora: ['1 VAGA'], artes: ['1 VAGA'] })).toEqual([]);
-    expect(acertosDaPontuacao({ visto: ['. 1 VAGA'], agora: ['1 VAGA,'], artes: ['. 1 VAGA'] })).toEqual([]);
-    expect(acertosDaPontuacao({ visto: ['. 1 VAGA'], agora: ['2 VAGAS'], artes: ['. 1 VAGA'] })).toEqual([]);
-    // o acento e a caixa continuam como estão (só a pontuação sobrando é acerto)
-    expect(acertosDaPontuacao({ visto: ['AMANHA'], agora: ['AMANHÃ'], artes: ['AMANHA'] })).toEqual([]);
+    const { acertosDoTexto } = await import('../src/modelo/checklistDoCard');
+    expect(acertosDoTexto({ visto: ['. 1 VAGA'], agora: ['1 VAGA'], artes: ['1 VAGA'] })).toEqual([]);
+    expect(acertosDoTexto({ visto: ['. 1 VAGA'], agora: ['1 VAGA,'], artes: ['. 1 VAGA'] })).toEqual([]);
+    expect(acertosDoTexto({ visto: ['. 1 VAGA'], agora: ['2 VAGAS'], artes: ['. 1 VAGA'] })).toEqual([]);
+    // o miolo que mudou de verdade não é acerto
+    expect(acertosDoTexto({ visto: ['. 1 VAGA'], agora: ['1 VAGA NO BBB'], artes: ['. 1 VAGA'] })).toEqual([]);
+  });
+});
+
+describe('#367: o acerto de acento e de caixa vai ao card, como acerto', () => {
+  it('a marca acertada só no acento ou na caixa leva o nome certo ao item do card', async () => {
+    const { acertosDoTexto } = await import('../src/modelo/checklistDoCard');
+    expect(acertosDoTexto({ visto: ['AMANHA', 'PAREDAO'], agora: ['AMANHÃ', 'PAREDAO'], artes: ['AMANHA', 'PAREDAO'] })).toEqual([{ antes: 'AMANHA', depois: 'AMANHÃ' }]);
+    expect(acertosDoTexto({ visto: ['Ao Vivo Hoje'], agora: ['AO VIVO HOJE'], artes: ['Ao Vivo Hoje'] })).toEqual([{ antes: 'Ao Vivo Hoje', depois: 'AO VIVO HOJE' }]);
+    // a pontuação sobrando e o acento juntos
+    expect(acertosDoTexto({ visto: ['. AMANHA'], agora: ['AMANHÃ'], artes: ['. AMANHA'] })).toEqual([{ antes: '. AMANHA', depois: 'AMANHÃ' }]);
+  });
+  it('o card que já tem o nome certo, o texto que não mudou e a pontuação do meio não são acerto', async () => {
+    const { acertosDoTexto } = await import('../src/modelo/checklistDoCard');
+    expect(acertosDoTexto({ visto: ['AMANHA'], agora: ['AMANHÃ'], artes: ['AMANHÃ'] })).toEqual([]);
+    // o card com outro acento (mudado no Trello) e o texto que não mudou: o card fica como está
+    expect(acertosDoTexto({ visto: ['AMANHA'], agora: ['AMANHA'], artes: ['AMANHÃ'] })).toEqual([]);
+    expect(acertosDoTexto({ visto: ['AO VIVO!'], agora: ['AO VIVO'], artes: ['AO VIVO!'] })).toEqual([]);
+    // a regra que acha a arte não muda: "AMANHÃ" e "amanhã" são a mesma arte
+    const { mudancasDoTexto } = await import('../src/modelo/checklistDoCard');
+    expect(mudancasDoTexto({ visto: ['AMANHA'], agora: ['AMANHÃ'], artes: ['AMANHA'] }).renomear).toEqual([]);
+  });
+});
+
+describe('#367: o endereço e as versões na mesma marca partem só nas versões', () => {
+  it('a barra do endereço fica, a das versões parte', async () => {
+    const { ehVersoes, partirNasVersoes } = await import('../src/importar/interpretar');
+    expect(ehVersoes('VEJA EM EXEMPLO.COM/BBB AMANHÃ/HOJE')).toBe(true);
+    expect(partirNasVersoes('VEJA EM EXEMPLO.COM/BBB AMANHÃ/HOJE')).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE']);
+    expect(partirNasVersoes('AMANHÃ/HOJE EM EXEMPLO.COM/BBB')).toEqual(['AMANHÃ', 'HOJE EM EXEMPLO.COM/BBB']);
+    expect(partirNasVersoes('SÁBADO/AMANHÃ/HOJE')).toEqual(['SÁBADO', 'AMANHÃ', 'HOJE']);
+    // o endereço sozinho e a data não partem
+    expect(partirNasVersoes('EXEMPLO.COM/BBB')).toEqual(['EXEMPLO.COM/BBB']);
+    expect(partirNasVersoes('SÁBADO 15/11')).toEqual(['SÁBADO 15/11']);
+    // a data junto com as versões continua sem partir (a regra de antes: toda barra entre letras)
+    expect(partirNasVersoes('AMANHÃ/HOJE 15/11')).toEqual(['AMANHÃ/HOJE 15/11']);
+  });
+
+  it('vira uma arte por versão, cada uma com o endereço inteiro', () => {
+    const s = exportar(roteiro(par({ a: 'VEJA EM EXEMPLO.COM/BBB AMANHÃ', id: 'a1', grupo: 'g1' }, '/', { a: 'HOJE', id: 'a2', grupo: 'g1' })));
+    expect(s.artes.map((a) => a.texto)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE']);
+    expect(s.artes.map((a) => a.grupoVersoes)).toEqual(['g1', 'g1']);
+    expect(s.roteiro.versoes).toEqual(['AMANHÃ', 'HOJE']);
+    // o endereço no fim também
+    const fim = exportar(roteiro(par({ a: 'AMANHÃ', id: 'a1', grupo: 'g1' }, '/', { a: 'HOJE EM EXEMPLO.COM/BBB', id: 'a2', grupo: 'g1' })));
+    expect(fim.artes.map((a) => a.texto)).toEqual(['AMANHÃ EM EXEMPLO.COM/BBB', 'HOJE EM EXEMPLO.COM/BBB']);
+    // as versões sem endereço ficam como sempre
+    const sem = exportar(roteiro(par({ a: 'ESTREIA AMANHÃ', id: 'a1', grupo: 'g1' }, '/', { a: 'HOJE', id: 'a2', grupo: 'g1' })));
+    expect(sem.artes.map((a) => a.texto)).toEqual(['ESTREIA AMANHÃ', 'HOJE']);
+    // a marca do ⌘U de antes do #345 (o endereço partido em dois): o endereço se junta e vale para as duas versões
+    const antiga = exportar(roteiro(par({ a: 'VEJA EM EXEMPLO.COM', id: 'a1', grupo: 'g1' }, '/', { a: 'BBB AMANHÃ', id: 'a2', grupo: 'g1' }, '/', { a: 'HOJE', id: 'a3', grupo: 'g1' })));
+    expect(antiga.artes.map((a) => a.texto)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE']);
+  });
+
+  it('o importador parte só nas versões', async () => {
+    const { interpretar, montarDoc } = await import('../src/importar/interpretar');
+    const blocos = [{ tipo: 'p' as const, par: [{ t: 'LOC: ' }, { t: 'VEJA EM EXEMPLO.COM/BBB AMANHÃ/HOJE', u: true, b: true }] }];
+    const imp = interpretar({ arquivo: 'Teste_1_1.docx', formato: 'docx', autor: 'Fulana de Tal', blocos }, { anoPadrao: 2026, hoje: '2026-10-25' });
+    const s = exportar({ id: 't', meta: imp.meta, doc: montarDoc(imp), revisao: 1, criadoEm: '', atualizadoEm: '' });
+    expect(s.artes.map((a) => a.texto)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE']);
   });
 });

@@ -179,6 +179,9 @@ O trecho sublinhado de novo é a mesma arte quando o texto bate sem caixa, acent
 O endereço é uma coisa só (#343): a marca que toca um endereço (site, @ ou e-mail) pega o endereço inteiro, e as marcas
 no mesmo endereço são uma arte só ("CONSULTE O REGULAMENTO EM EXEMPLO.COM" e "/BBB" são "CONSULTE O REGULAMENTO EM
 EXEMPLO.COM/BBB"); vale no envio novo e na leitura de um roteiro já marcado, e o card já enviado não muda sozinho.
+O ⌘U e o importador não partem o endereço (#345); com o endereço e as **versões** na mesma marca ("VEJA EM
+EXEMPLO.COM/BBB AMANHÃ/HOJE"), partem só nas barras das versões, e cada versão leva o endereço inteiro: "VEJA EM
+EXEMPLO.COM/BBB AMANHÃ" e "VEJA EM EXEMPLO.COM/BBB HOJE" (#367).
 A marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaço tem a **pontuação sobrando**: a revisão
 avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
 **Arte feita é riscada** (#343), um padrão só em todo o PROMeiro: a pronta e a que já existe (✓) aparecem riscadas à
@@ -1251,7 +1254,7 @@ No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
-**Mudança de arte** (#337, #338, #339, #347, #364):
+**Mudança de arte** (#337, #338, #339, #347, #364, #367):
 A arte é um dado só: o nome dela na marca do texto da cópia da fila, na Produção, no checklist do card e na coluna das
 artes do Teable. Toda mudança passa por uma operação só no servidor, que recebe **de onde** ela veio (o roteiro, a lista
 ou o Trello), **quem** mudou, o **tipo** (alteração ou acerto do texto, perguntado na hora: o #341) e o antes e o depois;
@@ -1276,7 +1279,10 @@ mudou no Trello". O eco da própria ação do PROMeiro não vira mudança (#340)
 mudança vinda do Trello chega ao **escrito do redator como sugestão** (#364, o caminho da revisão, #196: "Mudou a arte
 no Trello", com quem mudou), aceita com um clique; até ele aceitar, o reenvio (V2 ou letra) sai com o nome do Trello e
 não desfaz a correção. O **fogo** acompanha o nome novo (na lista, no Trello e no roteiro). Os **itens irmãos** da arte
-de vários tipos ("HOJE (RDP)" e "HOJE (CRT)") mudam juntos, no card e no Trello (#364).
+de vários tipos ("HOJE (RDP)" e "HOJE (CRT)") mudam juntos, no card e no Trello (#364). O renomear pela lista (do card
+ou da revisão) também chega ao escrito como sugestão ("Mudou a arte no card", #367); o redator que recusa decide, e o
+reenvio sai com o nome dele. A versão nova subida por arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no
+Trello que ainda não tinha, com a marca "mudou" para a revisão conferir (#367).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
 muda a marca no texto da cópia da fila, também na sala ao vivo (quem está na revisão vê na hora, sem perder o que
 digita), e vai ao card, ao Trello e ao Teable pela mesma operação, com o desfazer. No card sem roteiro (criado à mão no
@@ -1287,10 +1293,12 @@ a marca "mudou no card"; no card aberto, deixa. A arte que não está no texto d
 na caixinha: "só no card: não está no roteiro" (#364).
 _Evitar_: sincronização, atualização das artes
 
-**Acerto do texto** (#337):
+**Acerto do texto** (#337, #345, #367):
 A mudança no texto de uma arte que já estava certa: muda em todo lugar, sem marca, sem aviso e sem contar como
 alteração; fica só uma linha discreta no histórico e na linha do tempo ("acertou o texto da arte"). O contrário da
-**Alteração**, que muda o que a arte diz.
+**Alteração**, que muda o que a arte diz. A marca acertada na revisão só na pontuação que sobrava nas pontas (#345), no
+acento ou na caixa (#367: "AMANHA" → "AMANHÃ") leva o nome certo ao card, ao Trello e ao Teable como acerto; a regra
+que acha a arte (sem acento, sem caixa) não muda, só o nome mostrado acompanha.
 _Evitar_: correção (a **Correção de grafia** é outra coisa)
 
 **Editada** (na Pauta, #233):

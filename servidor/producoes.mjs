@@ -645,7 +645,7 @@ export function criarProducoes(db) {
     mudarArtesMudadas: db.prepare('UPDATE producoes SET artes_mudadas = ? WHERE id = ?'),
     mudarSoOTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ? WHERE id = ?'),
     // os nomes que as artes do card já tiveram e a hora da última mudança de cada uma (#338)
-    nomesDasArtes: db.prepare("SELECT tipo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
+    nomesDasArtes: db.prepare("SELECT tipo, antes, depois, quando, de_onde, quem_nome FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
     // o Teable acompanhou (#338): a coluna das artes passa a ser a lista de agora, sem as renomeadas e as incluídas
     artesAcompanhadas: db.prepare("UPDATE producoes SET artes = ?, artes_quantidade = ?, artes_renomeadas = '{}', artes_novas = ?, atualizada_em = ? WHERE id = ?"),
     // as Produções do Roteiro (#338: a edição do texto chega na hora) e o reenvio que passa o Roteiro para a cópia nova
@@ -1194,6 +1194,30 @@ export function criarProducoes(db) {
     }
     const antigos = Object.fromEntries(artesQueValem(l).map((a) => [a, [...new Set(antes.get(k(a)) ?? [])]]));
     return { antigos, quando: (nome) => horas.get(k(String(nome ?? ''))) ?? null };
+  }
+
+  /**
+   * Os nomes corrigidos no Trello (#367): cada arte renomeada no Trello, com o nome que ela tinha antes e o nome que ela
+   * tem agora no card (o da renomeada, ou o de uma mudança depois dela), quem mudou e quando. Só as que ainda valem.
+   * @returns [{ antes, depois, quem (o nome, ou null), quando }]
+   */
+  function renomeadasNoTrello(id) {
+    const l = q.doId.get(id);
+    if (!l) return [];
+    const k = chaveDeArte;
+    const eventos = q.nomesDasArtes.all(id).filter((e) => e.tipo === 'arte-renomeada' && e.antes && e.depois);
+    const valem = artesQueValem(l);
+    const out = [];
+    eventos.forEach((e, i) => {
+      if (e.de_onde !== DE_ONDE.trello) return;
+      // o nome de agora: as mudanças depois desta, uma atrás da outra
+      let agora = String(e.depois);
+      for (const d of eventos.slice(i + 1)) if (k(String(d.antes)) === k(agora)) agora = String(d.depois);
+      const noCard = valem.find((a) => k(a) === k(agora));
+      if (!noCard || k(noCard) === k(String(e.antes))) return;
+      out.push({ antes: String(e.antes), depois: noCard, quem: e.quem_nome ?? null, quando: String(e.quando) });
+    });
+    return out;
   }
 
   /**
@@ -2156,6 +2180,7 @@ export function criarProducoes(db) {
     /** O evento da arte apontada no card (#347) que o desfazer marca. */
     ultimaApontada: (id, antes, depois) => q.ultimaApontada.get(id, String(antes), String(depois))?.id ?? null,
     nomesDasArtes,
+    renomeadasNoTrello,
     artesParaOTeable,
     teableAcompanhou,
     /** As Produções do Roteiro (#338), as que não estão arquivadas nem apagadas. */
