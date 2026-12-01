@@ -1374,6 +1374,7 @@ kbd {
 .pendencia-acoes .botao-texto { font-size: 12.5px; }
 .pendencia-acoes .forte { color: var(--tinta); font-weight: 600; }
 /* as leituras possíveis da data a confirmar (#346, SugestoesEmBotoes): "26/12?" "12/2?", antes do "Escolher" */
+.pendencia-acoes:has(.sugestoes-em-botoes) { align-items: baseline; }
 .pendencia-acoes .sugestoes-em-botoes { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .pendencia-acoes .sugestoes-em-botoes .ligar-sug { font-size: 14px; }
 
@@ -3068,6 +3069,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .secao-trello.encolhida .coluna-corpo { min-height: 0; }
   .secao-trello.encolhida .card-semana .card-semana-abrir { min-height: 44px; display: flex; align-items: center; padding: 6px 16px 6px 9px; }
   .secao-trello.encolhida .card-semana .card-semana-sinal { right: 8px; }
+  /* com o "até 20/9" (#346), a claquete e ele um embaixo do outro */
+  .secao-trello.encolhida .card-semana .card-semana-abrir:has(.card-semana-ate) { flex-direction: column; align-items: stretch; justify-content: center; }
   .secao-trello.encolhida .card-semana .card-semana-claquete { font-size: 12px; white-space: normal; overflow: visible; text-overflow: clip; }
   /* o "sem data" numa grade de dois, embaixo; no pé, o "ver a semana inteira" e os "dias anteriores" */
   .semana-avulsa { margin-top: 16px; }
