@@ -266,3 +266,26 @@
      os seus plantões estão no bloco */
   .hoje-escala-grade .cfg-arte-marca { display: none; }
 }
+
+/* os blocos do Produtor da edição (#275). O resumo (o que sobrou, a pauta de amanhã, as claquetes sem Produção): o
+   desenho do item, sem o hover de quem abre (não é card); o título na letra da claquete do item, os números do app
+   (Inter, 600, tabular) e o botão do Montar à direita. Os estados vão na etiqueta tingida, nunca numa faixa na borda */
+.prod-card.item.hoje-resumo-item:hover { background: transparent; }
+.hoje-resumo-titulo { font: 600 14px/1.35 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.hoje-resumo-n { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+.hoje-resumo-n .ct-num { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta); }
+.hoje-resumo-n.tarde .ct-num { color: var(--falta); }
+.hoje-resumo-claquetes { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.hoje-resumo-claquetes .prod-claquete { font-size: 12px; overflow-wrap: anywhere; }
+.hoje-estado-da-pauta { padding: 1px 7px; border-radius: 9px; background: color-mix(in srgb, var(--falta) 14%, transparent); font: 500 11px/1.4 var(--sans); color: var(--falta); white-space: nowrap; }
+.hoje-estado-da-pauta[data-estado='publicado'] { background: color-mix(in srgb, var(--neutro) 70%, transparent); color: var(--tinta2); }
+.hoje-noar { padding: 0 7px; border-radius: 9px; background: color-mix(in srgb, var(--neutro) 70%, transparent); font: 500 11px/1.5 var(--sans); color: var(--tinta2); white-space: nowrap; }
+.hoje-resumo-sem-editor .ct-num { color: var(--falta); }
+.prod-card.item > .prod-acoes .hoje-ir-montar { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+/* as Ausências que chegaram: o desenho do aviso (a bolinha de quem, quem e o quê, a observação), sem o clique nem o × */
+.hoje-ausencia { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; padding: 12px 18px; }
+.hoje-ausencia .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
+@media (max-width: 700px) {
+  .hoje-ausencia { padding: 12px 16px; }
+  .prod-card.item > .prod-acoes .hoje-ir-montar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; margin-left: auto; }
+}

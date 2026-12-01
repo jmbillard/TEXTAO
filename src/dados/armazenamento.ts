@@ -1403,7 +1403,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { PanoramaDoDia, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { AusenciaMarcada, EdicaoDoDia, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -2065,7 +2065,12 @@ export interface LeituraDoHoje {
   designers?: string[];
   /** a Minha escala (#320): as equipes da pessoa (as abas da escala da equipe) e, de cada escala que ela tem (a da arte,
       a da edição), a semana e os próximos plantões; sem escala, não vem */
-  escala?: MinhaEscalaNoHoje;
+  escala?: MinhaEscalaNoHoje;  /** os do Produtor da edição (#275), para quem monta a pauta: Hoje na edição (a arte atrasada e o que sobrou sem
+      editor; com a Pauta fora do ar, o motivo em `erro`), a pauta de amanhã no Montar e as ausências que chegaram (com o
+      nome de quem marcou) */
+  edicao?: EdicaoDoDia & { erro?: string };
+  amanha?: PautaDeAmanha;
+  ausencias?: AusenciaMarcada[];
 }
 /** A Minha escala no Hoje (#320). */
 export interface MinhaEscalaNoHoje {

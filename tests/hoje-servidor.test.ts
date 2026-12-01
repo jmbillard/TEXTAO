@@ -570,3 +570,106 @@ describe('a Minha escala da edição no Hoje (#320)', () => {
     expect(pedidosAoTrello.slice(antes)).toEqual([]);
   });
 });
+
+/* Os blocos do Produtor da edição (#275): GET /api/inicio dá, para quem monta a pauta, Hoje na edição (a arte atrasada
+   do que a edição faz hoje e o que sobrou sem editor), Amanhã (o rascunho do Montar e as claquetes sem Produção) e as
+   ausências que chegaram. Junto, a Minha pauta de quem também é editor, sem repetir o card. Nada vai ao Trello. */
+describe('os blocos do Produtor da edição no Hoje (#275)', () => {
+  const HOJE = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const mais = (n: number) => new Date(Date.parse(`${HOJE}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
+  const dm = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
+  const sp = (dia: string, h: string) => new Date(`${dia}T${h}:00-03:00`).toISOString();
+  const DO_TEO = `Cozinha de Vó ${dm(HOJE)} SP`;
+  const DO_RUI = `Show da Tarde ${dm(HOJE)} SP`;
+  const SOBROU = `Viagem Sonora ${dm(HOJE)} SP`;
+  const NO_PRAZO = `Jogo Final ${dm(HOJE)} SP`;
+  const AMANHA = `Rio Verão ${dm(mais(1))} SP`;
+  const AMANHA_VAGA = `Bola Rolando ${dm(mais(1))} SP`;
+  const SEM_PRODUCAO = `Feira do Livro ${dm(mais(1))} SP`;
+  const EDITORES = { teo: { id: 'recEdTeo', title: 'Téo Barreto' }, rui: { id: 'recEdRui', title: 'Rui Paiva' } };
+  const posicao = (id: string, claquete: string, editor: { id: string; title: string } | null, dia: string) =>
+    registro(id, { claquete, key: claquete.toUpperCase(), editor, data: sp(dia, '00:00'), expediente_inicio: sp(dia, '09:00'), expediente_fim: sp(dia, '18:00'), anotacao: null, alterado_em: ha(0) });
+
+  async function doProdutor() {
+    const db = abrirBanco(':memory:');
+    const nomes = { ...NOMES, EDICAO_producao: 'pauta_pg', editores: 'editores_pg', KEY_editores: 'kedi_pg' };
+    const arte = (id: string, claquete: string) => registro(id, { card_ID: card(Number(id.slice(-1))), claquete, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', artes: 'HOJE', data_entrada: ha(2), __last_modified_time: ha(2) });
+    const teable = teableFalso(nomes, {
+      registros: {
+        ARTE_producao: [arte('recA1', DO_TEO), arte('recA2', DO_RUI), arte('recA3', SOBROU), arte('recA4', NO_PRAZO), arte('recA5', AMANHA), arte('recA6', AMANHA_VAGA)],
+        exibicoes: [],
+        designers: [registro('recDesignerDora', { designer: 'Dora Lima', email: 'dora@empresa.com', designer_ID: 'membroDora', status: 'ativo' })],
+        atracoes: [],
+        EDICAO_producao: [posicao('recPt1', DO_TEO, EDITORES.teo, HOJE), posicao('recPt2', DO_RUI, EDITORES.rui, HOJE), posicao('recPt3', SOBROU, null, HOJE), posicao('recPt4', NO_PRAZO, EDITORES.teo, HOJE), posicao('recPt5', SEM_PRODUCAO, EDITORES.teo, mais(1))],
+        editores: [registro('recEdTeo', { editor: 'Téo Barreto', email: 'teo@empresa.com' }), registro('recEdRui', { editor: 'Rui Paiva', email: 'rui@empresa.com' })],
+        KEY_editores: [],
+      },
+    });
+    const pedidosAoTrello: string[] = [];
+    const buscar = async (endereco: string, init: RequestInit = {}) => {
+      pedidosAoTrello.push(`${init.method ?? 'GET'} ${new URL(endereco).pathname}`);
+      return Response.json([]);
+    };
+    const env = { ...ENV, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores' };
+    const app = criarApp({ db, env, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (e: Record<string, string>) => criarCadastros(e, { buscar: teable }), trello: (e: unknown, deps: Record<string, unknown>) => criarTrello(e, { ...deps, buscar }) });
+    const servidor = createServer(app);
+    await new Promise<void>((ok) => servidor.listen(0, ok));
+    parar = async () => {
+      await app.fechar();
+      await new Promise<void>((ok) => servidor.close(() => ok()));
+    };
+    await app.tabelasProntas;
+    await app.releituraPronta;
+    await app.pessoasProntas;
+    const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+    const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
+    // as atrasadas: a do Téo e a do Rui, com o prazo de ontem; a do Jogo, no prazo
+    for (const c of [DO_TEO, DO_RUI, SOBROU]) db.prepare('UPDATE producoes SET prazo_em = ? WHERE claquete = ?').run(sp(mais(-1), '18:00'), c);
+    db.prepare('UPDATE producoes SET prazo_em = ? WHERE claquete = ?').run(sp(mais(2), '18:00'), NO_PRAZO);
+    darPapel(db, 'rui@empresa.com', 'produtor-edicao');
+    darPapel(db, 'bia@empresa.com', 'produtor-edicao');
+    return { db, rui: como('rui@empresa.com'), bia: como('bia@empresa.com'), teo: como('teo@empresa.com'), pedidosAoTrello };
+  }
+
+  type Edicao = {
+    edicao: { atrasadas: { card: Card; editor: string; noAr: boolean; curta: string | null }[]; sobrou: { claquete: string }[] };
+    amanha: { dia: string; estado: string; claquetes: number; semEditor: number; ausencias: number; semProducao: string[] };
+    ausencias: { editor: string; tipo: string; de: string; ate: string; por: string }[];
+    pauta: { hoje: { card: Card }[] };
+  };
+
+  it('Hoje na edição, Amanhã e as ausências que chegaram; o card da Minha pauta vira a linha curta; nada vai ao Trello', async () => {
+    const { rui, bia, pedidosAoTrello } = await doProdutor();
+    // o rascunho de amanhã: o Téo com uma claquete e a vaga com outra; a ausência marcada pela Bia
+    const rascunho = [
+      { id: 'pos-1', turno: 'tarde', editor: 'Téo Barreto', horario: '14h às 22h', demandas: [{ id: 'd-1', texto: AMANHA }] },
+      { id: 'pos-2', turno: 'manha', editor: '', horario: '6h às 15h', demandas: [{ id: 'd-2', texto: AMANHA_VAGA }] },
+    ];
+    expect((await bia(`/api/montar-pauta?dia=${mais(1)}`, { method: 'PUT', body: JSON.stringify({ posicoes: rascunho }) })).status).toBe(200);
+    expect((await bia(`/api/montar-pauta/ausencias?dia=${mais(1)}`, { method: 'POST', body: JSON.stringify({ editor: 'Lia Moraes', tipo: 'folga', de: mais(1) }) })).status).toBe(200);
+    const antes = pedidosAoTrello.length;
+    const r = await rui('/api/inicio');
+    expect(r.status).toBe(200);
+    const h = (await r.json()) as Edicao;
+    expect(h.pauta.hoje.map((i) => i.card.claquete)).toEqual([DO_RUI]);
+    expect(h.edicao.atrasadas.map((a) => [a.card.claquete, a.editor, a.noAr, a.curta])).toEqual([
+      [DO_TEO, 'Téo Barreto', true, null],
+      [DO_RUI, 'Rui Paiva', true, 'pauta'],
+      [SOBROU, '', true, null],
+    ]);
+    expect(h.edicao.sobrou.map((s) => s.claquete)).toEqual([SOBROU]);
+    expect(h.amanha).toEqual({ dia: mais(1), estado: 'rascunho', claquetes: 2, semEditor: 1, ausencias: 1, semProducao: [SEM_PRODUCAO] });
+    expect(h.ausencias.map((a) => [a.editor, a.tipo, a.de, a.por])).toEqual([['Lia Moraes', 'folga', mais(1), 'Bia']]);
+    // quem marcou não recebe a própria ausência como chegada
+    expect(((await (await bia('/api/inicio')).json()) as Edicao).ausencias).toEqual([]);
+    expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+
+  it('o Editor, que não monta a pauta, não recebe os blocos da coordenação da edição', async () => {
+    const { db, teo } = await doProdutor();
+    darPapel(db, 'teo@empresa.com', 'editor');
+    const h = await (await teo('/api/inicio')).json();
+    expect(h).toHaveProperty('pauta');
+    for (const k of ['edicao', 'amanha', 'ausencias']) expect(h).not.toHaveProperty(k);
+  });
+});

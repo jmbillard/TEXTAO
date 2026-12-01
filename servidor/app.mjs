@@ -19,7 +19,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
+import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -103,7 +103,7 @@ import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, cardsDoHoje, cardsQueMudaram, equipeDoDia, panoramaDoDia, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
@@ -3248,6 +3248,48 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
+   * Os blocos do Produtor da edição no Hoje (#275, src/modelo/hoje.ts), para quem monta a pauta. **Hoje na edição**
+   * (`edicaoDoDia`): a pauta de hoje inteira, pela mesma junção e o mesmo cruzamento com a Produção da Pauta (a do
+   * Teable e a publicada), e as Produções que vão ao ar hoje: as de arte atrasada e as claquetes que sobraram sem
+   * editor; o card que já mora noutro bloco da pessoa (`ondeMora`) vira a linha curta. **Amanhã** (`pautaDeAmanha`): o
+   * rascunho do Montar (o estado, as claquetes, as sem editor, quem está fora) e as claquetes sem Produção (as de fora
+   * no Teable e as do rascunho que não casam, a mesma regra do Montar). **As ausências que chegaram**
+   * (`ausenciasQueChegaram`), com o nome de quem marcou. Com a Pauta fora do ar, a edição de hoje só com o que vai ao ar
+   * e o motivo em `erro`. Só lê; nada vai ao Trello.
+   */
+  async function coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) {
+    const hoje = diaEmSaoPaulo(Date.now());
+    const amanha = diaVizinho(hoje, 1);
+    const { linhas: lidas, erro } = await pautaJuntaNosDias([hoje]);
+    const semPraca = (chave) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
+    const cruzadas = cruzarComAProducao(lidas, producoes.naPauta(new Date(Date.now() - 120 * 86_400_000).toISOString(), atracaoDaClaquete), semPraca);
+    const posicoes = soAsQueCasam(cruzadas).linhas.flatMap((l) => {
+      const p = l.tipo === 'claquete' ? producaoDaClaqueteDaPauta(l, pracas) : null;
+      return p ? [{ producao: p.id, dia: l.dia, editor: l.editor ?? '' }] : [];
+    });
+    const naTela = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
+    const jaLidas = new Set(naTela.map((c) => c.id));
+    const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id, atracaoDaClaquete)).filter(Boolean);
+    const edicao = edicaoDoDia({ posicoes, cards: comAsVersoesDeTodos([...naTela, ...daPauta]), hoje, ondeMora });
+    // amanhã: o rascunho do Montar e o que fica de fora (as claquetes sem Produção)
+    const lido = escala.lerDia(amanha);
+    const paraDistribuir = distribuicao.paraDistribuir(amanha);
+    const doRascunho = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...paraDistribuir.map((d) => d.texto)].filter((t) => tipoDaLinha(t.trim(), false) === 'claquete');
+    const casam = casamNoDia(doRascunho, amanha);
+    let deFora = [];
+    try {
+      const doTeable = await pauta.dia(amanha);
+      deFora = soAsQueCasam(cruzarComAProducao(doTeable.linhas, producoesPerto(amanha), semPracaDaPauta)).deFora.filter((f) => f.tipo === 'claquete').map((f) => f.texto);
+    } catch (e) {
+      console.error('[inicio] a pauta de amanhã no Teable:', e instanceof Error ? e.message : e);
+    }
+    const amanhaNaPauta = pautaDeAmanha({ dia: amanha, estado: lido.estado, posicoes: lido.posicoes, paraDistribuir, ausencias: ausencias.noPeriodo(amanha, amanha), semProducao: [...deFora, ...doRascunho.filter((_, i) => !casam[i])] });
+    const quem = (email) => (email ? (pessoas.designerDoEmail(email)?.nome ?? nomeDoEmail(email)) : '');
+    const chegaram = ausenciasQueChegaram(ausencias.historico(null), { hoje, eu: eu.email }).map(({ apagadaEm: _a, ...a }) => ({ ...a, por: quem(a.por) }));
+    return { edicao: { ...edicao, ...(erro ? { erro } : {}) }, amanha: amanhaNaPauta, ausencias: chegaram };
+  }
+
+  /**
    * A escala da edição nos dias (#320), para a Minha escala e a escala da equipe do Hoje: a da Pauta (`escalaDaPauta`, a
    * publicada que vale ou a foto da planilha) e quem está fora (as ausências do PROMeiro e a planilha). Devolve o dia de
    * cada editor (`diaDaEdicao`) e os nomes que aparecem nos dias. O motivo da ausência só com `comMotivo` (a coordenação,
@@ -5246,8 +5288,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // (#272), para quem edita: o recado do dia, a pauta dele (o hoje e os próximos dias, a união da pauta com as
       // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho da saída da arte pede. Os do
       // Redator (#273), para quem escreve: Escrevendo, Voltou para você e O resto do ciclo. Os do Produtor do design (#274),
-      // para quem atribui arte e cuida da escala da arte: o Panorama, A equipe hoje e os designers do Atribuir. Só o que o
-      // PROMeiro guarda (e a Pauta, como a tela da Pauta lê): nada do Trello
+      // para quem atribui arte e cuida da escala da arte: o Panorama, A equipe hoje e os designers do Atribuir. Os do
+      // Produtor da edição (#275), para quem monta a pauta: Hoje na edição, Amanhã e as ausências que chegaram. Só o que
+      // o PROMeiro guarda (e a Pauta, como a tela da Pauta lê): nada do Trello
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const designer = pode(eu, 'producoes') ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null;
       const editor = pode(eu, 'editar') ? ((await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome ?? null) : null;
@@ -5259,7 +5302,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a Minha escala (#320): a semana e os próximos plantões, da escala da arte e da edição; sem escala, nada
       const comEscala = await minhaEscalaNoHoje(eu, editor).catch((e) => (console.error('[inicio] a minha escala:', e.message), null));
       const escalaNoHoje = comEscala ? { escala: comEscala } : {};
-      if (!designer && !editor && !escreve) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje });
+      // os do Produtor da edição (#275): de quem monta a pauta
+      const montaAPauta = pode(eu, 'pauta');
+      if (!designer && !editor && !escreve && !montaAPauta) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje });
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -5279,7 +5324,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // os do Produtor do design (#274), para quem atribui arte e cuida da escala da arte: o Panorama da equipe inteira
       // (as Produções da tela e as entregues hoje), A equipe hoje pela escala da arte e os designers do Atribuir
       const coordena = designer && pode(eu, 'escala-arte') ? coordenacaoDoDesign(designer, eu, new Set(chegou.map((c) => c.id)), atracaoDaClaquete) : null;
-      const naTela = [...meus, ...chegou, ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => a.card) : []), ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : [])];
+      // os do Produtor da edição (#275): o card que já mora inteiro noutro bloco da pessoa vira a linha curta
+      const ondeMora = new Map([
+        ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => [a.card.id, 'panorama']) : []),
+        ...(daPauta ? daPauta.hoje.map((i) => [i.card.id, 'pauta']) : []),
+        ...chegou.map((c) => [c.id, coordena ? 'semdesigner' : 'chegou']),
+        ...meus.map((c) => [c.id, 'meus']),
+      ]);
+      const daEdicao = montaAPauta ? await coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) : null;
+      const naTela = [...meus, ...chegou, ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => a.card) : []), ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []), ...(daEdicao ? daEdicao.edicao.atrasadas.filter((a) => !a.curta).map((a) => a.card) : [])];
       // os do Redator (#273): o que ele escreve, o que voltou para ele e o resto do ciclo (a marca "mudou" pela Produção)
       const roteiros = escreve ? await roteirosDoRedatorNoHoje(eu, [designer ?? '', editor ?? '', eu.nome ?? '']) : null;
       const dosRoteiros = roteiros ? [...roteiros.voltou, ...roteiros.ciclo].map((r) => r.producao).filter(Boolean) : [];
@@ -5287,7 +5340,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const abertos = cardsAbertos.abertos(eu.email, [...naTela.map((c) => c.id), ...dosRoteiros]);
       const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
-      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...escalaNoHoje });
+      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje });
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico

@@ -664,6 +664,8 @@ export function App() {
   // a entrada "Montar a pauta" (#123), na cabeça da Pauta (#286), só para a coordenação
   const descarteDaLista = { fora: descarte.fora, descartar: descarte.descartar, apaga: pode('apagar') };
   const montarAPauta = souCoordenacao() ? () => ir({ t: 'montar', dia: '' }) : undefined;
+  // o mesmo atalho no Hoje do Produtor da edição (#275), no dia certo (o Escalar de hoje, o Montar de amanhã)
+  const montarNoDia = souCoordenacao() ? (dia: string) => ir({ t: 'montar', dia }) : undefined;
   const seletorDeArea = <SeletorDeArea areas={areas} atual={areaAgora ?? 'designer'} admin={pode('roteiros-de-todos')} trocar={irParaArea} />;
   /** A linha do logo das telas da Designer fora da fila (#159): Produções, Filmes e a Pauta da edição. É a mesma da fila
       (o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares), para nada pular ao trocar de tela; os
@@ -721,7 +723,7 @@ export function App() {
     <ProvedorDaBuscaDaTela>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoDaTela()}>
-      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} />}
+      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} montar={montarNoDia} />}
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros

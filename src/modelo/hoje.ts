@@ -11,14 +11,16 @@ import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
 import type { TurnoDaEscala } from './escala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
-import type { Turno } from './pauta.ts';
+import { tipoDaLinha, type Turno } from './pauta.ts';
+import type { Ausencia } from './ausencias.ts';
 import type { Permissao } from './papeis.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
 
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
-    Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. */
-export type IdDoBloco = 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'escala' | 'fila';
+    Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. Os do Produtor da edição (#275): Hoje na
+    edição, Amanhã e as Ausências. */
+export type IdDoBloco = 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'escala' | 'fila';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
     depois as colunas e a Fila no fim). */
@@ -32,7 +34,9 @@ export interface BlocosDoHoje {
  * os do Editor (#272: o Recado do dia e a Minha pauta numa coluna, os Próximos dias na outra), de quem edita (`editar`);
  * os do Redator (#273: Escrevendo e Voltou para você numa coluna, O resto do ciclo na outra), de quem escreve roteiros
  * (`escrever`); os do Produtor do design (#274: o Panorama, A equipe hoje e o Sem designer, no lugar do Chegou), de quem
- * atribui arte e cuida da escala da arte (`escala-arte`); quem tem mais de um junta todos, na ordem Designer, Editor, Redator. A Fila é de quem revisa a arte
+ * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: Hoje na edição, Amanhã e as
+ * Ausências, antes dos Próximos dias), de quem monta a pauta (`pauta`); quem tem mais de um junta todos, na ordem
+ * Designer, Editor, Redator. A Fila é de quem revisa a arte
  * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos; a Minha escala (#320), de
  * quem atribui arte ou edita (o servidor não manda nada sem a escala da pessoa, e o bloco não aparece).
  */
@@ -43,11 +47,13 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   // Atribuir ao lado do Produzir) toma o lugar do Chegou, que mostraria os mesmos cards
   const coordena = arte && tem('escala-arte');
   const edita = tem('editar');
+  // a coordenação da edição (#275): quem monta a pauta vê a edição de hoje, a pauta de amanhã e as ausências
+  const montaAPauta = tem('pauta');
   const escreve = tem('escrever');
   return {
     colunas: [
       [...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
-      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
+      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha', 'ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
     lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : []), ...(arte && tem('revisar') ? (['fila'] as const) : [])],
@@ -425,4 +431,102 @@ export function equipeDoDia(
   });
   const avista = (p: PessoaDaEquipe) => foraHoje(p.hoje) && p.carga.atrasadas > 0;
   return [...linhas.filter(avista), ...linhas.filter((p) => !avista(p))];
+}
+
+/* ---------- os blocos do Produtor da edição (#275) ---------- */
+
+/** O bloco em que o card já mora inteiro, para a linha curta (o card não aparece inteiro duas vezes): os Meus cards
+    ("seu"), o Sem designer ou o Chegou, a Minha pauta ("sua pauta") e o Panorama. */
+export type OndeMora = 'meus' | 'semdesigner' | 'chegou' | 'pauta' | 'panorama';
+
+/** Uma atrasada de Hoje na edição: o card, quem edita hoje ('' sem editor), se vai ao ar hoje e, quando ele já mora
+    noutro bloco da pessoa, a linha curta. */
+export interface AtrasadaNaEdicao {
+  card: CardDaProducao;
+  editor: string;
+  noAr: boolean;
+  curta: OndeMora | null;
+}
+
+/** Uma claquete de hoje que sobrou sem editor. */
+export interface SobrouNaEdicao {
+  producao: string;
+  claquete: string;
+}
+
+export interface EdicaoDoDia {
+  atrasadas: AtrasadaNaEdicao[];
+  sobrou: SobrouNaEdicao[];
+}
+
+/**
+ * Hoje na edição (#275, a spec #268, história 23). **As atrasadas**: as Produções do que a edição faz hoje (as
+ * posições da pauta de hoje, de qualquer editor, na ordem da pauta) e das que vão ao ar hoje, com o prazo da arte
+ * vencido (`atrasou`), a mais atrasada primeiro; cada uma com quem a edita hoje (a posição; sem ela, o editor gravado)
+ * e, quando já mora inteira noutro bloco da pessoa (`ondeMora`), a linha curta. **O que sobrou**: as claquetes da pauta
+ * de hoje sem editor (a posição sem ninguém), uma vez cada; a que tem editor noutra posição não sobrou. A posição sem
+ * card (apagado, arquivado) não conta.
+ */
+export function edicaoDoDia({ posicoes, cards, hoje, agora = Date.now(), ondeMora = new Map() }: { posicoes: readonly { producao: string; dia: string; editor: string }[]; cards: readonly CardDaProducao[]; hoje: string; agora?: number; ondeMora?: ReadonlyMap<string, OndeMora> }): EdicaoDoDia {
+  const porId = new Map(cards.map((c) => [c.id, c]));
+  const deHoje = posicoes.filter((p) => p.dia === hoje && porId.has(p.producao));
+  const editorDe = new Map<string, string>();
+  for (const p of deHoje) if (p.editor.trim() && !editorDe.has(p.producao)) editorDe.set(p.producao, p.editor.trim());
+  const ids = [...new Set([...deHoje.map((p) => p.producao), ...cards.filter((c) => c.exibe === hoje).map((c) => c.id)])];
+  const atrasadas = peloPrazo(ids.map((id) => porId.get(id)!).filter((c) => atrasou(c, agora)));
+  const sobrou = [...new Set(deHoje.filter((p) => !p.editor.trim() && !editorDe.has(p.producao)).map((p) => p.producao))];
+  return {
+    atrasadas: atrasadas.map((card) => ({ card, editor: editorDe.get(card.id) ?? card.editor ?? '', noAr: card.exibe === hoje, curta: ondeMora.get(card.id) ?? null })),
+    sobrou: sobrou.map((id) => ({ producao: id, claquete: porId.get(id)!.claquete })),
+  };
+}
+
+/** A pauta de amanhã no Montar: o estado do dia, quantas claquetes, quantas sem editor, quantos estão fora e as
+    claquetes sem Produção. */
+export interface PautaDeAmanha {
+  dia: string;
+  estado: 'vazio' | 'rascunho' | 'publicado' | 'alterado';
+  claquetes: number;
+  semEditor: number;
+  ausencias: number;
+  semProducao: string[];
+}
+
+/**
+ * Amanhã (#275, a spec #268, histórias 24 e 25): a pauta do dia como está no Montar. As claquetes do rascunho (as
+ * demandas que são claquete, nas posições e no "para distribuir"; a info não conta), as sem editor (as da posição sem
+ * ninguém e as do "para distribuir"), quantas pessoas estão fora no dia (uma vez cada) e as claquetes sem Produção (as
+ * que a Pauta deixa de fora, uma vez cada, sem caixa nem acento).
+ */
+export function pautaDeAmanha({ dia, estado, posicoes, paraDistribuir, ausencias, semProducao }: { dia: string; estado: PautaDeAmanha['estado']; posicoes: readonly { editor: string; demandas: readonly { texto: string }[] }[]; paraDistribuir: readonly { texto: string }[]; ausencias: readonly Pick<Ausencia, 'editor' | 'de' | 'ate'>[]; semProducao: readonly string[] }): PautaDeAmanha {
+  const claquetes = (l: readonly { texto: string }[]) => l.filter((d) => tipoDaLinha(d.texto.trim(), false) === 'claquete').length;
+  const fora = new Set(ausencias.filter((a) => a.de <= dia && dia <= a.ate).map((a) => nomeComparavel(a.editor)));
+  const vistas = new Set<string>();
+  return {
+    dia,
+    estado,
+    claquetes: posicoes.reduce((n, p) => n + claquetes(p.demandas), 0) + claquetes(paraDistribuir),
+    semEditor: posicoes.filter((p) => !p.editor.trim()).reduce((n, p) => n + claquetes(p.demandas), 0) + claquetes(paraDistribuir),
+    ausencias: fora.size,
+    semProducao: semProducao.filter((t) => !vistas.has(nomeComparavel(t)) && !!vistas.add(nomeComparavel(t))),
+  };
+}
+
+/** Quantos dias para trás a ausência marcada ainda "chegou" (#275): uma semana. */
+export const DIAS_DAS_AUSENCIAS = 7;
+
+/** Uma ausência como o histórico guarda: quem marcou (o e-mail), quando e quando foi apagada. */
+export type AusenciaMarcada = Ausencia & { por: string | null; em: string; apagadaEm: string | null };
+
+/**
+ * As ausências que chegaram (#275, a spec #268, história 25): as marcadas por outra pessoa (não pelo e-mail de quem
+ * vê) nos últimos `DIAS_DAS_AUSENCIAS` dias, ainda não apagadas e que ainda valem (o fim é hoje ou depois), a marcada
+ * por último primeiro.
+ */
+export function ausenciasQueChegaram(historico: readonly AusenciaMarcada[], { hoje, agora = Date.now(), eu }: { hoje: string; agora?: number; eu: string }): AusenciaMarcada[] {
+  const minha = eu.trim().toLowerCase();
+  const desde = agora - DIAS_DAS_AUSENCIAS * 86_400_000;
+  return historico
+    .filter((a) => !a.apagadaEm && a.ate >= hoje && Date.parse(a.em) >= desde && (a.por ?? '').trim().toLowerCase() !== minha)
+    .sort((a, b) => b.em.localeCompare(a.em));
 }

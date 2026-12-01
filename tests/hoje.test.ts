@@ -2,7 +2,7 @@
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { alteracoesParaORedator, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -32,13 +32,19 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(['ver', 'escrever']).colunas).toEqual([['escrevendo', 'voltou'], ['ciclo']]);
   });
 
-  it('o Editor (#272) vê o Recado do dia e a Minha pauta numa coluna e os Próximos dias na outra; o Produtor da edição herda', () => {
+  it('o Editor (#272) vê o Recado do dia e a Minha pauta numa coluna e os Próximos dias na outra', () => {
     expect(blocosDoHoje(doPapel('editor'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos', 'escala'] });
-    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos', 'escala'] });
+  });
+
+  it('o Produtor da edição (#275) herda os do Editor e, na outra coluna, ganha Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias', () => {
+    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['edicao', 'amanha', 'ausencias', 'proximos']], lateral: ['avisos', 'escala'] });
+    // pela permissão de montar a pauta, não pelo nome do papel
+    expect(blocosDoHoje(['ver', 'editar', 'pauta']).colunas).toEqual([['recado', 'pauta'], ['edicao', 'amanha', 'ausencias', 'proximos']]);
+    expect(blocosDoHoje(['ver', 'pauta']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
   });
 
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'proximos', 'ciclo']], lateral: ['avisos', 'escala', 'fila'] });
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala', 'fila'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
@@ -366,5 +372,105 @@ describe('A equipe hoje (#274), pela escala da arte', () => {
   it('sem ninguém de folga com atraso, a ordem dos nomes fica', () => {
     const e = equipeDoDia(pessoas, cards.filter((c) => c.id !== 'd1'), { dia: HOJE, escala, turnos, agora, eu: 'nino@exemplo.com' });
     expect(e.map((p) => p.nome)).toEqual(['Nino Prado', 'Duda Farias', 'Sol Ramos', 'Vera Antunes']);
+  });
+});
+
+describe('Hoje na edição (#275): a arte atrasada do que a edição faz hoje e o que sobrou sem editor', () => {
+  const HOJE = '2026-12-01';
+  // 1/12, 15h de São Paulo
+  const agora = Date.parse('2026-12-01T18:00:00.000Z');
+  const ontem = '2026-11-30T21:00:00.000Z';
+  const na = (producao: string, editor: string, dia = HOJE) => ({ producao, dia, editor });
+  const cards = [
+    card('na-pauta-atrasada', { etapa: 'produzindo', designers: ['Duda Farias'], prazo: ontem }),
+    card('na-pauta-no-prazo', { etapa: 'produzindo', prazo: '2026-12-02T12:00:00.000Z' }),
+    card('no-ar-hoje-atrasada', { etapa: 'entrada', exibe: HOJE, editor: 'Bruno Regis', prazo: '2026-12-01T13:00:00.000Z' }),
+    card('no-ar-hoje-entregue', { etapa: 'entregue', exibe: HOJE, prazo: ontem }),
+    card('amanha-atrasada', { etapa: 'produzindo', exibe: '2026-12-02', prazo: ontem }),
+    card('sobrou-1', { etapa: 'produzindo' }),
+    card('sobrou-atrasada', { etapa: 'produzindo', prazo: ontem }),
+    card('minha', { etapa: 'produzindo', prazo: ontem }),
+  ];
+  const posicoes = [
+    na('na-pauta-atrasada', 'Téo Barreto'),
+    na('na-pauta-no-prazo', 'Téo Barreto'),
+    na('sobrou-1', ''),
+    na('sobrou-atrasada', ''),
+    na('minha', 'Rui Paiva'),
+    na('amanha-atrasada', 'Téo Barreto', '2026-12-02'),
+    // a posição sem card (apagado) não conta
+    na('sumiu', ''),
+  ];
+
+  it('as atrasadas: o que está na pauta de hoje ou vai ao ar hoje com o prazo vencido, a mais atrasada primeiro, com o editor', () => {
+    const e = edicaoDoDia({ posicoes, cards, hoje: HOJE, agora });
+    expect(e.atrasadas.map((i) => [i.card.id, i.editor, i.noAr])).toEqual([
+      ['na-pauta-atrasada', 'Téo Barreto', false],
+      ['sobrou-atrasada', '', false],
+      ['minha', 'Rui Paiva', false],
+      ['no-ar-hoje-atrasada', 'Bruno Regis', true],
+    ]);
+  });
+
+  it('o que sobrou: as claquetes de hoje sem editor, uma vez cada, sem a posição sem card', () => {
+    const e = edicaoDoDia({ posicoes: [...posicoes, na('sobrou-1', '')], cards, hoje: HOJE, agora });
+    expect(e.sobrou.map((s) => s.producao)).toEqual(['sobrou-1', 'sobrou-atrasada']);
+    // a claquete que também tem editor noutra posição não sobrou
+    expect(edicaoDoDia({ posicoes: [...posicoes, na('sobrou-1', 'Téo Barreto')], cards, hoje: HOJE, agora }).sobrou.map((s) => s.producao)).toEqual(['sobrou-atrasada']);
+  });
+
+  it('o card que já mora noutro bloco da pessoa vira a linha curta dele, sem repetir', () => {
+    const e = edicaoDoDia({ posicoes, cards, hoje: HOJE, agora, ondeMora: new Map([['minha', 'pauta'], ['na-pauta-atrasada', 'panorama']]) });
+    expect(e.atrasadas.map((i) => [i.card.id, i.curta])).toEqual([
+      ['na-pauta-atrasada', 'panorama'],
+      ['sobrou-atrasada', null],
+      ['minha', 'pauta'],
+      ['no-ar-hoje-atrasada', null],
+    ]);
+  });
+});
+
+describe('Amanhã (#275): a pauta de amanhã no Montar e as claquetes sem Produção', () => {
+  const posicao = (editor: string, ...textos: string[]) => ({ editor, demandas: textos.map((texto) => ({ texto })) });
+  it('conta as claquetes do rascunho, as sem editor (a vaga e o "para distribuir") e quem está fora', () => {
+    const p = pautaDeAmanha({
+      dia: '2026-12-02',
+      estado: 'rascunho',
+      posicoes: [posicao('Téo Barreto', 'Cozinha de Vó 02/12 SP', 'TRANSFORMAR DA A B'), posicao('', 'Rio Verão 03/12 RJ'), posicao('Bruno Regis')],
+      paraDistribuir: [{ texto: 'Show da Tarde 02/12 SP' }],
+      ausencias: [
+        { editor: 'Lia Moraes', de: '2026-12-02', ate: '2026-12-02' },
+        { editor: 'lia moraes', de: '2026-11-30', ate: '2026-12-05' },
+        { editor: 'Iara Lopes', de: '2026-12-03', ate: '2026-12-03' },
+      ],
+      semProducao: ['Feira do Livro 02/12 SP', 'feira do livro 02/12 sp', 'Show Novo 02/12 RJ'],
+    });
+    expect(p).toEqual({ dia: '2026-12-02', estado: 'rascunho', claquetes: 3, semEditor: 2, ausencias: 1, semProducao: ['Feira do Livro 02/12 SP', 'Show Novo 02/12 RJ'] });
+  });
+
+  it('o dia sem nada montado conta zero', () => {
+    expect(pautaDeAmanha({ dia: '2026-12-02', estado: 'vazio', posicoes: [], paraDistribuir: [], ausencias: [], semProducao: [] })).toEqual({ dia: '2026-12-02', estado: 'vazio', claquetes: 0, semEditor: 0, ausencias: 0, semProducao: [] });
+  });
+});
+
+describe('as ausências que chegaram (#275)', () => {
+  const agora = Date.parse('2026-12-01T18:00:00.000Z');
+  const ha = (h: number) => new Date(agora - h * 3_600_000).toISOString();
+  const a = (id: string, c: Partial<{ editor: string; tipo: 'ferias' | 'folga' | 'dm' | 'licenca'; de: string; ate: string; por: string | null; em: string; apagadaEm: string | null }> = {}) => ({
+    id, editor: 'Lia Moraes', tipo: 'folga' as const, de: '2026-12-02', ate: '2026-12-02', observacao: '', por: 'iara@exemplo.com', em: ha(2), apagadaEm: null, ...c,
+  });
+  it('as marcadas por outra pessoa nos últimos dias, que ainda valem, a mais nova primeiro', () => {
+    const l = ausenciasQueChegaram(
+      [
+        a('nova', { em: ha(1) }),
+        a('ferias', { tipo: 'ferias', de: '2026-11-28', ate: '2026-12-10', em: ha(30) }),
+        a('apagada', { apagadaEm: ha(1) }),
+        a('passou', { de: '2026-11-29', ate: '2026-11-30' }),
+        a('minha', { por: 'RUI@exemplo.com' }),
+        a('velha', { em: ha(24 * 9) }),
+      ],
+      { hoje: '2026-12-01', agora, eu: 'rui@exemplo.com' },
+    );
+    expect(l.map((x) => x.id)).toEqual(['nova', 'ferias']);
   });
 });

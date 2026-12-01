@@ -227,6 +227,18 @@ sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão
 com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia` e
 `equipeDoDia` (`src/modelo/hoje.ts`).
 
+**Hoje na edição**, **Amanhã** e **Ausências** (no Hoje):
+Os blocos do Produtor da edição (#275), de quem monta a pauta (a permissão `pauta`), ao lado da Minha pauta (que ele
+vê como qualquer editor). **Hoje na edição**: a **arte atrasada** do que a edição faz hoje (as claquetes da pauta de
+hoje, de qualquer editor, e as que vão ao ar hoje, com o prazo da arte vencido), com quem edita ("com Téo Barreto" ou
+"sem editor") e "no ar hoje"; o card que já está inteiro noutro bloco da pessoa vira a **linha curta** ("sua pauta",
+"seu", "no Panorama"); embaixo, o que **sobrou sem editor** hoje, com o **Escalar** (o Montar a pauta de hoje).
+**Amanhã**: a pauta de amanhã como está no Montar (o estado do dia, as claquetes, as sem editor e quantos estão fora),
+com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as do rascunho que não casam), com o **Ver**.
+Os atalhos do Montar só aparecem para quem monta a pauta (#286). **Ausências** (que chegaram): as ausências marcadas
+por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período, a observação e quem marcou. As regras são
+`edicaoDoDia`, `pautaDeAmanha` e `ausenciasQueChegaram` (`src/modelo/hoje.ts`).
+
 **Minha escala** (no Hoje):
 O bloco de quem é da arte ou da edição (#320): a **semana** da pessoa (os 7 dias a partir de hoje: o turno com as horas
 e a ilha, a folga, a ausência; hoje em destaque) e os **próximos plantões** do mês, pela **escala da arte** (de quem é da
