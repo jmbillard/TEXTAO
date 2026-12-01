@@ -48,13 +48,13 @@
 .montar-in:focus { border-bottom-color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 30%, transparent); }
 .montar-in.editor { height: 30px; font: 600 15px var(--sans); }
 .montar-in.editor.sem-editor::placeholder { font-style: italic; font-weight: 500; }
-.montar-in.hora { font: 500 12.5px var(--mono); color: var(--tinta2); }
+.montar-in.hora { font: 500 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); }
 
 /* o que o PROMeiro entendeu, embaixo de cada campo */
 .montar-sob { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; padding: 0 2px; }
 .montar-sob:empty { display: none; }
 .montar-leve { font: 400 11px/1.3 var(--sans); color: var(--tinta3); }
-.montar-leve b, .montar-grava b { font-weight: 500; font-family: var(--mono); color: var(--tinta2); }
+.montar-leve b, .montar-grava b { font-weight: 600; font-family: var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); }
 .montar-alerta { font: 600 11px/1.3 var(--sans); color: var(--falta); }
 .montar-tag { display: inline-block; padding: 0 6px; border-radius: 6px; font: 600 10.5px/17px var(--sans); background: var(--ok-fundo); color: var(--ok); }
 .montar-demandas { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--regua); display: flex; flex-direction: column; gap: 3px; }
@@ -93,10 +93,13 @@
 
 /* a coluna lateral (#126, a alternativa B): ao lado da grade no computador; em cima, no tablet em pé; embaixo, no
    celular. O estado vai no fundo levemente tingido ou na etiqueta (nada de faixa colorida na borda). */
-.montar-corpo { display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 18px; align-items: start; }
+.montar-corpo { display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 18px; align-items: start; min-height: var(--coluna-reserva, 0); }
+/* #332: a altura máxima é a que cabe de onde a coluna começa até o pé da janela (o `useColunaQueCabe`), e não a janela
+   inteira: antes de grudar no alto, o último cartão ficava cortado no pé; a reserva no corpo deixa a página com a
+   mesma altura ao rolar */
 /* a coluna fica por cima da grade (z-index): o diálogo das ausências mora nela, e o que a grade pinta numa camada
    própria (o "+ info" esmaecido, a claquete que acabou de chegar) não passa por cima do véu dele */
-.montar-coluna { position: sticky; z-index: 2; top: 12px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 24px); overflow: auto; overscroll-behavior: contain; padding-bottom: 2px; }
+.montar-coluna { position: sticky; z-index: 2; top: 12px; display: flex; flex-direction: column; gap: 12px; max-height: var(--coluna-maxima, calc(100vh - 24px)); overflow: auto; overscroll-behavior: contain; padding-bottom: 2px; }
 .coluna-caixa { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--regua); border-radius: 12px; background: var(--papel); }
 .coluna-rotulo { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta3); }
 .coluna-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--neutro); color: var(--tinta2); letter-spacing: 0; }
@@ -154,7 +157,7 @@
 body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 
 @media (max-width: 1099px) {
-  .montar-corpo { grid-template-columns: minmax(0, 1fr); }
+  .montar-corpo { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .montar-coluna { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; overflow: visible; align-items: start; }
   .coluna-distribuir, .coluna-producoes { grid-column: 1 / -1; }
   .coluna-distribuir .coluna-itens, .coluna-producoes .coluna-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }

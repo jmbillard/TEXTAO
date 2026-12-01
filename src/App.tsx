@@ -691,7 +691,7 @@ export function App() {
   const irParaOHoje = () => ir({ t: 'hoje' });
   /** As linhas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema e o Trello da Configuração. */
   const irAoQuePrecisa = (destino: DestinoDoPrecisa) => (destino === 'duplicadas' ? ir({ t: 'cadastros', aba: 'duplicadas' }) : ir({ t: 'configuracao', pagina: destino }));
-  const topoDaDesigner = (atual?: 'hoje' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta', dentro = false) => (
+  const topoDaDesigner = (atual?: 'hoje' | 'agenda' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta', dentro = false) => (
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
@@ -730,6 +730,9 @@ export function App() {
   const topoComum = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora) : topoDaDesigner());
   /** A barra do topo da tela em que a pessoa está, com o caminho dela marcado: a que fica quando a tela cai (#266). */
   const topoDoHoje = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora, 'hoje') : topoDaDesigner('hoje'));
+  /** A barra do topo da revisão do roteiro (#331): a de todas as telas; na Designer, a Fila aberta (a revisão mora nela,
+      como o Montar na Pauta), com o clique que volta a ela. */
+  const topoDaRevisao = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora) : topoDaDesigner('agenda', true));
   const topoDaTela = () =>
     tela.t === 'hoje' ? topoDoHoje()
     : tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))
@@ -737,6 +740,7 @@ export function App() {
     : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'roteiros' || tela.t === 'pauta' ? topoDaDesigner(tela.t)
     // o Montar mora na Pauta (#286): a Pauta aberta, com o clique que volta a ela
     : tela.t === 'montar' ? topoDaDesigner('pauta', true)
+    : tela.t === 'editor' ? topoDaRevisao()
     : topoComum();
 
   return (
@@ -787,7 +791,7 @@ export function App() {
           O servidor não reconheceu o seu login: os roteiros estão ficando só neste navegador. Veja <a href="/api/diagnostico" target="_blank" rel="noreferrer">o diagnóstico</a>.
         </div>
       )}
-      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoComum()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemDoRoteiro.current ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
+      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemDoRoteiro.current ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
       {tela.t === 'comparar' && <Comparar key={tela.id} id={tela.id} voltar={() => ir({ t: 'biblioteca' })} revisar={(id) => ir({ t: 'editor', id })} avisar={avisar} buscar={buscarNaFila} />}
       {ondeEsta && tour && tour.fase !== 'fora' && <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />}
       {/* #266: as Produções têm o painel de atalhos delas */}
