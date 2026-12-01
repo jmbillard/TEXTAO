@@ -268,6 +268,8 @@ export function abrirBanco(caminho) {
   // envio, que a fila e a Pauta leem); NULL nos outros
   if (!tem('roteiros', 'escrito_de')) db.exec('ALTER TABLE roteiros ADD COLUMN escrito_de TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS roteiros_escrito_de ON roteiros (escrito_de)');
+  // o primeiro envio do card (quem criou a Produção, na tela de produções): pelo card, sem ler os envios todos
+  db.exec('CREATE INDEX IF NOT EXISTS envios_card ON envios (card_id)');
   // keys que alguém marcou como "não é atração" na aba Sem cadastro: não voltam para a lista
   db.exec('CREATE TABLE IF NOT EXISTS keys_ignoradas (key TEXT PRIMARY KEY, por TEXT, em TEXT)');
   // cards de filme cujas artes já foram para o acervo do filme (uma vez só, como os roteiros); o card da semana da

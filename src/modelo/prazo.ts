@@ -13,6 +13,10 @@ export const DIAS_DO_BALAO = 7;
 const FUSO = 'America/Sao_Paulo';
 /** São Paulo não tem horário de verão desde 2019: o deslocamento é sempre -03:00. */
 const DESLOCAMENTO = '-03:00';
+/* Os formatos de São Paulo, criados uma vez: o toLocaleDateString com o fuso monta um formato novo a cada chamada, e a
+   tela de produções conta o dia de milhares de entregas (o histórico do prazo sugerido, #293) a cada leitura. */
+const DIA_EM_SAO_PAULO = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO });
+const HORA_EM_SAO_PAULO = new Intl.DateTimeFormat('en-GB', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const SO_O_DIA = /^\d{4}-\d{2}-\d{2}$/;
 const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -42,9 +46,9 @@ export const ehPrazo = (v: unknown): v is string => typeof v === 'string' && v.i
 /** O dia (AAAA-MM-DD) e a hora (HH:MM) do prazo, em São Paulo. */
 export function diaEHoraDoPrazo(prazo: string): { dia: string; hora: string } {
   const d = new Date(prazo);
-  const dia = d.toLocaleDateString('en-CA', { timeZone: FUSO });
-  const hora = d.toLocaleTimeString('en-GB', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  return { dia, hora };
+  // a data inválida escreve "Invalid Date", como o toLocale… (o format do Intl lançaria)
+  if (Number.isNaN(d.getTime())) return { dia: 'Invalid Date', hora: 'Invalid Date' };
+  return { dia: DIA_EM_SAO_PAULO.format(d), hora: HORA_EM_SAO_PAULO.format(d) };
 }
 
 /** "15h", "15h30", da hora HH:MM. */
@@ -102,7 +106,7 @@ export function semanasDoMes(mes: string): (string | null)[][] {
 
 const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** O dia de hoje (AAAA-MM-DD) em São Paulo. */
-export const hojeEmSaoPaulo = () => new Date().toLocaleDateString('en-CA', { timeZone: FUSO });
+export const hojeEmSaoPaulo = () => DIA_EM_SAO_PAULO.format(new Date());
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** "qua 25/11", do dia AAAA-MM-DD. */
 export function diaComASemana(dia: string) {

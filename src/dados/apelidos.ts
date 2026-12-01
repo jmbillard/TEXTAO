@@ -41,8 +41,14 @@ function registrar(lista: readonly ApelidoGuardado[]) {
   for (const f of ouvintes) f();
 }
 
-/** Relê os apelidos do servidor. Sem resposta, ficam os de antes. */
+/** Relê os apelidos do servidor (também o aviso de que alguém mudou um). Sem resposta, ficam os de antes. */
 export const relerApelidos = () => lerApelidos().then(registrar, () => {});
+
+/** A leitura de quem abre, já indo ao servidor: as telas (e os cards) que abrem enquanto ela não volta esperam a mesma,
+    em vez de pedir outra. Na tela de produções cada card assina os apelidos: eram centenas de leituras juntas, e cada
+    resposta redesenhava todos os cards. */
+let aoAbrir: Promise<void> | null = null;
+const lerAoAbrir = () => (aoAbrir ??= relerApelidos().finally(() => (aoAbrir = null)));
 
 /** O apelido da claquete do roteiro, ou '' sem apelido. */
 export const apelidoDoRoteiro = (id: string | undefined) => (id && apelidos.doRoteiro.get(id)) || '';
@@ -77,7 +83,7 @@ export const mudarVersoes = async (alvo: AlvoDoApelido, versoes: string) => regi
 
 function assinar(f: () => void) {
   ouvintes.add(f);
-  if (Date.now() - lidosEm > RELER_MS) void relerApelidos();
+  if (Date.now() - lidosEm > RELER_MS) void lerAoAbrir();
   return () => void ouvintes.delete(f);
 }
 const atuais = () => apelidos;
