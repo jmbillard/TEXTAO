@@ -345,6 +345,8 @@ let meuPapel: { id: string; nome: string } | null = null;
 let minhasPracas: string[] | null = null;
 /** O e-mail de quem está usando (sem caixa), como o /api/eu disse; vazio sem servidor. */
 let meuEmailDoServidor = '';
+/** O e-mail de quem está usando (sem caixa); vazio sem servidor. */
+export const meuEmail = () => meuEmailDoServidor;
 /** É o e-mail de quem está usando? (Quem criou a Produção define o prazo dela, #222.) */
 export const souEu = (email: string | null | undefined) => !!email && !!meuEmailDoServidor && email.trim().toLowerCase() === meuEmailDoServidor;
 /** Os papéis do "ver como" (#276), como o /api/eu disse: só o Administrador recebe; para os outros, nenhum. */

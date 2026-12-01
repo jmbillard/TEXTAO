@@ -3,10 +3,12 @@
 // Sobe o servidor e o Vite com os dados do e2e do Hoje (inicio.cjs: o Teable e o Trello de mentira, pessoas fictícias)
 // e fixa o relógio do navegador (`page.clock`). Confere, no navegador:
 // 1. 10/12, sem nada guardado (ligados de fábrica), no computador e no celular: sem o gorro e sem o varal do alto da
-//    barra do topo; o Hoje com o varal da cabeça (as lâmpadas piscando cada uma no seu tempo, com o brilho) e as bolas
-//    do logo; a Fila e as Produções só com as bolas do logo (nem varal, nem neve, nem a régua da agenda); nenhuma peça
-//    cobre um controle do topo, a cabeça do Hoje ou os blocos, e o ponto do meio de cada controle do topo é dele;
-// 2. as bolas do logo, sem o gorro, nos 5 estilos, sem cobrir os controles do topo;
+//    barra do topo; o Hoje com o varal da cabeça (as lâmpadas piscando cada uma no seu tempo, com o brilho, e uma bola
+//    em cada ponto preso do fio, #333) e as bolas do logo; no computador, a neve nas margens do Hoje (#333), fora da
+//    mesa, da cabeça e da barra do topo; no celular, sem neve; a Fila e as Produções só com as bolas do logo (nem
+//    varal, nem neve, nem a régua da agenda); nenhuma peça cobre um controle do topo, a cabeça do Hoje ou os blocos, e
+//    o ponto do meio de cada controle do topo é dele; com o movimento reduzido, a neve parada;
+// 2. nos 5 estilos: as bolas do logo, sem o gorro; o Hoje com a neve e uma bola em cada ponto preso; nada coberto;
 // 3. 31/12 às 22h: as taças e a contagem ("faltam 2h00 para 2027") na cabeça do Hoje, sem cobrir nada; a Fila sem
 //    nada (no Ano Novo não há enfeite pendurado no logo); da Fila, o clique no "Hoje" do menu leva ao Hoje;
 // 4. 1º/1: o "2027!" no Hoje;
@@ -31,8 +33,8 @@ const NATAL = '2026-12-10T15:00:00-03:00';
 const DIA_31 = '2026-12-31T22:00:00-03:00';
 const DIA_1 = '2027-01-01T10:00:00-03:00';
 
-async function abrir(b, s, { quando, hash = '#/', celular = false, email = LIA }) {
-  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
+async function abrir(b, s, { quando, hash = '#/', celular = false, email = LIA, reduzido = false }) {
+  const ctx = await b.newContext({ ...(reduzido ? { reducedMotion: 'reduce' } : {}), viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
   await p.clock.setFixedTime(new Date(quando));
@@ -56,7 +58,7 @@ async function desenhada(p, peca) {
 const cobertos = (p) =>
   p.evaluate(() => {
     const R = (e) => e.getBoundingClientRect();
-    const pecas = [...document.querySelectorAll('.enfeites :is(.lampada, .bola, .tacas, .contagem-mao)')].map((e) => ({ e, r: R(e) })).filter((x) => x.r.width > 0);
+    const pecas = [...document.querySelectorAll('.enfeites :is(.lampada, .bola, .tacas, .contagem-mao, .floco)')].map((e) => ({ e, r: R(e) })).filter((x) => x.r.width > 0);
     const controles = [...document.querySelectorAll('.barra-topo :is(a, button, input), .barra-topo .lupa-do-topo, .barra-topo .perfil, .hoje-cabeca h1, .hoje-resumo > *, .hoje-bloco')]
       .filter((e) => !e.closest('.bib-marca'))
       .map((e) => ({ e, r: R(e) }))
@@ -76,11 +78,11 @@ const cobertos = (p) =>
     return [...new Set(fora)];
   });
 
-/** O que sobrou de cada peça que saiu no #319 (o gorro, o varal do topo, a neve, os fogos, o confete, a régua da agenda,
-    o "2027!" da agenda) e as lâmpadas fora da cabeça do Hoje. Vazio é o certo. */
+/** O que sobrou de cada peça que saiu no #319 (o gorro, o varal do topo, os fogos, o confete, a régua da agenda, o
+    "2027!" da agenda; a neve voltou no #333, só no Hoje) e as lâmpadas fora da cabeça do Hoje. Vazio é o certo. */
 const pecasQueSairam = (p) =>
   p.evaluate(() => {
-    const fora = [...document.querySelectorAll('.enfeites :is(.gorro, .floco, .estouro, .confete), .dia-rel.virada')].map((e) => e.getAttribute('class'));
+    const fora = [...document.querySelectorAll('.enfeites :is(.gorro, .estouro, .confete), .dia-rel.virada')].map((e) => e.getAttribute('class'));
     const cabeca = document.querySelector('.hoje-cabeca')?.getBoundingClientRect();
     for (const l of document.querySelectorAll('.enfeites .lampada')) {
       const r = l.getBoundingClientRect();
@@ -88,6 +90,32 @@ const pecasQueSairam = (p) =>
       if (!cabeca || r.top < cabeca.top - 14 || r.bottom > cabeca.bottom + 24) fora.push(`lâmpada em ${Math.round(r.left)},${Math.round(r.top)}`);
     }
     return fora;
+  });
+
+/** A neve do Hoje (#333): quantos flocos e os que saem das margens (sobre a mesa, a cabeça ou a barra do topo). */
+const neve = (p) =>
+  p.evaluate(() => {
+    const flocos = [...document.querySelectorAll('.enfeites .floco')];
+    const mesa = document.querySelector('.hoje-mesa')?.getBoundingClientRect();
+    const barra = document.querySelector('.barra-topo')?.getBoundingClientRect();
+    const fora = flocos.filter((fl) => {
+      const r = fl.getBoundingClientRect();
+      return !mesa || !barra || (r.right > mesa.left && r.left < mesa.right) || r.top < barra.bottom;
+    }).length;
+    return { n: flocos.length, fora };
+  });
+
+/** Os pontos presos do varal da cabeça do Hoje (#333): onde um laço do fio acaba e o outro começa, cada um com a bola
+    pendurada (o cordão começa ali). Devolve [pontos, sem bola]. */
+const pontosPresos = (p) =>
+  p.evaluate(() => {
+    const pontos = [];
+    for (const v of document.querySelectorAll('.pagina.hoje > .enfeites .varal')) {
+      const fios = [...v.querySelectorAll('.fio')].map((f) => f.getAttribute('d').match(/-?[\d.]+/g).map(Number));
+      for (let i = 1; i < fios.length; i++) pontos.push(fios[i][0]);
+    }
+    const cordoes = [...document.querySelectorAll('.pagina.hoje > .enfeites .bola .cordao')].map((c) => Number(c.getAttribute('d').match(/-?[\d.]+/)[0]));
+    return [pontos.length, pontos.filter((x) => !cordoes.some((c) => Math.abs(c - x) < 0.6)).length];
   });
 
 /** As bolas de fora do logo: no Hoje, só as da cabeça; nas outras telas, nenhuma. Devolve [no logo, fora do logo]. */
@@ -127,14 +155,21 @@ async function rodar() {
       const { n, ciclos, atrasos, brilhos } = await pisca(p);
       assert.ok(n >= 4 && ciclos > n / 2 && atrasos > n / 2, `as lâmpadas piscam cada uma no seu tempo (${n}, ${ciclos} ciclos, ${atrasos} começos)`);
       assert.equal(brilhos, n, 'cada lâmpada com o brilho na cor dela');
+      const [presos, semBola] = await pontosPresos(p);
+      assert.ok(presos >= 1 && semBola === 0, `uma bola em cada ponto preso do fio (${presos} pontos, ${semBola} sem bola)`);
+      assert.equal(naCabeca, presos, 'as bolas da cabeça são as dos pontos presos');
+      const flocos = await neve(p);
+      if (celular) assert.equal(flocos.n, 0, 'no celular, sem neve');
+      else assert.ok(flocos.n >= 4 && flocos.fora === 0, `a neve nas margens do Hoje (${flocos.n} flocos, ${flocos.fora} fora delas)`);
       assert.deepEqual(await cobertos(p), [], `o Natal no Hoje ${onde}: nada coberto`);
-      ok(`10/12, sem nada guardado: o Hoje ${onde} com o varal da cabeça (piscando, com brilho) e as bolas do logo, sem gorro nem varal do topo, sem cobrir nada`);
+      ok(`10/12, sem nada guardado: o Hoje ${onde} com o varal da cabeça (piscando, com brilho, uma bola em cada ponto preso)${celular ? ', sem neve' : ', a neve nas margens'} e as bolas do logo, sem gorro nem varal do topo, sem cobrir nada`);
       for (const [hash, nome] of [['#/designer', 'Fila'], ['#/designer/producoes', 'Produções']]) {
         await p.goto(`${s.url}${hash}`);
         await p.locator(`.caminhos-do-topo > a[aria-current="page"][aria-label="${nome}"]`).waitFor();
         await p.locator('.bib-marca .bolas-do-logo .bola').first().waitFor();
         await p.waitForTimeout(700);
         assert.equal(await p.locator('.pagina > .enfeites').count(), 0, `${nome}: sem a camada (nem varal, nem neve, nem régua)`);
+        assert.equal(await p.locator('.floco').count(), 0, `${nome}: sem neve`);
         assert.deepEqual(await pecasQueSairam(p), [], `${nome} ${onde}: nada do que saiu`);
         assert.deepEqual(await bolas(p), [celular ? 1 : 2, 0], `${nome} ${onde}: só as bolas do logo`);
         assert.deepEqual(await cobertos(p), [], `o Natal na ${nome} ${onde}: nada coberto`);
@@ -155,11 +190,32 @@ async function rodar() {
       assert.deepEqual(await pecasQueSairam(p), [], `${estilo}: sem o gorro`);
       assert.deepEqual(await bolas(p), [2, 0], `${estilo}: só as bolas do logo`);
       assert.deepEqual(await cobertos(p), [], `${estilo}: nada coberto`);
+      // o Hoje no estilo: a neve nas margens e uma bola em cada ponto preso, sem cobrir nada
+      await p.goto(`${s.url}#/`);
+      await p.locator('.hoje-mesa').waitFor();
+      await desenhada(p, '.floco');
+      const flocos = await neve(p);
+      assert.ok(flocos.n >= 4 && flocos.fora === 0, `${estilo}: a neve nas margens do Hoje (${flocos.n}, ${flocos.fora} fora)`);
+      const [presos, semBola] = await pontosPresos(p);
+      assert.ok(presos >= 1 && semBola === 0, `${estilo}: uma bola em cada ponto preso`);
+      assert.deepEqual(await cobertos(p), [], `${estilo}: nada coberto no Hoje`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
     assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
-    ok('nos 5 estilos: as bolas no logo, sem o gorro, sem cobrir o topo');
+    ok('nos 5 estilos: as bolas no logo, sem o gorro; o Hoje com a neve e uma bola em cada ponto preso; nada coberto');
+
+    /* ---------- 2b. o movimento reduzido: a neve parada ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s, { quando: NATAL, reduzido: true });
+      await p.locator('.hoje-mesa').waitFor();
+      await desenhada(p, '.floco');
+      const parados = await p.evaluate(() => [...document.querySelectorAll('.enfeites .floco')].map((fl) => [getComputedStyle(fl).animationName, getComputedStyle(fl).opacity]));
+      assert.ok(parados.length >= 4 && parados.every(([a, o]) => a === 'none' && Number(o) > 0), `a neve parada e à vista: ${JSON.stringify(parados.slice(0, 3))}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      ok('com o movimento reduzido, a neve parada');
+    }
 
     /* ---------- 3. o dia 31: as taças e a contagem na cabeça do Hoje; o clique no "Hoje" ---------- */
     for (const celular of [false, true]) {

@@ -35,6 +35,20 @@
 @keyframes enfeite-acende { 0%, 100% { opacity: 0.4; } 30%, 60% { opacity: 1; } }
 @keyframes enfeite-brilha { 0%, 100% { opacity: 0; } 30%, 60% { opacity: var(--halo-lampada); } }
 
+/* ---------- a neve (#333: de volta, só nas margens do Hoje no computador) ---------- */
+.enfeites .floco path { stroke: var(--tinta3); stroke-width: 1.1; }
+.enfeites .floco { opacity: 0; animation: enfeite-cai var(--dur, 36s) linear infinite; animation-delay: var(--atraso, 0s); }
+/* o balanço de lado é curto (4 px): na margem estreita, o floco não passa para a mesa */
+@keyframes enfeite-cai {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  6% { opacity: 0.42; }
+  25% { transform: translate(4px, calc(var(--queda) * 0.25)) rotate(40deg); }
+  50% { transform: translate(-3px, calc(var(--queda) * 0.5)) rotate(90deg); }
+  75% { transform: translate(3px, calc(var(--queda) * 0.75)) rotate(140deg); }
+  92% { opacity: 0.42; }
+  100% { transform: translate(0, var(--queda)) rotate(180deg); opacity: 0; }
+}
+
 /* ---------- as bolas penduradas ---------- */
 .enfeites .bola .cordao { stroke: var(--fio); stroke-width: 1; }
 .enfeites .bola .tampa { fill: var(--fio); }
@@ -74,6 +88,8 @@
   .enfeites .lampada .vidro { opacity: 1; }
   .enfeites .lampada .halo { opacity: var(--halo-lampada); }
   .enfeites .tacas .bolha { opacity: 0.7; }
+  /* a neve parada, onde caiu */
+  .enfeites .floco { opacity: 0.4; }
 }
 
 /* a escolha no perfil, logo abaixo do tema: duas opções em vez de três */

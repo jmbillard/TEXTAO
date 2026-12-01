@@ -103,3 +103,47 @@ describe('o contraste nos temas visuais (#265)', () => {
     expect(soltos).toEqual([]);
   });
 });
+
+/* A revisão do roteiro (#331): o "LOC:" do texto (a `.marca-ed`, no --edicao) e os "???" que faltam na claquete (o
+   --claquete-falta) saem dos tokens e passam de 4,5:1 nos 5 temas, no claro e no escuro. A claquete é um objeto: preta
+   no Clássico, no Retrô e no Cyber, no gradiente no Gradientes e o cartão neutro no Careta. */
+describe('o LOC: e os ??? da revisão (#331)', () => {
+  const ESTILOS = ['gradientes', 'careta', 'retro', 'cyber'];
+  const doTema = (e: string, escuro: boolean) => tokens(new RegExp(`^:root\\[data-estilo='${e}'\\]${escuro ? "\\[data-theme='dark'\\]" : ''} \\{([\\s\\S]*?)\\n\\}`, 'm'), temas);
+  /** o gradiente da claquete do tema (as cores de ponta a ponta) */
+  const gradiente = (e: string, escuro: boolean) => {
+    const bloco = new RegExp(`^:root\\[data-estilo='${e}'\\]${escuro ? "\\[data-theme='dark'\\]" : ''} \\{([\\s\\S]*?)\\n\\}`, 'm').exec(temas)?.[1] ?? '';
+    return [.../--grad-claquete:[^;]*/.exec(bloco)?.[0].matchAll(/#[0-9a-f]{6}/gi) ?? []].map((m) => m[0].toLowerCase());
+  };
+  const combinacoes: { nome: string; t: Record<string, string>; claquete: string[] }[] = [
+    { nome: 'classico claro', t: CLARO, claquete: ['#171614'] },
+    { nome: 'classico escuro', t: ESCURO, claquete: ['#171614'] },
+  ];
+  for (const e of ESTILOS)
+    for (const escuro of [false, true]) {
+      const t = { ...(escuro ? ESCURO : CLARO), ...doTema(e, escuro) };
+      const claquete = e === 'careta' ? [t.cartao] : e === 'gradientes' ? gradiente(e, escuro) : ['#171614'];
+      combinacoes.push({ nome: `${e} ${escuro ? 'escuro' : 'claro'}`, t, claquete });
+    }
+
+  it('o LOC: (a marca do texto) e os ??? da claquete são tokens, sem o amarelo à mão', () => {
+    expect(css).toMatch(/\.texto \.marca-ed \{[^}]*color: var\(--edicao\)/);
+    // o amarelo só fica na ripa (a faixa de cores da claquete), nunca na cor de um texto
+    const textos = [...(css + temas).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /(^|[^-])color:\s*#f5d400/i.test(m[2])).map((m) => m[1].trim());
+    expect(textos).toEqual([]);
+  });
+
+  for (const { nome, t, claquete } of combinacoes)
+    it(`${nome}: o LOC: passa de 4,5:1 sobre o papel e os ??? sobre a claquete`, () => {
+      expect(t.edicao, '--edicao').toMatch(/^#/);
+      expect(contraste(t.edicao, t.papel), '--edicao sobre --papel').toBeGreaterThanOrEqual(4.5);
+      expect(t['claquete-falta'], '--claquete-falta').toMatch(/^#/);
+      expect(claquete.length, 'o fundo da claquete').toBeGreaterThan(0);
+      for (const fundo of claquete) expect(contraste(t['claquete-falta'], fundo), `--claquete-falta sobre ${fundo}`).toBeGreaterThanOrEqual(4.5);
+    });
+
+  it('o escuro que segue o sistema tem o mesmo --claquete-falta do escolhido no perfil', () => {
+    const sistema = /prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme='light'\]\) \{([\s\S]*?)\n {2}\}/.exec(css)?.[1] ?? '';
+    expect(/--claquete-falta:\s*(#\w+)/.exec(sistema)?.[1]).toBe(ESCURO['claquete-falta']);
+  });
+});

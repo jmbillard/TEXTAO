@@ -384,4 +384,30 @@ async function opcoesDoBalao(alvo) {
   return nomes;
 }
 
-module.exports = { escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/**
+ * #296: o botão que estica para além do que tem dentro centra o que tem dentro (o texto e o ícone), como o principal do
+ * card aberto. Para cada `.botao` à vista dentro de `raiz` (o seletor; o documento inteiro sem ele) que estica além do
+ * conteúdo e do recuo, mede o centro do conteúdo (o `Range` do botão: o texto e o ícone juntos) contra o centro do botão.
+ * Devolve os que passam de 1 px, com o texto e a diferença; a lista vazia é o certo.
+ */
+async function botoesDescentrados(p, raiz = null) {
+  return p.evaluate((sel) => {
+    const base = sel ? document.querySelector(sel) : document;
+    if (!base) return [`sem ${sel}`];
+    return [...base.querySelectorAll('.botao')].flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(b).visibility === 'hidden') return [];
+      const faixa = document.createRange();
+      faixa.selectNodeContents(b);
+      const c = faixa.getBoundingClientRect();
+      // só o que estica: a sobra além do recuo e da borda (o botão na largura do texto não conta)
+      const cs = getComputedStyle(b);
+      const recuo = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((t, k) => t + parseFloat(cs[k]), 0);
+      if (!c.width || r.width - c.width - recuo < 2) return [];
+      const dif = (c.left + c.width / 2) - (r.left + r.width / 2);
+      return Math.abs(dif) > 1 ? [`${b.textContent.trim()} (${dif.toFixed(1)} px)`] : [];
+    });
+  }, raiz);
+}
+
+module.exports = { botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
