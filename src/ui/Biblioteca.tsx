@@ -31,6 +31,7 @@ import { sair, type Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
 import { Icone } from './icones';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
@@ -169,10 +170,11 @@ function EscolhaDeCor({ email, cor, mudar }: { email: string; cor: string; mudar
   );
 }
 
-const TEMAS: { id: Tema; nome: string }[] = [
-  { id: 'sistema', nome: 'Sistema' },
-  { id: 'claro', nome: 'Claro' },
-  { id: 'escuro', nome: 'Escuro' },
+/* #329: o Tema segue a regra do seletor com ícone, na mesma peça do Estilo e da textura: a tela (Sistema), o sol e a lua */
+const TEMAS: OpcaoDoSeletor<Tema>[] = [
+  { id: 'sistema', nome: 'Sistema', icone: <Icone nome="tela" tam={16} /> },
+  { id: 'claro', nome: 'Claro', icone: <Icone nome="sol" tam={16} /> },
+  { id: 'escuro', nome: 'Escuro', icone: <Icone nome="lua" tam={16} /> },
 ];
 
 function EscolhaDeTema() {
@@ -180,23 +182,16 @@ function EscolhaDeTema() {
   return (
     <div className="escolha-tema">
       <div className="rotulo">Tema</div>
-      <div className="escolha-tema-opcoes" role="radiogroup" aria-label="Tema">
-        {TEMAS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="radio"
-            aria-checked={atual === t.id}
-            onClick={() => {
-              aplicarTema(t.id);
-              setAtual(t.id);
-            }}
-          >
-            <span className={`amostra-tema ${t.id}`} aria-hidden />
-            {t.nome}
-          </button>
-        ))}
-      </div>
+      <SeletorComIcones
+        rotulo="Tema"
+        dado="tema"
+        opcoes={TEMAS}
+        escolhida={atual}
+        escolher={(t) => {
+          aplicarTema(t);
+          setAtual(t);
+        }}
+      />
     </div>
   );
 }

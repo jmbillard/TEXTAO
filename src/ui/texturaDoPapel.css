@@ -1,8 +1,0 @@
-/* A escolha da textura do papel no perfil (#262): duas opções, com a amostra da folha (a de "com" mostra a textura
-   mesmo com ela desligada, para a pessoa ver o que liga) */
-.escolha-textura .escolha-tema-opcoes { grid-template-columns: repeat(2, 1fr); }
-.amostra-textura { background-color: var(--folha); }
-.amostra-textura.com { background-image: url('/papel-claro.svg'), url('/papel-grao.svg'); background-size: 160px, auto; }
-:root[data-theme='dark'] .amostra-textura.com { background-image: url('/papel-escuro.svg'), url('/papel-grao.svg'); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .amostra-textura.com { background-image: url('/papel-escuro.svg'), url('/papel-grao.svg'); } }
-.amostra-textura.sem { box-shadow: 0 1px 3px var(--folha-sombra); }

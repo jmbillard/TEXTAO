@@ -929,8 +929,8 @@
 }
 
 /* ---------- a escolha do tema, no perfil (todos os temas) ----------
-   O SeletorComIcones na largura do painel: as quatro não escolhidas dividem o que sobra, só com o ícone; a escolhida
+   O SeletorComIcones na largura do painel, no Tema, na Textura do papel e no Estilo (#329): as não escolhidas dividem o que sobra, só com o ícone; a escolhida
    leva o nome inteiro (nada vaza do painel). */
-.escolha-estilo .seletor-com-icones { width: 100%; }
-.escolha-estilo .seletor-com-icones button { flex: 1 1 0; min-width: 0; padding: 0 4px; justify-content: center; }
-.escolha-estilo .seletor-com-icones button[aria-checked='true'] { flex: 0 0 auto; padding: 0 10px; }
+.escolha-tema .seletor-com-icones { width: 100%; }
+.escolha-tema .seletor-com-icones button { flex: 1 1 0; min-width: 0; padding: 0 4px; justify-content: center; }
+.escolha-tema .seletor-com-icones button[aria-checked='true'] { flex: 0 0 auto; padding: 0 10px; }

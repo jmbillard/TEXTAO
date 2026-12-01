@@ -99,7 +99,7 @@ describe('o contraste nos temas visuais (#265)', () => {
       }
       return [...fora, atual];
     };
-    const soltos = seletores.filter((sel) => partes(sel).some((parte) => !/data-estilo|^\.(escolha-estilo|lq-icone|etiqueta-prioridade)\b/.test(parte.trim())));
+    const soltos = seletores.filter((sel) => partes(sel).some((parte) => !/data-estilo|^\.(escolha-tema|lq-icone|etiqueta-prioridade)\b/.test(parte.trim())));
     expect(soltos).toEqual([]);
   });
 });

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { assinarPreferencias, lembrarTexturaDoPapel, texturaDoPapel } from '../dados/armazenamento';
 import type { TexturaDoPapel } from '../modelo/texturaDoPapel';
-import './texturaDoPapel.css';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { Icone } from './icones';
 
 /* A textura do papel (#262): a escolha da pessoa no perfil, junto do tema, lembrada no servidor. Sem a textura, a raiz
    leva `data-textura="sem"` e os tokens das fibras e do grão viram nada: toda folha fica lisa, com o fundo e a sombra.
@@ -32,25 +33,20 @@ export function useTexturaDoPapel(): TexturaDoPapel {
   return useSyncExternalStore(assinarPreferencias, texturaDoPapel, texturaDoPapel);
 }
 
-const OPCOES: { id: TexturaDoPapel; nome: string }[] = [
-  { id: 'com', nome: 'Com' },
-  { id: 'sem', nome: 'Sem' },
+/* #329: a folha com as fibras (Com) e a folha lisa (Sem) */
+const OPCOES: OpcaoDoSeletor<TexturaDoPapel>[] = [
+  { id: 'com', nome: 'Com', icone: <Icone nome="papel" tam={16} /> },
+  { id: 'sem', nome: 'Sem', icone: <Icone nome="lisa" tam={16} /> },
 ];
 
-/** "Textura do papel: com / sem", no perfil, logo depois do tema e no mesmo desenho dele (a amostra e o nome). */
+/** "Textura do papel: com / sem", no perfil, logo depois do tema: o mesmo SeletorComIcones do tema e do Estilo (#329: a
+    opção que não está escolhida mostra só o ícone, com o nome no title e no aria-label). */
 export function EscolhaDaTextura() {
   const atual = useTexturaDoPapel();
   return (
     <div className="escolha-tema escolha-textura">
       <div className="rotulo">Textura do papel</div>
-      <div className="escolha-tema-opcoes" role="radiogroup" aria-label="Textura do papel">
-        {OPCOES.map((o) => (
-          <button key={o.id} type="button" role="radio" aria-checked={atual === o.id} onClick={() => void lembrarTexturaDoPapel(o.id)}>
-            <span className={`amostra-tema amostra-textura ${o.id}`} aria-hidden />
-            {o.nome}
-          </button>
-        ))}
-      </div>
+      <SeletorComIcones rotulo="Textura do papel" dado="textura" opcoes={OPCOES} escolhida={atual} escolher={(t) => void lembrarTexturaDoPapel(t)} />
     </div>
   );
 }

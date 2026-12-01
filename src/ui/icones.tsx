@@ -15,6 +15,9 @@ export const PARTES_DO_CADEADO = {
   buraco: 'M12 15.1v1.8',
 } as const;
 
+/** A folha com a ponta dobrada, a mesma do arquivo: a base dos ícones da textura do papel (#329). */
+const FOLHA = 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5';
+
 const D = {
   arte: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6 15h8',
   // a edição: a tira de filme vazada em volta da agulha do playhead
@@ -106,6 +109,13 @@ const D = {
   quadrado: 'M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5z M8.5 10h7 M8.5 14h5',
   controle: 'M7 7h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L14.5 14h-5l-1.1 1.8A3 3 0 0 1 3 14v-3a4 4 0 0 1 4-4z M7.5 9.5v3 M6 11h3 M15.5 10.5h.01 M17.5 12h.01',
   chip: 'M8 5h8l3 3v8l-3 3H8l-3-3V8z M10 10h4v4h-4z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3',
+  // o Tema do perfil (#329): o sol (Claro), a lua (Escuro) e a tela do computador (Sistema, o que o aparelho diz)
+  sol: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4',
+  lua: 'M20.35 14.15A8.5 8.5 0 1 1 9.85 3.65a6.5 6.5 0 0 0 10.5 10.5z',
+  tela: 'M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z M9 19.5h6 M12 16.5v3',
+  // a Textura do papel do perfil (#329): a folha com as fibras (Com) e a mesma folha lisa (Sem)
+  papel: `${FOLHA} M8.5 11l1 .6 M12.5 12.5l1.2-.4 M9 16l.8.8 M14 17l1.1.2 M15.5 10.5h.01 M11.5 19h.01 M8.5 19h.01`,
+  lisa: FOLHA,
   mao: 'M10.3 10.5V5a1.5 1.5 0 0 1 3 0V9.5 M13.3 9V7.5a1.5 1.5 0 0 1 3 0v3 M16.3 9.5a1.5 1.5 0 0 1 3 0v4.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.7-2.3L4.9 14.5a1.5 1.5 0 0 1 2.3-1.9L10.3 15',
 } as const;
 
