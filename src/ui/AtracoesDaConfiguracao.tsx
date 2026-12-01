@@ -47,7 +47,8 @@ import { Icone } from './icones';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
 import { BolinhaDeEstado, BotaoDeIncluir, NadaNaBusca, Vazio } from './pecas';
 import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
-import { ACERVOS, ChipKey, Chips, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
+import { keysDaAtracao } from '../modelo/vocabularios';
+import { ACERVOS, ChipKey, Chips, EscolhaDaCategoria, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
 import { Vagas } from './vagas';
 import './configuracao.css';
 
@@ -623,7 +624,7 @@ function CardDaKey({ k, atracoes, podeMudar, ligar: ligarJa, nova: novaJa, ignor
           )}
           <div className="campo-cad">
             <span>Ligar a uma atração</span>
-            <MenuLigar dentro atracoes={atracoes} ligar={ligar} nova={nova} fechar={fechar} />
+            <MenuLigar dentro atracoes={atracoes} ligar={ligar} nova={nova} fechar={fechar} keysDe={keysDaAtracao} />
           </div>
           <div className="rodape-ficha">
             <span className="cfg-nota">Não é atração? Ignorada, a key sai daqui e não volta.</span>
@@ -702,19 +703,6 @@ export function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { n
       <span>{nome.replace(/_/g, ' ')}</span>
       <CampoDeCaminho rotulo={nome.replace(/_/g, ' ')} valor={texto} mudar={setTexto} gravar={gravar} referencias={referencias} contexto={contexto} />
     </label>
-  );
-}
-
-/** A escolha da categoria: as opções do campo do Teable, uma marcada (clicar na marcada a tira). */
-function EscolhaDaCategoria({ categorias, valor, mudar, desligado = false }: { categorias: string[]; valor: string; mudar: (c: string) => void; desligado?: boolean }) {
-  return (
-    <div className="cats" role="radiogroup" aria-label="Categoria">
-      {categorias.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={valor === c} disabled={desligado} onClick={() => mudar(valor === c ? '' : c)}>
-          {c}
-        </button>
-      ))}
-    </div>
   );
 }
 

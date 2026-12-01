@@ -402,7 +402,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
                     setAtracao(nome);
                     setMenuAtracao(false);
                   }}
-                  cadastrar={cadastro.cadastrar && ((nome, outra) => cadastro.cadastrar!(nome, { outra, ligar: ligarACadastrada }))}
+                  cadastrar={cadastro.cadastrar && ((nome, opcoes) => cadastro.cadastrar!(nome, { ...opcoes, ligar: ligarACadastrada }))}
                   desligar={
                     atracao
                       ? () => {

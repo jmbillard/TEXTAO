@@ -4786,6 +4786,8 @@ async function aAtracaoPorCima(navegador, url, db, api) {
           // o cadastro pelo card: uma vez por visão, no computador claro (e o desfazer, no do editor)
           if (tela === 'computador' && tema === 'light') {
             await cadastrar.click();
+            // #351: o miniformulário, com o nome da busca
+            await p.getByRole('button', { name: 'Cadastrar e ligar' }).click();
             await painel.locator('.pa-valor', { hasText: novo }).waitFor();
             await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
             await foto(p, `${nome}-cadastrada`);
@@ -4879,6 +4881,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
         falhas.push(e.message);
       }
       await p.getByRole('option', { name: `Cadastrar «${novo}»` }).click();
+      await p.getByRole('button', { name: 'Cadastrar e ligar' }).click();
       await painel.locator('.pa-valor', { hasText: novo }).waitFor();
       await p.waitForFunction((n) => (document.querySelector('.pedido-claquete')?.value ?? '').startsWith(n), novo.toUpperCase());
       await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
@@ -4941,6 +4944,7 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
     await opcao.waitFor();
     await foto(p, `depois-claquete-revisao-${sufixo}-cadastrar`);
     await opcao.click();
+    await balao.getByRole('button', { name: 'Cadastrar e ligar' }).click();
     await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
     await claquete.locator('.cadastrar-c').waitFor({ state: 'detached' });
     assert.match(await claquete.innerText(), new RegExp(novo), `revisão ${sufixo}: a atração na claquete`);
@@ -4974,6 +4978,7 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
     await opcao.waitFor();
     await foto(p, 'depois-claquete-fila-claro-cadastrar');
     await opcao.click();
+    await balao.getByRole('button', { name: 'Cadastrar e ligar' }).click();
     await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
     const nova = (await cadastro()).find((a) => a.nome === novo);
     assert.ok(nova, 'fila: a atração nova no Teable');
@@ -5000,6 +5005,7 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
     await ficha.getByRole('button', { name: /cadastrar a atração/ }).click();
     await balao.locator('.menu-ligar input').fill(novo);
     await balao.getByRole('option', { name: `Cadastrar «${novo}»` }).click();
+    await balao.getByRole('button', { name: 'Cadastrar e ligar' }).click();
     await p.locator('.desfazer', { hasText: `${novo} cadastrada` }).waitFor();
     assert.deepEqual(erros, [], 'fila: sem erro na página');
     await ctx.close();
@@ -5014,6 +5020,175 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
     await ctx.close();
   }
   console.log('ok: o "Cadastrar «nome»" no ligar da claquete, na revisão e na fila (#281)');
+}
+
+/* ---------- #351: o ligar uma atração pelas keys, a sugestão pela claquete e o cadastro rápido ---------- */
+/**
+ * No card aberto do "VC NO BBB 2 A <data>", o "ligar uma atração": a busca "bbb" acha o Big Brother Brasil (que tem a
+ * key BBB, não o nome) e o Cine BBB; a lista abre com o Big Brother Brasil no topo, sugerido pela claquete (a key BBB
+ * escrita nela); passar o mouse pela lista de cima a baixo não rola a lista, e o clique no último item liga; o
+ * "Cadastrar «bbb»" abre o miniformulário com o nome, a key da claquete (VC NO BBB, sem a data, a letra e a versão) e a
+ * categoria das parecidas (Variedades); "Cadastrar e ligar" grava no Teable de mentira pela rota da Configuração, liga
+ * ao card, e o Desfazer volta. Nas visões da designer e do editor, no computador e no celular, claro e escuro. Capturas
+ * em CAPTURAS_351 (ou CAPTURAS).
+ */
+async function oLigarDaAtracao(navegador, url, db, api) {
+  const PASTA = process.env.CAPTURAS_351 || CAPTURAS;
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const comoChefe = { 'cf-access-authenticated-user-email': CHEFE };
+  const cadastro = async () => (await (await fetch(`${api}/cadastros`, { headers: comoChefe })).json()).atracoes;
+  // as atrações do palco: o Big Brother Brasil (a key BBB), o Cine BBB e outras doze, para a lista rolar
+  const NOVAS = [
+    ['Big Brother Brasil', ['BBB'], 'Variedades'],
+    ['Cine BBB', ['CINE BBB'], 'Variedades'],
+    ...Array.from({ length: 12 }, (_, i) => [`Bloco de Rolar ${String(i + 1).padStart(2, '0')}`, [`BLOCO DE ROLAR ${i + 1}`], 'Shows']),
+  ];
+  const ja = (await cadastro()).map((a) => a.nome);
+  for (const [nome, keys, categoria] of NOVAS)
+    if (!ja.includes(nome)) {
+      const r = await fetch(`${api}/cadastros/atracoes`, { method: 'POST', headers: { ...comoChefe, 'content-type': 'application/json' }, body: JSON.stringify({ nome, keys, categoria, acervo: 'proprio', campos: {}, outra: true }) });
+      assert.ok(r.ok, `a atração ${nome} no Teable de mentira (${r.status} ${await r.text()})`);
+    }
+  const agoraIso = new Date().toISOString();
+  const CLAQUETE = `VC NO BBB 2 A ${dm(3)}`;
+  db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, entrada_em, criada_em, atualizada_em, arquivada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)').run('p351-bbb', CLAQUETE, 'SP', 'entrada', '[]', '["VOCÊ NO BBB"]', ha(1), agoraIso, agoraIso);
+  db.prepare("UPDATE producoes SET atracao = NULL WHERE id = 'p351-bbb'").run();
+  db.prepare("UPDATE usuarios SET pracas = NULL WHERE email = ?").run(LIA);
+  const visao = async (funcao) => {
+    db.prepare('UPDATE usuarios SET papel = ? WHERE email = ?').run(funcao === 'editor' ? 'admin' : 'designer', LIA);
+    const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ area: funcao === 'editor' ? 'editor' : 'designer' }) });
+    assert.equal(r.status, 200, `a área da ${funcao}`);
+  };
+  const atracaoDoCard = () => db.prepare("SELECT atracao FROM producoes WHERE id = 'p351-bbb'").get().atracao ?? '';
+  const parar = (p) => p.locator('.card-aberto').evaluate((e) => Promise.race([Promise.allSettled(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 3000))]));
+  const foto = async (p, nome) => PASTA && (await p.waitForTimeout(250), await p.screenshot({ path: join(PASTA, `${nome}.png`) }));
+  const opcoes = (p) => p.locator('.menu-ligar [role="option"]').evaluateAll((l) => l.map((e) => e.querySelector('.nome-da-opcao')?.textContent ?? e.textContent.trim()));
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['celular', { ...devices['iPhone 13'] }],
+  ];
+  const falhas = [];
+  for (const funcao of ['designer', 'editor'])
+    for (const [tela, opcoesDaTela] of TELAS)
+      for (const tema of ['light', 'dark']) {
+        await visao(funcao);
+        db.prepare("UPDATE producoes SET atracao = NULL WHERE id = 'p351-bbb'").run();
+        const nome = `depois-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const celular = tela === 'celular';
+        // o vocabulário com as keys do cadastro (o Postgres do Teable de mentira, relido depois de um desfazer, não traz as keys)
+        const vocab = { ...VOCAB, programas: (await cadastro()).map((a) => ({ nome: a.nome, chaves: a.keys.map((k) => k.key), categoria: a.categoria })) };
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoesDaTela, colorScheme: tema, deviceScaleFactor: 2 }, '#/designer/producoes', { vocab });
+        p.setDefaultTimeout(15_000);
+        const tocar = (l) => (celular ? l.tap() : l.click());
+        await abrirAsPracas(p, ['SP'], celular);
+        const claq = cardDe(p, 'VC NO BBB').locator('.prod-claquete');
+        await claq.scrollIntoViewIfNeeded();
+        await tocar(claq);
+        const painel = p.getByRole('dialog');
+        await painel.locator('.cu-ficha .pa-valor:not([disabled])').first().waitFor();
+        await parar(p);
+        assert.equal(await painel.locator('.cu').getAttribute('data-funcao'), funcao, `${nome}: a visão de quem olha`);
+        const botao = painel.locator('.cu-ficha .pa-valor').first();
+        await botao.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await p.waitForTimeout(200);
+        await tocar(botao);
+        await p.locator('.menu-ligar input').waitFor();
+        await parar(p);
+        // a sugestão pela claquete: o Big Brother Brasil no topo, com a marca
+        try {
+          const lista = await opcoes(p);
+          assert.equal(lista[0], 'Big Brother Brasil', `${nome}: a sugerida pela claquete no topo (${lista.slice(0, 3)})`);
+          assert.equal(await p.locator('.menu-ligar [role="option"]').first().locator('.marca-da-opcao').innerText(), 'sugerida', `${nome}: a marca da sugerida`);
+        } catch (e) {
+          falhas.push(e.message);
+        }
+        await foto(p, `${nome}-lista`);
+        // a busca por key
+        await p.locator('.menu-ligar input').fill('bbb');
+        await p.getByRole('option', { name: 'Big Brother Brasil', exact: true }).waitFor();
+        try {
+          const lista = await opcoes(p);
+          assert.ok(lista.includes('Cine BBB') && lista[0] === 'Big Brother Brasil', `${nome}: "bbb" acha pela key e pelo nome (${lista})`);
+          assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+          assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
+        } catch (e) {
+          falhas.push(e.message);
+        }
+        await foto(p, `${nome}-busca`);
+        // o miniformulário: o nome, a key da claquete e a categoria das parecidas
+        await tocar(p.getByRole('option', { name: 'Cadastrar «bbb»' }));
+        const form = p.getByRole('group', { name: 'Cadastrar atração' });
+        await form.locator('.keys .key:not(.nova)').first().waitFor();
+        try {
+          assert.equal(await form.getByLabel('Nome da atração').inputValue(), 'bbb', `${nome}: o nome da busca`);
+          assert.deepEqual(await form.locator('.keys .key:not(.nova)').allInnerTexts(), ['VC NO BBB'], `${nome}: a key sugerida pela claquete`);
+          await form.getByRole('radio', { name: 'Variedades' }).waitFor();
+          assert.equal(await form.getByRole('radio', { name: 'Variedades' }).getAttribute('aria-checked'), 'true', `${nome}: a categoria das parecidas`);
+          const [caixa, card] = await Promise.all([p.locator('.menu-ligar').boundingBox(), p.locator('.card-aberto').boundingBox()]);
+          const { width, height } = p.viewportSize();
+          assert.ok(caixa.x >= card.x - 0.5 && caixa.x + caixa.width <= Math.min(width, card.x + card.width) + 0.5 && caixa.y >= 0 && caixa.y + caixa.height <= height + 0.5, `${nome}: o miniformulário dentro do card e da janela (${JSON.stringify({ caixa, card })})`);
+          assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+        } catch (e) {
+          falhas.push(e.message);
+        }
+        await foto(p, `${nome}-cadastro`);
+        if (tela === 'computador' && tema === 'light') {
+          // o "+ key" e o cadastrar: grava, liga e desfaz
+          await form.getByRole('button', { name: 'key', exact: true }).click();
+          await form.getByLabel('Key nova').fill('BBB VC');
+          await form.getByLabel('Key nova').press('Enter');
+          assert.deepEqual(await form.locator('.keys .key:not(.nova)').allInnerTexts(), ['VC NO BBB', 'BBB VC'], `${nome}: o "+ key"`);
+          await form.getByRole('button', { name: 'Cadastrar e ligar' }).click();
+          await painel.locator('.pa-valor', { hasText: 'bbb' }).waitFor();
+          await p.locator('.desfazer', { hasText: 'bbb cadastrada' }).waitFor();
+          await foto(p, `${nome}-cadastrada`);
+          const feita = (await cadastro()).find((a) => a.nome === 'bbb');
+          assert.ok(feita, `${nome}: a atração nova no Teable`);
+          assert.deepEqual(feita.keys.map((k) => k.key).sort(), ['BBB VC', 'VC NO BBB'], `${nome}: com as keys do miniformulário`);
+          assert.equal(feita.categoria, 'Variedades', `${nome}: com a categoria sugerida`);
+          assert.equal(atracaoDoCard(), 'bbb', `${nome}: ligada ao card`);
+          await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+          await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'));
+          for (let t = 0; atracaoDoCard() && t < 50; t++) await p.waitForTimeout(200);
+          assert.equal(atracaoDoCard(), '', `${nome}: o desfazer volta o card sem atração`);
+          assert.ok(!(await cadastro()).some((a) => a.nome === 'bbb'), `${nome}: o desfazer tira o cadastro`);
+          // a lista sem rolar sozinha: o mouse de cima a baixo não rola; rolada até o fim, o mouse não a mexe e o clique no último liga
+          await botao.click();
+          await p.locator('.menu-ligar input').waitFor();
+          await parar(p);
+          const ul = p.locator('.menu-ligar ul');
+          const caixa = await ul.boundingBox();
+          const rolagem = () => ul.evaluate((e) => e.scrollTop);
+          assert.ok(await ul.evaluate((e) => e.scrollHeight > e.clientHeight + 20), `${nome}: a lista é longa o bastante para rolar`);
+          for (let y = caixa.y + 4; y < caixa.y + caixa.height - 2; y += 6) await p.mouse.move(caixa.x + caixa.width / 2, y);
+          assert.equal(await rolagem(), 0, `${nome}: o mouse descendo pela lista não a rola`);
+          await p.mouse.wheel(0, 2000);
+          await p.waitForFunction(() => { const e = document.querySelector('.menu-ligar ul'); return e.scrollTop + e.clientHeight >= e.scrollHeight - 1; });
+          const noFim = await rolagem();
+          for (let y = caixa.y + caixa.height - 4; y > caixa.y + 2; y -= 6) await p.mouse.move(caixa.x + caixa.width / 2, y);
+          for (let y = caixa.y + 4; y < caixa.y + caixa.height - 2; y += 6) await p.mouse.move(caixa.x + caixa.width / 2, y);
+          assert.equal(await rolagem(), noFim, `${nome}: o mouse subindo e descendo não muda a rolagem`);
+          const ultima = p.locator('.menu-ligar [role="option"]').last();
+          const nomeDaUltima = await ultima.locator('.nome-da-opcao').innerText();
+          await foto(p, `${nome}-lista-no-fim`);
+          await ultima.click();
+          for (let t = 0; atracaoDoCard() !== nomeDaUltima && t < 50; t++) await p.waitForTimeout(200);
+          assert.equal(atracaoDoCard(), nomeDaUltima, `${nome}: o clique no último item liga`);
+          // as setas continuam rolando a lista
+          await botao.click();
+          await p.locator('.menu-ligar input').waitFor();
+          for (let i = 0; i < 13; i++) await p.keyboard.press('ArrowDown');
+          assert.ok((await rolagem()) > 0, `${nome}: as setas rolam a lista`);
+          await p.keyboard.press('Escape');
+        } else await p.keyboard.press('Escape');
+        assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+        await ctx.close();
+      }
+  if (PASTA) await ladoALado(navegador, PASTA, 'computador-claro-351', ['depois-designer-computador-claro-cadastro', 'depois-editor-computador-claro-cadastro']).catch((e) => falhas.push(`lado a lado: ${e.message}`));
+  db.prepare("UPDATE producoes SET arquivada = 1 WHERE id = 'p351-bbb'").run();
+  await visao('designer');
+  assert.deepEqual(falhas, [], 'o ligar uma atração (#351)');
+  console.log('ok: o ligar uma atração (#351): a busca pelas keys, a sugestão pela claquete no topo, a lista que não rola com o mouse e o cadastro rápido com as keys e a categoria sugeridas, ligado ao card com o desfazer');
 }
 
 /* ---------- #296: o botão principal que estica centra o texto ---------- */
@@ -5993,7 +6168,10 @@ async function principal() {
       await oCardUniversal(navegador, s.url, s.db, s.api, trelloFalso, chamadasAoTrello);
       await osCaminhosEditaveis(navegador, s.url, s.db);
       await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
+      await oLigarDaAtracao(navegador, s.url, s.db, s.api);
     }
+    // SO=ligar roda só o ligar uma atração do card (#351)
+    else if (process.env.SO === 'ligar') await oLigarDaAtracao(navegador, s.url, s.db, s.api);
     // SO=caminhos roda só os caminhos do card editáveis (#249)
     else if (process.env.SO === 'caminhos') await osCaminhosEditaveis(navegador, s.url, s.db);
     // SO=conversa roda só a conversa do card (#246)
@@ -6091,6 +6269,7 @@ async function principal() {
     if (vale('oPedidoAvulso')) await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     if (vale('aAtracaoPorCima')) await aAtracaoPorCima(navegador, s.url, s.db, s.api);
     if (vale('oCadastrarNaClaquete')) await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
+    if (vale('oLigarDaAtracao')) await oLigarDaAtracao(navegador, s.url, s.db, s.api);
     if (vale('filmar')) await filmar(navegador, s.url, s.db, s.api);
     // #289, por último: as artes e as alterações que ele inclui no card da Festa ficam
     if (vale('oRascunhoDoPedido')) await oRascunhoDoPedido(navegador, s.url, s.db);
