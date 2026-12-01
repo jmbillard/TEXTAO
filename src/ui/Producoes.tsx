@@ -10,9 +10,9 @@ import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from '.
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, faltaArte, lembrarODia, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
-import { blocosDosGrupos, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
+import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
-import { GruposDasProducoes } from './GruposDasProducoes';
+import { CargaNaBarra, GruposDasProducoes } from './GruposDasProducoes';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Vagas } from './vagas';
 import type { CampanhaDoCard } from '../modelo/campanhas';
@@ -38,7 +38,9 @@ import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
 import { EtiquetasDoCard } from './Etiquetas';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { BuscaDasProducoes, usePresenca } from './BuscaDasProducoes';
+import { useBuscaNoHistorico } from './BuscaDasProducoes';
+import { TopoDosAchados } from './ListaDeAchados';
+import { bateNaBusca, telaNaBusca } from '../modelo/buscaDasProducoes';
 import { useDeslize, useReordenar, useRolagemDosBlocos } from './movimentoDasProducoes';
 import { plural } from './util';
 import { ConflitoDoCard, NomeDaClaquete, versoesDoCard } from './Apelido';
@@ -76,8 +78,9 @@ import { CASCATA_MS } from './cena';
    o card que muda de coluna, a coluna que se abre e a ordem das praças deslizam (src/ui/movimentoDasProducoes.ts).
    #161: com o mouse sobre um card, o espaço faz o mesmo que o "Produzir" (como no Trello), com a caixinha de desfazer; no
    card que não tem o "Produzir" (o que já é da pessoa, o de Produzindo, o entregue), nada; num campo de texto, nada. E a
-   lupa do topo busca no histórico todo, também os entregues antigos (src/ui/BuscaDasProducoes.tsx), numa lista no lugar
-   dos blocos.
+   lupa do topo busca no histórico todo, também os entregues antigos (src/ui/BuscaDasProducoes.tsx). #350: na
+   visualização escolhida (o Kanban e a Lista, em qualquer agrupamento): as mesmas praças, colunas e grupos, só com os
+   cards que batem, e as entregues antigas na coluna Entregue (src/modelo/buscaDasProducoes.ts); o Esc limpa.
    #179: o filtro por campanha. O botão "Campanha" na ponta da linha do título escolhe a (a etiqueta do card abre a página dela, #171)
    campanha, e as praças de sempre mostram só as Produções dela, com as contagens acompanhando; o nome fica ao lado do
    título ("só" e a etiqueta), e o × dele ou o Esc tiram o filtro. Os cards que saem esmaecem, os que ficam deslizam
@@ -113,6 +116,13 @@ const OPCOES_DO_AGRUPAMENTO: readonly OpcaoDoSeletor<Agrupamento>[] = [
   { id: 'designer', nome: 'Designer', icone: <Icone nome="pessoa" tam={14} traco={2} />, dica: 'Por designer' },
   { id: 'atracao', nome: 'Atração', icone: <Icone nome="atracao" tam={14} traco={2} />, dica: 'Por atração' },
 ];
+
+/** A busca da edição (#236): nas claquetes lidas (a pauta dos dias da tela), pela claquete, pelo apelido, pela atração
+    e pelas pessoas, sem ir ao servidor. */
+const bateNaEdicao = (c: CardDaProducao, termo: string) => {
+  const t = nomeComparavel(termo);
+  return [c.claquete, apelidoDaProducao(c.producao ?? c.id), c.atracao, c.editor ?? '', ...c.designers].some((x) => nomeComparavel(x).includes(t));
+};
 
 interface Props {
   /** a linha do logo: o caminho "PROMeiro / designer ▾", a Agenda, a Pauta da edição e o perfil */
@@ -634,11 +644,14 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
     <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas) } as CSSProperties}>
       <header className={`prod-bloco-topo${bloco.ordenavel ? '' : ' fixo'}`} onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
         {bloco.ordenavel && <Alca />}
-        <h2 id={id}>
+        {/* #350: o nome numa linha só, com reticências, e inteiro no title (o nome longo do designer não vaza) */}
+        <h2 id={id} title={b.nome !== sigla ? `${sigla} · ${b.nome}` : sigla}>
           <span className="prod-sigla">{sigla}</span>
           {b.nome !== sigla && <span className="prod-nome">{b.nome}</span>}
         </h2>
         <span className="prod-total">{plural(total, 'produção', 'produções')}</span>
+        {/* #350: a carga do bloco, a mesma peça da cabeça do grupo da Lista */}
+        <CargaNaBarra carga={cargaDosCards(COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k]))} />
         <button type="button" className="prod-recolher" aria-expanded={true} aria-label={`Recolher o bloco ${sigla}`} title="Recolher" onClick={bloco.alternar}>
           <Icone nome="voltar" tam={16} traco={2.2} />
         </button>
@@ -978,21 +991,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       () => {},
     );
   }, [aplicarOFiltro]);
-  const presenca = usePresenca(buscaAtiva);
-  // fechada a busca, os blocos voltam subindo de leve (só nessa volta, não na primeira carga)
-  const [voltando, setVoltando] = useState(false);
-  const buscouAntes = useRef(false);
-  useEffect(() => {
-    if (presenca.montado) {
-      buscouAntes.current = true;
-      return;
-    }
-    if (!buscouAntes.current) return;
-    buscouAntes.current = false;
-    setVoltando(true);
-    const t = setTimeout(() => setVoltando(false), CHEGADA_MS);
-    return () => clearTimeout(t);
-  }, [presenca.montado]);
+  // a busca (#161, #350): o termo que vale (quando a pessoa para de digitar) e as achadas no histórico do servidor; na
+  // edição (#236), nas claquetes lidas, sem o servidor
+  const naBusca = useBuscaNoHistorico(busca, !!edicao);
+  const buscando = !!naBusca.termo;
   const area = useRef<HTMLDivElement>(null);
   // a primeira carga (#159): as colunas chegam em cascata curta; depois, cada bloco que abre só com a dele
   const [chegando, setChegando] = useState(true);
@@ -1133,7 +1135,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     return { ...a, fazer: (para) => mudar(c, para), aviso: a.aviso && { ...a.aviso, entregar: () => mudar(c, 'entregue', true) }, arrastar: noCelular ? null : a.arrastar };
   };
   // o filtro por campanha (#179): as praças de sempre, só com as Produções dela; o nome, o das etiquetas (a renomeada)
-  const daCampanha = lido && soDaCampanha(lido, filtro?.id ?? null);
+  // #350: na busca, a tela só com os cards que batem (e as entregues antigas que o servidor achou), antes dos filtros
+  const lidoNaBusca = lido && buscando ? telaNaBusca(lido, edicao ? (c) => bateNaEdicao(c, naBusca.termo) : (c) => bateNaBusca(c, naBusca.termo), naBusca.achadas) : lido;
+  const daCampanha = lidoNaBusca && soDaCampanha(lidoNaBusca, filtro?.id ?? null);
   const filtroVisto = filtro && { id: filtro.id, nome: nomeDoFiltro(filtro, lido) };
   // os filtros "sem designer" e "meus cards" (#217) sobre o da campanha; o número de cada um conta o que ele mostra
   // na edição (#236), só o "meus cards": as claquetes do próprio editor na pauta
@@ -1176,7 +1180,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [cabem, setCabem] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = area.current;
-    if (cabem !== null || !el || !blocosDasPracas.length || presenca.montado) return;
+    if (cabem !== null || !el || !blocosDasPracas.length || buscando) return;
     if (noCelular) return setCabem(PRACAS_ABERTAS_NO_MAXIMO);
     const cs = getComputedStyle(el);
     const largura = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
@@ -1192,7 +1196,15 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   /** O bloco do Kanban aberto: a praça (no máximo 3, #159) ou o grupo (todos, menos os que a pessoa recolheu, #239). */
   const abertasParaOPedido = useRef({ abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO });
   abertasParaOPedido.current = { abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO };
-  const aberto = (chave: string) => (porPraca ? abertasAgora.includes(chave) : !gruposRecolhidos.has(chave));
+  // #350: na busca, abrem as praças com achados (as abertas primeiro, até caber) e os grupos com achados; sem mudar o
+  // que a pessoa deixou aberto
+  const abertasNaTela = buscando ? [...abertasAgora, ...pracasQueAbrem.filter((p) => !abertasAgora.includes(p))].slice(0, Math.max(abertasAgora.length, cabem ?? PRACAS_ABERTAS_NO_MAXIMO)) : abertasAgora;
+  const gruposSemAchado = new Set(grupos.filter((g) => g.secoes.every((x) => !x.cards.length) && !g.entregues.length).map((g) => g.chave));
+  const gruposComEntregues = new Set(grupos.filter((g) => g.entregues.length > 0).map((g) => g.chave));
+  const aberto = (chave: string) => (porPraca ? abertasNaTela.includes(chave) : !(buscando ? gruposSemAchado : gruposRecolhidos).has(chave));
+  /** A divisória do dia recolhida (#284); na busca (#350), todas abertas: o achado antigo fica à vista. */
+  const recolhidoNoDia = (bloco: string, k: ColunaDoBloco, dia: string | null) => !buscando && diaRecolhido(bloco, k, dia, hoje, diasEscolhidos);
+  const nNaBusca = buscando && vista ? todosOsCards(vista).length : 0;
   /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. Abrir a quarta fecha
       a aberta há mais tempo (#159); as fechadas são as recolhidas. #284: a que abre vai para a primeira posição das
       abertas (a ordem fica guardada); a vazia não abre. */
@@ -1226,7 +1238,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     void lembrarOsDias(n);
   };
   /** Os cards à vista na coluna do bloco aberto: sem os das divisórias recolhidas (#284). */
-  const cardsVisiveis = (b: BlocoDaPraca, k: ColunaDoBloco) => diasDaColuna(b.colunas[k], k, hoje).flatMap((d) => (diaRecolhido(b.praca, k, d.dia, hoje, diasEscolhidos) ? [] : d.cards));
+  const cardsVisiveis = (b: BlocoDaPraca, k: ColunaDoBloco) => diasDaColuna(b.colunas[k], k, hoje).flatMap((d) => (recolhidoNoDia(b.praca, k, d.dia) ? [] : d.cards));
   // a rolagem da área (#167): o "últimos dias" some, o cabeçalho da coluna baixa e a fenda aparece sobre o que rolou
   useRolagemDosBlocos(area);
   // o deslize (#159): a praça que muda de lugar, e o card que muda de coluna (e os vizinhos que abrem o espaço)
@@ -1285,13 +1297,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     if (el) setNaPauta((a) => a && { ...a, origem: el });
   });
   const relerAPauta = useCallback(() => reler.current(), []);
-  /** A busca da edição (#236): nas claquetes lidas (a pauta dos dias da tela), pela claquete, pela atração e pelas
-      pessoas, sem ir ao servidor. */
-  const buscarNaEdicao = (termo: string) => {
-    const t = nomeComparavel(termo);
-    const cards = (lido?.blocos ?? []).flatMap((b) => COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k])).filter((c) => [c.claquete, apelidoDaProducao(c.producao ?? c.id), c.atracao, c.editor ?? '', ...c.designers].some((x) => nomeComparavel(x).includes(t)));
-    return { cards, total: cards.length };
-  };
   /** O card mudado no card aberto (#160): a tela mostra na hora. */
   const mudouNoCard = useCallback((c: CardDaProducao) => setLido((t) => t && comOCard(t, c)), []);
   // o prazo no card (#222): muda na hora, com a caixinha do desfazer
@@ -1359,7 +1364,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         deslizam,
         ordenavel: porPraca,
         vazio: blocoVazio(b),
-        diaRecolhido: (k, dia) => diaRecolhido(b.praca, k, dia, hoje, diasEscolhidos),
+        diaRecolhido: (k, dia) => recolhidoNoDia(b.praca, k, dia),
         alternarDia: (k, dia) => alternarDia(b.praca, k, dia),
       }}
     />
@@ -1456,21 +1461,49 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             )}
             {/* a largura de cada bloco: o aberto cresce para ocupar a sobra; o recolhido, uma coluna estreita (#113). As
                 duas formas têm o mesmo jeito (o mínimo e a fração), para a largura deslizar ao abrir e fechar (#159) */}
-            {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} {...(edicao ? { fonte: buscarNaEdicao } : {})} />}
+            {/* #350: a busca filtra a visualização escolhida; em cima, o que achou (o topo dos achados), sem trocar a tela */}
+            {buscaAtiva && (
+              <div className={`prod-na-busca${naBusca.buscando ? ' buscando' : ''}`} aria-busy={naBusca.buscando}>
+                <TopoDosAchados
+                  titulo={
+                    naBusca.erro ? (
+                      <span className="prod-busca-falha">{naBusca.erro}</span>
+                    ) : !buscando ? (
+                      'Buscando…'
+                    ) : nNaBusca ? (
+                      <>
+                        {plural(nNaBusca, 'produção', 'produções')} com <q>{naBusca.termo}</q>
+                      </>
+                    ) : (
+                      <>
+                        Nada com <q>{naBusca.termo}</q>
+                      </>
+                    )
+                  }
+                  dica={edicao ? 'nas claquetes da pauta destes dias · Esc limpa' : 'também as entregues há mais tempo · Esc limpa'}
+                  depois={
+                    naBusca.mais && (
+                      <button type="button" className="botao-texto prod-busca-mais" disabled={naBusca.buscando} onClick={naBusca.maisUma}>
+                        {naBusca.buscando ? 'Buscando…' : `mais ${naBusca.total - naBusca.achadas.length} antigas`}
+                      </button>
+                    )
+                  }
+                />
+              </div>
+            )}
             {!kanban && avisoDosFiltros}
             {!kanban && (
               <GruposDasProducoes
                 key={doFiltro}
                 caixa={caixaDosGrupos}
-                oculto={presenca.montado}
-                voltando={voltando}
                 grupos={grupos}
+                pessoas={edicao ? 'pessoas' : undefined}
                 voce={edicao ? null : designer}
                 agora={Date.now()}
                 deslizam={deslizam}
-                recolhidos={gruposRecolhidos}
+                recolhidos={buscando ? gruposSemAchado : gruposRecolhidos}
                 alternar={alternarNo(setGruposRecolhidos)}
-                entreguesAbertos={entreguesAbertos}
+                entreguesAbertos={buscando ? gruposComEntregues : entreguesAbertos}
                 alternarEntregues={alternarNo(setEntreguesAbertos)}
                 card={(c, forma) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesNosGrupos(c)} abrir={(el) => abrirAProducao(c, el)} forma={forma} />}
               />
@@ -1478,8 +1511,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {kanban && (
             <div
               ref={area}
-              hidden={presenca.montado}
-              className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}${voltando ? ' voltando' : ''}`}
+              className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}`}
               // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
               // #284: as recolhidas numa coluna só, à esquerda
               // #317: com os filtros escondendo tudo, o aviso ocupa o lugar das abertas, ao lado da pilha
