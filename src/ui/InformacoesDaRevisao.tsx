@@ -10,7 +10,7 @@ import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, ListaDoTempo, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
-import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
@@ -208,9 +208,11 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
       const r = await pedir();
       if (r.aberta) setLida(r.aberta);
       if (r.aviso) setRecusa(r.aviso);
+      return r;
     } catch (e) {
       setLida(antes);
       setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      return null;
     }
   };
   const incluir = (texto: string) => {
@@ -223,10 +225,15 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
     void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), (l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x)));
   };
   /** #339: a arte renomeada na lista reescreve a marca no texto do roteiro (a folha ao lado muda pela sala), com o desfazer */
+  // #364: renomear aqui (a lista da própria revisão) não deixa a marca "mudou no card"; a arte que não está no roteiro
+  // avisa na caixinha
   const renomear = (antes: string, depois: string, desfazendo = false) => {
+    const vez = Date.now();
     if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <><b>{antes}</b> virou <b>{depois}</b></>, desfazer: () => renomear(depois, antes, true), vez: Date.now() });
-    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo), (l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: [depois] } : x)));
+    else setDesfazivel({ texto: <><b>{antes}</b> virou <b>{depois}</b></>, desfazer: () => renomear(depois, antes, true), vez });
+    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo, true), (l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x))).then(
+      (r) => !desfazendo && r?.soNoCard && setDesfazivel((d) => (d && d.vez === vez ? { ...d, texto: <><b>{antes}</b> virou <b>{depois}</b> · {SO_NO_CARD}</> } : d)),
+    );
   };
   // #255: a arte que saiu do texto sai do card (o apagar, com o desfazer) ou fica ("manter")
   const tirar = (nome: string) => {

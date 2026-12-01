@@ -455,7 +455,8 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando }
           editando
         ) : c.sugestao && c.ancora ? (
           <p className="sugestao-troca">
-            <span className="sugestao-rotulo">Sugere, na revisão:</span>{' '}
+            {/* #364: a mudança de arte que veio do Trello (o papel "Trello") diz de onde veio */}
+            <span className="sugestao-rotulo">{c.papel === 'Trello' ? 'Mudou a arte no Trello:' : 'Sugere, na revisão:'}</span>{' '}
             <del>{c.ancora.trecho}</del>
             {c.sugestao.texto ? (
               <>

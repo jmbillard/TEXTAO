@@ -13,6 +13,7 @@ import { plural, semMovimento } from './util';
 import { Vagas } from './vagas';
 import './comentarios.css';
 import './conversaDoCard.css';
+import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
 
 /* A conversa do card aberto universal (#246; a alternativa C do protótipo): o balão do cabeçalho (o ícone, o número e
    a etiqueta "N novos") abre o painel de conversa ao lado do card (360 px no computador; no tablet, a metade direita; no
@@ -356,4 +357,13 @@ export function EtiquetaDeNovo({ texto, titulo, className = '' }: { texto: strin
       {texto}
     </span>
   );
+}
+
+
+/**
+ * A marca "mudou" (#271, #364): a `EtiquetaDeNovo` com "mudou", a novidade (não um alerta). Uma peça só no Hoje e na
+ * arte que mudou no Trello ou no card: o de onde, quem, quando e o nome de antes vão no `title` (a dica).
+ */
+export function EtiquetaMudou({ titulo, className = '' }: { titulo?: string; className?: string }) {
+  return <EtiquetaDeNovo texto={TEXTO_DO_MUDOU} titulo={titulo} className={`${className ? `${className} ` : ''}${CLASSE_DO_MUDOU}`} />;
 }

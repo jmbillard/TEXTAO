@@ -3,10 +3,10 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { listarMarcas } from './extensoes';
-import { textoDaMarca, textoNovoDaArte, type MarcaDaArte } from '../modelo/arteNoTexto';
+import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU, textoDaMarca, textoNovoDaArte, type MarcaDaArte } from '../modelo/arteNoTexto';
 
 /* A marca "mudou no Trello" no texto da revisão (#340): a arte que mudou no Trello (ou no card) e reescreveu o roteiro
-   ganha, logo depois do trecho sublinhado, a etiqueta dos novos (a mesma `EtiquetaDeNovo` do card, `cu-conversa-novos`),
+   ganha, logo depois do trecho sublinhado, a marca "mudou" (#364: a mesma `EtiquetaMudou` do card e do Hoje),
    com quem, quando e o nome de antes na dica. Só decoração: não entra no texto nem na sala. */
 
 export interface ArteMudadaNoTexto extends MarcaDaArte {
@@ -22,14 +22,15 @@ function decorar(doc: PMNode, mudadas: readonly ArteMudadaNoTexto[]): Decoration
   for (const m of listarMarcas(doc, 'arte')) {
     const dela = mudadas.find((x) => textoNovoDaArte(m.texto, [{ antes: x.arte, depois: x.arte }]));
     if (!dela) continue;
-    const { rotulo, dica } = textoDaMarca(dela);
+    const { dica } = textoDaMarca(dela);
     decos.push(
       Decoration.widget(
         m.to,
         () => {
           const el = document.createElement('span');
-          el.className = 'cu-conversa-novos arte-mudou-no-texto';
-          el.textContent = rotulo;
+          // #364: a marca "mudou" do Hoje (a `EtiquetaMudou`), com o de onde, quem e quando na dica
+          el.className = `cu-conversa-novos arte-mudou-no-texto ${CLASSE_DO_MUDOU}`;
+          el.textContent = TEXTO_DO_MUDOU;
           el.title = dica;
           el.contentEditable = 'false';
           return el;

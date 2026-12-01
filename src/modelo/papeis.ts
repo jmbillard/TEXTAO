@@ -306,6 +306,17 @@ export const podeMexerNaArte = ({ podeAtribuir, voce = null, designers = [] }: {
   podeAtribuir || (!!voce && designers.some((d) => nomeComparavel(d) === nomeComparavel(voce)));
 
 /**
+ * Quem tira a marca "mudou no Trello" (ou "no card") de uma arte ao abrir o roteiro (#364): quem é do card (um dos
+ * designers, o redator ou o editor do roteiro ligado, pelo nome do cadastro, ou o autor do escrito) ou quem atribui arte
+ * na praça. Quem só lê vê a marca, e ela fica.
+ */
+export function podeTirarAMarca({ podeAtribuir, voce, card, autorDoEscrito = false }: { podeAtribuir: boolean; voce: { designer?: string | null; redator?: string | null; editor?: string | null }; card: { designers?: readonly string[]; redator?: string | null; editor?: string | null }; autorDoEscrito?: boolean }): boolean {
+  if (podeAtribuir || autorDoEscrito) return true;
+  const igual = (a?: string | null, b?: string | null) => !!a && !!b && !!nomeComparavel(a) && nomeComparavel(a) === nomeComparavel(b);
+  return (card.designers ?? []).some((d) => igual(d, voce.designer)) || igual(card.redator, voce.redator) || igual(card.editor, voce.editor);
+}
+
+/**
  * Mudar o papel de alguém sem trancar ninguém fora: ninguém muda o próprio papel, e o último administrador (fora a
  * chave-mestra do Portainer) não deixa de ser.
  * @param admins os e-mails com o papel de administrador agora

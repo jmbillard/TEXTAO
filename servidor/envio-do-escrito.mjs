@@ -8,7 +8,7 @@ const { comLetraEVersao, letraEVersaoDoRoteiro } = await import('../src/modelo/l
 const { exportar, pendencias } = await import('../src/modelo/exportar.ts');
 const { metaVazia } = await import('../src/modelo/tipos.ts');
 
-export { andamentoDaArte, ehEnvio, motivoDoEnvio, ORIGEM_DO_ENVIO, textoDoMotivo };
+export { andamentoDaArte, docParaAFila, ehEnvio, motivoDoEnvio, ORIGEM_DO_ENVIO, textoDoMotivo };
 
 /** Os campos que o envio leva da cópia da fila de volta ao escrito: a claquete conferida, a letra e a versão. */
 const DO_ENVIO = ['claquete', 'programa', 'tipoPrograma', 'dataExibicao', 'praca', 'editor', 'letra', 'versao'];

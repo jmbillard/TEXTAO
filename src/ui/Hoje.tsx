@@ -27,7 +27,7 @@ import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CargaNaBarra } from './GruposDasProducoes';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
-import { EtiquetaDeNovo } from './ConversaDoCard';
+import { EtiquetaMudou } from './ConversaDoCard';
 import { NomeDaClaquete } from './Apelido';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { BotaoNovoRoteiro } from './MeusRoteiros';
@@ -191,7 +191,7 @@ function ItemDoRoteiro({ r, hoje, mudou, abrir, botao }: { r: RoteiroNoHoje; hoj
             </span>
           </span>
           <Vagas eixo="x" itens={mudou ? ['mudou'] : []} chave={(k) => k}>
-            {() => <EtiquetaDeNovo className="prod-pedido-novo prod-mudou" texto="mudou" titulo="Mudou desde a última vez que você abriu o card" />}
+            {() => <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde a última vez que você abriu o card" />}
           </Vagas>
           {atracao && <span className="prod-atracao">{atracao}</span>}
         </span>
