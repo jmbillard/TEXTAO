@@ -196,6 +196,13 @@ async function passaPelaVaga(p, estado, item, texto, acao) {
   await p.waitForFunction(() => window.__vagaPassou);
   await p.evaluate(() => window.__olhoDaVaga.disconnect());
 }
+/** O nome do dia no balão do prazo, sem a marca ao lado (#293: o "plantão" no sábado e no domingo): é o que o card
+    mostra (#307: o quinto dia do balão é um sábado quando hoje é terça, e o rótulo saía "sáb 5/12plantão"). */
+const nomeDoDia = (dia) => dia.locator('.n').evaluate((n) => {
+  const c = n.cloneNode(true);
+  for (const m of c.querySelectorAll('.cfg-escolher-marca')) m.remove();
+  return c.textContent.trim();
+});
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -2410,7 +2417,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await outra.inputValue(), '15:00');
     await foto(p, `09-prazo-${nome}`);
     const dia = balao.locator('li button').nth(2);
-    const rotulo = `${(await dia.locator('.n').textContent()).trim()} · 15h`;
+    const rotulo = `${await nomeDoDia(dia)} · 15h`;
     await dia.click();
     await balao.waitFor({ state: 'detached' });
     await festa.locator('.prod-prazo', { hasText: `prazo ${rotulo}` }).waitFor();
@@ -2721,7 +2728,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('button', { name: /^(definir o prazo|Escolher o prazo)$/ }).click();
       const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
       const dia = balao.locator('li button[data-valor^="20"]').nth(4);
-      const rotulo = `${(await dia.locator('.n').textContent()).trim()} · 18h`;
+      const rotulo = `${await nomeDoDia(dia)} · 18h`;
       await dia.click();
       await painel.locator('.cu-linha .prod-prazo', { hasText: rotulo }).waitFor();
       await festa.locator('.prod-prazo', { hasText: rotulo }).waitFor();
