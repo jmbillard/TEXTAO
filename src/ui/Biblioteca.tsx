@@ -41,7 +41,7 @@ import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { BolinhaDeEstado, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
-import { dataCurtaComDia, ehCelular, plural } from './util';
+import { dataCurtaComDia, ehCelular, exibicaoCurtaComDia, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ehDoTour } from '../tour/exemplo';
@@ -532,7 +532,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
         <span className="some">
           {r.meta.programa || 'atração não reconhecida'}
           {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
-          {r.meta.dataExibicao ? ` · ${dataCurtaComDia(r.meta.dataExibicao)}` : ' · sem data'}
+          {r.meta.dataExibicao ? ` · ${exibicaoCurtaComDia(r.meta.claquete, r.meta.dataExibicao)}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
           <ConflitoDoCard versoes={versoes} />
           {/* o roteiro que saiu do Enviar da folha de escrita (#194) */}
           {r.escritoDe && <span className="ficha-escrito" title="Escrito no PROMeiro: o último envio do roteiro">escrito no PROMeiro</span>}

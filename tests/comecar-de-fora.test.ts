@@ -12,7 +12,7 @@ import type { NoJSON } from '../src/modelo/tipos';
 import { chaveDeArte } from '../src/modelo/diferencas';
 
 async function abrir(nome: string) {
-  const imp = interpretar(await lerArquivo(new Uint8Array(readFileSync(join(__dirname, 'fixtures', nome))), nome), { anoPadrao: 2026 });
+  const imp = interpretar(await lerArquivo(new Uint8Array(readFileSync(join(__dirname, 'fixtures', nome))), nome), { anoPadrao: 2026, hoje: '2026-10-25' }); // #342: as fixtures são de outubro de 2026
   return { imp, comeco: comecoDaImportacao(imp) };
 }
 const trechos = (doc: NoJSON) => doc.content ?? [];

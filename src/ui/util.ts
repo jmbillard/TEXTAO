@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import type { Meta } from '../modelo/tipos';
-import { semAcento } from '../modelo/vocabularios';
+import { periodoDaClaquete, semAcento } from '../modelo/vocabularios';
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -39,6 +39,12 @@ export const dataCurtaComDia = (iso: string) => {
   if (!m) return '';
   const dia = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(+m[1], +m[2] - 1, +m[3]).getDay()];
   return `${dia}, ${m[3]}/${m[2]}`;
+};
+
+/** A exibição curta, com o período de duas datas da claquete quando ele começa nela (#342): "sáb, 26/12 a dom, 10/01". */
+export const exibicaoCurtaComDia = (claquete: string, iso: string) => {
+  const periodo = periodoDaClaquete(claquete, iso);
+  return periodo ? `${dataCurtaComDia(periodo.de)} a ${dataCurtaComDia(periodo.ate)}` : dataCurtaComDia(iso);
 };
 
 export function haQuantoTempo(iso: string, agora = Date.now()): string {

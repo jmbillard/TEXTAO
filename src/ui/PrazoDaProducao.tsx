@@ -5,6 +5,7 @@ import type { Desfazivel } from './desfazer';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { HORAS_DO_PRAZO, HORA_PADRAO, atrasou, diaComASemana, diaEHoraDoPrazo, diaEscrito, diasDoBalao, ehHora, ehPlantao, ehPrazo, hojeEmSaoPaulo, horaCurta, horaDigitada, mesPorExtenso, mesVizinho, prazoDe, prazoEscrito, semanasDoMes } from '../modelo/prazo';
 import { Icone } from './icones';
+import { periodoDaClaquete } from '../modelo/vocabularios';
 import './prazoDaProducao.css';
 
 /* O prazo da Produção (#222): o deadline de verdade, com dia e hora, separado da exibição. O mesmo no card da tela de
@@ -255,12 +256,14 @@ function CalendarioDoPrazo({ mes, hoje, atual, mudarMes, escolher, voltar }: { m
 }
 
 /** A exibição, à parte do prazo e menor: "exibe qua 2/12". Nada sem ela, e nada na entregue. */
-export function Exibe({ c, hoje, vaiAoAr = false }: { c: Pick<CardDaProducao, 'exibe' | 'etapa'>; hoje: string; vaiAoAr?: boolean }) {
+export function Exibe({ c, hoje, vaiAoAr = false }: { c: Pick<CardDaProducao, 'exibe' | 'etapa'> & Partial<Pick<CardDaProducao, 'claquete'>>; hoje: string; vaiAoAr?: boolean }) {
   if (!c.exibe || (c.etapa === 'entregue' && !vaiAoAr)) return null;
+  // o período de duas datas da claquete (#342): "vai ao ar sáb 26/12 a dom 10/1"
+  const periodo = periodoDaClaquete(c.claquete ?? '', c.exibe);
   return (
     <span className="prazo-exibe" title="O dia em que vai ao ar (não é o prazo)">
       {/* no cabeçalho do card aberto universal (#233), "vai ao ar", na linha da praça e do prazo */}
-      {vaiAoAr ? 'vai ao ar' : 'exibe'} <b>{diaEscrito(c.exibe, hoje)}</b>
+      {vaiAoAr ? 'vai ao ar' : 'exibe'} <b>{diaEscrito(c.exibe, hoje)}{periodo && <> a {diaEscrito(periodo.ate, hoje)}</>}</b>
     </span>
   );
 }

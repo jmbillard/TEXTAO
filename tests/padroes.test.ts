@@ -9,8 +9,9 @@ import { analisarSonoras } from '../src/modelo/sonora';
 
 const p = (t: string): Par => [{ t }];
 const u = (t: string) => ({ t, u: true, b: true });
-function importar(blocos: DocBruto['blocos'], arquivo = 'Teste_1_1.docx') {
-  const imp = interpretar({ arquivo, formato: 'docx', autor: 'Fulana de Tal', blocos }, { anoPadrao: 2026 });
+// #342: a data do nome do arquivo é lida pelo contexto (a mais perto de `hoje`)
+function importar(blocos: DocBruto['blocos'], arquivo = 'Teste_1_1.docx', hoje = '2026-10-25') {
+  const imp = interpretar({ arquivo, formato: 'docx', autor: 'Fulana de Tal', blocos }, { anoPadrao: 2026, hoje });
   return { imp, saida: exportar({ id: 't', meta: imp.meta, doc: montarDoc(imp), revisao: 1, criadoEm: '', atualizadoEm: '' }) };
 }
 const soltos = (...linhas: (string | Par)[]) => linhas.map((l) => ({ tipo: 'p' as const, par: typeof l === 'string' ? p(l) : l }));
@@ -177,12 +178,12 @@ describe('vocabulário da casa', () => {
 describe('o que a Arte precisa', () => {
   it('claquete vem do nome do arquivo, com a data em dd/mm; REDE é a praça G5', async () => {
     const { claqueteDoArquivo } = await import('../src/modelo/vocabularios');
-    expect(claqueteDoArquivo('Passeio_No_Parque_11_07_Rede.docx')).toBe('PASSEIO NO PARQUE 11/07 REDE');
-    expect(claqueteDoArquivo('SERTANEJO 2 20 9 SP.rtf')).toBe('SERTANEJO 2 20/9 SP');
+    expect(claqueteDoArquivo('Passeio_No_Parque_11_07_Rede.docx', [], '2026-07-10')).toBe('PASSEIO NO PARQUE 11/07 REDE');
+    expect(claqueteDoArquivo('SERTANEJO 2 20 9 SP.rtf', [], '2026-09-15')).toBe('SERTANEJO 2 20/9 SP');
     expect(claqueteDoArquivo('Chamada especial.pdf')).toBe('CHAMADA ESPECIAL');
-    expect(claqueteDoArquivo('Festa_NaPraca26_10_Rede.docx')).toBe('FESTA NA PRACA 26/10 REDE');
-    expect(claqueteDoArquivo('SP2_3_4.docx')).toBe('SP2 3/4');
-    const { saida } = importar(soltos('HOJE TEM FESTA NA PRAÇA.'), 'Passeio_No_Parque_11_07_Rede.docx');
+    expect(claqueteDoArquivo('Festa_NaPraca26_10_Rede.docx', [], '2026-10-25')).toBe('FESTA NA PRACA 26/10 REDE');
+    expect(claqueteDoArquivo('SP2_3_4.docx', [], '2026-03-30')).toBe('SP2 3/4');
+    const { saida } = importar(soltos('HOJE TEM FESTA NA PRAÇA.'), 'Passeio_No_Parque_11_07_Rede.docx', '2026-07-10');
     expect(saida.roteiro).toMatchObject({ claquete: 'PASSEIO NO PARQUE 11/07 REDE', praca: 'G5', editor: '' });
   });
   it('o tipo da arte nunca é sugerido, nem pelo texto em volta ("GC:", "BATE LOGO")', () => {

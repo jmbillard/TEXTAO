@@ -15,7 +15,8 @@ import { chaveDeArte } from '../src/modelo/diferencas';
 describe.each(['Nobreza_27_10.pdf', 'FutBrasileirao28_10_Sp.pdf'])('%s', (nome) => {
   it('começa com o tipo em todo trecho e as artes da fila', async () => {
     const bruto = await lerPdf(new Uint8Array(readFileSync(join(__dirname, 'fixtures', nome))), nome, pdfjs as unknown as PdfJs);
-    const imp = interpretar(bruto, { anoPadrao: 2026 });
+    // #342: a data do nome é lida pelo contexto; as fixtures são de outubro de 2026
+    const imp = interpretar(bruto, { anoPadrao: 2026, hoje: '2026-10-25' });
     const comeco = comecoDaImportacao(imp);
     for (const p of comeco.doc.content ?? []) {
       expect(p.type).toBe('paragraph');
