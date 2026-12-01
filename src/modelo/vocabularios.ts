@@ -551,6 +551,8 @@ export const atracaoCadastrada = (nome: string) => externos.some((e) => e.p.nome
 /** A categoria da atração no cadastro (#220: a pasta da base da edição); '' sem cadastro ou sem categoria. */
 export const categoriaDaAtracao = (nome: string): string => externos.find((e) => e.p.nome === nome)?.categoria ?? '';
 export const keyDaAtracao = (nome: string): string => externos.find((e) => e.p.nome === nome)?.chaves[0]?.toUpperCase() ?? '';
+/** As keys da atração no cadastro (#351: a busca do "ligar uma atração" acha por elas), em caixa alta; [] sem cadastro. */
+export const keysDaAtracao = (nome: string): string[] => externos.find((e) => e.p.nome === nome)?.chaves.map((c) => c.toUpperCase()) ?? [];
 export const programasConhecidos = (): ProgramaVocab[] => (externos.length ? externos.map((e) => e.p) : PROGRAMAS);
 export const redatoresConhecidos = (): string[] => redatores.map((r) => r.nome);
 /** Os redatores do cadastro, com as keys e o "ativo", para reconhecer o autor e sugerir o redator. */

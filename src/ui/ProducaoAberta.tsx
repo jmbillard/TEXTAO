@@ -42,7 +42,8 @@ import {
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
-import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
+import { BotaoDaConversa, EtiquetaDeNovo, PainelDaConversa, useConversa } from './ConversaDoCard';
+import { textoDaMarca } from '../modelo/arteNoTexto';
 import { apagarOCard } from './apagarDoCard';
 import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
@@ -688,9 +689,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       aberto={aberto}
       atracoes={lida?.atracoes ?? []}
       ligar={ligarAtracao}
-      cadastrar={cadastro.cadastrar && ((nome, outra) => cadastro.cadastrar!(nome, { outra, ligar: ligarACadastrada }))}
+      cadastrar={cadastro.cadastrar && ((nome, opcoes) => cadastro.cadastrar!(nome, { ...opcoes, ligar: ligarACadastrada }))}
       desligar={card.atracao ? () => ligarAtracao('') : undefined}
       fechar={fecharMenu}
+      claquete={card.claquete}
     />
   );
 
@@ -708,7 +710,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               {artes.length ? contador(feitas, artes.length) : null}
             </span>
           ) : undefined
-        } resumo={artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
+        } resumo={<ResumoDasArtes artes={artes} />} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
         {!lida ? (
           <p className="pa-lendo">Lendo as artes…</p>
         ) : artes.length || apagada ? (
@@ -1337,6 +1339,18 @@ const versaoDaLinha = (l: LinhaDoCardNaPauta) => sufixoDasVersoes(lerVersoes(l.c
  * grade única; fechada, o corpo vira a linha do resumo (o clique abre). A `acao` fica à vista mesmo fechada (o "Ver o
  * roteiro"). O corpo dobra (a altura que desliza); com o movimento reduzido, só troca.
  */
+/** O resumo das Artes recolhidas: os nomes e, com uma arte que mudou no Trello (ou no card, #340), a mesma marca. */
+function ResumoDasArtes({ artes }: { artes: readonly ArteDoCard[] }) {
+  const mudou = artes.find((a) => a.mudou);
+  const marca = mudou?.mudou ? textoDaMarca(mudou.mudou) : null;
+  return (
+    <>
+      {artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'}
+      {marca && <EtiquetaDeNovo texto={marca.rotulo} titulo={`${mudou!.nome}: ${marca.dica}`} className="pa-arte-mudou" />}
+    </>
+  );
+}
+
 export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {
   const corpo = `cu-corpo-${id}`;
   if (fixa)

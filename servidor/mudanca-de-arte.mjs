@@ -17,23 +17,32 @@
  * mudança não veio de lá; e por fim a coluna das artes e a quantidade na linha do card na produção da arte do Teable. O
  * Trello ou o Teable que falha não desfaz nada: fica no log e no `avisos` da resposta.
  *
- * Fica para os próximos: reescrever a marca no texto quando a mudança vem da lista ou do Trello (#339, #340) e o tipo
- * perguntado na hora, com o riscado e o grifado na revisão (#341).
+ * A mudança que vem do Trello ou do card (#340) também reescreve a marca da arte no texto do roteiro (a cópia da fila,
+ * pela sala ao vivo quando a revisão está aberta: `reescreverNoRoteiro`, de servidor/app.mjs), e a arte fica marcada
+ * como "mudou no Trello" (ou "no card") até alguém abrir o roteiro.
+ *
+ * Fica para o próximo: o tipo perguntado na hora, com o riscado e o grifado na revisão (#341).
  */
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
+import { casarPeloTexto } from '../src/modelo/checklistDoCard.ts';
+import { itensDoTexto } from './artes.mjs';
 
 /**
  * @param producoes o módulo das Produções (servidor/producoes.mjs)
  * @param trello () => o módulo do Trello de agora (itensDoCard, renomearItemDoCard, incluirItemNoCard, config)
  * @param artesNoTeable (cardId, { artes, quantidade }) => '' gravou, 'fora' (o card sem linha na produção da arte) ou o
  *   motivo de não ter gravado; lança quando o Teable recusa. Sem ela, o Teable fica de fora
- * @returns { aplicar(id, pedido, opcoes), noTeable(id) }
+ * @param reescreverNoRoteiro (roteiroId, renomear, { quem, deOnde }) => { reescritas, doc, meta }: a marca reescrita no
+ *   texto do roteiro (a sala aberta, a guardada e o JSON), com a versão no histórico. Sem ela, o texto fica como está
+ * @returns { aplicar(id, pedido, opcoes), noTexto(id, renomear, o), noTeable(id) }
  */
-export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) {
+export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, reescreverNoRoteiro = null }) {
   /**
    * A mudança de arte, em todo lugar. Nunca lança pelo Trello ou pelo Teable (o PROMeiro já gravou).
    * @param pedido o de producoes.mudancaDeArte: { deOnde, quem, tipo, quando, renomear, incluir, mantidas, sairam }
    * @param opcoes.textoVisto as artes do texto de agora (do roteiro)
+   * @param opcoes.reescrever false: a mudança da lista que não reescreve o texto (o "qual arte é esta?", que já é o nome
+   *   do texto, e o desfazer dele)
    * @returns { renomear, incluir, avisos }
    */
   async function aplicar(id, pedido, opcoes = {}) {
@@ -41,6 +50,9 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
     const avisos = [];
     if (!feito.renomear.length && !feito.incluir.length) return { ...feito, avisos };
     if (pedido.deOnde !== 'trello') await noTrello(id, feito, avisos);
+    // #340: a mudança do card (a lista) reescreve o roteiro; a do Trello vem pela leitura do checklist (noTexto)
+    if (pedido.deOnde === 'lista' && opcoes.reescrever !== false)
+      noTexto(id, feito.renomear.map((r) => ({ ...r, quem: pedido.quem?.nome ?? null, quando: pedido.quando })), { deOnde: 'lista', quem: pedido.quem });
     await noTeable(id, avisos);
     return { ...feito, avisos };
   }
@@ -79,6 +91,42 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
     }
   }
 
+  /**
+   * A mudança de arte do Trello ou do card no texto do roteiro (#340): a arte renomeada (já na Produção) é achada no
+   * texto pelas artes da última leitura dele (o mesmo nome, o nome que ela já teve no card ou a mais parecida, a regra de
+   * `casarPeloTexto`), e a marca dela no texto ganha o nome novo. O texto reescrito vira o visto (a releitura não toma
+   * isso por mudança do roteiro), e a arte fica marcada como mudada até alguém abrir o roteiro. Nunca lança.
+   * @param renomear [{ antes, depois, quem (o nome), quando }] como a Produção já ficou
+   * @param o.deOnde 'trello' ou 'lista'; o.quem { email, nome } de quem mudou, para o histórico do roteiro
+   * @returns os renomeios que reescreveram o texto
+   */
+  function noTexto(id, renomear, { deOnde, quem = null } = {}) {
+    try {
+      const p = producoes.uma(id);
+      const texto = producoes.textoDe(id);
+      if (!p?.roteiroId || !texto?.visto || !reescreverNoRoteiro || !renomear.length) return [];
+      const k = chaveDeArte;
+      const nomes = producoes.nomesDasArtes(id);
+      const { doCard } = casarPeloTexto(texto.visto, p.artes, nomes.antigos);
+      const pares = renomear.flatMap((r) => {
+        const j = doCard.findIndex((a) => a !== null && k(a) === k(r.depois));
+        if (j < 0 || k(texto.visto[j]) === k(r.depois)) return [];
+        return [{ antes: texto.visto[j], depois: r.depois, de: r }];
+      });
+      if (!pares.length) return [];
+      const quemNoHistorico = quem ?? (pares[0].de.quem ? { email: '', nome: pares[0].de.quem } : null);
+      const r = reescreverNoRoteiro(p.roteiroId, pares.map(({ antes, depois }) => ({ antes, depois })), { quem: quemNoHistorico, deOnde });
+      if (!r?.reescritas?.length) return [];
+      const feitas = pares.filter((x) => r.reescritas.some((y) => y.antes === x.antes && y.depois === x.depois));
+      producoes.textoVistoReescrito(id, itensDoTexto(r.meta, r.doc));
+      producoes.marcarArtesMudadas(id, feitas.map(({ de }) => ({ arte: de.depois, antes: de.antes, deOnde, quem: de.quem ?? null, quando: de.quando ?? new Date().toISOString() })));
+      return feitas.map(({ de }) => de);
+    } catch (e) {
+      console.warn(`[arte] a mudança de arte de ${id} não foi ao texto do roteiro: ${e instanceof Error ? e.message : e}`);
+      return [];
+    }
+  }
+
   /** A coluna das artes e a quantidade na linha do card na produção da arte do Teable. */
   async function noTeable(id, avisos = []) {
     const daqui = producoes.artesParaOTeable(id);
@@ -95,5 +143,5 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
     return avisos;
   }
 
-  return { aplicar, noTeable };
+  return { aplicar, noTexto, noTeable };
 }

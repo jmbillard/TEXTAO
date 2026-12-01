@@ -241,6 +241,7 @@ async function principal() {
   const meta = {
     claquete: SHOW,
     titulo: SHOW,
+    dataExibicao: new Date(Date.now() + 2 * DIA).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }),
     programa: 'Programa Fictício',
     praca: 'SP',
     redator: 'Redator Fictício',
@@ -407,6 +408,39 @@ async function principal() {
       const porPraca = a.leituras.filter((x) => x === '/api/producoes/por-praca').length;
       assert.ok(porPraca <= 8, `as Produções leram ${porPraca} vezes`);
     }
+
+    // 3b (#352). Com o aviso ligado, o andamento da Agenda (a Fila) e da revisão vem das Produções, ao vivo, com a
+    // produção da arte no Teable parada: o roteiro vai para o card (o envio), e cada mudança do card no Trello chega
+    // à Agenda e ao topo da revisão em até 2 s
+    teable.estado.fora = true;
+    s.db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'enviado', ?, ?)").run(ROTEIRO, ID, new Date().toISOString());
+    const naAgenda = `.card-semana[data-card="${ROTEIRO}"]`;
+    const tem = ([sel, etapa]) => !!document.querySelector(`${sel} .card-semana-etapa.${etapa}`);
+    const agendaAoVivo = {};
+    agendaAoVivo.envio = await emAte(d.p, tem, [naAgenda, 'produzindo'], 4000);
+    await captura(d.p, 'antes-d-agenda');
+    const cardDoTrello = falso.cards.get(ID);
+    cardDoTrello.labels = [{ id: 'etqAprovacao', name: 'EM APROVAÇÃO', color: 'blue' }];
+    await avisar(acao('addLabelToCard', { card: doCard(ID, SHOW), label: { id: 'etqAprovacao', name: 'EM APROVAÇÃO', color: 'blue' } }));
+    agendaAoVivo.etiqueta = await emAte(d.p, tem, [naAgenda, 'aprovacao']);
+    await captura(d.p, 'depois-d-agenda-aprovacao');
+    cardDoTrello.labels = [];
+    await avisar(acao('removeLabelFromCard', { card: doCard(ID, SHOW), label: { id: 'etqAprovacao', name: 'EM APROVAÇÃO', color: 'blue' } }));
+    agendaAoVivo.semEtiqueta = await emAte(d.p, tem, [naAgenda, 'produzindo']);
+    const RENOMEADO = `Show Fictício No Card ${dm(2)} SP`;
+    await avisar(acao('updateCard', { card: doCard(ID, RENOMEADO), old: { name: SHOW } }));
+    agendaAoVivo.nomeNaAgenda = await emAte(d.p, ([sel, nome]) => document.querySelector(sel)?.textContent.includes(nome), [naAgenda, RENOMEADO]);
+    agendaAoVivo.nomeNaRevisao = await emAte(b.p, (nome) => document.body.textContent.includes(nome), RENOMEADO);
+    await captura(d.p, 'depois-d-agenda-nome');
+    await captura(b.p, 'depois-b-revisao-nome');
+    console.log(
+      `${process.env.SO_MEDIR ? 'medida' : 'ok'}: com o Teable parado, a Agenda e a revisão acompanham o card: ${Object.entries(agendaAoVivo)
+        .map(([n, ms]) => `${n} ${ms === Infinity ? 'não chegou' : `${ms} ms`}`)
+        .join(', ')}`,
+    );
+    if (!process.env.SO_MEDIR)
+      for (const [nome, ms] of Object.entries(agendaAoVivo)) if (nome !== 'envio') assert.ok(ms <= (Number(process.env.PRAZO_MS) || 2000), `${nome} em ${ms} ms`);
+    teable.estado.fora = false;
 
     // 4. a rede cai e volta (o notebook que dormiu, o Wi-Fi trocado): o aviso que chegou nesse meio não se perde
     await a.p.keyboard.press('Escape');

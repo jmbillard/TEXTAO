@@ -372,15 +372,16 @@ describe('rotas do envio', () => {
     expect(recebidos).toHaveLength(1);
   });
 
-  it('versão nova que substitui a anterior herda o card do Trello', async () => {
+  it('versão nova que substitui a anterior herda o card do Trello (#340: como o reenvio do escrito, o "herdado" até a revisão enviar)', async () => {
     const doc = { type: 'doc', content: [] };
     await ana('/api/roteiros/rot-nova-1', { method: 'PUT', body: JSON.stringify({ roteiro: { meta: { claquete: 'Festa 19/11' }, doc }, nArtes: 0 }) });
     const r = await (await ana('/api/roteiros/rot-nova-1/trello', { method: 'POST', body: JSON.stringify({ herdarDe: 'rot-trello-1' }) })).json();
     expect(r.herdado).toBe(true);
     await ana('/api/roteiros/rot-trello-1', { method: 'DELETE' });
     const lista = await (await ana('/api/roteiros')).json();
-    expect(lista.find((x: { id: string }) => x.id === 'rot-nova-1').trello).toMatchObject({ estado: 'enviado', url: 'https://trello.com/c/C1' });
-    // de novo, sem pedir: continua recusado, agora para a versão nova
+    expect(lista.find((x: { id: string }) => x.id === 'rot-nova-1').trello).toMatchObject({ estado: 'herdado', url: 'https://trello.com/c/C1' });
+    // a revisão envia: vai ao card que já existe (nenhum card novo); de novo, sem pedir, é recusado
+    expect((await (await ana('/api/roteiros/rot-nova-1/trello', { method: 'POST', body: '{}' })).json()).estado).toBe('enviado');
     expect((await ana('/api/roteiros/rot-nova-1/trello', { method: 'POST', body: '{}' })).status).toBe(409);
   });
 
@@ -833,6 +834,22 @@ describe('filmes na fila', () => {
     // a segunda vez (dentro de 2 min) não pergunta de novo ao Trello
     await t.filmesProximos(14);
     expect(pedidos).toHaveLength(1);
+  });
+
+  it('#352: com o andamento da Produção (o aviso do Trello ligado), o card que já é Produção não é lido no Trello', async () => {
+    const pedidos: string[] = [];
+    const buscar = async (endereco: string) => (pedidos.push(endereco), { ok: true, status: 200, json: async () => [], text: async () => '' });
+    const consultar = async () => [
+      { id: 'recExib1', card: '6b04334f81cc4c3dcdf0ebca', data: '2026-12-06', filme: 'Duro de Matar (1988)', filme_id: 'recFilme', sessao: 'Cinemaço', artes: 'HOJE' },
+      { id: 'recExib2', card: '6b04334f81cc4c3dcdf0ebcb', data: '2026-12-07', filme: 'Filme Ignorado (2000)', filme_id: 'recFilme2', sessao: 'Cinemaço', artes: 'HOJE' },
+    ];
+    const t = criarTrello(ENV, { buscar, consultar });
+    const doPROMeiro = (card: string) =>
+      card.endsWith('ca') ? { status: ['FILME', 'FINALIZADO'], designers: ['Designer Um'], entregue: true, ignorar: false } : { status: ['IGNORAR'], designers: [], entregue: false, ignorar: true };
+    const filmes = await t.filmesProximos(14, { doPROMeiro });
+    expect(pedidos).toEqual([]);
+    expect(filmes.map((f: { card: string }) => f.card)).toEqual(['6b04334f81cc4c3dcdf0ebca']);
+    expect(filmes[0]).toMatchObject({ status: ['FINALIZADO'], designers: ['Designer Um'], entregue: true });
   });
 });
 

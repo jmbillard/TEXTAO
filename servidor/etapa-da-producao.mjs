@@ -86,6 +86,14 @@ export function passoDoMembro(p, entra, membro, trello) {
 }
 
 /**
+ * O passo que move o card para a lista `destino`, em 2º (#348, #362: toda ida à entrada e volta à saída, como a equipe
+ * faz à mão), e, se a lista `volta` é dada, o devolve a ela quando um passo seguinte falha.
+ */
+export function passoDoCardMovido(p, destino, volta, trello) {
+  return { nome: 'card-movido', fazer: () => trello.moverCardEmSegundo(p.cardId, destino), desfazer: volta ? () => trello.moverCard(p.cardId, volta) : null };
+}
+
+/**
  * Os passos no Trello, em ordem; o que falha depois de outro ter ido desfaz o que foi. Um passo que já é o erro (a
  * lista que falta) não deixa nenhum ir.
  * @returns { feito: ['membro-entrou' | 'membro-saiu' | 'card-movido'] } ou { erro }
@@ -249,7 +257,7 @@ export function criarEtapaDaProducao({ producoes }) {
       const praca = pracaDasListas(p, pracas);
       const passos = [];
       for (const m of mudancas.filter((x) => !producoes.atrasado(p.id, { ...x, quando }))) {
-        if (m.tipo === 'etapa' && m.depois === 'entregue') passos.push(passoDeMover(p, 'saida', 'entrada', praca, trello, { emSegundo: !desfaz }));
+        if (m.tipo === 'etapa' && m.depois === 'entregue') passos.push(passoDeMover(p, 'saida', 'entrada', praca, trello));
         else if (m.tipo === 'etapa' && m.antes === 'entregue') passos.push(passoDeMover(p, 'entrada', 'saida', praca, trello));
         else if (m.tipo === 'designer-entrou' || m.tipo === 'designer-saiu') passos.push({ ...passoDoMembro(p, m.tipo === 'designer-entrou', designer.membro, trello), comMembro: true });
       }
@@ -336,20 +344,17 @@ export function criarEtapaDaProducao({ producoes }) {
 
   /** O passo que move o card para a lista `para` da praça (entrada ou saída) e, ao desfazer, de volta para `de`. Sem a
       lista, o passo é o erro. */
-  function passoDeMover(p, para, de, praca, trello, { emSegundo = false } = {}) {
+  function passoDeMover(p, para, de, praca, trello) {
     const lista = (k) => (k === 'entrada' ? praca?.entrada || trello.config.listas?.padrao || '' : praca?.saida || '');
     const destino = lista(para);
     if (!destino) return { erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de ${para === 'entrada' ? 'entrada' : 'saída'} na Configuração: nada mudou.` };
-    const volta = lista(de);
-    // #348: o Entregar põe o card em 2º na lista de destino; os outros movimentos ficam como eram
-    const fazer = () => (emSegundo ? trello.entregarCard(p.cardId, destino) : trello.moverCard(p.cardId, destino));
-    return { nome: 'card-movido', fazer, desfazer: volta ? () => trello.moverCard(p.cardId, volta) : null };
+    return passoDoCardMovido(p, destino, lista(de), trello);
   }
 
   /** Os passos no Trello para levar a Produção à etapa, em ordem. */
   function passosDaMudanca(p, etapa, { trello, pracas, membro }) {
     const praca = pracaDasListas(p, pracas);
-    if (etapa === 'entregue') return [passoDeMover(p, 'saida', 'entrada', praca, trello, { emSegundo: true })];
+    if (etapa === 'entregue') return [passoDeMover(p, 'saida', 'entrada', praca, trello)];
     if (etapa === 'produzindo') return [passoDoMembro(p, true, membro, trello)];
     return [...(p.etapa === 'entregue' ? [passoDeMover(p, 'entrada', 'saida', praca, trello)] : []), passoDoMembro(p, false, membro, trello)];
   }

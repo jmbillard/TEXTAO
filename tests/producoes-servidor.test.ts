@@ -505,6 +505,12 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     registro('recDesignerCaio', { designer: 'Caio Prates', email: 'caio@empresa.com', designer_ID: 'membroCaio', status: 'ativo' }),
   ];
 
+  /** Uma lista com três cards fora de ordem: o 2º lugar fica na pos 1536, entre a do 1º (1024) e a do 2º (2048). */
+  const TRES_CARDS = () => [
+    { id: 'cardC', pos: 4096 },
+    { id: 'cardA', pos: 1024 },
+    { id: 'cardB', pos: 2048 },
+  ];
   type Pedido = { metodo: string; caminho: string; consulta: Record<string, string> };
   /** O Trello de mentira: anota cada pedido (sem a chave e o token) e responde ok, ou recusa onde `recusar` disser. */
   function trelloFalso() {
@@ -595,9 +601,12 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     ]);
     trello.pedidos.length = 0;
     const jogo = await idDe('Jogo Final');
+    // #362: a ida à entrada põe o card em 2º, como o Entregar (#348)
+    trello.estado.listas.entradaSP = TRES_CARDS();
     expect((await mudar(jogo, 'entrada')).status).toBe(200);
     expect(trello.pedidos).toEqual([
-      { metodo: 'PUT', caminho: `/cards/${card(23)}`, consulta: { idList: 'entradaSP' } },
+      { metodo: 'GET', caminho: '/lists/entradaSP/cards', consulta: { fields: 'pos' } },
+      { metodo: 'PUT', caminho: `/cards/${card(23)}`, consulta: { idList: 'entradaSP', pos: '1536' } },
       { metodo: 'DELETE', caminho: `/cards/${card(23)}/idMembers/membroAna`, consulta: {} },
     ]);
     expect(await daClaquete('Jogo Final')).toMatchObject({ etapa: 'entrada', designers: [] });
@@ -644,7 +653,8 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     trello.estado.recusar = (p) => p.metodo === 'DELETE';
     const jogo = await idDe('Jogo Final');
     expect((await mudar(jogo, 'entrada')).status).toBe(502);
-    expect(trello.pedidos.map((p) => [p.metodo, p.consulta.idList ?? ''])).toEqual([
+    // #362: a ida à entrada lê a lista antes (a pos do 2º); a volta do passo desfeito não muda (#348)
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET').map((p) => [p.metodo, p.consulta.idList ?? ''])).toEqual([
       ['PUT', 'entradaSP'],
       ['DELETE', ''],
       ['PUT', 'saidaSP'],
@@ -831,9 +841,12 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     const antes = (await daClaquete('Jogo Final')) as Card & { entregaEm: string };
     expect((await mudar(jogo, 'entrada')).status).toBe(200);
     trello.pedidos.length = 0;
+    // #362: a volta à saída põe o card em 2º, como o Entregar (#348)
+    trello.estado.listas.saidaSP = TRES_CARDS();
     expect((await desfazer(jogo)).status).toBe(200);
     expect(trello.pedidos).toEqual([
-      { metodo: 'PUT', caminho: `/cards/${card(23)}`, consulta: { idList: 'saidaSP' } },
+      { metodo: 'GET', caminho: '/lists/saidaSP/cards', consulta: { fields: 'pos' } },
+      { metodo: 'PUT', caminho: `/cards/${card(23)}`, consulta: { idList: 'saidaSP', pos: '1536' } },
       { metodo: 'POST', caminho: `/cards/${card(23)}/idMembers`, consulta: { value: 'membroAna' } },
     ]);
     expect(await daClaquete('Jogo Final')).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'], entregaEm: antes.entregaEm });
@@ -844,8 +857,9 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     const id = await idDe('Novela Sinfonia');
     expect((await mudar(id, 'entregue', undefined, { assimMesmo: true })).status).toBe(200);
     trello.pedidos.length = 0;
+    // #362: a volta à entrada põe o card em 2º; com a lista vazia, no fim
     expect((await desfazer(id)).status).toBe(200);
-    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'entradaSP' } }]);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'entradaSP', pos: 'bottom' } }]);
     expect(await daClaquete('Novela Sinfonia')).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
     // #255: a entrega marcou o que faltava; o desfazer devolve essas marcas
     expect(comDesfeito(await linhaDoTempo(id))).toEqual([
@@ -858,6 +872,17 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
       ['arte-desmarcada', 'HOJE (CRT)', null, 'desfez'],
       ['arte-desmarcada', 'AMANHÃ', null, 'desfez'],
     ]);
+  });
+
+  it('desfazer "Entregar" (#362): o card volta em 2º na entrada, com a pos entre a do 1º e a do 2º', async () => {
+    const { idDe, mudar, desfazer, trello } = await preparado();
+    const id = await idDe('Novela Sinfonia');
+    expect((await mudar(id, 'entregue', undefined, { assimMesmo: true })).status).toBe(200);
+    trello.pedidos.length = 0;
+    trello.estado.listas.entradaSP = TRES_CARDS();
+    expect((await desfazer(id)).status).toBe(200);
+    expect(trello.pedidos.filter((p) => p.caminho === '/lists/entradaSP/cards')).toHaveLength(1);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'entradaSP', pos: '1536' } }]);
   });
 
   it('a Produção sem card desfaz só no PROMeiro', async () => {
