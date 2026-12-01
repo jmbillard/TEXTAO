@@ -1404,6 +1404,7 @@ import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
 import type { PanoramaDoDia, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
 import type { FotoDoDia } from '../modelo/fotoDaPlanilha';
@@ -2062,10 +2063,20 @@ export interface LeituraDoHoje {
   panorama?: PanoramaDoDia;
   equipe?: PessoaDaEquipe[];
   designers?: string[];
+  /** a Minha escala (#320): as equipes da pessoa (as abas da escala da equipe) e, de cada escala que ela tem (a da arte,
+      a da edição), a semana e os próximos plantões; sem escala, não vem */
+  escala?: MinhaEscalaNoHoje;
+}
+/** A Minha escala no Hoje (#320). */
+export interface MinhaEscalaNoHoje {
+  equipes: EquipeDaEscala[];
+  minhas: (MinhaEscala & { equipe: EquipeDaEscala })[];
 }
 /** O "abriu o card" que ainda vai ao servidor (#271): a leitura do Hoje espera por ele, para a marca não voltar. */
 let abrindo: Promise<unknown> = Promise.resolve();
 export const lerHoje = () => abrindo.then(() => pedir<LeituraDoHoje>('/api/inicio'));
+/** A escala da equipe (#320), por cima do Hoje: a semana (qualquer dia dela) da arte ou da edição. */
+export const lerEscalaDaEquipe = (equipe: EquipeDaEscala, semana: string) => pedir<EscalaDaEquipe>(`/api/inicio/escala?equipe=${equipe}&semana=${encodeURIComponent(semana)}`);
 /** A pessoa abriu (ou fechou) o card (#271): o instante fica guardado por pessoa e a marca "mudou" sai. Sem o servidor,
     nada; a falha não atrapalha o card. */
 export function marcarCardAberto(producao: string): void {

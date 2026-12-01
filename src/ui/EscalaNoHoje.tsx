@@ -1,0 +1,197 @@
+import { useEffect, useState } from 'react';
+import { lerEscalaDaEquipe, type MinhaEscalaNoHoje } from '../dados/armazenamento';
+import { DIAS_CURTOS } from '../modelo/escalaDaArte';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { segundaDaSemana } from '../modelo/pauta';
+import { horaCurta } from '../modelo/prazo';
+import type { DiaNaEscala, EquipeDaEscala, EscalaDaEquipe } from '../modelo/minhaEscala';
+import { BlocoDoHoje } from './Hoje';
+import { CardAberto, FecharOCardAberto } from './CardAberto';
+import { BuscaNaLupa } from './BuscaNaLupa';
+import { SeletorComIcones } from './IconeDoSeletor';
+import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
+import { RetratoDaPauta } from './pecasDaPauta';
+import { Icone } from './icones';
+import { BolinhaDeEstado, NadaNaBusca, RelativoAMao, Vazio, VoceAMao } from './pecas';
+import { Vagas } from './vagas';
+import './semanaDaEscala.css';
+
+/* A Minha escala no Hoje (#320): o bloco da coluna da direita com a semana da pessoa (os 7 dias a partir de hoje: o
+   turno com as horas, a folga, a ausência; hoje em destaque) e os próximos plantões do mês, pela escala da arte e pela
+   da edição (src/modelo/minhaEscala.ts). Um toque abre a escala da equipe por cima do Hoje, no painel do card aberto
+   (`CardAberto`): a semana pessoa × dia (a `SemanaDaEscala`, a mesma da escala da arte da Configuração), as setas, você
+   em destaque, a busca da lupa do topo filtrando as pessoas (o mesmo texto, numa `BuscaNaLupa` no painel, que fica por
+   cima da barra do topo) e, para quem é das duas equipes, as abas (o `SeletorComIcones`). */
+
+const NOME_DA_EQUIPE: Record<EquipeDaEscala, { nome: string; de: string; icone: 'arte' | 'edicao' }> = {
+  arte: { nome: 'Designers', de: 'da arte', icone: 'arte' },
+  edicao: { nome: 'Editores', de: 'da edição', icone: 'edicao' },
+};
+
+/** "7h–16h", das horas do dia; '' sem elas. */
+const horas = (d: Extract<DiaNaEscala, { estado: 'trabalha' }>) => (d.inicio && d.fim ? `${horaCurta(d.inicio)}–${horaCurta(d.fim)}` : '');
+/** "qua 2", do dia AAAA-MM-DD. */
+const diaCurto = (dia: string) => `${DIAS_CURTOS[new Date(`${dia}T12:00:00Z`).getUTCDay()]} ${Number(dia.slice(8))}`;
+/** "sáb 5/12". */
+const diaComOMes = (dia: string) => `${diaCurto(dia)}/${Number(dia.slice(5, 7))}`;
+
+/** O que o dia diz: o turno (ou as horas) e, embaixo, as horas e a ilha; a folga; o motivo da ausência; nada. */
+function escritoDoDia(d: DiaNaEscala): { titulo: string; sub: string } {
+  if (d.estado === 'trabalha') {
+    const h = horas(d);
+    return { titulo: d.turno || h || 'trabalha', sub: [d.turno ? h : '', d.ilha].filter(Boolean).join(' · ') };
+  }
+  if (d.estado === 'folga') return { titulo: 'folga', sub: '' };
+  if (d.estado === 'ausente') return { titulo: d.motivo || 'fora', sub: '' };
+  return { titulo: '', sub: '' };
+}
+/** A etiqueta do dia: a troca de turno ou o plantão. */
+const marcaDoDia = (d: DiaNaEscala) => (d.estado === 'trabalha' ? (d.plantao ? 'plantão' : d.marca) : '');
+
+/** Um dia da minha semana: o dia ("qua 2", hoje em destaque), o turno com as horas e a ilha (ou a folga, a ausência com a
+    bolinha da falta) e a etiqueta do plantão. */
+function DiaDaMinhaSemana({ d, hoje }: { d: DiaNaEscala; hoje: string }) {
+  const { titulo, sub } = escritoDoDia(d);
+  const marca = marcaDoDia(d);
+  return (
+    <span className="hoje-escala-dia" data-dia={d.dia} data-estado={d.estado} data-hoje={d.dia === hoje || undefined}>
+      <span className="hoje-escala-quando">
+        {diaCurto(d.dia)}
+        {d.dia === hoje && <RelativoAMao rel="hoje" />}
+      </span>
+      <span className="hoje-escala-turno">
+        {d.estado === 'ausente' && <BolinhaDeEstado estado="falta" />}
+        {titulo ? <b>{titulo}</b> : <span className="cfg-arte-nada">—</span>}
+        {sub && <small>{sub}</small>}
+      </span>
+      {marca && <span className="cfg-arte-marca">{marca}</span>}
+    </span>
+  );
+}
+
+/** O bloco Minha escala: de cada escala da pessoa, a semana e os próximos plantões; o pé abre a escala da equipe. */
+export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoje; abrir: (origem: HTMLElement, equipe: EquipeDaEscala) => void }) {
+  const duas = escala.minhas.length > 1;
+  return (
+    <BlocoDoHoje id="escala" titulo="Minha escala" sub={duas ? undefined : NOME_DA_EQUIPE[escala.minhas[0].equipe].de}>
+      {escala.minhas.map((m) => (
+        <div key={m.equipe} className="hoje-escala" data-equipe={m.equipe}>
+          {duas && <h3 className="hoje-escala-rotulo">{NOME_DA_EQUIPE[m.equipe].de}</h3>}
+          <button type="button" className="hoje-escala-semana" aria-haspopup="dialog" aria-label={`A minha semana ${NOME_DA_EQUIPE[m.equipe].de}. Abrir a escala da equipe`} onClick={(e) => abrir(e.currentTarget, m.equipe)}>
+            {m.semana.map((d) => (
+              <DiaDaMinhaSemana key={d.dia} d={d} hoje={m.hoje} />
+            ))}
+          </button>
+          <h3 className="hoje-escala-rotulo">Próximos plantões</h3>
+          <ul className="hoje-escala-plantoes">
+            <Vagas itens={m.plantoes} chave={(d) => d.dia} como="li" vazio={<Vazio pequeno>nenhum plantão até o fim do mês</Vazio>}>
+              {(d) => (
+                <span className="hoje-escala-plantao" data-dia={d.dia}>
+                  <b>{diaComOMes(d.dia)}</b>
+                  <span>{[escritoDoDia(d).titulo, d.estado === 'trabalha' && d.turno ? horas(d) : ''].filter(Boolean).join(' · ')}</span>
+                </span>
+              )}
+            </Vagas>
+          </ul>
+        </div>
+      ))}
+      <div className="hoje-bloco-pe">
+        <button type="button" className="botao-texto hoje-escala-abrir" aria-haspopup="dialog" onClick={(e) => abrir(e.currentTarget, escala.minhas[0].equipe)}>
+          <Icone nome="pessoas" tam={15} traco={2} />
+          Escala da equipe
+        </button>
+      </div>
+    </BlocoDoHoje>
+  );
+}
+
+/** As semanas da equipe já lidas, por equipe e segunda-feira. */
+function useSemanasDaEquipe(equipe: EquipeDaEscala, segunda: string) {
+  const [lidas, setLidas] = useState<Record<string, EscalaDaEquipe>>({});
+  const [falha, setFalha] = useState('');
+  const chave = `${equipe}|${segunda}`;
+  useEffect(() => {
+    if (lidas[chave]) return;
+    let vivo = true;
+    lerEscalaDaEquipe(equipe, segunda).then(
+      (e) => vivo && (setLidas((m) => ({ ...m, [chave]: e })), setFalha('')),
+      (e) => vivo && setFalha(e instanceof Error ? e.message : 'Não deu para ler a escala.'),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [chave, equipe, segunda, lidas]);
+  return { lidas, falha };
+}
+
+/** A célula da semana da equipe: o estado (a exceção, quem está fora), o que escreve e o rótulo para o leitor de tela. */
+function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
+  const { titulo, sub } = escritoDoDia(d);
+  const marca = marcaDoDia(d);
+  const estado = d.estado === 'trabalha' ? (marca ? 'excecao' : 'trabalha') : d.estado === 'ausente' ? 'fora' : 'livre';
+  return { dia: d.dia, estado, titulo, sub, marca, rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, marca].filter(Boolean).join(', ')}` };
+}
+
+/**
+ * A escala da equipe por cima do Hoje, no painel do card aberto: as abas das equipes (quem é das duas), a busca, a
+ * semana pessoa × dia com as setas e você em destaque.
+ */
+export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mudarBusca, fechar }: { origem: HTMLElement | null; equipes: readonly EquipeDaEscala[]; inicial: EquipeDaEscala; hoje: string; busca: string; mudarBusca: (v: string) => void; fechar: () => void }) {
+  const [equipe, setEquipe] = useState(inicial);
+  const [segunda, setSegunda] = useState(() => segundaDaSemana(hoje, hoje));
+  const { lidas, falha } = useSemanasDaEquipe(equipe, segunda);
+  const termo = nomeComparavel(busca);
+  const linhasDe = (mostrada: string): LinhaDaSemana[] | null => {
+    const e = lidas[`${equipe}|${mostrada}`];
+    if (!e) return null;
+    return e.linhas
+      .filter((l) => !termo || nomeComparavel(l.nome).includes(termo))
+      .map((l) => ({
+        chave: l.nome,
+        voce: l.voce,
+        atributos: { 'data-pessoa': l.nome },
+        quem: (
+          <>
+            <RetratoDaPauta nome={l.nome} />
+            <span className="cfg-arte-quem-nome">
+              {l.nome}
+              {l.voce && <VoceAMao />}
+            </span>
+          </>
+        ),
+        celulas: l.dias.map((d) => celulaDoDia(l.nome, d)),
+      }));
+  };
+  return (
+    <CardAberto origem={origem} titulo="hoje-escala-titulo" fechar={fechar} largura={980}>
+      <div className="hoje-escala-aberta" data-equipe={equipe}>
+        <header className="hoje-escala-aberta-cabeca">
+          <h2 id="hoje-escala-titulo">Escala da equipe</h2>
+          {equipes.length > 1 && (
+            <SeletorComIcones
+              rotulo="Equipe"
+              dado="equipe"
+              escolhida={equipe}
+              escolher={setEquipe}
+              opcoes={equipes.map((id) => ({ id, nome: NOME_DA_EQUIPE[id].nome, icone: <Icone nome={NOME_DA_EQUIPE[id].icone} tam={15} traco={2} /> }))}
+            />
+          )}
+          <BuscaNaLupa className="hoje-escala-busca" valor={busca} mudar={mudarBusca} ativa dica="Buscar pessoa" rotulo="Buscar na escala" />
+          <FecharOCardAberto />
+        </header>
+        {falha && <p className="hoje-falha">{falha}</p>}
+        <SemanaDaEscala
+          key={equipe}
+          segunda={segunda}
+          hoje={hoje}
+          irPara={setSegunda}
+          linhasDe={linhasDe}
+          rotulo={`A escala ${NOME_DA_EQUIPE[equipe].de} na semana`}
+          quem={NOME_DA_EQUIPE[equipe].nome}
+          className="hoje-escala-grade"
+          vazio={termo ? <NadaNaBusca termo={busca} onde="na escala" /> : <Vazio pequeno>ninguém na escala</Vazio>}
+        />
+      </div>
+    </CardAberto>
+  );
+}

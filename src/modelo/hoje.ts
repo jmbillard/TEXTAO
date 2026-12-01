@@ -18,7 +18,7 @@ import type { CardDaProducao } from './producoesPorPraca.ts';
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
     Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. */
-export type IdDoBloco = 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'fila';
+export type IdDoBloco = 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'escala' | 'fila';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
     depois as colunas e a Fila no fim). */
@@ -33,7 +33,8 @@ export interface BlocosDoHoje {
  * os do Redator (#273: Escrevendo e Voltou para você numa coluna, O resto do ciclo na outra), de quem escreve roteiros
  * (`escrever`); os do Produtor do design (#274: o Panorama, A equipe hoje e o Sem designer, no lugar do Chegou), de quem
  * atribui arte e cuida da escala da arte (`escala-arte`); quem tem mais de um junta todos, na ordem Designer, Editor, Redator. A Fila é de quem revisa a arte
- * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos.
+ * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos; a Minha escala (#320), de
+ * quem atribui arte ou edita (o servidor não manda nada sem a escala da pessoa, e o bloco não aparece).
  */
 export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   const tem = (p: Permissao) => permissoes.includes(p);
@@ -48,7 +49,8 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
       [...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
       [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
-    lateral: ['avisos', ...(arte && tem('revisar') ? (['fila'] as const) : [])],
+    // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
+    lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : []), ...(arte && tem('revisar') ? (['fila'] as const) : [])],
   };
 }
 

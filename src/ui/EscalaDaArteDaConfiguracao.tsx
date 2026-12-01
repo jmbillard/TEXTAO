@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { lerEscalaDaArte, marcarExcecaoDaArte, mudarPadraoDaArte, tirarExcecaoDaArte, voltarExcecaoDaArte, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
 import { DIAS_CURTOS, ORDEM_DOS_DIAS, diasEscritos, nomeDaExcecao, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
-import { diaEmSaoPaulo, diasDaSemana, segundaDaSemana, semanaVizinha } from '../modelo/pauta';
+import { diaEmSaoPaulo, segundaDaSemana } from '../modelo/pauta';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
-import { periodoPorExtenso } from './fila';
-import { useGestoDaSemana } from './gestoDaSemana';
 import { Icone } from './icones';
-import { BolinhaDeEstado, Vazio } from './pecas';
+import { Vazio } from './pecas';
 import { TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
-import { Periodo, VoltarParaHoje, useContagemDoPeriodo, useSentidoDaTroca } from './topoDaAgenda';
-import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia, periodoDaPautaNaContagem, useTrocaDaPauta } from './trocaDaPauta';
+import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
 import { Vagas } from './vagas';
 import './configuracao.css';
 
@@ -225,22 +222,8 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
   );
 }
 
-/** O cabeçalho de um dia do calendário: o dia da semana e o número; hoje, o número e o "hoje" na cor de destaque (o
-    mesmo da grade da Pauta; #264: sem o círculo). */
-function TopoDoDiaDaArte({ dia, hoje }: { dia: string; hoje: boolean }) {
-  const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
-  return (
-    <span role="columnheader" className={`cfg-arte-dia${hoje ? ' hoje' : ''}`} data-dia={dia}>
-      <span className="desliza">
-        <span className="cfg-arte-dia-sem">{DIAS_CURTOS[semana]}</span> <span className="cfg-arte-dia-num">{Number(dia.slice(8))}</span>
-        {hoje && <span className="cfg-arte-dia-rel"> hoje</span>}
-      </span>
-    </span>
-  );
-}
-
-/** O calendário curto da semana: uma linha por pessoa, uma célula por dia; quem pode mudar abre o balão da célula
-    (folga, troca, plantão, férias ou tirar a exceção). */
+/** O calendário curto da semana (a `SemanaDaEscala`, a mesma da escala da equipe do Hoje, #320): uma linha por pessoa,
+    uma célula por dia; quem pode mudar abre o balão da célula (folga, troca, plantão, férias ou tirar a exceção). */
 function SemanaDaArte({
   segunda,
   hoje,
@@ -260,81 +243,30 @@ function SemanaDaArte({
   marcar: (p: Pessoa, x: { tipo: ExcecaoDaArte['tipo']; de: string; ate?: string; turno?: string | null }, rotulo: string) => void;
   tirar: (p: Pessoa, x: ExcecaoDaArte) => void;
 }) {
-  const raiz = useRef<HTMLDivElement>(null);
-  const mostrada = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(segunda)));
-  const sentido = useSentidoDaTroca(segunda);
-  const c = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(mostrada));
-  useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(segunda, n)), { sinal: '.desliza' });
-  const dados = semanas[mostrada];
-  const semana = dados ? semanaDaArte(pessoas, mostrada, dados, dados.turnos) : null;
-  const desta = segundaDaSemana(hoje, hoje);
-  const horario = (id: string) => (dados?.turnos.find((t) => t.id === id)?.horario ?? '').replace(' às ', '–');
   const [balao, setBalao] = useState<{ email: string; dia: string; ancora: DOMRect } | null>(null);
+  // o balão é da semana da célula que o abriu
+  const daCelula = balao ? segundaDaSemana(balao.dia, hoje) : segunda;
+  const dados = semanas[daCelula];
+  const semana = dados ? semanaDaArte(pessoas, daCelula, dados, dados.turnos) : null;
+  const linhasDe = (m: string): LinhaDaSemana[] | null => {
+    const d = semanas[m];
+    if (!d) return null;
+    const hor = (id: string) => (d.turnos.find((t) => t.id === id)?.horario ?? '').replace(' às ', '–');
+    return semanaDaArte(pessoas, m, d, d.turnos).linhas.map(({ pessoa, celulas }) => ({
+      chave: pessoa.email,
+      quem: pessoa.nome,
+      atributos: { 'data-email': pessoa.email },
+      celulas: celulas.map((cel): CelulaDaSemana => {
+        const t = textoDaCelula(cel, hor);
+        const estado = cel.trabalhou ? (cel.motivo === 'padrao' ? 'trabalha' : 'excecao') : cel.motivo === 'folga' || cel.motivo === 'ferias' ? 'fora' : 'livre';
+        const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno.nome}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
+        return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, marca: t.marca, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
+      }),
+    }));
+  };
   return (
-    <div className="cfg-arte-semana" ref={raiz}>
-      <div className="cfg-arte-nav">
-        <h3>Semana</h3>
-        <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => irPara(semanaVizinha(segunda, -1))}>
-          <Icone nome="voltar" tam={15} traco={2.2} />
-        </button>
-        <span className="cfg-arte-periodo" aria-hidden="true">
-          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />
-        </span>
-        <span className="cfg-leitor" aria-live="polite">
-          {periodoPorExtenso(segunda, diasDaSemana(segunda)[6])}
-        </span>
-        <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(segunda, 1))}>
-          <Icone nome="direita" tam={15} traco={2.2} />
-        </button>
-        <VoltarParaHoje ver={segunda !== desta} sentido={sentido} voltar={() => irPara(desta)} abreVaga />
-      </div>
-      <div className="cfg-arte-grade" role="table" aria-label="A escala da arte na semana">
-        <div className="cfg-arte-linha cabeca" role="row">
-          <span role="columnheader" className="cfg-arte-quem">
-            Pessoa
-          </span>
-          {(semana?.dias ?? Array.from({ length: 7 }, (_, i) => diaDoNumero(numeroDoDia(mostrada) + i))).map((d) => (
-            <TopoDoDiaDaArte key={d} dia={d} hoje={d === hoje} />
-          ))}
-        </div>
-        {!semana ? (
-          <p className="cfg-lendo">Lendo…</p>
-        ) : !semana.linhas.length ? (
-          <Vazio pequeno>ninguém</Vazio>
-        ) : (
-          semana.linhas.map(({ pessoa, celulas }) => (
-            <div key={pessoa.email} className="cfg-arte-linha" role="row" data-email={pessoa.email}>
-              <span role="rowheader" className="cfg-arte-quem">
-                <span className="desliza">{pessoa.nome}</span>
-              </span>
-              {celulas.map((cel) => {
-                const t = textoDaCelula(cel, horario);
-                const estado = cel.trabalhou ? (cel.motivo === 'padrao' ? 'trabalha' : 'excecao') : cel.motivo === 'folga' || cel.motivo === 'ferias' ? 'fora' : 'livre';
-                const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno.nome}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
-                const conteudo = (
-                  <span className="desliza cfg-arte-conteudo">
-                    {t.marca && <span className="cfg-arte-marca">{t.marca}</span>}
-                    {t.titulo ? <b>{t.titulo}</b> : <span className="cfg-arte-nada">—</span>}
-                    {t.sub && <small>{t.sub}</small>}
-                    {estado === 'fora' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
-                  </span>
-                );
-                return (
-                  <span key={cel.dia} role="cell" className={`cfg-arte-celula ${estado}${cel.dia === hoje ? ' hoje' : ''}`} data-dia={cel.dia} data-estado={estado}>
-                    {podeMudar ? (
-                      <button type="button" aria-haspopup="dialog" aria-label={`${rotulo}. Mudar`} onClick={(e) => setBalao({ email: pessoa.email, dia: cel.dia, ancora: e.currentTarget.getBoundingClientRect() })}>
-                        {conteudo}
-                      </button>
-                    ) : (
-                      <span aria-label={rotulo}>{conteudo}</span>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          ))
-        )}
-      </div>
+    <>
+      <SemanaDaEscala segunda={segunda} hoje={hoje} irPara={irPara} linhasDe={linhasDe} titulo="Semana" rotulo="A escala da arte na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}
@@ -346,7 +278,7 @@ function SemanaDaArte({
           tirar={(x) => (setBalao(null), tirar(semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa, x))}
         />
       )}
-    </div>
+    </>
   );
 }
 

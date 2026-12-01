@@ -39,6 +39,8 @@ import { dataPorExtenso, haQuantoTempo, semMovimento } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
+import { BlocoDaMinhaEscala, EscalaDaEquipeAberta } from './EscalaNoHoje';
+import type { EquipeDaEscala } from '../modelo/minhaEscala';
 import './areas.css';
 import './hoje.css';
 
@@ -466,6 +468,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const [recusaDaArte, setRecusaDaArte] = useState('');
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const [busca, setBusca] = useBuscaDaTela();
+  // a escala da equipe (#320), por cima do Hoje: de onde abriu e em que equipe
+  const [escalaAberta, setEscalaAberta] = useState<{ origem: HTMLElement; equipe: EquipeDaEscala } | null>(null);
   const avisos = useAvisosDoHoje();
   const enfeite = useEnfeite();
   // a caixinha do × do aviso e do Atribuir (#274); a das outras ações (a etapa, o prazo) vem dos hooks delas
@@ -906,6 +910,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
         </BlocoDoHoje>
       );
     if (id === 'fila') return <FilaNoHoje key={id} irParaAFila={irParaAFila} />;
+    // a Minha escala (#320): só com a escala da pessoa (o servidor não manda nada sem ela)
+    if (id === 'escala') return lido?.escala ? <BlocoDaMinhaEscala key={id} escala={lido.escala} abrir={(origem, equipe) => setEscalaAberta({ origem, equipe })} /> : null;
     // os Avisos (#270): o bloco abre a vaga dele quando chega o primeiro e fecha quando sai o último (no celular, vêm
     // antes dos blocos e somem quando não há nenhum)
     const todos = avisos.avisos ?? [];
@@ -977,7 +983,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                   )}
                 </p>
               )}
-              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta && !escalaAberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />
             </div>
             {erro && (
               <p className="hoje-falha" role="alert">
@@ -1021,6 +1027,9 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                 mudou={aplicar}
                 fechar={fechar}
               />
+            )}
+            {escalaAberta && lido?.escala && (
+              <EscalaDaEquipeAberta origem={escalaAberta.origem} equipes={lido.escala.equipes} inicial={escalaAberta.equipe} hoje={hoje} busca={busca} mudarBusca={setBusca} fechar={() => setEscalaAberta(null)} />
             )}
             <CaixinhaDoDesfazer caixinha={caixinhaDoAviso ?? outraCaixinha} />
           </main>
