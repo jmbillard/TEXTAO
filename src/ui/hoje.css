@@ -64,7 +64,7 @@
 .prod-card.item > .prod-pe { grid-area: pe; margin: 0; }
 .prod-card.item > .prod-acoes { grid-area: acoes; margin: 0; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .prod-card.item > .prod-acoes .prod-mudar { width: auto; height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
-/* no item, o destino da seta fica escrito ("Entregue →"): há lugar, e o Hoje é a tela de agir */
+/* no item, o texto da seta fica escrito ("Entregar →"): há lugar, e o Hoje é a tela de agir */
 .prod-card.item .prod-mudar.seta .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
 .prod-card.item .prod-mudar.seta .botao-que-se-expande-texto > span { font-size: 13px; }
 .prod-card.item > .prod-aviso { grid-column: 2 / -1; }

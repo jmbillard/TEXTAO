@@ -710,7 +710,7 @@ export function criarTrello(env, deps = {}) {
       await tentar('ligar ao card do filme', async () => {
         await trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } });
         if (!doFilme) return;
-        // os membros do card do filme, um a um (como o "Peguei"): o card fica com os mesmos membros, e o membro que entra
+        // os membros do card do filme, um a um (como o "Produzir"): o card fica com os mesmos membros, e o membro que entra
         // é o que a produção da arte acompanha (#282: o designer do filme é o designer da Produção da sessão)
         for (const membro of doFilme.idMembers ?? []) await trello('POST', `/cards/${card.id}/idMembers`, { consulta: { value: membro } });
         for (const item of doFilme.customFieldItems ?? []) {

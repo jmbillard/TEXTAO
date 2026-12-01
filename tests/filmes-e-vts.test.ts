@@ -111,7 +111,7 @@ describe('o bloco de cada card', () => {
     expect(ids).toMatchObject({ G5: ['Sessao'], SP: ['Show SP'], FILMES: ['Filme', 'Filme pego'], VTS: ['VT Upfront'] });
   });
 
-  it('o Peguei não leva o card da prévia para a praça: ele fica nos Filmes em todas as etapas', () => {
+  it('o Produzir não leva o card da prévia para a praça: ele fica nos Filmes em todas as etapas', () => {
     const filme = card('Filme', { daPrevia: true });
     const tela: TelaDeProducoes = { entregueDias: 3, voce: { designer: 'Lia' }, blocos: blocosDasProducoes([filme], PRACAS_DE_FABRICA) };
     const onde = (t: TelaDeProducoes) => t.blocos.filter((b) => COLUNAS_DO_BLOCO.some((k) => b.colunas[k].length)).map((b) => [b.praca, COLUNAS_DO_BLOCO.find((k) => b.colunas[k].length)]);

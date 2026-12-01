@@ -5602,7 +5602,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/pauta/editada') {
       // o estado da edição da claquete (#233): quem edita chamadas muda, no card aberto, o da claquete daquela posição da
-      // Pauta: { producao, dia, claquete, estado: 'entrada' | 'editando' | 'editada' } (ou, o "Editei", editada: true |
+      // Pauta: { producao, dia, claquete, estado: 'entrada' | 'editando' | 'editada' } (ou, o "Entregar", editada: true |
       // false). Fica no PROMeiro (nada vai ao Trello nem ao Teable) e entra na linha do tempo da Produção. Responde
       // { ok, antes, aberta } (o estado de antes, para o desfazer, e a Produção aberta, com a linha do tempo)
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
@@ -6580,7 +6580,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   Produção, só com a chave ligada e só para o designer que está na Produção (senão, 403). `acao` é o identificador
    *   (a repetida responde { repetido: true } e não grava de novo, antes do 403); `feitaEm`, a hora (a atrasada segue
    *   a regra do conflito: vale o mais recente). Responde { feito: { eventos }, producao }
-   * - POST /api/padeiro/aviso (#139) { aviso, abertoEm, producao | card | filme }: o aviso do Padeiro, o Peguei feito
+   * - POST /api/padeiro/aviso (#139) { aviso, abertoEm, producao | card | filme }: o aviso do Padeiro, o Produzir feito
    *   ao abrir ou criar o projeto (etapaDaProducao.peloPadeiro). `aviso` é o identificador (o repetido responde
    *   { repetido: true } e não grava de novo); `abertoEm`, a hora da abertura (ISO; a do futuro vale como agora). Só
    *   com a chave ligada, como a lista

@@ -196,12 +196,25 @@ _Evitar_: notificação, alerta. Não é a bolinha do **aviso** no topo (que som
 
 **Meus cards** (no Hoje):
 O bloco das Produções em que a pessoa é designer, ainda por entregar, pelo prazo: as artes (marcar e desmarcar com um
-toque), o prazo, o copiar da saída da arte e o **Entregue**, com a caixinha do desfazer de sempre. Entregue, o card sai
+toque), o prazo, o copiar da saída da arte e o **Entregar**, com a caixinha do desfazer de sempre. Entregue, o card sai
 do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma ideia, numa tela de todos os cards).
 
 **Chegou** (no Hoje):
 O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, com quando cada card chegou e o
-**Peguei**: o card vai para os Meus cards, com o desfazer.
+**Produzir**: o card vai para os Meus cards, com o desfazer.
+
+**Produzir** (o botão):
+O botão que leva o card da Entrada para Produzindo: quem clica entra como designer (no card do Trello também) e, no
+Hoje, o card vai para os Meus cards. A caixinha do desfazer diz "Produzindo <claquete>". Na edição, leva a claquete para
+editando. Fica no card resumido, no card aberto e no Chegou do Hoje; o espaço com o mouse sobre o card faz o mesmo. Os
+botões das etapas ficam no infinitivo (#302); a linha do tempo continua narrando no passado ("pegou", "entregue").
+_Evitar_: Peguei, Pegar
+
+**Entregar** (o botão):
+O botão que leva o card para Entregue: na arte, o card vai para a saída da praça (com arte faltando, o aviso com o
+"Entregar assim mesmo"); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
+Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
+_Evitar_: Entreguei, Editei
 
 **Mudou** (a marca, no Hoje):
 A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou a releitura da produção da arte) depois
@@ -669,7 +682,7 @@ o id da ação não repete, e ele também traz a **arte marcada** e **desmarcada
 prazo do card); o card novo vira Produção só pelo aviso ao vivo, e o aviso atrasado (mais velho que o último da mesma
 família) fica no histórico sem mudar a Produção.
 **O aviso do Padeiro** (#139) grava os eventos com a origem "Padeiro", o quando da abertura do projeto e, como quem, o
-designer da chave: a etapa e o **designer entrou** do Peguei, ou, na Produção Entregue, só **abriu o projeto**. O
+designer da chave: a etapa e o **designer entrou** do Produzir, ou, na Produção Entregue, só **abriu o projeto**. O
 atrasado segue a mesma regra da família.
 As ações da janela do After (#147) também: o **fogo** da arte (o nível de antes e o de depois; a família é a mesma
 arte; a janela manda o nível pedido, e a ação repetida não muda o nível de novo), a entrega, a volta (o **designer
@@ -765,21 +778,21 @@ grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as qu
 sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **redator** e o **editor** do Roteiro ligado
 (a meta dele; sem o Roteiro, nada). O **prazo** do card é só o definido (#222), com dia e hora; sem ele, "sem
 prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
-e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entreguei" e o "Voltar
-para a Entrada" são setas para os lados, na mesma linha; o "Peguei" continua escrito.
+e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e o "Voltar
+para a Entrada" são setas para os lados, na mesma linha; o "Produzir" continua escrito.
 #217, #282: os blocos dos **Filmes** e dos **VTs** vêm das praças sem opção no Trello, na ordem das praças, com as
 mesmas colunas, a mesma grade e a mesma rolagem (só abrem com lugar sobrando depois das outras). Cada card fica num
-bloco só, com ou sem designer: o card da prévia nos Filmes, o VT nos VTs, o resto na praça (o Peguei não muda o bloco). Os
+bloco só, com ou sem designer: o card da prévia nos Filmes, o VT nos VTs, o resto na praça (o Produzir não muda o bloco). Os
 filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) valem na tela inteira e ficam lembrados por
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
-card, a volta e a entrega são "← Entrada" e "Entregue →"; o prazo só aparece quando existe, e a exibição fica só no card
+card, a volta e a entrega são "← Entrada" e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
 #236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela, com as claquetes da pauta da
 edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
 de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é
 um card. As colunas são o **estado da edição** da claquete naquela posição: na pauta é a Entrada (de hoje em diante),
-editando é Produzindo, editada é Entregue (os últimos 3 dias). "Peguei", "← Entrada" e "Entregue →" mudam o estado
-(o "Entregue →" é o "Editei" do card aberto); "meus cards" são as claquetes do próprio editor; as visões são a Lista e
+editando é Produzindo, editada é Entregue (os últimos 3 dias). "Produzir", "← Entrada" e "Entregar →" mudam o estado
+(o "Entregar →" é o "Entregar" do card aberto); "meus cards" são as claquetes do próprio editor; as visões são a Lista e
 Por atração; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
 regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
@@ -809,7 +822,7 @@ _Evitar_: grupo, pacote, projeto (o projeto é do After), tag; cronograma (é o 
 
 **Aviso do Padeiro**:
 O Padeiro avisando o PROMeiro direto, sem o n8n, quando o designer abre ou cria o projeto pelo card, pela Produção ou
-pelo filme. Faz o mesmo que o Peguei: o designer entra no card do Trello e na Produção, com a origem "Padeiro". Se a
+pelo filme. Faz o mesmo que o Produzir: o designer entra no card do Trello e na Produção, com a origem "Padeiro". Se a
 Produção já tem designer, o novo é somado; se já está Entregue, a etapa não muda e o aviso só fica registrado. Sem
 rede, o aviso fica guardado e é enviado depois, com a hora certa da abertura. Vem pela **chave do Padeiro**.
 _Evitar_: webhook do projeto (é a rota do n8n de hoje). Não confundir com o **aviso** da pauta nem com o aviso do Trello.
@@ -818,7 +831,7 @@ _Evitar_: webhook do projeto (é a rota do n8n de hoje). Não confundir com o **
 A linha da tabela `projetos` da base PROMeiro para cada projeto criado, aberto ou alterado pelo Padeiro: o `.aep`, a
 atração, as pastas, o designer, o momento e o card. Vem pelo **projeto do Padeiro** (`/api/padeiro/projeto`, com a
 chave ligada), que também cadastra a atração nova, liga o card a ela e põe o designer da chave no card, como o fluxo
-"PROMO - PROJETO" do n8n fazia. Não é o **aviso do Padeiro** (o Peguei): o registro não muda a etapa da Produção.
+"PROMO - PROJETO" do n8n fazia. Não é o **aviso do Padeiro** (o Produzir): o registro não muda a etapa da Produção.
 _Evitar_: log do projeto
 
 **Caminhos da arte**:
@@ -1053,7 +1066,7 @@ mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. N
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
 **Editada** (na Pauta, #233):
-A claquete daquela posição da Pauta (o dia e a claquete) que quem editou marcou no card aberto universal, pelo "Editei"
+A claquete daquela posição da Pauta (o dia e a claquete) que quem editou marcou no card aberto universal, pelo "Entregar"
 (com a caixinha do desfazer; depois, "Desmarcar editada"). Fica no PROMeiro e entra na linha do tempo da Produção; na
 Pauta, a claquete diz "editada", sem o "provavelmente": a marca vale mais que a estimativa. Marca quem edita chamadas;
 o servidor confere.
@@ -1074,7 +1087,7 @@ cima, o estado (um controle: para a arte, a etapa da Produção; para a edição
 Entrada = na pauta, Produzindo = editando e Entregue = **editada**; os dois com o desfazer e na linha do tempo), a
 prioridade, a claquete (o clique edita o **apelido**), a versão só a partir da V2 ou de uma letra, e numa linha a praça,
 o prazo, "vai ao ar", as **diárias** da peça (só para a arte e a coordenação), o tempo e o selo do roteiro. O editor vê a ficha só para ler, sem o fogo, sem
-o projeto, sem o Trello, sem o próprio turno, e tem o "Editei" no lugar do Entreguei.
+o projeto, sem o Trello, sem o próprio turno, e tem o "Entregar" da edição no lugar do "Entregar" da arte.
 _Evitar_: ficha da claquete (a de antes), modal
 
 **Card resumido** (#241):

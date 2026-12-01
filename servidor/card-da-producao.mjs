@@ -1,6 +1,6 @@
 /*
  * O card aberto da tela de produções (#160): o que se muda na Produção sem sair dela. Quem muda precisa estar ligado a
- * um designer (como no Peguei, servidor/etapa-da-producao.mjs), e qualquer designer muda qualquer card.
+ * um designer (como no Produzir, servidor/etapa-da-producao.mjs), e qualquer designer muda qualquer card.
  *
  * - o prazo (#222): o deadline, com dia e hora (o instante ISO), ou nenhum (tirar). O PROMeiro é o dono do valor: grava
  *   primeiro e depois manda ao Trello o prazo (due) do card, com o dia e a hora (tirar limpa o due); o Trello que falha
@@ -16,13 +16,13 @@
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
  * - o designer: atribuir ou tirar qualquer designer ativo do cadastro. No Trello, o membro dele entra no card ou sai.
- *   A etapa não muda (o Peguei e o "Voltar para a Entrada" continuam sendo os botões da etapa);
+ *   A etapa não muda (o Produzir e o "Voltar para a Entrada" continuam sendo os botões da etapa);
  * - as artes: marcar e desmarcar (como a janela do After), apagar (todos os itens da arte saem do checklist) e o
  *   desfazer do apagar (os itens voltam, com as marcas de antes), e incluir uma arte nova. No Trello, o checklist do card
  *   espelha: o item marcado ou desmarcado, apagado ou posto de novo. O item que o checklist não tem fica de fora, sem
  *   erro (o card pode ter sido mexido à mão).
  *
- * Como no Peguei: o Trello primeiro, só escrevendo (a única leitura é a dos itens do checklist do card que vai mudar, a
+ * Como no Produzir: o Trello primeiro, só escrevendo (a única leitura é a dos itens do checklist do card que vai mudar, a
  * que o ADR 0006 deixa); o passo que falha depois de outro ter ido desfaz o que foi, e com o Trello recusando a
  * Produção não muda. Depois, os eventos, com quem, agora e a origem PROMeiro, mudam a Produção na hora. Só a atração
  * vai ao Teable (#173), também antes dos eventos. A Produção sem card muda só no PROMeiro.

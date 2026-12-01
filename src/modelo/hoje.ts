@@ -83,7 +83,7 @@ export function cardsDoHoje(cards: readonly CardDaProducao[], { designer, pega }
 }
 
 /**
- * O card que mudou (o Peguei, o Entregue, o desfazer, a releitura de um só) no bloco certo: no mesmo lugar quando fica
+ * O card que mudou (o Produzir, o Entregar, o desfazer, a releitura de um só) no bloco certo: no mesmo lugar quando fica
  * no mesmo bloco; o que entra num bloco vai para o fim dele e o bloco volta à ordem do prazo; o que não é mais de bloco
  * nenhum sai. A praça do que chega já foi conferida quando ele estava na tela.
  */

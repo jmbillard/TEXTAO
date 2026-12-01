@@ -1747,7 +1747,7 @@ async function capturarOCard(p, nome) {
  * papéis. A designer (a Dora) vê as Artes na coluna larga, o fogo, os três caminhos (as bases sem o código das versões,
  * a saída da arte e o projeto pela atração do cadastro) e o ícone do Trello. A editora (a Carla) vê a Edição e editor
  * primeiro, com ela mesma (sem o próprio turno), as Bases e a Saída da arte (sem o Projeto), sem o fogo, sem o Trello,
- * sem o Entreguei, a ficha só para ler, o tempo e o selo do roteiro no cabeçalho, e o "Editei": marca a claquete como
+ * sem o Entregar, a ficha só para ler, o tempo e o selo do roteiro no cabeçalho, e o "Entregar": marca a claquete como
  * editada (com a caixinha do desfazer), a Pauta mostra "editada" no lugar do "provavelmente editada", e o botão vira
  * "Desmarcar editada". No computador, no tablet e no celular, no claro e no escuro, com as capturas.
  */
@@ -1793,7 +1793,7 @@ async function oCardNaPauta(navegador, url, db) {
         assert.equal(await card.locator('.cu-trello').count(), funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte`);
         assert.equal(await card.getByRole('button', { name: 'Atribuir um designer' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+" dos designers`);
         assert.equal(await card.locator('.cu-ficha .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);
-        assert.equal(await card.locator('.cu-editei').count(), funcao === 'editor' ? 1 : 0, `${nome}: o "Editei" só para a edição`);
+        assert.equal(await card.locator('.cu-entregar-edicao').count(), funcao === 'editor' ? 1 : 0, `${nome}: o "Entregar" só para a edição`);
         // o "Ver o roteiro", à vista com a seção aberta ou fechada
         await card.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').waitFor();
         await semRolagemDeLado(p, `${nome}: o card`);
@@ -1805,7 +1805,7 @@ async function oCardNaPauta(navegador, url, db) {
         if (funcao === 'editor' && tela === 'computador') {
           await p.keyboard.press('Escape');
           await fechou(p);
-          // a claquete da própria Carla: ela mesma na Edição e editor, sem o próprio turno; o "Editei"
+          // a claquete da própria Carla: ela mesma na Edição e editor, sem o próprio turno; o "Entregar"
           const festa = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
           await festa.scrollIntoViewIfNeeded();
           await festa.locator('.pauta-claquete-botao').click();
@@ -1840,16 +1840,16 @@ async function oCardNaPauta(navegador, url, db) {
           await capturarOCard(p, `${n++}-pauta-editando-${nome}`);
           await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
           await card.locator('.cu-status', { hasText: 'Entrada' }).waitFor();
-          const editei = card.getByRole('button', { name: 'Editei' });
-          await editei.click();
+          const entregar = card.getByRole('button', { name: 'Entregar', exact: true });
+          await entregar.click();
           await p.locator('.desfazer', { hasText: 'como editada' }).waitFor();
           await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
           await card.locator('.cu-status', { hasText: 'Entregue' }).waitFor();
-          await capturarOCard(p, `${n++}-pauta-editei-${nome}`);
+          await capturarOCard(p, `${n++}-pauta-entregar-${nome}`);
           // o desfazer desmarca; marcar de novo fica
           await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-          await card.getByRole('button', { name: 'Editei' }).waitFor();
-          await card.getByRole('button', { name: 'Editei' }).click();
+          await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
+          await card.getByRole('button', { name: 'Entregar', exact: true }).click();
           await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
           await p.waitForTimeout(400);
           await p.keyboard.press('Escape');
@@ -1862,7 +1862,7 @@ async function oCardNaPauta(navegador, url, db) {
           // desmarca, para os outros passos
           await festa.locator('.pauta-claquete-botao').click();
           await card.getByRole('button', { name: 'Desmarcar editada' }).click();
-          await card.getByRole('button', { name: 'Editei' }).waitFor();
+          await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
           await p.waitForTimeout(400);
         }
         assert.deepEqual(erros, [], `${nome}: erros na página`);
@@ -1878,7 +1878,7 @@ async function oCardNaPauta(navegador, url, db) {
   assert.deepEqual(erros, []);
   await ctx.close();
   VOCAB.programas.length = 0;
-  console.log('ok: o card aberto universal na Pauta (#233): o mesmo das Produções, nos dois papéis; os caminhos pela atração, o editor sem projeto, sem fogo, sem Trello e sem o próprio turno; o tempo e o selo; o "Editei" e a "editada" na Pauta');
+  console.log('ok: o card aberto universal na Pauta (#233): o mesmo das Produções, nos dois papéis; os caminhos pela atração, o editor sem projeto, sem fogo, sem Trello e sem o próprio turno; o tempo e o selo; o "Entregar" e a "editada" na Pauta');
 }
 
 /**
