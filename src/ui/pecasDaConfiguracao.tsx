@@ -61,32 +61,43 @@ export function ListaDeExcecoes({ children }: { children: ReactNode }) {
   );
 }
 
-/** Um cartão de exceção: o problema (com "Escolher") ou o ligado à mão (com "desfazer"). Sem as ações, só consulta. */
-export function CartaoDeExcecao({ chave, mao, dobro, titulo, detalhe, escolher, desfazer }: { chave: string; mao: boolean; dobro: boolean; titulo: string; detalhe: string; escolher?: (ancora: DOMRect) => void; desfazer?: () => void }) {
+/** O aviso da Configuração (#330), a peça única de toda página dela: o "!" no círculo, o título e o detalhe, no fundo
+    levemente tingido, sem faixa. A exceção das ligações é o problema (com "Escolher") ou o ligado à mão (com
+    "desfazer"); sem as ações, só consulta. Opções: `acao` põe outra ação à direita (o "ver as tabelas" do Sistema),
+    `children` vai entre o título e o detalhe (a lista das tabelas que faltam), `papel` dá o role (o alerta do topo) e
+    `className` marca o lugar. */
+export function CartaoDeExcecao({ chave, mao = false, dobro = false, titulo, detalhe, escolher, desfazer, acao, papel, className, children }: { chave: string; mao?: boolean; dobro?: boolean; titulo: ReactNode; detalhe?: ReactNode; escolher?: (ancora: DOMRect) => void; desfazer?: () => void; acao?: ReactNode; papel?: 'alert' | 'note' | 'status'; className?: string; children?: ReactNode }) {
   return (
-    <div className={`cfg-exc ${mao ? 'mao' : 'problema'}`} data-chave={chave}>
+    <div className={`cfg-exc ${mao ? 'mao' : 'problema'}${className ? ` ${className}` : ''}`} data-chave={chave} role={papel}>
       <span className="cfg-exc-ico" aria-hidden>
         <Icone nome={mao ? 'mao' : dobro ? 'duplicar' : 'atencao'} tam={14} traco={2.2} />
       </span>
       <span className="cfg-exc-texto">
         <strong>{titulo}</strong>
-        <span>{detalhe}</span>
+        {children}
+        {detalhe && <span>{detalhe}</span>}
       </span>
-      {mao
-        ? desfazer && (
-            <button type="button" className="botao-texto" onClick={desfazer}>
-              desfazer
-            </button>
-          )
-        : escolher && (
-            <button type="button" className="botao" onClick={(e) => escolher(e.currentTarget.getBoundingClientRect())}>
-              Escolher
-            </button>
-          )}
+      {acao ??
+        (mao
+          ? desfazer && (
+              <button type="button" className="botao-texto" onClick={desfazer}>
+                desfazer
+              </button>
+            )
+          : escolher && (
+              <button type="button" className="botao" onClick={(e) => escolher(e.currentTarget.getBoundingClientRect())}>
+                Escolher
+              </button>
+            ))}
     </div>
   );
 }
 
+/** A praça nova que os fluxos do n8n ainda não conhecem (eles têm as praças escritas dentro): o aviso da Configuração,
+    na página Trello e praças e na conferência antes de salvar. */
+export function AvisoDoN8n({ siglas }: { siglas: string[] }) {
+  return <CartaoDeExcecao chave="n8n" className="cfg-n8n" papel="note" titulo={`O n8n ainda não conhece ${siglas.join(' e ')}`} detalhe={`ajustar: ${FLUXOS_DO_N8N.join(' · ')}`} />;
+}
 
 /** O "?" de cada seção: a explicação fica aqui, não na tela. */
 export function Ajuda({ texto }: { texto: string }) {
@@ -189,9 +200,7 @@ export function DialogoDeConferir({
             </>
           )}
           {r && r.ok && novas.length > 0 && (
-            <p className="cfg-alerta" role="note">
-              <b>O n8n ainda não conhece {novas.join(' e ')}.</b> Ajustar: {FLUXOS_DO_N8N.join(', ')}.
-            </p>
+            <AvisoDoN8n siglas={novas} />
           )}
         </div>
         <footer>

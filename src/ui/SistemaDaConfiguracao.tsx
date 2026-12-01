@@ -10,7 +10,7 @@ import { quandoFoi } from './HistoricoDaConfiguracao';
 import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { Ajuda, CabecaDaPagina, LinhaForaDoAr, SecaoCurta, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import { Ajuda, CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoCurta, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -30,23 +30,26 @@ const AJUDA_DA_VIRADA =
 export function AvisoDoTopo({ conexoes, abrir }: { conexoes: ConexoesDaConfiguracao; abrir: () => void }) {
   if (!conexoes.avisos.length) return null;
   return (
-    <div className="cfg-aviso-topo" role="alert">
-      <Icone nome="atencao" tam={16} traco={2.2} />
-      <span className="cfg-aviso-topo-texto">
-        <b>{conexoes.avisos.length === 1 ? conexoes.avisos[0].texto : `${conexoes.avisos.length} problemas nas tabelas do Teable`}</b>
-        {conexoes.avisos.length > 1 && (
-          <ul>
-            {conexoes.avisos.map((a) => (
-              <li key={a.tabela + a.texto}>{a.texto}</li>
-            ))}
-          </ul>
-        )}
-        <small>O que usa {conexoes.avisos.length === 1 ? 'essa tabela' : 'essas tabelas'} não funciona direito até o Teable ter o que falta.</small>
-      </span>
-      <button type="button" className="botao-texto" onClick={abrir}>
-        ver as tabelas
-      </button>
-    </div>
+    <CartaoDeExcecao
+      chave="tabelas"
+      className="cfg-aviso-topo"
+      papel="alert"
+      titulo={conexoes.avisos.length === 1 ? conexoes.avisos[0].texto : `${conexoes.avisos.length} problemas nas tabelas do Teable`}
+      detalhe={`O que usa ${conexoes.avisos.length === 1 ? 'essa tabela' : 'essas tabelas'} não funciona direito até o Teable ter o que falta.`}
+      acao={
+        <button type="button" className="botao-texto" onClick={abrir}>
+          ver as tabelas
+        </button>
+      }
+    >
+      {conexoes.avisos.length > 1 && (
+        <ul>
+          {conexoes.avisos.map((a) => (
+            <li key={a.tabela + a.texto}>{a.texto}</li>
+          ))}
+        </ul>
+      )}
+    </CartaoDeExcecao>
   );
 }
 
@@ -178,17 +181,11 @@ export function DialogoDeTrocar({ o, conexoes, voltar, trocou }: { o: 'quadro' |
           )}
           {escolhido && (
             <>
-              <p className="cfg-alerta" role="note">
-                {o === 'quadro' ? (
-                  <>
-                    <b>Tudo é ligado de novo pelo nome</b> no quadro novo: listas, campos, opções e etiquetas. O que o nome não achar vira exceção. O n8n continua no antigo.
-                  </>
-                ) : (
-                  <>
-                    <b>As tabelas são achadas de novo pelo nome</b> na base nova. A que faltar aparece no aviso do topo. O n8n continua na antiga.
-                  </>
-                )}
-              </p>
+              {o === 'quadro' ? (
+                <CartaoDeExcecao chave="trocar" papel="note" titulo="Tudo é ligado de novo pelo nome no quadro novo" detalhe="Listas, campos, opções e etiquetas. O que o nome não achar vira exceção. O n8n continua no antigo." />
+              ) : (
+                <CartaoDeExcecao chave="trocar" papel="note" titulo="As tabelas são achadas de novo pelo nome na base nova" detalhe="A que faltar aparece no aviso do topo. O n8n continua na antiga." />
+              )}
               <div className="cfg-digitar">
                 <label htmlFor="cfg-digitar">
                   Escreva <b>{escolhido.nome}</b> para confirmar

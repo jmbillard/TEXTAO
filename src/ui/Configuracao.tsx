@@ -18,6 +18,8 @@ import { PaginaDoSistema, errosDoSistema } from './SistemaDaConfiguracao';
 import { PaginaDasPessoas } from './PessoasDaConfiguracao';
 import { PaginaDoAndamento } from './Andamento';
 import { PaginaDaCorrecaoDeGrafia } from './CorrecaoDeGrafia';
+import { PaginaDoHistorico } from './HistoricoDaConfiguracao';
+import { PaginaDoPortainer } from './PortainerDaConfiguracao';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
 import type { AtracaoNova } from './pecasDosCadastros';
 import './configuracao.css';
@@ -32,13 +34,13 @@ import './configuracao.css';
 
 interface Props {
   /** a página pedida no endereço (#/configuracao/pauta); sem ela, a primeira que a pessoa vê. O Andamento (#242,
-      #/configuracao/andamento) é uma página do Sistema, só do admin; a Correção de grafia (#267, #/configuracao/grafia),
-      uma página ao lado da Pauta e escala, de quem tem a manutenção */
-  pagina?: IdDaPagina | 'andamento' | 'grafia';
+      #/configuracao/andamento) é uma página do Sistema, só do admin, como o Histórico e o Portainer (#330); a Correção
+      de grafia (#267, #/configuracao/grafia), uma página ao lado da Pauta e escala, de quem tem a manutenção */
+  pagina?: IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia';
   irPara: (pagina: IdDaPagina) => void;
-  /** abre o Histórico (#78), a página inteira */
+  /** abre o Histórico (#78), uma página do Sistema */
   historico: () => void;
-  /** abre "Pode apagar do Portainer" (#79), a página inteira */
+  /** abre "Pode apagar do Portainer" (#79), uma página do Sistema */
   portainer: () => void;
   /** abre o Andamento (#242), o painel da meta, dentro do Sistema */
   andamento: () => void;
@@ -56,11 +58,12 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const admin = souAdministrador();
   const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-arte'] as const).filter((p) => pode(p)), []);
   const paginas = paginasQueVe(permissoes);
-  // o Andamento (#242) mora no Sistema: a coluna marca o Sistema
+  // o Andamento (#242), o Histórico e o Portainer (#330) moram no Sistema: a coluna marca o Sistema
   const noAndamento = pagina === 'andamento' && admin;
+  const doSistema = (pagina === 'historico' || pagina === 'portainer') && admin ? pagina : null;
   // a Correção de grafia (#267) mora ao lado da Pauta e escala: a coluna marca a Pauta e escala (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && pode('manutencao');
-  const aberta = (noAndamento ? 'sistema' : naGrafia ? paginaQueAbre('pauta', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'pauta';
+  const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('pauta', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'pauta';
   const e = useEstadoDaConfiguracao({ avisar, admin, pauta: permissoes.includes('pauta'), celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'pauta'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
@@ -95,7 +98,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
   const principal = useRef<HTMLElement>(null);
-  const vista = noAndamento ? 'andamento' : naGrafia ? 'grafia' : aberta;
+  const vista = noAndamento ? 'andamento' : doSistema ? doSistema : naGrafia ? 'grafia' : aberta;
   const paginaAntes = useRef(vista);
   useLayoutEffect(() => {
     if (paginaAntes.current === vista) return;
@@ -114,6 +117,10 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
         <main className="cfg" data-pagina={vista} ref={principal}>
           {noAndamento ? (
             <PaginaDoAndamento celular={celular} />
+          ) : doSistema === 'historico' ? (
+            <PaginaDoHistorico celular={celular} avisar={avisar} />
+          ) : doSistema === 'portainer' ? (
+            <PaginaDoPortainer celular={celular} avisar={avisar} />
           ) : naGrafia ? (
             <PaginaDaCorrecaoDeGrafia celular={celular} />
           ) : aberta === 'atracoes' ? (

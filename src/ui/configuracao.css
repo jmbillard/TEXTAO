@@ -39,7 +39,11 @@
 .cfg-exc-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cfg-exc-texto strong { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: break-word; }
 .cfg-exc-texto span { font: 400 13px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
-.cfg-exc .botao { flex: none; }
+.cfg-exc .botao, .cfg-exc > .botao-texto { flex: none; }
+.cfg-exc > .botao-texto { white-space: nowrap; }
+/* com a lista (o aviso do topo do Sistema), o "!" e a ação ficam no alto, na linha do título */
+.cfg-exc:has(.cfg-exc-texto > ul) { align-items: flex-start; }
+.cfg-exc-texto ul { margin: 2px 0; padding-left: 18px; font: 400 13px/1.5 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 
 /* ---------- as praças ---------- */
 .cfg-pracas { list-style: none; margin: 0; padding: 0; border: 1px solid var(--regua); border-radius: 12px; background: var(--cartao); }
@@ -180,8 +184,8 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-mais { margin-top: -2px; }
 .cfg-mais .botao-texto { font-weight: 600; }
 .cfg-n8n .cfg-exc-texto span { text-transform: none; }
-.cfg-alerta { margin: 18px 0 0; padding: 11px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ultra) 8%, var(--papel)); border: 1px solid color-mix(in srgb, var(--ultra) 35%, var(--regua)); font: 400 13.5px/1.5 var(--sans); color: var(--tinta2); }
-.cfg-alerta b { color: var(--tinta); font-weight: 600; }
+/* o aviso da Configuração no diálogo (a conferência, o trocar): o mesmo cartão, com o respiro do diálogo */
+.cfg-modal-corpo > .cfg-exc { margin-top: 18px; }
 .cfg-claquetes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .cfg-claquetes li { display: flex; justify-content: space-between; gap: 12px; font: 400 13px var(--sans); color: var(--tinta2); }
 .cfg-claquetes code { font: 500 12px var(--mono); color: var(--tinta); overflow-wrap: break-word; }
@@ -202,13 +206,7 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-num input:focus { outline: 0; border-color: var(--ultra); }
 
 /* ---------- as Conexões (#76), recolhida no fim, e o aviso do topo ---------- */
-.cfg-aviso-topo { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; }
-.cfg-aviso-topo > svg { flex: none; margin-top: 2px; }
-.cfg-aviso-topo-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
-.cfg-aviso-topo-texto b { font-weight: 700; }
-.cfg-aviso-topo-texto ul { margin: 2px 0; padding-left: 18px; }
-.cfg-aviso-topo-texto small { font: 400 12.5px var(--sans); color: color-mix(in srgb, var(--falta) 80%, var(--tinta2)); }
-.cfg-aviso-topo .botao-texto { color: var(--falta); white-space: nowrap; }
+.cfg-aviso-topo { margin: 0 0 16px; }
 .cfg-conexoes .cfg-estado { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 .cfg-con-l { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 0; }
 .cfg-con-l + .cfg-con-l { border-top: 1px solid var(--regua); padding-top: 12px; }

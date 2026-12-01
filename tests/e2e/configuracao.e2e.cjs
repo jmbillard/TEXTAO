@@ -491,7 +491,8 @@ async function novaPraca(navegador, url, app, tema) {
     'MG: saída | — | MG PRONTO',
     'Campo Praça | G5, SP, RJ, INTER | + MG',
   ]);
-  assert.match(await dialogo.locator('.cfg-alerta').textContent(), /O n8n ainda não conhece MG\./);
+  // #330: o aviso da Configuração, o mesmo cartão da página Trello e praças
+  assert.deepEqual(await textos(dialogo.locator('.cfg-n8n.cfg-exc.problema strong')), ['O n8n ainda não conhece MG']);
   assert.ok(!pedidosAoTrello.some((x) => x.startsWith('POST')), 'nada é criado antes de salvar');
   await capturar(p, `13-nova-praca-conferir-${nome}`);
 
@@ -1075,7 +1076,10 @@ async function conexoes(navegador, url, app, teable, tema) {
   teable.faltando.ARTES_acervo = ['complexidade'];
   await p.reload();
   await p.locator('.cfg-aviso-topo').waitFor();
-  assert.match(await p.locator('.cfg-aviso-topo b').textContent(), /^Acervo sem a coluna complexidade \(na API\)$/);
+  assert.match(await p.locator('.cfg-aviso-topo strong').textContent(), /^Acervo sem a coluna complexidade \(na API\)$/);
+  // #330: um aviso só na Configuração: o do Sistema é o mesmo cartão dos Filmes e do Trello (o "!" no círculo)
+  assert.equal(await p.locator('.cfg-aviso-topo.cfg-exc.problema .cfg-exc-ico').count(), 1);
+  assert.equal(await p.locator('.cfg-aviso-topo').evaluate((el) => getComputedStyle(el).borderLeftWidth), '1px', 'sem unha');
   // o Sistema só chama atenção quando algo está errado: a bolinha na coluna e a linha de resumo
   assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"] .cfg-pag-n.falta').count(), 1);
   assert.match(await p.locator('.cfg-resumo b').textContent(), /falta algo numa tabela do Teable/);
@@ -1662,6 +1666,18 @@ async function prepararHistorico(app, url, teable) {
   LISTAS.find((l) => l.id === 'lG5').closed = true;
 }
 
+/** #330: o Histórico e o Portainer são páginas do Sistema, dentro da Configuração: o topo do app (nada de "‹
+    Configuração" com o logo no meio), a coluna (no celular, as pílulas) marcando o Sistema. */
+async function dentroDaConfiguracao(p, onde) {
+  assert.equal(await p.locator('.barra-topo').count(), 1, `${onde}: o topo padrão do app`);
+  assert.equal(await p.locator('.cad-topo, .voltar-cad').count(), 0, `${onde}: sem o "‹ Configuração" e o logo no centro`);
+  assert.equal(await p.locator('.cfg-casca main.cfg .cfg-cabeca').count(), 1, `${onde}: dentro da casca da Configuração`);
+  assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').count(), 1, `${onde}: a coluna marca o Sistema`);
+}
+
+/** Escreve na lupa do topo; vazio limpa. */
+const buscarNoTopo = (p, texto) => lupa(p).fill(texto);
+
 async function historico(navegador, url, app, teable, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await prepararHistorico(app, url, teable);
@@ -1673,6 +1689,7 @@ async function historico(navegador, url, app, teable, tema) {
   await p.locator(`${HIST} tr`).first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/historico');
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Histórico');
+  await dentroDaConfiguracao(p, 'Histórico');
 
   // a mais nova primeiro: quem, quando e o antigo → o novo com os nomes (não os ids)
   const ordem = linhaDoHistorico(p, 0);
@@ -1699,7 +1716,7 @@ async function historico(navegador, url, app, teable, tema) {
   await p.locator('.aviso', { hasText: 'Voltou' }).waitFor();
   assert.deepEqual(JSON.parse(app.modulos().env.PRACAS).map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
   const voltou = linhaDoHistorico(p, 0);
-  assert.equal(await voltou.getAttribute('class'), 'voltou');
+  assert.match(await voltou.getAttribute('class'), /\bvoltou\b/);
   assert.deepEqual(await textos(voltou.locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, SP, RJ, INTER → G5, FILMES, VTS, RJ, SP, INTER']);
   assert.match(await voltou.locator('.cfg-hist-etq').textContent(), /^voltou a hoje, \d\d:\d\d$/);
   // a linha de que voltou já é o que vale
@@ -1707,8 +1724,19 @@ async function historico(navegador, url, app, teable, tema) {
   await semRolagemDeLado(p, `histórico ${nome}, voltou`);
   await capturar(p, `62-historico-voltou-${nome}`);
 
-  // de volta ao Sistema pelo topo
-  await p.locator('.voltar-cad', { hasText: 'Configuração' }).click();
+  // a lupa do topo busca no histórico: por quem, o quê e os valores
+  const todas = await p.locator(`${HIST} tr`).count();
+  await buscarNoTopo(p, 'Otávio');
+  await p.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length < n, [`${HIST} tr`, todas]);
+  const achadas = await textos(p.locator(`${HIST} tr`));
+  assert.ok(achadas.length > 0 && achadas.every((t) => /Otávio/.test(t)), `só as mudanças com Otávio (${achadas.length} de ${todas})`);
+  await buscarNoTopo(p, 'xyzzy');
+  await p.locator('.nada-na-busca', { hasText: 'nada com “xyzzy” no histórico' }).waitFor();
+  await buscarNoTopo(p, '');
+  await p.locator(`${HIST} tr`).nth(3).waitFor();
+
+  // de volta ao Sistema pela coluna, como do Andamento
+  await p.locator('.cfg-pag[data-pagina="sistema"]').click();
   await p.locator('.cfg-secao[data-secao="historico"] .cfg-hist-curto li').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/sistema');
   assert.deepEqual(erros, [], `histórico ${nome}: erros na página`);
@@ -1724,6 +1752,7 @@ async function historicoNoCelular(navegador, url, app, teable, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/historico' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(`${HIST} tr`).first().waitFor();
+  await dentroDaConfiguracao(p, 'Histórico no celular');
   assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
   assert.deepEqual(await textos(linhaDoHistorico(p, 0).locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, RJ, SP, INTER → G5, FILMES, VTS, SP, RJ, INTER']);
   // só consulta: nada de voltar
@@ -1849,6 +1878,8 @@ async function portainer(navegador, url, app, teable, tema) {
   await p.locator(PORT).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/portainer');
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Portainer');
+  await dentroDaConfiguracao(p, 'Portainer');
+  assert.match(await p.locator('.cfg-resumo').textContent(), /^\d+ podem apagar · \d+ ainda não · \d+ ficam$/);
   // pode apagar: as das praças (salvas na tela); ainda não: as do card e dos filmes (sem valor salvo); ficam: os segredos
   const pode = await doGrupo(p, 'pode');
   for (const v of ['TRELLO_LISTA_SP', 'TRELLO_SAIDA_INTER', 'TRELLO_PRACAS', 'TRELLO_CAMPO_PRACA']) assert.ok(pode.includes(v), `pode apagar ${v}`);
@@ -1869,7 +1900,13 @@ async function portainer(navegador, url, app, teable, tema) {
   assert.deepEqual((await p.evaluate(() => navigator.clipboard.readText())).split('\n'), pode);
   await semRolagemDeLado(p, `portainer ${nome}`);
   await capturar(p, `80-portainer-${nome}`);
-  await p.locator('.voltar-cad', { hasText: 'Configuração' }).click();
+  // a lupa do topo busca pelo nome da variável
+  await buscarNoTopo(p, 'TRELLO_TOKEN');
+  assert.deepEqual(await doGrupo(p, 'fica'), ['TRELLO_TOKEN']);
+  assert.deepEqual(await doGrupo(p, 'pode'), []);
+  assert.match(await p.locator(`${PORT} [data-grupo="pode"] .cfg-port-linha`).textContent(), /^nada com “TRELLO_TOKEN”$/);
+  await buscarNoTopo(p, '');
+  await p.locator('.cfg-pag[data-pagina="sistema"]').click();
   await p.locator('.cfg-secao[data-secao="portainer"] .cfg-numeros').waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/sistema');
   assert.deepEqual(erros, [], `portainer ${nome}: erros na página`);
@@ -1926,6 +1963,7 @@ async function portainerNoCelular(navegador, url, app, teable, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/portainer' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(PORT).waitFor();
+  await dentroDaConfiguracao(p, 'Portainer no celular');
   assert.ok((await doGrupo(p, 'pode')).includes('TRELLO_LISTA_SP'));
   await semRolagemDeLado(p, `portainer no celular ${nome}`);
   await capturar(p, `81-portainer-celular-${nome}`);
@@ -2084,7 +2122,8 @@ async function paginasPorAssunto(navegador, url, tema) {
     for (const secao of ['conexoes', 'portainer', 'senha', 'historico']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, secao);
     await p.locator('.cfg-secao[data-secao="historico"] .cfg-abrir').click();
     await p.locator('.cfg-cabeca h1', { hasText: 'Histórico' }).waitFor();
-    await p.locator('.voltar-cad').click();
+    await dentroDaConfiguracao(p, 'Histórico');
+    await p.locator('.cfg-pag[data-pagina="sistema"]').click();
     await p.locator('.cfg-cabeca h1', { hasText: 'Sistema' }).waitFor();
     // a coluna recolhe até os ícones e as bolinhas, e a escolha fica lembrada (por pessoa, no servidor)
     await p.locator('.cfg-coluna-recolher').click();

@@ -4,7 +4,7 @@ import { tituloCurto, type Etapa, type EtapaDoPainel, type PainelDaMeta, type Ti
 import { Icone } from './icones';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, CartaoDeExcecao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 import './andamento.css';
@@ -115,20 +115,28 @@ export function PaginaDoAndamento({ celular }: { celular: boolean }) {
             )}
           </div>
           {dados.falta.length > 0 && (
-            <p className="and-aviso" role="status">
-              <Icone nome="cadeado" tam={14} />
-              <span>
-                Para ler ao vivo, falta no Portainer: {dados.falta.map((n, i) => (
-                  <span key={n}>
-                    {i > 0 && ' e '}
-                    <code>{n}</code>
-                  </span>
-                ))}
-                {dados.falta.includes('GITHUB_TOKEN') && ' (um token fine-grained do GitHub, só leitura de Issues do repositório)'}
-                {dados.falta.includes('GITHUB_REPO') && ' (o repositório, dono/nome)'}.{' '}
-                {p ? 'Até lá, vale a última leitura guardada.' : 'Ainda não há nenhuma leitura guardada.'}
-              </span>
-            </p>
+            <CartaoDeExcecao
+              chave="portainer"
+              className="and-falta"
+              papel="status"
+              titulo={
+                <>
+                  Para ler ao vivo, falta no Portainer:{' '}
+                  {dados.falta.map((n, i) => (
+                    <span key={n}>
+                      {i > 0 && ' e '}
+                      <code>{n}</code>
+                    </span>
+                  ))}
+                </>
+              }
+              detalhe={
+                <>
+                  {[dados.falta.includes('GITHUB_TOKEN') && 'GITHUB_TOKEN: um token fine-grained do GitHub, só leitura de Issues do repositório.', dados.falta.includes('GITHUB_REPO') && 'GITHUB_REPO: o repositório, dono/nome.'].filter(Boolean).join(' ')}{' '}
+                  {p ? 'Até lá, vale a última leitura guardada.' : 'Ainda não há nenhuma leitura guardada.'}
+                </>
+              }
+            />
           )}
           {dados.foraDoAr && (
             <p className="and-aviso fora" role="status">
