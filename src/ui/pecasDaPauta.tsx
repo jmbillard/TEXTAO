@@ -10,7 +10,8 @@ import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { dataPorExtenso } from './util';
 import { BalaoDeInfo } from './BalaoDeInfo';
-import { BolinhaDeEstado, tracoDe } from './pecas';
+import { AteDoPeriodo, BolinhaDeEstado, tracoDe } from './pecas';
+import { dataDaClaquete } from '../modelo/vocabularios';
 import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos, versoesAMaoDaClaquete, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
@@ -148,8 +149,16 @@ export function TextoDaClaquete({ linha, itens }: { linha: LinhaNaTela; itens?: 
       <Versoes linha={linha} />
       {/* a letra e a versão do roteiro da Produção (#166), só o que não é o início */}
       <MarcaDaLetraEVersao marca={resumo?.letraEVersao ?? ''} nome={linha.semVersao} />
+      {/* o fim do período da claquete, junto do dia dela (#346): "até 20/9" */}
+      <AteDaLinha linha={linha} />
     </span>
   );
+}
+
+/** O "até 20/9" da claquete da pauta (#346): o dia da exibição é o da claquete, no ano mais perto do dia da linha. */
+function AteDaLinha({ linha }: { linha: LinhaNaTela }) {
+  const claquete = linha.original ?? linha.texto;
+  return <AteDoPeriodo claquete={claquete} iso={dataDaClaquete(claquete, new Date(`${linha.dia}T12:00:00`))} className="pauta-ate" />;
 }
 
 /** As estimativas dos dias que passaram (#207, reaparicoesNaPauta), pelo id da linha: a Pauta calcula sobre a pauta

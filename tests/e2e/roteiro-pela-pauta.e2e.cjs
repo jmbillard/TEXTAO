@@ -329,7 +329,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   const folha = p.locator('article.folha');
   await folha.locator('.texto').waitFor({ timeout: 15000 });
   assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Pauta', 'o voltar diz o destino');
-  await p.locator('.topo .salvo').waitFor();
+  await p.locator('.topo :is(.salvo, .marca-de-salvo)').waitFor();
   // o título inteiro, com o código das versões, sem "…"
   const titulo = p.locator('.topo .trilha strong');
   assert.ok(await titulo.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis'), 'o título inteiro, sem cortar');
@@ -377,9 +377,9 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   await capturar(p, `07b-bloco-levou-a-linha-${nome}`);
 
   // os caminhos recolhem e abrem pelo cabeçalho, como a lista das artes
-  await caminhos.locator('.cab-que-recolhe').click();
+  await caminhos.locator('.hoje-bloco-cabeca').click();
   await p.waitForFunction(() => document.querySelector('.caminhos-da-revisao')?.hasAttribute('data-recolhida'));
-  await caminhos.locator('.cab-que-recolhe').click();
+  await caminhos.locator('.hoje-bloco-cabeca').click();
   await p.waitForFunction(() => !document.querySelector('.caminhos-da-revisao')?.hasAttribute('data-recolhida'));
 
   // o botão do original: o mesmo Marcações | Original da revisão
@@ -393,6 +393,8 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
 
   // o tablet: sem rolar para o lado
   await p.setViewportSize({ width: 900, height: 1100 });
+  // os caminhos do topo se medem de novo na largura nova (o nome some quando não cabe): espera assentar
+  await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, { timeout: 3000 }).catch(() => {});
   await p.waitForTimeout(300);
   await semRolagemDeLado(p, `o tablet no ${nome}`);
   await capturar(p, `09-roteiro-anexado-tablet-${nome}`);
@@ -452,6 +454,33 @@ async function oAnexadoNoCelular(navegador, url, tema) {
   console.log(`ok (${nome}): no celular, a mesma tela, com as Artes, os caminhos e a decupagem depois do texto`);
 }
 
+/**
+ * #343: o roteiro escrito aberto pelo card das Produções ("Ver o roteiro", o último envio): o voltar diz "Produções" e
+ * leva às Produções, com o mesmo card aberto (o rótulo e o destino sempre iguais).
+ */
+async function peloCardDasProducoes(navegador, url) {
+  const chefe = await entrar(navegador, url, '#/designer/producoes', CHEFE, { viewport: LARGA, colorScheme: 'light' });
+  const { p } = chefe;
+  const card = p.locator('.prod-card', { hasText: 'Sinfonia' }).first();
+  await card.waitFor({ timeout: 20000 });
+  await card.click({ position: { x: 60, y: 14 } });
+  const aberto = p.getByRole('dialog');
+  const ver = aberto.getByRole('link', { name: 'Ver o roteiro' }).first();
+  await ver.waitFor({ timeout: 20000 });
+  await ver.click();
+  await p.locator('article.folha .texto, .folha-escrita').first().waitFor({ timeout: 20000 });
+  // o voltar da tela do envio (a folha) ou o da revisão
+  const voltar = p.locator('.escrita-voltar, .aberto-voltar').first();
+  await voltar.waitFor();
+  assert.equal((await voltar.innerText()).trim(), 'Produções', 'pelo card das Produções: o voltar diz "Produções"');
+  await voltar.click();
+  await p.waitForFunction(() => location.hash === '#/designer/producoes', null, { timeout: 10000 }).catch(async () => assert.fail(`o voltar levou a ${await p.evaluate(() => location.hash)}, não às Produções`));
+  await aberto.getByRole('link', { name: 'Ver o roteiro' }).first().waitFor({ timeout: 15000 });
+  assert.deepEqual(chefe.erros, []);
+  await fechar(chefe);
+  console.log('ok: o envio aberto pelo card das Produções volta às Produções, com o card aberto');
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
@@ -494,6 +523,7 @@ async function principal() {
   try {
     for (const tema of ['light', 'dark']) await aEdicaoPelaPauta(navegador, s.url, s.api, tema);
     await aAutoraPelaPauta(navegador, s.url);
+    await peloCardDasProducoes(navegador, s.url);
     for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
     for (const tema of ['light', 'dark']) await oAnexadoPelaPauta(navegador, s.url, tema);
     await oAnexadoPeloLink(navegador, s.url);

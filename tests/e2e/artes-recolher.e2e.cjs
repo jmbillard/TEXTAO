@@ -104,11 +104,12 @@ const comoEsta = (p, folha = '.folha-escrita') =>
     if (!l) return null;
     return {
       recolhida: l.hasAttribute('data-recolhida'),
-      expandida: l.querySelector('.cab-que-recolhe').getAttribute('aria-expanded'),
+      // a da folha de escrita (o cabeçalho que vira pílula) ou a da revisão (#343: a cabeça dos blocos do Hoje)
+      expandida: l.querySelector('.cab-que-recolhe, .prod-grupo-chev').getAttribute('aria-expanded'),
       largura: Math.round(l.getBoundingClientRect().width),
       corpo: Math.round(l.querySelector('.artes-dobra').getBoundingClientRect().height),
       raio: getComputedStyle(l).borderTopLeftRadius,
-      numero: l.querySelector('.cab-que-recolhe b').textContent.replace(/\s+/g, ' ').trim(),
+      numero: (l.querySelector('.cab-que-recolhe b') ?? l.querySelector('.hoje-bloco-cabeca .prod-conta')).textContent.replace(/\s+/g, ' ').trim(),
       folha: Math.round(document.querySelector(folha)?.getBoundingClientRect().width ?? 0),
     };
   }, folha);
@@ -324,14 +325,18 @@ async function recolherNaRevisao(navegador, s) {
   await assentar(p);
   const recolhida = await comoEsta(p, '.folha');
   assert.equal(recolhida.recolhida, true, 'a revisão chega com a mesma escolha da folha (recolhida)');
-  assert.equal(recolhida.numero, '3 artes');
+  // #343: na lateral, encolher não poupa espaço: recolhida, ela fica na largura da coluna, com a cabeça dos blocos do
+  // Hoje (a `Conta` com o número), e não vira a pílula da folha de escrita
+  assert.equal(recolhida.numero, '3');
   assert.equal(recolhida.corpo, 0);
-  assert.equal(recolhida.raio, '999px', 'a mesma pílula');
-  await semUnha(p, 'a pílula da revisão');
-  await semCheckVerde(p, 'a pílula da revisão');
+  assert.notEqual(recolhida.raio, '999px', 'não vira pílula');
+  const coluna = await p.locator('.lado .claquete').evaluate((c) => Math.round(c.getBoundingClientRect().width));
+  assert.ok(Math.abs(recolhida.largura - coluna) <= 1, `na largura da coluna (${recolhida.largura} e ${coluna})`);
+  await semUnha(p, 'a recolhida da revisão');
+  await semCheckVerde(p, 'a recolhida da revisão');
   await capturar(p, '07-revisao-recolhida');
-  // abre pelo cabeçalho, do mesmo jeito
-  await p.click('.lado .cab-que-recolhe');
+  // abre pela cabeça
+  await p.click('.lado .bloco-que-recolhe > .hoje-bloco-cabeca');
   await assentar(p);
   const aberta = await comoEsta(p, '.folha');
   assert.equal(aberta.recolhida, false, 'abriu');

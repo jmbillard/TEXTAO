@@ -14,9 +14,12 @@ está. A data do nome é lida **pelo contexto** (#342): quando os números permi
 a que cai mais perto de hoje (no relógio de Brasília), numa janela de 7 dias atrás até 92 dias à frente, e o número
 que sobra é a versão do roteiro. "26_12_2", lido em dezembro, é 26/12, versão 2; "CCXP_26_3_12" é 3/12 em dezembro e
 26/3, versão 12, em março. Sem leitura na janela, a data fica vazia, sem chute (nem a data da redação): a Fila diz
-"data a confirmar" e pede "Confirme a data", e quem revisa escolhe o dia. O **período** "26_12 a 10_1" (também com
-"-", "até" ou "_a_") fica inteiro na claquete ("26/12 A 10/1"), aparece como período (na Fila, no card e, pelo nome,
-na agenda e na pauta) e vira o ano; para ordenar e cruzar com a pauta e as Produções, vale o começo.
+"data a confirmar" e pede "Confirme a data", com as leituras possíveis como botões ("26/12?", "12/2?", #346; um toque
+confirma) e o seletor de data. O nome continua como está ("5 6" fora da janela aparece como "5/6"). O **período**
+"26_12 a 10_1" (também com "-", "até" ou "_a_") fica inteiro na claquete ("26/12 A 10/1") e vira o ano; o do mesmo mês,
+"8 A 20/9", também é período. O período vale se qualquer parte dele cruza a janela, e não só pelo começo (#346: com hoje
+em 1/12, "20_11 a 20_12" vale). Ele aparece como período na Fila, na revisão e no card, e com "até 20/9" junto do dia na
+agenda e na pauta; para ordenar e cruzar com a pauta e as Produções, vale o começo.
 _Evitar_: título, nome do roteiro
 
 **Apelido** (da claquete):
@@ -171,6 +174,13 @@ _Evitar_: revisão, histórico de versões (o que o editor guarda a cada mudanç
 Um trecho sublinhado do roteiro que vira uma peça a produzir (cartão, rodapé, lettering…), com um ou mais tipos.
 O trecho sublinhado de novo é a mesma arte quando o texto bate sem caixa, acento e pontuação ("AO VIVO!" e "Ao vivo";
 "AOVIVO" é outra): a lista, as contas e o checklist levam cada arte uma vez, na ordem da primeira aparição.
+O endereço é uma coisa só (#343): a marca que toca um endereço (site, @ ou e-mail) pega o endereço inteiro, e as marcas
+no mesmo endereço são uma arte só ("CONSULTE O REGULAMENTO EM EXEMPLO.COM" e "/BBB" são "CONSULTE O REGULAMENTO EM
+EXEMPLO.COM/BBB"); vale no envio novo e na leitura de um roteiro já marcado, e o card já enviado não muda sozinho.
+A marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaço tem a **pontuação sobrando**: a revisão
+avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
+**Arte feita é riscada** (#343), um padrão só em todo o PROMeiro: a pronta e a que já existe (✓) aparecem riscadas à
+mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteiro, que acompanha na hora quem marca.
 _Evitar_: GC, letreiro (no código), item
 
 **Artes a produzir**:
@@ -1208,15 +1218,19 @@ No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
-**Mudança de arte** (#337, #338):
+**Mudança de arte** (#337, #338, #347):
 A arte é um dado só: o nome dela na marca do texto da cópia da fila, na Produção, no checklist do card e na coluna das
 artes do Teable. Toda mudança passa por uma operação só no servidor, que recebe **de onde** ela veio (o roteiro, a lista
 ou o Trello), **quem** mudou, o **tipo** (alteração ou acerto do texto, perguntado na hora: o #341) e o antes e o depois;
 dela saem a Produção, a linha do tempo ("Ana Souza mudou a arte no roteiro: AO VIVO HOJE XYZ (BBB) → AO VIVO HOJE"), o
 nome do item no checklist do Trello (nada novo no fluxo) e a coluna das artes com a quantidade no Teable. Quando o card e
 o texto discordam (o nome corrigido no Trello, o que veio diferente pelo n8n), **vence quem mudou por último**, pela
-hora: a arte é achada no card pelo nome que já teve ou pela mais parecida, e a mudança do texto que o card venceu fica
-na linha do tempo, nunca some em silêncio. No reenvio (V2 ou letra), a cópia nova assume a Produção do card na hora.
+hora (a do Trello é a da ação no card, com o membro que fez: "Juliana mudou a arte no Trello"): a arte é achada no card
+pelo nome que já teve ou pela mais parecida, só quando ela é claramente a mais parecida; na dúvida entre duas ou mais,
+não casa, e o card pergunta "qual arte é esta?" (com o desfazer e a linha do tempo). A mudança do texto que o card
+venceu fica na linha do tempo, nunca some em silêncio. No reenvio (V2 ou letra), a cópia nova assume a Produção do card
+na hora, mas só o vínculo: ela entra na Fila, e as artes vão ao card e ao Trello quando a revisão envia, com o nome de
+quem enviou (#347). A coluna das artes do Teable leva só as artes do pedido, sem as alterações.
 _Evitar_: sincronização, atualização das artes
 
 **Acerto do texto** (#337):

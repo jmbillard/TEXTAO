@@ -2,13 +2,14 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttribut
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, periodoDaClaquete, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
+import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, textoDaExibicao } from './util';
 import { Icone } from './icones';
 import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
 import { BolasDoLogo } from './Enfeites';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { riscoDoEstilo } from '../modelo/estiloVisual';
 
 /** Os traços do círculo à caneta (viewBox 0 0 64 44, pathLength 1): a contagem de artes da fila e o pôster da prévia. */
@@ -380,6 +381,14 @@ export function pedacosDaClaquete(palavra: string): string[] {
     .filter(Boolean);
 }
 
+/** "até 20/9" junto do dia (#346): o fim do período da claquete ("8 A 20/9", "26/12 A 10/1") que começa em `iso`, na
+    agenda e na pauta, que já mostram o começo. O texto é o `textoDaExibicao` (util.ts); sem período, nada. */
+export function AteDoPeriodo({ claquete, iso, className = '' }: { claquete: string | null | undefined; iso: string; className?: string }) {
+  const texto = textoDaExibicao(claquete, iso, 'ate');
+  if (!texto) return null;
+  return <span className={`ate-do-periodo ${className}`.trim()}>{texto}</span>;
+}
+
 /** O texto da claquete em pedaços, cada um terminando no seu sublinhado (`CHAMADA_` `NOVELA_` `25/11`), na ficha e no
     card. No computador os pedaços correm juntos, como texto corrido; no celular (estilos.css) a claquete quebra depois
     de cada sublinhado, e o pedaço que não cabe na linha termina em reticências. Com `quebras` (o card da agenda), a
@@ -586,30 +595,38 @@ export interface FichaRecolhivel {
   mudar: (aberta: boolean) => void;
 }
 
-/** A pergunta da key em conflito (#220): "DONA é de qual?" e as atrações dela, para escolher uma. Nada sem conflito. */
-function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: (nome: string) => void }) {
-  const candidatas = atracoesDaKeyEmConflito(claquete);
-  if (!candidatas.length) return null;
+/** As sugestões como botões, com o "?" ("TERRA?", "26/12?"): a pergunta pequena (opcional) e um botão por opção; um
+    toque escolhe. A peça da pergunta da key em conflito (#220) e das leituras da data a confirmar (#346). */
+export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, className = '' }: { rotulo: string; pergunta?: string; opcoes: readonly { valor: string; nome: string; dica?: string }[]; escolher: (valor: string) => void; className?: string }) {
+  if (!opcoes.length) return null;
   return (
-    <span className="qual-atracao-c" role="group" aria-label="A key é de mais de uma atração: qual é?">
-      <small>a key é de mais de uma: qual é?</small>
-      {candidatas.map((n) => (
-        <button key={n} type="button" className="ligar-sug" onClick={() => escolher(n)}>
-          {n}?
+    <span className={`sugestoes-em-botoes ${className}`.trim()} role="group" aria-label={rotulo}>
+      {pergunta && <small>{pergunta}</small>}
+      {opcoes.map((o) => (
+        <button key={o.valor} type="button" className="ligar-sug" title={o.dica} onClick={() => escolher(o.valor)}>
+          {o.nome}?
         </button>
       ))}
     </span>
   );
 }
 
+/** A pergunta da key em conflito (#220): "DONA é de qual?" e as atrações dela, para escolher uma. Nada sem conflito. */
+function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: (nome: string) => void }) {
+  const candidatas = atracoesDaKeyEmConflito(claquete);
+  return <SugestoesEmBotoes className="qual-atracao-c" rotulo="A key é de mais de uma atração: qual é?" pergunta="a key é de mais de uma: qual é?" opcoes={candidatas.map((n) => ({ valor: n, nome: n }))} escolher={escolher} />;
+}
+
 /**
- * A claquete preta da revisão: o nome (a prioridade é só o grifo do título do topo, #247), a exibição, o locutor, o selo, o tempo
- * e a atração com a praça. As pessoas (o redator e o editor) não moram mais aqui (#240): vão nas informações da revisão,
- * com as bolinhas, como no card aberto. O apelido se dá clicando no título do topo.
+ * A claquete preta da revisão: o nome (a prioridade é só o grifo do título do topo, #247), a exibição, o locutor, o selo, o tempo,
+ * as pessoas (#343: o redator, o editor e os designers, com as bolinhas, como no card aberto) e a atração com a praça. O
+ * apelido se dá clicando no título do topo.
  * @param embaixoDoNome o que vem embaixo do nome (o aviso das versões)
  * @param pracaTravada o porquê de a praça não mudar (o roteiro da redação, `pracaNaRevisao`); sem ele, escolhe
+ * @param pessoas as pessoas do roteiro (a `PessoasDaRevisao`), embaixo do locutor, do selo e do tempo
+ * @param travada só lê: os campos saem do foco e do clique (inert); as pessoas continuam abrindo o balão delas
  */
-export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, embaixoDoNome, pracaTravada }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; embaixoDoNome?: React.ReactNode; pracaTravada?: string }) {
+export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, embaixoDoNome, pracaTravada, pessoas, travada = false }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; embaixoDoNome?: React.ReactNode; pracaTravada?: string; pessoas?: React.ReactNode; travada?: boolean }) {
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
   const campo = (rotulo: string, chave: 'claquete', vazio: string) =>
@@ -629,13 +646,12 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
     );
   // na conferência do arquivo, o que não foi identificado não aparece
   const mostra = (v: string) => !!mudar || !!v;
-  // a exibição por extenso; no período de duas datas da claquete, as duas (#342)
-  const periodo = periodoDaClaquete(dados.claquete ?? '', dados.dataExibicao);
-  const exibicaoPorExtenso = periodo ? `${dataPorExtenso(periodo.de)} a ${dataPorExtenso(periodo.ate)}` : dataPorExtenso(dados.dataExibicao);
+  // a exibição por extenso; no período da claquete, as duas pontas (#342, #346)
+  const exibicaoPorExtenso = textoDaExibicao(dados.claquete, dados.dataExibicao, 'inteiro', dataPorExtenso);
   const quadro = (
     <div className="quadro">
       {mostra(dados.claquete) && (
-        <label className="campo-c nome">
+        <label className="campo-c nome" inert={travada || undefined}>
           <small>Claquete</small>
           <span className="nome-e-depois">
             {campo('Claquete', 'claquete', 'NOME DA CHAMADA')}
@@ -644,7 +660,7 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
         </label>
       )}
       {mostra(dados.dataExibicao) && (
-        <div className={`campo-c ${comAtracao ? '' : 'ultimo'}`}>
+        <div className={`campo-c ${comAtracao ? '' : 'ultimo'}`} inert={travada || undefined}>
           <small>Exibição</small>
           {mudar ? (
             <span className="campo-data">
@@ -659,7 +675,7 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
         </div>
       )}
       {comAtracao && (
-        <div className="trio">
+        <div className="trio" inert={travada || undefined}>
           <div className="campo-c">
             <small>Locutor</small>
             {mudar ? <input value={dados.locutor ?? ''} placeholder="???" aria-label="Locutor" autoComplete="off" spellCheck={false} onChange={(e) => mudar({ locutor: e.target.value })} /> : <div>{dados.locutor}</div>}
@@ -705,8 +721,9 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
           </div>
         </div>
       )}
+      {pessoas}
       {comAtracao && (
-        <div className="campo-c ultimo atracao-c">
+        <div className="campo-c ultimo atracao-c" inert={travada || undefined}>
           <small>Atração</small>
           <span className="linha-atracao">
             {mudar ? (
@@ -728,15 +745,22 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
             {mudar && !(dados.programa ?? '').trim() && <QualAtracaoDaKey claquete={dados.claquete ?? ''} escolher={(nome) => mudar({ programa: nome, tipoPrograma: programasConhecidos().find((x) => x.nome === nome)?.tipo ?? 'outro' })} />}
             {mudar && cadastrarAtracao && !programasConhecidos().some((p) => p.nome.toLowerCase() === (dados.programa ?? '').trim().toLowerCase()) && (
               <span className="ancora-balao">
-                <button type="button" className="cadastrar-c" aria-expanded={ligando} onClick={() => (balaoLigar ? setLigando((x) => !x) : cadastrarAtracao())}>cadastrar</button>
+                <BotaoDeIncluir className="cadastrar-c" aria-expanded={ligando} onClick={() => (balaoLigar ? setLigando((x) => !x) : cadastrarAtracao())}>+ cadastrar</BotaoDeIncluir>
                 {ligando && balaoLigar?.(() => setLigando(false))}
               </span>
             )}
-            <span className="pracas-c" role="radiogroup" aria-label="Praça">
-              {siglasDasPracas(pracasRegistradas()).map((p) => (
-                <button key={p} role="radio" aria-checked={dados.praca === p} disabled={!mudar || !!pracaTravada} title={pracaTravada} onClick={() => mudar?.({ praca: p })}>{p}</button>
-              ))}
-            </span>
+            {/* a praça no seletor compacto (#343): a escolhida na pílula, as outras no balão (o `EscolhaNoBalao`) */}
+            <EscolhaNoBalao
+              className="praca-c"
+              valor={dados.praca ?? ''}
+              opcoes={siglasDasPracas(pracasRegistradas()).map((p) => ({ id: p, nome: p }))}
+              escolher={(p) => mudar?.({ praca: p })}
+              rotulo={pracaTravada ? `Praça · ${pracaTravada}` : 'Praça'}
+              titulo="Praça"
+              vazio="praça?"
+              disabled={!mudar || !!pracaTravada}
+              largura={160}
+            />
           </span>
         </div>
       )}

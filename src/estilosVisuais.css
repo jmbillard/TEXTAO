@@ -755,16 +755,19 @@
 :root[data-estilo='careta'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: var(--regua); }
 :root[data-estilo='careta'] .claquete .campo-c small { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete :is(.campo-c div, .campo-c input, .campo-c .campo-data button, .linha-tempo) { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .ir-pessoas :is(.cu-pessoa, .escolha-nome-valor) { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .ir-pessoas :is(.vazio-a-mao, .escolher-vago) { color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete .ir-pessoas .cu-pessoa:hover { background: var(--neutro); }
+:root[data-estilo='careta'] .claquete .ir-pessoas .cu-pessoa.voce .cu-nome { color: var(--ultra-tinta); }
 :root[data-estilo='careta'] .claquete :is(.linha-tempo .modo-tempo, .tempo-c .estimada) { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c .campo-data button.vago, .campo-selo .duvida) { color: var(--tinta3); }
 :root[data-estilo='careta'] .ficha-celular .ripa-botao { color: var(--tinta2); }
 /* a linha da ATRAÇÃO (#335): o nome, as praças, o "cadastrar" e o "qual é?" nos tokens, legíveis sobre o cartão */
 :root[data-estilo='careta'] .claquete .escolha-nome-valor { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .escolha-nome-valor:is(:hover, [aria-expanded='true']) { border-bottom-color: var(--regua-forte); }
-:root[data-estilo='careta'] .claquete .pracas-c button { color: var(--tinta2); border-color: var(--regua-forte); }
-:root[data-estilo='careta'] .claquete .pracas-c button:hover:not(:disabled) { color: var(--tinta); border-color: var(--tinta3); }
-:root[data-estilo='careta'] .claquete .pracas-c button[aria-checked='true'] { color: var(--cartao); background: var(--tinta); border-color: var(--tinta); }
-:root[data-estilo='careta'] .claquete .pracas-c button[aria-checked='true']:hover:not(:disabled) { color: var(--cartao); border-color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao { color: var(--tinta); border-color: var(--regua-forte); }
+:root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao svg { color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao:hover:not(:disabled), :root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao[aria-expanded='true'] { background: var(--neutro); border-color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete .cadastrar-c { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete .cadastrar-c:hover { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .qual-atracao-c small { color: var(--tinta3); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteComBarra, claqueteDoArquivo, dataDaClaquete, jaFoiExibida, lerDataDaClaquete, lerOArquivo, periodoDaClaquete } from '../src/modelo/vocabularios';
+import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteComBarra, claqueteDoArquivo, dataDaClaquete, jaFoiExibida, lerDataDaClaquete, lerOArquivo, periodoDaClaquete, sugestoesDaData } from '../src/modelo/vocabularios';
 import { chaveDoApelido } from '../src/modelo/versoesDoRoteiro';
 import { exportar, pendencias } from '../src/modelo/exportar';
 import { interpretar } from '../src/importar/interpretar';
@@ -125,5 +125,43 @@ describe('a entrada na Fila', () => {
     expect(pendencias(exportar(roteiro as never))).not.toContain('Sem data');
     const confirmado = { ...roteiro, meta: { ...imp.meta, dataExibicao: '2027-03-26' } };
     expect(pendencias(exportar(confirmado as never))).not.toContain('Confirme a data');
+  });
+});
+
+describe('#346: o período que cruza a janela', () => {
+  it('vale se qualquer parte dele cruza a janela, e não só pelo começo: "20_11 a 20_12" em 1/12', () => {
+    expect(ler('Show_20_11_a_20_12.docx', DEZEMBRO)).toEqual({ claquete: 'SHOW 20/11 A 20/12', de: '2026-11-20', ate: '2026-12-20', aConfirmar: false });
+  });
+
+  it('o período que termina antes da janela continua a confirmar', () => {
+    expect(ler('Show_1_10_a_20_11.docx', DEZEMBRO)).toMatchObject({ de: '', ate: '', aConfirmar: true });
+  });
+
+  it('o período do mesmo mês também vale pela parte que cruza a janela, e tem o fim', () => {
+    expect(ler('Show_10_a_28_11.docx', DEZEMBRO)).toEqual({ claquete: 'SHOW 10 A 28/11', de: '2026-11-10', ate: '2026-11-28', aConfirmar: false });
+    expect(ler('Show_8_a_20_12.docx', DEZEMBRO)).toEqual({ claquete: 'SHOW 8 A 20/12', de: '2026-12-08', ate: '2026-12-20', aConfirmar: false });
+  });
+});
+
+describe('#346: o período do mesmo mês', () => {
+  it('"8 A 20/9" é o período de 8/9 a 20/9 quando a exibição é o começo', () => {
+    expect(periodoDaClaquete('SHOW 8 A 20/9', '2026-09-08')).toEqual({ de: '2026-09-08', ate: '2026-09-20' });
+    expect(periodoDaClaquete('SHOW 8 A 20/9-2', '2026-09-08')).toEqual({ de: '2026-09-08', ate: '2026-09-20' });
+    expect(periodoDaClaquete('SHOW 8 A 20/9', '2026-09-09')).toBeNull();
+  });
+});
+
+describe('#346: as sugestões de leitura da data a confirmar', () => {
+  it('as leituras possíveis, na ordem do nome, no primeiro ano que não ficou para trás', () => {
+    expect(sugestoesDaData('SHOW 26 12 2', [], MARCO)).toEqual([
+      { rotulo: '26/12', iso: '2027-12-26' },
+      { rotulo: '12/2', iso: '2028-02-12' },
+    ]);
+    expect(sugestoesDaData('SHOW 5 6', [], DEZEMBRO)).toEqual([{ rotulo: '5/6', iso: '2027-06-05' }]);
+  });
+
+  it('a data que não fica a confirmar não tem sugestão', () => {
+    expect(sugestoesDaData('SHOW 26/12-2', [], DEZEMBRO)).toEqual([]);
+    expect(sugestoesDaData('VEM AI', [], DEZEMBRO)).toEqual([]);
   });
 });

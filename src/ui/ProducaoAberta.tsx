@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { chaveDeArte } from '../modelo/diferencas';
@@ -10,6 +11,7 @@ import {
   lerProducaoAberta,
   marcarCardAberto,
   manterForaDoTexto,
+  apontarArteEmDuvida,
   mudarArteDaProducao,
   incluirAlteracao,
   escreverNotaDaAlteracao,
@@ -31,6 +33,7 @@ import {
   mudarAnexoDoCard,
   type AnexoDoCard,
   type ArteDoCard,
+  type ArteEmDuvida,
   type ProducaoAberta as Lida,
   type RespostaDoCardAberto,
   mudarCaminhoDoCard,
@@ -48,7 +51,7 @@ import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
-import { linhaDoTempoDoCard, type ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
+import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
@@ -57,7 +60,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesNoTexto, ComPosterDoFilme, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ComPosterDoFilme, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -72,7 +75,7 @@ import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/
 import { lerVersoes } from '../modelo/pauta';
 import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
-import { diaComASemana, diaEscrito as diaRelativo, quandoEscrito } from '../modelo/prazo';
+import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
 import { diariasEscritas } from '../modelo/diarias';
 import { pessoaPeloNome } from '../modelo/cardResumido';
@@ -160,20 +163,6 @@ export function ProducaoAberta(props: Props) {
   );
 }
 
-/** Um evento da linha do tempo (#295): a bolinha, quem fez e o quê (quebra dentro da linha) e o quando relativo na
-    ponta, com a data completa no `title`. A mesma peça na lista aberta e no resumo da recolhida (só spans: vai dentro
-    do botão do resumo). */
-function ItemDoTempo({ i, ultimo = false, chave }: { i: ItemDaLinhaDoTempo; ultimo?: boolean; /** a chave do item na lista (o e2e acha o que entrou por ela) */ chave?: string }) {
-  const q = quandoEscrito(i.quando);
-  return (
-    <span className={`cu-tempo-item${i.doPROMeiro ? ' promeiro' : ''}${ultimo ? ' ultimo' : ''}`} data-card={chave}>
-      <span className="cu-tempo-texto">{i.texto}</span>
-      <time dateTime={i.quando} title={q.completo}>
-        {q.curto}
-      </time>
-    </span>
-  );
-}
 const diaCurto = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 /** O campo que acabou de mudar pisca de leve (a troca), esse tempo. */
 const TROCA_MS = 450;
@@ -207,6 +196,8 @@ interface Desfazivel {
   caminho?: { qual: QualCaminho; antes: string | SubpastaDaSaida[] | null };
   /** a Descrição salva (#253): o desfazer põe o texto de antes de começar a escrever */
   descricao?: string;
+  /** #347: a arte apontada no "qual arte é esta?": o desfazer devolve o nome de antes e a pergunta */
+  apontada?: { duvida: ArteEmDuvida; arte: string };
 }
 /** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
 
@@ -300,6 +291,16 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao]);
+  // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
+  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo
+  const pedidosEmCurso = useRef(0);
+  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
+    const vez = ultimoPedido.current;
+    lerProducaoAberta(producao).then(
+      (l) => vez === ultimoPedido.current && !pedidosEmCurso.current && setLida(l),
+      () => {},
+    );
+  });
   useEffect(() => {
     if (!apagada) return;
     const t = setTimeout(() => setApagada(null), PRAZO_DO_DESFAZER);
@@ -331,6 +332,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const agir = async (oQue: string, pedir: () => Promise<Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>, naHora?: (l: Lida) => Lida) => {
     const antes = lida;
     const vez = ++ultimoPedido.current;
+    pedidosEmCurso.current += 1;
     setRecusa('');
     if (naHora) setLida((l) => l && naHora(l));
     try {
@@ -343,6 +345,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       if (antes) setLida(antes);
       setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
       return false;
+    } finally {
+      pedidosEmCurso.current -= 1;
     }
   };
   const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
@@ -381,6 +385,25 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       vez: d.vez,
     });
     void agir('apagou a arte', () => mudarArteDaProducao(card.id, a.nome, 'apagar'), comArtes((l) => l.filter((x) => x.nome !== a.nome))).then((ok) => !ok && (setApagada(null), setDesfazivel(null)));
+  };
+  /* #347: "qual arte é esta?": a arte do card que é a do texto ganha o nome dele, com o desfazer */
+  const apontar = (duvida: ArteEmDuvida, arte: string, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else
+      setDesfazivel({
+        texto: (
+          <>
+            <b>{arte}</b> virou <b>{duvida.texto}</b>
+          </>
+        ),
+        apontada: { duvida, arte },
+        vez: Date.now(),
+      });
+    const naHora = (l: Lida): Lida =>
+      desfazendo
+        ? { ...l, artesEmDuvida: [...(l.artesEmDuvida ?? []), duvida], artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === duvida.texto ? { ...x, nome: arte, itens: [arte] } : x)) }
+        : { ...l, artesEmDuvida: (l.artesEmDuvida ?? []).filter((d) => d.texto !== duvida.texto), artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === arte ? { ...x, nome: duvida.texto, itens: [duvida.texto] } : x)) };
+    void agir(desfazendo ? 'devolveu o nome da arte' : 'apontou a arte', () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo), naHora).then((ok) => !ok && !desfazendo && setDesfazivel(null));
   };
   const desfazerApagar = (d: NonNullable<typeof apagada>) => {
     setApagada(null);
@@ -711,6 +734,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
         <ForaDoTexto
           artes={lida?.foraDoTexto ?? []}
+          emDuvida={lida?.artesEmDuvida ?? []}
+          apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined}
           tirar={podeMudar ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
           manter={podeMudar ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
         />
@@ -1231,13 +1256,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <div className="cu-tempo pa-tempo">
         <Secao id="tempo" titulo="Linha do tempo" resumo={resumoDoTempo || 'nada ainda'} aberta={tempoAberto} alternar={() => alternar('tempo')}>
           {itensDoTempo.length ? (
-            // #295: vertical, a mais recente primeiro: o que acontece com o card aberto entra no topo abrindo a vaga; uns 8
-            // à vista, e o resto rola dentro da lista
-            <ol className="pa-tempo-lista cu-tempo-lista" aria-label="Linha do tempo">
-              <Vagas como="li" itens={itensDoTempo} chave={(i) => `${i.quando}|${i.texto}`}>
-                {(i) => <ItemDoTempo i={i} ultimo={i === itensDoTempo[0]} chave={`${i.quando}|${i.texto}`} />}
-              </Vagas>
-            </ol>
+            <ListaDoTempo itens={itensDoTempo} className="pa-tempo-lista" />
           ) : (
             <Vazio pequeno>nada ainda</Vazio>
           )}
@@ -1295,7 +1314,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }

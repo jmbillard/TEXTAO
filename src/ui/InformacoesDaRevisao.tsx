@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAoMudar } from './aoVivo';
 import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
-import { frasesDaLinhaDoTempo } from '../modelo/linhaDoTempo';
+import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
-import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, ListaDoTempo, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
@@ -15,7 +16,6 @@ import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { Vagas } from './vagas';
 import './lateralDoRoteiro.css';
 import { useDesdeDaMarca } from './riscos';
-import { dataCurtaComDia } from './util';
 
 /* A lateral do roteiro (#240, #248): a mesma na revisão e na leitura, à direita, com a claquete preta em cima. Aqui moram
    as peças que vêm da Produção do roteiro (lida uma vez, `useProducaoDoRoteiro`): as informações (o status, o andamento e
@@ -44,6 +44,10 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
   const [semProducao, setSemProducao] = useState<CardSemProducao | null>(null);
   const [registrados, setRegistrados] = useState<ProducaoDoRoteiro['registrados']>([]);
   const comServidor = armazenamento.tipo === 'servidor' && ler;
+  // ao vivo (#344): a Produção do roteiro (ou o roteiro) mudou no servidor: as peças da lateral leem de novo, por cima
+  const [aoVivo, setAoVivo] = useState(0);
+  const idDaLida = lida?.producao?.id ?? null;
+  useAoMudar(comServidor ? { roteiros: roteiro, ...(idDaLida ? { producoes: idDaLida } : {}) } : null, () => setAoVivo((n) => n + 1));
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;
@@ -54,7 +58,7 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
     return () => {
       vivo = false;
     };
-  }, [comServidor, roteiro, vez]);
+  }, [comServidor, roteiro, vez, aoVivo]);
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;
@@ -74,11 +78,10 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
     return () => {
       vivo = false;
     };
-  }, [comServidor, roteiro, praca, vez]);
+  }, [comServidor, roteiro, praca, vez, aoVivo]);
   // #255: o texto mudou as artes (a arte renomeada, a nova, a apagada): depois que o texto se salva, a Produção é lida
   // de novo, e o servidor leva a mudança ao card e ao checklist do Trello
   const primeiras = useRef(artesDoTexto);
-  const idDaLida = lida?.producao?.id ?? null;
   useEffect(() => {
     if (!comServidor || !idDaLida || primeiras.current === artesDoTexto) return;
     primeiras.current = artesDoTexto;
@@ -100,15 +103,13 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
 /** Quanto a lateral espera o texto se salvar antes de ler a Produção de novo (#255). */
 const RELER_DEPOIS_DO_TEXTO_MS = 4000;
 
-interface Props {
+interface PropsDasPessoas {
   producao: ProducaoDoRoteiro;
   /** o editor que o roteiro sabe (da Pauta, sozinho) */
   editor: string;
   /** o redator: o nome, se quem revisa pode trocar e o campo da escolha (o palpite e a lista), que abre pelo balão da
       pessoa ("Trocar o redator") ou, sem redator, ao lado da bolinha tracejada */
   redator: { nome: string; podeTrocar: boolean; campo: ReactNode };
-  /** quando o roteiro chegou */
-  chegou: string;
 }
 
 /** A pessoa pelo nome, com o e-mail (a cor) e o papel quando o PROMeiro sabe. */
@@ -117,14 +118,15 @@ const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard 
   return { nome: p?.nome ?? nome, email: p?.email ?? '', papel: p?.papel ?? papel };
 };
 
-export function InformacoesDaRevisao({ producao, editor, redator, chegou }: Props) {
+/**
+ * O andamento da Produção na lateral (#240, #343): o estado no topo ("Produzindo · no Trello") e, embaixo, a linha do
+ * tempo do card, a mesma peça do card aberto (`ListaDoTempo`): vertical, a mais recente primeiro, com o quando relativo
+ * (hoje, ontem…), uns 8 à vista e o resto rolando. Antes do card, o estado "Na revisão" e quando o roteiro chegou.
+ */
+export function InformacoesDaRevisao({ producao, chegou }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string }) {
   const { lida } = producao;
-  const card = lida?.card ?? null;
-  const ehVoce = (nome: string, quem?: string | null) => !!quem && nomeComparavel(nome) === nomeComparavel(quem);
-  const editores = [...new Set([...(lida?.naPauta ?? []).map((l) => l.editor).filter(Boolean), ...(lida?.naPauta?.length ? [] : [editor].filter(Boolean))])];
-  const designers = card?.designers ?? [];
-  const frases = lida?.producao ? frasesDaLinhaDoTempo(lida.producao, lida.eventos) : [];
-  const etapa = card?.etapa ?? null;
+  const etapa = lida?.card?.etapa ?? null;
+  const itens = lida?.producao ? linhaDoTempoDoCard(lida.eventos) : chegou ? [{ quando: chegou, texto: 'chegou', doPROMeiro: true }] : [];
 
   return (
     <section className="cartao info-da-revisao" aria-label="A Produção">
@@ -133,26 +135,41 @@ export function InformacoesDaRevisao({ producao, editor, redator, chegou }: Prop
         <b>{etapa ? ROTULO_DA_COLUNA[etapa] : 'Na revisão'}</b>
         <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>
       </div>
-      <p className="ir-andamento" aria-label="O andamento">
-        {frases.length ? frases.join(' · ') : chegou ? `chegou ${dataCurtaComDia(chegou.slice(0, 10))}` : ''}
-      </p>
-      <dl className="ir-pessoas">
-        <div>
-          <dt>redator</dt>
-          <dd className="ir-redator">
-            <RedatorNaRevisao redator={redator} pessoa={pessoaDe(lida, redator.nome, 'Redator')} />
-          </dd>
-        </div>
-        <div>
-          <dt>editor</dt>
-          <dd>{editores.length ? editores.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Editor')} voce={ehVoce(n, lida?.voceEditor)} />) : <Vazio pequeno como="span">fora da Pauta</Vazio>}</dd>
-        </div>
-        <div>
-          <dt>{designers.length > 1 ? 'designers' : 'designer'}</dt>
-          <dd>{designers.length ? designers.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Designer')} voce={ehVoce(n, lida?.voce)} />) : <Vazio pequeno como="span">sem designer</Vazio>}</dd>
-        </div>
-      </dl>
+      {/* sem evento ainda, o vazio do card aberto */}
+      {itens.length > 0 ? <ListaDoTempo itens={itens} className="ir-tempo" /> : lida?.producao ? <Vazio pequeno className="ir-tempo">nada ainda</Vazio> : null}
     </section>
+  );
+}
+
+/**
+ * As pessoas do roteiro (#240), dentro da claquete (#343), junto do locutor, do selo e do tempo: o redator (com o palpite
+ * e o trocar), o editor da Pauta e os designers, com a `PessoaNoCard` (a bolinha e o balão), como no card aberto.
+ */
+export function PessoasDaRevisao({ producao, editor, redator }: PropsDasPessoas) {
+  const { lida } = producao;
+  const card = lida?.card ?? null;
+  const ehVoce = (nome: string, quem?: string | null) => !!quem && nomeComparavel(nome) === nomeComparavel(quem);
+  const editores = [...new Set([...(lida?.naPauta ?? []).map((l) => l.editor).filter(Boolean), ...(lida?.naPauta?.length ? [] : [editor].filter(Boolean))])];
+  const designers = card?.designers ?? [];
+
+  return (
+    // o mesmo arranjo do locutor, do selo e do tempo (a `.trio` da claquete), em cada um dos cinco estilos
+    <dl className="trio ir-pessoas pessoas-c">
+      <div className="campo-c">
+        <dt><small>Redator</small></dt>
+        <dd className="ir-redator">
+          <RedatorNaRevisao redator={redator} pessoa={pessoaDe(lida, redator.nome, 'Redator')} />
+        </dd>
+      </div>
+      <div className="campo-c">
+        <dt><small>Editor</small></dt>
+        <dd>{editores.length ? editores.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Editor')} voce={ehVoce(n, lida?.voceEditor)} />) : <Vazio pequeno como="span">fora da Pauta</Vazio>}</dd>
+      </div>
+      <div className="campo-c">
+        <dt><small>{designers.length > 1 ? 'Designers' : 'Designer'}</small></dt>
+        <dd>{designers.length ? designers.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Designer')} voce={ehVoce(n, lida?.voce)} />) : <Vazio pequeno como="span">sem designer</Vazio>}</dd>
+      </div>
+    </dl>
   );
 }
 
@@ -164,7 +181,7 @@ type Desfazivel = { texto: ReactNode; desfazer: () => void; vez: number };
  * arte marca, quem edita inclui a alteração, como no card aberto. Sem Produção (a revisão antes do Trello), a lista das
  * artes da revisão (`semProducao`), a que marca e classifica.
  */
-export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number }) {
+export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto, avisos }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number; /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */ avisos?: ReadonlyMap<string, string> }) {
   const { lida, setLida, comServidor } = producao;
   const [recusa, setRecusa] = useState('');
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
@@ -242,6 +259,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
       palavras={['arte', 'artes']}
       rotulo="Artes"
       className="artes-da-revisao"
+      bloco
       extra={
         <>
           {/* #255: quantas o texto tem, para comparar com o card */}
@@ -262,7 +280,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
         {artes.length ? (
           <ListaDasArtes n={artes.length} fogo={daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
-              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} marcar={podeMudar ? () => marcar(a) : undefined} />}
+              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} marcar={podeMudar ? () => marcar(a) : undefined} />}
             </Vagas>
           </ListaDasArtes>
         ) : (
@@ -306,7 +324,7 @@ export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, altern
   if (registrados.length) {
     const n = registrados.reduce((t, p) => t + (p.caminhos.saida ? 1 : 0) + (p.caminhos.projeto ? 1 : 0), 0);
     return (
-      <CartaoQueRecolhe n={n} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" recolhida={recolhida} alternar={alternar}>
+      <CartaoQueRecolhe n={n} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" bloco recolhida={recolhida} alternar={alternar}>
         {registrados.map((p, i) => (
           <CaminhosDaArte key={`${p.praca}-${i}`} caminhos={p.caminhos} titulo={registrados.length > 1 ? p.praca || undefined : undefined} />
         ))}
@@ -319,7 +337,7 @@ export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, altern
   const daArte = funcaoDeQuemUsa() === 'designer';
   const atracao = lida ? (lida.card?.atracao ?? '') : (semProducao?.atracao ?? '');
   return (
-    <CartaoQueRecolhe n={daArte ? 3 : 2} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" recolhida={recolhida} alternar={alternar}>
+    <CartaoQueRecolhe n={daArte ? 3 : 2} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" bloco recolhida={recolhida} alternar={alternar}>
       <CaminhosDoCard praca={lida?.card?.praca || praca} atracao={atracao} claquete={lida?.card?.claquete || claquete} categoria={lida ? lida.categoria : semProducao?.categoria} pastas={pastas} raizes={raizes} projeto={daArte} ajuste={lida?.ajusteDosCaminhos ?? null} />
     </CartaoQueRecolhe>
   );
@@ -330,7 +348,7 @@ export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, altern
  * trocar vê "Trocar o redator" no balão, e a lista de nomes (com o palpite) abre ali mesmo. Sem redator, a bolinha
  * tracejada e "escolher" (ou o palpite à mão).
  */
-function RedatorNaRevisao({ redator, pessoa }: { redator: Props['redator']; pessoa: PessoaDoCard }) {
+function RedatorNaRevisao({ redator, pessoa }: { redator: PropsDasPessoas['redator']; pessoa: PessoaDoCard }) {
   const [trocando, setTrocando] = useState(false);
   const lugar = useRef<HTMLSpanElement>(null);
   // escolhido o nome, a bolinha volta

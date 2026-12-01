@@ -15,10 +15,27 @@ export type EventoFila =
   | { tipo: 'apelido'; por: string }
   /** Os comentários de um roteiro mudaram, ou alguém viu os avisos dele (#192). */
   | { tipo: 'comentarios' | 'avisos'; id: string; por: string }
-  /** O aviso do Trello mudou alguma Produção (#322): as telas abertas releem. */
+  /** O aviso do Trello mudou alguma Produção (#322). Fica para as abas abertas antes do #344, que ouvem só ele. */
   | { tipo: 'producoes' }
+  /** O que mudou no servidor (#344), venha de onde vier: os ids de cada tipo ('todas' quando são muitas). */
+  | Mudou
+  /** A resposta ao batimento da aba (#344). */
+  | { tipo: 'pong' }
   /** A conexão voltou depois de cair: pode ter perdido avisos, então vale recarregar. */
   | { tipo: 'reconectou' };
+
+/** O evento único das mudanças (#344): a versão do servidor e o que mudou, por tipo. */
+export interface Mudou {
+  tipo: 'mudou';
+  versao: number;
+  producoes?: readonly string[] | 'todas';
+  roteiros?: readonly string[] | 'todas';
+  campanhas?: readonly string[] | 'todas';
+}
+
+/** O batimento da escuta em silêncio (#344): sem nada do servidor por este tempo, a conexão é dada como caída. */
+const BATIMENTO_MS = 25_000;
+const MUDA_MS = 60_000;
 
 export interface Fila {
   parar: () => void;
@@ -34,16 +51,49 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
   let espera = 1000;
   let caiu = false;
   let prazo: ReturnType<typeof setTimeout> | undefined;
+  let batimento: ReturnType<typeof setInterval> | undefined;
+  let ultima = Date.now();
+  /** A conexão que caiu sem avisar (o notebook que dormiu, a rede trocada) fica muda: fechada, reconecta e relê. */
+  const conferir = () => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (Date.now() - ultima > MUDA_MS) return ws.close();
+    ws.send('{"tipo":"ping"}');
+  };
+  const voltouAVista = (e?: Event) => {
+    // a rede que volta (o notebook que acordou, o Wi-Fi trocado) confere sempre; a aba que volta à vista, se andou calada
+    if (e?.type !== 'online' && (document.visibilityState !== 'visible' || Date.now() - ultima < BATIMENTO_MS)) return;
+    if (e?.type === 'online' && ws?.readyState !== WebSocket.OPEN) {
+      // a conexão já caiu: reconecta agora, sem esperar a espera crescente
+      clearTimeout(prazo);
+      espera = 1000;
+      if (!parar && ws?.readyState === WebSocket.CLOSED) abrir();
+      return;
+    }
+    conferir();
+    // sem resposta em 5 s, caiu
+    const antes = ultima;
+    setTimeout(() => ultima === antes && ws?.readyState === WebSocket.OPEN && ws.close(), 5000);
+  };
+  const comDocumento = typeof document !== 'undefined';
+  if (so) {
+    batimento = setInterval(conferir, BATIMENTO_MS);
+    if (comDocumento) {
+      document.addEventListener('visibilitychange', voltouAVista);
+      window.addEventListener('online', voltouAVista);
+    }
+  }
 
   const abrir = () => {
     const params = new URLSearchParams({ ...parametrosDoPerfil(), ...(so ? { so } : {}) }).toString();
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/eventos${params ? `?${params}` : ''}`);
     ws.onopen = () => {
       espera = 1000;
+      ultima = Date.now();
       if (caiu) aoReceber({ tipo: 'reconectou' });
       caiu = false;
     };
     ws.onmessage = (m) => {
+      ultima = Date.now();
       try {
         aoReceber(JSON.parse(String(m.data)) as EventoFila);
       } catch {
@@ -62,6 +112,11 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
     parar: () => {
       parar = true;
       clearTimeout(prazo);
+      clearInterval(batimento);
+      if (so && comDocumento) {
+        document.removeEventListener('visibilitychange', voltouAVista);
+        window.removeEventListener('online', voltouAVista);
+      }
       ws?.close();
     },
     enviar: (dado) => {
@@ -70,9 +125,9 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
   };
 }
 
-/** O que chega a quem escuta em silêncio, sem contar como presença na fila: os avisos dos comentários (#192), o das
-    Produções mudadas pelo aviso do Trello (#322) e a volta da conexão. */
-export type AvisoEmSilencio = Extract<EventoFila, { tipo: 'comentarios' | 'avisos' | 'producoes' | 'reconectou' }>;
+/** O que chega a quem escuta em silêncio, sem contar como presença na fila: os avisos dos comentários (#192), o que
+    mudou no servidor (#344) e a volta da conexão. */
+export type AvisoEmSilencio = Extract<EventoFila, { tipo: 'comentarios' | 'avisos' | 'mudou' | 'reconectou' }>;
 
 const emSilencio = new Set<(a: AvisoEmSilencio) => void>();
 let conexaoEmSilencio: Fila | null = null;
@@ -83,7 +138,7 @@ export function ouvirEmSilencio(aoReceber: (a: AvisoEmSilencio) => void): () => 
   emSilencio.add(aoReceber);
   conexaoEmSilencio ??= ouvirFila(
     (e) => {
-      if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'producoes' || e.tipo === 'reconectou') for (const o of [...emSilencio]) o(e);
+      if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'mudou' || e.tipo === 'reconectou') for (const o of [...emSilencio]) o(e);
     },
     { so: 'comentarios' },
   );
@@ -96,5 +151,34 @@ export function ouvirEmSilencio(aoReceber: (a: AvisoEmSilencio) => void): () => 
   };
 }
 
-/** As Produções mudaram pelo aviso do Trello (#322), ou a conexão voltou (pode ter perdido avisos): chama `aoMudar`. */
-export const ouvirProducoes = (aoMudar: () => void) => ouvirEmSilencio((a) => (a.tipo === 'producoes' || a.tipo === 'reconectou') && aoMudar());
+/** O que um dado da tela mostra (#344): todas as Produções (true), uma ou algumas pelo id; o mesmo para os Roteiros e as
+    campanhas. */
+export interface Interesse {
+  producoes?: boolean | string | readonly string[];
+  roteiros?: boolean | string | readonly string[];
+  campanhas?: boolean | string | readonly string[];
+}
+
+/** A mudança toca o que o dado mostra? */
+export function tocaEm(interesse: Interesse, m: Mudou): boolean {
+  const toca = (quer: Interesse['producoes'], mudou: Mudou['producoes']) => {
+    if (!quer || !mudou || (Array.isArray(quer) && !quer.length)) return false;
+    if (quer === true || mudou === 'todas') return true;
+    const ids = typeof quer === 'string' ? [quer] : (quer as readonly string[]);
+    return ids.some((id) => mudou.includes(id));
+  };
+  return toca(interesse.producoes, m.producoes) || toca(interesse.roteiros, m.roteiros) || toca(interesse.campanhas, m.campanhas);
+}
+
+/**
+ * O canal único das telas ao vivo (#344): `aoMudar` é chamado quando o servidor diz que mudou algo de que o dado
+ * depende (o `interesse`), e quando a conexão volta (pode ter perdido avisos). Devolve o parar.
+ */
+export const ouvirMudancas = (interesse: Interesse, aoMudar: () => void) =>
+  ouvirEmSilencio((a) => {
+    if (a.tipo === 'reconectou') return aoMudar();
+    if (a.tipo === 'mudou' && tocaEm(interesse, a)) aoMudar();
+  });
+
+/** As Produções mudaram (qualquer uma), ou a conexão voltou: chama `aoMudar`. */
+export const ouvirProducoes = (aoMudar: () => void) => ouvirMudancas({ producoes: true }, aoMudar);
