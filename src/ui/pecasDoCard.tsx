@@ -455,7 +455,8 @@ export function ItemDoTempo({ i, ultimo = false, chave }: { i: ItemDaLinhaDoTemp
 
 /**
  * A linha do tempo do card (#295), a lista: vertical, a mais recente primeiro (o que acontece entra no topo abrindo a
- * vaga); uns 8 à vista, e o resto rola dentro dela. A mesma no card aberto e na lateral do roteiro (#343).
+ * vaga). A mesma no card aberto e na lateral do roteiro (#343): no card, inteira, rolando junto com ele (#349); na
+ * lateral (`ir-tempo`), uns 8 à vista e o resto rolando dentro dela.
  */
 export function ListaDoTempo({ itens, className = '' }: { itens: readonly ItemDaLinhaDoTempo[]; className?: string }) {
   return (
