@@ -437,6 +437,9 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-lig-texto b { font: 600 14.5px var(--sans); color: var(--tinta); }
 .cfg-lig-texto small { font: 400 13px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .cfg-lig-texto code { font: 500 12.5px var(--mono); color: var(--tinta); }
+/* o espelho no Teable (#315): a ligação no topo do bloco, sem a régua, e o campo só da altura dele */
+.cfg-espelho .cfg-lig { padding: 0; border-top: 0; }
+.cfg-espelho .ficha-filme-campo { flex: none; }
 .cfg-grupo-sessoes { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--regua); }
 .cfg-grupo-sessoes:first-child { border-top: 0; padding-top: 0; }
 .cfg-grupo-sessoes-eti { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }

@@ -31,6 +31,8 @@ import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
 import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.mjs';
 import { criarSubpastasDaSaida } from './subpastas-da-saida.mjs';
 import { criarPastasDosFilmes } from './pastas-dos-filmes.mjs';
+import { criarEspelhoDosFilmes } from './espelho-dos-filmes.mjs';
+import { CAMPOS_DO_ESPELHO, ligarOEspelho, nomesDoEspelho, textoDoProblemaDoEspelho } from '../src/modelo/espelhoDosFilmes.ts';
 import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
@@ -761,7 +763,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let { env, pracas, trello, acervo, vocabulario, pauta, cadastros, redatorProvavel, duplicadas } = geracao;
   const filmes = fazer(fabricas.filmes, env, { db, trello, abrirPg: abrir, anexos });
   // a tabela dos filmes do PROMeiro (#312): o Projeto e a Saída de cada filme, gravados, e a regra dos caminhos dos filmes
-  const pastasDosFilmes = criarPastasDosFilmes(db, { lerFilmes: async (ids) => (await trello.filmesParaAsPastas?.(ids)) ?? [] });
+  // #315: o espelho do Projeto e da Saída nos dois campos de texto da tabela filmes do Teable (ligados na Configuração)
+  const espelhoDosFilmes = criarEspelhoDosFilmes(db, {
+    campos: () => env.espelhoDosFilmes,
+    escrever: (registros) => {
+      if (!trello.teableAtualizarVarios) throw new Error('o PROMeiro está sem a escrita no Teable');
+      return trello.teableAtualizarVarios(trello.config?.teable?.filmes, registros);
+    },
+    todas: () => pastasDosFilmes.todas(),
+  });
+  const pastasDosFilmes = criarPastasDosFilmes(db, {
+    lerFilmes: async (ids) => (await trello.filmesParaAsPastas?.(ids)) ?? [],
+    aoGravar: (linhas) => void espelhoDosFilmes.espelhar(linhas),
+  });
 
   /* Os nomes conhecidos para o histórico (#78): o último quadro lido (as listas, os campos, as opções e as
      etiquetas) e os nomes dos quadros e das bases que o PROMeiro já leu. */
@@ -1576,7 +1590,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const pastasDosFilmesProntas = primeiraDescoberta
     .then(() => pastasDosFilmes.preencherUmaVez())
     .then((n) => n && console.log(`[filmes] ${n} filmes ganharam o Projeto e a Saída na tabela dos filmes (#312)`))
-    .catch((e) => console.warn(`[filmes] não preenchi as pastas dos filmes: ${e instanceof Error ? e.message : e}`));
+    .catch((e) => console.warn(`[filmes] não preenchi as pastas dos filmes: ${e instanceof Error ? e.message : e}`))
+    // #315: com os campos do espelho ligados, todos os filmes vão ao Teable uma vez (com o Teable fora, na próxima)
+    .then(() => espelhoDosFilmes.espelharTodosSePreciso());
   leituraDosFilmes?.unref?.();
 
   /* ---------- o aviso do Trello (#87): o webhook do quadro e a fila do que chegou ---------- */
@@ -3702,6 +3718,50 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 200, { virada: secaoDaVirada() });
   }
 
+  /** O espelho dos filmes como a tela lê (#315): cada campo (o nome salvo, o campo achado e o problema), os nomes
+      sugeridos e a última vez que todos os filmes foram ao Teable. */
+  const secaoDoEspelho = () => ({
+    campos: Object.values(ligarOEspelho(nomesDoEspelho(configuracao.valores()), tabelas?.camposDosFilmes ?? null)),
+    sugeridos: Object.fromEntries(CAMPOS_DO_ESPELHO.map((c) => [c.id, c.sugerido])),
+    inteiro: espelhoDosFilmes.estado().inteiro,
+  });
+  /**
+   * O espelho dos caminhos dos filmes no Teable (#315), na Configuração › Filmes. GET: a seção. PUT { projeto, saida }
+   * (os nomes dos campos; '' desliga): lê de novo os campos da tabela filmes e confere (o campo existe e é de texto);
+   * o que não passa é recusado (422) e nada muda. O que passa é salvo (com o nome do campo como está no Teable, no
+   * histórico da Configuração), e todos os filmes vão ao Teable uma vez, em seguida. Mudar é de quem tem a permissão de
+   * filmes, como a regra dos caminhos.
+   */
+  async function rotaDoEspelhoDosFilmes(req, res, eu) {
+    if (req.method === 'GET') return json(res, 200, secaoDoEspelho());
+    if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+    if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não liga o espelho dos filmes no Teable.' });
+    const corpo = await lerCorpo(req, 4096, 'Pedido').catch(() => null);
+    const nomes = {};
+    for (const c of CAMPOS_DO_ESPELHO) {
+      const v = corpo?.[c.id];
+      if (v !== undefined && (typeof v !== 'string' || v.trim().length > 120)) return json(res, 400, { erro: 'O nome do campo vai em texto (até 120 letras).' });
+      nomes[c.id] = v === undefined ? nomesDoEspelho(configuracao.valores())[c.id] : v.trim();
+    }
+    await redescobrir();
+    const ligado = ligarOEspelho(nomes, tabelas?.camposDosFilmes ?? null);
+    const recusados = Object.values(ligado).filter((l) => l.problema);
+    if (recusados.length) {
+      const rotulo = (id) => CAMPOS_DO_ESPELHO.find((c) => c.id === id).rotulo;
+      return json(res, 422, { erro: recusados.map((l) => `${rotulo(l.id)}: "${l.nome}" ${textoDoProblemaDoEspelho(l)}.`).join(' '), campos: Object.values(ligado) });
+    }
+    // desligar grava o vazio (o null voltaria ao Portainer)
+    const mudancas = Object.fromEntries(CAMPOS_DO_ESPELHO.map((c) => [c.variavel, ligado[c.id].campo]));
+    const antes = nomesDoEspelho(configuracao.valores());
+    if (CAMPOS_DO_ESPELHO.some((c) => antes[c.id] !== (ligado[c.id].campo || ''))) {
+      mudarConfiguracao(mudancas, { por: eu.email });
+      const como = (l) => (l.campo ? `"${l.campo}"` : 'desligado');
+      console.log(`[configuração] ${eu.email} mudou o espelho dos filmes no Teable: Projeto ${como(ligado.projeto)}, Saída ${como(ligado.saida)}`);
+    }
+    void espelhoDosFilmes.espelharTodosSePreciso();
+    return json(res, 200, secaoDoEspelho());
+  }
+
   async function rotaDaConfiguracao(req, res, eu, caminho) {
     const acao = caminho.slice('/api/configuracao'.length);
     const leituras = ['', '/quadros', '/bases', '/historico', '/portainer', '/banco'];
@@ -4854,6 +4914,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 400, { erro: e instanceof Error ? e.message : 'A regra não é válida.' });
       }
     }
+    if (caminho === '/api/filmes/espelho-no-teable') return rotaDoEspelhoDosFilmes(req, res, eu);
     if (caminho === '/api/filmes/agenda' && req.method === 'GET') {
       // a agenda de filmes da aba Filmes (#169): a leitura dos filmes recentes do Padeiro (#142), com todas as exibições
       // de cada filme, o pôster pelo caminho com login e a Produção do card da exibição. Nada do Trello. Com o Postgres
@@ -6886,6 +6947,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.cardsDeFilmeProntos = cardsDeFilmeProntos;
   /** O preenchimento das pastas dos filmes, uma vez (#312). */
   app.pastasDosFilmesProntas = pastasDosFilmesProntas;
+  /** O espelho do Projeto e da Saída dos filmes no Teable (#315): `ocioso()` espera as escritas em curso. */
+  app.espelhoDosFilmes = espelhoDosFilmes;
   app.lerOsCardsDeFilme = lerOsCardsDeFilme;
   app.ultimaDosCardsDeFilme = () => ultimaDosFilmes;
   /** O cartão da pauta no Teams (#135): conferir os horários agora, e esperar os envios em curso. */

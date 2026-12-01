@@ -1,5 +1,6 @@
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
+import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
 import type { Comentario } from '../modelo/comentarios';
 import type { EtiquetaDaEdicao } from '../modelo/etiquetas';
 import type { AjusteDosCaminhos, PastasDaAtracao, QualCaminho, SubpastaDaSaida } from '../modelo/caminhosDoCard';
@@ -2341,6 +2342,14 @@ export const desfazerPosterDaCampanha = (id: string, mudanca: string) => postar<
 /** A regra dos caminhos dos filmes (#312): o Projeto e a Saída, com os tokens; gravar completa os filmes sem pasta. */
 export const lerRegraDosCaminhosDosFilmes = () => pedir<{ regra: RegraDosCaminhosDosFilmes }>('/api/filmes/regra-dos-caminhos');
 export const gravarRegraDosCaminhosDosFilmes = (regra: RegraDosCaminhosDosFilmes) => pedir<{ regra: RegraDosCaminhosDosFilmes; completados: number }>('/api/filmes/regra-dos-caminhos', { method: 'PUT', body: JSON.stringify(regra) });
+/** O espelho do Projeto e da Saída dos filmes no Teable (#315): os dois campos, os nomes sugeridos e o espelho inteiro. */
+export interface EspelhoDosFilmes {
+  campos: LigacaoDoEspelho[];
+  sugeridos: Record<CampoDoEspelho, string>;
+  inteiro: { filmes: number; em: string } | null;
+}
+export const lerEspelhoDosFilmes = () => pedir<EspelhoDosFilmes>('/api/filmes/espelho-no-teable');
+export const ligarEspelhoDosFilmes = (nomes: Partial<Record<CampoDoEspelho, string>>) => pedir<EspelhoDosFilmes>('/api/filmes/espelho-no-teable', { method: 'PUT', body: JSON.stringify(nomes) });
 export const conferirPosteresDoPacote = (recs: string[]) => pedir<{ jaTem: string[]; invalidos: string[] }>('/api/filmes/posteres/conferir', { method: 'POST', body: JSON.stringify({ recs }) });
 export const gravarPosteresDoPacote = (posteres: { rec: string; mime: string; dados: string }[]) =>
   pedir<{ gravados: string[]; recusados: { rec: string; motivo: string }[] }>('/api/filmes/posteres', { method: 'POST', body: JSON.stringify({ posteres }) });
