@@ -237,7 +237,7 @@ async function rodar() {
       /* ---------- 3. A equipe hoje ---------- */
       const equipe = await pessoas(p);
       assert.equal(equipe.length, 3);
-      assert.match(equipe[0], /^DF Duda Farias de folga hoje 1 em andamento 1 atrasada$/);
+      assert.match(equipe[0], /^DF Duda Farias de folga 1 em andamento 1 atrasada$/);
       assert.match(equipe[1], /^NP Nina Prado Manhã, 7h–16h 1 em andamento$/);
       assert.match(equipe[2], /^VA Vera Antunes você Manhã, 7h–16h 2 em andamento 1 atrasada$/);
       ok('A equipe hoje pela escala: a Duda de folga com o card atrasado primeiro, o turno, a carga e o "você"');

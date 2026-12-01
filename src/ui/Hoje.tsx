@@ -265,20 +265,21 @@ function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
 
 /* ---------- os blocos do Produtor do design (#274) ---------- */
 
-/** O dia da pessoa d'A equipe hoje: o turno com as horas ("Manhã, 9h–18h"), a folga, as férias, o dia fora do padrão. */
-function diaEscritoDaPessoa(d: DiaDaPessoa): string {
-  if (d.trabalha) return d.inicio && d.fim ? `${d.turno}, ${d.inicio}–${d.fim}` : d.turno;
-  return { folga: 'de folga hoje', ferias: 'de férias', 'fora-do-padrao': 'não trabalha hoje', 'sem-padrao': 'sem escala' }[d.motivo];
-}
+/** Por que a pessoa não está hoje, como A equipe hoje e o balão do Atribuir escrevem. */
+const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'fora hoje', 'sem-padrao': 'sem escala' } as const;
+/** As horas do turno de hoje ("7h–16h"; sem horário, o nome do turno) ou o motivo de não estar. */
+const horasOuMotivo = (d: DiaDaPessoa) => (d.trabalha ? (d.inicio && d.fim ? `${d.inicio}–${d.fim}` : d.turno) : FORA_ESCRITO[d.motivo]);
+
+/** O dia da pessoa d'A equipe hoje: o turno com as horas ("Manhã, 7h–16h"), a folga, as férias, o dia fora do padrão. */
+const diaEscritoDaPessoa = (d: DiaDaPessoa) => (d.trabalha && d.inicio && d.fim ? `${d.turno}, ${horasOuMotivo(d)}` : horasOuMotivo(d));
 
 /** A nota do designer no balão do Atribuir, curta para caber ao lado do nome: você, as horas de hoje (ou a folga) e
     quantos cards em andamento ("você · 7h–16h · 2 cards"). */
 function notaDoDesigner(nome: string, equipe: readonly PessoaDaEquipe[]): string {
   const p = equipe.find((x) => nomeComparavel(x.nome) === nomeComparavel(nome));
   if (!p) return '';
-  const dia = p.hoje.trabalha ? (p.hoje.inicio && p.hoje.fim ? `${p.hoje.inicio}–${p.hoje.fim}` : p.hoje.turno) : ({ folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'fora hoje', 'sem-padrao': 'sem escala' } as const)[p.hoje.motivo];
   const n = p.carga.andamento;
-  return [p.voce ? 'você' : '', dia, `${n} ${n === 1 ? 'card' : 'cards'}`].filter(Boolean).join(' · ');
+  return [p.voce ? 'você' : '', horasOuMotivo(p.hoje), `${n} ${n === 1 ? 'card' : 'cards'}`].filter(Boolean).join(' · ');
 }
 
 /**
