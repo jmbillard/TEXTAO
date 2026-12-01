@@ -179,16 +179,27 @@ export function mudancasDoChecklist({
 }
 
 /**
- * Qual arte do card é cada arte do texto (#338): pelo mesmo nome; pelo nome que ela já teve no card (`antigos`: a
- * arte renomeada no Trello, no card ou pelo n8n guarda os nomes de antes); e, das que sobram, pela mais parecida
- * (a partir de PARECIDA). O nome do card diferente do texto ("AO VIVO HOJE XYZ (BBB)" e "AO VIVO HOJE XYZ") não
- * separa mais as duas.
+ * A folga da dúvida (#347): quando outra arte do card fica a menos disto da mais parecida, nenhuma é claramente a mais
+ * parecida, e o texto não casa sozinho com nenhuma das duas.
+ */
+export const MARGEM_DA_DUVIDA = 0.1;
+
+/**
+ * Qual arte do card é cada arte do texto (#338, #347): pelo mesmo nome; pelo nome que ela já teve no card (`antigos`: a
+ * arte renomeada no Trello, no card ou pelo n8n guarda os nomes de antes); e, das que sobram, pela mais parecida (a
+ * partir de PARECIDA), só quando ela é claramente a mais parecida. Na dúvida entre duas ou mais (a segunda a menos de
+ * MARGEM_DA_DUVIDA da primeira), não casa: a arte do texto fica com as candidatas, para alguém apontar no card ("qual
+ * arte é esta?"). O nome do card diferente do texto ("AO VIVO HOJE XYZ (BBB)" e "AO VIVO HOJE XYZ") não separa as duas.
  * @param texto os itens das artes do texto
  * @param artes os itens das artes da Produção como valem agora
  * @param antigos { nome de agora no card: os nomes que ela já teve }
- * @returns para cada arte do texto (pelo índice), o nome dela no card, ou null quando o card não tem
+ * @returns para cada arte do texto (pelo índice), o nome dela no card (ou null) e, quando ficou na dúvida, as candidatas
  */
-export function artesDoCardPeloTexto(texto: readonly string[], artes: readonly string[], antigos: Readonly<Record<string, readonly string[]>> = {}): (string | null)[] {
+export function casarPeloTexto(
+  texto: readonly string[],
+  artes: readonly string[],
+  antigos: Readonly<Record<string, readonly string[]>> = {},
+): { doCard: (string | null)[]; emDuvida: (string[] | null)[] } {
   const k = chaveDeArte;
   const usadas = new Set<number>();
   const achar = (cond: (a: string, i: number) => boolean) => {
@@ -201,22 +212,43 @@ export function artesDoCardPeloTexto(texto: readonly string[], artes: readonly s
   texto.forEach((t, j) => {
     if (doCard[j] === null) doCard[j] = achar((a) => (antigos[a] ?? []).some((x) => k(x) === k(t)));
   });
-  const candidatos: { i: number; j: number; s: number }[] = [];
-  texto.forEach((t, j) => {
-    if (doCard[j] !== null) return;
-    artes.forEach((a, i) => {
-      if (usadas.has(i)) return;
-      const s = semelhancaDaArte(t, a);
-      if (s >= PARECIDA) candidatos.push({ i, j, s });
+  const emDuvida: (string[] | null)[] = texto.map(() => null);
+  // as que sobram, a mais parecida primeiro: casa só quando nenhuma outra arte livre do card chega perto
+  for (;;) {
+    let melhor: { j: number; c: { i: number; s: number }[] } | null = null;
+    texto.forEach((t, j) => {
+      if (doCard[j] !== null || emDuvida[j]) return;
+      const c = artes
+        .map((a, i) => ({ i, s: usadas.has(i) ? 0 : semelhancaDaArte(t, a) }))
+        .filter((x) => x.s >= PARECIDA)
+        .sort((a, b) => b.s - a.s);
+      if (c.length && (!melhor || c[0].s > melhor.c[0].s)) melhor = { j, c };
     });
-  });
-  candidatos.sort((a, b) => b.s - a.s);
-  for (const { i, j } of candidatos) {
-    if (usadas.has(i) || doCard[j] !== null) continue;
-    usadas.add(i);
-    doCard[j] = artes[i];
+    if (!melhor) break;
+    const { j, c } = melhor as { j: number; c: { i: number; s: number }[] };
+    const perto = c.filter((x) => x.s >= c[0].s - MARGEM_DA_DUVIDA);
+    if (perto.length > 1) emDuvida[j] = perto.map((x) => artes[x.i]);
+    else {
+      usadas.add(c[0].i);
+      doCard[j] = artes[c[0].i];
+    }
   }
-  return doCard;
+  return { doCard, emDuvida };
+}
+
+/** Qual arte do card é cada arte do texto (`casarPeloTexto`): o nome no card, ou null (sem nenhuma ou na dúvida). */
+export function artesDoCardPeloTexto(texto: readonly string[], artes: readonly string[], antigos: Readonly<Record<string, readonly string[]>> = {}): (string | null)[] {
+  return casarPeloTexto(texto, artes, antigos).doCard;
+}
+
+/** A arte do texto mudada que não casou sozinha com nenhuma do card (#347): o card pergunta "qual arte é esta?". */
+export interface ArteEmDuvida {
+  /** o nome que o texto deu agora */
+  texto: string;
+  /** o nome que ela tinha no texto antes */
+  antes: string;
+  /** as artes do card que podem ser ela, a mais parecida primeiro */
+  opcoes: string[];
 }
 
 /** O texto que mudou uma arte que o card mudou depois (#338): o card fica, e a linha do tempo conta. */
@@ -234,7 +266,8 @@ export interface ArteMantida {
  * marca continua; a arte nova no texto entra como arte nova; a apagada do texto pede confirmação antes de sair do card.
  * Quando o card mudou a arte depois do texto (`quandoNoCard` mais novo que `quandoNoTexto`), vence o card: a mudança
  * do texto não muda o card e vem em `mantidas` (nada some em silêncio). Só o que o card ainda não tem igual: o que já
- * está assim não muda de novo.
+ * está assim não muda de novo. A arte do texto mudada que não casa sozinha (na dúvida entre duas ou mais do card,
+ * `casarPeloTexto`) não muda nada e vem em `duvidas`, para o card perguntar.
  * @param visto os itens das artes do texto na última leitura
  * @param agora os itens das artes do texto de agora
  * @param artes os itens das artes da Produção como valem agora
@@ -261,17 +294,24 @@ export function mudancasDoTexto({
   incluir: string[];
   sairam: string[];
   mantidas: ArteMantida[];
+  duvidas: ArteEmDuvida[];
 } {
   const k = chaveDeArte;
   const nomes = [...artes];
   const tem = (nome: string) => nomes.some((a) => k(a) === k(nome));
-  const doCard = artesDoCardPeloTexto(visto, artes, antigos);
+  const { doCard, emDuvida } = casarPeloTexto(visto, artes, antigos);
   const { pares, sairam, entraram } = casarArtes(visto, agora);
   const renomear: { antes: string; depois: string }[] = [];
   const mantidas: ArteMantida[] = [];
+  const duvidas: ArteEmDuvida[] = [];
   for (const [i, j] of pares) {
     const [de, para, antes] = [visto[i], agora[j], doCard[i]];
-    if (k(de) === k(para) || antes === null || tem(para)) continue;
+    if (k(de) === k(para) || tem(para)) continue;
+    // #347: nenhuma arte do card é claramente a mais parecida: o card pergunta, e nada muda sozinho
+    if (antes === null) {
+      if (emDuvida[i]) duvidas.push({ texto: para, antes: de, opcoes: emDuvida[i]! });
+      continue;
+    }
     const noCard = quandoNoCard(antes);
     if (noCard && quandoNoTexto && noCard > quandoNoTexto) {
       mantidas.push({ texto: para, card: antes });
@@ -282,5 +322,5 @@ export function mudancasDoTexto({
   }
   const incluir = entraram.map((j) => agora[j]).filter((a) => !tem(a));
   const sairamDoCard = sairam.map((i) => doCard[i]).filter((a): a is string => a !== null && tem(a));
-  return { renomear, incluir, sairam: sairamDoCard, mantidas };
+  return { renomear, incluir, sairam: sairamDoCard, mantidas, duvidas };
 }

@@ -46,6 +46,9 @@ const ETIQUETAS_DO_QUADRO = [
 type Pedido = { metodo: string; caminho: string; consulta: Record<string, string> };
 type Item = { id: string; name: string; state: 'complete' | 'incomplete' };
 
+/** Só os pedidos ao Trello (#347: a arte apagada, devolvida ou incluída também regrava a coluna das artes do Teable). */
+const doTrello = (pedidos: Pedido[]) => pedidos.filter((p) => !p.caminho.startsWith('/api/table/'));
+
 /** O Trello de mentira: o checklist das artes do card 31 (lido e mudado de verdade) e cada pedido anotado (sem a chave). */
 function trelloFalso() {
   const pedidos: Pedido[] = [];
@@ -534,7 +537,7 @@ describe('o card aberto da tela de produções (#160)', () => {
     // o desfazer
     const v = await pedir('arte', { producao: novela, arte: 'AMANHÃ', acao: 'voltar' });
     expect(v.status).toBe(200);
-    expect(trello.pedidos.at(-1)).toEqual({ metodo: 'POST', caminho: '/checklists/listaArtes/checkItems', consulta: { name: 'AMANHÃ', pos: 'bottom', checked: 'true' } });
+    expect(doTrello(trello.pedidos).at(-1)).toEqual({ metodo: 'POST', caminho: '/checklists/listaArtes/checkItems', consulta: { name: 'AMANHÃ', pos: 'bottom', checked: 'true' } });
     expect((await aberta(novela)).artesDoCard.map((a) => [a.nome, a.feita])).toEqual([
       ['HOJE', false],
       ['AMANHÃ', true],
@@ -561,7 +564,7 @@ describe('o card aberto da tela de produções (#160)', () => {
     const { pedir, novela, aberta, trello } = await preparado();
     const r = await pedir('arte', { producao: novela, arte: 'PEÇA SOCIAL 1:1', acao: 'incluir' });
     expect(r.status).toBe(200);
-    expect(trello.pedidos.at(-1)).toEqual({ metodo: 'POST', caminho: '/checklists/listaArtes/checkItems', consulta: { name: 'PEÇA SOCIAL 1:1', pos: 'bottom' } });
+    expect(doTrello(trello.pedidos).at(-1)).toEqual({ metodo: 'POST', caminho: '/checklists/listaArtes/checkItems', consulta: { name: 'PEÇA SOCIAL 1:1', pos: 'bottom' } });
     expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toEqual(['HOJE', 'AMANHÃ', 'DOMINGO', 'PEÇA SOCIAL 1:1']);
     expect((await pedir('arte', { producao: novela, arte: 'amanha', acao: 'incluir' })).status).toBe(409);
     // a incluída que é apagada sai de vez (e o desfazer a traz de novo)

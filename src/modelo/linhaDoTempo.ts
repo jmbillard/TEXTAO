@@ -188,6 +188,8 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
   const mudanca = e.tipo.startsWith('arte-') ? deOndeDoEvento(e) : null;
   if (mudanca) {
     const por = (verbo: string) => (mudanca.quem ? `${mudanca.quem} ${verbo}` : verbo);
+    // #347: o desfazer da arte apontada no card ("qual arte é esta?") devolve o nome de antes
+    if (e.tipo === 'arte-renomeada' && e.desfez) return por(`devolveu o nome da arte ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
     if (e.tipo === 'arte-renomeada') return por(`${MUDOU[e.tipoDaMudanca ?? ''] ?? 'mudou a arte'} ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
     if (e.tipo === 'arte-incluida') return por(`incluiu ${itens} ${mudanca.onde}`);
     // o texto que o card venceu (mudou depois): o card fica, e a linha do tempo conta o que o texto pediu

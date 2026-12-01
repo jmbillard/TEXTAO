@@ -1365,7 +1365,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         ? 'Próximo'
         : estadoTrello?.estado === 'erro'
           ? 'Tentar de novo'
-          : meta.v2De
+          : meta.v2De || estadoTrello?.estado === 'herdado'
             ? 'Atualizar'
             : 'Enviar';
   const acaoPrincipal = async () => {
@@ -1749,7 +1749,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               ? 'Antes, compare com o que já está no Trello e decida'
               : estadoTrello?.estado === 'erro'
                 ? estadoTrello.erro
-                : `${meta.v2De ? 'Põe as artes novas no card que já existe' : 'Cria o card com as artes, os campos e o PDF'} · complexidade ${NOME_DA_COMPLEXIDADE[complexidadeDoCard]}${proximo.r ? ` e abre ${proximo.r.meta.claquete || 'o próximo'}` : ''} (${atalho('Mod-Enter')})`
+                : `${estadoTrello?.estado === 'herdado' ? 'Leva as artes desta versão ao card que já existe' : meta.v2De ? 'Põe as artes novas no card que já existe' : 'Cria o card com as artes, os campos e o PDF'} · complexidade ${NOME_DA_COMPLEXIDADE[complexidadeDoCard]}${proximo.r ? ` e abre ${proximo.r.meta.claquete || 'o próximo'}` : ''} (${atalho('Mod-Enter')})`
             : `${proximo.r?.meta.claquete || 'Próximo roteiro'} (${atalho('Mod-Enter')})`
         }
         onClick={() => void acaoPrincipal()}
