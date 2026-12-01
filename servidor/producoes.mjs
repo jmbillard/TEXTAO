@@ -155,6 +155,9 @@ export function criarTabelaDasProducoes(db) {
   // #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card (na dúvida entre duas ou mais): o card
   // pergunta "qual arte é esta?" ([{ texto, antes, opcoes, quem, quando }], em JSON)
   if (!tem('producoes', 'artes_em_duvida')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_em_duvida TEXT NOT NULL DEFAULT '[]'`);
+  // #340: as artes que mudaram no Trello (ou no card) e reescreveram o texto do roteiro, até alguém abrir o roteiro:
+  // [{ arte (o nome de agora), antes, deOnde, quem, quando }]
+  if (!tem('producoes', 'artes_mudadas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_mudadas TEXT NOT NULL DEFAULT '[]'`);
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
@@ -605,6 +608,9 @@ export function criarProducoes(db) {
     // #347: a arte apontada no card ("qual arte é esta?"), para o desfazer marcar o evento que ele desfaz
     ultimaApontada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-renomeada' AND de_onde = 'lista' AND antes = ? AND depois = ? AND desfaz IS NULL ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     mudarArtesEmDuvida: db.prepare('UPDATE producoes SET artes_em_duvida = ? WHERE id = ?'),
+    marcarApontada: db.prepare("UPDATE eventos SET campo = 'apontou' WHERE id = ?"),
+    mudarArtesMudadas: db.prepare('UPDATE producoes SET artes_mudadas = ? WHERE id = ?'),
+    mudarSoOTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ? WHERE id = ?'),
     // os nomes que as artes do card já tiveram e a hora da última mudança de cada uma (#338)
     nomesDasArtes: db.prepare("SELECT tipo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
     // o Teable acompanhou (#338): a coluna das artes passa a ser a lista de agora, sem as renomeadas e as incluídas
@@ -1087,14 +1093,18 @@ export function criarProducoes(db) {
    * @param o.textoVisto os itens das artes do texto de agora (só do roteiro)
    * @returns { renomear, incluir } o que mudou a Produção
    */
-  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], mantidas = [], sairam = [], duvidas = [], desfaz = null }, { textoVisto } = {}) {
+  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], mantidas = [], sairam = [], duvidas = [], desfaz = null, apontou = false }, { textoVisto } = {}) {
     const em = new Date().toISOString();
     const de = DE_ONDE[deOnde];
     if (!de) throw new Error(`a mudança de arte vem do roteiro, da lista ou do Trello, não de ${deOnde}`);
     const hora = quando || em;
     const origem = de === DE_ONDE.trello ? ORIGEM_TRELLO : ORIGEM_PROMEIRO;
-    const anotar = (t, antes, depois) =>
-      q.anotarAMudanca.run(randomUUID(), id, t, antes, depois, quem?.email ?? (de === DE_ONDE.trello ? 'trello' : null), quem?.nome ?? (de === DE_ONDE.trello ? 'Trello' : null), hora, origem, de, tipo === 'alteracao' || tipo === 'acerto' ? tipo : null, desfaz, em);
+    const anotar = (t, antes, depois) => {
+      const ev = randomUUID();
+      q.anotarAMudanca.run(ev, id, t, antes, depois, quem?.email ?? (de === DE_ONDE.trello ? 'trello' : null), quem?.nome ?? (de === DE_ONDE.trello ? 'Trello' : null), hora, origem, de, tipo === 'alteracao' || tipo === 'acerto' ? tipo : null, desfaz, em);
+      // #340: a resposta ao "qual arte é esta?" é "apontou a arte" na linha do tempo
+      if (apontou && t === 'arte-renomeada' && !desfaz) q.marcarApontada.run(ev);
+    };
     db.exec('BEGIN');
     try {
       const evs = [...renomear.map((r) => ({ tipo: 'arte-renomeada', antes: r.antes, depois: r.depois })), ...incluir.map((a) => ({ tipo: 'arte-incluida', antes: null, depois: a }))];
@@ -1231,6 +1241,61 @@ export function criarProducoes(db) {
 
   /** A dúvida guardada de um nome do texto (#347), ou null. */
   const duvidaDe = (id, texto) => emDuvidaGuardadas(id).find((d) => chaveDeArte(d.texto) === chaveDeArte(String(texto ?? ''))) ?? null;
+
+  /** As marcas guardadas (#340), como estão na coluna. */
+  function mudadasGuardadas(id) {
+    try {
+      const v = JSON.parse(q.doId.get(id)?.artes_mudadas ?? '[]');
+      return Array.isArray(v) ? v.filter((m) => m && typeof m.arte === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * A marca "mudou no Trello" (ou "no card") das artes que reescreveram o texto do roteiro (#340). A marca nova de uma
+   * arte já marcada fica no lugar da de antes, com o nome de antes da primeira (o que o roteiro tinha quando alguém viu).
+   * @param marcas [{ arte (o nome de agora), antes, deOnde, quem (o nome, ou null), quando }]
+   */
+  function marcarArtesMudadas(id, marcas) {
+    if (!marcas.length) return;
+    const k = chaveDeArte;
+    let todas = mudadasGuardadas(id);
+    for (const m of marcas) {
+      const velha = todas.find((x) => k(x.arte) === k(m.antes));
+      todas = todas.filter((x) => k(x.arte) !== k(m.antes) && k(x.arte) !== k(m.arte));
+      todas.push({ arte: m.arte, antes: velha?.antes ?? m.antes, deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando });
+    }
+    q.mudarArtesMudadas.run(JSON.stringify(todas), id);
+  }
+
+  /** As artes marcadas como mudadas (#340) que ainda estão na Produção com esse nome. */
+  function artesMudadas(id) {
+    const l = q.doId.get(id);
+    if (!l) return [];
+    const valem = new Set(artesQueValem(l).map(chaveDeArte));
+    return mudadasGuardadas(id).filter((m) => valem.has(chaveDeArte(m.arte)));
+  }
+
+  /**
+   * Alguém abriu o roteiro (#340): as marcas saem, e a linha do tempo registra quem viu cada uma ("arte-vista", com o
+   * nome de antes, o de agora e de onde ela tinha mudado). @returns as marcas que estavam
+   */
+  function artesVistas(id, quem) {
+    const marcas = artesMudadas(id);
+    if (!mudadasGuardadas(id).length) return marcas;
+    const em = new Date().toISOString();
+    db.exec('BEGIN');
+    try {
+      for (const m of marcas) q.anotarAMudanca.run(randomUUID(), id, 'arte-vista', m.antes, m.arte, quem?.email ?? null, quem?.nome ?? null, em, ORIGEM_PROMEIRO, DE_ONDE[m.deOnde] ?? null, null, null, em);
+      q.mudarArtesMudadas.run('[]', id);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    return marcas;
+  }
 
   /** As artes que saíram do texto e ainda estão no card (#255): esperam a confirmação para sair. */
   function foraDoTexto(id) {
@@ -1982,6 +2047,11 @@ export function criarProducoes(db) {
     doChecklist,
     checklistVisto,
     mudancaDeArte,
+    marcarArtesMudadas,
+    artesMudadas,
+    artesVistas,
+    /** O texto do roteiro reescrito pelo PROMeiro (#340): as artes dele passam a ser as vistas, sem virar mudança. */
+    textoVistoReescrito: (id, visto) => void q.mudarSoOTextoVisto.run(JSON.stringify(visto), id),
     artesEmDuvida,
     semDuvida,
     duvidaDe,

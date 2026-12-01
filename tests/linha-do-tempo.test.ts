@@ -184,5 +184,15 @@ describe('a mudança de arte na linha do tempo (#338): quem, de onde e o antes e
       'Juliana Ficticia mudou a arte no Trello: AO VIVO HOJE XYZ → AO VIVO HOJE XYZ (TV)',
     ]);
   });
-});
 
+  it('#340: a resposta ao "qual arte é esta?" é "apontou a arte"; e quem viu no roteiro a arte que mudou no Trello', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('arte-renomeada', '2026-12-01T15:00:00Z', { antes: 'AO VIVO NA TV', depois: 'AO VIVO HOJE', quem: 'Ana Souza', origem: 'PROMeiro', deOnde: 'lista', campo: 'apontou' }),
+      ev('arte-vista', '2026-12-01T16:00:00Z', { antes: 'AO VIVO HOJE', depois: 'AO VIVO HOJE (TV)', quem: 'Rafael Lima', origem: 'PROMeiro', deOnde: 'trello' }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual([
+      'Rafael Lima viu no roteiro a arte que mudou no Trello: AO VIVO HOJE (TV)',
+      'Ana Souza apontou a arte: AO VIVO NA TV → AO VIVO HOJE',
+    ]);
+  });
+});

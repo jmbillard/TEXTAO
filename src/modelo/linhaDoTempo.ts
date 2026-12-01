@@ -190,6 +190,10 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
     const por = (verbo: string) => (mudanca.quem ? `${mudanca.quem} ${verbo}` : verbo);
     // #347: o desfazer da arte apontada no card ("qual arte é esta?") devolve o nome de antes
     if (e.tipo === 'arte-renomeada' && e.desfez) return por(`devolveu o nome da arte ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
+    // #340: a resposta ao "qual arte é esta?" do card
+    if (e.tipo === 'arte-renomeada' && e.campo === 'apontou') return por(`apontou a arte: ${e.antes ?? ''} → ${e.depois ?? ''}`);
+    // #340: quem abriu o roteiro e viu a marca da arte que mudou no Trello (ou no card)
+    if (e.tipo === 'arte-vista') return por(`viu no roteiro a arte que mudou ${e.deOnde === 'lista' ? 'no card' : mudanca.onde}: ${e.depois ?? ''}`);
     if (e.tipo === 'arte-renomeada') return por(`${MUDOU[e.tipoDaMudanca ?? ''] ?? 'mudou a arte'} ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
     if (e.tipo === 'arte-incluida') return por(`incluiu ${itens} ${mudanca.onde}`);
     // o texto que o card venceu (mudou depois): o card fica, e a linha do tempo conta o que o texto pediu

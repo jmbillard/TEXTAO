@@ -16,7 +16,7 @@ import { filmeSo, variosFilmes } from './filmeDoCard.ts';
 import { eSeparadorDeSessao, ignorarCard } from './ignorarCard.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { etapaDaProducao, type Etapa } from './producao.ts';
-import { pracasRegistradas, reconhecerPraca, type Praca } from './pracas.ts';
+import { pracaSemOpcaoDoCard, pracasRegistradas, reconhecerPraca, type Praca } from './pracas.ts';
 
 /** O card de filme como o Trello devolve (`/lists/{id}/cards` ou `/cards/{id}`, com membros, checklists e campos). */
 export interface CardDeFilmeLido {
@@ -141,6 +141,16 @@ export function producaoDoCardDeFilme(card: CardDeFilmeLido, exibicao: ExibicaoD
     prioridade: alta ? 'ALTA' : null,
     etiquetas: [...new Set((card.labels ?? []).map((l) => String(l?.name ?? '').trim()).filter(Boolean))],
   };
+}
+
+/**
+ * O card novo é card de filme? #355: pela regra das praças (a mesma que põe o card no bloco dos Filmes, #282), e não
+ * pela lista em que ele nasceu: a praça sem opção no Trello em que o card fica é a da regra "tem a etiqueta" (a
+ * etiqueta de todos os cards de filme). O card que ela não põe num bloco assim segue como Produção comum.
+ */
+export function cardDeFilmePelaPraca(card: { name?: string; labels?: { name?: string }[] }, pracas: readonly Praca[] = pracasRegistradas()): boolean {
+  const etiquetasDoTrello = (card.labels ?? []).map((l) => String(l?.name ?? '').trim()).filter(Boolean);
+  return pracaSemOpcaoDoCard({ claquete: String(card.name ?? ''), etiquetasDoTrello }, pracas)?.regra?.onde === 'etiqueta';
 }
 
 /**
