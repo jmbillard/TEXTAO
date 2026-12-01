@@ -63,7 +63,7 @@ import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../m
 import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
-import { ajusteCom, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
+import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { AnexosDoCard } from './AnexosDoCard';
 import { DescricaoDoCard } from './DescricaoDoCard';
 import { primeiraLinha } from '../editor/descricao';
@@ -117,7 +117,7 @@ interface Props {
   hoje: string;
   /** o designer de quem está logado; sem ele, o da leitura (null: só olha) */
   voce?: string | null;
-  /** os botões da etapa (Peguei, Entreguei, Voltar), os mesmos do card da tela */
+  /** os botões da etapa (Produzir, Entregar, Voltar), os mesmos do card da tela */
   etapa?: ReactNode;
   /** a recusa da mudança de etapa, para aparecer aqui também */
   recusa?: string;
@@ -229,6 +229,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // os anexos subindo agora (#235), pelo nome
   const [subindo, setSubindo] = useState<string[]>([]);
   const [caminhosNovos, setCaminhosNovos] = useState(false);
+  // #294: o "+ caminho" mostra os caminhos sem a atração, para digitar um
+  const [digitarCaminho, setDigitarCaminho] = useState(false);
   // as etiquetas (#237): as escolhas da arte (as do quadro, lidas uma vez) e as da edição mudadas aqui ("dia|claquete")
   const [escolhasDaArte, setEscolhasDaArte] = useState<{ nome: string; tom: number | null }[] | null>(null);
   const [etiquetasMudadas, setEtiquetasMudadas] = useState<ReadonlyMap<string, string[]>>(new Map());
@@ -605,6 +607,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const tempo = tempoDoRoteiro({ alvo: lida?.roteiro?.duracaoAlvoSeg, modo: lida?.roteiro?.duracaoModo, estimada: lida?.roteiro?.duracaoEstimadaSeg });
   const selo = lida?.roteiro?.selo ?? '';
   const caminhosAbertos = abertas.has('caminhos') || semAtracao;
+  // #294: sem atração, sem filme e sem caminho digitado, a seção só com o Vazio
+  const semCaminhos = !digitarCaminho && caminhosVazios({ atracao: card.atracao ?? '', pastas: lida?.pastas ?? null, ajuste: lida?.ajusteDosCaminhos });
   /** O Esc fecha primeiro o balão ou o campo aberto, depois o card. */
   const escDoMenu = (e: React.KeyboardEvent) => {
     if (e.key !== 'Escape' || !menu) return;
@@ -730,7 +734,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       );
     },
     caminhos: () => (
-      <Secao id="caminhos" titulo="Caminhos" resumo={semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
+      <Secao id="caminhos" titulo="Caminhos" resumo={semCaminhos ? 'sem caminhos' : semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
         <CaminhosDoCard
           praca={card.praca}
           atracao={card.atracao ?? ''}
@@ -739,6 +743,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           pastas={lida?.pastas ?? null}
           raizes={lida?.raizes ?? { saida: '', projeto: '' }}
           novo={caminhosNovos}
+          mostrar={digitarCaminho}
           projeto={daArte}
           ajuste={lida?.ajusteDosCaminhos ?? null}
           mudar={podeMudar ? mudarCaminho : undefined}
@@ -759,6 +764,16 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </button>
               {menuDaAtracao(menu === 'atracao-convite')}
             </span>
+            {semCaminhos && (
+              <BotaoDeIncluir
+                onClick={() => {
+                  setDigitarCaminho(true);
+                  setCaminhosNovos(true);
+                }}
+              >
+                + caminho
+              </BotaoDeIncluir>
+            )}
           </div>
         )}
       </Secao>
@@ -822,7 +837,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
 
   /* o estado da edição da claquete (#233): quem é da edição muda o da claquete daquela posição da Pauta (a aberta na
-     Pauta; nas Produções, a do dia mais recente até hoje): na pauta (a Entrada), editando ou editada. O "Editei" do pé
+     Pauta; nas Produções, a do dia mais recente até hoje): na pauta (a Entrada), editando ou editada. O "Entregar" do pé
      é o atalho da editada (depois, "Desmarcar editada"); o desfazer volta ao de antes */
   const posicao = daPauta?.posicao
     ? linhasDaPauta.find((l) => l.dia === daPauta.posicao!.dia && l.claquete === daPauta.posicao!.claquete)
@@ -860,7 +875,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     );
   };
   /* a etapa da arte pelo estado do cabeçalho (#233): o mesmo dos botões do pé (o card muda de lista no Trello), com o
-     desfazer; a entrega com arte faltando fica para o "Entreguei" do pé, que pergunta */
+     desfazer; a entrega com arte faltando fica para o "Entregar" do pé, que pergunta */
   const mudarAEtapa = (etapa: ColunaDoBloco) => {
     if (etapa === card.etapa) return;
     const antes = card;
@@ -870,7 +885,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       (r) => {
         if (r.faltam?.length) {
           mudou(antes);
-          return setRecusa(`Faltam artes para entregar (${r.faltam.join(', ')}): entregue pelo "Entreguei", que pergunta.`);
+          return setRecusa(`Faltam artes para entregar (${r.faltam.join(', ')}): entregue pelo "Entregar", que pergunta.`);
         }
         if (r.producao) mudou(r.producao);
         setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b></>, etapa: true, vez: Date.now() });
@@ -1234,11 +1249,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       ) : temPe && (
         <footer className="pa-pe cu-pe">
           {comecoDoPe}
-          {/* o Entreguei e o Voltar são da arte; quem é da edição tem o "Editei" */}
+          {/* o Entregar e o Voltar da arte são da arte; quem é da edição tem o "Entregar" da edição */}
           {daArte && etapa}
           {podeEditada && posicao && (
-            <button type="button" className={`botao cu-editei${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
-              {editadaAgora ? 'Desmarcar editada' : 'Editei'}
+            <button type="button" className={`botao cu-entregar-edicao${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
+              {editadaAgora ? 'Desmarcar editada' : 'Entregar'}
             </button>
           )}
           <span className="pa-espaco" />

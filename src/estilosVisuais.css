@@ -693,12 +693,12 @@
 :root[data-estilo='gradientes'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: #fff; }
 /* os títulos: a Inter pesada no lugar da serifa */
 :root[data-estilo='gradientes'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .cu-titulo, .cab-titulo) { font-weight: 800; letter-spacing: -0.035em; }
-/* os botões principais (Peguei, Entreguei, Enviar): o gradiente forte, em pílula, com a sombra no tom */
-:root[data-estilo='gradientes'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) {
+/* os botões principais (Produzir, Entregar, Enviar): o gradiente forte, em pílula, com a sombra no tom */
+:root[data-estilo='gradientes'] :is(.botao.primario:not(:disabled), .prod-mudar.produzir, .prod-mudar.entregar:not(.seta)) {
   border-color: transparent; border-radius: 999px; background: var(--grad-forte) 0 0 / 125% 100%; color: var(--grad-forte-tinta); box-shadow: var(--sombra-gradiente);
   transition: background-position 0.5s var(--suave), opacity var(--rapido);
 }
-:root[data-estilo='gradientes'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)):hover { background-position: 100% 0; opacity: 1; }
+:root[data-estilo='gradientes'] :is(.botao.primario:not(:disabled), .prod-mudar.produzir, .prod-mudar.entregar:not(.seta)):hover { background-position: 100% 0; opacity: 1; }
 :root[data-estilo='gradientes'] .prod-mudar.entregar.seta { border-color: transparent; background: var(--grad-forte); color: var(--grad-forte-tinta); }
 :root[data-estilo='gradientes'] .prod-mudar.seta { border-radius: 999px; }
 /* as caixas mais redondas */
@@ -799,7 +799,7 @@
 :root[data-estilo='retro'] .titulo-serifa { font-size: 30px; }
 :root[data-estilo='retro'] .prod-cabeca h1 { font-size: 32px; }
 :root[data-estilo='retro'] .prod-sigla { font-size: 22px; }
-:root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
+:root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.produzir, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
 :root[data-estilo='retro'] :is(.prod-conta, .numero-circulado) { font-family: var(--pixel); font-weight: 400; }
 /* a barra do topo: a faixa de título do console */
 :root[data-estilo='retro'] body { --faixa-do-topo: linear-gradient(var(--topo-fundo) calc(100% - 4px), var(--px-borda) 0); }
@@ -839,10 +839,10 @@
 :root[data-estilo='retro'] .segmento button[aria-checked='true'] { box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .card-aberto { box-shadow: var(--px-contorno-3), 10px 10px 0 0 var(--px-sombra); }
 /* os botões principais: o botão de console, com a sombra dura que afunda no clique */
-:root[data-estilo='retro'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) {
+:root[data-estilo='retro'] :is(.botao.primario:not(:disabled), .prod-mudar.produzir, .prod-mudar.entregar:not(.seta)) {
   border-color: transparent; background: var(--btn-fundo); color: var(--btn-tinta); text-transform: uppercase; font-size: 11px; box-shadow: var(--px-contorno), 4px 4px 0 0 var(--px-sombra);
 }
-:root[data-estilo='retro'] :is(.botao.primario, .prod-mudar.pegar, .prod-mudar.entregar):active:not(:disabled) { transform: translate(2px, 2px); box-shadow: var(--px-contorno); }
+:root[data-estilo='retro'] :is(.botao.primario, .prod-mudar.produzir, .prod-mudar.entregar):active:not(:disabled) { transform: translate(2px, 2px); box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .prod-mudar.entregar.seta { background: var(--btn-fundo); color: var(--btn-tinta); }
 /* o grifo: o bloco amarelo com o degrau da sombra, passando em quadros */
 :root[data-estilo='retro'] .marca-texto { padding: 0 3px; margin: 0 -3px; color: #1a1c2c; background: linear-gradient(var(--px-destaque), var(--px-destaque)) 0 0 / 100% 100% no-repeat; box-shadow: 3px 3px 0 0 var(--px-destaque-2); animation-name: grifo-degraus; animation-timing-function: steps(6); }
@@ -898,7 +898,7 @@
 :root[data-estilo='cyber'] .caminhos-do-topo > a.aberto { color: var(--n1); }
 :root[data-estilo='cyber'] .caminho-bolinha { transform: rotate(45deg); background: var(--n2); }
 /* os botões principais: o neon cheio, em caixa-alta */
-:root[data-estilo='cyber'] :is(.botao.primario:not(:disabled), .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); text-transform: uppercase; letter-spacing: 0.08em; }
+:root[data-estilo='cyber'] :is(.botao.primario:not(:disabled), .prod-mudar.produzir, .prod-mudar.entregar:not(.seta)) { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); text-transform: uppercase; letter-spacing: 0.08em; }
 :root[data-estilo='cyber'] .prod-mudar.entregar.seta { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); }
 :root[data-estilo='cyber'] :is(.prod-acoes, .cu-pe .botao.primario) { filter: drop-shadow(0 0 6px var(--n-brilho)); }
 /* o risco reto e o grifo em neon (o brilho fica parado: nada pisca) */

@@ -96,7 +96,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-resumo:hover { color: var(--tinta); }
 .cu-secao:not(.fechada) .cu-resumo-linha { justify-content: flex-end; }
 .cu-ver-roteiro { flex: none; display: inline-flex; align-items: center; height: 34px; margin-left: auto; color: var(--tinta); text-decoration: none; }
-.cu-editei { min-width: 96px; }
+.cu-entregar-edicao { min-width: 96px; }
 .cu-secao[data-secao='roteiro']:not(.fechada) .cu-resumo-linha { float: right; margin-left: 12px; }
 
 /* a dobra: a altura desliza (como a do CartaoQueRecolhe); fechada, some para o leitor de tela e para o Tab (inert) */
@@ -214,7 +214,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* ---------- o pé: a etapa e o Trello (o ícone; o texto no hover e no foco) ---------- */
 .cu-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--regua); }
 .cu-pe .pa-espaco { flex: 1; }
-/* #266: no card aberto, o pé é a barra de ações fixa: fica preso embaixo enquanto o card rola, com o Peguei, o Entreguei e
+/* #266: no card aberto, o pé é a barra de ações fixa: fica preso embaixo enquanto o card rola, com o Produzir, o Entregar e
    a confirmação do "Entregar assim mesmo" sempre à vista (o fundo é o do papel, para o que rola passar por baixo) */
 /* (de ponta a ponta da área que rola, para nada do que passa por baixo aparecer nos lados) */
 .card-aberto .cu-pe { position: sticky; bottom: calc(-1 * var(--rolar-pe, 0px)); z-index: 3; margin: 14px calc(-1 * var(--rolar-lado, 0px)) calc(-1 * var(--rolar-pe, 0px)); padding: 16px var(--rolar-lado, 0px) calc(var(--rolar-pe, 0px) + 2px); border-top: 0;
