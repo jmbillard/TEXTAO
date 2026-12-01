@@ -62,8 +62,10 @@ export interface CardDaProducao {
   entregaEm: string | null;
   /** o instante em que entrou na Entrada (#284: a divisória da Entrada); ausente quando a tela não sabe */
   entradaEm?: string | null;
-  /** as versões da chamada (#121), prontas: as do roteiro dela, ou o código do apelido ou da claquete */
+  /** as versões da chamada (#121), prontas: as à mão no apelido, as da planilha ou as do roteiro dela (#334) */
   versoesDaChamada?: VersoesDaChamada;
+  /** a claquete como a planilha da edição a escreve (#334), achada pela chave; ausente sem a linha na planilha */
+  planilha?: string;
   /** as versões lidas do roteiro dela (#152), vazia sem roteiro: a conta das versões refeita na tela quando o apelido
       muda (#154) */
   versoesLidas?: Versao[];

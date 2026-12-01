@@ -7,7 +7,10 @@ mandar cada um para produção no Trello, com o registro no banco (Teable, base 
 
 **Claquete**:
 O identificador de um roteiro que pede arte: o nome da atração (ou a key dela) e, quase sempre, a data (`Chef(Fut)3/11`).
-Ganhar claquete própria é o que faz de algo uma atração.
+Ganhar claquete própria é o que faz de algo uma atração. Do nome do arquivo que entra na Fila, o PROMeiro tira só a
+data, a **letra da chamada** e a **versão do roteiro** (o versionamento: "D", "B V2"); nada mais vira dado (#334): nem
+as **versões da chamada**, nem o ano, nem letras ou números soltos (CCXP, 2026, VT2). O nome continua aparecendo como
+está. O ano em dois dígitos na frente da data ("CCXP_26_3_12") não abre a data: é 3/12.
 _Evitar_: título, nome do roteiro
 
 **Apelido** (da claquete):
@@ -17,12 +20,13 @@ acento, pontuação, o código das versões e a praça no fim), e por isso vale 
 Produções dela, de todas as praças, e para as linhas da pauta. O roteiro que chega depois usa o apelido que já existe.
 Dado por qualquer pessoa logada. Vale só dentro do PROMeiro: o Trello e o Teable continuam com a claquete original,
 que aparece ao passar o mouse e na ficha, com "voltar ao original". As versões ficam no apelido como dado, com a
-origem: o valor inicial é o código no fim do nome (o do apelido ou, sem código nele, o da claquete) ou, se o nome não
-tem código, as **versões lidas** do roteiro; editadas à mão, valem sobre as duas leituras, e "voltar ao inicial" as
-tira. Editar as versões à mão ("dar as versões") está escondido em todas as telas até a coordenação esclarecer o
+origem: as feitas à mão (as versões à mão e, sem elas, o código digitado no fim do nome do apelido, que conta como à
+mão) valem sobre tudo; sem elas, as da **planilha da edição** (o código da claquete na linha da pauta) e, sem a
+planilha, as **versões lidas** do roteiro (#334). O código no nome da claquete não conta. "Voltar ao inicial" tira as
+feitas à mão. Editar as versões à mão ("dar as versões") está escondido em todas as telas até a coordenação esclarecer o
 assunto; as já guardadas continuam valendo. No card da agenda, o apelido se dá pelo **lápis** ao lado da claquete (com
 o mouse; no celular, sempre, no card aberto) e pelo menu do clique direito, sem o link de texto. O apelido pode ter
-só as versões, sem nome novo (a claquete sem código e sem versão no roteiro, ou sem roteiro, recebe as dela assim).
+só as versões, sem nome novo (a claquete fora da planilha e sem versão no roteiro, ou sem roteiro, recebe as dela assim).
 Os apelidos de antes, guardados por roteiro, passaram para a chave da claquete do roteiro; dois na mesma claquete,
 ficou o mais recente, e o outro foi para o log.
 _Evitar_: alias, nome novo, key (a key é da atração)
@@ -137,7 +141,9 @@ e a versão não pode mais mudar): a chamada "vira letra", da A para a B, depois
 começa sem letra, que vale como A. A **versão do roteiro** recomeça na V1 a cada letra nova (B, B V2, B V3…). "A gente
 versiona a claquete quando a chamada ainda não foi entregue para exibição e precisa de ajuste. A chamada vira letra
 quando já foi liberada pra exibição e precisa ser ajustada" (um produtor da Promo, em 27/11/2026). Não é uma das
-letras do código das **versões da chamada** ((A) amanhã, (H) hoje).
+letras do código das **versões da chamada** ((A) amanhã, (H) hoje): um "D" ou um "B V2" no nome do arquivo é a letra
+(a chamada que já trocou até a D) e a versão do roteiro, nunca a versão da chamada D (dia). Por isso a planilha da
+edição escreve a versão dia por extenso, "(DIA)" (#334).
 _Evitar_: versão (sozinha), opção
 
 **Versão do roteiro** (V1, V2…):
@@ -1374,11 +1380,14 @@ semana>, D dia X, M em <mês> (AH = amanhã e hoje). O PROMeiro as lê, mostra, 
 **ordem de exibição**, M D P N A H, qualquer que seja a ordem escrita ("(HA)" é "(AH)", "(NAHP)" é "(PNAH)"; #280). DIA (= D), MES/MÊS (= M) e MNT (manutenção da grade) são
 inteiros. O dia da semana, o número e o mês saem da data da claquete; sem ela, do dia da linha. O padrão, para onde a
 **correção de grafia** leva as outras grafias, é uma letra por versão, maiúscula, na ordem de exibição, entre parênteses ("(DP)", "(M)"), e
-(MNT). A claquete sempre sabe as versões dela (as do **apelido**: à mão, senão o código do nome, senão as do
-roteiro). Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
+(MNT). A claquete sempre sabe as versões dela (as do **apelido**, #334): as feitas à mão (o código digitado no apelido
+conta como à mão), senão as da **planilha da edição** (o código da claquete na linha da pauta com a mesma chave,
+"(DIA)", "(MÊS)", "NAH" depois da data, pela leitura da pauta), senão as do roteiro. O nome da claquete (o do arquivo
+que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" ou "B" no nome não viram código. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
-("CHAMADA_CODIGO_27/11 (AH)"; o código que o nome já trazia sai dele, e a praça no fim fica antes do sufixo); o que ele quer
-dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro"). Cada pessoa liga ou
+("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
+sufixo; a letra, a versão do roteiro e o código que o PROMeiro não conhece ficam no nome); o que ele quer
+dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
 desliga o sufixo no menu do perfil ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
 só o nome. Nunca há etiqueta separada embaixo do nome. Um código desconhecido aparece cru, entre parênteses. Só a tela
 muda; a claquete guardada, a chave e o que vai ao Trello e ao Teable continuam como estão, e a rota da Produção do
@@ -1386,8 +1395,8 @@ Padeiro manda o código como dado.
 As **versões lidas** do roteiro saem das artes marcadas na revisão que dizem quando o programa vai ao ar ("NESTA
 QUARTA" é N, "AMANHÃ, 22H30" é A, "DIA 28" é D, "EM JANEIRO" é M), na ordem de exibição, com o dia da semana conferido
 pela data da claquete. Só o dia ("SÁBADO, 22H") é N se a data da claquete cai nos próximos 7 dias e P se cai depois,
-com um "?" para conferir; o horário sozinho não é versão. Quando discordam das versões que valem (as do nome ou as
-feitas à mão), um aviso discreto compara os dois códigos ("o roteiro diz (AH), a claquete diz (A)") e oferece usar as
+com um "?" para conferir; o horário sozinho não é versão. Quando discordam das versões que valem (as da planilha ou as
+feitas à mão), um aviso discreto compara os dois códigos ("o roteiro diz (AH), a planilha diz (A)") e oferece usar as
 do roteiro, que viram as versões à mão do **apelido**; a que veio só do dia leva o "?" depois do código ("(AN)?").
 Trocar o código (de (A) para (H)), virar a **letra da chamada** (B, C) e subir a **versão do roteiro** (V2, V3) são três
 coisas diferentes: as letras do código "servem para diferenciar as versões das chamadas" (um produtor da edição, em

@@ -14,7 +14,7 @@ import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
 import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
-import { nomeSemAsVersoes } from '../modelo/pauta';
+import { nomeNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, montarFaixa, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, posicaoNaContagem, resumoDosDias, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type FaixaDeDias, type GrupoDia, type PeDoCard } from './fila';
 import { useFaixa, useTelaDeCelular } from './faixa';
@@ -457,9 +457,9 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
   const [perguntando, setPerguntando] = useState(false);
   // no padrão da casa, mesmo o roteiro guardado antes dele (só a exibição; o nome guardado fica)
   // o código de versão sai do nome e volta, uma vez só e no padrão, como o sufixo das versões (#152), se a pessoa liga
-  const claquete = nomeSemAsVersoes(claqueteParaMostrar(r.meta, null, r.id)) || r.meta.titulo || r.meta.programa || 'Sem claquete';
+  const claquete = nomeNaTela(claqueteParaMostrar(r.meta, null, r.id)) || r.meta.titulo || r.meta.programa || 'Sem claquete';
   const [digitado, terminou] = useDigitacao(claquete, nova);
-  // as versões que a claquete sabe (#152): à mão no apelido, o código do nome ou as do roteiro
+  // as versões que a claquete sabe (#152): à mão no apelido, as da planilha ou as do roteiro (#334)
   const versoes = versoesDoResumo(r);
   // o que já está no Trello não vira ficha: vai para a seção No Trello
   const revisarAgora = r.meta.revisar ?? [];
@@ -690,7 +690,7 @@ function OutraData({ pe }: { pe: PeDoCard }) {
 function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '' }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
   const { r, etapa, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
-  const claquete = nomeSemAsVersoes(claqueteParaMostrar(r.meta, andamento, r.id)) || r.meta.titulo || 'Sem claquete';
+  const claquete = nomeNaTela(claqueteParaMostrar(r.meta, andamento, r.id)) || r.meta.titulo || 'Sem claquete';
   const versoes = versoesDoResumo(r);
   const letraEVersao = letraEVersaoDoRoteiro(r.meta);
   const idTitulo = `card-trello-titulo-${r.id}`;

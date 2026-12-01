@@ -251,25 +251,23 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, criada_em, atualizada_em) VALUES (?, ?, 'RJ', 'entrada', ?, ?, ?)").run(id, claquete, roteiroId, agora, agora);
   };
 
-  it('na agenda: vale o código do nome (#152), com o aviso quando o roteiro diz outra coisa', async () => {
+  it('na agenda: o código do nome não vale (#334); valem as artes do roteiro, sem aviso', async () => {
     const { ana } = await subir();
     await comData(ana, 'rot-card-1', 'Show Fictício 27/11 (H)', ['AMANHÃ, 22H30']);
     const v = await daAgenda(ana, 'rot-card-1');
-    expect(rotulos(v)).toEqual(['hoje']);
-    expect(v.de).toBe('claquete');
-    expect(v.conflito).toMatchObject({ daClaquete: '(H)', doRoteiro: '(A)' });
+    expect([rotulos(v), v.de, v.conflito]).toEqual([['amanhã'], 'roteiro', null]);
   });
 
-  it('na agenda: sem versão nas artes, o código da claquete; com apelido que tem código, o do apelido', async () => {
+  it('na agenda: sem versão nas artes, o "(AH)" do nome não dá versão (#334); o apelido com código, sim (é à mão)', async () => {
     const { ana } = await subir();
     await comData(ana, 'rot-card-2', 'Show Fictício 27/11 (AH)', ['AO VIVO']);
-    expect(await daAgenda(ana, 'rot-card-2')).toEqual({ lista: [{ codigo: 'A', rotulo: 'amanhã', conhecida: true }, { codigo: 'H', rotulo: 'hoje', conhecida: true }], de: 'claquete', conflito: null });
+    expect(await daAgenda(ana, 'rot-card-2')).toEqual({ lista: [], de: null, conflito: null });
     await darApelido(ana, 'rot-card-2', 'Show Fictício 27/11 (N)');
     const v = await daAgenda(ana, 'rot-card-2');
     expect([rotulos(v), v.de]).toEqual([['nesta sex'], 'apelido']);
-    // o apelido sem código: volta o da claquete
+    // o apelido sem código: nada de novo
     await darApelido(ana, 'rot-card-2', 'A estreia fictícia');
-    expect((await daAgenda(ana, 'rot-card-2')).de).toBe('claquete');
+    expect((await daAgenda(ana, 'rot-card-2')).de).toBeNull();
   });
 
   it('na agenda: o apelido com as versões do roteiro desfaz o aviso; sem versão em lugar nenhum, a lista vazia', async () => {
@@ -304,7 +302,7 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     expect((await daAgenda(ana, 'rot-card-8')).conflito).toBeNull();
   });
 
-  it('na tela de produções: o código da claquete dela, mesmo com a praça no fim (com o aviso do roteiro)', async () => {
+  it('na tela de produções: o código da claquete dela não vale (#334); valem as artes do roteiro', async () => {
     const db = abrirBanco(':memory:');
     const { ana } = await subir({ db });
     await comData(ana, 'rot-card-5', 'Show Fictício 27/11 (H)', ['AMANHÃ, 22H30']);
@@ -312,10 +310,8 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     producao(db, 'prod-sem-roteiro', 'Festa Fictícia 27/11 (AH) RJ', null);
     producao(db, 'prod-sem-versao', 'Festa Fictícia 27/11', null);
     const comRoteiro = await daTela(ana, 'prod-com-roteiro');
-    expect([rotulos(comRoteiro), comRoteiro.de]).toEqual([['hoje'], 'claquete']);
-    expect(comRoteiro.conflito).toMatchObject({ daClaquete: '(H)', doRoteiro: '(A)' });
-    const semRoteiro = await daTela(ana, 'prod-sem-roteiro');
-    expect([rotulos(semRoteiro), semRoteiro.de, semRoteiro.conflito]).toEqual([['amanhã', 'hoje'], 'claquete', null]);
+    expect([rotulos(comRoteiro), comRoteiro.de, comRoteiro.conflito]).toEqual([['amanhã'], 'roteiro', null]);
+    expect(await daTela(ana, 'prod-sem-roteiro')).toEqual({ lista: [], de: null, conflito: null });
     expect(await daTela(ana, 'prod-sem-versao')).toEqual({ lista: [], de: null, conflito: null });
   });
 

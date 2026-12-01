@@ -1087,16 +1087,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   // o apelido da claquete (#120), um por claquete (#154), no SQLite: só para mostrar, o envio continua com a claquete
   // original; a chave tira a praça do fim, com as praças de agora
-  const apelidos = criarApelidos(db, () => pracas);
+  // #334: a claquete como a planilha da edição a escreve (a linha da pauta com a mesma chave): as versões da chamada
+  // vêm dela quando ninguém as deu à mão; o nome da claquete não dá versão
+  const planilhaDe = (claquete) => pauta?.claqueteDaPlanilha?.(claquete) ?? '';
+  const apelidos = criarApelidos(db, () => pracas, planilhaDe);
   /** O card da tela de produções com as versões da chamada (#121), prontas: as à mão no apelido da claquete (#152, #154),
-      ou o código do apelido ou da claquete (sem a praça no fim), ou as do roteiro dele; o dia das etiquetas sem data na
-      claquete é o da exibição (#222: o prazo é o deadline, não o dia em que vai ao ar). */
+      ou as da planilha da edição (#334), ou as do roteiro dele; o dia das etiquetas sem data na claquete é o da
+      exibição (#222: o prazo é o deadline, não o dia em que vai ao ar). */
   const comAsVersoes = (card, campanhasDe = campanhas.daProducao, artesDe = null) => {
     if (!card) return card;
     const doRoteiro = apelidos.roteiroDaProducao(card.id);
     // as versões lidas vão junto (#154): a Produção aberta edita as versões à mão e refaz a conta na hora; e as
     // campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta do card)
-    return { ...card, versoesLidas: doRoteiro.lidas, versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), dia: card.exibe ?? '' }), campanhas: campanhasDe(card.id), etiquetas: etiquetasDaProducao(card, artesDe) };
+    const planilha = planilhaDe(card.claquete ?? '');
+    return { ...card, versoesLidas: doRoteiro.lidas, ...(planilha ? { planilha } : {}), versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), planilha, dia: card.exibe ?? '' }), campanhas: campanhasDe(card.id), etiquetas: etiquetasDaProducao(card, artesDe) };
   };
   /** O card da tela com as versões e as campanhas, para a lista inteira: as campanhas lidas de uma vez. */
   const comAsVersoesDeTodos = (cards) => {
@@ -2001,14 +2005,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return linhasPara(eu, { escritos }).filter((l) => !escritos || !emBrancoAinda(l)).map((l) => {
       const meta = JSON.parse(l.meta);
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
+      const planilha = planilhaDe(String(meta?.claquete ?? ''));
       return {
         id: l.id, meta, nArtes: l.n_artes, versoesLidas: lidas, atualizadoEm: l.atualizado_em,
-        // as versões da chamada do card da agenda (#121), prontas: as à mão (#152), ou o código do apelido ou da claquete,
-        // ou as do roteiro
+        ...(planilha ? { planilha } : {}),
+        // as versões da chamada do card da agenda (#121), prontas: as à mão (#152) ou o código do apelido, as da
+        // planilha da edição (#334) ou as do roteiro
         versoesDaChamada: (() => {
           // o apelido pela claquete do roteiro (#154)
           const a = apelidoDe.get(apelidos.chave(meta?.claquete));
-          return versoesDaChamada({ lidas, claquete: String(meta?.claquete ?? ''), apelido: a?.apelido ?? '', mao: a?.mao ?? '', dia: String(meta?.dataExibicao ?? '') });
+          return versoesDaChamada({ lidas, claquete: String(meta?.claquete ?? ''), planilha, apelido: a?.apelido ?? '', mao: a?.mao ?? '', dia: String(meta?.dataExibicao ?? '') });
         })(),
         dono: { nome: l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
         compartilhado: !!l.compartilhado,
@@ -6214,6 +6220,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o id existe e não é para esta pessoa: 403 sem dados, para a tela dizer "sem permissão" e não "não existe"
       if (!podeLer) return json(res, 403, { erro: 'Você não tem acesso a este roteiro.' });
       const fora = { ...paraFora(atual, eu), podeEditar };
+      // #334: a claquete como a planilha da edição a escreve, para as versões do topo do editor
+      const planilha = planilhaDe(String(fora.meta?.claquete ?? ''));
+      if (planilha) fora.planilha = planilha;
       // o documento compartilhado ainda está vazio: a primeira pessoa que pode editar o preenche (uma só, por 20 s)
       const sala = salas.get(id);
       const vazio = !atual.tem_ydoc && !(sala && salaPreenchida(sala.doc));

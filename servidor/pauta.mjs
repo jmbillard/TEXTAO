@@ -4,6 +4,7 @@
 
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { MARCA_TODAS, pracasDaConfiguracao, semPracaNoFim } from '../src/modelo/pracas.ts';
+import { chaveDoApelido } from '../src/modelo/versoesDoRoteiro.ts';
 import { colunasDoDia, diaEmSaoPaulo, diaVizinho, diasDaSemana, linhaDaPauta, ordemDosEditores, periodoDosDias } from '../src/modelo/pauta.ts';
 
 const NOME = /^[A-Za-z0-9_]+$/;
@@ -127,6 +128,25 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     return achada && { editor: achada.editor, claquete: achada.claquete };
   }
 
+  /** As claquetes da planilha pela chave do apelido (#334), refeitas no máximo a cada 30 segundos. */
+  let planilha = { em: 0, porChave: new Map() };
+  function planilhaPorChave() {
+    if (Date.now() - planilha.em < 30_000) return planilha.porChave;
+    const porChave = new Map();
+    const quando = new Map();
+    const por = (texto, dia) => {
+      const t = String(texto ?? '').trim();
+      const k = t && chaveDoApelido(t, pracas);
+      if (!k || (quando.has(k) && quando.get(k) > dia)) return;
+      porChave.set(k, t);
+      quando.set(k, dia);
+    };
+    for (const p of vocabulario?.naHora?.()?.pauta ?? []) por(p.claquete, '');
+    for (const bruta of copia?.ler(COPIA_DAS_LINHAS)?.dados?.linhas ?? []) por(bruta.claquete, String(bruta.dia ?? ''));
+    planilha = { em: Date.now(), porChave };
+    return porChave;
+  }
+
   async function procurar(chave) {
     if (comBanco) {
       try {
@@ -203,6 +223,16 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
       const b = banco;
       banco = null;
       return b?.end?.().catch(() => {});
+    },
+    /**
+     * A claquete como a planilha da edição a escreve (#334), pela chave do apelido (a claquete no padrão, sem o código
+     * e sem a praça no fim): de onde vêm as versões da chamada quando ninguém as deu à mão. Na hora, sem esperar o
+     * Teable: das linhas da cópia da pauta (o Postgres, dos últimos DIAS até ADIANTE) e da pauta lida pela API
+     * (vocabulario.mjs). Na mesma chave, vale a linha mais recente. '' sem a linha.
+     */
+    claqueteDaPlanilha(claquete) {
+      const k = claquete ? chaveDoApelido(String(claquete), pracas) : '';
+      return (k && planilhaPorChave().get(k)) || '';
     },
     /** Quem está com a claquete. A grafia só vem quando a chave bate inteira. */
     async achar(chave) {

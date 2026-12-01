@@ -261,6 +261,8 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
       if (ligado) await reler();
       return guardado;
     },
+    /** A lista guardada agora, sem ler o Teable (#334: a claquete da planilha, nas contas que não esperam). */
+    naHora: () => guardado,
     /** A lista guardada, na hora: depois da validade, a releitura vai em segundo plano e nenhum pedido espera o Teable
         (a tela de produções, a busca, o Hoje). Só a primeira leitura, sem nada guardado (nem a cópia local), espera. A
         atração cadastrada pelo PROMeiro vale na hora (renovar); a cadastrada direto no Teable, na releitura seguinte. */

@@ -209,9 +209,15 @@ async function arrastar(cdp, p, pontos, passoMs = 16) {
 const linha = (x0, y0, x1, y1, n) => Array.from({ length: n + 1 }, (_, k) => [x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n]);
 
 /** Abre a tela no aparelho e espera a agenda; devolve a página pronta para os gestos. */
-async function abrirNoCelular(navegador, url, nome, opcoes = {}) {
+async function abrirNoCelular(navegador, url, nome, { pauta, ...opcoes } = {}) {
   const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...aparelho(nome), ...opcoes });
   await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
+  // #334: a pauta da edição do vocabulário (a planilha, de onde vêm as versões da chamada): a rota mais nova vale
+  if (pauta)
+    await ctx.route('**/api/vocabulario', async (r) => {
+      const vocab = await (await r.fetch()).json().catch(() => ({}));
+      await r.fulfill({ json: { programas: [], redatores: [], editores: [], ...vocab, pauta } });
+    });
   await ctx.addInitScript(ESPIAO);
   await p.goto(url);
   await p.waitForSelector('.secao-trello .semana .coluna');
@@ -1115,10 +1121,12 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
   const comArte = { type: 'doc', content: [...doc.content, { type: 'paragraph', content: [{ type: 'text', text: 'HOJE, 21H', marks: [{ type: 'arte', attrs: { id: 'h1' } }] }] }] };
   const agora = new Date().toISOString();
   await fetch(`${api}/roteiros/agdhoje2`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje2', meta: meta(claquete, isoLocal(d), 'RJ'), doc: comArte, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 5 }) });
-  // #121: o roteiro sem versão nas artes mostra o código da claquete; #156: ele é a versão 2 do roteiro
+  // #121, #334: o roteiro sem versão nas artes mostra o código da planilha (o do nome não vale); #156: ele é a versão 2
   await fetch(`${api}/roteiros/agdhoje4`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje4', meta: meta(`${comCodigo} (ah)`, isoLocal(d), 'RJ', { versao: 2 }), doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
   await fetch(`${api}/roteiros/agdhoje4/trello`, { method: 'POST', headers: cabecalhos, body: JSON.stringify({ jaEsta: { card: 'agdhoje4' } }) });
-  const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13');
+  // #334: o "(ah)" do nome não vale; a planilha da edição escreve a claquete com "(AH)"
+  const pauta = [{ chave: `CHAMADA CODIGO ${d.getDate()} ${d.getMonth() + 1}`, editor: 'Bruno Teixeira', claquete: `${comCodigo} (AH)` }];
+  const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13', { pauta });
   const foto = async (nome) => {
     if (!CAPTURAS_SUFIXO) return;
     await p.waitForTimeout(300);
@@ -1151,8 +1159,8 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     conferir((await p.locator('.codigo-versoes, .versoes-do-card').count()) === 0, rotulo('nenhuma etiqueta separada embaixo do nome'));
     conferir((await card.locator('.conflito-versoes').count()) === 0, rotulo('o valor inicial pelo roteiro não tem conflito'));
     if (await doCodigo.count()) {
-      conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo(`o código da claquete no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
-      conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('title')) === 'amanhã e hoje, do código da claquete', rotulo('a dica diz o que quer dizer e de onde veio'));
+      conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo(`o código da planilha no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
+      conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('title')) === 'amanhã e hoje, da planilha da edição', rotulo('a dica diz o que quer dizer e de onde veio'));
       conferir((await versaoNaFicha(doCodigo)) === 'V2', rotulo('o card aberto da V2 diz V2'));
     } else conferir(false, rotulo('o card do código da claquete está na agenda'));
     await card.scrollIntoViewIfNeeded();

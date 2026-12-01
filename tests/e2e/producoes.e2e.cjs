@@ -108,6 +108,8 @@ const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const DIA = 86_400_000;
 const agora = Date.now();
 const dm = (n) => new Date(agora + n * DIA).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+// #334: as versões da chamada vêm da planilha da edição (a linha da pauta), não do nome da claquete: a da Novela
+VOCAB.pauta = [{ chave: `NOVELA SINFONIA ${dm(2).replace('/', ' ')}`, editor: 'Editor Fictício', claquete: `NOVELA SINFONIA ${dm(2)} (AH)` }];
 const ha = (n) => new Date(agora - n * DIA).toISOString();
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** O prazo como o card escreve: "amanhã", "sex 20/11". */
@@ -326,9 +328,9 @@ const passamDaBorda = (p) =>
     }),
   );
 
-/** As versões da chamada nos cards (#121, #152), prontas da API, como o sufixo colado no fim do nome: as do Roteiro da
-    Festa (a claquete não tem código: o valor inicial é o do roteiro, sem aviso), o código da claquete da Novela (uma vez
-    só), nada no Show da Noite. Nenhuma etiqueta embaixo do nome. Com `ligado` false, só o nome. */
+/** As versões da chamada nos cards (#121, #152), como o sufixo colado no fim do nome: as do Roteiro da Festa (sem a
+    planilha: as do roteiro, sem aviso), as da planilha da edição na Novela (#334: o "(HA)" do nome sai e o código da
+    planilha entra, uma vez só), nada no Show da Noite. Nenhuma etiqueta embaixo do nome. Com `ligado` false, só o nome. */
 async function versoesNosCards(p, onde, ligado = true) {
   const nomeDe = async (claquete) => (await cardDe(p, claquete).locator('.prod-claquete').textContent()).replace(/\s+/g, ' ').trim();
   assert.equal(await p.locator('.prod-card .codigo-versoes, .prod-card .versoes-do-card').count(), 0, `${onde}: nenhuma etiqueta embaixo do nome`);
@@ -341,8 +343,8 @@ async function versoesNosCards(p, onde, ligado = true) {
   assert.equal(await nomeDe('Festa na Praça'), `Festa na Praça ${dm(3)} SP (A)`, `${onde}: a Festa com a versão do roteiro no fim do nome`);
   assert.equal(await cardDe(p, 'Festa na Praça').locator('.sufixo-versoes').getAttribute('title'), 'amanhã, das artes do roteiro', `${onde}: a dica da Festa diz de onde veio`);
   assert.equal(await cardDe(p, 'Festa na Praça').locator('.conflito-versoes').count(), 0, `${onde}: a Festa sem aviso`);
-  assert.equal(await nomeDe('Novela Sinfonia'), `Novela Sinfonia ${dm(2)} (AH)`, `${onde}: a Novela com o código da claquete, uma vez só`);
-  assert.equal(await cardDe(p, 'Novela Sinfonia').locator('.sufixo-versoes').getAttribute('title'), 'amanhã e hoje, do código da claquete', `${onde}: a dica diz o que quer dizer`);
+  assert.equal(await nomeDe('Novela Sinfonia'), `Novela Sinfonia ${dm(2)} (AH)`, `${onde}: a Novela com o código da planilha, uma vez só`);
+  assert.equal(await cardDe(p, 'Novela Sinfonia').locator('.sufixo-versoes').getAttribute('title'), 'amanhã e hoje, da planilha da edição', `${onde}: a dica diz o que quer dizer e de onde veio`);
   assert.equal(await cardDe(p, 'Show da Noite').locator('.sufixo-versoes').count(), 0, `${onde}: sem versão, sem sufixo`);
 }
 

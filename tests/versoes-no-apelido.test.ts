@@ -10,14 +10,14 @@ const lidas = (artes: string[], claquete: string) => versoesDoRoteiro(artes, cla
 const codigo = (v: { lista: { codigo: string }[] }) => v.lista.map((x) => x.codigo).join('');
 
 describe('versoesDaChamada: o valor inicial', () => {
-  it('pelo nome: o código da claquete, mesmo com o roteiro dizendo outra coisa (o aviso compara com o roteiro)', () => {
-    const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'Show Fictício 27/11 (H)'), claquete: 'Show Fictício 27/11 (H)', apelido: '', dia: DIA });
-    expect([codigo(v), v.de]).toEqual(['H', 'claquete']);
+  it('pela planilha: o código da linha da pauta, mesmo com o roteiro dizendo outra coisa (o aviso compara com o roteiro); o do nome não conta (#334)', () => {
+    const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'Show Fictício 27/11 (D)'), claquete: 'Show Fictício 27/11 (D)', planilha: 'Show Fictício 27/11 (H)', apelido: '', dia: DIA });
+    expect([codigo(v), v.de]).toEqual(['H', 'planilha']);
     expect(v.conflito).toMatchObject({ daClaquete: '(H)', doRoteiro: '(A)' });
   });
 
-  it('pelo nome: o código do apelido vem antes do da claquete', () => {
-    const v = versoesDaChamada({ lidas: [], claquete: 'Show Fictício 27/11 (H)', apelido: 'A estreia 27/11 (N)', dia: DIA });
+  it('o código digitado no apelido vem antes do da planilha', () => {
+    const v = versoesDaChamada({ lidas: [], claquete: 'Show Fictício 27/11', planilha: 'Show Fictício 27/11 (H)', apelido: 'A estreia 27/11 (N)', dia: DIA });
     expect([codigo(v), v.de]).toEqual(['N', 'apelido']);
   });
 
@@ -75,11 +75,13 @@ describe('codigoAMao: o código digitado no apelido', () => {
 });
 
 describe('nomeComOSufixo: o código colado no fim do nome, uma vez só, no padrão', () => {
-  const versoes = (claquete: string, artes: string[] = [], mao?: string) => versoesDaChamada({ lidas: lidas(artes, claquete), claquete, apelido: '', mao, dia: DIA }).lista;
+  // as versões que valem, com a claquete da planilha igual ao nome (#334: o código vem dela, não do nome)
+  const versoes = (claquete: string, artes: string[] = [], mao?: string) => versoesDaChamada({ lidas: lidas(artes, claquete), claquete, planilha: claquete, apelido: '', mao, dia: DIA }).lista;
 
   it('ligado: o nome sem o código de antes e o código no padrão no fim', () => {
     expect(nomeComOSufixo('CHAMADA_CODIGO_27/11 (ha)', versoes('CHAMADA_CODIGO_27/11 (ha)'), true)).toBe('CHAMADA_CODIGO_27/11 (AH)');
-    expect(nomeComOSufixo('Show 27/11 AH', versoes('Show 27/11 AH'), true)).toBe('Show 27/11 (AH)');
+    // a letra solta no nome fica (#334: pode ser a letra da chamada); o sufixo vem depois
+    expect(nomeComOSufixo('Show 27/11 AH', versoes('Show 27/11 AH'), true)).toBe('Show 27/11 AH (AH)');
     // as versões à mão trocam o código do nome, que não aparece duas vezes
     expect(nomeComOSufixo('Show 27/11 (H)', versoes('Show 27/11 (H)', [], 'AH'), true)).toBe('Show 27/11 (AH)');
   });
@@ -94,8 +96,8 @@ describe('nomeComOSufixo: o código colado no fim do nome, uma vez só, no padr�
     expect(nomeComOSufixo('CHAMADA_CODIGO_27/11 (AH)', versoes('CHAMADA_CODIGO_27/11 (AH)'), false)).toBe('CHAMADA_CODIGO_27/11');
   });
 
-  it('o desconhecido aparece cru; a leitura só pelo dia vai sem o "?" no fim (#240: a dúvida fica na dica)', () => {
-    expect(nomeComOSufixo('Show 27/11 (XYZ)', versoes('Show 27/11 (XYZ)'), true)).toBe('Show 27/11 (XYZ)');
+  it('o desconhecido fica no nome como está (#334); a leitura só pelo dia vai sem o "?" no fim (#240: a dúvida fica na dica)', () => {
+    expect(nomeComOSufixo('Show 27/11 (XYZ)', [], true)).toBe('Show 27/11 (XYZ)');
     const soODia = versoesDoRoteiro(['SÁBADO, 22H'], 'Show 28/11', DIA);
     expect(nomeComOSufixo('Show 28/11', soODia, true)).toBe('Show 28/11 (N)');
   });

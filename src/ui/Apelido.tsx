@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { apelidoDaProducao, apelidoDoRoteiro, doAlvo, mudarApelido, mudarVersoes, useApelidos, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
-import { codigoAMao, nomeSemOCodigo, sufixoDasVersoes, versoesDaChamada, type ConflitoDasVersoes, type FonteDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { naPauta } from '../modelo/vocabularios';
+import { codigoAMao, nomeNaTela, sufixoDasVersoes, versoesDaChamada, type ConflitoDasVersoes, type FonteDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { AlvoDoApelido, Resumo } from '../dados/armazenamento';
 import { codigoDasVersoes, type Versao } from '../modelo/pauta';
 import { DE_ONDE, dicaDasVersoes, SufixoDasVersoes, useCodigoDasVersoes } from './CodigoDasVersoes';
@@ -12,25 +13,30 @@ import './apelido.css';
 /* O apelido da claquete e as versões que ela sabe (#120, #152), na ficha da revisão, no editor, na ficha da Pauta e na
    Produção aberta da tela de produções (#154). O apelido é um por claquete, com ou sem roteiro no PROMeiro, e vale só
    dentro dele: o Trello e o Teable continuam com a claquete original, que fica guardada (e o campo Claquete da ficha
-   continua sendo ela). As versões ficam no apelido: o valor inicial é o código do nome (o do apelido ou o da claquete)
-   ou, sem ele, as artes do roteiro; o que foi feito à mão vale sobre os dois. */
+   continua sendo ela). As versões que valem (#334): as feitas à mão no apelido (ou o código digitado no apelido), senão
+   as da planilha da edição, senão as das artes do roteiro. O nome da claquete não dá versão. */
 
 /** O texto do aviso discreto do conflito, com os dois códigos: o roteiro diz uma coisa, o que vale diz outra. */
 const textoDoConflito = (c: ConflitoDasVersoes, de: FonteDasVersoes | null) =>
-  `o roteiro diz ${c.doRoteiro}, ${c.daClaquete ? `${de === 'mao' ? 'as versões à mão dizem' : 'a claquete diz'} ${c.daClaquete}` : 'a claquete não diz a versão'}`;
+  `o roteiro diz ${c.doRoteiro}, ${c.daClaquete ? `${de === 'planilha' ? 'a planilha diz' : 'as versões à mão dizem'} ${c.daClaquete}` : 'a planilha não diz a versão'}`;
 
-/** As versões que a claquete do roteiro sabe, como a agenda mostra: as feitas à mão no apelido, o código do nome ou as
+/** A claquete como a planilha da edição a escreve (#334): a que o servidor achou na pauta pela chave e, sem ela, a da
+    pauta que o navegador conhece (o vocabulário). '' sem a linha na planilha. */
+export const planilhaDaClaquete = (claquete: string, doServidor?: string): string => doServidor || (claquete ? naPauta(claquete).claquete : '');
+
+/** As versões que a claquete do roteiro sabe, como a agenda mostra: as feitas à mão no apelido, as da planilha ou as
     lidas do roteiro, pela mesma regra do servidor (versoesDaChamada), na hora em que o apelido muda. */
-export function versoesDoResumo(r: Pick<Resumo, 'id' | 'meta' | 'versoesLidas' | 'versoesDaChamada'>): VersoesDaChamada {
+export function versoesDoResumo(r: Pick<Resumo, 'id' | 'meta' | 'versoesLidas' | 'versoesDaChamada' | 'planilha'>): VersoesDaChamada {
   if (!r.versoesLidas && r.versoesDaChamada) return r.versoesDaChamada;
-  return versoesDaChamada({ lidas: r.versoesLidas ?? [], claquete: r.meta.claquete ?? '', apelido: apelidoDoRoteiro(r.id), mao: versoesAMaoDoRoteiro(r.id), dia: r.meta.dataExibicao ?? '' });
+  const claquete = r.meta.claquete ?? '';
+  return versoesDaChamada({ lidas: r.versoesLidas ?? [], claquete, planilha: planilhaDaClaquete(claquete, r.planilha), apelido: apelidoDoRoteiro(r.id), mao: versoesAMaoDoRoteiro(r.id), dia: r.meta.dataExibicao ?? '' });
 }
 
 /** As versões que a claquete da Produção sabe, como o card da tela de produções mostra (#121, #154): pela mesma regra do
     servidor, com as versões lidas do roteiro que vêm no card, na hora em que o apelido da claquete muda. */
-export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe' | 'versoesLidas' | 'versoesDaChamada'>): VersoesDaChamada | undefined {
+export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe' | 'versoesLidas' | 'versoesDaChamada' | 'planilha'>): VersoesDaChamada | undefined {
   if (!c.versoesLidas) return c.versoesDaChamada;
-  return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.exibe ?? '' });
+  return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), planilha: planilhaDaClaquete(c.claquete ?? '', c.planilha), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.exibe ?? '' });
 }
 
 /** O nome da claquete com o sufixo das versões que ela sabe (#152), colado no fim: o código uma vez só, no padrão, com a
@@ -38,7 +44,7 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
 export function NomeDaClaquete({ nome, versoes, marca = '' }: { nome: string; versoes?: VersoesDaChamada; marca?: string }) {
   return (
     <>
-      {nomeSemOCodigo(nome)}
+      {nomeNaTela(nome)}
       <SufixoDaClaquete versoes={versoes} />
       <MarcaDaLetraEVersao marca={marca} nome={nome} />
     </>
@@ -86,10 +92,11 @@ const DAR_AS_VERSOES = false;
  * @param claquete a claquete original, como a tela a conhece
  * @param versoes as versões lidas do roteiro (vazia sem roteiro)
  * @param dia AAAA-MM-DD, a exibição: o dia das etiquetas sem data na claquete
+ * @param planilha a claquete como a planilha da edição a escreve (#334), quando quem chama já sabe; senão, a do vocabulário
  * @param pedidoDoLapis no card da agenda (#156), o apelido se dá pelo lápis e pelo menu de contexto, sem o link de
  *   texto, e as versões não aparecem (o código fica no nome): cada pedido novo (maior que zero) abre o campo do apelido
  */
-export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = '', pedidoDoLapis }: { alvo: AlvoDoApelido; claquete: string; versoes: readonly Versao[]; podeMudar: boolean; dia?: string; pedidoDoLapis?: number }) {
+export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = '', planilha, pedidoDoLapis }: { alvo: AlvoDoApelido; claquete: string; versoes: readonly Versao[]; podeMudar: boolean; dia?: string; planilha?: string; pedidoDoLapis?: number }) {
   useApelidos();
   const { apelido, mao: aMao } = doAlvo(alvo);
   const [editando, setEditando] = useState<string | null>(null);
@@ -100,7 +107,7 @@ export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = ''
   }, [pedidoDoLapis]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editandoVersoes, setEditandoVersoes] = useState<string | null>(null);
   const [erro, setErro] = useState('');
-  const valem = versoesDaChamada({ lidas: versoes, claquete, apelido, mao: aMao, dia });
+  const valem = versoesDaChamada({ lidas: versoes, claquete, planilha: planilhaDaClaquete(claquete, planilha), apelido, mao: aMao, dia });
   const conflito = valem.conflito;
   const guardar = async (mudar: () => Promise<void>, fechar: () => void, oQue: string) => {
     setErro('');
@@ -206,7 +213,7 @@ export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = ''
                 {valem.de && <span className="apelido-de">{DE_ONDE[valem.de]}</span>}
               </>
             ) : (
-              <span className="apelido-de">o nome e o roteiro não dizem</span>
+              <span className="apelido-de">a planilha e o roteiro não dizem</span>
             )}
             {podeMudar && (
               <>
@@ -216,7 +223,7 @@ export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = ''
                   </button>
                 )}
                 {aMao && (
-                  <button type="button" className="apelido-botao" title="O código do nome ou, sem ele, as artes do roteiro" onClick={() => guardarVersoes('')}>
+                  <button type="button" className="apelido-botao" title="A planilha da edição ou, sem ela, as artes do roteiro" onClick={() => guardarVersoes('')}>
                     voltar ao inicial
                   </button>
                 )}

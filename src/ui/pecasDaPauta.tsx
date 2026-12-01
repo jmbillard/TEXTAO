@@ -66,17 +66,18 @@ export const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
   const producoes = l.producoes ?? [];
   const apelido = apelidoDaClaquete(l.texto) || (producoes.map((p) => apelidoDaProducao(p.id)).find(Boolean) ?? '');
   const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');
-  return versoesDaChamada({ lidas: lidasDaLinha(l), claquete: l.texto, apelido, mao, dia: l.dia });
+  return versoesDaChamada({ lidas: lidasDaLinha(l), claquete: l.texto, planilha: l.texto, apelido, mao, dia: l.dia });
 };
 
 /** A linha da pauta como a tela mostra: com o apelido e a origem das versões que a claquete sabe (#120, #152). */
 type LinhaNaTela = LinhaDaPauta & { original?: string; de?: FonteDasVersoes | null };
 
-/** De onde vieram as versões da linha, para a dica: a grafia da claquete quando vêm dela. */
+/** De onde vieram as versões da linha, para a dica: a grafia da planilha quando vêm dela (#334). */
 const deOndeNaLinha = (linha: LinhaNaTela) => {
-  if (linha.de && linha.de !== 'claquete') return DE_ONDE[linha.de];
-  const escrito = linha.texto.slice(nomeSemAsVersoes(linha.texto).length).trim();
-  return escrito ? `da claquete ${escrito}` : DE_ONDE.claquete;
+  if (linha.de && linha.de !== 'planilha') return DE_ONDE[linha.de];
+  const planilha = linha.original ?? linha.texto;
+  const escrito = planilha.slice(nomeSemAsVersoes(planilha).length).trim();
+  return escrito ? `da planilha da edição ${escrito}` : DE_ONDE.planilha;
 };
 
 /** As versões da chamada como o sufixo colado no fim do nome (#152): o código no padrão, uma vez só; o que ele quer
@@ -90,7 +91,7 @@ const lidasDaLinha = (l: LinhaDaPauta) => (l.producoes ?? []).map((p) => p.verso
 
 /**
  * A linha com o apelido da claquete (#120, #154) no lugar do texto e as versões que a claquete sabe (#152): as feitas à
- * mão no apelido, o código do nome (o do apelido ou o da claquete) ou as lidas do roteiro. O apelido é o da claquete da
+ * mão no apelido (ou o código do apelido), as da planilha (a claquete da linha, #334) ou as lidas do roteiro. O apelido é o da claquete da
  * pauta, com ou sem roteiro; sem ele, o das Produções achadas (pela tolerância da busca). Só para mostrar: a chave e as
  * Produções achadas por ela ficam as da claquete da pauta; a original fica em `original`.
  */
@@ -100,7 +101,7 @@ function comApelidoNaPauta(l: LinhaDaPauta): LinhaNaTela {
   const apelido = apelidoDaClaquete(l.texto) || (producoes.map((p) => apelidoDaProducao(p.id)).find(Boolean) ?? '');
   const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');
   const lidas = lidasDaLinha(l);
-  const v = versoesDaChamada({ lidas, claquete: l.texto, apelido, mao, dia: l.dia });
+  const v = versoesDaChamada({ lidas, claquete: l.texto, planilha: l.texto, apelido, mao, dia: l.dia });
   const texto = apelido || l.texto;
   return { ...l, texto, semVersao: lerVersoes(texto, l.dia).semVersao, versoes: v.lista, de: v.de, ...(apelido ? { original: l.texto } : {}) };
 }

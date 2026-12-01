@@ -12,7 +12,7 @@ import './codigoDasVersoes.css';
 export const DE_ONDE: Record<FonteDasVersoes, string> = {
   mao: 'feitas à mão no apelido',
   apelido: 'do código do apelido',
-  claquete: 'do código da claquete',
+  planilha: 'da planilha da edição',
   roteiro: 'das artes do roteiro',
 };
 
