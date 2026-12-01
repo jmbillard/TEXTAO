@@ -671,7 +671,12 @@ export function criarProducoes(db) {
     ultimoDoItemInteiro: db.prepare('SELECT tipo, campo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo IN (?, ?) AND COALESCE(depois, antes) = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1'),
     ultimoDoCampoInteiro: db.prepare("SELECT tipo, campo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo = 'campo' AND campo = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     ultimoDaEtiquetaInteiro: db.prepare("SELECT tipo, campo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo = 'etiqueta' AND campo = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
-    doCardDoAviso: db.prepare('SELECT etapa, marcador, designers, etiquetas_trello, prazo_em, fora_do_trello FROM producoes WHERE id = ?'),
+    doCardDoAviso: db.prepare('SELECT etapa, marcador, praca, designers, etiquetas_trello, prazo_em, fora_do_trello, apagada FROM producoes WHERE id = ?'),
+    // #325: o eco do que o PROMeiro (ou o Padeiro) escreveu no Trello: o mesmo evento gravado por ele perto da hora da ação
+    ecoDoPROMeiro: db.prepare(
+      `SELECT 1 FROM eventos WHERE producao_id = ? AND origem IN (?, ?) AND tipo = ? AND COALESCE(campo, '') = ? AND depois IS ? AND COALESCE(depois, antes, '') = ? AND quando BETWEEN ? AND ? LIMIT 1`,
+    ),
+    etiquetasDoPROMeiro: db.prepare("SELECT campo, depois FROM eventos WHERE producao_id = ? AND origem IN (?, ?) AND tipo = 'etiqueta' AND quando BETWEEN ? AND ?"),
     mudarEtiquetas: db.prepare('UPDATE producoes SET etiquetas_trello = ?, atualizada_em = ? WHERE id = ?'),
     mudarMarcador: db.prepare('UPDATE producoes SET marcador = ?, atualizada_em = ? WHERE id = ?'),
     mudarClaquete: db.prepare('UPDATE producoes SET claquete = ?, atualizada_em = ? WHERE id = ?'),
@@ -895,6 +900,36 @@ export function criarProducoes(db) {
     return n;
   }
 
+  /** #325: quanto antes da ação do Trello o PROMeiro pode ter gravado o evento (o relógio do Trello atrasado) e quanto
+      depois (o PROMeiro grava só quando o Trello responde; a entrega marca o checklist item por item antes). */
+  const ECO_ANTES_MS = 5_000;
+  const ECO_DEPOIS_MS = 60_000;
+
+  /**
+   * O aviso é o eco do que o próprio PROMeiro (ou o Padeiro) escreveu no Trello (#325)? O Trello data a ação da hora em
+   * que fez, um instante ANTES de o PROMeiro gravar o evento dele: o eco chega mais velho que o último da família e, sem
+   * isto, entraria no histórico como um evento a mais (e, no desfazer rápido, o eco atrasado também). É eco quando o
+   * PROMeiro gravou o mesmo evento (o tipo, o campo, o valor) perto da hora da ação. O due do card é o eco do prazo. O
+   * card apagado pelo próprio PROMeiro (#297, o Trello pendente ou feito) é o eco do apagar. A etiqueta vale pelo nome
+   * (a automática "Alteração" do PROMeiro é a "ALTERAÇÃO" do quadro). A praça que o card novo recebe e que a Produção já
+   * tem não é mudança.
+   */
+  function ecoDoPROMeiro(id, ev) {
+    const atual = q.doCardDoAviso.get(id);
+    if (ev.tipo === 'fora-do-trello' && ev.depois === 'apagado') {
+      const trello = lerApagada(atual?.apagada)?.trello;
+      return trello === 'pendente' || trello === 'feito';
+    }
+    if (ev.tipo === 'campo' && ev.campo === 'praca' && ev.depois && nomeComparavel(ev.depois) === nomeComparavel(atual?.praca ?? '')) return true;
+    const t = Date.parse(ev.quando);
+    if (Number.isNaN(t)) return false;
+    const campo = ev.tipo === 'campo' && ev.campo === 'entrega' ? 'prazo' : (ev.campo ?? '');
+    const de = new Date(t - ECO_ANTES_MS).toISOString();
+    const ate = new Date(t + ECO_DEPOIS_MS).toISOString();
+    if (ev.tipo === 'etiqueta') return q.etiquetasDoPROMeiro.all(id, ORIGEM_PROMEIRO, ORIGEM_PADEIRO, de, ate).some((e) => nomeComparavel(e.campo ?? '') === nomeComparavel(campo) && !!e.depois === !!ev.depois);
+    return !!q.ecoDoPROMeiro.get(id, ORIGEM_PROMEIRO, ORIGEM_PADEIRO, ev.tipo, campo, ev.depois ?? null, ev.depois ?? ev.antes ?? '', de, ate);
+  }
+
   /**
    * Anota os eventos do aviso do Trello (src/modelo/avisoDoTrello.ts), numa transação: "criada" faz a Produção do card
    * quando ainda não há nenhuma (a claquete é o nome do card; a praça, a que a claquete indica; o Roteiro, o do envio
@@ -906,7 +941,8 @@ export function criarProducoes(db) {
    * marcadas, a praça, e o que só o aviso muda (mudarPeloAviso). O card apagado no Trello ganha a marca "fora do
    * Trello" sempre (#297). O aviso que só repete o último evento da família (o PROMeiro pegou, e o Trello avisa o membro
    * que o próprio PROMeiro pôs) e o due igual ao prazo (o espelho do prazo, #222) não viram evento de novo: contam como
-   * repetidos.
+   * repetidos. O eco do que o PROMeiro escreveu no Trello, que o Trello data de um instante antes (ecoDoPROMeiro, #325),
+   * também.
    * @returns { anotados, repetidos, ignorados }
    */
   function anotar(eventos, pracas = pracasRegistradas(), { criar = true } = {}) {
@@ -933,6 +969,10 @@ export function criarProducoes(db) {
           aplicarArtesDoEnvio(id, ev.cardId, em);
         }
         if (ev.tipo === 'campo' && ev.campo === 'entrega' && mesmoInstante(ev.depois, q.doCardDoAviso.get(id)?.prazo_em)) {
+          r.repetidos++;
+          continue;
+        }
+        if (ecoDoPROMeiro(id, ev)) {
           r.repetidos++;
           continue;
         }
