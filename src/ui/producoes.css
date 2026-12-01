@@ -755,3 +755,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 @media (max-width: 600px) {
   .prod-coluna.fina .prod-pedir { writing-mode: horizontal-tb; transform: none; padding: 2px 6px; }
 }
+
+/* #340: a arte que mudou no Trello (ou no card) e reescreveu o roteiro: a etiqueta dos novos depois do nome, até alguém
+   abrir o roteiro (nada de unha: o estado vai na etiqueta) */
+.pa-arte .txt > .pa-arte-mudou { align-self: flex-start; margin-top: 3px; color: var(--papel); font-size: 10.5px; }
+.pa-arte.chip.mudou .txt { flex-direction: row; align-items: center; }
+.pa-arte.chip .txt > .pa-arte-mudou { align-self: center; margin: 0 0 0 5px; padding: 0 5px; font-size: 10px; }
+.cu-resumo .pa-arte-mudou { margin-inline-start: 8px; font-size: 10.5px; }

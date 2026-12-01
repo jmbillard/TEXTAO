@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type ArteMudada, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { frasesDaLinhaDoTempo } from '../modelo/linhaDoTempo';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -164,7 +164,7 @@ type Desfazivel = { texto: ReactNode; desfazer: () => void; vez: number };
  * arte marca, quem edita inclui a alteração, como no card aberto. Sem Produção (a revisão antes do Trello), a lista das
  * artes da revisão (`semProducao`), a que marca e classifica.
  */
-export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number }) {
+export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto, mudadas = [] }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number; /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */ mudadas?: readonly ArteMudada[] }) {
   const { lida, setLida, comServidor } = producao;
   const [recusa, setRecusa] = useState('');
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
@@ -262,7 +262,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
         {artes.length ? (
           <ListaDasArtes n={artes.length} fogo={daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
-              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} marcar={podeMudar ? () => marcar(a) : undefined} />}
+              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} mudou={mudadas.find((m) => chaveDeArte(m.arte) === chaveDeArte(a.nome))} marcar={podeMudar ? () => marcar(a) : undefined} />}
             </Vagas>
           </ListaDasArtes>
         ) : (

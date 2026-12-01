@@ -1218,7 +1218,15 @@ pelo nome que já teve ou pela mais parecida, só quando ela é claramente a mai
 não casa, e o card pergunta "qual arte é esta?" (com o desfazer e a linha do tempo). A mudança do texto que o card
 venceu fica na linha do tempo, nunca some em silêncio. No reenvio (V2 ou letra), a cópia nova assume a Produção do card
 na hora, mas só o vínculo: ela entra na Fila, e as artes vão ao card e ao Trello quando a revisão envia, com o nome de
-quem enviou (#347). A coluna das artes do Teable leva só as artes do pedido, sem as alterações.
+quem enviou (#347); o upload antigo da versão nova (pela Fila) segue igual, e a revisão que envia a versão nova ao card
+que já existe anexa o PDF dela e comenta "V2 enviada por Fulano", como o fluxo antigo (#340). A coluna das artes do
+Teable leva só as artes do pedido, sem as alterações. A mudança vinda do Trello (o nome do item do checklist, pelo aviso
+do Trello) ou do card reescreve a marca da arte no texto do roteiro (a cópia da fila; com a revisão aberta, pela sala ao
+vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e a arte fica com a etiqueta **"mudou no
+Trello"** (ou "no card") na revisão, na lista das artes, no card aberto e no Hoje de quem é do card, com quem, quando e o
+nome de antes, até alguém abrir o roteiro (quem abriu fica na linha do tempo, "viu no roteiro a arte que mudou no
+Trello"). O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é "apontou a arte"
+na linha do tempo.
 _Evitar_: sincronização, atualização das artes
 
 **Acerto do texto** (#337):

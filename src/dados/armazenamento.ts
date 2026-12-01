@@ -2038,7 +2038,25 @@ export interface ArteDoCard {
   itens: string[];
   feita: boolean;
   fogo: 1 | 2 | 3;
+  /** #340: a arte mudou no Trello (ou no card) e reescreveu o roteiro, e ninguém abriu o roteiro ainda */
+  mudou?: MarcaDaArteMudada;
 }
+/** A marca da arte que mudou no Trello ou no card (#340): de onde, quem (o nome; null quando a fonte não diz), quando e
+    o nome de antes. */
+export interface MarcaDaArteMudada {
+  deOnde: 'trello' | 'lista';
+  quem: string | null;
+  quando: string;
+  antes: string;
+}
+/** A arte mudada como a revisão recebe ao abrir o roteiro (#340): o nome de agora e a marca. */
+export interface ArteMudada extends MarcaDaArteMudada {
+  arte: string;
+}
+/** Abri o roteiro (#340): as artes que mudaram no Trello ou no card e reescreveram o texto. Elas deixam de estar marcadas
+    no card, na lista e no Hoje (quem abriu fica na linha do tempo). Sem servidor, nenhuma. */
+export const verArtesMudadas = async (roteiro: string): Promise<ArteMudada[]> =>
+  armazenamento.tipo !== 'servidor' ? [] : ((await pedir<{ artes: ArteMudada[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/artes-mudadas`, { method: 'POST', body: '{}' })).artes ?? []);
 /** Os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; vazio sem nenhum. */
 export const lerCaminhosDoRoteiro = (roteiro: string) => pedir<{ producoes: { praca: string; caminhos: CaminhosDaArte }[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/caminhos`);
 /** As Produções do Roteiro (#240): o id e a praça de cada uma (vazio antes de ir para a produção da arte). */
