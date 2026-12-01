@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
+import { podeMexerNaArte } from '../modelo/papeis';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
@@ -193,6 +194,9 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
   // a mesma regra do card aberto: quem atribui arte (com a ligação de designer) marca; quem edita também inclui
   const podeMudar = !!lida?.voce && comServidor && pode('producoes', card?.praca);
   const podeAlteracao = comServidor && (podeMudar || pode('editar'));
+  // #339: renomear e marcar as artes da lista seguem a regra do card: quem atribui arte (o administrador também, sem a
+  // ligação de designer) e o designer do card
+  const podeMexer = comServidor && podeMexerNaArte({ podeAtribuir: pode('producoes', card?.praca), voce: lida?.voce ?? null, designers: card?.designers });
   if (!card) return <>{semProducao}</>;
 
   /** A mudança na hora e, com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. */
@@ -217,6 +221,12 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
     if (desfazendo) setDesfazivel(null);
     else setDesfazivel({ texto: <>{a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b></>, desfazer: () => marcar({ ...a, feita: !a.feita }, true), vez: Date.now() });
     void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), (l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x)));
+  };
+  /** #339: a arte renomeada na lista reescreve a marca no texto do roteiro (a folha ao lado muda pela sala), com o desfazer */
+  const renomear = (antes: string, depois: string, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else setDesfazivel({ texto: <><b>{antes}</b> virou <b>{depois}</b></>, desfazer: () => renomear(depois, antes, true), vez: Date.now() });
+    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo), (l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: [depois] } : x)));
   };
   // #255: a arte que saiu do texto sai do card (o apagar, com o desfazer) ou fica ("manter")
   const tirar = (nome: string) => {
@@ -280,7 +290,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
         {artes.length ? (
           <ListaDasArtes n={artes.length} fogo={daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
-              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} marcar={podeMudar ? () => marcar(a) : undefined} />}
+              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
             </Vagas>
           </ListaDasArtes>
         ) : (
@@ -297,7 +307,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
           desde={desde}
           fogo={daArte}
           notas={lida?.notas ?? {}}
-          marcar={podeMudar ? (a) => marcar(a) : undefined}
+          marcar={podeMexer ? (a) => marcar(a) : undefined}
           incluir={podeAlteracao ? incluir : undefined}
           escreverNota={podeAlteracao ? escreverNota : undefined}
           avisar={setRecusa}

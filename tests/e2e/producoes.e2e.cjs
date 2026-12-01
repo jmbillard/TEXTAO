@@ -2286,16 +2286,16 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
             await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
             await sobre.locator('.etiqueta-do-card', { hasText: 'AGUARDANDO MATERIAL' }).waitFor({ state: 'detached' });
             // a automática troca: a alteração pronta tira a "Alteração"; a última arte marcada põe o "Em aprovação"
-            await nova.locator('.arte-linha').click();
+            await nova.locator('button.b').click();
             await sobre.locator('.etiqueta-do-card', { hasText: 'Alteração' }).waitFor({ state: 'detached' });
             const hoje = painel.locator('.cu-secao[data-secao="artes"] li.pa-arte', { hasText: 'HOJE' });
-            await hoje.locator('.arte-linha').click();
+            await hoje.locator('button.b').click();
             await sobre.locator('.etiqueta-do-card.automatica', { hasText: 'Em aprovação' }).waitFor();
             await capturarOCard(p, `${n++}-etiqueta-automatica-${nome}`);
-            await hoje.locator('.arte-linha').click();
+            await hoje.locator('button.b').click();
             await sobre.locator('.etiqueta-do-card', { hasText: 'Em aprovação' }).waitFor({ state: 'detached' });
             // de volta: a alteração por fazer (a "Alteração" volta)
-            await nova.locator('.arte-linha').click();
+            await nova.locator('button.b').click();
             await sobre.locator('.etiqueta-do-card.automatica', { hasText: 'Alteração' }).waitFor();
           }
           if (funcao === 'designer') {
@@ -2793,7 +2793,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     assert.deepEqual(await fogos(), tema === 'light' ? ['fogo n1', 'fogo n1'] : ['fogo n1', 'fogo n2', 'fogo n1'], `${nome}: o fogo em todas as artes da Novela, sem Roteiro`);
     await asColunasDasArtes(painel, nome, chamadasAoTrello, db);
     if (tema === 'light') {
-      await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('.arte-linha').click();
+      await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('button.b').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
       assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-conta').textContent()).trim(), '1 de 2');
       await novela.locator('.prod-artes', { hasText: '1/2 artes' }).waitFor();
@@ -2908,7 +2908,7 @@ async function filmarOCardAberto(navegador, url, db) {
   // a Novela: riscar, apagar, desfazer, voltar a fazer
   await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao').click();
   await p.waitForTimeout(900);
-  await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('.arte-linha').click();
+  await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('button.b').click();
   await p.waitForTimeout(1200);
   await painel.locator('.pa-arte', { hasText: 'HOJE' }).hover();
   await p.waitForTimeout(300);
@@ -2916,7 +2916,7 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.waitForTimeout(1200);
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
   await p.waitForTimeout(1200);
-  await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('.arte-linha').click();
+  await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('button.b').click();
   await p.waitForTimeout(900);
   await painel.getByRole('button', { name: /prazo/ }).first().click();
   await p.waitForTimeout(700);

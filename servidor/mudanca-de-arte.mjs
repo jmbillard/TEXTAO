@@ -17,8 +17,9 @@
  * mudança não veio de lá; e por fim a coluna das artes e a quantidade na linha do card na produção da arte do Teable. O
  * Trello ou o Teable que falha não desfaz nada: fica no log e no `avisos` da resposta.
  *
- * Fica para os próximos: reescrever a marca no texto quando a mudança vem da lista ou do Trello (#339, #340) e o tipo
- * perguntado na hora, com o riscado e o grifado na revisão (#341).
+ * A mudança que vem da lista reescreve antes a marca no texto (#339: renomearNaLista, em servidor/app.mjs, com a regra
+ * de src/modelo/marcaNoTexto.ts e a da sala em servidor/doc-da-sala.mjs). Fica para os próximos: a do Trello (#340) e o
+ * tipo perguntado na hora, com o riscado e o grifado na revisão (#341).
  */
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 

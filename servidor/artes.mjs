@@ -74,6 +74,19 @@ export function itensDoTexto(meta, doc, { enderecoInteiro = true } = {}) {
     .flatMap((a) => (a.tipos?.length > 1 ? a.tipos.map((t) => `${a.texto} (${t})`) : [a.texto]));
 }
 
+/**
+ * Os itens do checklist que o texto pede (os mesmos de `itensDoTexto`), cada um com a arte do texto de onde vem e o tipo
+ * dele (o da arte de vários tipos, "HOJE (RDP)"; null na de um tipo só): a lista que renomeia (#339) acha a marca no
+ * texto por eles.
+ * @returns [{ item, texto, tipo }]
+ */
+export function artesDosItens(meta, doc) {
+  const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
+  return artesDoEnvio(exportar(roteiro), roteiro.meta)
+    .filter((a) => !a.existe)
+    .flatMap((a) => (a.tipos?.length > 1 ? a.tipos.map((t) => ({ item: `${a.texto} (${t})`, texto: a.texto, tipo: t })) : [{ item: a.texto, texto: a.texto, tipo: null }]));
+}
+
 /** As versões da chamada que as artes da revisão (as do envio) dizem (#120), com as etiquetas: a regra do editor. */
 export function versoesLidas(meta, doc, hoje = diaEmSaoPaulo()) {
   const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };

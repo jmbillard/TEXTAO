@@ -1213,7 +1213,7 @@ No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
-**Mudança de arte** (#337, #338, #347):
+**Mudança de arte** (#337, #338, #339, #347):
 A arte é um dado só: o nome dela na marca do texto da cópia da fila, na Produção, no checklist do card e na coluna das
 artes do Teable. Toda mudança passa por uma operação só no servidor, que recebe **de onde** ela veio (o roteiro, a lista
 ou o Trello), **quem** mudou, o **tipo** (alteração ou acerto do texto, perguntado na hora: o #341) e o antes e o depois;
@@ -1226,6 +1226,11 @@ não casa, e o card pergunta "qual arte é esta?" (com o desfazer e a linha do t
 venceu fica na linha do tempo, nunca some em silêncio. No reenvio (V2 ou letra), a cópia nova assume a Produção do card
 na hora, mas só o vínculo: ela entra na Fila, e as artes vão ao card e ao Trello quando a revisão envia, com o nome de
 quem enviou (#347). A coluna das artes do Teable leva só as artes do pedido, sem as alterações.
+**A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
+muda a marca no texto da cópia da fila, também na sala ao vivo (quem está na revisão vê na hora, sem perder o que
+digita), e vai ao card, ao Trello e ao Teable pela mesma operação, com o desfazer. No card sem roteiro (criado à mão no
+Trello), a lista é a fonte, e o checklist espelha. Renomeiam e marcam quem atribui arte na praça (o administrador
+também, sem a ligação de designer) e o designer do card.
 _Evitar_: sincronização, atualização das artes
 
 **Acerto do texto** (#337):

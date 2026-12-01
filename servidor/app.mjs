@@ -53,7 +53,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
 import { MARCA_TODAS, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, contarArtes, fogoNoNivel, versoesLidas } from './artes.mjs';
+import { acertarNArtesUmaVez, artesComOEstado, artesDosItens, contarArtes, fogoNoNivel, itensDoTexto, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
@@ -77,7 +77,9 @@ import { ancoraValida, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentar
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
-import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
+import { docDaSala, reescreverAArteNaSala, salaPreenchida } from './doc-da-sala.mjs';
+import { metaComONome, reescreverAMarca } from '../src/modelo/marcaNoTexto.ts';
+import { artesDoCardPeloTexto } from '../src/modelo/checklistDoCard.ts';
 import { andamentoDaArte, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
 import { juntarODia } from '../src/modelo/juntarODia.ts';
@@ -136,7 +138,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -2206,6 +2208,66 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       metaNoYdoc(linha.id, meta);
     }
     console.log(`[cadastros] ${eu.email} desfez o cadastro de ${volta.nome}: ${comONome.length} roteiro(s), ${volta.producoes.length} Produção(ões) de volta`);
+  }
+  /**
+   * A marca da arte reescrita no texto do roteiro (#339): o roteiro guardado (o JSON que a fila, o card e o Enviar leem,
+   * com uma versão no histórico) e o documento compartilhado (o da sala aberta, que quem está na revisão vê na hora sem
+   * perder o que digita, ou o guardado), com o fogo e as marcas da meta pela chave nova.
+   * @returns { meta, doc } do roteiro guardado reescrito, ou null quando a marca não está nele
+   */
+  function marcaReescrita(id, antes, depois, quem) {
+    const linha = q.um.get(id);
+    if (!linha) return null;
+    const { doc, trocadas } = reescreverAMarca(JSON.parse(linha.doc), antes, depois);
+    if (salas.has(id) || linha.tem_ydoc)
+      naSala(id, (ydoc) => {
+        reescreverAArteNaSala(ydoc, antes, depois);
+        const m = ydoc.getMap('meta');
+        if (!m.size) return;
+        const daSala = metaComONome({ complexidade: m.get('complexidade'), produzir: m.get('produzir') }, antes, depois);
+        if (daSala.complexidade !== m.get('complexidade')) m.set('complexidade', daSala.complexidade);
+        if (daSala.produzir !== m.get('produzir')) m.set('produzir', daSala.produzir);
+      });
+    if (!trocadas) return null;
+    const meta = metaComONome(JSON.parse(linha.meta), antes, depois);
+    const [m, d] = [JSON.stringify(meta), JSON.stringify(doc)];
+    const agora = new Date().toISOString();
+    q.conteudo.run(m, d, linha.n_artes, agora, id);
+    q.versoesLidas.run(JSON.stringify(versoesLidas(meta, doc)), id);
+    versionar(id, quem, m, d, 'arte renomeada na lista', agora);
+    return { meta, doc };
+  }
+  /**
+   * A arte renomeada na lista (#339, da revisão ou do card aberto): com o roteiro, a marca no texto da cópia da fila
+   * muda (`marcaReescrita`) e as artes do texto de agora viram o visto (a revisão que salva depois não muda o card de
+   * novo); depois, a mudança de arte (servidor/mudanca-de-arte.mjs, de onde: a lista) leva à Produção, à linha do tempo,
+   * ao checklist do Trello e à coluna do Teable. O card sem roteiro (o criado à mão no Trello) é a própria fonte: só a
+   * mudança de arte, e o checklist espelha. A arte de vários tipos ("HOJE (RDP)", "HOJE (CRT)") muda no texto uma vez
+   * e em todos os itens dela.
+   * @param desfaz o evento que este desfaz (o desfazer da lista), ou null
+   * @returns { avisos }
+   */
+  async function renomearNaLista(p, antes, depois, quem, desfaz = null) {
+    let renomear = [{ antes, depois }];
+    let textoVisto = null;
+    const avisos = [];
+    const texto = p.roteiroId ? producoes.textoDe(p.id) : null;
+    if (texto) {
+      const itens = artesDosItens(texto.meta, texto.doc);
+      const doCard = artesDoCardPeloTexto(itens.map((i) => i.item), p.artes, producoes.nomesDasArtes(p.id).antigos);
+      const j = doCard.indexOf(antes);
+      if (j >= 0) {
+        const { texto: noTexto, tipo } = itens[j];
+        const sufixo = (t) => ` (${t})`;
+        const novo = tipo && depois.endsWith(sufixo(tipo)) ? depois.slice(0, -sufixo(tipo).length).trim() : depois;
+        if (tipo) renomear = itens.flatMap((it, i) => (it.texto === noTexto && doCard[i] ? [{ antes: doCard[i], depois: `${novo}${sufixo(it.tipo)}` }] : []));
+        const reescrito = chaveDeArte(novo) ? marcaReescrita(p.roteiroId, noTexto, novo, quem) : null;
+        if (reescrito) textoVisto = itensDoTexto(reescrito.meta, reescrito.doc);
+        else avisos.push('A marca dessa arte não foi achada no texto do roteiro: a arte mudou só no card.');
+      }
+    }
+    const feito = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz }, textoVisto ? { textoVisto } : {});
+    return { avisos: [...avisos, ...(feito.avisos ?? [])] };
   }
   function metaNoYdoc(id, meta) {
     const sala = salas.get(id);
@@ -5898,7 +5960,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
       // quem só inclui alteração (o editor) assina com o nome do cadastro de editor, sem a ligação de designer
       const comoEditor = soAlteracao ? { nome: (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email, membro: '' } : null;
-      const ctx = { trello, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email), aTela, soAlteracao };
+      // #339: marcar a arte na lista é de quem atribui arte (o administrador também), mesmo sem a ligação de designer:
+      // assina com o nome da pessoa
+      const marca = doCardAberto[1] === 'arte' && ['marcar', 'desmarcar'].includes(corpo.acao) && pode(eu, 'producoes');
+      const comoQuemAtribui = marca ? { nome: eu.nome || eu.email, membro: '' } : null;
+      const ctx = { trello, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email) ?? comoQuemAtribui, aTela, soAlteracao };
       const o = doCardAberto[1];
       let r;
       if (o === 'atracao') r = await ligarAtracaoNaProducao(corpo, eu, ctx);
@@ -6179,6 +6245,36 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       avisarAsTelas();
       return json(res, 200, { ok: true, ...(feito.avisos?.length ? { aviso: feito.avisos[0] } : {}), aberta: await abertaNaTela(producao, eu) });
+    }
+    if (caminho === '/api/producoes/renomear-arte') {
+      // a arte renomeada na lista (#339), da revisão ou do card aberto: { producao, arte (o nome no card), nome (o novo),
+      // desfazer? }. Reescreve a marca no texto do roteiro e vai ao card, ao Trello, ao Teable e à linha do tempo pela
+      // mudança de arte (`renomearNaLista`). Quem atribui arte na praça (o administrador também) e o designer do card.
+      // O desfazer devolve o nome de antes, marcado como desfeito. Responde { ok, aviso?, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      const p = producao ? producoes.uma(producao) : null;
+      if (!p || p.arquivada) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      const designer = pessoas.designerDoEmail(eu.email);
+      if (!podeMexerNaArte({ podeAtribuir: pode(eu, 'producoes') && !recusaNaPraca(eu, 'producoes', p.id), voce: designer?.nome ?? null, designers: p.designers }))
+        return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte, do designer do card e do administrador.' });
+      const [arte, nome] = [corpo.arte, corpo.nome].map((x) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : ''));
+      if (!arte || !chaveDeArte(nome)) return json(res, 400, { erro: 'Falta a arte e o nome novo.' });
+      if (nome.length > 120) return json(res, 400, { erro: 'O nome da arte tem no máximo 120 letras.' });
+      if (ehAlteracao(arte) || ehAlteracao(nome)) return json(res, 400, { erro: 'A alteração não se renomeia na lista das artes.' });
+      const k = chaveDeArte;
+      const atual = p.artes.find((a) => a === arte) ?? p.artes.find((a) => k(a) === k(arte));
+      if (!atual) return json(res, 404, { erro: 'Essa arte não está mais na Produção.' });
+      if (atual !== nome) {
+        if (k(atual) !== k(nome) && p.artes.some((a) => k(a) === k(nome))) return json(res, 409, { erro: `O card já tem a arte ${nome}.` });
+        const quem = { email: eu.email, nome: designer?.nome || eu.nome || eu.email };
+        const desfaz = corpo.desfazer === true ? producoes.ultimaApontada(p.id, nome, atual) : null;
+        const { avisos } = await renomearNaLista(p, atual, nome, quem, desfaz);
+        avisarAsTelas();
+        if (avisos.length) return json(res, 200, { ok: true, aviso: avisos.join(' '), aberta: await abertaNaTela(p.id, eu) });
+      }
+      return json(res, 200, { ok: true, aberta: await abertaNaTela(p.id, eu) });
     }
     if (caminho === '/api/producoes/nota') {
       // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o

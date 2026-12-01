@@ -444,15 +444,25 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .artes.so-lista.pa-artes li.pa-arte { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0 22px 0 26px; border-radius: 0; transition: background-color var(--rapido) var(--suave); }
 .artes.so-lista.pa-artes li.pa-arte:hover { background: var(--neutro); }
 .pa-artes .arte-linha { gap: 12px; padding: 8px 4px; cursor: pointer; }
-.pa-artes .arte-linha:disabled { cursor: default; }
+.pa-artes .arte-linha:disabled, .pa-artes div.arte-linha { cursor: default; }
 .pa-artes .arte-linha:hover { background: none; }
+/* #339: fora da pílula, a bolinha marca (o botão) e o texto edita (o botão do texto, que vira o campo ali mesmo) */
+.pa-artes button.b { border: 0; margin: 0; cursor: pointer; }
+.pa-artes span.b[data-marca] { cursor: default; }
+.pa-artes button.b:focus-visible, .pa-artes button.txt:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.pa-artes button.txt { align-self: stretch; justify-content: center; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: text; transition: background-color var(--rapido) var(--suave); }
+.pa-artes button.txt:hover { background: var(--papel); }
+.pa-artes .pa-arte-campo { min-width: 0; height: 30px; margin: -4px -6px; padding: 0 6px; border: 1px solid var(--ultra); border-radius: 6px; background: var(--papel); color: var(--tinta); font: 500 13.5px/1.35 var(--mono); outline: 0; box-sizing: border-box; width: calc(100% + 12px); }
 .pa-artes .txt b { font: 500 13.5px/1.35 var(--mono); color: var(--tinta); transition: color 0.3s var(--suave); }
 .pa-artes li.marcada .txt b { color: var(--tinta3); }
 .pa-artes .riscado-mao path { stroke: var(--ultra); }
 /* a bolinha: o número na laranja; feita, só o aro com o ✓ (sem verde); no hover a que falta mostra o ✓ */
 .pa-artes .b { transition: background-color var(--medio) var(--suave), box-shadow var(--medio) var(--suave), color var(--medio) var(--suave); }
-.pa-artes .arte-linha:not(:disabled):hover .b[data-marca='produzir'] .num { display: none; }
-.pa-artes .arte-linha:not(:disabled):hover .b[data-marca='produzir'] svg { display: block; }
+.pa-artes button.arte-linha:not(:disabled):hover .b[data-marca='produzir'] .num, .pa-artes button.b[data-marca='produzir']:is(:hover, :focus-visible) .num { display: none; }
+.pa-artes button.arte-linha:not(:disabled):hover .b[data-marca='produzir'] svg, .pa-artes button.b[data-marca='produzir']:is(:hover, :focus-visible) svg { display: block; }
+/* a bolinha que não marca (quem só lê) não muda no hover */
+.artes.so-lista.pa-artes span.b[data-marca='produzir']:hover .num { display: inline; }
+.artes.so-lista.pa-artes span.b[data-marca='produzir']:hover svg { display: none; }
 .pa-artes li.marcada .b svg { animation: pa-certo 0.3s var(--suave); }
 @keyframes pa-certo { from { transform: scale(0.4); opacity: 0; } }
 .pa-artes li.marcada .cx .fogo { opacity: 0.45; }
