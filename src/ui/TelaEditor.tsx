@@ -1,6 +1,9 @@
 import { duracaoLegivel } from '../modelo/trecho';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { CaixinhaDoDesfazer } from './desfazer';
+import { VersaoAberta } from './VersaoDoTexto';
+import { fraseDaVersao } from '../modelo/versoesDoTexto';
+import type { ItemDoTempoComAcoes } from './pecasDoCard';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { useVagas, Vagas } from './vagas';
@@ -41,7 +44,7 @@ import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
 import { ehDocx, ehPdf, SeletorDoOriginal, VisorOriginal } from './VisorOriginal';
 import { acharPrograma, atracoesDaKeyEmConflito, programasConhecidos, redatoresConhecidos, sugestoesDaData } from '../modelo/vocabularios';
-import { atalho, baixar, copiarTexto, dataCurtaComDia, dataPorExtenso, haQuantoTempo, nomeDoArquivo, plural, semMovimento } from './util';
+import { atalho, baixar, copiarTexto, dataCurtaComDia, dataPorExtenso, nomeDoArquivo, plural, semMovimento } from './util';
 import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
@@ -528,7 +531,27 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const pessoasRef = useRef(pessoas);
   pessoasRef.current = pessoas;
   const marco = useRef<string | undefined>(undefined);
-  const [historico, setHistorico] = useState<Versao[] | null>(null);
+  // #345: as versões guardadas do texto, na linha do tempo da lateral, com o "ver" (a versão aberta) e o "restaurar"
+  const [versoes, setVersoes] = useState<Versao[]>([]);
+  const [versaoAberta, setVersaoAberta] = useState<{ v: Versao; origem: HTMLElement | null } | null>(null);
+  const [voltaDaVersao, setVoltaDaVersao] = useState<{ vez: number; texto: string; desfazer: () => void } | null>(null);
+  const veVersoes = comServidor && (sou || !!inicial.aberto);
+  // as versões chegam ao abrir e de novo depois de cada gravação (a versão nova nasce nela: a cada 5 minutos de edição
+  // e em cada marco, como exportar e restaurar)
+  useEffect(() => {
+    if (!veVersoes || !salvo) return;
+    let vivo = true;
+    const t = setTimeout(() => {
+      armazenamento.versoes(inicial.id).then(
+        (l) => vivo && setVersoes((antes) => (JSON.stringify(antes) === JSON.stringify(l) ? antes : l)),
+        () => {},
+      );
+    }, 600);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [veVersoes, salvo, inicial.id]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [popover, setPopover] = useState<{ nome: 'arte' | 'etiqueta'; id: string } | null>(null);
   const [exportando, setExportando] = useState(false);
@@ -1295,24 +1318,31 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     alteracoes.current++;
       setSalvo(false);
   };
-  const abrirHistorico = async () => {
-    if (historico) return setHistorico(null);
-    try {
-      setHistorico(await armazenamento.versoes(inicial.id));
-    } catch {
-      avisar('Não consegui abrir o histórico.');
-    }
+  /** Volta o texto (e a claquete) para um conteúdo guardado, como um marco do histórico. */
+  const porNoTexto = (doc: Roteiro['doc'], m: Meta, motivo: string) => {
+    if (!editor) return;
+    editor.commands.setContent(doc, true);
+    mexeu.current = true;
+    marco.current = motivo;
+    mudarMeta(m);
   };
   const restaurar = async (v: Versao) => {
     if (!editor) return;
+    if (!destravadoRef.current) return avisoTexto.current();
     try {
       const c = await armazenamento.lerVersao(inicial.id, v.n);
-      editor.commands.setContent(c.doc, true);
-      mexeu.current = true;
-      marco.current = `restaurou a versão ${v.n}`;
-      mudarMeta(c.meta);
-      setHistorico(null);
-      avisar(`Versão ${v.n} restaurada. Dá para desfazer com ${atalho('Mod-z')}.`);
+      const antes = { doc: editor.getJSON() as Roteiro['doc'], meta: metaRef.current };
+      porNoTexto(c.doc as Roteiro['doc'], c.meta, `restaurou a versão ${v.n}`);
+      setVersaoAberta(null);
+      // o desfazer (a caixinha de sempre) devolve o texto de antes da restauração
+      setVoltaDaVersao({
+        vez: Date.now(),
+        texto: `Versão ${v.n} restaurada`,
+        desfazer: () => {
+          porNoTexto(antes.doc, antes.meta, `desfez a volta à versão ${v.n}`);
+          setVoltaDaVersao(null);
+        },
+      });
     } catch {
       avisar('Não consegui restaurar essa versão.');
     }
@@ -1348,6 +1378,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   };
 
   const original = inicial.original;
+  // #345: o baixar original mora só na vista do original (o canto dela), fora do topo
+  const baixaOOriginal = comServidor && (sou || !!inicial.aberto) && !!original;
   const baixarODoc = async () => {
     if (!original) return;
     try {
@@ -1531,7 +1563,29 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     />
   );
   /* as informações da revisão (#240, #343): o estado e a linha do tempo do card */
-  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} chegou={inicial.criadoEm} />;
+  // #345: as versões do texto na linha do tempo, cada uma com o "ver" e, quando dá para mudar o texto, o "restaurar"
+  // (a mais recente é o texto de agora: só o "ver")
+  // o restaurar muda o texto: segue o cadeado, como digitar (fechado, ele chacoalha e avisa; no celular, que não muda o
+  // texto da revisão, só o "ver")
+  const podeRestaurar = veVersoes && !leitura && !!editor && temCadeado;
+  const doTexto: ItemDoTempoComAcoes[] = versoes.map((v, i) => ({
+    quando: v.criadoEm,
+    texto: fraseDaVersao(v),
+    doPROMeiro: true,
+    acoes: (
+      <>
+        <button type="button" className="botao-texto versao-ver" aria-label={`Ver a versão ${v.n}`} onClick={(e) => setVersaoAberta({ v, origem: e.currentTarget.closest('li') })}>
+          ver
+        </button>
+        {podeRestaurar && i > 0 && (
+          <button type="button" className="botao-texto versao-restaurar" aria-label={`Restaurar a versão ${v.n}`} onClick={() => void restaurar(v)}>
+            restaurar
+          </button>
+        )}
+      </>
+    ),
+  }));
+  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} chegou={inicial.criadoEm} doTexto={doTexto} />;
   const avisosDoTrello = (
     <>
       {perguntaProducao && (
@@ -1764,13 +1818,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </button>
       {exportando && (
         <div className="menu menu-exportar" role="menu">
-          {/* no celular, o histórico mora aqui */}
-          {celular && comServidor && (sou || inicial.aberto) && (
-            <>
-              <button role="menuitem" className="menu-item" onClick={() => (setExportando(false), void abrirHistorico())}><Selo nome="historico" /><span className="menu-texto">Histórico de versões</span></button>
-              <div className="menu-sep" />
-            </>
-          )}
           <button role="menuitem" className="menu-item alto" onClick={() => exportarComo('docx')}>
             <Selo nome="arquivo" /><span className="menu-texto"><strong>Roteiro em Word</strong><small>Padronizado, com a lista de artes no fim</small></span>
           </button>
@@ -1895,18 +1942,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               )}
               {comServidor && (sou || inicial.aberto) && (
                 <>
-                  {original && (
-                    <button className="botao-icone baixar-original" aria-label={`Baixar o original, ${original.nome}`} onClick={() => void baixarODoc()}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5" />
-                        <path className="seta-baixar" d="M12 11v6 M9.5 14.5L12 17l2.5-2.5" />
-                      </svg>
-                      <span className="dica" role="tooltip">Baixar o original<small>{original.nome} · {tamanhoLegivel(original.tamanho)}</small></span>
-                    </button>
-                  )}
-                  <button className="botao-icone" title="Histórico de versões" aria-label="Histórico de versões" aria-expanded={!!historico} onClick={abrirHistorico}>
-                    <Icone nome="historico" tam={18} />
-                  </button>
                   {!inicial.aberto && (
                   <div className="compartilhar">
                     <button className={`visibilidade ${publico || pessoas.length ? 'publico' : ''}`} aria-haspopup="dialog" aria-expanded={compartilhando} onClick={() => setCompartilhando((v) => !v)}>
@@ -1946,10 +1981,20 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
             {paginas && <FundoDasFolhas paginas={paginas} />}
             {/* o canto da folha (#240, #279): o cadeado, a folha (Coluna | Página, #257) e a vista (Marcações | Original)
                 lado a lado, na mesma altura, sem um por cima do outro */}
-            {(vista === 'texto' || (temOriginal && !seletorNaNav)) && (
+            {(vista === 'texto' || (noOriginal && (baixaOOriginal || !seletorNaNav))) && (
               <div className="canto-da-folha">
                 {temCadeado && vista === 'texto' && cadeado}
                 {vista === 'texto' && <SeletorDaFolha folha={folhaDoTexto} mudar={escolherAFolha} />}
+                {/* #345: o baixar original mora na vista do original, no canto dela */}
+                {noOriginal && baixaOOriginal && original && (
+                  <button className="botao-icone baixar-original" aria-label={`Baixar o original, ${original.nome}`} onClick={() => void baixarODoc()}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5" />
+                      <path className="seta-baixar" d="M12 11v6 M9.5 14.5L12 17l2.5-2.5" />
+                    </svg>
+                    <span className="dica" role="tooltip">Baixar o original<small>{original.nome} · {tamanhoLegivel(original.tamanho)}</small></span>
+                  </button>
+                )}
                 {temOriginal && !seletorNaNav && seletorDaVista}
               </div>
             )}
@@ -2059,28 +2104,17 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           {/* só em roteiro individual: com mais gente, desfazer pelo controle ficaria confuso */}
           {editor && sou && !publico && pessoas.length === 0 && !celular && <LinhaDoTempo editor={editor} versao={docVersao} />}
 
-          {historico && (
-            <aside className="historico" aria-label="Histórico de versões">
-              <div className="historico-topo">
-                <span className="rotulo">Histórico</span>
-                <button className="botao-icone pequeno" aria-label="Fechar histórico" onClick={() => setHistorico(null)}><Icone nome="fechar" tam={14} /></button>
-              </div>
-              {historico.length === 0 && <p className="suave pequeno">A primeira versão aparece assim que o roteiro for salvo.</p>}
-              <ol>
-                {historico.map((v, i) => (
-                  <li key={v.n}>
-                    <span className="historico-n">{v.n}</span>
-                    <span className="historico-corpo">
-                      <strong>{v.motivo[0].toUpperCase() + v.motivo.slice(1)}</strong>
-                      <span className="suave pequeno">{haQuantoTempo(v.criadoEm)}{v.por ? ` · ${v.por.nome}` : ''}</span>
-                    </span>
-                    {i === 0 ? <span className="suave pequeno">mais recente</span> : <button className="botao-texto" onClick={() => restaurar(v)}>Restaurar</button>}
-                  </li>
-                ))}
-              </ol>
-              <p className="suave pequeno">Uma versão é guardada a cada 5 minutos de edição e sempre que você exporta.</p>
-            </aside>
+          {versaoAberta && (
+            <VersaoAberta
+              id={inicial.id}
+              versao={versaoAberta.v}
+              agora={saida.texto.completo}
+              origem={versaoAberta.origem}
+              restaurar={podeRestaurar && versaoAberta.v.n !== versoes[0]?.n ? () => void restaurar(versaoAberta.v) : undefined}
+              fechar={() => setVersaoAberta(null)}
+            />
           )}
+          <CaixinhaDoDesfazer caixinha={voltaDaVersao && { id: voltaDaVersao.vez, texto: voltaDaVersao.texto, desfazer: voltaDaVersao.desfazer, fechar: () => setVoltaDaVersao(null) }} />
 
           {editor && barra && !leitura && !menu && !popover && <BarraFlutuante editor={editor} x={barra.x} y={barra.y} />}
           {editor && balao?.tipo === 'selecao' && (

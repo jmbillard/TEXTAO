@@ -28,6 +28,22 @@ export function rotuloDaVolta(hash: string): string {
   return 'Voltar';
 }
 
+/** Os caminhos do topo (a mesma lista de `IdDoCaminho`, em modelo/hoje.ts). */
+type CaminhoDoTopo = 'hoje' | 'agenda' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta';
+
+/** O caminho do topo da tela de origem (#345): o roteiro aberto acende no topo a tela de onde a pessoa veio, a mesma do
+    voltar (o Montar mora na Pauta, a campanha nas Campanhas); a tela fora dos caminhos, nenhum. */
+export function caminhoDaVolta(hash: string): CaminhoDoTopo | null {
+  if (/^#\/pauta(\/|$)/.test(hash)) return 'pauta';
+  if (/^#\/(designer|editor)\/producoes\/?$/.test(hash)) return 'producoes';
+  if (/^#\/campanhas(\/|$)/.test(hash)) return 'campanhas';
+  if (/^#\/designer\/?$/.test(hash)) return 'agenda';
+  if (/^#\/(redator|editor|roteiros)(\/|$)/.test(hash)) return 'roteiros';
+  if (/^#\/filmes(\/|$)/.test(hash)) return 'filmes';
+  if (/^#?\/?$/.test(hash)) return 'hoje';
+  return null;
+}
+
 /**
  * A origem depois de uma troca de tela: abrir o roteiro de outra tela guarda essa tela; andar de um roteiro para outro
  * (o anterior, o próximo, o envio) mantém a de antes, e sair para outra tela também (até abrir um roteiro de novo).

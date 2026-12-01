@@ -1,0 +1,43 @@
+/* As versões guardadas do texto do roteiro na linha do tempo da lateral (#345): cada versão (uma a cada 5 minutos de
+   edição, e a cada exportação, restauração ou mudança de arte que veio de fora) vira um evento da linha do tempo, com
+   quem e o quê ("Lia editou o texto"). Puro. */
+
+/** A versão como o servidor lista (a rota das versões do roteiro). */
+export interface VersaoGuardada {
+  n: number;
+  criadoEm: string;
+  por: { nome: string } | null;
+  motivo: string;
+}
+
+/** O que cada motivo guardado diz, depois do nome de quem fez. */
+const DO_MOTIVO: Record<string, string> = {
+  criação: 'criou o texto',
+  edição: 'editou o texto',
+  exportou: 'exportou o texto',
+  começou: 'começou o texto',
+  'começou do arquivo': 'começou o texto pelo arquivo',
+  'começou do colado': 'começou o texto pelo colado',
+  enviado: 'enviou o texto',
+};
+
+/** A frase da versão na linha do tempo: "Lia editou o texto"; sem o nome, "Editou o texto". */
+export function fraseDaVersao(v: VersaoGuardada): string {
+  const motivo = v.motivo.trim();
+  const acao = DO_MOTIVO[motivo] ?? (/^enviado:\s*/.test(motivo) ? `enviou o texto (${motivo.replace(/^enviado:\s*/, '')})` : motivo || 'guardou o texto');
+  const nome = v.por?.nome?.trim();
+  return nome ? `${nome} ${acao}` : acao[0].toUpperCase() + acao.slice(1);
+}
+
+/** Junta os eventos de duas listas na ordem da linha do tempo: o mais recente primeiro (o empate fica na ordem dada). */
+export function juntarNoTempo<T extends { quando: string }>(...listas: readonly (readonly T[])[]): T[] {
+  const t = (x: T) => {
+    const n = Date.parse(x.quando);
+    return Number.isNaN(n) ? -Infinity : n;
+  };
+  return listas
+    .flat()
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => t(b.x) - t(a.x) || a.i - b.i)
+    .map((o) => o.x);
+}

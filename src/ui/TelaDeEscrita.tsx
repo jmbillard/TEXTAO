@@ -21,7 +21,7 @@ import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useTelaDeCelular } from './faixa';
-import { MarcaDeSalvo, type Salvamento } from './pecas';
+import { BotaoDeVoltar, MarcaDeSalvo, type Salvamento } from './pecas';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, trocarComTransicao } from './util';
@@ -505,9 +505,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       )}
       {topo}
       <div className="escrita-barra" role="toolbar" aria-label="O roteiro">
-        <button type="button" className="botao-texto escrita-voltar" onClick={voltar}>
-          <Icone nome="voltar" tam={14} traco={2} /> {rotuloDoVoltar ?? 'Roteiros'}
-        </button>
+        {/* #345: o mesmo voltar da revisão (a peça `BotaoDeVoltar`) */}
+        <BotaoDeVoltar rotulo={rotuloDoVoltar ?? 'Roteiros'} voltar={voltar} className="escrita-voltar" />
         {escreve ? (
           <MarcaDeSalvo marca={marca} semConexao={gravacao === 'sem-conexao'} className="escrita-salvo" />
         ) : (

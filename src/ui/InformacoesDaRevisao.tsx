@@ -9,7 +9,8 @@ import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
-import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, ListaDoTempo, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, ListaDoTempo, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
+import { juntarNoTempo } from '../modelo/versoesDoTexto';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
@@ -124,10 +125,11 @@ const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard 
  * tempo do card, a mesma peça do card aberto (`ListaDoTempo`): vertical, a mais recente primeiro, com o quando relativo
  * (hoje, ontem…), uns 8 à vista e o resto rolando. Antes do card, o estado "Na revisão" e quando o roteiro chegou.
  */
-export function InformacoesDaRevisao({ producao, chegou }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string }) {
+export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string; /** #345: as versões guardadas do texto, com o "ver" e o "restaurar", na mesma linha do tempo */ doTexto?: readonly ItemDoTempoComAcoes[] }) {
   const { lida } = producao;
   const etapa = lida?.card?.etapa ?? null;
-  const itens = lida?.producao ? linhaDoTempoDoCard(lida.eventos) : chegou ? [{ quando: chegou, texto: 'chegou', doPROMeiro: true }] : [];
+  const doCard: ItemDoTempoComAcoes[] = lida?.producao ? linhaDoTempoDoCard(lida.eventos) : chegou ? [{ quando: chegou, texto: 'chegou', doPROMeiro: true }] : [];
+  const itens = juntarNoTempo(doCard, doTexto);
 
   return (
     <section className="cartao info-da-revisao" aria-label="A Produção">

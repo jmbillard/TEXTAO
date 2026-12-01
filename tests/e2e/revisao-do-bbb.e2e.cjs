@@ -161,6 +161,31 @@ const barraNosCantos = (p) =>
     return fora;
   });
 
+/** #345: os campos com contorno (os caminhos, as linhas das artes) que algum ancestral que corta (o overflow) corta:
+    o contorno (o anel de 1 px, a sombra) e o raio inteiros, em cima e embaixo. */
+const contornosCortados = (p, bloco, campos) =>
+  p.evaluate(
+    ([bloco, campos]) => {
+      const fora = [];
+      for (const el of document.querySelectorAll(`${bloco} ${campos}`)) {
+        const r = el.getBoundingClientRect();
+        if (r.height < 2) continue;
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          const cs = getComputedStyle(a);
+          if (cs.overflowY === 'visible' && cs.overflowX === 'visible') continue;
+          const c = a.getBoundingClientRect();
+          const topo = c.top + a.clientTop;
+          const base = topo + a.clientHeight;
+          // o contorno passa 1 px para fora da caixa
+          if (r.top - 1 < topo - 0.5 || r.bottom + 1 > base + 0.5) fora.push(`${el.className} cortado por ${a.className} (${Math.round(r.top)}–${Math.round(r.bottom)} em ${Math.round(topo)}–${Math.round(base)})`);
+          if (a.matches(bloco)) break;
+        }
+      }
+      return fora;
+    },
+    [bloco, campos],
+  );
+
 async function naRevisao(navegador, s, { tema, celular }) {
   const onde = `${celular ? 'celular' : 'computador'}, ${tema}`;
   const nome = `${celular ? 'celular' : 'computador'}-${tema}`;
@@ -193,6 +218,19 @@ async function naRevisao(navegador, s, { tema, celular }) {
     await ctx.close();
     return;
   }
+
+  // #345: o contorno do primeiro e do último campo dos caminhos (as bases, o projeto) e das linhas das artes inteiro,
+  // sem corte em cima e embaixo
+  const caminhosDoBloco = p.locator('.caminhos-da-revisao');
+  await caminhosDoBloco.waitFor({ timeout: 15000 });
+  if (!celular) await p.locator('aside.lado').evaluate((l) => l.scrollTo(0, l.querySelector('.caminhos-da-revisao').offsetTop - 200));
+  else await caminhosDoBloco.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(700);
+  assert.ok((await caminhosDoBloco.locator('.cda-caminho').count()) >= 2, `${onde}: os caminhos`);
+  assert.deepEqual(await contornosCortados(p, '.caminhos-da-revisao', '.cda-caminho'), [], `${onde}: os caminhos com o contorno inteiro`);
+  assert.deepEqual(await contornosCortados(p, '.artes-da-revisao', '.cda-caminho, .pa-arte, .ar-parte'), [], `${onde}: as artes com o contorno inteiro`);
+  await capturar(p, `11-caminhos-${nome}`);
+  if (!celular) await p.locator('aside.lado').evaluate((l) => l.scrollTo(0, 0));
 
   // 1. a pontuação sobrando: na lista (a do card e a da revisão) e na marca do texto
   const artes = p.locator('.artes-da-revisao');
@@ -409,6 +447,9 @@ async function aVolta(navegador, s, email = LIA) {
     await p.locator('article.folha .texto').waitFor({ timeout: 20000 });
     const voltar = p.locator('.topo .aberto-voltar');
     assert.equal((await voltar.innerText()).trim(), rotulo, `${origem}: o voltar diz "${rotulo}"`);
+    // #345: o topo marca a tela de onde se abriu o roteiro, como o voltar
+    const caminho = { producoes: 'producoes', hoje: 'hoje' }[origem];
+    if (caminho) assert.equal(await p.locator(`.pagina.editor > .barra-topo .caminhos-do-topo .topo-${caminho}[aria-current]`).count(), 1, `${origem}: o topo marca ${rotulo}`);
     await voltar.click();
     await p.waitForFunction((h) => location.hash === h, hash, { timeout: 10000 }).catch(async () => assert.fail(`${origem}: voltou para ${await p.evaluate(() => location.hash)}, não para ${hash}`));
     await card.getByRole('link', { name: 'Ver o roteiro' }).first().waitFor({ timeout: 15000 });

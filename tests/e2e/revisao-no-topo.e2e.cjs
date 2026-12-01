@@ -92,12 +92,23 @@ const contrasteNaPagina = () => {
     return (x + 0.05) / (y + 0.05);
   };
   const loc = document.querySelector('.texto .p-loc .marca-ed');
+  // #345: a bolinha do salvo, verde (o --ok do tema), com contraste sobre a barra
+  const bolinha = document.querySelector('.topo .marca-de-salvo[data-salvamento="salvo"] .bolinha-estado');
+  const ok = (() => {
+    const t = document.createElement('i');
+    t.style.color = getComputedStyle(document.body).getPropertyValue('--ok');
+    document.body.append(t);
+    const c = getComputedStyle(t).color;
+    t.remove();
+    return c;
+  })();
   const locutor = document.querySelector('.claquete input[aria-label="Locutor"]');
   const selo = document.querySelector('.claquete .campo-selo .duvida');
   return {
     loc: loc ? razao(getComputedStyle(loc).color, fundo(loc.closest('.folha'))) : null,
     locutor: locutor ? razao(getComputedStyle(locutor, '::placeholder').color, fundo(locutor)) : null,
     selo: selo ? razao(getComputedStyle(selo).color, fundo(selo)) : null,
+    salvo: bolinha ? { cor: getComputedStyle(bolinha).backgroundColor, ok, razao: razao(getComputedStyle(bolinha).backgroundColor, fundo(bolinha.parentElement)) } : null,
   };
 };
 
@@ -149,6 +160,10 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.ok(c.loc >= 4.5, `${onde}: o LOC: com ${c.loc?.toFixed(2)}:1`);
   assert.ok(c.locutor >= 4.5, `${onde}: os ??? do locutor com ${c.locutor?.toFixed(2)}:1`);
   if (c.selo !== null) assert.ok(c.selo >= 4.5, `${onde}: os ?? do selo com ${c.selo.toFixed(2)}:1`);
+  if (!celular) {
+    assert.equal(c.salvo?.cor, c.salvo?.ok, `${onde}: o salvo com a bolinha verde, o --ok (${JSON.stringify(c.salvo)})`);
+    assert.ok(c.salvo.razao >= 3, `${onde}: a bolinha do salvo com contraste sobre a barra (${c.salvo.razao.toFixed(2)}:1)`);
+  }
 
   if (CAPTURAS) {
     mkdirSync(CAPTURAS, { recursive: true });
@@ -182,6 +197,18 @@ async function naRevisao(navegador, s, { tema, celular }) {
     await p.locator('.atalhos-cartao', { hasText: 'Revisão' }).waitFor({ timeout: 2000 });
     await p.keyboard.press('Escape');
     await p.locator('.atalhos-cartao').waitFor({ state: 'detached', timeout: 2000 });
+  }
+
+  // #345: aberto das Produções, o topo marca as Produções, como o voltar
+  if (!celular) {
+    await p.evaluate(() => (location.hash = '#/designer/producoes'));
+    await p.locator('.pagina:not(.editor) .caminhos-do-topo .topo-producoes[aria-current]').waitFor({ timeout: 15000 });
+    await p.evaluate((rid) => (location.hash = `#/r/${rid}`), id);
+    await p.locator('.pagina.editor > .topo .aberto-voltar').waitFor({ timeout: 15000 });
+    await p.waitForFunction(() => document.querySelector('.pagina.editor > .topo .aberto-voltar')?.textContent?.trim() === 'Produções', null, { timeout: 5000 });
+    const barraDepois = p.locator('.pagina.editor > .barra-topo');
+    assert.equal(await barraDepois.locator('.caminhos-do-topo .topo-producoes[aria-current]').count(), 1, `${onde}: aberto das Produções, o topo marca as Produções`);
+    assert.equal(await barraDepois.locator('.caminhos-do-topo .topo-agenda[aria-current]').count(), 0, `${onde}: e não a Fila`);
   }
 
   assert.deepEqual(erros, [], `${onde}: sem erro na página`);
