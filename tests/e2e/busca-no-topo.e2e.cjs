@@ -152,8 +152,10 @@ async function oResultadoNaTela(navegador, url) {
     await p.locator('.prod-cabeca').waitFor();
     await p.locator('.lupa-do-topo .busca.lupa').click();
     await p.keyboard.type('cozinha');
-    await p.locator('.prod-achado').first().waitFor();
-    assert.ok((await p.locator('.prod-achado').first().textContent()).includes('Cozinha'), 'as Produções: o achado aparece na tela');
+    // #350: o achado aparece na visualização da tela (o card, só os que batem), sem trocar a tela por uma lista
+    await p.locator('.prod-na-busca').waitFor();
+    await p.locator('.prod-card', { hasText: 'Cozinha' }).first().waitFor();
+    await p.waitForFunction(() => [...document.querySelectorAll('.prod-card .prod-atracao, .prod-card .prod-claquete')].length > 0 && [...document.querySelectorAll('.prod-card')].every((c) => /cozinha/i.test(c.textContent)));
     // trocar de tela solta a busca: a tela nova chega com a lupa fechada e vazia
     await p.locator('.caminhos-do-topo a.topo-campanhas').click();
     await p.locator('.prod-cabeca h1', { hasText: 'Campanhas' }).first().waitFor().catch(() => {});

@@ -233,6 +233,9 @@ button.cu-titulo:hover { background: var(--neutro); }
    inteira rola junto com o card (nenhuma área de rolagem própria, que cortava a barra). Recolhida, o resumo é o último
    evento inteiro, a mesma peça (ItemDoTempo), quebrando em vez de cortar com "…" */
 .cu-tempo-lista { --tempo-linha: 27px; list-style: none; display: flex; flex-direction: column; margin: 2px 0 0; padding: 0; font-size: 13px; line-height: 19px; color: var(--tinta2); }
+/* na lateral da revisão (#343), a mesma lista mostra uns 8 e o resto rola dentro dela (o #349 tirou a rolagem própria
+   só do card aberto, onde ela cortava a barra) */
+.cu-tempo-lista.ir-tempo { max-height: calc(8.5 * var(--tempo-linha)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .cu-tempo-item { display: grid; grid-template-columns: 5px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; min-height: var(--tempo-linha, 27px); padding: 4px 0; box-sizing: border-box; }
 .cu-tempo-item::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
 .cu-tempo-item.ultimo::before { background: var(--ultra); }

@@ -148,11 +148,15 @@ async function aEditora(navegador, url, api) {
   // a lupa acha nas claquetes da pauta
   await p.keyboard.press('/');
   await p.keyboard.type('novela');
-  await p.locator('.prod-achado-abrir', { hasText: 'Novela Sinfonia' }).waitFor();
-  assert.match(await p.locator('.prod-achado-abrir').first().innerText(), /Bruno Regis/);
+  // #350: na visualização escolhida, só as claquetes que batem
+  await p.locator('.prod-na-busca').waitFor();
+  await cardDe(p, 'Novela Sinfonia').waitFor();
+  await p.waitForFunction(() => [...document.querySelectorAll('.prod-blocos .vaga-y:not(.saindo) .prod-claquete-texto')].every((e) => e.textContent.trim().startsWith('Novela Sinfonia')));
+  assert.match(await cardDe(p, 'Novela Sinfonia').first().innerText(), /Bruno Regis/);
   await capturar(p, '04-editora-busca');
   await p.keyboard.press('Escape');
-  await p.locator('.prod-achado-abrir').first().waitFor({ state: 'detached' });
+  await p.locator('.prod-na-busca').waitFor({ state: 'detached' });
+  await cardDe(p, 'Cozinha de Vó').waitFor();
 
   // o card aberto universal, no ponto de vista do editor: a Cozinha, editada, com o "Desmarcar editada"
   await cardDe(p, 'Cozinha de Vó').click();

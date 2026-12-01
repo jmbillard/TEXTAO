@@ -7,7 +7,8 @@
 //    em cada ponto preso do fio, #333) e as bolas do logo; no computador, a neve nas margens do Hoje (#333), fora da
 //    mesa, da cabeça e da barra do topo; no celular, sem neve; a Fila e as Produções só com as bolas do logo (nem
 //    varal, nem neve, nem a régua da agenda); nenhuma peça cobre um controle do topo, a cabeça do Hoje ou os blocos, e
-//    o ponto do meio de cada controle do topo é dele; com o movimento reduzido, a neve parada;
+//    o ponto do meio de cada controle do topo é dele; com o movimento reduzido, a neve parada; na revisão (#343), as
+//    bolas do logo inteiras, sem corte e sem a barra do roteiro por cima, no claro e no escuro;
 // 2. nos 5 estilos: as bolas do logo, sem o gorro; o Hoje com a neve e uma bola em cada ponto preso; nada coberto;
 // 3. 31/12 às 22h: as taças e a contagem ("faltam 2h00 para 2027") na cabeça do Hoje, sem cobrir nada; a Fila sem
 //    nada (no Ano Novo não há enfeite pendurado no logo); da Fila, o clique no "Hoje" do menu leva ao Hoje;
@@ -21,6 +22,7 @@
 // NODE_PATH=$(npm root -g) npm run e2e:enfeites
 const assert = require('node:assert/strict');
 const { montar } = require('./inicio.cjs');
+const { bolasCortadas } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -205,6 +207,19 @@ async function rodar() {
         assert.deepEqual(await cobertos(p), [], `o Natal na ${nome} ${onde}: nada coberto`);
         ok(`a ${nome} ${onde} só com as bolas do logo, sem cobrir o topo`);
       }
+      // #343: a revisão do roteiro, com a barra do roteiro (presa no alto, com o fundo dela) logo embaixo da barra do
+      // topo: as bolas inteiras, sem corte e sem nada por cima, no claro e no escuro, e sem cobrir os controles
+      for (const tema of ['light', 'dark']) {
+        await p.emulateMedia({ colorScheme: tema });
+        await p.goto(`${s.url}#/r/roteiro-hoje-0`);
+        await p.locator('.pagina.editor > .topo').waitFor({ timeout: 30000 });
+        await p.locator('.bib-marca .bolas-do-logo .bola').first().waitFor();
+        await p.waitForTimeout(700);
+        assert.deepEqual(await bolasCortadas(p), [], `a revisão ${onde}, ${tema}: as bolas do logo inteiras`);
+        assert.deepEqual(await cobertos(p), [], `a revisão ${onde}, ${tema}: nada coberto`);
+      }
+      await p.emulateMedia({ colorScheme: null });
+      ok(`a revisão ${onde}: as bolas do logo inteiras, por cima da barra do roteiro, no claro e no escuro`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }

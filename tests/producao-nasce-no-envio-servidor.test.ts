@@ -1,0 +1,289 @@
+// @vitest-environment node
+import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
+import { afterEach, describe, expect, it } from 'vitest';
+// @ts-expect-error módulo JS sem tipos
+import { abrirBanco, criarApp } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarTrello } from '../servidor/trello.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
+
+/* #354 (a virada de um quarto de volta): com o aviso do Trello ligado, a releitura do Teable não roda, e a Produção
+   precisa nascer sem ele. O envio ao Trello cria a Produção na hora, pelo card que acabou de criar (as artes, os
+   designers e a praça do envio); o aviso desse card, quando chega, só confirma, sem duplicar. A recuperação do que
+   faltou (o webhook fora) cria a Produção do card do PROMeiro (o envio conhecido) e do card criado numa lista de entrada
+   que o aviso conhece (as das praças, a reserva, a do VT e a dos filmes); os outros cards ficam como antes. Sem regra
+   nova: a criação passa pela mesma tradução do aviso (eventosDoAviso). Trello e Teable de mentira: nada é registrado
+   no Trello de verdade; ids, nomes e segredos inventados. */
+
+const CHEFE = 'chefe@empresa.com';
+const SEGREDO = 'segredo-de-mentira';
+const PROMEIRO = 'https://promeiro.exemplo.com';
+const ROTA = '/api/trello/aviso';
+const CALLBACK = `${PROMEIRO}${ROTA}`;
+const QUADRO = 'quadroFalso';
+const ENV = {
+  TRELLO_AVISO: '1',
+  CADASTRO_ADMINS: CHEFE,
+  TRELLO_KEY: 'k',
+  TRELLO_TOKEN: 't',
+  TRELLO_QUADRO: QUADRO,
+  TRELLO_LISTA: 'lReserva',
+  TRELLO_LISTA_SP: 'lEntradaSP',
+  TRELLO_SAIDA_SP: 'lSaidaSP',
+  TRELLO_LISTA_RJ: 'lEntradaRJ',
+  TRELLO_SAIDA_RJ: 'lSaidaRJ',
+  TRELLO_LISTA_VT: 'lEntradaVT',
+  TRELLO_LISTA_FILMES: 'lFilmes',
+  TRELLO_LISTA_ENTREGUES: 'lEntregues',
+  TRELLO_PRACAS: 'SP=opSP,RJ=opRJ',
+  TRELLO_SEGREDO: SEGREDO,
+  PROMEIRO_URL: `${PROMEIRO}/`,
+  ...TEABLE_FALSO,
+  TEABLE_PG_URL: 'postgres://falso',
+  TEABLE_PG_ESQUEMA: 'bseFalso',
+};
+
+type Membro = { id: string; fullName: string; username: string };
+type CardFalso = {
+  name?: string;
+  idList?: string;
+  members?: Membro[];
+  checklists?: { id: string; name: string; checkItems: { id: string; name: string; state: 'complete' | 'incomplete' }[] }[];
+};
+type Acao = { id: string; type: string; date: string; [k: string]: unknown };
+
+/** O Trello de mentira: os webhooks, as ações do quadro (da mais nova à mais velha, com since, limit e filter), o card
+    criado pelo envio (com a lista e o checklist) e a leitura do card. */
+function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
+  const pedidos: string[] = [];
+  const webhooks: { id: string; callbackURL: string; idModel: string; active: boolean }[] = [];
+  let novos = 0;
+  const ok = (dados: unknown) => ({ ok: true, status: 200, json: async () => dados, text: async () => JSON.stringify(dados), arrayBuffer: async () => new ArrayBuffer(4) });
+  const nada = { ok: false, status: 404, json: async () => ({}), text: async () => 'not found' };
+  const buscar = async (endereco: string, init: RequestInit = {}) => {
+    const url = new URL(endereco);
+    const metodo = init.method ?? 'GET';
+    const rota = url.pathname.replace(/^\/1/, '');
+    pedidos.push(`${metodo} ${rota}`);
+    if (metodo === 'GET' && rota === '/tokens/t/webhooks') return ok(webhooks);
+    if (metodo === 'POST' && rota === '/webhooks') {
+      const novo = { id: `webhook${webhooks.length + 1}`, active: true, ...JSON.parse(String(init.body)) };
+      webhooks.push(novo);
+      return ok(novo);
+    }
+    if (metodo === 'GET' && rota === `/boards/${QUADRO}/actions`) {
+      const p = url.searchParams;
+      const tipos = (p.get('filter') ?? '').split(',').filter(Boolean);
+      const lista = [...acoes].sort((a, b) => (a.date < b.date ? 1 : -1)).filter((a) => (!tipos.length || tipos.includes(a.type)) && (!p.get('since') || a.date >= String(p.get('since'))));
+      return ok(lista.slice(0, Number(p.get('limit') ?? 50)));
+    }
+    if (metodo === 'GET' && rota.startsWith(`/boards/${QUADRO}/`)) return ok([]);
+    if (metodo === 'POST' && rota === '/cards') {
+      const corpo = JSON.parse(String(init.body));
+      const id = `cardEnviado${++novos}`;
+      cards[id] = { name: corpo.name, idList: corpo.idList, checklists: [] };
+      return ok({ id, shortUrl: `https://trello.com/c/ENV${novos}` });
+    }
+    if (metodo === 'POST' && rota === '/checklists') {
+      const card = cards[String(url.searchParams.get('idCard'))];
+      const lista = { id: `ck${card.checklists!.length + 1}`, name: String(url.searchParams.get('name')), checkItems: [] };
+      card.checklists!.push(lista);
+      return ok({ id: lista.id });
+    }
+    const doItem = /^\/checklists\/(\w+)\/checkItems$/.exec(rota);
+    if (metodo === 'POST' && doItem) {
+      const lista = Object.values(cards).flatMap((c) => c.checklists ?? []).find((l) => l.id === doItem[1])!;
+      lista.checkItems.push({ id: `i${lista.checkItems.length + 1}`, name: String(url.searchParams.get('name')), state: 'incomplete' });
+      return ok({});
+    }
+    if (metodo === 'POST' && /^\/cards\/\w+\/attachments$/.test(rota)) return ok({ id: 'anexoPdf' });
+    if (metodo === 'POST' && /^\/cards\/\w+\/idMembers$/.test(rota)) return ok({});
+    if (metodo === 'PUT' && /\/customField\//.test(rota)) return ok({});
+    const doCard = /^\/cards\/([A-Za-z0-9]+)$/.exec(rota);
+    if (metodo === 'GET' && doCard) {
+      const c = cards[doCard[1]];
+      if (!c) return nada;
+      const members = c.members ?? [];
+      return ok({ id: doCard[1], name: c.name, idBoard: QUADRO, idList: c.idList, closed: false, labels: [], idMembers: members.map((m) => m.id), members, customFieldItems: [], checklists: c.checklists ?? [], attachments: [] });
+    }
+    if (metodo === 'GET' && /^\/cards\/\w+\/actions$/.test(rota)) return ok([]);
+    return nada;
+  };
+  return { buscar, pedidos, cards };
+}
+
+let parar: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await parar?.();
+  parar = null;
+});
+
+type Linha = { id: string; fields: Record<string, unknown> };
+type Evento = { tipo: string; acao: string; depois: string | null };
+type Producao = { id: string; claquete: string; praca: string; etapa: string; designers: string[]; artes: string[]; artesQuantidade: number | null; roteiroId: string | null; teableRegistro: string | null; eventos: Evento[] };
+
+async function comServidor({ acoes = [] as Acao[], cards = {} as Record<string, CardFalso>, exibicoes = [] as Linha[], atracoes = [] as Linha[], designers = [] as Linha[] } = {}) {
+  const falso = trelloFalso(acoes, cards);
+  const nomes: Record<string, string> = { ARTE_producao: 'arte_producao_pg', designers: 'designers_pg' };
+  if (exibicoes.length) nomes.exibicoes = 'exibicoes_pg';
+  if (atracoes.length) nomes.atracoes = 'atracoes_pg';
+  const teable = teableFalso(nomes, { registros: { ARTE_producao: [], designers, exibicoes, atracoes } });
+  const db = abrirBanco(':memory:');
+  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, esperaDoAviso: 0, trello: (e: Record<string, string>) => criarTrello(e, { buscar: falso.buscar, consultar: teable.consultar }) });
+  const servidor = createServer(app);
+  await new Promise<void>((ok) => servidor.listen(0, ok));
+  parar = async () => {
+    await app.fechar();
+    await new Promise<void>((ok) => servidor.close(() => ok()));
+  };
+  const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+  await app.tabelasProntas;
+  await app.pessoasProntas;
+  await app.avisoPronto;
+  const subida = await app.recuperacaoPronta;
+  const avisar = (corpo: unknown) => {
+    const texto = JSON.stringify(corpo);
+    return fetch(base + ROTA, { method: 'POST', body: texto, headers: { 'content-type': 'application/json', 'x-trello-webhook': createHmac('sha1', SEGREDO).update(texto + CALLBACK).digest('base64') } });
+  };
+  const chefe = (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json', ...init.headers } });
+  /** As Produções do card (com os eventos), depois de a fila dos avisos andar. */
+  const doCard = async (card: string): Promise<Producao[]> => {
+    await app.avisosEmDia();
+    await app.avisosEmDia();
+    return ((await (await chefe(`/api/producoes?card=${card}`)).json()) as { producoes: Producao[] }).producoes;
+  };
+  const roteiro = (id: string, meta: Record<string, unknown>) => {
+    const agora = new Date().toISOString();
+    (db as { prepare: (s: string) => { run: (...a: unknown[]) => unknown } })
+      .prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES (?, ?, 'Chefe', 1, ?, ?, ?, ?)")
+      .run(id, CHEFE, JSON.stringify(meta), JSON.stringify({ type: 'doc', content: [] }), agora, agora);
+  };
+  const enviar = (id: string, artes: string[]) => chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: JSON.stringify({ artes }) });
+  return { app, db, falso, avisar, doCard, roteiro, enviar, subida };
+}
+
+const QUEM: Membro = { id: 'membroBot', fullName: 'Robô do Envio', username: 'robo' };
+/** Uma ação do quadro, como o Trello manda no aviso e devolve na leitura das ações. */
+const acao = (id: string, type: string, date: string, data: Record<string, unknown>): Acao => ({ id, type, date, idMemberCreator: QUEM.id, memberCreator: QUEM, data: { board: { id: QUADRO, name: 'Quadro de teste' }, ...data } });
+const criacao = (id: string, card: string, nome: string, lista: string, date = new Date().toISOString()) => acao(id, 'createCard', date, { card: { id: card, name: nome, idShort: 7, shortLink: 'sLnk0001' }, list: { id: lista, name: lista } });
+
+describe('o envio cria a Produção na hora (#354)', () => {
+  it('com o aviso fora durante o envio, a Produção existe logo depois, com as artes, a praça e o Roteiro; o aviso que chega depois só confirma', async () => {
+    const { doCard, roteiro, enviar, avisar, app } = await comServidor();
+    roteiro('rotDoRio1', { claquete: 'Show da Noite 28/11 RJ', praca: 'RJ', programa: 'Show da Noite', dataExibicao: '2026-11-28' });
+    const r = await enviar('rotDoRio1', ['GC SHOW', 'LETTERING DO SHOW']);
+    expect(r.status, await r.clone().text()).toBe(200);
+    // nenhum aviso chegou: a Produção já está lá
+    const [p, ...outras] = await doCard('cardEnviado1');
+    expect(outras).toEqual([]);
+    expect(p).toMatchObject({ claquete: 'Show da Noite 28/11 RJ', praca: 'RJ', etapa: 'entrada', artes: ['GC SHOW', 'LETTERING DO SHOW'], artesQuantidade: 2, roteiroId: 'rotDoRio1', teableRegistro: null });
+    expect(p.eventos.map((e) => [e.tipo, e.depois])).toEqual([['criada', 'entrada']]);
+    // o aviso do card chega depois: confirma, sem outra Produção e sem outro "criada"
+    expect((await avisar({ action: criacao('acaoCriou', 'cardEnviado1', 'Show da Noite 28/11 RJ', 'lEntradaRJ'), model: { id: QUADRO } })).status).toBe(200);
+    const depois = await doCard('cardEnviado1');
+    expect(depois).toHaveLength(1);
+    expect(depois[0]).toMatchObject({ id: p.id, praca: 'RJ', artes: ['GC SHOW', 'LETTERING DO SHOW'] });
+    expect(depois[0].eventos.filter((e) => e.tipo === 'criada')).toHaveLength(1);
+    // e a recuperação, lendo a mesma criação do quadro, também não duplica
+    await app.recuperarOQueFaltou();
+    expect(await doCard('cardEnviado1')).toHaveLength(1);
+  });
+
+  it('o aviso chega antes de o envio terminar: a Produção do aviso fica, e o envio não faz outra', async () => {
+    const cards: Record<string, CardFalso> = {};
+    const { doCard, roteiro, enviar, avisar } = await comServidor({ cards });
+    roteiro('rotDeSP01', { claquete: 'Jornal 29/11 SP', praca: 'SP', programa: 'Jornal', dataExibicao: '2026-11-29' });
+    cards.cardEnviado1 = { name: 'Jornal 29/11 SP', idList: 'lEntradaSP', checklists: [] };
+    await avisar({ action: criacao('acaoAntes', 'cardEnviado1', 'Jornal 29/11 SP', 'lEntradaSP'), model: { id: QUADRO } });
+    expect(await doCard('cardEnviado1')).toHaveLength(1);
+    delete cards.cardEnviado1;
+    expect((await enviar('rotDeSP01', ['VINHETA'])).status).toBe(200);
+    const ps = await doCard('cardEnviado1');
+    expect(ps).toHaveLength(1);
+    expect(ps[0]).toMatchObject({ artes: ['VINHETA'], roteiroId: 'rotDeSP01' });
+    expect(ps[0].eventos.filter((e) => e.tipo === 'criada').map((e) => e.acao)).toEqual(['acaoAntes']);
+  });
+
+  it('os designers do envio (os membros do card do filme) entram na Produção na hora, sem esperar o Teable', async () => {
+    const MEMBRO: Membro = { id: 'membroDesigner', fullName: 'Designer do Filme', username: 'designerfilme' };
+    const cards: Record<string, CardFalso> = { cardDoFilme: { name: 'SESSÃO DE SÁBADO 26/12 - SHREK', idList: 'lFilmes', members: [MEMBRO] } };
+    const exibicoes = [{ id: 'exb1', fields: { sessao: { id: 'recSabado', title: 'Sessão de Sábado' }, data_de_exibicao: '2026-12-26T22:30:00.000Z', filme: [{ id: 'recShrek01', title: 'SHREK (2001)' }], exibicao: 'SESSÃO DE SÁBADO - SHREK (2001)', card_ID: 'cardDoFilme', labels: [] } }];
+    const atracoes = [{ id: 'recAtrSabado', fields: { atracao: 'Sessão de Sábado', pattern: [{ id: 'k1', title: 'SESSAO DE SABADO' }] } }];
+    const { doCard, roteiro, enviar } = await comServidor({ cards, exibicoes, atracoes });
+    roteiro('rotSessao', { claquete: 'SESSÃO DE SÁBADO 26/12 SP', praca: 'SP', programa: 'Sessão de Sábado', dataExibicao: '2026-12-26' });
+    expect((await enviar('rotSessao', ['GC FILME'])).status).toBe(200);
+    const [p] = await doCard('cardEnviado1');
+    expect(p).toMatchObject({ etapa: 'produzindo', designers: ['Designer do Filme'], artes: ['GC FILME'] });
+  });
+});
+
+describe('a recuperação cria a Produção do card que faltou (#354)', () => {
+  const ha = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+  it('o card criado numa lista de entrada com o webhook fora vira Produção; o card de fora das entradas, não', async () => {
+    const acoes = [
+      criacao('criouSP', 'cardEntradaSP', 'Novela das Nove 21/11 SP', 'lEntradaSP', ha(60)),
+      acao('pegou', 'addMemberToCard', ha(50), { card: { id: 'cardEntradaSP' }, idMember: 'membroX', member: { id: 'membroX', name: 'Fulano' } }),
+      criacao('criouReserva', 'cardReserva', 'Avulso 22/11', 'lReserva', ha(45)),
+      // criado numa lista de produção (nem entrada, nem saída): fica como antes
+      criacao('criouNoMeio', 'cardNoMeio', 'Card Solto 21/11 SP', 'lProduzindo', ha(40)),
+      acao('mexeuNoMeio', 'addMemberToCard', ha(30), { card: { id: 'cardNoMeio' }, idMember: 'membroX', member: { id: 'membroX', name: 'Fulano' } }),
+      // o separador (DIA N) não é Produção, nem na entrada
+      criacao('criouDia', 'cardDia', 'DIA 21', 'lEntradaSP', ha(35)),
+    ];
+    const { doCard, subida } = await comServidor({ acoes });
+    expect(subida).toMatchObject({ lidas: acoes.length });
+    const [p] = await doCard('cardEntradaSP');
+    expect(p).toMatchObject({ claquete: 'Novela das Nove 21/11 SP', praca: 'SP', etapa: 'produzindo', designers: ['Fulano'], teableRegistro: null });
+    expect(p.eventos.map((e) => e.acao)).toEqual(['criouSP', 'pegou', 'pegou:etapa']);
+    expect(await doCard('cardReserva')).toHaveLength(1);
+    expect(await doCard('cardNoMeio')).toEqual([]);
+    expect(await doCard('cardDia')).toEqual([]);
+  });
+
+  it('o card do PROMeiro (o envio conhecido) vira Produção mesmo fora das entradas', async () => {
+    const acoes = [criacao('criouMovido', 'cardDoEnvio', 'Jornal 23/11 SP', 'lProduzindo', ha(20)), criacao('criouOutro', 'cardDeOutro', 'Outro 23/11 SP', 'lProduzindo', ha(19))];
+    // o envio guardado aponta para o card (o envio terminou antes da criação da Produção, numa versão antiga)
+    const db = abrirBanco(':memory:');
+    const agora = new Date().toISOString();
+    db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES ('rotVelho', ?, 'Chefe', 1, ?, '{}', ?, ?)").run(CHEFE, JSON.stringify({ claquete: 'Jornal 23/11 SP', dataExibicao: '2026-11-23' }), agora, agora);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, url, em, por_email, por_nome) VALUES ('rotVelho', 'enviado', 'cardDoEnvio', 'https://trello.com/c/x', ?, ?, 'Chefe')").run(agora, CHEFE);
+    const servidor = await comServidorNoBanco(db, acoes);
+    const [p] = await servidor.doCard('cardDoEnvio');
+    expect(p).toMatchObject({ claquete: 'Jornal 23/11 SP', roteiroId: 'rotVelho', etapa: 'produzindo' });
+    expect(await servidor.doCard('cardDeOutro')).toEqual([]);
+  });
+
+  it('os cards de filme e de VT seguem as regras do aviso: criados na lista dos filmes ou na do VT, viram Produção', async () => {
+    const acoes = [criacao('criouVT', 'cardVT', 'VT Show da Noite 24/11 SP', 'lEntradaVT', ha(30)), criacao('criouFilme', 'cardFilme', 'SESSÃO 24/11 - SHREK', 'lFilmes', ha(25))];
+    const { doCard } = await comServidor({ acoes });
+    expect(await doCard('cardVT')).toMatchObject([{ claquete: 'VT Show da Noite 24/11 SP', etapa: 'entrada' }]);
+    expect(await doCard('cardFilme')).toMatchObject([{ claquete: 'SESSÃO 24/11 - SHREK', etapa: 'entrada' }]);
+  });
+});
+
+/** O servidor sobre um banco já preparado (o envio antigo guardado). */
+async function comServidorNoBanco(db: unknown, acoes: Acao[]) {
+  const falso = trelloFalso(acoes, {});
+  const teable = teableFalso({ ARTE_producao: 'arte_producao_pg', designers: 'designers_pg' }, { registros: { ARTE_producao: [], designers: [] } });
+  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, esperaDoAviso: 0, trello: (e: Record<string, string>) => criarTrello(e, { buscar: falso.buscar, consultar: teable.consultar }) });
+  const servidor = createServer(app);
+  await new Promise<void>((ok) => servidor.listen(0, ok));
+  parar = async () => {
+    await app.fechar();
+    await new Promise<void>((ok) => servidor.close(() => ok()));
+  };
+  const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+  await app.tabelasProntas;
+  await app.pessoasProntas;
+  await app.avisoPronto;
+  await app.recuperacaoPronta;
+  const doCard = async (card: string): Promise<Producao[]> => {
+    await app.avisosEmDia();
+    await app.avisosEmDia();
+    return ((await (await fetch(`${base}/api/producoes?card=${card}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()) as { producoes: Producao[] }).producoes;
+  };
+  return { app, doCard };
+}

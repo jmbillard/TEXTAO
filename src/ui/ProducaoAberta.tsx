@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { chaveDeArte } from '../modelo/diferencas';
@@ -24,6 +25,7 @@ import {
   mudarCampanhaDaProducao,
   mudarDesignerDaProducao,
   novaCampanhaNaProducao,
+  apagarCampanha,
   pode,
   secoesDoCardAbertas,
   subirFogoDaProducao,
@@ -46,10 +48,10 @@ import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
-import { MenuLigar, SeletorDeAtracao, atracaoSugerida } from './pecasDosCadastros';
+import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
-import { linhaDoTempoDoCard, type ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
+import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
@@ -58,7 +60,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesNoTexto, ComPosterDoFilme, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ComPosterDoFilme, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -73,7 +75,7 @@ import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/
 import { lerVersoes } from '../modelo/pauta';
 import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
-import { diaComASemana, diaEscrito as diaRelativo, quandoEscrito } from '../modelo/prazo';
+import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
 import { diariasEscritas } from '../modelo/diarias';
 import { pessoaPeloNome } from '../modelo/cardResumido';
@@ -162,20 +164,6 @@ export function ProducaoAberta(props: Props) {
   );
 }
 
-/** Um evento da linha do tempo (#295): a bolinha, quem fez e o quê (quebra dentro da linha) e o quando relativo na
-    ponta, com a data completa no `title`. A mesma peça na lista aberta e no resumo da recolhida (só spans: vai dentro
-    do botão do resumo). */
-function ItemDoTempo({ i, ultimo = false, chave }: { i: ItemDaLinhaDoTempo; ultimo?: boolean; /** a chave do item na lista (o e2e acha o que entrou por ela) */ chave?: string }) {
-  const q = quandoEscrito(i.quando);
-  return (
-    <span className={`cu-tempo-item${i.doPROMeiro ? ' promeiro' : ''}${ultimo ? ' ultimo' : ''}`} data-card={chave}>
-      <span className="cu-tempo-texto">{i.texto}</span>
-      <time dateTime={i.quando} title={q.completo}>
-        {q.curto}
-      </time>
-    </span>
-  );
-}
 const diaCurto = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 /** O campo que acabou de mudar pisca de leve (a troca), esse tempo. */
 const TROCA_MS = 450;
@@ -190,6 +178,8 @@ interface Desfazivel {
   vez: number;
   arte?: { arte: ArteDoCard; lugar: number; vez: number };
   campanha?: CampanhaDoCard;
+  /** a campanha nova pelo card (#350): o desfazer tira a ligação e, a criada agora, a campanha */
+  novaCampanha?: { campanha: CampanhaDoCard; criada: boolean };
   /** a etiqueta posta ou tirada (#237): o desfazer faz o contrário */
   etiquetaArte?: { nome: string; poe: boolean };
   etiquetaEdicao?: { linha: LinhaDoCardNaPauta; id: string; nome: string; poe: boolean };
@@ -302,6 +292,16 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao]);
+  // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
+  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo
+  const pedidosEmCurso = useRef(0);
+  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
+    const vez = ultimoPedido.current;
+    lerProducaoAberta(producao).then(
+      (l) => vez === ultimoPedido.current && !pedidosEmCurso.current && setLida(l),
+      () => {},
+    );
+  });
   useEffect(() => {
     if (!apagada) return;
     const t = setTimeout(() => setApagada(null), PRAZO_DO_DESFAZER);
@@ -333,6 +333,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const agir = async (oQue: string, pedir: () => Promise<Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>, naHora?: (l: Lida) => Lida) => {
     const antes = lida;
     const vez = ++ultimoPedido.current;
+    pedidosEmCurso.current += 1;
     setRecusa('');
     if (naHora) setLida((l) => l && naHora(l));
     try {
@@ -345,6 +346,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       if (antes) setLida(antes);
       setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
       return false;
+    } finally {
+      pedidosEmCurso.current -= 1;
     }
   };
   const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
@@ -561,11 +564,39 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       setDesfazivel(null);
     });
   };
+  /** A campanha nova pelo card (#178, #350): criada com o nome (o que já existe liga a que existe) e já ligada; a
+      caixinha desfaz (tira a ligação e, se foi criada agora, a campanha). */
   const novaCampanha = (nome: string) => {
     const n = nome.trim().replace(/\s+/g, ' ');
     if (!n) return;
     fecharMenu();
-    void agir(`criou a campanha ${n}`, () => novaCampanhaNaProducao(card.id, n));
+    setDesfazivel(null);
+    void agir(`criou a campanha ${n}`, async () => {
+      const r = await novaCampanhaNaProducao(card.id, n);
+      const c = r.feito.campanha;
+      if (c)
+        setDesfazivel({
+          texto: (
+            <>
+              {r.feito.criada ? 'Criou a campanha' : 'Ligou à campanha'} <b>{c.nome}</b>
+            </>
+          ),
+          novaCampanha: { campanha: c, criada: !!r.feito.criada },
+          vez: Date.now(),
+        });
+      return r;
+    });
+  };
+  /** O desfazer da campanha nova: tira o card dela e apaga a criada agora. */
+  const desfazerANova = ({ campanha: c, criada }: { campanha: CampanhaDoCard; criada: boolean }) => {
+    setDesfazivel(null);
+    const atual = cardAgora.current ?? card;
+    mudou({ ...atual, campanhas: (atual.campanhas ?? []).filter((x) => x.id !== c.id) });
+    void agir(`desfez a campanha ${c.nome}`, async () => {
+      const r = await mudarCampanhaDaProducao(card.id, c.id, false);
+      if (criada) await apagarCampanha(c.id);
+      return r;
+    });
   };
   const designer = (nome: string, entra: boolean) => {
     fecharMenu();
@@ -1022,21 +1053,21 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                 <Icone nome="mais" tam={14} traco={2.2} />
               </button>
             )}
-            {menu === 'campanha' && (
-              <div className="pa-menu-campanha">
-                <MenuLigar
-                  atracoes={paraLigar.map((c) => c.nome)}
-                  ligar={(nome) => {
-                    const c = paraLigar.find((x) => x.nome === nome);
-                    if (c) campanha(c, true);
-                  }}
-                  nova={novaCampanha}
-                  fechar={fecharMenu}
-                  dica="Buscar campanha"
-                  rotuloDaNova="+ Nova campanha"
-                />
-              </div>
-            )}
+            {/* #350: o mesmo balão flutuante do seletor de atração, inteiro e por cima do card */}
+            <SeletorFlutuante aberto={menu === 'campanha'} className="pa-menu-campanha">
+              <MenuLigar
+                atracoes={paraLigar.map((c) => c.nome)}
+                ligar={(nome) => {
+                  const c = paraLigar.find((x) => x.nome === nome);
+                  if (c) campanha(c, true);
+                }}
+                nova={novaCampanha}
+                fechar={fecharMenu}
+                dica="Buscar campanha"
+                rotuloDaNova="+ Nova campanha"
+                pedirONome="Nome da nova campanha"
+              />
+            </SeletorFlutuante>
           </dd>
         </>
       )}
@@ -1230,13 +1261,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <div className="cu-tempo pa-tempo">
         <Secao id="tempo" titulo="Linha do tempo" resumo={resumoDoTempo || 'nada ainda'} aberta={tempoAberto} alternar={() => alternar('tempo')}>
           {itensDoTempo.length ? (
-            // #295: vertical, a mais recente primeiro: o que acontece com o card aberto entra no topo abrindo a vaga; uns 8
-            // à vista, e o resto rola dentro da lista
-            <ol className="pa-tempo-lista cu-tempo-lista" aria-label="Linha do tempo">
-              <Vagas como="li" itens={itensDoTempo} chave={(i) => `${i.quando}|${i.texto}`}>
-                {(i) => <ItemDoTempo i={i} ultimo={i === itensDoTempo[0]} chave={`${i.quando}|${i.texto}`} />}
-              </Vagas>
-            </ol>
+            <ListaDoTempo itens={itensDoTempo} className="pa-tempo-lista" />
           ) : (
             <Vazio pequeno>nada ainda</Vazio>
           )}
@@ -1294,7 +1319,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }

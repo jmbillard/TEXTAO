@@ -382,7 +382,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 @media (max-width: 1239px) {
   /* a folha no centro, e a lateral em seções recolhíveis acima dela, na mesma largura */
   .aberto-grade { grid-template-columns: minmax(0, 760px); }
-  .aberto-grade > .aberto-lado { position: static; max-height: none; overflow: visible; }
+  .aberto-grade > .aberto-lado { position: static; max-height: none; overflow: visible; padding-right: 0; margin-right: 0; }
   .aberto-espelho { display: none; }
 }
 @media (max-width: 600px) {
