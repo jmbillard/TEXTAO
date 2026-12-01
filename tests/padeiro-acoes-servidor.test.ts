@@ -324,7 +324,7 @@ describe('a ação repetida responde antes das recusas de estado (#155: a fila s
 });
 
 describe('entregar pela janela do After', () => {
-  it('muda a etapa e move o card para a saída da praça, como o Entreguei da tela; a linha do tempo mostra a origem "Padeiro" e a hora da ação', async () => {
+  it('muda a etapa e move o card para a saída da praça, como o Entregar da tela; a linha do tempo mostra a origem "Padeiro" e a hora da ação', async () => {
     const { agir, idDe, producao, linhaDoTempo, resumo, trello } = await preparado();
     const festa = idDe('Festa na Praça');
     const feitaEm = new Date(Date.now() - 2 * MINUTO).toISOString();

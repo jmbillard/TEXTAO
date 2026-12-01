@@ -33,7 +33,7 @@ import './hoje.css';
 /* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Uma mesa de blocos por assunto,
    escolhidos pelas permissões (src/modelo/hoje.ts): duas colunas de trabalho e, à direita, os Avisos (#270) e a Fila; no
    celular, os Avisos primeiro, as colunas e a Fila no fim. Os blocos do Designer: Meus cards (as artes, o prazo, marcar
-   a arte, copiar a saída e o Entregue) e Chegou (o Peguei), com as mesmas peças das Produções: o `CardDaTela` na forma
+   a arte, copiar a saída e o Entregue) e Chegou (o Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma
    `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. */
 
 /** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. */
@@ -304,7 +304,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
       );
     });
   }, [volta, lido]);
-  // o card aberto volta para o card da tela: o que mudou de bloco (o Peguei no card aberto) é outro elemento, achado de novo
+  // o card aberto volta para o card da tela: o que mudou de bloco (o Produzir no card aberto) é outro elemento, achado de novo
   useLayoutEffect(() => {
     if (!aberta || aberta.origem?.isConnected) return;
     const el = document.querySelector<HTMLElement>(`.hoje-bloco .prod-card[data-producao="${CSS.escape(aberta.card.id)}"]`);

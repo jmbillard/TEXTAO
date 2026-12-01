@@ -220,11 +220,11 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       assert.match(await p.evaluate(() => navigator.clipboard.readText()), /OUTPUT\\COZINHA DE VO/);
       ok('6. a atração sugerida pela claquete se liga com um clique, e o caminho fica completo');
       // 3: o pé fixo, a confirmação nele com o foco, e nada repetido no card atrás
-      const entreguei = modal.locator('button.entregar');
+      const entregar = modal.locator('button.entregar');
       const pe = await modal.locator('.cu-pe').boundingBox();
       const painel = await modal.boundingBox();
       assert.ok(pe.y + pe.height <= painel.y + painel.height + 1 && pe.y >= painel.y, 'o pé à vista, dentro do card');
-      await entreguei.click();
+      await entregar.click();
       const assim = modal.locator('.cu-pe').getByRole('button', { name: 'Entregar assim mesmo' });
       await assim.waitFor();
       const ba = await assim.boundingBox();

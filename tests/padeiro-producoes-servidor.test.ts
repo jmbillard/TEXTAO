@@ -205,7 +205,7 @@ describe('o Padeiro: a lista das Produções para o grupo NO TRELLO', () => {
 
 type EventoDaLinha = { tipo: string; antes: string | null; depois: string | null; quem: string | null; quando: string; origem?: string };
 
-describe('o aviso do Padeiro: abrir o projeto faz o mesmo que o Peguei', () => {
+describe('o aviso do Padeiro: abrir o projeto faz o mesmo que o Produzir', () => {
   const MINUTO = 60_000;
   async function comAviso() {
     const s = await preparado();

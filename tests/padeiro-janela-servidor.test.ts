@@ -286,7 +286,7 @@ describe('marcar a arte feita pela janela do After', () => {
     expect(r.corpo.feito).toEqual({ eventos: ['arte-marcada', 'arte-marcada'] });
     expect(r.corpo.producao!.contagem).toEqual({ feitas: 1, total: 3 });
     expect((await daClaquete('Show da Noite')).artes).toEqual({ aProduzir: 3, entregues: 1 });
-    // o Entreguei da tela não acha HOJE faltando (os dois itens estão marcados)
+    // o Entregar da tela não acha HOJE faltando (os dois itens estão marcados)
     const entregar = (await (await ana('/api/producoes/etapa', { method: 'POST', body: JSON.stringify({ producao: show, etapa: 'entregue' }) })).json()) as { faltam?: string[] };
     expect(entregar.faltam).toEqual(['AMANHÃ', 'DOMINGO']);
   });
