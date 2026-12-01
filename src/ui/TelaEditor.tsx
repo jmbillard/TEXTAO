@@ -18,6 +18,7 @@ import { abrirSala, corDe, ponteirosDaSala, type Sala } from '../dados/colaborac
 import { useSalaAoVivo } from './salaAoVivo';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
+import { useAoMudar } from './aoVivo';
 import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
@@ -67,6 +68,8 @@ import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
 import { novoRastro } from '../editor/sugestoes';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
+import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
+import { useArtesMudadas } from './useArtesMudadas';
 
 
 /** No tour, quanto tempo o Enviar do exemplo mostra "Mandando…" antes de voltar para a fila. */
@@ -493,11 +496,14 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     sugestoesDaRevisao.current?.doCadeado.add(tr);
     return true;
   };
-  // na lista de prioridade? O mesmo andamento que marca a ficha da fila e o card da agenda (o servidor guarda por 30 s):
-  // a claquete do topo ganha o grifo (#247). O mesmo andamento traz o nome de hoje na produção da
-  // arte (o card no Trello): o topo mostra esse, como a agenda, para o roteiro não aparecer com dois nomes
+  // na lista de prioridade? O mesmo andamento que marca a ficha da fila e o card da agenda: a claquete do topo ganha o
+  // grifo (#247). O mesmo andamento traz o nome de hoje do card (a Produção, com o aviso do Trello ligado, #352; senão,
+  // a produção da arte): o topo mostra esse, como a agenda, para o roteiro não aparecer com dois nomes. Ao vivo
+  // (#352): a Produção mudou, o topo relê
   const [prioridade, setPrioridade] = useState(false);
   const [nomeNaProducao, setNomeNaProducao] = useState<string | undefined>();
+  const [andamentoAoVivo, setAndamentoAoVivo] = useState(0);
+  useAoMudar(comServidor ? { producoes: true } : null, () => setAndamentoAoVivo((n) => n + 1));
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;
@@ -509,7 +515,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     return () => {
       vivo = false;
     };
-  }, [comServidor, inicial.id]);
+  }, [comServidor, inicial.id, andamentoAoVivo]);
   // edição simultânea: só existe com servidor. Quem só lê o roteiro cuja sala está vazia (o ydoc parado esvaziado,
   // #205) lê o texto guardado, sem a sala: não espera alguém que edita abrir
   const [sala] = useState(() => (comServidor && !inicial.semSala ? abrirSala(inicial.id) : null));
@@ -562,11 +568,17 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // #281: o "Cadastrar «nome»" do ligar da claquete (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar);
   const aoClicar = useRef<(pos: number) => void>(() => {});
+  // #340: as artes que mudaram no Trello (ou no card) e reescreveram o roteiro: abrir a revisão as vê (e tira a marca das
+  // outras telas); aqui, a etiqueta "mudou no Trello" depois da arte no texto e na lista das artes, até sair do roteiro
+  const artesMudadas = useArtesMudadas(inicial.id, !doTour);
+  const artesMudadasRef = useRef(artesMudadas);
+  artesMudadasRef.current = artesMudadas;
 
   const editor = useEditor({
     extensions: [
       // o schema do Roteiro, com o tipo do trecho guardado no parágrafo (#187)
       ...extensoesDoRoteiro(), Reconhecimento, Teclado.configure({ programa: () => metaRef.current.programa }),
+      ArtesMudadas.configure({ mudadas: () => artesMudadasRef.current }),
       SoMarcas.configure({ aviso: () => avisoTexto.current(), destravado: () => destravadoRef.current, comCadeado: (tr) => mudancaComCadeado.current(tr) }),
       ...(sala
         ? [
@@ -601,6 +613,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     onSelectionUpdate: () => setSelVersao((v) => v + 1),
   });
 
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) redecorarArtesMudadas(editor.view);
+  }, [editor, artesMudadas]);
   // a sala ao vivo, com a mesma regra da folha de escrita (useSalaAoVivo): com edição simultânea, o texto só está aqui
   // depois de sincronizar e preencher; antes disso, nada é salvo. No celular, a folha libera só para leitura
   const { sincronizado, liberado, presentes } = useSalaAoVivo(sala, editor, {
@@ -1810,6 +1825,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const artesNaLateral = (
     <ArtesDaRevisao
       producao={producaoDoRoteiro}
+      mudadas={artesMudadas}
       noTexto={nAProduzir}
       avisos={avisosDasArtes}
       recolhida={artesRecolhidasAgora}

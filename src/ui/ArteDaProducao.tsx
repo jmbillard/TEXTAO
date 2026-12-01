@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
-import type { ArteDoCard } from '../dados/armazenamento';
+import type { ArteDoCard, MarcaDaArteMudada } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
+import { EtiquetaDeNovo } from './ConversaDoCard';
+import { textoDaMarca } from '../modelo/arteNoTexto';
 import { Fogo, FogoComTroca } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
@@ -13,14 +15,18 @@ import './producoes.css';
    (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`. Vai dentro
    da `ol.artes.so-lista.pa-artes`. Com `chip` (#269), a pílula dos blocos do Hoje: a bolinha numerada e o nome, lado a lado
    com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301) anda com o fogo: o brilho de cada arte,
-   desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). */
+   desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). #340: a arte que mudou no
+   Trello (ou no card) e reescreveu o roteiro leva a etiqueta "mudou no Trello" (a `EtiquetaDeNovo`, com quem, quando e
+   o nome de antes na dica) até alguém abrir o roteiro: `arte.mudou`, ou `mudou` (a revisão, que guarda as que viu). */
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, marcar, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; subirFogo?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, mudou, marcar, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; /** #340: a marca da arte que mudou no Trello (a revisão, que guarda as que viu) */ mudou?: MarcaDaArteMudada; marcar?: () => void; subirFogo?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
+  const marca = mudou ?? a.mudou;
+  const texto = marca ? textoDaMarca(marca) : null;
   return (
-    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}`} data-arte={a.nome}>
+    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${marca ? ' mudou' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}`} data-arte={a.nome}>
       <button type="button" className="arte-linha" disabled={!marcar} title={marcar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : a.feita ? 'Feita' : undefined} aria-pressed={a.feita} onClick={marcar}>
         <span className="b" data-marca={a.feita ? 'existe' : 'produzir'}>
           <span className="num">{n || ''}</span>
@@ -36,6 +42,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
               nome
             )}
           </b>
+          {texto && <EtiquetaDeNovo texto={chip ? 'mudou' : texto.rotulo} titulo={texto.dica} className="pa-arte-mudou" />}
           {aviso && !chip && <AvisoNaArte texto={aviso} />}
         </span>
       </button>

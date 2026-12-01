@@ -835,7 +835,21 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
   await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
-  assert.deepEqual(chamadasAoTrello.splice(0), [`DELETE /cards/${card(4)}/idMembers/membroLia`, `PUT /cards/${card(5)} ?idList=entradaG5`, `DELETE /cards/${card(5)}/idMembers/membroLia`]);
+  // #362: a ida à entrada põe o card em 2º (entre o 1º, na pos 4096, e o 2º, na 8192), com as posições lidas uma vez
+  assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/entradaG5/cards'], 'o Voltar de Entregue lê a entrada uma vez');
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`DELETE /cards/${card(4)}/idMembers/membroLia`, `PUT /cards/${card(5)} ?idList=entradaG5&pos=6144`, `DELETE /cards/${card(5)}/idMembers/membroLia`]);
+  // #362: desfazer a volta de Entregue devolve o card à saída também em 2º (a saída do G5 está vazia: vai para o fim)
+  const caixinhaDaVolta = p.locator('.desfazer', { hasText: 'Jogo Final' });
+  await caixinhaDaVolta.waitFor();
+  await caixinhaDaVolta.getByRole('button', { name: 'Desfazer' }).click();
+  await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+  await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
+  assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaG5/cards'], 'o desfazer da volta lê a saída uma vez');
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(5)} ?idList=saidaG5&pos=bottom`]);
+  await cardDe(p, 'Jogo Final').locator('.prod-mudar').click();
+  await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+  await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(5)} ?idList=entradaG5&pos=6144`, `DELETE /cards/${card(5)}/idMembers/membroLia`]);
 
   // a Produção sem card: só no PROMeiro
   await cardDe(p, 'Cozinha de Vó').locator('.prod-mudar').click();
@@ -1040,8 +1054,8 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
-  // o desfazer da entrega desmarca no checklist o que a entrega marcou (#255)
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=entradaG5`, `PUT /cards/${card(4)}/checkItem/item2 ?state=incomplete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=incomplete`]);
+  // o desfazer da entrega desmarca no checklist o que a entrega marcou (#255); #362: o card volta em 2º na entrada
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=entradaG5&pos=6144`, `PUT /cards/${card(4)}/checkItem/item2 ?state=incomplete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=incomplete`]);
 
   // o Trello recusa o desfazer: o card volta para onde a mudança o deixou, e a tela diz o motivo
   const jogo = () => cardDe(p, 'Jogo Final');
@@ -5483,6 +5497,42 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await ctx.close();
   }
 
+  // #362: a alteração juntada à Jogo Final (Entregue, no G5) a reabre: o card vai em 2º na entrada do G5 (entre o 1º, na
+  // pos 4096, e o 2º, na 8192); desfeito o pedido, ele volta à saída do G5 também em 2º (vazia: o fim)
+  semRascunho();
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+    await abrirOSP(p);
+    const painel = await abrirOPedido(p);
+    await painel.locator('.cu-pracas [role="radio"]', { hasText: 'G5' }).click();
+    await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
+    await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill('jogo final');
+    const entregue = painel.locator('.pedido-parecida', { hasText: 'Jogo Final' });
+    await entregue.waitFor();
+    await entregue.locator('.prod-card').click();
+    await painel.getByRole('button', { name: '+ alteração' }).click();
+    await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placar');
+    await p.keyboard.press('Enter');
+    await painel.locator('.cu-alteracoes li', { hasText: 'PLACAR' }).waitFor();
+    chamadasAoTrello.splice(0);
+    await painel.getByRole('button', { name: `Juntar a Jogo Final ${dm(0)}` }).click();
+    await painel.waitFor({ state: 'detached' });
+    const juntou = p.locator('.desfazer', { hasText: 'Juntou' });
+    await juntou.waitFor();
+    await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+    const doCard = () => chamadasAoTrello.filter((c) => c.startsWith(`PUT /cards/${card(5)} ?idList`));
+    assert.deepEqual(doCard(), [`PUT /cards/${card(5)} ?idList=entradaG5&pos=6144`], 'a reaberta vai em 2º na entrada');
+    assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/entradaG5/cards'], 'a reaberta lê a entrada uma vez');
+    chamadasAoTrello.splice(0);
+    await juntou.getByRole('button', { name: 'Desfazer' }).click();
+    await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+    await p.waitForLoadState('networkidle');
+    assert.deepEqual(doCard(), [`PUT /cards/${card(5)} ?idList=saidaG5&pos=bottom`], 'desfeito o pedido, volta em 2º à saída');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log('ok: #362: a alteração que reabre a Entregue põe o card em 2º na entrada; desfeito o pedido, em 2º na saída');
+
   // o redator continua pela Fila: sem o "+ pedido"
   db.prepare("UPDATE usuarios SET papel = 'redator' WHERE email = ?").run(LIA);
   {
@@ -6114,9 +6164,14 @@ async function principal() {
       itens.push(item);
       return Response.json(item);
     }
-    // #348: os cards das listas de saída (id e pos), para o Entregar pôr o card em 2º; a do SP com três, as outras vazias
+    // #348: os cards das listas (id e pos), para o card ir em 2º: a saída do SP com três; #362: a entrada do G5 com três
+    // (a ida à entrada e a volta à saída também vão em 2º); as outras vazias
+    const POSICOES = {
+      saidaSP: [{ id: 'cardDaSaida3', pos: 49152 }, { id: 'cardDaSaida1', pos: 16384 }, { id: 'cardDaSaida2', pos: 32768 }],
+      entradaG5: [{ id: 'cardDaEntrada3', pos: 12288 }, { id: 'cardDaEntrada1', pos: 4096 }, { id: 'cardDaEntrada2', pos: 8192 }],
+    };
     const daLista = /^\/1\/lists\/([^/]+)\/cards$/.exec(caminho);
-    if (daLista && metodo === 'GET') return Response.json(daLista[1] === 'saidaSP' ? [{ id: 'cardDaSaida3', pos: 49152 }, { id: 'cardDaSaida1', pos: 16384 }, { id: 'cardDaSaida2', pos: 32768 }] : []);
+    if (daLista && metodo === 'GET') return Response.json(POSICOES[daLista[1]] ?? []);
     // #237: as etiquetas do quadro (as que já existem; o PROMeiro não cria nenhuma), lidas para as escolhas da arte
     if (metodo === 'GET' && caminho === '/1/boards/quadroE2e/labels') return Response.json([{ id: 'lbIgnorar', name: 'IGNORAR', color: 'black' }, { id: 'lbMaterial', name: 'AGUARDANDO MATERIAL', color: 'yellow' }, { id: 'lbAprovacao', name: 'EM APROVAÇÃO', color: 'purple' }, { id: 'lbCaiu', name: 'CAIU', color: 'red' }]);
     if (metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields))?$/.test(caminho)) return Response.json(caminho.endsWith('quadroE2e') ? { name: 'Quadro fictício' } : []);

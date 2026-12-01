@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useAoMudar } from './aoVivo';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
 import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FilmeNaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
@@ -76,6 +77,18 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   useEffect(() => {
     lerAgendaDeFilmes().then(setAgenda, (e: Error) => setFalha(e.message));
   }, []);
+  // ao vivo (#352): a Produção de um card de filme mudou (o aviso do Trello, outra pessoa, o Padeiro): a agenda relê, e
+  // o card aberto fica com o filme relido (a mesma exibição). Sem conseguir ler, fica o que está à vista
+  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: true } : null, () =>
+    void lerAgendaDeFilmes().then((lida) => {
+      setAgenda(lida);
+      setAberto((x) => {
+        const filme = x && lida.filmes.find((f) => f.id === x.filme.id);
+        const exibicao = filme?.exibicoes.find((e) => e.id === x?.exibicao.id);
+        return x && filme && exibicao ? { ...x, filme, exibicao } : x;
+      });
+    }, () => {}),
+  );
   const mudar = (f: FormaDaAgenda) => {
     if (f === forma) return;
     setForma(f);

@@ -74,6 +74,13 @@ export function itensDoTexto(meta, doc, { enderecoInteiro = true } = {}) {
     .flatMap((a) => (a.tipos?.length > 1 ? a.tipos.map((t) => `${a.texto} (${t})`) : [a.texto]));
 }
 
+/** O texto corrido do roteiro, como o envio grava na coluna texto da produção da arte (#355: a pergunta de V2 compara
+    com ele quando a Produção do PROMeiro responde no lugar do Teable). */
+export function textoDoRoteiro(meta, doc) {
+  const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
+  return exportar(roteiro).texto.completo;
+}
+
 /** As versões da chamada que as artes da revisão (as do envio) dizem (#120), com as etiquetas: a regra do editor. */
 export function versoesLidas(meta, doc, hoje = diaEmSaoPaulo()) {
   const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };

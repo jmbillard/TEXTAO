@@ -164,7 +164,9 @@ No PROMeiro, o ajuste é a **versão nova** que substitui a anterior na fila: "S
 chamada já foi liberada para exibição?"; sim, a letra seguinte com a V1; não, a versão seguinte na mesma letra. A
 resposta e a letra e a versão da anterior ficam guardadas no roteiro, e o card aberto da agenda deixa corrigir a
 resposta (a letra e a versão são refeitas). O roteiro respondido "é v2" (o que atualiza o card que já estava na
-produção da arte) é a V2. Os roteiros de antes, com a versão e sem letra, valem como A. O card aberto da agenda sempre
+produção da arte) é a V2. A pergunta ("já está na produção: é uma v2?") olha primeiro as **Produções** do PROMeiro
+(#355: a claquete pela chave e pela grafia comparável, nos últimos 3 meses, a mais nova primeiro), e o Teable só de
+reserva. Os roteiros de antes, com a versão e sem letra, valem como A. O card aberto da agenda sempre
 diz a letra (A sem letra) e a versão (V1 sem versão nova); o título e a claquete (na agenda, nas Produções, na Pauta,
 na revisão e no editor) só mostram o que não é o início, depois do nome e do código das versões: "B", "V2", "B V2";
 nunca "A V1", e não de novo se o nome já diz. Não são as **versões da chamada** (o código "(AH)" no fim do nome).
@@ -699,13 +701,17 @@ digitado (os 4 últimos caracteres do card_ID, o fim do link; o número do card 
 linhas no Teable (não no Trello) e para se algo mudou desde que a tela abriu; então guarda a **cópia** no Registro (a
 linha da produção inteira e o que o PROMeiro tem do card), passa as artes do acervo e o roteiro guardado ao card que
 fica, comenta nele e apaga o card no Trello. A linha da produção sai pelo n8n; o card apagado sai da lista na hora.
+Desde o #355, a lista e a releitura antes de apagar leem as **Produções** do PROMeiro (a linha da produção é a
+Produção: claquete, praça, entrada, arquivada, etiquetas como status, designers), pelos mesmos critérios; o Teable fica
+de reserva (sem nenhuma Produção) e dá só a linha inteira para a cópia, quando responde.
 O **modo só olhar** (ligado até um administrador liberar o Apagar no painel) é para comparar com o relatório do n8n.
 **Recriar** (no Registro, só administradores, no computador, fora do modo só olhar, uma vez por cópia) faz um card
 novo da cópia, com outro código e link, pelo caminho do envio (o card na entrada da praça, a checklist das artes, os
 campos e o PDF guardado) e sem ler o Trello: a descrição editada à mão, as etiquetas, os comentários e os membros não
 voltam. A linha da produção nasce como no envio (a que o n8n já criou vale); as artes do acervo, o roteiro guardado e
 o PDF voltam ao card novo, e o card que tinha ficado ganha um comentário. A cópia passa a **recriado**.
-_Evitar_: card repetido, claquete duplicada (no envio, "duplicado" é a claquete que já tinha entrado hoje na produção)
+_Evitar_: card repetido, claquete duplicada (no envio, "duplicado" é a claquete que já tinha entrado hoje na produção:
+desde o #355, uma Produção do PROMeiro com a entrada de hoje; o Teable, de reserva)
 
 **Apagar (no card)**:
 O **Apagar** no fim de todo card aberto (#297), para quem mexe nos cards daquela praça (a mesma permissão de atribuir
@@ -780,7 +786,10 @@ O que aconteceu com a Produção, anotado no SQLite, com quando e, se a fonte di
 minuto, o PROMeiro lê as linhas que o Teable mudou desde a última vez (pela coluna `__last_modified_time`, até 2000 por
 vez, nunca antes de 30 dias, com 2 minutos de margem; a marca fica guardada no SQLite) e compara cada uma com a Produção
 guardada. Os tipos:
-- **criada**: a linha nova na produção da arte vira Produção (quando: a data de entrada);
+- **criada**: a linha nova na produção da arte vira Produção (quando: a data de entrada). Um "criada" que chega para
+  uma Produção que já existe (o aviso do card que o envio já criou, a leitura dos cards de filme, a recuperação) só
+  confirma: conta como repetido, sem outro evento (#354, #355). A exceção é a volta do card movido para outro quadro
+  (#324), que anota de novo;
 - **mudou de etapa** (antes → depois): a etapa pela regra da etapa mudou (designer ou status de trabalho, entregue ou
   FINALIZADO);
 - **arquivada** e **desarquivada**: a coluna arquivado;
@@ -804,6 +813,11 @@ ação não repete. O que ele traz (#322, em dia com as Produções):
   quantidade que o envio do roteiro guarda na Produção na hora, sem ler de volta a coluna do Teable; o Pedido avulso já
   nasce com elas). O **envio** cria a Produção do card na hora (#354), pela mesma tradução, com as artes, os designers e
   a praça do envio: o aviso do card, quando chega, só confirma (um "criada" só);
+- o **card de filme** novo (#355), criado na lista dos filmes pelo FilmeBOT ou pelo PROMeiro: pelo aviso e pela
+  recuperação, nasce na hora já como card de filme, com as regras dele (o due não é prazo, a praça vem do campo, só o
+  ativo de ontem em diante), pela mesma leitura dos cards de filme. Quem é card de filme é a **regra das praças** (a
+  praça sem opção no Trello da regra "tem a etiqueta", os Filmes), pelo nome e pelas etiquetas do card, não a lista. A
+  leitura de 5 em 5 minutos fica de reserva e não duplica;
 - o **filme** do card de atração da sessão (#324): o card novo e o que muda de nome são ligados ao filme pela **grade**
   (as exibições da sessão no dia da claquete), com a regra do anexo: um filme só, sem ambiguidade. O **card do filme
   anexado** manda sobre a grade; **tirar o anexo** desliga o pôster;
@@ -1232,7 +1246,15 @@ pelo nome que já teve ou pela mais parecida, só quando ela é claramente a mai
 não casa, e o card pergunta "qual arte é esta?" (com o desfazer e a linha do tempo). A mudança do texto que o card
 venceu fica na linha do tempo, nunca some em silêncio. No reenvio (V2 ou letra), a cópia nova assume a Produção do card
 na hora, mas só o vínculo: ela entra na Fila, e as artes vão ao card e ao Trello quando a revisão envia, com o nome de
-quem enviou (#347). A coluna das artes do Teable leva só as artes do pedido, sem as alterações.
+quem enviou (#347); o upload antigo da versão nova (pela Fila) segue igual, e a revisão que envia a versão nova ao card
+que já existe anexa o PDF dela e comenta "V2 enviada por Fulano", como o fluxo antigo (#340). A coluna das artes do
+Teable leva só as artes do pedido, sem as alterações. A mudança vinda do Trello (o nome do item do checklist, pelo aviso
+do Trello) ou do card reescreve a marca da arte no texto do roteiro (a cópia da fila; com a revisão aberta, pela sala ao
+vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e a arte fica com a etiqueta **"mudou no
+Trello"** (ou "no card") na revisão, na lista das artes, no card aberto e no Hoje de quem é do card, com quem, quando e o
+nome de antes, até alguém abrir o roteiro (quem abriu fica na linha do tempo, "viu no roteiro a arte que mudou no
+Trello"). O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é "apontou a arte"
+na linha do tempo.
 _Evitar_: sincronização, atualização das artes
 
 **Acerto do texto** (#337):

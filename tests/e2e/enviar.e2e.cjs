@@ -34,16 +34,14 @@ const MARINA = 'marina.teles@exemplo.com';
 const DAVI = 'davi.rocha@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [{ nome: 'Brasa na Panela', chaves: ['BRASA'] }], redatores: ['Marina Teles'], editores: ['Caio Brandão'], pauta: [] };
-// o ano do 18/12 como o app o lê na claquete (dataDaClaquete, #346): o deste ano, e o do seguinte só quando o deste já
-// ficou mais de meio ano para trás. Antes, em dezembro, o teste somava um ano e esperava o 18/12 do ano seguinte, mas o
-// 18/12 a poucos dias é deste ano
-const ANO = (() => {
-  const hoje = new Date();
-  const ano = hoje.getFullYear();
-  return new Date(ano, 11, 18).getTime() < hoje.getTime() - 183 * 864e5 ? ano + 1 : ano;
-})();
-const DIA = '18/12';
-const DIA_ISO = `${ANO}-12-18`;
+// a data da exibição a poucos dias de hoje (#340): a data fixa (18/12) falhava entre 19 e 31/12, quando ela já tinha
+// passado; a poucos dias, o app lê sempre o ano de agora (ou o seguinte, na virada), como a claquete de verdade
+const dd = (d) => `${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const EXIBE = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 3);
+const OUTRO_DIA = dd(new Date(EXIBE.getFullYear(), EXIBE.getMonth(), EXIBE.getDate() + 1));
+const DIA = dd(EXIBE);
+const DIA_ISO = iso(EXIBE);
 
 const ENV_CADASTROS = {
   TEABLE_URL: 'http://teable-falso',
@@ -131,9 +129,9 @@ async function aMarinaEnvia(navegador, url) {
   await semCheckVerde(p, 'o painel do Enviar');
   await capturar(p, '01-enviar-claquete-proposta');
   // a data corrigida à mão: a claquete não bate com ela, e o aviso aparece
-  await p.fill('.enviar-claquete', `BRASA 19/12 (A)`);
+  await p.fill('.enviar-claquete', `BRASA ${OUTRO_DIA} (A)`);
   await p.waitForSelector('.enviar-avisos li');
-  assert.match(await p.locator('.enviar-avisos').innerText(), /A claquete diz 19\/12, e a exibição é 18\/12/);
+  assert.match(await p.locator('.enviar-avisos').innerText(), new RegExp(`A claquete diz ${OUTRO_DIA.replace('/', '\\/')}, e a exibição é ${DIA.replace('/', '\\/')}`));
   await capturar(p, '02-enviar-nao-bate');
   await p.fill('.enviar-claquete', `BRASA ${DIA} (A)`);
   await p.waitForFunction(() => !document.querySelector('.enviar-avisos li'));
