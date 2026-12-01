@@ -1147,8 +1147,9 @@ export function criarTrello(env, deps = {}) {
    *   `prioridade`: a claquete está na lista de prioridade (a mesma que dá a prioridade ALTA no envio). O roteiro da fila
    *   que é prioridade vem com o andamento vazio.
    */
-  async function andamento(itens) {
+  async function andamento(itens, { doPROMeiro = null } = {}) {
     if (!itens.length) return {};
+    if (doPROMeiro) return andamentoPeloPROMeiro(itens, doPROMeiro);
     const chave = itens.map((i) => `${i.id}:${i.card ?? ''}:${i.naFila ? chaveN8n(i.claquete) : ''}`).sort().join(',');
     if (memo.chave === chave && Date.now() - memo.em < 30_000) return memo.dados; // menos que o minuto da agenda: a etapa nova não espera duas leituras
     const enviados = itens.filter((i) => !i.naFila);
@@ -1161,6 +1162,49 @@ export function criarTrello(env, deps = {}) {
       if (a) dados[i.id] = prio ? { ...a, prioridade: true } : a;
     }
     memo = { em: Date.now(), chave, dados };
+    return dados;
+  }
+
+  let memoDaReserva = { em: 0, chave: '', dados: {} };
+  let memoDaPrioridade = { em: 0, chave: '', dados: new Set() };
+  /**
+   * O andamento com o aviso do Trello ligado (#352): o de cada enviado vem da Produção do PROMeiro (`doPROMeiro(item)`,
+   * ao vivo, sem guardar); a produção da arte no Teable fica só de reserva, para o enviado que ainda não tem Produção
+   * (guardada por 30 s, como antes, e só lida quando há algum). A lista de prioridade continua a do Teable (30 s). Com o
+   * Teable fora, o que vem das Produções continua.
+   */
+  async function andamentoPeloPROMeiro(itens, doPROMeiro) {
+    const enviados = itens.filter((i) => !i.naFila);
+    const daqui = new Map();
+    for (const i of enviados) {
+      const a = doPROMeiro(i);
+      if (a) daqui.set(i.id, a);
+    }
+    const reserva = enviados.filter((i) => !daqui.has(i.id));
+    const chaveDaReserva = reserva.map((i) => `${i.id}:${i.card ?? ''}`).sort().join(',');
+    const chaves = itens.map((i) => chaveN8n(i.claquete));
+    const chaveDaPrioridade = [...new Set(chaves)].sort().join(',');
+    const agora = Date.now();
+    const lerReserva = async () => {
+      if (!reserva.length) return {};
+      if (memoDaReserva.chave === chaveDaReserva && agora - memoDaReserva.em < 30_000) return memoDaReserva.dados;
+      const lido = await lerProducao(reserva);
+      if (lido) memoDaReserva = { em: Date.now(), chave: chaveDaReserva, dados: lido };
+      return lido ?? {};
+    };
+    const lerPrioridade = async () => {
+      if (memoDaPrioridade.chave === chaveDaPrioridade && agora - memoDaPrioridade.em < 30_000) return memoDaPrioridade.dados;
+      const lida = await listaDePrioridade(chaves);
+      memoDaPrioridade = { em: Date.now(), chave: chaveDaPrioridade, dados: lida };
+      return lida;
+    };
+    const [producao, prioridade] = await Promise.all([lerReserva(), lerPrioridade()]);
+    const dados = {};
+    for (const i of itens) {
+      const prio = prioridade.has(chaveN8n(i.claquete));
+      const a = daqui.get(i.id) ?? producao[i.id] ?? (prio ? { status: [], designers: [], entregue: false, entrega: null } : null);
+      if (a) dados[i.id] = prio ? { ...a, prioridade: true } : a;
+    }
     return dados;
   }
 
@@ -1602,7 +1646,11 @@ export function criarTrello(env, deps = {}) {
     return (id) => andamentos.get(id) ?? null;
   }
 
-  async function filmesProximos(dias = 14) {
+  /**
+   * @param opcoes.doPROMeiro (card) => o andamento da Produção do card ({ status, designers, entregue, ignorar }) ou
+   *   null: com o aviso do Trello ligado (#352), o card que já é Produção não é lido no Trello; os outros, como antes.
+   */
+  async function filmesProximos(dias = 14, { doPROMeiro = null } = {}) {
     if (!t.exibicoes) return [];
     const base = `SELECT e."__id" AS id, e."card_ID" AS card, e."link", e."inedito", e."labels", e."exibicao",
         ((e."data_de_exibicao" AT TIME ZONE 'America/Sao_Paulo')::date)::text AS data,
@@ -1619,7 +1667,16 @@ export function criarTrello(env, deps = {}) {
       linhas = await sql(`${base} FROM ${t.exibicoes} e ${onde}`, [String(dias | 0)]);
     }
     linhas = linhas.filter((l) => !ignorarExibicao(l));
-    const andamento = await andamentoDosCards(linhas.map((l) => String(l.card ?? '')));
+    const daqui = new Map();
+    if (doPROMeiro)
+      for (const l of linhas) {
+        const card = String(l.card ?? '');
+        const a = card && !daqui.has(card) ? doPROMeiro(card) : null;
+        // a etiqueta FILME é de todos os cards da coluna: não é andamento (como na leitura do card)
+        if (a) daqui.set(card, { ...a, status: a.status.filter((n) => !/^FILME$/i.test(n)) });
+      }
+    const doTrello = await andamentoDosCards(linhas.map((l) => String(l.card ?? '')).filter((card) => !daqui.has(card)));
+    const andamento = (card) => daqui.get(card) ?? doTrello(card);
     const pipe = (v) => String(v ?? '').split('|').map((x) => x.trim()).filter(Boolean);
     return linhas.filter((l) => !(l.card && andamento(String(l.card))?.ignorar)).map((l) => {
       const m = /^(.*?)\s*\((\d{4})\)\s*$/.exec(String(l.filme ?? ''));
