@@ -97,7 +97,7 @@ export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligad
  * deslizando (a coluna da grade de 0fr a 1fr), como o botão do Trello do card aberto. No toque (sem hover), o texto fica
  * à vista. O texto é também o nome para o leitor de tela. Com `href`, é um link (o do Trello). #290: fechado, o ícone fica
  * no centro do botão (o vão até o texto fica dentro da coluna que se abre, no CSS da peça).
- * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregue →")
+ * @param lado onde o texto se abre: depois do ícone (padrão, "← Entrada") ou antes ("Entregar →")
  */
 export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '', href, onClick, disabled, title, botao }: { icone: React.ReactNode; texto: string; lado?: 'antes' | 'depois'; className?: string; href?: string; onClick?: () => void; disabled?: boolean; title?: string; /** o resto do botão (o cadeado, #240: o ref, o aria-pressed, o pointerdown que não tira a seleção) */ botao?: React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } }) {
   const classe = `botao-que-se-expande${lado === 'antes' ? ' texto-antes' : ''}${className ? ` ${className}` : ''}`;
@@ -245,6 +245,21 @@ export function NadaNaBusca({ termo, onde, className = '' }: { termo: string; on
     <Vazio className={`nada-na-busca${className ? ` ${className}` : ''}`}>
       nada com “{termo.trim()}”{onde ? ` ${onde}` : ''}
     </Vazio>
+  );
+}
+
+/** O aviso dos filtros que escondem tudo (#317): a linha curta, de estado, com o que os filtros ligados não acharam
+ *  ("nenhum card seu", "nenhuma prioridade") e o "desligar o filtro" (com mais de um, "desligar os filtros"), que
+ *  desliga todos os ligados e mostra tudo de novo na hora. No fundo neutro, sem faixa na borda e sem ícone. */
+export function NadaNoFiltro({ frase, varios, desligar, className = '' }: { frase: string; varios: boolean; desligar: () => void; className?: string }) {
+  return (
+    <p className={`nada-no-filtro${className ? ` ${className}` : ''}`} role="status">
+      <span>{frase}</span>
+      <span aria-hidden="true"> · </span>
+      <button type="button" className="botao-texto" onClick={desligar}>
+        {varios ? 'desligar os filtros' : 'desligar o filtro'}
+      </button>
+    </p>
   );
 }
 

@@ -20,7 +20,9 @@
 // (meia-noite e 3h em UTC, o fuso do contêiner), o "hoje" do teste já era o dia seguinte, e o prazo "daqui a 2 dias"
 // saía como "faltam 3 dias". O app conta certo, pelo dia de São Paulo (tests/card-resumido.test.ts).
 process.env.TZ = 'America/Sao_Paulo';
-const { writeFileSync } = require('node:fs');
+const { mkdirSync, writeFileSync } = require('node:fs');
+// #317: com CAPTURAS_317=pasta, as capturas do aviso do filtro das prioridades sem prioridade à vista
+const CAPTURAS_317 = process.env.CAPTURAS_317 || '';
 const { subir, contexto } = require('./tour.e2e.cjs');
 const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
 
@@ -765,7 +767,8 @@ const deEstalo = (log) => log.every((q) => q.saindo === 0 && q.animando === 0);
 /** O filtro das prioridades no computador (com e sem movimento reduzido) e no celular: a pílula "prioridades N" (a
     mesma das Produções) liga e desliga, mostra só as prioridades de estalo (sem vaga nem deslize, #285), clicar de novo
     traz tudo, o teclado liga e desliga, recarregar volta sem filtro e, quando os dias à vista ficam sem prioridade, o
-    número vai a zero e o filtro desliga sozinho. Os cards fictícios estão em dias contados a partir de hoje: nada aqui
+    número vai a zero e o filtro continua ligado, com o aviso "nenhuma prioridade" e o desligar (#317; com
+    CAPTURAS_317=pasta, as capturas do aviso). Os cards fictícios estão em dias contados a partir de hoje: nada aqui
     depende da data em que roda. */
 async function filtroDasPrioridades(navegador, url, conferir) {
   const casos = [
@@ -830,7 +833,8 @@ async function filtroDasPrioridades(navegador, url, conferir) {
       await p.waitForTimeout(300);
       conferir(comEspaco === 'true' && (await botaoDoFiltro(p)).pressionado === 'false', rotulo('o espaço liga e o Enter desliga, pelo teclado'));
 
-      // os dias à vista ficam sem prioridade: o número vai a zero e o filtro desliga sozinho
+      // os dias à vista ficam sem prioridade: o número vai a zero e o filtro continua ligado (#317), com o aviso
+      // "nenhuma prioridade" e o desligar, que mostra tudo de novo na hora
       await p.click('.secao-trello-conta .cfg-filtro');
       await p.waitForTimeout(300);
       if (celular) {
@@ -840,9 +844,25 @@ async function filtroDasPrioridades(navegador, url, conferir) {
         }, HOJE + 5);
       } else await p.click('.secao-trello button[aria-label="Próxima semana"]');
       await p.waitForTimeout(1500);
-      const longe = await cardsAVista(p);
       const b3 = await botaoDoFiltro(p);
-      conferir(b3?.numero === '0' && b3.pressionado === 'false' && longe.includes(celular ? 'agdmais5' : 'agdmais8'), rotulo(`sem prioridade à vista, o número vai a zero e o filtro desliga sozinho (${longe.join(', ')})`));
+      const aviso = await p.evaluate(() => document.querySelector('.secao-trello .nada-no-filtro')?.textContent ?? null);
+      conferir(b3?.numero === '0' && b3.pressionado === 'true' && aviso === 'nenhuma prioridade · desligar o filtro', rotulo(`sem prioridade à vista, o filtro continua ligado, com o aviso (${JSON.stringify({ b3, aviso })})`));
+      conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('com o aviso, a página não rola para o lado'));
+      if (CAPTURAS_317) {
+        mkdirSync(CAPTURAS_317, { recursive: true });
+        for (const tema of ['light', 'dark']) {
+          await p.emulateMedia({ colorScheme: tema });
+          await p.waitForTimeout(300);
+          await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
+          await p.screenshot({ path: `${CAPTURAS_317}/depois-fila-${celular ? 'celular' : 'computador'}-${tema === 'dark' ? 'escuro' : 'claro'}-prioridades${reduzido ? '-reduzido' : ''}.png` });
+        }
+        await p.emulateMedia({ colorScheme: 'light' });
+      }
+      if (celular) await p.tap('.secao-trello .nada-no-filtro button');
+      else await p.click('.secao-trello .nada-no-filtro button');
+      await p.waitForTimeout(600);
+      const longe = await cardsAVista(p);
+      conferir((await botaoDoFiltro(p))?.pressionado === 'false' && !(await p.$('.secao-trello .nada-no-filtro')) && longe.includes(celular ? 'agdmais5' : 'agdmais8'), rotulo(`o desligar do aviso desliga o filtro e mostra tudo de novo (${longe.join(', ')})`));
       if (celular) await p.tap('.voltar-hoje');
       else await p.click('.secao-trello .voltar-hoje');
       await p.waitForTimeout(1500);

@@ -17,6 +17,8 @@
 // etiqueta de todos, a de cada sessão e os números da leitura da prévia); a sessão nova no cadastro (Domingo Maior)
 // sem etiqueta é exceção, ligada à mão pelo "Escolher"; a praça trocada e a pausa mudada; conferir e salvar, que vale
 // na hora (a configuração viva tem a praça, a etiqueta da sessão e a pausa novas). No celular, só consulta.
+// O espelho no Teable (#315), claro e escuro: desligado (nada vai ao Teable), o campo de fórmula recusado pela
+// conferência, os dois campos de texto ligados pelo nome; no celular, só consulta.
 // Os pôsteres das prévias, claro e escuro: o pacote (.zip) aberto com a prévia (quantos, o que troca, o que ficou de
 // fora, a busca), gravado, e o pôster servido pela cópia do PROMeiro.
 // As Conexões (#76), claro e escuro: recolhida no fim (o quadro e a base numa linha), aberta (as tabelas do Teable
@@ -767,6 +769,65 @@ async function secaoFilmes(navegador, url, app, tema) {
   assert.deepEqual(erros, [], `filmes ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: filmes ${nome}: tudo ligado (praça, ?, as sessões agrupadas, a lupa) → sessão sem etiqueta própria não conta (#232) → escolher (vai para o grupo da etiqueta) → praça e pausa → conferir e salvar, vale na hora`);
+}
+
+/* ---------- o espelho no Teable (#315, a página Filmes) ---------- */
+
+const ESPELHO = '.cfg-secao[data-secao="espelho-dos-filmes"]';
+const linhaDoEspelho = (p, id) => textos(p.locator(`${ESPELHO} [data-espelho="${id}"] .cfg-lig-texto > *`));
+/** Escreve o nome no campo do espelho e sai dele (guarda ao sair, como o campo da ficha do filme). */
+async function nomeNoEspelho(p, id, nome) {
+  const campo = p.locator(`${ESPELHO} [data-espelho="${id}"] input`);
+  await campo.fill(nome);
+  await campo.press('Enter');
+}
+
+async function espelhoDosFilmes(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  await app.mudarConfiguracao({ TEABLE_FILMES_CAMPO_PROJETO: null, TEABLE_FILMES_CAMPO_SAIDA: null }).antigaFechada;
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/filmes' });
+  const secao = p.locator(ESPELHO);
+  await secao.locator('[data-espelho="projeto"]').waitFor();
+  // não ligado: nada vai ao Teable; o nome sugerido no campo vazio
+  assert.equal(await resumo(p, ESPELHO), 'desligado: nada vai ao Teable');
+  assert.deepEqual(await linhaDoEspelho(p, 'projeto'), ['Projeto', '— · desligado']);
+  assert.equal(await secao.locator('[data-espelho="projeto"] input').getAttribute('placeholder'), 'projeto_promeiro');
+  await secao.scrollIntoViewIfNeeded();
+  await semRolagemDeLado(p, `espelho ${nome}, não ligado`);
+  await capturar(p, `33-espelho-nao-ligado-${nome}`, false);
+
+  // a conferência: o campo de fórmula não liga, e o erro fica embaixo do campo
+  await nomeNoEspelho(p, 'projeto', 'projeto da formula');
+  await secao.locator('[data-espelho="projeto"] .apelido-erro').waitFor();
+  assert.match(await secao.locator('[data-espelho="projeto"] .apelido-erro').textContent(), /não é de texto \(é fórmula\)/);
+  assert.equal(await resumo(p, ESPELHO), 'desligado: nada vai ao Teable');
+  await capturar(p, `34-espelho-recusado-${nome}`, false);
+
+  // ligados pelo nome (sem caixa): o nome como está no Teable, e o resumo
+  await nomeNoEspelho(p, 'projeto', 'PROJETO_PROMEIRO');
+  await p.waitForFunction((s) => document.querySelector(s)?.textContent.includes('só o Projeto vai ao Teable'), `${ESPELHO} .cfg-estado`);
+  await nomeNoEspelho(p, 'saida', 'saida_promeiro');
+  await p.waitForFunction((s) => document.querySelector(s)?.textContent.includes('o Projeto e a Saída vão ao Teable'), `${ESPELHO} .cfg-estado`);
+  assert.deepEqual(await linhaDoEspelho(p, 'projeto'), ['Projeto', 'projeto_promeiro · recebe o espelho']);
+  assert.deepEqual(await linhaDoEspelho(p, 'saida'), ['Saída', 'saida_promeiro · recebe o espelho']);
+  await semRolagemDeLado(p, `espelho ${nome}, ligado`);
+  await capturar(p, `35-espelho-ligado-${nome}`, false);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  // no celular: só consulta
+  const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema }, { hash: '#/configuracao/filmes' });
+  const noCel = cel.p.locator(ESPELHO);
+  await noCel.locator('[data-espelho="saida"]').waitFor();
+  assert.equal(await noCel.locator('input').count(), 0, 'no celular, o espelho só se lê');
+  assert.deepEqual(await linhaDoEspelho(cel.p, 'saida'), ['Saída', 'saida_promeiro · recebe o espelho']);
+  await noCel.scrollIntoViewIfNeeded();
+  await semRolagemDeLado(cel.p, `espelho no celular ${nome}`);
+  await capturar(cel.p, `36-espelho-celular-${nome}`, false);
+  assert.deepEqual(cel.erros, []);
+  await cel.ctx.close();
+  await app.mudarConfiguracao({ TEABLE_FILMES_CAMPO_PROJETO: null, TEABLE_FILMES_CAMPO_SAIDA: null }).antigaFechada;
+  console.log(`ok: o espelho no Teable ${nome}: desligado, a fórmula recusada, ligado pelo nome; no celular, só consulta`);
 }
 
 /* ---------- os pôsteres das prévias (a seção Filmes) ---------- */
@@ -2663,7 +2724,13 @@ async function principal() {
   const { TABELAS_DO_TEABLE } = await import(join(RAIZ, 'src', 'modelo', 'tabelasDoTeable.ts'));
   const faltando = {};
   const naBase = Object.fromEntries(TABELAS_DO_TEABLE.filter((t) => !t.opcional || t.nome === 'EDICAO_producao').map((t, i) => [t.nome, `${t.nome.toLowerCase()}_x${i}`]));
-  const teable = Object.assign(teableFalso(naBase, { faltando, registros: { designers: DESIGNERS } }), { faltando });
+  // #315: os dois campos de texto do espelho na tabela filmes (o usuário cria à mão), mais um de fórmula
+  const camposDosFilmes = [
+    { name: 'projeto_promeiro', type: 'singleLineText' },
+    { name: 'saida_promeiro', type: 'longText' },
+    { name: 'projeto da formula', type: 'formula' },
+  ];
+  const teable = Object.assign(teableFalso(naBase, { faltando, registros: { designers: DESIGNERS }, campos: { filmes: camposDosFilmes } }), { faltando });
   // o Postgres do Teable: só quem aparece na produção da arte (as Pessoas); o resto vem vazio, como antes
   const recente = new Date(Date.now() - 3 * 86_400_000).toISOString();
   const consultar = async (sql) => {
@@ -2700,6 +2767,7 @@ async function principal() {
     if (rodar('secaoCard')) for (const tema of ['light', 'dark']) await secaoCard(navegador, s.url, s.app, tema);
     if (rodar('cardNoCelular')) for (const tema of ['light', 'dark']) await cardNoCelular(navegador, s.url, tema);
     if (rodar('secaoFilmes')) for (const tema of ['light', 'dark']) await secaoFilmes(navegador, s.url, s.app, tema);
+    if (rodar('espelhoDosFilmes')) for (const tema of ['light', 'dark']) await espelhoDosFilmes(navegador, s.url, s.app, tema);
     if (rodar('filmesNoCelular')) for (const tema of ['light', 'dark']) await filmesNoCelular(navegador, s.url, tema);
     if (rodar('posteresDaPrevia')) for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
     if (rodar('secaoTurnos')) for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);

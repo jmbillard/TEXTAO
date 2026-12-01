@@ -9,7 +9,7 @@ import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, faltaArte, lembrarODia, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { contaDasPrioridades, contasDosFiltros, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
+import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { GruposDasProducoes } from './GruposDasProducoes';
@@ -19,7 +19,7 @@ import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
-import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -53,10 +53,10 @@ import { CASCATA_MS } from './cena';
    #119: no computador e no tablet, cada praça é um bloco vertical, e os blocos ficam lado a lado na largura toda; quando
    não cabem, a área dos blocos rola para o lado, e o topo de cada bloco (e o das colunas) fica à vista ao rolar para
    baixo. No celular, as praças e as etapas ficam uma embaixo da outra.
-   #110: quem está ligado a um designer pega o card da Entrada ("Peguei") e volta o de Produzindo ou de Entregue para a
+   #110: quem está ligado a um designer pega o card da Entrada ("Produzir") e volta o de Produzindo ou de Entregue para a
    Entrada. A mudança aparece na hora; se o servidor (o Trello) recusa, a tela volta atrás e diz o motivo. Quem não
    está ligado vê a tela, sem os botões, e a explicação de a quem pedir.
-   #111: o card de Produzindo ganha "Entreguei": o card vai para Entregue (e, no Trello, para a saída da praça). Se
+   #111: o card de Produzindo ganha "Entregar": o card vai para Entregue (e, no Trello, para a saída da praça). Se
    alguma arte do checklist não está marcada, o card fica onde está e mostra o aviso com as que faltam, com "Entregar
    assim mesmo" e "Voltar". O card que já mostra arte faltando (a conta das artes) espera o servidor antes de mudar,
    para não ir e voltar; o resto muda na hora.
@@ -72,10 +72,10 @@ import { CASCATA_MS } from './cena';
    #159: o topo é o mesmo das outras telas e não se mexe; sem o texto de explicação. No máximo 3 praças abertas: abrir
    mais uma fecha a aberta há mais tempo. A pessoa arruma as praças arrastando pela faixa do nome, e a ordem fica
    lembrada como os recolhidos. A praça fechada mostra a sigla deitada no topo (#267). A Produzindo vazia fica fina e se abre com um
-   card no ar (ou com o "Peguei"); o Entregue tem as divisórias por dia. E movimento em tudo: a praça que abre e fecha,
+   card no ar (ou com o "Produzir"); o Entregue tem as divisórias por dia. E movimento em tudo: a praça que abre e fecha,
    o card que muda de coluna, a coluna que se abre e a ordem das praças deslizam (src/ui/movimentoDasProducoes.ts).
-   #161: com o mouse sobre um card, o espaço faz o mesmo que o "Peguei" (como no Trello), com a caixinha de desfazer; no
-   card que não tem o "Peguei" (o que já é da pessoa, o de Produzindo, o entregue), nada; num campo de texto, nada. E a
+   #161: com o mouse sobre um card, o espaço faz o mesmo que o "Produzir" (como no Trello), com a caixinha de desfazer; no
+   card que não tem o "Produzir" (o que já é da pessoa, o de Produzindo, o entregue), nada; num campo de texto, nada. E a
    lupa do topo busca no histórico todo, também os entregues antigos (src/ui/BuscaDasProducoes.tsx), numa lista no lugar
    dos blocos.
    #179: o filtro por campanha. O botão "Campanha" na ponta da linha do título escolhe a (a etiqueta do card abre a página dela, #171)
@@ -84,7 +84,7 @@ import { CASCATA_MS } from './cena';
    (o FLIP) e os que chegam vêm em cascata, de coluna em coluna. A escolha fica lembrada por pessoa.
    #210: com espaço, os cards de uma coluna ficam em grade; cada praça rola sozinha (a área só rola para o lado), e o
    nome preso da coluna mantém a quina redonda com os cards passando por baixo; a tela abre com o que couber expandido;
-   o prazo é o escolhido no card aberto ou o dia da claquete (nunca a exibição) e, sem ele, nada; o "Entreguei" e o
+   o prazo é o escolhido no card aberto ou o dia da claquete (nunca a exibição) e, sem ele, nada; o "Entregar" e o
    "Voltar para a Entrada" são setas na mesma linha; o card mostra o redator e o editor do Roteiro ligado.
    #217, #282: os Filmes e os VTs são praças sem opção no Trello (a regra e a ordem da Configuração), com o bloco delas
    (as mesmas colunas, a mesma grade e a mesma rolagem; recolhem e se arrastam como as praças, e só abrem com lugar
@@ -156,16 +156,17 @@ const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00
 const artesEscritas = ({ aProduzir, entregues }: CardDaProducao['artes']) => artesNaClaquete(aProduzir, entregues);
 
 /** O que o botão diz e a classe dele, pela etapa para onde leva (o rótulo é o do card aberto). #217: no card, a volta e
-    a entrega são o nome do destino com a seta para o lado dele, na mesma linha: "← Entrada" (a seta antes) à esquerda e
-    "Entregue →" (a seta depois) à direita; o "Peguei" continua escrito. */
-const DO_BOTAO: Record<ColunaDoBloco, { rotulo: string; classe: string; seta?: { destino: string; lado: 'antes' | 'depois' } }> = {
-  produzindo: { rotulo: 'Peguei', classe: 'pegar' },
-  entregue: { rotulo: 'Entreguei', classe: 'entregar', seta: { destino: 'Entregue', lado: 'depois' } },
-  entrada: { rotulo: 'Voltar para a Entrada', classe: 'voltar', seta: { destino: 'Entrada', lado: 'antes' } },
+    a entrega são o texto com a seta para o lado do destino, na mesma linha: "← Entrada" (a seta antes) à esquerda e
+    "Entregar →" (a seta depois) à direita; o "Produzir" continua escrito. #302: os botões no infinitivo (Produzir,
+    Entregar), nunca no passado. */
+const DO_BOTAO: Record<ColunaDoBloco, { rotulo: string; classe: string; seta?: { texto: string; lado: 'antes' | 'depois' } }> = {
+  produzindo: { rotulo: 'Produzir', classe: 'produzir' },
+  entregue: { rotulo: 'Entregar', classe: 'entregar', seta: { texto: 'Entregar', lado: 'depois' } },
+  entrada: { rotulo: 'Voltar para a Entrada', classe: 'voltar', seta: { texto: 'Entrada', lado: 'antes' } },
 };
 
-/** O botão de mudar a etapa no card: o "Peguei" escrito; a volta e a entrega (#217), o destino com a seta. #239: só a
-    seta à vista, e o destino se abre ao lado dela no hover e no foco (o BotaoQueSeExpande, o mesmo do Trello). */
+/** O botão de mudar a etapa no card: o "Produzir" escrito; a volta e a entrega (#217), o texto com a seta. #239: só a
+    seta à vista, e o texto se abre ao lado dela no hover e no foco (o BotaoQueSeExpande, o mesmo do Trello). */
 function BotaoDeMudar({ etapa, acoes }: { etapa: ColunaDoBloco; acoes: Acoes }) {
   const { rotulo, classe, seta } = DO_BOTAO[etapa];
   if (seta)
@@ -173,8 +174,8 @@ function BotaoDeMudar({ etapa, acoes }: { etapa: ColunaDoBloco; acoes: Acoes }) 
       <BotaoQueSeExpande
         className={`botao prod-mudar ${classe} seta`}
         icone={<Icone nome="seta" tam={12} traco={2.2} />}
-        texto={seta.destino}
-        // "← Entrada": o nome se abre depois da seta; "Entregue →", antes dela
+        texto={seta.texto}
+        // "← Entrada": o nome se abre depois da seta; "Entregar →", antes dela
         lado={seta.lado === 'antes' ? 'depois' : 'antes'}
         disabled={acoes.indo}
         onClick={() => acoes.fazer(etapa)}
@@ -225,7 +226,7 @@ export async function lidaParaAbrir(id: string): Promise<ProducaoLida | null> {
 /** A frase da caixinha: o que a mudança fez. */
 function fraseDaMudanca(c: CardDaProducao, etapa: ColunaDoBloco) {
   const nome = c.claquete || 'A Produção';
-  if (etapa === 'produzindo') return `Você pegou ${nome}.`;
+  if (etapa === 'produzindo') return `Produzindo ${nome}.`;
   if (etapa === 'entregue') return `${nome} foi entregue.`;
   return `${nome} voltou para a Entrada.`;
 }
@@ -400,7 +401,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       aria-haspopup="dialog"
       onClick={(e) => cliqueDeAbrir(e) && abrir(e.currentTarget)}
       onKeyDown={(e) => {
-        // o espaço com o mouse sobre o card é o "Peguei" (#161), não abrir
+        // o espaço com o mouse sobre o card é o "Produzir" (#161), não abrir
         if (e.target === e.currentTarget && (e.key === 'Enter' || (e.key === ' ' && !e.currentTarget.matches(':hover')))) {
           e.preventDefault();
           abrir(e.currentTarget);
@@ -589,7 +590,7 @@ function Bloco(props: PropsDoBloco) {
 }
 
 /** As colunas finas do bloco (#159, #239): toda coluna da etapa vazia fica estreita, na vertical, com o nome e o zero; a
-    que pode receber o card no ar se abre (o arrasto, o "Peguei"). A mesma peça e o mesmo movimento da Produzindo fina de
+    que pode receber o card no ar se abre (o arrasto, o "Produzir"). A mesma peça e o mesmo movimento da Produzindo fina de
     antes, agora para as três. */
 function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto' | 'blocoDe'>): ColunaDoBloco[] {
   const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
@@ -714,7 +715,7 @@ function DivisoriaDoDia({ dia, n, hoje, recolhida, alternar }: { dia: string | n
   );
 }
 
-/** O Peguei, o Entregue e a volta para a Entrada de um card (#110, #111, #112), com o desfazer: a peça única das
+/** O Produzir, o Entregar e a volta para a Entrada de um card (#110, #111, #112), com o desfazer: a peça única das
     Produções e do Hoje (#269). A tela muda na hora (`aplicar`); com a resposta, fica o card que o servidor diz;
     recusado, volta atrás, diz o motivo e lê de novo (`reler`). A entrega com arte faltando volta com as que faltam: o
     card fica onde estava, com o aviso. Feita, a caixinha de desfazer abre com ela. */
@@ -934,22 +935,23 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [filtros, setFiltros] = useState<FiltrosDasProducoes>(filtrosDasProducoes);
   // as praças abertas de antes do "meus cards" (#266), para voltar a elas ao desligar
   const antesDosMeus = useRef<readonly string[] | null>(null);
-  const alternarFiltro = (qual: keyof FiltrosDasProducoes) => {
-    const novos = { ...filtros, [qual]: !filtros[qual] };
+  const mudarOsFiltros = (novos: FiltrosDasProducoes) => {
     setFiltros(novos);
     setRefiltrou(true);
     // "meus cards" (#266): ligar abre só as praças com card da pessoa; desligar volta às que estavam abertas antes
-    if (qual === 'meus') {
+    if (novos.meus !== filtros.meus) {
       if (novos.meus) {
         antesDosMeus.current = abertasParaOPedido.current.abertas;
         setAbertas(null);
       } else {
-        setAbertas(antesDosMeus.current);
+        // (#317: sem nenhuma aberta antes, como com as prioridades escondendo tudo, as de sempre)
+        setAbertas(antesDosMeus.current?.length ? antesDosMeus.current : null);
         antesDosMeus.current = null;
       }
     }
     void lembrarFiltrosDasProducoes(novos);
   };
+  const alternarFiltro = (qual: keyof FiltrosDasProducoes) => mudarOsFiltros({ ...filtros, [qual]: !filtros[qual] });
   // a visualização e o agrupamento (#223, #239), lembrados por pessoa. Os grupos recolhidos (na Lista e no Kanban por
   // grupo) e os entregues abertos ficam só nesta visita; as praças começam como a pessoa as deixou recolhidas
   const [escolhaLembrada, setEscolha] = useState<EscolhaDaVisao>(visaoDasProducoes);
@@ -1053,7 +1055,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const etapa = useEtapaDoCard({ designer, aplicar: (c) => setLido((t) => t && comOCard(t, c)), reler: () => reler.current() });
   const { recusa, setRecusa, comIndo, setDesfazivel } = etapa;
   const mudar = (c: CardDaProducao, para: ColunaDoBloco, assimMesmo = false) => (edicao ? mudarAEdicao(c, para) : etapa.mudar(c, para, assimMesmo));
-  /** O estado da edição da claquete (#236), pelo card da tela: o mesmo do "Editei" e do estado do cabeçalho do card aberto
+  /** O estado da edição da claquete (#236), pelo card da tela: o mesmo do "Entregar" e do estado do cabeçalho do card aberto
       (a rota do #233). Muda na hora, com a caixinha do desfazer; recusado, volta atrás e diz o motivo. Depois, a pauta é
       relida (o card aberto e a Pauta dizem o mesmo). */
   function mudarAEdicao(c: CardDaProducao, etapa: ColunaDoBloco, desfazendo?: Desfazivel) {
@@ -1149,11 +1151,19 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const filtrada = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
   // o filtro das prioridades (#285), o mesmo da Agenda da fila: a pílula "prioridades N" conta as de prioridade do que
   // os outros filtros deixaram; ligado, só elas, de estalo (sem vaga nem deslize: a troca remonta os blocos, pela `key`).
-  // Não fica lembrado e desliga sozinho sem prioridade à vista
+  // Não fica lembrado; sem prioridade à vista, continua ligado, com o aviso (#317)
   const nPrioridades = filtrada ? contaDasPrioridades(filtrada) : 0;
-  const prioridades = useFiltroDasPrioridades(nPrioridades);
+  const prioridades = useFiltroDasPrioridades();
   const doFiltro = prioridades.ligado ? 'prioridades' : 'todos';
   const vista = filtrada && soAsPrioridadesDaTela(filtrada, prioridades.ligado);
+  // #317: os filtros ligados que escondem todas as Produções (os que valem de fato: na edição, só o "meus cards"; ele,
+  // só com a pessoa ligada). No lugar das praças abertas, o aviso com o desligar: um toque desliga todos os ligados
+  const escondem = vista && filtrosQueEscondemTudo(vista, { semDesigner: !edicao && filtros.semDesigner, meus: filtros.meus && !!(edicao ? editor : designer), prioridades: prioridades.ligado });
+  const desligarOsFiltros = () => {
+    prioridades.desligar();
+    if (filtros.meus || (!edicao && filtros.semDesigner)) mudarOsFiltros({ semDesigner: edicao ? filtros.semDesigner : false, meus: false });
+  };
+  const avisoDosFiltros = escondem && <NadaNoFiltro className="prod-nada-no-filtro" frase={fraseDoFiltroQueEsconde(escondem)} varios={Object.values(escondem).filter(Boolean).length > 1} desligar={desligarOsFiltros} />;
   const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
   const blocosDasPracas = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocosDasPracas.map((b) => b.praca);
@@ -1297,7 +1307,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const mudouNoCard = useCallback((c: CardDaProducao) => setLido((t) => t && comOCard(t, c)), []);
   // o prazo no card (#222): muda na hora, com a caixinha do desfazer
   const prazo = useDefinirPrazo(mudouNoCard);
-  /* O espaço pega o card (#161): o card sob o mouse, se ele tem o "Peguei" à mão (a pessoa ligada a um designer, o card
+  /* O espaço pega o card (#161): o card sob o mouse, se ele tem o "Produzir" à mão (a pessoa ligada a um designer, o card
      na Entrada, sem mudança a caminho nem aviso aberto). Num campo de texto, num diálogo (a Produção aberta) ou com o
      foco num botão ou num link, o espaço é do que tem o foco. */
   const pegarPeloEspaco = useRef<(id: string) => void>(() => {});
@@ -1313,7 +1323,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       if (!sob) return;
       // com o foco num botão ou num link, o espaço aperta ele, como sempre
       if ((e.target as HTMLElement | null)?.closest?.('button, a, summary')) return;
-      // a página não rola: o espaço é o "Peguei"
+      // a página não rola: o espaço é o "Produzir"
       e.preventDefault();
       if (!e.repeat) pegarPeloEspaco.current(sob.dataset.producao ?? '');
     };
@@ -1458,6 +1468,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {/* a largura de cada bloco: o aberto cresce para ocupar a sobra; o recolhido, uma coluna estreita (#113). As
                 duas formas têm o mesmo jeito (o mínimo e a fração), para a largura deslizar ao abrir e fechar (#159) */}
             {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} {...(edicao ? { fonte: buscarNaEdicao } : {})} />}
+            {!kanban && avisoDosFiltros}
             {!kanban && (
               <GruposDasProducoes
                 key={doFiltro}
@@ -1482,13 +1493,15 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
               className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}${voltando ? ' voltando' : ''}`}
               // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
               // #284: as recolhidas numa coluna só, à esquerda
-              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)`)].join(' ') }}
+              // #317: com os filtros escondendo tudo, o aviso ocupa o lugar das abertas, ao lado da pilha
+              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)`), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
                 <div className="prod-pilha" aria-label="As praças recolhidas">
                   {pilha.map((b, i) => blocoDaTela(b, i))}
                 </div>
               )}
+              {avisoDosFiltros}
               {blocosAbertos.map((b, i) => blocoDaTela(b, pilha.length + i))}
             </div>
             )}

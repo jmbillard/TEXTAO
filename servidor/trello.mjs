@@ -440,6 +440,21 @@ export function criarTrello(env, deps = {}) {
     return r.json().catch(() => ({}));
   }
 
+  /** Muda vários registros de uma vez ([{ id, fields }], pelo nome do campo): o espelho das pastas dos filmes (#315). */
+  async function teableAtualizarVarios(tabelaId, registros) {
+    if (!c.teable.url || !c.teable.token) throw new Error('O Teable não está configurado (TEABLE_URL e TEABLE_TOKEN).');
+    if (!tabelaId) throw new Error('sem a tabela no Teable');
+    if (!registros?.length) return [];
+    const r = await buscar(`${c.teable.url}/api/table/${encodeURIComponent(tabelaId)}/record`, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${c.teable.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ fieldKeyType: 'name', typecast: true, records: registros }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!r.ok) throw new Error(`Teable respondeu ${r.status} ao atualizar ${tabelaId}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    return r.json().catch(() => ({}));
+  }
+
   /** Sobe um arquivo para um campo de anexo do Teable (o pôster no cadastro do filme): o registro volta com o campo. */
   async function teableAnexar(tabelaId, recId, campoId, { nome, tipo, dados }) {
     if (!c.teable.url || !c.teable.token) throw new Error('O Teable não está configurado (TEABLE_URL e TEABLE_TOKEN).');
@@ -710,7 +725,7 @@ export function criarTrello(env, deps = {}) {
       await tentar('ligar ao card do filme', async () => {
         await trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } });
         if (!doFilme) return;
-        // os membros do card do filme, um a um (como o "Peguei"): o card fica com os mesmos membros, e o membro que entra
+        // os membros do card do filme, um a um (como o "Produzir"): o card fica com os mesmos membros, e o membro que entra
         // é o que a produção da arte acompanha (#282: o designer do filme é o designer da Produção da sessão)
         for (const membro of doFilme.idMembers ?? []) await trello('POST', `/cards/${card.id}/idMembers`, { consulta: { value: membro } });
         for (const item of doFilme.customFieldItems ?? []) {
@@ -1726,5 +1741,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }

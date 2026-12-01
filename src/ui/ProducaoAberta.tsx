@@ -117,7 +117,7 @@ interface Props {
   hoje: string;
   /** o designer de quem está logado; sem ele, o da leitura (null: só olha) */
   voce?: string | null;
-  /** os botões da etapa (Peguei, Entreguei, Voltar), os mesmos do card da tela */
+  /** os botões da etapa (Produzir, Entregar, Voltar), os mesmos do card da tela */
   etapa?: ReactNode;
   /** a recusa da mudança de etapa, para aparecer aqui também */
   recusa?: string;
@@ -824,7 +824,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
 
   /* o estado da edição da claquete (#233): quem é da edição muda o da claquete daquela posição da Pauta (a aberta na
-     Pauta; nas Produções, a do dia mais recente até hoje): na pauta (a Entrada), editando ou editada. O "Editei" do pé
+     Pauta; nas Produções, a do dia mais recente até hoje): na pauta (a Entrada), editando ou editada. O "Entregar" do pé
      é o atalho da editada (depois, "Desmarcar editada"); o desfazer volta ao de antes */
   const posicao = daPauta?.posicao
     ? linhasDaPauta.find((l) => l.dia === daPauta.posicao!.dia && l.claquete === daPauta.posicao!.claquete)
@@ -862,7 +862,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     );
   };
   /* a etapa da arte pelo estado do cabeçalho (#233): o mesmo dos botões do pé (o card muda de lista no Trello), com o
-     desfazer; a entrega com arte faltando fica para o "Entreguei" do pé, que pergunta */
+     desfazer; a entrega com arte faltando fica para o "Entregar" do pé, que pergunta */
   const mudarAEtapa = (etapa: ColunaDoBloco) => {
     if (etapa === card.etapa) return;
     const antes = card;
@@ -872,7 +872,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       (r) => {
         if (r.faltam?.length) {
           mudou(antes);
-          return setRecusa(`Faltam artes para entregar (${r.faltam.join(', ')}): entregue pelo "Entreguei", que pergunta.`);
+          return setRecusa(`Faltam artes para entregar (${r.faltam.join(', ')}): entregue pelo "Entregar", que pergunta.`);
         }
         if (r.producao) mudou(r.producao);
         setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b></>, etapa: true, vez: Date.now() });
@@ -1236,11 +1236,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       ) : temPe && (
         <footer className="pa-pe cu-pe">
           {comecoDoPe}
-          {/* o Entreguei e o Voltar são da arte; quem é da edição tem o "Editei" */}
+          {/* o Entregar e o Voltar da arte são da arte; quem é da edição tem o "Entregar" da edição */}
           {daArte && etapa}
           {podeEditada && posicao && (
-            <button type="button" className={`botao cu-editei${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
-              {editadaAgora ? 'Desmarcar editada' : 'Editei'}
+            <button type="button" className={`botao cu-entregar-edicao${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
+              {editadaAgora ? 'Desmarcar editada' : 'Entregar'}
             </button>
           )}
           <span className="pa-espaco" />

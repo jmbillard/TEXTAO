@@ -5,6 +5,7 @@
    Configuração, ao trocar a base) e fica guardada no SQLite: com o Teable fora do ar, vale a última. */
 import { CAMPO_DO_POSTER, TABELAS_DO_TEABLE, avisosDasTabelas, colunasDosDesigners, ligarAsTabelas } from '../src/modelo/tabelasDoTeable.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
+import { camposQueEspelham, ligarOEspelho, nomesDoEspelho } from '../src/modelo/espelhoDosFilmes.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const GUARDADA = 'tabelas-do-teable';
@@ -33,6 +34,9 @@ export function envDosModulos(valores, descoberta) {
   if (descoberta?.designers) env.colunasDosDesigners = Object.freeze({ ...descoberta.designers });
   // #216: o título original do filme, quando o cadastro tem a coluna (o PROMeiro não cria)
   if (descoberta?.tituloOriginal) env.colunaDoTituloOriginal = Object.freeze({ ...descoberta.tituloOriginal });
+  // #315: os campos de texto da tabela filmes que recebem o espelho do Projeto e da Saída (os ligados na Configuração
+  // que passam na conferência; '' nos outros)
+  env.espelhoDosFilmes = Object.freeze(camposQueEspelham(ligarOEspelho(nomesDoEspelho(valores), descoberta?.camposDosFilmes ?? null)));
   env.tabelas = Object.freeze(tabelas);
   return Object.freeze(env);
 }
@@ -106,13 +110,15 @@ export function criarDescoberta({ copia, buscar = fetch }) {
         // #216: a coluna do título original do filme, se o cadastro tiver ("titulo_original", "Título original")
         const doOriginal = (campos.filmes ?? []).find((c) => c.type !== 'attachment' && [c.name, c.dbFieldName].some((n) => nomeComparavel(n) === 'TITULO ORIGINAL'));
         const tituloOriginal = doOriginal ? { nome: doOriginal.name, pg: doOriginal.dbFieldName || doOriginal.name } : null;
+        // #315: os campos da tabela filmes (o nome e o tipo), para a conferência do espelho do Projeto e da Saída
+        const camposDosFilmes = campos.filmes ? campos.filmes.map((c) => ({ nome: c.name, tipo: c.type })) : null;
         let nomeDaBase = antes?.nomeDaBase ?? '';
         try {
           nomeDaBase = (await pedir(valores, `/base/${encodeURIComponent(base)}`))?.name ?? nomeDaBase;
         } catch {
           // o nome da base é só para a tela
         }
-        const feita = { base, nomeDaBase: String(nomeDaBase), tabelas, avisos: avisosDasTabelas(tabelas, campos), poster, posterPeloNome, designers, tituloOriginal, em: new Date().toISOString() };
+        const feita = { base, nomeDaBase: String(nomeDaBase), tabelas, avisos: avisosDasTabelas(tabelas, campos), poster, posterPeloNome, designers, tituloOriginal, camposDosFilmes, em: new Date().toISOString() };
         for (const t of tabelas) if (t.variavelFora) console.warn(`[tabelas] ${TABELAS_DO_TEABLE.find((x) => x.nome === t.nome).variavel} aponta para uma tabela que não está na base: ${t.id ? 'achei pelo nome' : 'não achei'} a ${t.nome}.`);
         copia?.guardar(GUARDADA, feita);
         return feita;
@@ -126,5 +132,5 @@ export function criarDescoberta({ copia, buscar = fetch }) {
 }
 
 /** A mesma descoberta (os mesmos ids e nomes no Postgres)? Então a geração dos módulos não precisa ser refeita. */
-const doQueOsModulosUsam = (d) => JSON.stringify((d?.tabelas ?? []).map((t) => [t.nome, t.id, t.pg]).concat([[d?.poster ?? ''], [d?.designers?.lista ?? '', d?.designers?.texto ?? ''], [d?.tituloOriginal?.nome ?? '', d?.tituloOriginal?.pg ?? '']]));
+const doQueOsModulosUsam = (d) => JSON.stringify((d?.tabelas ?? []).map((t) => [t.nome, t.id, t.pg]).concat([[d?.poster ?? ''], [d?.designers?.lista ?? '', d?.designers?.texto ?? ''], [d?.tituloOriginal?.nome ?? '', d?.tituloOriginal?.pg ?? ''], (d?.camposDosFilmes ?? []).map((c) => `${c.nome}:${c.tipo}`)]));
 export const mesmasTabelas = (a, b) => doQueOsModulosUsam(a) === doQueOsModulosUsam(b);

@@ -22,7 +22,7 @@
    bloco (.prod-colunas), com o nome de cada coluna preso em cima. A quina: o nome preso é quadrado, no fundo do bloco,
    com a parte da coluna arredondada por cima (::before), e assim os cards que passam por baixo nunca aparecem no canto. Com
    espaço, os cards de uma coluna ficam em grade (a largura de um card entre --card-min e o dobro; as vagas sobrando ficam
-   vazias, sem esticar). O "Entreguei" e o "Voltar para a Entrada" são setas na mesma linha, e o nome se abre ao lado no
+   vazias, sem esticar). O "Entregar" e o "Voltar para a Entrada" são setas na mesma linha, e o nome se abre ao lado no
    hover e no foco (no celular, sempre à vista, com 44 px).
    #284: as recolhidas empilhadas numa coluna só, à esquerda (a pilha; no celular, em cima), cada uma com o visual de sempre; as colunas bem mais largas;
    as divisórias de data em todas as colunas, cada uma um item da lista, que recolhe e abre o grupo.
@@ -157,7 +157,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-contas-recolhido [data-coluna='entregue'] i { background: var(--ok); }
 
 .prod-colunas {
-  flex: 1; display: grid; grid-template-columns: var(--colunas, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)); gap: 4px; padding: 0 6px 6px;
+  flex: 1; display: grid; grid-template-columns: var(--colunas, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)); gap: 4px; padding: 0 6px;
+  /* o respiro de baixo fica fora da rolagem (#307): a barra de quem rola para no recuo do raio do bloco (14 px, 1 de
+     borda), sem passar pela curva do canto de baixo */
+  margin-bottom: 7px;
   transition: grid-template-columns var(--dur) var(--suave);
   /* cada praça rola sozinha (#210): a rolagem não passa para a área nem para a página */
   min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent;
@@ -310,9 +313,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* no card estreito, um botão embaixo do outro */
 .prod-acoes { display: flex; flex-direction: column; gap: 5px; margin-top: 5px; }
 .prod-mudar { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
-.prod-mudar.pegar, .prod-mudar.entregar { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
-.prod-mudar.pegar:hover, .prod-mudar.entregar:hover { opacity: 0.9; }
-/* #217: a volta e a entrega: "← Entrada" à esquerda, na borda do card, e "Entregue →" à direita, na outra borda; os dois
+.prod-mudar.produzir, .prod-mudar.entregar { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
+.prod-mudar.produzir:hover, .prod-mudar.entregar:hover { opacity: 0.9; }
+/* #217: a volta e a entrega: "← Entrada" à esquerda, na borda do card, e "Entregar →" à direita, na outra borda; os dois
    na mesma linha e na mesma altura. #239: à vista, só a seta (o BotaoQueSeExpande); no hover e no foco, o nome se abre ao
    lado dela e a seta anda para o lado dela; o preto só no hover da entrega */
 .prod-acoes.setas { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
@@ -340,6 +343,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-aviso-botao.assim-mesmo:hover { opacity: 0.9; }
 .prod-sem-ligacao, .prod-recusa { margin: 0; padding: 10px 14px; border-radius: 10px; font: 400 13.5px/1.45 var(--sans); }
 .prod-sem-ligacao { background: var(--neutro); color: var(--tinta2); }
+/* #317: o aviso dos filtros que escondem tudo, no lugar das praças abertas (no Kanban, ao lado da pilha; na Lista,
+   antes dos grupos); no celular, na largura toda e antes da pilha */
+.prod-nada-no-filtro { align-self: start; justify-self: start; }
+@media (max-width: 600px) { .prod-nada-no-filtro { order: -1; align-self: stretch; } }
 .prod-recusa { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; background: var(--falta-fundo); color: var(--falta); }
 .prod-recusa .botao-texto { color: inherit; flex: none; }
 
@@ -619,7 +626,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-pagina > .prod-blocos { display: flex; flex-direction: column; gap: 22px; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
   .prod-bloco { padding: 12px 12px 14px; }
   .prod-bloco-topo { position: static; height: auto; padding: 0; margin-bottom: 12px; }
-  .prod-colunas { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
+  .prod-colunas { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; margin-bottom: 0; }
   .prod-coluna { padding: 10px 10px 12px; }
   /* #217: o nome alinhado com o texto do card (10 px da coluna, a borda e os 12 px de dentro do card) */
   .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px -1px; font-size: 12px; letter-spacing: 0.06em; background: none; }

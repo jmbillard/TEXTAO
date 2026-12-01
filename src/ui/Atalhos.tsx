@@ -63,7 +63,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
   producoes: {
     titulo: 'Produções',
     linhas: [
-      ['Espaço', 'Com o mouse sobre o card da Entrada, pega o card (o mesmo do "Peguei")'],
+      ['Espaço', 'Com o mouse sobre o card da Entrada, produz o card (o mesmo do "Produzir")'],
       ['Enter', 'No card com o foco, abre o card'],
       ['Tab', 'No card aberto, anda só dentro dele'],
       ['/', 'Abre a busca (Esc limpa e fecha)'],

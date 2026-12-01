@@ -1,6 +1,6 @@
 /* O filtro das prioridades (#285): a pílula "prioridades N" (a `PilulaDeFiltro`, a mesma de "sem designer" e "meus
-   cards"), com o mesmo estado na Agenda da fila e nas Produções: liga e desliga, não fica guardado e desliga sozinho
-   quando não há prioridade à vista. Nas Produções, só os cards de prioridade ficam (junto com os outros filtros). */
+   cards"), com o mesmo estado na Agenda da fila e nas Produções: liga e desliga e não fica guardado. Sem prioridade à
+   vista, continua ligado (#317: a tela mostra o aviso com o desligar). Nas Produções, só os cards de prioridade ficam (junto com os outros filtros). */
 import { createElement, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
@@ -27,7 +27,7 @@ afterEach(() => {
 /** A tela de teste: a pílula com o estado do filtro; o número de prioridades à vista muda pelo botão de fora. */
 function Tela({ inicial }: { inicial: number }) {
   const [n, setN] = useState(inicial);
-  const filtro = useFiltroDasPrioridades(n);
+  const filtro = useFiltroDasPrioridades();
   return createElement('div', null, createElement('button', { className: 'zerar', onClick: () => setN(0) }), createElement(PilulaDeFiltro, { ligado: filtro.ligado, n, alternar: filtro.alternar, children: 'prioridades' }));
 }
 
@@ -46,12 +46,12 @@ describe('o filtro das prioridades', () => {
     expect(pilula()?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('desliga sozinho quando não há prioridade à vista', () => {
+  it('#317: sem prioridade à vista, continua ligado (o aviso da tela diz e desliga)', () => {
     act(() => raiz.render(createElement(Tela, { inicial: 1 })));
     act(() => pilula()!.click());
     expect(pilula()?.getAttribute('aria-pressed')).toBe('true');
     act(() => caixa.querySelector<HTMLButtonElement>('.zerar')!.click());
-    expect(pilula()?.getAttribute('aria-pressed')).toBe('false');
+    expect(pilula()?.getAttribute('aria-pressed')).toBe('true');
     expect(pilula()?.querySelector('b')?.textContent).toBe('0');
   });
 });

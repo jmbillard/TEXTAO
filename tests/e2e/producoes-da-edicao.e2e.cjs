@@ -4,7 +4,7 @@
 // (tests/fixtures/teable-falso.mjs): a pauta de ontem e de hoje e as Produções da arte das claquetes, todas fictícias.
 // - A Carla (Editor, da praça SP): o menu da área de editor é "Produções · Roteiros, Pauta", sem o Montar, com a lupa
 //   no lugar de todas; a tela tem só o bloco SP, com as claquetes de todos os editores do SP (o Show dela, a Novela do
-//   Bruno, a Cozinha de ontem, editada) e nada da RJ. "Peguei" leva o Show para Produzindo, "Entregue →" para Entregue
+//   Bruno, a Cozinha de ontem, editada) e nada da RJ. "Produzir" leva o Show para Produzindo, "Entregar →" para Entregue
 //   (o estado da edição no PROMeiro, que a Pauta lê), com a caixinha do desfazer; o "meus cards" deixa só os dela; a
 //   lupa acha na pauta; o clique abre o card aberto universal no ponto de vista do editor (o "Desmarcar editada").
 // - A Paula (Produtora da edição, da praça SP): vê todas as praças, e o Montar no menu.
@@ -118,14 +118,14 @@ async function aEditora(navegador, url, api) {
   assert.equal(cores.seu, cores.ultra, 'o nome dela na cor de destaque');
   await capturar(p, '01-editora-computador-claro');
 
-  // Peguei: Produzindo, com a caixinha do desfazer, e a Pauta diz "editando"
-  await cardDe(p, SHOW).getByRole('button', { name: 'Peguei' }).click();
-  await p.locator('.desfazer', { hasText: 'pegou' }).waitFor();
+  // Produzir: Produzindo, com a caixinha do desfazer, e a Pauta diz "editando"
+  await cardDe(p, SHOW).getByRole('button', { name: 'Produzir' }).click();
+  await p.locator('.desfazer', { hasText: 'Produzindo' }).waitFor();
   await p.waitForFunction((t) => [...document.querySelectorAll('.prod-coluna[data-coluna="produzindo"] .prod-claquete-texto')].some((e) => e.textContent.includes(t)), 'Show da Tarde');
   assert.equal(await estadoNaPauta(api, SHOW), 'editando');
-  await capturar(p, '02-editora-peguei');
-  // Entregue →: o "Editei"
-  await cardDe(p, SHOW).getByRole('button', { name: 'Entregue' }).click();
+  await capturar(p, '02-editora-produzir');
+  // Entregar →: a edição entregue (o mesmo do "Entregar" do card aberto)
+  await cardDe(p, SHOW).getByRole('button', { name: 'Entregar', exact: true }).click();
   await p.waitForFunction((t) => [...document.querySelectorAll('.prod-coluna[data-coluna="entregue"] .prod-claquete-texto')].some((e) => e.textContent.includes(t)), 'Show da Tarde');
   await p.waitForTimeout(400);
   assert.equal(await estadoNaPauta(api, SHOW), 'editada');
@@ -184,7 +184,7 @@ async function aEditora(navegador, url, api) {
 
 /** O filtro das prioridades na edição (#285): a mesma pílula "prioridades N" da Agenda da fila e das Produções do
     design. Liga e desliga, só a de prioridade fica (de estalo), não fica lembrado e, com "meus cards" (a Carla não tem
-    prioridade), vai a zero e desliga sozinho. */
+    prioridade), vai a zero e continua ligado, com o aviso dos filtros que escondem tudo (#317) e o desligar. */
 async function asPrioridades(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, CARLA);
   const prio = p.locator('.prod-filtros .cfg-filtro', { hasText: 'prioridades' });
@@ -199,17 +199,27 @@ async function asPrioridades(navegador, url) {
   const todos = await p.evaluate(() => [...document.querySelectorAll('.prod-bloco .vaga-y:not(.saindo) .prod-claquete-texto')].map((e) => e.textContent.trim()));
   assert.deepEqual(todos, [NOVELA], `ligado, só a de prioridade (${todos})`);
   await capturar(p, '07-editora-prioridades');
-  // com "meus cards", nenhuma prioridade da Carla à vista: o número vai a zero e o filtro desliga sozinho
-  await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
+  // com "meus cards", nenhuma prioridade da Carla à vista: o número vai a zero e o filtro continua ligado (#317), com o
+  // aviso no lugar das praças: "nenhuma prioridade sua" e o "desligar os filtros", que desliga os dois
+  const meus = p.locator('.prod-filtros button', { hasText: 'meus cards' });
+  await meus.click();
   await p.waitForFunction(() => [...document.querySelectorAll('.prod-filtros .cfg-filtro')].find((b) => /prioridades/.test(b.textContent))?.querySelector('b')?.textContent === '0');
-  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'desligou sozinho');
-  await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
-  await p.waitForTimeout(300);
-  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'continua desligado');
+  assert.equal(await prio.getAttribute('aria-pressed'), 'true', 'continua ligado, com o aviso');
+  const aviso = p.locator('.nada-no-filtro');
+  await aviso.waitFor();
+  assert.match(await aviso.innerText(), /^nenhuma prioridade sua\s*·?\s*desligar os filtros$/);
+  assert.equal(await p.locator('.prod-card').count(), 0);
+  await coerente(p, 'o aviso dos filtros');
+  await capturar(p, '08-editora-aviso-dos-filtros');
+  await aviso.getByRole('button', { name: 'desligar os filtros' }).click();
+  await aviso.waitFor({ state: 'detached' });
+  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'o toque desliga as prioridades');
+  assert.equal(await meus.getAttribute('aria-pressed'), 'false', 'e o "meus cards"');
+  await cardDe(p, 'Novela Sinfonia').waitFor();
   assert.ok(lembrou.every((d) => !/prioridade/.test(d ?? '')), 'o filtro das prioridades não fica lembrado');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: #285, o filtro das prioridades na edição: liga, só a de prioridade, desliga sozinho sem prioridade à vista');
+  console.log('ok: #285, o filtro das prioridades na edição: liga, só a de prioridade; #317: sem prioridade à vista, o aviso com o desligar');
 }
 
 async function aProdutora(navegador, url) {
@@ -240,6 +250,16 @@ async function asCapturas(navegador, url) {
         }
         await coerente(p, `${quem} ${nome}`);
         await capturar(p, `10-${quem}-${nome}`);
+        // #317: o aviso dos filtros que escondem tudo (a editora: "meus cards" e "prioridades", sem prioridade dela)
+        if (quem === 'editora') {
+          await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
+          await p.locator('.prod-filtros button', { hasText: 'prioridades' }).click();
+          await p.locator('.nada-no-filtro').waitFor();
+          await coerente(p, `${quem} ${nome}, o aviso dos filtros`);
+          await capturar(p, `12-${quem}-${nome}-aviso-dos-filtros`);
+          await p.locator('.nada-no-filtro').getByRole('button').click();
+          await p.locator('.nada-no-filtro').waitFor({ state: 'detached' });
+        }
         await cardDe(p, 'Cozinha de Vó').click();
         await p.getByRole('dialog').locator('.cu-colunas').waitFor();
         await coerente(p, `${quem} ${nome}, o card aberto`);
@@ -249,6 +269,60 @@ async function asCapturas(navegador, url) {
       }
     }
   console.log('ok: no computador e no celular, no claro e no escuro');
+}
+
+/** As capturas do #302 (os botões das etapas no infinitivo), em FOTOS_302: o mesmo card (o Show) pela Dora, designer
+    (Entrada: o "Produzir"), e pela Carla, editora (o "Entregar" da edição), lado a lado; o card resumido nas Produções
+    com o "Entregar" à vista (no hover) e o Hoje; no computador e no celular, claro e escuro. */
+async function asFotosDo302(navegador, url, db, api) {
+  const PASTA = process.env.FOTOS_302;
+  mkdirSync(PASTA, { recursive: true });
+  const DORA = 'dora.lima@exemplo.com';
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, 'Dora Lima', '', 'designer', 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(DORA, new Date().toISOString());
+  await fetch(`${api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': DORA } });
+  // o Show chegou (na Entrada, sem designer): o "Produzir"; a Novela é da Dora, em produção: o "Entregar"
+  db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete = ?").run(SHOW);
+  // na edição, a Novela está sendo editada: o "Entregar" no card resumido
+  await fetch(`${api}/pauta/editada`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ dia: hoje, claquete: NOVELA, estado: 'editando' }) });
+  for (const [funcao, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']])
+    for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
+      for (const tema of ['light', 'dark']) {
+        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const celular = tela === 'celular';
+        const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, deviceScaleFactor: 2, ...opcoes, colorScheme: tema });
+        await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
+        await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+        const p = await ctx.newPage();
+        await p.goto(`${url}${hash}`);
+        await p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+        await p.waitForTimeout(900);
+        if (await p.locator('.card-aberto-camada').count()) {
+          await p.keyboard.press('Escape');
+          await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+        }
+        // o resumido: no computador, o mouse sobre o "Entregar" da Novela (o nome se abre ao lado da seta)
+        const entregar = cardDe(p, 'Novela Sinfonia').locator('.prod-mudar.entregar');
+        if (!celular && (await entregar.count())) {
+          await entregar.hover();
+          await p.waitForTimeout(500);
+        }
+        await p.screenshot({ path: join(PASTA, `resumido-${nome}.png`) });
+        const show = cardDe(p, 'Show da Tarde').locator('.prod-claquete');
+        await (celular ? show.tap() : show.click());
+        const card = p.getByRole('dialog');
+        await card.locator('.cu-colunas').waitFor();
+        await p.waitForTimeout(1200);
+        await p.mouse.move(2, 2);
+        await p.screenshot({ path: join(PASTA, `aberto-${nome}.png`) });
+        console.log(nome, 'pé:', JSON.stringify(await card.locator('.cu-pe button').evaluateAll((l) => l.map((b) => [b.textContent.trim(), b.title, b.getAttribute('aria-label')]))));
+        await p.keyboard.press('Escape');
+        await p.goto(`${url}#/`);
+        await p.locator('.hoje-bloco').first().waitFor({ timeout: 15000 }).catch(() => {});
+        await p.waitForTimeout(900);
+        await p.screenshot({ path: join(PASTA, `hoje-${nome}.png`), fullPage: true });
+        await ctx.close();
+      }
+  console.log('ok: as capturas do #302 em', PASTA);
 }
 
 async function principal() {
@@ -275,16 +349,20 @@ async function principal() {
   for (const [email, nome, papel] of [[CARLA, 'Carla Duarte', 'editor'], [PAULA, 'Paula Prado', 'produtor-edicao']])
     s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', ?, 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(email, nome, papel, em);
   for (const email of [CHEFE, CARLA, PAULA]) await como(email)('/eu/tour', { method: 'POST' });
-  // a Cozinha de ontem, editada pela Carla (o "Editei" do #233)
+  // a Cozinha de ontem, editada pela Carla (o "Entregar" do #233)
   assert.equal((await como(CARLA)('/pauta/editada', { method: 'POST', body: JSON.stringify({ dia: ontem, claquete: COZINHA, estado: 'editada' }) })).status, 200);
 
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    await aEditora(navegador, s.url, s.api);
-    await asPrioridades(navegador, s.url);
-    await aProdutora(navegador, s.url);
-    await asCapturas(navegador, s.url);
+    // SO=fotos302 tira só as capturas do #302, em FOTOS_302
+    if (process.env.SO === 'fotos302') await asFotosDo302(navegador, s.url, s.db, s.api);
+    else {
+      await aEditora(navegador, s.url, s.api);
+      await asPrioridades(navegador, s.url);
+      await aProdutora(navegador, s.url);
+      await asCapturas(navegador, s.url);
+    }
   } catch (e) {
     falhou = true;
     console.error(e);

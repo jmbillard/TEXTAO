@@ -70,7 +70,7 @@ describe('os cards do Designer no Hoje', () => {
     expect(cardsDoHoje(cards, { designer: null, pega: todas })).toEqual({ meus: [], chegou: [] });
   });
 
-  it('o card que muda vai para o bloco certo: o Peguei leva do Chegou aos Meus cards, o Entregue tira dos Meus cards', () => {
+  it('o card que muda vai para o bloco certo: o Produzir leva do Chegou aos Meus cards, o Entregue tira dos Meus cards', () => {
     const antes = cardsDoHoje([card('a'), card('b', { etapa: 'produzindo', designers: ['Lia Moraes'] })], { designer: 'Lia Moraes', pega: todas });
     const pegou = comOCardNoHoje(antes, card('a', { etapa: 'produzindo', designers: ['Lia Moraes'] }), 'Lia Moraes');
     expect([pegou.meus.map((c) => c.id), pegou.chegou.map((c) => c.id)]).toEqual([['b', 'a'], []]);
