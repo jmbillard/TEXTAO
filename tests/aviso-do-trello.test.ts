@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { etapaDaLista, eventosDoAviso, type ListasDoQuadro } from '../src/modelo/avisoDoTrello.ts';
+import { TIPOS_DE_ACAO, etapaDaLista, etapaPeloCard, eventosDoAviso, leituraDoAviso, type ListasDoQuadro } from '../src/modelo/avisoDoTrello.ts';
 
 /* A tradução do aviso do Trello (#87) em eventos da Produção, pura: card criado no quadro vira "criada"; mudar de
    lista vira "mudou de etapa" (a lista diz a etapa: entrada das praças → Entrada; saída das praças ou entregues →
@@ -62,10 +62,9 @@ describe('o aviso do Trello em eventos', () => {
     expect(eventosDoAviso({ ...acao('createCard', { card, list: { id: 'lEntradaSP' } }), data: { board: { id: 'outroQuadro' }, card, list: { id: 'lEntradaSP' } } }, LISTAS)).toEqual([]);
     // sem quadro configurado
     expect(eventosDoAviso(acao('createCard', { card, list: { id: 'lEntradaSP' } }), { ...LISTAS, quadro: '' })).toEqual([]);
-    // outras mudanças do card (o nome, a descrição), comentários, etiquetas: não são eventos da Produção
-    expect(eventosDoAviso(acao('updateCard', { card, old: { name: 'Antigo' } }), LISTAS)).toEqual([]);
+    // outras mudanças do card (a descrição, a capa), comentários: não são eventos da Produção
+    expect(eventosDoAviso(acao('updateCard', { card, old: { desc: 'Antiga' } }), LISTAS)).toEqual([]);
     expect(eventosDoAviso(acao('commentCard', { card, text: 'oi' }), LISTAS)).toEqual([]);
-    expect(eventosDoAviso(acao('addLabelToCard', { card, label: { id: 'etiqueta', name: 'PRODUZINDO' } }), LISTAS)).toEqual([]);
     // sem o id da ação, sem a data, sem card, ou nem uma ação
     expect(eventosDoAviso({ ...acao('createCard', { card, list: { id: 'lEntradaSP' } }), id: '' }, LISTAS)).toEqual([]);
     expect(eventosDoAviso({ ...acao('createCard', { card, list: { id: 'lEntradaSP' } }), date: 'ontem' }, LISTAS)).toEqual([]);
@@ -178,5 +177,97 @@ describe('a entrega do card', () => {
     expect(eventosDoAviso(desfez, COMPLETO)).toMatchObject([{ tipo: 'etapa', antes: 'entregue', depois: 'entrada' }]);
     // na lista de saída, concluir não muda a etapa (já é Entregue)
     expect(eventosDoAviso(acao('updateCard', { card: { ...card, dueComplete: true }, old: { dueComplete: false }, list: { id: 'lSaidaSP' } }), COMPLETO)).toEqual([]);
+  });
+});
+
+/* #322: o aviso em dia com as Produções de hoje. Os payloads seguem o formato das ações do Trello (o `action` do
+   webhook e das ações do quadro): `type`, `date`, `memberCreator` e `data` com o quadro, a lista, o card e o que mudou.
+   Ids e nomes inventados. */
+const doTrello = (type: string, data: Record<string, unknown>) =>
+  acao(type, { list: { id: 'lEntradaSP', name: 'SP ENTRADA' }, card: { id: 'cardUm', name: 'Show da Noite 20/11 SP', idShort: 412, shortLink: 'AbCd1234' }, ...data });
+
+describe('fora do Trello (#297): o card apagado no quadro', () => {
+  it('deleteCard (o card só com o id e o idShort) vira "fora do Trello: apagado"', () => {
+    const apagado = acao('deleteCard', { list: { id: 'lEntradaSP', name: 'SP ENTRADA' }, card: { id: 'cardUm', idShort: 412 } });
+    expect(eventosDoAviso(apagado, COMPLETO)).toEqual([
+      { tipo: 'fora-do-trello', cardId: 'cardUm', antes: null, depois: 'apagado', quem: { id: 'membroUm', nome: 'Designer Um' }, quando: '2026-11-26T12:40:00.000Z', acao: 'acao-deleteCard' },
+    ]);
+  });
+});
+
+describe('as etiquetas do card (#282: a etiqueta FILMES muda o bloco)', () => {
+  it('pôr a etiqueta vira "etiqueta" posta, com o nome; tirar, a tirada', () => {
+    const posta = doTrello('addLabelToCard', { label: { id: 'etiquetaFilmes', name: 'FILMES', color: 'purple' }, text: 'FILMES' });
+    expect(eventosDoAviso(posta, COMPLETO)).toEqual([
+      { tipo: 'etiqueta', campo: 'FILMES', cardId: 'cardUm', antes: null, depois: 'posta', quem: { id: 'membroUm', nome: 'Designer Um' }, quando: '2026-11-26T12:40:00.000Z', acao: 'acao-addLabelToCard' },
+    ]);
+    const tirada = doTrello('removeLabelFromCard', { label: { id: 'etiquetaFilmes', name: 'FILMES', color: 'purple' }, text: 'FILMES' });
+    expect(eventosDoAviso(tirada, COMPLETO)).toMatchObject([{ tipo: 'etiqueta', campo: 'FILMES', antes: 'posta', depois: null }]);
+  });
+
+  it('a etiqueta só de cor (sem nome) não é evento', () => {
+    expect(eventosDoAviso(doTrello('addLabelToCard', { label: { id: 'soCor', name: '', color: 'green' } }), COMPLETO)).toEqual([]);
+  });
+});
+
+describe('o nome do card (a claquete)', () => {
+  it('renomear o card vira "campo mudado: claquete", antes → depois', () => {
+    const renomeado = doTrello('updateCard', { card: { id: 'cardUm', name: 'Show da Noite 21/11 SP', idShort: 412, shortLink: 'AbCd1234' }, old: { name: 'Show da Noite 20/11 SP' } });
+    expect(eventosDoAviso(renomeado, COMPLETO)).toMatchObject([{ tipo: 'campo', campo: 'claquete', antes: 'Show da Noite 20/11 SP', depois: 'Show da Noite 21/11 SP' }]);
+    // o mesmo nome (só espaço a mais) não é evento
+    expect(eventosDoAviso(doTrello('updateCard', { card: { id: 'cardUm', name: 'Show da Noite 20/11 SP ' }, old: { name: 'Show da Noite 20/11 SP' } }), COMPLETO)).toEqual([]);
+  });
+});
+
+describe('o que o aviso não traz inteiro: a leitura do card depois dele', () => {
+  it('o checklist mudado (item novo, renomeado, apagado; checklist novo ou tirado) pede a leitura do checklist do card, sem evento', () => {
+    const item = { id: 'item1', name: 'GC SHOW DA NOITE', state: 'incomplete' };
+    const checklist = { id: 'lista1', name: 'ARTES' };
+    const acoes = [
+      doTrello('createCheckItem', { checkItem: item, checklist }),
+      doTrello('updateCheckItem', { checkItem: { ...item, name: 'GC DO SHOW' }, checklist, old: { name: 'GC SHOW DA NOITE' } }),
+      doTrello('deleteCheckItem', { checkItem: item, checklist }),
+      doTrello('addChecklistToCard', { checklist }),
+      doTrello('removeChecklistFromCard', { checklist }),
+    ];
+    for (const a of acoes) {
+      expect(eventosDoAviso(a, COMPLETO)).toEqual([]);
+      expect(leituraDoAviso(a, COMPLETO)).toEqual({ cardId: 'cardUm', checklist: true, cardNovo: false, anexados: [] });
+    }
+  });
+
+  it('o card de outro card anexado (o filme, #283) pede a ligação pelo shortLink; o anexo de arquivo, nada', () => {
+    const filme = doTrello('addAttachmentToCard', { attachment: { id: 'anexo1', name: 'https://trello.com/c/FiLmE123/88-shrek', url: 'https://trello.com/c/FiLmE123/88-shrek', previewUrl: null } });
+    expect(eventosDoAviso(filme, COMPLETO)).toEqual([]);
+    expect(leituraDoAviso(filme, COMPLETO)).toEqual({ cardId: 'cardUm', checklist: false, cardNovo: false, anexados: ['FiLmE123'] });
+    const arquivo = doTrello('addAttachmentToCard', { attachment: { id: 'anexo2', name: 'logo.png', url: 'https://trello.com/1/cards/cardUm/attachments/anexo2/download/logo.png' } });
+    expect(leituraDoAviso(arquivo, COMPLETO)).toBeNull();
+  });
+
+  it('o card novo pede a leitura do card inteiro (as etiquetas, os membros e o checklist com que ele já nasceu)', () => {
+    expect(leituraDoAviso(acao('createCard', { card, list: { id: 'lEntradaSP' } }), COMPLETO)).toEqual({ cardId: 'cardUm', checklist: true, cardNovo: true, anexados: [] });
+  });
+
+  it('o resto (e o que não é do quadro) não pede leitura', () => {
+    expect(leituraDoAviso(doTrello('addMemberToCard', { idMember: 'membroDois', member: { id: 'membroDois', name: 'Rafa' } }), COMPLETO)).toBeNull();
+    expect(leituraDoAviso({ ...doTrello('createCheckItem', { checkItem: { id: 'i', name: 'X' } }), data: { board: { id: 'outro' }, card } }, COMPLETO)).toBeNull();
+  });
+
+  it('a recuperação pede ao quadro também os tipos novos', () => {
+    expect(TIPOS_DE_ACAO).toEqual(expect.arrayContaining(['deleteCard', 'addLabelToCard', 'removeLabelFromCard', 'addAttachmentToCard', 'createCheckItem', 'updateCheckItem', 'deleteCheckItem', 'addChecklistToCard', 'removeChecklistFromCard']));
+  });
+});
+
+describe('a etapa pelo card (os membros e as etiquetas, como a releitura do Teable fazia)', () => {
+  it('com designer ou etiqueta de trabalho, Produzindo (com o marcador); sem nada, Entrada', () => {
+    expect(etapaPeloCard({ etapa: 'entrada', designers: ['Rafa'], etiquetas: [] })).toEqual({ etapa: 'produzindo', marcador: '' });
+    expect(etapaPeloCard({ etapa: 'entrada', designers: [], etiquetas: ['AGUARDANDO MATERIAL'] })).toEqual({ etapa: 'produzindo', marcador: 'Aguardando material' });
+    expect(etapaPeloCard({ etapa: 'produzindo', designers: [], etiquetas: ['FILME'] })).toEqual({ etapa: 'entrada', marcador: '' });
+  });
+
+  it('a etiqueta FINALIZADO entrega; a Entregue e a Arquivada não voltam por membro ou etiqueta (a lista e o arquivar decidem)', () => {
+    expect(etapaPeloCard({ etapa: 'produzindo', designers: ['Rafa'], etiquetas: ['FINALIZADO'] })).toEqual({ etapa: 'entregue', marcador: '' });
+    expect(etapaPeloCard({ etapa: 'entregue', designers: [], etiquetas: [] })).toEqual({ etapa: 'entregue', marcador: '' });
+    expect(etapaPeloCard({ etapa: 'arquivada', designers: ['Rafa'], etiquetas: [] })).toEqual({ etapa: 'arquivada', marcador: '' });
   });
 });

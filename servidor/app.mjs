@@ -46,7 +46,7 @@ import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
-import { eventosDoAviso } from '../src/modelo/avisoDoTrello.ts';
+import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
@@ -596,6 +596,9 @@ const UM_DIA = 24 * 60 * 60 * 1000;
 
 /** De quanto em quanto tempo o servidor confere se o webhook do quadro (#87) existe e está ativo: uma vez por hora. */
 const UMA_HORA = 60 * 60 * 1000;
+/** #322: quanto esperar, depois de um aviso do Trello que mudou uma Produção, para avisar as telas abertas (a rajada de
+    avisos do mesmo instante vira um aviso só). */
+const ESPERA_DAS_TELAS = 500;
 
 /** A releitura da produção da arte (ADR 0006): de minuto em minuto, até 2000 linhas por vez, nunca antes de 30 dias,
     e cada vez desde 2 minutos antes da modificação mais nova da anterior (a marca fica guardada no SQLite). */
@@ -1659,6 +1662,81 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let camposDoQuadro = [];
   const quadroDeAgora = () => quadroDoAviso(env, { camposDoQuadro, designers: pessoas.guardada()?.designers ?? [] });
 
+  /* ---------- o aviso em dia com as Produções (#322): a leitura do card e as telas avisadas ---------- */
+  /**
+   * As ações do Trello (do aviso ao vivo ou da recuperação) nas Produções, pela tradução do aviso. O que a ação não traz
+   * inteiro (o checklist mudado, o card novo, o card do filme anexado) pede uma leitura do card, na fila dos avisos. As
+   * telas abertas são avisadas quando alguma Produção mudou. Corre dentro da fila dos avisos.
+   * @returns { anotados, repetidos, ignorados }
+   */
+  function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar }) {
+    const r = producoes.anotar(acoes.flatMap((a) => eventosDoAviso(a, doQuadro)), pracasDeAgora, { criar });
+    for (const acao of acoes) {
+      const leitura = leituraDoAviso(acao, doQuadro);
+      if (leitura) lerOCardDepois(acao, leitura);
+    }
+    if (r.anotados) avisarAsTelas();
+    return r;
+  }
+  // as leituras pedidas e ainda não feitas, por card: os avisos seguidos do mesmo card (os itens do checklist que o envio
+  // cria um a um) viram uma leitura só
+  const leiturasPedidas = new Map();
+  function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados }) {
+    const pedida = leiturasPedidas.get(cardId);
+    if (pedida) {
+      pedida.checklist ||= checklist;
+      pedida.cardNovo ??= cardNovo ? acao : null;
+      for (const a of anexados) pedida.anexados.add(a);
+      return;
+    }
+    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados) });
+    naFilaDosAvisos(() => lerOCard(cardId));
+  }
+  /** A leitura pedida do card: o card novo inteiro, o filme anexado, o checklist. Nunca lança. */
+  async function lerOCard(cardId) {
+    const pedida = leiturasPedidas.get(cardId);
+    leiturasPedidas.delete(cardId);
+    const p = pedida ? producoes.doAviso({ card: cardId }) : null;
+    if (!p) return;
+    let mudou = false;
+    try {
+      if (pedida.cardNovo) mudou = (await completarOCardNovo(pedida.cardNovo, cardId)) || mudou;
+      if (pedida.anexados.size) mudou = (await filmeDoAnexo.ligar(p.id, [...pedida.anexados])) || mudou;
+      if (pedida.checklist) mudou = ((await checklistDoCard.sincronizar(p.id, { forcar: true })) ?? 0) > 0 || mudou;
+    } catch (e) {
+      console.warn(`[aviso do trello] não li o card ${String(cardId).slice(0, 40)}: ${e instanceof Error ? e.message : e}`);
+    }
+    if (mudou) avisarAsTelas();
+  }
+  /**
+   * O card novo nasce com etiquetas e membros que não vêm em ação nenhuma (o envio põe as etiquetas na criação): lidos
+   * do card, viram as mesmas ações do Trello (pôr a etiqueta, entrar o membro), com o id da criação, e passam pela mesma
+   * tradução. @returns se alguma Produção mudou
+   */
+  async function completarOCardNovo(criacao, cardId) {
+    if (!trello.ler || !trello.config?.chave || !trello.config?.token) return false;
+    const lido = await trello.ler(`/cards/${encodeURIComponent(cardId)}`, { fields: 'labels,idMembers', members: 'true', member_fields: 'fullName,username' });
+    if (!lido || typeof lido !== 'object') return false;
+    const comum = { date: criacao.date, idMemberCreator: criacao.idMemberCreator, memberCreator: criacao.memberCreator };
+    const dados = { board: criacao.data?.board, card: { id: cardId } };
+    const membros = (Array.isArray(lido.members) ? lido.members : []).filter((m) => m?.id && (!Array.isArray(lido.idMembers) || lido.idMembers.includes(m.id)));
+    const acoes = [
+      ...(Array.isArray(lido.labels) ? lido.labels : []).filter((e) => e?.id).map((e) => ({ ...comum, id: `${criacao.id}:etiqueta:${e.id}`, type: 'addLabelToCard', data: { ...dados, label: { id: e.id, name: e.name, color: e.color } } })),
+      ...membros.map((m) => ({ ...comum, id: `${criacao.id}:membro:${m.id}`, type: 'addMemberToCard', data: { ...dados, idMember: m.id, member: { id: m.id, name: m.fullName || m.username } } })),
+    ];
+    return acoes.length ? producoes.anotar(acoes.flatMap((a) => eventosDoAviso(a, quadroDeAgora())), pracas, { criar: false }).anotados > 0 : false;
+  }
+  // as telas abertas (as Produções, o Hoje, a Pauta) releem quando o aviso mudou alguma Produção: um aviso só por rajada
+  let avisoDasTelas = null;
+  function avisarAsTelas() {
+    if (avisoDasTelas) return;
+    avisoDasTelas = setTimeout(() => {
+      avisoDasTelas = null;
+      void cache.publicar(FILA, { tipo: 'producoes' }).catch(() => {});
+    }, ESPERA_DAS_TELAS);
+    avisoDasTelas.unref?.();
+  }
+
   /* ---------- recuperar o que faltou (#88): as ações do quadro desde o último evento ---------- */
   const limites = { ...RECUPERACAO, ...limitesDaRecuperacao };
   // desde quando ler: na subida, o evento mais novo guardado (antes de chegar qualquer aviso novo); depois, o começo
@@ -1688,7 +1766,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const { acoes, paginas, noLimite } = await acoesDesde(trello, { quadro, desde, porPagina: limites.porPagina, paginas: limites.paginas });
         const doQuadro = quadroDeAgora();
         const pracasDeAgora = pracas;
-        const r = await naFilaDosAvisos(() => producoes.anotar(acoes.flatMap((a) => eventosDoAviso(a, doQuadro)), pracasDeAgora, { criar: false }));
+        const r = await naFilaDosAvisos(() => aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar: false }));
         desdeAMarca = new Date(inicio - MARGEM).toISOString();
         ultimaRecuperacao = { em: new Date(inicio).toISOString(), desde, lidas: acoes.length, paginas, noLimite, ...r };
         if (r.anotados || noLimite) console.log(`[aviso do trello] recuperei ${r.anotados} eventos de ${acoes.length} ações desde ${desde}${noLimite ? ` (parei no limite de ${paginas} páginas: as mais velhas ficaram de fora)` : ''}`);
@@ -1735,7 +1813,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       let acao = null;
       try {
         acao = JSON.parse(corpo.toString('utf8'))?.action ?? null;
-        const r = producoes.anotar(eventosDoAviso(acao, doQuadro), pracasDeAgora);
+        const r = aplicarAsAcoes([acao], doQuadro, pracasDeAgora, { criar: true });
         if (r.anotados || r.ignorados) console.log(`[aviso do trello] ${String(acao?.type ?? '?').slice(0, 40)}: ${r.anotados} anotados, ${r.repetidos} repetidos, ${r.ignorados} fora do domínio`);
       } catch (e) {
         // só o tipo e o id da ação: o corpo não vai para o log
@@ -2152,8 +2230,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const FILA = 'fila';
   const pessoasNaFila = () => [...new Map([...naFila.values()].filter((c) => !c.so).map(({ eu }) => [eu.email, { nome: eu.nome, email: eu.email }])).values()];
   /** O que chega a quem só escuta os avisos dos comentários (#192): a folha de escrita e a bolinha do topo, sem contar
-      como presença na fila. */
-  const SO_DOS_COMENTARIOS = new Set(['comentarios', 'avisos']);
+      como presença na fila; e o aviso das Produções mudadas pelo Trello (#322), para as telas abertas relerem. */
+  const SO_DOS_COMENTARIOS = new Set(['comentarios', 'avisos', 'producoes']);
   /** Em qual roteiro o aviso toca: o id, ou a ficha sob o ponteiro. */
   const roteiroDoAviso = (dado) => dado.id ?? (typeof dado.ancora === 'string' && dado.ancora.startsWith('ficha:') ? dado.ancora.slice(6) : null);
   const paraTodos = (dado) => {
@@ -2520,6 +2598,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
       const estado = r.duplicado ? 'duplicado' : 'enviado';
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+      // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
+      if (r.card?.id) producoes.ligarORoteiroDoCard(r.card.id);
       // os membros que o card ganhou do card do filme (#282): os designers da Produção (pelo nome do cadastro do designer)
       if (r.card?.id && r.membros?.length) {
         const porMembro = new Map(pessoas.designersAtivos().filter((d) => d.membro).map((d) => [d.membro, d.nome]));
@@ -7107,6 +7187,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearInterval(conferenciaDoAviso);
     clearInterval(conferenciaDoCartao);
     clearTimeout(esperaDoWebhook);
+    clearTimeout(avisoDasTelas);
     clearTimeout(tentarDeNovo);
     for (const n of RECRIADOS) await geracao[n]?.parar?.();
     for (const ws of naFila.keys()) ws.terminate();
