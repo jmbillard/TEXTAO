@@ -2024,10 +2024,12 @@ async function oRoteiroUmaVez({ p, painel, secao, nome, capturar }) {
   assert.equal(vezes, 1, `${nome}: "roteiro" uma vez só no card (${vezes})`);
   // a seção numa linha só, aberta ou fechada: a pessoa e o dia ao lado do "Ver"
   for (const vez of [0, 1]) {
-    const linha = (await doRoteiro.evaluate((e) => e.classList.contains('fechada'))) ? doRoteiro.locator('.cu-resumo-linha') : doRoteiro.locator('.cu-roteiro');
+    const fechada = await doRoteiro.evaluate((e) => e.classList.contains('fechada'));
+    const linha = fechada ? doRoteiro.locator('.cu-resumo-linha') : doRoteiro.locator('.cu-roteiro');
+    const texto = fechada ? doRoteiro.locator('.cu-resumo') : linha;
     const [l, v] = await Promise.all([linha.boundingBox(), ver.boundingBox()]);
     assert.ok(l.height <= 46 && Math.abs(l.y + l.height / 2 - (v.y + v.height / 2)) <= 6, `${nome}: o Roteiro numa linha só, com o "Ver" ao lado (${JSON.stringify([l, v])})`);
-    assert.match((await linha.innerText()).replace(/\s+/g, ' '), /^Rita · \d\d\/\d\d/, `${nome}: "Rita · dia"`);
+    assert.match((await texto.innerText()).replace(/\s+/g, ' ').trim(), /(^|\s)Rita · \d\d\/\d\d$/, `${nome}: "Rita · dia" (a bolinha das iniciais antes)`);
     if (!vez) {
       await doRoteiro.locator('.cu-rotulo button').click();
       await p.waitForTimeout(400);

@@ -280,6 +280,9 @@ async function asCapturas(navegador, url) {
         await cardDe(p, 'Cozinha de Vó').click();
         await p.getByRole('dialog').locator('.cu-colunas').waitFor();
         await coerente(p, `${quem} ${nome}, o card aberto`);
+        // #349: os botões com ícone da linha do estado (o das etiquetas da edição) não cobrem o título
+        const cobre = await p.evaluate(() => { const t = document.querySelector('.card-aberto .cu-titulo-linha').getBoundingClientRect(); return [...document.querySelectorAll('.card-aberto .cu-sobre .cu-botao-icone')].filter((b) => b.getBoundingClientRect().bottom > t.top + 1).length; });
+        assert.equal(cobre, 0, `${quem} ${nome}: os botões da linha do estado não cobrem o título`);
         await capturar(p, `11-${quem}-${nome}-card`);
         assert.deepEqual(erros, []);
         await ctx.close();
