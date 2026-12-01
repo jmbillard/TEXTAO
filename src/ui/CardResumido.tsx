@@ -12,6 +12,7 @@ import { ComPosterDoFilme, PessoaNoCard, TituloDoCard } from './pecasDoCard';
 import { ConteudoDaProducao, Secao } from './ProducaoAberta';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDoCard } from './CaminhosDaArte';
+import { caminhosVazios } from '../modelo/caminhosDoCard';
 import { LinhaDoTempoDoCard } from './LinhaDoTempo';
 import type { CardDaSemana, EtapaDoCard } from './fila';
 import './cardUniversal.css';
@@ -291,7 +292,7 @@ function CompletoSemProducao(props: Props & { pessoas: readonly PessoaDoCard[]; 
           <Secao id="roteiro" titulo="Roteiro" fixa>
             <VerORoteiro c={c} abrirRoteiro={abrirRoteiro} />
           </Secao>
-          <Secao id="caminhos" titulo="Caminhos" resumo={atracao ? 'bases, saída da arte e projeto' : 'falta ligar a atração'} aberta={!fechadas.has('caminhos')} alternar={alternar('caminhos')}>
+          <Secao id="caminhos" titulo="Caminhos" resumo={doCard && caminhosVazios({ atracao, pastas: doCard.pastas, ajuste: null }) ? 'sem caminhos' : atracao ? 'bases, saída da arte e projeto' : 'falta ligar a atração'} aberta={!fechadas.has('caminhos')} alternar={alternar('caminhos')}>
             {doCard ? <CaminhosDoCard praca={r.meta.praca ?? ''} atracao={atracao} claquete={r.meta.claquete} categoria={doCard.categoria} pastas={doCard.pastas} raizes={doCard.raizes} /> : <Vazio pequeno>lendo os caminhos…</Vazio>}
           </Secao>
           {liberacao}

@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nomeNoFim, type CaminhosDaArte as Caminhos, type NosDoisSistemas } from '../modelo/caminhosDaArte';
 import { REGRA_DAS_BASES, baseDaEdicao, pastaDaEdicao } from '../modelo/basesDaEdicao';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
-import { caminhosDoCard, partesQueCabem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
+import { caminhosDoCard, caminhosVazios, partesQueCabem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
 import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { Icone, type NomeIcone } from './icones';
+import { Vazio } from './pecas';
 import { copiarTexto, ehMac } from './util';
 import { Vagas } from './vagas';
 import './caminhosDaArte.css';
@@ -472,8 +473,34 @@ export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, refer
  * ligada), as partes entram uma depois da outra.
  * Com `ajuste` (#249), o que foi ajustado à mão neste card vale sobre o da atração e leva a marca "ajustado à mão";
  * com `mudar` (quem mexe na Produção), cada caminho tem o "editar" e o "voltar ao da atração", e as subpastas, o editor.
+ * #294: sem atração, sem o filme e sem caminho digitado (`caminhosVazios`), nada montado pela metade: só o `Vazio`
+ * "sem caminhos"; ligada a atração (ou digitado um caminho), os caminhos abrem a vaga (as `Vagas`). Com `mostrar` (o
+ * "+ caminho" do card, para digitar um sem a atração), aparecem mesmo vazios.
  */
-export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, raizes, novo = false, projeto = true, ajuste = null, mudar, referencias = [] }: { praca: string; atracao: string; categoria?: string; claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; novo?: boolean; projeto?: boolean; ajuste?: AjusteDosCaminhos | null; mudar?: (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => void; referencias?: readonly string[] }) {
+export function CaminhosDoCard({ mostrar = false, ...props }: PropsDosCaminhos & { mostrar?: boolean }) {
+  const vazio = !mostrar && caminhosVazios({ atracao: props.atracao, pastas: props.pastas, ajuste: props.ajuste });
+  return (
+    <Vagas itens={vazio ? [] : ['caminhos']} chave={(k) => k} vazio={<Vazio pequeno>sem caminhos</Vazio>}>
+      {() => <OsCaminhosDoCard {...props} />}
+    </Vagas>
+  );
+}
+
+interface PropsDosCaminhos {
+  praca: string;
+  atracao: string;
+  categoria?: string;
+  claquete: string;
+  pastas: PastasDaAtracao | null;
+  raizes: PastasDaAtracao;
+  novo?: boolean;
+  projeto?: boolean;
+  ajuste?: AjusteDosCaminhos | null;
+  mudar?: (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => void;
+  referencias?: readonly string[];
+}
+
+function OsCaminhosDoCard({ praca, atracao, categoria, claquete, pastas, raizes, novo = false, projeto = true, ajuste = null, mudar, referencias = [] }: PropsDosCaminhos) {
   const sistema = SISTEMA_DE_QUEM_VE;
   // #260: a categoria vem do cadastro pelo servidor (a leitura do card); o vocabulário da tela só quando ela não veio
   const tipo = categoria || categoriaDaAtracao(atracao);
