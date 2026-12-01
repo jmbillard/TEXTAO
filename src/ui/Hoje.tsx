@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, mudarArteDaProducao, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarArteDaProducao, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { blocosDoHoje, comOCardNoHoje, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard } from '../modelo/caminhosDoCard';
@@ -64,10 +64,48 @@ import './hoje.css';
    amanhã no Montar, com o atalho do Montar, e as claquetes sem Produção), num `ResumoNoHoje`, e as Ausências que
    chegaram, no desenho dos Avisos. */
 
+type Recolhe = { recolhido: boolean; alternar: () => void };
+
+/** O recolher de cada bloco do Hoje (#333), que a mesa dá a todos os blocos dela: a escolha da pessoa, lembrada neste
+    navegador. Com a busca, todo bloco abre e mostra o que achou. */
+const RecolheDoHoje = createContext<((id: IdDoBloco) => Recolhe) | null>(null);
+
+/** Os blocos recolhidos da pessoa (#333), lidos e guardados no navegador, por pessoa (sem o navegador guardar, valem
+    só nesta visita). */
+function useBlocosRecolhidos(buscando: boolean): (id: IdDoBloco) => Recolhe {
+  const chave = chaveDosBlocosRecolhidos(meuEmail());
+  const [guardados, setGuardados] = useState<BlocosRecolhidos>(() => {
+    try {
+      return lerBlocosRecolhidos(localStorage.getItem(chave));
+    } catch {
+      return {};
+    }
+  });
+  return useCallback(
+    (id: IdDoBloco) => ({
+      recolhido: blocoRecolhido(guardados, id) && !buscando,
+      alternar: () =>
+        setGuardados((antes) => {
+          // com a busca, o bloco está aberto: o clique recolhe de verdade
+          const novos = buscando ? { ...antes, [id]: true } : alternarBlocoRecolhido(antes, id);
+          try {
+            localStorage.setItem(chave, JSON.stringify(novos));
+          } catch {
+            /* sem o navegador guardar, vale só nesta visita */
+          }
+          return novos;
+        }),
+    }),
+    [guardados, buscando, chave],
+  );
+}
+
 /** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. Com
-    `recolhe` (#273, O resto do ciclo), a cabeça toda recolhe e mostra, com a seta, e o corpo dobra na `Dobra` (como os
-    grupos das Produções). */
-export function BlocoDoHoje({ id, titulo, sub, n, rotulo, recolhe, children }: { id: IdDoBloco; titulo: string; sub?: string; n?: number; rotulo?: string; recolhe?: { recolhido: boolean; alternar: () => void }; children: ReactNode }) {
+    `recolhe` (#273; #333: todo bloco da mesa do Hoje, pela `RecolheDoHoje`), a cabeça toda recolhe e mostra, com a
+    seta, e o corpo dobra na `Dobra` (como os grupos das Produções); recolhido, fica a cabeça com a contagem. */
+export function BlocoDoHoje({ id, titulo, sub, n, rotulo, recolhe: deFora, children }: { id: IdDoBloco; titulo: string; sub?: string; n?: number; rotulo?: string; recolhe?: Recolhe; children: ReactNode }) {
+  const daMesa = useContext(RecolheDoHoje);
+  const recolhe = deFora ?? daMesa?.(id);
   const cabeca = (
     <>
       <h2 id={`hoje-bloco-${id}`}>{titulo}</h2>
@@ -590,8 +628,6 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const temOPrecisa = doTrabalho.includes('precisa');
   const temONoAr = doTrabalho.includes('noar');
   const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temOPrecisa || temONoAr;
-  // O resto do ciclo do Redator (#273) começa recolhido
-  const [cicloRecolhido, setCicloRecolhido] = useState(true);
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
@@ -808,6 +844,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const meus = cards.meus.filter((c) => casa(c, busca));
   const chegou = cards.chegou.filter((c) => casa(c, busca));
   const buscando = !!busca.trim();
+  // todo bloco recolhe (#333), lembrado por pessoa; O resto do ciclo (#273) começa recolhido; a busca abre todos
+  const recolheDoBloco = useBlocosRecolhidos(buscando);
   const nComPrazoHoje = comPrazoHoje(cards.meus, hoje).length;
   const minhaPauta = (pauta?.hoje ?? []).filter((i) => casa(i.card, busca));
   const proximos = (pauta?.proximos ?? []).filter((i) => casa(i.card, busca));
@@ -977,8 +1015,6 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
           titulo="O resto do ciclo"
           n={restoDoCiclo.length}
           rotulo={`${restoDoCiclo.length} ${restoDoCiclo.length === 1 ? 'roteiro no ciclo' : 'roteiros no ciclo'}`}
-          // com a busca, o bloco mostra o que achou
-          recolhe={{ recolhido: cicloRecolhido && !buscando, alternar: () => setCicloRecolhido((r) => !r) }}
         >
           <ul className="hoje-lista">
             <Vagas itens={restoDoCiclo} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro seu no ciclo</Vazio>}>
@@ -1330,12 +1366,15 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                 </button>
               </p>
             )}
-            <div className="hoje-mesa">
-              <div className="hoje-avisos">{blocos.lateral.filter((b) => b === 'avisos').map(bloco)}</div>
-              <div className="hoje-coluna">{blocos.colunas[0].map(bloco)}</div>
-              <div className="hoje-coluna">{blocos.colunas[1].map(bloco)}</div>
-              <div className="hoje-lateral">{blocos.lateral.filter((b) => b !== 'avisos').map(bloco)}</div>
-            </div>
+            {/* todo bloco da mesa recolhe (#333) */}
+            <RecolheDoHoje.Provider value={recolheDoBloco}>
+              <div className="hoje-mesa">
+                <div className="hoje-avisos">{blocos.lateral.filter((b) => b === 'avisos').map(bloco)}</div>
+                <div className="hoje-coluna">{blocos.colunas[0].map(bloco)}</div>
+                <div className="hoje-coluna">{blocos.colunas[1].map(bloco)}</div>
+                <div className="hoje-lateral">{blocos.lateral.filter((b) => b !== 'avisos').map(bloco)}</div>
+              </div>
+            </RecolheDoHoje.Provider>
             {cardAberto && aberta && (
               <ProducaoAberta
                 producao={cardAberto.id}

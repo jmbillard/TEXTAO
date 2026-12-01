@@ -174,7 +174,7 @@ async function coerente(p, onde) {
   assert.deepEqual(unhas, [], `${onde}: nada de unha`);
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
-    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-ausencia', bloco: '.hoje-bloco' },
+    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-ausencia', bloco: '.hoje-bloco:not([data-recolhido])' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
     { onde: 'a linha curta', filhos: '.hoje-curta', exceto: 'bolinha-estado' },
     { onde: 'a ausência', filhos: '.hoje-ausencia' },
