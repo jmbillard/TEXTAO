@@ -39,7 +39,13 @@ export function useDeslize(
   const fotografar = () => {
     const el = raiz.current;
     if (!el || !ultima.current || ultima.current === disposicao) return null;
-    return new Map([...el.querySelectorAll<HTMLElement>(seletor)].map((e) => [e.getAttribute(atributo) ?? '', e.getBoundingClientRect()]));
+    // #363: o mesmo card pode estar em dois lugares (o de vários designers, no bloco de cada um): as posições de cada um
+    const fotos = new Map<string, DOMRect[]>();
+    for (const e of el.querySelectorAll<HTMLElement>(seletor)) {
+      const chave = e.getAttribute(atributo) ?? '';
+      fotos.set(chave, [...(fotos.get(chave) ?? []), e.getBoundingClientRect()]);
+    }
+    return fotos;
   };
   const antes = fotografar();
   // os de fora (dentro): onde estavam, para descontar o deslize deles
@@ -60,9 +66,18 @@ export function useDeslize(
     // com prefers-reduced-motion, nada desliza: o que mudou de lugar ou chegou só esmaece no lugar novo
     const parado = semMovimento();
     if (parado && !esmaecer) return;
+    /** Onde o elemento estava: a posição de antes com o mesmo atributo mais perto da de agora (cada uma serve a um só). */
+    const sobra = new Map([...antes].map(([k, v]) => [k, [...v]]));
+    const deOnde = (e: HTMLElement, para: DOMRect) => {
+      const fotos = sobra.get(e.getAttribute(atributo) ?? '');
+      if (!fotos?.length) return undefined;
+      const distancia = (r: DOMRect) => Math.hypot(r.left - para.left, r.top - para.top);
+      const i = fotos.reduce((melhor, r, j) => (distancia(r) < distancia(fotos[melhor]) ? j : melhor), 0);
+      return fotos.splice(i, 1)[0];
+    };
     const mudancas = agora.flatMap((e): { e: HTMLElement; quadros: Keyframe[]; espera?: number }[] => {
-      const de = antes.get(e.getAttribute(atributo) ?? '');
       const para = e.getBoundingClientRect();
+      const de = deOnde(e, para);
       if (!de && !chegada) return [];
       const mudou = !de || Math.abs(de.left - para.left) > 0.5 || Math.abs(de.top - para.top) > 0.5;
       if (parado) return mudou ? [{ e, quadros: [{ opacity: 0 }, { opacity: 1 }] }] : [];

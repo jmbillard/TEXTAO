@@ -106,10 +106,10 @@ function montar(base: Omit<GrupoDasProducoes, 'secoes' | 'entregues'>, cards: re
 const UNICA = { chave: 'todas', nome: '' };
 
 /**
- * Por designer: o Sem designer sempre primeiro, depois você e os outros designers pelo nome. A Produção de vários
- * designers aparece uma vez só, no grupo do primeiro (o card diz "com" os outros); o filtro "meus cards" a acha para
- * todos eles. #350: o card dos Filmes e dos VTs vai para o designer que pegou (ou para o Sem designer), como os outros.
- * O mesmo designer escrito com outra caixa ou acento é um grupo só.
+ * Por designer: o Sem designer sempre primeiro, depois você e os outros designers pelo nome. #363: a Produção de vários
+ * designers aparece no grupo de cada um deles (o card diz "com" os outros), e a contagem de cada grupo a conta uma vez.
+ * #350: o card dos Filmes e dos VTs vai para o designer que pegou (ou para o Sem designer), como os outros. O mesmo
+ * designer escrito com outra caixa ou acento é um grupo só (e o card repetido nele, uma vez).
  */
 export function gruposPorDesigner(cards: readonly CardDaProducao[], voce: string | null): GrupoDasProducoes[] {
   const sem: CardDaProducao[] = [];
@@ -118,9 +118,15 @@ export function gruposPorDesigner(cards: readonly CardDaProducao[], voce: string
   for (const c of cards) {
     if (semDesigner(c)) sem.push(c);
     else {
-      const chave = nomeComparavel(c.designers[0]);
-      if (!porDesigner.has(chave)) porDesigner.set(chave, { nome: c.designers[0].trim(), cards: [] });
-      porDesigner.get(chave)!.cards.push(c);
+      // #363: no grupo de cada designer do card, uma vez em cada
+      const chaves = new Set<string>();
+      for (const d of c.designers) {
+        const chave = nomeComparavel(d);
+        if (!chave || chaves.has(chave)) continue;
+        chaves.add(chave);
+        if (!porDesigner.has(chave)) porDesigner.set(chave, { nome: d.trim(), cards: [] });
+        porDesigner.get(chave)!.cards.push(c);
+      }
     }
   }
   const eu = voce ? nomeComparavel(voce) : '';

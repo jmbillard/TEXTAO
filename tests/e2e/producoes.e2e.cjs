@@ -1689,6 +1689,8 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   await p.waitForFunction(() => document.querySelectorAll('.prod-grupos .prod-card').length === 1);
   assert.equal(await p.locator('.prod-blocos').count(), 0, 'na Lista, a Lista');
   assert.match(await topo.locator('h2').textContent(), /1 produção com/);
+  // #363: na busca, o rodapé dos entregues sem o "nos últimos dias" (a busca traz as entregues de qualquer tempo)
+  assert.equal((await p.locator('.prod-grupos .prod-mais').textContent()).replace(/\s+/g, ' ').trim(), '+ 1 entregue');
   await capturar(p, '25b-producoes-busca-lista');
   await lupa.press('Escape');
   await topo.waitFor({ state: 'detached' });
@@ -3693,7 +3695,7 @@ async function asVisoes(navegador, url, db, api) {
     await opcao(p, qual, id).click();
     assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.visao': esperado });
   };
-  const nomesDosGrupos = (p) => p.locator('.prod-grupo .prod-grupo-nome > span').allTextContents();
+  const nomesDosGrupos = (p) => p.locator('.prod-grupo .prod-grupo-nome > span:first-child').allTextContents();
   const blocosDoKanban = (p) => p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
   const pilula = (p, nome) => p.locator('.prod-filtros .cfg-filtro', { hasText: nome });
   /** Em cada linha da Lista à vista: a claquete no primeiro filho e o status no último. */
@@ -3762,7 +3764,7 @@ async function asVisoes(navegador, url, db, api) {
     await capturar(p, `71-kanban-praca-rolada-${nome}`);
     await p.locator('.prod-blocos').evaluate((a) => (a.scrollLeft = 0));
 
-    // 2. Kanban × Designer: uma faixa de colunas por designer; a de dois designers uma vez só; os cards deslizam
+    // 2. Kanban × Designer: uma faixa de colunas por designer; a de dois designers no bloco de cada um (#363); os cards deslizam
     if (tema === 'light') await gravarMovimento(p);
     await escolher(p, 'agrupamento', 'designer', { visualizacao: 'kanban', agrupamento: 'designer' });
     await p.locator('.prod-bloco[data-praca="sem-designer"]').waitFor();
@@ -3771,13 +3773,35 @@ async function asVisoes(navegador, url, db, api) {
     assert.equal(await opcao(p, 'agrupamento', 'designer').locator('.icone-do-seletor[data-escolhido]').count(), 1, 'o ícone escolhido dá o pulinho');
     // (#284: o Entregue de 7 dias traz o Jogo Antigo, do Enzo)
     // #350: os Filmes e os VTs são praças: por designer, o card deles vai para o designer (ou para o Sem designer)
-    assert.deepEqual(await blocosDoKanban(p), ['sem-designer', 'designer:DORA LIMA', 'designer:ENZO PRADO']);
-    assert.deepEqual(await textos(p.locator('.prod-bloco .prod-sigla')), ['Sem designer', 'Dora Lima', 'Enzo Prado']);
-    assert.equal(await p.locator('.prod-bloco[data-praca="designer:DORA LIMA"] .prod-card', { hasText: 'RIO VT Convenção' }).count(), 1, 'o VT da Dora no bloco dela');
+    // #363: a Produção de vários designers no bloco de cada um (o VT do Rio, da Dora e da Lia, também no da Lia, você)
+    assert.deepEqual(await blocosDoKanban(p), ['sem-designer', 'designer:LIA MORAES', 'designer:DORA LIMA', 'designer:ENZO PRADO']);
+    assert.deepEqual(await textos(p.locator('.prod-bloco .prod-sigla')), ['Sem designer', 'Lia Moraes', 'Dora Lima', 'Enzo Prado']);
+    for (const d of ['DORA LIMA', 'LIA MORAES']) assert.equal(await coluna(p, `designer:${d}`, 'produzindo').locator('.prod-card', { hasText: 'RIO VT Convenção' }).count(), 1, `#363: o VT do Rio no bloco de ${d}`);
+    assert.equal(await cardDe(p, 'RIO VT Convenção').count(), 2, '#363: o VT do Rio nos dois blocos');
     assert.equal(await p.locator('.prod-bloco[data-praca="sem-designer"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1, 'o filme sem designer no Sem designer');
-    assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 1, 'a Produção de dois designers aparece uma vez só');
-    assert.equal(await coluna(p, 'designer:DORA LIMA', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1);
+    for (const d of ['DORA LIMA', 'ENZO PRADO']) assert.equal(await coluna(p, `designer:${d}`, 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1, `#363: a Novela no bloco de ${d}`);
     assert.equal(await coluna(p, 'designer:DORA LIMA', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).count(), 1);
+    // #363: as contagens de cada bloco contam o card uma vez em cada (a Lia: o VT; a Dora: o VT, a Novela e o Jogo Final)
+    const totalDo = async (d) => (await p.locator(`.prod-bloco[data-praca="designer:${d}"] .prod-total`).textContent()).trim();
+    assert.deepEqual([await totalDo('LIA MORAES'), await totalDo('DORA LIMA')], ['1 produção', '3 produções']);
+    assert.deepEqual(await contas(p, 'designer:LIA MORAES'), [0, 1, 0]);
+    assert.deepEqual(await contas(p, 'designer:DORA LIMA'), [0, 2, 1]);
+    // #363: abrir a cópia do bloco da Lia abre a Produção (e o Esc a fecha)
+    const copiaDaLia = coluna(p, 'designer:LIA MORAES', 'produzindo').locator('.prod-card', { hasText: 'RIO VT Convenção' });
+    await copiaDaLia.locator('.prod-claquete').click();
+    await p.locator('.pa[data-producao="e2e-vt-rio"]').waitFor();
+    await p.keyboard.press('Escape');
+    await p.locator('.pa[data-producao="e2e-vt-rio"]').waitFor({ state: 'detached' });
+    await quieta(p);
+    // #363: arrastar a cópia do bloco da Lia: só as colunas do bloco dela aceitam (o da Dora, não); solto no lugar, nada muda
+    await arrastar(p, copiaDaLia, coluna(p, 'designer:LIA MORAES', 'produzindo'), async () => {
+      const aceitam = await p.locator('.prod-coluna.aceita').evaluateAll((cs) => cs.map((c) => `${c.closest('.prod-bloco').dataset.praca}/${c.dataset.coluna}`));
+      assert.ok(aceitam.length > 0 && aceitam.every((x) => x.startsWith('designer:LIA MORAES/')), `#363: só o bloco de onde o card saiu aceita (${aceitam})`);
+    });
+    await quieta(p);
+    assert.deepEqual(await contas(p, 'designer:LIA MORAES'), [0, 1, 0], 'solto no lugar, nada muda');
+    await p.evaluate(() => document.activeElement?.blur());
+    await p.mouse.move(5, 300);
     assert.equal(await p.locator('.prod-bloco .prod-alca').count(), 0, 'os grupos não se arrastam');
     await colunasCertas(p, 'Kanban por designer');
     assert.ok(await semUnha(p));
@@ -3808,7 +3832,7 @@ async function asVisoes(navegador, url, db, api) {
     await escolher(p, 'agrupamento', 'designer', { visualizacao: 'lista', agrupamento: 'designer' });
     await p.locator('.prod-grupo[data-tipo="sem-designer"]').waitFor();
     await quieta(p);
-    assert.deepEqual(await nomesDosGrupos(p), ['Sem designer', 'Dora Lima', 'Enzo Prado']);
+    assert.deepEqual(await nomesDosGrupos(p), ['Sem designer', 'Lia Moraes', 'Dora Lima', 'Enzo Prado']);
     // #350: o Sem designer numa parte só, com o filme e o VT sem designer (os Filmes e os VTs são praças)
     assert.deepEqual(await textos(p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-grupo-parte h3')), []);
     assert.equal(await p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-card').count(), 5);
@@ -3817,8 +3841,12 @@ async function asVisoes(navegador, url, db, api) {
     assert.equal((await dora.locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-designers-nomes').textContent()).trim(), 'com Enzo Prado');
     // (#350: a Novela e o VT do Rio, que agora fica com a Dora)
     assert.deepEqual(await textos(dora.locator('.prod-carga > span:not(.prod-barra)')), ['2 em andamento']);
+    // #363: o VT do Rio também no grupo da Lia, "com" a Dora; a contagem de cada grupo o conta uma vez
+    const lia = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Lia Moraes' }) });
+    assert.equal((await lia.locator('.prod-card', { hasText: 'RIO VT Convenção' }).locator('.prod-designers-nomes').textContent()).trim(), 'com Dora Lima');
+    assert.deepEqual([await lia.locator('.prod-grupo-topo .prod-conta').textContent(), await dora.locator('.prod-grupo-topo .prod-conta').textContent()].map((t) => t.trim()), ['1', '3']);
     const mais = dora.locator('.prod-mais');
-    assert.equal((await mais.textContent()).replace(/\s+/g, ' ').trim(), '+ 1 entregue nos últimos dias');
+    assert.equal((await mais.textContent()).replace(/\s+/g, ' ').trim(), '+ 1 entregue nos últimos dias', 'fora da busca, como antes');
     await mais.click();
     await dora.locator('.prod-grupo-entregues .artes-dobra:not([data-dobrada]) .prod-card', { hasText: 'Jogo Final' }).waitFor();
     await quieta(p);
@@ -3832,9 +3860,9 @@ async function asVisoes(navegador, url, db, api) {
     await pilula(p, 'meus cards').click();
     if (tema === 'light') await p.waitForFunction(() => document.querySelectorAll('.prod-grupo-cards > .vaga-y.saindo').length > 0);
     await p.waitForFunction(() => !document.querySelector('.prod-grupo-cards > .vaga-y.saindo'));
-    assert.deepEqual((await p.locator('.prod-grupos .prod-card .prod-claquete-texto').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()), [`RIO VT Convenção ${dm(5)}`], '"meus cards" acha a de dois designers');
+    assert.deepEqual((await p.locator('.prod-grupos .prod-card .prod-claquete-texto').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()), [`RIO VT Convenção ${dm(5)}`, `RIO VT Convenção ${dm(5)}`], '"meus cards" acha a de dois designers (#363: no grupo da Lia e no da Dora)');
     await pilula(p, 'meus cards').click();
-    await cardDe(p, 'Novela Sinfonia').waitFor();
+    await cardDe(p, 'Novela Sinfonia').first().waitFor();
     await quieta(p);
 
     // 6. Lista × Praça: um grupo por praça, na ordem de sempre, com os filmes e os VTs
@@ -3945,7 +3973,7 @@ async function asVisoes(navegador, url, db, api) {
   }
   assert.equal((await preferir(limpo)).status, 200);
   db.prepare("DELETE FROM producoes WHERE id IN ('e2e-vt-rio', 'e2e-vt-g5')").run();
-  console.log('ok: #223, #239: a visualização (Lista ou Kanban) e o agrupamento (praça, designer, atração), independentes, nas 6 combinações (lembradas, a de antes migrada); no Kanban, a coluna vazia fina e a área rolando para o lado; a de vários designers uma vez só; os filtros e a busca; nada anima com o movimento reduzido; no computador, no tablet e no celular, claro e escuro');
+  console.log('ok: #223, #239: a visualização (Lista ou Kanban) e o agrupamento (praça, designer, atração), independentes, nas 6 combinações (lembradas, a de antes migrada); no Kanban, a coluna vazia fina e a área rolando para o lado; a de vários designers no bloco de cada um (#363); os filtros e a busca; nada anima com o movimento reduzido; no computador, no tablet e no celular, claro e escuro');
 }
 
 /**
