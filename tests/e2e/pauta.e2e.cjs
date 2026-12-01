@@ -297,7 +297,7 @@ async function noComputador(navegador, url, tema) {
 
   // as versões só como o código no padrão, no fim do nome; o que ele quer dizer fica na dica; o desconhecido, cru
   assert.deepEqual(await etiquetas(daCarla), ['(AH)']);
-  assert.match((await dicas(daCarla))[0], /^amanhã e hoje, da claquete /);
+  assert.match((await dicas(daCarla))[0], /^amanhã e hoje, da planilha da edição /);
   const itemDo = (texto) => cardDe(celula(p, 'Bruno Teixeira', hoje), texto);
   const jogo = new Date(`${JOGO}T12:00:00Z`).getUTCDay();
   assert.deepEqual(await etiquetas(itemDo('Jogo Final')), ['(DP)']);

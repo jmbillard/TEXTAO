@@ -41,8 +41,10 @@ export interface Resumo {
   nArtes: number;
   /** As versões da chamada lidas nas artes do roteiro guardado (#120), na ordem do padrão; ausente fora do servidor. */
   versoesLidas?: VersaoDaChamada[];
-  /** As versões da chamada do card da agenda (#121), prontas: as do roteiro, ou o código do apelido ou da claquete. */
+  /** As versões da chamada do card da agenda (#121), prontas: as à mão no apelido, as da planilha ou as do roteiro (#334). */
   versoesDaChamada?: VersoesDaChamada;
+  /** A claquete como a planilha da edição a escreve (#334), achada pela chave; ausente sem a linha na planilha. */
+  planilha?: string;
   atualizadoEm: string;
   dono: Pessoa | null;
   publico: boolean;
@@ -307,7 +309,7 @@ export interface ApelidoGuardado {
   apelido: string;
   /** as versões feitas à mão (#152), no padrão ("AH", "MNT"); '' sem elas */
   versoes: string;
-  /** as versões que valem, com a origem (à mão, do nome ou do roteiro) */
+  /** as versões que valem, com a origem (à mão, da planilha ou do roteiro, #334) */
   versoesDaChamada?: VersoesDaChamada;
   por: string;
   em: string;

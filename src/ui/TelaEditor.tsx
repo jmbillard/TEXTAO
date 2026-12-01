@@ -45,12 +45,12 @@ import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete } from './Apelido';
+import { ConflitoDoCard, MarcaDaLetraEVersao, planilhaDaClaquete, SufixoDaClaquete } from './Apelido';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
-import { versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
-import { diaEmSaoPaulo, nomeSemAsVersoes } from '../modelo/pauta';
+import { nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
+import { diaEmSaoPaulo } from '../modelo/pauta';
 import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
@@ -1417,9 +1417,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   };
   // a claquete do topo: a regra da agenda (o nome de hoje na produção da arte; senão o guardado no padrão da casa)
   const nomeNoTopo = claqueteParaMostrar(meta, nomeNaProducao ? { claquete: nomeNaProducao } : null, inicial.id);
-  // as versões que a claquete sabe (#152): o código sai do nome e volta como o sufixo, uma vez só, se a pessoa liga
-  const claqueteNoTopo = nomeSemAsVersoes(nomeNoTopo) || meta.programa || 'Roteiro';
-  const versoesNoTopo = versoesDaChamada({ lidas: versoesLidas, claquete: meta.claquete, apelido: apelidoDoRoteiro(inicial.id), mao: versoesAMaoDoRoteiro(inicial.id), dia: meta.dataExibicao ?? '' });
+  // as versões que a claquete sabe (#152, #334): à mão, da planilha ou do roteiro, como o sufixo, uma vez só, se a
+  // pessoa liga; o código entre parênteses do nome sai, e o resto do nome (a letra, a versão do roteiro) fica
+  const claqueteNoTopo = nomeNaTela(nomeNoTopo) || meta.programa || 'Roteiro';
+  const versoesNoTopo = versoesDaChamada({ lidas: versoesLidas, claquete: meta.claquete, planilha: planilhaDaClaquete(meta.claquete, inicial.planilha), apelido: apelidoDoRoteiro(inicial.id), mao: versoesAMaoDoRoteiro(inicial.id), dia: meta.dataExibicao ?? '' });
   // o código das versões da chamada e, depois, a letra e a versão do roteiro (#166), só o que não é o início
   const sufixoNoTopo = nomeNoTopo ? (
     <>
