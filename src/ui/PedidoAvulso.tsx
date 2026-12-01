@@ -8,7 +8,7 @@ import { dataDaClaquete } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { AnexosDoCard } from './AnexosDoCard';
-import { ArteDaProducao } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
@@ -369,11 +369,11 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
         <div className="cu-principal">
           <Secao id="pedido-artes" titulo={classificacao === 'alteracao' ? 'Alterações' : 'Artes'} extra={artes.length ? <span className="cu-conta">{artes.length}</span> : undefined} fixa>
             {artes.length ? (
-              <ol className={`artes so-lista pa-artes cu-artes sem-fogo${classificacao === 'alteracao' ? ' cu-alteracoes' : ''}`}>
+              <ListaDasArtes n={artes.length} fogo={false} className={classificacao === 'alteracao' ? 'cu-alteracoes' : ''}>
                 <Vagas itens={comoVao} chave={(a) => a}>
                   {(a) => <ArteDaProducao arte={{ nome: a, itens: [a], feita: false, fogo: 1 }} n={comoVao.indexOf(a) + 1} fogo={false} alteracao={classificacao === 'alteracao'} rotulo={artes[comoVao.indexOf(a)]} apagar={() => tirar(artes[comoVao.indexOf(a)])} />}
                 </Vagas>
-              </ol>
+              </ListaDasArtes>
             ) : (
               <Vazio pequeno>nenhuma arte ainda</Vazio>
             )}

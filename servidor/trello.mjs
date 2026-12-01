@@ -280,13 +280,19 @@ export function criarTrello(env, deps = {}) {
   const buscar = deps.buscar ?? fetch;
   const relogio = deps.agora ?? (() => new Date());
   const API = (env.TRELLO_API || API_PADRAO).replace(/\/+$/, '');
-  let banco = null;
+  // a conexão abre uma vez só: duas consultas ao mesmo tempo na partida (a carga e as pastas dos filmes, #312) não
+  // abrem duas, e a que sobraria ficaria aberta depois do parar
+  let abrindo = null;
   const consultar =
     deps.consultar ??
     (c.pg.url
       ? async (sql, params = []) => {
-          banco ??= await (deps.abrirPg ?? abrirPg)(c.pg.url);
-          return (await banco.query(sql, params)).rows;
+          abrindo ??= Promise.resolve((deps.abrirPg ?? abrirPg)(c.pg.url)).catch((e) => {
+            // a falha ao abrir não fica guardada: a próxima consulta tenta de novo
+            abrindo = null;
+            throw e;
+          });
+          return (await (await abrindo).query(sql, params)).rows;
         }
       : null);
   const tabela = (esquema, nome) => (esquema && nome ? `"${esquema}"."${nome}"` : null);
@@ -1577,6 +1583,19 @@ export function criarTrello(env, deps = {}) {
     return Object.fromEntries(linhas.filter((l) => pedidos.includes(String(l.__id)) && caminho(l.projeto_win)).map((l) => [String(l.__id), caminho(l.projeto_win)]));
   }
 
+  /**
+   * Os filmes do cadastro com o que as pastas deles usam (#312, a tabela dos filmes do PROMeiro): o título, o ano, o
+   * nome da pasta e as pastas do Teable. `ids` null lê todos; [] sem a tabela filmes. Lança com o Postgres fora.
+   */
+  async function filmesParaAsPastas(ids) {
+    if (!t.filmes || !consultar) return [];
+    const pedidos = ids ? [...new Set(ids.filter(Boolean).map(String))] : null;
+    if (pedidos && !pedidos.length) return [];
+    const colunas = '"__id", "titulo", "ano_de_producao", "nome_da_pasta", "projeto_win", "output_win"';
+    const linhas = pedidos ? await sql(`SELECT ${colunas} FROM ${t.filmes} WHERE "__id" = ANY($1::text[])`, [pedidos]) : await sql(`SELECT ${colunas} FROM ${t.filmes}`);
+    return pedidos ? linhas.filter((l) => pedidos.includes(String(l.__id))) : linhas;
+  }
+
   /** As artes de um card (os itens dos checklists dele), feitas ou não: o card da prévia de um filme, por exemplo. */
   async function artesDoCard(card) {
     if (!c.chave || !c.token || !/^[0-9a-f]{24}$/i.test(String(card ?? ''))) return [];
@@ -1707,5 +1726,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => banco?.end?.().catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }

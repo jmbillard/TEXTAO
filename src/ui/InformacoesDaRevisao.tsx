@@ -8,7 +8,7 @@ import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
-import { ArteDaProducao } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
@@ -260,11 +260,11 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
       <div className="ar-parte" data-parte="pedido">
         {parte('Do pedido', artes)}
         {artes.length ? (
-          <ol className={`artes so-lista pa-artes cu-artes${daArte ? '' : ' sem-fogo'}`}>
+          <ListaDasArtes n={artes.length} fogo={daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
               {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} marcar={podeMudar ? () => marcar(a) : undefined} />}
             </Vagas>
-          </ol>
+          </ListaDasArtes>
         ) : (
           <Vazio pequeno>sem a lista de artes</Vazio>
         )}

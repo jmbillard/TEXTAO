@@ -6,7 +6,7 @@
    mínimo. Aqui só a regra, sem banco: as linhas vêm do Postgres do Teable (trello.mjs, filmesRecentes). */
 import { vinculos } from './acervo.mjs';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
-import { preencherTokens } from '../src/modelo/tokensDoCaminho.ts';
+import { caminhoDaFicha } from '../src/modelo/caminhosDoFilme.ts';
 
 /** Quantos dias para trás e para a frente de hoje (o mesmo do n8n). */
 export const DIAS_ANTES = 2;
@@ -61,13 +61,6 @@ const cancelada = (labels) => lista(labels).some((l) => String(typeof l === 'obj
 const anoDe = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 const sim = (v) => v === true || v === 1 || /^(t|true|1|sim)$/i.test(String(v ?? '').trim());
 
-/** O caminho do cadastro com a pasta nova no lugar do último nível (o nome da pasta do cadastro), como no n8n. */
-function troca(caminho, antigo, novo) {
-  const c = String(caminho ?? '');
-  if (!c) return '';
-  return antigo && c.endsWith(antigo) ? c.slice(0, c.length - antigo.length) + novo : c;
-}
-
 /** O filme tem pôster no Teable (o campo de anexo `poster` com um arquivo)? */
 export const temPosterNoTeable = (poster) => lista(poster).length > 0;
 
@@ -79,8 +72,8 @@ function fichaDoFilme(f, agora = new Date()) {
   const base = nomeDaPasta.replace(/\s*\(\d{4}\)\s*$/, '');
   const ano = anoDe(f.ano_de_producao);
   const pasta = ano !== null ? `${base} (${ano})` : base;
-  const ctx = { atracao: String(f.titulo ?? ''), anoProducao: ano, tipo: 'FILME', agora };
-  const caminho = (c) => preencherTokens(troca(c, nomeDaPasta, pasta), ctx);
+  // a mesma troca dos caminhos da tabela dos filmes do PROMeiro (#312, src/modelo/caminhosDoFilme.ts)
+  const caminho = (c) => caminhoDaFicha(c, f, agora);
   return {
     titulo: String(f.titulo ?? ''),
     ano,

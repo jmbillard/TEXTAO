@@ -167,6 +167,9 @@
 
 /* ---------- Careta: só cinzas, tudo em Inter ---------- */
 :root[data-estilo='careta'] {
+  /* a cor da etapa é a da bolinha de lá (#309): produzindo cheia na tinta, a entregue no cinza */
+  --etapa-produzindo: var(--tinta);
+  --etapa-entregue: var(--tinta3);
   --mesa: #f4f4f3;
   --papel: #ffffff;
   --cartao: #ffffff;
@@ -469,6 +472,8 @@
 
 /* ---------- Cyberpunk: o neon ciano e magenta ---------- */
 :root[data-estilo='cyber'] {
+  /* a cor da etapa é a da bolinha de lá (#309): quem está produzindo, no magenta */
+  --etapa-produzindo: var(--n2);
   --n1: #0b6a83;
   --n2: #b5179e;
   --n-brilho: rgb(11 106 131 / 22%);
@@ -781,7 +786,7 @@
 :root[data-estilo='retro'] .titulo-serifa { font-size: 30px; }
 :root[data-estilo='retro'] .prod-cabeca h1 { font-size: 32px; }
 :root[data-estilo='retro'] .prod-sigla { font-size: 22px; }
-:root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
+:root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
 :root[data-estilo='retro'] :is(.prod-conta, .numero-circulado) { font-family: var(--pixel); font-weight: 400; }
 /* a barra do topo: a faixa de título do console */
 :root[data-estilo='retro'] body { --faixa-do-topo: linear-gradient(var(--topo-fundo) calc(100% - 4px), var(--px-borda) 0); }
@@ -815,6 +820,8 @@
 /* as caixas: sem raio, com a borda em degrau e a sombra dura */
 :root[data-estilo='retro'] .prod-bloco { border: 0; box-shadow: var(--px-contorno-3), 7px 7px 0 0 var(--px-sombra); }
 :root[data-estilo='retro'] .prod-card { border: 0; box-shadow: var(--px-contorno); }
+/* nas colunas das Produções, a sombra colada junto do contorno (#309) */
+:root[data-estilo='retro'] .prod-coluna .prod-card { box-shadow: var(--px-contorno), var(--sombra-colada); }
 :root[data-estilo='retro'] :is(.botao, .cfg-filtro, .segmento, .cadeado-do-texto, .ficha, .cda-caminho, .perfil-painel, .menu-de-contexto) { border-color: transparent; box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .segmento button[aria-checked='true'] { box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .card-aberto { box-shadow: var(--px-contorno-3), 10px 10px 0 0 var(--px-sombra); }
@@ -856,6 +863,10 @@
 :root[data-estilo='cyber'] .prod-bloco { --c: 12px; border-color: var(--n-borda); box-shadow: inset 0 0 22px -8px var(--n-brilho); }
 :root[data-estilo='cyber'] .prod-card { --c: 9px; border-color: var(--regua-forte); }
 :root[data-estilo='cyber'] .prod-card:hover { border-color: var(--n1); }
+/* a sombra colada (#309): o recorte do card corta o box-shadow, então ela vai no item da lista, por drop-shadow, seguindo
+   a quina */
+:root[data-estilo='cyber'] .prod-coluna .prod-card { box-shadow: none; }
+:root[data-estilo='cyber'] .prod-coluna .vaga-dentro:has(> .prod-card) { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 18%)); }
 :root[data-estilo='cyber'] .card-aberto { --c: 14px; box-shadow: inset 0 0 0 1px var(--n-borda), inset 0 0 30px -10px var(--n-brilho); }
 /* no celular, o card aberto ocupa a tela inteira e rola até a borda: sem o recorte, que cortaria a barra na quina */
 @media (max-width: 600px) { :root[data-estilo='cyber'] .card-aberto { clip-path: none; box-shadow: none; } }
@@ -865,7 +876,7 @@
 /* a letra técnica nos títulos, no logo e nos rótulos */
 :root[data-estilo='cyber'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--tecnica); font-weight: 700; letter-spacing: 0.02em; }
 :root[data-estilo='cyber'] :is(.prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .camp-titulo) { text-transform: uppercase; }
-:root[data-estilo='cyber'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .prod-coluna-nome, .campo-c small, .prod-conta, .cfg-filtro, .botao, .prod-mudar) { font-family: var(--tecnica); }
+:root[data-estilo='cyber'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .prod-conta, .cfg-filtro, .botao, .prod-mudar) { font-family: var(--tecnica); }
 :root[data-estilo='cyber'] :is(.cu-rotulo h3, .cu-ficha dt) { color: var(--n1); letter-spacing: 0.16em; }
 :root[data-estilo='cyber'] .logo-app { color: var(--n1); }
 :root[data-estilo='cyber'] .prod-conta { background: transparent; box-shadow: inset 0 0 0 1px var(--n-borda); color: var(--n1); }

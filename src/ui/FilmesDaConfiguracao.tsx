@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import { gravarRegraDosCaminhosDosFilmes, lerRegraDosCaminhosDosFilmes } from '../dados/armazenamento';
+import { pastasDoFilme, type RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
+import { CampoDaPasta } from './AtracoesDaConfiguracao';
+import { BotaoDeCopiar } from './CaminhosDaArte';
 import { PosteresDaPrevia } from './PosteresDaPrevia';
 import { type SecaoFilmes } from '../dados/armazenamento';
 import { type Ligacao, type QuadroLido } from '../modelo/ligarPeloNome';
@@ -289,6 +293,77 @@ function SecaoDaPrevia({ estado, rascunho, podeMudar, mudar }: PropsDosFilmes & 
   );
 }
 
+/** O filme de exemplo da regra dos caminhos (inventado). */
+const FILME_DE_EXEMPLO = { titulo: 'O Filme de Exemplo', ano_de_producao: 2024 };
+const OS_CAMINHOS: { id: keyof RegraDosCaminhosDosFilmes; nome: string; de: string }[] = [
+  { id: 'projeto', nome: 'Projeto', de: 'a pasta do projeto do filme' },
+  { id: 'saida', nome: 'Saída da arte', de: 'o output do filme' },
+];
+
+/**
+ * Os caminhos dos filmes (#312): a regra do Projeto e da Saída de cada filme, com os tokens do caminho (#244), como o tipo
+ * de projeto FILME do Padeiro. Cada filme guarda as pastas na tabela dos filmes do PROMeiro: os que já existiam ficaram
+ * com as da ficha; o filme novo (e o que estava sem pasta) sai por esta regra. Os mesmos blocos da pasta na ficha da
+ * atração: o exemplo resolvido, o copiar e o campo de caminho (grava ao sair do campo ou no Enter).
+ */
+function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
+  const [regra, setRegra] = useState<RegraDosCaminhosDosFilmes | null>(null);
+  const [falha, setFalha] = useState('');
+  useEffect(() => {
+    lerRegraDosCaminhosDosFilmes()
+      .then((r) => setRegra(r.regra))
+      .catch((e) => setFalha(e instanceof Error ? e.message : String(e)));
+  }, []);
+  const salvar = (qual: keyof RegraDosCaminhosDosFilmes) => async (valor: string) => {
+    if (!regra) return;
+    setFalha('');
+    try {
+      setRegra((await gravarRegraDosCaminhosDosFilmes({ ...regra, [qual]: valor.trim() })).regra);
+    } catch (e) {
+      setFalha(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const exemplo = regra ? pastasDoFilme(FILME_DE_EXEMPLO, regra, { preferirRegra: true }) : null;
+  const escritas = regra ? OS_CAMINHOS.filter((c) => regra[c.id]).length : 0;
+  return (
+    <section className="cfg-secao" aria-labelledby="cfg-caminhos-dos-filmes" data-secao="caminhos-dos-filmes">
+      <TopoDaSecao
+        id="cfg-caminhos-dos-filmes"
+        titulo="Caminhos dos filmes"
+        ajuda="O Projeto e a Saída de cada filme, com os tokens, como o tipo FILME do Padeiro. Cada filme guarda as duas pastas na tabela dos filmes: os que já existiam ficaram com as da ficha; o filme novo sai por esta regra. O card do filme e o card da sessão ligada ao filme mostram essas pastas."
+        cor={falha ? 'falta' : escritas === 2 ? 'ok' : 'tem'}
+        resumo={!regra ? 'lendo' : escritas === 2 ? 'a regra do Projeto e da Saída' : escritas ? 'falta uma das pastas' : 'sem regra: os filmes novos ficam com as da ficha'}
+        verTudo={null}
+        alternarVerTudo={() => {}}
+      />
+      <div className="cfg-secao-corpo cfg-caminhos-dos-filmes">
+        {falha && <p className="cfg-nota">{falha}</p>}
+        {regra &&
+          OS_CAMINHOS.map((c) => {
+            const caminho = exemplo?.[c.id] ?? '';
+            return (
+              <div key={c.id} className="cfg-atr-pasta-bloco" data-pasta={c.id}>
+                <div className="cfg-atr-pasta-topo">
+                  <b>{c.nome}</b>
+                  <span>{c.de}</span>
+                </div>
+                {caminho ? (
+                  <div className="cda-caminho cfg-atr-caminho">
+                    <code className="cda-texto">{caminho}</code>
+                    <BotaoDeCopiar texto={caminho} rotulo="Copiar" descricao={`Copiar o exemplo: ${c.nome}`} />
+                  </div>
+                ) : (
+                  <p className="cfg-nota">sem regra</p>
+                )}
+                {podeMudar && <CampoDaPasta nome={`regra: ${c.nome}`} valor={regra[c.id]} salvar={salvar(c.id)} contexto={{ atracao: FILME_DE_EXEMPLO.titulo, anoProducao: FILME_DE_EXEMPLO.ano_de_producao, tipo: 'FILME' }} referencias={[]} />}
+              </div>
+            );
+          })}
+      </div>
+    </section>
+  );
+}
+
 /** A página Filmes (#218): para onde vai o card, a etiqueta de cada sessão (agrupadas) e a leitura da prévia. */
 export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean }) {
   const [busca, setBusca] = useBuscaDaTela();
@@ -299,6 +374,7 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
   const estado = e.estadoFilmes;
   const vePara = casaComABusca(busca, 'para onde vai o card praça lista etiqueta de todos', estado?.lista.nome, estado?.etiqueta.nome, e.rascunhoFilmes?.praca);
   const vePrevia = casaComABusca(busca, 'leitura da prévia pausa espera pôsteres');
+  const veCaminhos = casaComABusca(busca, 'caminhos dos filmes projeto saída output pasta regra tokens');
   const veSessoes = !!estado && estado.sessoes.some((s) => casaComABusca(busca, s.sessao, s.nome));
   return (
     <>
@@ -311,9 +387,12 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
           {vePara && <SecaoDosFilmes {...props} />}
           {estado && (veSessoes || !busca) && <SecaoDasSessoes {...props} estado={estado} busca={busca} />}
           {estado && vePrevia && <SecaoDaPrevia {...props} estado={estado} />}
-          {busca && !vePara && !veSessoes && !vePrevia && <NadaNaBusca termo={busca} onde="nos Filmes" />}
+          {busca && !vePara && !veSessoes && !vePrevia && !veCaminhos && <NadaNaBusca termo={busca} onde="nos Filmes" />}
         </>
       )}
+      {/* #312: a regra dos caminhos dos filmes não depende do quadro do Trello */}
+      {/* quem abre a Configuração › Filmes (o admin) muda a regra; no celular, só lê, como o resto da página */}
+      {veCaminhos && <SecaoDosCaminhos podeMudar={!celular} />}
       {e.escolhaFilmes && e.quadro && e.rascunhoFilmes && (
         <EscolherNosFilmes escolha={e.escolhaFilmes} quadro={e.quadro} rascunho={e.rascunhoFilmes} estado={e.estadoFilmes} ligar={(id) => e.ligarNosFilmes(e.escolhaFilmes!.chave, id)} fechar={e.fecharEscolhaFilmes} />
       )}

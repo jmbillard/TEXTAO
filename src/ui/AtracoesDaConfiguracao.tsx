@@ -685,7 +685,7 @@ function SubpastasDaFicha({ a, contexto, referencias, mudar }: { a: AtracaoCadas
 
 /** Um campo de uma pasta (o servidor, a pasta…): o campo de caminho (#244: as pílulas dos tokens e o autocompletar);
     grava ao sair do campo ou no Enter. */
-function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { nome: string; valor: string; salvar: (v: string) => Promise<void>; contexto: ContextoDosTokens; referencias: string[] }) {
+export function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { nome: string; valor: string; salvar: (v: string) => Promise<void>; contexto: ContextoDosTokens; referencias: string[] }) {
   const [texto, setTexto] = useState(valor);
   useEffect(() => setTexto(valor), [valor]);
   const gravar = () => (texto.trim() !== valor.trim() ? void salvar(texto) : undefined);

@@ -69,6 +69,9 @@
 // "+ N entregues"; os filtros e a busca valem; trocar de visão desliza os cards; com o movimento reduzido, nada anima. No
 // computador, no tablet e no celular, claro e escuro, sem rolar a página para o lado e sem unha.
 //
+// #301, os títulos das colunas das artes ("arte", "complexidade" e "IA"), alinhados às colunas, só para quem tem o fogo e
+// com ao menos um item; a IA de cada arte desligada (sem clique, sem guardar nada).
+//
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:producoes
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2). Com VIDEO=pasta, grava o vídeo do movimento (#159).
 const assert = require('node:assert/strict');
@@ -354,9 +357,9 @@ async function blocosLadoALado(p, largura) {
   const topos = await p.locator('.prod-bloco[data-praca="SP"] .prod-coluna').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
   assert.equal(new Set(topos).size, 1, `${largura}: no bloco, as colunas ficam lado a lado`);
   assert.deepEqual(await passamDaBorda(p), [], `${largura}: nada passa da borda do card`);
-  // no topo de cada coluna, o nome inteiro e a contagem na mesma linha
+  // no topo de cada coluna, o nome inteiro e a contagem na mesma linha (#309: a aberta sem a bolinha, o nome é a régua)
   const nomes = await p.locator('.prod-coluna:not(.fina) h3').evaluateAll((hs) =>
-    hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('i').getBoundingClientRect().top) < 12 })),
+    hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('.prod-coluna-nome').getBoundingClientRect().top) < 12 })),
   );
   assert.ok(nomes.every((n) => !n.cortado && n.linha), `${largura}: o nome da coluna e a contagem na mesma linha (${JSON.stringify(nomes)})`);
   // #210: a tela abre com o que cabe: a 1920 e a 1440 px, as três abertas e a fechada cabem e usam a largura toda (a
@@ -443,12 +446,14 @@ async function topoPreso(p, largura) {
   assert.ok(rolada.cobertas > 0 && rolada.fenda.every((o) => o === '1') && rolada.semFenda.every((o) => o === '0'), `a fenda só onde há card por baixo (${JSON.stringify(rolada)})`);
   await capturar(p, `01b-producoes-${largura}-rolada`);
   assert.ok(await p.evaluate(() => scrollY === 0), 'quem rola é a praça, não a página');
-  // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra
+  // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra a mais (#309: a sombra colada de sempre)
   const card = p.locator('.prod-card').first();
+  const sombraParada = await card.evaluate((c) => getComputedStyle(c).boxShadow);
+  assert.match(sombraParada, /rgba\(0, 0, 0/, 'o card com a sombra colada');
   await card.hover();
   await p.waitForTimeout(250);
   const hover = await card.evaluate((c) => ({ transform: getComputedStyle(c).transform, sombra: getComputedStyle(c).boxShadow }));
-  assert.deepEqual(hover, { transform: 'none', sombra: 'none' }, 'o hover não levanta o card');
+  assert.deepEqual(hover, { transform: 'none', sombra: sombraParada }, 'o hover não levanta o card');
   await p.mouse.move(2, 2);
   await colunas.evaluate((c) => (c.scrollTop = 0));
   await p.waitForTimeout(350);
@@ -1165,7 +1170,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   assert.equal(await painel.locator('.cu-linha .cu-praca').textContent(), 'G5');
   assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
   await painel.getByRole('button', { name: 'Linha do tempo' }).click();
-  const frases = await textos(painel.locator('.pa-tempo-lista li span'));
+  const frases = await textos(painel.locator('.pa-tempo-lista li .cu-tempo-texto'));
   assert.ok(frases.includes('Lia Moraes pegou') && frases.includes('Lia Moraes entregou'), `a linha do tempo diz o que a Lia fez (${frases.join(' · ')})`);
   // o card guarda a seção aberta, por pessoa (#233): fechada de novo, para os passos seguintes
   await painel.getByRole('button', { name: 'Linha do tempo' }).click();
@@ -2691,7 +2696,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       const tempo = painel.locator('.pa-tempo .cu-dobra');
       assert.match(await tempo.evaluate((e) => getComputedStyle(e).transitionProperty), /grid-template-rows/, 'a linha do tempo abre deslizando');
       await painel.locator('.pa-tempo-lista li').first().waitFor();
-      const frases = await textos(painel.locator('.pa-tempo-lista li span'));
+      const frases = await textos(painel.locator('.pa-tempo-lista li .cu-tempo-texto'));
       for (const f of ['Lia Moraes ligou a atração Domingo Show', 'Lia Moraes atribuiu Caio Prates', 'Lia Moraes tirou Caio Prates']) assert.ok(frases.includes(f), `a linha do tempo diz "${f}" (${frases.join(' · ')})`);
       assert.ok(frases.some((f) => f.startsWith('Lia Moraes definiu o prazo: ')) && frases.some((f) => /^Lia Moraes mudou o fogo de HOJE para média$/.test(f)), `o prazo e o fogo na linha do tempo (${frases.join(' · ')})`);
       await p.waitForTimeout(350);
@@ -2720,6 +2725,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // #174: a Novela não tem Roteiro, e toda arte tem o fogo do mesmo jeito (começa na vela)
     const fogos = () => painel.locator('.pa-arte').evaluateAll((l) => l.map((e) => e.querySelector('.cx .fogo')?.getAttribute('class') ?? 'sem fogo'));
     assert.deepEqual(await fogos(), tema === 'light' ? ['fogo n1', 'fogo n1'] : ['fogo n1', 'fogo n2', 'fogo n1'], `${nome}: o fogo em todas as artes da Novela, sem Roteiro`);
+    await asColunasDasArtes(painel, nome, chamadasAoTrello, db);
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('.arte-linha').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
@@ -3011,7 +3017,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await festa.locator('.prod-atracao').click();
       await painel.locator('.pa-arte').first().waitFor();
       await abrirOTempo(painel);
-      const frases = await textos(painel.locator('.pa-tempo-lista li span'));
+      const frases = await textos(painel.locator('.pa-tempo-lista li .cu-tempo-texto'));
       for (const f of ['Lia Moraes ligou à campanha Lançamento Domingo', 'Lia Moraes tirou da campanha AESP Verão', 'Lia Moraes ligou à campanha AESP Verão']) assert.ok(frases.includes(f), `a linha do tempo diz "${f}" (${frases.join(' · ')})`);
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
@@ -4520,7 +4526,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await voltarAoDaAtracao();
     await p.locator('.desfazer', { hasText: 'A saída da arte voltou ao da atração' }).getByRole('button', { name: 'Desfazer' }).click();
     await secao.locator('.cda-saida[data-ajustado]').waitFor();
-    // #261, as vagas: com a linha do tempo aberta, o que acontece entra no fim abrindo a vaga (sem vizinho: o lápis da
+    // #261, as vagas: com a linha do tempo aberta, o que acontece entra no topo (#295) abrindo a vaga (sem vizinho: o lápis da
     // saída, que a ação abre e fecha, também mexe no que vem embaixo)
     await abrirOTempo(painel);
     await p.waitForTimeout(400);
@@ -5384,6 +5390,120 @@ async function asFotosDo289(navegador, url, db) {
   for (const peca of ['pedido', 'card']) await ladoALado(navegador, PASTA, `${peca}-computador-claro`, [`designer-${peca}-computador-claro`, `editor-${peca}-computador-claro`]);
 }
 
+/**
+ * #295: a linha do tempo do card aberto, com 15 eventos na Festa: vertical, uma ação por linha na largura toda, a mais
+ * recente primeiro, o quando relativo ("hoje 12:18", "ontem", o dia da semana, a data) com a data completa no `title`;
+ * aberta, uns 8 eventos à vista e o resto rolando dentro da lista; recolhida, o último evento inteiro, sem "…". A
+ * designer e o editor, no computador e no celular, no claro e no escuro, sem unha, sem check verde e sem vazar. Com
+ * FOTOS_295=pasta, as capturas (com ANTES=1, só as capturas, do código de antes).
+ */
+async function aLinhaDoTempo(navegador, url, db) {
+  const PASTA = process.env.FOTOS_295 || '';
+  const ANTES = process.env.ANTES === '1';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  const agoraIso = new Date().toISOString();
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  // os 15 eventos da Festa (fictícios), de agora a duas semanas atrás; o mais novo é o do pedido avulso, o mais longo
+  const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+  db.prepare('DELETE FROM eventos WHERE producao_id = ?').run(festaId);
+  const MIN = 60_000;
+  const EVENTOS = [
+    [14 * DIA, 'criada', null, null, null],
+    [13 * DIA, 'designer-entrou', null, null, 'Lia Moraes'],
+    [12 * DIA, 'campo', 'praca', null, 'SP'],
+    [9 * DIA, 'arte-marcada', null, null, 'HOJE'],
+    [8 * DIA, 'campo', 'complexidade', null, 'ALTA'],
+    [5 * DIA, 'anexo-incluido', null, null, 'referencia-do-cenario.png'],
+    [4 * DIA, 'arte-desmarcada', null, 'HOJE', null],
+    [3 * DIA, 'campo', 'descricao', '', 'texto'],
+    [2 * DIA, 'designer-entrou', null, null, 'Caio Prates'],
+    [DIA + 3 * 60 * MIN, 'designer-saiu', null, 'Caio Prates', null],
+    [DIA, 'arte-incluida', null, null, 'AMANHÃ'],
+    [3 * 60 * MIN, 'campo', 'descricao', 'texto', 'texto novo'],
+    [60 * MIN, 'arte-marcada', null, null, 'HOJE'],
+    [20 * MIN, 'fogo', 'HOJE', '1', '3'],
+    [MIN, 'pedido', 'criado', null, 'arte'],
+  ];
+  const inserir = db.prepare('INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  EVENTOS.forEach(([ha, tipo, campo, antes, depois], i) => {
+    const quando = new Date(agora - ha).toISOString();
+    inserir.run(`ev-e2e-295-${i}`, festaId, tipo, campo, antes, depois, tipo === 'criada' ? null : LIA, tipo === 'criada' ? null : 'Lia Moraes', quando, quando);
+  });
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['celular', devices['iPhone 13']],
+  ];
+  for (const [funcao, email] of [['designer', LIA], ['editor', EDU]])
+    for (const [tela, opcoes] of TELAS)
+      for (const tema of ['light', 'dark']) {
+        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, ...(PASTA ? { deviceScaleFactor: 2 } : {}) }, '#/designer/producoes', { email });
+        await p.locator('.prod-bloco').first().waitFor();
+        const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+        if (await sp.count()) await sp.click();
+        const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+        await festa.scrollIntoViewIfNeeded();
+        await festa.click();
+        const painel = p.getByRole('dialog');
+        await painel.locator('.cu-colunas').waitFor();
+        await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+        await p.waitForLoadState('networkidle');
+        const botao = painel.getByRole('button', { name: 'Linha do tempo' });
+        const secao = painel.locator('.cu-secao[data-secao="tempo"]');
+        // recolhida: o último evento, inteiro
+        if ((await botao.getAttribute('aria-expanded')) === 'true') await botao.click();
+        await painel.locator('.pa-tempo .cu-dobra.fechada').waitFor({ state: 'attached' });
+        await p.waitForTimeout(350);
+        if (!ANTES) {
+          const resumo = secao.locator('.cu-resumo');
+          const [texto, cortado] = await resumo.evaluate((e) => [e.innerText.replace(/\s+/g, ' ').trim(), e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('*')].some((f) => f.scrollWidth > f.clientWidth + 1 && getComputedStyle(f).overflow === 'hidden')]);
+          assert.match(texto, /^Lia Moraes criou o card pelo pedido avulso \(arte nova\) (hoje|ontem) \d\d:\d\d$/, `${nome}: recolhida, só o último evento (${texto})`);
+          assert.equal(cortado, false, `${nome}: o último evento inteiro, sem "…"`);
+          assert.ok(!(await resumo.evaluate((e) => getComputedStyle(e).textOverflow === 'ellipsis' && getComputedStyle(e).whiteSpace === 'nowrap')), `${nome}: o resumo quebra, não corta`);
+        }
+        await secao.scrollIntoViewIfNeeded();
+        if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-recolhida.png`));
+        // aberta: vertical, a mais nova primeiro, uns 8 à vista e o resto rolando
+        await abrirOTempo(painel);
+        await p.waitForTimeout(350);
+        if (!ANTES) {
+          const lista = painel.locator('.pa-tempo-lista');
+          const itens = await lista.locator(':scope > li').evaluateAll((ls) => ls.map((li) => { const r = li.getBoundingClientRect(); const t = li.querySelector('time'); return { x: r.left, largura: r.width, topo: r.top, fundo: r.bottom, quando: t.getAttribute('datetime'), curto: t.textContent.trim(), title: t.getAttribute('title') }; }));
+          assert.equal(itens.length, 15, `${nome}: os 15 eventos`);
+          const caixa = await lista.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left, largura: e.clientWidth, topo: r.top, fundo: r.bottom, rola: e.scrollHeight > e.clientHeight + 1, overflow: getComputedStyle(e).overflowY }; });
+          for (const [i, it] of itens.entries()) {
+            assert.ok(Math.abs(it.x - caixa.x) <= 1 && it.largura >= caixa.largura - 1, `${nome}: o item ${i} na largura toda (${JSON.stringify(it)}, ${JSON.stringify(caixa)})`);
+            if (i) assert.ok(it.topo >= itens[i - 1].fundo - 1, `${nome}: um embaixo do outro (${i})`);
+            if (i) assert.ok(Date.parse(it.quando) <= Date.parse(itens[i - 1].quando), `${nome}: a mais recente primeiro (${i})`);
+            assert.match(it.curto, /^(hoje|ontem|dom|seg|ter|qua|qui|sex|sáb|\d\d\/\d\d) \d\d:\d\d$/, `${nome}: o quando relativo (${it.curto})`);
+            assert.match(it.title, /^[a-zçá-]+, \d\d\/\d\d\/\d{4} às \d\d:\d\d$/, `${nome}: a data completa no title (${it.title})`);
+          }
+          assert.match(itens[0].curto, /^(hoje|ontem) /, `${nome}: o mais novo é de hoje`);
+          assert.match(itens.at(-1).curto, /^\d\d\/\d\d /, `${nome}: o de duas semanas atrás, pela data`);
+          assert.ok(caixa.rola && /auto|scroll/.test(caixa.overflow), `${nome}: o resto rola dentro da lista`);
+          const aVista = itens.filter((it) => it.fundo <= caixa.fundo + 1).length;
+          assert.ok(aVista >= 7 && aVista <= 9, `${nome}: uns 8 eventos à vista (${aVista})`);
+          // nenhuma linha quebra palavra a palavra: o texto de cada item tem largura de sobra
+          const estreitos = await lista.locator('.cu-tempo-texto').evaluateAll((ts) => ts.filter((t) => t.getBoundingClientRect().width < 160).length);
+          assert.equal(estreitos, 0, `${nome}: o texto na largura, não numa coluna estreita`);
+          assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+          assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+          const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
+          assert.deepEqual(unhas, [], `${nome}: nenhuma unha`);
+          const vazam = await lista.evaluate((l) => { const r = l.getBoundingClientRect(); return [...l.querySelectorAll('li *')].filter((e) => e.getBoundingClientRect().right > r.right + 1).length; });
+          assert.equal(vazam, 0, `${nome}: nada vaza da lista`);
+          await semRolagemDeLado(p, nome);
+          assert.deepEqual(erros, [], `${nome}: sem erros`);
+        }
+        await painel.locator('.pa-tempo').scrollIntoViewIfNeeded();
+        if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-aberta.png`));
+        await ctx.close();
+      }
+  if (PASTA) for (const estado of ['recolhida', 'aberta']) for (const tela of ['computador', 'celular']) for (const tema of ['claro', 'escuro']) await ladoALado(navegador, PASTA, `${tela}-${tema}-${estado}`, [`designer-${tela}-${tema}-${estado}`, `editor-${tela}-${tema}-${estado}`]);
+  if (!ANTES) console.log('ok: a linha do tempo do card aberto (#295): vertical, a mais recente primeiro, o quando relativo, uns 8 à vista e o resto rolando, recolhida com o último inteiro; designer e editor, computador e celular, claro e escuro');
+}
+
 async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   const agoraIso = new Date().toISOString();
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
@@ -5707,6 +5827,8 @@ async function principal() {
     else if (process.env.SO === 'caminhos') await osCaminhosEditaveis(navegador, s.url, s.db);
     // SO=conversa roda só a conversa do card (#246)
     else if (process.env.SO === 'conversa') await aConversa(navegador, s.url, s.db, s.api, chamadasAoTrello);
+    // SO=tempo roda só a linha do tempo do card aberto (#295), com as capturas em FOTOS_295 (com ANTES=1, só elas)
+    else if (process.env.SO === 'tempo') await aLinhaDoTempo(navegador, s.url, s.db);
     // SO=revisao roda só a revisão informativa (#240)
     else if (process.env.SO === 'revisao') await aRevisaoInformativa(navegador, s.url, s.db, s.api, chamadasAoTrello, itensDe);
     // SO=prioridade roda só a prioridade à mão (#247): o menu do clique direito (e do segurar) nas Produções, no card
@@ -5799,6 +5921,8 @@ async function principal() {
     if (vale('aPilhaEAsDivisorias')) await aPilhaEAsDivisorias(navegador, s.url, s.db, s.api);
     // #283: o pôster do filme no card aberto, no resumido e na lista (os cards dele ficam de fora dos passos de antes)
     if (vale('asFotosDo283')) await asFotosDo283(navegador, s.url, s.db, s.api, chamadasAoTrello, s.app);
+    // #295: a linha do tempo do card aberto com 15 eventos (troca os eventos da Festa)
+    if (vale('aLinhaDoTempo')) await aLinhaDoTempo(navegador, s.url, s.db);
   }
 }
 /**
@@ -6456,6 +6580,62 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
   console.log(`ok: o jogo único das capturas do card (${tirou.size}${PASTA ? `, e os lados a lados, em ${PASTA}` : ''})`);
 }
 
+/**
+ * #301: a linha dos títulos das colunas das artes ("arte", "complexidade" e "IA"), alinhada às colunas, e a IA de cada
+ * arte desligada (o brilho parado, "uso de IA" no title e no aria-label), que não faz nada ao clicar; sem alterações, a
+ * lista delas não tem títulos.
+ */
+async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
+  const secao = painel.locator('.cu-secao[data-secao="artes"]');
+  const titulos = secao.locator('.pa-titulos');
+  assert.equal(await titulos.count(), 1, `${nome}: a linha dos títulos das artes`);
+  assert.deepEqual((await titulos.locator('.pa-titulo').allInnerTexts()).map((t) => t.trim().toLowerCase()), ['arte', 'complexidade', 'ia'], `${nome}: os títulos das colunas`);
+  assert.equal(await painel.locator('.cu-secao[data-secao="alteracoes"] .pa-titulos').count(), 0, `${nome}: sem alterações, sem títulos`);
+  const ias = secao.locator('.pa-arte .pa-ia');
+  assert.equal(await ias.count(), await secao.locator('.pa-arte').count(), `${nome}: a IA em cada arte`);
+  for (const ia of await ias.all()) {
+    assert.ok(await ia.isDisabled(), `${nome}: a IA desligada`);
+    assert.equal(await ia.getAttribute('title'), 'uso de IA');
+    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA');
+    assert.equal(await ia.locator('svg').count(), 1, `${nome}: o brilho na IA`);
+  }
+  // alinhados às colunas: o "arte" no começo da bolinha, o "complexidade" pelo fim do fogo, o "IA" no meio do brilho
+  const linha = secao.locator('.pa-arte').first();
+  const [arte, cx, ia, b, fogo, brilho] = await Promise.all([titulos.locator('.pa-titulo-arte'), titulos.locator('.pa-titulo-cx'), titulos.locator('.pa-titulo-ia'), linha.locator('.b'), linha.locator('.cx'), linha.locator('.pa-ia')].map((l) => l.boundingBox()));
+  assert.ok(Math.abs(arte.x + 4 - b.x) <= 2, `${nome}: "arte" sobre a bolinha (${arte.x}, ${b.x})`);
+  assert.ok(Math.abs(cx.x + cx.width - (fogo.x + fogo.width)) <= 1, `${nome}: "complexidade" sobre o fogo (${cx.x + cx.width}, ${fogo.x + fogo.width})`);
+  assert.ok(Math.abs(ia.x + ia.width / 2 - (brilho.x + brilho.width / 2)) <= 1, `${nome}: "IA" sobre o brilho`);
+  // os títulos não se encostam: o texto do "complexidade" termina antes do "IA" e começa depois do "arte"
+  const [txtArte, txtCx, txtIa] = await titulos.locator('.pa-titulo').evaluateAll((l) => l.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = r.getBoundingClientRect(); return { x: c.left, fim: c.right }; }));
+  assert.ok(txtArte.fim < txtCx.x && txtCx.fim < txtIa.x, `${nome}: os títulos sem encostar (${JSON.stringify([txtArte, txtCx, txtIa])})`);
+  // o brilho no centro do botão: a tinta (o getBBox do desenho, na tela), não só a caixa do svg (o #298)
+  const centro = await secao.locator('.pa-arte .pa-ia').first().evaluate((bt) => {
+    const svg = bt.querySelector('svg');
+    const caixa = svg.getBBox();
+    const m = svg.getScreenCTM();
+    const r = bt.getBoundingClientRect();
+    return { dx: m.a * (caixa.x + caixa.width / 2) + m.e - (r.left + r.width / 2), dy: m.d * (caixa.y + caixa.height / 2) + m.f - (r.top + r.height / 2) };
+  });
+  assert.ok(Math.abs(centro.dx) <= 0.5 && Math.abs(centro.dy) <= 0.5, `${nome}: o brilho no centro do botão (${JSON.stringify(centro)})`);
+  // sem espaço para os nomes, o título das colunas vira só o ícone, com o nome no title
+  const estreito = await titulos.evaluate(async (t) => {
+    t.style.width = '200px';
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const ve = (s) => [...t.querySelectorAll(s)].map((e) => getComputedStyle(e).display !== 'none');
+    const r = { textos: ve('.pa-titulo-cx .pa-titulo-texto, .pa-titulo-ia .pa-titulo-texto'), icones: ve('.pa-titulo-cx .pa-titulo-icone, .pa-titulo-ia .pa-titulo-icone'), titles: [...t.querySelectorAll('.pa-titulo-cx, .pa-titulo-ia')].map((e) => e.title) };
+    t.style.width = '';
+    return r;
+  });
+  assert.deepEqual(estreito, { textos: [false, false], icones: [true, true], titles: ['complexidade', 'uso de IA'] }, `${nome}: estreito, só os ícones`);
+  // o clique na IA não faz nada: nada vai ao Trello e nada muda na Produção
+  const antes = db.prepare("SELECT artes, artes_marcadas, fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get();
+  const chamadas = chamadasAoTrello.length;
+  await ias.first().click({ force: true });
+  await painel.page().waitForTimeout(300);
+  assert.equal(chamadasAoTrello.length, chamadas, `${nome}: a IA não chama o Trello`);
+  assert.deepEqual(db.prepare("SELECT artes, artes_marcadas, fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get(), antes, `${nome}: a IA não guarda nada`);
+}
+
 /** As regras do card numa captura (#260). */
 async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
@@ -6464,6 +6644,14 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
   const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   assert.deepEqual(unhas, [], `${nome}: nenhuma unha`);
+  // #301: os títulos das colunas e a IA só para quem tem o fogo (a designer), um por lista com itens; dentro do card
+  const listas = await painel.locator('.cu-secao[data-secao="artes"], .cu-secao[data-secao="alteracoes"]').evaluateAll((l) => l.filter((s) => s.querySelector('.pa-arte')).length);
+  assert.equal(await painel.locator('.pa-titulos').count(), funcao === 'designer' ? listas : 0, `${nome}: os títulos das colunas`);
+  assert.equal(await painel.locator('.pa-ia').count(), funcao === 'designer' ? await painel.locator('.pa-arte').count() : 0, `${nome}: a IA em cada arte`);
+  for (const t of await painel.locator('.pa-titulos').all()) {
+    const fora = await t.evaluate((e) => { const c = e.getBoundingClientRect(); return [...e.querySelectorAll('.pa-titulo > *, .pa-titulo-arte')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map((x) => x.textContent); });
+    assert.deepEqual(fora, [], `${nome}: os títulos das colunas não vazam`);
+  }
   // a mesma arrumação nas duas funções (o item 11): Caminhos na larga para a designer, Anexos na estreita, em lista
   const larga = await painel.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao));
   const estreita = await painel.locator('.cu-lado > .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao));

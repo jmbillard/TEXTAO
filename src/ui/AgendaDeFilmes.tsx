@@ -32,18 +32,15 @@ import './agendaDeFilmes.css';
    do dia com o hoje circulado à mão e a troca de semana (useTrocaDeSemana). Os dias que já passaram ficam, com o que
    passou esmaecido; o que passa hoje fica em destaque. A lupa (BuscaNaLupa) acha pelo título, pelo ano e pela sessão,
    em todas as semanas lidas, numa lista no lugar da agenda (ListaDeAchados, a mesma da busca de Produções). Os pôsteres
-   chegam em cascata, pelo caminho com login (/api/filmes/poster); um clique abre o card no centro (CardAberto), que
-   cresce a partir do pôster. O filme sem pôster ganha uma capa com o título, nunca a imagem quebrada.
-   O visual (#264) é um eco do lambe-lambe de antes (#184, #208, #229): o pôster do filme é a imagem, no card do app
-   (a borda fina, o hover que acende a borda), e entra sendo colado (preso embaixo, a parte de cima caída para frente,
-   até esticar). O resto usa as peças, as fontes e os tokens do app: o "inédito" é a etiqueta do app, a sessão é o
-   título na serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22:30"). Sem a parede, a fita, o
-   papel rasgado e amassado, a tarja e a Bebas Neue. No card aberto, o pôster normal. */
+   chegam pelo caminho com login (/api/filmes/poster); um clique abre o card no centro (CardAberto), que cresce a partir
+   do pôster. O filme sem pôster ganha uma capa com o título, nunca a imagem quebrada.
+   O visual (#304): o pôster parado (o tema do papel e do muro saiu: nada de colagem, cascata, balanço ou sobe e desce),
+   sem moldura, com o raio do tema; embaixo, o título (até duas linhas, o nome inteiro no `title`) e a linha, numa área
+   de altura fixa: todos os cards da fila do mesmo tamanho. O "inédito" é a etiqueta do app, a sessão é o título na
+   serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22:30"). No card aberto, o pôster normal. */
 
 const NOME_DA_FORMA: Record<FormaDaAgenda, string> = { data: 'por data', sessao: 'por sessão' };
 const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-/** Quantos pôsteres entram em cascata, um atrás do outro; os de depois chegam com o último. */
-const CASCATA_MAX = 16;
 /** As palavras do resumo da agenda de filmes. */
 const PALAVRAS: PalavrasDoResumo = [
   ['exibição', 'exibições'],
@@ -229,8 +226,8 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
                   <ul className="coluna-corpo">
                     {/* a exibição que chega ou sai na releitura abre ou fecha a vaga (#261); a troca de semana é a troca (a key
                         do dia: as vagas não contam) */}
-                    <Vagas key={d.dia} como="li" itens={d.itens.map((x, i) => ({ x, i }))} chave={({ x }) => x.exibicao.id} vazio={<Vazio className="nada entra-suave">nenhum filme</Vazio>}>
-                      {({ x, i }) => <PosterNaAgenda x={x} ordem={k + i} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={abrir} />}
+                    <Vagas key={d.dia} como="li" itens={d.itens} chave={(x) => x.exibicao.id} vazio={<Vazio className="nada entra-suave">nenhum filme</Vazio>}>
+                      {(x) => <PosterNaAgenda x={x} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={abrir} />}
                     </Vagas>
                   </ul>
                 </section>
@@ -241,16 +238,16 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           <Vazio className="nada agenda-filmes-nada">nenhum filme na grade dos próximos dias</Vazio>
         ) : (
           <div className="filmes-sessoes" key="sessao">
-            {sessoes.map((s, k) => (
+            {sessoes.map((s) => (
               <section key={s.sessao} className="faixa-sessao" aria-label={s.sessao}>
                 <h3>
                   {s.sessao}
                   <span className="faixa-sessao-conta">{s.itens.length}</span>
                 </h3>
                 <ul>
-                  {s.itens.map((x, i) => (
+                  {s.itens.map((x) => (
                     <li key={x.exibicao.id} className="poster-filme-lugar">
-                      <PosterNaAgenda x={x} ordem={k * 2 + i} hoje={hoje} comData abrir={abrir} />
+                      <PosterNaAgenda x={x} hoje={hoje} comData abrir={abrir} />
                     </li>
                   ))}
                 </ul>
@@ -350,31 +347,34 @@ export function dataDaExibicao(e: ExibicaoDoFilme, marca: DiaDaSemana['marca']):
   return [dia, e.hora].filter(Boolean).join(' · ');
 }
 
-/** O pôster na agenda (#264: um eco do cartaz lambe-lambe): a capa do filme (o pôster, ou a capa reserva), que entra
-    sendo colada, e a etiqueta "inédito" do app. É o botão que abre o card (o card cresce dele). */
-const CartazDoFilme = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; rotulo: string; abrir: (origem: HTMLElement) => void }>(function CartazDoFilme({ filme, exibicao, rotulo, abrir }, ref) {
+/** O pôster na agenda: a capa do filme (o pôster, ou a capa reserva), parada (#304), e a etiqueta "inédito" do app.
+    É o botão que abre o card (o card cresce dele). */
+const CapaNaAgenda = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; rotulo: string; abrir: (origem: HTMLElement) => void }>(function CapaNaAgenda({ filme, exibicao, rotulo, abrir }, ref) {
   return (
-    <button ref={ref} type="button" className="poster-filme-capa cartaz" aria-label={rotulo} title={rotulo} onClick={(e) => abrir(e.currentTarget)}>
+    <button ref={ref} type="button" className="poster-filme-capa" aria-label={rotulo} title={rotulo} onClick={(e) => abrir(e.currentTarget)}>
       <CapaDoFilme filme={filme} />
       {exibicao.inedito && <span className="etiqueta-inedito">inédito</span>}
     </button>
   );
 });
 
-/** Um pôster na agenda: o cartaz, o título embaixo e a linha: por data, a sessão e a hora; por sessão (`comData`), o
-    dia e a hora. O botão é o cartaz (o card aberto cresce dele); o clique no resto também abre. O que já passou fica
-    esmaecido; o que passa hoje, em destaque (`quando`). */
-function PosterNaAgenda({ x, ordem, linha, comData = false, hoje, abrir }: { x: FilmeNaAgenda; ordem: number; linha?: string; comData?: boolean; hoje: string; abrir: (x: FilmeNaAgenda, origem: HTMLElement | null) => void }) {
+/** Um pôster na agenda: a capa, o título embaixo e a linha: por data, a sessão e a hora; por sessão (`comData`), o
+    dia e a hora. O botão é a capa (o card aberto cresce dela); o clique no resto também abre. O que já passou fica
+    esmaecido; o que passa hoje, em destaque (`quando`). #304: o título em até duas linhas, com o nome inteiro no
+    `title`, e a linha sempre ocupando o lugar dela (vazia, um espaço): todos os cards da mesma altura. */
+function PosterNaAgenda({ x, linha, comData = false, hoje, abrir }: { x: FilmeNaAgenda; linha?: string; comData?: boolean; hoje: string; abrir: (x: FilmeNaAgenda, origem: HTMLElement | null) => void }) {
   const capa = useRef<HTMLButtonElement>(null);
   const { filme, exibicao } = x;
   const rotulo = `${filme.titulo}${filme.ano !== null ? ` (${filme.ano})` : ''}, ${dataPorExtenso(exibicao.dia)}${exibicao.sessao ? `, ${exibicao.sessao}` : ''}`;
   const quando = quandoPassa(exibicao.dia, hoje);
   const texto = comData ? dataDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia)) : linha;
   return (
-    <div className={`poster-filme ${quando}`} data-quando={quando} style={{ '--i': Math.min(ordem, CASCATA_MAX) } as React.CSSProperties} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
-      <CartazDoFilme ref={capa} filme={filme} exibicao={exibicao} rotulo={rotulo} abrir={(origem) => abrir(x, origem)} />
-      <span className="poster-filme-titulo">{filme.titulo}</span>
-      {texto && <span className={`poster-filme-linha${comData ? ' data' : ''}`}>{texto}</span>}
+    <div className={`poster-filme ${quando}`} data-quando={quando} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
+      <CapaNaAgenda ref={capa} filme={filme} exibicao={exibicao} rotulo={rotulo} abrir={(origem) => abrir(x, origem)} />
+      <span className="poster-filme-titulo" title={filme.titulo}>
+        {filme.titulo}
+      </span>
+      <span className={`poster-filme-linha${comData ? ' data' : ''}`}>{texto || '\u00a0'}</span>
     </div>
   );
 }
@@ -625,7 +625,6 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
             {filme.ano !== null && <span className="ficha-filme-ano">{filme.ano}</span>}
           </TituloDoCard>
           {original && !editando && <p className="ficha-filme-original">{original}</p>}
-          {filme.pasta && <p className="ficha-filme-pasta">{filme.pasta}</p>}
           {podeEditar && editando && (
             <div className="ficha-filme-campos">
               <CampoDoCadastro rotulo="Ano" numero valor={filme.ano !== null ? String(filme.ano) : ''} placeholder="sem ano" guardar={(v) => mudarCampo('ano', v)} />

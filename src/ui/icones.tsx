@@ -99,9 +99,10 @@ const D = {
   folha: 'M7 2.5h10a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1z M9 7h6 M9 10.5h6 M9 14h6 M9 17.5h3',
   paginas: 'M7 2.5h10a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1z M7 13h10a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V14a1 1 0 0 1 1-1z M9 6h6 M9 16.5h6',
   // os ícones dos temas visuais (#265), no seletor do perfil: a pena (Clássico), o brilho (Gradientes), a folha lisa
-  // (Careta), o controle de videogame (Retrô 8-bit) e o chip (Cyberpunk)
+  // (Careta), o controle de videogame (Retrô 8-bit) e o chip (Cyberpunk); o brilho, centrado no quadro, é também o uso de
+  // IA das artes (#301)
   pena: 'M5 19c4-1 9.5-5 13-13-6 .5-11 4.5-12 11z M5 19l7-7',
-  brilho: 'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
+  brilho: 'M10.75 3l1.9 5.1 5.1 1.9-5.1 1.9L10.75 17l-1.9-5.1L3.75 10l5.1-1.9z M17.25 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
   quadrado: 'M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5z M8.5 10h7 M8.5 14h5',
   controle: 'M7 7h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L14.5 14h-5l-1.1 1.8A3 3 0 0 1 3 14v-3a4 4 0 0 1 4-4z M7.5 9.5v3 M6 11h3 M15.5 10.5h.01 M17.5 12h.01',
   chip: 'M8 5h8l3 3v8l-3 3H8l-3-3V8z M10 10h4v4h-4z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3',

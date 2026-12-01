@@ -198,13 +198,18 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* ---------- a linha do tempo, na largura toda ---------- */
 .cu-tempo { margin-top: 6px; }
 .cu-tempo > .cu-secao { border-top: 1px solid var(--regua); }
-.cu-tempo-lista { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; margin: 2px 0 0; padding: 0; font-size: 13px; color: var(--tinta2); }
-/* numa linha da grade com outros, a vaga abre a altura dela (sem esticar até a da linha, #261) */
-.cu-tempo-lista > li { align-self: start; }
-.cu-tempo-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.cu-tempo-item::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
-.cu-tempo-lista > li:last-child .cu-tempo-item::before { background: var(--ultra); }
-.cu-tempo-lista time { font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
+/* #295: vertical, uma ação por linha na largura toda, a mais recente primeiro: a bolinha (a mais nova em --ultra), quem
+   fez e o quê (quebra dentro da linha) e o quando relativo na ponta. Uns 8 à vista (e meia linha da seguinte, que diz
+   que há mais); o resto rola dentro da lista, longe dos cantos do card. Recolhida, o resumo é o último evento inteiro,
+   a mesma peça (ItemDoTempo), quebrando em vez de cortar com "…" */
+.cu-tempo-lista { --tempo-linha: 27px; list-style: none; display: flex; flex-direction: column; max-height: calc(8.5 * var(--tempo-linha)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 2px 0 0; padding: 0; font-size: 13px; line-height: 19px; color: var(--tinta2); }
+.cu-tempo-item { display: grid; grid-template-columns: 5px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; min-height: var(--tempo-linha, 27px); padding: 4px 0; box-sizing: border-box; }
+.cu-tempo-item::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
+.cu-tempo-item.ultimo::before { background: var(--ultra); }
+.cu-tempo-texto { min-width: 0; overflow-wrap: anywhere; }
+.cu-tempo-item time { font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.cu-secao[data-secao='tempo'] .cu-resumo { white-space: normal; overflow: visible; text-overflow: clip; padding: 0; }
+.cu-resumo .cu-tempo-item { font-size: 13px; line-height: 19px; }
 
 /* ---------- o pé: a etapa e o Trello (o ícone; o texto no hover e no foco) ---------- */
 .cu-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--regua); }
