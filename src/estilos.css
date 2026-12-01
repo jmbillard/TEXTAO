@@ -1224,7 +1224,7 @@ kbd {
 }
 .ficha.ocupada .orelha i { opacity: 1; }
 
-.ficha-claquete b { position: relative; align-self: flex-start; }
+.ficha-claquete b { position: relative; align-self: flex-start; max-width: 100%; }
 .claquete-alvo { position: relative; }
 .claquete-texto { background: linear-gradient(var(--grifo, transparent), var(--grifo, transparent)) no-repeat 0 0 / 0% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; }
 .ficha.ocupada .claquete-texto { --grifo: color-mix(in srgb, var(--cor) 24%, transparent); animation: selecionar-claquete 0.88s 0.32s cubic-bezier(0.45, 0, 0.3, 1) forwards; }
@@ -2413,14 +2413,6 @@ html.com-cursor-meu { min-height: 100%; }
 .card-semana:hover .card-lixo, .card-lixo:focus-visible { opacity: 1; }
 .card-lixo:hover { color: var(--perigo); background: var(--papel); }
 @media (hover: none) { .card-lixo { opacity: 1; } }
-/* o lápis do apelido (#156): com o mouse, ao lado da claquete, à esquerda do x (quando há), no fundo do card (cobre o
-   fim da claquete longa, sem mexer nela); no toque, no pé do card aberto, com os outros atalhos */
-.card-lapis { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: inherit; display: grid; place-items: center; color: var(--tinta3); opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), background var(--rapido) var(--suave); }
-.card-semana:has(.card-lixo) .card-lapis { right: 28px; }
-.card-semana:hover .card-lapis, .card-lapis:focus-visible { opacity: 1; }
-.card-lapis:hover { color: var(--tinta); background: var(--neutro); }
-.card-lapis:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-@media (hover: none) { .card-lapis { display: none; } }
 /* a letra e a versão do roteiro depois do nome (#156, #166): "B", "V2", "B V2", discretas como o código das versões */
 .marca-letra-versao { font-weight: 500; color: var(--tinta2); white-space: nowrap; }
 /* o menu do clique direito do card (#156): no ponto do clique, por cima de tudo */
@@ -2903,11 +2895,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .secao-trello.encolhida .card-semana:has(.card-semana-sinal) .card-semana-claquete { padding-right: 10px; }
 /* o x de tirar da fila aparece no lugar do pontinho */
 .secao-trello.encolhida .card-semana .card-lixo { top: 3px; right: 4px; }
-.secao-trello.encolhida .card-semana .card-lapis { top: 3px; right: 4px; }
-.secao-trello.encolhida .card-semana:has(.card-lixo) .card-lapis { right: 26px; }
 .secao-trello.encolhida .card-semana:hover .card-semana-sinal,
-.secao-trello.encolhida .card-semana:has(.card-lixo:focus-visible) .card-semana-sinal,
-.secao-trello.encolhida .card-semana:has(.card-lapis:focus-visible) .card-semana-sinal { opacity: 0; }
+.secao-trello.encolhida .card-semana:has(.card-lixo:focus-visible) .card-semana-sinal { opacity: 0; }
 
 /* =========================================================
    Tour da revisão: o balão de papel, o laço à mão, o véu leve e a seta

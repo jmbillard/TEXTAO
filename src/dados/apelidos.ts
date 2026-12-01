@@ -7,7 +7,7 @@ import { gravarApelido, lerApelidos, type AlvoDoApelido, type ApelidoGuardado } 
    chave da pauta e das Produções), com ou sem roteiro no PROMeiro: vale para os roteiros com ela, para as Produções dela,
    de todas as praças, e para os cards do envio. Só para mostrar: o envio ao Trello e a gravação no Teable continuam com
    a claquete original, e nenhum cruzamento passa por aqui. O apelido traz também as versões feitas à mão (#152), que
-   valem sobre o código do nome e sobre o roteiro; o apelido só com elas tem o nome vazio. */
+   valem sobre a planilha da edição e sobre o roteiro (#334); o apelido só com elas tem o nome vazio. */
 
 interface Apelidos {
   doRoteiro: ReadonlyMap<string, string>;

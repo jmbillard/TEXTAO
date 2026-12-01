@@ -4,7 +4,7 @@
    mesma da pauta e das Produções (`chaveDoApelido`), e o apelido vale para os roteiros com essa claquete, para todas as
    Produções dela (de todas as praças) e para os cards do envio. O roteiro que chega depois usa o apelido que já existe.
    O apelido também guarda as versões que a claquete sabe (#152), quando alguém as faz à mão: o código no padrão ("AH",
-   "MNT"), que vale sobre o valor inicial (o código do nome ou, sem ele, as artes do roteiro, que o PROMeiro lê na hora e
+   "MNT"), que vale sobre o valor inicial (a planilha da edição ou, sem ela, as artes do roteiro, #334, que o PROMeiro lê na hora e
    não guarda). Um apelido só com as versões tem o nome vazio, e a tela mostra a claquete original. No SQLite do PROMeiro
    (e por isso no backup), com SQL portável (vale também no Postgres): sem json_extract, sem INSERT OR REPLACE. */
 
@@ -73,7 +73,8 @@ function migrarDoRoteiro(db, pracas) {
  * @param db o SQLite do PROMeiro (a tabela `apelidos` é criada aqui; `roteiros`, `envios` e `producoes` já existem)
  * @param lerPracas () => as praças da configuração de agora: a do fim sai da chave
  */
-export function criarApelidos(db, lerPracas = pracasRegistradas) {
+/** @param planilhaDe (claquete) => a claquete como a planilha da edição a escreve (#334), '' sem ela: as versões da planilha */
+export function criarApelidos(db, lerPracas = pracasRegistradas, planilhaDe = () => '') {
   migrarDoRoteiro(db, lerPracas());
   db.exec(CRIAR);
   // as consultas que leem as Produções ficam para a primeira leitura: a tabela delas nasce depois desta
@@ -115,7 +116,7 @@ export function criarApelidos(db, lerPracas = pracasRegistradas) {
     /**
      * Os apelidos guardados, como a rota devolve: { chave, original, apelido, versoes, versoesDaChamada, por, em, roteiros,
      * producoes, cards }, com a claquete como foi escrita quando o apelido foi dado, as versões à mão ('' sem elas), as
-     * que valem (à mão, do nome ou do roteiro, com a origem), os roteiros com a claquete, as Produções dela e os cards do
+     * que valem (à mão, da planilha ou do roteiro, com a origem, #334), os roteiros com a claquete, as Produções dela e os cards do
      * envio. O apelido só com as versões tem o nome ''.
      * @param podeLer (id) => a pessoa lê o roteiro: o roteiro que ela não vê fica fora da lista, e o apelido da claquete
      *   que só tem roteiros que ela não vê também
@@ -146,7 +147,7 @@ export function criarApelidos(db, lerPracas = pracasRegistradas) {
         return [
           {
             chave: l.chave, original, apelido: l.apelido, versoes,
-            versoesDaChamada: versoesDaChamada({ lidas: r?.lidas ?? [], claquete: semPracaNoFim(original, lerPracas()), apelido: l.apelido, mao: versoes, dia: String(r?.meta?.dataExibicao ?? '') }),
+            versoesDaChamada: versoesDaChamada({ lidas: r?.lidas ?? [], claquete: semPracaNoFim(original, lerPracas()), planilha: planilhaDe(original), apelido: l.apelido, mao: versoes, dia: String(r?.meta?.dataExibicao ?? '') }),
             por: l.por_nome, em: l.em, roteiros: vistos, producoes: producoes.get(l.chave) ?? [], cards: cards.get(l.chave) ?? [],
           },
         ];

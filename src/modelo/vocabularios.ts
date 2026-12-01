@@ -90,8 +90,12 @@ export function lerDataDaClaquete(texto: string, semBarra: 'arquivo' | 'claquete
       (!c.versaoSolta || semBarra === 'arquivo') &&
       (c.sep === '/' || !/\p{L}/u.test(texto[(c.periodo ? c.m.index! : c.posDia) - 1] ?? '')),
   );
-  const comBarra = validos.filter((c) => c.sep === '/');
-  const escolhidos = comBarra.length ? comBarra : validos.filter((c) => !validos.some((o) => o.posMes === c.posDia));
+  // #334: o ano em dois dígitos na frente da data ("CCXP_26_3_12") não abre o par: a "versão" 12 que sobraria é o mês
+  // de um par válido logo depois (3/12); a versão do roteiro solta é de um dígito ("5_12_2" continua 5/12, versão 2)
+  const anoNaFrente = (c: (typeof validos)[number]) => !!c.versaoSolta && +c.versaoSolta >= 10 && validos.some((o) => o.posDia === c.posMes);
+  const semOAno = validos.filter((c) => !anoNaFrente(c));
+  const comBarra = semOAno.filter((c) => c.sep === '/');
+  const escolhidos = comBarra.length ? comBarra : semOAno.filter((c) => !semOAno.some((o) => o.posMes === c.posDia));
   // o mesmo par com e sem o período na frente: fica o do período
   const c = escolhidos.filter((x) => !escolhidos.some((o) => o !== x && o.periodo && o.posDia === x.posDia)).at(-1);
   if (!c) return null;

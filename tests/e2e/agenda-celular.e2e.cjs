@@ -209,9 +209,15 @@ async function arrastar(cdp, p, pontos, passoMs = 16) {
 const linha = (x0, y0, x1, y1, n) => Array.from({ length: n + 1 }, (_, k) => [x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n]);
 
 /** Abre a tela no aparelho e espera a agenda; devolve a página pronta para os gestos. */
-async function abrirNoCelular(navegador, url, nome, opcoes = {}) {
+async function abrirNoCelular(navegador, url, nome, { pauta, ...opcoes } = {}) {
   const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...aparelho(nome), ...opcoes });
   await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
+  // #334: a pauta da edição do vocabulário (a planilha, de onde vêm as versões da chamada): a rota mais nova vale
+  if (pauta)
+    await ctx.route('**/api/vocabulario', async (r) => {
+      const vocab = await (await r.fetch()).json().catch(() => ({}));
+      await r.fulfill({ json: { programas: [], redatores: [], editores: [], ...vocab, pauta } });
+    });
   await ctx.addInitScript(ESPIAO);
   await p.goto(url);
   await p.waitForSelector('.secao-trello .semana .coluna');
@@ -903,6 +909,9 @@ function prepararOResumo(db) {
   db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora);
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('lia.moraes@exemplo.com', 'Lia Moraes', 'agdhoje1');
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('jean.bastos@exemplo.com', 'Jean Bastos', 'agdhoje2');
+  // #336: o redator do agdhoje2 com um nome longo de propósito (o card resumido mostra o curto)
+  const { meta: m } = db.prepare('SELECT meta FROM roteiros WHERE id = ?').get('agdhoje2');
+  db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(m), redator: 'Maximiliano Albuquerque de Souza Bragança' }), 'agdhoje2');
 }
 
 /**
@@ -963,7 +972,12 @@ async function cardResumido(navegador, url, conferir) {
       const redator = resumo.locator('.cu-secao[data-secao="redatores"]');
       conferir((await redator.locator('.cu-pessoa').count()) === 1 && (await redator.getByRole('button', { name: 'Ver o roteiro' }).count()) === 1, rotulo('o Redator leva a pessoa e o "Ver o roteiro"'));
       conferir((await resumo.locator('.cu-pessoa').count()) === 3, rotulo('o redator não aparece duas vezes: três pessoas, uma por seção'));
-      conferir((await resumo.locator('.cu-pessoa .cu-nome').first().innerText()).trim() === 'Redator Fictício', rotulo('o nome inteiro ao lado da bolinha, como no protótipo'));
+      // #336: o nome curto do app ao lado da bolinha (o inteiro no title e no balão)
+      conferir((await resumo.locator('.cu-pessoa .cu-nome').first().innerText()).trim() === 'Redator', rotulo(`o nome curto ao lado da bolinha (${(await resumo.locator('.cu-pessoa .cu-nome').first().innerText()).trim()})`));
+      conferir((await resumo.locator('.cu-pessoa').first().getAttribute('title')) === 'Redator Fictício', rotulo('o nome inteiro no title'));
+      // #336: a rubrica é texto de apoio, no tamanho e na cor da linha da praça e das datas
+      const estilo = (sel) => resumo.locator(sel).first().evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).color].join(' '));
+      conferir((await estilo('.cr-rubrica')) === (await estilo('.cu-linha')), rotulo(`a rubrica no tamanho e na cor da linha de apoio (${await estilo('.cr-rubrica')} / ${await estilo('.cu-linha')})`));
       // a rubrica na letra do texto, reta (#262: sem a letra à mão)
       conferir((await resumo.locator('.cr-rubrica').evaluate((e) => getComputedStyle(e).fontFamily)).includes('Inter'), rotulo('a rubrica na Inter'));
       conferir((await letraAMao(p)).length === 0 && (await textosInclinados(p)).length === 0, rotulo(`sem a letra à mão e sem texto torto (${[...(await letraAMao(p)), ...(await textosInclinados(p))].join(', ')})`));
@@ -1000,6 +1014,15 @@ async function cardResumido(navegador, url, conferir) {
       // o das cinco artes: dois designers (o plural), revisado por outra pessoa, com a Produção
       await abrirCard('agdhoje2');
       conferir((await texto('.cr-rubrica')) === 'rev. Jean B.', rotulo(`a rubrica de quem revisou (${await texto('.cr-rubrica')})`));
+      // #336: o redator com nome longo de propósito: o nome curto e o "Ver o roteiro" na mesma linha
+      const naLinha = await resumo.locator('.cu-secao[data-secao="redatores"]').evaluate((s) => {
+        const a = s.querySelector('.cu-pessoa').getBoundingClientRect();
+        const b = s.querySelector('.cu-ver-roteiro').getBoundingClientRect();
+        const caixa = s.getBoundingClientRect();
+        return { nome: s.querySelector('.cu-nome').textContent, mesma: Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 8, dentro: b.right <= caixa.right + 0.5 };
+      });
+      conferir(naLinha.nome === 'Maximiliano' && naLinha.mesma && naLinha.dentro, rotulo(`o redator de nome longo curto e o "Ver o roteiro" na mesma linha (${JSON.stringify(naLinha)})`));
+      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/02a-redator-longo-${sufixo}.png` });
       // #247: a prioridade é só o grifo na claquete, sem texto
       conferir((await resumo.locator('.cr-titulo .marca-texto').count()) === 1 && !/prioridade/i.test(await resumo.locator('.cu-cabeca').innerText()), rotulo('a prioridade é só o grifo na claquete'));
       const tits = await titulos();
@@ -1098,10 +1121,12 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
   const comArte = { type: 'doc', content: [...doc.content, { type: 'paragraph', content: [{ type: 'text', text: 'HOJE, 21H', marks: [{ type: 'arte', attrs: { id: 'h1' } }] }] }] };
   const agora = new Date().toISOString();
   await fetch(`${api}/roteiros/agdhoje2`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje2', meta: meta(claquete, isoLocal(d), 'RJ'), doc: comArte, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 5 }) });
-  // #121: o roteiro sem versão nas artes mostra o código da claquete; #156: ele é a versão 2 do roteiro
+  // #121, #334: o roteiro sem versão nas artes mostra o código da planilha (o do nome não vale); #156: ele é a versão 2
   await fetch(`${api}/roteiros/agdhoje4`, { method: 'PUT', headers: cabecalhos, body: JSON.stringify({ roteiro: { id: 'agdhoje4', meta: meta(`${comCodigo} (ah)`, isoLocal(d), 'RJ', { versao: 2 }), doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
   await fetch(`${api}/roteiros/agdhoje4/trello`, { method: 'POST', headers: cabecalhos, body: JSON.stringify({ jaEsta: { card: 'agdhoje4' } }) });
-  const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13');
+  // #334: o "(ah)" do nome não vale; a planilha da edição escreve a claquete com "(AH)"
+  const pauta = [{ chave: `CHAMADA CODIGO ${d.getDate()} ${d.getMonth() + 1}`, editor: 'Bruno Teixeira', claquete: `${comCodigo} (AH)` }];
+  const { ctx, p, erros } = await abrirNoCelular(navegador, url, 'iPhone 13', { pauta });
   const foto = async (nome) => {
     if (!CAPTURAS_SUFIXO) return;
     await p.waitForTimeout(300);
@@ -1134,8 +1159,8 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     conferir((await p.locator('.codigo-versoes, .versoes-do-card').count()) === 0, rotulo('nenhuma etiqueta separada embaixo do nome'));
     conferir((await card.locator('.conflito-versoes').count()) === 0, rotulo('o valor inicial pelo roteiro não tem conflito'));
     if (await doCodigo.count()) {
-      conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo(`o código da claquete no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
-      conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('title')) === 'amanhã e hoje, do código da claquete', rotulo('a dica diz o que quer dizer e de onde veio'));
+      conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo(`o código da planilha no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
+      conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('title')) === 'amanhã e hoje, da planilha da edição', rotulo('a dica diz o que quer dizer e de onde veio'));
       conferir((await versaoNaFicha(doCodigo)) === 'V2', rotulo('o card aberto da V2 diz V2'));
     } else conferir(false, rotulo('o card do código da claquete está na agenda'));
     await card.scrollIntoViewIfNeeded();
@@ -1185,12 +1210,12 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
 }
 
 /**
- * O apelido pelo lápis e pelo clique direito no computador (#156): o lápis só aparece com o mouse sobre o card, ao lado
- * da claquete; o clique abre o card no campo do apelido (Esc cancela). O clique direito abre o menu do card com "Dar um
- * apelido", que faz o mesmo; com o apelido, o menu diz "Editar o apelido". Nada de "unha" no card nem no menu.
+ * O apelido pelo clique direito no computador (#156); o minicard não tem mais o lápis (#336): editar a claquete fica no
+ * card resumido (o clique no título). O clique direito abre o menu do card com "Dar um apelido", que abre o card no
+ * campo do apelido (Esc cancela); com o apelido, o menu diz "Editar o apelido". Nada de "unha" no card nem no menu.
  */
 async function apelidoPeloLapis(navegador, url, conferir) {
-  const rotulo = (t) => `apelido pelo lápis, computador: ${t}`;
+  const rotulo = (t) => `apelido no minicard, computador: ${t}`;
   const { ctx, p, erros } = await contexto(navegador, 'about:blank', { viewport: { width: 1440, height: 900 } });
   try {
     await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO }));
@@ -1199,28 +1224,22 @@ async function apelidoPeloLapis(navegador, url, conferir) {
     await p.waitForTimeout(900);
     const card = p.locator('.secao-trello .semana [data-card="agdamanha"]');
     await card.scrollIntoViewIfNeeded();
-    const lapis = card.locator('.card-lapis');
-    const opacidade = async () => Number(await lapis.evaluate((e) => getComputedStyle(e).opacity));
-    await p.mouse.move(5, 5);
-    await p.waitForTimeout(250);
-    conferir((await opacidade()) === 0, rotulo('sem o mouse, o lápis não aparece'));
+    // #336: com o mouse em cima, o minicard não mostra botão de editar a claquete
     await card.locator('.card-semana-claquete').hover();
     await p.waitForTimeout(250);
-    conferir((await opacidade()) === 1, rotulo('com o mouse, o lápis aparece'));
-    const caixaDoLapis = await lapis.boundingBox();
-    const caixaDaClaquete = await card.locator('.card-semana-claquete').boundingBox();
-    conferir(Math.abs(caixaDoLapis.y - caixaDaClaquete.y) < 14, rotulo('o lápis na altura da claquete'));
-    await lapis.click();
-    // #171: o lápis abre o card no centro (CardAberto), já no campo do apelido (#241: o do título)
+    conferir((await card.getByRole('button', { name: /apelido/i }).count()) === 0 && (await card.locator('.card-lapis').count()) === 0, rotulo('o minicard sem o botão de editar a claquete'));
     const ficha = p.locator('.card-aberto .cr');
     const fecharFicha = async () => {
       await p.keyboard.press('Escape');
       await ficha.waitFor({ state: 'detached', timeout: 5000 });
     };
     const campo = ficha.getByRole('textbox', { name: 'Apelido da claquete' });
+    // a edição continua no card resumido: o clique no título abre o campo (Esc cancela sem fechar o card)
+    await card.locator('.card-semana-abrir').click();
+    await ficha.waitFor({ timeout: 5000 });
+    await ficha.locator('button.cu-titulo').click();
     await campo.waitFor({ state: 'visible', timeout: 5000 });
-    conferir((await p.getByRole('dialog').count()) === 1, rotulo('o lápis abre o card'));
-    conferir(await campo.evaluate((e) => e === document.activeElement), rotulo('o campo do apelido com o foco'));
+    conferir(await campo.evaluate((e) => e === document.activeElement), rotulo('no card resumido, o título abre o campo do apelido com o foco'));
     await p.keyboard.press('Escape');
     await campo.waitFor({ state: 'detached', timeout: 5000 });
     conferir((await p.getByRole('dialog').count()) === 1, rotulo('o Esc do campo não fecha o card'));

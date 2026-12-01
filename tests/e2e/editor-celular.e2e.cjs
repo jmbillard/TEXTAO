@@ -455,9 +455,10 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
 
 /**
  * As versões lidas do roteiro e o apelido da claquete (#120, #240): um roteiro com "HOJE, 22H30" e "AMANHÃ" nas artes (e
- * o "SÁBADO, DEPOIS DO JORNAL" do roteiro fictício, só o dia, a conferir) e a claquete "(A)", para o sábado que vem. A
- * claquete mostra o aviso "o roteiro diz (AHN), a claquete diz (A)" embaixo do nome; o topo, o código sem o "?" no fim
- * (#240). O apelido se dá clicando no título do topo, como no card aberto (a original, ao passar o mouse), e o campo
+ * o "SÁBADO, DEPOIS DO JORNAL" do roteiro fictício, só o dia, a conferir) e a claquete "(A)", para o sábado que vem. O
+ * "(A)" do nome não vale (#334): as versões vêm da planilha da edição (a linha da pauta com "(A)", no vocabulário) e o
+ * aviso diz "o roteiro diz (AHN), a planilha diz (A)" embaixo do nome; o topo, o código sem o "?" no fim (#240).
+ * Antes da planilha, o "(A)" do nome não aparece no aviso: só o roteiro. O apelido se dá clicando no título do topo, como no card aberto (a original, ao passar o mouse), e o campo
  * vazio volta ao original. Marcar "NESTE SÁBADO" com o dedo troca a leitura pela versão escrita, na hora. A claquete
  * da ficha (a que vai ao Trello) continua a original.
  */
@@ -476,16 +477,27 @@ async function versoesEApelido(navegador, url, api) {
   const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: ARTES.length + 2 }) });
   if (!r.ok) throw new Error(`semear ${id}: ${r.status} ${await r.text()}`);
 
+  // #334: sem a linha na planilha, o "(A)" do nome não vale: o topo mostra as versões do roteiro, sem aviso
+  const dataDaClaquete = claquete.slice('CHAMADA_CANTA_BRASIL_'.length, -' (A)'.length);
+  VOCAB.pauta = [];
+  const antes = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
+  const topoAntes = await antes.p.locator('.topo .trilha').innerText();
+  assert.ok(topoAntes.replace(/\s+/g, ' ').trim().endsWith(`(${letra}AH)`), `sem a planilha, o topo com as versões do roteiro, não as do nome: ${topoAntes}`);
+  assert.equal(await antes.p.locator('.claquete .conflito-versoes').count(), 0, 'sem a planilha, nenhum aviso: o nome não discute com o roteiro');
+  await antes.ctx.close();
+
+  // a planilha da edição escreve a claquete com "(A)": é ela que vale
+  VOCAB.pauta = [{ chave: `CHAMADA CANTA BRASIL ${dataDaClaquete.replace('/', ' ')}`, editor: 'Bruno Teixeira', claquete: `CHAMADA CANTA BRASIL ${dataDaClaquete} (A)` }];
   const { ctx, p, erros } = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
   await p.locator('.ficha-resumo').tap();
   await p.waitForTimeout(400);
   // a linha do apelido saiu da claquete (#240): o aviso das versões fica embaixo do nome; o apelido, no título
   assert.equal(await p.locator('.claquete .apelido-claquete').count(), 0, 'sem a linha do apelido na claquete');
-  // as versões que a claquete sabe (#152): o código do nome vale, e o aviso compara com o roteiro, calculado das artes
-  // marcadas, com o dia sozinho a conferir
-  assert.match(await p.locator('.claquete .conflito-versoes').innerText(), new RegExp(`^o roteiro diz \\(${letra}AH\\), a claquete diz \\(A\\)`), 'o aviso compara os dois códigos');
+  // as versões que a claquete sabe (#152, #334): as da planilha valem, e o aviso compara com o roteiro, calculado das
+  // artes marcadas, com o dia sozinho a conferir
+  assert.match(await p.locator('.claquete .conflito-versoes').innerText(), new RegExp(`^o roteiro diz \\(${letra}AH\\), a planilha diz \\(A\\)`), 'o aviso compara os dois códigos');
   const topo = () => p.locator('.topo .trilha').innerText().then((t) => t.replace(/\s+/g, ' ').trim());
-  assert.ok((await topo()).endsWith('(A)'), 'o topo com o código no fim do nome, sem o "?"');
+  assert.ok((await topo()).endsWith('(A)'), 'o topo com o código da planilha no fim do nome, sem o "?"');
   assert.equal(await p.locator('.codigo-versoes').count(), 0, 'nenhuma etiqueta separada');
   await semRolagemDeLado(p, 'Galaxy S24, com o aviso das versões');
 
@@ -506,7 +518,9 @@ async function versoesEApelido(navegador, url, api) {
   assert.equal(await topo(), `CANTA BRASIL, A FINAL (${letra}AH)`, 'o topo: o apelido sem o código dele e o das versões à mão');
   assert.match((await p.locator('.topo .cu-titulo').getAttribute('title')) ?? '', new RegExp(`^Claquete: ${claquete.replace(/[()/]/g, '\\$&')}`), 'a original aparece ao passar o mouse');
   const guardados = await (await fetch(`${api}/apelidos`, { headers: h })).json();
-  assert.deepEqual(guardados.map((a) => [a.original, a.apelido, a.versoes]), [[claquete, 'CANTA BRASIL, A FINAL (AH)', `${letra}AH`]], 'o servidor guarda o apelido, as versões à mão e a original');
+  // a original é a do primeiro roteiro da claquete (#154): quando o sábado é daqui a 4 dias, o roteiro fictício principal
+  // tem a mesma chave (sem o "(A)") e vem antes; os dois são a mesma claquete
+  assert.deepEqual(guardados.map((a) => [a.original.replace(/ \(A\)$/, ''), a.apelido, a.versoes]), [[claquete.replace(/ \(A\)$/, ''), 'CANTA BRASIL, A FINAL (AH)', `${letra}AH`]], 'o servidor guarda o apelido, as versões à mão e a original');
 
   // o campo vazio volta ao original
   await p.locator('.topo .cu-titulo').tap();
@@ -515,10 +529,10 @@ async function versoesEApelido(navegador, url, api) {
   await p.waitForFunction(() => !document.querySelector('.topo .trilha')?.textContent?.includes('A FINAL'), null, { timeout: 5000 });
   assert.deepEqual((await (await fetch(`${api}/apelidos`, { headers: h })).json()).filter((a) => a.apelido), [], 'o vazio tira o apelido do servidor (as versões à mão ficam)');
 
-  // as versões à mão voltam ao inicial (pela rota): o código da claquete vale de novo
+  // as versões à mão voltam ao inicial (pela rota): o código da planilha vale de novo
   assert.ok((await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: '' }) })).ok, 'as versões voltam ao inicial');
   await p.reload();
-  await p.waitForFunction(() => /a claquete diz \(A\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
+  await p.waitForFunction(() => /a planilha diz \(A\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
 
   // marcar "NESTE SÁBADO" com o dedo: a versão escrita entra na hora no aviso, na ordem de exibição
   if (letra === 'N') {
@@ -528,6 +542,7 @@ async function versoesEApelido(navegador, url, api) {
   }
   assert.deepEqual(erros, [], 'Galaxy S24, versões e apelido: erros na página');
   await ctx.close();
+  VOCAB.pauta = [];
 }
 
 /**

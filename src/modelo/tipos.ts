@@ -172,6 +172,8 @@ export interface Pessoa {
 export interface Roteiro {
   id: string;
   meta: Meta;
+  /** A claquete como a planilha da edição a escreve (#334), quando o servidor acha a linha da pauta pela chave. */
+  planilha?: string;
   doc: NoJSON;
   revisao: number;
   criadoEm: string;

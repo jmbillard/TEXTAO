@@ -4,7 +4,7 @@
    As versões da chamada saem das artes marcadas na revisão, que dizem quando o programa vai ao ar: "NESTA QUARTA" é N,
    "AMANHÃ, 22H30" é A, "HOJE" é H, "PRÓXIMA SEXTA" é P, "DIA 28" é D e "EM JANEIRO" é M, nas letras do padrão da pauta
    (GLOSSARY, "Versão da chamada"). O dia sozinho ("SÁBADO, 22H") é N ou P pela data da claquete, a conferir; o horário
-   sozinho ("22H30") não é versão. Quando o roteiro e o código da claquete discordam, vale o roteiro.
+   sozinho ("22H30") não é versão. As versões que valem: à mão, a planilha da edição e, sem elas, o roteiro (#334).
 
    O apelido é o nome que o PROMeiro mostra no lugar da claquete, só dentro dele, um por claquete (#154): o Trello e o
    Teable continuam com a claquete original, e o apelido nunca entra na chave dos cruzamentos (a pauta com as Produções,
@@ -115,7 +115,7 @@ function letrasDoCodigo(versoes: readonly Versao[]): string | null {
 
 /** As duas leituras, quando o roteiro e a claquete discordam, e o apelido com as versões do roteiro. */
 export interface ConflitoDasVersoes {
-  /** o código da claquete, no padrão ("(A)"); '' quando ela não tem código */
+  /** o código que vale (o da planilha ou o à mão, #334), no padrão ("(A)"); '' sem código */
   daClaquete: string;
   /** as versões lidas do roteiro, no padrão ("(AH)") */
   doRoteiro: string;
@@ -202,13 +202,14 @@ export function nomeComApelido(claquete: string, apelidos: ReadonlyMap<string, s
   return (claquete && apelidos.get(chaveDoApelido(claquete))) || claquete;
 }
 
-/** De onde vieram as versões da claquete (#121, #152): à mão no apelido, do código do nome (o do apelido ou o da
-    claquete) ou das artes do roteiro. */
-export type FonteDasVersoes = 'mao' | 'apelido' | 'claquete' | 'roteiro';
+/** De onde vieram as versões da claquete (#121, #152, #334): à mão no apelido (as versões à mão ou o código digitado
+    no nome do apelido), da planilha da edição (a claquete da linha da pauta) ou das artes do roteiro. O nome da
+    claquete (o do arquivo que entrou na Fila) não dá versão: só a data, a letra da chamada e a versão do roteiro. */
+export type FonteDasVersoes = 'mao' | 'apelido' | 'planilha' | 'roteiro';
 
 /** As versões que a claquete sabe (#121, #152), como as telas mostram, prontas da API. */
 export interface VersoesDaChamada {
-  /** as versões, na ordem; vazia quando nem à mão, nem o nome, nem o roteiro dizem a versão */
+  /** as versões, na ordem; vazia quando nem à mão, nem a planilha, nem o roteiro dizem a versão */
   lista: Versao[];
   /** null com a lista vazia */
   de: FonteDasVersoes | null;
@@ -217,27 +218,33 @@ export interface VersoesDaChamada {
 }
 
 /**
- * As versões que a claquete sabe (#152): as feitas à mão no apelido, quando há; senão, o valor inicial, que é o código no
- * fim do nome (o do apelido, ou, sem código nele, o da claquete) e, sem código no nome, as versões lidas das artes do
- * roteiro. O aviso compara o que vale com o roteiro: as versões à mão iguais às dele desfazem o conflito.
+ * As versões que a claquete sabe (#152, #334), nesta ordem: as feitas à mão no apelido (as versões à mão e, sem elas, o
+ * código digitado no fim do nome do apelido); senão, as da planilha da edição (o código da claquete na linha da pauta,
+ * pela leitura da pauta, `lerVersoes`); senão, as lidas das artes do roteiro. O código no nome da claquete não conta
+ * (#334): do nome saem só a data, a letra da chamada e a versão do roteiro ("D", "B V2"), nunca as versões M D P N A H,
+ * nem o ano, nem o que o PROMeiro não conhece ("CCXP"). O aviso compara o que vale com o roteiro: as versões à mão
+ * iguais às dele desfazem o conflito.
  * @param lidas as versões lidas do roteiro (vazia sem roteiro)
- * @param claquete a claquete original, sem a praça no fim
+ * @param claquete a claquete original, sem a praça no fim: só a data dela (as etiquetas de N, P, D e M)
+ * @param planilha a claquete como a planilha da edição a escreve (a linha da pauta com a mesma chave); '' sem ela
  * @param mao o código feito à mão no apelido ("AH", "MNT"); '' ou ausente sem ele
  * @param dia AAAA-MM-DD: o dia das etiquetas quando a claquete não tem data (a exibição); '' sem ele
  */
-export function versoesDaChamada({ lidas, claquete, apelido, mao = '', dia }: { lidas: readonly Versao[]; claquete: string; apelido: string; mao?: string; dia: string }): VersoesDaChamada {
+export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao = '', dia }: { lidas: readonly Versao[]; claquete: string; apelido: string; planilha?: string; mao?: string; dia: string }): VersoesDaChamada {
+  const nome = lerVersoes(claquete, '').semVersao;
+  const aMao = mao ? lerVersoes(`${nome} (${mao})`, dia).versoes : [];
   const doApelido = apelido.trim() ? lerVersoes(apelido, dia).versoes : [];
-  const nome = doApelido.length ? apelido : claquete;
-  const aMao = mao ? lerVersoes(`${lerVersoes(nome, '').semVersao} (${mao})`, dia).versoes : [];
-  const doNome = doApelido.length ? doApelido : lerVersoes(claquete, dia).versoes;
+  const daPlanilha = planilha.trim() ? lerVersoes(planilha, dia).versoes : [];
   const [lista, de]: [Versao[], FonteDasVersoes | null] = aMao.length
     ? [aMao, 'mao']
-    : doNome.length
-      ? [doNome, doApelido.length ? 'apelido' : 'claquete']
-      : lidas.length
-        ? [[...lidas], 'roteiro']
-        : [[], null];
-  const conflito = de && de !== 'roteiro' ? conflitoDasVersoes(`${lerVersoes(nome, '').semVersao} ${codigoDasVersoes(lista)}`, lidas) : null;
+    : doApelido.length
+      ? [doApelido, 'apelido']
+      : daPlanilha.length
+        ? [daPlanilha, 'planilha']
+        : lidas.length
+          ? [[...lidas], 'roteiro']
+          : [[], null];
+  const conflito = de && de !== 'roteiro' ? conflitoDasVersoes(`${nome} ${codigoDasVersoes(lista)}`, lidas) : null;
   return { lista, de, conflito };
 }
 
@@ -263,7 +270,7 @@ export function codigoAMao(texto: unknown): { codigo: string } | { recusa: strin
  * (#240); o código desconhecido aparece cru. Desligada, ou sem versão, só o nome.
  */
 export function nomeComOSufixo(nome: string, versoes: readonly Versao[], mostrar: boolean): string {
-  const semCodigo = nomeSemOCodigo(nome);
+  const semCodigo = nomeNaTela(nome);
   const sufixo = mostrar ? sufixoDasVersoes(versoes) : '';
   return sufixo ? `${semCodigo} ${sufixo}` : semCodigo;
 }
@@ -278,6 +285,34 @@ export function nomeSemOCodigo(nome: string): string {
   if (semPraca === texto) return texto;
   const antes = lerVersoes(semPraca, '');
   return antes.versoes.length ? `${antes.semVersao}${texto.slice(semPraca.length)}` : texto;
+}
+
+/** Um código conhecido das versões entre parênteses no fim ("(AH)", "( dia )", "(MNT)"). */
+const CODIGO_ENTRE_PARENTESES = /\s*\(\s*([^()]*?)\s*\)$/u;
+const ehCodigoConhecido = (bruto: string) => {
+  const v = lerVersoes(`(${bruto})`, '').versoes;
+  return v.length > 0 && v.every((x) => x.conhecida);
+};
+
+/**
+ * O nome da claquete (do roteiro, da Produção, do apelido) como a tela mostra (#334): como está, sem só o código das
+ * versões entre parênteses no fim (também antes da praça: "Show 27/11 (H) RJ" → "Show 27/11 RJ"), porque o sufixo das
+ * versões que valem toma o lugar dele. A letra da chamada e a versão do roteiro ("D", "B V2"), as letras soltas, o ano
+ * e o código que o PROMeiro não conhece ("(CCXP)") ficam no nome: não são versão. A linha da planilha tem a leitura
+ * dela (`lerVersoes`).
+ */
+export function nomeNaTela(nome: string): string {
+  const texto = nome.trim();
+  const tirar = (t: string) => {
+    const m = CODIGO_ENTRE_PARENTESES.exec(t);
+    return m && m[1] && ehCodigoConhecido(m[1]) ? t.slice(0, m.index) : null;
+  };
+  const direto = tirar(texto);
+  if (direto !== null) return direto;
+  const semPraca = semPracaNoFim(texto);
+  if (semPraca === texto) return texto;
+  const antes = tirar(semPraca);
+  return antes !== null ? `${antes}${texto.slice(semPraca.length)}` : texto;
 }
 
 /** O sufixo das versões: o código no padrão; '' sem versão. A leitura só pelo dia vai sem o "?" no fim (#240): a
