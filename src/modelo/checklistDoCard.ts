@@ -179,31 +179,108 @@ export function mudancasDoChecklist({
 }
 
 /**
- * O texto do roteiro mudado depois do envio (#255): as artes do texto de agora casadas com as da última leitura
- * (`casarArtes`). A arte mudada no texto ("ON SECADA" vira "JON SECADA") é renomeada no card (e no checklist do
- * Trello, o espelho), e a marca continua; a arte nova no texto entra como arte nova; a apagada do texto pede
- * confirmação antes de sair do card. Só o que o card ainda não tem igual: o que já está assim não muda de novo.
+ * Qual arte do card é cada arte do texto (#338): pelo mesmo nome; pelo nome que ela já teve no card (`antigos`: a
+ * arte renomeada no Trello, no card ou pelo n8n guarda os nomes de antes); e, das que sobram, pela mais parecida
+ * (a partir de PARECIDA). O nome do card diferente do texto ("AO VIVO HOJE XYZ (BBB)" e "AO VIVO HOJE XYZ") não
+ * separa mais as duas.
+ * @param texto os itens das artes do texto
+ * @param artes os itens das artes da Produção como valem agora
+ * @param antigos { nome de agora no card: os nomes que ela já teve }
+ * @returns para cada arte do texto (pelo índice), o nome dela no card, ou null quando o card não tem
+ */
+export function artesDoCardPeloTexto(texto: readonly string[], artes: readonly string[], antigos: Readonly<Record<string, readonly string[]>> = {}): (string | null)[] {
+  const k = chaveDeArte;
+  const usadas = new Set<number>();
+  const achar = (cond: (a: string, i: number) => boolean) => {
+    const i = artes.findIndex((a, i) => !usadas.has(i) && cond(a, i));
+    if (i < 0) return null;
+    usadas.add(i);
+    return artes[i];
+  };
+  const doCard: (string | null)[] = texto.map((t) => achar((a) => k(a) === k(t)));
+  texto.forEach((t, j) => {
+    if (doCard[j] === null) doCard[j] = achar((a) => (antigos[a] ?? []).some((x) => k(x) === k(t)));
+  });
+  const candidatos: { i: number; j: number; s: number }[] = [];
+  texto.forEach((t, j) => {
+    if (doCard[j] !== null) return;
+    artes.forEach((a, i) => {
+      if (usadas.has(i)) return;
+      const s = semelhancaDaArte(t, a);
+      if (s >= PARECIDA) candidatos.push({ i, j, s });
+    });
+  });
+  candidatos.sort((a, b) => b.s - a.s);
+  for (const { i, j } of candidatos) {
+    if (usadas.has(i) || doCard[j] !== null) continue;
+    usadas.add(i);
+    doCard[j] = artes[i];
+  }
+  return doCard;
+}
+
+/** O texto que mudou uma arte que o card mudou depois (#338): o card fica, e a linha do tempo conta. */
+export interface ArteMantida {
+  /** o nome que o texto deu */
+  texto: string;
+  /** o nome que o card tem e continua tendo */
+  card: string;
+}
+
+/**
+ * O texto do roteiro mudado depois do envio (#255, #338): as artes do texto de agora casadas com as da última leitura
+ * (`casarArtes`), e cada uma achada no card (`artesDoCardPeloTexto`, mesmo com o nome do card diferente do texto). A
+ * arte mudada no texto ("ON SECADA" vira "JON SECADA") é renomeada no card (e no checklist do Trello, o espelho), e a
+ * marca continua; a arte nova no texto entra como arte nova; a apagada do texto pede confirmação antes de sair do card.
+ * Quando o card mudou a arte depois do texto (`quandoNoCard` mais novo que `quandoNoTexto`), vence o card: a mudança
+ * do texto não muda o card e vem em `mantidas` (nada some em silêncio). Só o que o card ainda não tem igual: o que já
+ * está assim não muda de novo.
  * @param visto os itens das artes do texto na última leitura
  * @param agora os itens das artes do texto de agora
  * @param artes os itens das artes da Produção como valem agora
+ * @param antigos { nome de agora no card: os nomes que ela já teve }
+ * @param quandoNoCard (nome no card) => a hora (ISO) da última mudança do nome dela, ou null
+ * @param quandoNoTexto a hora (ISO) da mudança do texto; sem ela, o texto vence
  */
-export function mudancasDoTexto({ visto, agora, artes }: { visto: readonly string[]; agora: readonly string[]; artes: readonly string[] }): {
+export function mudancasDoTexto({
+  visto,
+  agora,
+  artes,
+  antigos = {},
+  quandoNoCard = () => null,
+  quandoNoTexto = null,
+}: {
+  visto: readonly string[];
+  agora: readonly string[];
+  artes: readonly string[];
+  antigos?: Readonly<Record<string, readonly string[]>>;
+  quandoNoCard?: (arte: string) => string | null;
+  quandoNoTexto?: string | null;
+}): {
   renomear: { antes: string; depois: string }[];
   incluir: string[];
   sairam: string[];
+  mantidas: ArteMantida[];
 } {
   const k = chaveDeArte;
   const nomes = [...artes];
   const tem = (nome: string) => nomes.some((a) => k(a) === k(nome));
+  const doCard = artesDoCardPeloTexto(visto, artes, antigos);
   const { pares, sairam, entraram } = casarArtes(visto, agora);
   const renomear: { antes: string; depois: string }[] = [];
+  const mantidas: ArteMantida[] = [];
   for (const [i, j] of pares) {
-    const [de, para] = [visto[i], agora[j]];
-    if (k(de) === k(para) || !tem(de) || tem(para)) continue;
-    const antes = nomes.find((a) => k(a) === k(de))!;
+    const [de, para, antes] = [visto[i], agora[j], doCard[i]];
+    if (k(de) === k(para) || antes === null || tem(para)) continue;
+    const noCard = quandoNoCard(antes);
+    if (noCard && quandoNoTexto && noCard > quandoNoTexto) {
+      mantidas.push({ texto: para, card: antes });
+      continue;
+    }
     renomear.push({ antes, depois: para });
     nomes[nomes.indexOf(antes)] = para;
   }
   const incluir = entraram.map((j) => agora[j]).filter((a) => !tem(a));
-  return { renomear, incluir, sairam: sairam.map((i) => visto[i]).filter(tem).map((a) => nomes.find((x) => k(x) === k(a))!) };
+  const sairamDoCard = sairam.map((i) => doCard[i]).filter((a): a is string => a !== null && tem(a));
+  return { renomear, incluir, sairam: sairamDoCard, mantidas };
 }
