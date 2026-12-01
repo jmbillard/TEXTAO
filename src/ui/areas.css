@@ -213,6 +213,8 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
    vista, a dica só aparece quando há aviso (ela diz o que chegou) */
 .caminhos-do-topo[data-nomes='todos'] > a .caminho-nome { grid-template-columns: 1fr; opacity: 1; }
 .caminhos-do-topo[data-nomes='todos'] > a:not(:has(.caminho-aviso))::after { display: none; }
+/* a primeira medida da tela nova (#307): a troca dos nomes é de uma vez, sem passar da barra nem por um instante */
+.caminhos-do-topo[data-sem-transicao] .caminho-nome { transition: none !important; }
 /* sem movimento: a largura troca de uma vez e o nome só esmaece */
 @media (prefers-reduced-motion: reduce) {
   .caminhos-do-topo .caminho-nome, .caminhos-do-topo > a.aberto .caminho-nome { transition-property: opacity !important; transition-duration: 0.3s !important; }
