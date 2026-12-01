@@ -786,7 +786,7 @@
 :root[data-estilo='retro'] .titulo-serifa { font-size: 30px; }
 :root[data-estilo='retro'] .prod-cabeca h1 { font-size: 32px; }
 :root[data-estilo='retro'] .prod-sigla { font-size: 22px; }
-:root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
+:root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.pegar, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
 :root[data-estilo='retro'] :is(.prod-conta, .numero-circulado) { font-family: var(--pixel); font-weight: 400; }
 /* a barra do topo: a faixa de título do console */
 :root[data-estilo='retro'] body { --faixa-do-topo: linear-gradient(var(--topo-fundo) calc(100% - 4px), var(--px-borda) 0); }
@@ -876,7 +876,7 @@
 /* a letra técnica nos títulos, no logo e nos rótulos */
 :root[data-estilo='cyber'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--tecnica); font-weight: 700; letter-spacing: 0.02em; }
 :root[data-estilo='cyber'] :is(.prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .camp-titulo) { text-transform: uppercase; }
-:root[data-estilo='cyber'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .prod-coluna-nome, .campo-c small, .prod-conta, .cfg-filtro, .botao, .prod-mudar) { font-family: var(--tecnica); }
+:root[data-estilo='cyber'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .prod-conta, .cfg-filtro, .botao, .prod-mudar) { font-family: var(--tecnica); }
 :root[data-estilo='cyber'] :is(.cu-rotulo h3, .cu-ficha dt) { color: var(--n1); letter-spacing: 0.16em; }
 :root[data-estilo='cyber'] .logo-app { color: var(--n1); }
 :root[data-estilo='cyber'] .prod-conta { background: transparent; box-shadow: inset 0 0 0 1px var(--n-borda); color: var(--n1); }

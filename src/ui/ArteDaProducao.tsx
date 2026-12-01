@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ArteDoCard } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
-import { FogoComTroca } from './fogo';
+import { Fogo, FogoComTroca } from './fogo';
 import { Icone } from './icones';
 import './producoes.css';
 
@@ -11,7 +11,8 @@ import './producoes.css';
    `apagar`, nada é clicável. Sem `fogo` (o card aberto universal para quem não é da arte, #233), sem o fogo. A alteração
    (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`. Vai dentro
    da `ol.artes.so-lista.pa-artes`. Com `chip` (#269), a pílula dos blocos do Hoje: a bolinha numerada e o nome, lado a lado
-   com as outras (sem o fogo nem o apagar, que ficam no card aberto). */
+   com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301) anda com o fogo: o brilho de cada arte,
+   desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). */
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
@@ -42,11 +43,57 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
         <FogoComTroca n={a.fogo} />
       </button>
       )}
+      {fogo && !chip && (
+        <button type="button" className="pa-ia" disabled aria-label="uso de IA" title="uso de IA">
+          <Icone nome="brilho" tam={15} traco={1.7} />
+        </button>
+      )}
       {apagar && !chip && (
         <button type="button" className="tirar-arte" aria-label={`Apagar ${nome}`} title="Apagar a arte" onClick={apagar}>
           <Icone nome="lixo" tam={15} traco={1.7} />
         </button>
       )}
     </li>
+  );
+}
+
+/**
+ * A lista das artes (#301): a `ol` das artes e das alterações do card aberto, da revisão e do Pedido avulso, com a linha
+ * dos títulos das colunas em cima ("arte", "complexidade" e "IA"), no estilo dos rótulos das seções. Os títulos só vêm
+ * para quem tem as colunas (o fogo e a IA, quem é da arte) e com ao menos um item. Sem espaço (a coluna estreita), o
+ * título das colunas vira só o ícone, com o nome no `title`.
+ * @param n quantos itens a lista tem agora
+ * @param apagar a lista tem o apagar em cada linha (a coluna dele fica vazia no título)
+ * @param primeira o título da primeira coluna ("arte"; "alteração" nas alterações)
+ */
+export function ListaDasArtes({ n, fogo, apagar = false, primeira = 'arte', className = '', children }: { n: number; fogo: boolean; apagar?: boolean; primeira?: string; className?: string; children: ReactNode }) {
+  return (
+    <>
+      {fogo && n > 0 && <TitulosDasArtes apagar={apagar} primeira={primeira} />}
+      <ol className={`artes so-lista pa-artes cu-artes${fogo ? '' : ' sem-fogo'}${className ? ` ${className}` : ''}`}>{children}</ol>
+    </>
+  );
+}
+
+function TitulosDasArtes({ apagar, primeira }: { apagar: boolean; primeira: string }) {
+  return (
+    <div className="pa-titulos" aria-hidden="true">
+      <div className="pa-titulos-linha">
+        <span className="pa-titulo pa-titulo-arte">{primeira}</span>
+        <span className="pa-titulo pa-titulo-cx" title="complexidade">
+          <span className="pa-titulo-texto">complexidade</span>
+          <span className="pa-titulo-icone">
+            <Fogo n={2} escala={0.6} />
+          </span>
+        </span>
+        <span className="pa-titulo pa-titulo-ia" title="uso de IA">
+          <span className="pa-titulo-texto">IA</span>
+          <span className="pa-titulo-icone">
+            <Icone nome="brilho" tam={13} traco={1.7} />
+          </span>
+        </span>
+        {apagar && <span className="pa-titulo-vaga" aria-hidden="true" />}
+      </div>
+    </div>
   );
 }
