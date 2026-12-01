@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAoMudar } from './aoVivo';
 import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, type ArteDoCard, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
@@ -43,6 +44,10 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
   const [semProducao, setSemProducao] = useState<CardSemProducao | null>(null);
   const [registrados, setRegistrados] = useState<ProducaoDoRoteiro['registrados']>([]);
   const comServidor = armazenamento.tipo === 'servidor' && ler;
+  // ao vivo (#344): a Produção do roteiro (ou o roteiro) mudou no servidor: as peças da lateral leem de novo, por cima
+  const [aoVivo, setAoVivo] = useState(0);
+  const idDaLida = lida?.producao?.id ?? null;
+  useAoMudar(comServidor ? { roteiros: roteiro, ...(idDaLida ? { producoes: idDaLida } : {}) } : null, () => setAoVivo((n) => n + 1));
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;
@@ -53,7 +58,7 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
     return () => {
       vivo = false;
     };
-  }, [comServidor, roteiro, vez]);
+  }, [comServidor, roteiro, vez, aoVivo]);
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;
@@ -73,11 +78,10 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
     return () => {
       vivo = false;
     };
-  }, [comServidor, roteiro, praca, vez]);
+  }, [comServidor, roteiro, praca, vez, aoVivo]);
   // #255: o texto mudou as artes (a arte renomeada, a nova, a apagada): depois que o texto se salva, a Produção é lida
   // de novo, e o servidor leva a mudança ao card e ao checklist do Trello
   const primeiras = useRef(artesDoTexto);
-  const idDaLida = lida?.producao?.id ?? null;
   useEffect(() => {
     if (!comServidor || !idDaLida || primeiras.current === artesDoTexto) return;
     primeiras.current = artesDoTexto;
