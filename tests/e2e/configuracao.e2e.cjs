@@ -1256,15 +1256,16 @@ async function papeis(navegador, url, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
   await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
   await p.locator(`${PAPEIS} .cfg-matriz`).waitFor();
-  const coluna = (id) => p.locator(`${PAPEIS} .cfg-matriz-papel[data-papel="${id}"]`);
+  // a coluna de um papel na cabeça: as três células (#303: o nome, quantas pessoas e a base, com o apagar)
+  const coluna = (id) => p.locator(`${PAPEIS} .cfg-matriz thead [data-papel="${id}"]`);
   const cel = (perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
   // os papéis nas colunas, com quantas pessoas e a base; as permissões nas linhas, agrupadas por tema
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado']);
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta e escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-papel .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-base .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-base .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK']);
   // o Administrador: a Configuração travada e ligada; nada de check verde (o interruptor acende no laranja)
   assert.deepEqual([await cel('configuracao', 'admin').getAttribute('aria-disabled'), await cel('configuracao', 'admin').getAttribute('aria-checked')], ['true', 'true']);
-  assert.equal(await p.locator(`${PAPEIS} .cfg-matriz td svg`).count(), 0);
+  assert.equal(await p.locator(`${PAPEIS} .cfg-matriz tbody td svg`).count(), 0);
   // a herança à vista (#215): o Produtor da edição tem o "editar" do Editor, travado, com o "do Editor" à mão
   const editar = cel('editar', 'produtor-edicao');
   assert.deepEqual([await editar.getAttribute('aria-checked'), await editar.getAttribute('aria-disabled'), await editar.getAttribute('title')], ['true', 'true', 'vem do Editor: muda lá, ou troque a base']);
@@ -1309,18 +1310,18 @@ async function papeis(navegador, url, tema) {
   await balao(p).locator('button', { hasText: 'sem base' }).click();
   await coluna(id).locator('.cfg-papel-base-botao', { hasText: 'sem base' }).waitFor();
   assert.deepEqual([await cel('producoes', id).getAttribute('aria-checked'), await cel('producoes', id).getAttribute('aria-disabled')], ['true', null]);
-  await coluna(id).hover();
+  await coluna(id).first().hover();
   await coluna(id).locator('.cfg-lapis').click();
   await coluna(id).locator('.cfg-papel-nome input').fill(`${papel} RJ`);
   await coluna(id).locator('.cfg-papel-nome .botao.primario').click();
   await coluna(id).locator('.cfg-papel-titulo .nome', { hasText: `${papel} RJ` }).waitFor();
-  await coluna(id).hover();
+  await coluna(id).last().hover();
   await coluna(id).locator('.cfg-apagar-papel').click();
   await caixinha(p).filter({ hasText: `${papel} RJ apagado` }).waitFor();
   assert.equal(await coluna(id).count(), 0);
   await caixinha(p).locator('.botao-texto', { hasText: 'Desfazer' }).click();
-  await coluna(id).waitFor();
-  await coluna(id).hover();
+  await coluna(id).first().waitFor();
+  await coluna(id).last().hover();
   await coluna(id).locator('.cfg-apagar-papel').click();
   await esperarOPrazo(p);
   assert.equal(await coluna(id).count(), 0);
@@ -1328,6 +1329,98 @@ async function papeis(navegador, url, tema) {
   assert.deepEqual(erros, [], `papéis ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: papéis ${nome}: a tabela por tema, a herança à vista (o "do Editor" travado), ligar e desligar, o balão da base sem volta, a lupa, criar com base, renomear, apagar com desfazer`);
+}
+
+/** A cabeça da tabela dos papéis (#303): por papel, o nome, a contagem e o seletor (ou a nota) de cada coluna. */
+const PECAS_DA_CABECA = { nome: '.cfg-papel-titulo .nome', conta: '.cfg-papel-conta', base: '.cfg-papel-base-botao, .cfg-papel-base-fixa' };
+/**
+ * O que está fora do lugar na cabeça da tabela dos papéis (#303): as três linhas (o nome pelo pé, a contagem e o
+ * seletor pelo topo) no mesmo nível em todas as colunas; nada sai da própria célula; a tabela cabe na caixa ou rola num
+ * filho de dentro, recuado do raio de baixo, com a coluna das permissões parada; e, rolada até o fim, a última coluna
+ * fica inteira dentro da caixa.
+ */
+const foraDaCabeca = (p) =>
+  p.evaluate(async (pecas) => {
+    const fora = [];
+    const tabela = document.querySelector('.cfg-matriz');
+    const caixa = document.querySelector('.cfg-matriz-caixa');
+    const ids = [...new Set([...tabela.querySelectorAll('thead [data-papel]')].map((c) => c.dataset.papel))];
+    const de = (id, sel) => [...tabela.querySelectorAll(`thead [data-papel="${id}"]`)].flatMap((c) => [...c.querySelectorAll(sel)]);
+    const nivel = (nome, borda) => {
+      const v = ids.map((id) => {
+        const e = de(id, pecas[nome])[0];
+        if (!e) {
+          fora.push(`${id}: sem ${nome}`);
+          return null;
+        }
+        return Math.round(e.getBoundingClientRect()[borda]);
+      });
+      const ok = v.filter((x) => x !== null);
+      if (ok.length && Math.max(...ok) - Math.min(...ok) > 1) fora.push(`${nome} desalinhado (${borda}): ${ids.map((id, i) => `${id}=${v[i]}`).join(' ')}`);
+    };
+    nivel('nome', 'bottom');
+    nivel('conta', 'top');
+    nivel('base', 'top');
+    // nada sai da própria célula (a nota do Convidado quebra dentro da coluna)
+    for (const id of ids)
+      for (const sel of Object.values(pecas))
+        for (const e of de(id, sel)) {
+          const r = e.getBoundingClientRect();
+          const c = e.closest('th, td').getBoundingClientRect();
+          if (r.left < c.left - 0.5 || r.right > c.right + 0.5) fora.push(`${id}: "${e.textContent.trim()}" sai da coluna`);
+        }
+    // quem rola para o lado: a própria caixa ou um filho de dentro dela
+    let rolo = tabela.parentElement;
+    while (rolo && rolo !== caixa && !/auto|scroll/.test(getComputedStyle(rolo).overflowX)) rolo = rolo.parentElement;
+    const cc = getComputedStyle(caixa);
+    const raio = Math.max(parseFloat(cc.borderBottomLeftRadius) || 0, parseFloat(cc.borderBottomRightRadius) || 0);
+    const rolaDeLado = rolo.scrollWidth > rolo.clientWidth + 1;
+    if (!rolaDeLado && tabela.getBoundingClientRect().right > caixa.getBoundingClientRect().right - (parseFloat(cc.borderRightWidth) || 0) + 0.5) fora.push('a tabela passa da caixa sem rolar');
+    if (rolaDeLado) {
+      const b = caixa.getBoundingClientRect();
+      const r = rolo.getBoundingClientRect();
+      if (raio >= 6 && (rolo === caixa || b.bottom - r.bottom < raio - 1)) fora.push(`a rolagem de lado passa sobre o canto (faltam ${Math.round(raio - (rolo === caixa ? 0 : b.bottom - r.bottom))}px)`);
+      if (r.left < b.left - 0.5 || r.right > b.right + 0.5) fora.push('quem rola passa da caixa');
+      rolo.scrollLeft = rolo.scrollWidth;
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const perm = tabela.querySelector('thead .cfg-matriz-perm').getBoundingClientRect();
+      if (Math.abs(perm.left - (r.left + rolo.clientLeft)) > 1) fora.push(`a coluna das permissões não fica parada (${Math.round(perm.left)} × ${Math.round(r.left)})`);
+      const ultima = de(ids[ids.length - 1], pecas.base)[0].closest('th, td').getBoundingClientRect();
+      if (ultima.right > r.left + rolo.clientLeft + rolo.clientWidth + 0.5) fora.push('a última coluna fica cortada mesmo rolada até o fim');
+      rolo.scrollLeft = 0;
+    }
+    return { fora, rolaDeLado };
+  }, PECAS_DA_CABECA);
+
+/** O estilo visual (#265) de quem abre: a preferência `tema.estilo`, guardada pela API como o perfil faz. */
+const lembrarOEstilo = async (api, estilo) => {
+  const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'tema.estilo': estilo }) });
+  assert.equal(r.status, 200, `o estilo ${estilo} guardado`);
+};
+
+async function cabecaDosPapeis(navegador, { url, api }) {
+  const vistas = [];
+  for (const largura of [1024, 1280, 1600]) for (const tema of ['light', 'dark']) vistas.push({ largura, tema, estilo: 'classico' });
+  for (const estilo of ['gradientes', 'careta', 'retro', 'cyber']) for (const tema of ['light', 'dark']) vistas.push({ largura: 1280, tema, estilo });
+  for (const { largura, tema, estilo } of vistas) {
+    const nome = `${largura}-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+    await lembrarOEstilo(api, estilo);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
+    await p.locator(estilo === 'classico' ? 'html:not([data-estilo])' : `html[data-estilo="${estilo}"]`).waitFor({ state: 'attached' });
+    await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+    await p.locator(`${PAPEIS} .cfg-matriz`).waitFor();
+    await p.evaluate(() => document.fonts.ready);
+    const { fora, rolaDeLado } = await foraDaCabeca(p);
+    await capturar(p, `64-papeis-cabeca-${nome}`, false);
+    assert.deepEqual(fora, [], `a cabeça dos papéis em ${nome}`);
+    // na tela larga, os 7 papéis cabem na caixa sem rolar
+    if (largura >= 1600) assert.equal(rolaDeLado, false, `${nome}: a tabela cabe na caixa`);
+    await semRolagemDeLado(p, `a cabeça dos papéis em ${nome}`);
+    assert.deepEqual(erros, [], `a cabeça dos papéis em ${nome}: erros na página`);
+    await ctx.close();
+    console.log(`ok: a cabeça dos papéis em ${nome}: os nomes, as contagens e os seletores alinhados, nada cortado${rolaDeLado ? ', a rolagem de lado dentro do raio, com a coluna das permissões parada' : ', a tabela cabe na caixa'}`);
+  }
+  await lembrarOEstilo(api, 'classico');
 }
 
 /** A tela de espera do Convidado sem OK (#203): o nome, o aviso, a musiquinha e a troca sozinha quando o OK chega. */
@@ -2615,6 +2708,7 @@ async function principal() {
     if (rodar('pessoas')) for (const tema of ['light', 'dark']) await pessoas(navegador, s.url, s.app, tema);
     if (rodar('pessoasNoCelular')) for (const tema of ['light', 'dark']) await pessoasNoCelular(navegador, s.url, s.app, tema);
     if (rodar('papeis')) for (const tema of ['light', 'dark']) await papeis(navegador, s.url, tema);
+    if (rodar('cabecaDosPapeis')) await cabecaDosPapeis(navegador, s);
     if (rodar('espera')) for (const tema of ['light', 'dark']) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
     if (rodar('historico')) for (const tema of ['light', 'dark']) await historico(navegador, s.url, s.app, teable, tema);
     if (rodar('historicoNoCelular')) for (const tema of ['light', 'dark']) await historicoNoCelular(navegador, s.url, s.app, teable, tema);

@@ -14,7 +14,9 @@ import { Vagas } from './vagas';
    Editor" à mão quando vem do papel de base (#215: muda lá, ou troque a base); o Administrador e o Convidado, travados
    no que não muda. No cabeçalho de cada papel: o nome (o lápis renomeia), quantas pessoas, a base (o balão da base,
    o mesmo do papel das Pessoas) e o apagar (com a caixinha do desfazer); "+ Novo papel" fica em cima, à direita.
-   A tabela rola para o lado no próprio contêiner, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas com o rabisco escolhem qual. A lupa do topo filtra as
+   A cabeça é de três linhas da tabela (#303), para ficarem no mesmo nível em todas as colunas: o nome (que quebra,
+   alinhado pelo pé), quantas pessoas e a base (ou a nota, que quebra dentro da coluna), com o apagar. A tabela rola
+   para o lado num filho de dentro da caixa (o rolo), recuado do raio de baixo, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas com o rabisco escolhem qual. A lupa do topo filtra as
    permissões. */
 
 const nomeDoPapel = (papeis: readonly PapelDoPromeiro[], id: string) => papeis.find((p) => p.id === id)?.nome ?? id;
@@ -192,57 +194,71 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
         <>
           {podeMudar && <div className="cfg-papeis-topo">{novoPapel}</div>}
           <div className="cfg-matriz-caixa">
-            <table className="cfg-matriz" aria-label="Os papéis e o que cada um pode">
-              <thead>
-                <tr>
-                  <th scope="col" className="cfg-matriz-perm">
-                    <span className="cfg-grupo">permissão</span>
-                  </th>
-                  {visiveis.map((p) => (
-                    <th key={p.id} scope="col" className={`cfg-matriz-papel${p.id === novo ? ' novo' : ''}`} data-papel={p.id}>
-                      {nomeDaColuna(p)}
-                      <span className="cfg-papel-conta">{plural(p.pessoas, 'pessoa', 'pessoas')}</span>
-                      {baseDaColuna(p)}
-                      {podeMudar && !p.fixo && (
-                        <button type="button" className="botao-texto cfg-apagar-papel" disabled={ocupado} onClick={() => apagar(p)}>
-                          apagar
-                        </button>
-                      )}
+            <div className="cfg-matriz-rolo">
+              <table className="cfg-matriz" aria-label="Os papéis e o que cada um pode">
+                <thead>
+                  <tr>
+                    <th scope="col" rowSpan={3} className="cfg-matriz-perm">
+                      <span className="cfg-grupo">permissão</span>
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {temas.map((t) => (
-                  <Fragment key={t.nome}>
-                    <tr className="cfg-matriz-tema">
-                      <th scope="colgroup" colSpan={visiveis.length + 1}>
-                        {t.nome}
+                    {visiveis.map((p) => (
+                      <th key={p.id} scope="col" className={`cfg-matriz-papel${p.id === novo ? ' novo' : ''}`} data-papel={p.id}>
+                        {nomeDaColuna(p)}
                       </th>
-                    </tr>
-                    {t.permissoes.map((perm) => {
-                      const d = DA_PERMISSAO.get(perm);
-                      return (
-                        <tr key={perm} data-permissao={perm}>
-                          <th scope="row" className="cfg-matriz-perm">
-                            <b>{d?.nome}</b>
-                            <small>
-                              {d?.oque}
-                              {PERMISSOES_COM_PRACA.includes(perm) && <span className="cfg-com-praca"> · na praça de cada pessoa</span>}
-                            </small>
-                          </th>
-                          {visiveis.map((p) => (
-                            <td key={p.id} data-papel={p.id} className={p.id === novo ? 'novo' : undefined} data-herdada={(p.herdadas.includes(perm) && !!p.herda) || undefined}>
-                              {celula(p, perm)}
-                            </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
+                    ))}
+                  </tr>
+                  <tr>
+                    {visiveis.map((p) => (
+                      <td key={p.id} className={`cfg-matriz-conta${p.id === novo ? ' novo' : ''}`} data-papel={p.id}>
+                        <span className="cfg-papel-conta">{plural(p.pessoas, 'pessoa', 'pessoas')}</span>
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    {visiveis.map((p) => (
+                      <td key={p.id} className={`cfg-matriz-base${p.id === novo ? ' novo' : ''}`} data-papel={p.id}>
+                        {baseDaColuna(p)}
+                        {podeMudar && !p.fixo && (
+                          <button type="button" className="botao-texto cfg-apagar-papel" disabled={ocupado} onClick={() => apagar(p)}>
+                            apagar
+                          </button>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {temas.map((t) => (
+                    <Fragment key={t.nome}>
+                      <tr className="cfg-matriz-tema">
+                        <th scope="colgroup" colSpan={visiveis.length + 1}>
+                          {t.nome}
+                        </th>
+                      </tr>
+                      {t.permissoes.map((perm) => {
+                        const d = DA_PERMISSAO.get(perm);
+                        return (
+                          <tr key={perm} data-permissao={perm}>
+                            <th scope="row" className="cfg-matriz-perm">
+                              <b>{d?.nome}</b>
+                              <small>
+                                {d?.oque}
+                                {PERMISSOES_COM_PRACA.includes(perm) && <span className="cfg-com-praca"> · na praça de cada pessoa</span>}
+                              </small>
+                            </th>
+                            {visiveis.map((p) => (
+                              <td key={p.id} data-papel={p.id} className={p.id === novo ? 'novo' : undefined} data-herdada={(p.herdadas.includes(perm) && !!p.herda) || undefined}>
+                                {celula(p, perm)}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {!temas.length && <NadaNaBusca termo={busca} onde="nas permissões" />}
           </div>
           <p className="cfg-legenda" aria-hidden="true">
