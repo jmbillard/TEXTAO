@@ -40,21 +40,21 @@ describe('as raízes, das pastas de todas as atrações', () => {
 });
 
 describe('a saída da arte e o projeto pela atração', () => {
-  it('no Windows: a raiz do servidor numa parte, as pastas e o fim em destaque; o projeto é o .aep da claquete, sem o código das versões', () => {
+  it('no Windows: a raiz do servidor numa parte, as pastas e o fim em destaque; o projeto é só a pasta, sem o .aep (#349)', () => {
     const c = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12 (H)', pastas: VEM, raizes: RAIZES, sistema: 'win' });
     expect(textos(c.saida)).toEqual(['\\\\arte-srv\\PROMO', 'OUTPUT', 'VEM PRO SHOW']);
     expect(c.saida.partes.at(-1)).toEqual({ texto: 'VEM PRO SHOW', fim: true });
     expect(c.saida.completo).toBe(true);
     expect(c.saida.texto).toBe(VEM.saida);
-    expect(textos(c.projeto)).toEqual(['\\\\arte-srv\\PROMO', 'PROJETOS', 'VEM PRO SHOW', 'VEM PRO SHOW 1-12.aep']);
-    expect(c.projeto.texto).toBe(`${VEM.projeto}\\VEM PRO SHOW 1-12.aep`);
+    expect(textos(c.projeto)).toEqual(['\\\\arte-srv\\PROMO', 'PROJETOS', 'VEM PRO SHOW']);
+    expect(c.projeto.texto).toBe(VEM.projeto);
   });
 
   it('no Mac: o volume montado em /Volumes', () => {
     const c = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12', pastas: VEM, raizes: RAIZES, sistema: 'mac' });
     expect(c.saida.texto).toBe('/Volumes/PROMO/OUTPUT/VEM PRO SHOW');
     expect(textos(c.saida)[0]).toBe('/Volumes/PROMO');
-    expect(c.projeto.texto).toBe('/Volumes/PROMO/PROJETOS/VEM PRO SHOW/VEM PRO SHOW 1-12.aep');
+    expect(c.projeto.texto).toBe('/Volumes/PROMO/PROJETOS/VEM PRO SHOW');
     expect(c.saida.sistema).toBe('mac');
   });
 
@@ -90,7 +90,7 @@ describe('os tokens nas pastas da atração (#244): o card mostra o caminho já 
   it('os tokens trocados pela atração, pela categoria e pela hora', () => {
     const c = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12', pastas: COM_TOKENS, raizes: RAIZES, sistema: 'win', contexto: { atracao: 'Vem pro Show', tipo: 'Variedades', agora: new Date(2026, 10, 29) } });
     expect(c.saida.texto).toBe('\\\\arte-srv\\PROMO\\OUTPUT\\VEM PRO SHOW\\2026');
-    expect(c.projeto.texto).toBe('\\\\arte-srv\\PROMO\\PROJETOS\\_V_\\VEM PRO SHOW\\VEM PRO SHOW 1-12.aep');
+    expect(c.projeto.texto).toBe('\\\\arte-srv\\PROMO\\PROJETOS\\_V_\\VEM PRO SHOW');
   });
   it('o token que não se sabe fica tracejado, e o caminho não se copia', () => {
     const c = caminhosDoCard({ claquete: 'X 1/12', pastas: { saida: '\\\\arte-srv\\PROMO\\OUTPUT\\{ano_producao}x\\{nada}', projeto: '' }, raizes: RAIZES, sistema: 'win', contexto: { atracao: 'X', agora: new Date(2026, 10, 29) } });
@@ -173,7 +173,7 @@ describe('a exceção do card × a atração (#249): o caminho ajustado à mão 
     expect(c.subpastas[0].caminho.texto).toBe('\\\\arte-srv\\PROMO\\ESPECIAL\\VEM PRO SHOW\\SERVIÇO');
     expect(c.ajustados).toEqual(['saida']);
     // o projeto continua o da atração
-    expect(c.projeto.texto).toBe(`${VEM.projeto}\\VEM PRO SHOW 1-12.aep`);
+    expect(c.projeto.texto).toBe(VEM.projeto);
   });
 
   it('as subpastas ajustadas trocam as da atração (a lista vazia tira todas)', () => {
@@ -184,11 +184,12 @@ describe('a exceção do card × a atração (#249): o caminho ajustado à mão 
     expect(nenhuma.ajustados).toEqual(['subpastas']);
   });
 
-  it('o projeto ajustado: a pasta ganha o .aep da claquete; o caminho que já termina em .aep fica como está', () => {
+  it('o projeto ajustado (#349): só a pasta; o caminho digitado com o .aep mostra e copia a pasta dele', () => {
     const pasta = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12', pastas: ATRACAO, raizes: RAIZES, sistema: 'win', contexto, ajuste: { projeto: 'Z:\\PROJ' } });
-    expect(pasta.projeto.texto).toBe('Z:\\PROJ\\VEM PRO SHOW 1-12.aep');
+    expect(pasta.projeto.texto).toBe('Z:\\PROJ');
     const arquivo = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12', pastas: ATRACAO, raizes: RAIZES, sistema: 'win', contexto, ajuste: { projeto: 'Z:\\PROJ\\OUTRO.aep' } });
-    expect(arquivo.projeto.texto).toBe('Z:\\PROJ\\OUTRO.aep');
+    expect(arquivo.projeto.texto).toBe('Z:\\PROJ');
+    expect(textos(arquivo.projeto).at(-1)).toBe('PROJ');
   });
 
   it('as bases ajustadas: a regra com os tokens, ou um caminho inteiro', () => {

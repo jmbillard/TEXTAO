@@ -1,7 +1,7 @@
 /* Os caminhos do card aberto universal (#233): a saída da arte (o output, onde a arte fica e de onde a edição pega) e
-   o projeto (o `.aep`), por enquanto só pelo cadastro das atrações (as pastas da atração: os campos de
-   TEABLE_CAMPOS_CAMINHO que começam com output e projeto). O projeto é o `.aep` da claquete, sem o código das versões,
-   dentro da pasta de projetos da atração. Sem atração (ou sem a pasta), o pedaço que falta aparece marcado ("atração"),
+   o projeto, por enquanto só pelo cadastro das atrações (as pastas da atração: os campos de
+   TEABLE_CAMPOS_CAMINHO que começam com output e projeto). O projeto é a pasta de projetos da atração, sem o nome do
+   arquivo (#349: nada de `.aep`). Sem atração (ou sem a pasta), o pedaço que falta aparece marcado ("atração"),
    depois da raiz conhecida (a pasta de cima mais comum entre as atrações), e o caminho não se copia.
    O caminho aparece no sistema de quem vê (o Windows sem saber); a pasta que só existe no outro fica nele.
    Desde o #249, a saída tem uma base (a pasta de saída) e, embaixo, subpastas com rótulo (SERVIÇO, CRÉDITOS…) ou
@@ -10,7 +10,7 @@
    vez (as bases, a saída, o projeto e a lista das subpastas), e "voltar ao da atração" tira só aquele.
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor usa as pastas e as raízes). */
 
-import { baseDaEdicao, nomeDaPastaDaBase } from './basesDaEdicao.ts';
+import { baseDaEdicao } from './basesDaEdicao.ts';
 import { nosDoisSistemas } from './caminhosDaArte.ts';
 import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
 import { preencherTokens, temTokens, type ContextoDosTokens } from './tokensDoCaminho.ts';
@@ -36,7 +36,7 @@ export interface PastasDaAtracao {
 }
 
 /** O ajuste à mão dos caminhos de um card (#249), só nele: cada caminho presente vale sobre o da atração. As bases são
-    a regra com os tokens (ou um caminho inteiro); o projeto, a pasta (ganha o .aep da claquete) ou o .aep. */
+    a regra com os tokens (ou um caminho inteiro); o projeto, a pasta (#349: o card mostra só a pasta). */
 export interface AjusteDosCaminhos {
   bases?: string;
   saida?: string;
@@ -137,9 +137,6 @@ function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema:
   return { partes: [...(deCima?.partes ?? []).map((texto) => ({ texto })), { texto: 'atração', falta: true }], completo: false, texto: '', sistema: deCima?.sistema ?? sistema };
 }
 
-/** O nome do `.aep` da claquete: o nome da pasta (como nas bases), sem o código das versões. */
-export const nomeDoProjeto = (claquete: string) => `${nomeDaPastaDaBase(nomeSemOCodigo(claquete))}.aep`;
-
 const ABSOLUTO = /^(\\\\|\/|[A-Za-z]:)/;
 
 /** As bases do card: a regra das bases (#220) ou a ajustada (a regra com os tokens, ou um caminho inteiro). */
@@ -151,8 +148,9 @@ function basesDoCard(claquete: string, regra: string | undefined, sistema: Siste
   return { partes, completo: b.completa, texto: b.completa ? b[sistema] : '', sistema };
 }
 
-/** O projeto: a pasta ganha o .aep da claquete; o caminho que já termina em .aep fica como está. */
-const doProjeto = (pasta: string, claquete: string) => (/\.aep$/i.test(pasta) ? '' : nomeDoProjeto(claquete));
+/** O projeto (#349): só a pasta, sem o nome do arquivo; o caminho digitado com o `.aep` no fim mostra (e copia) a pasta
+    dele. O caminho guardado não muda: só o que o card mostra e copia. */
+const pastaDoProjeto = (caminho: string) => caminho.replace(/[\\/]+[^\\/]*\.aep[\\/]*$/i, '');
 
 /** Uma subpasta da saída como o card mostra: o rótulo e o caminho inteiro (a base + a subpasta, ou a solta). */
 export interface SubpastaDoCard {
@@ -174,8 +172,8 @@ export function caminhosDoCard({ claquete, pastas, raizes, sistema, contexto = {
     bases: basesDoCard(claquete, ajuste?.bases, sistema, ctx),
     saida: caminho(saida, raizes.saida, '', sistema, ctx),
     subpastas: subpastas.map((s): SubpastaDoCard => ({ rotulo: s.rotulo, ...(s.solta ? { solta: true as const } : {}), caminho: caminho(s.solta ? s.caminho : juntarNaBase(saida, s.caminho), s.solta ? '' : raizes.saida, '', sistema, ctx) })),
-    // #312: o projeto do filme é a pasta dele, igual à da ficha (o ajustado à mão segue a regra do card)
-    projeto: caminho(projeto, raizes.projeto, pastas?.doFilme && ajuste?.projeto === undefined ? '' : doProjeto(projeto, claquete), sistema, ctx),
+    // #312, #349: o projeto é a pasta, sem o .aep da claquete (o do filme, a pasta dele, igual à da ficha)
+    projeto: caminho(pastaDoProjeto(projeto), raizes.projeto, '', sistema, ctx),
     ajustados: CAMINHOS_DO_AJUSTE.filter((q) => ajuste?.[q] !== undefined),
   };
 }

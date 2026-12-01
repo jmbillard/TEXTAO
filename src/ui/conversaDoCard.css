@@ -5,13 +5,8 @@
 .cu-cabeca:has(> .cu-conversa) { grid-template-columns: minmax(0, 1fr) auto auto; }
 .cu-cabeca > .cu-conversa { grid-row: 1; grid-column: 2; margin: -8px 0; }
 .cu-cabeca:has(> .cu-conversa) > .card-aberto-fechar { grid-column: 3; }
-.cu-conversa {
-  display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 10px; border: 0; border-radius: 10px;
-  background: var(--neutro); color: var(--tinta2); font: 600 13px var(--sans); cursor: pointer;
-  transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
-}
-.cu-conversa:hover, .cu-conversa.aberta { background: var(--regua); color: var(--tinta); }
-.cu-conversa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+/* o botão é a peça `cu-botao-icone` (cardUniversal.css, #349: a mesma do Status); aqui, só o que a conversa soma */
+.cu-conversa.aberta { background: var(--regua); color: var(--tinta); }
 .cu-conversa.com-novos { color: var(--tinta); }
 /* #298: a folga do desenho dentro do quadro do svg, a mesma do botão que se expande, do outro lado do número: a tinta
    do ícone e o número no centro do balão */
@@ -82,5 +77,4 @@
   .conversa-fechar { display: none; }
   .conversa-lista { padding: 4px 16px 12px; }
   .conversa-pe { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); padding-bottom: calc(14px + var(--teclado, 0px)); }
-  .cu-conversa { height: 44px; }
 }

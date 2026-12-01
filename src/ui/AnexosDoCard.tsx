@@ -12,26 +12,15 @@ import { ehMac } from './util';
    área "Cole uma imagem · Ctrl+V ou solte um documento aqui", que também abre o seletor de arquivos (no celular, é por
    ela que o anexo entra). Com o card aberto, o Ctrl+V fora dos campos e o arquivo solto em qualquer lugar da janela
    (com o "Pode soltar" de sempre) vão para os anexos: a marca `data-soltar-aqui` tira o soltar da janela (os roteiros
-   para a fila) do caminho. O Trello que não recebeu um anexo aparece embaixo, com o "tentar de novo". Com o `roteiro`
-   (#252), o roteiro ligado vem antes de todos, na miniatura dos documentos: um atalho para a tela do roteiro, não um
-   anexo de verdade (sem o ×, não conta nos anexos).
+   para a fila) do caminho. O Trello que não recebeu um anexo aparece embaixo, com o "tentar de novo". O roteiro ligado
+   não entra nos anexos (#349: ele abre pelo "Ver" da seção Roteiro).
    #260: a zona de soltar é só o ícone de mais no cartão tracejado (o convite no `title` e no `aria-label`); com `lista`
-   (a coluna estreita do card), os anexos são linhas (o ícone, o nome e quem mandou), o roteiro primeiro e a zona de
-   soltar no fim. */
+   (a coluna estreita do card), os anexos são linhas (o ícone, o nome e quem mandou) e a zona de soltar no fim. */
 
 /** O convite da zona de soltar, no title e no aria-label (#260: nada de texto à vista): no toque, escolher o arquivo. */
 function conviteDeSoltar(): string {
   const toque = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
   return toque ? 'Escolher um arquivo: imagem, PDF ou documento' : `Cole uma imagem (${ehMac ? '⌘' : 'Ctrl'} + V) ou solte um documento aqui`;
-}
-
-/** O roteiro ligado ao card, como o primeiro dos anexos: o nome ("Roteiro · claquete · V2"), o redator, o dia e o
-    link da tela do roteiro. */
-export interface RoteiroNosAnexos {
-  nome: string;
-  quem: string;
-  em: string;
-  href: string;
 }
 
 /** O arquivo colado (Ctrl+V) ou solto na janela, enquanto `ativo`: devolve se há um arquivo sendo arrastado. */
@@ -97,34 +86,18 @@ interface Props {
   anexar?: (arquivos: File[]) => void;
   tirar?: (a: AnexoDoCard) => void;
   tentarDeNovo?: (a: AnexoDoCard) => void;
-  /** o roteiro ligado, antes de todos (#252); null sem roteiro */
-  roteiro?: RoteiroNosAnexos | null;
   /** em lista, uma linha por anexo (#260: a coluna estreita do card); sem isso, a grade das miniaturas */
   lista?: boolean;
 }
 
-export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, roteiro = null, lista = false }: Props) {
+export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, lista = false }: Props) {
   const seletor = useSeletorDeArquivos(anexar, false, ACEITAR_NO_SELETOR);
   const soltando = useAnexarNaJanela(!!anexar, (a) => anexar?.(a));
   const falhas = anexos.filter((a) => a.trelloFalhou);
   return (
     <>
-      {anexos.length || subindo.length || anexar || roteiro ? (
+      {anexos.length || subindo.length || anexar ? (
         <div className={`cu-anexos${lista ? ' lista' : ''}`}>
-          {roteiro && (
-            <div className="cu-anexo roteiro" data-anexo={roteiro.nome}>
-              <a className="cu-anexo-abrir" href={roteiro.href} title="Ver o roteiro">
-                <span className="cu-anexo-miniatura roteiro">
-                  <Icone nome="texto" tam={lista ? 16 : 30} />
-                  {!lista && <b>ROTEIRO</b>}
-                </span>
-                <span className="cu-anexo-legenda">
-                  <b>{roteiro.nome}</b>
-                  <span>{[roteiro.quem, roteiro.em ? quando(roteiro.em) : ''].filter(Boolean).join(' · ')}</span>
-                </span>
-              </a>
-            </div>
-          )}
           <Vagas itens={anexos} chave={(a) => a.id} eixo={lista ? 'y' : 'x'}>
             {(a) => {
               const tipo = tipoAceito(a.nome)?.tipo ?? 'documento';

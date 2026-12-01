@@ -47,7 +47,8 @@ describe('as seções abertas', () => {
     pref = { [CHAVE_DAS_SECOES]: comASecao(pref[CHAVE_DAS_SECOES], 'designer', 'artes', false) };
     pref = { [CHAVE_DAS_SECOES]: comASecao(pref[CHAVE_DAS_SECOES], 'designer', 'tempo', true) };
     expect(secoesAbertas(pref, 'designer').has('artes')).toBe(false);
-    expect(secoesAbertas(pref, 'designer').has('tempo')).toBe(true);
+    // #349: a linha do tempo vem sempre recolhida, mesmo para quem a abriu antes
+    expect(secoesAbertas(pref, 'designer').has('tempo')).toBe(false);
     expect(secoesAbertas(pref, 'designer').has('anexos')).toBe(true);
     expect(secoesAbertas(pref, 'editor').has('tempo')).toBe(false);
   });

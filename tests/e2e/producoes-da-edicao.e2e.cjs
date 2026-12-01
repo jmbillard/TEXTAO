@@ -162,8 +162,25 @@ async function aEditora(navegador, url, api) {
   assert.equal(await card.locator('.cu-trello').count(), 0, 'o editor não vê o Trello');
   await coerente(p, 'o card aberto da editora');
   await capturar(p, '05-editora-card-aberto');
-  await p.keyboard.press('Escape');
+  // #349: o balão da conversa inteiro, dentro da área que rola (não sai cortado em cima)
+  const [balaoDaConversa, area] = await Promise.all([card.locator('.cu-conversa').boundingBox(), p.locator('.card-aberto-rolar').boundingBox()]);
+  assert.ok(balaoDaConversa.y >= area.y + 2, `o balão da conversa inteiro (${JSON.stringify([balaoDaConversa, area])})`);
+  // #349: "Na pauta de" (no lugar de "Dia") e o ícone que leva à Pauta da edição, já no dia da claquete
+  const edicao = card.locator('.cu-secao[data-secao="edicao"]');
+  await edicao.locator('dt', { hasText: 'Na pauta de' }).waitFor();
+  assert.equal(await edicao.locator('dt', { hasText: /^Dia$/ }).count(), 0, 'sem o "Dia"');
+  const irAPauta = edicao.getByRole('link', { name: /^Abrir a Pauta de / });
+  assert.equal(await irAPauta.getAttribute('href'), `#/pauta/dia/${ontem}`);
+  const [ic, bt] = await Promise.all([irAPauta.locator('svg').boundingBox(), irAPauta.boundingBox()]);
+  assert.ok(Math.abs(ic.x + ic.width / 2 - (bt.x + bt.width / 2)) <= 1 && Math.abs(ic.y + ic.height / 2 - (bt.y + bt.height / 2)) <= 1, 'o ícone no centro do botão');
+  await irAPauta.click();
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+  await p.locator(`.pauta-fita button[aria-current="true"][data-dia="${ontem}"]`).waitFor({ timeout: 15000 });
+  assert.equal(await p.evaluate(() => location.hash), `#/pauta/dia/${ontem}`, 'a Pauta no dia da claquete');
+  await capturar(p, '05b-editora-pauta-no-dia');
+  await p.goto(`${url}#/editor/producoes`);
+  await p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+  await p.waitForTimeout(500);
 
   // o Pedido avulso (#211): o "+ pedido" da Entrada também na edição; para quem edita, a Alteração vem escolhida, e a
   // sugestão acha as Produções da praça pelo nome da claquete

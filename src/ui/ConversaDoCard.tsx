@@ -150,7 +150,7 @@ export function BotaoDaConversa({ conversa }: { conversa: Conversa }) {
     <button
       ref={botao}
       type="button"
-      className={`cu-conversa${novos ? ' com-novos' : ''}${aberto ? ' aberta' : ''}`}
+      className={`cu-conversa cu-botao-icone${novos ? ' com-novos' : ''}${aberto ? ' aberta' : ''}`}
       aria-expanded={aberto}
       aria-label={`Conversa: ${plural(n, 'comentário', 'comentários')}${novos ? `, ${plural(novos, 'novo', 'novos')} para você` : ''}`}
       title={aberto ? 'Fechar a conversa' : 'Conversa'}
