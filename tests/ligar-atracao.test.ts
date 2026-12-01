@@ -7,6 +7,7 @@ const KEYS: Record<string, string[]> = {
   'Cine BBB': ['CINE BBB'],
   'Festa na Praça': ['FESTA NA PRACA'],
   'Domingo Show': ['DOMINGO'],
+  'Mais Você': ['MV'],
 };
 const keysDe = (n: string) => KEYS[n] ?? [];
 const ATRACOES = Object.keys(KEYS);
@@ -35,6 +36,12 @@ describe('sugeridasPelaClaquete', () => {
   });
   it('a leitura da claquete que o app já faz vem antes, sem repetir, e só as atrações da lista', () => {
     expect(sugeridasPelaClaquete('CINE BBB 11/12', ATRACOES, keysDe, ['Big Brother Brasil', 'Fora da Lista'])).toEqual(['Big Brother Brasil', 'Cine BBB']);
+  });
+  it('#365: a key curta (menos de 3 letras) no meio da claquete não sugere; no começo, sugere como hoje', () => {
+    expect(sugeridasPelaClaquete('CHAMADA MV 11/12', ATRACOES, keysDe)).toEqual([]);
+    expect(sugeridasPelaClaquete('MV 11/12', ATRACOES, keysDe)).toEqual(['Mais Você']);
+    // a de 3 letras ou mais, no meio, continua
+    expect(sugeridasPelaClaquete('CHAMADA BBB 11/12', ATRACOES, keysDe)).toEqual(['Big Brother Brasil']);
   });
   it('a claquete vazia não sugere nada', () => {
     expect(sugeridasPelaClaquete('', ATRACOES, keysDe)).toEqual([]);

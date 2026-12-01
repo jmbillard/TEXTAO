@@ -37,4 +37,9 @@ describe('a etapa da Produção', () => {
   it('a etiqueta FILME não é status de trabalho', () => {
     expect(etapaDaProducao(linha({ status: ['FILME'] }))).toEqual({ etapa: 'entrada', marcador: '' });
   });
+
+  it('#365: a etiqueta FILMES (a da praça Filmes) também não é status de trabalho: não leva a Produzindo', () => {
+    expect(etapaDaProducao(linha({ status: ['FILMES'] }))).toEqual({ etapa: 'entrada', marcador: '' });
+    expect(etapaDaProducao(linha({ status: ['Filmes', 'AGUARDANDO MATERIAL'] }))).toEqual({ etapa: 'produzindo', marcador: 'Aguardando material' });
+  });
 });

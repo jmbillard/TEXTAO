@@ -32,6 +32,9 @@ export interface Praca {
   /** A praça sem opção no Trello (#282): só um bloco das Produções (os Filmes, os VTs), que não diz a praça da claquete
       nem cria opção no campo Praça. Ausente nas outras. */
   semOpcao?: true;
+  /** #365: a praça dos cards de filme (uma só, sem opção no Trello): o card que a regra dela põe no bloco é card de
+      filme, e o card da prévia fica nela. Outra praça com regra de etiqueta não vira filme. Ausente nas outras. */
+  filmes?: true;
 }
 
 /** A palavra que, no fim da claquete, diz "todas as praças" ("QUEM AMA 20/11 PRACAS"): não é uma praça. */
@@ -44,7 +47,7 @@ const sem = { entrada: '', saida: '', opcao: '' };
     blocos das Produções; os Filmes antes das regras da claquete, para o card da prévia nunca ir para uma praça. Valem enquanto nenhuma coleção de praças foi salva na Configuração. */
 export const PRACAS_DE_FABRICA: readonly Praca[] = Object.freeze([
   { sigla: 'G5', nome: 'Rede (G5)', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], ...sem },
-  { sigla: 'FILMES', nome: 'Filmes', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true },
+  { sigla: 'FILMES', nome: 'Filmes', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true, filmes: true },
   { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], ...sem, semOpcao: true },
   { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], ...sem },
   { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP'] }, tambem: [], ...sem },
@@ -140,9 +143,12 @@ export function bateNoCard(regra: RegraDaPraca | null, card: CardParaARegra): bo
  * A praça sem opção no Trello em que o card fica (#282: os Filmes, os VTs), ou null quando ele fica na praça dele. As
  * regras são conferidas na ordem das praças, e a primeira que bate decide: sendo de uma praça do Trello, o card fica na
  * dele ("RIO VT …" com o RJ antes dos VTs é do RJ); sem nenhuma, o "também lida como" das sem opção (no fim da claquete).
+ * O card da prévia (`daPrevia`) conta como tendo a etiqueta só na praça dos filmes (#365).
  */
 export function pracaSemOpcaoDoCard(card: CardParaARegra, pracas: readonly Praca[] = pracasRegistradas()): Praca | null {
-  const pelaRegra = pracas.find((p) => bateNoCard(p.regra, card));
+  // #365: o card da prévia conta como tendo a etiqueta só na praça dos filmes
+  const semPrevia = card.daPrevia ? { ...card, daPrevia: false } : card;
+  const pelaRegra = pracas.find((p) => bateNoCard(p.regra, p.filmes ? card : semPrevia));
   if (pelaRegra) return pelaRegra.semOpcao ? pelaRegra : null;
   return pracas.find((p) => p.semOpcao && bateNoCard({ onde: 'fim', palavras: p.tambem }, card)) ?? null;
 }
@@ -239,6 +245,8 @@ export function pracaSalva(v: unknown): Praca | null {
     saida: String(o.saida ?? '').trim(),
     opcao: semOpcao ? '' : String(o.opcao ?? '').trim(),
     ...(semOpcao ? { semOpcao: true as const } : {}),
+    // #365: a marca da praça dos filmes, só na sem opção no Trello
+    ...(semOpcao && o.filmes === true ? { filmes: true as const } : {}),
   };
 }
 
@@ -257,7 +265,19 @@ export function pracasDaConfiguracao(env: Ambiente = {}): Praca[] {
   const unicas = lidas.filter((p, i) => lidas.findIndex((o) => o.sigla === p.sigla) === i);
   if (!unicas.some((p) => !p.semOpcao)) return pracasDeFabrica(env);
   const padrao = unicas.find((p) => p.padrao) ?? unicas.find((p) => !p.semOpcao)!;
-  return unicas.map((p) => ({ ...p, padrao: p === padrao }));
+  const filmes = pracaDosFilmesSalva(unicas);
+  return unicas.map((p) => {
+    const { filmes: _marca, ...semAMarca } = p;
+    return { ...semAMarca, padrao: p === padrao, ...(p === filmes ? { filmes: true as const } : {}) };
+  });
+}
+
+/**
+ * #365: a praça dos filmes da coleção salva: a primeira marcada; na coleção salva antes da marca (nenhuma marcada), a
+ * migração compatível: a praça FILMES sem opção no Trello com a regra "tem a etiqueta" (a de fábrica). Sem ela, nenhuma.
+ */
+function pracaDosFilmesSalva(pracas: readonly Praca[]): Praca | undefined {
+  return pracas.find((p) => p.filmes && p.semOpcao) ?? (pracas.some((p) => p.filmes) ? undefined : pracas.find((p) => p.sigla === 'FILMES' && p.semOpcao && p.regra?.onde === 'etiqueta'));
 }
 
 /**

@@ -454,7 +454,10 @@ produzidas para cada filme (o título no template) entram no acervo dele como as
 Um título da grade que passa numa sessão, sem claquete própria; mora na tabela `filmes`. Lançamento com claquete
 própria é atração, não filme. Nas Produções (#282), o **card de filme** é o que a **prévia** gera no começo do mês, com
 a etiqueta Filmes no Trello: fica no bloco dos **Filmes** (uma praça sem opção no Trello) em todas as etapas, com ou sem
-designer. O card de **atração da sessão** (o que chega pelo IBMS: Supercine, Sessão de Sábado, S.TARDE…) é a atração
+designer. **Só a etiqueta decide** (#365): card de filme é o que tem a etiqueta FILMES, em **qualquer lista**, no aviso,
+na recuperação e na leitura de 5 em 5 minutos (que lê os cards do quadro, não a lista dos filmes); sem ela, nem na lista
+dos filmes. A etiqueta posta depois (pelo FilmeBOT) **converte** a Produção comum do card em card de filme, a mesma
+Produção. FILMES (como FILME) não é etiqueta de trabalho: não leva a Produção para Produzindo. O card de **atração da sessão** (o que chega pelo IBMS: Supercine, Sessão de Sábado, S.TARDE…) é a atração
 que vai passar o filme, não o filme: fica na praça da exibição, mostra a atração da sessão (reconhecida pelo começo da
 claquete), e o filme é só o vínculo (dá o pôster). O vínculo vem de como a equipe liga os dois no Trello: o **card do
 filme anexado** ao card da atração (#283). O PROMeiro lê o anexo na leitura do card que já faz (o card aberto e a
@@ -534,6 +537,9 @@ Configuração, como a G5 usa as do RJ; sem elas, as da praça do card), não di
 continua com a praça dele) e nunca é a padrão. Além de "termina em" e "começa com", ela pode ter a regra **tem a
 etiqueta** (a do card no Trello, que o PROMeiro sabe pelo status da produção da arte, pelo card de filme e pelo pedido;
 o card da prévia conta mesmo sem a etiqueta). A ordem decide também aqui: os VTs antes do RJ, para "RIO VT …" ser VT.
+A **praça Filmes** fica **marcada** como a dos filmes (#365), uma só: o card que a regra dela põe no bloco é card de
+filme, e o card da prévia fica nela; outra praça com regra de etiqueta não vira filme. A coleção salva antes da marca a
+ganha na praça FILMES sem opção no Trello com a regra "tem a etiqueta".
 Na tela, a criação mostra "sem opção no Trello"; no Pedido avulso, elas vêm no seletor depois das praças.
 _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
@@ -817,8 +823,9 @@ ação não repete. O que ele traz (#322, em dia com as Produções):
 - o **card de filme** novo (#355), criado na lista dos filmes pelo FilmeBOT ou pelo PROMeiro: pelo aviso e pela
   recuperação, nasce na hora já como card de filme, com as regras dele (o due não é prazo, a praça vem do campo, só o
   ativo de ontem em diante), pela mesma leitura dos cards de filme. Quem é card de filme é a **regra das praças** (a
-  praça sem opção no Trello da regra "tem a etiqueta", os Filmes), pelo nome e pelas etiquetas do card, não a lista. A
-  leitura de 5 em 5 minutos fica de reserva e não duplica;
+  praça Filmes, a marcada, #365), pela etiqueta do card, em qualquer lista, não a lista. A etiqueta posta depois num
+  card que já é Produção comum pede a mesma leitura, que a converte. A leitura de 5 em 5 minutos fica de reserva e não
+  duplica;
 - o **filme** do card de atração da sessão (#324): o card novo e o que muda de nome são ligados ao filme pela **grade**
   (as exibições da sessão no dia da claquete), com a regra do anexo: um filme só, sem ambiguidade. O **card do filme
   anexado** manda sobre a grade; **tirar o anexo** desliga o pôster;

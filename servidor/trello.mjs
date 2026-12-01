@@ -1548,15 +1548,25 @@ export function criarTrello(env, deps = {}) {
   const DO_CARD_DE_FILME = { fields: 'name,idList,closed,due,dueComplete,labels', members: 'true', member_fields: 'fullName', checklists: 'all', checklist_fields: 'name', customFieldItems: 'true' };
 
   /**
-   * Os cards da lista dos filmes, com as exibições de ontem em diante (a ligação pelo card_ID e, para o card legado do
-   * FilmeBOT, o nome, a sessão e o dia) e, quando algum card não tem a exibição ligada, os filmes da tabela de filmes.
-   * null sem o Trello ou sem a lista dos filmes configurados. Lança com o Trello fora.
+   * Os cards de filme, com as exibições de ontem em diante (a ligação pelo card_ID e, para o card legado do FilmeBOT, o
+   * nome, a sessão e o dia) e, quando algum card não tem a exibição ligada, os filmes da tabela de filmes. #365: quem é
+   * card de filme é a etiqueta, em qualquer lista: com o quadro configurado, os cards abertos dele (o nome, a lista e as
+   * etiquetas) passam por `deFilme` e só esses são lidos inteiros (pelo /batch); sem o quadro, a lista dos filmes, como
+   * antes. null sem o Trello ou sem a lista dos filmes configurada (a leitura dos filmes desligada). Lança com o Trello fora.
+   * @param deFilme (card: { id, name, idList, labels }) => boolean: o card do quadro é de filme (a regra das praças)
    * @returns { cards, exibicoes: [{ card, exibicao, sessao, data, filme }], filmes: [{ id, titulo }] } | null
    */
-  async function cardsDeFilme() {
+  async function cardsDeFilme(deFilme = () => true) {
     if (!c.chave || !c.token || !c.filmes.lista) return null;
-    const cards = await trello('GET', `/lists/${encodeURIComponent(c.filmes.lista)}/cards`, { consulta: DO_CARD_DE_FILME });
-    const lidos = (Array.isArray(cards) ? cards : []).filter((x) => x && /^[0-9a-f]{24}$/i.test(String(x.id ?? '')));
+    const valido = (x) => x && /^[0-9a-f]{24}$/i.test(String(x.id ?? ''));
+    let lidos;
+    if (c.quadro) {
+      const doQuadro = await trello('GET', `/boards/${encodeURIComponent(c.quadro)}/cards`, { consulta: { fields: 'name,idList,labels' } });
+      lidos = await cardsDeFilmePorId((Array.isArray(doQuadro) ? doQuadro : []).filter((x) => valido(x) && deFilme(x)).map((x) => String(x.id)));
+    } else {
+      const cards = await trello('GET', `/lists/${encodeURIComponent(c.filmes.lista)}/cards`, { consulta: DO_CARD_DE_FILME });
+      lidos = (Array.isArray(cards) ? cards : []).filter(valido);
+    }
     let exibicoes = [];
     if (t.exibicoes && consultar) {
       const linhas = await sql(
