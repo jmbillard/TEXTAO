@@ -798,10 +798,12 @@ PROMeiro direto na única rota fora do Cloudflare Access (`/api/trello/aviso`), 
 **recuperação** das ações do quadro desde o último evento (na subida e de hora em hora). Ligado (`TRELLO_AVISO=1`), ele
 é a **única fonte** (a releitura do Teable não roda): o quem é o membro do Trello, o quando é a data da ação, o id da
 ação não repete. O que ele traz (#322, em dia com as Produções):
-- o **card novo** vira Produção (só pelo aviso ao vivo; a recuperação não cria), já com as etiquetas, os membros e o
+- o **card novo** vira Produção (pelo aviso ao vivo; a recuperação cria só a do card do PROMeiro, o do envio, e a do
+  card criado numa lista de entrada, #354), já com as etiquetas, os membros e o
   checklist com que nasceu (lidos do card), o Roteiro do envio para o card e as **artes do envio** (#324: a lista e a
   quantidade que o envio do roteiro guarda na Produção na hora, sem ler de volta a coluna do Teable; o Pedido avulso já
-  nasce com elas);
+  nasce com elas). O **envio** cria a Produção do card na hora (#354), pela mesma tradução, com as artes, os designers e
+  a praça do envio: o aviso do card, quando chega, só confirma (um "criada" só);
 - o **filme** do card de atração da sessão (#324): o card novo e o que muda de nome são ligados ao filme pela **grade**
   (as exibições da sessão no dia da claquete), com a regra do anexo: um filme só, sem ambiguidade. O **card do filme
   anexado** manda sobre a grade; **tirar o anexo** desliga o pôster;
@@ -929,6 +931,11 @@ filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) v
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
 card, a volta e a entrega são "← Entrada" e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
+#350: os Filmes e os VTs são **praças**: só no agrupamento por praça têm o bloco (e o grupo) deles; por designer, o
+card de filme ou de VT vai para o designer que pegou (sem designer, para o Sem designer), e por atração, para a
+categoria da atração dele. A **lupa** filtra a visualização escolhida, sem trocar a tela por uma lista: no Kanban e na
+Lista, as mesmas praças, colunas e grupos, só com os cards que batem (as entregues há mais tempo que a busca acha entram
+na coluna Entregue); o Esc limpa e a visualização fica.
 #236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela, com as claquetes da pauta da
 edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
 de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é

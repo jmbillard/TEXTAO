@@ -35,6 +35,7 @@ import { etapaPeloCard } from '../src/modelo/avisoDoTrello.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
+import { palavrasDaBusca, temAsPalavras } from '../src/modelo/buscaDasProducoes.ts';
 import { separarPessoas } from '../src/modelo/pessoas.ts';
 import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDoTeable.ts';
 import { eventosDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
@@ -630,6 +631,8 @@ export function criarProducoes(db) {
     mudarDesigners: db.prepare('UPDATE producoes SET designers = ?, atualizada_em = ? WHERE id = ?'),
     mudarArtesMarcadas: db.prepare('UPDATE producoes SET artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarPraca: db.prepare('UPDATE producoes SET praca = ?, atualizada_em = ? WHERE id = ?'),
+    // #354: a Produção já tem o "criada" (o envio ou o aviso do card): o outro só confirma
+    temCriada: db.prepare("SELECT 1 FROM eventos WHERE producao_id = ? AND tipo = 'criada' LIMIT 1"),
     criarDoAviso: db.prepare(
       `INSERT INTO producoes (id, claquete, praca, etapa, card_id, entrada_em, arquivada, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
@@ -970,8 +973,11 @@ export function criarProducoes(db) {
    * quando ainda não há nenhuma (a claquete é o nome do card; a praça, a que a claquete indica; o Roteiro, o do envio
    * para o card); os outros só valem para o card que já é Produção (o resto é card fora do domínio e é ignorado). O id
    * da ação do Trello não repete.
-   * Com `criar: false` (a recuperação das ações do quadro), nem o "criada" faz Produção: o quadro tem muito card
-   * avulso, e a carga vem do Teable; só o aviso ao vivo cria.
+   * Com `criar: false`, nem o "criada" faz Produção. `criar` também pode ser a regra de cada "criada" (a recuperação
+   * das ações do quadro, #354: só o card do PROMeiro ou o criado numa lista de entrada). O "criada" pode trazer a
+   * `praca` (a sigla que o envio escolheu, #354); sem ela, a que a claquete indica. O "criada" na Produção que já tem
+   * um (o aviso do card que o envio já criou, ou o envio do card que o aviso já criou) só confirma: conta como repetido,
+   * salvo a volta do card movido para outro quadro (#324).
    * Depois de anotado, o evento muda a Produção (se não é atrasado na família dele): a etapa, os designers, as artes
    * marcadas, a praça, e o que só o aviso muda (mudarPeloAviso). O card apagado no Trello ganha a marca "fora do
    * Trello" sempre (#297). O aviso que só repete o último evento da família (o PROMeiro pegou, e o Trello avisa o membro
@@ -992,16 +998,21 @@ export function criarProducoes(db) {
           continue;
         }
         let id = q.daUltimaDoCard.get(ev.cardId)?.id;
-        if (!id && (ev.tipo !== 'criada' || !criar)) {
+        if (!id && (ev.tipo !== 'criada' || !(typeof criar === 'function' ? criar(ev) : criar))) {
           r.ignorados++;
           continue;
         }
         if (!id) {
           id = randomUUID();
           const claquete = String(ev.claquete ?? '').trim();
-          q.criarDoAviso.run(id, claquete, reconhecerPraca(claquete, pracas), ev.depois, ev.cardId, ev.quando, em, em);
+          q.criarDoAviso.run(id, claquete, String(ev.praca ?? '').trim() || reconhecerPraca(claquete, pracas), ev.depois, ev.cardId, ev.quando, em, em);
           ligarORoteiro(id, ev.cardId, em);
           aplicarArtesDoEnvio(id, ev.cardId, em);
+          // #354: os designers do envio (os membros do card do filme) que esperavam a Produção do card
+          r.anotados += aplicarDesignersDoEnvio(em);
+        } else if (ev.tipo === 'criada' && lerApagada(q.doCardDoAviso.get(id)?.fora_do_trello)?.como !== 'movido' && q.temCriada.get(id)) {
+          r.repetidos++;
+          continue;
         }
         if (ev.tipo === 'campo' && ev.campo === 'entrega' && mesmoInstante(ev.depois, q.doCardDoAviso.get(id)?.prazo_em)) {
           r.repetidos++;
@@ -1672,10 +1683,13 @@ export function criarProducoes(db) {
         if (tem.some((d) => nomeComparavel(d) === nomeComparavel(nome))) continue;
         // no instante em que entra na Produção (depois da linha do Teable que a criou, que ainda não tem o membro): a
         // releitura da mesma linha não o tira
-        const ev = { tipo: 'designer-entrou', antes: null, depois: nome, quando: agora };
-        const anotado = Number(q.anotarDoTeable.run(randomUUID(), id, ev.tipo, null, null, nome, ev.quando, `envio-membro:${pendente.card_id}:${nomeComparavel(nome)}`, agora).changes ?? 0);
+        const ev = { tipo: 'designer-entrou', antes: null, depois: nome, quando: agora, quem: null, acao: `envio-membro:${pendente.card_id}:${nomeComparavel(nome)}` };
+        const anotado = Number(q.anotarDoTeable.run(randomUUID(), id, ev.tipo, null, null, nome, ev.quando, ev.acao, agora).changes ?? 0);
         if (anotado && !atrasado(id, ev)) {
           mudarAProducao(id, ev, agora, []);
+          // #354: a Produção que o envio criou já nasce com o designer: a regra da etapa do aviso (#322, o designer
+          // leva a Produzindo), como o membro que o aviso do card traria (e que, depois disto, chega repetido)
+          mudarPeloAviso(id, ev, agora);
           n++;
         }
       }
@@ -1808,15 +1822,15 @@ export function criarProducoes(db) {
    * @returns { cards, total (as achadas, em todas as páginas), pagina, mais (há a página seguinte) }
    */
   function naBusca(termo, { pagina = 0, porPagina = POR_PAGINA_DA_BUSCA, atracaoDaClaquete = () => '', campanhasDe = () => [] } = {}) {
-    const palavras = nomeComparavel(termo).split(' ').filter(Boolean);
+    const palavras = palavrasDaBusca(termo);
     const n = Math.max(0, Math.floor(Number(pagina)) || 0);
     if (!palavras.length) return { cards: [], total: 0, pagina: 0, mais: false };
     // as palavras são conferidas na linha (a claquete, a atração, as pessoas e as campanhas, como o card mostra), e só
     // os cards da página são montados: montar o card de todo o histórico a cada tecla deixava a busca lenta
     const achadas = q.daBusca.all().filter((l) => {
       const meta = metaDaLinha(l);
-      const onde = ` ${nomeComparavel([l.claquete, atracaoDaLinha(l, atracaoDaClaquete), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)].join(' '))}`;
-      return palavras.every((p) => onde.includes(` ${p}`));
+      // a regra das palavras é a mesma do navegador (#350: a busca na visualização, src/modelo/buscaDasProducoes.ts)
+      return temAsPalavras(palavras, [l.claquete, atracaoDaLinha(l, atracaoDaClaquete), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)]);
     });
     const cards = achadas.slice(n * porPagina, (n + 1) * porPagina).map(paraATela(atracaoDaClaquete));
     return { cards, total: achadas.length, pagina: n, mais: (n + 1) * porPagina < achadas.length };
@@ -2006,7 +2020,7 @@ export function criarProducoes(db) {
     aberta,
     dosCardsDeFilme,
     /** Os membros que o card ganhou no envio (#282, os do card do filme): viram os designers da Produção do card, agora
-        (se ela já existe) ou quando a releitura do Teable a criar. */
+        (se ela já existe) ou quando o aviso ou a releitura do Teable a criar. */
     designersDoEnvio(card, nomes, quando = new Date().toISOString()) {
       const limpos = [...new Map((nomes ?? []).map((x) => String(x ?? '').trim()).filter(Boolean).map((x) => [nomeComparavel(x), x])).values()];
       if (!card || !limpos.length) return 0;
@@ -2183,6 +2197,8 @@ export function criarProducoes(db) {
      * guardadas há mais de 30 dias saem (o card que nunca virou Produção).
      * @returns se a Produção mudou
      */
+    /** O card foi enviado pelo PROMeiro (#354: o envio guardado aponta para ele)? */
+    doEnvio: (cardId) => !!(cardId && q.envioDoCard.get(String(cardId))),
     artesDoEnvio(cardId, artes, em = new Date().toISOString()) {
       const limpas = (Array.isArray(artes) ? artes : []).map((a) => String(a ?? '').trim()).filter(Boolean);
       if (!cardId || !limpas.length) return false;

@@ -2,12 +2,12 @@
    Kanban, com as colunas Entrada · Produzindo · Entregue) e o agrupamento (por praça, por designer ou por atração); as
    seis combinações valem. Aqui fica o que é puro: a escolha de cada pessoa (nas preferências, com a de antes migrada), os
    grupos, os blocos do Kanban por grupo e a carga de cada grupo. Os filtros e a campanha já vieram aplicados na tela
-   (src/modelo/filmesEVts.ts); os grupos só arrumam o que sobrou. Os cards das praças sem opção no Trello (#282: os
-   Filmes, os VTs) ficam num grupo de cada uma, no fim, como o bloco delas. O mesmo módulo serve ao servidor (a recusa da
+   (src/modelo/filmesEVts.ts); os grupos só arrumam o que sobrou. #350: os Filmes e os VTs (as praças sem opção no
+   Trello, #282) são praças: só no agrupamento por praça têm o grupo deles; por designer e por atração, o card deles vai
+   para o grupo do designer ou da atração, como os outros. O mesmo módulo serve ao servidor (a recusa da
    preferência) e ao navegador: só sintaxe que o Node apaga. */
 import { semDesigner } from './filmesEVts.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
-import { pracaSemOpcaoDoCard, pracasRegistradas, type Praca } from './pracas.ts';
 import { atrasou } from './prazo.ts';
 import { COLUNAS_DO_BLOCO, ordemDosCards, siglaDoBloco, type BlocoDaPraca, type CardDaProducao, type TelaDeProducoes } from './producoesPorPraca.ts';
 
@@ -77,20 +77,6 @@ export interface GrupoDasProducoes {
   entregues: CardDaProducao[];
 }
 
-/** As praças sem opção no Trello (#282), na ordem delas: um grupo de cada uma, no fim, com os cards que ficam no bloco
-    dela (`pracaSemOpcaoDoCard`). */
-function separarAsSemOpcao(cards: readonly CardDaProducao[], pracas: readonly Praca[]) {
-  const semOpcao = new Map(pracas.filter((p) => p.semOpcao).map((p) => [p.sigla, { praca: p, cards: [] as CardDaProducao[] }]));
-  const resto: CardDaProducao[] = [];
-  for (const c of cards) {
-    const sigla = pracaSemOpcaoDoCard(c, pracas)?.sigla;
-    const g = sigla ? semOpcao.get(sigla) : undefined;
-    if (g) g.cards.push(c);
-    else resto.push(c);
-  }
-  return { semOpcao: [...semOpcao.values()], resto };
-}
-
 /** Todos os cards da tela (de todos os blocos e colunas), cada um uma vez só. */
 export function todosOsCards(tela: Pick<TelaDeProducoes, 'blocos'>): CardDaProducao[] {
   const vistos = new Set<string>();
@@ -120,17 +106,16 @@ function montar(base: Omit<GrupoDasProducoes, 'secoes' | 'entregues'>, cards: re
 const UNICA = { chave: 'todas', nome: '' };
 
 /**
- * Por designer: o Sem designer sempre primeiro, depois você, os outros designers pelo nome e, no fim, um grupo por praça
- * sem opção no Trello (#282: os Filmes, os VTs), também vazio. A Produção de vários designers aparece uma vez só, no
- * grupo do primeiro (o card diz "com" os outros); o filtro "meus cards" a acha para todos eles. O card da praça sem
- * opção fica só no grupo dela, com ou sem designer, como no bloco (o card num lugar só). O mesmo designer escrito com
- * outra caixa ou acento é um grupo só.
+ * Por designer: o Sem designer sempre primeiro, depois você e os outros designers pelo nome. A Produção de vários
+ * designers aparece uma vez só, no grupo do primeiro (o card diz "com" os outros); o filtro "meus cards" a acha para
+ * todos eles. #350: o card dos Filmes e dos VTs vai para o designer que pegou (ou para o Sem designer), como os outros.
+ * O mesmo designer escrito com outra caixa ou acento é um grupo só.
  */
-export function gruposPorDesigner(cards: readonly CardDaProducao[], voce: string | null, pracas: readonly Praca[] = pracasRegistradas()): GrupoDasProducoes[] {
+export function gruposPorDesigner(cards: readonly CardDaProducao[], voce: string | null): GrupoDasProducoes[] {
   const sem: CardDaProducao[] = [];
   const porDesigner = new Map<string, { nome: string; cards: CardDaProducao[] }>();
-  const { semOpcao, resto } = separarAsSemOpcao(cards, pracas);
-  for (const c of resto) {
+  // #350: os Filmes e os VTs são praças: o card deles vai para o designer que pegou (ou para o Sem designer)
+  for (const c of cards) {
     if (semDesigner(c)) sem.push(c);
     else {
       const chave = nomeComparavel(c.designers[0]);
@@ -143,7 +128,6 @@ export function gruposPorDesigner(cards: readonly CardDaProducao[], voce: string
   return [
     montar({ chave: 'sem-designer', tipo: 'sem-designer', nome: 'Sem designer' }, sem, () => UNICA),
     ...designers.map(([chave, d]) => montar({ chave: `designer:${chave}`, tipo: 'designer', nome: d.nome, designer: d.nome }, d.cards, () => UNICA)),
-    ...semOpcao.map((g) => montar({ chave: `praca:${g.praca.sigla}`, tipo: 'sem-opcao', nome: g.praca.nome }, g.cards, () => UNICA)),
   ];
 }
 
@@ -155,20 +139,17 @@ const SEM_ATRACAO = 'sem atração';
 /**
  * Por atração: os grupos são as categorias (a coluna de categoria da tabela de atrações, pelo nome, sem caixa nem
  * acento), com as atrações dentro, pelo nome. Depois, as atrações sem categoria (e, no fim delas, as Produções sem
- * atração) e um grupo por praça sem opção no Trello (#282: os Filmes, os VTs), também vazio, como o bloco dela; a
- * categoria com o nome de uma delas ("Filmes") fica no grupo dela.
+ * atração). #350: o card dos Filmes e dos VTs vai para a categoria da atração dele, como os outros.
  * @param categoriaDe a categoria da atração ('' sem ela): a do cadastro de atrações (o vocabulário)
  */
-export function gruposPorAtracao(cards: readonly CardDaProducao[], categoriaDe: (atracao: string) => string, pracas: readonly Praca[] = pracasRegistradas()): GrupoDasProducoes[] {
+export function gruposPorAtracao(cards: readonly CardDaProducao[], categoriaDe: (atracao: string) => string): GrupoDasProducoes[] {
   const categorias = new Map<string, { nome: string; cards: CardDaProducao[] }>();
   const semCategoria: CardDaProducao[] = [];
-  const { semOpcao, resto } = separarAsSemOpcao(cards, pracas);
-  const daPraca = new Map(semOpcao.map((g) => [nomeComparavel(g.praca.nome), g]));
-  for (const c of resto) {
+  // #350: os Filmes e os VTs são praças: o card deles vai para a categoria da atração dele, como os outros
+  for (const c of cards) {
     const categoria = c.atracao ? categoriaDe(c.atracao).trim() : '';
     const chave = nomeComparavel(categoria);
-    if (daPraca.has(chave)) daPraca.get(chave)!.cards.push(c);
-    else if (!chave) semCategoria.push(c);
+    if (!chave) semCategoria.push(c);
     else {
       if (!categorias.has(chave)) categorias.set(chave, { nome: categoria, cards: [] });
       categorias.get(chave)!.cards.push(c);
@@ -181,8 +162,7 @@ export function gruposPorAtracao(cards: readonly CardDaProducao[], categoriaDe: 
   return [
     ...[...categorias.entries()].sort(([, a], [, b]) => comparaNome(a.nome, b.nome)).map(([chave, x]) => emOrdem(montar({ chave: `categoria:${chave}`, tipo: 'categoria', nome: x.nome }, x.cards, pelaAtracao))),
     emOrdem(montar({ chave: 'sem-categoria', tipo: 'sem-categoria', nome: 'Sem categoria' }, semCategoria, pelaAtracao)),
-    ...semOpcao.map((g) => emOrdem(montar({ chave: `praca:${g.praca.sigla}`, tipo: 'sem-opcao', nome: g.praca.nome }, g.cards, pelaAtracao))),
-  ].filter((g) => g.tipo === 'sem-opcao' || comCards(g));
+  ].filter(comCards);
 }
 
 /** Por praça (#239), para a Lista: um grupo por bloco do Kanban, na ordem dos blocos (a da pessoa, #159), com os das

@@ -750,7 +750,10 @@ const designersDe = async (c) => ((await c.locator('.prod-designers').count()) ?
     marcar; ler pode, e as escritas continuam conferidas uma a uma). */
 // a leitura do checklist do card (#255), que desde o #297 é a do card com o checklist (e o "fora do Trello")
 const ehLeituraDoChecklist = (c) => c.startsWith('GET ') && (/\/checklists\?/.test(c) || /\/cards\/[0-9a-f]{24}\?fields=closed(%2CidBoard)?&checklists=all/.test(c));
-const semAsLeituras = (chamadas) => chamadas.filter((c) => !ehLeituraDoChecklist(c));
+// #348: o Entregar lê as posições dos cards da lista de destino (uma leitura só) para pôr o card em 2º
+const ehLeituraDaLista = (c) => /^GET \S*\/1\/lists\/[^/]+\/cards\?/.test(c);
+const leiturasDaLista = (chamadas) => chamadas.filter(ehLeituraDaLista).map((c) => new URL(c.slice(4)).pathname.replace(/^\/1/, ''));
+const semAsLeituras = (chamadas) => chamadas.filter((c) => !ehLeituraDoChecklist(c) && !ehLeituraDaLista(c));
 
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
@@ -872,7 +875,9 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor();
   await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled, .prod-aviso'));
   // e o espelho da entrega no checklist (#255): a arte que faltava fica marcada no card
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP`, `PUT /cards/${card(2)}/checkItem/item1 ?state=complete`]);
+  // #348: o card vai em 2º na saída do SP (entre o 1º, na pos 16384, e o 2º, na 32768), com as posições lidas uma vez
+  assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaSP/cards'], 'o Entregar lê a saída uma vez');
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP&pos=24576`, `PUT /cards/${card(2)}/checkItem/item1 ?state=complete`]);
   // a sem card, sem a lista de artes: entregue direto, sem aviso, só no PROMeiro
   await cardDe(p, 'Cozinha de Vó').locator('.prod-mudar.entregar').click();
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Cozinha de Vó' }).waitFor();
@@ -1028,7 +1033,8 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
   // e o espelho da entrega no checklist (#255): as duas artes que faltavam ficam marcadas no card
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`]);
+  // #348: a saída do G5 está vazia: o card vai para o fim
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5&pos=bottom`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`]);
   assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Novela Sinfonia .* foi entregue/);
   // desfazer a entrega: o card volta para a entrada da praça
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
@@ -1627,72 +1633,88 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`DELETE /cards/${card(4)}/idMembers/membroLia`]);
   console.log('ok: o espaço sobre o card pega (o deslize, a caixinha, o Desfazer); no card que já é da pessoa e no campo de texto, nada');
 
-  // a busca: o entregue de 5 dias atrás, que os blocos não mostram, sem caixa nem acento
+  // a busca (#161; #350: na visualização escolhida): o entregue de 5 dias atrás, que os blocos não mostram, sem caixa
+  // nem acento, aparece no Kanban, na coluna Entregue da praça dele; as praças e as colunas ficam, só com o que bate
   assert.equal(await cardDe(p, 'Jogo Antigo').count(), 0, 'o Jogo Antigo não está nos blocos');
+  const topo = p.locator('.prod-na-busca');
+  const t0 = Date.now();
   await p.keyboard.press('/');
   await p.keyboard.type('JOGO antígo');
-  const busca = p.locator('.prod-busca');
-  const achados = busca.locator('.prod-achado');
-  await achados.first().waitFor();
-  await p.waitForFunction(() => document.querySelectorAll('.prod-achado').length === 1 && !document.querySelector('.prod-busca.buscando'));
-  assert.equal(await p.locator('.prod-blocos').isVisible(), false, 'a lista fica no lugar dos blocos');
-  assert.equal(await achados.evaluate((l) => getComputedStyle(l).animationName), 'surgir-achado', 'o achado chega subindo');
-  const jogo = achados.first();
-  assert.match(await jogo.locator('.prod-achado-claquete').textContent(), new RegExp(`^Jogo Antigo ${dm(-4)}`));
-  assert.equal((await jogo.locator('.prod-achado-etapa').textContent()).trim(), 'Entregue');
-  assert.equal(await jogo.locator('.prod-achado-quando').textContent(), `entregue ${prazo(-5)}`);
-  assert.equal(await jogo.locator('.prod-achado-designers').textContent(), 'Enzo Prado');
-  assert.match(await busca.locator('.prod-busca-topo h2').textContent(), /1 produção com/);
+  await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Antigo' }).waitFor();
+  const tempoDaBusca = Date.now() - t0;
+  await p.waitForFunction(() => !document.querySelector('.prod-na-busca.buscando'));
+  assert.equal(await p.locator('.prod-blocos').isVisible(), true, '#350: o Kanban fica (a busca não troca a tela por uma lista)');
+  assert.equal(await p.locator('.prod-busca').count(), 0, '#350: sem a lista dos achados');
+  await p.waitForFunction(() => document.querySelectorAll('.prod-blocos .prod-card').length === 1);
+  assert.match(await topo.locator('h2').textContent(), /1 produção com/);
+  assert.match(await topo.textContent(), /também as entregues há mais tempo · Esc limpa/);
+  assert.equal(await cardDe(p, 'Jogo Antigo').locator('.prod-designers').innerText(), 'Enzo Prado');
+  assert.ok(await p.locator('.prod-bloco[data-praca="G5"]:not(.recolhido)').isVisible(), 'a praça com o achado fica aberta');
   await semRolagemDeLado(p, 'a busca');
   await capturar(p, '25-producoes-busca');
-  // pela pessoa e pela atração
+  console.log(`ok: #350: o tempo da busca no Kanban (do teclado ao card na tela): ${tempoDaBusca} ms`);
+  // pela pessoa, pela atração e pela claquete
   await lupa.fill('dora');
-  await p.waitForFunction(() => [...document.querySelectorAll('.prod-achado-claquete')].some((e) => e.textContent.startsWith('Jogo Final')));
+  await cardDe(p, 'Jogo Final').waitFor();
   await lupa.fill('ENZO');
-  await p.waitForFunction(() => [...document.querySelectorAll('.prod-achado-claquete')].map((e) => e.textContent.slice(0, 11)).join('|') === 'Jogo Antigo');
+  await p.waitForFunction(() => [...document.querySelectorAll('.prod-blocos .prod-card .prod-claquete')].map((e) => e.textContent.slice(0, 11)).join('|') === 'Jogo Antigo');
   await lupa.fill('festa na praca');
-  await p.waitForFunction(() => [...document.querySelectorAll('.prod-achado-claquete')].map((e) => e.textContent).join('|').startsWith('Festa na Praça'));
-  // um clique abre a Produção; o Esc fecha, e o foco volta para a linha
+  await cardDe(p, 'Festa na Praça').waitFor();
+  await p.waitForFunction(() => [...document.querySelectorAll('.prod-blocos .prod-card .prod-claquete')].every((e) => e.textContent.startsWith('Festa na Praça')));
+  // um clique abre a Produção; o Esc fecha, e o foco volta para o card
   await lupa.fill('jogo antigo');
-  await p.waitForFunction(() => document.querySelectorAll('.prod-achado').length === 1 && document.querySelector('.prod-achado-claquete')?.textContent.startsWith('Jogo Antigo'));
+  await p.waitForFunction(() => document.querySelectorAll('.prod-blocos .prod-card').length === 1 && document.querySelector('.prod-blocos .prod-claquete')?.textContent.startsWith('Jogo Antigo'));
   await quieta(p);
-  await achados.first().locator('button').click();
+  await cardDe(p, 'Jogo Antigo').locator('.prod-claquete').click();
   const dialogo = p.locator('[role="dialog"]');
   await dialogo.waitFor();
   assert.match(await dialogo.textContent(), /Jogo Antigo/);
   await capturar(p, '26-producoes-busca-aberta');
   await p.keyboard.press('Escape');
   await dialogo.waitFor({ state: 'detached' });
-  assert.equal(await busca.count(), 1, 'o Esc da Produção aberta só fecha ela');
-  await p.waitForFunction(() => document.activeElement?.closest('.prod-achado'));
-  // o Esc fora do campo limpa a busca: a lista sai esmaecendo, e os blocos voltam
+  assert.equal(await lupa.inputValue(), 'jogo antigo', 'o Esc da Produção aberta só fecha ela');
+  // o Esc fora do campo limpa a busca: a linha do que achou sai, e o Kanban volta inteiro, ainda Kanban
+  await p.locator('body').click({ position: { x: 5, y: 300 } });
   await p.keyboard.press('Escape');
-  await p.locator('.prod-busca.saindo').waitFor();
-  await busca.waitFor({ state: 'detached' });
-  await p.locator('.prod-blocos.voltando').waitFor();
+  await topo.waitFor({ state: 'detached' });
   assert.equal(await lupa.inputValue(), '');
-  assert.ok(await p.locator('.prod-blocos').isVisible());
+  assert.ok(await p.locator('.prod-blocos').isVisible(), 'o Esc não troca a visualização');
+  await cardDe(p, 'Novela Sinfonia').waitFor();
+  await cardDe(p, 'Jogo Antigo').waitFor({ state: 'detached' }); // sem a busca, o entregue antigo sai
+  // na Lista: a mesma busca, nas mesmas praças e linhas, só com o que bate; o Esc limpa e a Lista fica
+  await p.getByRole('radio', { name: 'Lista' }).click();
+  await p.locator('.prod-grupos').waitFor();
+  await lupa.fill('jogo antigo');
+  await p.locator('.prod-grupos .prod-card', { hasText: 'Jogo Antigo' }).waitFor();
+  await p.waitForFunction(() => document.querySelectorAll('.prod-grupos .prod-card').length === 1);
+  assert.equal(await p.locator('.prod-blocos').count(), 0, 'na Lista, a Lista');
+  assert.match(await topo.locator('h2').textContent(), /1 produção com/);
+  await capturar(p, '25b-producoes-busca-lista');
+  await lupa.press('Escape');
+  await topo.waitFor({ state: 'detached' });
+  assert.ok(await p.locator('.prod-grupos').isVisible(), 'o Esc não troca a Lista');
+  await p.getByRole('radio', { name: 'Kanban' }).click();
+  await p.locator('.prod-blocos').waitFor();
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
   await ctx.close();
 
-  // no celular: a lupa toma a linha do título, e a lista cabe sem rolar para o lado
+  // no celular: a busca filtra a visualização e cabe sem rolar para o lado
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.prod-bloco').first().waitFor();
   const lugarNoCelular = await lugarDaLupa(cel.p);
   assert.ok(lugarNoCelular.ok, `celular: a lupa na barra do topo, à esquerda do avatar (${JSON.stringify(lugarNoCelular)})`);
   await cel.p.locator('.lupa-do-topo .busca.lupa').click();
   await cel.p.keyboard.type('jogo');
-  await cel.p.locator('.prod-achado').first().waitFor();
-  await cel.p.waitForFunction(() => !document.querySelector('.prod-busca.buscando'));
-  assert.ok((await textos(cel.p.locator('.prod-achado-claquete'))).some((t) => t.startsWith('Jogo Antigo')));
-  const borda = await cel.p.locator('.prod-achado-abrir').evaluateAll((bs) => bs.map((b) => parseFloat(getComputedStyle(b).borderLeftWidth)));
-  assert.ok(borda.every((w) => w <= 1), 'nada de unha nos achados');
+  await cardDe(cel.p, 'Jogo Antigo').waitFor();
+  await cel.p.waitForFunction(() => !document.querySelector('.prod-na-busca.buscando'));
+  const borda = await cel.p.locator('.prod-card').evaluateAll((bs) => bs.map((b) => parseFloat(getComputedStyle(b).borderLeftWidth)));
+  assert.ok(borda.every((w) => w <= 1), 'nada de unha nos cards');
   await semRolagemDeLado(cel.p, 'celular: a busca');
   await capturar(cel.p, '27-producoes-busca-celular');
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
-  console.log('ok: a busca: pela claquete, pela pessoa e pela atração, sem caixa nem acento, com o entregue antigo e o dia da entrega; chega e sai animando; o clique abre a Produção; no celular, cabe');
+  console.log('ok: a busca (#350: na visualização escolhida, Kanban e Lista): pela claquete, pela pessoa e pela atração, sem caixa nem acento, com o entregue antigo na coluna Entregue; o clique abre a Produção; o Esc limpa sem trocar a visualização; no celular, cabe');
 }
 
 /**
@@ -3147,13 +3169,14 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
   const lupa = p.getByRole('searchbox', { name: 'Buscar nas produções' });
   for (const termo of ['chamadas de ELENCO', 'lancamento domingo']) {
     await lupa.fill(termo);
-    await p.locator('.prod-busca-topo', { hasText: termo }).waitFor();
-    await p.locator('.prod-achado', { hasText: 'Festa na Praça' }).waitFor();
-    assert.ok((await p.locator('.prod-achado').count()) >= 1, `a busca acha "${termo}"`);
+    await p.locator('.prod-na-busca .prod-busca-topo', { hasText: termo }).waitFor();
+    await cardDe(p, 'Festa na Praça').waitFor();
+    // #350: na visualização escolhida, só os cards que batem
+    await p.waitForFunction(() => [...document.querySelectorAll('.prod-blocos .prod-card .prod-claquete')].every((e) => e.textContent.startsWith('Festa na Praça')));
   }
   await capturar(p, '46-campanha-busca');
   await lupa.press('Escape');
-  await p.locator('.prod-achado').first().waitFor({ state: 'detached' });
+  await p.locator('.prod-na-busca').waitFor({ state: 'detached' });
   assert.deepEqual(erros, [], 'sem erros na página');
   await ctx.close();
   db.prepare('UPDATE usuarios SET papel = ?, ok_por = ?, ok_em = ? WHERE email = ?').run(papelDoRui.papel, papelDoRui.ok_por, papelDoRui.ok_em, RUI);
@@ -3747,8 +3770,11 @@ async function asVisoes(navegador, url, db, api) {
     await quieta(p);
     assert.equal(await opcao(p, 'agrupamento', 'designer').locator('.icone-do-seletor[data-escolhido]').count(), 1, 'o ícone escolhido dá o pulinho');
     // (#284: o Entregue de 7 dias traz o Jogo Antigo, do Enzo)
-    assert.deepEqual(await blocosDoKanban(p), ['sem-designer', 'designer:DORA LIMA', 'designer:ENZO PRADO', 'praca:FILMES', 'praca:VTS']);
-    assert.deepEqual(await textos(p.locator('.prod-bloco .prod-sigla')), ['Sem designer', 'Dora Lima', 'Enzo Prado', 'Filmes', 'VTs']);
+    // #350: os Filmes e os VTs são praças: por designer, o card deles vai para o designer (ou para o Sem designer)
+    assert.deepEqual(await blocosDoKanban(p), ['sem-designer', 'designer:DORA LIMA', 'designer:ENZO PRADO']);
+    assert.deepEqual(await textos(p.locator('.prod-bloco .prod-sigla')), ['Sem designer', 'Dora Lima', 'Enzo Prado']);
+    assert.equal(await p.locator('.prod-bloco[data-praca="designer:DORA LIMA"] .prod-card', { hasText: 'RIO VT Convenção' }).count(), 1, 'o VT da Dora no bloco dela');
+    assert.equal(await p.locator('.prod-bloco[data-praca="sem-designer"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1, 'o filme sem designer no Sem designer');
     assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 1, 'a Produção de dois designers aparece uma vez só');
     assert.equal(await coluna(p, 'designer:DORA LIMA', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1);
     assert.equal(await coluna(p, 'designer:DORA LIMA', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).count(), 1);
@@ -3761,7 +3787,7 @@ async function asVisoes(navegador, url, db, api) {
     await escolher(p, 'agrupamento', 'atracao', { visualizacao: 'kanban', agrupamento: 'atracao' });
     await p.locator('.prod-bloco[data-praca="categoria:SHOWS"]').waitFor();
     await quieta(p);
-    assert.deepEqual(await blocosDoKanban(p), ['categoria:SHOWS', 'sem-categoria', 'praca:FILMES', 'praca:VTS']);
+    assert.deepEqual(await blocosDoKanban(p), ['categoria:SHOWS', 'sem-categoria']);
     await colunasCertas(p, 'Kanban por atração');
     await capturar(p, `73-kanban-atracao-${nome}`);
 
@@ -3770,7 +3796,7 @@ async function asVisoes(navegador, url, db, api) {
     await p.locator('.prod-grupos').waitFor();
     await quieta(p);
     assert.equal(await p.locator('.prod-bloco').count(), 0, 'na Lista, sem os blocos');
-    assert.deepEqual(await nomesDosGrupos(p), ['Shows', 'Sem categoria', 'Filmes', 'VTs']);
+    assert.deepEqual(await nomesDosGrupos(p), ['Shows', 'Sem categoria']);
     const andando = lida.blocos.filter((b) => b.praca !== 'VTS').flatMap((b) => [...b.colunas.entrada, ...b.colunas.produzindo]);
     const deShows = [...new Set(andando.map((c) => c.atracao).filter((a) => categoria(a) === 'Shows'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const shows = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Shows' }) });
@@ -3782,14 +3808,15 @@ async function asVisoes(navegador, url, db, api) {
     await escolher(p, 'agrupamento', 'designer', { visualizacao: 'lista', agrupamento: 'designer' });
     await p.locator('.prod-grupo[data-tipo="sem-designer"]').waitFor();
     await quieta(p);
-    assert.deepEqual(await nomesDosGrupos(p), ['Sem designer', 'Dora Lima', 'Enzo Prado', 'Filmes', 'VTs']);
-    // #282: o Sem designer numa parte só (o filme fica no grupo dos Filmes, como no bloco)
+    assert.deepEqual(await nomesDosGrupos(p), ['Sem designer', 'Dora Lima', 'Enzo Prado']);
+    // #350: o Sem designer numa parte só, com o filme e o VT sem designer (os Filmes e os VTs são praças)
     assert.deepEqual(await textos(p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-grupo-parte h3')), []);
-    assert.equal(await p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-card').count(), 3);
-    assert.equal(await p.locator('.prod-grupo[data-grupo="praca:FILMES"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1);
+    assert.equal(await p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-card').count(), 5);
+    assert.equal(await p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1);
     const dora = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Dora Lima' }) });
     assert.equal((await dora.locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-designers-nomes').textContent()).trim(), 'com Enzo Prado');
-    assert.deepEqual(await textos(dora.locator('.prod-carga > span:not(.prod-barra)')), ['1 em andamento']);
+    // (#350: a Novela e o VT do Rio, que agora fica com a Dora)
+    assert.deepEqual(await textos(dora.locator('.prod-carga > span:not(.prod-barra)')), ['2 em andamento']);
     const mais = dora.locator('.prod-mais');
     assert.equal((await mais.textContent()).replace(/\s+/g, ' ').trim(), '+ 1 entregue nos últimos dias');
     await mais.click();
@@ -3819,13 +3846,14 @@ async function asVisoes(navegador, url, db, api) {
     assert.ok((await ordemNasLinhas(p)).every((o) => o.claqueteNoComeco && o.statusNoFim));
     await capturar(p, `76-lista-praca-${nome}`);
 
-    // a busca vale: a lista dos achados no lugar; o Esc volta
+    // a busca vale (#350): na própria Lista, só as linhas que batem; o Esc volta, ainda na Lista
     await p.keyboard.press('/');
     await p.keyboard.type('jogo');
-    await p.locator('.prod-achado').first().waitFor();
-    await p.locator('.prod-grupos[hidden]').waitFor({ state: 'attached' });
+    await p.locator('.prod-na-busca').waitFor();
+    await p.waitForFunction(() => { const cs = [...document.querySelectorAll('.prod-grupos .vaga-y:not(.saindo) .prod-card .prod-claquete')]; return cs.length > 0 && cs.every((e) => e.textContent.startsWith('Jogo')); });
     await p.keyboard.press('Escape');
-    await p.locator('.prod-grupos:not([hidden])').waitFor();
+    await p.locator('.prod-na-busca').waitFor({ state: 'detached' });
+    await p.locator('.prod-grupos').waitFor();
     // lembrada: recarregada, a Lista por praça
     await p.reload();
     await p.locator('.prod-grupo[data-grupo="G5"]').waitFor();
@@ -5911,6 +5939,9 @@ async function principal() {
       itens.push(item);
       return Response.json(item);
     }
+    // #348: os cards das listas de saída (id e pos), para o Entregar pôr o card em 2º; a do SP com três, as outras vazias
+    const daLista = /^\/1\/lists\/([^/]+)\/cards$/.exec(caminho);
+    if (daLista && metodo === 'GET') return Response.json(daLista[1] === 'saidaSP' ? [{ id: 'cardDaSaida3', pos: 49152 }, { id: 'cardDaSaida1', pos: 16384 }, { id: 'cardDaSaida2', pos: 32768 }] : []);
     // #237: as etiquetas do quadro (as que já existem; o PROMeiro não cria nenhuma), lidas para as escolhas da arte
     if (metodo === 'GET' && caminho === '/1/boards/quadroE2e/labels') return Response.json([{ id: 'lbIgnorar', name: 'IGNORAR', color: 'black' }, { id: 'lbMaterial', name: 'AGUARDANDO MATERIAL', color: 'yellow' }, { id: 'lbAprovacao', name: 'EM APROVAÇÃO', color: 'purple' }, { id: 'lbCaiu', name: 'CAIU', color: 'red' }]);
     if (metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields))?$/.test(caminho)) return Response.json(caminho.endsWith('quadroE2e') ? { name: 'Quadro fictício' } : []);
@@ -5985,6 +6016,11 @@ async function principal() {
       await arrastarEDesfazer(navegador, s.url, chamadasAoTrello, trelloFalso);
       await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
     }
+    // SO=botoes roda só os botões da etapa e o arrastar (o Entregar e o card em 2º na saída do Trello, #348)
+    else if (process.env.SO === 'botoes') {
+      await osBotoes(navegador, s.url, chamadasAoTrello);
+      await arrastarEDesfazer(navegador, s.url, chamadasAoTrello, trelloFalso);
+    }
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
@@ -6025,6 +6061,12 @@ async function principal() {
     else if (process.env.SO === 'claquete') await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
     // SO=atracao roda só a lista de atrações por cima e o cadastrar do card (#281)
     else if (process.env.SO === 'atracao') await aAtracaoPorCima(navegador, s.url, s.db, s.api);
+    // SO=balao-campanha roda só o balão das campanhas do card aberto (#350), com as capturas em CAPTURAS_350
+    // SO=producoes350 roda só a cabeça do Kanban, a Lista, o nome longo e os Filmes e os VTs por designer (#350)
+    else if (process.env.SO === 'producoes350') await asProducoesDo350(navegador, s.url, s.db, s.api);
+    // SO=busca roda só o espaço e a busca (#161; #350: na visualização escolhida)
+    else if (process.env.SO === 'busca') await espacoEBusca(navegador, s.url, s.db, s.api, chamadasAoTrello);
+    else if (process.env.SO === 'balao-campanha') await oBalaoDaCampanha(navegador, s.url, s.db, s.api);
     // SO=fotos282 tira as capturas do #282 (com ANTES=1, as do código de antes), em FOTOS_282
     else if (process.env.SO === 'fotos282') await asFotosDo282(navegador, s.url, s.db, s.app);
     // SO=fotos283 tira as capturas do #283 (com ANTES=1, as do código de antes), em FOTOS_283
@@ -6091,6 +6133,7 @@ async function principal() {
     if (vale('oPedidoAvulso')) await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     if (vale('aAtracaoPorCima')) await aAtracaoPorCima(navegador, s.url, s.db, s.api);
     if (vale('oCadastrarNaClaquete')) await oCadastrarNaClaquete(navegador, s.url, s.db, s.api);
+    if (vale('oBalaoDaCampanha')) await oBalaoDaCampanha(navegador, s.url, s.db, s.api);
     if (vale('filmar')) await filmar(navegador, s.url, s.db, s.api);
     // #289, por último: as artes e as alterações que ele inclui no card da Festa ficam
     if (vale('oRascunhoDoPedido')) await oRascunhoDoPedido(navegador, s.url, s.db);
@@ -6102,6 +6145,8 @@ async function principal() {
     if (vale('aLinhaDoTempo')) await aLinhaDoTempo(navegador, s.url, s.db);
     // #317: o aviso dos filtros que escondem tudo e a pílula ligada bem marcada
     if (vale('oAvisoDosFiltros')) await oAvisoDosFiltros(navegador, s.url, s.db, s.api);
+    // #350: por último (troca os designers da Festa e do filme)
+    if (vale('asProducoesDo350')) await asProducoesDo350(navegador, s.url, s.db, s.api);
   }
 }
 
@@ -7056,6 +7101,243 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
     assert.equal(await painel.locator('.cu-sobre .etiqueta-do-card', { hasText: 'Alteração' }).count(), 1, `${nome}: a etiqueta "Alteração"`);
     assert.match(await painel.locator('.cu-secao[data-secao="artes"] .cu-no-texto').innerText(), /^1 no texto$/, `${nome}: as artes do texto`);
   }
+}
+
+/**
+ * #350: o balão das campanhas do card aberto. O "+" da linha Campanhas abre o balão inteiro, por cima do card e sem
+ * corte (cada canto dele é dele mesmo, no computador e no celular), e o "+ Nova campanha" funciona: com a busca vazia,
+ * pede o nome (o campo vira o nome da nova); com o texto buscado, cria com ele. A campanha nova já liga o card, e a
+ * caixinha desfaz (a campanha criada sai junto). Nas visões designer e editor, claro e escuro. Com CAPTURAS_350=pasta,
+ * as capturas (com ANTES=1, as do código de antes, sem conferir).
+ */
+async function oBalaoDaCampanha(navegador, url, db, api) {
+  const ANTES = process.env.ANTES === '1';
+  const PASTA = process.env.CAPTURAS_350 || '';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const prefixo = ANTES ? 'antes' : 'depois';
+  db.prepare('DELETE FROM campanhas_producoes').run();
+  db.prepare('DELETE FROM campanhas').run();
+  const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
+  const visao = async (funcao) => {
+    db.prepare('UPDATE usuarios SET papel = ?, pracas = NULL WHERE email = ?').run(funcao === 'editor' ? 'admin' : 'designer', LIA);
+    const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ area: funcao === 'editor' ? 'editor' : 'designer' }) });
+    assert.equal(r.status, 200, `a área da ${funcao}`);
+  };
+  const parar = (p) => p.locator('.card-aberto').evaluate((e) => Promise.race([Promise.allSettled(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 3000))]));
+  const foto = async (p, nome) => PASTA && (await p.waitForTimeout(250), await p.screenshot({ path: join(PASTA, `${nome}.png`) }));
+  /** O balão inteiro: dentro da janela, e cada canto (um pouco para dentro) é do próprio balão, sem nada cortando. */
+  const inteiro = async (p, nome) => {
+    const r = await p.locator('.menu-ligar').first().evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const d = 6;
+      const cantos = [[b.left + d, b.top + d], [b.right - d, b.top + d], [b.left + d, b.bottom - d], [b.right - d, b.bottom - d]];
+      return { caixa: { x: b.left, y: b.top, w: b.width, h: b.height }, janela: [innerWidth, innerHeight], cortados: cantos.filter(([x, y]) => !el.contains(document.elementFromPoint(x, y))).map((c) => c.map(Math.round).join(',')) };
+    });
+    const [w, h] = r.janela;
+    assert.ok(r.caixa.x >= 0 && r.caixa.y >= 0 && r.caixa.x + r.caixa.w <= w + 0.5 && r.caixa.y + r.caixa.h <= h + 0.5, `${nome}: o balão dentro da janela (${JSON.stringify(r.caixa)})`);
+    assert.deepEqual(r.cortados, [], `${nome}: o balão inteiro, por cima, sem corte (${JSON.stringify(r.caixa)})`);
+  };
+  const ligadas = () => db.prepare('SELECT c.nome FROM campanhas_producoes l JOIN campanhas c ON c.id = l.campanha_id WHERE l.producao_id = ? AND c.apagada_em IS NULL').all(festaId).map((x) => x.nome);
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['celular', { ...devices['iPhone 13'] }],
+  ];
+  for (const funcao of ['designer', 'editor'])
+    for (const [tela, opcoes] of TELAS)
+      for (const tema of ['light', 'dark']) {
+        await visao(funcao);
+        const nome = `${prefixo}-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const celular = tela === 'celular';
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 }, '#/designer/producoes');
+        p.setDefaultTimeout(15_000);
+        const tocar = (l) => (celular ? l.tap() : l.click());
+        await abrirAsPracas(p, ['SP'], celular);
+        const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+        await festa.scrollIntoViewIfNeeded();
+        await tocar(festa);
+        const painel = p.getByRole('dialog');
+        await painel.locator('.cu-colunas').waitFor();
+        const mais = painel.getByRole('button', { name: 'Ligar a uma campanha' });
+        await mais.waitFor();
+        await parar(p);
+        await mais.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await p.waitForTimeout(200);
+        await tocar(mais);
+        await p.locator('.menu-ligar input').waitFor();
+        await parar(p);
+        await p.waitForTimeout(250);
+        await foto(p, `${nome}-balao`);
+        if (!ANTES) await inteiro(p, nome);
+        // a busca vazia: o "+ Nova campanha" pede o nome
+        const campanha = `Verão ${funcao === 'designer' ? 'da Vila' : 'do Morro'} ${celular ? 'Celular' : 'Mesa'} ${tema === 'dark' ? 'Noite' : 'Dia'}`;
+        await tocar(p.getByRole('button', { name: '+ Nova campanha' }));
+        await p.waitForTimeout(250);
+        await foto(p, `${nome}-nova`);
+        if (ANTES) {
+          await ctx.close();
+          continue;
+        }
+        const campo = p.getByRole('textbox', { name: 'Nome da nova campanha' });
+        await campo.waitFor();
+        assert.ok(await campo.evaluate((e) => e === document.activeElement), `${nome}: o foco no nome da nova`);
+        await inteiro(p, `${nome} (o nome)`);
+        await campo.fill(campanha);
+        await p.waitForTimeout(150);
+        await foto(p, `${nome}-nome`);
+        await p.keyboard.press('Enter');
+        await painel.locator('.campanhas-do-card .campanha', { hasText: campanha }).waitFor();
+        await p.locator('.desfazer', { hasText: campanha }).waitFor();
+        await foto(p, `${nome}-criou`);
+        assert.deepEqual(ligadas(), [campanha], `${nome}: a nova ligada ao card`);
+        // o desfazer tira a ligação e a campanha criada
+        await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+        await painel.locator('.campanhas-do-card .campanha', { hasText: campanha }).waitFor({ state: 'detached' });
+        await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'));
+        // (o desfazer vai ao servidor depois de a etiqueta sair: espera a resposta)
+        const ate = async (f) => { for (let i = 0; i < 50 && !f(); i++) await p.waitForTimeout(100); return f(); };
+        assert.ok(await ate(() => !ligadas().length), `${nome}: o desfazer tira a ligação`);
+        assert.ok(await ate(() => db.prepare('SELECT COUNT(*) n FROM campanhas WHERE nome = ? AND apagada_em IS NULL').get(campanha).n === 0), `${nome}: o desfazer tira a campanha criada`);
+        // com o texto buscado: cria com ele
+        await tocar(mais);
+        await p.locator('.menu-ligar input').fill(campanha);
+        await tocar(p.getByRole('button', { name: '+ Nova campanha' }));
+        await painel.locator('.campanhas-do-card .campanha', { hasText: campanha }).waitFor();
+        assert.deepEqual(ligadas(), [campanha], `${nome}: a buscada vira a nova, ligada`);
+        await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+        await painel.locator('.campanhas-do-card .campanha', { hasText: campanha }).waitFor({ state: 'detached' });
+        assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
+        assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+        await ctx.close();
+      }
+  if (PASTA) await ladoALado(navegador, PASTA, `${prefixo}-computador-claro`, [`${prefixo}-designer-computador-claro-balao`, `${prefixo}-editor-computador-claro-balao`]);
+  db.prepare('DELETE FROM campanhas_producoes').run();
+  db.prepare('DELETE FROM campanhas').run();
+  await visao('designer');
+  console.log('ok: #350, o balão das campanhas inteiro, por cima, e o "+ Nova campanha" (pede o nome, cria com a busca, liga, desfaz)');
+}
+
+/**
+ * #350, as Produções: a carga (a barrinha) na cabeça do bloco do Kanban, a mesma da Lista; os títulos das colunas da
+ * Lista (no celular, não); as linhas da Lista alinhadas pelo meio; o nome longo na cabeça do bloco numa linha só, sem
+ * passar por cima das colunas (os 5 estilos, claro e escuro, computador e celular); e os Filmes e os VTs como praças:
+ * por designer, o filme e o VT vão para o designer que pegou. Com CAPTURAS_350=pasta, as capturas (com ANTES=1, as do
+ * código de antes, sem conferir).
+ */
+async function asProducoesDo350(navegador, url, db, api) {
+  const ANTES = process.env.ANTES === '1';
+  const PASTA = process.env.CAPTURAS_350 || '';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const prefixo = ANTES ? 'antes' : 'depois';
+  const LONGO = 'William Bertrand Albuquerque de Souza';
+  const agoraIso = new Date().toISOString();
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ? WHERE claquete LIKE 'Festa na Praça%'").run(JSON.stringify([LONGO]));
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ? WHERE claquete LIKE 'Filme da Tarde%'").run(JSON.stringify(['Dora Lima']));
+  db.prepare("INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)").run('e2e-vt-350', `VT Upfront Enzo ${dm(6)}`, 'G5', 'produzindo', JSON.stringify(['Enzo Prado']), agoraIso, agoraIso);
+  const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
+  const visao = (visualizacao, agrupamento) => preferir({ 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao, agrupamento } });
+  const foto = async (p, nome) => PASTA && (await quieta(p), await p.screenshot({ path: join(PASTA, `${prefixo}-${nome}.png`) }));
+  const falhas = [];
+  const conferir = async (nome, f) => {
+    if (ANTES) return;
+    try {
+      await f();
+    } catch (e) {
+      falhas.push(`${nome}: ${e.message}`);
+    }
+  };
+  /** A cabeça de cada bloco aberto: o nome numa linha só e nada por cima das colunas. */
+  const cabecas = (p) =>
+    p.locator('.prod-bloco:not(.recolhido)').evaluateAll((bs) =>
+      bs.map((b) => {
+        const h = b.querySelector('.prod-bloco-topo h2').getBoundingClientRect();
+        const topo = b.querySelector('.prod-bloco-topo').getBoundingClientRect();
+        const colunas = b.querySelector('.prod-colunas').getBoundingClientRect();
+        const sigla = b.querySelector('.prod-sigla');
+        const linha = parseFloat(getComputedStyle(sigla).lineHeight) || parseFloat(getComputedStyle(sigla).fontSize);
+        return { bloco: b.dataset.praca, umaLinha: sigla.getBoundingClientRect().height <= linha * 1.5, porCima: h.bottom > colunas.top + 1, dentro: h.right <= topo.right + 0.5, title: b.querySelector('.prod-bloco-topo h2').title };
+      }),
+    );
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['celular', { ...devices['iPhone 13'] }],
+  ];
+  const estilo = (e) => preferir({ 'tema.estilo': e });
+  for (const e of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
+    for (const [tela, opcoes] of TELAS)
+      for (const tema of ['light', 'dark']) {
+        const nome = `${e}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const celular = tela === 'celular';
+        assert.equal((await estilo(e)).status, 200);
+        // o Kanban por designer: o nome longo, o filme e o VT com o designer
+        assert.equal((await visao('kanban', 'designer')).status, 200);
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 });
+        p.setDefaultTimeout(15_000);
+        await p.locator('.prod-bloco').first().waitFor();
+        await quieta(p);
+        await foto(p, `kanban-designer-${nome}`);
+        await conferir(`${nome}, Kanban por designer`, async () => {
+          const cs = await cabecas(p);
+          assert.ok(cs.some((c) => c.title.includes(LONGO)), `o bloco do nome longo, com o nome inteiro no title (${JSON.stringify(cs)})`);
+          for (const c of cs) assert.ok(c.umaLinha && !c.porCima && c.dentro, `a cabeça do bloco ${c.bloco}: uma linha, nada por cima das colunas (${JSON.stringify(c)})`);
+          assert.equal(await p.locator('.prod-bloco[data-praca^="praca:"]').count(), 0, 'por designer, sem os blocos dos Filmes e dos VTs');
+          assert.equal(await p.locator('.prod-bloco[data-praca="designer:DORA LIMA"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1, 'o filme no bloco da Dora');
+          assert.equal(await p.locator('.prod-bloco[data-praca="designer:ENZO PRADO"] .prod-card', { hasText: 'VT Upfront Enzo' }).count(), 1, 'o VT no bloco do Enzo');
+          assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nada rola para o lado');
+        });
+        if (e === 'classico') {
+          // o Kanban por praça: a carga na cabeça do bloco, a mesma peça da Lista
+          assert.equal((await visao('kanban', 'praca')).status, 200);
+          await p.reload();
+          await p.locator('.prod-bloco').first().waitFor();
+          await quieta(p);
+          await foto(p, `kanban-praca-${nome}`);
+          await conferir(`${nome}, Kanban por praça`, async () => {
+            assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-bloco-topo .prod-carga').count()) > 0, 'a carga na cabeça do bloco');
+            assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-bloco-topo .prod-barra').count()) > 0, 'a barrinha na cabeça do bloco');
+            for (const c of await cabecas(p)) assert.ok(c.umaLinha && !c.porCima && c.dentro, `a cabeça do bloco ${c.bloco} (${JSON.stringify(c)})`);
+          });
+          // a Lista por praça: os títulos das colunas (no celular, não) e as linhas pelo meio
+          assert.equal((await visao('lista', 'praca')).status, 200);
+          await p.reload();
+          await p.locator('.prod-grupo').first().waitFor();
+          await quieta(p);
+          await foto(p, `lista-praca-${nome}`);
+          await conferir(`${nome}, Lista por praça`, async () => {
+            const titulos = p.locator('.prod-grupo:not([data-recolhido]) .prod-lista-titulos').first();
+            if (celular) assert.equal(await titulos.isVisible(), false, 'no celular, sem os títulos');
+            else {
+              assert.deepEqual((await titulos.locator('.pa-titulo').allInnerTexts()).map((t) => t.toLowerCase()), ['claquete · atração', 'designer · redator', 'artes · prazo', 'etapa']);
+              const desalinhadas = await p.locator('.prod-grupos .prod-card.linha').evaluateAll((cs) =>
+                cs
+                  .filter((c) => c.getBoundingClientRect().height > 0)
+                  .flatMap((c) => {
+                    const r = c.getBoundingClientRect();
+                    const meio = (e) => (e ? (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2 : null);
+                    const [pe, quem] = [c.querySelector(':scope > .prod-pe'), c.querySelector(':scope > .prod-quem')];
+                    // (os designers e o redator juntos: o meio do par, do topo de um ao pé do outro)
+                    const pessoas = pe && quem ? (pe.getBoundingClientRect().top + quem.getBoundingClientRect().bottom) / 2 : meio(pe ?? quem);
+                    const centro = (r.top + r.bottom) / 2;
+                    const fora = [['pessoas', pessoas], ['status', meio(c.querySelector(':scope > .prod-status'))], ['artes', meio(c.querySelector(':scope > .prod-linha'))]].filter(([, m]) => m !== null && Math.abs(m - centro) > 4);
+                    return fora.length ? [`${c.querySelector('.prod-claquete-texto')?.textContent}: ${fora.map(([n, m]) => `${n} ${Math.round(m - centro)}`).join(', ')}`] : [];
+                  }),
+              );
+              assert.deepEqual(desalinhadas, [], 'tudo pelo meio da linha');
+              // os títulos sobre as colunas: o das pessoas começa onde começam os designers
+              const [tPessoas, designers] = await Promise.all([titulos.locator('.pa-titulo').nth(1).boundingBox(), p.locator('.prod-grupo:not([data-recolhido]) .prod-card.linha > .prod-pe').first().boundingBox()]);
+              assert.ok(Math.abs(tPessoas.x - designers.x) <= 2, `o título "designer · redator" sobre os designers (${tPessoas.x} × ${designers.x})`);
+            }
+          });
+        }
+        assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+        await ctx.close();
+      }
+  await estilo('classico');
+  await visao('kanban', 'praca');
+  db.prepare("DELETE FROM producoes WHERE id = 'e2e-vt-350'").run();
+  if (falhas.length) throw new Error(`#350:\n${falhas.join('\n')}`);
+  console.log('ok: #350, a carga na cabeça do Kanban, os títulos e o meio da Lista, o nome longo numa linha (5 estilos), os Filmes e os VTs com o designer');
 }
 
 /** Duas capturas lado a lado (a designer à esquerda, o editor à direita), com o nome de cada uma em cima. */

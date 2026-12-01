@@ -158,7 +158,9 @@ describe('envio para o Trello', () => {
     const t = criarTrello(ENV, { buscar, consultar, sftp: async (caminho: string) => void enviadosAoOneDrive.push(caminho) });
     const r = await t.enviar({ meta, doc: DOC, artes: [{ texto: 'A GRANDE FESTA', tipo: 'Cartão' }, 'SÁBADO'], texto: 'texto corrido', original }, new Date('2026-11-19T12:00:00Z'));
 
-    expect(r.card).toEqual({ id: 'card1', url: 'https://trello.com/c/CARD1' });
+    // #354: o nome e a lista do card novo (a Produção nasce dele na hora), e a praça
+    expect(r.card).toEqual({ id: 'card1', url: 'https://trello.com/c/CARD1', nome: 'Festa na Praça 19/11 SP', lista: 'listaSP' });
+    expect(r.praca).toBe('SP');
     expect(r.avisos).toEqual([]);
     const card = pedidos.find((p) => p.url.pathname === '/1/cards' && p.metodo === 'POST')!;
     expect(card.corpo).toMatchObject({ idList: 'listaSP', name: 'Festa na Praça 19/11 SP' });
