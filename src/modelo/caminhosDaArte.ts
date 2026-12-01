@@ -109,3 +109,7 @@ export function caminhosPorCard(registros: readonly RegistroDoProjeto[], cards: 
 
 /** O nome do arquivo no fim do caminho ("…/01_PROJETOS/FESTA CHAMADA.aep" → "FESTA CHAMADA.aep"). */
 export const nomeNoFim = (caminho: string) => comBarras(caminho).replace(/\/+$/, '').split('/').pop() ?? '';
+
+/** O projeto como se mostra e se copia (#349 no card, #366 na lateral da revisão): só a pasta, sem o nome do arquivo;
+    o caminho com o `.aep` no fim vira a pasta dele. O caminho guardado (o do Padeiro, com o arquivo) não muda. */
+export const pastaDoProjeto = (caminho: string) => caminho.replace(/[\\/]+[^\\/]*\.aep[\\/]*$/i, '');

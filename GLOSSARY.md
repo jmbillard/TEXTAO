@@ -457,7 +457,9 @@ a etiqueta Filmes no Trello: fica no bloco dos **Filmes** (uma praça sem opçã
 designer. **Só a etiqueta decide** (#365): card de filme é o que tem a etiqueta FILMES, em **qualquer lista**, no aviso,
 na recuperação e na leitura de 5 em 5 minutos (que lê os cards do quadro, não a lista dos filmes); sem ela, nem na lista
 dos filmes. A etiqueta posta depois (pelo FilmeBOT) **converte** a Produção comum do card em card de filme, a mesma
-Produção. FILMES (como FILME) não é etiqueta de trabalho: não leva a Produção para Produzindo. O card de **atração da sessão** (o que chega pelo IBMS: Supercine, Sessão de Sábado, S.TARDE…) é a atração
+Produção; na conversão, o prazo que veio do due do Trello sai, e o posto à mão no PROMeiro (no card aberto ou no Pedido
+avulso) fica (#366). FILMES (como FILME) não é etiqueta de trabalho: não leva a Produção para Produzindo, e não aparece
+na escolha das etiquetas (#366). O card de **atração da sessão** (o que chega pelo IBMS: Supercine, Sessão de Sábado, S.TARDE…) é a atração
 que vai passar o filme, não o filme: fica na praça da exibição, mostra a atração da sessão (reconhecida pelo começo da
 claquete), e o filme é só o vínculo (dá o pôster). O vínculo vem de como a equipe liga os dois no Trello: o **card do
 filme anexado** ao card da atração (#283). O PROMeiro lê o anexo na leitura do card que já faz (o card aberto e a
@@ -918,7 +920,11 @@ que já passaram por ela), e dois designers no mesmo dia contam uma vez. A fraç
 dentro do período da peça: os dias inteiros do meio contam 1; o do começo e o do fim, só as horas dentro do turno
 (pegou e entregou no mesmo dia, com 4h30 dentro de um turno de 9h: 0,5). A folga, as férias e o dia fora do padrão não
 contam; o plantão conta. A Noite conta no dia em que começou. Sai com duas casas, e é null sem pegou ou sem designer da
-peça na escala. Não fica guardada: mudou a escala, mudam as diárias. A regra é `diariasDaPeca` (`src/modelo/diarias.ts`).
+peça na escala. Quando nenhum designer da peça tem a escala da arte (o padrão com turno ou uma exceção) em nenhum dia do
+período, é **sem escala**, e não 0 (#366): o 0 é só para quando havia escala (a folga, as férias, o dia fora do padrão,
+ou o período fora do turno). O card mostra "sem escala" como texto de apoio, com os nomes de quem está sem escala no
+title; a API das Produções, que só dá número, dá null. Não fica guardada: mudou a escala, mudam as diárias. A regra é
+`diariasDaPeca` (`src/modelo/diarias.ts`).
 _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
 **Tela de produções**:

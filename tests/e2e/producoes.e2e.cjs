@@ -2109,6 +2109,46 @@ async function capturarOCard(p, nome) {
 }
 
 /**
+ * #366: a Lia sem a escala da arte (o padrão sem turno): a diária da Festa é "sem escala", com o nome dela no title, só
+ * para a arte; o editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as
+ * capturas. A escala volta no fim.
+ */
+async function semEscalaNoCard(navegador, url, api) {
+  const padrao = (corpo) => fetch(`${api}/escala-da-arte/padrao`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ email: LIA, ...corpo }) });
+  assert.equal((await padrao({ turno: null, dias: [] })).status, 200, 'a Lia sem escala');
+  for (const funcao of ['designer', 'editor'])
+    for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
+      for (const tema of ['light', 'dark']) {
+        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
+        await p.locator('.prod-bloco').first().waitFor();
+        const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+        if (await sp.count()) {
+          await (tela === 'celular' ? sp.tap() : sp.click());
+          await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
+        }
+        const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+        await festa.scrollIntoViewIfNeeded();
+        await (tela === 'celular' ? festa.tap() : festa.click());
+        const painel = p.getByRole('dialog');
+        await painel.locator('.cu-colunas').waitFor();
+        await painel.locator('.cu-linha .cu-praca').waitFor();
+        if (funcao === 'designer') {
+          const diaria = painel.locator('.cu-linha .cu-diarias');
+          await diaria.waitFor();
+          assert.equal(await diaria.textContent(), 'sem escala', `${nome}: "sem escala", e não 0`);
+          assert.equal(await diaria.getAttribute('title'), 'Sem escala: Lia Moraes', `${nome}: quem está sem escala no title`);
+        } else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
+        await semRolagemDeLado(p, `${nome}: o card sem escala`);
+        await capturarOCard(p, `366-sem-escala-${nome}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+  assert.equal((await padrao({ turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] })).status, 200, 'a escala da Lia de volta');
+  console.log('ok (#366): sem a escala da arte, a diária é "sem escala", com quem está sem escala no title; o editor não vê');
+}
+
+/**
  * #233, o card aberto universal nas Produções, nos dois papéis. A designer (a Lia, Produtora do design) vê as Artes, as
  * Alterações e os Anexos na coluna larga, a ficha e o resto ao lado; o fogo; os três caminhos (as bases, a saída da arte
  * em destaque e o projeto), sem a troca Windows / Mac, pela atração do cadastro, e sem atração o pedaço que falta
@@ -2435,6 +2475,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
   assert.equal(await painel.locator('.cu-dobra').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s', 'a dobra não anima');
   assert.deepEqual(erros, []);
   await ctx.close();
+  await semEscalaNoCard(navegador, url, api);
   console.log('ok: o card aberto universal nas Produções (#233): a ordem pelo papel, as duas colunas, os três caminhos pela atração, o redator e o balão, o "Ver o roteiro", as seções guardadas, e o editor só lendo, sem projeto, sem fogo e sem Trello');
 }
 

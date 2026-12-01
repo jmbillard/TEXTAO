@@ -11,7 +11,7 @@
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor usa as pastas e as raízes). */
 
 import { baseDaEdicao } from './basesDaEdicao.ts';
-import { nosDoisSistemas } from './caminhosDaArte.ts';
+import { nosDoisSistemas, pastaDoProjeto } from './caminhosDaArte.ts';
 import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
 import { preencherTokens, temTokens, type ContextoDosTokens } from './tokensDoCaminho.ts';
 
@@ -147,10 +147,6 @@ function basesDoCard(claquete: string, regra: string | undefined, sistema: Siste
   if (partes.length && !partes.some((p) => p.fim || p.falta)) partes[partes.length - 1] = { ...partes[partes.length - 1], fim: true };
   return { partes, completo: b.completa, texto: b.completa ? b[sistema] : '', sistema };
 }
-
-/** O projeto (#349): só a pasta, sem o nome do arquivo; o caminho digitado com o `.aep` no fim mostra (e copia) a pasta
-    dele. O caminho guardado não muda: só o que o card mostra e copia. */
-const pastaDoProjeto = (caminho: string) => caminho.replace(/[\\/]+[^\\/]*\.aep[\\/]*$/i, '');
 
 /** Uma subpasta da saída como o card mostra: o rótulo e o caminho inteiro (a base + a subpasta, ou a solta). */
 export interface SubpastaDoCard {

@@ -708,6 +708,10 @@ export function criarProducoes(db) {
     /* ---------- os cards de filme (#239) ---------- */
     // #365: a Produção comum cujo card ganhou a etiqueta dos Filmes vira card de filme
     virarCardDeFilme: db.prepare('UPDATE producoes SET card_de_filme = 1, atualizada_em = ? WHERE id = ? AND card_de_filme = 0 AND teable_registro IS NULL'),
+    // #366: o prazo posto à mão no PROMeiro (o último "campo mudado: prazo") e a Produção do Pedido avulso
+    ultimoPrazoAMao: db.prepare("SELECT depois FROM eventos WHERE producao_id = ? AND tipo = 'campo' AND campo = 'prazo' ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
+    temPedido: db.prepare("SELECT 1 FROM eventos WHERE producao_id = ? AND tipo = 'pedido' LIMIT 1"),
+    tirarPrazoDoDue: db.prepare('UPDATE producoes SET prazo_em = NULL, atualizada_em = ? WHERE id = ?'),
     criarDoCardDeFilme: db.prepare(
       `INSERT INTO producoes (id, claquete, praca, etapa, marcador, designers, artes, artes_marcadas, entrada_em, entrega_em, exibicao_em, card_id, filme_id, filme_titulo, arquivada, prioridade, etiquetas_trello, card_de_filme, criada_em, atualizada_em)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
@@ -1681,13 +1685,24 @@ export function criarProducoes(db) {
   }
 
   /**
+   * O prazo de agora foi posto à mão no PROMeiro (#366)? É o do último "campo mudado: prazo" (o card aberto) ou, sem
+   * nenhum, o da Produção do Pedido avulso (o prazo do pedido). O resto (o que veio do due do Trello) não é.
+   */
+  function prazoAMao(l) {
+    const ultimo = q.ultimoPrazoAMao.get(l.id);
+    if (ultimo) return mesmoInstante(ultimo.depois, l.prazo_em);
+    return !!q.temPedido.get(l.id);
+  }
+
+  /**
    * Os cards de filme (#239, src/modelo/cardsDeFilme.ts) no SQLite, numa transação. O card que já é Produção da
    * produção da arte (tem o registro do Teable) fica com ela: o Teable manda, e nada duplica. O card de filme que ainda
    * não é Produção vira uma (com `criar`), com o evento "criada". O que o PROMeiro criou acompanha o card: o que mudou
    * (a etapa, os designers, as artes marcadas) vira evento; o due não é prazo (o prazo é o definido no PROMeiro) com a chave do card, e o evento mais velho que o
    * último da mesma família (o "pegar" feito no PROMeiro depois que o Trello foi lido) fica de fora; o resto (o nome, a
    * praça, as artes do checklist, o filme) é o do card. #365: a Produção comum do card (sem o registro do Teable) que
-   * ganhou a etiqueta dos Filmes (`deFilme`) vira card de filme, a mesma, e passa a acompanhar o card.
+   * ganhou a etiqueta dos Filmes (`deFilme`) vira card de filme, a mesma, e passa a acompanhar o card; #366: o prazo
+   * que veio do due do Trello sai (o due não é prazo no card de filme), e o posto à mão no PROMeiro fica (prazoAMao).
    * @param itens [{ producao: ProducaoDoCardDeFilme, criar, deFilme }]
    * @param quando o instante em que o Trello foi lido (ISO)
    * @returns { lidos, novas, mudadas, anotados }
@@ -1705,6 +1720,7 @@ export function criarProducoes(db) {
         if (virou) {
           q.virarCardDeFilme.run(agora, guardada.id);
           guardada.card_de_filme = 1;
+          if (guardada.prazo_em && !prazoAMao(guardada)) q.tirarPrazoDoDue.run(agora, guardada.id);
         }
         if (guardada && (guardada.teable_registro || !guardada.card_de_filme)) continue;
         if (!guardada) {

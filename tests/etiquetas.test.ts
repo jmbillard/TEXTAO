@@ -44,6 +44,10 @@ describe('as etiquetas da arte no card', () => {
     const quadro = [{ id: 'l1', nome: 'IGNORAR' }, { id: 'l2', nome: 'PRODUZINDO' }, { id: 'l3', nome: 'Aguardando material', cor: 'yellow' }, { id: 'l4', nome: 'Em aprovação' }, { id: 'l5', nome: 'ALTERACAO' }, { id: 'l6', nome: '' }];
     expect(escolhasDaArte(quadro).map((e) => e.nome)).toEqual(['Aguardando material']);
   });
+  it('#366: FILMES, como FILME, não é escolha (é a marca do card de filme)', () => {
+    const quadro = [{ id: 'l1', nome: 'FILME' }, { id: 'l2', nome: 'FILMES' }, { id: 'l3', nome: 'Filmes' }, { id: 'l4', nome: 'Aguardando material' }];
+    expect(escolhasDaArte(quadro).map((e) => e.nome)).toEqual(['Aguardando material']);
+  });
   it('a cor do Trello vira um tom da paleta do app', () => {
     expect(tomDaCorDoTrello('yellow')).toBe(4);
     expect(tomDaCorDoTrello('blue')).toBe(1);

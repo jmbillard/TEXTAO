@@ -131,7 +131,7 @@ import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
 import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, temposDaLinhaDoTempo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
-import { diariasDaPeca } from '../src/modelo/diarias.ts';
+import { SEM_ESCALA, diariasDaPeca } from '../src/modelo/diarias.ts';
 import { LIMITE_DA_PREVIA, ROTA_DA_PREVIA, linkDaAbaFilmes, previaDoPedido } from './previa-por-email.mjs';
 import { diferencasDaFoto, lerAFoto } from '../src/modelo/fotoDaPlanilha.ts';
 import { escalaNaPauta, foraPelaPlanilha, naEscala } from '../src/modelo/escalaNaPauta.ts';
@@ -7118,7 +7118,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * As diárias de cada Produção (#225), pela escala da arte de agora (mudou a escala, mudam as diárias): os designers da
    * peça (pelo nome) viram os e-mails das pessoas da arte (o nome do designer na tabela designers, o de quem entrou ou o
    * guardado nos papéis, sem caixa e sem acento); quem não é da arte não conta. A regra é src/modelo/diarias.ts.
-   * @returns (item, tempos) => as diárias, ou null
+   * #366: sem a escala de nenhum designer no período, "sem escala", com os nomes deles (o card os põe no title).
+   * @returns (item, tempos) => { valor (as diárias ou "sem escala"), semEscala (os nomes, só no "sem escala") }, ou null
    */
   function diariasNaEscala(agora) {
     const todos = papeis.papeis();
@@ -7128,12 +7129,24 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
     const umDia = (iso) => diaEmSaoPaulo(Date.parse(iso));
     return ({ producao, eventos }, { pegouEm, entregueEm }) => {
-      const designers = [...new Set(designersDaPeca(producao, eventos).map((n) => emailDe.get(nomeComparavel(n))).filter(Boolean))];
+      const daArte = designersDaPeca(producao, eventos).filter((n) => emailDe.has(nomeComparavel(n)));
+      const designers = [...new Set(daArte.map((n) => emailDe.get(nomeComparavel(n))))];
       if (!pegouEm || !designers.length) return null;
       const ate = entregueEm ?? agora.toISOString();
-      return diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArte.escala(diaVizinho(umDia(pegouEm), -1), umDia(ate)), turnos });
+      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArte.escala(diaVizinho(umDia(pegouEm), -1), umDia(ate)), turnos });
+      if (valor === null) return null;
+      return valor === SEM_ESCALA ? { valor, semEscala: [...new Set(daArte)] } : { valor };
     };
   }
+
+  /** As diárias da API das Produções: o número, ou null (#366: o "sem escala" não é número; a API segue o contrato). */
+  const diariasDaApi = (agora) => {
+    const contar = diariasNaEscala(agora);
+    return (item, tempos) => {
+      const d = contar(item, tempos);
+      return typeof d?.valor === 'number' ? d.valor : null;
+    };
+  };
 
   /**
    * A API das Produções (#185): GET /api/publico/producoes?de=AAAA-MM-DD&ate=AAAA-MM-DD, só de leitura, com
@@ -7172,7 +7185,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         },
       ];
     });
-    return jsonComprimido(req, res, 200, { periodo: { de: periodo.de, ate: periodo.ate }, gerado_em: emSaoPaulo(agora.toISOString()), producoes: producoesDoPeriodo(itens, periodo, diariasNaEscala(agora)) });
+    return jsonComprimido(req, res, 200, { periodo: { de: periodo.de, ate: periodo.ate }, gerado_em: emSaoPaulo(agora.toISOString()), producoes: producoesDoPeriodo(itens, periodo, diariasDaApi(agora)) });
   }
 
   /**
@@ -7387,8 +7400,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     // as diárias da peça (#225), pela mesma conta da API das Produções; a em andamento conta até agora
     const tempos = j ? temposDaLinhaDoTempo(j.producao, aberta.eventos ?? []) : null;
-    const valor = j && tempos ? diariasNaEscala(new Date())({ producao: j.producao, eventos: aberta.eventos ?? [] }, tempos) : null;
-    const diarias = valor == null ? null : { valor, ateAgora: !tempos.entregueEm };
+    const contadas = j && tempos ? diariasNaEscala(new Date())({ producao: j.producao, eventos: aberta.eventos ?? [] }, tempos) : null;
+    // #366: sem a escala dos designers, "sem escala" e os nomes deles
+    const diarias = contadas == null ? null : { ...contadas, ateAgora: !tempos.entregueEm };
     const pessoasDoCard = await pessoasDosCards();
     return {
       ...aberta,

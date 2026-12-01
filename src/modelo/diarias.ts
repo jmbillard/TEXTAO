@@ -3,9 +3,15 @@
    vale a maior fração entre os designers da peça (dois designers no mesmo dia contam uma vez). A fração de um dia é a
    parte do turno que cai dentro do período da peça: os dias inteiros do meio contam 1, e o dia do começo e o do fim,
    só as horas dentro do turno (4h30 de um turno de 9h: 0,5). A folga, as férias e o dia fora do padrão não contam; o
-   plantão conta. A Noite (16h às 0h30) conta no dia em que começou. Regra sem rede (só sintaxe que o Node apaga). */
+   plantão conta. A Noite (16h às 0h30) conta no dia em que começou. #366: quando nenhum designer da peça tem a escala
+   da arte em nenhum dia do período (sem padrão com turno e sem exceção: o "sem escala" da Minha escala), a conta não é
+   0, é "sem escala"; o 0 fica para quando havia escala. Regra sem rede (só sintaxe que o Node apaga). */
 import { turnoDaArteNoDia, type EscalaDaArte } from './escalaDaArte.ts';
 import type { TurnoDaEscala } from './escala.ts';
+
+/** A peça cujos designers não têm a escala da arte em nenhum dia do período (#366): não se sabe, não é 0. */
+export const SEM_ESCALA = 'sem escala';
+export type Diarias = number | typeof SEM_ESCALA;
 
 /** São Paulo não tem horário de verão desde 2019: o deslocamento é sempre -03:00. */
 const SP = '-03:00';
@@ -23,19 +29,23 @@ const fracao = (de: number, ate: number, inicio: number, fim: number) => (ate > 
  * @param o.entregueEm quando foi entregue (ISO); sem ele, conta até `agora`
  * @param o.designers os e-mails dos designers da peça que estão na escala da arte; sem nenhum, null
  * @param o.escala o padrão e as exceções (ao menos as que tocam o período)
- * @returns as diárias com duas casas, ou null quando não dá para contar
+ * @returns as diárias com duas casas; "sem escala" (#366) quando nenhum designer tem a escala em nenhum dia do período;
+ *   null quando não dá para contar
  */
-export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, turnos }: { pegouEm: string | null; entregueEm: string | null; agora: string; designers: readonly string[]; escala: EscalaDaArte; turnos: readonly TurnoDaEscala[] }): number | null {
+export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, turnos }: { pegouEm: string | null; entregueEm: string | null; agora: string; designers: readonly string[]; escala: EscalaDaArte; turnos: readonly TurnoDaEscala[] }): Diarias | null {
   const inicio = pegouEm ? Date.parse(pegouEm) : NaN;
   const fim = Date.parse(entregueEm ?? agora);
   if (Number.isNaN(inicio) || Number.isNaN(fim) || !designers.length) return null;
   if (fim <= inicio) return 0;
   let soma = 0;
+  // #366: algum designer tem a escala (o padrão com turno ou uma exceção) em algum dia do período
+  let comEscala = false;
   // desde a véspera do pegou: a Noite da véspera ainda corre de madrugada
   for (let dia = somarDias(diaEmSP(inicio), -1); dia <= diaEmSP(fim); dia = somarDias(dia, 1)) {
     let maior = 0;
     for (const email of designers) {
       const r = turnoDaArteNoDia(email, dia, escala, turnos);
+      if (r.motivo !== 'sem-padrao') comEscala = true;
       if (!r.trabalhou) continue;
       // o turno sem horário legível (saiu da Configuração) vale o dia inteiro
       const [de, ate] = r.inicio && r.fim ? [instante(r.inicio), instante(r.fim)] : [instante(`${dia}T00:00`), instante(`${somarDias(dia, 1)}T00:00`)];
@@ -43,13 +53,21 @@ export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, t
     }
     soma += maior;
   }
-  return Math.round(soma * 100) / 100;
+  return comEscala ? Math.round(soma * 100) / 100 : SEM_ESCALA;
 }
 
 /** As diárias como o card aberto universal escreve (#233), discretas: "1,5 diária", "2 diárias"; a peça em andamento,
-    "até agora". Sem o número (null), nada. */
-export function diariasEscritas(d: { valor: number; ateAgora: boolean } | null): string {
+    "até agora". Sem escala (#366), "sem escala". Sem o número (null), nada. */
+export function diariasEscritas(d: { valor: Diarias; ateAgora: boolean } | null): string {
   if (!d) return '';
+  if (d.valor === SEM_ESCALA) return SEM_ESCALA;
   const n = d.valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return `${n} ${d.valor >= 2 ? 'diárias' : 'diária'}${d.ateAgora ? ' até agora' : ''}`;
+}
+
+/** O title do "sem escala" no card (#366): quem está sem escala ("Sem escala: Ana, Rui e Lia"); sem nomes, nada. */
+export function tituloDoSemEscala(nomes: readonly string[] | undefined): string | undefined {
+  const n = [...new Set((nomes ?? []).map((x) => x.trim()).filter(Boolean))];
+  if (!n.length) return undefined;
+  return `Sem escala: ${n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0]}`;
 }

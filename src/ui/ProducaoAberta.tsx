@@ -80,7 +80,7 @@ import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRote
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
-import { diariasEscritas } from '../modelo/diarias';
+import { diariasEscritas, tituloDoSemEscala } from '../modelo/diarias';
 import { pessoaPeloNome } from '../modelo/cardResumido';
 import { seloCurto } from '../modelo/vocabularios';
 import { hashDaPauta } from './pecasDaPauta';
@@ -1262,7 +1262,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             <PrazoDoCard c={card} hoje={hoje} definir={prazo.definir} convidar />
             <Exibe c={card} hoje={hoje} vaiAoAr />
             {/* as diárias da peça (#225), discretas, para a arte e a coordenação */}
-            {(daArte || pode('pauta')) && lida?.diarias && <span className="cu-diarias">{diariasEscritas(lida.diarias)}</span>}
+            {/* #366: sem a escala dos designers, "sem escala", com os nomes deles no title */}
+            {(daArte || pode('pauta')) && lida?.diarias && (
+              <span className="cu-diarias" title={tituloDoSemEscala(lida.diarias.semEscala)}>
+                {diariasEscritas(lida.diarias)}
+              </span>
+            )}
             {/* o tempo e o selo do roteiro (#233), à vista de todos: é o editor quem fecha a chamada no tempo */}
             {/* #260: o tempo e o selo juntos, um item só da linha: o selo nunca cai sozinho na linha de baixo */}
             {(tempo || selo) && (
