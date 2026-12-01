@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttribut
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, periodoDaClaquete, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
 import { Icone } from './icones';
@@ -577,7 +577,7 @@ function CampoSelo({ selo, semente, mudar }: { selo: string; semente: string; mu
   );
 }
 
-type DadosClaquete = Pick<Meta, 'claquete' | 'redator' | 'editor' | 'dataExibicao'> & Partial<Pick<Meta, 'programa' | 'praca' | 'locutor' | 'selo' | 'duracaoAlvoSeg' | 'duracaoModo'>>;
+type DadosClaquete = Pick<Meta, 'claquete' | 'redator' | 'editor' | 'dataExibicao'> & Partial<Pick<Meta, 'dataAConfirmar' | 'programa' | 'praca' | 'locutor' | 'selo' | 'duracaoAlvoSeg' | 'duracaoModo'>>;
 
 /** A claquete da chamada: nome, equipe e exibição. Com `mudar`, os campos são editáveis. */
 /** Com `comAtracao`, a claquete também mostra (e edita) a atração e a praça, como na revisão. */
@@ -632,6 +632,9 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
     );
   // na conferência do arquivo, o que não foi identificado não aparece
   const mostra = (v: string) => !!mudar || !!v;
+  // a exibição por extenso; no período de duas datas da claquete, as duas (#342)
+  const periodo = periodoDaClaquete(dados.claquete ?? '', dados.dataExibicao);
+  const exibicaoPorExtenso = periodo ? `${dataPorExtenso(periodo.de)} a ${dataPorExtenso(periodo.ate)}` : dataPorExtenso(dados.dataExibicao);
   const quadro = (
     <div className="quadro">
       {mostra(dados.claquete) && (
@@ -649,12 +652,12 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
           {mudar ? (
             <span className="campo-data">
               <button className={dados.dataExibicao ? '' : 'vago'} onClick={() => data.current?.showPicker?.()}>
-                {dataPorExtenso(dados.dataExibicao) || 'escolher a data'}
+                {exibicaoPorExtenso || (dados.dataAConfirmar ? 'confirmar a data' : 'escolher a data')}
               </button>
               <input ref={data} type="date" tabIndex={-1} aria-label="Data de exibição" value={dados.dataExibicao} onChange={(e) => mudar({ dataExibicao: e.target.value })} />
             </span>
           ) : (
-            <div>{dataPorExtenso(dados.dataExibicao)}</div>
+            <div>{exibicaoPorExtenso}</div>
           )}
         </div>
       )}

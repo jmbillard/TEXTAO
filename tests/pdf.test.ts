@@ -10,9 +10,10 @@ import { exportar } from '../src/modelo/exportar';
 /* Futebol e Eliana: PDFs gerados por "imprimir em PDF" com o mesmo texto e sublinhado dos roteiros reais.
    Nobreza e Quem Ama Cuida: os .docx reais convertidos para PDF pelo LibreOffice.
    Afropunk: tabela de duas colunas montada a partir de um roteiro real em PDF. */
-async function importar(nome: string) {
+// #342: a data do nome do arquivo é lida pelo contexto; as fixtures são de outubro de 2026
+async function importar(nome: string, hoje = '2026-10-25') {
   const bruto = await lerPdf(new Uint8Array(readFileSync(join(__dirname, 'fixtures', nome))), nome, pdfjs as unknown as PdfJs);
-  const imp = interpretar(bruto, { anoPadrao: 2026 });
+  const imp = interpretar(bruto, { anoPadrao: 2026, hoje });
   return { bruto, imp, saida: exportar({ id: 't', meta: imp.meta, doc: montarDoc(imp), revisao: 1, criadoEm: '', atualizadoEm: '' }) };
 }
 

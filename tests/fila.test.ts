@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { agruparPorDia, artesParaMostrar, claqueteParaMostrar, filaVisivel, pendentes, proximoParaRevisar } from '../src/ui/fila';
 import { herdarTipos, manterAsDuas, substituirVersao } from '../src/modelo/versoes';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, marcaDepoisDoNome, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
@@ -7,6 +7,13 @@ import { reconhecerPraca as pracaDaClaquete } from '../src/modelo/pracas';
 import { exportar, pendencias, pendenciasDetalhadas } from '../src/modelo/exportar';
 import { metaVazia, type Meta, type NoJSON, type Roteiro } from '../src/modelo/tipos';
 import type { Andamento, Resumo } from '../src/dados/armazenamento';
+
+// #342: a data do nome do arquivo é lida pelo contexto (a mais perto de hoje): estes casos são de 19/11/2026
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-19T15:00:00Z'));
+});
+afterAll(() => vi.useRealTimers());
 
 const resumo = (id: string, data: string, revisar: string[] = [], atualizadoEm = '2026-11-19T10:00:00Z'): Resumo => ({
   id, meta: { ...metaVazia(), dataExibicao: data, revisar }, nArtes: 1, atualizadoEm, dono: null, publico: false, meu: true,
@@ -321,15 +328,19 @@ describe('data no padrão dia-mês-versão, tudo com hífen', () => {
       await comCadastro(() => {
         // "Copa 25" não é "Copa 2": o 25 é o dia
         expect(claqueteDoArquivo('Copa_25-12-2.docx')).toBe('COPA 25/12-2');
-        // a atração no meio do nome não conta: só o começo
-        expect(claqueteDoArquivo('Chamada_Copa_2_5-12.docx')).toBe('CHAMADA COPA 2/5-12');
+        // a atração no meio do nome não conta: só o começo (e a leitura é a mais perto de hoje, #342)
+        expect(claqueteDoArquivo('Chamada_Copa_2_5-12.docx', [], '2026-04-28')).toBe('CHAMADA COPA 2/5-12');
+        expect(claqueteDoArquivo('Chamada_Copa_2_5-12.docx')).toBe('CHAMADA COPA 2 5/12');
       });
     });
 
-    it('sem cadastro, vale a regra dos primeiros números', async () => {
+    it('sem cadastro, vale a leitura mais perto de hoje (#342); na claquete digitada, a dos primeiros números', async () => {
       const { claqueteDoArquivo, dataDaClaquete } = await import('../src/modelo/vocabularios');
-      expect(claqueteDoArquivo('Formula_1_5-12-2.docx')).toBe('FORMULA 1/5-12-2');
-      expect(claqueteDoArquivo('Copa_2_5-12.docx')).toBe('COPA 2/5-12');
+      // em novembro, o 5/12; no fim de abril, o 1/5 e o 2/5
+      expect(claqueteDoArquivo('Formula_1_5-12-2.docx')).toBe('FORMULA 1 5/12-2');
+      expect(claqueteDoArquivo('Copa_2_5-12.docx')).toBe('COPA 2 5/12');
+      expect(claqueteDoArquivo('Formula_1_5-12-2.docx', [], '2026-04-28')).toBe('FORMULA 1/5-12-2');
+      expect(claqueteDoArquivo('Copa_2_5-12.docx', [], '2026-04-28')).toBe('COPA 2/5-12');
       expect(dataDaClaquete('COPA 2-5-12', hoje)).toBe('2027-05-02');
     });
 
@@ -339,15 +350,20 @@ describe('data no padrão dia-mês-versão, tudo com hífen', () => {
       expect(lerDataDaClaquete('FORMULA 1 5 12 2', 'arquivo', ['Fórmula 1'])).toMatchObject({ dia: 5, mes: 12 });
       expect(dataDaClaquete('COPA 2-5-12', hoje, ['Copa 2'])).toBe('2026-12-05');
       // a atração que o servidor achou depois da importação conserta a claquete e a data tiradas do nome
-      expect(refazerPelaAtracao({ claquete: 'FORMULA 1/5-12-2', dataExibicao: '2026-05-01' }, 'Formula_1_5-12-2.docx', 'Fórmula 1')).toEqual({
-        claquete: 'FORMULA 1 5/12-2',
-        dataExibicao: '2026-12-05',
+      // (no fim de abril, sem o cadastro, o nome foi lido 1/5; com ele, o 5/12 cai longe de hoje: a data fica a confirmar, #342)
+      const ABRIL = '2026-04-28';
+      expect(refazerPelaAtracao({ claquete: 'FORMULA 1/5-12-2', dataExibicao: '2026-05-01' }, 'Formula_1_5-12-2.docx', 'Fórmula 1', ABRIL)).toEqual({
+        claquete: 'FORMULA 1 5-12-2',
+        dataExibicao: '',
+        dataAConfirmar: true,
       });
       // a data que veio do texto do roteiro fica
-      expect(refazerPelaAtracao({ claquete: 'FORMULA 1/5-12-2', dataExibicao: '2026-12-07' }, 'Formula_1_5-12-2.docx', 'Fórmula 1')).toEqual({
-        claquete: 'FORMULA 1 5/12-2',
+      expect(refazerPelaAtracao({ claquete: 'FORMULA 1/5-12-2', dataExibicao: '2026-12-07' }, 'Formula_1_5-12-2.docx', 'Fórmula 1', ABRIL)).toEqual({
+        claquete: 'FORMULA 1 5-12-2',
         dataExibicao: '2026-12-07',
       });
+      // em novembro, o nome já sai 5/12 pelo contexto: não há o que refazer
+      expect(refazerPelaAtracao({ claquete: 'FORMULA 1 5/12-2', dataExibicao: '2026-12-05' }, 'Formula_1_5-12-2.docx', 'Fórmula 1')).toBeNull();
       // a claquete que veio da pauta, ou uma atração sem número: nada muda
       expect(refazerPelaAtracao({ claquete: 'Formula 1 5/12-2', dataExibicao: '2026-12-05' }, 'Formula_1_5-12-2.docx', 'Fórmula 1')).toBeNull();
       expect(refazerPelaAtracao({ claquete: 'SITIO 5/12-2', dataExibicao: '2026-12-05' }, 'Sitio_5-12-2.docx', 'Sítio')).toBeNull();

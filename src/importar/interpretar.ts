@@ -1,7 +1,7 @@
 import { indiceDaMarca, semMarcasDeImagem, textoDoPar, type DocBruto, type Par } from './bruto';
 import { analisarSonoras, ehCaixaAlta, ehLocucao, RE_LINHA_LOC } from '../modelo/sonora';
 import { metaVazia, novoId, type Layout, type Meta, type NoJSON, type MarcaJSON, type SubtipoArte, type TipoEtiqueta } from '../modelo/tipos';
-import { acharPrograma, claqueteDoArquivo, LOCUTORES, redatoresDoCadastro, semAcento, lerDataDaClaquete } from '../modelo/vocabularios';
+import { acharPrograma, LOCUTORES, redatoresDoCadastro, semAcento, lerOArquivo } from '../modelo/vocabularios';
 import { comoAsPracasAparecem, normalizarPraca, pracasRegistradas, reconhecerPraca } from '../modelo/pracas';
 import { autorEhRedator } from '../modelo/redator';
 
@@ -53,6 +53,8 @@ export interface Importacao {
 export interface OpcoesImportacao {
   /** Ano usado quando o arquivo traz só dia e mês. */
   anoPadrao?: number;
+  /** #342: o dia (AAAA-MM-DD) do contexto da data do nome do arquivo; de fábrica, hoje no relógio de Brasília. */
+  hoje?: string;
 }
 
 /* ---------- cores do Word ---------- */
@@ -432,7 +434,9 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
   }
 
   /* 3. Dados que vêm do nome do arquivo e do autor. */
-  meta.claquete = claqueteDoArquivo(bruto.arquivo);
+  // #342: a data do nome é lida pelo contexto (a mais perto de hoje, na janela); sem leitura na janela, fica a confirmar
+  const doArquivo = lerOArquivo(bruto.arquivo, [], opcoes.hoje);
+  meta.claquete = doArquivo.claquete;
   if (bruto.lidoPorOcr) meta.lidoPorOcr = true;
   if (bruto.paginas) meta.paginasOriginal = bruto.paginas;
   const nome = bruto.arquivo.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ');
@@ -444,12 +448,17 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
       anotar('Programa reconhecido pelo nome do arquivo');
     }
   }
+  let aConfirmar = false;
   if (!dataExib) {
-    // a claquete montada do nome do arquivo já traz a data com a barra ("Chef_25_12-2" → "CHEF 25/12-2")
-    const lida = lerDataDaClaquete(meta.claquete);
-    if (lida) {
-      dataExib = { dia: lida.dia, mes: lida.mes };
+    // a claquete montada do nome do arquivo já traz a data com a barra ("Chef_25_12-2" → "CHEF 25/12-2"), no ano mais
+    // perto de hoje; no período ("26_12 a 10_1"), o começo
+    if (doArquivo.de) {
+      const [ano, mes, dia] = doArquivo.de.split('-').map(Number);
+      dataExib = { dia, mes, ano };
       anotar('Data de exibição tirada do nome do arquivo');
+    } else if (doArquivo.aConfirmar) {
+      aConfirmar = true;
+      anotar('A data do nome do arquivo não cai perto de hoje: fica para quem revisa confirmar');
     }
   }
   if (!meta.praca) {
@@ -459,7 +468,9 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
       anotar('Praça tirada do nome do arquivo');
     }
   }
-  const exib = (dataExib ?? dataRedacao) as { dia: number; mes: number; ano?: number } | null;
+  // sem leitura na janela, nada de chute (#342): nem a data da redação
+  if (aConfirmar) meta.dataAConfirmar = true;
+  const exib = (dataExib ?? (aConfirmar ? null : dataRedacao)) as { dia: number; mes: number; ano?: number } | null;
   if (exib && exib.mes >= 1 && exib.mes <= 12 && exib.dia >= 1 && exib.dia <= 31) {
     const ano = exib.ano ?? (dataRedacao as { ano?: number } | null)?.ano ?? opcoes.anoPadrao ?? new Date().getFullYear();
     meta.dataExibicao = iso(ano, exib.mes, exib.dia);
