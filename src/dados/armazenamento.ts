@@ -2257,17 +2257,17 @@ export const jaDistribuida = (dia: string, id: string) => pedir<PainelDasAusenci
 /** Lê o Andamento (guardado alguns minutos no servidor); `deNovo` vai ao GitHub. */
 export const lerAndamentoDoProjeto = (deNovo = false) => pedir<AndamentoDoProjeto>(`/api/andamento-do-projeto${deNovo ? '?deNovo=1' : ''}`);
 /** A correção de grafia (#114, só administradores): uma página das propostas da pauta de um grupo, e o resumo. */
-export const lerCorrecoesDaPauta = (grupo: GrupoDaPauta, pagina = 1) => pedir<PaginaDaCorrecao>(`/api/correcoes/pauta?grupo=${grupo}&pagina=${pagina}`);
+export const lerCorrecoesDaPauta = (grupo: GrupoDaPauta, pagina = 1, termo = '') => pedir<PaginaDaCorrecao>(`/api/correcoes/pauta?grupo=${grupo}&pagina=${pagina}${termo.trim() ? `&busca=${encodeURIComponent(termo.trim())}` : ''}`);
 /** As atrações parecidas (#116, só administradores): uma página dos grupos de fichas que parecem a mesma atração. */
-export const lerAtracoesParecidas = (pagina = 1) => pedir<PaginaDasAtracoes>(`/api/correcoes/atracoes?pagina=${pagina}`);
+export const lerAtracoesParecidas = (pagina = 1, termo = '') => pedir<PaginaDasAtracoes>(`/api/correcoes/atracoes?pagina=${pagina}${termo.trim() ? `&busca=${encodeURIComponent(termo.trim())}` : ''}`);
 /** "Não são a mesma": o grupo destas fichas não aparece de novo. */
 export const naoSaoAMesma = (ids: string[]) => pedir<{ ok: true }>('/api/correcoes/atracoes/nao-sao-a-mesma', { method: 'POST', body: JSON.stringify({ ids }) });
 /** Juntar atrações (#117): as fichas do grupo, a que fica e o nome final. */
 export const juntarAtracoes = (ids: string[], fica: string, nome: string) => pedir<JuncaoDeAtracoes>('/api/correcoes/atracoes/juntar', { method: 'POST', body: JSON.stringify({ ids, fica, nome }) });
 /** Aplica as propostas marcadas da pauta (#115): o servidor confere cada linha e grava no Teable. */
 export const aplicarCorrecoes = (propostas: { id: string; de: string; mudouEm: string | null }[]) => pedir<AplicacaoDaCorrecao>('/api/correcoes/pauta/aplicar', { method: 'POST', body: JSON.stringify({ propostas }) });
-/** Uma página do registro das correções aplicadas (#115). */
-export const lerRegistroDeCorrecoes = (pagina = 1) => pedir<PaginaDoRegistro>(`/api/correcoes/registro?pagina=${pagina}`);
+/** Uma página do registro das correções aplicadas (#115); com o termo, só as que casam com a busca (#277). */
+export const lerRegistroDeCorrecoes = (pagina = 1, termo = '') => pedir<PaginaDoRegistro>(`/api/correcoes/registro?pagina=${pagina}${termo.trim() ? `&busca=${encodeURIComponent(termo.trim())}` : ''}`);
 /** Desfaz as correções do registro (#115), com a conferência de "mudou desde então". */
 export const desfazerCorrecoes = (ids: string[]) => pedir<Desfeitas>('/api/correcoes/desfazer', { method: 'POST', body: JSON.stringify({ ids }) });
 /** Confere sem salvar nada. */

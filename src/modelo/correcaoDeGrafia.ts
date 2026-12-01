@@ -103,6 +103,8 @@ export interface PaginaDoRegistro {
   pagina: number;
   porPagina: number;
   total: number;
+  /** com a busca (#277): quantas a busca achou (a página vem só delas) */
+  achados?: number;
   itens: CorrecaoAplicada[];
 }
 /** O resultado de desfazer: os ids desfeitos e os que não foram. */
@@ -110,6 +112,19 @@ export interface Desfeitas {
   certas: string[];
   falhas: FalhaDaCorrecao[];
 }
+
+/* ---------- a busca da página (#277) ---------- */
+
+/** O tamanho máximo do termo da busca (o pedido não vira um texto sem fim). */
+const MAX_DO_TERMO = 80;
+/**
+ * O termo da busca da Correção de grafia, no jeito de comparar dos nomes (`nomeComparavel`): sem caixa, acento nem
+ * pontuação ("4/12" é "4 12"). O vazio é "sem busca". É o que vai ao Postgres como parâmetro, comparado com a claquete
+ * e o editor no mesmo jeito (o servidor confirma cada linha com `casaComOTermo`).
+ */
+export const termoDaBusca = (busca: string | null | undefined) => nomeComparavel(String(busca ?? '').slice(0, MAX_DO_TERMO)).slice(0, MAX_DO_TERMO).trim();
+/** Algum dos textos contém o termo (já de `termoDaBusca`)? Sem termo, tudo casa. */
+export const casaComOTermo = (termo: string, ...textos: (string | null | undefined)[]) => !termo || textos.some((t) => !!t && nomeComparavel(t).includes(termo));
 
 /** Uma página das propostas da pauta: a rota GET /api/correcoes/pauta. */
 export interface PaginaDaCorrecao {
@@ -119,6 +134,9 @@ export interface PaginaDaCorrecao {
   porPagina: number;
   /** quantas há em cada grupo, na pauta inteira */
   resumo: { corrigir: number; naoReconhecido: number };
+  /** com a busca (#277): o termo comparável e quantas a busca achou em cada grupo (a página vem só delas) */
+  busca?: string;
+  achadas?: { corrigir: number; naoReconhecido: number };
   escrita: EscritaDaCorrecao;
   propostas: PropostaDaPauta[];
 }
@@ -226,6 +244,8 @@ export interface PaginaDasAtracoes {
   porPagina: number;
   /** quantos grupos há, em todas as páginas */
   total: number;
+  /** com a busca (#277): quantos grupos a busca achou (a página vem só deles) */
+  achados?: number;
   /** cada grupo com o id (os ids das fichas, em ordem, unidos por "+") */
   grupos: (GrupoDeAtracoes<FichaParecida> & { id: string })[];
 }

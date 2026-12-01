@@ -16,6 +16,7 @@ import { criarVocabulario } from './vocabulario.mjs';
 import { abrirPg, criarPauta } from './pauta.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
 import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correcoes.mjs';
+import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
 import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
@@ -904,7 +905,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const programas = lido.atracoes.map((a) => ({ nome: a.nome, chaves: a.keys.map((k) => k.key) }));
     const artes = acervo.ligado ? await acervo.totaisPorFicha().catch((e) => (console.warn(`[correcoes] não li o acervo: ${e instanceof Error ? e.message : e}`), null)) : null;
     const contas = { artes, producoes: producoes.porAtracao((claquete) => atracaoPelaClaquete(claquete, programas, pracas)), regras: regrasDaAtracao.porAtracao() };
-    return json(res, 200, atracoesParecidas.grupos(fichas, contas, pagina));
+    // ?busca= (#277): só os grupos com uma ficha que casa
+    return json(res, 200, atracoesParecidas.grupos(fichas, contas, pagina, termoDaBusca(busca.get('busca'))));
   }
 
   /** As fichas sendo juntadas agora (dois pedidos ao mesmo tempo não juntam a mesma ficha duas vezes). */
@@ -963,7 +965,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (ler) {
       const busca = new URL(req.url, 'http://x').searchParams;
       const pagina = /^\d{1,5}$/.test(busca.get('pagina') ?? '') ? Math.max(1, Number(busca.get('pagina'))) : 1;
-      const lido = registroDeCorrecoes.listar(pagina);
+      // ?busca= (#277): pela claquete de antes e de depois, pelo editor, pelo resumo da junção e por quem aplicou
+      const termo = termoDaBusca(busca.get('busca'));
+      const casa = termo ? (c) => casaComOTermo(termo, c.antes?.claquete, c.depois?.claquete, c.detalhes?.editor, c.detalhes?.resumo, nomeDaPessoa(c.por)) : null;
+      const lido = registroDeCorrecoes.listar(pagina, casa);
       const nomes = (c) => ({ ...c, porNome: nomeDaPessoa(c.por), ...(c.desfeita ? { desfeita: { ...c.desfeita, porNome: nomeDaPessoa(c.desfeita.por) } } : {}) });
       return json(res, 200, { ...lido, itens: lido.itens.map(nomes) });
     }
@@ -5813,13 +5818,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (acaoDoMontar) return rotaDeMontarAPauta(req, res, eu, acaoDoMontar[1]);
     if (caminho === '/api/correcoes/pauta') {
       // a correção de grafia da pauta da edição (#114), só para administradores e só leitura: uma página das propostas
-      // de um grupo (?grupo=corrigir, o padrão, ou nao-reconhecido; ?pagina= a partir de 1) e quantas há em cada um
+      // de um grupo (?grupo=corrigir, o padrão, ou nao-reconhecido; ?pagina= a partir de 1; ?busca=, #277) e quantas há em cada um
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não tem a permissão de manutenção não vê a correção de grafia.' });
       const busca = new URL(req.url, 'http://x').searchParams;
       const grupo = GRUPOS_DAS_CORRECOES.includes(busca.get('grupo')) ? busca.get('grupo') : 'corrigir';
       const pagina = /^\d{1,5}$/.test(busca.get('pagina') ?? '') ? Math.max(1, Number(busca.get('pagina'))) : 1;
-      return json(res, 200, await geracao.correcoes.propostas({ grupo, pagina }));
+      // ?busca= (#277): o termo comparável vai ao Postgres, e a página e a contagem respeitam a busca
+      return json(res, 200, await geracao.correcoes.propostas({ grupo, pagina, termo: termoDaBusca(busca.get('busca')) }));
     }
     if (caminho === '/api/correcoes/atracoes' || caminho === '/api/correcoes/atracoes/nao-sao-a-mesma' || caminho === '/api/correcoes/atracoes/juntar') return rotaDasAtracoesParecidas(req, res, eu, caminho);
     if (caminho === '/api/correcoes/pauta/aplicar' || caminho === '/api/correcoes/registro' || caminho === '/api/correcoes/desfazer') return rotaDoRegistroDeCorrecoes(req, res, eu, caminho);
