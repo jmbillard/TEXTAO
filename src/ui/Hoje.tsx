@@ -47,7 +47,7 @@ import './hoje.css';
    `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
-   etapa da arte escrita como na Pauta e, na arte pronta, o copiar das bases. Os do Redator (#273): Escrevendo (o
+   etapa da arte escrita como na Pauta e, na arte pronta, o copiar da saída da arte. Os do Redator (#273): Escrevendo (o
    Continuar e o Novo roteiro), Voltou para você (o comentário ainda não visto e a alteração pedida) e O resto do ciclo,
    que começa recolhido (a `Dobra`, como os grupos das Produções); os itens no mesmo desenho do `CardDaTela` na forma
    `item`, com o `ItemDoRoteiro`. */
@@ -201,17 +201,14 @@ function ArtesNoItem({ artes, marcar }: { artes: ArteDoCard[]; marcar?: (a: Arte
   );
 }
 
-/** O nome do caminho no copiar do item: a saída da arte (os Meus cards do Designer) ou as bases (a arte pronta do Editor). */
-const NOME_DO_COPIAR = { saida: 'a saída da arte', bases: 'as bases' } as const;
-
-/** O copiar de um caminho do card no item (#269: a saída da arte; #272: as bases), o mesmo dos caminhos do card aberto
-    (o `BotaoDeCopiar` só ícone); sem o caminho inteiro (sem atração, sem a pasta), não aparece. */
-function CopiarOCaminho({ c, extras, raizes, qual }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes']; qual: keyof typeof NOME_DO_COPIAR }) {
+/** O copiar da saída da arte do card no item (#269: os Meus cards do Designer; #272: a arte pronta do Editor, que pega
+    as artes dali para importar), o mesmo dos caminhos do card aberto (o `BotaoDeCopiar` só ícone); sem a saída inteira
+    (sem atração, sem a pasta), não aparece. */
+function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes'] }) {
   const tipo = extras?.categoria || categoriaDaAtracao(c.atracao);
-  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: c.atracao || extras?.pastas?.doFilme ? (extras?.pastas ?? null) : null, raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null })[qual];
+  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: c.atracao || extras?.pastas?.doFilme ? (extras?.pastas ?? null) : null, raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
   if (!caminho.completo || !caminho.texto) return null;
-  const nome = NOME_DO_COPIAR[qual];
-  return <BotaoDeCopiar icone texto={caminho.texto} rotulo={`Copiar ${nome}`} descricao={`Copiar ${nome}: ${caminho.texto}`} />;
+  return <BotaoDeCopiar icone texto={caminho.texto} rotulo="Copiar a saída da arte" descricao={`Copiar a saída da arte: ${caminho.texto}`} />;
 }
 
 /** O card mudou (o card aberto, a releitura): no mesmo lugar da pauta do Editor, quando está nela. */
@@ -540,14 +537,15 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
       abrir={(el) => abrir(c, el)}
       forma={
         seu
-          ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarOCaminho c={c} extras={extras[c.id]} raizes={lido.raizes} qual="saida" /> }
+          ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} /> }
           : { forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span> }
       }
     />
   );
 
   /** O item da pauta do Editor (#272): o card sem os botões da etapa (a edição se entrega no card aberto), a etapa da
-      arte escrita como na Pauta ("Arte OK") e, nos Próximos dias, o dia; na arte pronta, o copiar das bases. */
+      arte escrita como na Pauta ("Arte OK") e, nos Próximos dias, o dia; na arte pronta, o copiar da saída da arte (de
+      onde a edição pega as artes para importar), o mesmo dos Meus cards. */
   const itemDaPauta = (c: CardDaProducao, dia?: { dia: string; de: 'pauta' | 'exibe' }) => (
     <CardDaTela
       como="div"
@@ -566,7 +564,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
             {dia && <span className="hoje-dia">{dia.de === 'pauta' ? `na pauta ${diaEscrito(dia.dia, hoje)}` : `vai ao ar ${diaEscrito(dia.dia, hoje)}`}</span>}
           </>
         ),
-        antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarOCaminho c={c} extras={extras[c.id]} raizes={lido.raizes} qual="bases" />,
+        antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} />,
       }}
     />
   );

@@ -5135,7 +5135,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // por entregar) com as artes do checklist e o que o caminho da saída pede (as pastas da atração, o ajuste do card e
       // a categoria), e o que Chegou (a Entrada sem designer, nas praças em que ele pega) com quando entrou. Os do Editor
       // (#272), para quem edita: o recado do dia, a pauta dele (o hoje e os próximos dias, a união da pauta com as
-      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho das bases pede. Os do
+      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho da saída da arte pede. Os do
       // Redator (#273), para quem escreve: Escrevendo, Voltou para você e O resto do ciclo. Só o que o PROMeiro guarda (e
       // a Pauta, como a tela da Pauta lê): nada do Trello
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
@@ -5147,7 +5147,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
       const escreve = pode(eu, 'escrever');
       if (!designer && !editor && !escreve) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [] });
-      /** O que o caminho do card pede (a saída para o designer, as bases para o editor): as pastas, a categoria e o ajuste. */
+      /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
         return { pastas: await pastasDaProducao(c.id, daAtracao), categoria: daAtracao?.categoria ?? '', ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null };
