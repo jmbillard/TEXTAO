@@ -24,7 +24,7 @@
 .conf-prob-acoes .botao { height: 32px; }
 .conf-lado { position: sticky; top: 12px; }
 .conf-publicar { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 14px; background: var(--papel); border: 1px solid var(--regua); box-shadow: var(--sombra-folha); }
-.conf-publicar .botao { height: 46px; justify-content: center; font-size: 15px; border-radius: 12px; }
+.conf-publicar .botao { height: 46px; font-size: 15px; border-radius: 12px; }
 .conf-publicar p { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--tinta3); }
 .conf-publicar .conf-erro { color: var(--falta); font-weight: 600; }
 .conf-pend { font: 500 14.5px/1.1 var(--sans); color: var(--falta); }

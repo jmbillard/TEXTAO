@@ -99,5 +99,5 @@
 .sf-envio a.sf-estado { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .sf-envio [data-estado='erro'] .sf-estado { color: var(--falta); }
 .sf-enviar { flex: none; display: grid; gap: 8px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); border-top: 1px solid var(--regua); background: var(--mesa); }
-.sf-enviar .botao { min-height: 52px; justify-content: center; font-size: 16px; }
+.sf-enviar .botao { min-height: 52px; font-size: 16px; }
 .sf-dica { margin: 0; text-align: center; font: 500 13px/1.4 var(--sans); color: var(--tinta2); }

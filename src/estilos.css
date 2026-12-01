@@ -210,9 +210,11 @@ kbd {
 .espaco { flex: 1; }
 
 /* Botões */
+/* #296: o que o botão tem dentro fica no centro; quando estica (o pé do Pedido avulso no celular, o Enviar da escrita),
+   o texto fica no meio, como o principal do card aberto */
 .botao {
   height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--regua-forte);
-  background: var(--cartao); display: inline-flex; align-items: center; gap: 8px; font-weight: 500;
+  background: var(--cartao); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500;
   transition: background var(--rapido) var(--suave), border-color var(--rapido) var(--suave), transform 0.08s var(--suave);
 }
 .botao:hover { border-color: var(--tinta3); }
@@ -722,7 +724,7 @@ kbd {
 .perfil-painel label { font-size: 12px; color: var(--tinta2); margin-top: 4px; }
 .perfil-painel input { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); outline: 0; }
 .perfil-painel input:focus { border-color: var(--ultra); }
-.perfil-painel .botao { justify-content: center; margin-top: 6px; }
+.perfil-painel .botao { margin-top: 6px; }
 .perfil-painel a { align-self: flex-start; margin-top: 4px; }
 @media (max-width: 640px) { .perfil-nome { display: none; } .perfil-botao:not(.falta) { padding: 0 5px; } }
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
@@ -843,7 +845,7 @@ kbd {
 .area, .area.larga { grid-template-columns: minmax(0, 760px) 400px; column-gap: 24px; }
 .lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .cartao { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding: 16px 16px 12px; }
-.botao.grande { height: 44px; justify-content: center; border-radius: 12px; font-size: 14.5px; }
+.botao.grande { height: 44px; border-radius: 12px; font-size: 14.5px; }
 
 /* topo da folha: atração e praça */
 .topo-folha { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 30px 64px 22px; border-bottom: 1px solid var(--regua); }
@@ -1529,7 +1531,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .previa-caminho { font: 500 11.5px/1.6 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; margin-bottom: 8px; }
 .previa-caminho b { color: var(--tinta3); font-weight: 500; margin-right: 6px; }
 .form-cad .acoes { display: flex; margin-top: 14px; }
-.form-cad .acoes .botao { flex: 1; justify-content: center; }
+.form-cad .acoes .botao { flex: 1; }
 .form-cad .efeito { font: 400 12.5px/1.5 var(--sans); color: var(--tinta3); margin: 6px 0 0; }
 .form-cad .efeito b { color: var(--tinta2); font-weight: 600; }
 
@@ -1791,7 +1793,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .dupla .campo-c + .campo-c .escolha-nome-menu { left: auto; right: -12px; }
 /* mandar para o Trello direto da lateral do editor */
 .trello-lado { display: flex; flex-direction: column; gap: 8px; }
-.trello-lado .botao.largo { width: 100%; justify-content: center; gap: 8px; height: 42px; white-space: nowrap; }
+.trello-lado .botao.largo { width: 100%; gap: 8px; height: 42px; white-space: nowrap; }
 .trello-lado small { font: 400 12.5px/1.45 var(--sans); color: var(--tinta3); text-align: center; }
 .trello-lado.feito p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ok); font: 500 14px var(--sans); }
 .trello-lado.feito a { color: var(--ok); font-weight: 600; }
@@ -2969,7 +2971,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .convite-compacto-acoes { grid-area: acoes; display: grid; grid-template-columns: 1fr; }
   /* no celular não há colar do Word (nem o Ctrl+V): só o arquivo */
   .convite-compacto-acoes .botao:not(.primario) { display: none; }
-  .convite-compacto .botao { height: 48px; padding: 0 8px; justify-content: center; font-size: 15px; white-space: nowrap; border-radius: 12px; }
+  .convite-compacto .botao { height: 48px; padding: 0 8px; font-size: 15px; white-space: nowrap; border-radius: 12px; }
   .colar-form input { font-size: 16px; }
 
   /* ---- a fila de revisão: as fichas em uma coluna, a claquete em destaque, o resto discreto, o Revisar embaixo ---- */

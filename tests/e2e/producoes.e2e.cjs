@@ -78,7 +78,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto } = require('./coerencia.cjs');
+const { botoesDescentrados, letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -5012,6 +5012,92 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
   console.log('ok: o "Cadastrar «nome»" no ligar da claquete, na revisão e na fila (#281)');
 }
 
+/* ---------- #296: o botão principal que estica centra o texto ---------- */
+/**
+ * As capturas do #296 (com ANTES=1, as do código de antes), em FOTOS_296: o Pedido avulso com o "Juntar" e o "Criar
+ * card novo" (a claquete igual), no celular e no computador, claro e escuro, e o card aberto com o "Produzir" no
+ * celular, para comparar. Depois, a varredura: as telas do app no celular e no computador, cada `.botao` mais largo que
+ * o texto com o texto no centro (sem ANTES, falha com algum fora; com ANTES, só lista).
+ */
+async function asFotosDo296(navegador, url, db) {
+  const PASTA = process.env.FOTOS_296;
+  const ANTES = process.env.ANTES === '1';
+  const pre = ANTES ? 'antes' : 'depois';
+  mkdirSync(PASTA, { recursive: true });
+  db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
+  const festa = `Festa na Praça ${dm(3)} SP`;
+  const TELAS = [['celular', devices['iPhone 13']], ['computador', { viewport: { width: 1440, height: 900 } }]];
+  for (const [tela, opcoes] of TELAS) for (const tema of ['light', 'dark']) {
+    db.prepare('DELETE FROM rascunhos_do_pedido').run();
+    const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
+    p.setDefaultTimeout(20_000);
+    await p.locator('.prod-bloco').first().waitFor();
+    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    if (await kanban.count() && (await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) await sp.click();
+    const mais = coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' });
+    await mais.scrollIntoViewIfNeeded();
+    await mais.click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pedido-avulso').waitFor();
+    await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(festa.toUpperCase());
+    await painel.getByRole('button', { name: '+ arte' }).click();
+    await p.keyboard.type('vinheta');
+    await p.keyboard.press('Enter');
+    await painel.locator('.pedido-igual').waitFor();
+    await p.keyboard.press('Escape');
+    await painel.getByRole('button', { name: `Juntar a ${festa}` }).waitFor();
+    await painel.locator('.pedido-pe').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(400);
+    const tm = tema === 'dark' ? 'escuro' : 'claro';
+    await p.screenshot({ path: join(PASTA, `${pre}-pedido-${tela}-${tm}.png`) });
+    await painel.locator('.pedido-pe').screenshot({ path: join(PASTA, `${pre}-pedido-pe-${tela}-${tm}.png`) });
+    const fora = await botoesDescentrados(p, '.pedido-pe');
+    console.log(`${pre} ${tela} ${tm}: no pé do pedido, fora do centro: ${JSON.stringify(fora)}`);
+    if (!ANTES) assert.deepEqual(fora, [], `${tela} ${tm}: o pé do pedido`);
+    console.log(`${tela} ${tm}: pedido fotografado`);
+    await ctx.close();
+    // o card aberto com o botão principal do pé, para comparar
+    if (tela === 'celular') {
+      db.prepare('DELETE FROM rascunhos_do_pedido').run();
+      const { ctx: c2, p: p2 } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
+      p2.setDefaultTimeout(20_000);
+      await p2.locator('.prod-bloco').first().waitFor();
+      const claquete = coluna(p2, 'SP', 'entrada').locator('.prod-claquete').first();
+      await claquete.scrollIntoViewIfNeeded();
+      await claquete.click();
+      const card = p2.getByRole('dialog');
+      await card.locator('.cu-pe').waitFor();
+      await p2.waitForTimeout(800);
+      await card.locator('.cu-pe').scrollIntoViewIfNeeded();
+      await p2.waitForTimeout(400);
+      await p2.screenshot({ path: join(PASTA, `${pre}-card-aberto-${tela}-${tm}.png`) });
+      await c2.close();
+    }
+  }
+  // a varredura: as telas do app, no celular e no computador
+  const HASHES = ['#/designer/producoes', '#/editor/producoes', '#/designer', '#/roteiros', '#/pauta/dia', '#/pauta/semana', '#/pauta/montar', '#/campanhas', '#/filmes', '#/cadastros', '#/correcoes', '#/andamento', '#/configuracao', '#/configuracao/pauta', '#/configuracao/sistema', '#/configuracao/filmes', '#/configuracao/atracoes', '#/configuracao/grafia', '#/redator'];
+  const todos = [];
+  for (const [tela, opcoes] of TELAS) {
+    const { ctx, p } = await abrir(navegador, url, opcoes, HASHES[0], { email: CHEFE });
+    p.setDefaultTimeout(20_000);
+    for (const h of HASHES) {
+      await p.goto(`${url}${h}`);
+      await p.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      console.log(`varri ${tela} ${h}`);
+      const fora = await botoesDescentrados(p);
+      if (fora.length) todos.push(`${tela} ${h}: ${fora.join('; ')}`);
+    }
+    await ctx.close();
+  }
+  console.log(`${pre}: botões esticados fora do centro nas telas:\n${todos.join('\n') || '(nenhum)'}`);
+  if (!ANTES) assert.deepEqual(todos, [], 'nenhum botão esticado com o texto fora do centro');
+  console.log('ok: as fotos do #296');
+}
+
 /* ---------- #211: o Pedido avulso na Entrada ---------- */
 /**
  * A Lia (Designer, com o "pedir arte") pede pelo "+ pedido" da Entrada do SP: o rascunho no card aberto, com a claquete
@@ -5153,6 +5239,17 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     assert.equal(await painel.getByRole('button', { name: 'Criar card novo' }).isDisabled(), true, 'a claquete igual trava o criar');
     await painel.getByRole('button', { name: `Juntar a ${festa}` }).waitFor();
     await capturar(p, `211-pedido-claquete-igual-${tema === 'light' ? 'claro' : 'escuro'}`);
+    // #296: na largura do celular, o "Juntar" e o "Criar card novo" esticam e o texto fica no centro (1 px), como o
+    // principal do card aberto; no computador, na largura do texto, também no centro
+    for (const [largura, altura] of [[390, 844], [COMPUTADOR, 1000]]) {
+      await p.setViewportSize({ width: largura, height: altura });
+      await p.waitForTimeout(150);
+      for (const nome of [`Juntar a ${festa}`, 'Criar card novo']) {
+        const b = await painel.getByRole('button', { name: nome }).boundingBox();
+        if (largura < 600) assert.ok(b.width > 300, `${nome} estica no celular (${b.width})`);
+      }
+      assert.deepEqual(await botoesDescentrados(p, '.pedido-pe'), [], `os botões do pedido com o texto no centro a ${largura}px`);
+    }
     // #289: o primeiro Esc encerra o campo da próxima arte; o segundo fecha o pedido
     await p.keyboard.press('Escape');
     await painel.getByRole('textbox', { name: 'O nome da arte nova' }).waitFor({ state: 'detached' });
@@ -5173,6 +5270,8 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await botao.click();
     await p.getByRole('dialog').locator('.pedido-avulso').waitFor();
     await semRolagemDeLado(p, 'o rascunho do pedido no celular');
+    // #296: o "Criar card novo" na largura toda, com o texto no centro, como o principal do card aberto
+    assert.deepEqual(await botoesDescentrados(p, '.pedido-pe'), [], 'o Criar card novo com o texto no centro no celular');
     await capturar(p, '211-pedido-celular');
     await ctx.close();
   }
@@ -5929,6 +6028,8 @@ async function principal() {
     else if (process.env.SO === 'fotos294') await asFotosDo294(navegador, s.url, s.db);
     // SO=rascunho roda só o rascunho do Pedido avulso que não se perde (#289)
     else if (process.env.SO === 'rascunho') await oRascunhoDoPedido(navegador, s.url, s.db);
+    // SO=fotos296 tira as capturas do #296 (com ANTES=1, as do código de antes), em FOTOS_296, e varre as telas
+    else if (process.env.SO === 'fotos296') await asFotosDo296(navegador, s.url, s.db);
     else if (process.env.SO === 'pedido') await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     // SO=fotos tira o jogo único das capturas do card aberto (#260), nas pastas de FOTOS (ou de CAPTURAS)
     else if (process.env.SO === 'fotos') await oJogoDeFotos(navegador, s.url, s.db, s.api, itensDe);
