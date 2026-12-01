@@ -3809,7 +3809,8 @@ async function asVisoes(navegador, url, db, api) {
     assert.equal(await p.locator('.prod-grupo[data-tipo="sem-designer"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1);
     const dora = p.locator('.prod-grupo', { has: p.locator('.prod-grupo-nome', { hasText: 'Dora Lima' }) });
     assert.equal((await dora.locator('.prod-card', { hasText: 'Novela Sinfonia' }).locator('.prod-designers-nomes').textContent()).trim(), 'com Enzo Prado');
-    assert.deepEqual(await textos(dora.locator('.prod-carga > span:not(.prod-barra)')), ['1 em andamento']);
+    // (#350: a Novela e o VT do Rio, que agora fica com a Dora)
+    assert.deepEqual(await textos(dora.locator('.prod-carga > span:not(.prod-barra)')), ['2 em andamento']);
     const mais = dora.locator('.prod-mais');
     assert.equal((await mais.textContent()).replace(/\s+/g, ' ').trim(), '+ 1 entregue nos últimos dias');
     await mais.click();
