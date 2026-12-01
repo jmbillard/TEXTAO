@@ -4,6 +4,7 @@ import { metaVazia, novoId, type Layout, type Meta, type NoJSON, type MarcaJSON,
 import { acharPrograma, LOCUTORES, redatoresDoCadastro, semAcento, lerOArquivo } from '../modelo/vocabularios';
 import { comoAsPracasAparecem, normalizarPraca, pracasRegistradas, reconhecerPraca } from '../modelo/pracas';
 import { autorEhRedator } from '../modelo/redator';
+import { enderecosNoTexto } from '../modelo/marcaDaArte';
 
 /* Interpretação do arquivo: do "o que estava escrito" para "o que isso significa".
    Tudo o que é certo é resolvido sozinho e listado em `entendido`;
@@ -125,8 +126,10 @@ const iso = (ano: number, mes: number, dia: number) =>
 
 /* ---------- artes ---------- */
 
-/** "AMANHÃ/HOJE" são versões; "15/11" é uma data. Só separa quando toda barra fica entre letras. */
+/** "AMANHÃ/HOJE" são versões; "15/11" é uma data. Só separa quando toda barra fica entre letras. #345: a barra de um
+    endereço ("EXEMPLO.COM/BBB") é do endereço, não das versões: o endereço fica numa marca só. */
 export const ehVersoes = (texto: string) => /\//.test(texto) && [...texto.matchAll(/\//g)].every((m) => {
+  if (enderecosNoTexto(texto).some((e) => m.index! >= e.ini && m.index! < e.fim)) return false;
   const antes = texto.slice(0, m.index).trimEnd();
   const depois = texto.slice(m.index! + 1).trimStart();
   return /\p{L}$/u.test(antes) && /^\p{L}/u.test(depois);

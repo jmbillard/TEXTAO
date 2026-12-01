@@ -2,6 +2,7 @@
    Produções, o card aberto, a lista de Roteiros). Ao abrir, guarda-se de onde a pessoa veio (o endereço, que já diz o
    dia e a visão, a rolagem e a ficha aberta); o voltar leva para lá, com o rótulo do destino. Sem origem conhecida (o
    link aberto direto), quem usa cai em Roteiros. Uma regra pura, pelo endereço. */
+import type { IdDoCaminho } from './hoje.ts';
 
 /** De onde a pessoa abriu o roteiro: o endereço da tela, a rolagem e a ficha aberta nela (o id da linha), se havia. */
 export interface OrigemDaLeitura {
@@ -26,6 +27,19 @@ export function rotuloDaVolta(hash: string): string {
   if (/^#?\/?$/.test(hash)) return 'Hoje';
   if (/^#\/designer\/?$/.test(hash)) return 'Fila';
   return 'Voltar';
+}
+
+/** O caminho do topo da tela de origem (#345): o roteiro aberto acende no topo a tela de onde a pessoa veio, a mesma do
+    voltar (o Montar mora na Pauta, a campanha nas Campanhas); a tela fora dos caminhos, nenhum. */
+export function caminhoDaVolta(hash: string): IdDoCaminho | null {
+  if (/^#\/pauta(\/|$)/.test(hash)) return 'pauta';
+  if (/^#\/(designer|editor)\/producoes\/?$/.test(hash)) return 'producoes';
+  if (/^#\/campanhas(\/|$)/.test(hash)) return 'campanhas';
+  if (/^#\/designer\/?$/.test(hash)) return 'agenda';
+  if (/^#\/(redator|editor|roteiros)(\/|$)/.test(hash)) return 'roteiros';
+  if (/^#\/filmes(\/|$)/.test(hash)) return 'filmes';
+  if (/^#?\/?$/.test(hash)) return 'hoje';
+  return null;
 }
 
 /**

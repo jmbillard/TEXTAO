@@ -117,6 +117,13 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
     },
     [medir],
   );
+  /** #345: o quadro pego anda a rolagem do ponto em que foi pego, sem pular para o meio dele */
+  const pegar = useCallback(() => {
+    const m = medir();
+    if (!m) return () => {};
+    const de = m.r.scrollLeft;
+    return (andou: number) => m.r.scrollTo({ left: de + andou * m.tw, behavior: 'auto' });
+  }, [medir]);
 
   // a posição de cada linha na cascata da entrada, contada na ordem da tela
   const ordem = new Map(grupos.flatMap((g) => g.pecas.map((p) => `${g.chave}|${p.id}`)).map((k, i) => [k, i]));
@@ -133,7 +140,7 @@ export function GanttDaCampanha({ pecas, hoje, agora, escolha, escolher, editore
           <SeletorComIcones className="gantt-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO} escolhida={escolha.agrupamento} escolher={(agrupamento) => escolher({ agrupamento })} />
           {filtros}
         </span>
-        <Minimapa pecas={pecas} barras={barras} n={n} hoje={h} dias={dias} janela={janela} irPara={irPara} />
+        <Minimapa pecas={pecas} barras={barras} n={n} hoje={h} dias={dias} janela={janela} irPara={irPara} pegar={pegar} />
       </div>
       <div ref={rolo} className="gantt-rolo">
         <div className={`gantt-trilho${semana ? ' em-semana' : ''}`} style={{ '--n': n } as CSSProperties} data-agrupamento={escolha.agrupamento}>
@@ -380,7 +387,7 @@ function Legenda() {
 
 /** A campanha inteira, em fios: a janela à vista, que se arrasta (o ponteiro) e anda pelas setas (o teclado), pela
     peça comum dos minimapas (`MinimapaComJanela`, #257). */
-function Minimapa({ pecas, barras, n, hoje, dias, janela, irPara }: { pecas: readonly CardDaCampanha[]; barras: Map<string, BarraDaPeca>; n: number; hoje: number; dias: string[]; janela: { ini: number; fim: number }; irPara: (x: number, liso?: boolean) => void }) {
+function Minimapa({ pecas, barras, n, hoje, dias, janela, irPara, pegar }: { pecas: readonly CardDaCampanha[]; barras: Map<string, BarraDaPeca>; n: number; hoje: number; dias: string[]; janela: { ini: number; fim: number }; irPara: (x: number, liso?: boolean) => void; pegar: () => (andou: number) => void }) {
   const pc = (x: number) => `${(x / n) * 100}%`;
   const ordem = [...pecas].sort((a, b) => (barras.get(a.id)?.ent ?? 0) - (barras.get(b.id)?.ent ?? 0));
   // as linhas dos fios cabem na altura do mapa (até 3 px de passo)
@@ -391,6 +398,7 @@ function Minimapa({ pecas, barras, n, hoje, dias, janela, irPara }: { pecas: rea
       eixo="x"
       janela={janela}
       irPara={irPara}
+      pegar={pegar}
       rotulo="A campanha inteira: arraste a janela para ir a outro dia"
       valorEscrito={dias.length ? `a partir de ${diaComASemana(dias[Math.min(dias.length - 1, Math.floor(janela.ini * n))])}` : undefined}
       passo={1 / n}

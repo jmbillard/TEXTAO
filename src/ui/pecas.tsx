@@ -75,7 +75,7 @@ export function BolinhaDeEstado({ estado, tam = 'pequena', className = '' }: { e
 export type Salvamento = 'salvo' | 'salvando' | 'erro';
 
 /**
- * A marca de salvo (#189, #331): a `BolinhaDeEstado` laranja e a palavra, nunca um ✓. A mesma na folha de escrita e na
+ * A marca de salvo (#189, #331): a `BolinhaDeEstado` (verde no salvo, #345) e a palavra, nunca um ✓. A mesma na folha de escrita e na
  * revisão do roteiro. `semConexao` diz por que não salvou ainda (o que foi escrito vai quando a conexão voltar).
  */
 export function MarcaDeSalvo({ marca, semConexao = false, className = '' }: { marca: Salvamento; semConexao?: boolean; className?: string }) {

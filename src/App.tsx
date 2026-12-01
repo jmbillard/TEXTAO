@@ -44,7 +44,7 @@ import { ehCelular } from './ui/util';
 import { colocarExemplo, exemploNoTrello, ID_DO_EXEMPLO, roteiroDeExemplo } from './tour/exemplo';
 import { quantasAtracoes, atracaoCadastrada, programasConhecidos, acharPrograma, chaveDaClaquete, claquetePadrao, dataDaClaquete, refazerPelaAtracao } from './modelo/vocabularios';
 import { reconhecerPraca } from './modelo/pracas';
-import { origemDaLeitura, rotuloDaVolta, type OrigemDaLeitura } from './modelo/voltaDoRoteiro';
+import { caminhoDaVolta, origemDaLeitura, rotuloDaVolta, type OrigemDaLeitura } from './modelo/voltaDoRoteiro';
 import { fichaAberta, rolarQuandoCouber, type Volta } from './ui/volta';
 
 /** Envio automático ao Trello do roteiro que chega sem pendência. Desligado durante a conferência do acervo:
@@ -722,7 +722,7 @@ export function App() {
 
   /** A linha do logo do Redator e do Editor: o caminho "Roteiros" (#189) é a própria área; no Editor (#236), antes dela,
       as Produções da edição. */
-  const topoDaArea = (area: AreaDosRoteiros, atual: 'hoje' | 'roteiros' | 'producoes' = 'roteiros') => (
+  const topoDaArea = (area: AreaDosRoteiros, atual: 'hoje' | 'roteiros' | 'producoes' | 'pauta' = 'roteiros') => (
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
@@ -738,9 +738,14 @@ export function App() {
   const topoComum = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora) : topoDaDesigner());
   /** A barra do topo da tela em que a pessoa está, com o caminho dela marcado: a que fica quando a tela cai (#266). */
   const topoDoHoje = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora, 'hoje') : topoDaDesigner('hoje'));
-  /** A barra do topo da revisão do roteiro (#331): a de todas as telas; na Designer, a Fila aberta (a revisão mora nela,
-      como o Montar na Pauta), com o clique que volta a ela. */
-  const topoDaRevisao = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora) : topoDaDesigner('agenda', true));
+  /** A barra do topo da revisão do roteiro (#331): a de todas as telas, com o caminho da tela de onde a pessoa abriu o
+      roteiro aberto (#345: Produções, Roteiros, Hoje…, a mesma do voltar), com o clique que volta a ela; sem origem, na
+      Designer, a Fila (a revisão mora nela, como o Montar na Pauta), e nas outras áreas, Roteiros. */
+  const topoDaRevisao = () => {
+    const daVolta = origemNaTela ? caminhoDaVolta(origemNaTela.hash) : null;
+    if (!ehAreaDosRoteiros(areaAgora)) return topoDaDesigner(daVolta ?? 'agenda', true);
+    return topoDaArea(areaAgora, daVolta === 'hoje' || daVolta === 'producoes' || daVolta === 'pauta' ? daVolta : 'roteiros');
+  };
   const topoDaTela = () =>
     tela.t === 'hoje' ? topoDoHoje()
     : tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))

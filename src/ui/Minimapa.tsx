@@ -2,7 +2,8 @@ import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'r
 
 /* O minimapa com a janela (#256, #257): o desenho inteiro de alguma coisa que rola (a campanha no Gantt, o texto do
    roteiro) e, por cima, a janela do trecho que está à vista. O clique leva até o ponto (o trecho fica no meio), arrastar
-   a janela rola junto, e o teclado anda pelas setas (Início e Fim vão às pontas). A mesma peça no Gantt da campanha
+   a janela rola junto (#345: presa no ponto em que foi pega, sem pular), e o teclado anda pelas setas (Início e Fim
+   vão às pontas). A mesma peça no Gantt da campanha
    (deitado, `eixo="x"`) e no editor do roteiro (em pé, `eixo="y"`): quem usa desenha o conteúdo dentro. */
 
 /** O trecho à vista, de 0 a 1 do todo. */
@@ -17,6 +18,9 @@ interface Props {
   janela: JanelaDoMapa;
   /** leva o ponto (0 a 1) para o meio do que está à vista; `liso` anima (o clique; o arrasto e o teclado, não) */
   irPara: (ponto: number, liso?: boolean) => void;
+  /** #345: o arrasto da janela pega a rolagem de agora e devolve como andar dali (o tanto do todo, de 0 a 1, desde que
+      foi pega): a janela fica presa no ponto em que foi pega, sem pular para o meio dela */
+  pegar: () => (andou: number) => void;
   /** o nome para o leitor de tela */
   rotulo: string;
   /** o valor por extenso para o leitor de tela */
@@ -34,9 +38,11 @@ interface Props {
 
 const limitar = (x: number) => Math.max(0, Math.min(1, x));
 
-export function MinimapaComJanela({ eixo, janela, irPara, rotulo, valorEscrito, passo, passoGrande, className, classeDentro, classeJanela, folga = [0, 0], children }: Props) {
+export function MinimapaComJanela({ eixo, janela, irPara, pegar, rotulo, valorEscrito, passo, passoGrande, className, classeDentro, classeJanela, folga = [0, 0], children }: Props) {
   const dentro = useRef<HTMLDivElement>(null);
-  const arrastando = useRef(false);
+  const quadro = useRef<HTMLSpanElement>(null);
+  /** o arrasto em curso: de onde o ponteiro saiu e como andar a rolagem; null sem arrasto */
+  const arrastando = useRef<{ de: number; andar: ((andou: number) => void) | null } | null>(null);
   const deitado = eixo === 'x';
   const pontoDe = (e: PointerEvent) => {
     const r = dentro.current?.getBoundingClientRect();
@@ -74,18 +80,26 @@ export function MinimapaComJanela({ eixo, janela, irPara, rotulo, valorEscrito, 
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault();
-        arrastando.current = true;
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        irPara(pontoDe(e), true);
+        const r = quadro.current?.getBoundingClientRect();
+        const noQuadro = !!r && (deitado ? e.clientX >= r.left && e.clientX <= r.right : e.clientY >= r.top && e.clientY <= r.bottom);
+        // pegou o quadro: ele anda junto do ponteiro, do ponto em que foi pego; fora dele, o clique leva até o ponto
+        arrastando.current = { de: pontoDe(e), andar: noQuadro ? pegar() : null };
+        if (!noQuadro) irPara(pontoDe(e), true);
       }}
-      onPointerMove={(e) => arrastando.current && irPara(pontoDe(e))}
-      onPointerUp={() => (arrastando.current = false)}
-      onPointerCancel={() => (arrastando.current = false)}
+      onPointerMove={(e) => {
+        const a = arrastando.current;
+        if (!a) return;
+        if (a.andar) a.andar(pontoDe(e) - a.de);
+        else irPara(pontoDe(e));
+      }}
+      onPointerUp={() => (arrastando.current = null)}
+      onPointerCancel={() => (arrastando.current = null)}
     >
       <div ref={dentro} className={classeDentro}>
         {children}
       </div>
-      {!tudoAVista && <span className={classeJanela} style={deitado ? { left: onde, width: tamanho } : { top: onde, height: tamanho }} />}
+      {!tudoAVista && <span ref={quadro} className={classeJanela} style={deitado ? { left: onde, width: tamanho } : { top: onde, height: tamanho }} />}
     </div>
   );
 }

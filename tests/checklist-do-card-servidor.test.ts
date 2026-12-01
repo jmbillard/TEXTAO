@@ -235,4 +235,28 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
       ['BBB', true],
     ]);
   });
+  it('#345: acertar a pontuação de uma marca leva o nome limpo ao card e ao Trello, como acerto do texto', async () => {
+    const { checklist, id, producoes, artes, texto, estado, andar } = montado([
+      { id: 'i1', nome: '. 1 VAGA NO REALITY 27', feito: false },
+      { id: 'i2', nome: 'PAREDAO', feito: true },
+    ], ['. 1 VAGA NO REALITY 27', 'PAREDAO']);
+    texto(docCom(P('SÓ RESTA', ['. 1 VAGA NO REALITY 27', 'a1']), P(['PAREDAO', 'a2'])));
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual([]);
+    // a revisão acerta a marca: o ponto fica fora dela
+    texto(docCom(P('SÓ RESTA. ', ['1 VAGA NO REALITY 27', 'a1']), P(['PAREDAO', 'a2'])));
+    andar('2026-11-29T10:20:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual(['renomeou i1 para 1 VAGA NO REALITY 27']);
+    expect(artes()).toEqual([
+      ['1 VAGA NO REALITY 27', false],
+      ['PAREDAO', true],
+    ]);
+    const acerto = producoes.linhaDoTempo({ producao: id }).eventos.find((e: { tipo: string }) => e.tipo === 'arte-renomeada');
+    expect([acerto.antes, acerto.depois, acerto.tipoDaMudanca]).toEqual(['. 1 VAGA NO REALITY 27', '1 VAGA NO REALITY 27', 'acerto']);
+    // ler de novo não repete
+    andar('2026-11-29T10:30:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toHaveLength(1);
+  });
 });

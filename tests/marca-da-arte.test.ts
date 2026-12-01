@@ -69,3 +69,30 @@ describe('a marca que toca um endereço pega o endereço inteiro', () => {
     expect(artesDoEnvio(exportar(roteiro(par({ a: 'EM EXEMPLO.COM', id: 'a1' }, '/', { a: 'BBB', id: 'a2' }))), metaVazia()).map((a) => a.texto)).toEqual(['EM EXEMPLO.COM/BBB']);
   });
 });
+
+describe('#345: o ⌘U e o importador não partem um endereço', () => {
+  it('a barra do endereço não é a barra das versões: "GSHOW.COM/BBB" fica numa marca só', async () => {
+    const { ehVersoes } = await import('../src/importar/interpretar');
+    expect(ehVersoes('EXEMPLO.COM/BBB')).toBe(false);
+    expect(ehVersoes('CONSULTE O REGULAMENTO EM EXEMPLO.COM/BBB')).toBe(false);
+    expect(ehVersoes('www.exemplo.com.br/bbb27/regulamento')).toBe(false);
+    // as versões continuam versões
+    expect(ehVersoes('AMANHÃ/HOJE')).toBe(true);
+    expect(ehVersoes('SPA/ME')).toBe(true);
+  });
+});
+
+describe('#345: acertar a pontuação de uma marca leva o nome limpo ao card, como acerto', () => {
+  it('a marca acertada (". 1 VAGA" vira "1 VAGA") renomeia o item do card que ainda tem a pontuação', async () => {
+    const { acertosDaPontuacao } = await import('../src/modelo/checklistDoCard');
+    expect(acertosDaPontuacao({ visto: ['. 1 VAGA NO REALITY 27', 'PAREDAO'], agora: ['1 VAGA NO REALITY 27', 'PAREDAO'], artes: ['. 1 VAGA NO REALITY 27', 'PAREDAO'] })).toEqual([{ antes: '. 1 VAGA NO REALITY 27', depois: '1 VAGA NO REALITY 27' }]);
+  });
+  it('o card que já tem o nome limpo, a marca que continua com a sobra e o nome que mudou de verdade não são acerto', async () => {
+    const { acertosDaPontuacao } = await import('../src/modelo/checklistDoCard');
+    expect(acertosDaPontuacao({ visto: ['. 1 VAGA'], agora: ['1 VAGA'], artes: ['1 VAGA'] })).toEqual([]);
+    expect(acertosDaPontuacao({ visto: ['. 1 VAGA'], agora: ['1 VAGA,'], artes: ['. 1 VAGA'] })).toEqual([]);
+    expect(acertosDaPontuacao({ visto: ['. 1 VAGA'], agora: ['2 VAGAS'], artes: ['. 1 VAGA'] })).toEqual([]);
+    // o acento e a caixa continuam como estão (só a pontuação sobrando é acerto)
+    expect(acertosDaPontuacao({ visto: ['AMANHA'], agora: ['AMANHÃ'], artes: ['AMANHA'] })).toEqual([]);
+  });
+});

@@ -191,6 +191,32 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
       await p.waitForTimeout(200);
       const y1 = await p.evaluate(() => scrollY);
       assert.ok(y1 < y0 - 400, `${nome}: arrastar a janela para cima rola o texto para cima (${y0} → ${y1})`);
+      // #345: o quadro pego fica preso no ponto em que foi pego: sem pulo ao pegar, e a rolagem acompanha o ponteiro.
+      // No alto do texto (a janela presa em cima) e pegando longe do meio dela, que era onde o pulo aparecia
+      for (const [rolagem, onde] of [[0, 0.85], [3000, 0.15], [3000, 0.85]]) {
+        await p.evaluate((y) => scrollTo(0, y), rolagem);
+        await p.waitForTimeout(300);
+        const q = await janela.boundingBox();
+        const x = q.x + q.width / 2;
+        const y = q.y + q.height * onde;
+        const antes = await p.evaluate(() => scrollY);
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.waitForTimeout(250);
+        const pegou = await p.evaluate(() => scrollY);
+        assert.ok(Math.abs(pegou - antes) <= 1, `${nome}: pegar o quadro (em ${onde}) não pula (${antes} → ${pegou})`);
+        const passos = [];
+        for (const d of [12, 24, 36, 48, 60]) {
+          await p.mouse.move(x, y + d);
+          await p.waitForTimeout(60);
+          const [b, sy] = await Promise.all([janela.boundingBox(), p.evaluate(() => scrollY)]);
+          passos.push({ d, preso: Math.round((y + d - b.y) - (y - q.y)), sy });
+        }
+        await p.mouse.up();
+        // no alto, a janela presa em cima cresce embaixo antes de andar: lá, só o pulo e a rolagem contam
+        if (rolagem) assert.ok(passos.every((x) => Math.abs(x.preso) <= 3), `${nome}: o quadro fica preso no ponteiro (${JSON.stringify(passos)})`);
+        assert.ok(passos.every((x, i) => x.sy > (i ? passos[i - 1].sy : antes)), `${nome}: a rolagem acompanha o ponteiro, sempre para baixo (${antes}, ${JSON.stringify(passos)})`);
+      }
       // digitar no roteiro longo: nenhum desenho a cada tecla, e o desenho rápido quando a digitação para
       if (tema === 'light') {
         // o texto da revisão chega trancado: abre o cadeado para digitar
