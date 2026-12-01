@@ -2305,6 +2305,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.warn(`[mudanças] não consegui olhar: ${motivo}`);
     }
     if (!aviso) return;
+    // #352: com o aviso do Trello ligado, a Produção que mudou (entregue) leva as artes do envio ao acervo, sem esperar
+    // alguém abrir a agenda
+    if (aviso.producoes && avisoLigado(env) && acervo.ligado && acervo.grava) void registrarNoAcervo();
     void cache.publicar(FILA, { tipo: 'mudou', ...aviso }).catch(() => {});
     // a aba aberta antes desta versão do PROMeiro ouve só o aviso das Produções (#322)
     if (aviso.producoes) void cache.publicar(FILA, { tipo: 'producoes' }).catch(() => {});
@@ -2901,10 +2904,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // os cards de filme que saíram (finalizados ou entregues) levam as artes ao acervo do filme. A fila não mostra mais
   // os filmes (ela é a revisão dos roteiros), então o servidor confere sozinho: 1 min depois de subir e de 10 em 10 min
   // (a condição é olhada a cada vez: a configuração pode mudar com o servidor de pé)
+  /** #352: com o aviso do Trello ligado, o andamento do card de filme que já é Produção vem dela (não do Trello). */
+  const andamentoDosFilmes = () => (avisoLigado(env) ? { doPROMeiro: (card) => producoes.andamentoDoCard(card) } : undefined);
   {
     const conferirFilmes = () => {
       if (!(trello.filmesProximos && acervo.ligado && acervo.grava)) return;
-      void trello.filmesProximos(14).then(filmesNoAcervo).catch((e) => console.warn(`[filmes] ${e instanceof Error ? e.message : e}`));
+      void trello.filmesProximos(14, andamentoDosFilmes()).then(filmesNoAcervo).catch((e) => console.warn(`[filmes] ${e instanceof Error ? e.message : e}`));
     };
     setTimeout(conferirFilmes, 60_000).unref?.();
     setInterval(conferirFilmes, 600_000).unref?.();
@@ -2939,14 +2944,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const lido = await cadastros.ler().catch(() => null);
     return (lido?.atracoes ?? []).map((a) => nomeComparavel(a.nome ?? '')).sort().join('|');
   };
-  async function registrarNoAcervo(andamento) {
+  /** O envio saiu (entregue ou FINALIZADO)? Com o aviso do Trello ligado (#352), pela Produção do PROMeiro (Entregue);
+      sem ela, ou com o aviso desligado, pelo andamento lido (a produção da arte). */
+  function saiuParaOAcervo(e, andamento) {
+    const p = avisoLigado(env) ? producoes.doRoteiro({ roteiro: e.roteiro_id, card: e.card_id }) : null;
+    if (p) return p.etapa === 'entregue';
+    const a = andamento[e.roteiro_id];
+    return !!a && (a.entregue || a.status.some((s) => /FINALIZADO/i.test(s)));
+  }
+  async function registrarNoAcervo(andamento = {}) {
     if (registrando) return;
     registrando = true;
     try {
-      const sairam = q.paraOAcervo.all().filter((e) => {
-        const a = andamento[e.roteiro_id];
-        return a && (a.entregue || a.status.some((s) => /FINALIZADO/i.test(s)));
-      });
+      const sairam = q.paraOAcervo.all().filter((e) => saiuParaOAcervo(e, andamento));
       const atracaoDe = await atracoesSemFicha(sairam.filter((e) => !e.atracao));
       // a assinatura do cadastro, lida só quando algum card espera por ele
       const assinatura = sairam.some((e) => semAtracaoNoAcervo.has(e.card_id)) ? await assinaturaDasAtracoes() : null;
@@ -5307,7 +5317,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const enviado = (l) => l.envio_estado === 'enviado' || l.envio_estado === 'duplicado' || l.envio_estado === ENVIO_HERDADO;
       const itens = linhas.map((l) => ({ id: l.id, card: l.envio_card, claquete: JSON.parse(l.meta).claquete ?? '', ...(enviado(l) ? {} : { naFila: true }) }));
       // a prioridade que vale (#247): a da lista do e-mail, ou o ajuste à mão enquanto a lista não muda a claquete
-      const dados = prioridade.noAndamento(await trello.andamento(itens), itens);
+      // #352: com o aviso do Trello ligado, o andamento de cada enviado é o da Produção do PROMeiro (ao vivo), pela
+      // mesma ligação do prazo e do id dela (o card do envio ou o Roteiro); o Teable só enquanto ela não existe
+      const doPROMeiro = avisoLigado(env) ? (i) => producoes.andamentoDoRoteiro({ roteiro: i.id, card: i.card }) : null;
+      const dados = prioridade.noAndamento(await trello.andamento(itens, doPROMeiro ? { doPROMeiro } : undefined), itens);
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
       return json(res, 200, comAsCampanhasNaAgenda(dados, linhas.filter(enviado)));
@@ -5398,7 +5411,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/filmes' && req.method === 'GET') {
       // os filmes dos próximos dias, com o andamento do card (a mesma produção da arte das claquetes)
-      const filmes = await trello.filmesProximos?.(14).catch((e) => (console.warn(`[filmes] ${e instanceof Error ? e.message : e}`), [])) ?? [];
+      const filmes = await trello.filmesProximos?.(14, andamentoDosFilmes()).catch((e) => (console.warn(`[filmes] ${e instanceof Error ? e.message : e}`), [])) ?? [];
       void filmesNoAcervo(filmes);
       return json(res, 200, filmes);
     }

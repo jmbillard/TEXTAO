@@ -1073,15 +1073,22 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const [claqueteNova, setClaqueteNova] = useState('');
 
   const carregar = () => armazenamento.listar().then(setRoteiros, () => setRoteiros([]));
-  // o andamento na produção da arte (a etapa dos cards): junto com a fila, a cada minuto só com a aba à vista, e de
-  // novo quando a aba volta à vista ou ganha o foco (o servidor guarda por 30 s)
+  // o andamento dos cards (a etapa): junto com a fila, a cada minuto só com a aba à vista, e de novo quando a aba volta
+  // à vista ou ganha o foco. Com o aviso do Trello ligado, vem das Produções, ao vivo (#352); sem ele, da produção da
+  // arte, que o servidor guarda por 30 s
   const [andamento, setAndamento] = useState<Record<string, Andamento>>({});
+  // a leitura mais nova vence (#352): a resposta de uma leitura antiga que chega depois não desfaz a mudança ao vivo
+  const leituraDoAndamento = useRef(0);
+  const lerOAndamento = useCallback(() => {
+    const n = ++leituraDoAndamento.current;
+    void armazenamento.andamento().then((a) => n === leituraDoAndamento.current && setAndamento(a));
+  }, []);
   // vem também para a fila de revisão: quais roteiros estão na lista de prioridade
   const temRoteiros = !!roteiros?.length;
   useEffect(() => {
     if (!temRoteiros) return;
     const ler = () => {
-      if (document.visibilityState === 'visible') void armazenamento.andamento().then(setAndamento);
+      if (document.visibilityState === 'visible') lerOAndamento();
     };
     ler();
     const t = setInterval(ler, LER_ANDAMENTO_MS);
@@ -1095,13 +1102,17 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       window.removeEventListener('focus', ler);
       window.removeEventListener(PRIORIDADE_MUDOU, ler);
     };
-  }, [temRoteiros, roteiros]);
+  }, [temRoteiros, roteiros, lerOAndamento]);
   useEffect(() => {
     void carregar();
   }, [chegou]);
   // ao vivo (#344): um roteiro ou uma Produção mudou no servidor (o Trello, outra pessoa, o Padeiro): a fila e a agenda
   // releem (o andamento vem junto)
-  useAoMudar(armazenamento.tipo === 'servidor' ? { roteiros: true, producoes: true } : null, () => void carregar());
+  useAoMudar(armazenamento.tipo === 'servidor' ? { roteiros: true, producoes: true } : null, () => {
+    void carregar();
+    // o andamento junto, sem esperar a lista voltar (#352: com o aviso do Trello, vem das Produções, ao vivo)
+    if (temRoteiros && document.visibilityState === 'visible') lerOAndamento();
+  });
 
   // fila ao vivo: o que os colegas sobem aparece aqui na hora, com a mesma animação
   const [deOutros, setDeOutros] = useState<string[]>([]);

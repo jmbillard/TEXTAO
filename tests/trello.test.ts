@@ -832,6 +832,22 @@ describe('filmes na fila', () => {
     await t.filmesProximos(14);
     expect(pedidos).toHaveLength(1);
   });
+
+  it('#352: com o andamento da Produção (o aviso do Trello ligado), o card que já é Produção não é lido no Trello', async () => {
+    const pedidos: string[] = [];
+    const buscar = async (endereco: string) => (pedidos.push(endereco), { ok: true, status: 200, json: async () => [], text: async () => '' });
+    const consultar = async () => [
+      { id: 'recExib1', card: '6b04334f81cc4c3dcdf0ebca', data: '2026-12-06', filme: 'Duro de Matar (1988)', filme_id: 'recFilme', sessao: 'Cinemaço', artes: 'HOJE' },
+      { id: 'recExib2', card: '6b04334f81cc4c3dcdf0ebcb', data: '2026-12-07', filme: 'Filme Ignorado (2000)', filme_id: 'recFilme2', sessao: 'Cinemaço', artes: 'HOJE' },
+    ];
+    const t = criarTrello(ENV, { buscar, consultar });
+    const doPROMeiro = (card: string) =>
+      card.endsWith('ca') ? { status: ['FILME', 'FINALIZADO'], designers: ['Designer Um'], entregue: true, ignorar: false } : { status: ['IGNORAR'], designers: [], entregue: false, ignorar: true };
+    const filmes = await t.filmesProximos(14, { doPROMeiro });
+    expect(pedidos).toEqual([]);
+    expect(filmes.map((f: { card: string }) => f.card)).toEqual(['6b04334f81cc4c3dcdf0ebca']);
+    expect(filmes[0]).toMatchObject({ status: ['FINALIZADO'], designers: ['Designer Um'], entregue: true });
+  });
 });
 
 describe('✓ já existe: no envio, a arte confirmada entra no acervo da atração', () => {
