@@ -208,7 +208,7 @@ O bloco do Editor (#272) com o **hoje do editor**: a **união** das claquetes de
 com as Produções em que ele é o **editor gravado** (o editor do Roteiro ligado), sem repetir o card. A Produção só com o
 nome dele entra pelo dia em que vai ao ar (hoje; sem o dia ou num dia que passou, enquanto a arte não foi entregue).
 Na cabeça, o turno e a ilha de hoje ("14:00–22:00 · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
-("Arte OK", "Produzindo") e, na arte pronta, o copiar das **bases**. A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
+("Arte OK", "Produzindo") e, na arte pronta, o copiar da **saída da arte** (de onde a edição pega as artes para importar). A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
 Não confundir com a "Minha pauta" da Pauta da edição (a mesma ideia, só com a pauta, dia a dia).
 
 **Próximos dias** (no Hoje):
@@ -337,7 +337,8 @@ atração** (dentro de uma categoria há os três acervos).
 _Evitar_: tipo da atração, gênero (no código)
 
 **Base da edição**:
-A pasta por onde a edição manda as bases para o design trabalhar, pela regra `EDIT RJ / CATEGORIA / ATRAÇÃO /
+A pasta onde a edição deixa uma **prévia da base** para o design trabalhar (o editor não trabalha nela: o projeto do
+AVID fica em outro servidor), pela regra `EDIT RJ / CATEGORIA / ATRAÇÃO /
 CLAQUETE` (#220), escrita com os **tokens do caminho** (#244): `{edit}\{categoria}\{atracao}\{claquete}`. A praça da
 claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); a categoria e a atração saem como o Padeiro escreve as pastas (em
 maiúsculas, sem acento); a claquete, sem o que o Windows recusa (a barra da data vira hífen) e sem o **código das
@@ -896,7 +897,8 @@ ligados, nada é espelhado; o Teable que falha não muda nada no PROMeiro.
 _Evitar_: pastas da atração (no card do filme)
 
 **Saída da arte** (no card aberto universal, #233):
-A pasta onde a arte fica e de onde a edição pega: a pasta de output da atração no cadastro. Vem em destaque (o fundo
+A pasta onde a arte fica e de onde a edição pega as artes para importar no projeto dela: a pasta de output da atração
+no cadastro. Vem em destaque (o fundo
 tingido), entre as bases e o projeto (o `.aep` da claquete, sem o código das versões, na pasta de projetos da atração).
 Sem atração, o pedaço que falta aparece tracejado ("atração"), depois da pasta de cima mais comum entre as atrações, e o
 card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e a saída, não o projeto (não tem
