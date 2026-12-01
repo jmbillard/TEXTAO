@@ -50,6 +50,8 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
   let avisouCopia = false;
   let lidoEm = 0;
   let emCurso = null;
+  /** Já há uma lista para devolver (uma leitura boa ou a cópia local): a releitura não faz ninguém esperar. */
+  let temGuardado = !!daCopia;
 
   /* Com a pauta no Postgres do Teable, a cópia dela é a das linhas (pauta.mjs): a pauta lida pela API não vai também
      para a cópia do vocabulário (#205). Sem o Postgres, é a única cópia da pauta, e vai. */
@@ -208,6 +210,37 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
     return novo;
   }
 
+  /** Lê o Teable (ou o cache) uma vez por vez: quem pede durante a leitura recebe a mesma. Nunca rejeita. */
+  function reler() {
+    emCurso ??= (async () => {
+      const doCache = await cache?.ler('vocabulario');
+      if (doCache) return void ((guardado = doCache), (temGuardado = true));
+      guardado = comRecentes(await carregar());
+      temGuardado = true;
+      estado.em = new Date().toISOString();
+      estado.erroApi = '';
+      console.log(`[vocabulário] ${guardado.programas?.length ?? 0} atrações, pelo ${estado.origem || '—'}`);
+      await cache?.guardar('vocabulario', guardado, VALIDADE_MS / 1000);
+      copia?.guardar('vocabulario', paraACopia(guardado));
+      avisouCopia = false;
+    })()
+      .catch((e) => {
+        estado.erroApi = `${e.message} ${e.cause?.code ?? e.cause?.message ?? ''}`.trim();
+        estado.origem = copia?.ler('vocabulario') ? 'cópia local antiga' : 'nenhuma';
+        console.error('[vocabulário] não consegui ler o Teable:', e.message, e.cause?.code ?? e.cause?.message ?? '');
+        const c = copia?.ler('vocabulario');
+        if (c && !avisouCopia) {
+          avisouCopia = true;
+          console.log(`[vocabulário] usando a cópia local de ${c.em.slice(0, 16).replace('T', ' ')} (UTC)`);
+        }
+      })
+      .finally(() => {
+        lidoEm = Date.now();
+        emCurso = null;
+      });
+    return emCurso;
+  }
+
   return {
     ligado,
     parar: () => banco?.end?.().catch(() => {}),
@@ -224,37 +257,18 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
       if (emCurso) await emCurso.catch(() => {});
       lidoEm = 0;
       await cache?.guardar('vocabulario', null, 1);
-      return this.ler();
+      // quem cadastrou espera a leitura nova (a atração dele vale na hora); as telas, não (ler)
+      if (ligado) await reler();
+      return guardado;
     },
+    /** A lista guardada, na hora: depois da validade, a releitura vai em segundo plano e nenhum pedido espera o Teable
+        (a tela de produções, a busca, o Hoje). Só a primeira leitura, sem nada guardado (nem a cópia local), espera. A
+        atração cadastrada pelo PROMeiro vale na hora (renovar); a cadastrada direto no Teable, na releitura seguinte. */
     async ler() {
       if (!ligado) return guardado;
       if (Date.now() - lidoEm < VALIDADE_MS) return guardado;
-      emCurso ??= (async () => {
-        const doCache = await cache?.ler('vocabulario');
-        if (doCache) return void (guardado = doCache);
-        guardado = comRecentes(await carregar());
-        estado.em = new Date().toISOString();
-        estado.erroApi = '';
-        console.log(`[vocabulário] ${guardado.programas?.length ?? 0} atrações, pelo ${estado.origem || '—'}`);
-        await cache?.guardar('vocabulario', guardado, VALIDADE_MS / 1000);
-        copia?.guardar('vocabulario', paraACopia(guardado));
-        avisouCopia = false;
-      })()
-        .catch((e) => {
-          estado.erroApi = `${e.message} ${e.cause?.code ?? e.cause?.message ?? ''}`.trim();
-          estado.origem = copia?.ler('vocabulario') ? 'cópia local antiga' : 'nenhuma';
-          console.error('[vocabulário] não consegui ler o Teable:', e.message, e.cause?.code ?? e.cause?.message ?? '');
-          const c = copia?.ler('vocabulario');
-          if (c && !avisouCopia) {
-            avisouCopia = true;
-            console.log(`[vocabulário] usando a cópia local de ${c.em.slice(0, 16).replace('T', ' ')} (UTC)`);
-          }
-        })
-        .finally(() => {
-          lidoEm = Date.now();
-          emCurso = null;
-        });
-      await emCurso;
+      const lendo = reler();
+      if (!temGuardado) await lendo;
       return guardado;
     },
   };
