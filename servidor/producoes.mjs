@@ -31,6 +31,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ETAPAS, producaoDaLinha } from '../src/modelo/producao.ts';
+import { etapaPeloCard } from '../src/modelo/avisoDoTrello.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -649,6 +650,21 @@ export function criarProducoes(db) {
     mudarApagada: db.prepare('UPDATE producoes SET apagada = ? WHERE id = ?'),
     apagadasComTrello: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"trello\":\"pendente\"%'"),
     mudarForaDoTrello: db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?'),
+    /* ---------- o aviso do Trello em dia (#322) ---------- */
+    // o último evento da família, inteiro: o aviso que só repete o estado dela (o espelho do que o PROMeiro fez) não entra
+    ultimoDaEtapaInteiro: db.prepare(`SELECT tipo, campo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo IN (${DA_ETAPA.map(() => '?').join(', ')}) ORDER BY quando DESC, anotado_em DESC LIMIT 1`),
+    ultimoDoItemInteiro: db.prepare('SELECT tipo, campo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo IN (?, ?) AND COALESCE(depois, antes) = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1'),
+    ultimoDoCampoInteiro: db.prepare("SELECT tipo, campo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo = 'campo' AND campo = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
+    ultimoDaEtiquetaInteiro: db.prepare("SELECT tipo, campo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo = 'etiqueta' AND campo = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
+    doCardDoAviso: db.prepare('SELECT etapa, marcador, designers, etiquetas_trello, prazo_em, fora_do_trello FROM producoes WHERE id = ?'),
+    mudarEtiquetas: db.prepare('UPDATE producoes SET etiquetas_trello = ?, atualizada_em = ? WHERE id = ?'),
+    mudarMarcador: db.prepare('UPDATE producoes SET marcador = ?, atualizada_em = ? WHERE id = ?'),
+    mudarClaquete: db.prepare('UPDATE producoes SET claquete = ?, atualizada_em = ? WHERE id = ?'),
+    mudarPrioridade: db.prepare('UPDATE producoes SET prioridade = ?, atualizada_em = ? WHERE id = ?'),
+    mudarComplexidade: db.prepare('UPDATE producoes SET complexidade = ?, atualizada_em = ? WHERE id = ?'),
+    // o Roteiro enviado para o card (o envio mais recente), para a Produção que o aviso criou
+    envioDoCard: db.prepare('SELECT e.roteiro_id, r.meta FROM envios e JOIN roteiros r ON r.id = e.roteiro_id WHERE e.card_id = ? ORDER BY e.em DESC LIMIT 1'),
+    ligarORoteiro: db.prepare('UPDATE producoes SET roteiro_id = ?, exibicao_em = COALESCE(exibicao_em, ?), atualizada_em = ? WHERE id = ? AND roteiro_id IS NULL'),
     // o último evento do pedido na Produção: o "novo" da Entrada (#211)
     ultimoPedido: db.prepare("SELECT campo, quando FROM eventos WHERE producao_id = ? AND +tipo = 'pedido' ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     // as Produções que a sugestão do pedido lê: as não arquivadas que entraram desde a data, as que ainda vão ao ar e as abertas
@@ -734,6 +750,8 @@ export function criarProducoes(db) {
     if (DA_ARTE.includes(ev.tipo)) return q.ultimoDoItem.get(id, ...DA_ARTE, ev.depois ?? ev.antes)?.quando ?? null;
     if (DAS_ARTES_DO_CARD.includes(ev.tipo)) return q.ultimoDoItem.get(id, ...DAS_ARTES_DO_CARD, ev.depois ?? ev.antes)?.quando ?? null;
     if (ev.tipo === 'campo') return q.ultimoDoCampo.get(id, ev.campo)?.quando ?? null;
+    if (ev.tipo === 'etiqueta') return q.ultimoDaEtiquetaInteiro.get(id, ev.campo)?.quando ?? null;
+    if (ev.tipo === 'fora-do-trello') return null;
     if (ev.tipo === DO_FOGO) return q.ultimoDoFogo.get(id, ev.campo)?.quando ?? null;
     return q.ultimoDaEtapa.get(id, ...DA_ETAPA)?.quando ?? null;
   }
@@ -793,14 +811,72 @@ export function criarProducoes(db) {
     }
   }
 
+  /** O último evento da família do evento, inteiro (null sem nenhum, e no evento sem família). */
+  function ultimoInteiroDaFamilia(id, ev) {
+    if (DO_DESIGNER.includes(ev.tipo)) return q.ultimoDoItemInteiro.get(id, ...DO_DESIGNER, ev.depois ?? ev.antes) ?? null;
+    if (DA_ARTE.includes(ev.tipo)) return q.ultimoDoItemInteiro.get(id, ...DA_ARTE, ev.depois ?? ev.antes) ?? null;
+    if (ev.tipo === 'campo') return q.ultimoDoCampoInteiro.get(id, ev.campo) ?? null;
+    if (ev.tipo === 'etiqueta') return q.ultimoDaEtiquetaInteiro.get(id, ev.campo) ?? null;
+    if (DA_ETAPA.includes(ev.tipo)) return q.ultimoDaEtapaInteiro.get(id, ...DA_ETAPA) ?? null;
+    return null;
+  }
+
+  /** O Roteiro enviado para o card (o envio), na Produção que ainda não tem: o texto, a exibição e o editor (#322). */
+  function ligarORoteiro(id, cardId, em = new Date().toISOString()) {
+    const e = cardId ? q.envioDoCard.get(cardId) : null;
+    if (!e?.roteiro_id) return false;
+    let exibicao = null;
+    try {
+      exibicao = String(JSON.parse(e.meta)?.dataExibicao ?? '').trim() || null;
+    } catch {
+      // meta ilegível: o Roteiro liga, sem a data
+    }
+    return Number(q.ligarORoteiro.run(e.roteiro_id, exibicao, em, id).changes ?? 0) > 0;
+  }
+
+  /** O mesmo instante (o due do card e o prazo, em formas diferentes de escrever)? */
+  const mesmoInstante = (a, b) => !!a && !!b && Date.parse(a) === Date.parse(b);
+
+  /**
+   * O que o aviso muda além do que os outros eventos mudam (#322; mudarAProducao): a marca "fora do Trello" (#297) do
+   * card arquivado (a do apagado é a do evento próprio), as etiquetas do card (#282), a claquete, a prioridade e a
+   * complexidade. Depois de um membro ou de uma etiqueta, a etapa e o marcador pela regra da etapa (etapaPeloCard): a
+   * etapa que muda vira um evento a mais, da mesma ação.
+   */
+  function mudarPeloAviso(id, ev, em) {
+    const a = q.doCardDoAviso.get(id);
+    if (!a) return 0;
+    const fora = lerApagada(a.fora_do_trello)?.como ?? null;
+    if (ev.tipo === 'arquivada' && fora !== 'apagado') q.mudarForaDoTrello.run(JSON.stringify({ como: 'arquivado', em }), id);
+    else if (ev.tipo === 'desarquivada' && fora === 'arquivado') q.mudarForaDoTrello.run(null, id);
+    else if (ev.tipo === 'etiqueta') q.mudarEtiquetas.run(comOuSem(a.etiquetas_trello, ev.campo, !!ev.depois), em, id);
+    else if (ev.tipo === 'campo' && ev.campo === 'claquete' && ev.depois) q.mudarClaquete.run(ev.depois, em, id);
+    else if (ev.tipo === 'campo' && ev.campo === 'prioridade') q.mudarPrioridade.run(ev.depois ?? '', em, id);
+    else if (ev.tipo === 'campo' && ev.campo === 'complexidade') q.mudarComplexidade.run(ev.depois ?? '', em, id);
+    if (!DO_DESIGNER.includes(ev.tipo) && ev.tipo !== 'etiqueta') return 0;
+    const agora = q.doCardDoAviso.get(id);
+    const { etapa, marcador } = etapaPeloCard({ etapa: agora.etapa, designers: lista(agora.designers), etiquetas: lista(agora.etiquetas_trello) });
+    if (marcador !== (agora.marcador ?? '')) q.mudarMarcador.run(marcador, em, id);
+    if (etapa === agora.etapa) return 0;
+    const daEtapa = { ...ev, tipo: 'etapa', campo: null, antes: agora.etapa, depois: etapa, acao: `${ev.acao}:etapa` };
+    if (atrasado(id, daEtapa)) return 0;
+    const n = Number(q.anotar.run(randomUUID(), id, 'etapa', null, agora.etapa, etapa, ev.quem?.id ?? null, ev.quem?.nome ?? null, ev.quando, daEtapa.acao, em).changes ?? 0);
+    if (n) mudarAProducao(id, daEtapa, em, []);
+    return n;
+  }
+
   /**
    * Anota os eventos do aviso do Trello (src/modelo/avisoDoTrello.ts), numa transação: "criada" faz a Produção do card
-   * quando ainda não há nenhuma (a claquete é o nome do card; a praça, a que a claquete indica); os outros só valem
-   * para o card que já é Produção (o resto é card fora do domínio e é ignorado). O id da ação do Trello não repete.
+   * quando ainda não há nenhuma (a claquete é o nome do card; a praça, a que a claquete indica; o Roteiro, o do envio
+   * para o card); os outros só valem para o card que já é Produção (o resto é card fora do domínio e é ignorado). O id
+   * da ação do Trello não repete.
    * Com `criar: false` (a recuperação das ações do quadro), nem o "criada" faz Produção: o quadro tem muito card
    * avulso, e a carga vem do Teable; só o aviso ao vivo cria.
    * Depois de anotado, o evento muda a Produção (se não é atrasado na família dele): a etapa, os designers, as artes
-   * marcadas, a praça.
+   * marcadas, a praça, e o que só o aviso muda (mudarPeloAviso). O card apagado no Trello ganha a marca "fora do
+   * Trello" sempre (#297). O aviso que só repete o último evento da família (o PROMeiro pegou, e o Trello avisa o membro
+   * que o próprio PROMeiro pôs) e o due igual ao prazo (o espelho do prazo, #222) não viram evento de novo: contam como
+   * repetidos.
    * @returns { anotados, repetidos, ignorados }
    */
   function anotar(eventos, pracas = pracasRegistradas(), { criar = true } = {}) {
@@ -823,12 +899,28 @@ export function criarProducoes(db) {
           id = randomUUID();
           const claquete = String(ev.claquete ?? '').trim();
           q.criarDoAviso.run(id, claquete, reconhecerPraca(claquete, pracas), ev.depois, ev.cardId, ev.quando, em, em);
+          ligarORoteiro(id, ev.cardId, em);
+        }
+        if (ev.tipo === 'campo' && ev.campo === 'entrega' && mesmoInstante(ev.depois, q.doCardDoAviso.get(id)?.prazo_em)) {
+          r.repetidos++;
+          continue;
         }
         const ultimo = ultimoDaFamilia(id, ev);
+        const vale = !ultimo || ev.quando >= ultimo;
+        const igual = vale && ev.tipo !== 'criada' ? ultimoInteiroDaFamilia(id, ev) : null;
+        if (igual && igual.tipo === ev.tipo && (igual.campo ?? null) === (ev.campo ?? null) && (igual.depois ?? null) === (ev.depois ?? null)) {
+          r.repetidos++;
+          continue;
+        }
         q.anotar.run(randomUUID(), id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, ev.quem?.id ?? null, ev.quem?.nome ?? null, ev.quando, ev.acao, em);
         r.anotados++;
+        // o card apagado no Trello (#297): a marca, de qualquer jeito (não há volta pelo Trello)
+        if (ev.tipo === 'fora-do-trello') q.mudarForaDoTrello.run(JSON.stringify({ como: ev.depois || 'apagado', em }), id);
         // o atrasado (mais velho que o último da família) fica só no histórico
-        if (!ultimo || ev.quando >= ultimo) mudarAProducao(id, ev, em, pracas);
+        else if (vale) {
+          mudarAProducao(id, ev, em, pracas);
+          r.anotados += mudarPeloAviso(id, ev, em);
+        }
       }
       db.exec('COMMIT');
     } catch (e) {
@@ -1743,6 +1835,12 @@ export function criarProducoes(db) {
     mudarApagada: (id, apagada) => void q.mudarApagada.run(JSON.stringify(apagada), id),
     /** As apagadas que esperam sair do Trello (#297): [{ id, apagada }]. */
     apagadasComTrelloPendente: () => q.apagadasComTrello.all().map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada?.trello === 'pendente'),
+    /** Liga ao Roteiro do envio a Produção do card que ainda não tem (#322: o aviso do card novo chega antes de o envio
+        terminar). @returns se ligou */
+    ligarORoteiroDoCard(cardId) {
+      const id = cardId ? q.daUltimaDoCard.get(String(cardId))?.id : null;
+      return id ? ligarORoteiro(id, String(cardId)) : false;
+    },
     /** Marca (ou, com null, desmarca) o card fora do Trello (#297). @returns true quando mudou */
     marcarForaDoTrello(id, como) {
       const l = typeof id === 'string' && id ? q.doId.get(id) : null;

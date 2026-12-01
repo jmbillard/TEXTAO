@@ -1,5 +1,5 @@
 import { armazenamento, pedir } from './armazenamento';
-import { ouvirFila } from './eventos';
+import { ouvirEmSilencio } from './eventos';
 import type { Ancora, Comentario, Quem } from '../modelo/comentarios';
 import type { SugestaoNova } from '../modelo/sugestoes';
 
@@ -53,25 +53,11 @@ export async function lerAvisos(): Promise<Avisos> {
 /** O que chega ao vivo: os comentários de um roteiro mudaram, ou alguém viu os avisos dele. */
 export type AvisoDeComentario = { tipo: 'comentarios' | 'avisos'; id: string; por: string } | { tipo: 'reconectou' };
 
-const ouvintes = new Set<(a: AvisoDeComentario) => void>();
-let conexao: { parar: () => void } | null = null;
-
-/** Escuta os avisos dos comentários ao vivo; devolve o parar. Uma conexão por página, aberta enquanto alguém escuta. */
+/** Escuta os avisos dos comentários ao vivo; devolve o parar. A mesma conexão de quem escuta em silêncio (a da fila,
+    só com os avisos), uma por página. */
 export function ouvirComentarios(aoReceber: (a: AvisoDeComentario) => void): () => void {
-  if (!comServidor() || typeof WebSocket === 'undefined') return () => {};
-  ouvintes.add(aoReceber);
-  // a mesma conexão da fila, só com os comentários
-  conexao ??= ouvirFila(
-    (e) => {
-      if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'reconectou') for (const o of ouvintes) o(e);
-    },
-    { so: 'comentarios' },
-  );
-  return () => {
-    ouvintes.delete(aoReceber);
-    if (!ouvintes.size) {
-      conexao?.parar();
-      conexao = null;
-    }
-  };
+  if (!comServidor()) return () => {};
+  return ouvirEmSilencio((e) => {
+    if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'reconectou') aoReceber(e);
+  });
 }

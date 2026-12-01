@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { apagarProducao, devolverProducao } from '../dados/armazenamento';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
+import { ouvirProducoes } from '../dados/eventos';
 
 /* Apagar no card aberto (#297), do lado da tela: a Produção apagada some na hora de todas as telas (as Produções, o
    Hoje, a Pauta, as contagens), antes de o servidor responder, e a caixinha do desfazer (60 s, a mesma de sempre com o
@@ -25,11 +26,16 @@ const ouvir = (f: () => void) => (ouvintes.add(f), () => void ouvintes.delete(f)
 /** As Produções apagadas agora nesta janela (para tirar das listas na hora). */
 export const useApagadas = (): ReadonlySet<string> => useSyncExternalStore(ouvir, () => fotografia, () => fotografia);
 
-/** Relê as telas quando o apagar volta atrás (o desfazer, a recusa). */
+/** Relê as telas quando o apagar volta atrás (o desfazer, a recusa) e quando o aviso do Trello mudou alguma Produção
+    (#322: o servidor avisa ao vivo, e as Vagas da tela mostram o card que entrou, saiu ou mudou de coluna). */
 export function useRelerQuandoMudar(reler: () => void) {
   useEffect(() => {
     window.addEventListener(PRODUCOES_MUDARAM, reler);
-    return () => window.removeEventListener(PRODUCOES_MUDARAM, reler);
+    const parar = ouvirProducoes(reler);
+    return () => {
+      window.removeEventListener(PRODUCOES_MUDARAM, reler);
+      parar();
+    };
   }, [reler]);
 }
 
