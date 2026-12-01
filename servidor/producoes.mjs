@@ -1201,11 +1201,12 @@ export function criarProducoes(db) {
   }
 
   /**
-   * Os nomes corrigidos no Trello (#367): cada arte renomeada no Trello, com o nome que ela tinha antes e o nome que ela
-   * tem agora no card (o da renomeada, ou o de uma mudança depois dela), quem mudou e quando. Só as que ainda valem.
-   * @returns [{ antes, depois, quem (o nome, ou null), quando }]
+   * Os nomes corrigidos no card (#367, #369): cada arte renomeada no Trello ou na lista do card, com o nome que ela tinha
+   * antes e o nome que ela tem agora no card (o da renomeada, ou o de uma mudança depois dela), de onde, quem mudou e
+   * quando. Só as que ainda valem.
+   * @returns [{ antes, depois, deOnde ('trello' ou 'lista'), quem (o nome, ou null), quando }]
    */
-  function renomeadasNoTrello(id) {
+  function renomeadasNoCard(id) {
     const l = q.doId.get(id);
     if (!l) return [];
     const k = chaveDeArte;
@@ -1213,13 +1214,13 @@ export function criarProducoes(db) {
     const valem = artesQueValem(l);
     const out = [];
     eventos.forEach((e, i) => {
-      if (e.de_onde !== DE_ONDE.trello) return;
+      if (e.de_onde !== DE_ONDE.trello && e.de_onde !== DE_ONDE.lista) return;
       // o nome de agora: as mudanças depois desta, uma atrás da outra
       let agora = String(e.depois);
       for (const d of eventos.slice(i + 1)) if (k(String(d.antes)) === k(agora)) agora = String(d.depois);
       const noCard = valem.find((a) => k(a) === k(agora));
       if (!noCard || k(noCard) === k(String(e.antes))) return;
-      out.push({ antes: String(e.antes), depois: noCard, quem: e.quem_nome ?? null, quando: String(e.quando) });
+      out.push({ antes: String(e.antes), depois: noCard, deOnde: e.de_onde, quem: e.quem_nome ?? null, quando: String(e.quando) });
     });
     return out;
   }
@@ -2196,7 +2197,7 @@ export function criarProducoes(db) {
     /** O evento da arte apontada no card (#347) que o desfazer marca. */
     ultimaApontada: (id, antes, depois) => q.ultimaApontada.get(id, String(antes), String(depois))?.id ?? null,
     nomesDasArtes,
-    renomeadasNoTrello,
+    renomeadasNoCard,
     artesParaOTeable,
     teableAcompanhou,
     /** As Produções do Roteiro (#338), as que não estão arquivadas nem apagadas. */

@@ -25,6 +25,9 @@ export interface ArteSaida {
   status: 'pendente';
   /** #343: as outras marcas que viraram esta arte (as marcas no mesmo endereço, "EXEMPLO.COM" e "/BBB"); só quando há */
   juntas?: string[];
+  /** #369: o trecho da marca da versão que leva o endereço das outras ("HOJE", na arte "VEJA EM EXEMPLO.COM/BBB HOJE");
+      só quando há */
+  noTexto?: string;
 }
 export interface OrientacaoSaida {
   id: string;
@@ -400,6 +403,7 @@ function espalharOEndereco(artes: ArteSaida[], locais: { bloco: Bloco }[], versa
       versaoDe.set(primeira, primeira.texto.slice(corte));
       for (const a of doGrupo.slice(1)) {
         versaoDe.set(a, a.texto);
+        a.noTexto = a.texto;
         a.texto = prefixo + a.texto;
       }
       continue;
@@ -411,6 +415,7 @@ function espalharOEndereco(artes: ArteSaida[], locais: { bloco: Bloco }[], versa
       versaoDe.set(ultima, palavra);
       for (const a of doGrupo.slice(0, -1)) {
         versaoDe.set(a, a.texto);
+        a.noTexto = a.texto;
         a.texto += sufixo;
       }
     }

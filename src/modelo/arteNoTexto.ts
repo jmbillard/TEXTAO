@@ -7,6 +7,8 @@ import { chaveDeArte } from './diferencas.ts';
 export interface Renomeio {
   antes: string;
   depois: string;
+  /** #369: só a marca com este id (a versão que leva o endereço das outras, `renomeiosNasMarcas`) */
+  id?: string;
 }
 
 type Marca = { type: string; attrs?: Record<string, unknown> };
@@ -20,10 +22,11 @@ const TIPO_NO_FIM = /\s*\(([^()]+)\)\s*$/;
  * mesmo nome, ou o nome sem o tipo do fim, quando o `depois` tem o mesmo tipo (o tipo não vai para o texto).
  * @returns { renomeio, texto } ou null
  */
-export function textoNovoDaArte(trecho: string, renomear: readonly Renomeio[]): { renomeio: Renomeio; texto: string } | null {
+export function textoNovoDaArte(trecho: string, renomear: readonly Renomeio[], id?: unknown): { renomeio: Renomeio; texto: string } | null {
   const k = chaveDeArte(trecho);
   if (!k) return null;
   for (const r of renomear) {
+    if (r.id !== undefined && r.id !== id) continue;
     if (chaveDeArte(r.antes) === k) return { renomeio: r, texto: r.depois.trim() };
     const tipo = TIPO_NO_FIM.exec(r.antes)?.[1];
     const doDepois = TIPO_NO_FIM.exec(r.depois)?.[1];
@@ -54,7 +57,7 @@ export function reescreverArtes<D extends No>(doc: D, renomear: readonly Renomei
       let j = i;
       let trecho = '';
       while (j < filhos.length && idDaArte(filhos[j]) === id) trecho += filhos[j++].text ?? '';
-      const novo = textoNovoDaArte(trecho, renomear);
+      const novo = textoNovoDaArte(trecho, renomear, id);
       if (novo && novo.texto) {
         achados.add(novo.renomeio);
         out.push({ ...filhos[i], text: comAsPontas(trecho, novo.texto) });
@@ -144,7 +147,7 @@ export const mesmaArteNoTexto = (a: Renomeio, b: Renomeio) => {
  * separados por quebra de linha, a imagem e a quebra como um caractere. É nele que a âncora das sugestões é achada.
  * @returns { texto, artes: [{ id, de, ate }] } (os trechos de cada marca de arte, juntos quando seguidos)
  */
-export function corridoComAsArtes(doc: No): { texto: string; artes: { de: number; ate: number }[] } {
+export function corridoComAsArtes(doc: No): { texto: string; artes: { de: number; ate: number; id: unknown }[] } {
   let texto = '';
   const artes: { de: number; ate: number; id: unknown }[] = [];
   const andar = (n: No) => {
@@ -169,7 +172,7 @@ export function corridoComAsArtes(doc: No): { texto: string; artes: { de: number
     for (const f of n.content ?? []) andar(f);
   };
   andar(doc);
-  return { texto, artes: artes.map(({ de, ate }) => ({ de, ate })) };
+  return { texto, artes };
 }
 
 /**
@@ -180,9 +183,9 @@ export function corridoComAsArtes(doc: No): { texto: string; artes: { de: number
  */
 export function sugestoesDaArte(doc: No, renomear: readonly Renomeio[]): { renomeio: Renomeio; de: number; ate: number; texto: string; sugerido: string }[] {
   const { texto, artes } = corridoComAsArtes(doc);
-  return artes.flatMap(({ de, ate }) => {
+  return artes.flatMap(({ de, ate, id }) => {
     const trecho = texto.slice(de, ate);
-    const novo = textoNovoDaArte(trecho, renomear);
+    const novo = textoNovoDaArte(trecho, renomear, id);
     return novo && novo.texto ? [{ renomeio: novo.renomeio, de, ate, texto, sugerido: comAsPontas(trecho, novo.texto) }] : [];
   });
 }
@@ -201,4 +204,60 @@ export function metaComONome<M extends { complexidade?: Record<string, number>; 
   }
   if (meta.produzir?.includes(ka)) r.produzir = [...new Set(meta.produzir.map((x) => (x === ka ? kd : x)))];
   return r;
+}
+
+/** A arte com o endereço espalhado (#369): o nome inteiro, o trecho da marca da versão e o id da marca. */
+export interface ArteEspalhada {
+  id: string;
+  texto: string;
+  noTexto?: string;
+}
+
+const MAIUSCULO = (t: string) => t.trim().toUpperCase();
+
+/**
+ * Os renomeios na marca da versão (#369): a arte "VEJA EM EXEMPLO.COM/BBB HOJE" tem no texto só a marca "HOJE" (o
+ * endereço vem da versão vizinha, `espalharOEndereco` do exportar). Renomeá-la acha a versão dentro do nome inteiro e
+ * reescreve só ela, naquela marca (pelo id): "VEJA EM EXEMPLO.COM/BBB HOJE 22H" vira a marca "HOJE 22H". O nome novo
+ * sem o endereço vai inteiro para a marca.
+ * @param espalhadas as artes do texto com `noTexto`
+ * @returns os renomeios das marcas, cada um com `de` (o renomeio do nome inteiro)
+ */
+export function renomeiosNasMarcas(espalhadas: readonly ArteEspalhada[], renomear: readonly Renomeio[]): (Renomeio & { id: string; de: Renomeio })[] {
+  const out: (Renomeio & { id: string; de: Renomeio })[] = [];
+  for (const r of renomear) {
+    const n = renomeioNoTexto(r);
+    for (const a of espalhadas) {
+      if (!a.noTexto || chaveDeArte(a.texto) !== chaveDeArte(n.antes)) continue;
+      const nome = MAIUSCULO(a.texto);
+      const marca = MAIUSCULO(a.noTexto);
+      const depois = n.depois.trim();
+      let novo = depois;
+      if (nome.endsWith(marca)) {
+        const prefixo = nome.slice(0, nome.length - marca.length);
+        if (MAIUSCULO(depois).startsWith(MAIUSCULO(prefixo)) && depois.length > prefixo.trim().length) novo = depois.slice(prefixo.trimEnd().length).trim();
+      } else if (nome.startsWith(marca)) {
+        const sufixo = nome.slice(marca.length);
+        if (MAIUSCULO(depois).endsWith(MAIUSCULO(sufixo)) && depois.length > sufixo.trim().length) novo = depois.slice(0, depois.length - sufixo.trimStart().length).trim();
+      }
+      if (novo && chaveDeArte(novo) !== chaveDeArte(a.noTexto)) out.push({ antes: a.noTexto, depois: novo, id: a.id, de: r });
+    }
+  }
+  return out;
+}
+
+/**
+ * A leitura de antes do #367 (a versão sem o endereço, "HOJE") vale como a de agora ("VEJA EM EXEMPLO.COM/BBB HOJE"),
+ * #369: a diferença que é só o endereço espalhado não é mudança no card. O nome inteiro que a leitura já tem fica.
+ * @param visto os itens da última leitura (com o tipo no fim, "HOJE (RDP)", quando a arte tem vários)
+ * @param espalhadas as artes do texto de agora com `noTexto`
+ */
+export function vistoComOEndereco(visto: readonly string[], espalhadas: readonly ArteEspalhada[]): string[] {
+  const k = chaveDeArte;
+  const tem = new Set(visto.map((v) => k(semOTipo(v))));
+  return visto.map((v) => {
+    const a = espalhadas.find((x) => x.noTexto && k(x.noTexto) === k(semOTipo(v)) && !tem.has(k(x.texto)));
+    if (!a) return v;
+    return `${a.texto}${v.slice(semOTipo(v).length)}`;
+  });
 }

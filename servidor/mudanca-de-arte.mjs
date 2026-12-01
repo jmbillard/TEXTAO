@@ -38,7 +38,7 @@ import { itensDoTexto } from './artes.mjs';
  * @param reescreverNoRoteiro (roteiroId, renomear, { quem, deOnde }) => { reescritas, doc, meta }: a marca reescrita no
  *   texto do roteiro (a sala aberta, a guardada e o JSON), com a versão no histórico. Sem ela, o texto fica como está
  * @returns { aplicar(id, pedido, opcoes), noTexto(id, renomear, o), noTeable(id), irmaosDoTrello(id, renomear, o),
- *   nomesDoTrelloNoHerdado(id) }
+ *   nomesDoCardNoHerdado(id) }
  */
 export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, reescreverNoRoteiro = null }) {
   /**
@@ -177,24 +177,28 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
 
   /**
    * A versão nova subida por arquivo (#367, o `herdarDe`, sem escrito): o texto dela que ainda diz o nome de antes de uma
-   * arte corrigida no Trello recebe o nome do card, com a marca "mudou" (a revisão confere), como a V2 que espera a
-   * revisão (#364). A arte com outro nome no texto novo fica como está. Nunca lança.
+   * arte corrigida no Trello ou na lista do card (#369) recebe o nome do card, com a marca "mudou" (a revisão confere),
+   * como a V2 que espera a revisão (#364). A arte com outro nome no texto novo fica como está. Nunca lança.
    * @returns os renomeios que reescreveram o texto
    */
-  function nomesDoTrelloNoHerdado(id) {
+  function nomesDoCardNoHerdado(id) {
     try {
       const texto = producoes.textoDe(id, { comHerdado: true });
       if (!texto?.herdado) return [];
       const k = chaveDeArte;
       const itens = itensDoTexto(texto.meta, texto.doc);
       const renomear = [];
-      for (const r of producoes.renomeadasNoTrello?.(id) ?? []) {
+      for (const r of producoes.renomeadasNoCard?.(id) ?? []) {
         if (!itens.some((t) => k(t) === k(r.antes)) || itens.some((t) => k(t) === k(r.depois))) continue;
         if (!renomear.some((x) => k(x.antes) === k(r.antes))) renomear.push(r);
       }
-      return renomear.length ? reescreverOTexto(id, renomear, { deOnde: 'trello' }).feitas : [];
+      // de onde veio cada um: o histórico e a marca dizem "no Trello" ou "no card"
+      return ['trello', 'lista'].flatMap((deOnde) => {
+        const daqui = renomear.filter((r) => r.deOnde === deOnde);
+        return daqui.length ? reescreverOTexto(id, daqui, { deOnde }).feitas : [];
+      });
     } catch (e) {
-      console.warn(`[arte] os nomes do Trello não foram à versão nova de ${id}: ${e instanceof Error ? e.message : e}`);
+      console.warn(`[arte] os nomes do card não foram à versão nova de ${id}: ${e instanceof Error ? e.message : e}`);
       return [];
     }
   }
@@ -215,5 +219,5 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
     return avisos;
   }
 
-  return { aplicar, noTexto, noTeable, irmaosDoTrello, nomesDoTrelloNoHerdado };
+  return { aplicar, noTexto, noTeable, irmaosDoTrello, nomesDoCardNoHerdado };
 }

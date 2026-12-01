@@ -359,7 +359,16 @@ async function principal() {
       await daLista.locator('.sugestao-aceitar').click();
       await p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
       assert.match(await p.locator('.texto-escrita').innerText(), /PAREDAO AO VIVO/);
+      // #369: a marca da arte cobre o nome sugerido inteiro
+      const marcadas = async () => p.locator('.texto-escrita u.arte').evaluateAll((us) => us.map((u) => u.textContent));
+      assert.deepEqual(await marcadas(), ['AO VIVO HOJE NA TV', 'PAREDAO AO VIVO'], 'as artes do escrito, inteiras');
       await capturar(p, 'escrito-redator-computador-claro-aceita');
+      // o escrito guarda; o reenvio sai com os nomes inteiros
+      const guardado = async () => {
+        const r = await (await chefe(`/roteiros/${ESC}`)).json();
+        return JSON.stringify(r.doc);
+      };
+      for (let i = 0; i < 40 && !(await guardado()).includes('PAREDAO AO VIVO'); i++) await p.waitForTimeout(250);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -382,6 +391,19 @@ async function principal() {
       await p.close();
     }
     console.log(`ok: a versão nova no card que já existe: o PDF (${anexo.nome}) e o comentário ("${comentario.texto}")`);
+    // #369: o reenvio do escrito, depois de aceitar as sugestões, sai com os nomes inteiros
+    {
+        const escritoAgora = await (await chefe(`/roteiros/${ESC}`)).json();
+        assert.equal((await chefe(`/roteiros-escritos/${ESC}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc: escritoAgora.doc }, copia: 'rotshow369v2', liberada: false }) })).status, 201, 'o reenvio');
+        const reenviado = await (await chefe('/roteiros/rotshow369v2')).json();
+        const nomes = [];
+        JSON.stringify(reenviado.doc, (k, v) => {
+          if (v && v.type === 'text' && (v.marks ?? []).some((m) => m.type === 'arte')) nomes.push(v.text);
+          return v;
+        });
+        assert.deepEqual(nomes, ['AO VIVO HOJE NA TV', 'PAREDAO AO VIVO'], 'o reenvio com os nomes inteiros');
+    }
+    console.log('ok: o reenvio do escrito sai com os nomes aceitos inteiros');
   } catch (e) {
     falhou = true;
     console.error(e);

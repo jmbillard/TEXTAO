@@ -12,7 +12,9 @@
  * do card.
  */
 import { acertosDoTexto, mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
-import { itensDoTexto } from './artes.mjs';
+import { espalhadasDoTexto, itensDoTexto } from './artes.mjs';
+import { vistoComOEndereco } from '../src/modelo/arteNoTexto.ts';
+import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 
 /** As ações do Trello num item do checklist (#347): a hora e o membro delas valem para a mudança do item. */
@@ -156,11 +158,20 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       const agora = itensDoTexto(texto.meta, texto.doc);
       if (!texto.visto) return void producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em }, { textoVisto: agora });
       if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return;
+      // #369: a versão que leva o endereço da vizinha ("HOJE" na arte "VEJA EM EXEMPLO.COM/BBB HOJE"): a leitura de antes
+      // do #367 (a versão sem o endereço) vale como a de agora, e o item do card com o nome da versão é a mesma arte
+      const espalhadas = espalhadasDoTexto(texto.meta, texto.doc);
+      if (espalhadas.length) texto = { ...texto, visto: vistoComOEndereco(texto.visto, espalhadas) };
+      if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return void producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em }, { textoVisto: agora });
       // #343: o texto é o mesmo e só a leitura mudou (o endereço inteiro, as marcas no mesmo endereço numa arte só): o
       // card já enviado não muda sozinho; a leitura nova vira o visto (como na primeira leitura), e só a próxima edição
       // do texto vai ao card
       if (JSON.stringify(texto.visto) === JSON.stringify(itensDoTexto(texto.meta, texto.doc, { enderecoInteiro: false }))) return void producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em }, { textoVisto: agora });
       const nomes = producoes.nomesDasArtes(p.id);
+      for (const a of espalhadas) {
+        const noCard = p.artes.find((x) => chaveDeArte(x) === chaveDeArte(a.noTexto));
+        if (noCard && !p.artes.some((x) => chaveDeArte(x) === chaveDeArte(a.texto))) nomes.antigos = { ...nomes.antigos, [noCard]: [...(nomes.antigos[noCard] ?? []), a.texto] };
+      }
       const m = mudancasDoTexto({ visto: texto.visto, agora, artes: p.artes, antigos: nomes.antigos, quandoNoCard: nomes.quando, quandoNoTexto: texto.em });
       await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, quando: texto.em, ...m }, { textoVisto: agora });
       // #345, #367: a marca acertada (a pontuação sobrando, o acento, a caixa) leva o nome certo ao card (e ao Trello e

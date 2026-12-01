@@ -382,6 +382,24 @@ describe('as flags do #364 decididas (#367)', () => {
     ]);
   });
 
+  it('#369: a versão nova subida por arquivo também recebe o nome renomeado pela lista do card, com a marca "mudou"', async () => {
+    const { aberta, chefe, producao, roteiroDaProducao, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ' });
+    await aberta();
+    expect((await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'AO VIVO HOJE XYZ', nome: 'AO VIVO HOJE' }) })).status).toBe(200);
+    expect((await chefe(`/api/roteiros/${ROT}/artes-mudadas`, { method: 'POST', body: '{}' })).status).toBe(200);
+    const NOVO = 'rotbbb369v2';
+    const meta = { claquete: 'BBB FICTICIO 02/12 RJ', titulo: 'BBB', programa: 'BBB Fictício', dataExibicao: new Date(Date.now() + DIA).toISOString().slice(0, 10), praca: 'RJ', status: 'rascunho' };
+    expect((await chefe(`/api/roteiros/${NOVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: NOVO, meta, doc: docCom('AO VIVO HOJE XYZ'), revisao: 1, criadoEm: ha(0), atualizadoEm: ha(0), publico: true }, nArtes: 2 }) })).status).toBe(200);
+    expect(await (await chefe(`/api/roteiros/${NOVO}/trello`, { method: 'POST', body: JSON.stringify({ herdarDe: ROT }) })).json()).toEqual({ herdado: true });
+    expect(roteiroDaProducao()).toBe(NOVO);
+    expect(textoDasArtes((await (await chefe(`/api/roteiros/${NOVO}`)).json()).doc)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    const a = (await aberta()) as AbertaComMarca;
+    expect(a.artesDoCard.map((x) => [x.nome, x.mudou?.deOnde ?? null, x.mudou?.antes ?? null])).toEqual([
+      ['AO VIVO HOJE', 'lista', 'AO VIVO HOJE XYZ'],
+      ['PAREDAO', null, null],
+    ]);
+  });
+
   it('5. a versão nova com outro nome para a arte fica como está', async () => {
     const { aberta, avisar, trello, chefe, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', aviso: true });
     await aberta();
@@ -392,5 +410,27 @@ describe('as flags do #364 decididas (#367)', () => {
     expect((await chefe(`/api/roteiros/${NOVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: NOVO, meta, doc: docCom('AO VIVO AGORA'), revisao: 1, criadoEm: ha(0), atualizadoEm: ha(0), publico: true }, nArtes: 2 }) })).status).toBe(200);
     expect((await chefe(`/api/roteiros/${NOVO}/trello`, { method: 'POST', body: JSON.stringify({ herdarDe: ROT }) })).status).toBe(200);
     expect(textoDasArtes((await (await chefe(`/api/roteiros/${NOVO}`)).json()).doc)).toEqual(['AO VIVO AGORA', 'PAREDAO']);
+  });
+
+  it('#369: renomear a arte com o endereço espalhado (pela lista ou pelo Trello) reescreve só a versão, na marca dela', async () => {
+    const versao = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ type: 'arte', attrs: { id, subtipo: '', grupo: 'g1', sugerido: false } }] });
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, versao('VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'a1'), { type: 'text', text: '/' }, versao('HOJE', 'a2')] }, P('LOC: E O '), P(['PAREDAO', 'a3'])] };
+    const { aberta, avisar, trello, chefe, ROT, producao } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO'], primeira: '', doc, aviso: true });
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO']);
+    const marcas = async () => textoDasArtes((await (await chefe(`/api/roteiros/${ROT}`)).json()).doc);
+    // pela lista
+    expect((await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'VEJA EM EXEMPLO.COM/BBB HOJE', nome: 'VEJA EM EXEMPLO.COM/BBB HOJE 22H' }) })).status).toBe(200);
+    expect(await marcas()).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE 22H', 'PAREDAO']);
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE 22H', 'PAREDAO']);
+    // pelo Trello
+    trello.itens[1].name = 'VEJA EM EXEMPLO.COM/BBB AGORA';
+    await avisar(RENOMEOU('VEJA EM EXEMPLO.COM/BBB HOJE 22H', 'VEJA EM EXEMPLO.COM/BBB AGORA', 'acao369a', ha(0.01), 'item2'));
+    expect(await marcas()).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'AGORA', 'PAREDAO']);
+    const a = (await aberta()) as AbertaComMarca;
+    expect(a.artesDoCard.map((x) => [x.nome, x.mudou?.deOnde ?? null])).toEqual([
+      ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', null],
+      ['VEJA EM EXEMPLO.COM/BBB AGORA', 'trello'],
+      ['PAREDAO', null],
+    ]);
   });
 });

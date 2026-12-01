@@ -155,3 +155,41 @@ describe('#367: o endereço e as versões na mesma marca partem só nas versões
     expect(s.artes.map((a) => a.texto)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE']);
   });
 });
+
+describe('#369: a arte com o endereço espalhado, na marca da versão', () => {
+  const doc = () =>
+    roteiro(
+      par({ a: 'VEJA EM EXEMPLO.COM/BBB AMANHÃ', id: 'a1', grupo: 'g1' }, '/', { a: 'HOJE', id: 'a2', grupo: 'g1' }),
+      par('E SÓ ', { a: 'HOJE', id: 'a9' }, ' TEM'),
+    );
+  it('a lista das artes sabe o trecho da marca da versão', () => {
+    const s = exportar(doc());
+    expect(s.artes.map((a) => [a.texto, a.noTexto ?? null])).toEqual([
+      ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', null],
+      ['VEJA EM EXEMPLO.COM/BBB HOJE', 'HOJE'],
+      ['HOJE', null],
+    ]);
+  });
+  it('renomear a arte inteira reescreve só a versão, na marca dela', async () => {
+    const { renomeiosNasMarcas, reescreverArtes } = await import('../src/modelo/arteNoTexto');
+    const espalhadas = exportar(doc()).artes.filter((a) => a.noTexto);
+    const r = { antes: 'VEJA EM EXEMPLO.COM/BBB HOJE', depois: 'VEJA EM EXEMPLO.COM/BBB HOJE 22H' };
+    const nasMarcas = renomeiosNasMarcas(espalhadas, [r]);
+    expect(nasMarcas).toEqual([{ antes: 'HOJE', depois: 'HOJE 22H', id: 'a2', de: r }]);
+    const feito = reescreverArtes(doc().doc, nasMarcas);
+    expect(feito.reescritas).toEqual(nasMarcas);
+    const textos = (feito.doc.content ?? []).flatMap((p) => (p.content ?? []).filter((n) => n.marks?.length).map((n) => n.text));
+    // a outra marca "HOJE" (fora do grupo) fica
+    expect(textos).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE 22H', 'HOJE']);
+    expect(exportar({ ...doc(), doc: feito.doc }).artes.map((a) => a.texto)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE 22H', 'HOJE']);
+    // o nome novo sem o endereço vai inteiro para a marca
+    expect(renomeiosNasMarcas(espalhadas, [{ antes: r.antes, depois: 'SÓ HOJE' }])[0]).toMatchObject({ antes: 'HOJE', depois: 'SÓ HOJE', id: 'a2' });
+  });
+  it('a leitura de antes (a versão sem o endereço) vale como a de agora', async () => {
+    const { vistoComOEndereco } = await import('../src/modelo/arteNoTexto');
+    const espalhadas = exportar(doc()).artes.filter((a) => a.noTexto);
+    expect(vistoComOEndereco(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE (RDP)', 'PAREDAO'], espalhadas)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE (RDP)', 'PAREDAO']);
+    // a leitura que já tem o nome inteiro fica
+    expect(vistoComOEndereco(['VEJA EM EXEMPLO.COM/BBB HOJE', 'HOJE'], espalhadas)).toEqual(['VEJA EM EXEMPLO.COM/BBB HOJE', 'HOJE']);
+  });
+});
