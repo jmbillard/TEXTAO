@@ -11,7 +11,7 @@
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { ForaDaPauta, nomesDoPg } from './pauta.mjs';
 import { linhaDaPauta } from '../src/modelo/pauta.ts';
-import { propostaDaClaquete } from '../src/modelo/correcaoDeGrafia.ts';
+import { casaComOTermo, propostaDaClaquete } from '../src/modelo/correcaoDeGrafia.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao } from '../src/modelo/vocabularios.ts';
 
 const NOME = /^[A-Za-z0-9_]+$/;
@@ -44,15 +44,24 @@ export const TEXTOS = {
 /** As letras com acento e sem ele, na mesma ordem (o Postgres do Teable pode não ter a extensão unaccent). */
 const ACENTOS = 'áàâãäéèêëíìîïóòôõöúùûüÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜ';
 const SEM_ACENTOS = 'aaaaaeeeeiiiiooooouuuuAAAAAEEEEIIIIOOOOOUUUU';
+/** Para a busca (#277), também o ç e o ñ (o jeito de comparar dos nomes, nomeComparavel, tira toda marca). */
+const ACENTOS_DA_BUSCA = `${ACENTOS}çÇñÑ`;
+const SEM_ACENTOS_DA_BUSCA = `${SEM_ACENTOS}cCnN`;
+/** O texto no jeito de comparar da busca, no Postgres: sem acento, em maiúsculas, a pontuação vira um espaço. */
+const comparavel = (expr) => `btrim(regexp_replace(upper(translate(coalesce(${expr}, ''), '${ACENTOS_DA_BUSCA}', '${SEM_ACENTOS_DA_BUSCA}')), '[^A-Z0-9]+', ' ', 'g'))`;
+/** O nome do editor (o vínculo do Teable: o objeto ou a lista com o title; ou o texto). */
+const nomeDoEditor = (j) => `CASE jsonb_typeof(${j}) WHEN 'object' THEN ${j}->>'title' WHEN 'array' THEN ${j}->0->>'title' ELSE ${j} #>> '{}' END`;
 
 /**
  * As linhas da pauta com um código de versão, cada uma no seu grupo, na mesma leitura da regra das versões (lerVersoes):
  * o código entre parênteses no fim ou, depois da data, a última palavra. "corrigir" é o código conhecido fora do padrão
  * (o padrão é a letra maiúscula entre parênteses, sem espaço dentro, ou MNT); "nao-reconhecido" é o código desconhecido
  * entre parênteses numa claquete (o nome e a data antes). O aviso (a caixinha de anotação) é um recado: fica de fora.
+ * A busca (#277): `casa` diz se a linha casa com o termo (o parâmetro `termo`, já comparável; vazio, tudo casa), pela
+ * claquete ou pelo nome do editor, como o `casaComOTermo` da regra pura.
  */
-const sqlDosGrupos = (esquema, tabela) => `WITH c AS MATERIALIZED (
-    SELECT t."__id" AS id, btrim(to_jsonb(t)->>'claquete') AS claquete, t."editor", t."data", t."expediente_inicio",
+const sqlDosGrupos = (esquema, tabela, termo) => `WITH c AS MATERIALIZED (
+    SELECT t."__id" AS id, btrim(to_jsonb(t)->>'claquete') AS claquete, t."editor", to_jsonb(t)->'editor' AS editor_j, t."data", t."expediente_inicio",
       t."anotacao", t."__auto_number", t."__last_modified_time"
     FROM "${esquema}"."${tabela}" t
     WHERE coalesce(to_jsonb(t)->>'anotacao', '') <> 'true'
@@ -71,7 +80,8 @@ const sqlDosGrupos = (esquema, tabela) => `WITH c AS MATERIALIZED (
         WHEN v.lido ~ '^(DIA|MES|MNT|[AHNPDM]{1,6})$' AND v.lido !~ '(.).*\\1' THEN
           CASE WHEN v.codigo ~ '^(MNT|[AHNPDM]{1,6})$' AND right(v.claquete, length(v.codigo) + 2) = '(' || v.codigo || ')' THEN NULL ELSE 'corrigir' END
         WHEN v.claquete ~ '[[:alpha:]].*[0-9]{1,2}/[0-9]{1,2}[^()]*\\([^()]*\\)$' THEN 'nao-reconhecido'
-      END AS grupo
+      END AS grupo,
+      (${termo}::text = '' OR strpos(${comparavel('v.claquete')}, ${termo}::text) > 0 OR strpos(${comparavel(nomeDoEditor('v.editor_j'))}, ${termo}::text) > 0) AS casa
     FROM v
   )`;
 
@@ -83,13 +93,15 @@ const sqlDosGrupos = (esquema, tabela) => `WITH c AS MATERIALIZED (
 export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
   const { esquema, tabela } = nomesDoPg(env, tabelaNoPg(env, 'EDICAO_producao'));
   const comBanco = !!(env.TEABLE_PG_URL && NOME.test(esquema) && NOME.test(tabela));
-  const grupos = sqlDosGrupos(esquema, tabela);
-  const sqlDaContagem = `${grupos}
-    SELECT count(*) FILTER (WHERE g.grupo = 'corrigir')::int AS corrigir, count(*) FILTER (WHERE g.grupo = 'nao-reconhecido')::int AS nao_reconhecido FROM g`;
+  // a contagem: a pauta inteira (o resumo) e o que a busca achou ($1, o termo), em cada grupo
+  const sqlDaContagem = `${sqlDosGrupos(esquema, tabela, '$1')}
+    SELECT count(*) FILTER (WHERE g.grupo = 'corrigir')::int AS corrigir, count(*) FILTER (WHERE g.grupo = 'nao-reconhecido')::int AS nao_reconhecido,
+      count(*) FILTER (WHERE g.grupo = 'corrigir' AND g.casa)::int AS achadas_corrigir, count(*) FILTER (WHERE g.grupo = 'nao-reconhecido' AND g.casa)::int AS achadas_nao_reconhecido FROM g`;
   // a mais recente primeiro; a ordem de criação desempata, para a página não mudar de uma leitura para a outra
-  const sqlDaPagina = `${grupos}
+  // a página do grupo ($1), só com as que casam com a busca ($4, o termo)
+  const sqlDaPagina = `${sqlDosGrupos(esquema, tabela, '$4')}
     SELECT g.id, g.claquete, g."editor", g."data", g."expediente_inicio", g."anotacao", g."__last_modified_time" FROM g
-    WHERE g.grupo = $1
+    WHERE g.grupo = $1 AND g.casa
     ORDER BY g."data" DESC NULLS LAST, g."__auto_number" DESC
     LIMIT $2 OFFSET $3`;
   let banco = null;
@@ -196,17 +208,18 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
   }
 
   /**
-   * Uma página de um grupo e quantas propostas há em cada um.
-   * @param grupo 'corrigir' ou 'nao-reconhecido'; pagina a partir de 1
+   * Uma página de um grupo e quantas propostas há em cada um. Com a busca (#277), a página vem só das que casam (pela
+   * claquete ou pelo editor), e `achadas` diz quantas casam em cada grupo; o resumo continua o da pauta inteira.
+   * @param grupo 'corrigir' ou 'nao-reconhecido'; pagina a partir de 1; termo o de termoDaBusca ('' é sem busca)
    */
-  async function propostas({ grupo, pagina }) {
+  async function propostas({ grupo, pagina, termo = '' }) {
     if (!comBanco) throw new ForaDaPauta('A pauta da edição é lida do Postgres do Teable, que não está ligado (TEABLE_PG_URL e a tabela EDICAO_producao na base).');
     let contagem;
     let rows;
     try {
       banco ??= await abrir(env.TEABLE_PG_URL);
-      contagem = (await banco.query(sqlDaContagem)).rows[0];
-      ({ rows } = await banco.query(sqlDaPagina, [grupo, POR_PAGINA, (pagina - 1) * POR_PAGINA]));
+      contagem = (await banco.query(sqlDaContagem, [termo])).rows[0];
+      ({ rows } = await banco.query(sqlDaPagina, [grupo, POR_PAGINA, (pagina - 1) * POR_PAGINA, termo]));
     } catch (e) {
       console.error('[correcoes] o Postgres não respondeu às propostas da pauta:', e.message);
       throw new ForaDaPauta('O Postgres do Teable não respondeu. Tente de novo em instantes.');
@@ -218,11 +231,18 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
     const resumo = contadas
       ? { corrigir: contagem.corrigir, naoReconhecido: contagem.nao_reconhecido }
       : { corrigir: lidas.filter((p) => p.grupo === 'corrigir').length, naoReconhecido: lidas.filter((p) => p.grupo === 'nao-reconhecido').length };
-    const doGrupo = lidas
+    // a busca, confirmada aqui pela regra pura (o banco de mentira não olha o WHERE)
+    const casam = lidas.filter((p) => casaComOTermo(termo, p.de, p.editor));
+    const achadas = !termo
+      ? null
+      : Number.isInteger(contagem?.achadas_corrigir) && Number.isInteger(contagem?.achadas_nao_reconhecido)
+        ? { corrigir: contagem.achadas_corrigir, naoReconhecido: contagem.achadas_nao_reconhecido }
+        : { corrigir: casam.filter((p) => p.grupo === 'corrigir').length, naoReconhecido: casam.filter((p) => p.grupo === 'nao-reconhecido').length };
+    const doGrupo = casam
       .filter((p) => p.grupo === grupo)
       .slice(0, POR_PAGINA)
       .map(({ grupo: _, ...p }) => p);
-    return { grupo, pagina, porPagina: POR_PAGINA, resumo, escrita: escrita(), propostas: doGrupo };
+    return { grupo, pagina, porPagina: POR_PAGINA, resumo, ...(achadas ? { busca: termo, achadas } : {}), escrita: escrita(), propostas: doGrupo };
   }
 
   return {

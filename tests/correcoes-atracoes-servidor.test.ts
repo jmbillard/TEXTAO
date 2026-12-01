@@ -91,6 +91,19 @@ describe('as atrações parecidas', () => {
     ]);
   });
 
+  it('a busca (#277) filtra os grupos no servidor, pelo nome ou pela categoria de uma ficha, e a página respeita o filtro', async () => {
+    const { chefe } = await comServidor();
+    const p = (await ler(await chefe('/api/correcoes/atracoes?busca=' + encodeURIComponent('antartica')))) as Pagina & { achados: number };
+    expect(p.grupos.map((g) => g.fichas.map((f) => f.nome))).toEqual([['Antartica', 'Antártida']]);
+    expect(p).toMatchObject({ total: 2, achados: 1 });
+    const n = (await ler(await chefe('/api/correcoes/atracoes?busca=novelas'))) as Pagina & { achados: number };
+    expect(n.grupos.map((g) => g.id)).toEqual(['recAtr1+recAtr2']);
+    const nada = (await ler(await chefe('/api/correcoes/atracoes?busca=zzz'))) as Pagina & { achados: number };
+    expect(nada).toMatchObject({ total: 2, achados: 0, grupos: [] });
+    // sem busca, nada de "achados"
+    expect((await ler(await chefe('/api/correcoes/atracoes'))) as object).not.toHaveProperty('achados');
+  });
+
   it('cada ficha diz quantas artes do acervo, Produções e regras ela tem', async () => {
     const { chefe, db } = await comServidor();
     criarRegrasDaAtracao(db).lembrar('Clinica', [{ tipo: 'trocas', re: '^ESTREIA$', motivo: 'troca de exemplo' }], 'Ana');

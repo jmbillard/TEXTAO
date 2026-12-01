@@ -4,7 +4,7 @@
    guardado aqui, no SQLite do PROMeiro (e por isso no backup), par a par: o grupo não aparece de novo, a não ser que
    chegue uma ficha nova parecida. O SQL é o comum ao SQLite e ao Postgres (texto, PRIMARY KEY composta e
    INSERT … ON CONFLICT … DO NOTHING). */
-import { atracoesParecidas, parDeFichas } from '../src/modelo/correcaoDeGrafia.ts';
+import { atracoesParecidas, casaComOTermo, parDeFichas } from '../src/modelo/correcaoDeGrafia.ts';
 
 /** Quantos grupos por página. */
 export const GRUPOS_POR_PAGINA = 20;
@@ -37,8 +37,10 @@ export function criarAtracoesParecidas({ db }) {
    * @param fichas [{ id, nome, categoria }] as atrações dos cadastros
    * @param contas { artes: { [id da ficha]: n } | null (sem o acervo ligado), producoes: { [nome]: n }, regras: { [nome]: n } }
    * @param pagina a partir de 1
+   * @param termo a busca (#277), o de termoDaBusca: só os grupos com uma ficha que casa (pelo nome ou pela categoria),
+   *   e `achados` diz quantos são; o `total` continua o de todos
    */
-  function grupos(fichas, contas, pagina = 1) {
+  function grupos(fichas, contas, pagina = 1, termo = '') {
     const comContas = fichas.map((f) => ({
       id: f.id,
       nome: f.nome,
@@ -48,8 +50,15 @@ export function criarAtracoesParecidas({ db }) {
       regras: contas.regras[f.nome] ?? 0,
     }));
     const todos = atracoesParecidas(comContas, diferentes());
+    const achados = termo ? todos.filter((g) => g.fichas.some((f) => casaComOTermo(termo, f.nome, f.categoria))) : todos;
     const inicio = (pagina - 1) * GRUPOS_POR_PAGINA;
-    return { pagina, porPagina: GRUPOS_POR_PAGINA, total: todos.length, grupos: todos.slice(inicio, inicio + GRUPOS_POR_PAGINA).map((g) => ({ id: ids(g).join('+'), ...g })) };
+    return {
+      pagina,
+      porPagina: GRUPOS_POR_PAGINA,
+      total: todos.length,
+      ...(termo ? { achados: achados.length } : {}),
+      grupos: achados.slice(inicio, inicio + GRUPOS_POR_PAGINA).map((g) => ({ id: ids(g).join('+'), ...g })),
+    };
   }
 
   /**

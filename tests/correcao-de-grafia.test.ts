@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atracaoParecida, atracoesParecidas, claqueteNoPadrao, parDeFichas, propostaDaClaquete } from '../src/modelo/correcaoDeGrafia';
+import { atracaoParecida, atracoesParecidas, casaComOTermo, claqueteNoPadrao, parDeFichas, propostaDaClaquete, termoDaBusca } from '../src/modelo/correcaoDeGrafia';
 import { cruzarComAProducao, linhaDaPauta, lerVersoes, type ProducaoNaPauta } from '../src/modelo/pauta';
 import { duplicadasDaProducao, type LinhaDaProducao } from '../src/modelo/duplicadas';
 
@@ -244,5 +244,27 @@ describe('atracaoParecida: a ficha que já existe para um nome escrito de outro 
   it('nome curto só vale igual; o que não parece nenhuma é null', () => {
     expect(atracaoParecida('Gols', fichas)).toBeNull();
     expect(atracaoParecida('Cine Inventado', fichas)).toBeNull();
+  });
+});
+
+describe('a busca da Correção de grafia (#277): a mesma regra no servidor e no Postgres', () => {
+  it('o termo é comparável: sem caixa, acento nem pontuação, e o vazio é "sem busca"', () => {
+    expect(termoDaBusca('  Clínica ')).toBe('CLINICA');
+    expect(termoDaBusca('4/12')).toBe('4 12');
+    expect(termoDaBusca('   ')).toBe('');
+    expect(termoDaBusca('ç ã')).toBe('C A');
+  });
+
+  it('o termo longo é cortado (o pedido não vira um texto sem fim)', () => {
+    expect(termoDaBusca('a'.repeat(500)).length).toBeLessThanOrEqual(80);
+  });
+
+  it('casa quando um dos textos contém o termo; sem termo, tudo casa', () => {
+    expect(casaComOTermo(termoDaBusca('show da'), 'Show da Tarde 4/12 Dp', 'Beto Tarde')).toBe(true);
+    expect(casaComOTermo(termoDaBusca('beto'), 'Festival 3/1 (MÊS)', 'Beto Tarde')).toBe(true);
+    expect(casaComOTermo(termoDaBusca('4/12'), 'Show da Tarde 4/12 Dp')).toBe(true);
+    expect(casaComOTermo(termoDaBusca('mes'), 'Festival 3/1 (MÊS)')).toBe(true);
+    expect(casaComOTermo(termoDaBusca('novela'), 'Festival 3/1 (MÊS)', null, undefined)).toBe(false);
+    expect(casaComOTermo('', null)).toBe(true);
   });
 });

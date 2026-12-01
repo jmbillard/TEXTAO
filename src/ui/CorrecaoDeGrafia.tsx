@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Riscado } from "./Riscado";
 import {
   aplicarCorrecoes,
@@ -22,6 +22,9 @@ import type {
   PropostaDaPauta,
 } from "../modelo/correcaoDeGrafia";
 import { CaixinhaDoDesfazer } from "./desfazer";
+import { BuscaDaTela, useBuscaDaTela } from "./BuscaDaTela";
+import { NadaNaBusca } from "./pecas";
+import { Vagas } from "./vagas";
 import { diaDaAgenda, instanteDaAgenda } from "./util";
 import { CabecaDaPagina } from "./pecasDaConfiguracao";
 import type { ResumoDaPagina } from "./ColunaDaConfiguracao";
@@ -43,7 +46,33 @@ import "./correcoes.css";
    tabela da pauta fora da base do PROMeiro, a tela só mostra as propostas, com o aviso.
    Juntar (#117), no computador: num grupo de atrações, "Juntar…" abre a escolha da ficha que fica e do nome final;
    juntar passa para ela as artes do acervo, as keys, as regras e as ligações das outras, que saem. O grupo sai da
-   lista, e a caixinha de desfazer (e o registro) recria as fichas que saíram. */
+   lista, e a caixinha de desfazer (e o registro) recria as fichas que saíram.
+   A busca (#277): a lupa do topo (`useBuscaDaTela` + `BuscaDaTela`), como nas outras telas de lista. As listas vêm do
+   servidor página por página, então a busca vai ao servidor (?busca=, depois de a pessoa parar de digitar) e as páginas
+   voltam à primeira: a pauta da edição e o não reconhecido (pela claquete ou pelo editor), as atrações (pelo nome ou
+   pela categoria de uma ficha) e o registro. A conta de cada seção passa a ser a do que achou; a seção sem nada mostra
+   o `NadaNaBusca`, que entra pela vaga. A cabeça da página continua com o resumo da pauta inteira. */
+
+/** Quanto a busca espera a pessoa parar de digitar antes de ir ao servidor (o mesmo das Duplicadas). */
+const ESPERA_DA_BUSCA = 250;
+
+/** O termo da busca que vai ao servidor: o da lupa, depois de a pessoa parar de digitar (limpar vale na hora). */
+function useTermoAdiado(busca: string) {
+  const [termo, setTermo] = useState(busca.trim());
+  useEffect(() => {
+    const t = busca.trim();
+    const espera = setTimeout(() => setTermo(t), t ? ESPERA_DA_BUSCA : 0);
+    return () => clearTimeout(espera);
+  }, [busca]);
+  return termo;
+}
+
+/** O "nada com “x”" de uma seção, que entra e sai pela vaga (o vazio das `Vagas`). */
+const NadaNaSecao = ({ termo, onde, nada }: { termo: string; onde: string; nada: boolean }) => (
+  <Vagas<string> itens={[]} chave={(k) => k} vazio={nada ? <NadaNaBusca termo={termo} onde={onde} className="cor-nada" /> : null}>
+    {() => null}
+  </Vagas>
+);
 
 interface Props {
   celular: boolean;
@@ -114,31 +143,40 @@ const Claquete = ({
 );
 
 export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
-  const [paginas, setPaginas] = useState<Record<GrupoDaPauta, number>>({
+  // a busca da lupa do topo (#277): vai ao servidor depois de a pessoa parar de digitar
+  const [busca, setBusca] = useBuscaDaTela();
+  const termo = useTermoAdiado(busca);
+  // as páginas são de uma busca: com outra, voltam à primeira (sem pedir a página antiga antes)
+  const [paginasDaBusca, setPaginas] = useState<Record<GrupoDaPauta, number> & { termo: string }>({
+    termo: "",
     corrigir: 1,
     "nao-reconhecido": 1,
   });
+  const paginas = paginasDaBusca.termo === termo ? paginasDaBusca : { termo, corrigir: 1, "nao-reconhecido": 1 };
   const [dados, setDados] = useState<
     Partial<Record<GrupoDaPauta, PaginaDaCorrecao>>
   >({});
   const [falha, setFalha] = useState("");
 
-  const carregar = useCallback((grupo: GrupoDaPauta, pagina: number) => {
+  // a resposta de uma busca antiga, que chegou depois, não vale
+  const pedidos = useRef<Record<string, number>>({});
+  const carregar = useCallback((grupo: GrupoDaPauta, pagina: number, termo: string) => {
     setFalha("");
-    lerCorrecoesDaPauta(grupo, pagina)
-      .then((d) => setDados((antes) => ({ ...antes, [grupo]: d })))
-      .catch((e) => setFalha(e instanceof Error ? e.message : String(e)));
+    const n = (pedidos.current[grupo] = (pedidos.current[grupo] ?? 0) + 1);
+    lerCorrecoesDaPauta(grupo, pagina, termo)
+      .then((d) => n === pedidos.current[grupo] && setDados((antes) => ({ ...antes, [grupo]: d })))
+      .catch((e) => n === pedidos.current[grupo] && setFalha(e instanceof Error ? e.message : String(e)));
   }, []);
   useEffect(
-    () => carregar("corrigir", paginas.corrigir),
-    [carregar, paginas.corrigir],
+    () => carregar("corrigir", paginas.corrigir, termo),
+    [carregar, paginas.corrigir, termo],
   );
   useEffect(
-    () => carregar("nao-reconhecido", paginas["nao-reconhecido"]),
-    [carregar, paginas["nao-reconhecido"]],
+    () => carregar("nao-reconhecido", paginas["nao-reconhecido"], termo),
+    [carregar, paginas["nao-reconhecido"], termo],
   );
   const irPara = (grupo: GrupoDaPauta, pagina: number) =>
-    setPaginas((p) => ({ ...p, [grupo]: pagina }));
+    setPaginas({ ...paginas, [grupo]: pagina });
 
   const resumo =
     dados.corrigir?.resumo ?? dados["nao-reconhecido"]?.resumo ?? null;
@@ -160,12 +198,12 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
   const [desfazendo, setDesfazendo] = useState(false);
   // o registro relê quando muda (uma aplicação, um desfazer)
   const [mudou, setMudou] = useState(0);
-  // trocou de página: as marcadas eram da outra
-  useEffect(() => setMarcadas(new Set()), [paginas.corrigir]);
+  // trocou de página (ou de busca): as marcadas eram da outra
+  useEffect(() => setMarcadas(new Set()), [paginas.corrigir, termo]);
   const reler = () => {
-    carregar("corrigir", paginas.corrigir);
-    carregar("nao-reconhecido", paginas["nao-reconhecido"]);
-    carregarAtracoes(paginaAtr);
+    carregar("corrigir", paginas.corrigir, termo);
+    carregar("nao-reconhecido", paginas["nao-reconhecido"], termo);
+    carregarAtracoes(paginaAtr, termo);
     setMudou((n) => n + 1);
   };
 
@@ -218,28 +256,32 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
   };
 
   // as atrações parecidas: lidas dos cadastros, à parte da pauta (uma não espera a outra)
-  const [paginaAtr, setPaginaAtr] = useState(1);
+  const [paginaAtrDaBusca, setPaginaAtr] = useState({ termo: "", pagina: 1 });
+  const paginaAtr = paginaAtrDaBusca.termo === termo ? paginaAtrDaBusca.pagina : 1;
   const [atracoes, setAtracoes] = useState<PaginaDasAtracoes | null>(null);
   const [falhaAtr, setFalhaAtr] = useState("");
-  const carregarAtracoes = useCallback((pagina: number) => {
+  const pedidoAtr = useRef(0);
+  const carregarAtracoes = useCallback((pagina: number, termo: string) => {
     setFalhaAtr("");
-    lerAtracoesParecidas(pagina)
-      .then(setAtracoes)
-      .catch((e) => setFalhaAtr(e instanceof Error ? e.message : String(e)));
+    const n = ++pedidoAtr.current;
+    lerAtracoesParecidas(pagina, termo)
+      .then((d) => n === pedidoAtr.current && setAtracoes(d))
+      .catch((e) => n === pedidoAtr.current && setFalhaAtr(e instanceof Error ? e.message : String(e)));
   }, []);
-  useEffect(() => carregarAtracoes(paginaAtr), [carregarAtracoes, paginaAtr]);
+  useEffect(() => carregarAtracoes(paginaAtr, termo), [carregarAtracoes, paginaAtr, termo]);
 
   return (
     <div className="correcoes">
       <CabecaDaPagina titulo="Correção de grafia" quem="quem tem a manutenção" resumo={resumoDaCorrecao(falha, resumo, atracoes)} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar claquete, editor ou atração" rotulo="Buscar na Correção de grafia" />
         {falha ? (
           <p className="cfg-falha" role="alert">
             {falha}{" "}
             <button
               className="botao-texto"
               onClick={() => (
-                carregar("corrigir", paginas.corrigir),
-                carregar("nao-reconhecido", paginas["nao-reconhecido"])
+                carregar("corrigir", paginas.corrigir, termo),
+                carregar("nao-reconhecido", paginas["nao-reconhecido"], termo)
               )}
             >
               Tentar de novo
@@ -271,7 +313,8 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
             <Grupo
               grupo="corrigir"
               titulo="Pauta da edição"
-              total={resumo.corrigir}
+              total={dados.corrigir?.achadas?.corrigir ?? resumo.corrigir}
+              termo={dados.corrigir?.achadas ? termo : ""}
               dados={dados.corrigir}
               irPara={(n) => irPara("corrigir", n)}
               vazio="Todas as claquetes da pauta estão no padrão."
@@ -292,7 +335,8 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
                 grupo="nao-reconhecido"
                 titulo="Não reconhecido"
                 explicacao="O código no fim destas claquetes não é uma versão conhecida. Fica como está: nada é corrigido."
-                total={resumo.naoReconhecido}
+                total={dados["nao-reconhecido"]?.achadas?.naoReconhecido ?? resumo.naoReconhecido}
+                termo={dados["nao-reconhecido"]?.achadas ? termo : ""}
                 dados={dados["nao-reconhecido"]}
                 irPara={(n) => irPara("nao-reconhecido", n)}
               />
@@ -314,8 +358,9 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
           dados={atracoes}
           falha={falhaAtr}
           celular={celular}
-          irPara={setPaginaAtr}
-          tentarDeNovo={() => carregarAtracoes(paginaAtr)}
+          termo={atracoes?.achados !== undefined ? termo : ""}
+          irPara={(pagina) => setPaginaAtr({ termo, pagina })}
+          tentarDeNovo={() => carregarAtracoes(paginaAtr, termo)}
           marcada={(id) => {
             // o grupo sai da lista; a página relê para trazer o próximo
             setAtracoes((d) =>
@@ -327,7 +372,7 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
                   }
                 : d,
             );
-            carregarAtracoes(paginaAtr);
+            carregarAtracoes(paginaAtr, termo);
           }}
           juntada={(id, j) => {
             // o grupo sai da lista, e a caixinha de desfazer recria as fichas que saíram
@@ -346,11 +391,12 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
               texto: `Atrações juntadas em ${j.nome}.`,
               voltou: VOLTOU_DAS_ATRACOES,
             });
-            carregarAtracoes(paginaAtr);
+            carregarAtracoes(paginaAtr, termo);
             setMudou((n) => n + 1);
           }}
         />
         <Registro
+          termo={termo}
           mudou={mudou}
           celular={celular}
           desfazer={desfazer}
@@ -439,6 +485,7 @@ const Conta = ({ n }: { n: number | null }) =>
 function Atracoes({
   dados,
   falha,
+  termo,
   celular,
   irPara,
   tentarDeNovo,
@@ -447,6 +494,8 @@ function Atracoes({
 }: {
   dados: PaginaDasAtracoes | null;
   falha: string;
+  /** a busca da página (#277), quando a resposta é dela */
+  termo: string;
   celular: boolean;
   irPara: (n: number) => void;
   tentarDeNovo: () => void;
@@ -522,8 +571,10 @@ function Atracoes({
       )
       .finally(() => setJuntando(""));
   };
+  // com a busca, as páginas e a conta são do que ela achou
+  const total = dados ? (dados.achados ?? dados.total) : 0;
   const paginas = dados
-    ? Math.max(1, Math.ceil(dados.total / dados.porPagina))
+    ? Math.max(1, Math.ceil(total / dados.porPagina))
     : 1;
   return (
     <section
@@ -535,7 +586,7 @@ function Atracoes({
         <h2 id="cor-atracoes">Atrações</h2>
         {dados && (
           <span className="cor-conta">
-            {dados.total.toLocaleString("pt-BR")}
+            {total.toLocaleString("pt-BR")}
           </span>
         )}
       </div>
@@ -551,6 +602,7 @@ function Atracoes({
           {guardado}
         </p>
       )}
+      <NadaNaSecao termo={termo} onde="nas Atrações" nada={!falha && !!dados && !!termo && !total} />
       {falha ? (
         <p className="cfg-falha" role="alert">
           {falha}{" "}
@@ -560,10 +612,12 @@ function Atracoes({
         </p>
       ) : !dados ? (
         <p className="cfg-lendo">Lendo as atrações…</p>
-      ) : !dados.total ? (
-        <p className="cor-linha cor-vazio">
-          Nenhuma ficha parece ser a mesma atração que outra.
-        </p>
+      ) : !total ? (
+        !termo && (
+          <p className="cor-linha cor-vazio">
+            Nenhuma ficha parece ser a mesma atração que outra.
+          </p>
+        )
       ) : (
         <>
           <ul className="cor-grupos">
@@ -737,11 +791,15 @@ function Grupo({
   irPara,
   vazio,
   marcar,
+  termo,
 }: {
   grupo: GrupoDaPauta;
   titulo: string;
   explicacao?: string;
+  /** quantas há (com a busca, quantas a busca achou) */
   total: number;
+  /** a busca da página (#277), quando a resposta é dela */
+  termo: string;
   dados?: PaginaDaCorrecao;
   irPara: (n: number) => void;
   vazio?: string;
@@ -782,8 +840,9 @@ function Grupo({
         <span className="cor-conta">{total.toLocaleString("pt-BR")}</span>
       </div>
       {explicacao && <p className="cor-linha">{explicacao}</p>}
+      <NadaNaSecao termo={termo} onde={grupo === "corrigir" ? "na Pauta da edição" : "no Não reconhecido"} nada={!!termo && !total} />
       {!total ? (
-        <p className="cor-linha cor-vazio">{vazio}</p>
+        !termo && <p className="cor-linha cor-vazio">{vazio}</p>
       ) : !dados ? (
         <p className="cfg-lendo">Lendo…</p>
       ) : (
@@ -924,27 +983,35 @@ function Grupo({
 /** O registro das correções aplicadas (#115): a mais recente primeiro, com quem aplicou e quando; cada uma pode ser
     desfeita (no computador), com a conferência de "mudou desde então". */
 function Registro({
+  termo,
   mudou,
   celular,
   desfazer,
   ocupado,
 }: {
+  /** a busca da página (#277) */
+  termo: string;
   mudou: number;
   celular: boolean;
   desfazer: (ids: string[], voltou?: string) => Promise<{ falhas: FalhaDaCorrecao[] }>;
   ocupado: boolean;
 }) {
-  const [pagina, setPagina] = useState(1);
+  // a página é de uma busca: com outra, volta à primeira
+  const [paginaDaBusca, setPaginaDaBusca] = useState({ termo, pagina: 1 });
+  const pagina = paginaDaBusca.termo === termo ? paginaDaBusca.pagina : 1;
+  const setPagina = (n: number) => setPaginaDaBusca({ termo, pagina: n });
   const [dados, setDados] = useState<PaginaDoRegistro | null>(null);
   const [falha, setFalha] = useState("");
+  const pedido = useRef(0);
   const [erro, setErro] = useState<{ id: string; texto: string } | null>(null);
   const [indo, setIndo] = useState("");
   useEffect(() => {
     setFalha("");
-    lerRegistroDeCorrecoes(pagina)
-      .then(setDados)
-      .catch((e) => setFalha(e instanceof Error ? e.message : String(e)));
-  }, [pagina, mudou]);
+    const n = ++pedido.current;
+    lerRegistroDeCorrecoes(pagina, termo)
+      .then((d) => n === pedido.current && setDados(d))
+      .catch((e) => n === pedido.current && setFalha(e instanceof Error ? e.message : String(e)));
+  }, [pagina, mudou, termo]);
   const desfazerUma = (c: CorrecaoAplicada) => {
     setIndo(c.id);
     setErro(null);
@@ -953,25 +1020,29 @@ function Registro({
       .catch((e) => setErro({ id: c.id, texto: e instanceof Error ? e.message : String(e) }))
       .finally(() => setIndo(""));
   };
-  const paginas = dados ? Math.max(1, Math.ceil(dados.total / dados.porPagina)) : 1;
+  // com a busca, as páginas e a conta são do que ela achou
+  const buscou = !!dados && dados.achados !== undefined;
+  const total = dados ? (dados.achados ?? dados.total) : 0;
+  const paginas = dados ? Math.max(1, Math.ceil(total / dados.porPagina)) : 1;
   return (
     <section className="cfg-secao cor-secao" aria-labelledby="cor-registro" data-grupo="registro">
       <div className="cfg-secao-topo">
         <h2 id="cor-registro">Correções aplicadas</h2>
-        {dados && <span className="cor-conta">{dados.total.toLocaleString("pt-BR")}</span>}
+        {dados && <span className="cor-conta">{total.toLocaleString("pt-BR")}</span>}
       </div>
       <p className="cor-linha">
         O registro de cada correção gravada no Teable: o que era, o que ficou, quem aplicou e quando.
         {!celular && " Desfazer grava o valor antigo de volta, se a linha não mudou desde então; numa junção de atrações, recria a ficha que saiu e religa as artes."}
       </p>
+      <NadaNaSecao termo={termo} onde="nas Correções aplicadas" nada={!falha && buscou && !total} />
       {falha ? (
         <p className="cfg-falha" role="alert">
           {falha}
         </p>
       ) : !dados ? (
         <p className="cfg-lendo">Lendo o registro…</p>
-      ) : !dados.total ? (
-        <p className="cor-linha cor-vazio">Nenhuma correção aplicada ainda.</p>
+      ) : !total ? (
+        !buscou && <p className="cor-linha cor-vazio">Nenhuma correção aplicada ainda.</p>
       ) : (
         <>
           <table className="cor-tabela cor-registro">

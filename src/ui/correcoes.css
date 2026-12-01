@@ -4,6 +4,8 @@
 
 .cor-linha { margin: 6px 0 16px; max-width: 86ch; font: 400 13.5px/1.5 var(--sans); color: var(--tinta3); }
 .cor-vazio { margin-bottom: 4px; }
+/* o "nada com “x”" da busca (#277), na linha do texto da seção */
+.cor-secao .cor-nada { padding: 2px 0 4px; }
 .cor-conta { font: 600 12.5px var(--sans); color: var(--tinta3); background: var(--neutro); border-radius: 99px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
 
 /* #267: a tabela densa das Pessoas (.cfg-tabela-pessoas), em <table>: o cartão de papel com a régua e o raio de 14 px, o
