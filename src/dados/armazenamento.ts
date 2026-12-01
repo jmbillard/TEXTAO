@@ -2198,7 +2198,7 @@ export const mudarArteDaProducao = (producao: string, arte: string, acao: 'marca
 /** Ligar a Produção a uma campanha (`liga`) ou tirar dela (#178): só no PROMeiro, nada vai ao Trello. */
 export const mudarCampanhaDaProducao = (producao: string, campanha: string, liga: boolean) => noCardAberto('campanha', { producao, campanha, liga });
 /** Criar uma campanha e ligar a Produção a ela (#178); o nome que já existe liga a que existe. */
-export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome });
+export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome }) as Promise<RespostaDoCardAberto & { feito: { campanha?: CampanhaDoCard; criada?: boolean } }>;
 /** Incluir uma alteração (#234): o checklist recebe "ALTERAÇÃO: " na frente; o Trello que falha traz o aviso. */
 /** A arte que saiu do texto do roteiro fica no card (#255, o "manter"): não pergunta mais. */
 export const manterForaDoTexto = (producao: string, arte: string) => noCardAberto('fora-do-texto', { producao, arte });

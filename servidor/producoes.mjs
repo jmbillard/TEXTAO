@@ -35,6 +35,7 @@ import { etapaPeloCard } from '../src/modelo/avisoDoTrello.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
+import { palavrasDaBusca, temAsPalavras } from '../src/modelo/buscaDasProducoes.ts';
 import { separarPessoas } from '../src/modelo/pessoas.ts';
 import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDoTeable.ts';
 import { eventosDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
@@ -1675,15 +1676,15 @@ export function criarProducoes(db) {
    * @returns { cards, total (as achadas, em todas as páginas), pagina, mais (há a página seguinte) }
    */
   function naBusca(termo, { pagina = 0, porPagina = POR_PAGINA_DA_BUSCA, atracaoDaClaquete = () => '', campanhasDe = () => [] } = {}) {
-    const palavras = nomeComparavel(termo).split(' ').filter(Boolean);
+    const palavras = palavrasDaBusca(termo);
     const n = Math.max(0, Math.floor(Number(pagina)) || 0);
     if (!palavras.length) return { cards: [], total: 0, pagina: 0, mais: false };
     // as palavras são conferidas na linha (a claquete, a atração, as pessoas e as campanhas, como o card mostra), e só
     // os cards da página são montados: montar o card de todo o histórico a cada tecla deixava a busca lenta
     const achadas = q.daBusca.all().filter((l) => {
       const meta = metaDaLinha(l);
-      const onde = ` ${nomeComparavel([l.claquete, atracaoDaLinha(l, atracaoDaClaquete), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)].join(' '))}`;
-      return palavras.every((p) => onde.includes(` ${p}`));
+      // a regra das palavras é a mesma do navegador (#350: a busca na visualização, src/modelo/buscaDasProducoes.ts)
+      return temAsPalavras(palavras, [l.claquete, atracaoDaLinha(l, atracaoDaClaquete), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)]);
     });
     const cards = achadas.slice(n * porPagina, (n + 1) * porPagina).map(paraATela(atracaoDaClaquete));
     return { cards, total: achadas.length, pagina: n, mais: (n + 1) * porPagina < achadas.length };

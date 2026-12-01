@@ -36,9 +36,8 @@ interface Props {
   /** o card da tela, na linha densa */
   card: (c: CardDaProducao, forma: FormaDoCard) => ReactNode;
   caixa: RefObject<HTMLDivElement | null>;
-  /** com a busca aberta, a lista dos achados fica no lugar (#161); fechada, os grupos voltam subindo de leve */
-  oculto: boolean;
-  voltando: boolean;
+  /** o título da coluna das pessoas (#350): "designer · redator"; nas Produções da edição, "pessoas" */
+  pessoas?: string;
 }
 
 /** O que vai no retrato do grupo: as iniciais do designer, o "?" do Sem designer e as duas letras da categoria e da
@@ -136,6 +135,7 @@ function Grupo({
   entreguesAberto,
   alternarEntregues,
   card,
+  pessoas = "designer · redator",
 }: Omit<
   Props,
   | "grupos"
@@ -144,8 +144,6 @@ function Grupo({
   | "caixa"
   | "alternar"
   | "alternarEntregues"
-  | "oculto"
-  | "voltando"
 > & {
   g: GrupoDasProducoes;
   recolhido: boolean;
@@ -175,6 +173,16 @@ function Grupo({
   const nenhum = g.secoes.every((s) => !s.cards.length);
   const corpo = (
     <div className="prod-grupo-corpo">
+      {/* #350: os títulos das colunas das linhas (no celular e no tablet, as linhas mudam de forma, e eles saem) */}
+      {(!nenhum || g.entregues.length > 0) && (
+        <div className="prod-lista-titulos" aria-hidden="true">
+          <span className="pa-titulo">claquete · atração</span>
+          <span className="pa-titulo">{pessoas}</span>
+          <span className="pa-titulo direita">artes · prazo</span>
+          <span />
+          <span className="pa-titulo direita">etapa</span>
+        </div>
+      )}
       {g.secoes.map((s, i) => (
         <div key={s.chave} className="prod-grupo-parte" data-parte={s.chave}>
           {s.nome && s.cards.length > 0 && (
@@ -249,16 +257,10 @@ export function GruposDasProducoes({
   entreguesAbertos,
   alternarEntregues,
   caixa,
-  oculto,
-  voltando,
   ...resto
 }: Props) {
   return (
-    <div
-      ref={caixa}
-      hidden={oculto}
-      className={`prod-grupos${voltando ? " voltando" : ""}`}
-    >
+    <div ref={caixa} className="prod-grupos">
       {grupos.map((g) => (
         <Grupo
           key={g.chave}
