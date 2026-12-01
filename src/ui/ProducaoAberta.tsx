@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { chaveDeArte } from '../modelo/diferencas';
@@ -301,6 +302,16 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao]);
+  // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
+  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo
+  const pedidosEmCurso = useRef(0);
+  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
+    const vez = ultimoPedido.current;
+    lerProducaoAberta(producao).then(
+      (l) => vez === ultimoPedido.current && !pedidosEmCurso.current && setLida(l),
+      () => {},
+    );
+  });
   useEffect(() => {
     if (!apagada) return;
     const t = setTimeout(() => setApagada(null), PRAZO_DO_DESFAZER);
@@ -332,6 +343,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const agir = async (oQue: string, pedir: () => Promise<Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>, naHora?: (l: Lida) => Lida) => {
     const antes = lida;
     const vez = ++ultimoPedido.current;
+    pedidosEmCurso.current += 1;
     setRecusa('');
     if (naHora) setLida((l) => l && naHora(l));
     try {
@@ -344,6 +356,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       if (antes) setLida(antes);
       setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
       return false;
+    } finally {
+      pedidosEmCurso.current -= 1;
     }
   };
   const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
