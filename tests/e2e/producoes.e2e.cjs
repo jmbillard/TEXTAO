@@ -177,6 +177,25 @@ const fundoEscuro = (p) =>
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
     return r + g + b < 200;
   });
+/**
+ * A vaga do item passa pelo `estado` (`saindo` ou `entrando`) durante a `acao` (#307). O estado dura o tempo da
+ * animação: esperar por ele depois da ação perdia a vaga quando a página ocupada a terminava antes da primeira olhada
+ * (o "card aberto" que às vezes parava 30 s). O observador entra antes da ação e anota a vaga no instante em que ela
+ * aparece no diálogo.
+ */
+async function passaPelaVaga(p, estado, item, texto, acao) {
+  await p.evaluate(([estado, item, texto]) => {
+    window.__vagaPassou = false;
+    const olhar = () => {
+      if ([...document.querySelectorAll(`[role="dialog"] .vaga-y.${estado} ${item}`)].some((e) => e.textContent.includes(texto))) window.__vagaPassou = true;
+    };
+    window.__olhoDaVaga = new MutationObserver(olhar);
+    window.__olhoDaVaga.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  }, [estado, item, texto]);
+  await acao();
+  await p.waitForFunction(() => window.__vagaPassou);
+  await p.evaluate(() => window.__olhoDaVaga.disconnect());
+}
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -2104,13 +2123,38 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           const novela = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete');
           await novela.scrollIntoViewIfNeeded();
           await tocar(novela);
+          // #294: sem atração e sem caminho digitado, nada montado pela metade: só o Vazio, sem frase
+          const secaoDosCaminhos = painel.locator('.cu-secao[data-secao="caminhos"]');
+          await secaoDosCaminhos.locator('.vazio-a-mao', { hasText: 'sem caminhos' }).waitFor();
+          assert.equal(await secaoDosCaminhos.locator('.caminhos-do-card, .cdc-falta').count(), 0, `${nome}: sem os caminhos pela metade`);
+          assert.doesNotMatch(await secaoDosCaminhos.innerText(), /Ligue a atração|categoria|atração\b.*\\/i, `${nome}: sem frase e sem lacuna`);
+          await capturarOCard(p, `${n++}-sem-atracao-${nome}`);
+          // #300: o convite sem a frase de explicação, só os botões (#294: e o "+ caminho", para digitar um)
+          assert.deepEqual((await painel.locator('.cu-convite').innerText()).split('\n').map((x) => x.trim()).filter(Boolean), ['Ligar a atração', '+ caminho'], 'o convite sem texto explicativo');
+          // #294: o "+ caminho" mostra os caminhos (abrindo a vaga), com o pedaço que falta tracejado, para digitar um
+          await painel.getByRole('button', { name: '+ caminho' }).click();
+          await secaoDosCaminhos.locator('.vaga-y.entrando .caminhos-do-card').waitFor();
           await painel.locator('.cda-saida .cdc-linha .cdc-falta').waitFor();
           assert.equal(await painel.locator('.cda-saida .cdc-linha .cdc-falta').textContent(), 'atração');
           assert.equal(await painel.locator('.cda-saida .cdc-texto').getAttribute('aria-label'), '\\\\arte-ficticia\\PROMO\\OUTPUT\\atração', `${nome}: a raiz das atrações antes do que falta`);
           assert.equal(await painel.locator('.cda-saida .copiar-caminho').count(), 0, 'sem a atração, não copia');
-          await capturarOCard(p, `${n++}-sem-atracao-${nome}`);
-          // #300: o convite sem a frase de explicação, só o botão
-          assert.equal((await painel.locator('.cu-convite').innerText()).trim(), 'Ligar a atração', 'o convite sem texto explicativo');
+          assert.equal(await painel.getByRole('button', { name: '+ caminho' }).count(), 0, 'o "+ caminho" sai quando os caminhos aparecem');
+          // digitado um caminho, ele fica: o card aberto de novo mostra os caminhos sem a atração
+          await painel.locator('.cda-saida .cdc-editar').click();
+          const campoDaSaida = painel.getByRole('combobox', { name: 'O caminho: Saída da arte' });
+          await campoDaSaida.fill('\\\\arte-ficticia\\PROMO\\AVULSOS');
+          await campoDaSaida.press('Enter');
+          await painel.locator('.cda-saida[data-completo][data-ajustado]').waitFor();
+          await p.keyboard.press('Escape');
+          await painel.waitFor({ state: 'detached' });
+          await tocar(novela);
+          await painel.locator('.cda-saida[data-completo][data-ajustado]').waitFor();
+          assert.equal(await painel.locator('.cu-secao[data-secao="caminhos"] .vazio-a-mao').count(), 0, `${nome}: com o caminho digitado, sem o Vazio`);
+          db.prepare("UPDATE producoes SET caminhos_a_mao = NULL WHERE claquete LIKE 'Novela Sinfonia%'").run();
+          await p.keyboard.press('Escape');
+          await painel.waitFor({ state: 'detached' });
+          await tocar(novela);
+          await secaoDosCaminhos.locator('.vazio-a-mao', { hasText: 'sem caminhos' }).waitFor();
           // #300: os "+ …" (o BotaoDeIncluir) sem sublinhado; ele aparece no hover e no foco do teclado, com o foco à vista
           const sublinhado = (l) => l.evaluate((e) => getComputedStyle(e).textDecorationLine);
           const maisArte = painel.getByRole('button', { name: '+ arte' });
@@ -2127,8 +2171,12 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           await painel.locator('.cu-convite').getByRole('button', { name: 'Ligar a atração' }).click();
           await painel.getByRole('textbox', { name: 'Buscar atração' }).fill('festa');
           await painel.getByRole('option', { name: 'Festa na Praça' }).click();
+          // #294: ligada a atração, o Vazio fecha a vaga e os caminhos abrem a deles, com as partes entrando
+          await secaoDosCaminhos.locator('.vaga-y.entrando .caminhos-do-card').waitFor();
           await painel.locator('.cdc-caminho.novo').first().waitFor();
           await painel.locator('.cda-saida[data-completo]').waitFor();
+          // o Vazio fecha a vaga dele e sai
+          await secaoDosCaminhos.locator('.vazio-a-mao').waitFor({ state: 'detached' });
           await p.keyboard.press('Escape');
           await painel.waitFor({ state: 'detached' });
           db.prepare("UPDATE producoes SET atracao = NULL WHERE claquete LIKE 'Novela Sinfonia%'").run();
@@ -2733,16 +2781,14 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await novela.locator('.prod-artes', { hasText: '1/2 artes' }).waitFor();
       // apagar: a linha recolhe; o "Desfazer" traz de volta
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).hover();
-      await painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click();
-      await painel.locator('.vaga-y.saindo .pa-arte', { hasText: 'AMANHÃ' }).waitFor();
+      await passaPelaVaga(p, 'saindo', '.pa-arte', 'AMANHÃ', () => painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click());
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).waitFor({ state: 'detached' });
       await p.locator('.desfazer', { hasText: 'Apagou AMANHÃ' }).waitFor();
       // #171: a caixinha do apagar é a mesma das outras, no mesmo lugar: embaixo, no meio da janela, fora do card
       const lugar = await p.locator('.desfazer').evaluate((c) => ({ dentro: !!c.closest('[role="dialog"]'), meio: Math.abs(c.getBoundingClientRect().left + c.getBoundingClientRect().width / 2 - innerWidth / 2), baixo: innerHeight - c.getBoundingClientRect().bottom }));
       assert.ok(!lugar.dentro && lugar.meio < 2 && lugar.baixo >= 14 && lugar.baixo <= 26, `a caixinha do apagar no lugar das outras (${JSON.stringify(lugar)})`);
       await capturar(p, `22-card-aberto-${nome}-apagou`);
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-      await painel.locator('.vaga-y.entrando .pa-arte', { hasText: 'AMANHÃ' }).waitFor();
+      await passaPelaVaga(p, 'entrando', '.pa-arte', 'AMANHÃ', () => p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click());
       await novela.locator('.prod-artes', { hasText: '1/2 artes' }).waitFor();
       // "+ arte"
       await painel.getByRole('button', { name: '+ arte' }).click();
@@ -5640,6 +5686,12 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
     for (const tema of ['light', 'dark']) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: LIA });
+      // #307: as ferramentas da cabeça (as pílulas do #285 e a Campanha) quebram dentro da página, sem rolar de lado
+      // (no aparelho de toque, a página larga demais alarga a janela, o innerWidth junto: a régua é a largura do aparelho)
+      await p.locator('.prod-filtros .cfg-filtro').last().waitFor();
+      if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `307-cabeca-${nome}.png`) });
+      const larga = await p.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(larga <= p.viewportSize().width + 1, `${nome}: as Produções da designer sem rolar de lado (${larga}px numa tela de ${p.viewportSize().width}px)`);
       await abrirAFesta(p, (l) => l.tap());
       await p.locator('.cu-conversa').tap();
       const lado = p.locator('.conversa-do-card');
@@ -5801,8 +5853,13 @@ async function principal() {
     // SO=campanhas roda só as campanhas (#178)
     // SO=tablet roda só o tablet
     else if (process.env.SO === 'tablet') await noTablet(navegador, s.url);
-    // SO=recolher roda só o recolher e o abrir a Produção (#113)
-    else if (process.env.SO === 'recolher') await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
+    // SO=recolher roda o recolher e o abrir a Produção (#113), depois dos botões e do arrastar: a Produção aberta é a
+    // Novela que eles deixam de volta na Entrada, com o que a Lia fez na linha do tempo (#307)
+    else if (process.env.SO === 'recolher') {
+      await osBotoes(navegador, s.url, chamadasAoTrello);
+      await arrastarEDesfazer(navegador, s.url, chamadasAoTrello, trelloFalso);
+      await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
+    }
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
@@ -5847,6 +5904,8 @@ async function principal() {
     else if (process.env.SO === 'fotos283') await asFotosDo283(navegador, s.url, s.db, s.api, chamadasAoTrello, s.app);
     // SO=fotos289 tira as capturas do #289 (com ANTES=1, as do código de antes), em FOTOS_289
     else if (process.env.SO === 'fotos289') await asFotosDo289(navegador, s.url, s.db);
+    // SO=fotos294 tira as capturas do #294 (com ANTES=1, as do código de antes), em FOTOS_294
+    else if (process.env.SO === 'fotos294') await asFotosDo294(navegador, s.url, s.db);
     // SO=rascunho roda só o rascunho do Pedido avulso que não se perde (#289)
     else if (process.env.SO === 'rascunho') await oRascunhoDoPedido(navegador, s.url, s.db);
     else if (process.env.SO === 'pedido') await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
@@ -6734,6 +6793,58 @@ async function ladoALado(navegador, pasta, sufixo, [esquerda, direita]) {
   await p.locator('img').evaluateAll((l) => l.forEach((i) => (i.style.width = `${i.naturalWidth / 2}px`)));
   await p.locator('.lado').screenshot({ path: join(pasta, `lado-a-lado-designer-editor-${sufixo}.png`) });
   await ctx.close();
+}
+
+/**
+ * As capturas do #294 (antes e depois): o card aberto da Novela com os Caminhos sem atração e sem caminho digitado, com
+ * um caminho digitado (sem atração) e com a atração ligada, nas visões designer (a Lia) e editor (o Edu), no computador
+ * e no celular, no claro e no escuro. O card inteiro e o recorte da seção. As capturas em FOTOS_294.
+ */
+async function asFotosDo294(navegador, url, db) {
+  const PASTA = process.env.FOTOS_294;
+  const PREFIXO = process.env.ANTES === '1' ? 'antes' : 'depois';
+  mkdirSync(PASTA, { recursive: true });
+  db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
+  const agoraIso = new Date().toISOString();
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  const ESTADOS = [
+    ['sem-atracao', null, null],
+    ['caminho-digitado', null, JSON.stringify({ saida: '\\\\arte-ficticia\\PROMO\\AVULSOS' })],
+    ['com-atracao', 'Festa na Praça', null],
+  ];
+  const TELAS = [
+    ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['celular', devices['iPhone 13']],
+  ];
+  for (const [estado, atracao, aMao] of ESTADOS) {
+    db.prepare("UPDATE producoes SET atracao = ?, caminhos_a_mao = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(atracao, aMao);
+    for (const [funcao, email] of [['designer', LIA], ['editor', EDU]])
+      for (const [tela, opcoes] of TELAS)
+        for (const tema of ['light', 'dark']) {
+          const nome = `${PREFIXO}-${estado}-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
+          p.setDefaultTimeout(15_000);
+          await p.locator('.prod-bloco').first().waitFor();
+          for (const sp of await p.locator('.prod-bloco.recolhido').all()) await sp.click().catch(() => {});
+          const novela = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete');
+          await novela.scrollIntoViewIfNeeded();
+          await (tela === 'celular' ? novela.tap() : novela.click());
+          const painel = p.getByRole('dialog');
+          await painel.locator('.cu-colunas').waitFor();
+          const secao = painel.locator('.cu-secao[data-secao="caminhos"]');
+          await secao.waitFor();
+          if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
+          await p.waitForLoadState('networkidle');
+          await p.locator('.card-aberto').evaluate((e) => Promise.race([Promise.allSettled(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 3000))]));
+          await p.waitForTimeout(500);
+          await capturarOCardEm(p, join(PASTA, `${nome}.png`));
+          await secao.scrollIntoViewIfNeeded();
+          await p.waitForTimeout(200);
+          await secao.screenshot({ path: join(PASTA, `secao-${nome}.png`) });
+          await ctx.close();
+        }
+  }
+  db.prepare("UPDATE producoes SET atracao = NULL, caminhos_a_mao = NULL WHERE claquete LIKE 'Novela Sinfonia%'").run();
 }
 
 async function capturarOCardEm(p, caminho) {

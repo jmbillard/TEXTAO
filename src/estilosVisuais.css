@@ -307,6 +307,16 @@
   --mono: var(--sans);
 }
 
+/* as minúsculas do logo no Retrô (#316): a Silkscreen só tem maiúsculas, então o "eiro" vem deste subconjunto, com o
+   "e", o "i", o "r" e o "o" desenhados na grade dela (scripts/fonte-minusculas-retro.py); as outras letras, da Silkscreen */
+@font-face {
+  font-family: 'Silkscreen minusculas';
+  src: url('./fontes/silkscreen-minusculas.woff2') format('woff2');
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+65, U+69, U+6F, U+72;
+}
+
 /* ---------- Retrô 8-bit: a paleta de 16 cores de console (a "Sweetie 16") ---------- */
 :root[data-estilo='retro'] {
   --mesa: #a9c0cf;
@@ -783,6 +793,9 @@
 :root[data-estilo='retro'] svg { stroke-linecap: square; stroke-linejoin: miter; }
 /* a letra pixel nos títulos, no logo e nas siglas; nos rótulos, a pixel pequena */
 :root[data-estilo='retro'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--pixel); font-weight: 700; letter-spacing: 0; }
+/* o logo com o "eiro" em minúsculas (#316): o subconjunto vem antes da Silkscreen (o :is com o do "PROM", para valer
+   por cima da regra de cima) */
+:root[data-estilo='retro'] :is(.logo-app, .logo-app b) { font-family: 'Silkscreen minusculas', var(--pixel); }
 :root[data-estilo='retro'] .titulo-serifa { font-size: 30px; }
 :root[data-estilo='retro'] .prod-cabeca h1 { font-size: 32px; }
 :root[data-estilo='retro'] .prod-sigla { font-size: 22px; }

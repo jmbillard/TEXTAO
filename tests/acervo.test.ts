@@ -395,6 +395,53 @@ describe('a atração do envio ao registrar no acervo (#54)', () => {
   });
 });
 
+describe('o card cuja atração não está nos cadastros não é tentado de novo a cada leitura do andamento', () => {
+  /* Em produção, o log enchia de "[acervo] não registrei o card …: A atração X não está nos cadastros" a cada poucos
+     segundos: toda leitura do andamento (a agenda de cada pessoa) tentava de novo o mesmo card. Agora ele espera o
+     cadastro das atrações mudar, e o aviso sai uma vez por card. */
+  it('tenta uma vez, avisa uma vez e só volta a tentar quando o cadastro das atrações muda', async () => {
+    const { consultar, buscar, pedidos } = falsos();
+    const acervo = criarAcervo(ENV, { consultar, buscar });
+    let tentativas = 0;
+    const registrar = acervo.registrar;
+    acervo.registrar = (...a: unknown[]) => (tentativas++, registrar(...a));
+    // o cadastro das atrações (só o nome conta aqui); mudar a lista é o cadastro mudar
+    const nomes = ['Encontro'];
+    const cadastros = () => ({ ligado: true, ler: async () => ({ ligado: true, atracoes: nomes.map((nome) => ({ id: `rec${nome}`, nome })), redatores: [], editores: [] }) });
+    const db = abrirBanco(':memory:');
+    const andamento = async (linhas: { id: string }[]) => Object.fromEntries(linhas.map((l) => [l.id, { status: ['FINALIZADO'], entregue: false }]));
+    const trello = { ligado: true, parar: async () => {}, andamento, enviar: async () => ({ card: { id: 'card9', url: 'https://trello.com/c/C9' }, avisos: [] }) };
+    const servidor = createServer(criarApp({ db, env: {}, trello, acervo, cadastros }));
+    await new Promise<void>((ok) => servidor.listen(0, ok));
+    const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+    const ana = (caminho: string, init: RequestInit = {}) =>
+      fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json', ...init.headers } });
+    const avisos: string[] = [];
+    const warn = console.warn;
+    console.warn = (...a: unknown[]) => void avisos.push(a.map(String).join(' '));
+    const ler = async () => {
+      await ana('/api/andamento');
+      await new Promise((ok) => setTimeout(ok, 30));
+    };
+    try {
+      const roteiro = { meta: { claquete: 'QHEEP 19/11', programa: 'Qheep' }, doc: { type: 'doc', content: [] } };
+      await ana('/api/roteiros/rot-qh', { method: 'PUT', body: JSON.stringify({ roteiro, nArtes: 1 }) });
+      await ana('/api/roteiros/rot-qh/trello', { method: 'POST', body: JSON.stringify({ artes: [{ texto: 'Sexta', tipo: '', complexidade: 2 }], texto: 'x' }) });
+      for (let i = 0; i < 4; i++) await ler();
+      expect(tentativas).toBe(1);
+      expect(avisos.filter((a) => a.includes('[acervo] não registrei o card card9'))).toHaveLength(1);
+      // o cadastro das atrações mudou (a Qheep entrou): tenta de novo, uma vez
+      nomes.push('Qheep');
+      await ler();
+      expect(tentativas).toBe(2);
+    } finally {
+      console.warn = warn;
+      servidor.close();
+    }
+    expect(pedidos.filter((p) => p.metodo === 'POST')).toEqual([]);
+  });
+});
+
 describe('a ficha da atração: o acervo dela, linha a linha (#57)', () => {
   /** O servidor de verdade com o acervo de mentira; o chefe é administrador. */
   async function comServidor(teste: (como: (email: string) => (caminho: string) => Promise<Response>) => Promise<void>) {

@@ -2713,6 +2713,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   let registrando = false;
+  /* O card cuja atração não está nos cadastros (o 422 do acervo) não é tentado de novo a cada leitura do andamento (a
+     agenda de cada pessoa, a cada poucos segundos), o que enchia o log: ele espera o cadastro das atrações mudar (a
+     assinatura com os nomes de lá), e o aviso sai uma vez por card. Fica na memória: subir de novo tenta outra vez. */
+  const semAtracaoNoAcervo = new Map();
+  const assinaturaDasAtracoes = async () => {
+    const lido = await cadastros.ler().catch(() => null);
+    return (lido?.atracoes ?? []).map((a) => nomeComparavel(a.nome ?? '')).sort().join('|');
+  };
   async function registrarNoAcervo(andamento) {
     if (registrando) return;
     registrando = true;
@@ -2722,18 +2730,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return a && (a.entregue || a.status.some((s) => /FINALIZADO/i.test(s)));
       });
       const atracaoDe = await atracoesSemFicha(sairam.filter((e) => !e.atracao));
+      // a assinatura do cadastro, lida só quando algum card espera por ele
+      const assinatura = sairam.some((e) => semAtracaoNoAcervo.has(e.card_id)) ? await assinaturaDasAtracoes() : null;
       for (const e of sairam) {
         // a atração da ficha; sem ela, a ligada na produção da arte ou a que a claquete reconhece; sem nenhuma, espera
         const atracao = e.atracao || atracaoDe(e);
         if (!atracao) continue;
+        const esperando = semAtracaoNoAcervo.get(e.card_id);
+        if (esperando && esperando.atracao === atracao && esperando.assinatura === assinatura) continue;
         try {
           // as artes a produzir levam a complexidade; o envio guardado antes dela (texto, ou { texto, tipos }) entra com 1
           const artes = JSON.parse(e.artes_novas).map((x) => (typeof x === 'string' ? { texto: x } : x)).map((x) => ({ ...x, complexidade: nivelDeComplexidade(x?.complexidade) }));
           const n = await acervo.registrar({ atracao, data: e.exibicao, card: e.card_id, artes });
           q.noAcervo.run(new Date().toISOString(), atracao, e.roteiro_id);
+          semAtracaoNoAcervo.delete(e.card_id);
           if (n) console.log(`[acervo] ${atracao}: ${n} ${n === 1 ? 'arte nova' : 'artes novas'} do card ${e.card_id}`);
         } catch (erro) {
-          console.warn(`[acervo] não registrei o card ${e.card_id}: ${erro instanceof Error ? erro.message : erro}`);
+          const semCadastro = erro?.status === 422;
+          if (semCadastro) semAtracaoNoAcervo.set(e.card_id, { atracao, assinatura: assinatura ?? (await assinaturaDasAtracoes()) });
+          // a atração fora dos cadastros avisa uma vez por card; o resto (o Teable fora) avisa como antes
+          if (!semCadastro || !esperando)
+            console.warn(`[acervo] não registrei o card ${e.card_id}: ${erro instanceof Error ? erro.message : erro}${semCadastro ? ' (tento de novo quando o cadastro das atrações mudar)' : ''}`);
         }
       }
     } finally {

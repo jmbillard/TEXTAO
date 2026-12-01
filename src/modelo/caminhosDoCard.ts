@@ -219,6 +219,17 @@ export function lerAjusteDosCaminhos(v: unknown): AjusteDosCaminhos | null {
   return Object.keys(ajuste).length ? ajuste : null;
 }
 
+/** Os Caminhos do card vazios (#294): sem a atração ligada, sem as pastas do filme (#312) e sem nenhum caminho digitado
+    no card, não há nada a montar (nem as bases pela regra, que pedem a categoria e a atração): a seção fica só com o
+    `Vazio`. Ligada a atração, com o filme ou com um caminho digitado, os caminhos aparecem. */
+export function caminhosVazios({ atracao, pastas, ajuste }: { atracao: string; pastas: PastasDaAtracao | null; ajuste: AjusteDosCaminhos | null | undefined }): boolean {
+  if (atracao.trim() || pastas?.doFilme) return false;
+  return !CAMINHOS_DO_AJUSTE.some((q) => {
+    const v = ajuste?.[q];
+    return Array.isArray(v) ? v.length > 0 : !!v?.trim();
+  });
+}
+
 /** O ajuste com um caminho mudado (`valor`) ou de volta ao da atração (null ou vazio); null sem nada ajustado. */
 export function ajusteCom(ajuste: AjusteDosCaminhos | null | undefined, qual: QualCaminho, valor: string | readonly SubpastaDaSaida[] | null): AjusteDosCaminhos | null {
   const { [qual]: _fora, ...resto } = ajuste ?? {};

@@ -1437,9 +1437,13 @@ async function oGestoDeLado(navegador, url) {
     return periodoNaTela(p);
   };
   {
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, CARLA);
+    // a grade inteira na tela (#307): a 1440 px ela passa 10 px da caixa (196 + 7 × 170 numa caixa de 1376) e rola de
+    // lado; a Pauta abre rolada até hoje, então o gesto para a direita só rolava a grade quando hoje é segunda (a grade
+    // já no começo). A 1600 px a semana cabe e o gesto é da semana em qualquer dia; a grade que rola é o passo de baixo
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 } }, '#/pauta', null, CARLA);
     await p.locator('.pauta-grade').waitFor();
     await p.waitForTimeout(600);
+    assert.ok(await p.locator('.pauta-rolagem').evaluate((r) => r.scrollWidth <= r.clientWidth + 1), 'gesto: a semana inteira cabe, a grade não rola');
     const ponto = await centroDe(p, '.pauta-grade tbody');
     await gestoDeLado(p, ponto, 1);
     assert.equal(await esperar(p, proxima), periodoDaSemana(proxima), 'gesto: para a direita, a próxima semana');
