@@ -265,10 +265,20 @@ export function exportar(roteiro: Roteiro, agora = new Date(), { enderecoInteiro
     }
   }
 
-  if (enderecoInteiro) juntarOsEnderecos(artes, locais);
+  // #367: a versão de cada arte que leva o endereço das outras ("VEJA EM EXEMPLO.COM/BBB AMANHÃ" é a versão AMANHÃ)
+  const versaoDe = new Map<ArteSaida, string>();
+  if (enderecoInteiro) {
+    juntarOsEnderecos(artes, locais);
+    espalharOEndereco(artes, locais, versaoDe);
+  }
 
   const versoes = [
-    ...new Set(artes.filter((a) => a.grupoVersoes && /^\p{L}/u.test(a.texto)).map((a) => a.texto.toUpperCase().replace(/[\s.…,!?:;]+$/, ''))),
+    ...new Set(
+      artes
+        .map((a) => (a.grupoVersoes ? (versaoDe.get(a) ?? a.texto) : ''))
+        .filter((t) => /^\p{L}/u.test(t))
+        .map((t) => t.toUpperCase().replace(/[\s.…,!?:;]+$/, '')),
+    ),
   ];
 
   // "SÁBADO/AMANHÃ/HOJE, DEPOIS DE …": o complemento sublinhado vale para cada um dos dias
@@ -360,6 +370,50 @@ function juntarOsEnderecos(artes: ArteSaida[], locais: { bloco: Bloco; ini: numb
   for (const g of gruposDesfeitos) {
     const doGrupo = artes.filter((a) => a.grupoVersoes === g);
     if (doGrupo.length === 1) doGrupo[0].grupoVersoes = null;
+  }
+}
+
+/**
+ * O endereço e as versões na mesma marca (#367): "VEJA EM EXEMPLO.COM/BBB AMANHÃ/HOJE" parte só nas barras das versões
+ * (as marcas "VEJA EM EXEMPLO.COM/BBB AMANHÃ" e "HOJE"), e cada versão leva o endereço inteiro: as artes ficam "VEJA EM
+ * EXEMPLO.COM/BBB AMANHÃ" e "VEJA EM EXEMPLO.COM/BBB HOJE". O endereço no começo da primeira versão vai para o começo
+ * das outras; o do fim da última ("AMANHÃ/HOJE EM EXEMPLO.COM/BBB"), para o fim. As versões sem endereço ficam como
+ * sempre. Muda as artes no lugar; `versaoDe` guarda a versão de cada uma (a palavra sem o endereço).
+ */
+function espalharOEndereco(artes: ArteSaida[], locais: { bloco: Bloco }[], versaoDe: Map<ArteSaida, string>) {
+  const temEndereco = (t: string) => enderecosNoTexto(t).length > 0;
+  for (let i = 0; i < artes.length; i++) {
+    const grupo = artes[i].grupoVersoes;
+    if (!grupo) continue;
+    let fim = i;
+    while (fim + 1 < artes.length && artes[fim + 1].grupoVersoes === grupo && locais[fim + 1].bloco === locais[i].bloco) fim++;
+    const doGrupo = artes.slice(i, fim + 1);
+    i = fim;
+    if (doGrupo.length < 2) continue;
+    const [primeira, ultima] = [doGrupo[0], doGrupo[doGrupo.length - 1]];
+    const outras = (a: ArteSaida) => a !== primeira && a !== ultima && temEndereco(a.texto);
+    if (doGrupo.some(outras)) continue;
+    // o endereço no começo: tudo antes da última palavra da primeira versão
+    const corte = primeira.texto.search(/\S+$/u);
+    const prefixo = corte > 0 ? primeira.texto.slice(0, corte) : '';
+    if (prefixo && temEndereco(prefixo) && !doGrupo.slice(1).some((a) => temEndereco(a.texto))) {
+      versaoDe.set(primeira, primeira.texto.slice(corte));
+      for (const a of doGrupo.slice(1)) {
+        versaoDe.set(a, a.texto);
+        a.texto = prefixo + a.texto;
+      }
+      continue;
+    }
+    // o endereço no fim: tudo depois da primeira palavra da última versão
+    const palavra = /^\S+/u.exec(ultima.texto)?.[0] ?? '';
+    const sufixo = ultima.texto.slice(palavra.length);
+    if (palavra && sufixo.trim() && temEndereco(sufixo) && !doGrupo.slice(0, -1).some((a) => temEndereco(a.texto))) {
+      versaoDe.set(ultima, palavra);
+      for (const a of doGrupo.slice(0, -1)) {
+        versaoDe.set(a, a.texto);
+        a.texto += sufixo;
+      }
+    }
   }
 }
 

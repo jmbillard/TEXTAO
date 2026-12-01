@@ -126,14 +126,30 @@ const iso = (ano: number, mes: number, dia: number) =>
 
 /* ---------- artes ---------- */
 
-/** "AMANHÃ/HOJE" são versões; "15/11" é uma data. Só separa quando toda barra fica entre letras. #345: a barra de um
-    endereço ("EXEMPLO.COM/BBB") é do endereço, não das versões: o endereço fica numa marca só. */
-export const ehVersoes = (texto: string) => /\//.test(texto) && [...texto.matchAll(/\//g)].every((m) => {
-  if (enderecosNoTexto(texto).some((e) => m.index! >= e.ini && m.index! < e.fim)) return false;
-  const antes = texto.slice(0, m.index).trimEnd();
-  const depois = texto.slice(m.index! + 1).trimStart();
-  return /\p{L}$/u.test(antes) && /^\p{L}/u.test(depois);
-});
+/** As barras das versões no texto (os índices): "AMANHÃ/HOJE" são versões; "15/11" é uma data. Só separa quando toda
+    barra fica entre letras. #345: a barra de um endereço ("EXEMPLO.COM/BBB") é do endereço, não das versões: o endereço
+    fica numa marca só. #367: com o endereço e as versões na mesma marca ("VEJA EM EXEMPLO.COM/BBB AMANHÃ/HOJE"), parte
+    só nas barras das versões. */
+function barrasDasVersoes(texto: string): number[] {
+  const enderecos = enderecosNoTexto(texto);
+  const barras = [...texto.matchAll(/\//g)].map((m) => m.index!).filter((i) => !enderecos.some((e) => i >= e.ini && i < e.fim));
+  const entreLetras = barras.every((i) => /\p{L}$/u.test(texto.slice(0, i).trimEnd()) && /^\p{L}/u.test(texto.slice(i + 1).trimStart()));
+  return entreLetras ? barras : [];
+}
+
+export const ehVersoes = (texto: string) => barrasDasVersoes(texto).length > 0;
+
+/** O texto partido nas barras das versões (#367), com os espaços de cada parte; sem versões, o texto inteiro. */
+export function partirNasVersoes(texto: string): string[] {
+  const out: string[] = [];
+  let de = 0;
+  for (const i of barrasDasVersoes(texto)) {
+    out.push(texto.slice(de, i));
+    de = i + 1;
+  }
+  out.push(texto.slice(de));
+  return out;
+}
 
 /** Link ou caminho de rede: costuma vir sublinhado, mas não é arte. */
 export const RE_LINK = /\\\\|https?:|www\.|\b[a-z]:\\|servicos\.corp|\.com\.br\b|\S\\\S/i;
@@ -581,7 +597,7 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
           j++;
         }
         i = j - 1;
-        const partes = ehVersoes(texto) ? texto.split('/') : [texto];
+        const partes = partirNasVersoes(texto);
         const grupo = partes.filter((p) => p.trim()).length > 1 ? novoId() : undefined;
         if (grupo) anotar('Versões sublinhadas juntas ("AMANHÃ/HOJE") → uma arte por versão');
         partes.forEach((parte, k) => {

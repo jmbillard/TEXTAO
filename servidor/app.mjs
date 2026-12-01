@@ -2288,21 +2288,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       versionar(id, { email: quem?.email ?? '', nome: quem?.nome || (deOnde === 'trello' ? 'Trello' : 'PROMeiro') }, metaJ, doc, motivo, agora);
       avisarFila('alterado', id, { email: quem?.email ?? '', nome: quem?.nome ?? '' });
     } else if (JSON.stringify(metaNova) !== JSON.stringify(meta)) q.soMeta.run(JSON.stringify(metaNova), agora, id);
-    // #364: a mudança vinda do Trello chega ao escrito do redator como sugestão (o caminho da revisão, #196)
-    if (deOnde === 'trello' && linha.escrito_de) sugerirAoEscrito(linha.escrito_de, id, reescritas, quem);
+    // #364: a mudança vinda do Trello chega ao escrito do redator como sugestão (o caminho da revisão, #196); #367: a da
+    // lista (do card ou da revisão) também
+    if ((deOnde === 'trello' || deOnde === 'lista') && linha.escrito_de) sugerirAoEscrito(linha.escrito_de, id, reescritas, quem, deOnde);
     console.log(`[arte] ${id}: a marca de ${reescritas.length} arte(s) reescrita no texto (${deOnde})`);
     return { reescritas, meta: metaNova, doc: r.doc };
   }
-  /** O lote das sugestões que a mudança de arte do Trello manda ao escrito (#364): o reenvio as reconhece por ele. */
+  /** O lote das sugestões da mudança de arte do Trello ou da lista no escrito (#364): o reenvio as reconhece por ele. */
   const LOTE_DA_ARTE = 'arte-mudada-';
+  /** O papel da sugestão da mudança de arte (#364, #367): de onde ela veio, como o escrito diz ("Mudou a arte no card"). */
+  const PAPEL_DA_MUDANCA = { trello: 'Trello', lista: 'Card' };
   /**
    * A mudança de arte do Trello no escrito do redator (#364): a arte que ainda diz o nome de antes vira uma sugestão,
    * pelo caminho da revisão (#196): com quem mudou no Trello e o aviso ao autor do escrito, e o redator aceita com um
    * clique. A arte que já tem uma sugestão aberta da mudança de antes (mudou de novo no Trello) fica com o nome novo
-   * nela. Nunca lança.
+   * nela. Nunca lança. #367: a mudança da lista (do card ou da revisão) também, com quem renomeou.
    * @param renomear [{ antes, depois }] os nomes no texto da cópia da fila
+   * @param deOnde 'trello' ou 'lista'
    */
-  function sugerirAoEscrito(escritoId, copia, renomear, quem) {
+  function sugerirAoEscrito(escritoId, copia, renomear, quem, deOnde = 'trello') {
     try {
       const escrito = q.um.get(escritoId);
       if (!escrito?.escrito) return;
@@ -2327,15 +2331,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         for (const s of sugestoesDaArte(docParaAFila(doc), [r])) novas.push({ id: `arte-${randomUUID()}`, ancora: ancoraDe(s.texto, s.de, s.ate), texto: s.sugerido });
       }
       const em = relogio().toISOString();
-      const autor = { email: quem?.email || '', nome: quem?.nome || 'Trello' };
+      const papel = PAPEL_DA_MUDANCA[deOnde] ?? PAPEL_DA_MUDANCA.trello;
+      const autor = { email: quem?.email || '', nome: quem?.nome || papel };
       if (novas.length) {
         const avisos = quemAvisar({ autor: autor.email, donoDoRoteiro: escrito.dono_email, citadas: [] });
-        comentarios.sugerir({ roteiro: escritoId, copia, lote: `${LOTE_DA_ARTE}${randomUUID()}`, autor, papel: 'Trello', sugestoes: novas, avisos, em });
-        console.log(`[sugestoes] a mudança de arte do Trello virou ${novas.length} sugestão(ões) em ${escritoId} (pela cópia ${copia})`);
+        comentarios.sugerir({ roteiro: escritoId, copia, lote: `${LOTE_DA_ARTE}${randomUUID()}`, autor, papel, sugestoes: novas, avisos, em });
+        console.log(`[sugestoes] a mudança de arte (${deOnde}) virou ${novas.length} sugestão(ões) em ${escritoId} (pela cópia ${copia})`);
       }
       avisarComentarios(escritoId, autor);
     } catch (e) {
-      console.warn(`[sugestoes] a mudança de arte do Trello não chegou ao escrito ${escritoId}: ${e instanceof Error ? e.message : e}`);
+      console.warn(`[sugestoes] a mudança de arte (${deOnde}) não chegou ao escrito ${escritoId}: ${e instanceof Error ? e.message : e}`);
     }
   }
   /** As artes do card com a marca "mudou no Trello" (ou "no card", #340) das que reescreveram o roteiro e ninguém viu. */
@@ -2836,6 +2841,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (e && comCardHerdado(e)) {
         q.marcarEnvio.run(id, ENVIO_HERDADO, e.card_id, e.url, null, e.avisos, e.em, null, e.por_nome);
         producoes.passarORoteiro(corpo.herdarDe, id);
+        // #367: os nomes corrigidos no Trello que a versão nova ainda não tinha, com a marca "mudou"
+        for (const pid of producoes.idsDoRoteiro(id)) mudancaDeArte.nomesDoTrelloNoHerdado(pid);
         avisarFila('alterado', id, eu);
       } else if (e) q.marcarEnvio.run(id, e.estado, e.card_id, e.url, e.erro, e.avisos, e.em, null, e.por_nome);
       return json(res, 200, { herdado: !!e });

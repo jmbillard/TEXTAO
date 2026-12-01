@@ -338,3 +338,59 @@ describe('as flags da arte única (#364)', () => {
     expect(((await r2.json()) as { soNoCard?: boolean }).soNoCard).toBeUndefined();
   });
 });
+
+describe('as flags do #364 decididas (#367)', () => {
+  it('3. renomear pela lista (do card ou da revisão) também vira sugestão ao escrito do redator; o reenvio antes de aceitar não a desfaz', async () => {
+    const { aberta, chefe, producao, ROT, enviar, roteiroDaProducao } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', escrito: true });
+    await aberta();
+    const renomear = (corpo: Record<string, unknown>) => chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect((await renomear({ arte: 'AO VIVO HOJE XYZ', nome: 'AO VIVO HOJE' })).status).toBe(200);
+    // a cópia da fila mudou; o escrito, não: ele recebe a sugestão, com quem renomeou e de onde
+    expect(textoDasArtes((await (await chefe('/api/roteiros/envio364a')).json()).doc)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    expect(textoDasArtes((await (await chefe(`/api/roteiros/${ROT}`)).json()).doc)).toEqual(['AO VIVO HOJE XYZ', 'PAREDAO']);
+    const sugestoes = async () => ((await (await chefe(`/api/roteiros/${ROT}/comentarios`)).json()) as { comentarios: Sugestao[] }).comentarios.filter((c) => c.sugestao);
+    expect((await sugestoes()).map((x) => [x.autor.nome, x.papel, x.ancora.trecho, x.sugestao.texto, x.sugestao.decisao])).toEqual([['Chefe Designer', 'Card', 'AO VIVO HOJE XYZ', 'AO VIVO HOJE', null]]);
+    // da lista da própria revisão: a mesma sugestão, com o nome novo
+    expect((await renomear({ arte: 'AO VIVO HOJE', nome: 'AO VIVO AGORA', daRevisao: true })).status).toBe(200);
+    expect((await sugestoes()).map((x) => [x.ancora.trecho, x.sugestao.texto])).toEqual([['AO VIVO HOJE XYZ', 'AO VIVO AGORA']]);
+    // o reenvio antes de aceitar sai com o nome da lista
+    await enviar(docCom('AO VIVO HOJE XYZ'), 'envio367b', false);
+    expect(roteiroDaProducao()).toBe('envio367b');
+    expect(textoDasArtes((await (await chefe('/api/roteiros/envio367b')).json()).doc)).toEqual(['AO VIVO AGORA', 'PAREDAO']);
+  });
+
+  it('5. a versão nova subida por arquivo (herdarDe) recebe os nomes corrigidos no Trello que ainda não tinha, com a marca "mudou"', async () => {
+    const { aberta, avisar, trello, chefe, roteiroDaProducao, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', aviso: true });
+    await aberta();
+    trello.itens[0].name = 'AO VIVO HOJE';
+    await avisar(RENOMEOU('AO VIVO HOJE XYZ', 'AO VIVO HOJE'));
+    // a marca do Trello no roteiro de antes já foi vista
+    expect((await chefe(`/api/roteiros/${ROT}/artes-mudadas`, { method: 'POST', body: '{}' })).status).toBe(200);
+    expect(((await aberta()) as AbertaComMarca).artesDoCard.every((x) => !x.mudou)).toBe(true);
+    // a versão nova, feita do arquivo de antes, ainda diz o nome de antes
+    const NOVO = 'rotbbb367v2';
+    const meta = { claquete: 'BBB FICTICIO 02/12 RJ', titulo: 'BBB', programa: 'BBB Fictício', dataExibicao: new Date(Date.now() + DIA).toISOString().slice(0, 10), praca: 'RJ', status: 'rascunho' };
+    expect((await chefe(`/api/roteiros/${NOVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: NOVO, meta, doc: docCom('AO VIVO HOJE XYZ'), revisao: 1, criadoEm: ha(0), atualizadoEm: ha(0), publico: true }, nArtes: 2 }) })).status).toBe(200);
+    const r = await chefe(`/api/roteiros/${NOVO}/trello`, { method: 'POST', body: JSON.stringify({ herdarDe: ROT }) });
+    expect(await r.json()).toEqual({ herdado: true });
+    expect(roteiroDaProducao()).toBe(NOVO);
+    expect(textoDasArtes((await (await chefe(`/api/roteiros/${NOVO}`)).json()).doc)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    const a = (await aberta()) as AbertaComMarca;
+    expect(a.artesDoCard.map((x) => [x.nome, x.mudou?.deOnde ?? null, x.mudou?.antes ?? null])).toEqual([
+      ['AO VIVO HOJE', 'trello', 'AO VIVO HOJE XYZ'],
+      ['PAREDAO', null, null],
+    ]);
+  });
+
+  it('5. a versão nova com outro nome para a arte fica como está', async () => {
+    const { aberta, avisar, trello, chefe, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', aviso: true });
+    await aberta();
+    trello.itens[0].name = 'AO VIVO HOJE';
+    await avisar(RENOMEOU('AO VIVO HOJE XYZ', 'AO VIVO HOJE'));
+    const NOVO = 'rotbbb367v3';
+    const meta = { claquete: 'BBB FICTICIO 02/12 RJ', titulo: 'BBB', programa: 'BBB Fictício', dataExibicao: new Date(Date.now() + DIA).toISOString().slice(0, 10), praca: 'RJ', status: 'rascunho' };
+    expect((await chefe(`/api/roteiros/${NOVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: NOVO, meta, doc: docCom('AO VIVO AGORA'), revisao: 1, criadoEm: ha(0), atualizadoEm: ha(0), publico: true }, nArtes: 2 }) })).status).toBe(200);
+    expect((await chefe(`/api/roteiros/${NOVO}/trello`, { method: 'POST', body: JSON.stringify({ herdarDe: ROT }) })).status).toBe(200);
+    expect(textoDasArtes((await (await chefe(`/api/roteiros/${NOVO}`)).json()).doc)).toEqual(['AO VIVO AGORA', 'PAREDAO']);
+  });
+});

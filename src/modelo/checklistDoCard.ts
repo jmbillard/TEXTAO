@@ -326,17 +326,21 @@ export function mudancasDoTexto({
   return { renomear, incluir, sairam: sairamDoCard, mantidas, duvidas };
 }
 
+/** O nome sem a pontuação que sobra nas pontas, sem acento e sem caixa: o que o acerto do texto pode mudar (#367). */
+const formaDoAcerto = (t: string) => semAPontaQueSobra(t).normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+
 /**
- * Os acertos da pontuação (#345): a marca do texto que tinha a pontuação sobrando (". 1 VAGA") e foi acertada na revisão
- * ("1 VAGA") leva o nome limpo ao item do card que ainda tem a sobra. Para a regra de mudança (`mudancasDoTexto`), as
- * duas são a mesma arte (a mesma chave) e nada muda; aqui elas viram um renomear do tipo acerto (não contam como
- * alteração). Só a sobra tirada: o acento, a caixa e a pontuação do meio continuam como estão.
+ * Os acertos do texto (#345, #367): a marca do texto acertada na revisão só na pontuação que sobrava nas pontas (". 1
+ * VAGA" vira "1 VAGA"), no acento ("AMANHA" vira "AMANHÃ") ou na caixa ("Hoje" vira "HOJE") leva o nome acertado ao
+ * item do card que ainda não o tem. Para a regra de mudança (`mudancasDoTexto`), as duas são a mesma arte (a mesma
+ * chave) e nada muda; aqui elas viram um renomear do tipo acerto (não contam como alteração). A pontuação do meio fica
+ * como está, e o texto que não mudou desde a última leitura não mexe no card.
  * @param visto os itens das artes do texto na última leitura
  * @param agora os itens das artes do texto de agora
  * @param artes os itens das artes da Produção como valem agora
  * @param antigos { nome de agora no card: os nomes que ela já teve }
  */
-export function acertosDaPontuacao({
+export function acertosDoTexto({
   visto,
   agora,
   artes,
@@ -348,16 +352,19 @@ export function acertosDaPontuacao({
   antigos?: Readonly<Record<string, readonly string[]>>;
 }): { antes: string; depois: string }[] {
   const k = chaveDeArte;
+  const f = formaDoAcerto;
   const { doCard } = casarPeloTexto(visto, artes, antigos);
   const { pares } = casarArtes(visto, agora);
   const out: { antes: string; depois: string }[] = [];
   for (const [i, j] of pares) {
     const [de, para, noCard] = [visto[i], agora[j], doCard[i]];
     if (noCard === null || k(de) !== k(para) || k(noCard) !== k(para)) continue;
-    if (!pontuacaoSobrando(de) || pontuacaoSobrando(para) || !pontuacaoSobrando(noCard)) continue;
-    // só a sobra das pontas: o miolo (acento, caixa) igual ao do texto acertado
-    if (semAPontaQueSobra(de) !== para.trim() || semAPontaQueSobra(noCard) !== para.trim()) continue;
-    if (!out.some((x) => x.antes === noCard)) out.push({ antes: noCard, depois: para.trim() });
+    // o texto acertado (sem a sobra), mudado desde a última leitura, e o card que ainda não tem o nome dele
+    const certo = para.trim();
+    if (pontuacaoSobrando(para) || de === para || noCard === certo) continue;
+    // só a sobra das pontas, o acento e a caixa: o miolo (a pontuação do meio) igual ao do texto acertado
+    if (f(de) !== f(certo) || f(noCard) !== f(certo)) continue;
+    if (!out.some((x) => x.antes === noCard)) out.push({ antes: noCard, depois: certo });
   }
   return out;
 }

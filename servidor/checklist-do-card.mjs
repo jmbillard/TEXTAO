@@ -11,7 +11,7 @@
  * recente: quando a mesma arte também foi marcada aqui depois da última leitura, a hora da marca no Trello vem das ações
  * do card.
  */
-import { acertosDaPontuacao, mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
+import { acertosDoTexto, mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
 import { itensDoTexto } from './artes.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 
@@ -163,9 +163,9 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       const nomes = producoes.nomesDasArtes(p.id);
       const m = mudancasDoTexto({ visto: texto.visto, agora, artes: p.artes, antigos: nomes.antigos, quandoNoCard: nomes.quando, quandoNoTexto: texto.em });
       await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, quando: texto.em, ...m }, { textoVisto: agora });
-      // #345: a marca com a pontuação sobrando acertada leva o nome limpo ao card (e ao Trello e ao Teable), na mesma
-      // operação, como acerto do texto: não conta como alteração
-      const acertos = acertosDaPontuacao({ visto: texto.visto, agora, artes: producoes.uma(p.id)?.artes ?? p.artes, antigos: nomes.antigos });
+      // #345, #367: a marca acertada (a pontuação sobrando, o acento, a caixa) leva o nome certo ao card (e ao Trello e
+      // ao Teable), na mesma operação, como acerto do texto: não conta como alteração
+      const acertos = acertosDoTexto({ visto: texto.visto, agora, artes: producoes.uma(p.id)?.artes ?? p.artes, antigos: nomes.antigos });
       if (acertos.length) await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, tipo: 'acerto', quando: texto.em, renomear: acertos }, { textoVisto: agora });
     } catch (e) {
       console.warn(`[checklist] o texto do roteiro de ${p.id} não foi ao card: ${e instanceof Error ? e.message : e}`);

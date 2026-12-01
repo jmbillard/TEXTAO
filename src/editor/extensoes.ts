@@ -10,7 +10,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { AddMarkStep, RemoveMarkStep } from '@tiptap/pm/transform';
 import { ySyncPluginKey } from 'y-prosemirror';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { ehVersoes, RE_LINK, sugerirSubtipo } from '../importar/interpretar';
+import { partirNasVersoes, RE_LINK, sugerirSubtipo } from '../importar/interpretar';
 import { analisarSonoras, ehLocucao, lerContexto, lerTimecodeSolto, RE_LINHA_LOC, type ContextoSonora } from '../modelo/sonora';
 import { nomeEtiqueta, novoId, type Layout, type NoJSON, type SubtipoArte, type TipoEtiqueta } from '../modelo/tipos';
 
@@ -97,7 +97,7 @@ export function prepararColagem(html: string): string {
     // espaços entre dois pedaços do mesmo sublinhado ficam dentro da arte, para ela não se partir
     const continuaAntes = marcados[n - 1]?.dono === dono;
     const continuaDepois = marcados[n + 1]?.dono === dono;
-    const partes = ehVersoes(t.data) ? t.data.split('/') : [t.data];
+    const partes = partirNasVersoes(t.data);
     const grupo = partes.filter((p) => p.trim()).length > 1 ? novoId() : (emCurso.get(dono)?.grupo ?? null);
     const frag = doc.createDocumentFragment();
     partes.forEach((parte, k) => {
@@ -299,7 +299,7 @@ export function marcarArte(editor: Editor, subtipo?: SubtipoArte, programa = '')
   }
   for (const f of faixas) {
     tr.removeMark(f.from, f.to, tipo);
-    const partes = ehVersoes(f.texto) ? f.texto.split('/') : [f.texto];
+    const partes = partirNasVersoes(f.texto);
     const grupo = partes.filter((p) => p.trim()).length > 1 ? novoId() : null;
     let pos = f.from;
     for (const parte of partes) {

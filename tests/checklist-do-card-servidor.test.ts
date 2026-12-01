@@ -258,5 +258,32 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     andar('2026-11-29T10:30:00.000Z');
     await checklist.sincronizar(id);
     expect(estado.escritas).toHaveLength(1);
+  });  it('#367: o acerto de acento e o de caixa vão ao card e ao Trello, como acerto do texto (sem alteração)', async () => {
+    const { checklist, id, producoes, artes, texto, estado, andar } = montado([
+      { id: 'i1', nome: 'AMANHA NO REALITY', feito: false },
+      { id: 'i2', nome: 'Paredao', feito: true },
+    ], ['AMANHA NO REALITY', 'Paredao']);
+    texto(docCom(P('SÓ RESTA ', ['AMANHA NO REALITY', 'a1']), P(['Paredao', 'a2'])));
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual([]);
+    // a revisão acerta o acento de uma e a caixa da outra
+    texto(docCom(P('SÓ RESTA ', ['AMANHÃ NO REALITY', 'a1']), P(['PAREDAO', 'a2'])));
+    andar('2026-11-29T10:20:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual(['renomeou i1 para AMANHÃ NO REALITY', 'renomeou i2 para PAREDAO']);
+    expect(artes()).toEqual([
+      ['AMANHÃ NO REALITY', false],
+      ['PAREDAO', true],
+    ]);
+    const eventos = producoes.linhaDoTempo({ producao: id }).eventos.filter((e: { tipo: string }) => e.tipo === 'arte-renomeada');
+    expect(eventos.map((e: { antes: string; depois: string; tipoDaMudanca: string }) => [e.antes, e.depois, e.tipoDaMudanca])).toEqual([
+      ['AMANHA NO REALITY', 'AMANHÃ NO REALITY', 'acerto'],
+      ['Paredao', 'PAREDAO', 'acerto'],
+    ]);
+    // nada conta como alteração (as alterações do card ficam como estavam)
+    expect(producoes.uma(id).artes.some((a: string) => /altera/i.test(a))).toBe(false);
+    andar('2026-11-29T10:30:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toHaveLength(2);
   });
 });

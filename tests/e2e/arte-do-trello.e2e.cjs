@@ -14,6 +14,7 @@
 //   quem mudou), e ela aceita com um clique. A marca é a "mudou" do Hoje (a `EtiquetaMudou`, a mesma peça); a Carla (que
 //   não é do card) abre a revisão e a marca fica; a Dora (a designer) abre e ela sai. Renomear na lista da revisão não
 //   marca; renomear no card a arte que só está no card avisa "só no card: não está no roteiro".
+// - #367: o renomear pela lista da revisão também chega ao escrito como sugestão ("Mudou a arte no card").
 // Nada de unha nem de ✓ verde, nada vaza.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:arte-do-trello
@@ -336,23 +337,33 @@ async function principal() {
     }
     console.log('ok: a arte que só está no card avisa na caixinha');
 
-    // #364: a mudança do Trello chegou ao escrito da Chefe como sugestão; ela aceita com um clique
+    // #364: a mudança do Trello chegou ao escrito da Chefe como sugestão; ela aceita com um clique. #367: o renomear pela
+    // lista da revisão (a Dora, PAREDAO → PAREDAO AO VIVO) também chegou, como "Mudou a arte no card"
     {
       const { ctx, p, erros } = await entrar(navegador, s.url, CHEFE, `#/roteiros/${ESC}`, { colorScheme: 'light' });
-      const balao = p.locator('.balao-sugestao');
+      const balao = p.locator('.balao-sugestao[aria-label="Sugestão de Juliana Ficticia"]');
+      const daLista = p.locator('.balao-sugestao[aria-label="Sugestão de Dora Lima"]');
       await balao.waitFor({ timeout: 20000 });
-      assert.match(await balao.innerText(), /Juliana Ficticia/, 'quem mudou no Trello');
-      assert.match(await balao.locator('.sugestao-troca').innerText(), /AO VIVO HOJE\s*→\s*AO VIVO HOJE NA TV/);
-      await coerente(p, 'o escrito com a sugestão do Trello');
-      await capturar(p, 'escrito-redator-computador-claro-sugestao');
+      await daLista.waitFor({ timeout: 20000 });
+      assert.match(await balao.locator('.sugestao-troca').innerText(), /Mudou a arte no Trello:\s*AO VIVO HOJE\s*→\s*AO VIVO HOJE NA TV/);
+      assert.match(await daLista.locator('.sugestao-troca').innerText(), /Mudou a arte no card:\s*PAREDAO\s*→\s*PAREDAO AO VIVO/);
+      for (const tema of ['light', 'dark']) {
+        await p.emulateMedia({ colorScheme: tema });
+        await coerente(p, `o escrito com as sugestões do Trello e da lista ${tema}`);
+        await capturar(p, `escrito-redator-computador-${tema === 'dark' ? 'escuro' : 'claro'}-sugestao`);
+      }
+      await p.emulateMedia({ colorScheme: 'light' });
       await balao.locator('.sugestao-aceitar').click();
-      await p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
+      await p.waitForFunction(() => document.querySelectorAll('.texto-escrita .sugestao-trecho').length === 1);
       assert.match(await p.locator('.texto-escrita').innerText(), /AO VIVO HOJE NA TV/);
+      await daLista.locator('.sugestao-aceitar').click();
+      await p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
+      assert.match(await p.locator('.texto-escrita').innerText(), /PAREDAO AO VIVO/);
       await capturar(p, 'escrito-redator-computador-claro-aceita');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    console.log('ok: a sugestão do Trello no escrito, aceita com um clique');
+    console.log('ok: as sugestões do Trello e da lista no escrito, aceitas com um clique');
 
     // a versão nova pelo upload antigo fica com o card; a revisão envia: o PDF e o comentário no Trello falso
     assert.equal((await chefe(`/roteiros/${NOVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: NOVO, meta: { ...meta, versao: 2 }, doc: DOC, revisao: 1, criadoEm: em, atualizadoEm: em, publico: true }, nArtes: 2 }) })).status, 200);
