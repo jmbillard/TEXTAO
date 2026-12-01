@@ -10,11 +10,11 @@ const doPapel = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
 
 describe('os blocos do Hoje, pelas permissões', () => {
   it('o Designer vê Meus cards e Chegou, e a coluna da direita com os Avisos e a Fila', () => {
-    expect(blocosDoHoje(doPapel('designer'))).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'fila'] });
+    expect(blocosDoHoje(doPapel('designer'))).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'escala', 'fila'] });
   });
 
   it('o Produtor do design (#274) tem os Meus cards do Designer e, na outra coluna, o Panorama, A equipe hoje e o Sem designer (no lugar do Chegou, sem repetir o card)', () => {
-    expect(blocosDoHoje(doPapel('produtor'))).toEqual({ colunas: [['meus'], ['panorama', 'equipe', 'semdesigner']], lateral: ['avisos', 'fila'] });
+    expect(blocosDoHoje(doPapel('produtor'))).toEqual({ colunas: [['meus'], ['panorama', 'equipe', 'semdesigner']], lateral: ['avisos', 'escala', 'fila'] });
     // pela permissão da escala da arte, não pelo nome do papel: um papel novo com ela ganha os blocos sozinho
     expect(blocosDoHoje(['ver', 'producoes', 'escala-arte']).colunas).toEqual([['meus'], ['panorama', 'equipe', 'semdesigner']]);
     // a escala da arte sem atribuir arte não dá os blocos da coordenação do design
@@ -33,17 +33,17 @@ describe('os blocos do Hoje, pelas permissões', () => {
   });
 
   it('o Editor (#272) vê o Recado do dia e a Minha pauta numa coluna e os Próximos dias na outra; o Produtor da edição herda', () => {
-    expect(blocosDoHoje(doPapel('editor'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos'] });
-    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos'] });
+    expect(blocosDoHoje(doPapel('editor'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos', 'escala'] });
+    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos', 'escala'] });
   });
 
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'proximos', 'ciclo']], lateral: ['avisos', 'fila'] });
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'proximos', 'ciclo']], lateral: ['avisos', 'escala', 'fila'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
     const novo: Permissao[] = ['ver', 'producoes'];
-    expect(blocosDoHoje(novo)).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos'] });
+    expect(blocosDoHoje(novo)).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'escala'] });
   });
 });
 

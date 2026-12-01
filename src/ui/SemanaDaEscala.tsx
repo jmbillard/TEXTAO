@@ -1,0 +1,137 @@
+import { useRef, type ReactNode } from 'react';
+import { DIAS_CURTOS } from '../modelo/escalaDaArte';
+import { diasDaSemana, segundaDaSemana, semanaVizinha } from '../modelo/pauta';
+import { periodoPorExtenso } from './fila';
+import { useGestoDaSemana } from './gestoDaSemana';
+import { Icone } from './icones';
+import { BolinhaDeEstado } from './pecas';
+import { Periodo, VoltarParaHoje, useContagemDoPeriodo, useSentidoDaTroca } from './topoDaAgenda';
+import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia, periodoDaPautaNaContagem, useTrocaDaPauta } from './trocaDaPauta';
+import './semanaDaEscala.css';
+
+/* A semana da escala (#224, #320): o calendário curto pessoa × dia, uma linha por pessoa, uma célula por dia, com a
+   semana que anda como a da Pauta (as setas, o gesto de lado, o período que conta e o "voltar para hoje"). Uma peça só
+   para a escala da arte da Configuração (com o balão da célula, para quem muda) e para a escala da equipe por cima do
+   Hoje (só consulta, com você em destaque). Cada célula: a etiqueta da exceção (a troca, o plantão), o turno ou o motivo
+   de não estar, as horas, e a bolinha da falta em quem está fora; o fundo levemente tingido na exceção e em quem está
+   fora, nunca uma faixa na borda. */
+
+/** O estado da célula: trabalha no de sempre, numa exceção (a troca, o plantão), fora (folga marcada, férias,
+    ausência) ou livre (o dia fora do padrão, ou sem escala). */
+export type EstadoDaCelula = 'trabalha' | 'excecao' | 'fora' | 'livre';
+
+/** Uma célula da semana, já escrita: o título (o turno, ou o motivo), as horas embaixo, a etiqueta e o rótulo para o
+    leitor de tela. Com `abrir`, a célula é um botão (o balão da célula, de quem muda). */
+export interface CelulaDaSemana {
+  dia: string;
+  estado: EstadoDaCelula;
+  titulo: string;
+  sub: string;
+  marca: string;
+  rotulo: string;
+  abrir?: (ancora: DOMRect) => void;
+}
+
+/** Uma linha: a pessoa (o que vai na coluna de quem), se é você (em destaque) e as células. */
+export interface LinhaDaSemana {
+  chave: string;
+  quem: ReactNode;
+  voce?: boolean;
+  atributos?: Record<string, string>;
+  celulas: CelulaDaSemana[];
+}
+
+/** O cabeçalho de um dia do calendário: o dia da semana e o número; hoje, o número e o "hoje" na cor de destaque (o
+    mesmo da grade da Pauta; #264: sem o círculo). */
+function TopoDoDia({ dia, hoje }: { dia: string; hoje: boolean }) {
+  const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
+  return (
+    <span role="columnheader" className={`cfg-arte-dia${hoje ? ' hoje' : ''}`} data-dia={dia}>
+      <span className="desliza">
+        <span className="cfg-arte-dia-sem">{DIAS_CURTOS[semana]}</span> <span className="cfg-arte-dia-num">{Number(dia.slice(8))}</span>
+        {hoje && <span className="cfg-arte-dia-rel"> hoje</span>}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A semana da escala.
+ * @param segunda a segunda-feira pedida; `irPara` anda para outra
+ * @param linhasDe as linhas da semana mostrada (a que está entrando ou saindo); null enquanto lê
+ * @param titulo o rótulo pequeno antes das setas ("Semana"); sem ele, nada
+ * @param vazio o que vai no lugar das linhas quando não há ninguém
+ */
+export function SemanaDaEscala({ segunda, hoje, irPara, linhasDe, rotulo, titulo, quem = 'Pessoa', vazio, className = '' }: { segunda: string; hoje: string; irPara: (segunda: string) => void; linhasDe: (mostrada: string) => LinhaDaSemana[] | null; rotulo: string; titulo?: string; quem?: string; vazio: ReactNode; className?: string }) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const mostrada = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(segunda)));
+  const sentido = useSentidoDaTroca(segunda);
+  const c = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(mostrada));
+  useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(segunda, n)), { sinal: '.desliza' });
+  const linhas = linhasDe(mostrada);
+  const desta = segundaDaSemana(hoje, hoje);
+  return (
+    <div className={`cfg-arte-semana${className ? ` ${className}` : ''}`} ref={raiz}>
+      <div className="cfg-arte-nav">
+        {titulo && <h3>{titulo}</h3>}
+        <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => irPara(semanaVizinha(segunda, -1))}>
+          <Icone nome="voltar" tam={15} traco={2.2} />
+        </button>
+        <span className="cfg-arte-periodo" aria-hidden="true">
+          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />
+        </span>
+        <span className="cfg-leitor" aria-live="polite">
+          {periodoPorExtenso(segunda, diasDaSemana(segunda)[6])}
+        </span>
+        <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(segunda, 1))}>
+          <Icone nome="direita" tam={15} traco={2.2} />
+        </button>
+        <VoltarParaHoje ver={segunda !== desta} sentido={sentido} voltar={() => irPara(desta)} abreVaga />
+      </div>
+      <div className="cfg-arte-grade" role="table" aria-label={rotulo}>
+        <div className="cfg-arte-linha cabeca" role="row">
+          <span role="columnheader" className="cfg-arte-quem">
+            {quem}
+          </span>
+          {diasDaSemana(mostrada).map((d) => (
+            <TopoDoDia key={d} dia={d} hoje={d === hoje} />
+          ))}
+        </div>
+        {!linhas ? (
+          <p className="cfg-lendo">Lendo…</p>
+        ) : !linhas.length ? (
+          vazio
+        ) : (
+          linhas.map((l) => (
+            <div key={l.chave} className={`cfg-arte-linha${l.voce ? ' voce' : ''}`} role="row" {...l.atributos}>
+              <span role="rowheader" className="cfg-arte-quem">
+                <span className="desliza cfg-arte-quem-dentro">{l.quem}</span>
+              </span>
+              {l.celulas.map((cel) => {
+                const conteudo = (
+                  <span className="desliza cfg-arte-conteudo">
+                    {cel.marca && <span className="cfg-arte-marca">{cel.marca}</span>}
+                    {cel.titulo ? <b>{cel.titulo}</b> : <span className="cfg-arte-nada">—</span>}
+                    {cel.sub && <small>{cel.sub}</small>}
+                    {cel.estado === 'fora' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
+                  </span>
+                );
+                return (
+                  <span key={cel.dia} role="cell" className={`cfg-arte-celula ${cel.estado}${cel.dia === hoje ? ' hoje' : ''}`} data-dia={cel.dia} data-estado={cel.estado}>
+                    {cel.abrir ? (
+                      <button type="button" aria-haspopup="dialog" aria-label={`${cel.rotulo}. Mudar`} onClick={(e) => cel.abrir!(e.currentTarget.getBoundingClientRect())}>
+                        {conteudo}
+                      </button>
+                    ) : (
+                      <span aria-label={cel.rotulo}>{conteudo}</span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

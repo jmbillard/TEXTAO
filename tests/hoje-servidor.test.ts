@@ -426,3 +426,147 @@ describe('os blocos do Redator no Hoje (#273)', () => {
     expect(await (await ana('/api/inicio')).json()).not.toHaveProperty('roteiros');
   });
 });
+
+/* A Minha escala (#320): GET /api/inicio dá a semana da pessoa e os próximos plantões do mês, pela escala da arte (de
+   quem é da arte) e pela da edição (do editor ligado); sem escala, nada. GET /api/inicio/escala dá a escala da equipe
+   numa semana, uma linha por pessoa, você primeiro. Só o que o PROMeiro guarda: nada vai ao Trello. */
+type DiaNaEscala = { dia: string; estado: string; turno?: string; inicio?: string | null; fim?: string | null; ilha?: string; marca?: string; plantao?: boolean; motivo?: string };
+type ComEscala = { escala?: { equipes: string[]; minhas: { equipe: string; hoje: string; semana: DiaNaEscala[]; plantoes: DiaNaEscala[] }[] } };
+type EscalaDaEquipeLida = { equipe: string; semana: string; dias: string[]; linhas: { nome: string; voce: boolean; dias: DiaNaEscala[] }[] };
+const hojeEmSP = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const maisDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
+const fimDeSemana = (iso: string) => [0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());
+
+describe('a Minha escala da arte no Hoje (#320)', () => {
+  it('a designer recebe a semana (o turno, a folga) e os plantões do mês; a escala da equipe vem com ela primeiro; nada vai ao Trello', async () => {
+    const { db, ana, dora, pedidosAoTrello } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'produtor');
+    darPapel(db, 'dora@empresa.com', 'designer');
+    const hoje = hojeEmSP();
+    // a Dora trabalha de segunda a sexta na Manhã, de folga amanhã e de plantão no primeiro dia útil depois de amanhã
+    expect((await ana('/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email: 'dora@empresa.com', turno: 'manha', dias: [1, 2, 3, 4, 5] }) })).status).toBe(200);
+    expect((await ana('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: 'dora@empresa.com', tipo: 'folga', de: maisDias(hoje, 1) }) })).status).toBe(201);
+    const util = [2, 3, 4, 5, 6].map((n) => maisDias(hoje, n)).find((d) => !fimDeSemana(d))!;
+    expect((await ana('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: 'dora@empresa.com', tipo: 'plantao', de: util, turno: 'noite' }) })).status).toBe(201);
+    const antes = pedidosAoTrello.length;
+    const h = (await (await dora('/api/inicio')).json()) as ComEscala;
+    expect(h.escala?.equipes).toEqual(['arte']);
+    const m = h.escala!.minhas[0];
+    expect(m.equipe).toBe('arte');
+    expect(m.hoje).toBe(hoje);
+    expect(m.semana).toHaveLength(7);
+    expect(m.semana[0]).toMatchObject(fimDeSemana(hoje) ? { estado: 'folga' } : { estado: 'trabalha', turno: 'Manhã', inicio: '07:00', fim: '16:00' });
+    expect(m.semana[1]).toEqual({ dia: maisDias(hoje, 1), estado: 'folga', motivo: '' });
+    expect(m.semana.find((d) => d.dia === util)).toMatchObject({ estado: 'trabalha', turno: 'Noite', marca: 'plantão', plantao: true });
+    // o plantão marcado entra nos plantões quando cai neste mês
+    expect(m.plantoes.map((d) => d.dia)).toEqual(util.slice(0, 7) === hoje.slice(0, 7) ? [util] : []);
+    // a escala da equipe: a Dora primeiro, a Ana sem padrão (sem escala)
+    const r = await dora(`/api/inicio/escala?equipe=arte&semana=${hoje}`);
+    expect(r.status).toBe(200);
+    const e = (await r.json()) as EscalaDaEquipeLida;
+    expect(e.dias).toHaveLength(7);
+    expect(e.linhas.map((l) => [l.nome, l.voce])).toEqual([
+      ['Dora Lima', true],
+      ['Ana Souza', false],
+    ]);
+    expect(e.linhas[1].dias.every((d) => d.estado === 'sem')).toBe(true);
+    // a Ana, sem escala, não recebe o bloco
+    expect(await (await ana('/api/inicio')).json()).not.toHaveProperty('escala');
+    expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+
+  it('a equipe desconhecida é recusada; quem não vê, é recusado', async () => {
+    const { db, ana, dora } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await ana('/api/inicio/escala?equipe=som')).status).toBe(400);
+    darPapel(db, 'dora@empresa.com', 'convidado');
+    expect((await dora('/api/inicio/escala?equipe=arte')).status).toBe(403);
+  });
+});
+
+describe('a Minha escala da edição no Hoje (#320)', () => {
+  const HOJE = hojeEmSP();
+  const mais = (n: number) => maisDias(HOJE, n);
+
+  async function daEdicao() {
+    const db = abrirBanco(':memory:');
+    const nomes = { ...NOMES, EDICAO_producao: 'pauta_pg', editores: 'editores_pg', KEY_editores: 'kedi_pg' };
+    const teable = teableFalso(nomes, {
+      registros: {
+        ARTE_producao: [],
+        exibicoes: [],
+        designers: [],
+        atracoes: [],
+        EDICAO_producao: [],
+        editores: [registro('recEdTeo', { editor: 'Téo Barreto', email: 'teo@empresa.com' }), registro('recEdBruno', { editor: 'Bruno Regis', email: 'bruno@empresa.com' })],
+        KEY_editores: [],
+      },
+    });
+    const pedidosAoTrello: string[] = [];
+    const buscar = async (endereco: string, init: RequestInit = {}) => {
+      pedidosAoTrello.push(`${init.method ?? 'GET'} ${new URL(endereco).pathname}`);
+      return Response.json([]);
+    };
+    const env = { ...ENV, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', PAUTA_NO_TEABLE: 'sim' };
+    const app = criarApp({ db, env, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (e: Record<string, string>) => criarCadastros(e, { buscar: teable }), trello: (e: unknown, deps: Record<string, unknown>) => criarTrello(e, { ...deps, buscar }) });
+    const servidor = createServer(app);
+    await new Promise<void>((ok) => servidor.listen(0, ok));
+    parar = async () => {
+      await app.fechar();
+      await new Promise<void>((ok) => servidor.close(() => ok()));
+    };
+    await app.tabelasProntas;
+    await app.releituraPronta;
+    await app.pessoasProntas;
+    const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+    const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
+    const chefe = como('chefe@empresa.com');
+    // a semana publicada (a virada ligada): o Téo hoje na Tarde (AVID 3) e, depois de amanhã, no plantão das 10h às 19h;
+    // o Bruno de manhã; amanhã o Téo não está na escala (folga)
+    const em = new Date().toISOString();
+    db.prepare("INSERT INTO ilhas (id, tipo, numero, nome, por, em) VALUES ('ilha-avid-3', 'AVID', '3', '', 'chefe@empresa.com', ?)").run(em);
+    const dias: [string, { id: string; turno: string; editor: string; ilha: string; horario: string }[]][] = [
+      [HOJE, [{ id: 'p1', turno: 'tarde', editor: 'Téo Barreto', ilha: 'ilha-avid-3', horario: '14h às 22h' }, { id: 'p2', turno: 'manha', editor: 'Bruno Regis', ilha: '', horario: '6h às 15h' }]],
+      [mais(1), [{ id: 'p3', turno: 'manha', editor: 'Bruno Regis', ilha: '', horario: '6h às 15h' }]],
+      [mais(2), [{ id: 'p4', turno: 'manha', editor: 'Téo Barreto', ilha: '', horario: '10h às 19h' }]],
+    ];
+    for (const [dia, posicoes] of dias) {
+      const put = await chefe(`/api/montar-pauta?dia=${dia}`, { method: 'PUT', body: JSON.stringify({ posicoes: posicoes.map((p) => ({ ...p, demandas: [], avisos: [] })), recado: '' }) });
+      expect(put.status, await put.clone().text()).toBe(200);
+      expect((await chefe(`/api/montar-pauta/publicar?dia=${dia}`, { method: 'POST', body: '{}' })).status).toBe(200);
+      db.prepare('INSERT INTO pauta_no_teable_dias (dia, em, erro) VALUES (?, ?, NULL) ON CONFLICT (dia) DO UPDATE SET em = excluded.em, erro = NULL').run(dia, em);
+    }
+    // o Bruno de DM depois de amanhã
+    expect((await chefe(`/api/montar-pauta/ausencias?dia=${mais(2)}`, { method: 'POST', body: JSON.stringify({ editor: 'Bruno Regis', tipo: 'dm', de: mais(2) }) })).status).toBe(200);
+    return { db, como, pedidosAoTrello };
+  }
+
+  it('o editor recebe a semana (o turno, a ilha, a folga) e o plantão do turno especial; a equipe mostra "fora" sem o motivo', async () => {
+    const { db, como, pedidosAoTrello } = await daEdicao();
+    darPapel(db, 'teo@empresa.com', 'editor');
+    darPapel(db, 'bruno@empresa.com', 'editor');
+    const teo = como('teo@empresa.com');
+    const antes = pedidosAoTrello.length;
+    const h = (await (await teo('/api/inicio')).json()) as ComEscala;
+    expect(h.escala?.equipes).toEqual(['edicao']);
+    const m = h.escala!.minhas[0];
+    expect(m.equipe).toBe('edicao');
+    expect(m.semana[0]).toEqual({ dia: HOJE, estado: 'trabalha', turno: 'Tarde', inicio: '14:00', fim: '22:00', ilha: 'AVID 3', marca: '', plantao: fimDeSemana(HOJE) });
+    expect(m.semana[1]).toEqual({ dia: mais(1), estado: 'folga', motivo: '' });
+    expect(m.semana[2]).toMatchObject({ estado: 'trabalha', inicio: '10:00', fim: '19:00', plantao: true });
+    // os dias sem escala publicada: sem escala
+    expect(m.semana[3]).toEqual({ dia: mais(3), estado: 'sem', motivo: '' });
+    expect(m.plantoes.map((d) => d.dia)).toEqual([HOJE, mais(2)].filter((d) => d.slice(0, 7) === HOJE.slice(0, 7) && (d !== HOJE || fimDeSemana(HOJE))));
+    const e = (await (await teo(`/api/inicio/escala?equipe=edicao&semana=${HOJE}`)).json()) as EscalaDaEquipeLida;
+    expect(e.linhas.map((l) => [l.nome, l.voce])).toEqual([
+      ['Téo Barreto', true],
+      ['Bruno Regis', false],
+    ]);
+    // o motivo é pessoal: na equipe, só "fora"; para o próprio Bruno, "DM"
+    const naSemana = (await (await teo(`/api/inicio/escala?equipe=edicao&semana=${mais(2)}`)).json()) as EscalaDaEquipeLida;
+    expect(naSemana.linhas.find((l) => l.nome === 'Bruno Regis')!.dias.find((d) => d.dia === mais(2))).toEqual({ dia: mais(2), estado: 'ausente', motivo: 'fora' });
+    const doProprio = (await (await como('bruno@empresa.com')('/api/inicio')).json()) as ComEscala;
+    expect(doProprio.escala!.minhas[0].semana[2]).toEqual({ dia: mais(2), estado: 'ausente', motivo: 'DM' });
+    expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+});

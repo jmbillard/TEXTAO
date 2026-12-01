@@ -227,6 +227,21 @@ sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão
 com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia` e
 `equipeDoDia` (`src/modelo/hoje.ts`).
 
+**Minha escala** (no Hoje):
+O bloco de quem é da arte ou da edição (#320): a **semana** da pessoa (os 7 dias a partir de hoje: o turno com as horas
+e a ilha, a folga, a ausência; hoje em destaque) e os **próximos plantões** do mês, pela **escala da arte** (de quem é da
+arte) e pela **escala da edição** (a da Pauta, com as ausências, do editor ligado). Sem escala, o bloco não aparece. Um
+toque abre a **escala da equipe** por cima do Hoje: a semana pessoa × dia, você primeiro, com as setas e a busca; quem é
+das duas equipes vê as duas, em abas. A regra é `minhaEscala` (`src/modelo/minhaEscala.ts`).
+
+**Plantão** (na escala):
+O dia trabalhado no sábado ou no domingo (o mesmo **plantão** do prazo), o **plantão** marcado na escala da arte
+(trabalhar num dia fora do padrão) e o turno especial de plantão e lançamento: o das 10h às 19h e o das 18h às 3h
+(contados por um produtor da edição; o das 16h à 0h é especial, mas diário), ou o turno que se chama "Plantão" ou
+"Lançamento". O dia é aquele em que o turno começa, em São Paulo. A planilha e a escala publicada não marcam o plantão
+da edição: ele sai do dia e do horário. A regra é `ehDiaDePlantao` (`src/modelo/minhaEscala.ts`).
+_Evitar_: escala da edição (o plantão é um dia dela, não ela)
+
 **Escrevendo**, **Voltou para você** e **O resto do ciclo** (no Hoje):
 Os blocos do Redator (#273), de quem escreve roteiros (a permissão `escrever`), dos "Meus roteiros" do Redator, cada
 roteiro uma vez. **Escrevendo**: os Roteiros dele **sendo escritos**, o mexido por último primeiro, com o **Continuar**

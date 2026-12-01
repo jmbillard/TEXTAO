@@ -1,0 +1,48 @@
+/* A semana da escala (#224, #320): o calendário curto pessoa × dia, com as setas, o período que conta e o "voltar para
+   hoje". A escala da arte da Configuração e a escala da equipe do Hoje usam a mesma peça (SemanaDaEscala.tsx). A
+   exceção (a troca, o plantão) e quem está fora vão no fundo levemente tingido e na etiqueta; nunca numa faixa na borda.
+   A grade rola de lado por dentro do raio (o recuo do raio na rolagem). */
+.cfg-arte-semana { display: grid; gap: 8px; min-width: 0; }
+.cfg-arte-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cfg-arte-nav h3 { margin: 0 8px 0 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-arte-periodo { font: 400 17px/1 var(--serifa); color: var(--tinta); }
+.cfg-arte-periodo .p-mes.apagado { opacity: 0; }
+.cfg-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cfg-arte-grade { overflow-x: auto; overflow-y: hidden; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
+.cfg-arte-linha { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(7, minmax(78px, 1fr)); min-width: 680px; }
+.cfg-arte-linha + .cfg-arte-linha { border-top: 1px solid var(--regua); }
+.cfg-arte-linha.cabeca { border-bottom: 1px solid var(--regua-forte); }
+.cfg-arte-quem { display: flex; align-items: center; padding: 8px 14px; font: 600 13.5px var(--sans); overflow-wrap: anywhere; }
+.cfg-arte-linha.cabeca .cfg-arte-quem { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-arte-dia { display: flex; align-items: baseline; padding: 10px 8px 8px; font: 400 19px/1 var(--serifa); white-space: nowrap; }
+.cfg-arte-dia-sem { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-arte-dia-num { margin: 0 4px 0 2px; }
+.cfg-arte-dia.hoje, .cfg-arte-dia.hoje .cfg-arte-dia-sem { color: var(--ultra-tinta); }
+.cfg-arte-dia-rel { display: inline-block; font: 500 12px/1 var(--sans); color: var(--ultra); }
+.cfg-arte-dia.hoje, .cfg-arte-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
+.cfg-arte-celula { display: flex; min-width: 0; }
+/* as colunas da grade separadas por um fio neutro à direita de cada uma (nunca uma faixa na esquerda) */
+.cfg-arte-quem, .cfg-arte-celula:not(:last-child) { border-right: 1px solid var(--regua); }
+.cfg-arte-celula > button, .cfg-arte-celula > span { flex: 1; display: flex; min-width: 0; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.cfg-arte-celula > button { cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.cfg-arte-celula > button:hover { background: color-mix(in srgb, var(--neutro) 50%, transparent); }
+.cfg-arte-celula > button:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.cfg-arte-conteudo { display: flex; flex-direction: column; gap: 1px; min-width: 0; font: 400 12.5px var(--sans); }
+.cfg-arte-conteudo b { font-weight: 600; font-size: 13px; }
+.cfg-arte-conteudo small { font: 400 11.5px var(--mono); color: var(--tinta3); }
+.cfg-arte-nada { color: var(--tinta3); opacity: 0.6; }
+/* a exceção vai no fundo levemente tingido e na etiqueta; nunca numa faixa na borda */
+.cfg-arte-celula.excecao { background: color-mix(in srgb, var(--ultra-suave) 55%, transparent); }
+.cfg-arte-celula.fora { background: color-mix(in srgb, var(--falta) 9%, transparent); }
+.cfg-arte-celula.fora b { color: var(--falta); font-weight: 600; }
+.cfg-arte-marca { align-self: flex-start; padding: 1px 6px; border-radius: 99px; background: var(--ultra-suave); color: var(--ultra-tinta); font: 600 10px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; }
+.cfg-arte-bolinha { margin-top: 3px; }
+/* você, em destaque (#320): a linha no fundo levemente tingido e o nome na cor de destaque */
+.cfg-arte-linha.voce { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+.cfg-arte-linha.voce .cfg-arte-quem { color: var(--ultra-tinta, var(--ultra)); }
+.cfg-arte-quem .pauta-avatar { flex: none; margin-right: 8px; }
+.cfg-arte-quem-nome { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .cfg-arte-celula > button { transition: none; }
+}
+.cfg-arte-quem-dentro { display: inline-flex; align-items: center; min-width: 0; }

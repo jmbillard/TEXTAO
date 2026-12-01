@@ -1,0 +1,158 @@
+/* Minha escala no Hoje (#320): a semana da pessoa (os 7 dias a partir de hoje: o turno, a folga, a ausência), os
+   próximos plantões do mês e a regra do plantão, a mesma para a escala da arte e a da edição. O dia é o de São Paulo.
+   Nomes inventados. */
+import { describe, expect, it } from 'vitest';
+import { blocosDoHoje } from '../src/modelo/hoje';
+import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
+import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
+import { turnoDaArteNoDia, type EscalaDaArte } from '../src/modelo/escalaDaArte';
+import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
+
+const doPapel = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
+/** 1/12/2026 é uma terça. */
+const TER = '2026-12-01';
+const trabalha = (dia: string, turno = 'Manhã', inicio = '07:00', fim = '16:00', extra: Partial<Extract<DiaNaEscala, { estado: 'trabalha' }>> = {}): DiaNaEscala => ({ dia, estado: 'trabalha', turno, inicio, fim, ilha: '', marca: '', plantao: ehDiaDePlantao({ dia, turno, inicio, fim }), ...extra });
+
+describe('a regra do plantão', () => {
+  it('o sábado e o domingo são plantão (o mesmo plantão do prazo, #293), em qualquer turno', () => {
+    expect(ehDiaDePlantao({ dia: '2026-12-05', turno: 'Manhã', inicio: '07:00', fim: '16:00' })).toBe(true);
+    expect(ehDiaDePlantao({ dia: '2026-12-06', turno: 'Tarde', inicio: '14:00', fim: '22:00' })).toBe(true);
+    expect(ehDiaDePlantao({ dia: '2026-12-04', turno: 'Manhã', inicio: '07:00', fim: '16:00' })).toBe(false);
+  });
+
+  it('os turnos especiais de plantão e lançamento (10h–19h e 18h–3h, contados pela produção da edição) são plantão em qualquer dia', () => {
+    expect(ehTurnoDePlantao({ turno: '', inicio: '10:00', fim: '19:00' })).toBe(true);
+    expect(ehTurnoDePlantao({ turno: '', inicio: '18:00', fim: '03:00' })).toBe(true);
+    expect(ehDiaDePlantao({ dia: '2026-12-02', turno: '', inicio: '18:00', fim: '03:00' })).toBe(true);
+    // os de todo dia não são: 6–14, 14–22, 22–6 e o 16–0 (diário)
+    for (const [inicio, fim] of [['06:00', '14:00'], ['14:00', '22:00'], ['22:00', '06:00'], ['16:00', '00:00']]) expect(ehTurnoDePlantao({ turno: 'Tarde', inicio, fim })).toBe(false);
+  });
+
+  it('o turno com o nome de plantão ou de lançamento (o "Plantão" da Configuração) é plantão, sem caixa nem acento', () => {
+    expect(ehTurnoDePlantao({ turno: 'Plantão', inicio: null, fim: null })).toBe(true);
+    expect(ehTurnoDePlantao({ turno: 'LANCAMENTO', inicio: '09:00', fim: '18:00' })).toBe(true);
+    expect(ehTurnoDePlantao({ turno: 'Manhã', inicio: null, fim: null })).toBe(false);
+  });
+
+  it('o plantão marcado na escala da arte (trabalhar num dia fora do padrão) é plantão, também num dia de semana', () => {
+    expect(ehDiaDePlantao({ dia: '2026-12-02', turno: 'Manhã', inicio: '07:00', fim: '16:00', marcado: true })).toBe(true);
+  });
+
+  it('o turno que vira o dia conta no dia em que começou: a madrugada de sexta para sábado não é plantão, a de sábado é', () => {
+    expect(ehDiaDePlantao({ dia: '2026-12-04', turno: 'Madrugada', inicio: '22:00', fim: '06:00' })).toBe(false);
+    expect(ehDiaDePlantao({ dia: '2026-12-05', turno: 'Madrugada', inicio: '22:00', fim: '06:00' })).toBe(true);
+  });
+});
+
+describe('os dias da minha escala', () => {
+  it('de hoje até o fim do mês, e pelo menos os 7 dias da semana (perto do fim do mês, entram dias do seguinte)', () => {
+    const dias = diasDaMinhaEscala(TER);
+    expect(dias[0]).toBe(TER);
+    expect(dias.at(-1)).toBe('2026-12-31');
+    expect(diasDaMinhaEscala('2026-12-29')).toEqual(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']);
+  });
+});
+
+describe('a semana e os próximos plantões', () => {
+  const dias = diasDaMinhaEscala(TER).map((dia, i): DiaNaEscala => (i === 2 ? { dia, estado: 'folga', motivo: '' } : trabalha(dia)));
+
+  it('a semana são os 7 dias a partir de hoje; os plantões, os de hoje até o fim do mês', () => {
+    const m = minhaEscala(dias, Date.parse('2026-12-01T15:00:00Z'))!;
+    expect(m.hoje).toBe(TER);
+    expect(m.semana.map((d) => d.dia)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07']);
+    expect(m.semana[2]).toEqual({ dia: '2026-12-03', estado: 'folga', motivo: '' });
+    // os fins de semana do mês em que trabalha
+    expect(m.plantoes.map((d) => d.dia)).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20', '2026-12-26', '2026-12-27']);
+  });
+
+  it('o hoje é o de São Paulo: às 23h de 30/11 em São Paulo (2h de 1/12 em UTC) ainda é 30/11', () => {
+    const daVespera = [trabalha('2026-11-29'), trabalha('2026-11-30'), ...dias];
+    const m = minhaEscala(daVespera, Date.parse('2026-12-01T02:00:00Z'))!;
+    expect(m.hoje).toBe('2026-11-30');
+    expect(m.semana[0].dia).toBe('2026-11-30');
+    // o mês é novembro: os plantões de dezembro ainda não entram
+    expect(m.plantoes).toEqual([]);
+  });
+
+  it('a folga e a ausência num fim de semana não são plantão', () => {
+    const fim = dias.map((d): DiaNaEscala => (d.dia === '2026-12-05' ? { dia: d.dia, estado: 'ausente', motivo: 'férias até 6/12' } : d.dia === '2026-12-06' ? { dia: d.dia, estado: 'folga', motivo: '' } : d));
+    expect(minhaEscala(fim, Date.parse('2026-12-01T15:00:00Z'))!.plantoes[0].dia).toBe('2026-12-12');
+  });
+
+  it('sem escala nenhuma nos dias, não há bloco (null)', () => {
+    expect(minhaEscala(diasDaMinhaEscala(TER).map((dia): DiaNaEscala => ({ dia, estado: 'sem', motivo: '' })), Date.parse('2026-12-01T15:00:00Z'))).toBeNull();
+  });
+});
+
+describe('o dia pela escala da arte', () => {
+  const ANA = 'ana.lima@exemplo.com';
+  const escala: EscalaDaArte = {
+    padroes: [{ email: ANA, turno: 'manha', dias: [1, 2, 3, 4, 5] }],
+    excecoes: [
+      { id: 'x1', email: ANA, tipo: 'folga', de: '2026-12-02', ate: '2026-12-02', turno: null, observacao: '' },
+      { id: 'x2', email: ANA, tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: 'noite', observacao: '' },
+      { id: 'x3', email: ANA, tipo: 'troca', de: '2026-12-03', ate: '2026-12-03', turno: 'noite', observacao: '' },
+      { id: 'x4', email: ANA, tipo: 'ferias', de: '2026-12-14', ate: '2026-12-18', turno: null, observacao: '' },
+    ],
+  };
+  const dia = (d: string) => diaDaArte(turnoDaArteNoDia(ANA, d, escala, TURNOS_DA_ARTE_DE_FABRICA), d);
+
+  it('o turno com as horas; a troca e o plantão marcados', () => {
+    expect(dia('2026-12-01')).toEqual({ dia: '2026-12-01', estado: 'trabalha', turno: 'Manhã', inicio: '07:00', fim: '16:00', ilha: '', marca: '', plantao: false });
+    expect(dia('2026-12-03')).toMatchObject({ estado: 'trabalha', turno: 'Noite', inicio: '16:00', fim: '00:30', marca: 'troca de turno', plantao: false });
+    expect(dia('2026-12-05')).toMatchObject({ estado: 'trabalha', turno: 'Noite', marca: 'plantão', plantao: true });
+  });
+
+  it('a folga, o dia fora do padrão (folga) e as férias (ausência, com o fim)', () => {
+    expect(dia('2026-12-02')).toEqual({ dia: '2026-12-02', estado: 'folga', motivo: '' });
+    expect(dia('2026-12-06')).toEqual({ dia: '2026-12-06', estado: 'folga', motivo: '' });
+    expect(dia('2026-12-15')).toEqual({ dia: '2026-12-15', estado: 'ausente', motivo: 'férias até 18/12' });
+  });
+
+  it('sem padrão: sem escala', () => {
+    expect(diaDaArte(turnoDaArteNoDia('outra@exemplo.com', TER, escala, TURNOS_DA_ARTE_DE_FABRICA), TER)).toEqual({ dia: TER, estado: 'sem', motivo: '' });
+  });
+});
+
+describe('o dia pela escala da edição', () => {
+  const naEscala = { dia: TER, editor: 'Téo Barreto', ilha: 'AVID 3', turno: 'Tarde', horario: '14h às 22h', divide: [] };
+
+  it('a posição do dia: o turno, as horas e a ilha', () => {
+    expect(diaDaEdicao({ dia: TER, naEscala, fora: null, conhecido: true })).toEqual({ dia: TER, estado: 'trabalha', turno: 'Tarde', inicio: '14:00', fim: '22:00', ilha: 'AVID 3', marca: '', plantao: false });
+    // o turno especial é plantão num dia de semana
+    expect(diaDaEdicao({ dia: TER, naEscala: { ...naEscala, turno: '', horario: '18h às 3h' }, fora: null, conhecido: true })).toMatchObject({ inicio: '18:00', fim: '03:00', plantao: true });
+  });
+
+  it('a ausência vale por cima; o dia conhecido sem a pessoa é folga; o dia sem escala, sem escala', () => {
+    expect(diaDaEdicao({ dia: TER, naEscala, fora: 'DM', conhecido: true })).toEqual({ dia: TER, estado: 'ausente', motivo: 'DM' });
+    expect(diaDaEdicao({ dia: TER, naEscala: null, fora: 'folga', conhecido: true })).toEqual({ dia: TER, estado: 'folga', motivo: '' });
+    expect(diaDaEdicao({ dia: TER, naEscala: null, fora: null, conhecido: true })).toEqual({ dia: TER, estado: 'folga', motivo: '' });
+    expect(diaDaEdicao({ dia: TER, naEscala: null, fora: null, conhecido: false })).toEqual({ dia: TER, estado: 'sem', motivo: '' });
+  });
+
+  it('o horário que não é horário fica sem as horas', () => {
+    expect(diaDaEdicao({ dia: TER, naEscala: { ...naEscala, horario: 'a combinar' }, fora: null, conhecido: true })).toMatchObject({ estado: 'trabalha', turno: 'Tarde', inicio: null, fim: null });
+  });
+});
+
+describe('as equipes e o bloco', () => {
+  it('a equipe da arte para quem atribui arte, a da edição para quem edita; quem tem as duas vê as duas, a arte primeiro', () => {
+    expect(equipesDaEscala(doPapel('designer'))).toEqual(['arte']);
+    expect(equipesDaEscala(doPapel('produtor'))).toEqual(['arte']);
+    expect(equipesDaEscala(doPapel('editor'))).toEqual(['edicao']);
+    expect(equipesDaEscala(doPapel('produtor-edicao'))).toEqual(['edicao']);
+    expect(equipesDaEscala(['ver', 'producoes', 'editar'])).toEqual(['arte', 'edicao']);
+    expect(equipesDaEscala(doPapel('redator'))).toEqual([]);
+  });
+
+  it('o bloco Minha escala fica na coluna da direita, depois dos Avisos e antes da Fila, de quem é de uma equipe', () => {
+    expect(blocosDoHoje(doPapel('designer')).lateral).toEqual(['avisos', 'escala', 'fila']);
+    expect(blocosDoHoje(doPapel('editor')).lateral).toEqual(['avisos', 'escala']);
+    expect(blocosDoHoje(doPapel('redator')).lateral).toEqual(['avisos']);
+  });
+
+  it('na escala da equipe, você vem primeiro; os outros, na ordem de quem chama', () => {
+    const pessoas = [{ nome: 'Ana' }, { nome: 'Téo Barreto' }, { nome: 'Bia' }];
+    expect(ordemDaEquipe(pessoas, (p) => p.nome === 'Téo Barreto').map((p) => p.nome)).toEqual(['Téo Barreto', 'Ana', 'Bia']);
+  });
+});

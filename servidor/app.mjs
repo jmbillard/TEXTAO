@@ -129,6 +129,7 @@ import { diariasDaPeca } from '../src/modelo/diarias.ts';
 import { LIMITE_DA_PREVIA, ROTA_DA_PREVIA, linkDaAbaFilmes, previaDoPedido } from './previa-por-email.mjs';
 import { diferencasDaFoto, lerAFoto } from '../src/modelo/fotoDaPlanilha.ts';
 import { escalaNaPauta, foraPelaPlanilha, naEscala } from '../src/modelo/escalaNaPauta.ts';
+import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, ehEquipeDaEscala, equipesDaEscala, minhaEscala, ordemDaEquipe } from '../src/modelo/minhaEscala.ts';
 import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
@@ -2827,12 +2828,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * quem divide a ilha de cada editor (src/modelo/escalaNaPauta.ts) e quem a planilha diz que está fora. Enquanto a
    * montagem vem da planilha, as posições saem da foto que o n8n manda (#133), lida pelo colar da planilha (lerAFoto);
    * no dia publicado que vale (#134), da escala publicada. Sem foto e sem publicação, nada. Só lê.
-   * @returns { escala, foraDaPlanilha: [{ dia, fora }] }
+   * @returns { escala, foraDaPlanilha: [{ dia, fora }], conhecidos: os dias que têm escala (a publicada ou a foto lida) }
    */
   async function escalaDaPauta(dias, publicadas) {
     const valem = new Map(publicadas.filter((p) => p.vale).map((p) => [p.dia, p]));
     const fotos = dias.map((dia) => [dia, valem.has(dia) ? null : fotosDaEdicao.doDia(dia)]);
-    if (!valem.size && !fotos.some(([, f]) => f)) return { escala: [], foraDaPlanilha: [] };
+    if (!valem.size && !fotos.some(([, f]) => f)) return { escala: [], foraDaPlanilha: [], conhecidos: [] };
     const turnos = turnosDaConfiguracao(configuracao.valores());
     const todas = ilhas.todas();
     const porDia = [];
@@ -2854,7 +2855,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.error('[pauta] não deu para ler a foto da planilha de', dia, e.message);
       }
     }
-    return { escala: escalaNaPauta(porDia, { ilhas: todas, turnos }), foraDaPlanilha };
+    return { escala: escalaNaPauta(porDia, { ilhas: todas, turnos }), foraDaPlanilha, conhecidos: porDia.map((d) => d.dia) };
   }
 
   /**
@@ -3238,6 +3239,79 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const publicadas = escala.publicadas(hoje, hoje).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
     const ilha = naEscala((await escalaDaPauta([hoje], publicadas).catch(() => ({ escala: [] }))).escala, hoje, editor)?.ilha ?? '';
     return { editor, hoje: r.hoje, proximos: r.proximos, turno: r.turno, ilha, recado: recadoDoDia(lidas, hoje), ...(erro ? { erro } : {}) };
+  }
+
+  /**
+   * A escala da edição nos dias (#320), para a Minha escala e a escala da equipe do Hoje: a da Pauta (`escalaDaPauta`, a
+   * publicada que vale ou a foto da planilha) e quem está fora (as ausências do PROMeiro e a planilha). Devolve o dia de
+   * cada editor (`diaDaEdicao`) e os nomes que aparecem nos dias. O motivo da ausência só com `comMotivo` (a coordenação,
+   * ou a própria pessoa); senão, "fora". Só lê.
+   */
+  async function escalaDaEdicaoNosDias(dias, comMotivo) {
+    const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
+    const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
+    const daEscala = await escalaDaPauta(dias, publicadas).catch(() => ({ escala: [], foraDaPlanilha: [], conhecidos: [] }));
+    const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, comMotivo), daEscala.foraDaPlanilha);
+    const conhecidos = new Set([...daEscala.conhecidos, ...fora.map((f) => f.dia)]);
+    const nomes = [];
+    for (const n of [...daEscala.escala.map((e) => e.editor), ...fora.map((f) => f.editor)]) if (n && !nomes.some((x) => nomeComparavel(x) === nomeComparavel(n))) nomes.push(n.trim());
+    const diasDe = (editor) =>
+      dias.map((dia) => {
+        const f = fora.find((x) => x.dia === dia && nomeComparavel(x.editor) === nomeComparavel(editor));
+        return diaDaEdicao({ dia, naEscala: naEscala(daEscala.escala, dia, editor), fora: f ? (f.motivo ?? 'fora') : null, conhecido: conhecidos.has(dia) });
+      });
+    return { nomes, diasDe };
+  }
+
+  /**
+   * A Minha escala do Hoje (#320, `minhaEscala` em src/modelo/minhaEscala.ts): de hoje até o fim do mês, a escala da arte
+   * de quem é da arte (pelo e-mail) e a da edição do editor ligado, cada uma com a semana e os próximos plantões; a que
+   * não tem escala nenhuma não vem. As equipes (`equipesDaEscala`) são as das abas da escala da equipe. Só lê.
+   */
+  async function minhaEscalaNoHoje(eu, editor) {
+    const dias = diasDaMinhaEscala(diaEmSaoPaulo(Date.now()));
+    const minhas = [];
+    if (pode(eu, 'producoes') && pessoasDaArte().some((p) => p.email === eu.email)) {
+      const daArte = escalaDaArte.escala(dias[0], dias.at(-1));
+      const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
+      const m = minhaEscala(dias.map((dia) => diaDaArte(turnoDaArteNoDia(eu.email, dia, daArte, turnos), dia)));
+      if (m) minhas.push({ equipe: 'arte', ...m });
+    }
+    if (editor) {
+      const m = minhaEscala((await escalaDaEdicaoNosDias(dias, true)).diasDe(editor));
+      if (m) minhas.push({ equipe: 'edicao', ...m });
+    }
+    return minhas.length ? { equipes: equipesDaEscala(['producoes', 'editar'].filter((p) => pode(eu, p))), minhas } : null;
+  }
+
+  /**
+   * A escala da equipe (#320), por cima do Hoje: GET /api/inicio/escala?equipe=arte|edicao&semana= (qualquer dia dela;
+   * sem ele, esta) devolve a semana de segunda a domingo, uma linha por pessoa (você primeiro) com o dia de cada uma
+   * (`EscalaDaEquipe`). A da arte: as pessoas da arte pelo nome de designer e a escala da arte (todos veem, como na
+   * Configuração). A da edição: os editores que aparecem na semana (a escala da Pauta e quem está fora) e você; o motivo
+   * de quem está fora, só para a coordenação (a mesma regra da Pauta) e no seu. Só lê.
+   */
+  async function rotaDaEscalaDaEquipe(req, res, eu) {
+    if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+    const busca = new URL(req.url, 'http://x').searchParams;
+    const equipe = busca.get('equipe');
+    if (!ehEquipeDaEscala(equipe)) return json(res, 400, { erro: 'A equipe é arte ou edicao.' });
+    const semana = segundaDaSemana(busca.get('semana') ?? '');
+    const dias = diasDaSemana(semana);
+    if (equipe === 'arte') {
+      const daArte = escalaDaArte.escala(dias[0], dias[6]);
+      const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
+      const pessoasDaEscala = pessoasDaArte().map((p) => ({ email: p.email, nome: pessoas.designerDoEmail(p.email)?.nome ?? p.nome }));
+      const linhas = ordemDaEquipe(pessoasDaEscala, (p) => p.email === eu.email).map((p) => ({ nome: p.nome, voce: p.email === eu.email, dias: dias.map((dia) => diaDaArte(turnoDaArteNoDia(p.email, dia, daArte, turnos), dia)) }));
+      return json(res, 200, { equipe, semana, dias, linhas });
+    }
+    const editor = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome ?? null;
+    const daSemana = await escalaDaEdicaoNosDias(dias, pode(eu, 'pauta'));
+    const meus = editor ? await escalaDaEdicaoNosDias(dias, true) : null;
+    const ehEu = (nome) => !!editor && nomeComparavel(nome) === nomeComparavel(editor);
+    const nomes = editor && !daSemana.nomes.some(ehEu) ? [editor, ...daSemana.nomes] : daSemana.nomes;
+    const linhas = ordemDaEquipe(nomes, ehEu).map((nome) => ({ nome, voce: ehEu(nome), dias: (ehEu(nome) ? meus : daSemana).diasDe(nome) }));
+    return json(res, 200, { equipe, semana, dias, linhas });
   }
 
   /**
@@ -5131,6 +5205,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       cardsAbertos.abrir(eu.email, id);
       return json(res, 200, { ok: true });
     }
+    if (caminho === '/api/inicio/escala') return rotaDaEscalaDaEquipe(req, res, eu);
     if (caminho === '/api/inicio/avisos') {
       // os Avisos do Hoje (#270, src/modelo/avisosDoHoje.ts), para todos: as menções na conversa do card e as alterações
       // pedidas nos cards em que a pessoa é designer, dos últimos dias, sem os tirados no ×. O POST { id } tira (o ×) e
@@ -5175,7 +5250,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const cadastro = await atracoesDoCadastro();
       const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
       const escreve = pode(eu, 'escrever');
-      if (!designer && !editor && !escreve) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [] });
+      // a Minha escala (#320): a semana e os próximos plantões, da escala da arte e da edição; sem escala, nada
+      const comEscala = await minhaEscalaNoHoje(eu, editor).catch((e) => (console.error('[inicio] a minha escala:', e.message), null));
+      const escalaNoHoje = comEscala ? { escala: comEscala } : {};
+      if (!designer && !editor && !escreve) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje });
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -5203,7 +5281,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const abertos = cardsAbertos.abertos(eu.email, [...naTela.map((c) => c.id), ...dosRoteiros]);
       const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
-      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}) });
+      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...escalaNoHoje });
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
