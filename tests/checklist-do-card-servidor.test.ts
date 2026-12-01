@@ -216,7 +216,7 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     const doc = (fim: string) => docCom(P(['CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'a1'], '/', ['BBB', 'a2']), P('OLHO NA TELA ', [fim, 'a3']));
     texto(doc('É VOCÊ NO BBB!'));
     // a última leitura foi antes da regra: as duas marcas eram duas artes
-    producoes.doTexto(id, {}, ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'BBB', 'É VOCÊ NO BBB!']);
+    producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'BBB', 'É VOCÊ NO BBB!'] });
     await checklist.sincronizar(id);
     expect(estado.escritas).toEqual([]);
     expect(producoes.foraDoTexto(id)).toEqual([]);

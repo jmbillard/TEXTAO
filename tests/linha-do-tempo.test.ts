@@ -145,3 +145,31 @@ describe('a linha do tempo do card aberto (#160)', () => {
     expect(itens.map((i) => i.texto)).toEqual(['Bruno Valença voltou a edição para a Pauta (a da Pauta de sex 27/11)', 'Bruno Valença marcou como editada (a da Pauta de sex 27/11)', 'Bruno Valença começou a editar (a da Pauta de sex 27/11)']);
   });
 });
+
+describe('a mudança de arte na linha do tempo (#338): quem, de onde e o antes e o depois', () => {
+  const ev = (tipo: EventoDaLinha['tipo'], quando: string, extra: Partial<EventoDaLinha> = {}): EventoDaLinha => ({ tipo, antes: null, depois: null, quem: null, quando, ...extra });
+  it('do roteiro, da lista e do Trello; o tipo, quando quem mudou diz; o que o card venceu', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('arte-renomeada', '2026-12-01T10:00:00Z', { antes: 'AO VIVO HOJE XYZ', depois: 'AO VIVO HOJE XYZ (BBB)', quem: 'Trello', origem: 'Trello', deOnde: 'trello' }),
+      ev('arte-renomeada', '2026-12-01T11:00:00Z', { antes: 'AO VIVO HOJE XYZ (BBB)', depois: 'AO VIVO HOJE', quem: 'Ana Souza', origem: 'PROMeiro', deOnde: 'roteiro' }),
+      ev('arte-incluida', '2026-12-01T11:00:00Z', { depois: 'PAREDAO', quem: 'Ana Souza', origem: 'PROMeiro', deOnde: 'roteiro' }),
+      ev('arte-renomeada', '2026-12-01T12:00:00Z', { antes: 'AO VIVO HOJE', depois: 'AO VIVO AGORA', quem: 'Caio Prates', origem: 'PROMeiro', deOnde: 'lista', tipoDaMudanca: 'alteracao' }),
+      ev('arte-renomeada', '2026-12-01T12:10:00Z', { antes: 'AO VIVO AGORA', depois: 'AO VIVO, AGORA', quem: 'Caio Prates', origem: 'PROMeiro', deOnde: 'lista', tipoDaMudanca: 'acerto' }),
+      ev('arte-mantida', '2026-12-01T13:00:00Z', { antes: 'AO VIVO', depois: 'AO VIVO, AGORA', quem: 'Ana Souza', origem: 'PROMeiro', deOnde: 'roteiro' }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual([
+      'Ana Souza mudou a arte no roteiro para AO VIVO; o card ficou com AO VIVO, AGORA, mudado depois',
+      'Caio Prates acertou o texto da arte na lista: AO VIVO AGORA → AO VIVO, AGORA',
+      'Caio Prates alterou a arte na lista: AO VIVO HOJE → AO VIVO AGORA',
+      'Ana Souza incluiu PAREDAO no roteiro',
+      'Ana Souza mudou a arte no roteiro: AO VIVO HOJE XYZ (BBB) → AO VIVO HOJE',
+      'mudou a arte no Trello: AO VIVO HOJE XYZ → AO VIVO HOJE XYZ (BBB)',
+    ]);
+  });
+
+  it('o evento de antes, do texto sem nome ("O texto do roteiro"), diz só de onde', () => {
+    const itens = linhaDoTempoDoCard([ev('arte-renomeada', '2026-11-29T10:00:00Z', { antes: 'ON SECADA', depois: 'JON SECADA', quem: 'O texto do roteiro', origem: 'PROMeiro' })]);
+    expect(itens.map((i) => i.texto)).toEqual(['mudou a arte no roteiro: ON SECADA → JON SECADA']);
+  });
+});
+
