@@ -142,7 +142,7 @@ async function abrir(navegador, url, hash, email = LIA, opcoes = {}) {
 }
 
 /** Espera `cond` (no navegador) virar verdade e devolve em quantos ms; falha depois de `prazo`. */
-async function emAte(p, cond, arg, prazo = 2000) {
+async function emAte(p, cond, arg, prazo = Number(process.env.PRAZO_MS) || 2000) {
   const t0 = Date.now();
   try {
     await p.waitForFunction(cond, arg, { timeout: prazo, polling: 50 });
@@ -381,7 +381,7 @@ async function principal() {
         [d, 'd-fila'],
       ])
         await captura(x.p, `depois-${n}`);
-    else for (const [nome, ms] of Object.entries(tempos)) assert.ok(ms <= 2000, `${nome} em ${ms} ms`);
+    else for (const [nome, ms] of Object.entries(tempos)) assert.ok(ms <= (Number(process.env.PRAZO_MS) || 2000), `${nome} em ${ms} ms`);
 
     // nada se perdeu: o card aberto continua (SO_MEDIR: a medida do antes segue só para a rede e a recarga)
     if (!process.env.SO_MEDIR) {

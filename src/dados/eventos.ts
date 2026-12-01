@@ -125,8 +125,8 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
   };
 }
 
-/** O que chega a quem escuta em silêncio, sem contar como presença na fila: os avisos dos comentários (#192), o das
-    Produções mudadas pelo aviso do Trello (#322) e a volta da conexão. */
+/** O que chega a quem escuta em silêncio, sem contar como presença na fila: os avisos dos comentários (#192), o que
+    mudou no servidor (#344) e a volta da conexão. */
 export type AvisoEmSilencio = Extract<EventoFila, { tipo: 'comentarios' | 'avisos' | 'mudou' | 'reconectou' }>;
 
 const emSilencio = new Set<(a: AvisoEmSilencio) => void>();
@@ -170,10 +170,6 @@ export function tocaEm(interesse: Interesse, m: Mudou): boolean {
   return toca(interesse.producoes, m.producoes) || toca(interesse.roteiros, m.roteiros) || toca(interesse.campanhas, m.campanhas);
 }
 
-/** A versão mais nova que esta aba já viu do servidor (#344). */
-let versaoVista = 0;
-export const versaoDoServidor = () => versaoVista;
-
 /**
  * O canal único das telas ao vivo (#344): `aoMudar` é chamado quando o servidor diz que mudou algo de que o dado
  * depende (o `interesse`), e quando a conexão volta (pode ter perdido avisos). Devolve o parar.
@@ -181,9 +177,7 @@ export const versaoDoServidor = () => versaoVista;
 export const ouvirMudancas = (interesse: Interesse, aoMudar: () => void) =>
   ouvirEmSilencio((a) => {
     if (a.tipo === 'reconectou') return aoMudar();
-    if (a.tipo !== 'mudou') return;
-    versaoVista = Math.max(versaoVista, a.versao);
-    if (tocaEm(interesse, a)) aoMudar();
+    if (a.tipo === 'mudou' && tocaEm(interesse, a)) aoMudar();
   });
 
 /** As Produções mudaram (qualquer uma), ou a conexão voltou: chama `aoMudar`. */

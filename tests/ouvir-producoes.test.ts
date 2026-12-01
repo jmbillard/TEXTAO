@@ -20,7 +20,7 @@ class WebSocketFalso {
   constructor(public url: string) {
     WebSocketFalso.abertos.push(this);
   }
-  send() {}
+  send(_dado?: string) {}
   close() {
     WebSocketFalso.abertos = WebSocketFalso.abertos.filter((w) => w !== this);
   }
