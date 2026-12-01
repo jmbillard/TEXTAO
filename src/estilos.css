@@ -1224,7 +1224,7 @@ kbd {
 }
 .ficha.ocupada .orelha i { opacity: 1; }
 
-.ficha-claquete b { position: relative; align-self: flex-start; }
+.ficha-claquete b { position: relative; align-self: flex-start; max-width: 100%; }
 .claquete-alvo { position: relative; }
 .claquete-texto { background: linear-gradient(var(--grifo, transparent), var(--grifo, transparent)) no-repeat 0 0 / 0% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; }
 .ficha.ocupada .claquete-texto { --grifo: color-mix(in srgb, var(--cor) 24%, transparent); animation: selecionar-claquete 0.88s 0.32s cubic-bezier(0.45, 0, 0.3, 1) forwards; }
