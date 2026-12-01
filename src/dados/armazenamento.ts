@@ -2,6 +2,7 @@ import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
 import type { Comentario } from '../modelo/comentarios';
+import type { Diarias } from '../modelo/diarias';
 import type { EtiquetaDaEdicao } from '../modelo/etiquetas';
 import type { AjusteDosCaminhos, PastasDaAtracao, QualCaminho, SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CHAVE_DAS_SECOES, comASecao, funcaoNoCard, secoesAbertas, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
@@ -1990,8 +1991,9 @@ export interface ProducaoAberta extends LinhaDoTempo {
   naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada'; etiquetas?: string[] }[];
   /** #233: as pessoas que o card mostra, com o e-mail (a cor da bolinha) e o papel (o balão da pessoa) */
   pessoas?: { nome: string; email: string; papel: string }[];
-  /** #233: as diárias da peça (#225, a conta da API das Produções), com "até agora" na em andamento; null sem conta */
-  diarias?: { valor: number; ateAgora: boolean } | null;
+  /** #233: as diárias da peça (#225, a conta da API das Produções), com "até agora" na em andamento; null sem conta.
+      #366: "sem escala" quando nenhum designer da peça tem a escala da arte no período, com os nomes deles */
+  diarias?: { valor: Diarias; ateAgora: boolean; semEscala?: string[] } | null;
   /** #234: as notas das alterações, pela chave da alteração, no formato dos comentários da escrita */
   notas?: Record<string, Comentario[]>;
   /** #237: a lista das etiquetas da edição */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caminhosDosRegistros, caminhosPorCard, nomeNoFim, nosDoisSistemas, servidoresDosCaminhos } from '../src/modelo/caminhosDaArte';
+import { caminhosDosRegistros, caminhosPorCard, nomeNoFim, nosDoisSistemas, pastaDoProjeto, servidoresDosCaminhos } from '../src/modelo/caminhosDaArte';
 
 /* Os caminhos da arte (#202): a pasta de saída e o projeto da Produção, em Windows e Mac, do registro do projeto do
    Padeiro (#144). Servidores, volumes, pastas e cards inventados. */
@@ -32,6 +32,13 @@ describe('o caminho nos dois sistemas', () => {
   it('o nome do arquivo no fim', () => {
     expect(nomeNoFim('\\\\servidor-falso\\ARTE\\01_PROJETOS\\FESTA CHAMADA.aep')).toBe('FESTA CHAMADA.aep');
     expect(nomeNoFim('/Volumes/SAIDA/FESTA/')).toBe('FESTA');
+  });
+
+  it('#366: o projeto que a lateral da revisão mostra e copia é só a pasta, sem o .aep (como o card, #349)', () => {
+    expect(pastaDoProjeto('\\\\servidor-falso\\ARTE\\01_PROJETOS\\FESTA CHAMADA.aep')).toBe('\\\\servidor-falso\\ARTE\\01_PROJETOS');
+    expect(pastaDoProjeto('/Volumes/ARTE/FESTA/01_PROJETOS/FESTA V2.AEP')).toBe('/Volumes/ARTE/FESTA/01_PROJETOS');
+    // a pasta (sem o arquivo) fica como está
+    expect(pastaDoProjeto('/Volumes/ARTE/FESTA/01_PROJETOS')).toBe('/Volumes/ARTE/FESTA/01_PROJETOS');
   });
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BotaoDeIncluir } from './pecas';
-import { nomeNoFim, type CaminhosDaArte as Caminhos, type NosDoisSistemas } from '../modelo/caminhosDaArte';
+import { nomeNoFim, pastaDoProjeto, type CaminhosDaArte as Caminhos, type NosDoisSistemas } from '../modelo/caminhosDaArte';
 import { REGRA_DAS_BASES, baseDaEdicao, pastaDaEdicao } from '../modelo/basesDaEdicao';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { caminhosDoCard, caminhosVazios, partesQueCabem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
@@ -70,8 +70,9 @@ export function BotaoDeCopiar({ texto, rotulo = 'Copiar caminho', descricao, pri
 /** Um caminho da arte: o rótulo, o caminho no sistema escolhido (ou, sem ele, no outro, com o aviso) e o copiar. */
 function UmCaminho({ tipo, caminho, sistema, ordem }: { tipo: 'saida' | 'projeto'; caminho: NosDoisSistemas; sistema: Sistema; ordem: number }) {
   const noSistema = caminho[sistema] ? sistema : outro(sistema);
-  const texto = caminho[noSistema];
   const saida = tipo === 'saida';
+  // #366: o projeto é só a pasta, sem o .aep (como o card, #349), no que se vê e no que se copia
+  const texto = saida ? caminho[noSistema] : pastaDoProjeto(caminho[noSistema]);
   const nome = saida ? '' : nomeNoFim(texto);
   const pasta = nome ? texto.slice(0, texto.length - nome.length) : texto;
   return (

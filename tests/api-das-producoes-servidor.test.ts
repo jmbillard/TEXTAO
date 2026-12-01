@@ -204,13 +204,19 @@ describe('a API das Produções (#185)', () => {
     const chefe = (caminho: string, corpo: object, method = 'POST') => fetch(`${base}${caminho}`, { method, headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
     // a Ana Souza é da arte (o papel Designer), na Manhã (7h às 16h) de segunda a sexta
     expect((await chefe('/api/configuracao/pessoas', { acao: 'adicionar', email: 'ana.souza@empresa.com', nome: 'Ana Souza', papel: 'designer' })).status).toBe(200);
-    expect((await chefe('/api/escala-da-arte/padrao', { email: 'ana.souza@empresa.com', turno: 'manha', dias: [1, 2, 3, 4, 5] }, 'PUT')).status).toBe(200);
     const diarias = async () => Object.fromEntries((await ler()).producoes.map((p) => [p.id, p.diarias]));
+    const noCard = async () => ((await (await fetch(`${base}/api/producoes/aberta?producao=p-show`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()) as { diarias: unknown }).diarias;
+    // #366: a Ana ainda sem escala: o card diz "sem escala", com o nome dela; a API segue com número ou null
+    expect(await noCard()).toEqual({ valor: 'sem escala', semEscala: ['Ana Souza'], ateAgora: false });
+    expect((await diarias())['p-show']).toBeNull();
+    expect((await chefe('/api/escala-da-arte/padrao', { email: 'ana.souza@empresa.com', turno: 'manha', dias: [1, 2, 3, 4, 5] }, 'PUT')).status).toBe(200);
+    expect(await noCard()).toEqual({ valor: 0.59, ateAgora: false });
     // a do Show: quinta, das 10h02 às 15h20, 5h18 de um turno de 9h; a da Festa, sem designer da arte; a da Entrada, sem pegou
     expect(await diarias()).toEqual({ 'p-festa': null, 'p-show': 0.59, 'p-entrada': null });
-    // a folga da Ana na quinta: a peça não tem diária
+    // a folga da Ana na quinta: a peça não tem diária (0: havia escala, #366)
     expect((await chefe('/api/escala-da-arte/excecoes', { email: 'ana.souza@empresa.com', tipo: 'folga', de: '2026-11-26' })).status).toBe(201);
     expect((await diarias())['p-show']).toBe(0);
+    expect(await noCard()).toEqual({ valor: 0, ateAgora: false });
   });
 
   it('responde em gzip para quem aceita', async () => {
