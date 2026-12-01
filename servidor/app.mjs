@@ -46,6 +46,7 @@ import { criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
+import { criarMudancas } from './mudancas.mjs';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
@@ -599,9 +600,8 @@ const UM_DIA = 24 * 60 * 60 * 1000;
 
 /** De quanto em quanto tempo o servidor confere se o webhook do quadro (#87) existe e está ativo: uma vez por hora. */
 const UMA_HORA = 60 * 60 * 1000;
-/** #322: quanto esperar, depois de um aviso do Trello que mudou uma Produção, para avisar as telas abertas (a rajada de
-    avisos do mesmo instante vira um aviso só). */
-const ESPERA_DAS_TELAS = 500;
+/** De quanto em quanto tempo o servidor olha o que mudou no banco (#344): as telas abertas sabem em até isto. */
+const OLHAR_AS_MUDANCAS_MS = 250;
 
 /** A releitura da produção da arte (ADR 0006): de minuto em minuto, até 2000 linhas por vez, nunca antes de 30 dias,
     e cada vez desde 2 minutos antes da modificação mais nova da anterior (a marca fica guardada no SQLite). */
@@ -1759,14 +1759,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ];
     return acoes.length ? producoes.anotar(acoes.flatMap((a) => eventosDoAviso(a, quadroDeAgora())), pracas, { criar: false }).anotados > 0 : false;
   }
-  // as telas abertas (as Produções, o Hoje, a Pauta) releem quando o aviso mudou alguma Produção: um aviso só por rajada
+  // as telas abertas releem quando o aviso mudou alguma Produção (#344: o canal único "mudou", servidor/mudancas.mjs,
+  // que pega a mudança de qualquer origem; aqui, só não espera a próxima olhada)
   let avisoDasTelas = null;
   function avisarAsTelas() {
     if (avisoDasTelas) return;
     avisoDasTelas = setTimeout(() => {
       avisoDasTelas = null;
-      void cache.publicar(FILA, { tipo: 'producoes' }).catch(() => {});
-    }, ESPERA_DAS_TELAS);
+      olharAsMudancas();
+    }, 0);
     avisoDasTelas.unref?.();
   }
 
@@ -2266,7 +2267,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const pessoasNaFila = () => [...new Map([...naFila.values()].filter((c) => !c.so).map(({ eu }) => [eu.email, { nome: eu.nome, email: eu.email }])).values()];
   /** O que chega a quem escuta em silêncio (`?so=comentarios`, sem contar como presença na fila): os avisos dos
       comentários (#192), da folha de escrita e da bolinha do topo, e o das Produções mudadas pelo Trello (#322). */
-  const EM_SILENCIO = new Set(['comentarios', 'avisos', 'producoes']);
+  const EM_SILENCIO = new Set(['comentarios', 'avisos', 'producoes', 'mudou', 'pong']);
   /** Em qual roteiro o aviso toca: o id, ou a ficha sob o ponteiro. */
   const roteiroDoAviso = (dado) => dado.id ?? (typeof dado.ancora === 'string' && dado.ancora.startsWith('ficha:') ? dado.ancora.slice(6) : null);
   const paraTodos = (dado) => {
@@ -2285,6 +2286,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   };
   cache.assinar(FILA, paraTodos);
+  /* ---------- o que mudou no banco (#344): o evento único "mudou", com os ids, para as telas abertas ---------- */
+  // as mudanças de qualquer origem (o aviso do Trello, outra pessoa, o Padeiro, a releitura) anotadas pelos gatilhos do
+  // SQLite; de tempo em tempo, quem está com uma tela aberta recebe o que mudou e relê só o que depende disso
+  // (os gatilhos nascem no fim da criação, com todas as tabelas já criadas)
+  let mudancas = null;
+  function olharAsMudancas() {
+    let aviso = null;
+    try {
+      aviso = mudancas?.novas() ?? null;
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
+      // o banco já fechou (o servidor descendo): para de olhar, sem barulho
+      if (/finalized|not open|closed/i.test(motivo)) return clearInterval(olharDeTempoEmTempo);
+      console.warn(`[mudanças] não consegui olhar: ${motivo}`);
+    }
+    if (!aviso) return;
+    void cache.publicar(FILA, { tipo: 'mudou', ...aviso }).catch(() => {});
+    // a aba aberta antes desta versão do PROMeiro ouve só o aviso das Produções (#322)
+    if (aviso.producoes) void cache.publicar(FILA, { tipo: 'producoes' }).catch(() => {});
+  }
+  const olharDeTempoEmTempo = setInterval(olharAsMudancas, OLHAR_AS_MUDANCAS_MS);
+  olharDeTempoEmTempo.unref?.();
   const avisarFila = (tipo, id, eu) => void cache.publicar(FILA, { tipo, id, por: eu.email }).catch(() => {});
   // túneis e proxies derrubam conexão parada: um ping a cada 25 s mantém a fila viva e descarta quem sumiu
   // vale também para quem está num roteiro: notebook fechado não fica "vendo" para sempre
@@ -2329,6 +2352,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (c) c.vivo = true;
       });
       ws.on('close', () => naFila.delete(ws));
+      // #344: o batimento da aba (a conexão que caiu sem fechar, como a do notebook que dormiu, não fica muda)
+      ws.on('message', (dados) => {
+        if (dados.length <= 40 && String(dados) === '{"tipo":"ping"}' && ws.readyState === 1) ws.send('{"tipo":"pong"}');
+      });
       return;
     }
     ws.on('message', (dados) => {
@@ -7405,6 +7432,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.apagarNoTrelloAgora = (id) => apagarDoCard.executar(id);
   app.fechar = async () => {
     apagarDoCard.parar();
+    clearInterval(olharDeTempoEmTempo);
     clearInterval(releitura);
     clearInterval(leituraDosFilmes);
     clearInterval(leituraDosChecklists);
@@ -7425,6 +7453,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     await cache.fechar();
   };
+  /** O canal das mudanças (#344): a versão de agora e olhar já (os testes). */
+  mudancas = criarMudancas(db);
+  app.mudancas = { versao: () => mudancas.versao(), olhar: olharAsMudancas };
   return app;
 }
 

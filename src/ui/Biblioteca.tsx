@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Riscado } from './Riscado';
+import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { manutencaoDosCadastros } from './Cadastros';
@@ -1095,6 +1096,9 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   useEffect(() => {
     void carregar();
   }, [chegou]);
+  // ao vivo (#344): um roteiro ou uma Produção mudou no servidor (o Trello, outra pessoa, o Padeiro): a fila e a agenda
+  // releem (o andamento vem junto)
+  useAoMudar(armazenamento.tipo === 'servidor' ? { roteiros: true, producoes: true } : null, () => void carregar());
 
   // fila ao vivo: o que os colegas sobem aparece aqui na hora, com a mesma animação
   const [deOutros, setDeOutros] = useState<string[]>([]);

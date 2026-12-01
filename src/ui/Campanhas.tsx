@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useAoMudar } from './aoVivo';
 import { apagarCampanha, buscarProducoes, criarCampanha, desfazerApagarCampanha, escolhaDoGantt, lembrarEscolhaDoGantt, ligarNaCampanha, lerListaDasCampanhas, lerPaginaDaCampanha, lerProducaoAberta, renomearCampanha, type CardDaCampanha, type ClaqueteNaPautaDaCampanha, type PaginaDaCampanha as Pagina, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ETAPAS_DA_CAMPANHA, HASH_DAS_CAMPANHAS, campanhaCombina, hashDaCampanha, mexidaEscrita, type CampanhaNaLista, type ContagensDaCampanha } from '../modelo/campanhas';
 import { numerosDaCampanha, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
@@ -186,6 +187,8 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
       ),
     [],
   );
+  // ao vivo (#344): uma campanha ou uma Produção (a contagem) mudou no servidor
+  useAoMudar({ campanhas: true, producoes: true }, () => void ler());
   useEffect(() => {
     void ler();
     // a campanha apagada na página: o Desfazer vem junto para a lista
@@ -368,6 +371,9 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   };
   const falhou = (o: string) => (e: unknown) => setRecusa(`${o}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
 
+  // ao vivo (#344): a campanha ou uma Produção mudou no servidor: a página relê por cima
+  const [aoVivo, setAoVivo] = useState(0);
+  useAoMudar({ campanhas: id, producoes: true }, () => setAoVivo((n) => n + 1));
   useEffect(() => {
     let vivo = true;
     lerPaginaDaCampanha(id).then(
@@ -381,7 +387,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
     return () => {
       vivo = false;
     };
-  }, [id]);
+  }, [id, aoVivo]);
 
   // o nome se escreve à mão quando chega e quando muda (renomear)
   const titulo = useRef<HTMLSpanElement>(null);

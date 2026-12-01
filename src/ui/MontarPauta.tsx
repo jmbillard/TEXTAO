@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAoMudar } from './aoVivo';
 import { SufixoDasVersoes } from './CodigoDasVersoes';
 import { desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
 import { iniciais } from '../dados/colaboracao';
@@ -430,6 +431,10 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   }, [recemChegada]);
   const versaoDoDia = dados?.versao ?? 0;
   const diaDosDados = dados?.dia ?? '';
+  // ao vivo (#344): as claquetes das Produções (a lista de onde se escolhe) releem quando uma Produção ou um Roteiro
+  // muda no servidor; a grade em si já é a da sala do dia (#131)
+  const [aoVivo, setAoVivo] = useState(0);
+  useAoMudar({ producoes: true, roteiros: true }, () => setAoVivo((n) => n + 1));
   useEffect(() => {
     if (!diaDosDados) return;
     let vivo = true;
@@ -446,7 +451,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
       vivo = false;
       clearTimeout(t);
     };
-  }, [diaDosDados, versaoDoDia]);
+  }, [diaDosDados, versaoDoDia, aoVivo]);
   const escolhaDoDia = escolha?.dia === diaDosDados ? escolha : null;
   const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave)) : null;
   /**

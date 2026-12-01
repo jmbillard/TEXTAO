@@ -5397,12 +5397,15 @@ async function oRascunhoDoPedido(navegador, url, db) {
   await abrirOSP();
   await p.waitForLoadState('networkidle');
   assert.equal(await painel.count(), 0, 'fechado no ×, não reabre sozinho');
+  // a gravação do reaberto sai 400 ms depois de abrir: a espera começa antes do clique (#344: a tela mais ocupada
+  // gravava antes de a espera começar, e o passo esperava 30 s por uma resposta que já tinha vindo)
+  const guardouAberto = p.waitForResponse((r) => r.url().endsWith('/api/producoes/pedido/rascunho') && r.request().method() === 'PUT');
   await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
   await painel.locator('.pedido-avulso .cu-pracas').waitFor();
   await p.waitForFunction(() => document.querySelector('.pedido-claquete')?.value === 'DOMINGO SHOW RASCUNHO 2');
   assert.equal((await comoEsta()).praca, 'RJ', 'o "+ pedido" devolve o rascunho, com a praça dele');
   // reaberto pelo "+ pedido", volta a reabrir sozinho se a pessoa sai com ele aberto
-  await p.waitForResponse((r) => r.url().endsWith('/api/producoes/pedido/rascunho') && r.request().method() === 'PUT');
+  await guardouAberto;
   await p.evaluate(() => (location.hash = '#/filmes'));
   await p.locator('.prod-pagina').waitFor({ state: 'detached' });
   await p.evaluate(() => (location.hash = '#/designer/producoes'));
