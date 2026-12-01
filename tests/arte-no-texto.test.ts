@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { reescreverArtes } from '../src/modelo/arteNoTexto';
+import { irmaosRenomeados, metaComONome, reescreverArtes, sugestoesDaArte } from '../src/modelo/arteNoTexto';
+import { podeTirarAMarca } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { reescreverArtesNaSala } from '../servidor/arte-na-sala.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -122,5 +123,39 @@ describe('textoDaMarca', () => {
     const quando = new Date(2026, 11, 1, 14, 2).toISOString();
     expect(textoDaMarca({ deOnde: 'trello', quem: 'Juliana Ficticia', quando, antes: 'AO VIVO HOJE XYZ' })).toEqual({ rotulo: 'mudou no Trello', dica: 'Juliana Ficticia mudou no Trello em 1/12 14h02 · antes: AO VIVO HOJE XYZ' });
     expect(textoDaMarca({ deOnde: 'lista', quem: null, quando, antes: 'X' }).rotulo).toBe('mudou no card');
+  });
+});
+
+/* #364: os irmãos da arte de vários tipos, a sugestão ao escrito e o fogo que acompanha o nome novo. */
+describe('as flags da arte única (#364)', () => {
+  it('os itens irmãos acompanham o nome novo, cada um com o tipo dele; só o tipo mudando, não', () => {
+    expect(irmaosRenomeados(['HOJE (RDP)', 'HOJE (CRT)', 'PAREDAO'], [{ antes: 'HOJE (RDP)', depois: 'AGORA (RDP)' }])).toEqual([{ antes: 'HOJE (CRT)', depois: 'AGORA (CRT)' }]);
+    expect(irmaosRenomeados(['HOJE (RDP)', 'HOJE (CRT)'], [{ antes: 'HOJE (RDP)', depois: 'HOJE (VNH)' }])).toEqual([]);
+    expect(irmaosRenomeados(['HOJE (RDP)', 'HOJE (CRT)'], [{ antes: 'HOJE (RDP)', depois: 'AGORA (RDP)' }, { antes: 'HOJE (CRT)', depois: 'JA (CRT)' }])).toEqual([]);
+    expect(irmaosRenomeados(['AO VIVO', 'PAREDAO'], [{ antes: 'AO VIVO', depois: 'AO VIVO HOJE' }])).toEqual([]);
+  });
+
+  it('a sugestão ao escrito: o trecho da arte com o nome de antes, no texto corrido do editor', () => {
+    const doc = { type: 'doc', content: [P('LOC: HOJE TEM'), P(['AO VIVO HOJE XYZ', 'a1']), P('LOC: E O '), P(['PAREDAO', 'a2'])] };
+    const [s, ...resto] = sugestoesDaArte(doc, [{ antes: 'AO VIVO HOJE XYZ', depois: 'AO VIVO HOJE' }]);
+    expect(resto).toEqual([]);
+    expect(s.texto).toBe('LOC: HOJE TEM\nAO VIVO HOJE XYZ\nLOC: E O \nPAREDAO');
+    expect(s.texto.slice(s.de, s.ate)).toBe('AO VIVO HOJE XYZ');
+    expect(s.sugerido).toBe('AO VIVO HOJE');
+  });
+
+  it('o fogo acompanha o nome novo na meta', () => {
+    expect(metaComONome({ complexidade: { 'AO VIVO': 3 } }, 'AO VIVO', 'AO VIVO HOJE')).toEqual({ complexidade: { 'AO VIVO HOJE': 3 } });
+    expect(metaComONome({ complexidade: { PAREDAO: 2 } }, 'AO VIVO', 'AGORA')).toEqual({ complexidade: { PAREDAO: 2 } });
+  });
+
+  it('quem tira a marca: quem é do card (designer, redator, editor, o autor do escrito) ou quem atribui arte', () => {
+    const card = { designers: ['Dora Lima'], redator: 'Rita Redatora', editor: 'Carla Duarte' };
+    expect(podeTirarAMarca({ podeAtribuir: true, voce: {}, card })).toBe(true);
+    expect(podeTirarAMarca({ podeAtribuir: false, voce: { designer: 'dora lima' }, card })).toBe(true);
+    expect(podeTirarAMarca({ podeAtribuir: false, voce: { redator: 'Rita Redatora' }, card })).toBe(true);
+    expect(podeTirarAMarca({ podeAtribuir: false, voce: { editor: 'Carla Duarte' }, card })).toBe(true);
+    expect(podeTirarAMarca({ podeAtribuir: false, voce: {}, card, autorDoEscrito: true })).toBe(true);
+    expect(podeTirarAMarca({ podeAtribuir: false, voce: { editor: 'Edu Editor', designer: 'Outra' }, card })).toBe(false);
   });
 });

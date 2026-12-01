@@ -28,7 +28,7 @@ import { PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from 
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
-import { EtiquetaDeNovo } from './ConversaDoCard';
+import { EtiquetaDeNovo, EtiquetaMudou } from './ConversaDoCard';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { PedidoAvulso, type PedidoDescartado, type PedidoSalvo } from './PedidoAvulso';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
@@ -386,7 +386,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
           Hoje): nas outras, nem a vaga */}
       {mudou !== undefined && (
         <Vagas eixo="x" itens={mudou ? ['mudou'] : []} chave={(k) => k}>
-          {() => <EtiquetaDeNovo className="prod-pedido-novo prod-mudou" texto="mudou" titulo="Mudou desde a última vez que você abriu o card" />}
+          {() => <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde a última vez que você abriu o card" />}
         </Vagas>
       )}
       <span className="prod-atracao">{c.atracao || 'sem atração'}</span>

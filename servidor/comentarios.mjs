@@ -59,6 +59,9 @@ export function criarComentarios(db) {
       `INSERT INTO comentarios (id, roteiro_id, fio, autor_email, autor_nome, papel, texto, ancora, criado_em, sugerido, lote, de_copia) VALUES (?, ?, NULL, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
     ),
     mudarSugestao: db.prepare('UPDATE comentarios SET ancora = ?, sugerido = ? WHERE id = ? AND decisao IS NULL'),
+    // #364: as sugestões abertas da mudança de arte do Trello (pelo começo do lote), e o nome novo numa delas
+    daArte: db.prepare("SELECT id, ancora, sugerido FROM comentarios WHERE roteiro_id = ? AND sugerido IS NOT NULL AND decisao IS NULL AND fio IS NULL AND substr(lote, 1, length(?)) = ? ORDER BY criado_em, rowid"),
+    mudarOSugerido: db.prepare('UPDATE comentarios SET sugerido = ? WHERE id = ? AND decisao IS NULL'),
     doLote: db.prepare('SELECT id, decisao FROM comentarios WHERE roteiro_id = ? AND lote = ? AND autor_email = ? AND sugerido IS NOT NULL'),
     temResposta: db.prepare('SELECT 1 FROM comentarios WHERE fio = ? LIMIT 1'),
     apagar: db.prepare('DELETE FROM comentarios WHERE id = ? AND decisao IS NULL'),
@@ -149,6 +152,13 @@ export function criarComentarios(db) {
       }
       return { decididas, novas };
     },
+    /**
+     * As sugestões ainda sem decisão que a mudança de arte do Trello mandou (#364), pelo começo do lote: o trecho de como
+     * estava (a âncora) e o texto sugerido. @returns [{ id, ancora, texto }]
+     */
+    sugestoesDaArte: (roteiro, lote) => q.daArte.all(roteiro, lote, lote).map((l) => ({ id: l.id, ancora: JSON.parse(l.ancora), texto: String(l.sugerido) })),
+    /** A sugestão da arte que mudou de novo no Trello antes de o redator decidir (#364): o texto sugerido novo. */
+    mudarSugestaoDaArte: (id, texto) => Number(q.mudarOSugerido.run(texto, id).changes),
     /** Quem escreve decide a sugestão: 'aceita' ou 'recusada'. */
     decidir: (id, decisao, por, em) => q.decidir.run(decisao, em, por.email, por.nome, id),
     /** Os comentários com aviso desta pessoa ainda não visto, neste roteiro ({ id: motivo }). */

@@ -44,7 +44,7 @@ import {
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
-import { BotaoDaConversa, EtiquetaDeNovo, PainelDaConversa, useConversa } from './ConversaDoCard';
+import { BotaoDaConversa, EtiquetaMudou, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { textoDaMarca } from '../modelo/arteNoTexto';
 import { apagarOCard } from './apagarDoCard';
 import { useFecharCardAberto } from './CardAberto';
@@ -53,7 +53,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
-import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
@@ -338,7 +338,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // #289: as artes em sequência (o Enter abre o campo da próxima) mandam um pedido atrás do outro; a resposta de um
   // pedido que já tem outro depois não desfaz na tela o que o mais novo pôs na hora (a do último traz tudo)
   const ultimoPedido = useRef(0);
-  const agir = async (oQue: string, pedir: () => Promise<Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>, naHora?: (l: Lida) => Lida) => {
+  const agir = async <R extends Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>(oQue: string, pedir: () => Promise<R>, naHora?: (l: Lida) => Lida): Promise<R | null> => {
     const antes = lida;
     const vez = ++ultimoPedido.current;
     pedidosEmCurso.current += 1;
@@ -349,11 +349,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       if (r.aberta && vez === ultimoPedido.current) setLida(r.aberta);
       if (r.producao) mudou(r.producao);
       if (r.aviso) setRecusa(r.aviso);
-      return true;
+      return r;
     } catch (e) {
       if (antes) setLida(antes);
       setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-      return false;
+      return null;
     } finally {
       pedidosEmCurso.current -= 1;
     }
@@ -416,6 +416,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   /* #339: a arte renomeada na lista reescreve a marca no texto do roteiro, com o desfazer */
   const renomear = (antes: string, depois: string, desfazendo = false) => {
+    const vez = Date.now();
     if (desfazendo) setDesfazivel(null);
     else
       setDesfazivel({
@@ -425,9 +426,25 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           </>
         ),
         renomeada: { antes, depois },
-        vez: Date.now(),
+        vez,
       });
-    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo), comArtes((l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: [depois] } : x)))).then((ok) => !ok && !desfazendo && setDesfazivel(null));
+    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo), comArtes((l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x)))).then((r) => {
+      if (!r) return !desfazendo && setDesfazivel(null);
+      // #364: a arte que não está no texto do roteiro (só no card, ou na dúvida): a caixinha avisa
+      if (r.soNoCard && !desfazendo)
+        setDesfazivel((d) =>
+          d && d.vez === vez
+            ? {
+                ...d,
+                texto: (
+                  <>
+                    <b>{antes}</b> virou <b>{depois}</b> · {SO_NO_CARD}
+                  </>
+                ),
+              }
+            : d,
+        );
+    });
   };
   const desfazerApagar = (d: NonNullable<typeof apagada>) => {
     setApagada(null);
@@ -1374,7 +1391,7 @@ function ResumoDasArtes({ artes }: { artes: readonly ArteDoCard[] }) {
   return (
     <>
       {artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'}
-      {marca && <EtiquetaDeNovo texto={marca.rotulo} titulo={`${mudou!.nome}: ${marca.dica}`} className="pa-arte-mudou" />}
+      {marca && <EtiquetaMudou titulo={`${mudou!.nome}: ${marca.dica}`} className="pa-arte-mudou" />}
     </>
   );
 }

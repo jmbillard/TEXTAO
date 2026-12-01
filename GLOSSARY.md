@@ -332,7 +332,8 @@ da última vez que a pessoa abriu o card: o PROMeiro guarda, por pessoa, quando 
 universal, de qualquer tela, ao abrir e ao fechar), e conta as mudanças da linha do tempo pelo instante em que soube
 delas. O que a própria pessoa mudou não conta, abrir o projeto no After também não, e o card que ela nunca abriu não tem
 marca. Abrir o card (pela claquete ou pelo aviso) tira a marca. É a mesma etiqueta do "novo" (a `EtiquetaDeNovo`), no
-mesmo lugar. Fica só no Hoje.
+mesmo lugar. Fica só no Hoje. A arte que mudou no Trello ou no card (**Mudança de arte**) usa a mesma marca (#364, a
+`EtiquetaMudou`): é novidade, não alerta.
 _Evitar_: atualizado, alterado (a **alteração** é o pedido de mudança na arte)
 
 **Fila**:
@@ -1256,7 +1257,7 @@ No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
-**Mudança de arte** (#337, #338, #339, #347):
+**Mudança de arte** (#337, #338, #339, #347, #364):
 A arte é um dado só: o nome dela na marca do texto da cópia da fila, na Produção, no checklist do card e na coluna das
 artes do Teable. Toda mudança passa por uma operação só no servidor, que recebe **de onde** ela veio (o roteiro, a lista
 ou o Trello), **quem** mudou, o **tipo** (alteração ou acerto do texto, perguntado na hora: o #341) e o antes e o depois;
@@ -1272,16 +1273,24 @@ quem enviou (#347); o upload antigo da versão nova (pela Fila) segue igual, e a
 que já existe anexa o PDF dela e comenta "V2 enviada por Fulano", como o fluxo antigo (#340). A coluna das artes do
 Teable leva só as artes do pedido, sem as alterações. A mudança vinda do Trello (o nome do item do checklist, pelo aviso
 do Trello) ou do card reescreve a marca da arte no texto do roteiro (a cópia da fila; com a revisão aberta, pela sala ao
-vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e a arte fica com a etiqueta **"mudou no
-Trello"** (ou "no card") na revisão, na lista das artes, no card aberto e no Hoje de quem é do card, com quem, quando e o
-nome de antes, até alguém abrir o roteiro (quem abriu fica na linha do tempo, "viu no roteiro a arte que mudou no
-Trello"). O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é "apontou a arte"
-na linha do tempo.
+vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e a arte fica com a marca **"mudou"** (#364: a
+mesma do Hoje; "mudou no Trello" ou "no card", com quem, quando e o nome de antes, vai na dica) na revisão, na lista das
+artes, no card aberto e no Hoje de quem é do card, até alguém do card abrir o roteiro (os designers, o redator e o editor,
+ou quem atribui arte; quem só lê vê a marca, e ela fica). Quem abriu fica na linha do tempo, "viu no roteiro a arte que
+mudou no Trello". O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é
+"apontou a arte" na linha do tempo. A V2 que espera a revisão (o "herdado") também é reescrita e marcada (#364). A
+mudança vinda do Trello chega ao **escrito do redator como sugestão** (#364, o caminho da revisão, #196: "Mudou a arte
+no Trello", com quem mudou), aceita com um clique; até ele aceitar, o reenvio (V2 ou letra) sai com o nome do Trello e
+não desfaz a correção. O **fogo** acompanha o nome novo (na lista, no Trello e no roteiro). Os **itens irmãos** da arte
+de vários tipos ("HOJE (RDP)" e "HOJE (CRT)") mudam juntos, no card e no Trello (#364).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
 muda a marca no texto da cópia da fila, também na sala ao vivo (quem está na revisão vê na hora, sem perder o que
 digita), e vai ao card, ao Trello e ao Teable pela mesma operação, com o desfazer. No card sem roteiro (criado à mão no
 Trello), a lista é a fonte, e o checklist espelha. Renomeiam e marcam quem atribui arte na praça (o administrador
-também, sem a ligação de designer) e o designer do card.
+também, sem a ligação de designer) e o designer do card (#364: ele marca e desmarca mesmo sem a permissão de atribuir
+arte; apagar, incluir e o fogo continuam pedindo a permissão e a ligação). Renomear na lista da própria revisão não deixa
+a marca "mudou no card"; no card aberto, deixa. A arte que não está no texto do roteiro (só no card, ou na dúvida) avisa
+na caixinha: "só no card: não está no roteiro" (#364).
 _Evitar_: sincronização, atualização das artes
 
 **Acerto do texto** (#337):

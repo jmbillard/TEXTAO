@@ -165,7 +165,8 @@ describe('o card aberto da tela de produções (#160)', () => {
     for (const [o, corpo] of [
       ['atracao', { producao: novela, atracao: 'Novela das Nove' }],
       ['designer', { producao: novela, designer: 'Caio Prates', entra: true }],
-      ['arte', { producao: novela, arte: 'HOJE', acao: 'marcar' }],
+      // #364: marcar é também do designer do card (a Ana é), mesmo sem a permissão; apagar, não
+      ['arte', { producao: novela, arte: 'HOJE', acao: 'apagar' }],
       ['fogo', { producao: novela, arte: 'HOJE' }],
     ] as const) {
       const r = await pedir(o, corpo);
@@ -226,8 +227,9 @@ describe('o card aberto da tela de produções (#160)', () => {
     const r0 = await pedir('arte', { producao: novela, arte: 'dia 13', acao: 'incluir', alteracao: true });
     expect(r0.status, await r0.clone().text()).toBe(200);
     expect((await pedir('arte', { producao: novela, arte: 'vinheta', acao: 'incluir' })).status).toBe(403);
-    expect((await pedir('arte', { producao: novela, arte: 'HOJE', acao: 'marcar' })).status).toBe(403);
-    expect((await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: DIA 13', acao: 'marcar' })).status).toBe(403);
+    // #364: marcar é também do designer do card (a Ana é), mesmo sem a permissão; apagar, não
+    expect((await pedir('arte', { producao: novela, arte: 'HOJE', acao: 'apagar' })).status).toBe(403);
+    expect((await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: DIA 13', acao: 'apagar' })).status).toBe(403);
     const nota = (texto: string, arte = 'ALTERAÇÃO: DIA 13') => ana('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao: novela, arte, texto }) });
     expect((await nota('Era dia 12; só troca a data.')).status).toBe(200);
     expect((await nota('', 'ALTERAÇÃO: DIA 13')).status).toBe(400);

@@ -40,6 +40,7 @@ import { separarPessoas } from '../src/modelo/pessoas.ts';
 import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDoTeable.ts';
 import { eventosDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { artesAgrupadas, artesDaProducao } from './trello.mjs';
+import { renomeioNoTexto } from '../src/modelo/arteNoTexto.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
 import { hojeEmSaoPaulo, prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
@@ -1227,19 +1228,52 @@ export function criarProducoes(db) {
   }
 
   /** O texto do roteiro ligado (#255): { meta, doc, visto (os itens da última leitura, ou null) }, ou null sem ele. */
-  function textoDe(id) {
+  function textoDe(id, { comHerdado = false } = {}) {
     const r = q.textoDaProducao.get(id);
     if (!r) return null;
-    // #347: o reenvio (V2 ou letra) que a revisão ainda não enviou: o texto dele ainda não vale para o card
-    if (r.envio_estado === ENVIO_HERDADO) return null;
+    // #347: o reenvio (V2 ou letra) que a revisão ainda não enviou: o texto dele ainda não vale para o card. #364: a
+    // mudança de arte do Trello ou do card o reescreve mesmo assim (`comHerdado`, com `herdado: true`)
+    const herdado = r.envio_estado === ENVIO_HERDADO;
+    if (herdado && !comHerdado) return null;
     try {
       const visto = JSON.parse(r.texto_visto ?? 'null');
       // quem mudou o texto por último (#338): quem revisou (o roteiro de fora, a cópia da fila) ou o dono
       const quem = r.revisado_email ? { email: r.revisado_email, nome: r.revisado_nome || r.revisado_email } : r.dono_email ? { email: r.dono_email, nome: r.dono_nome || r.dono_email } : null;
-      return { meta: JSON.parse(r.meta) ?? {}, doc: JSON.parse(r.doc), visto: Array.isArray(visto) ? visto.map(String) : null, quem, em: r.atualizado_em ?? null };
+      return { meta: JSON.parse(r.meta) ?? {}, doc: JSON.parse(r.doc), visto: Array.isArray(visto) ? visto.map(String) : null, quem, em: r.atualizado_em ?? null, ...(herdado ? { herdado: true } : {}) };
     } catch {
       return null;
     }
+  }
+
+  /**
+   * O visto do texto com os nomes novos (#364): a V2 que espera a revisão (o "herdado") reescrita pela mudança de arte. O
+   * visto continua sendo o da versão de antes (a revisão que enviar compara com ele): só as artes renomeadas mudam nele.
+   * @param renomear [{ antes, depois }] os nomes no texto
+   */
+  function textoVistoRenomeado(id, renomear) {
+    let visto;
+    try {
+      visto = JSON.parse(q.doId.get(id)?.texto_visto ?? 'null');
+    } catch {
+      return;
+    }
+    if (!Array.isArray(visto) || !renomear.length) return;
+    const k = chaveDeArte;
+    const novo = visto.map((v) => renomear.find((r) => k(r.antes) === k(String(v)))?.depois ?? v);
+    if (JSON.stringify(novo) !== JSON.stringify(visto)) q.mudarSoOTextoVisto.run(JSON.stringify(novo), id);
+  }
+
+  /** O fogo guardado na Produção sem Roteiro (#174) acompanha o nome novo da arte (#364): a marca passa para a chave nova. */
+  function fogoComONome(id, antes, depois) {
+    const l = q.doId.get(id);
+    if (!l) return;
+    // os irmãos de vários tipos guardam o fogo pelo nome sem o tipo (o da linha da arte)
+    const r = renomeioNoTexto({ antes: String(antes), depois: String(depois) });
+    const [ka, kd] = [chaveDeArte(r.antes), chaveDeArte(r.depois)];
+    const fogos = fogosDaLinha(l);
+    if (!ka || !kd || ka === kd || !(ka in fogos)) return;
+    const { [ka]: nivel, ...resto } = fogos;
+    q.mudarFogos.run(JSON.stringify(kd in resto ? resto : { ...resto, [kd]: nivel }), new Date().toISOString(), id);
   }
 
   /** As dúvidas guardadas (#347), como estão na coluna. */
@@ -2130,6 +2164,8 @@ export function criarProducoes(db) {
     artesVistas,
     /** O texto do roteiro reescrito pelo PROMeiro (#340): as artes dele passam a ser as vistas, sem virar mudança. */
     textoVistoReescrito: (id, visto) => void q.mudarSoOTextoVisto.run(JSON.stringify(visto), id),
+    textoVistoRenomeado,
+    fogoComONome,
     artesEmDuvida,
     semDuvida,
     duvidaDe,
