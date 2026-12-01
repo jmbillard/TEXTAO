@@ -26,7 +26,7 @@ import { Icone } from './icones';
 import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CargaNaBarra } from './GruposDasProducoes';
-import { Dobra } from './ArtesQueRecolhem';
+import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import { EtiquetaDeNovo } from './ConversaDoCard';
 import { NomeDaClaquete } from './Apelido';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
@@ -116,22 +116,7 @@ export function BlocoDoHoje({ id, titulo, sub, n, rotulo, recolhe: deFora, child
   if (recolhe)
     return (
       <section className="hoje-bloco" data-bloco={id} data-recolhido={recolhe.recolhido || undefined} aria-labelledby={`hoje-bloco-${id}`}>
-        <header className="hoje-bloco-cabeca recolhe" onClick={recolhe.alternar} title={recolhe.recolhido ? `Mostrar ${titulo}` : `Recolher ${titulo}`}>
-          <button
-            type="button"
-            className="prod-grupo-chev"
-            aria-expanded={!recolhe.recolhido}
-            aria-controls={`hoje-bloco-${id}-corpo`}
-            aria-label={`${recolhe.recolhido ? 'Mostrar' : 'Recolher'} ${titulo}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              recolhe.alternar();
-            }}
-          >
-            <Icone nome="baixo" tam={16} traco={2.2} />
-          </button>
-          {cabeca}
-        </header>
+        <CabecaQueRecolhe id={`hoje-bloco-${id}`} corpo={`hoje-bloco-${id}-corpo`} titulo={titulo} sub={sub} n={n} rotuloDaConta={rotulo} recolhido={recolhe.recolhido} alternar={recolhe.alternar} />
         <Dobra id={`hoje-bloco-${id}-corpo`} dobrada={recolhe.recolhido} className="hoje-bloco-corpo">
           {children}
         </Dobra>

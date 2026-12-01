@@ -95,3 +95,7 @@
 /* a escolha no perfil, logo abaixo do tema: duas opções em vez de três */
 .escolha-enfeites .escolha-tema-opcoes { grid-template-columns: repeat(2, 1fr); }
 .escolha-enfeites .escolha-tema-opcoes button { padding: 8px 4px; }
+
+/* #343: na revisão, a barra do roteiro (a `.topo`, presa no alto com o fundo dela) vem logo embaixo da barra do topo e
+   cobria a ponta das bolas; as bolas ficam por cima dela (não recebem o mouse, e pendem acima do voltar e do título) */
+.pagina.editor > .barra-topo .bolas-do-logo { z-index: 31; }

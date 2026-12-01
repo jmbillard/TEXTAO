@@ -53,7 +53,9 @@ import { nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../modelo/versoe
 import { diaEmSaoPaulo } from '../modelo/pauta';
 import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
-import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
+import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
+import { AvisoNaArte } from './ArteDaProducao';
+import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
@@ -748,11 +750,19 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   );
   const todasAsArtes = useMemo(() => {
     const ordem = new Map(unicas.flatMap((u) => u.ids.map((id) => [id, u.ordem] as const)));
-    return saida.artes.flatMap((a) => {
-      const marca = marcasArte.find((m) => m.id === a.id);
-      return marca ? [{ ...marca, texto: a.texto, ordem: ordem.get(a.id) ?? a.ordem }] : [];
-    });
+    // #343: as marcas no mesmo endereço são uma arte só: cada uma leva o número dela
+    return saida.artes.flatMap((a) =>
+      [a.id, ...(a.juntas ?? [])].flatMap((id) => {
+        const marca = marcasArte.find((m) => m.id === id);
+        return marca ? [{ ...marca, texto: a.texto, ordem: ordem.get(a.id) ?? a.ordem }] : [];
+      }),
+    );
   }, [saida, unicas, marcasArte]);
+  // #343: a marca que começa ou termina em pontuação (ou espaço) que sobra: o aviso na lista e na marca do texto
+  const sobraNasMarcas = useMemo(() => new Set(marcasArte.filter((m) => pontuacaoSobrando(m.texto)).map((m) => m.id)), [marcasArte]);
+  const comSobra = (ids: readonly string[]) => ids.some((id) => sobraNasMarcas.has(id));
+  /** as artes com o aviso, pela chave (a lista do card na revisão acha a arte pelo nome) */
+  const avisosDasArtes = useMemo(() => new Map(unicas.filter((u) => comSobra(u.ids)).map((u) => [chaveDeArte(u.texto), AVISO_DA_PONTUACAO])), [unicas, sobraNasMarcas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // o minimapa (#257): as artes pendentes em vermelho, as sem o tipo e a da pendência (a arte longa), em todas as vezes
   // em que aparecem no texto
@@ -1455,9 +1465,16 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const palpiteRedator: PalpiteNoCampo | undefined = estadoRedator && !leitura ? { ...estadoRedator, sugeridos: sugeridosDoMenu(meta), recusar: recusarRedator } : undefined;
   // a Produção do roteiro (#248), lida uma vez para a lateral: as informações, as Artes (Do pedido + Alterações) e os caminhos
   const producaoDoRoteiro = useProducaoDoRoteiro({ roteiro: inicial.id, praca: meta.praca ?? '', vez: estadoTrello?.estado ?? '', ler: !doTour, artesDoTexto: artesUnicas(saida.artes).map((a) => a.texto).join('\n') });
+  /* as pessoas (#240), dentro da claquete (#343): o redator, que a revisão corrige, o editor da Pauta e os designers */
+  const campoDoRedator = (
+    <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} vazio={<span className="escolher-vago">escolher</span>} />
+  );
+  const pessoasDaRevisao = <PessoasDaRevisao producao={producaoDoRoteiro} editor={meta.editor ?? ''} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} />;
   const ficha = (
     <Claquete
       dados={meta}
+      pessoas={pessoasDaRevisao}
+      travada={!!travado}
       mudar={mudarMeta}
       estimadaSeg={saida.roteiro.duracaoEstimadaSeg}
       comAtracao
@@ -1489,12 +1506,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       pracaTravada={pracaNaRevisao(inicial).motivo}
     />
   );
-  /* as informações da revisão (#240): o status, o andamento, as pessoas (o redator, que a revisão corrige, o editor da
-     Pauta e os designers) e as Alterações, como no card aberto */
-  const campoDoRedator = (
-    <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} vazio={<span className="escolher-vago">escolher</span>} />
-  );
-  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} editor={meta.editor ?? ''} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} chegou={inicial.criadoEm} />;
+  /* as informações da revisão (#240, #343): o estado e a linha do tempo do card */
+  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} chegou={inicial.criadoEm} />;
   const avisosDoTrello = (
     <>
       {perguntaProducao && (
@@ -1656,7 +1669,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                   <span className="num">{a.ordem}</span>
                   <Icone nome="certo" tam={11} traco={2.8} />
                 </span>
-                <span className="txt"><b>{marcada ? <Riscado semente={a.ordem} desde={desdeDaMarca.get(k)}>{a.texto}</Riscado> : a.texto}</b></span>
+                <span className="txt">
+                  <b>{marcada ? <Riscado semente={a.ordem} desde={desdeDaMarca.get(k)}>{a.texto}</Riscado> : a.texto}</b>
+                  {comSobra(a.ids) && <AvisoNaArte texto={AVISO_DA_PONTUACAO} />}
+                </span>
               </button>
               {/* na arte marcada (✓ ou ✕), o lugar do fogo e do × fica reservado e vazio: o texto não cresce para ele, e
                   marcar ou devolver a arte não muda a quebra das linhas nem a altura da linha */}
@@ -1776,10 +1792,11 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     <ArtesDaRevisao
       producao={producaoDoRoteiro}
       noTexto={nAProduzir}
+      avisos={avisosDasArtes}
       recolhida={artesRecolhidasAgora}
       alternar={() => void lembrarArtesRecolhidas(!artesRecolhidas())}
       semProducao={
-        <ArtesQueRecolhem className={celular ? 'artes-celular' : ''} rotulo="Artes" inert={travado} n={nAProduzir} extra={extraDasArtes} antes={celular ? undefined : pendenciasNoComputador || undefined}>
+        <ArtesQueRecolhem className={celular ? 'artes-celular' : ''} rotulo="Artes" bloco inert={travado} n={nAProduzir} extra={extraDasArtes} antes={celular ? undefined : pendenciasNoComputador || undefined}>
           {listaDasArtes}
         </ArtesQueRecolhem>
       }
@@ -1880,7 +1897,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (
             <div className="antes-do-texto">
-              <div className="lado-ficha" inert={travado}>
+              <div className="lado-ficha">
                 {ficha}
               </div>
               {informacoes}
@@ -1993,7 +2010,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
             /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, a Produção e as pessoas, as
                Artes (Do pedido + Alterações), os caminhos e os blocos de decupagem. Só o que se muda trava (inert) */
             <aside className="lado" ref={lado} data-ancora="lado" aria-label="Claquete e artes">
-              <div className="lado-ficha" inert={travado}>
+              <div className="lado-ficha">
                 {ficha}
               </div>
               {informacoes}
@@ -2039,6 +2056,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           {editor && arteDoBalao && (
             <BalaoDoCelular editor={editor} trecho={arteDoBalao} area={area} versao={docVersao + medida} rotulo={`Arte ${arteDoBalao.ordem}`}>
               <span className="bf-num">Arte {arteDoBalao.ordem}</span>
+              {sobraNasMarcas.has(arteDoBalao.id) && <AvisoNaArte texto={AVISO_DA_PONTUACAO} />}
               <button type="button" className="bf-desmarcar" onClick={() => (atualizarMarca(editor, arteDoBalao, null), setBalao(null))}><Icone nome="borracha" tam={17} traco={1.9} /> Desmarcar</button>
             </BalaoDoCelular>
           )}
@@ -2058,6 +2076,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </section>
 
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
+      {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}
+      {sobraNasMarcas.size > 0 && <style>{`.texto u.arte:is(${[...sobraNasMarcas].map((id) => `[data-id="${CSS.escape(id)}"]`).join(',')}){text-decoration-style:wavy;text-decoration-color:var(--falta);text-decoration-skip-ink:none}`}</style>}
       {jaNoTexto.length > 0 && <style>{`.texto u.arte:is(${jaNoTexto.map((a) => `[data-id="${CSS.escape(a.id)}"]`).join(',')}){color:color-mix(in srgb,var(--tinta) 55%,transparent);text-decoration-color:transparent}`}</style>}
       {soltando && <style>{`.texto u.arte[data-id="${CSS.escape(soltando)}"]{background-size:100% 100%;animation:soltar-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {emLote ? (

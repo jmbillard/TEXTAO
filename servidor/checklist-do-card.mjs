@@ -103,6 +103,9 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       const agora = itensDoTexto(texto.meta, texto.doc);
       if (!texto.visto) return producoes.doTexto(p.id, {}, agora);
       if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return;
+      // #343: o texto é o mesmo e só a leitura mudou (o endereço inteiro, as marcas no mesmo endereço numa arte só): o
+      // card já enviado não muda sozinho; a leitura nova vira o visto, e só a próxima edição do texto vai ao card
+      if (JSON.stringify(texto.visto) === JSON.stringify(itensDoTexto(texto.meta, texto.doc, { enderecoInteiro: false }))) return producoes.doTexto(p.id, {}, agora);
       const m = mudancasDoTexto({ visto: texto.visto, agora, artes: p.artes });
       producoes.doTexto(p.id, m, agora);
       if (!t || !p.cardId || (!m.renomear.length && !m.incluir.length)) return;

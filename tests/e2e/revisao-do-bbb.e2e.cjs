@@ -1,0 +1,456 @@
+// Ponta a ponta da revisão com um roteiro como o do BBB (#343), rodado à parte do vitest: `npm run e2e:revisao-do-bbb`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso: a Produção
+// (fictícia) do "VC NO REALITY 1/12", Produzindo, com dois designers, as 9 artes do card e a linha do tempo, ligada ao
+// roteiro na fila. O roteiro tem a marca com a pontuação sobrando (". 1 VAGA NO REALITY 27") e o endereço partido em
+// duas marcas ("CONSULTE O REGULAMENTO EM EXEMPLO.COM" e "BBB", separadas pela barra, como as versões). Confere, no
+// computador e no celular, no claro e no escuro:
+// 1. o aviso "pontuação sobrando" na arte da lista e na marca do texto (o sublinhado ondulado), e some quando a marca é
+//    acertada;
+// 2. o endereço inteiro numa arte só no "N no texto" (8, não 9), e o card já enviado não muda sozinho (as 9 do card);
+// 3. a coluna da lateral sem barra de rolagem quando cabe, e nenhuma barra por cima de canto arredondado;
+// 4. as Artes e os caminhos recolhidos na largura da coluna, com a cabeça dos blocos do Hoje (a `CabecaQueRecolhe`);
+// 5. as pessoas (redator, editor e designers) dentro da claquete e o andamento como a linha do tempo vertical do card,
+//    com o estado no topo;
+// 6. as bolas do logo (as de Natal) inteiras na revisão, sem corte;
+// 7. a praça da claquete num seletor compacto (o `BalaoDeEscolha`) que funciona pelo teclado, e o "+ cadastrar" no
+//    `BotaoDeIncluir`.
+// Com CAPTURAS=<pasta>, guarda as capturas. Com SO_CAPTURAS=1, não confere nada (as capturas de antes, noutra versão).
+//
+// Nomes, e-mails, domínios e ids fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
+// NODE_PATH=$(npm root -g) npm run e2e:revisao-do-bbb
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { bolasCortadas } = require('./coerencia.cjs');
+const RAIZ = join(__dirname, '..', '..');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:revisao-do-bbb');
+  process.exit(2);
+}
+
+const CAPTURAS = process.env.CAPTURAS || '';
+const SO_CAPTURAS = !!process.env.SO_CAPTURAS;
+const LIA = 'lia.moraes@exemplo.com';
+const CHEFE = 'chefe.ficticia@exemplo.com';
+const VOCAB = { programas: [], redatores: ['Bia Nunes'], editores: ['Eva Manhã'], pauta: [] };
+const ID = 'roteiro-reality-e2e';
+const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const sp = (iso, h) => new Date(`${iso}T${h}:00-03:00`).toISOString();
+const CLAQUETE = 'VC NO REALITY 1/12';
+const ARTES_DO_CARD = ['A PARTIR DO DIA 2 DE DEZEMBRO', 'VOCÊ NO REALITY', 'QRCODES DO REALITY', 'SORTEIO 13 DE DEZEMBRO', '. 1 VAGA NO REALITY 27', 'CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'BBB', 'CERTIFICADO DE AUTORIZAÇÃO SPA/ME N. ° 06.054689/2026', 'É VOCÊ NO REALITY!'];
+const LIA_ = 'lia.moraes@exemplo.com';
+const ARTE = [{ id: 'recArteReality', fields: { card_ID: '', claquete: CLAQUETE, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima","Lia Moraes"]', artes: ARTES_DO_CARD.join(' | '), praca: null, filme: null, data_entrada: sp(mais(hoje, -4), '22:10') } }];
+const DESIGNERS = [
+  { id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } },
+  { id: 'recDesCaio', fields: { designer: 'Caio Reis', email: 'caio.reis@exemplo.com', status: 'ativo' } },
+  { id: 'recDesLia', fields: { designer: 'Lia Moraes', email: LIA_, status: 'ativo' } },
+];
+
+const P = (...partes) => ({
+  type: 'paragraph',
+  content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', grupo: x.grupo ?? null, obs: '', sugerido: false } }] })),
+});
+const DOC = {
+  type: 'doc',
+  content: [
+    P('ATENÇÃO, ATENÇÃO!'),
+    P({ a: 'A PARTIR DO DIA 2 DE DEZEMBRO', id: 'b1' }, '... TODO MUNDO COM O CELULAR NA MÃO, HEIN?'),
+    P('EU TÔ FALANDO DE ', { a: 'VOCÊ NO REALITY', id: 'b2' }, ': UMA CHANCE EXTRA PRA ENTRAR NO REALITY 27.'),
+    P('DURANTE A NOSSA PROGRAMAÇÃO, ', { a: 'QRCODES DO REALITY', id: 'b3' }, ' VÃO APARECER NA TELA. VIU UM DELES? É SÓ APONTAR A CÂMERA DO SEU CELULAR E FAZER O CADASTRO.'),
+    P('É UMA INSCRIÇÃO POR CPF!'),
+    P('DIA 13 DE DEZEMBRO, NO DOMINGO, VAI TER UM SORTEIO. (', { a: 'SORTEIO 13 DE DEZEMBRO', id: 'b4' }, ')'),
+    P('OS SORTEADOS GANHAM UM KIT DO REALITY E UMA VAGA PRA PARTICIPAR DE UMA BANCA EXCLUSIVA.'),
+    // o redator sublinhou o ponto e o espaço junto
+    P('OS SELECIONADOS VÃO DISPUTAR VAGA PRA ENTRAR NO REALITY 27', { a: '. 1 VAGA NO REALITY 27', id: 'b5' }),
+    P('ENTÃO PREPARE-SE PRA MOSTRAR SUA MELHOR VERSÃO PRO BRASIL INTEIRO!'),
+    // o endereço partido em duas marcas pela barra (como as versões, AMANHÃ/HOJE)
+    P({ a: 'CONSULTE O REGULAMENTO EM EXEMPLO.COM', id: 'b6', grupo: 'g-end' }, '/', { a: 'BBB', id: 'b7', grupo: 'g-end' }),
+    P('Lettering pequeno, em branco:'),
+    P({ a: 'CERTIFICADO DE AUTORIZAÇÃO SPA/ME N. ° 06.054689/2026', id: 'b8' }),
+    P('OLHO NA TELA DA EMISSORA ', { a: 'É VOCÊ NO REALITY!', id: 'b9' }),
+  ],
+};
+
+async function semear(s) {
+  const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
+  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  for (const email of [CHEFE, LIA]) await como(email)('/eu/tour', { method: 'POST' });
+  await roteiroNovo(s, ID);
+  const producao = s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLAQUETE).id;
+  // a linha do tempo do card: mais de 8 eventos, para o resto rolar
+  const ev = s.db.prepare('INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, trello_acao, chave, anotado_em) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL, NULL, ?)');
+  const eventos = [
+    ['criada', null, null, null, 'Bia Nunes', sp(mais(hoje, -4), '22:10')],
+    ['campo', 'prioridade', null, 'ALTA', 'Eva Manhã', sp(mais(hoje, -4), '22:27')],
+    ['etapa', null, 'entrada', 'produzindo', 'Dora Lima', sp(mais(hoje, -4), '22:50')],
+    ['designer-entrou', null, null, 'Dora Lima', 'Dora Lima', sp(mais(hoje, -4), '22:50')],
+    ['designer-entrou', null, null, 'Lia Moraes', 'Lia Moraes', sp(mais(hoje, -1), '18:37')],
+    ['arte-marcada', null, null, 'A PARTIR DO DIA 2 DE DEZEMBRO', 'Dora Lima', sp(mais(hoje, -1), '19:02')],
+    ['arte-desmarcada', null, 'A PARTIR DO DIA 2 DE DEZEMBRO', null, 'Dora Lima', sp(mais(hoje, -1), '19:20')],
+    ['campo', 'complexidade', null, '2', 'Caio Reis', sp(mais(hoje, -1), '20:10')],
+    ['arte-marcada', null, null, 'VOCÊ NO REALITY', 'Caio Reis', sp(hoje, '09:12')],
+    ['arte-marcada', null, null, 'QRCODES DO REALITY', 'Caio Reis', sp(hoje, '09:40')],
+    ['abriu-o-projeto', null, null, 'Dora Lima', 'Dora Lima', sp(hoje, '10:05')],
+  ];
+  eventos.forEach(([tipo, campo, antes, depois, quem, quando], i) => ev.run(`ev-reality-${i}`, producao, tipo, campo, antes, depois, quem, quando, quando));
+  return producao;
+}
+
+/** O roteiro na fila, ligado à Produção (um por rodada: a anterior acertou a marca). */
+async function roteiroNovo(s, id) {
+  const agora = new Date().toISOString();
+  const meta = { claquete: CLAQUETE, titulo: 'Você no Reality', programa: '', tipoPrograma: 'outro', dataExibicao: hoje, capitulo: null, edicao: '', praca: 'G5', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const r = await fetch(`${s.api}/roteiros/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ roteiro: { id, meta, doc: DOC, revisao: 1, criadoEm: sp(mais(hoje, -4), '22:00'), atualizadoEm: agora }, nArtes: 9 }) });
+  assert.ok(r.ok, `o roteiro: ${r.status}`);
+  s.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run(id, CLAQUETE);
+}
+
+async function abrir(navegador, s, { tema, celular, id }) {
+  const ctx = await navegador.newContext({
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 }),
+    colorScheme: tema === 'escuro' ? 'dark' : 'light',
+    extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
+  });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${s.url}#/r/${id}`);
+  await p.waitForSelector('.texto u.arte[data-id="b9"]', { timeout: 45000 });
+  await p.locator('.info-da-revisao .ir-status').waitFor({ timeout: 30000 });
+  await p.waitForFunction(() => /Produzindo/i.test(document.querySelector('.ir-status')?.textContent ?? ''), null, { timeout: 15000 });
+  await p.waitForTimeout(800);
+  return { ctx, p, erros };
+}
+
+const capturar = async (p, nome, opcoes = {}) => {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), ...opcoes });
+};
+
+/** A barra de rolagem por cima de um canto arredondado, de quem rola ou de um filho dele (o cartão na coluna que rola). */
+const barraNosCantos = (p) =>
+  p.evaluate(() => {
+    const fora = [];
+    for (const no of document.querySelectorAll('*')) {
+      const cs = getComputedStyle(no);
+      if (!/auto|scroll/.test(cs.overflowY) || no.scrollHeight <= no.clientHeight + 1) continue;
+      const caixa = no.getBoundingClientRect();
+      if (caixa.width < 2 || caixa.height < 2) continue;
+      // a faixa da barra: os 8 px de dentro da borda direita de quem rola (a barra de sobrepor, a do Mac, passa ali; a
+      // clássica fica ao lado, fora do conteúdo); o cartão com canto arredondado não entra nela
+      const dentro = caixa.left + no.clientLeft + no.clientWidth;
+      const barra = { esq: dentro - 8, dir: dentro };
+      for (const filho of no.querySelectorAll(':scope > *')) {
+        const r = filho.getBoundingClientRect();
+        const raio = Math.max(parseFloat(getComputedStyle(filho).borderTopRightRadius) || 0, parseFloat(getComputedStyle(filho).borderBottomRightRadius) || 0);
+        if (raio < 6 || r.width < 2) continue;
+        if (r.right > barra.esq + 1 && r.left < barra.dir) fora.push(`${no.className}: ${filho.className}`);
+      }
+    }
+    return fora;
+  });
+
+async function naRevisao(navegador, s, { tema, celular }) {
+  const onde = `${celular ? 'celular' : 'computador'}, ${tema}`;
+  const nome = `${celular ? 'celular' : 'computador'}-${tema}`;
+  const id = `${ID}-${nome}`;
+  await roteiroNovo(s, id);
+  const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, id });
+  const lado = celular ? p.locator('.mesa') : p.locator('aside.lado');
+  await capturar(p, `01-revisao-${nome}`);
+  if (celular) {
+    // a ficha do celular abre e mostra a claquete inteira, com as pessoas
+    if (await p.locator('.ficha-resumo').count()) await p.locator('.ficha-resumo').click();
+    await p.waitForTimeout(500);
+    await p.locator('.claquete').scrollIntoViewIfNeeded();
+    await capturar(p, `02-claquete-${nome}`);
+    await p.locator('.artes-da-revisao').scrollIntoViewIfNeeded();
+    await capturar(p, `03-artes-${nome}`);
+  } else {
+    await p.locator('aside.lado').evaluate((l) => l.scrollTo(0, l.querySelector('.artes-da-revisao').offsetTop - 120));
+    await capturar(p, `03-artes-${nome}`);
+    await p.locator('aside.lado').evaluate((l) => l.scrollTo(0, 0));
+  }
+  if (SO_CAPTURAS) {
+    // as de antes: as Artes e os caminhos recolhidos
+    for (const sel of ['.artes-da-revisao', '.caminhos-da-revisao']) {
+      const cab = lado.locator(`${sel} .cab-que-recolhe, ${sel} .hoje-bloco-cabeca`).first();
+      if (await cab.count()) await cab.click();
+      await p.waitForTimeout(500);
+    }
+    await capturar(p, `04-recolhidos-${nome}`);
+    await ctx.close();
+    return;
+  }
+
+  // 1. a pontuação sobrando: na lista (a do card e a da revisão) e na marca do texto
+  const artes = p.locator('.artes-da-revisao');
+  const comAviso = artes.locator('li', { has: p.locator('.aviso-na-arte') });
+  assert.equal(await comAviso.count(), 1, `${onde}: uma arte com o aviso`);
+  assert.match(await comAviso.innerText(), /1 VAGA NO REALITY 27[\s\S]*pontuação sobrando/, `${onde}: o aviso na arte da pontuação`);
+  assert.equal(await comAviso.locator('.bolinha-estado.falta').count(), 1, `${onde}: a bolinha da falta`);
+  const onda = await p.locator('.texto u.arte[data-id="b5"]').evaluate((u) => getComputedStyle(u).textDecorationStyle);
+  assert.equal(onda, 'wavy', `${onde}: a marca no texto, ondulada`);
+  assert.equal(await p.locator('.texto u.arte[data-id="b4"]').evaluate((u) => getComputedStyle(u).textDecorationStyle), 'solid', `${onde}: a marca acertada, como sempre`);
+
+  // 2. o endereço inteiro: 8 no texto; o card já enviado segue com as 9 dele
+  assert.match(await artes.locator('.cabeca-extra').innerText(), /8 no texto/, `${onde}: o endereço numa arte só no texto`);
+  assert.equal(await artes.locator('[data-parte="pedido"] li.pa-arte').count(), 9, `${onde}: o card não muda sozinho`);
+
+  // 5. as pessoas na claquete e o andamento como a linha do tempo do card, com o estado no topo
+  const claquete = p.locator('.claquete');
+  assert.equal(await claquete.locator('.ir-pessoas .cu-pessoa').count(), 4, `${onde}: o redator, o editor e os dois designers na claquete`);
+  assert.equal(await p.locator('.info-da-revisao .ir-pessoas').count(), 0, `${onde}: as pessoas saem das informações`);
+  const info = p.locator('.info-da-revisao');
+  assert.equal(await info.locator('.ir-andamento').count(), 0, `${onde}: sem a linha corrida`);
+  assert.equal(await info.locator('.ir-status + .cu-tempo-lista').count(), 1, `${onde}: o estado no topo e a linha do tempo embaixo`);
+  const tempo = info.locator('.cu-tempo-lista');
+  assert.ok((await tempo.locator('.cu-tempo-item').count()) >= 10, `${onde}: os eventos do card`);
+  assert.match(await tempo.locator('.cu-tempo-item').first().innerText(), /abriu o projeto[\s\S]*hoje/, `${onde}: o mais novo primeiro, com o "hoje"`);
+  assert.match(await tempo.innerText(), /ontem/, `${onde}: e o "ontem"`);
+  const rolaOTempo = await tempo.evaluate((l) => l.scrollHeight > l.clientHeight + 1);
+  assert.ok(rolaOTempo, `${onde}: uns 8 à vista e o resto rolando`);
+
+  // 9. o código das versões sem o cursor de ajuda (o "?"), com o nome no title
+  for (const c of await p.locator('.sufixo-versoes').evaluateAll((l) => l.map((e) => getComputedStyle(e).cursor))) assert.notEqual(c, 'help', `${onde}: o código das versões sem o cursor de ajuda`);
+
+  // 3. a coluna sem barra quando cabe, e nenhuma barra por cima de canto
+  assert.deepEqual(await barraNosCantos(p), [], `${onde}: nenhuma barra por cima de canto arredondado`);
+
+  // 7. a praça no seletor compacto, pelo teclado; o "+ cadastrar" no BotaoDeIncluir
+  const praca = claquete.locator('.praca-c');
+  assert.equal(await praca.count(), 1, `${onde}: o seletor da praça`);
+  assert.equal(await claquete.locator('.pracas-c button[role="radio"]').count(), 0, `${onde}: sem as pílulas`);
+  assert.match(await praca.innerText(), /G5/, `${onde}: mostra a praça escolhida`);
+  const cadastrar = claquete.locator('.atracao-c .botao-de-incluir');
+  assert.equal(await cadastrar.count(), 1, `${onde}: o cadastrar é o BotaoDeIncluir`);
+  assert.match(await cadastrar.innerText(), /^\+\s*cadastrar$/, `${onde}: "+ cadastrar"`);
+  assert.equal(await cadastrar.evaluate((b) => getComputedStyle(b).textDecorationLine), 'none', `${onde}: sem sublinhado`);
+  if (!celular) {
+    // pelo teclado: o Enter abre, o foco vai à escolhida, a seta anda e o Enter escolhe; o foco volta à pílula
+    const pilula = praca.locator('.escolha-no-balao');
+    await pilula.focus();
+    await p.keyboard.press('Enter');
+    const balao = p.locator('.escolha-no-balao-lista');
+    await balao.waitFor({ timeout: 3000 });
+    assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'G5', `${onde}: o foco na praça escolhida`);
+    await capturar(p, `05-praca-aberta-${nome}`);
+    await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('Enter');
+    await balao.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal((await praca.innerText()).trim(), 'RJ', `${onde}: escolheu a seguinte pelo teclado`);
+    await p.waitForFunction(() => document.activeElement?.classList.contains('escolha-no-balao'), null, { timeout: 2000 });
+    // e de volta, com a seta para cima (o balão que acabou de fechar não reabre no mesmo instante)
+    await p.waitForTimeout(300);
+    await p.keyboard.press('Enter');
+    await balao.waitFor({ timeout: 3000 });
+    await p.keyboard.press('ArrowUp');
+    await p.keyboard.press('Enter');
+    await balao.waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal((await praca.innerText()).trim(), 'G5', `${onde}: e voltou`);
+  }
+
+  // 6. as bolas do logo inteiras na revisão (nem cortadas, nem cobertas pela barra do roteiro)
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.waitForTimeout(200);
+  assert.ok((await p.locator('.bolas-do-logo .bola').count()) > 0, `${onde}: as bolas do logo`);
+  assert.deepEqual(await bolasCortadas(p), [], `${onde}: as bolas do logo inteiras`);
+
+  // 4. recolhidos: a largura da coluna e a cabeça dos blocos do Hoje
+  const larguraDaColuna = await artes.evaluate((a) => a.getBoundingClientRect().width);
+  for (const sel of ['.artes-da-revisao', '.caminhos-da-revisao']) {
+    const bloco = p.locator(sel);
+    assert.equal(await bloco.locator(':scope > .hoje-bloco-cabeca .prod-grupo-chev').count(), 1, `${onde}: ${sel} com a cabeça do Hoje`);
+    await bloco.locator(':scope > .hoje-bloco-cabeca').click();
+    await p.waitForFunction((s) => document.querySelector(s)?.hasAttribute('data-recolhida'), sel);
+  }
+  await p.waitForTimeout(600);
+  for (const sel of ['.artes-da-revisao', '.caminhos-da-revisao']) {
+    const w = await p.locator(sel).evaluate((a) => a.getBoundingClientRect().width);
+    assert.ok(Math.abs(w - larguraDaColuna) <= 1, `${onde}: ${sel} recolhido na largura da coluna (${w} e ${larguraDaColuna})`);
+    assert.equal(await p.locator(`${sel} .prod-conta`).count(), 1, `${onde}: ${sel} com a Conta`);
+  }
+  if (celular) await p.locator('.artes-da-revisao').scrollIntoViewIfNeeded();
+  await capturar(p, `04-recolhidos-${nome}`);
+  assert.deepEqual(await barraNosCantos(p), [], `${onde}: recolhidos, nenhuma barra por cima de canto`);
+  if (!celular) {
+    // a coluna rola só quando há o que rolar: a barra não fica fixa
+    assert.equal(await p.locator('aside.lado').evaluate((l) => getComputedStyle(l).overflowY), 'auto', `${onde}: a barra só quando há o que rolar`);
+  }
+  // abre de novo, para a próxima rodada
+  for (const sel of ['.artes-da-revisao', '.caminhos-da-revisao']) await p.locator(`${sel} > .hoje-bloco-cabeca`).click();
+
+  // 1. a marca acertada: o aviso some
+  if (!celular) {
+    if (!(await p.locator('.cadeado-do-texto.aberto').count())) await p.locator('.cadeado-do-texto').click();
+    await p.locator('.cadeado-do-texto.aberto').waitFor({ timeout: 3000 });
+    await p.locator('.texto u.arte[data-id="b5"]').click();
+    await p.evaluate(() => {
+      const u = document.querySelector('.texto u.arte[data-id="b5"]');
+      const r = document.createRange();
+      r.setStart(u.firstChild, 0);
+      r.setEnd(u.firstChild, 2);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    });
+    await p.keyboard.press('Delete');
+    await p.waitForFunction(() => !document.querySelector('.artes-da-revisao .aviso-na-arte'), null, { timeout: 5000 });
+    assert.equal(await p.locator('.texto u.arte[data-id="b5"]').evaluate((u) => getComputedStyle(u).textDecorationStyle), 'solid', `${onde}: acertada, a marca volta ao normal`);
+    await capturar(p, `06-acertada-${nome}`);
+  }
+  assert.deepEqual(erros, [], `${onde}: sem erros na página`);
+  await ctx.close();
+  console.log(`ok (${onde}): o aviso, o endereço inteiro, a rolagem, os recolhidos, as pessoas na claquete, a linha do tempo, as bolas e a praça`);
+}
+
+/** A claquete nos 5 estilos (#343): as pessoas, o "+ cadastrar" e a praça no seletor compacto, legíveis em cada um
+    (no Careta, a claquete é o cartão branco), e o seletor abre e escolhe pelo teclado. */
+async function nosEstilos(navegador, s) {
+  const h = { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' };
+  const id = `${ID}-estilos`;
+  await roteiroNovo(s, id);
+  try {
+    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+      assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
+      const { ctx, p, erros } = await abrir(navegador, s, { tema: 'claro', celular: false, id });
+      await p.waitForFunction((e) => document.documentElement.dataset.estilo === e || e === 'classico', estilo, { timeout: 5000 }).catch(() => {});
+      const claquete = p.locator('.claquete');
+      if (!SO_CAPTURAS) {
+        // legível: a cor do texto da pílula, do nome das pessoas e do "+ cadastrar" longe da do fundo da claquete
+        const contrastes = await claquete.evaluate((c) => {
+          const rgb = (x) => (x.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+          const luz = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const fundo = (el) => {
+            for (let e = el; e; e = e.parentElement) {
+              const cor = getComputedStyle(e).backgroundColor;
+              const a = (cor.match(/[\d.]+/g) || [])[3];
+              if (cor !== 'transparent' && (a === undefined || Number(a) > 0.9)) return cor;
+              const img = getComputedStyle(e).backgroundImage;
+              if (img && img !== 'none' && e.classList.contains('claquete')) return null;
+            }
+            return getComputedStyle(document.body).backgroundColor;
+          };
+          const razao = (el) => {
+            const f = fundo(el);
+            if (!f) return 99;
+            const [x, y] = [luz(rgb(getComputedStyle(el).color)), luz(rgb(f))].sort((a, b) => b - a);
+            return (x + 0.05) / (y + 0.05);
+          };
+          return ['.praca-c .escolha-no-balao-valor', '.ir-pessoas .cu-nome', '.cadastrar-c'].map((sel) => [sel, razao(c.querySelector(sel))]);
+        });
+        for (const [sel, r] of contrastes) assert.ok(r >= 3, `${estilo}: ${sel} legível na claquete (${r.toFixed(2)})`);
+        const pilula = claquete.locator('.praca-c .escolha-no-balao');
+        await pilula.focus();
+        await p.keyboard.press('Enter');
+        await p.locator('.escolha-no-balao-lista').waitFor({ timeout: 3000 });
+        await capturar(p, `07-estilo-${estilo}`, { clip: await claquete.boundingBox().then((b) => ({ x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 150 })) });
+        await p.keyboard.press('Escape');
+        await p.locator('.escolha-no-balao-lista').waitFor({ state: 'detached', timeout: 3000 });
+      } else await capturar(p, `07-estilo-${estilo}`, { clip: await claquete.boundingBox().then((b) => ({ x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 16 })) });
+      assert.deepEqual(erros, [], `${estilo}: sem erros`);
+      await ctx.close();
+    }
+    if (!SO_CAPTURAS) console.log('ok: nos 5 estilos, as pessoas, o "+ cadastrar" e a praça legíveis na claquete, e a praça pelo teclado');
+  } finally {
+    await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': 'classico' }) });
+  }
+}
+
+/**
+ * 8. o voltar da revisão leva à origem, com o rótulo dela (#343): das Produções, com o mesmo card aberto; do Hoje, com o
+ * mesmo card aberto; da Fila, a Fila.
+ */
+async function aVolta(navegador, s, email = LIA) {
+  const id = `${ID}-volta`;
+  await roteiroNovo(s, id);
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  const peloCard = async (origem, hash, rotulo, abrirOCard) => {
+    await p.goto(`${s.url}${hash}`);
+    await p.reload();
+    await abrirOCard();
+    // o card aberto (o universal das Produções, o resumido do Hoje): o "Ver o roteiro" dele
+    const card = p.getByRole('dialog');
+    const ver = card.getByRole('link', { name: 'Ver o roteiro' }).first();
+    await ver.waitFor({ timeout: 20000 });
+    await ver.click();
+    await p.locator('article.folha .texto').waitFor({ timeout: 20000 });
+    const voltar = p.locator('.topo .aberto-voltar');
+    assert.equal((await voltar.innerText()).trim(), rotulo, `${origem}: o voltar diz "${rotulo}"`);
+    await voltar.click();
+    await p.waitForFunction((h) => location.hash === h, hash, { timeout: 10000 }).catch(async () => assert.fail(`${origem}: voltou para ${await p.evaluate(() => location.hash)}, não para ${hash}`));
+    await card.getByRole('link', { name: 'Ver o roteiro' }).first().waitFor({ timeout: 15000 });
+    assert.match(await card.innerText(), new RegExp(CLAQUETE.replace(/[/]/g, '.')), `${origem}: o mesmo card aberto de novo`);
+    await capturar(p, `08-volta-${origem}`);
+  };
+  await peloCard('producoes', '#/designer/producoes', 'Produções', async () => {
+    const c = p.locator('.prod-card', { hasText: 'VC NO REALITY' }).first();
+    await c.waitFor({ timeout: 20000 });
+    await c.click();
+  });
+  if (email === LIA) await peloCard('hoje', '#/', 'Hoje', async () => {
+    const c = p.locator('.hoje-bloco .prod-card', { hasText: 'VC NO REALITY' }).first();
+    await c.waitFor({ timeout: 20000 });
+    // o toque na linha do nome (as pílulas das artes marcam a arte)
+    await c.click({ position: { x: 300, y: 20 } });
+  });
+  // a Fila: o roteiro aberto da lista, e o voltar leva de volta à Fila
+  await p.goto(`${s.url}#/designer`);
+  await p.reload();
+  const naFila = p.locator('[data-ancora], .ficha, li', { hasText: 'VC NO REALITY' }).first();
+  await naFila.waitFor({ timeout: 20000 });
+  await p.goto(`${s.url}#/r/${id}`);
+  await p.locator('article.folha .texto').waitFor({ timeout: 20000 });
+  const voltar = p.locator('.topo .aberto-voltar');
+  assert.equal((await voltar.innerText()).trim(), 'Fila', 'da Fila: o voltar diz "Fila"');
+  await voltar.click();
+  await p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 10000 });
+  assert.deepEqual(erros, [], 'a volta sem erros');
+  await ctx.close();
+  console.log(`ok (${email}): o voltar da revisão leva à origem com o rótulo dela: as Produções e o Hoje com o mesmo card aberto, e a Fila`);
+}
+
+async function principal() {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
+  const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
+  const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
+  const registros = { ARTE_producao: ARTE, designers: DESIGNERS, EDICAO_producao: [] };
+  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', designers: 'designers_e2e' }, { registros });
+  const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
+  const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG };
+  const cadastros = criarCadastros(env, { buscar: teable });
+  const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
+  await semear(s);
+  const navegador = await chromium.launch();
+  let falhou = false;
+  try {
+    if (!process.env.SO_VOLTA) for (const celular of (process.env.SO_CELULAR ? [true] : [false, true])) for (const tema of ['claro', 'escuro']) await naRevisao(navegador, s, { tema, celular });
+    if (!process.env.SO_CELULAR && !process.env.SO_VOLTA) await nosEstilos(navegador, s);
+    if (!process.env.SO_CELULAR && !SO_CAPTURAS) for (const email of [LIA, CHEFE]) await aVolta(navegador, s, email);
+  } catch (e) {
+    falhou = true;
+    console.error(e);
+  } finally {
+    await navegador.close();
+    await s.descer();
+  }
+  process.exit(falhou ? 1 : 0);
+}
+void principal();

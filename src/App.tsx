@@ -381,9 +381,12 @@ export function App() {
   const voltarAosRoteiros = useCallback(() => ir(folhaDoHoje.current ? { t: 'hoje' } : listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' }), [ir, listaDaFolha]);
   // o voltar do roteiro aberto para ler (#228): para de onde a pessoa veio (a Pauta refaz a rolagem e a ficha; as
   // outras telas, a rolagem), com o rótulo do destino; sem origem conhecida, `padrao` (a lista de Roteiros)
+  // #343: o rótulo e o destino saem da mesma origem, a que a tela mostra agora (a do render): o voltar leva sempre aonde o
+  // rótulo diz, mesmo que a origem guardada mude depois, sem a tela desenhar de novo
+  const origemNaTela = origemDoRoteiro.current;
   const voltarDaLeitura = useCallback(
     (padrao: Tela) => {
-      const o = origemDoRoteiro.current;
+      const o = origemNaTela;
       if (!o) return ir(padrao);
       const destino = telaDoHash(o.hash);
       ir(destino);
@@ -391,9 +394,9 @@ export function App() {
       if (destino.t === 'pauta' || destino.t === 'producoes' || destino.t === 'hoje') setVolta({ rolagem: o.rolagem, ficha: o.ficha });
       else rolarQuandoCouber(o.rolagem);
     },
-    [ir],
+    [ir, origemNaTela],
   );
-  const rotuloDaLeitura = origemDoRoteiro.current ? rotuloDaVolta(origemDoRoteiro.current.hash) : 'Roteiros';
+  const rotuloDaLeitura = origemNaTela ? rotuloDaVolta(origemNaTela.hash) : 'Roteiros';
   // a volta vale para a Pauta (ou as Produções, ou o Hoje, #269) que monta agora; fora delas, some
   useEffect(() => {
     if (tela.t !== 'pauta' && tela.t !== 'producoes' && tela.t !== 'hoje') setVolta(null);
@@ -790,7 +793,7 @@ export function App() {
           O servidor não reconheceu o seu login: os roteiros estão ficando só neste navegador. Veja <a href="/api/diagnostico" target="_blank" rel="noreferrer">o diagnóstico</a>.
         </div>
       )}
-      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemDoRoteiro.current ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
+      {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemNaTela ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
       {tela.t === 'comparar' && <Comparar key={tela.id} id={tela.id} voltar={() => ir({ t: 'biblioteca' })} revisar={(id) => ir({ t: 'editor', id })} avisar={avisar} buscar={buscarNaFila} />}
       {ondeEsta && tour && tour.fase !== 'fora' && <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />}
       {/* #266: as Produções têm o painel de atalhos delas */}
