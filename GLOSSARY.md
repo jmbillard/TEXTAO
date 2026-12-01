@@ -1014,7 +1014,8 @@ A **pasta de saída** (o output, de onde a edição pega o render) e o **projeto
 de quem vê (#233: sem a troca Windows / Mac; sem saber o sistema, o Windows), com o copiar, no roteiro aberto. Saem do
 **registro do projeto** pelo card da Produção; com vários registros, vale o mais novo de cada caminho. O caminho que
 chegou do Mac ganha o do Windows pelo servidor do mesmo volume visto em outro registro. Sem projeto registrado, nada
-aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto) e vêm das
+aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto, só a pasta,
+#349) e vêm das
 pastas da atração no cadastro; no card ligado a um filme, a saída e o projeto são os **caminhos do filme** (#312).
 _Evitar_: path, output (na tela, é a pasta de saída)
 
@@ -1037,7 +1038,8 @@ _Evitar_: pastas da atração (no card do filme)
 **Saída da arte** (no card aberto universal, #233):
 A pasta onde a arte fica e de onde a edição pega as artes para importar no projeto dela: a pasta de output da atração
 no cadastro. Vem em destaque (o fundo
-tingido), entre as bases e o projeto (o `.aep` da claquete, sem o código das versões, na pasta de projetos da atração).
+tingido), entre as bases e o projeto (a pasta de projetos da atração; #349: só a pasta, sem o nome do arquivo `.aep`,
+no que se vê e no que se copia).
 Sem atração, o pedaço que falta aparece tracejado ("atração"), depois da pasta de cima mais comum entre as atrações, e o
 card convida a ligar a atração; ligada, os caminhos entram. O editor vê as bases e a saída, não o projeto (não tem
 acesso à pasta).
@@ -1216,7 +1218,9 @@ A pílula no tom de uma cor, junto do estado do card. Na **arte**, as do card da
 no quadro, sem o IGNORAR e sem as da etapa): o PROMeiro guarda as postas e as tiradas, e o card do Trello recebe; a
 leitura do card continua trazendo as que forem postas lá. Na **edição**, as do PROMeiro, por claquete e posição da
 Pauta, de uma lista que a Configuração › Pauta e escala edita (nasce com Aguardando arte, Aguardando locução, Em
-aprovação e Alteração). Cada troca tem o desfazer e entra na linha do tempo.
+aprovação e Alteração). Cada troca tem o desfazer e entra na linha do tempo. Na tela, as etiquetas da arte se chamam
+**Status** (#349: o botão e o balão do card aberto); a **etapa** continua sendo a Entrada · Produzindo · Entregue. As da
+edição aparecem só para quem edita (o editor e a produção da edição), não no card do designer.
 _Evitar_: label, tag, marcador (o marcador é o status lido do Trello)
 
 **Etiqueta automática** (#237):
@@ -1246,7 +1250,7 @@ No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
-**Mudança de arte** (#337, #338, #347):
+**Mudança de arte** (#337, #338, #339, #347):
 A arte é um dado só: o nome dela na marca do texto da cópia da fila, na Produção, no checklist do card e na coluna das
 artes do Teable. Toda mudança passa por uma operação só no servidor, que recebe **de onde** ela veio (o roteiro, a lista
 ou o Trello), **quem** mudou, o **tipo** (alteração ou acerto do texto, perguntado na hora: o #341) e o antes e o depois;
@@ -1267,6 +1271,11 @@ Trello"** (ou "no card") na revisão, na lista das artes, no card aberto e no Ho
 nome de antes, até alguém abrir o roteiro (quem abriu fica na linha do tempo, "viu no roteiro a arte que mudou no
 Trello"). O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é "apontou a arte"
 na linha do tempo.
+**A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
+muda a marca no texto da cópia da fila, também na sala ao vivo (quem está na revisão vê na hora, sem perder o que
+digita), e vai ao card, ao Trello e ao Teable pela mesma operação, com o desfazer. No card sem roteiro (criado à mão no
+Trello), a lista é a fonte, e o checklist espelha. Renomeiam e marcam quem atribui arte na praça (o administrador
+também, sem a ligação de designer) e o designer do card.
 _Evitar_: sincronização, atualização das artes
 
 **Acerto do texto** (#337):

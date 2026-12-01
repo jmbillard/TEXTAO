@@ -63,4 +63,32 @@ describe('as diárias da peça (#225)', () => {
     const plantao: EscalaDaArte = { ...escala, excecoes: [{ id: 'p', email: ANA, tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: 'manha', observacao: '' }] };
     expect(conta({ escala: plantao, pegouEm: sp('2026-12-04T07:00'), entregueEm: sp('2026-12-07T16:00') })).toBe(3);
   });
+
+  /* #349, a investigação: o card entrou na sexta 27/11 às 22h10; o primeiro designer pegou às 22h50 de 27/11, o segundo
+     em 30/11 às 18h37, e o card foi para Entregue em 1/12. O card mostrava "0 diária". A conta não erra: com os dois na
+     escala, dá mais que 0; só dá 0 quando nenhum dos designers tem turno na escala em nenhum desses dias (o "sem padrão"
+     conta 0, não null). Nomes e e-mails inventados. */
+  it('#349: a peça de sexta à noite até terça: com a escala, mais que 0; sem a escala dos designers, 0', async () => {
+    // @ts-expect-error módulo JS sem tipos
+    const { temposDaLinhaDoTempo } = await import('../servidor/api-das-producoes.mjs');
+    const eventos = [
+      { tipo: 'criada', quando: sp('2026-11-27T22:10') },
+      { tipo: 'designer-entrou', depois: 'Yago Pinto', quando: sp('2026-11-27T22:50') },
+      { tipo: 'designer-entrou', depois: 'Jana Paz', quando: sp('2026-11-30T18:37') },
+      { tipo: 'etapa', depois: 'entregue', quando: sp('2026-12-01T10:00') },
+    ];
+    const tempos = temposDaLinhaDoTempo({ etapa: 'entregue', entradaEm: null, entregaEm: null, criadaEm: null }, eventos);
+    expect(tempos.pegouEm).toBe(sp('2026-11-27T22:50'));
+    const YAGO = 'yago.pinto@empresa.com';
+    const JANA = 'jana.paz@empresa.com';
+    const naEscala: EscalaDaArte = { padroes: [{ email: YAGO, turno: 'noite', dias: [1, 2, 3, 4, 5] }, { email: JANA, turno: 'manha', dias: [1, 2, 3, 4, 5] }], excecoes: [] };
+    const de = { pegouEm: tempos.pegouEm, entregueEm: tempos.entregueEm, designers: [YAGO, JANA] };
+    // sex: 1h40 da Noite (22h50–0h30 de 8h30) = 0,2; sáb e dom fora do padrão; seg inteira (1); ter 7h–10h da Manhã (0,33)
+    expect(conta({ ...de, escala: naEscala })).toBe(1.53);
+    // a Noite de sábado também conta, se ela estiver no padrão
+    expect(conta({ ...de, escala: { ...naEscala, padroes: [{ email: YAGO, turno: 'noite', dias: [1, 2, 3, 4, 5, 6] }, naEscala.padroes[1]] } })).toBe(2.53);
+    // sem a escala dos dois (sem padrão e sem exceção), 0: é o "0 diária" do card
+    expect(conta({ ...de, escala: { padroes: [], excecoes: [] } })).toBe(0);
+    expect(conta({ ...de, escala: { padroes: [{ email: YAGO, turno: null, dias: [] }, { email: JANA, turno: null, dias: [] }], excecoes: [] } })).toBe(0);
+  });
 });

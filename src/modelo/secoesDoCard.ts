@@ -43,7 +43,8 @@ export const LADO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
 };
 
 /** As abertas de início: as principais (a Descrição também: no topo, com texto, aparece inteira; vazia, é só o
-    "+ descrição"); para o designer, também os anexos (na coluna estreita, #260). A linha do tempo começa fechada. */
+    "+ descrição"); para o designer, também os anexos (na coluna estreita, #260). A linha do tempo começa sempre fechada
+    (#349: mesmo para quem a abriu da outra vez). */
 const DE_INICIO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
   designer: ['descricao', 'artes', 'alteracoes', 'anexos', 'caminhos'],
   editor: ['descricao', 'edicao', 'caminhos', 'roteiro'],
@@ -73,6 +74,8 @@ const escolhas = (valor: unknown): Escolhas => (recusaDasSecoesDoCard(valor) ? {
 export function secoesAbertas(preferencias: Record<string, unknown> | undefined, funcao: FuncaoNoCard): Set<SecaoDoCard> {
   const abertas = new Set(DE_INICIO[funcao]);
   for (const [secao, aberta] of Object.entries(escolhas(preferencias?.[CHAVE_DAS_SECOES])[funcao] ?? {})) {
+    // #349: a linha do tempo vem sempre recolhida (a escolha de antes não vale para ela)
+    if (secao === 'tempo') continue;
     if (aberta) abertas.add(secao as SecaoDoCard);
     else abertas.delete(secao as SecaoDoCard);
   }

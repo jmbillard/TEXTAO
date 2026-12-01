@@ -42,8 +42,8 @@ describe('os caminhos do filme (#312)', () => {
     const c = caminhosDoCard({ claquete: 'SESSÃO DE SÁBADO 26/12 - SHREK (2001)', pastas, raizes: { saida: '', projeto: '' }, sistema: 'win', contexto: { atracao: 'Sessão de Sábado', praca: 'FILMES' } });
     expect(c.projeto.texto).toBe(pastas.projeto);
     expect(c.saida.texto).toBe(pastas.saida);
-    // o projeto da atração continua com o .aep da claquete
+    // #349: o projeto da atração também é só a pasta
     const daAtracao = caminhosDoCard({ claquete: 'NOVELA 20/12', pastas: { saida: 'O:\\N', projeto: 'P:\\N' }, raizes: { saida: '', projeto: '' }, sistema: 'win' });
-    expect(daAtracao.projeto.texto).toBe('P:\\N\\NOVELA 20-12.aep');
+    expect(daAtracao.projeto.texto).toBe('P:\\N');
   });
 });

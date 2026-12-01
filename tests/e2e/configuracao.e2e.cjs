@@ -2352,6 +2352,9 @@ async function atracoes(navegador, url, tema) {
     const subs = ficha(p).locator('[data-pasta="subpastas"]');
     const nova = subs.getByRole('combobox', { name: 'A subpasta nova' });
     await subs.scrollIntoViewIfNeeded();
+    // #349: sem o campo vazio pronto: o "+ subpasta" abre o campo (a mesma peça do card)
+    assert.equal(await nova.count(), 0, 'nenhum campo de subpasta vazio');
+    await subs.getByRole('button', { name: '+ subpasta' }).click();
     await nova.fill('/{ano}/SERVIÇO');
     await nova.press('Enter');
     await subs.locator('[data-caminho="subpasta"][data-rotulo="SERVIÇO"]').waitFor();

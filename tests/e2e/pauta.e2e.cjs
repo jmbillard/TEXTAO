@@ -1808,6 +1808,14 @@ async function oCardNaPauta(navegador, url, db) {
         assert.equal(await card.locator('.cu-entregar-edicao').count(), funcao === 'editor' ? 1 : 0, `${nome}: o "Entregar" só para a edição`);
         // o "Ver o roteiro", à vista com a seção aberta ou fechada
         await card.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').waitFor();
+        // #349: as etiquetas da edição só para quem edita: o card do designer não as mostra
+        if (funcao === 'designer') assert.equal(await card.locator('.cu-etiquetas-edicao, .cu-etiquetas-de').count(), 0, `${nome}: sem as etiquetas da edição no card do designer`);
+        // #349: "Na pauta de", com o ícone que leva à Pauta da edição no dia da claquete
+        const naPautaDe = card.locator('.cu-secao[data-secao="edicao"] .cu-ir-pauta').first();
+        if (await naPautaDe.count()) {
+          assert.match(await naPautaDe.getAttribute('href'), /^#\/pauta\/dia\/\d{4}-\d\d-\d\d$/, `${nome}: o ícone leva ao dia da Pauta`);
+          assert.equal(await card.locator('.cu-secao[data-secao="edicao"] dt', { hasText: /^Dia$/ }).count(), 0, `${nome}: "Na pauta de" no lugar de "Dia"`);
+        }
         await semRolagemDeLado(p, `${nome}: o card`);
         assert.deepEqual(await unhas(card), [], `${nome}: nada de unha`);
         assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
+import { podeMexerNaArte } from '../modelo/papeis';
 import { chaveDeArte } from '../modelo/diferencas';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import {
@@ -12,6 +13,7 @@ import {
   marcarCardAberto,
   manterForaDoTexto,
   apontarArteEmDuvida,
+  renomearArteDaProducao,
   mudarArteDaProducao,
   incluirAlteracao,
   escreverNotaDaAlteracao,
@@ -81,6 +83,7 @@ import { tempoDoRoteiro } from '../modelo/trecho';
 import { diariasEscritas } from '../modelo/diarias';
 import { pessoaPeloNome } from '../modelo/cardResumido';
 import { seloCurto } from '../modelo/vocabularios';
+import { hashDaPauta } from './pecasDaPauta';
 import './cardUniversal.css';
 
 /* O card aberto universal (#233; o protótipo aprovado na rodada 2): um card só para a claquete da Pauta e para a
@@ -199,6 +202,8 @@ interface Desfazivel {
   descricao?: string;
   /** #347: a arte apontada no "qual arte é esta?": o desfazer devolve o nome de antes e a pergunta */
   apontada?: { duvida: ArteEmDuvida; arte: string };
+  /** #339: a arte renomeada na lista: o desfazer devolve o nome de antes (no texto do roteiro também) */
+  renomeada?: { antes: string; depois: string };
 }
 /** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
 
@@ -269,6 +274,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // mexer na atração, nos designers e nas artes é de quem atribui arte (a permissão "producoes"; o servidor confere):
   // o editor vê esses campos só para ler
   const podeMudar = !!voce && armazenamento.tipo === 'servidor' && pode('producoes', card?.praca);
+  // #339: renomear e marcar as artes da lista é de quem atribui arte (o administrador também, sem a ligação de
+  // designer) e do designer do card
+  const podeMexer = armazenamento.tipo === 'servidor' && podeMexerNaArte({ podeAtribuir: pode('producoes', card?.praca), voce, designers: card?.designers });
   const daArte = funcao === 'designer';
   // lida de novo quando a mudança da tela (ou a releitura) traz outra etapa ou outros designers: há eventos novos
   const versao = `${producao}|${card?.etapa ?? ''}|${card?.designers.join('|') ?? ''}`;
@@ -405,6 +413,21 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         ? { ...l, artesEmDuvida: [...(l.artesEmDuvida ?? []), duvida], artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === duvida.texto ? { ...x, nome: arte, itens: [arte] } : x)) }
         : { ...l, artesEmDuvida: (l.artesEmDuvida ?? []).filter((d) => d.texto !== duvida.texto), artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === arte ? { ...x, nome: duvida.texto, itens: [duvida.texto] } : x)) };
     void agir(desfazendo ? 'devolveu o nome da arte' : 'apontou a arte', () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo), naHora).then((ok) => !ok && !desfazendo && setDesfazivel(null));
+  };
+  /* #339: a arte renomeada na lista reescreve a marca no texto do roteiro, com o desfazer */
+  const renomear = (antes: string, depois: string, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else
+      setDesfazivel({
+        texto: (
+          <>
+            <b>{antes}</b> virou <b>{depois}</b>
+          </>
+        ),
+        renomeada: { antes, depois },
+        vez: Date.now(),
+      });
+    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo), comArtes((l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: [depois] } : x)))).then((ok) => !ok && !desfazendo && setDesfazivel(null));
   };
   const desfazerApagar = (d: NonNullable<typeof apagada>) => {
     setApagada(null);
@@ -624,7 +647,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       else n.delete(s);
       return n;
     });
-    void lembrarSecaoDoCard(funcao, s, aberta);
+    // #349: a linha do tempo vem sempre recolhida: abrir ou fechar não fica guardado
+    if (s !== 'tempo') void lembrarSecaoDoCard(funcao, s, aberta);
   };
 
   const pessoas = lida?.pessoas ?? [];
@@ -722,7 +746,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     n={n}
                     desde={desde.get(a.nome)}
                     fogo={daArte}
-                    marcar={podeMudar ? () => marcar(a) : undefined}
+                    marcar={podeMexer ? () => marcar(a) : undefined}
+                    renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined}
                     subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
                     apagar={podeMudar && daArte ? () => apagar(a) : undefined}
                   />
@@ -761,7 +786,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           desde={desde}
           fogo={daArte}
           notas={lida?.notas ?? {}}
-          marcar={podeMudar ? (a) => marcarAAlteracao(a) : undefined}
+          marcar={podeMexer ? (a) => marcarAAlteracao(a) : undefined}
           subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
           apagar={podeMudar && daArte ? apagar : undefined}
           incluir={podeAlteracao ? incluirAAlteracao : undefined}
@@ -773,19 +798,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // os Anexos (#235): guardados pelo PROMeiro e espelhados nos anexos do card no Trello
     anexos: () => {
       const lista = lida?.anexos ?? [];
-      // o roteiro ligado vem antes de todos (#252): um atalho para a tela do roteiro, fora da conta dos anexos
-      const roteiro = hashDoRoteiro ? { nome: `Roteiro · ${card.claquete}${versaoDoRoteiro ? ` · ${versaoDoRoteiro}` : ''}`, quem: card.redator ?? '', em: lida?.roteiro?.em ?? '', href: hashDoRoteiro } : null;
-      const conta = [lista.length ? (lista.length === 1 ? '1 anexo' : `${lista.length} anexos`) : '', roteiro ? (lista.length ? '+ roteiro' : 'roteiro') : ''].filter(Boolean).join(' ');
+      // #349: o roteiro não entra nos anexos (abre pelo "Ver" da seção Roteiro), nem na conta
+      const conta = lista.length ? (lista.length === 1 ? '1 anexo' : `${lista.length} anexos`) : '';
       return (
         <Secao
           id="anexos"
           titulo="Anexos"
           extra={conta ? <span className="cu-conta">{conta}</span> : undefined}
-          resumo={[roteiro?.nome, ...lista.map((a) => a.nome)].filter(Boolean).join(', ') || 'nenhum anexo'}
+          resumo={lista.map((a) => a.nome).join(', ') || 'nenhum anexo'}
           aberta={abertas.has('anexos')}
           alternar={() => alternar('anexos')}
         >
-          <AnexosDoCard lista={LADO[funcao].includes('anexos')} anexos={lista} subindo={subindo} roteiro={roteiro} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
+          <AnexosDoCard lista={LADO[funcao].includes('anexos')} anexos={lista} subindo={subindo} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
         </Secao>
       );
     },
@@ -823,25 +847,27 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         )}
       </Secao>
     ),
+    // #349: o Roteiro numa linha só ("Camilla · 27/11") e o "Ver", que abre o roteiro (o PDF que chegou à fila abre como
+    // o original); o roteiro não aparece também nos Anexos
     roteiro: () => {
       const verORoteiro = hashDoRoteiro ? (
-        <a className="botao cu-ver-roteiro" href={hashDoRoteiro}>
-          Ver o roteiro
+        <a className="botao cu-ver-roteiro" href={hashDoRoteiro} title="Ver o roteiro" aria-label="Ver o roteiro">
+          Ver
         </a>
       ) : null;
-      const quando = lida?.roteiro ? `roteiro de ${diaCurto(lida.roteiro.em)}${versaoDoRoteiro ? ` · ${versaoDoRoteiro}` : ''}` : '';
+      const quando = lida?.roteiro ? `${diaCurto(lida.roteiro.em)}${versaoDoRoteiro ? ` · ${versaoDoRoteiro}` : ''}` : '';
       return (
         <Secao
           id="roteiro"
           titulo="Roteiro"
-          resumo={[card.redator ? `de ${card.redator}` : '', quando.replace(/^roteiro de /, '')].filter(Boolean).join(' · ') || 'sem roteiro no PROMeiro'}
+          resumo={[card.redator ? card.redator.split(/\s+/)[0] : '', quando].filter(Boolean).join(' · ') || 'sem roteiro no PROMeiro'}
           acao={verORoteiro}
           aberta={abertas.has('roteiro')}
           alternar={() => alternar('roteiro')}
         >
           <div className="cu-roteiro">
             {card.redator ? <span className="cu-pessoas">{pessoa(card.redator, 'Redator')}</span> : <Vazio pequeno como="span">sem redator</Vazio>}
-            {quando && <span className="cu-suave">{quando}</span>}
+            {quando && <span className="cu-roteiro-dia">· {quando}</span>}
           </div>
         </Secao>
       );
@@ -950,7 +976,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   /** O estado do cabeçalho: para a arte, a etapa da Produção; para a edição, o da claquete na posição da Pauta. */
   const status = daArte || !posicao
-    ? { etapa: card.etapa, pode: podeMudar, titulo: 'A etapa da arte', mudar: mudarAEtapa }
+    ? { etapa: card.etapa, pode: podeMudar, titulo: 'Etapa da produção', mudar: mudarAEtapa }
     : { etapa: ETAPA_DA_EDICAO[edicaoAgora], pode: podeEditada, titulo: 'A edição', mudar: (e: ColunaDoBloco) => mudarAEdicao(posicao, EDICAO_DA_ETAPA[e]) };
   /* as etiquetas (#237): as da arte (as do Trello, as postas no PROMeiro e as automáticas, com o tom do quadro) e as da
      edição (as postas na claquete da posição e as automáticas, pela lista da Configuração). Pôr e tirar tem o desfazer */
@@ -1139,17 +1165,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               fechar={fecharMenu}
             />
           )}
-          {/* as etiquetas da arte (#237), junto do estado; quem atribui arte põe e tira pelo balão */}
+          {/* as etiquetas da arte (#237), junto do estado; quem atribui arte põe e tira pelo balão. #349: na tela, "Status";
+              o botão é a mesma peça do da conversa (o mesmo peso e tamanho) */}
           <EtiquetasDoCard lista={etiquetasDaArte} className="cu-etiquetas" />
           {podeMudar && (
-            <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da arte" title="Etiquetas da arte" aria-expanded={menu === 'etiquetas-arte'} onClick={abrirMenu('etiquetas-arte')}>
-              <Icone nome="etiqueta" tam={13} traco={2} />
+            <button type="button" className="cu-etiqueta-mais cu-botao-icone" aria-label="Status" title="Status" aria-expanded={menu === 'etiquetas-arte'} onClick={abrirMenu('etiquetas-arte')}>
+              <Icone nome="etiqueta" tam={17} traco={1.9} />
             </button>
           )}
           {menu === 'etiquetas-arte' && ancora && (
             <BalaoDeEscolha
               className="cu-balao-etiquetas"
-              titulo="Etiquetas da arte"
+              titulo="Status"
               varios
               busca={(escolhasDaArte ?? []).length > 8}
               largura={280}
@@ -1162,19 +1189,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               pe={<p className="cu-balao-nota">As automáticas seguem a regra: não se põem nem se tiram aqui.</p>}
             />
           )}
-          {/* as da edição (#237), na claquete da posição da Pauta; quem edita põe e tira */}
-          {posicao && (etiquetasDaEdicao.length > 0 || podeEtiquetasDaEdicao) && (
+          {/* as da edição (#237), na claquete da posição da Pauta; quem edita põe e tira. #349: só na visão de quem edita
+              (o editor e a produção da edição): o card do designer não as mostra (a permissão fica como está) */}
+          {posicao && !daArte && (etiquetasDaEdicao.length > 0 || podeEtiquetasDaEdicao) && (
             <span className="cu-etiquetas-edicao" aria-label="As etiquetas da edição">
               <span className="cu-etiquetas-de">edição</span>
               <EtiquetasDoCard lista={etiquetasDaEdicao} />
               {podeEtiquetasDaEdicao && (
-                <button type="button" className="cu-etiqueta-mais" aria-label="As etiquetas da edição" title="Etiquetas da edição" aria-expanded={menu === 'etiquetas-edicao'} onClick={abrirMenu('etiquetas-edicao')}>
-                  <Icone nome="etiqueta" tam={13} traco={2} />
+                <button type="button" className="cu-etiqueta-mais cu-botao-icone" aria-label="As etiquetas da edição" title="Etiquetas da edição" aria-expanded={menu === 'etiquetas-edicao'} onClick={abrirMenu('etiquetas-edicao')}>
+                  <Icone nome="etiqueta" tam={17} traco={1.9} />
                 </button>
               )}
             </span>
           )}
-          {menu === 'etiquetas-edicao' && ancora && posicao && (
+          {menu === 'etiquetas-edicao' && ancora && posicao && !daArte && (
             <BalaoDeEscolha
               className="cu-balao-etiquetas"
               titulo="Etiquetas da edição"
@@ -1316,7 +1344,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }
@@ -1389,7 +1417,8 @@ export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alt
   );
 }
 
-/** A Edição e editor: o editor (vem da Pauta: ninguém atribui), o dia, a versão (pela preferência do código) e o turno
+/** A Edição e editor: o editor (vem da Pauta: ninguém atribui), o dia na pauta ("Na pauta de", com o ícone que abre a
+    Pauta naquele dia, #349), a versão (pela preferência do código) e o turno
     de cada linha da Pauta em que a claquete está; o editor não vê o próprio turno (`semTurno`: a arte e a coordenação
     veem). Fora da Pauta, o vazio. */
 function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly LinhaDoCardNaPauta[]; hoje: string; pessoa: (nome: string) => ReactNode; semTurno: (l: LinhaDoCardNaPauta) => boolean }) {
@@ -1406,10 +1435,14 @@ function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly Li
               <dd className="cu-pessoas">{l.editor ? pessoa(l.editor) : <Vazio pequeno como="span">sem editor</Vazio>}</dd>
             </div>
             <div>
-              <dt>Dia</dt>
+              <dt>Na pauta de</dt>
               <dd>
                 {diaComASemana(l.dia)}
                 {['hoje', 'amanhã', 'ontem'].includes(rel) && <RelativoAMao rel={rel} />}
+                {/* #349: a Pauta da edição já no dia da claquete */}
+                <a className="botao-icone pequeno cu-ir-pauta" href={hashDaPauta({ dia: l.dia })} title={`Abrir a Pauta de ${diaComASemana(l.dia)}`} aria-label={`Abrir a Pauta de ${diaComASemana(l.dia)}`}>
+                  <Icone nome="edicao" tam={15} traco={1.8} />
+                </a>
               </dd>
             </div>
             {ligado && (

@@ -8,6 +8,9 @@
 
 /* ---------- o cabeçalho ---------- */
 .cu-cabeca { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; }
+/* #349: o balão da conversa (34 px, com a folga negativa de 8 px) saía cortado em cima pela área que rola (6 px de
+   recuo): a cabeça desce 6 px no computador, e o balão e o contorno do foco cabem inteiros */
+@media (min-width: 601px) { .cu-cabeca:has(> .cu-conversa) { padding-top: 6px; } }
 .cu-cabeca > .card-aberto-fechar { grid-row: 1; grid-column: 2; }
 .cu-sobre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 22px; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
 .cu-sobre .bolinha-estado { flex: none; }
@@ -16,12 +19,27 @@
 .cu-status:hover, .cu-status[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
 /* as etiquetas (#237), junto do estado: as da arte e, separadas, as da edição */
 .cu-sobre .etiquetas-do-card { letter-spacing: 0; }
-.cu-etiqueta-mais { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--tinta3); transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.cu-etiqueta-mais:hover, .cu-etiqueta-mais[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
+/* #349: o botão com ícone do cabeçalho, uma peça só: a conversa (o ícone e o número) e o Status (só o ícone, quadrado), no
+   mesmo peso, tamanho e fundo. Na linha do estado, a folga negativa mantém a altura da linha */
+.cu-botao-icone {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; min-width: 34px; padding: 0 10px;
+  border: 0; border-radius: 10px; background: var(--neutro); color: var(--tinta2); font: 600 13px var(--sans);
+  letter-spacing: 0; text-transform: none; cursor: pointer;
+  transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
+}
+.cu-botao-icone:hover, .cu-botao-icone[aria-expanded='true'] { background: var(--regua); color: var(--tinta); }
+.cu-botao-icone:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.cu-botao-icone:not(:has(> :not(svg))) { width: 34px; padding: 0; }
+.cu-sobre .cu-botao-icone { flex: none; margin-block: -4px; }
 .cu-etiquetas-edicao { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .cu-etiquetas-de { font: 500 11px var(--sans); letter-spacing: 0.04em; text-transform: none; color: var(--tinta3); }
 .cu-balao-nota { margin: 4px 10px 8px; font: 400 12px var(--sans); color: var(--tinta3); }
-@media (max-width: 600px) { .cu-etiqueta-mais { width: 36px; height: 36px; } }
+@media (max-width: 600px) {
+  .cu-botao-icone { height: 44px; min-width: 44px; }
+  .cu-botao-icone:not(:has(> :not(svg))) { width: 44px; }
+  /* no celular a linha do estado quebra em duas: a folga negativa pequena, para o botão não cobrir o título */
+  .cu-sobre .cu-botao-icone { margin-block: -3px; }
+}
 .cu-marcador { letter-spacing: 0.04em; text-transform: none; font-weight: 500; font-size: 12px; color: var(--tinta2); }
 /* #283: o pôster pequeno do filme (a peça `PosterDoFilme`, a mesma da lista), à esquerda do título e da linha da praça,
    alinhado pelo topo do texto da claquete (a folga do botão do título e a meia entrelinha dele); sem pôster, nada disso */
@@ -36,6 +54,9 @@
    ela, um motor que mede o botão pelo mínimo (o WebKit, com o overflow-wrap) quebrava "POR VOCE / 30/11" com espaço
    sobrando */
 .cu-titulo-linha > .cu-titulo, .cu-titulo-h > .cu-titulo { width: max-content; max-width: calc(100% + 6px); min-width: 0; }
+/* #349: no card aberto, o título usa a largura do card (cresce até o fim da linha) e só quebra quando não cabe mesmo: a
+   largura pedida (max-content) medida curta num motor deixava "VC NO BBB / 1/12 (H)" em duas linhas com espaço sobrando */
+.cu-com-poster-texto .cu-titulo-linha:not(.compacto) .cu-titulo { flex: 1 1 auto; width: auto; }
 /* o limite soma os 6px da margem negativa da esquerda: com 100%, o título que dá a largura da caixa (o topo da revisão,
    em que a trilha mede pelo conteúdo) perdia os 6px da margem e quebrava a linha com espaço sobrando ("Encontro" /
    "30/11 (AH)") */
@@ -187,7 +208,14 @@ button.cu-titulo:hover { background: var(--neutro); }
 
 /* ---------- os caminhos, o roteiro e a edição ---------- */
 .cu-convite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 13px; color: var(--tinta2); }
-.cu-roteiro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 34px; }
+/* #349: o Roteiro numa linha só: a pessoa e o dia ("Camilla · 27/11"), com o "Ver" ao lado */
+.cu-roteiro { display: flex; align-items: center; min-height: 34px; min-width: 0; }
+.cu-roteiro > .cu-pessoas { min-width: 0; }
+.cu-roteiro-dia { flex: none; margin-left: -5px; font-size: 14px; color: var(--tinta2); white-space: nowrap; }
+/* (o recuo negativo come a folga da direita da pessoa: "Camilla · 27/11" na distância de uma linha só) */
+/* #349: o ícone que abre a Pauta no dia, ao lado de "Na pauta de" */
+.cu-ir-pauta { color: var(--tinta3); text-decoration: none; }
+.cu-ir-pauta:hover, .cu-ir-pauta:focus-visible { color: var(--tinta); }
 .cu-suave { font-size: 12.5px; color: var(--tinta3); }
 .cu-edicao { display: grid; gap: 10px; }
 .cu-napauta { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); justify-content: start; gap: 4px 28px; margin: 0; }
@@ -201,10 +229,13 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-tempo { margin-top: 6px; }
 .cu-tempo > .cu-secao { border-top: 1px solid var(--regua); }
 /* #295: vertical, uma ação por linha na largura toda, a mais recente primeiro: a bolinha (a mais nova em --ultra), quem
-   fez e o quê (quebra dentro da linha) e o quando relativo na ponta. Uns 8 à vista (e meia linha da seguinte, que diz
-   que há mais); o resto rola dentro da lista, longe dos cantos do card. Recolhida, o resumo é o último evento inteiro,
-   a mesma peça (ItemDoTempo), quebrando em vez de cortar com "…" */
-.cu-tempo-lista { --tempo-linha: 27px; list-style: none; display: flex; flex-direction: column; max-height: calc(8.5 * var(--tempo-linha)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 2px 0 0; padding: 0; font-size: 13px; line-height: 19px; color: var(--tinta2); }
+   fez e o quê (quebra dentro da linha) e o quando relativo na ponta. #349: vem sempre recolhida e, aberta, a lista
+   inteira rola junto com o card (nenhuma área de rolagem própria, que cortava a barra). Recolhida, o resumo é o último
+   evento inteiro, a mesma peça (ItemDoTempo), quebrando em vez de cortar com "…" */
+.cu-tempo-lista { --tempo-linha: 27px; list-style: none; display: flex; flex-direction: column; margin: 2px 0 0; padding: 0; font-size: 13px; line-height: 19px; color: var(--tinta2); }
+/* na lateral da revisão (#343), a mesma lista mostra uns 8 e o resto rola dentro dela (o #349 tirou a rolagem própria
+   só do card aberto, onde ela cortava a barra) */
+.cu-tempo-lista.ir-tempo { max-height: calc(8.5 * var(--tempo-linha)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .cu-tempo-item { display: grid; grid-template-columns: 5px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; min-height: var(--tempo-linha, 27px); padding: 4px 0; box-sizing: border-box; }
 .cu-tempo-item::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
 .cu-tempo-item.ultimo::before { background: var(--ultra); }
@@ -294,6 +325,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-subpasta > .cdc-editando { grid-area: auto / 2 / auto / -1; }
 /* a subpasta nova (#254): um campo só, "/NOME DA PASTA" e Enter; a dica fica no lugar do texto enquanto está vazio */
 .cdc-subpasta-nova { position: relative; display: block; min-width: 0; }
+/* #349: o "+ subpasta" (o `BotaoDeIncluir`) abre o campo; sem campo vazio pronto */
+.cdc-mais-subpasta { justify-self: start; align-self: start; }
 .cdc-subpasta-nova .campo-caminho { width: 100%; }
 .cdc-subpasta-dica { position: absolute; left: 13px; right: 13px; top: 50%; transform: translateY(-50%); overflow: hidden; font: 400 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .cdc-subpasta-nova:focus-within .cdc-subpasta-dica { opacity: 0.7; }
@@ -341,8 +374,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-anexo-miniatura { position: relative; height: 86px; display: grid; place-items: center; background: var(--neutro); color: var(--tinta3); }
 .cu-anexo-miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cu-anexo-miniatura.pdf { color: var(--perigo); }
-/* o roteiro ligado, o primeiro dos anexos (#252): a miniatura dos documentos, na cor do texto */
-.cu-anexo-miniatura.roteiro { color: var(--tinta); }
 .cu-anexo-miniatura b { position: absolute; bottom: 12px; font: 700 9.5px var(--mono); letter-spacing: 0.06em; }
 .cu-anexo-legenda { padding: 7px 10px 8px; font-size: 12px; line-height: 1.3; color: var(--tinta2); min-width: 0; }
 .cu-anexo-legenda b { display: block; font-weight: 500; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

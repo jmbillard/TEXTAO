@@ -65,6 +65,7 @@
     "e2e:enfeites": "node tests/e2e/enfeites.e2e.cjs",
     "e2e:perfil": "node tests/e2e/perfil-seletores.e2e.cjs",
     "e2e:revisao-no-topo": "node tests/e2e/revisao-no-topo.e2e.cjs",
+    "e2e:lista-reescreve": "node tests/e2e/lista-reescreve.e2e.cjs",
     "e2e:arte-do-trello": "node tests/e2e/arte-do-trello.e2e.cjs",
     "servidor": "PORT=8787 PERFIL_LOCAL=1 DESENVOLVIMENTO=1 node servidor/index.mjs",
     "start": "node servidor/index.mjs",
