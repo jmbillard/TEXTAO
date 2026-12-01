@@ -434,8 +434,9 @@ const emBase64 = (arquivo: File) =>
     leitor.readAsDataURL(arquivo);
   });
 
-/** Um campo do cadastro na edição (o ano, o título original): Enter ou sair do campo guarda; Esc desiste. */
-function CampoDoCadastro({ rotulo, valor, guardar, numero = false, placeholder }: { rotulo: string; valor: string; guardar: (v: string) => Promise<void>; numero?: boolean; placeholder?: string }) {
+/** Um campo de texto que guarda ao sair (ou no Enter; o Esc desiste) e diz o erro embaixo: o ano e o título original da
+    ficha do filme e os campos do espelho no Teable na Configuração › Filmes (#315). */
+export function CampoDoCadastro({ rotulo, valor, guardar, numero = false, placeholder }: { rotulo: string; valor: string; guardar: (v: string) => Promise<void>; numero?: boolean; placeholder?: string }) {
   const [texto, setTexto] = useState(valor);
   const [erro, setErro] = useState('');
   useEffect(() => setTexto(valor), [valor]);

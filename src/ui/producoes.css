@@ -340,6 +340,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-aviso-botao.assim-mesmo:hover { opacity: 0.9; }
 .prod-sem-ligacao, .prod-recusa { margin: 0; padding: 10px 14px; border-radius: 10px; font: 400 13.5px/1.45 var(--sans); }
 .prod-sem-ligacao { background: var(--neutro); color: var(--tinta2); }
+/* #317: o aviso dos filtros que escondem tudo, no lugar das praças abertas (no Kanban, ao lado da pilha; na Lista,
+   antes dos grupos); no celular, na largura toda e antes da pilha */
+.prod-nada-no-filtro { align-self: start; justify-self: start; }
+@media (max-width: 600px) { .prod-nada-no-filtro { order: -1; align-self: stretch; } }
 .prod-recusa { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; background: var(--falta-fundo); color: var(--falta); }
 .prod-recusa .botao-texto { color: inherit; flex: none; }
 

@@ -39,6 +39,9 @@ export const SALVAVEIS = new Set([
   // Filmes
   'TEABLE_FILMES', 'TEABLE_FILMES_POSTER', 'TEABLE_EXIBICOES', 'TRELLO_LISTA_FILMES', 'TRELLO_FILMES_ETIQUETAS',
   'TRELLO_FILMES_ETIQUETAS_SESSAO', 'TRELLO_FILMES_PRACA', 'FILMES_INTERVALO_MS', 'FILMES_TEMPO_MS',
+  // o espelho dos caminhos dos filmes (#315): os nomes dos dois campos de texto da tabela filmes do Teable que recebem
+  // o Projeto e a Saída de cada filme (sem eles, nada é espelhado)
+  'TEABLE_FILMES_CAMPO_PROJETO', 'TEABLE_FILMES_CAMPO_SAIDA',
 ]);
 
 /**

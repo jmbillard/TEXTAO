@@ -640,7 +640,8 @@ linha do tempo. Ele **vale mais que a lista até a lista seguinte mudar aquela c
 aí vale a lista. O Roteiro e as Produções dele mudam juntos (a claquete é uma só), e o card no Trello espelha no campo
 Prioridade que já tem: a ALTA ou vazio. O filtro **"prioridades N"** (#285) é a conta e o filtro, não um texto
 na claquete: a mesma pílula de "sem designer" e "meus cards", na Agenda da fila e nas Produções (do design e da edição).
-Liga e desliga sem animação, não fica lembrado e desliga sozinho sem prioridade à vista.
+Liga e desliga sem animação e não fica lembrado. Sem prioridade à vista, continua ligado, e a tela diz "nenhuma
+prioridade" com o desligar (#317, o aviso dos filtros que escondem tudo).
 _Evitar_: MÉDIA, prioridade alta (na tela), urgência
 
 **Etapa** (da Produção):
@@ -852,6 +853,11 @@ depois sai pela regra; mudar a regra só completa o filme sem pasta. O card do f
 mostram esses caminhos (o projeto é a pasta do filme, sem o `.aep` da claquete), e a atração do card é a da sessão: o
 filme nunca é a atração, só o vínculo. A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
 mesmos, pelo canal de sempre.
+O que o PROMeiro grava vale: o Teable é **espelho** (#315). Com os dois campos de texto da tabela filmes do Teable
+ligados pelo nome na Configuração › Filmes (o **espelho no Teable**: o campo existe e é de texto; os de projeto e
+output de lá são fórmulas e não mudam), toda gravação dos caminhos (a primeira carga, o filme novo, o título ou o ano
+mudado pela ficha, completar pela regra) vai também para eles, e ligar manda todos os filmes uma vez. Sem os campos
+ligados, nada é espelhado; o Teable que falha não muda nada no PROMeiro.
 _Evitar_: pastas da atração (no card do filme)
 
 **Saída da arte** (no card aberto universal, #233):

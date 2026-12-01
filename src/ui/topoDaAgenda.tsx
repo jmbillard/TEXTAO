@@ -181,15 +181,17 @@ const PALAVRAS: Record<CriterioDaAgenda, PalavrasDoResumo> = {
 export interface EstadoDoFiltroDasPrioridades {
   ligado: boolean;
   alternar: () => void;
+  /** desliga (o "desligar o filtro" do aviso, #317) */
+  desligar: () => void;
 }
 
 /** O filtro das prioridades (#285), o mesmo na Agenda da fila e nas Produções: a `PilulaDeFiltro` "prioridades N",
     como "sem designer" e "meus cards", sem animação (ligado, só os cards de prioridade, de estalo). Não fica guardado
-    (recarregar volta a mostrar tudo) e desliga sozinho quando não há prioridade à vista (`n` zero). */
-export function useFiltroDasPrioridades(n: number): EstadoDoFiltroDasPrioridades {
-  const [so, setSo] = useState(false);
-  if (so && n === 0) setSo(false);
-  return { ligado: so && n > 0, alternar: () => setSo((x) => !x) };
+    (recarregar volta a mostrar tudo). #317: sem prioridade à vista, continua ligado, e a tela mostra o aviso
+    "nenhuma prioridade" com o desligar (a `NadaNoFiltro`); antes, desligava sozinho. */
+export function useFiltroDasPrioridades(): EstadoDoFiltroDasPrioridades {
+  const [ligado, setLigado] = useState(false);
+  return { ligado, alternar: () => setLigado((x) => !x), desligar: () => setLigado(false) };
 }
 
 /** O resumo dos dias à vista, no critério da agenda: "17 cards · 9 entregues" (por exibição), "22 entraram · 12 já
