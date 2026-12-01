@@ -102,7 +102,7 @@ export interface TelaDeProducoes {
   voce: VoceNaTela;
 }
 
-/** Para onde os botões do card levam, na ordem: da Entrada, "Peguei" (#110); de Produzindo, "Entreguei" (#111) e a volta
+/** Para onde os botões do card levam, na ordem: da Entrada, "Produzir" (#110); de Produzindo, "Entregar" (#111) e a volta
     para a Entrada; de Entregue, a volta para a Entrada. */
 export const BOTOES_DO_CARD: Record<ColunaDoBloco, readonly ColunaDoBloco[]> = { entrada: ['produzindo'], produzindo: ['entregue', 'entrada'], entregue: ['entrada'] };
 

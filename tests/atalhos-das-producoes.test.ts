@@ -29,7 +29,7 @@ describe('o painel de atalhos (#266)', () => {
     interrogacao();
     expect(caixa.querySelector('.atalhos-cartao h2')?.textContent).toBe('Atalhos Produções');
     const l = linhas();
-    expect(l.some((x) => /^Espaço · .*pega/i.test(x))).toBe(true);
+    expect(l.some((x) => /^Espaço · .*produz/i.test(x))).toBe(true);
     expect(l.some((x) => /^Enter · .*abre o card/i.test(x))).toBe(true);
     expect(l.some((x) => /^Tab · .*card aberto/i.test(x))).toBe(true);
     expect(l.some((x) => x.startsWith('/ · '))).toBe(true);

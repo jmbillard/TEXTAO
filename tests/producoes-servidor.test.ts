@@ -558,7 +558,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect((await tela()).voce).toEqual({ designer: 'Ana Souza' });
   });
 
-  it('"Peguei": quem clicou entra no card do Trello (o card fica na lista) e vira designer; a Produção vai para Produzindo', async () => {
+  it('"Produzir": quem clicou entra no card do Trello (o card fica na lista) e vira designer; a Produção vai para Produzindo', async () => {
     const { idDe, mudar, daClaquete, linhaDoTempo, trello, teable } = await preparado();
     const id = await idDe('Show da Noite');
     const pedidosAoTeable = teable.estado.pedidos.length;
@@ -667,7 +667,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect((await ana('/api/producoes/etapa')).status).toBe(405);
   });
 
-  it('"Entreguei" com todas as artes marcadas: o card vai para a saída da praça e a Produção para Entregue, com o evento', async () => {
+  it('"Entregar" com todas as artes marcadas: o card vai para a saída da praça e a Produção para Entregue, com o evento', async () => {
     const { idDe, mudar, marcar, daClaquete, linhaDoTempo, trello, teable } = await preparado();
     const id = await idDe('Novela Sinfonia');
     // o checklist marcado, sem caixa nem acento
@@ -689,7 +689,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect((await mudar(id, 'entregue')).status).toBe(409);
   });
 
-  it('"Entreguei" com arte faltando: devolve as que faltam e nada muda, nem no Trello', async () => {
+  it('"Entregar" com arte faltando: devolve as que faltam e nada muda, nem no Trello', async () => {
     const { idDe, mudar, marcar, daClaquete, linhaDoTempo, trello } = await preparado();
     const id = await idDe('Novela Sinfonia');
     marcar(id, ['HOJE (RDP)']);
@@ -777,7 +777,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
 
   /* ---------- desfazer (#112): a ação contrária, gravada como evento novo, só da última mudança da pessoa ---------- */
 
-  it('desfazer "Peguei": quem pegou sai do card e dos designers, a Produção volta para a Entrada, e os eventos novos dizem que desfez', async () => {
+  it('desfazer "Produzir": quem pegou sai do card e dos designers, a Produção volta para a Entrada, e os eventos novos dizem que desfez', async () => {
     const { idDe, mudar, desfazer, daClaquete, linhaDoTempo, trello } = await preparado();
     const id = await idDe('Show da Noite');
     expect((await mudar(id, 'produzindo')).status).toBe(200);
@@ -815,7 +815,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect(await daClaquete('Jogo Final')).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'], entregaEm: antes.entregaEm });
   });
 
-  it('desfazer "Entreguei": o card volta para a entrada da praça e a Produção para Produzindo', async () => {
+  it('desfazer "Entregar": o card volta para a entrada da praça e a Produção para Produzindo', async () => {
     const { idDe, mudar, desfazer, daClaquete, linhaDoTempo, trello } = await preparado();
     const id = await idDe('Novela Sinfonia');
     expect((await mudar(id, 'entregue', undefined, { assimMesmo: true })).status).toBe(200);

@@ -5,7 +5,7 @@
 // Confere, no navegador:
 // 1. a Lia abre o PROMeiro e cai no Hoje: o "Hoje" é o primeiro caminho do topo, marcado; os links antigos (a Fila em
 //    #/designer, as Produções) continuam, e o logo leva de volta ao Hoje;
-// 2. Meus cards e Chegou: o Peguei leva o card do Chegou para os Meus cards (a vaga fecha num e abre no outro), com a
+// 2. Meus cards e Chegou: o Produzir leva o card do Chegou para os Meus cards (a vaga fecha num e abre no outro), com a
 //    caixinha do desfazer; o desfazer devolve;
 // 3. marcar a arte pelo Hoje (fica marcada ao recarregar) e copiar a saída da arte;
 // 4. o Entregue: com arte faltando, o aviso de sempre; "Entregar assim mesmo" tira o card dos Meus cards; o desfazer
@@ -269,16 +269,16 @@ async function rodar() {
       await ctx.close();
     }
 
-    /* ---------- 2. o Peguei no Chegou, com as Vagas e o desfazer ---------- */
+    /* ---------- 2. o Produzir no Chegou, com as Vagas e o desfazer ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'chegou').first().waitFor();
       const show = await doCard(p, 'chegou', 'Show da Noite');
-      const medida = await movimentoDaVaga(p, { item: show, vizinho: '.hoje-bloco[data-bloco="chegou"] .vaga-y:last-child', acao: () => p.locator(show).getByRole('button', { name: 'Peguei' }).click() });
+      const medida = await movimentoDaVaga(p, { item: show, vizinho: '.hoje-bloco[data-bloco="chegou"] .vaga-y:last-child', acao: () => p.locator(show).getByRole('button', { name: 'Produzir' }).click() });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Chegou fecha aos poucos');
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="meus"] .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
-      assert.match(await p.locator('.desfazer').innerText(), /Você pegou Show da Noite/);
-      ok('o Peguei leva o card do Chegou aos Meus cards (a vaga fecha num e abre no outro), com a caixinha do desfazer');
+      assert.match(await p.locator('.desfazer').innerText(), /Produzindo Show da Noite/);
+      ok('o Produzir leva o card do Chegou aos Meus cards (a vaga fecha num e abre no outro), com a caixinha do desfazer');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
       await p.waitForTimeout(400);
