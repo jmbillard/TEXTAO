@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardsAnexados, filmeSo, variosFilmes } from '../src/modelo/filmeDoCard';
+import { cardsAnexados, filmeDaGrade, filmeSo, variosFilmes } from '../src/modelo/filmeDoCard';
 
 /* #283: o filme do card, quando é um só, e os cards do Trello anexados (o vínculo da atração da sessão ao filme). */
 
@@ -31,5 +31,25 @@ describe('o filme do card (#283)', () => {
     ];
     expect(cardsAnexados(anexos)).toEqual(['AbCd1234', 'c0ffee000000000000000072']);
     expect(cardsAnexados(undefined)).toEqual([]);
+  });
+});
+
+describe('o filme pela grade (#324): a exibição da sessão no dia', () => {
+  const GRADE = [
+    { sessao: 'Sessão de Sábado', dia: '2026-12-26', filme: SHREK },
+    { sessao: 'SUPERCINE', dia: '2026-12-26', filme: FLORES },
+    { sessao: 'Sessão de Sábado', dia: '2026-12-19', filme: FLORES },
+  ];
+
+  it('a sessão (sem caixa nem acento) e o dia dão o filme, quando é um só', () => {
+    expect(filmeDaGrade(GRADE, { atracao: 'SESSAO DE SABADO', dia: '2026-12-26' })).toEqual(SHREK);
+    expect(filmeDaGrade(GRADE, { atracao: 'Supercine', dia: '2026-12-26' })).toEqual(FLORES);
+  });
+
+  it('sem a sessão, sem o dia, sem exibição, ou com dois filmes no mesmo dia (ambíguo): nenhum', () => {
+    expect(filmeDaGrade(GRADE, { atracao: '', dia: '2026-12-26' })).toBeNull();
+    expect(filmeDaGrade(GRADE, { atracao: 'Supercine', dia: '' })).toBeNull();
+    expect(filmeDaGrade(GRADE, { atracao: 'Supercine', dia: '2026-12-27' })).toBeNull();
+    expect(filmeDaGrade([...GRADE, { sessao: 'SUPERCINE', dia: '2026-12-26', filme: SHREK }], { atracao: 'Supercine', dia: '2026-12-26' })).toBeNull();
   });
 });

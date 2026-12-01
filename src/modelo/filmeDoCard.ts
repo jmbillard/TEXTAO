@@ -4,6 +4,8 @@
    da atração: o PROMeiro lê o anexo, e o filme é só o vínculo (o card continua da atração, na praça dele). Nada vira
    anexo no PROMeiro e nada muda no Trello. */
 
+import { nomeComparavel } from './ligarPeloNome.ts';
+
 export interface FilmeLigado {
   id: string;
   titulo: string;
@@ -33,4 +35,21 @@ export function cardsAnexados(anexos: unknown): string[] {
     if (m && !saida.includes(m[1])) saida.push(m[1]);
   }
   return saida;
+}
+
+/** Uma exibição da grade (a programação dos filmes): a sessão, o dia (AAAA-MM-DD, em São Paulo) e o filme. */
+export interface ExibicaoDaGrade {
+  sessao: string;
+  dia: string | null;
+  filme: FilmeLigado | null;
+}
+
+/**
+ * O filme do card de atração da sessão pela grade (#324): as exibições da sessão (o nome comparável) no dia, com a
+ * mesma regra do anexo (#283): um filme só; com nenhum ou com mais de um (ambíguo), null.
+ */
+export function filmeDaGrade(exibicoes: readonly ExibicaoDaGrade[], { atracao, dia }: { atracao: string; dia: string }): FilmeLigado | null {
+  const sessao = nomeComparavel(atracao ?? '');
+  if (!sessao || !dia) return null;
+  return filmeSo(exibicoes.filter((e) => e.dia === dia && nomeComparavel(e.sessao ?? '') === sessao).map((e) => e.filme));
 }

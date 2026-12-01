@@ -179,8 +179,8 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
     case 'desarquivada':
       return 'desarquivada';
     case 'fora-do-trello':
-      // #297, #322: o card apagado direto no Trello (a Produção fica, com a marca)
-      return por('apagou o card no Trello');
+      // #297, #322: o card apagado direto no Trello (a Produção fica, com a marca); #324: o movido para outro quadro
+      return por(e.depois === 'movido' ? 'moveu o card para outro quadro' : 'apagou o card no Trello');
     case 'abriu-o-projeto':
       return `${e.depois || quem || 'alguém'} abriu o projeto`;
     case 'arte-marcada':

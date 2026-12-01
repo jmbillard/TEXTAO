@@ -1686,15 +1686,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as leituras pedidas e ainda não feitas, por card: os avisos seguidos do mesmo card (os itens do checklist que o envio
   // cria um a um) viram uma leitura só
   const leiturasPedidas = new Map();
-  function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados }) {
+  function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados, grade = false, anexoTirado = null }) {
     const pedida = leiturasPedidas.get(cardId);
     if (pedida) {
       pedida.checklist ||= checklist;
       pedida.cardNovo ??= cardNovo ? acao : null;
       for (const a of anexados) pedida.anexados.add(a);
+      pedida.grade ||= grade;
+      if (anexoTirado) pedida.tirados = [...(pedida.tirados ?? []), ...anexoTirado];
       return;
     }
-    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados) });
+    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados), grade, tirados: anexoTirado ? [...anexoTirado] : null });
     naFilaDosAvisos(() => lerOCard(cardId));
   }
   /** A leitura pedida do card: o card novo inteiro, o filme anexado, o checklist. Nunca lança. */
@@ -1708,6 +1710,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (pedida.cardNovo) mudou = (await completarOCardNovo(pedida.cardNovo, cardId)) || mudou;
       if (pedida.anexados.size) mudou = (await filmeDoAnexo.ligar(p.id, [...pedida.anexados])) || mudou;
       if (pedida.checklist) mudou = ((await checklistDoCard.sincronizar(p.id, { forcar: true })) ?? 0) > 0 || mudou;
+      // #324: o anexo tirado (o pôster do filme sai) e o filme pela grade (o card novo, o nome mudado); o anexo manda
+      if (pedida.tirados) mudou = (await filmeDoAnexo.anexoTirado(p.id, pedida.tirados)) || mudou;
+      if (pedida.grade) mudou = (await filmeDoAnexo.pelaGrade(p.id)) || mudou;
     } catch (e) {
       console.warn(`[aviso do trello] não li o card ${String(cardId).slice(0, 40)}: ${e instanceof Error ? e.message : e}`);
     }
@@ -2605,6 +2610,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
       // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
       if (r.card?.id) producoes.ligarORoteiroDoCard(r.card.id);
+      // #324: as artes e a quantidade do envio na Produção do card, na hora (sem ler de volta a coluna do Teable)
+      if (r.card?.id && Array.isArray(r.artes) && producoes.artesDoEnvio(r.card.id, r.artes)) avisarAsTelas();
       // os membros que o card ganhou do card do filme (#282): os designers da Produção (pelo nome do cadastro do designer)
       if (r.card?.id && r.membros?.length) {
         const porMembro = new Map(pessoas.designersAtivos().filter((d) => d.membro).map((d) => [d.membro, d.nome]));

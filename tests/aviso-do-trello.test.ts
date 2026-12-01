@@ -245,7 +245,25 @@ describe('o que o aviso não traz inteiro: a leitura do card depois dele', () =>
   });
 
   it('o card novo pede a leitura do card inteiro (as etiquetas, os membros e o checklist com que ele já nasceu)', () => {
-    expect(leituraDoAviso(acao('createCard', { card, list: { id: 'lEntradaSP' } }), COMPLETO)).toEqual({ cardId: 'cardUm', checklist: true, cardNovo: true, anexados: [] });
+    expect(leituraDoAviso(acao('createCard', { card, list: { id: 'lEntradaSP' } }), COMPLETO)).toEqual({ cardId: 'cardUm', checklist: true, cardNovo: true, anexados: [], grade: true });
+  });
+
+  it('#324: o nome mudado pede o filme pela grade de novo; o mesmo nome, nada', () => {
+    expect(leituraDoAviso(doTrello('updateCard', { card: { ...card, name: 'Show da Noite 21/11 SP' }, old: { name: 'Show da Noite 20/11 SP' } }), COMPLETO)).toEqual({ cardId: 'cardUm', checklist: false, cardNovo: false, anexados: [], grade: true });
+    expect(leituraDoAviso(doTrello('updateCard', { card, old: { name: card.name } }), COMPLETO)).toBeNull();
+  });
+
+  it('#324: o anexo tirado pede os anexos relidos, com o card do Trello que ele dizia (o filme), quando diz', () => {
+    const filme = doTrello('deleteAttachmentFromCard', { attachment: { id: 'anexo1', name: 'https://trello.com/c/FiLmE123/88-shrek' } });
+    expect(eventosDoAviso(filme, COMPLETO)).toEqual([]);
+    expect(leituraDoAviso(filme, COMPLETO)).toEqual({ cardId: 'cardUm', checklist: false, cardNovo: false, anexados: [], anexoTirado: ['FiLmE123'] });
+    expect(leituraDoAviso(doTrello('deleteAttachmentFromCard', { attachment: { id: 'anexo2', name: 'logo.png' } }), COMPLETO)).toEqual({ cardId: 'cardUm', checklist: false, cardNovo: false, anexados: [], anexoTirado: [] });
+  });
+
+  it('#324: o card movido para outro quadro fica "fora do Trello" (movido); o de outro quadro que chega, não', () => {
+    const saiu = doTrello('moveCardFromBoard', { boardTarget: { id: 'quadroDeFora' }, list: { id: 'lEntradaSP' } });
+    expect(eventosDoAviso(saiu, COMPLETO)).toMatchObject([{ tipo: 'fora-do-trello', cardId: 'cardUm', antes: null, depois: 'movido' }]);
+    expect(eventosDoAviso({ ...saiu, data: { ...saiu.data, board: { id: 'quadroDeFora' } } }, COMPLETO)).toEqual([]);
   });
 
   it('o resto (e o que não é do quadro) não pede leitura', () => {
@@ -254,7 +272,7 @@ describe('o que o aviso não traz inteiro: a leitura do card depois dele', () =>
   });
 
   it('a recuperação pede ao quadro também os tipos novos', () => {
-    expect(TIPOS_DE_ACAO).toEqual(expect.arrayContaining(['deleteCard', 'addLabelToCard', 'removeLabelFromCard', 'addAttachmentToCard', 'createCheckItem', 'updateCheckItem', 'deleteCheckItem', 'addChecklistToCard', 'removeChecklistFromCard']));
+    expect(TIPOS_DE_ACAO).toEqual(expect.arrayContaining(['deleteCard', 'addLabelToCard', 'removeLabelFromCard', 'addAttachmentToCard', 'createCheckItem', 'updateCheckItem', 'deleteCheckItem', 'addChecklistToCard', 'removeChecklistFromCard', 'moveCardFromBoard', 'deleteAttachmentFromCard']));
   });
 });
 

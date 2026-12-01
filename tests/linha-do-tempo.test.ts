@@ -132,8 +132,9 @@ describe('a linha do tempo do card aberto (#160)', () => {
       ev('etiqueta', '2026-11-26T14:10:00Z', { campo: 'FILMES', depois: 'posta', quem: 'Designer Um' }),
       ev('etiqueta', '2026-11-26T14:20:00Z', { campo: 'FILMES', antes: 'posta', quem: 'Designer Um' }),
       ev('fora-do-trello', '2026-11-26T14:30:00Z', { depois: 'apagado', quem: 'Designer Um' }),
+      ev('fora-do-trello', '2026-11-26T14:40:00Z', { depois: 'movido', quem: 'Designer Um' }),
     ]);
-    expect(itens.map((i) => i.texto).reverse()).toEqual(['Designer Um renomeou o card para Show 21/11 SP', 'Designer Um pôs a etiqueta FILMES', 'Designer Um tirou a etiqueta FILMES', 'Designer Um apagou o card no Trello']);
+    expect(itens.map((i) => i.texto).reverse()).toEqual(['Designer Um renomeou o card para Show 21/11 SP', 'Designer Um pôs a etiqueta FILMES', 'Designer Um tirou a etiqueta FILMES', 'Designer Um apagou o card no Trello', 'Designer Um moveu o card para outro quadro']);
   });
   it('o estado da edição da claquete (#233): editando, editada e de volta à Pauta, com o dia da posição', () => {
     const itens = linhaDoTempoDoCard([

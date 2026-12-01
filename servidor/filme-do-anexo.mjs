@@ -5,13 +5,19 @@
  * filme da Produção do card do filme como o vínculo da Produção da atração: só o pôster. O card continua da atração, na
  * praça dele; nada vira anexo no PROMeiro e nada é escrito no Trello. O card de filme (o da prévia) não ganha o vínculo
  * de outro card, e o card com cards de filmes diferentes anexados (os vários títulos) fica como está, sem um filme só.
+ *
+ * #324: com o aviso do Trello como única fonte, o filme que o n8n gravava na linha do Teable (a grade do IBMS) é ligado
+ * aqui, pela grade que o PROMeiro já lê (as exibições da sessão no dia), quando o card novo chega ou muda de nome: a
+ * mesma regra (um filme só; sem ambiguidade). O anexo manda: o filme do anexo não é trocado pela grade. Tirado o anexo do
+ * card do filme, o pôster sai (a grade não é consultada de novo).
  */
-import { filmeSo } from '../src/modelo/filmeDoCard.ts';
+import { filmeDaGrade, filmeSo } from '../src/modelo/filmeDoCard.ts';
+import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
 
 /**
- * @param producoes o módulo das Produções (uma, filmeDoCard, ligarOFilme)
- * @param trello () => o módulo do Trello de agora (idDoCard)
- * @returns { ligar(id, anexados) }
+ * @param producoes o módulo das Produções (uma, filmeDoCard, ligarOFilme, desligarOFilme, roteiroDe)
+ * @param trello () => o módulo do Trello de agora (idDoCard, cardComItens, exibicoesDoDia, atracaoDaClaquete)
+ * @returns { ligar(id, anexados), anexoTirado(id, tirados), pelaGrade(id) }
  */
 export function criarFilmeDoAnexo({ producoes, trello }) {
   // o shortLink do anexo → o id do card (não muda): lido no Trello uma vez só
@@ -43,12 +49,72 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
         if (card && card !== p.cardId) filmes.push(producoes.filmeDoCard(card));
       }
       const filme = filmeSo(filmes);
-      return filme ? producoes.ligarOFilme(id, filme) : false;
+      return filme ? producoes.ligarOFilme(id, filme, 'anexo') : false;
     } catch (e) {
       console.warn(`[filme do anexo] não liguei o filme de ${id}: ${e instanceof Error ? e.message : e}`);
       return false;
     }
   }
 
-  return { ligar };
+  /**
+   * Um anexo saiu do card (#324): os anexos são relidos. Ainda com o card do filme anexado, ele vale; sem ele, o filme
+   * do anexo sai (o pôster também). O filme da grade fica; o de antes (sem a origem guardada) só sai quando o anexo
+   * tirado era um card do Trello. Nunca lança.
+   * @param tirados os cards do Trello que o anexo tirado dizia (vazio: um arquivo, ou o aviso não disse)
+   * @returns se o vínculo mudou
+   */
+  async function anexoTirado(id, tirados = []) {
+    try {
+      const p = producoes.uma(id);
+      const t = trello();
+      if (!p?.cardId || p.daPrevia || !t?.cardComItens) return false;
+      const lido = await t.cardComItens(p.cardId);
+      if (lido.fora) return false;
+      if (lido.anexados?.length && (await ligar(id, lido.anexados))) return true;
+      const agora = producoes.uma(id);
+      if (!agora?.filmeId || agora.filmePor === 'grade') return false;
+      if (agora.filmePor !== 'anexo' && !tirados.length) return false;
+      // o filme ainda vem de um card anexado: fica
+      if (agora.filmePor === 'anexo' && lido.anexados?.length) {
+        const filmes = [];
+        for (const anexado of lido.anexados) {
+          const card = await idDe(t, anexado);
+          if (card && card !== p.cardId) filmes.push(producoes.filmeDoCard(card));
+        }
+        if (filmes.some((f) => f?.id === agora.filmeId)) return false;
+      }
+      return producoes.desligarOFilme(id);
+    } catch (e) {
+      console.warn(`[filme do anexo] não reli os anexos de ${id}: ${e instanceof Error ? e.message : e}`);
+      return false;
+    }
+  }
+
+  /**
+   * O filme pela grade (#324): a atração do card (a do Roteiro, a escolhida, a da claquete) e o dia (o da claquete; sem
+   * ele, o do Roteiro ou a exibição) nas exibições do dia; um filme só liga. O filme do anexo manda; o da grade que deixou
+   * de valer (o nome mudou para outro dia, a grade ambígua) sai. Nunca lança.
+   * @returns se o vínculo mudou
+   */
+  async function pelaGrade(id, hoje = new Date()) {
+    try {
+      const p = producoes.uma(id);
+      const t = trello();
+      if (!p || p.daPrevia || p.filmePor === 'anexo' || !t?.exibicoesDoDia) return false;
+      const meta = producoes.roteiroDe?.(id)?.meta ?? {};
+      const dia = dataDaClaquete(String(p.claquete ?? ''), hoje) || String(meta.dataExibicao ?? '').slice(0, 10) || String(p.exibicaoEm ?? '').slice(0, 10);
+      const atracao = String(meta.programa ?? '').trim() || String(p.atracao ?? '').trim() || (await t.atracaoDaClaquete?.(String(p.claquete ?? ''))) || '';
+      if (!dia || !atracao) return false;
+      const exibicoes = await t.exibicoesDoDia(dia);
+      if (!exibicoes) return false;
+      const filme = filmeDaGrade(exibicoes, { atracao, dia });
+      if (filme) return producoes.ligarOFilme(id, filme, 'grade');
+      return p.filmePor === 'grade' ? producoes.desligarOFilme(id) : false;
+    } catch (e) {
+      console.warn(`[filme da grade] não liguei o filme de ${id}: ${e instanceof Error ? e.message : e}`);
+      return false;
+    }
+  }
+
+  return { ligar, anexoTirado, pelaGrade };
 }
