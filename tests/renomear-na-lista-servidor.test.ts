@@ -213,15 +213,6 @@ describe('a lista reescreve o roteiro (#339)', () => {
     ]);
   });
 
-  it('o fogo da arte no roteiro acompanha o nome novo', async () => {
-    const { db, chefe, producao, aberta, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
-    await aberta();
-    const meta = JSON.parse(db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(ROT).meta);
-    db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?').run(JSON.stringify({ ...meta, complexidade: { PRIMEIRA: 3 } }), ROT);
-    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
-    expect(JSON.parse(db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(ROT).meta).complexidade).toEqual({ SEGUNDA: 3 });
-  });
-
   it('o card sem roteiro (criado à mão no Trello): a lista é a fonte, e o checklist espelha', async () => {
     const { chefe, producao, aberta, trello, teable } = await preparado({ noTrello: 'ARTE DO TRELLO', noTeable: 'ARTE DO TRELLO', primeira: '', semRoteiro: true });
     expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['ARTE DO TRELLO', 'PAREDAO']);

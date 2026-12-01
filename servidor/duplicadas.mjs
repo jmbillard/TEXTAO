@@ -45,7 +45,7 @@ export const criadoEm = (id) => (ID_DO_CARD.test(String(id)) ? parseInt(String(i
  *   anexos, producoes }, reapontar(roteiros, card) e devolver(roteiros), os envios dos roteiros guardados; para recriar
  *   (#68), pdfDe(anexos) (o PDF mais recente da lista) e religarPdfs(ids, de, para) (a ligação do PDF com o card)
  */
-export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5 * 60_000, soOlhar = true, promeiro = null }) {
+export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5 * 60_000, soOlhar = true, promeiro = null, local = null }) {
   const c = trello?.config ?? {};
   // a aba precisa só da produção da arte
   const ligado = !!(trello?.temProducao && trello.producaoDoPeriodo);
@@ -53,9 +53,27 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
 
   /* ---------- a produção do período, guardada por alguns minutos (uma leitura por período) ---------- */
   const guardadas = new Map(); // dias → { em, linhas } ou a promessa da leitura em curso
+  /** #355: as Produções do PROMeiro respondem quando há alguma (os mesmos critérios); o Teable só de reserva. */
+  const doPROMeiro = () => !!local && !local.vazia();
   async function lerProducao(dias) {
-    const linhas = (await trello.producaoDoPeriodo(dias)) ?? [];
+    const linhas = doPROMeiro() ? local.doPeriodo(dias) : ((await trello.producaoDoPeriodo(dias)) ?? []);
     return { em: new Date().toISOString(), linhas };
+  }
+  /**
+   * A releitura antes de apagar (#67), de onde a lista veio: as Produções do PROMeiro (#355), com a linha inteira do
+   * Teable para a cópia quando ele responde (sem ela, a cópia leva o que o PROMeiro tem); senão, o Teable.
+   */
+  async function relerOsCards(cards) {
+    if (!doPROMeiro()) return (await trello.producaoDosCards(cards)) ?? [];
+    const linhas = local.dosCards(cards);
+    let doTeable = [];
+    try {
+      doTeable = (await trello.producaoDosCards?.(cards)) ?? [];
+    } catch (e) {
+      console.warn(`[duplicadas] sem a linha inteira do Teable para a cópia: ${erroDe(e)}`);
+    }
+    const inteira = new Map(doTeable.map((l) => [l.registro, l.inteira]));
+    return linhas.map((l) => ({ ...l, inteira: (l.registro && inteira.get(l.registro)) || null }));
   }
   async function producao(dias, renovar) {
     const ja = guardadas.get(dias);
@@ -258,7 +276,7 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
 
   async function apagarDoCaso(caso, { sai, fica, vistos, por }) {
     // relê na hora, no Teable (não no Trello): os cards existem? são do mesmo grupo? mudaram desde que a tela abriu?
-    const relidas = new Map(((await trello.producaoDosCards(caso.cards)) ?? []).map((l) => [l.card, l]));
+    const relidas = new Map((await relerOsCards(caso.cards)).map((l) => [l.card, l]));
     const mudou = [];
     if (!relidas.has(sai)) mudou.push({ card: sai, campo: 'Linha da produção', antes: 'na produção', depois: 'não está mais na produção' });
     const comLinha = caso.cards.filter((c) => c !== sai && relidas.has(c));
@@ -301,7 +319,8 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     try {
       // 2. as artes do acervo do card que sai passam para o card que fica (ADR 0003)
       passo = 'religar as artes do acervo';
-      if (acervo?.religar)
+      // #355: a Produção que nasceu no PROMeiro (sem linha no Teable) não tem artes no acervo para passar
+      if (acervo?.religar && linhaSai.registro && linhaFica.registro)
         try {
           copia.feito.religadas = await acervo.religar({ de: linhaSai.registro, para: linhaFica.registro });
         } catch (e) {
