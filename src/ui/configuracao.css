@@ -37,7 +37,7 @@
 .cfg-exc-ico { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--neutro); color: var(--tinta2); }
 .cfg-exc.problema .cfg-exc-ico { background: var(--ultra); color: var(--no-ultra); }
 .cfg-exc-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cfg-exc-texto strong { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-exc-texto strong { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: break-word; }
 .cfg-exc-texto span { font: 400 13px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .cfg-exc .botao { flex: none; }
 
@@ -93,7 +93,7 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-tudo-praca h3 { font: 600 11px var(--sans); letter-spacing: 0.12em; color: var(--tinta3); margin: 12px 0 4px; }
 .cfg-tudo-l { display: grid; grid-template-columns: minmax(110px, 240px) minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 5px 0; font: 400 14px var(--sans); }
 .cfg-tudo-rotulo { color: var(--tinta2); }
-.cfg-tudo-valor { color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-tudo-valor { color: var(--tinta); overflow-wrap: break-word; }
 .cfg-tudo-como { font-size: 13px; color: var(--tinta3); text-align: right; }
 .cfg-tudo-como.mao { color: var(--ultra-tinta); }
 .cfg-tudo-como.problema { color: var(--perigo); font-weight: 500; }
@@ -184,7 +184,7 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-alerta b { color: var(--tinta); font-weight: 600; }
 .cfg-claquetes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .cfg-claquetes li { display: flex; justify-content: space-between; gap: 12px; font: 400 13px var(--sans); color: var(--tinta2); }
-.cfg-claquetes code { font: 500 12px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-claquetes code { font: 500 12px var(--mono); color: var(--tinta); overflow-wrap: break-word; }
 .cfg-claquetes b { color: var(--ultra-tinta); }
 .cfg-claquetes .mais { color: var(--tinta3); }
 .cfg-editor-campo input.cfg-nome-nova { text-transform: none; font: 500 13.5px var(--sans); }
@@ -514,7 +514,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-precisa-lista > .vaga-y + .vaga-y .cfg-precisa-l { border-top: 1px solid color-mix(in srgb, var(--ultra) 14%, var(--regua)); }
 .cfg-precisa-l .cfg-pessoa-av { width: 32px; height: 32px; font-size: 11px; line-height: 32px; flex: none; }
 .cfg-precisa-t { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 1px; font: 400 13px var(--sans); color: var(--tinta2); }
-.cfg-precisa-t strong { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-precisa-t strong { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: break-word; }
 .cfg-precisa-t > span { overflow-wrap: anywhere; }
 .cfg-no-teable { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--tinta); }
 .cfg-no-teable svg { transform: rotate(-45deg); color: var(--tinta3); }
@@ -590,29 +590,36 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 
 /* os papéis × as permissões: os papéis nas colunas, as permissões nas linhas, agrupadas por tema */
 .cfg-papeis { padding: 0; border: 0; background: none; }
-.cfg-matriz-caixa { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; overflow-x: auto; }
+.cfg-matriz-caixa { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; overflow: hidden; padding-bottom: 14px; }
+/* a rolagem de lado num filho de dentro (#303): a barra fica acima do recuo de baixo da caixa, longe dos cantos */
+.cfg-matriz-rolo { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
 .cfg-matriz { width: 100%; border-collapse: collapse; font: 400 13px var(--sans); }
-.cfg-matriz thead th { position: sticky; top: 0; z-index: 1; background: var(--papel); vertical-align: bottom; padding: 14px 8px 10px; border-bottom: 1px solid var(--regua-forte); font-weight: 400; }
-.cfg-matriz-papel { min-width: 84px; text-align: center; }
-.cfg-matriz-papel > * { display: flex; justify-content: center; margin: 0 auto; }
-.cfg-papel-titulo { align-items: center; gap: 2px; }
-.cfg-papel-titulo .nome { font: 600 13.5px/1.2 var(--sans); color: var(--tinta); }
-.cfg-papel-titulo .cfg-lapis { width: 22px; height: 22px; opacity: 0; }
+/* a cabeça em três linhas (#303): o nome (pelo pé), quantas pessoas e a base (ou a nota), no mesmo nível em todas as colunas */
+.cfg-matriz thead th, .cfg-matriz thead td { background: var(--papel); padding: 0 6px; font-weight: 400; text-align: center; }
+.cfg-matriz thead tr:first-child > * { padding-top: 14px; vertical-align: bottom; }
+.cfg-matriz thead tr:last-child > * { padding-bottom: 10px; vertical-align: top; border-bottom: 1px solid var(--regua-forte); }
+.cfg-matriz-papel, .cfg-matriz-conta, .cfg-matriz-base { min-width: 84px; }
+.cfg-matriz-papel > *, .cfg-matriz-base > * { display: flex; justify-content: center; margin: 0 auto; }
+.cfg-papel-titulo { align-items: flex-end; gap: 2px; }
+.cfg-papel-titulo .nome { font: 600 13.5px/1.2 var(--sans); color: var(--tinta); overflow-wrap: break-word; }
+/* o lápis aparece com o mouse, à esquerda do nome, sem alargar a coluna nem passar da tabela (#303) */
+.cfg-papel-titulo { position: relative; }
+.cfg-papel-titulo .cfg-lapis { position: absolute; right: 100%; bottom: -3px; width: 22px; height: 22px; opacity: 0; }
 .cfg-matriz-papel:hover .cfg-lapis, .cfg-papel-titulo .cfg-lapis:focus-visible { opacity: 0.8; }
-.cfg-matriz-papel .cfg-papel-conta { font: 500 11.5px var(--mono); margin: 2px auto 4px; }
+.cfg-matriz-conta .cfg-papel-conta { display: block; font: 500 11.5px/16px var(--mono); margin: 2px 0 4px; white-space: nowrap; }
 .cfg-papel-base-botao { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 1px dashed var(--regua-forte); border-radius: 99px; background: none; color: var(--tinta2); font: 500 12px var(--sans); white-space: nowrap; cursor: pointer; }
 .cfg-papel-base-botao:hover:not(:disabled) { border-style: solid; color: var(--tinta); }
 .cfg-papel-base-botao:disabled { cursor: default; }
-.cfg-papel-base-fixa { font: 500 12px/24px var(--sans); color: var(--tinta3); }
-.cfg-matriz-papel .cfg-apagar-papel { font-size: 11.5px; margin-top: 2px; opacity: 0; transition: opacity var(--rapido) var(--suave); }
-.cfg-matriz-papel:hover .cfg-apagar-papel, .cfg-matriz-papel .cfg-apagar-papel:focus-visible { opacity: 1; }
+.cfg-papel-base-fixa { font: 500 12px/1.35 var(--sans); color: var(--tinta3); min-height: 24px; align-items: center; text-align: center; max-width: 76px; overflow-wrap: break-word; }
+.cfg-matriz-base .cfg-apagar-papel { font-size: 11.5px; margin-top: 2px; opacity: 0; transition: opacity var(--rapido) var(--suave); }
+.cfg-matriz-base:hover .cfg-apagar-papel, .cfg-matriz-base .cfg-apagar-papel:focus-visible { opacity: 1; }
 .cfg-matriz-papel .cfg-papel-nome input { width: 110px; height: 30px; font-size: 13px; }
 .cfg-matriz-papel .cfg-papel-nome .botao { height: 30px; font-size: 12.5px; }
 .cfg-papeis-topo { display: flex; justify-content: flex-end; align-items: center; min-height: 36px; margin: -46px 0 10px; }
 .cfg-papel-novo-acoes { display: flex; align-items: center; gap: 8px; }
 /* a coluna das permissões fica parada quando a tabela rola para o lado (no próprio contêiner) */
-.cfg-matriz-perm { text-align: left; min-width: 190px; max-width: 230px; position: sticky; left: 0; z-index: 1; background: var(--papel); }
-.cfg-matriz thead th.cfg-matriz-perm { z-index: 3; }
+.cfg-matriz-perm { text-align: left; min-width: 160px; max-width: 230px; position: sticky; left: 0; z-index: 1; background: var(--papel); }
+.cfg-matriz thead th.cfg-matriz-perm { z-index: 3; text-align: left; vertical-align: bottom; padding-bottom: 10px; border-bottom: 1px solid var(--regua-forte); }
 .cfg-matriz tbody th.cfg-matriz-perm { padding: 9px 12px 9px 18px; font-weight: 400; }
 .cfg-matriz thead th.cfg-matriz-perm { padding-left: 18px; }
 .cfg-matriz-perm b { display: block; font: 600 13.5px var(--sans); color: var(--tinta); }
@@ -698,7 +705,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-ta-linha.chegou { animation: cfg-atr-chegou 2.4s var(--suave); }
 @keyframes cfg-atr-chegou { 0%, 40% { background: var(--ultra-suave); } }
 .cfg-ta-linha > span { min-width: 0; }
-.cfg-ta-linha .c-nome b { font-weight: 600; color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-ta-linha .c-nome b { font-weight: 600; color: var(--tinta); overflow-wrap: break-word; }
 .cfg-ta-linha .c-keys { display: flex; flex-wrap: wrap; gap: 4px; }
 .cfg-ta-linha .c-acervo { font-size: 12.5px; color: var(--tinta3); }
 .cfg-ta-linha .c-pastas { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--tinta3); }
@@ -714,7 +721,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-ficha-atracao { padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 16px; }
 .cfg-ficha-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--regua); }
 .cfg-ficha-sobre { margin: 0 0 2px; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-ficha-topo h2 { font: 400 30px/1.1 var(--serifa); margin: 0; color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-ficha-topo h2 { font: 400 30px/1.1 var(--serifa); margin: 0; color: var(--tinta); overflow-wrap: break-word; }
 .cfg-ficha-atracao .campo-cad > span small { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta3); }
 .cfg-ficha-atracao .keys-ficha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cfg-atr-falta { color: var(--falta); }

@@ -183,6 +183,11 @@ function useNomesDoTopo() {
       const comTodos = Math.ceil(nav.getBoundingClientRect().width - soma('.caminho-nome') + soma('.caminho-texto')) + 1;
       setNomes((atual) => (nomesAntes = nomesDoTopo({ disponivel, comTodos, atual })));
     };
+    // a tela nova (#307) começa com os nomes da de antes e mede antes de pintar: se ela troca de todos para só o do
+    // aberto, a troca é de uma vez, sem os nomes fechando à vista (nesse meio segundo o menu passava da barra e a página
+    // rolava de lado). Dois quadros: o primeiro pinta já com a medida certa, o segundo devolve o movimento
+    nav.setAttribute('data-sem-transicao', '');
+    let q = requestAnimationFrame(() => (q = requestAnimationFrame(() => nav.removeAttribute('data-sem-transicao'))));
     medir();
     const ro = new ResizeObserver(medir);
     const observar = () => {
@@ -202,6 +207,8 @@ function useNomesDoTopo() {
     void document.fonts?.ready.then(medir);
     window.addEventListener('resize', medir);
     return () => {
+      cancelAnimationFrame(q);
+      nav.removeAttribute('data-sem-transicao');
       ro.disconnect();
       mo.disconnect();
       window.removeEventListener('resize', medir);

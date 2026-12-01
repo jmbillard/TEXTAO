@@ -29,6 +29,30 @@
   .visor-docx :is(.docx-table-border-edge-stroke, .docx-table-border-double-stroke, .docx-table-border-triple-stroke):is([data-edge='top'], [data-edge='bottom']) { min-height: 2px; }
   .visor-docx :is(.docx-table-border-edge-stroke, .docx-table-border-double-stroke, .docx-table-border-triple-stroke):is([data-edge='left'], [data-edge='right']) { min-width: 2px; }
 }
+/* Os cantos fecham em qualquer zoom (#307). O mínimo de cima engrossa a faixa fina só para um lado (para baixo ou para
+   a direita, a partir do começo dela), e cada faixa sai do lugar de um jeito: a 1280 px com o zoom em 90%, a vertical
+   de baixo acabava antes da beirada de fora da horizontal, e o canto ficava aberto por um pixel da tela. A espessura
+   que o Word deu (--t, posta pelo VisorDocx em cada faixa) deixa a faixa engrossar por igual para os dois lados, em
+   volta do lugar dela, e a vertical crescer a mesma folga nas duas pontas, até a beirada de fora das horizontais.
+   Sem a --t, nada muda. */
+.visor-docx { --traco: 1px; }
+@media (min-resolution: 2dppx) { .visor-docx { --traco: 0.5px; } }
+@media (min-resolution: 3dppx) { .visor-docx { --traco: 0.34px; } }
+@media (max-resolution: 0.99dppx) { .visor-docx { --traco: 1.5px; } }
+@media (max-resolution: 0.66dppx) { .visor-docx { --traco: 2px; } }
+.visor-docx :is(.docx-table-border-edge-stroke, .docx-table-border-double-stroke, .docx-table-border-triple-stroke) {
+  /* a folga de cada lado: metade do que o mínimo engrossou (zero quando a faixa já é grossa) */
+  --folga: calc((max(var(--t, var(--traco)), var(--traco)) - var(--t, var(--traco))) / 2);
+  box-sizing: content-box;
+}
+.visor-docx :is(.docx-table-border-edge-stroke, .docx-table-border-double-stroke, .docx-table-border-triple-stroke):is([data-edge='top'], [data-edge='bottom']) {
+  margin-top: calc(-1 * var(--folga));
+}
+.visor-docx :is(.docx-table-border-edge-stroke, .docx-table-border-double-stroke, .docx-table-border-triple-stroke):is([data-edge='left'], [data-edge='right']) {
+  margin-left: calc(-1 * var(--folga));
+  margin-top: calc(-1 * var(--folga));
+  padding-block: var(--folga);
+}
 /* O canto de baixo à direita (#51). A linha vertical fica centrada na beirada da célula, metade para fora; a
    horizontal termina na beirada. Encaixadas nos pixels da tela, a vertical acabava uma fileira acima da de baixo, e a
    de baixo uma coluna antes da vertical: o canto ficava aberto. Onde há linha à direita, a horizontal segue meia
@@ -42,3 +66,6 @@
   aspect-ratio: 1 / 2;
   background: inherit;
 }
+/* com a --t em todas as faixas (#307), a vertical já fica centrada na beirada e cobre a ponta da horizontal até a beirada
+   de fora: a ponta a mais do canto (a de cima) sobraria para fora da vertical */
+.visor-docx[data-faixas-medidas] .docx-table-border-edge-stroke::after { content: none; }

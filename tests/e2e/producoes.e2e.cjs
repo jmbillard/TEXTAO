@@ -177,6 +177,25 @@ const fundoEscuro = (p) =>
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
     return r + g + b < 200;
   });
+/**
+ * A vaga do item passa pelo `estado` (`saindo` ou `entrando`) durante a `acao` (#307). O estado dura o tempo da
+ * animação: esperar por ele depois da ação perdia a vaga quando a página ocupada a terminava antes da primeira olhada
+ * (o "card aberto" que às vezes parava 30 s). O observador entra antes da ação e anota a vaga no instante em que ela
+ * aparece no diálogo.
+ */
+async function passaPelaVaga(p, estado, item, texto, acao) {
+  await p.evaluate(([estado, item, texto]) => {
+    window.__vagaPassou = false;
+    const olhar = () => {
+      if ([...document.querySelectorAll(`[role="dialog"] .vaga-y.${estado} ${item}`)].some((e) => e.textContent.includes(texto))) window.__vagaPassou = true;
+    };
+    window.__olhoDaVaga = new MutationObserver(olhar);
+    window.__olhoDaVaga.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  }, [estado, item, texto]);
+  await acao();
+  await p.waitForFunction(() => window.__vagaPassou);
+  await p.evaluate(() => window.__olhoDaVaga.disconnect());
+}
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -2733,16 +2752,14 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await novela.locator('.prod-artes', { hasText: '1/2 artes' }).waitFor();
       // apagar: a linha recolhe; o "Desfazer" traz de volta
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).hover();
-      await painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click();
-      await painel.locator('.vaga-y.saindo .pa-arte', { hasText: 'AMANHÃ' }).waitFor();
+      await passaPelaVaga(p, 'saindo', '.pa-arte', 'AMANHÃ', () => painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click());
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).waitFor({ state: 'detached' });
       await p.locator('.desfazer', { hasText: 'Apagou AMANHÃ' }).waitFor();
       // #171: a caixinha do apagar é a mesma das outras, no mesmo lugar: embaixo, no meio da janela, fora do card
       const lugar = await p.locator('.desfazer').evaluate((c) => ({ dentro: !!c.closest('[role="dialog"]'), meio: Math.abs(c.getBoundingClientRect().left + c.getBoundingClientRect().width / 2 - innerWidth / 2), baixo: innerHeight - c.getBoundingClientRect().bottom }));
       assert.ok(!lugar.dentro && lugar.meio < 2 && lugar.baixo >= 14 && lugar.baixo <= 26, `a caixinha do apagar no lugar das outras (${JSON.stringify(lugar)})`);
       await capturar(p, `22-card-aberto-${nome}-apagou`);
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-      await painel.locator('.vaga-y.entrando .pa-arte', { hasText: 'AMANHÃ' }).waitFor();
+      await passaPelaVaga(p, 'entrando', '.pa-arte', 'AMANHÃ', () => p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click());
       await novela.locator('.prod-artes', { hasText: '1/2 artes' }).waitFor();
       // "+ arte"
       await painel.getByRole('button', { name: '+ arte' }).click();
@@ -5640,6 +5657,12 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
     for (const tema of ['light', 'dark']) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: LIA });
+      // #307: as ferramentas da cabeça (as pílulas do #285 e a Campanha) quebram dentro da página, sem rolar de lado
+      // (no aparelho de toque, a página larga demais alarga a janela, o innerWidth junto: a régua é a largura do aparelho)
+      await p.locator('.prod-filtros .cfg-filtro').last().waitFor();
+      if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `307-cabeca-${nome}.png`) });
+      const larga = await p.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(larga <= p.viewportSize().width + 1, `${nome}: as Produções da designer sem rolar de lado (${larga}px numa tela de ${p.viewportSize().width}px)`);
       await abrirAFesta(p, (l) => l.tap());
       await p.locator('.cu-conversa').tap();
       const lado = p.locator('.conversa-do-card');
@@ -5801,8 +5824,13 @@ async function principal() {
     // SO=campanhas roda só as campanhas (#178)
     // SO=tablet roda só o tablet
     else if (process.env.SO === 'tablet') await noTablet(navegador, s.url);
-    // SO=recolher roda só o recolher e o abrir a Produção (#113)
-    else if (process.env.SO === 'recolher') await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
+    // SO=recolher roda o recolher e o abrir a Produção (#113), depois dos botões e do arrastar: a Produção aberta é a
+    // Novela que eles deixam de volta na Entrada, com o que a Lia fez na linha do tempo (#307)
+    else if (process.env.SO === 'recolher') {
+      await osBotoes(navegador, s.url, chamadasAoTrello);
+      await arrastarEDesfazer(navegador, s.url, chamadasAoTrello, trelloFalso);
+      await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
+    }
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele
     else if (process.env.SO === 'filtro') await oFiltroDaCampanha(navegador, s.url, chamadasAoTrello, s.db, s.api);
