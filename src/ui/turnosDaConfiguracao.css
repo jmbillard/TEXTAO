@@ -1,20 +1,37 @@
 /* A seção Turnos da Configuração (#124): a lista, com as peças da configuracao.css. */
 .cfg-turnos { list-style: none; margin: 0; padding: 0; border: 1px solid var(--regua); border-radius: 12px; background: var(--cartao); }
-.cfg-turno { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 10px; align-items: center; padding: 8px 12px; }
+/* #368: a linha é uma grade de duas faixas. Na de cima, as setas, o nome, o horário e o ×, centrados no campo; a nota
+   do horário ("vira o dia", "sem horário") fica na de baixo, sob o horário, sem empurrar o campo para cima */
+.cfg-turno { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; column-gap: 10px; row-gap: 2px; align-items: center; padding: 9px 12px 6px; }
+.cfg-turno > * { grid-row: 1; }
 .cfg-turnos > .vaga-y + .vaga-y .cfg-turno { border-top: 1px solid var(--regua); }
+/* a primeira e a última linha seguem o raio da caixa (o fundo da linha nova não sai do canto) */
+.cfg-turnos > .vaga-y:first-child .cfg-turno { border-radius: 11px 11px 0 0; }
+.cfg-turnos > .vaga-y:last-child .cfg-turno { border-radius: 0 0 11px 11px; }
+.cfg-turnos > .vaga-y:only-child .cfg-turno { border-radius: 11px; }
 .cfg-turno.deslizando { position: relative; z-index: 1; background: var(--cartao); }
 .cfg-turno.novo { background: color-mix(in srgb, var(--ultra) 5%, var(--cartao)); }
 .cfg-turno-ordem { display: flex; gap: 2px; }
 .cfg-turno .entrada-cad { height: 32px; }
-.cfg-turno-nome { font: 600 14.5px var(--sans); color: var(--tinta); }
-.cfg-turno-h { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 500 13px var(--mono); color: var(--tinta2); }
-.cfg-turno-h .entrada-cad { font: 500 13px var(--mono); }
-.cfg-turno-h small { font: 400 11px var(--sans); color: var(--tinta3); min-height: 13px; }
+.cfg-turno-nome { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-turno-h { min-width: 0; font: 500 13px var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
+/* com o campo, o horário se desfaz na grade: o campo na faixa de cima, a nota embaixo dele */
+.cfg-turno-h:has(> .entrada-cad) { display: contents; }
+.cfg-turno-h .entrada-cad { grid-column: 3; grid-row: 1; min-width: 0; font: 500 13px var(--mono); }
+/* a faixa da nota fica sempre (vazia também): a linha não muda de altura quando a nota aparece ou some, e o clique
+   que tira o foco do horário não perde o botão que saiu do lugar */
+.cfg-turno-h small { grid-column: 3; grid-row: 2; min-height: 13px; line-height: 13px; font: 400 11px/13px var(--sans); color: var(--tinta3); }
 .cfg-turno-h small.erro { color: var(--falta); font-weight: 600; }
 .no-celular .cfg-turno { grid-template-columns: minmax(0, 1fr) auto; }
+.cfg-turno:not(:has(.entrada-cad)) { padding: 8px 12px; }
 @media (max-width: 640px) {
-  .cfg-turno { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 8px 10px; }
-  .cfg-turno-ordem { grid-column: 1 / -1; }
+  /* no celular estreito com o campo (o tablet em pé), as setas sobem para uma faixa própria */
+  .cfg-turno:has(.cfg-turno-ordem) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; padding: 8px 10px; }
+  .cfg-turno:has(.cfg-turno-ordem) > * { grid-row: 2; }
+  .cfg-turno-ordem { grid-column: 1 / -1; grid-row: 1 !important; }
+  .cfg-turno:has(.cfg-turno-ordem) .cfg-turno-nome { grid-column: 1; }
+  .cfg-turno-h .entrada-cad { grid-column: 2; grid-row: 2; }
+  .cfg-turno-h small { grid-column: 2; grid-row: 3; }
 }
 /* como o "+ Nova praça" (sem a classe dele: o e2e das praças conta os .cfg-mais) */
 .cfg-turnos-mais { margin-top: -2px; }

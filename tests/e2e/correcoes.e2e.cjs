@@ -134,10 +134,10 @@ async function noComputador(navegador, url, teable, tema) {
   await p.locator('.perfil-painel .perfil-link', { hasText: 'Correção de grafia' }).click();
   await grupo(p, 'corrigir').locator('.cor-tabela').waitFor();
   await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();
-  // #267: uma página da Configuração, ao lado da Pauta e escala (a coluna marca a Pauta e escala)
+  // #267: uma página da Configuração, ao lado da Edição (#368: era a Pauta e escala; a coluna marca a Edição)
   assert.equal(new URL(p.url()).hash, '#/configuracao/grafia');
   assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Correção de grafia');
-  assert.equal((await p.locator('.cfg-coluna [aria-current="page"]').getAttribute('data-pagina')), 'pauta');
+  assert.equal((await p.locator('.cfg-coluna [aria-current="page"]').getAttribute('data-pagina')), 'edicao');
   // #264: a barra do topo de todas as telas (o logo, os caminhos, a lupa e o perfil), e não a barra própria
   await p.locator('.pagina.configuracao .barra-topo').waitFor();
   assert.equal(await p.locator('.pagina.configuracao .cad-topo').count(), 0, 'sem a barra própria ("‹ Fila" e o logo)');
@@ -300,13 +300,13 @@ async function noCelular(navegador, url, tema) {
 
 /** A busca na lupa do topo (#277): no lugar de todas as telas, filtra no servidor e mostra o vazio pela vaga. */
 async function aBusca(navegador, url, opcoes, sufixo) {
-  const { ctx, p, erros } = await abrir(navegador, url, opcoes, { hash: '#/configuracao/pauta' });
+  const { ctx, p, erros } = await abrir(navegador, url, opcoes, { hash: '#/configuracao/edicao' });
   const pedidos = [];
   p.on('request', (r) => r.url().includes('/api/correcoes/') && pedidos.push(decodeURIComponent(new URL(r.url()).search)));
-  // a lupa no mesmo lugar da Pauta e escala (outra página da Configuração)
+  // a lupa no mesmo lugar da Edição (outra página da Configuração)
   await p.locator('.lupa-do-topo .busca.lupa').waitFor();
   const daPauta = await lugarDaLupa(p);
-  assert.ok(daPauta.ok, `${sufixo}, Pauta e escala: ${JSON.stringify(daPauta)}`);
+  assert.ok(daPauta.ok, `${sufixo}, Edição: ${JSON.stringify(daPauta)}`);
   await p.goto(`${url}#/configuracao/grafia`);
   await grupo(p, 'corrigir').locator('.cor-tabela tbody tr').first().waitFor();
   await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();

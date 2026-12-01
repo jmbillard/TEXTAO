@@ -5,7 +5,7 @@ import { Cadastros, abaDaManutencao, manutencaoDosCadastros, type AbaDaManutenca
 import type { AtracaoNova } from './ui/pecasDosCadastros';
 import { Filmes } from './ui/Filmes';
 import { Configuracao } from './ui/Configuracao';
-import { avisoDaConfiguracaoFechada, ehPaginaDaConfiguracao, type IdDaPagina } from './modelo/paginasDaConfiguracao';
+import { avisoDaConfiguracaoFechada, paginaDoEndereco, type IdDaPagina } from './modelo/paginasDaConfiguracao';
 import { Pauta } from './ui/Pauta';
 import { MontarPauta } from './ui/MontarPauta';
 import { enderecoDaPauta, entradaDaPauta, hashDaPauta } from './ui/pecasDaPauta';
@@ -86,10 +86,12 @@ const telaDoHash = (h: string = location.hash): Tela => {
   if (/^#\/configuracao\/portainer\/?$/.test(h)) return { t: 'configuracao', pagina: 'portainer' };
   // o Andamento, o painel da meta (#242): em Configuração › Sistema; o endereço antigo (#/andamento) leva para lá
   if (/^#\/(?:configuracao\/)?andamento\/?$/.test(h)) return { t: 'configuracao', pagina: 'andamento' };
-  // as páginas por assunto (#218): #/configuracao/pauta, #/configuracao/sistema…
+  // as páginas por assunto (#218): #/configuracao/edicao, #/configuracao/sistema…; a antiga Pauta e escala
+  // (#/configuracao/pauta) leva à Edição (#368)
   const cfg = /^#\/configuracao\/([a-z]+)\/?$/.exec(h);
-  if (cfg && ehPaginaDaConfiguracao(cfg[1])) return { t: 'configuracao', pagina: cfg[1] };
-  // a Correção de grafia (#267): uma página da Configuração, ao lado da Pauta e escala; o endereço antigo leva para lá
+  const doEndereco = cfg ? paginaDoEndereco(cfg[1]) : null;
+  if (doEndereco) return { t: 'configuracao', pagina: doEndereco };
+  // a Correção de grafia (#267): uma página da Configuração, ao lado da Edição (#368); o endereço antigo leva para lá
   if (/^#\/(?:configuracao\/grafia|correcoes)\/?$/.test(h)) return { t: 'configuracao', pagina: 'grafia' };
   // "Roteiros" (#189): a lista dos escritos no PROMeiro (o caminho da Designer e da coordenação) e a folha de escrita
   // e o último envio, em leitura e nas colunas, que a edição abre pela Pauta (#197)
@@ -114,11 +116,11 @@ const telaDoHash = (h: string = location.hash): Tela => {
   if (mp) return { t: 'montar', dia: mp[1] ?? '' };
   const p = enderecoDaPauta(h);
   if (p) return { t: 'pauta', ...p };
-  // os Cadastros saíram (#220): as atrações são uma página da Configuração, as ilhas ficam na Pauta e escala, as keys e
+  // os Cadastros saíram (#220): as atrações são uma página da Configuração, as ilhas ficam na Edição (#368), as keys e
   // os apelidos das pessoas só no Teable; as Duplicadas e os Padeiros ficam na tela deles
   const c = /^#\/cadastros(?:\/(atracoes|redatores|editores|ilhas|duplicadas|padeiros))?\/?$/.exec(h);
   if (c?.[1] === 'duplicadas' || c?.[1] === 'padeiros') return { t: 'cadastros', aba: c[1] };
-  if (c?.[1] === 'ilhas') return { t: 'configuracao', pagina: 'pauta' };
+  if (c?.[1] === 'ilhas') return { t: 'configuracao', pagina: 'edicao' };
   return c ? { t: 'configuracao', pagina: 'atracoes' } : { t: 'hoje' };
 };
 /** O endereço de cada tela (o caminho inverso de `telaDoHash`). */
@@ -323,6 +325,17 @@ export function App() {
     }
     setTela({ t: 'hoje' });
   }, [configuracaoFechada, avisar]);
+  // o endereço antigo de uma página da Configuração (#368: #/configuracao/pauta) vira o da página que tomou o lugar dela
+  useEffect(() => {
+    if (tela.t !== 'configuracao' || !tela.pagina) return;
+    const novo = hashDaTela(tela);
+    if (/^#\/configuracao\/[a-z]+\/?$/.test(location.hash) && location.hash.replace(/\/$/, '') !== novo)
+      try {
+        history.replaceState(null, '', novo);
+      } catch {
+        /* páginas embutidas podem não permitir mudar o endereço */
+      }
+  }, [tela]);
   useEffect(() => {
     if (!aviso) return;
     const t = setTimeout(() => setAviso(null), 4200);

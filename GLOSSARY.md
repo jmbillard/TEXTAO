@@ -1170,7 +1170,7 @@ Quando a atração troca a identidade: as artes do acervo dela deixam de valer (
 
 **Correção de grafia**:
 A troca de uma grafia antiga pelo padrão nos dados que o PROMeiro não gravou (a pauta da edição, as atrações, o
-acervo), numa página da **Configuração** ao lado da Pauta e escala (#267), de quem tem a manutenção: lista as correções "de → para" para conferir, aplica no Teable
+acervo), numa página da **Configuração** ao lado da Edição (#267, #368), de quem tem a manutenção: lista as correções "de → para" para conferir, aplica no Teable
 e guarda o valor antigo para desfazer. Na entrada não precisa: o PROMeiro aceita qualquer grafia e grava sempre no
 padrão. Na pauta da edição, é a única escrita do PROMeiro além do **publicar** do Produtor, e só na base do
 PROMeiro (a tabela da pauta de outra base só mostra as propostas). A linha que mudou no Teable depois da proposta não é
@@ -1217,7 +1217,7 @@ _Evitar_: editada (sozinha, como se fosse certo), feita, concluída
 A pílula no tom de uma cor, junto do estado do card. Na **arte**, as do card da Produção no Trello (só as que já existem
 no quadro, sem o IGNORAR e sem as da etapa): o PROMeiro guarda as postas e as tiradas, e o card do Trello recebe; a
 leitura do card continua trazendo as que forem postas lá. Na **edição**, as do PROMeiro, por claquete e posição da
-Pauta, de uma lista que a Configuração › Pauta e escala edita (nasce com Aguardando arte, Aguardando locução, Em
+Pauta, de uma lista que a Configuração › Edição edita (nasce com Aguardando arte, Aguardando locução, Em
 aprovação e Alteração). Cada troca tem o desfazer e entra na linha do tempo. Na tela, as etiquetas da arte se chamam
 **Status** (#349: o botão e o balão do card aberto); a **etapa** continua sendo a Entrada · Produzindo · Entregue. As da
 edição aparecem só para quem edita (o editor e a produção da edição), não no card do designer.
@@ -1339,7 +1339,7 @@ e os avisos do dia.
 _Evitar_: vaga, slot
 
 **Ilha**:
-A sala de edição, com tipo (AVID, VDI…), número e nome opcional. Fica na Configuração › Pauta e escala (guardada no PROMeiro). "AVID 46",
+A sala de edição, com tipo (AVID, VDI…), número e nome opcional. Fica na Configuração › Edição (guardada no PROMeiro). "AVID 46",
 "ILHA 46" e só "46" são a mesma sala. A VDI 5 é uma ilha remota, usada por um editor temporário. A ilha em branco na
 escala é esquecimento ou ilha ainda por definir, nunca "a de sempre" (confirmado por um produtor da edição, em
 27/11/2026). A **ilha de costume** do editor é a que mais se repete nas posições dele nas oito semanas antes do dia; a
@@ -1456,7 +1456,7 @@ por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do
 **troca** de turno (trabalha no dia, em outro turno) e o **plantão** (trabalha num dia fora do padrão). A exceção de um
 dia vale por cima das férias, e as férias por cima do padrão. Uma função só responde "trabalhou no dia D? em que turno,
 de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
-dia seguinte, e conta no dia em que começou. Fica na Configuração › Pauta e escala, guardada no PROMeiro; todos veem, e
+dia seguinte, e conta no dia em que começou. Fica na Configuração › Arte, guardada no PROMeiro; todos veem, e
 muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Não é a **escala da edição**.
 _Evitar_: escala da edição, pauta, plantão (no sentido da edição)
 

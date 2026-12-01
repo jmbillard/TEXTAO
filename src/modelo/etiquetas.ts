@@ -1,6 +1,6 @@
 /* As etiquetas do card aberto universal (#237). Na arte, as do card da Produção no Trello (só as que já existem no
    quadro: o PROMeiro não cria etiqueta), que o PROMeiro guarda e espelha; na edição, as do PROMeiro, por claquete e
-   posição da Pauta, de uma lista que a Configuração › Pauta e escala edita. Algumas são automáticas: aparecem e somem
+   posição da Pauta, de uma lista que a Configuração › Edição edita. Algumas são automáticas: aparecem e somem
    pela regra daqui, não se tiram à mão e não entram na escolha. Regra pura, sem rede; só sintaxe que o Node apaga. */
 
 import { ehAlteracao } from './alteracoes.ts';

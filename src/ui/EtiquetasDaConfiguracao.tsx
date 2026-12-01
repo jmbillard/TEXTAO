@@ -8,7 +8,7 @@ import { plural } from './util';
 import { Vagas } from './vagas';
 import { BotaoDeIncluir } from './pecas';
 
-/* A lista das etiquetas da edição (#237), na Configuração › Pauta e escala: quem monta a pauta (a permissão "pauta")
+/* A lista das etiquetas da edição (#237), na Configuração › Edição: quem monta a pauta (a permissão "pauta")
    inclui, renomeia, tira e escolhe a cor de cada uma, de um dos seis tons da paleta do app. As automáticas (Aguardando
    arte e Alteração) ficam: muda o nome e a cor, não se tiram. A pré-visualização é a mesma pílula do card. */
 
