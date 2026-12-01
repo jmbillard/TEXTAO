@@ -3,13 +3,14 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, mudarArteDaProducao, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNoPanorama, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard } from '../modelo/caminhosDoCard';
+import { nomeDoTipo } from '../modelo/ausencias';
 import { separarAsAlteracoes, semOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
+import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
@@ -57,7 +58,11 @@ import './hoje.css';
    `item`, com o `ItemDoRoteiro`. Os do Produtor do design (#274): o Panorama (os números da equipe inteira e as
    atrasadas; o card que já mora noutro bloco é a `LinhaCurta`, "seu" leva aos Meus cards), A equipe hoje (pela escala da
    arte: o turno, a folga e a `CargaNaBarra` dos grupos das Produções) e o Sem designer (o Atribuir, o `BalaoDeEscolha`
-   do "+" dos designers do card aberto com o turno e a carga, ao lado do Produzir, com a caixinha do desfazer). */
+   do "+" dos designers do card aberto com o turno e a carga, ao lado do Produzir, com a caixinha do desfazer). Os do
+   Produtor da edição (#275): Hoje na edição (a arte atrasada do que a edição faz hoje, no `CardDaTela` ou na
+   `LinhaCurta` quando o card já mora noutro bloco, e o que sobrou sem editor, com o Escalar), Amanhã (a pauta de
+   amanhã no Montar, com o atalho do Montar, e as claquetes sem Produção), num `ResumoNoHoje`, e as Ausências que
+   chegaram, no desenho dos Avisos. */
 
 /** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. Com
     `recolhe` (#273, O resto do ciclo), a cabeça toda recolhe e mostra, com a seta, e o corpo dobra na `Dobra` (como os
@@ -284,16 +289,27 @@ function notaDoDesigner(nome: string, equipe: readonly PessoaDaEquipe[]): string
   return [p.voce ? 'você' : '', horasOuMotivo(p.hoje), `${n} ${n === 1 ? 'card' : 'cards'}`].filter(Boolean).join(' · ');
 }
 
+/** A marca da linha curta e o bloco a que ela leva, por onde o card mora. */
+const MARCA_DA_CURTA: Record<OndeMora, { marca: string; bloco: string }> = {
+  meus: { marca: 'seu', bloco: 'Meus cards' },
+  semdesigner: { marca: 'sem designer', bloco: 'Sem designer' },
+  chegou: { marca: 'chegou', bloco: 'Chegou' },
+  pauta: { marca: 'sua pauta', bloco: 'Minha pauta' },
+  panorama: { marca: 'no Panorama', bloco: 'Panorama' },
+};
+
 /**
- * A linha curta do Panorama (#274, a spec #268): o card que já mora noutro bloco da pessoa (o seu, nos Meus cards; o do
- * Sem designer) aparece só com a bolinha, a claquete, a marca ("seu", "sem designer") e "atrasada"; o toque leva até
- * ele no bloco dele (a rolagem e o foco), sem repetir o card inteiro.
+ * A linha curta (#274, a spec #268): o card que já mora noutro bloco da pessoa (o seu, nos Meus cards; o do Sem
+ * designer; o da Minha pauta, #275; o do Panorama) aparece só com a bolinha, a claquete, a marca ("seu", "sem designer",
+ * "sua pauta", "no Panorama") e "atrasada"; o toque leva até ele no bloco dele (a rolagem e o foco), sem repetir o card
+ * inteiro.
  */
-function LinhaCurta({ c, marca, ir }: { c: CardDaProducao; marca: string; ir: () => void }) {
+function LinhaCurta({ c, onde, ir }: { c: CardDaProducao; onde: OndeMora; ir: () => void }) {
   useApelidos();
   const nome = apelidoDaProducao(c.id) || c.claquete || 'Sem claquete';
+  const { marca, bloco } = MARCA_DA_CURTA[onde];
   return (
-    <button type="button" className="hoje-curta" data-producao={c.id} onClick={ir} title={`Ir ao card em ${marca === 'seu' ? 'Meus cards' : 'Sem designer'}`}>
+    <button type="button" className="hoje-curta" data-producao={c.id} data-onde={onde} onClick={ir} title={`Ir ao card em ${bloco}`}>
       <BolinhaDeEstado estado={c.etapa} />
       <span className="prod-claquete">
         <NomeDaClaquete nome={nome} />
@@ -359,6 +375,86 @@ function AtribuirNoItem({ c, designers, equipe, atribuir }: { c: CardDaProducao;
         />
       )}
     </>
+  );
+}
+
+/* ---------- os blocos do Produtor da edição (#275) ---------- */
+
+/**
+ * Uma linha de resumo no bloco do Hoje (#275: o que sobrou sem editor, a pauta de amanhã, as claquetes sem Produção):
+ * o mesmo desenho do item do `CardDaTela` (a bolinha à esquerda, o título com a etiqueta numa linha, os números
+ * embaixo e o botão à direita), para o que não é um card.
+ */
+function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: string; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
+  return (
+    <div className="prod-card item hoje-resumo-item" data-resumo={id}>
+      <BolinhaDeEstado estado={estado} />
+      <span className="prod-identidade">
+        <span className="prod-identidade-texto">
+          <span className="hoje-resumo-titulo">{titulo}</span>
+          {etiqueta}
+        </span>
+      </span>
+      {children && <span className="prod-linha">{children}</span>}
+      {botao && <span className="prod-acoes">{botao}</span>}
+    </div>
+  );
+}
+
+/** As claquetes de um resumo, numa linha: as duas primeiras e quantas mais. */
+function ClaquetesDoResumo({ nomes }: { nomes: readonly string[] }) {
+  if (!nomes.length) return null;
+  return (
+    <span className="hoje-resumo-claquetes">
+      {nomes.slice(0, 2).map((n, i) => (
+        <span key={i} className="prod-claquete">
+          <NomeDaClaquete nome={n} />
+        </span>
+      ))}
+      {nomes.length > 2 && <span className="hoje-chegou">e mais {nomes.length - 2}</span>}
+    </span>
+  );
+}
+
+/** O estado da pauta de amanhã, como as abas do Montar dizem. */
+const ESTADO_DA_PAUTA: Record<PautaDeAmanha['estado'], string> = { vazio: 'nada montado', rascunho: 'rascunho', publicado: 'publicada', alterado: 'alterada depois de publicar' };
+
+/** O botão que leva ao Montar a pauta (#286: só de quem monta; o mesmo "→" da cabeça da Pauta). */
+function IrAoMontar({ rotulo, descricao, ir }: { rotulo: string; descricao: string; ir: () => void }) {
+  return (
+    <button type="button" className="botao hoje-ir-montar" aria-label={descricao} title={descricao} onClick={ir}>
+      {rotulo} <span aria-hidden="true">→</span>
+    </button>
+  );
+}
+
+/** O período da ausência: "amanhã", "qua 2/12", "hoje a sex 11/12". */
+const periodoDaAusencia = (a: Pick<AusenciaMarcada, 'de' | 'ate'>, hoje: string) => (a.de === a.ate ? diaEscrito(a.de, hoje) : `${a.de < hoje ? 'até' : `${diaEscrito(a.de, hoje)} a`} ${diaEscrito(a.ate, hoje)}`);
+
+/** A ausência na busca da lupa: quem está fora, o tipo, a observação e quem marcou. */
+const casaAAusencia = (a: AusenciaMarcada, termo: string) => {
+  const t = nomeComparavel(termo);
+  return !t || [a.editor, nomeDoTipo(a.tipo), a.observacao, a.por ?? ''].some((x) => nomeComparavel(x).includes(t));
+};
+
+/** Uma ausência que chegou (#275), no desenho do aviso: a bolinha de quem está fora, "Lia Moraes folga · amanhã", a
+    observação e quem marcou e quando. */
+function AusenciaNoHoje({ a, hoje }: { a: AusenciaMarcada; hoje: string }) {
+  const quando = quandoDoAviso(a.em, hoje);
+  return (
+    <div className="hoje-ausencia" data-ausencia={a.id}>
+      <Bolinha p={{ nome: a.editor, email: '', papel: 'Editor' }} />
+      <span className="hoje-aviso-texto">
+        <span className="hoje-aviso-quem">
+          <b>{a.editor}</b> {nomeDoTipo(a.tipo)} · {periodoDaAusencia(a, hoje)}
+        </span>
+        {a.observacao && <span className="hoje-aviso-frase">“{a.observacao}”</span>}
+        <span className="hoje-chegou">
+          marcada{a.por ? ` por ${a.por}` : ''}
+          {quando && ` · ${quando}`}
+        </span>
+      </span>
+    </div>
   );
 }
 
@@ -439,7 +535,7 @@ export interface RoteirosNoHoje {
   abrirRoteiro: (id: string) => void;
 }
 
-export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRoteiros }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void; roteiros?: RoteirosNoHoje }) {
+export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRoteiros, montar }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
@@ -448,7 +544,9 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const coordena = doTrabalho.includes('panorama');
   const temOsDoEditor = doTrabalho.some((b) => b === 'pauta' || b === 'proximos');
   const temOsDoRedator = doTrabalho.some((b) => b === 'escrevendo' || b === 'voltou' || b === 'ciclo');
-  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator;
+  // os do Produtor da edição (#275): Hoje na edição, Amanhã e as Ausências
+  const temOsDaEdicao = doTrabalho.includes('edicao');
+  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao;
   // O resto do ciclo do Redator (#273) começa recolhido
   const [cicloRecolhido, setCicloRecolhido] = useState(true);
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
@@ -520,6 +618,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
       setPauta((p) => comOCardNaPauta(p, c));
       // no Panorama, o card inteiro muda no lugar (o prazo, a etapa) até a releitura
       setLido((l) => (l?.panorama ? { ...l, panorama: { ...l.panorama, atrasadas: l.panorama.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
+      // em Hoje na edição (#275), também
+      setLido((l) => (l?.edicao ? { ...l, edicao: { ...l.edicao, atrasadas: l.edicao.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
       if (coordena) {
         clearTimeout(releituraDaCoordenacao.current ?? undefined);
         releituraDaCoordenacao.current = setTimeout(() => reler.current(), 800);
@@ -659,7 +759,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   }, [outraCaixinha?.id]);
   const daPauta = pauta ? [...pauta.hoje, ...pauta.proximos].map((i) => i.card) : [];
   const doPanorama = (lido?.panorama?.atrasadas ?? []).filter((a) => !apagadas.has(a.card.id));
-  const cardAberto = aberta && ([...cards.meus, ...cards.chegou, ...daPauta, ...doPanorama.map((a) => a.card)].find((c) => c.id === aberta.card.id) ?? aberta.card);
+  const daEdicao = (lido?.edicao?.atrasadas ?? []).filter((a) => !apagadas.has(a.card.id));
+  const cardAberto = aberta && ([...cards.meus, ...cards.chegou, ...daPauta, ...doPanorama.map((a) => a.card), ...daEdicao.map((a) => a.card)].find((c) => c.id === aberta.card.id) ?? aberta.card);
 
   const meus = cards.meus.filter((c) => casa(c, busca));
   const chegou = cards.chegou.filter((c) => casa(c, busca));
@@ -716,8 +817,38 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
       />
     );
   };
-  const atrasadaNoPanorama = (a: AtrasadaNoPanorama) =>
-    a.curta ? <LinhaCurta c={a.card} marca={a.curta === 'meus' ? 'seu' : 'sem designer'} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDoPanorama(a.card);
+  const atrasadaNoPanorama = (a: AtrasadaNoPanorama) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDoPanorama(a.card));
+
+  // os do Produtor da edição (#275)
+  const atrasadasNaEdicao = daEdicao.filter((a) => casa(a.card, busca));
+  const sobrou = (lido?.edicao?.sobrou ?? []).filter((x) => !apagadas.has(x.producao));
+  const amanha = lido?.amanha ?? null;
+  const ausencias = (lido?.ausencias ?? []).filter((a) => casaAAusencia(a, busca));
+  /** O item inteiro de Hoje na edição: o card sem os botões da etapa (é da arte), a etapa como a Pauta escreve, quem
+      edita hoje (ou "sem editor") e "no ar hoje". */
+  const itemDaEdicao = (a: AtrasadaNaEdicao) => (
+    <CardDaTela
+      como="div"
+      c={a.card}
+      hoje={hoje}
+      acoes={null}
+      abrir={(el) => abrir(a.card, el)}
+      forma={{
+        forma: 'item',
+        mudou: mudou.has(a.card.id) && aberta?.card.id !== a.card.id,
+        depoisDoPrazo: (
+          <>
+            <span className="pauta-producao" data-etapa={a.card.etapa}>
+              <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[a.card.etapa]}</span>
+            </span>
+            {a.editor ? <span className="hoje-dia">com {a.editor}</span> : <span className="hoje-fora">sem editor</span>}
+            {a.noAr && <span className="hoje-noar">no ar hoje</span>}
+          </>
+        ),
+      }}
+    />
+  );
+  const atrasadaNaEdicao = (a: AtrasadaNaEdicao) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDaEdicao(a));
 
   const item = (c: CardDaProducao, seu: boolean) => (
     <CardDaTela
@@ -841,6 +972,105 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
           </ul>
         </BlocoDoHoje>
       );
+    if (id === 'edicao') {
+      const nomesQueSobraram = sobrou.map((x) => apelidoDaProducao(x.producao) || x.claquete);
+      const sobrouNaBusca = buscando ? sobrou.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
+      // a linha do que sobrou abre e fecha a vaga dela junto com as atrasadas
+      const linhas: ({ k: 'sobrou' } | { k: 'card'; a: AtrasadaNaEdicao })[] = [...atrasadasNaEdicao.map((a) => ({ k: 'card' as const, a })), ...(sobrouNaBusca.length ? [{ k: 'sobrou' as const }] : [])];
+      const n = daEdicao.length + (sobrou.length ? 1 : 0);
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Hoje na edição" n={n} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`}>
+          <ul className="hoje-lista">
+            <Vagas
+              itens={linhas}
+              chave={(l) => (l.k === 'card' ? l.a.card.id : 'sobrou')}
+              como="li"
+              vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>{lido.edicao?.erro ? 'a Pauta não respondeu' : 'nada atrasado na edição hoje'}</Vazio>}
+            >
+              {(l) =>
+                l.k === 'card' ? (
+                  atrasadaNaEdicao(l.a)
+                ) : (
+                  <ResumoNoHoje
+                    id="sobrou"
+                    titulo="Sobrou · sem editor"
+                    estado="falta"
+                    botao={montar && <IrAoMontar rotulo="Escalar" descricao="Escalar o que sobrou no Montar a pauta de hoje" ir={() => montar(hoje)} />}
+                  >
+                    <span className="hoje-resumo-n">
+                      <NumeroQueConta valor={sobrou.length} um="hoje" varios="hoje" />
+                    </span>
+                    <ClaquetesDoResumo nomes={nomesQueSobraram} />
+                  </ResumoNoHoje>
+                )
+              }
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
+    }
+    if (id === 'amanha') {
+      const sem = amanha?.semProducao ?? [];
+      const semNaBusca = buscando ? sem.filter((t) => nomeComparavel(t).includes(nomeComparavel(busca))) : sem;
+      const linhas = amanha ? [...(!buscando ? ['pauta'] : []), ...(semNaBusca.length ? ['sem-producao'] : [])] : [];
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Amanhã" sub={amanha ? diaComASemana(amanha.dia) : undefined}>
+          <ul className="hoje-lista">
+            <Vagas itens={linhas} chave={(k) => k} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : null}>
+              {(k) =>
+                k === 'pauta' && amanha ? (
+                  <ResumoNoHoje
+                    id="pauta-amanha"
+                    titulo="A pauta de amanhã"
+                    estado={amanha.estado === 'publicado' ? 'ok' : amanha.estado === 'vazio' ? 'entrada' : 'escrevendo'}
+                    etiqueta={
+                      <span className="hoje-estado-da-pauta" data-estado={amanha.estado}>
+                        {ESTADO_DA_PAUTA[amanha.estado]}
+                      </span>
+                    }
+                    botao={montar && <IrAoMontar rotulo="Montar" descricao="Montar a pauta de amanhã" ir={() => montar(amanha.dia)} />}
+                  >
+                    <span className="hoje-resumo-n">
+                      <NumeroQueConta valor={amanha.claquetes} um="claquete" varios="claquetes" />
+                    </span>
+                    <span className={`hoje-resumo-n${amanha.semEditor ? ' tarde' : ''}`}>
+                      <NumeroQueConta valor={amanha.semEditor} um="sem editor" varios="sem editor" />
+                    </span>
+                    <span className="hoje-resumo-n">
+                      <NumeroQueConta valor={amanha.ausencias} um="ausência" varios="ausências" />
+                    </span>
+                  </ResumoNoHoje>
+                ) : (
+                  <ResumoNoHoje
+                    id="sem-producao"
+                    titulo="Claquetes sem Produção"
+                    estado="entrada"
+                    botao={montar && amanha && <IrAoMontar rotulo="Ver" descricao="Ver as claquetes sem Produção no Montar a pauta de amanhã" ir={() => montar(amanha.dia)} />}
+                  >
+                    <span className="hoje-resumo-n">
+                      <NumeroQueConta valor={sem.length} um="amanhã" varios="amanhã" />
+                    </span>
+                    <ClaquetesDoResumo nomes={semNaBusca} />
+                  </ResumoNoHoje>
+                )
+              }
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
+    }
+    if (id === 'ausencias') {
+      const todas = lido?.ausencias ?? [];
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Ausências" sub="que chegaram" n={todas.length} rotulo={`${todas.length} ${todas.length === 1 ? 'ausência nova' : 'ausências novas'}`}>
+          <ul className="hoje-lista">
+            <Vagas itens={ausencias} chave={(a) => a.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhuma ausência nova</Vazio>}>
+              {(a) => <AusenciaNoHoje a={a} hoje={hoje} />}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
+    }
     if (id === 'meus')
       return (
         <BlocoDoHoje key={id} id={id} titulo="Meus cards" n={meus.length} rotulo={`${meus.length} ${meus.length === 1 ? 'card seu' : 'cards seus'}`}>
@@ -969,6 +1199,17 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                     <span className="hoje-resumo-arte">
                       <NumeroQueConta valor={nComArte} um={`de ${pauta.hoje.length} com a arte entregue`} varios={`de ${pauta.hoje.length} com a arte entregue`} />
                     </span>
+                  )}
+                  {/* o do Produtor da edição (#275): as artes atrasadas na edição de hoje e o que sobrou sem editor, quando há */}
+                  {temOsDaEdicao && lido.edicao && (
+                    <>
+                      <ItemQueAbre ver={lido.edicao.atrasadas.length > 0} classe="hoje-resumo-atrasadas">
+                        <NumeroQueConta valor={lido.edicao.atrasadas.length} um="arte atrasada na edição" varios="artes atrasadas na edição" />
+                      </ItemQueAbre>
+                      <ItemQueAbre ver={lido.edicao.sobrou.length > 0} classe="hoje-resumo-sem-editor">
+                        <NumeroQueConta valor={lido.edicao.sobrou.length} um="sem editor" varios="sem editor" />
+                      </ItemQueAbre>
+                    </>
                   )}
                   {/* o do Redator (#273): quantos ele está escrevendo e, quando há, quantos voltaram para ele */}
                   {temOsDoRedator && roteiros && (

@@ -227,6 +227,18 @@ sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão
 com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia` e
 `equipeDoDia` (`src/modelo/hoje.ts`).
 
+**Hoje na edição**, **Amanhã** e **Ausências** (no Hoje):
+Os blocos do Produtor da edição (#275), de quem monta a pauta (a permissão `pauta`), ao lado da Minha pauta (que ele
+vê como qualquer editor). **Hoje na edição**: a **arte atrasada** do que a edição faz hoje (as claquetes da pauta de
+hoje, de qualquer editor, e as que vão ao ar hoje, com o prazo da arte vencido), com quem edita ("com Téo Barreto" ou
+"sem editor") e "no ar hoje"; o card que já está inteiro noutro bloco da pessoa vira a **linha curta** ("sua pauta",
+"seu", "no Panorama"); embaixo, o que **sobrou sem editor** hoje, com o **Escalar** (o Montar a pauta de hoje).
+**Amanhã**: a pauta de amanhã como está no Montar (o estado do dia, as claquetes, as sem editor e quantos estão fora),
+com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as do rascunho que não casam), com o **Ver**.
+Os atalhos do Montar só aparecem para quem monta a pauta (#286). **Ausências** (que chegaram): as ausências marcadas
+por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período, a observação e quem marcou. As regras são
+`edicaoDoDia`, `pautaDeAmanha` e `ausenciasQueChegaram` (`src/modelo/hoje.ts`).
+
 **Minha escala** (no Hoje):
 O bloco de quem é da arte ou da edição (#320): os **21 dias** da pessoa a partir de hoje (#323), agrupados por semana de
 segunda a domingo (as semanas além dos 7 primeiros dias, recolhidas; o turno com as horas e a ilha, a folga, a ausência;
@@ -703,7 +715,8 @@ trabalho, Produzindo; senão, Entrada. O status detalhado (aguardando material, 
 é etapa: é o **marcador** dentro de Produzindo.
 Com o aviso do Trello (desligado por padrão, ADR 0006), a lista para onde o card foi diz a etapa: as entradas (das
 praças, a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra
-lista do quadro, Produzindo.
+lista do quadro, Produzindo. O membro e a etiqueta seguem a regra de cima (#322): o designer leva a Produzindo, como o
+**Produzir**.
 Na **Pauta da edição** (a do dia, a da semana e a do Montar), a etapa Entregue se escreve **Arte OK** (#227): lá,
 "Entregue" fazia o editor achar que a chamada é que foi entregue. Produções, o card aberto da Produção e as outras telas
 continuam com Entregue.
@@ -728,12 +741,36 @@ O quando é a modificação da linha no Teable; o quem fica vazio (o Teable não
 tem uma **chave** estável (registro + tipo + campo + valor + quando): a mesma linha relida duas vezes não duplica. As
 **artes marcadas** não viram evento pelo Teable (ele não sabe do checklist). As Produções da carga não têm eventos
 passados.
-**O aviso do Trello** (#87, #88), desligado por padrão (`TRELLO_AVISO`): o webhook do quadro, que chamava o PROMeiro
-direto na única rota fora do Cloudflare Access, com a assinatura do Trello, e a recuperação das ações do quadro desde o
-último evento. Ligado, ele é a fonte (e a releitura não roda): o quem é o membro do Trello, o quando é a data da ação,
-o id da ação não repete, e ele também traz a **arte marcada** e **desmarcada** (o item do checklist) e a **entrega** (o
-prazo do card); o card novo vira Produção só pelo aviso ao vivo, e o aviso atrasado (mais velho que o último da mesma
-família) fica no histórico sem mudar a Produção.
+**O aviso do Trello** (#87, #88, #322), desligado por padrão (`TRELLO_AVISO`): o webhook do quadro, que chama o
+PROMeiro direto na única rota fora do Cloudflare Access (`/api/trello/aviso`), com a assinatura do Trello, e a
+**recuperação** das ações do quadro desde o último evento (na subida e de hora em hora). Ligado (`TRELLO_AVISO=1`), ele
+é a **única fonte** (a releitura do Teable não roda): o quem é o membro do Trello, o quando é a data da ação, o id da
+ação não repete. O que ele traz (#322, em dia com as Produções):
+- o **card novo** vira Produção (só pelo aviso ao vivo; a recuperação não cria), já com as etiquetas, os membros e o
+  checklist com que nasceu (lidos do card), o Roteiro do envio para o card e as **artes do envio** (#324: a lista e a
+  quantidade que o envio do roteiro guarda na Produção na hora, sem ler de volta a coluna do Teable; o Pedido avulso já
+  nasce com elas);
+- o **filme** do card de atração da sessão (#324): o card novo e o que muda de nome são ligados ao filme pela **grade**
+  (as exibições da sessão no dia da claquete), com a regra do anexo: um filme só, sem ambiguidade. O **card do filme
+  anexado** manda sobre a grade; **tirar o anexo** desliga o pôster;
+- a **lista** diz a etapa (veja Etapa); a **entrega** concluída é Entregue; **arquivar** arquiva e marca **fora do
+  Trello**, e desarquivar tira a marca; o card **apagado** lá, ou **movido para outro quadro** (#324), ganha a marca fora
+  do Trello (o evento "apagou o card no Trello" ou "moveu o card para outro quadro"), e a Produção fica;
+- o **membro** que entra ou sai é o **designer entrou** ou **saiu**; a **etiqueta** posta ou tirada fica nas etiquetas
+  do card da Produção (a FILMES leva ao bloco Filmes na hora) e vira o **marcador**. Depois de um membro ou de uma
+  etiqueta, vale a regra da etapa da produção da arte: com designer ou etiqueta de trabalho, Produzindo; sem nada,
+  Entrada; FINALIZADO, Entregue (a Entregue e a Arquivada não voltam assim);
+- a **arte marcada** e **desmarcada** (o item do checklist); o checklist mudado de forma (item novo, renomeado,
+  apagado) é lido do card, como no checklist do card (#255);
+- o **card do filme anexado** liga o pôster (#283);
+- o **nome** do card é a claquete; a **prioridade**, a **complexidade** e a **praça** (os campos ligados) mudam a
+  Produção; o **due** do card fica só na linha do tempo ("prazo do card"): o prazo é do PROMeiro.
+O aviso atrasado (mais velho que o último da mesma família: a etapa, o mesmo designer, a mesma arte, o mesmo campo, a
+mesma etiqueta) fica no histórico sem mudar a Produção. O aviso que só repete o último evento da família (o **espelho**:
+o Trello devolvendo o que o próprio PROMeiro fez) e o due igual ao prazo não viram evento de novo. Quando o aviso muda
+alguma Produção, as telas abertas (as Produções, o Hoje, a Pauta) releem sozinhas.
+Ligado, a **correção feita à mão no Teable** (na linha da produção da arte) **não chega** ao PROMeiro (#324): o certo
+é corrigir no card do Trello (o nome, a etiqueta, o membro, o checklist, o anexo do filme), que avisa.
 **O aviso do Padeiro** (#139) grava os eventos com a origem "Padeiro", o quando da abertura do projeto e, como quem, o
 designer da chave: a etapa e o **designer entrou** do Produzir, ou, na Produção Entregue, só **abriu o projeto**. O
 atrasado segue a mesma regra da família.

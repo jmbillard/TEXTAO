@@ -15,6 +15,8 @@ export type EventoFila =
   | { tipo: 'apelido'; por: string }
   /** Os comentários de um roteiro mudaram, ou alguém viu os avisos dele (#192). */
   | { tipo: 'comentarios' | 'avisos'; id: string; por: string }
+  /** O aviso do Trello mudou alguma Produção (#322): as telas abertas releem. */
+  | { tipo: 'producoes' }
   /** A conexão voltou depois de cair: pode ter perdido avisos, então vale recarregar. */
   | { tipo: 'reconectou' };
 
@@ -67,3 +69,32 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
     },
   };
 }
+
+/** O que chega a quem escuta em silêncio, sem contar como presença na fila: os avisos dos comentários (#192), o das
+    Produções mudadas pelo aviso do Trello (#322) e a volta da conexão. */
+export type AvisoEmSilencio = Extract<EventoFila, { tipo: 'comentarios' | 'avisos' | 'producoes' | 'reconectou' }>;
+
+const emSilencio = new Set<(a: AvisoEmSilencio) => void>();
+let conexaoEmSilencio: Fila | null = null;
+
+/** Escuta em silêncio; devolve o parar. Uma conexão por página, aberta enquanto alguém escuta. */
+export function ouvirEmSilencio(aoReceber: (a: AvisoEmSilencio) => void): () => void {
+  if (armazenamento.tipo !== 'servidor' || typeof WebSocket === 'undefined') return () => {};
+  emSilencio.add(aoReceber);
+  conexaoEmSilencio ??= ouvirFila(
+    (e) => {
+      if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'producoes' || e.tipo === 'reconectou') for (const o of [...emSilencio]) o(e);
+    },
+    { so: 'comentarios' },
+  );
+  return () => {
+    emSilencio.delete(aoReceber);
+    if (!emSilencio.size) {
+      conexaoEmSilencio?.parar();
+      conexaoEmSilencio = null;
+    }
+  };
+}
+
+/** As Produções mudaram pelo aviso do Trello (#322), ou a conexão voltou (pode ter perdido avisos): chama `aoMudar`. */
+export const ouvirProducoes = (aoMudar: () => void) => ouvirEmSilencio((a) => (a.tipo === 'producoes' || a.tipo === 'reconectou') && aoMudar());

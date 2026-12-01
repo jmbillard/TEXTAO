@@ -178,6 +178,9 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       return 'arquivada';
     case 'desarquivada':
       return 'desarquivada';
+    case 'fora-do-trello':
+      // #297, #322: o card apagado direto no Trello (a Produção fica, com a marca); #324: o movido para outro quadro
+      return por(e.depois === 'movido' ? 'moveu o card para outro quadro' : 'apagou o card no Trello');
     case 'abriu-o-projeto':
       return `${e.depois || quem || 'alguém'} abriu o projeto`;
     case 'arte-marcada':
@@ -224,6 +227,8 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
     case 'campo':
       if (e.campo === 'prazo') return por(e.depois ? `${e.antes ? 'mudou o prazo para' : 'definiu o prazo:'} ${prazoCurto(e.depois)}` : 'tirou o prazo');
       if (e.campo === 'atracao') return por(e.depois ? `ligou a atração ${e.depois}` : 'desligou a atração');
+      // #322: o nome do card mudado no Trello é a claquete
+      if (e.campo === 'claquete') return e.depois ? por(`renomeou o card para ${e.depois}`) : null;
       // os caminhos ajustados à mão, só neste card (#249)
       if (e.campo === 'caminhos') return por(fraseDoAjuste(e.antes, e.depois));
       // a Descrição do card (#253): só que mudou, sem o texto

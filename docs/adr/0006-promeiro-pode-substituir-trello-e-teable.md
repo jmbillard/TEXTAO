@@ -174,3 +174,11 @@ Esta seção responde, de vez, a pergunta aberta da segunda seção: como o Pade
   **aviso do Padeiro**.
 - **Depois que esse caminho funcionar**, passam também os filmes recentes, o índice das atrações (buscar) e o webhook
   do projeto. Cada fluxo do n8n é desligado quando o PROMeiro cobrir o que ele faz.
+
+## O aviso do Trello volta como a única fonte (#322)
+
+Decisão do usuário (01/12): as mudanças do Trello chegando em tempo real, como no n8n, só pelo **webhook**. O aviso
+(`TRELLO_AVISO=1`) foi posto em dia com as Produções de hoje (fora do Trello, membros e designer, etiquetas e o bloco
+Filmes, o filme anexado, o checklist, o nome, os campos, o card novo inteiro, o espelho que não duplica) e, ligado, a
+releitura do Teable não roda. Desligado, tudo como antes. O que só a produção da arte do Teable trazia e o Trello não
+manda fica anotado no GLOSSARY (O aviso do Trello) e no relatório do #322.

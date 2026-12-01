@@ -8,10 +8,10 @@
  * segredo da aplicação (o "OAuth secret" da chave do Trello, TRELLO_SEGREDO no Portainer). O corpo tem tamanho máximo
  * e nunca vai inteiro para o log.
  *
- * DESLIGADO POR PADRÃO (ADR 0006: por enquanto o PROMeiro só ESCREVE no Trello; o que ele lê vem do Teable). Só com
- * TRELLO_AVISO=1 no Portainer o webhook é registrado, a recuperação das ações do quadro roda e a rota responde; sem
- * ela, a rota responde 404 e nada é pedido ao Trello. Os eventos da Produção nascem da releitura da produção da arte
- * do Teable (servidor/producoes.mjs, reler).
+ * DESLIGADO POR PADRÃO (ADR 0006). Só com TRELLO_AVISO=1 no Portainer o webhook é registrado, a recuperação das ações
+ * do quadro roda e a rota responde; ligado, ele é a única fonte dos eventos da Produção (#322: a releitura do Teable não
+ * roda). Sem ela, a rota responde 404, nada é pedido ao Trello e os eventos nascem da releitura da produção da arte do
+ * Teable (servidor/producoes.mjs, reler).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { configDoTrello } from './trello.mjs';

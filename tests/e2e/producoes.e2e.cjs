@@ -745,7 +745,7 @@ const designersDe = async (c) => ((await c.locator('.prod-designers').count()) ?
 /** As chamadas ao Trello sem as leituras do checklist do card (#255: o espelho da entrega lê o checklist antes de
     marcar; ler pode, e as escritas continuam conferidas uma a uma). */
 // a leitura do checklist do card (#255), que desde o #297 é a do card com o checklist (e o "fora do Trello")
-const ehLeituraDoChecklist = (c) => c.startsWith('GET ') && (/\/checklists\?/.test(c) || /\/cards\/[0-9a-f]{24}\?fields=closed&checklists=all/.test(c));
+const ehLeituraDoChecklist = (c) => c.startsWith('GET ') && (/\/checklists\?/.test(c) || /\/cards\/[0-9a-f]{24}\?fields=closed(%2CidBoard)?&checklists=all/.test(c));
 const semAsLeituras = (chamadas) => chamadas.filter((c) => !ehLeituraDoChecklist(c));
 
 async function osBotoes(navegador, url, chamadasAoTrello) {

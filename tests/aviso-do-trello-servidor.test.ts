@@ -339,8 +339,10 @@ describe('os outros eventos pelo aviso assinado (#88)', () => {
     await avisar(membro('cardD', 'removeMemberFromCard', 'membroDois', 'rafa no trello', '2026-11-26T14:00:00.000Z'));
     const [p] = await doCard('cardD');
     expect(p.designers).toEqual(['Pessoa Nova']);
+    // #322: o primeiro designer leva o card da Entrada para Produzindo (a regra da etapa, como a releitura fazia)
     expect(p.eventos.slice(1).map((e) => [e.tipo, e.antes, e.depois])).toEqual([
       ['designer-entrou', null, 'Rafaela Designer'],
+      ['etapa', 'entrada', 'produzindo'],
       ['designer-entrou', null, 'Pessoa Nova'],
       ['designer-saiu', 'Rafaela Designer', null],
     ]);
@@ -423,14 +425,15 @@ describe('recuperar o que faltou (#88): as ações do quadro desde o último eve
     await app.recuperacaoPronta;
     const [p] = await doCard('cardFora');
     expect(p).toMatchObject({ claquete: 'Novela das Nove 21/11 SP', teableRegistro: 'recFora', etapa: 'entregue', designers: ['Fulano'] });
-    expect(p.eventos.map((e) => e.acao)).toEqual(['perdida1', 'perdida2', 'perdida3']);
+    // #322: o designer leva para Produzindo (o evento da etapa é da mesma ação)
+    expect(p.eventos.map((e) => e.acao)).toEqual(['perdida1', 'perdida2', 'perdida2:etapa', 'perdida3']);
     expect(await doCard('cardLixo')).toEqual([]);
     // só os tipos que a tradução lê
     expect(falso.leiturasDasAcoes[0].get('filter')?.split(',')).toEqual(expect.arrayContaining(['createCard', 'updateCard', 'addMemberToCard', 'removeMemberFromCard', 'updateCheckItemStateOnCard', 'updateCustomFieldItem']));
     // de novo (a conferência de hora em hora): as mesmas ações não duplicam
     const r = await app.recuperarOQueFaltou();
     expect(r).toMatchObject({ anotados: 0 });
-    expect((await doCard('cardFora'))[0].eventos).toHaveLength(3);
+    expect((await doCard('cardFora'))[0].eventos).toHaveLength(4);
   });
 
   it('a recuperação não cria Produção: o card novo lido do quadro é ignorado (com o que veio depois); o mesmo card pelo aviso ao vivo vira Produção', async () => {
@@ -512,6 +515,7 @@ describe('a rota da linha do tempo', () => {
     expect(l.eventos).toEqual([
       { tipo: 'criada', antes: null, depois: 'entrada', quem: 'Designer Um', quando: '2026-11-26T12:40:00.000Z' },
       { tipo: 'designer-entrou', antes: null, depois: 'Rafael', quem: 'Designer Um', quando: '2026-11-26T13:02:00.000Z' },
+      { tipo: 'etapa', antes: 'entrada', depois: 'produzindo', quem: 'Designer Um', quando: '2026-11-26T13:02:00.000Z' },
       { tipo: 'arte-marcada', antes: null, depois: 'HOJE', quem: 'Designer Um', quando: '2026-11-26T14:00:00.000Z' },
       { tipo: 'etapa', antes: 'entrada', depois: 'entregue', quem: 'Designer Um', quando: '2026-11-26T18:20:00.000Z' },
     ]);
