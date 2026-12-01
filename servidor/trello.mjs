@@ -223,7 +223,6 @@ function descricaoDoCard(artes, existentes) {
   ].join('\n');
 }
 
-/** A complexidade da arte que chegou no envio: 1, 2 ou 3 (BAIXA, MÉDIA, ALTA); o resto vale BAIXA. */
 /**
  * A pos que deixa o card em 2º na lista (#348): entre a do 1º e a do 2º, na ordem das pos. Lista vazia ou com um card
  * só (sem contar o próprio card, se já estiver nela): 'bottom', o fim.
@@ -237,6 +236,7 @@ export function posicaoEmSegundo(cards, cardId) {
   return pos.length < 2 ? 'bottom' : (pos[0] + pos[1]) / 2;
 }
 
+/** A complexidade da arte que chegou no envio: 1, 2 ou 3 (BAIXA, MÉDIA, ALTA); o resto vale BAIXA. */
 export const nivelDeComplexidade = (v) => ([1, 2, 3].includes(Number(v)) ? Number(v) : 1);
 
 /** A complexidade do card: a maior das artes a produzir (a que já existe não conta); sem nenhuma, BAIXA. */
