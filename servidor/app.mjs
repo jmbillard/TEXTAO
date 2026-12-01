@@ -42,7 +42,7 @@ import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
 import { criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
-import { criarProducoes } from './producoes.mjs';
+import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
@@ -1711,15 +1711,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const leiturasPedidas = new Map();
   function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados, grade = false, anexoTirado = null }) {
     const pedida = leiturasPedidas.get(cardId);
+    // #347: a ação do checklist traz a hora e o membro do Trello da mudança do item
+    const doItem = checklist && acao?.data?.checkItem ? [acao] : [];
     if (pedida) {
       pedida.checklist ||= checklist;
+      pedida.acoes.push(...doItem);
       pedida.cardNovo ??= cardNovo ? acao : null;
       for (const a of anexados) pedida.anexados.add(a);
       pedida.grade ||= grade;
       if (anexoTirado) pedida.tirados = [...(pedida.tirados ?? []), ...anexoTirado];
       return;
     }
-    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados), grade, tirados: anexoTirado ? [...anexoTirado] : null });
+    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados), grade, tirados: anexoTirado ? [...anexoTirado] : null, acoes: doItem });
     naFilaDosAvisos(() => lerOCard(cardId));
   }
   /** A leitura pedida do card: o card novo inteiro, o filme anexado, o checklist. Nunca lança. */
@@ -1732,7 +1735,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     try {
       if (pedida.cardNovo) mudou = (await completarOCardNovo(pedida.cardNovo, cardId)) || mudou;
       if (pedida.anexados.size) mudou = (await filmeDoAnexo.ligar(p.id, [...pedida.anexados])) || mudou;
-      if (pedida.checklist) mudou = ((await checklistDoCard.sincronizar(p.id, { forcar: true })) ?? 0) > 0 || mudou;
+      if (pedida.checklist) mudou = ((await checklistDoCard.sincronizar(p.id, { forcar: true, acoes: pedida.acoes })) ?? 0) > 0 || mudou;
       // #324: o anexo tirado (o pôster do filme sai) e o filme pela grade (o card novo, o nome mudado); o anexo manda
       if (pedida.tirados) mudou = (await filmeDoAnexo.anexoTirado(p.id, pedida.tirados)) || mudou;
       if (pedida.grade) mudou = (await filmeDoAnexo.pelaGrade(p.id)) || mudou;
@@ -2633,8 +2636,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       avisarFila('alterado', id, eu);
       return json(res, 200, { estado: 'duplicado', url: `https://trello.com/c/${corpo.jaEsta.card}` });
     }
+    // #347: o reenvio que ficou com o card (o "herdado"): a revisão envia as artes ao card que já existe
+    const herdado = q.envio.get(id);
+    if (herdado?.estado === ENVIO_HERDADO && herdado.card_id) return enviarAoCardHerdado(res, eu, id, herdado);
     if (!trello.ligado) return json(res, 503, { erro: 'O envio para o Trello não está configurado neste servidor.' });
-    const antes = q.envio.get(id);
+    const antes = herdado;
     if (antes?.estado === 'enviado' && !corpo.deNovo) return json(res, 409, { erro: 'Este roteiro já está no Trello.', url: antes.url });
     if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
     enviando.add(id);
@@ -2699,6 +2705,32 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   }
 
+  /** O envio anterior deixa o card para a cópia nova (#347): enviado, já ligado a um card que existe, ou herdado. */
+  const comCardHerdado = (e) => !!e?.card_id && (e.estado === 'enviado' || e.estado === 'duplicado' || e.estado === ENVIO_HERDADO);
+
+  /**
+   * O Enviar da revisão de um reenvio (#347): a V2 ou a letra nova que ficou com o card do envio anterior. Nenhum card
+   * novo: o texto revisado chega ao card que já existe pela mudança de arte (servidor/mudanca-de-arte.mjs), com o nome de
+   * quem enviou: a Produção, o nome do item no checklist do Trello, o item novo e a coluna das artes do Teable. Nada
+   * novo no fluxo do Trello.
+   */
+  async function enviarAoCardHerdado(res, eu, id, e) {
+    if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
+    enviando.add(id);
+    try {
+      q.marcarEnvio.run(id, 'enviado', e.card_id, e.url, null, e.avisos ?? '[]', new Date().toISOString(), eu.email, eu.nome);
+      // a Produção do card que ainda não estava ligada a esta cópia (o card visto depois do reenvio) passa a estar
+      if (!producoes.idsDoRoteiro(id).length) producoes.ligarORoteiroDoCard(e.card_id);
+      const quem = { email: eu.email, nome: eu.nome || eu.email };
+      for (const pid of producoes.idsDoRoteiro(id)) await checklistDoCard.sincronizar(pid, { quem, soTexto: true });
+      console.log(`[roteiros] ${eu.email} enviou o reenvio ${id} ao card que já existia`);
+      return json(res, 200, { estado: 'enviado', url: e.url ?? undefined, avisos: [] });
+    } finally {
+      enviando.delete(id);
+      avisarFila('alterado', id, eu);
+    }
+  }
+
   /* ---------- o Enviar do Roteiro escrito no PROMeiro (#194) ---------- */
 
   /** Envios em andamento, por escrito: dois Enviar ao mesmo tempo não viram duas cópias na fila. */
@@ -2714,7 +2746,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const copia = q.copiaDoEscrito.get(id);
     if (!copia || !acesso(copia.id, eu).ler) return { envios, fila: null };
     const e = q.envio.get(copia.id);
-    const noTrello = e?.estado === 'enviado' || e?.estado === 'duplicado';
+    // #347: o reenvio herdado já tem o card (só espera a revisão)
+    const noTrello = e?.estado === 'enviado' || e?.estado === 'duplicado' || e?.estado === ENVIO_HERDADO;
     const producao = producoes.doRoteiro({ roteiro: copia.id, card: noTrello ? e.card_id : null });
     const meta = JSON.parse(copia.meta);
     return {
@@ -2800,8 +2833,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         versionar(novo, eu, metaJ, docJ, 'criação', agora);
         // a anterior: o card passa para a nova (o herdarDe de hoje) e ela sai da fila, com a lápide
         if (anteriorLinha) {
-          if (herdado) q.marcarEnvio.run(novo, herdado.estado, herdado.card_id, herdado.url, herdado.erro, herdado.avisos, herdado.em, null, herdado.por_nome);
-          // #338: a Produção do card passa para a cópia nova na hora (a chave estrangeira soltaria o vínculo ao apagar)
+          // #347: com card, a nova fica com ele, mas entra na Fila (pede a revisão): o texto dela só chega ao card e ao
+          // Trello quando a revisão envia (o "herdado"); sem card, como a anterior estava
+          if (herdado && comCardHerdado(herdado)) q.marcarEnvio.run(novo, ENVIO_HERDADO, herdado.card_id, herdado.url, null, herdado.avisos, herdado.em, null, herdado.por_nome);
+          else if (herdado) q.marcarEnvio.run(novo, herdado.estado, herdado.card_id, herdado.url, herdado.erro, herdado.avisos, herdado.em, null, herdado.por_nome);
+          // #338: a Produção do card passa para a cópia nova na hora (a chave estrangeira soltaria o vínculo ao apagar).
+          // #347: só o vínculo: o card e o Trello não mudam no reenvio
           producoes.passarORoteiro(anteriorLinha.id, novo);
           const velha = q.um.get(anteriorLinha.id);
           q.gravarLapide.run(velha.id, String(JSON.parse(velha.meta)?.claquete ?? ''), eu.nome, eu.email, agora, velha.publico ? 1 : 0, JSON.stringify([velha.dono_email, ...q.compartilhadoCom.all(velha.id).map((c) => c.email)]));
@@ -2822,13 +2859,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         avisarFila('apagado', anteriorLinha.id, eu);
       }
       avisarFila('criado', novo, eu);
-      // #338: o texto do reenvio (a versão nova, a letra) chega ao card como a edição do texto
-      if (anteriorLinha) textoMudou(novo, eu);
       console.log(`[roteiros] ${eu.email} enviou o roteiro ${id} (envio ${n}) para a fila como ${novo}`);
       return json(res, 201, {
         copia: { ...paraFora(q.um.get(novo), eu), podeEditar: acesso(novo, eu).editar },
         envio: { n, claquete: nova.meta.claquete, ...letraEVersaoDaFoto(nova.meta) },
-        cardHerdado: !!herdado && (herdado.estado === 'enviado' || herdado.estado === 'duplicado'),
+        cardHerdado: !!herdado && comCardHerdado(herdado),
         substituiu: anteriorLinha?.id ?? null,
         escrito: { ...paraFora(q.um.get(id), eu), podeEditar: editar },
       });
@@ -3281,7 +3316,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
     };
     const comOCiclo = (r) => {
-      const enviado = r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado' ? r.trello : null;
+      // #347: o reenvio herdado segue no card de antes, que continua na produção
+      const enviado = r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado' || r.trello?.estado === ENVIO_HERDADO ? r.trello : null;
       const producao = producoes.doRoteiro({ roteiro: r.id, card: enviado?.card });
       // o Roteiro sendo escrito (#189) ainda não chegou à fila: o ciclo está no Escrevendo, desde que ele começou
       const escrito = r.escrito ? { escrito: r.escrito, escritoEm: r.criadoEm ?? null } : {};
@@ -5267,7 +5303,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // como anda, na produção da arte, o que já foi para o Trello, e quais roteiros (enviados ou na fila de revisão)
       // estão na lista de prioridade; só dos roteiros que a pessoa vê
       const linhas = linhasPara(eu);
-      const enviado = (l) => l.envio_estado === 'enviado' || l.envio_estado === 'duplicado';
+      // #347: o reenvio herdado segue no card de antes, que continua na produção
+      const enviado = (l) => l.envio_estado === 'enviado' || l.envio_estado === 'duplicado' || l.envio_estado === ENVIO_HERDADO;
       const itens = linhas.map((l) => ({ id: l.id, card: l.envio_card, claquete: JSON.parse(l.meta).claquete ?? '', ...(enviado(l) ? {} : { naFila: true }) }));
       // a prioridade que vale (#247): a da lista do e-mail, ou o ajuste à mão enquanto a lista não muda a claquete
       const dados = prioridade.noAndamento(await trello.andamento(itens), itens);
@@ -5869,6 +5906,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       else if (o === 'arte') r = await cardDaProducao.arte(corpo, ctx);
       else r = fogoNaTela(corpo, ctx);
       if (r.status !== 200) return json(res, r.status, r.corpo);
+      // #347: a arte do pedido apagada, devolvida (o desfazer) ou incluída também regrava a coluna das artes e a quantidade
+      // no Teable (só as do pedido: a alteração tem a lista dela e não vai à coluna)
+      if (o === 'arte' && ['apagar', 'voltar', 'incluir'].includes(corpo.acao) && r.corpo.feito?.eventos?.length && corpo.alteracao !== true && !ehAlteracao(String(corpo.arte ?? ''))) {
+        const avisos = await mudancaDeArte.noTeable(r.corpo.producao?.id ?? String(corpo.producao));
+        if (avisos.length && !r.corpo.aviso) r.corpo.aviso = avisos[0];
+      }
       // as automáticas da arte (#237): marcar a última arte põe o "Em aprovação"; a alteração, a "Alteração"
       if (o === 'arte') await sincronizarAutomaticas(r.corpo.producao?.id ?? String(corpo.producao));
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
@@ -6098,6 +6141,44 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
       producoes.semPerguntar(producao, typeof corpo.arte === 'string' ? corpo.arte : '');
       return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
+    }
+    if (caminho === '/api/producoes/arte-em-duvida') {
+      // "qual arte é esta?" (#347): a arte do texto mudada que não casou sozinha com nenhuma do card (duas ou mais
+      // parecidas, sem nome de antes). { producao, texto (o nome no texto), arte (a do card que é ela), desfazer? }: a
+      // arte do card ganha o nome do texto pela mudança de arte (a Produção, o checklist do Trello, a coluna do Teable e
+      // a linha do tempo), com quem apontou; o desfazer devolve o nome de antes e a pergunta. Os dois são de quem mexe
+      // nas Produções. Responde { ok, aviso?, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      const naPraca = recusaNaPraca(eu, 'producoes', producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
+      const [texto, arte] = [corpo.texto, corpo.arte].map((x) => (typeof x === 'string' ? x.trim().slice(0, 500) : ''));
+      if (!texto || !arte) return json(res, 400, { erro: 'Falta a arte do texto e a do card.' });
+      const quem = { email: eu.email, nome: eu.nome || eu.email };
+      const k = chaveDeArte;
+      const artes = producoes.uma(producao).artes;
+      let feito;
+      if (corpo.desfazer === true) {
+        // o desfazer: a arte volta ao nome de antes, e a pergunta volta
+        const atual = artes.find((a) => k(a) === k(texto));
+        if (!atual || artes.some((a) => k(a) === k(arte))) return json(res, 409, { erro: 'Essa arte já mudou de novo: não dá para desfazer.' });
+        const desfaz = producoes.ultimaApontada(producao, arte, atual);
+        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: atual, depois: arte }], desfaz });
+        // a pergunta como estava (a tela a guardou para o desfazer): as opções valem só as que o card ainda tem
+        const opcoes = Array.isArray(corpo.opcoes) ? corpo.opcoes.filter((o) => typeof o === 'string').map((o) => o.slice(0, 500)).slice(0, 20) : [];
+        producoes.semDuvida(producao, texto, { texto, antes: typeof corpo.antes === 'string' ? corpo.antes.slice(0, 500) : '', opcoes: opcoes.length ? opcoes : [arte], quem, quando: new Date().toISOString() });
+      } else {
+        const duvida = producoes.artesEmDuvida(producao).find((d) => k(d.texto) === k(texto));
+        const daCard = duvida?.opcoes.find((o) => k(o) === k(arte));
+        if (!duvida || !daCard) return json(res, 409, { erro: 'Essa pergunta já foi respondida.' });
+        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: daCard, depois: duvida.texto }] });
+        producoes.semDuvida(producao, texto);
+      }
+      avisarAsTelas();
+      return json(res, 200, { ok: true, ...(feito.avisos?.length ? { aviso: feito.avisos[0] } : {}), aberta: await abertaNaTela(producao, eu) });
     }
     if (caminho === '/api/producoes/nota') {
       // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o
@@ -7000,6 +7081,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       artesDoCard: (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })),
       // as artes que saíram do texto do roteiro e esperam a confirmação para sair do card (#255)
       foraDoTexto: producoes.foraDoTexto(id),
+      // #347: as artes do texto que não casaram sozinhas com nenhuma do card: "qual arte é esta?"
+      artesEmDuvida: producoes.artesEmDuvida(id),
       // a versão do Roteiro, pela regra de versaoDoRoteiro (src/modelo/versoes.ts): V1 sem versão nova
       roteiro: roteiro
         ? {

@@ -41,11 +41,24 @@ export const dataCurtaComDia = (iso: string) => {
   return `${dia}, ${m[3]}/${m[2]}`;
 };
 
-/** A exibição curta, com o período de duas datas da claquete quando ele começa nela (#342): "sáb, 26/12 a dom, 10/01". */
-export const exibicaoCurtaComDia = (claquete: string, iso: string) => {
-  const periodo = periodoDaClaquete(claquete, iso);
-  return periodo ? `${dataCurtaComDia(periodo.de)} a ${dataCurtaComDia(periodo.ate)}` : dataCurtaComDia(iso);
+/** "20/9": o dia e o mês, sem o zero na frente. */
+export const diaEMes = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${+m[3]}/${+m[2]}` : '';
 };
+
+/**
+ * O texto da exibição com o período da claquete (#342, #346), um só para todas as telas: o de duas datas ("26/12 A
+ * 10/1") e o do mesmo mês ("8 A 20/9"), quando ele começa na exibição (`periodoDaClaquete`). `dia` escreve cada dia no
+ * jeito da tela (`dataCurtaComDia` na Fila, `dataPorExtenso` na revisão, o `diaEscrito` do card).
+ * - 'inteiro' (a Fila, a revisão e o card): "sáb, 26/12 a dom, 10/01"; sem período, o dia.
+ * - 'ate' (junto do dia, na agenda e na pauta, que já mostram o começo): "até 10/1"; sem período, nada.
+ */
+export function textoDaExibicao(claquete: string | null | undefined, iso: string, forma: 'inteiro' | 'ate' = 'inteiro', dia: (iso: string) => string = forma === 'ate' ? diaEMes : dataCurtaComDia): string {
+  const periodo = periodoDaClaquete(claquete ?? '', iso);
+  if (forma === 'ate') return periodo ? `até ${dia(periodo.ate)}` : '';
+  return periodo ? `${dia(periodo.de)} a ${dia(periodo.ate)}` : dia(iso);
+}
 
 export function haQuantoTempo(iso: string, agora = Date.now()): string {
   const s = Math.max(0, Math.round((agora - new Date(iso).getTime()) / 1000));
