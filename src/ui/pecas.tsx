@@ -184,6 +184,27 @@ export function Conta({ n, rotulo }: { n: number; rotulo: string }) {
 }
 
 /**
+ * A divisória recolhível (#159, #284; a da semana da Minha escala, #323): o nome (o dia, a semana) e o fio até a borda;
+ * o clique recolhe ou abre o grupo que vem embaixo, e a recolhida mostra a `Conta` (sem nada a contar, só o nome). A mesma nas colunas das Produções
+ * (`DivisoriaDoDia`) e na Minha escala do Hoje. As classes são as `prod-dia-*` (producoes.css).
+ * @param mao o nome à mão ("hoje", "esta semana"): 'mao' ou 'mao hoje' (em `--ultra`)
+ * @param conta o rótulo da contagem para o leitor de tela ("3 cards", "2 plantões")
+ */
+export function DivisoriaRecolhivel({ nome, mao = '', n, conta, recolhida, alternar, className = '', atributos }: { nome: string; mao?: '' | 'mao' | 'mao hoje'; n: number; conta: string; recolhida: boolean; alternar: () => void; className?: string; atributos?: Record<`data-${string}`, string> }) {
+  return (
+    <div className={`prod-dia${className ? ` ${className}` : ''}`} {...atributos} data-recolhido={recolhida || undefined}>
+      <h4 className={`prod-dia-nome${mao ? ` ${mao}` : ''}`}>
+        <button type="button" className="prod-dia-botao" aria-expanded={!recolhida} aria-label={`${recolhida ? 'Mostrar' : 'Recolher'} ${nome}: ${conta}`} onClick={alternar}>
+          <Icone nome="baixo" tam={12} traco={2.4} />
+          <span>{nome}</span>
+          {recolhida && n > 0 && <Conta n={n} rotulo={conta} />}
+        </button>
+      </h4>
+    </div>
+  );
+}
+
+/**
  * O vazio à mão (#171): o texto curto (na letra do texto e reto, #262), no lugar de uma lista, de uma coluna ou de uma busca que
  * não tem nada ("nada aqui", "ninguém", "nada com “x”"). Um só desenho em todas as telas; os vazios que explicam
  * (os de formulário) ficam no texto comum.

@@ -19,7 +19,7 @@ import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
-import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -700,19 +700,8 @@ type ItemDaColuna = { tipo: 'dia'; dia: string | null; n: number; recolhida: boo
     #167) e o fio até a borda; o clique recolhe ou abre o grupo (os cards fecham e abrem a vaga, com as Vagas), e a
     recolhida mostra a contagem. O que está recolhido fica lembrado por pessoa. */
 function DivisoriaDoDia({ dia, n, hoje, recolhida, alternar }: { dia: string | null; n: number; hoje: string; recolhida: boolean; alternar: () => void }) {
-  const mao = dia === hoje ? ' mao hoje' : dia === vizinho(hoje, -1) || dia === vizinho(hoje, 1) ? ' mao' : '';
-  const nome = dia ? diaEscrito(dia, hoje) : 'sem data';
-  return (
-    <div className="prod-dia" data-dia={dia ?? 'sem-data'} data-recolhido={recolhida || undefined}>
-      <h4 className={`prod-dia-nome${mao}`}>
-        <button type="button" className="prod-dia-botao" aria-expanded={!recolhida} aria-label={`${recolhida ? 'Mostrar' : 'Recolher'} ${nome}: ${plural(n, 'card', 'cards')}`} onClick={alternar}>
-          <Icone nome="baixo" tam={12} traco={2.4} />
-          <span>{nome}</span>
-          {recolhida && <Conta n={n} rotulo={plural(n, 'card', 'cards')} />}
-        </button>
-      </h4>
-    </div>
-  );
+  const mao = dia === hoje ? 'mao hoje' : dia === vizinho(hoje, -1) || dia === vizinho(hoje, 1) ? 'mao' : '';
+  return <DivisoriaRecolhivel nome={dia ? diaEscrito(dia, hoje) : 'sem data'} mao={mao} n={n} conta={plural(n, 'card', 'cards')} recolhida={recolhida} alternar={alternar} atributos={{ 'data-dia': dia ?? 'sem-data' }} />;
 }
 
 /** O Produzir, o Entregar e a volta para a Entrada de um card (#110, #111, #112), com o desfazer: a peça única das

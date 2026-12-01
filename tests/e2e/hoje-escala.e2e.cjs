@@ -1,4 +1,4 @@
-// Ponta a ponta da Minha escala no Hoje (#320), rodado à parte do vitest: `npm run e2e:hoje-escala`.
+// Ponta a ponta da Minha escala no Hoje (#320; #323: 21 dias por semana), rodado à parte do vitest: `npm run e2e:hoje-escala`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable de mentira e
 // pessoas fictícias. Na escala da arte, a Nina (designer) trabalha de segunda a sexta na Manhã, está de folga amanhã e
@@ -7,8 +7,10 @@
 // depois de amanhã faz o plantão das 10h às 19h; o Bruno está de DM depois de amanhã. A Lia é das duas equipes (um
 // papel que herda do Designer e edita): a Manhã da arte todos os dias e a manhã da edição hoje.
 // Confere, no navegador:
-// 1. a Nina vê a Minha escala na coluna da direita: os 7 dias (hoje em destaque, a folga de amanhã), o plantão do
-//    sábado na semana e nos próximos plantões;
+// 1. a Nina vê a Minha escala na coluna da direita: os 21 dias agrupados por semana (de segunda a domingo, a divisória
+//    recolhível das Produções; abertas as semanas dos 7 dias a partir de hoje, as outras recolhidas com a conta dos
+//    plantões; abrir e recolher), hoje em destaque, a folga de amanhã, o plantão do sábado nos dias e nos próximos
+//    plantões (os mesmos 21 dias);
 // 2. um toque abre a escala da equipe por cima do Hoje (o painel do card aberto): a semana pessoa × dia com a Nina
 //    primeiro, em destaque; as setas andam a semana e o "voltar para hoje" volta; a busca filtra as pessoas; o Esc fecha;
 // 3. o Téo vê a escala da edição: o turno com a ilha, a folga, o plantão do turno especial; na equipe, o Bruno "fora";
@@ -174,7 +176,7 @@ async function coerente(p, onde) {
   assert.equal(larga, false, `${onde}: a semana da equipe cabe no painel`);
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
-    { onde: 'o bloco', itens: '.hoje-escala-dia, .hoje-escala-plantao, .hoje-escala-abrir', bloco: '.hoje-bloco[data-bloco="escala"]' },
+    { onde: 'o bloco', itens: '.hoje-escala-dia, .hoje-escala-divisoria, .hoje-escala-plantao, .hoje-escala-abrir', bloco: '.hoje-bloco[data-bloco="escala"]' },
     { onde: 'o dia', filhos: '.hoje-escala-dia' },
     { onde: 'o turno', filhos: '.hoje-escala-turno', exceto: 'bolinha-estado' },
     { onde: 'a cabeça do painel', filhos: '.hoje-escala-aberta-cabeca' },
@@ -213,7 +215,13 @@ async function rodar() {
       const { ctx, p, erros } = await abrir(b, s, NINA);
       assert.deepEqual(await p.locator('.hoje-lateral .hoje-bloco').evaluateAll((bs) => bs.map((e) => e.dataset.bloco)), ['escala', 'fila'], 'a Minha escala na coluna da direita, antes da Fila');
       const dias = await meusDias(p, 'arte');
-      assert.equal(dias.length, 7);
+      // as semanas: de segunda a domingo, nos 21 dias; abertas as dos 7 dias a partir de hoje
+      const semanas = await p.locator('.hoje-escala[data-equipe="arte"] .hoje-escala-grupo').evaluateAll((gs) => gs.map((g) => [g.dataset.semana, !!g.querySelector('.prod-dia[data-recolhido]'), g.querySelector('.prod-dia-botao span').textContent]));
+      const segunda = (iso) => mais(iso, -((semana(iso) + 6) % 7));
+      const esperadas = [...new Set(Array.from({ length: 21 }, (_, i) => segunda(mais(hoje, i))))];
+      assert.deepEqual(semanas.map((x) => x[0]), esperadas, 'as semanas de segunda a domingo nos 21 dias');
+      assert.deepEqual(semanas.map((x) => x[1]), esperadas.map((x) => x > mais(hoje, 6)), 'abertas as semanas dos 7 dias a partir de hoje');
+      assert.equal(dias.length, Array.from({ length: 21 }, (_, i) => mais(hoje, i)).filter((d) => segunda(d) <= mais(hoje, 6)).length, 'os dias das semanas abertas');
       assert.equal(dias[0][0], hoje);
       assert.equal(await p.locator('.hoje-escala-dia[data-hoje]').count(), 1, 'hoje em destaque');
       assert.match(dias[0][2], /hoje/);
@@ -221,9 +229,20 @@ async function rodar() {
       assert.deepEqual(dias[1].slice(0, 2), [mais(hoje, 1), 'folga']);
       const doSabado = dias.find((d) => d[0] === sabado);
       if (doSabado) assert.match(doSabado[2], /Manhã 7h–16h plantão$/i);
-      assert.deepEqual(await plantoes(p, 'arte'), sabado.slice(0, 7) === hoje.slice(0, 7) ? [sabado] : []);
+      // o plantão nos mesmos 21 dias, mesmo no mês seguinte
+      assert.deepEqual(await plantoes(p, 'arte'), [sabado]);
+      // a última semana, recolhida: abre (os dias até o 21º) e recolhe de novo
+      const ultima = p.locator('.hoje-escala[data-equipe="arte"] .hoje-escala-grupo').last();
+      await ultima.locator('.prod-dia-botao').click();
+      await ultima.locator(`.hoje-escala-dia[data-dia="${mais(hoje, 20)}"]`).waitFor();
+      assert.equal(await p.locator(`.hoje-escala[data-equipe="arte"] .hoje-escala-dia[data-dia="${mais(hoje, 21)}"]`).count(), 0, 'só os 21 dias');
+      await coerente(p, 'o Hoje da Nina, com a última semana aberta');
+      await capturar(p, 'hoje-escala-designer-computador-claro-semana-aberta');
+      await ultima.locator('.prod-dia-botao').click();
+      await ultima.locator('.prod-dia[data-recolhido]').waitFor();
+      await ultima.locator('.hoje-escala-dia').waitFor({ state: 'detached' });
       assert.match(await p.locator('.hoje-bloco[data-bloco="escala"] .hoje-bloco-sub').innerText(), /da arte/);
-      ok('a Nina vê a Minha escala: os 7 dias (hoje em destaque, a folga de amanhã) e o plantão do sábado');
+      ok('a Nina vê a Minha escala: os 21 dias por semana (abrir e recolher), hoje em destaque, a folga de amanhã e o plantão do sábado');
       await coerente(p, 'o Hoje da Nina');
 
       /* ---------- 2. a escala da equipe por cima do Hoje ---------- */
@@ -273,7 +292,7 @@ async function rodar() {
       assert.deepEqual(dias[1].slice(0, 2), [mais(hoje, 1), 'folga']);
       assert.match(dias[2][2], /10h–19h.*plantão$/i);
       assert.equal(dias[3][1], 'sem', 'o dia sem escala publicada');
-      assert.ok((await plantoes(p, 'edicao')).includes(mais(hoje, 2)) || mais(hoje, 2).slice(0, 7) !== hoje.slice(0, 7), 'o plantão do turno especial');
+      assert.ok((await plantoes(p, 'edicao')).includes(mais(hoje, 2)), 'o plantão do turno especial');
       assert.match(await p.locator('.hoje-bloco[data-bloco="escala"] .hoje-bloco-sub').innerText(), /da edição/);
       await abrirAEquipe(p);
       const editores = await linhas(p);

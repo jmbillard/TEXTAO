@@ -228,9 +228,10 @@ com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desf
 `equipeDoDia` (`src/modelo/hoje.ts`).
 
 **Minha escala** (no Hoje):
-O bloco de quem é da arte ou da edição (#320): a **semana** da pessoa (os 7 dias a partir de hoje: o turno com as horas
-e a ilha, a folga, a ausência; hoje em destaque) e os **próximos plantões** do mês, pela **escala da arte** (de quem é da
-arte) e pela **escala da edição** (a da Pauta, com as ausências, do editor ligado). Sem escala, o bloco não aparece. Um
+O bloco de quem é da arte ou da edição (#320): os **21 dias** da pessoa a partir de hoje (#323), agrupados por semana de
+segunda a domingo (as semanas além dos 7 primeiros dias, recolhidas; o turno com as horas e a ilha, a folga, a ausência;
+hoje em destaque; a folga num dia de semana, a da 5x2, no fundo tingido) e os **próximos plantões** nesses mesmos 21 dias
+(a virada do mês não esconde plantão), pela **escala da arte** (de quem é da arte) e pela **escala da edição** (a da Pauta, com as ausências, do editor ligado). Sem escala, o bloco não aparece. Um
 toque abre a **escala da equipe** por cima do Hoje: a semana pessoa × dia, você primeiro, com as setas e a busca; quem é
 das duas equipes vê as duas, em abas. A regra é `minhaEscala` (`src/modelo/minhaEscala.ts`).
 
