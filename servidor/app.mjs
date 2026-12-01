@@ -112,7 +112,7 @@ import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/prod
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
-import { criarCardDaProducao } from './card-da-producao.mjs';
+import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
@@ -6281,7 +6281,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte, do designer do card e do administrador.' });
       const [arte, nome] = [corpo.arte, corpo.nome].map((x) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : ''));
       if (!arte || !chaveDeArte(nome)) return json(res, 400, { erro: 'Falta a arte e o nome novo.' });
-      if (nome.length > 120) return json(res, 400, { erro: 'O nome da arte tem no máximo 120 letras.' });
+      if (nome.length > NOME_DA_ARTE) return json(res, 400, { erro: `O nome da arte tem no máximo ${NOME_DA_ARTE} letras.` });
       if (ehAlteracao(arte) || ehAlteracao(nome)) return json(res, 400, { erro: 'A alteração não se renomeia na lista das artes.' });
       const k = chaveDeArte;
       const atual = p.artes.find((a) => a === arte) ?? p.artes.find((a) => k(a) === k(arte));

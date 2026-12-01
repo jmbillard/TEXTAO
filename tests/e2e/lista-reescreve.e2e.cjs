@@ -220,7 +220,12 @@ async function noCard(navegador, s, { tema, celular }) {
         await p.locator('.desfazer', { hasText: 'virou' }).waitFor({ timeout: 3000 });
         if (visao === 'designer') {
           // o texto do roteiro mudou: a cópia da fila guardada
-          const r = await (await como(s, LIA)(`/roteiros/${id}`)).json();
+          // (a lista muda na hora; o servidor responde logo depois)
+          let r = null;
+          for (let i = 0; i < 25 && !/A PARTIR DE 2\/12/.test(JSON.stringify(r?.doc ?? '')); i++) {
+            if (r) await p.waitForTimeout(200);
+            r = await (await como(s, LIA)(`/roteiros/${id}`)).json();
+          }
           assert.match(JSON.stringify(r.doc), /"text":"A PARTIR DE 2\/12","marks":\[\{"type":"arte","attrs":\{"id":"b1"/, `${onde}: a marca no texto do roteiro`);
         } else {
           // o administrador sem a ligação: a linha do tempo diz quem mudou na lista
