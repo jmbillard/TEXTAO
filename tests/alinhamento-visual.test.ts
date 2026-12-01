@@ -78,6 +78,16 @@ describe('o alinhamento visual das telas (#264)', () => {
     expect(montar).not.toMatch(/\.montar-turno-(cab h2|h) \{[^}]*var\(--(mono|serifa)\)/);
   });
 
+  it('os horários, a ilha e os turnos na Inter, no Montar e na Pauta (#332): a mono é só para a claquete', () => {
+    const css = ['montarPauta.css', 'campoDaIlha.css', 'pauta.css'].map((f) => ler(join(RAIZ, 'src', 'ui', f))).join('\n');
+    const regras = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, corpo]) => ({ sel: sel.trim(), corpo }));
+    const comMono = regras.filter((r) => /var\(--mono\)/.test(r.corpo)).map((r) => r.sel);
+    const numeros = /\.montar-in\.hora|\.montar-in\.ilha|\.ilha-rotulo|\.montar-leve b|\.montar-grava b|\.pauta-turno|\.pauta-minha-meta|\.pauta-editor-meta|\.pauta-coluna-ilha/;
+    expect(comMono.filter((s) => numeros.test(s))).toEqual([]);
+    // nada de número em itálico (#264): a ilha da coluna da Pauta fica em pé
+    expect(regras.filter((r) => /\.pauta-coluna-ilha/.test(r.sel) && /italic/.test(r.corpo)).map((r) => r.sel)).toEqual([]);
+  });
+
   it('nenhum botão de escolha em laranja cheio (o .cats) e as amostras do tema sem a sombra de cor própria', () => {
     const css = ler(join(RAIZ, 'src', 'estilos.css'));
     expect(css).not.toMatch(/\.cats button\[aria-(checked|pressed)='true'\][^{]*\{[^}]*background: var\(--ultra\)/);
