@@ -236,6 +236,8 @@ button.cu-titulo:hover { background: var(--neutro); }
    fronteira de uma parte (CaminhoNumaLinha); a última sempre aparece e, se nem ela cabe, quebra dentro da caixa. A
    cópia escondida que mede as partes não tem largura: não vaza nem rola */
 .cdc-texto { position: relative; display: block; }
+/* #294: o caminho vazio (sem atração nem filme, nada digitado), para quem só lê: a linha em branco no lugar do caminho */
+.cdc-texto.cdc-vazio { min-height: 1.45em; }
 .cdc-linha { display: block; white-space: nowrap; }
 .cdc-linha .cdc-parte, .cdc-medida .cdc-parte { white-space: nowrap; }
 .cdc-texto.quebra .cdc-linha, .cdc-texto.quebra .cdc-linha .cdc-parte { white-space: normal; overflow-wrap: anywhere; }

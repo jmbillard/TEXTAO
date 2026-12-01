@@ -2123,38 +2123,47 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           const novela = cardDe(p, 'Novela Sinfonia').locator('.prod-claquete');
           await novela.scrollIntoViewIfNeeded();
           await tocar(novela);
-          // #294: sem atração e sem caminho digitado, nada montado pela metade: só o Vazio, sem frase
+          // #294: sem atração e sem caminho digitado, os campos dos caminhos aparecem vazios: nada montado pela metade,
+          // sem as lacunas, sem caminho de exemplo e sem frase; o copiar travado
           const secaoDosCaminhos = painel.locator('.cu-secao[data-secao="caminhos"]');
-          await secaoDosCaminhos.locator('.vazio-a-mao', { hasText: 'sem caminhos' }).waitFor();
-          assert.equal(await secaoDosCaminhos.locator('.caminhos-do-card, .cdc-falta').count(), 0, `${nome}: sem os caminhos pela metade`);
-          assert.doesNotMatch(await secaoDosCaminhos.innerText(), /Ligue a atração|categoria|atração\b.*\\/i, `${nome}: sem frase e sem lacuna`);
+          await secaoDosCaminhos.locator('.cdc-caminho[data-vazio]').first().waitFor();
+          assert.deepEqual(await secaoDosCaminhos.locator('.cdc-caminho').evaluateAll((l) => l.map((e) => [e.dataset.caminho, e.hasAttribute('data-vazio')])), [['base', true], ['saida', true], ['projeto', true]], `${nome}: os três campos, vazios`);
+          assert.equal(await secaoDosCaminhos.locator('.cdc-falta, .cdc-linha, .vazio-a-mao').count(), 0, `${nome}: sem lacuna e sem caminho pela metade`);
+          assert.doesNotMatch(await secaoDosCaminhos.innerText(), /Ligue a atração|sem caminhos|categoria|arte-ficticia/i, `${nome}: sem frase e sem exemplo`);
+          assert.ok(await secaoDosCaminhos.locator('.cdc-caminho[data-vazio] .copiar-caminho-icone').evaluateAll((l) => l.length === 3 && l.every((b) => b.disabled)), `${nome}: o copiar travado no campo vazio`);
+          for (const campo of ['Bases · EDIT RJ', 'Saída da arte', 'Projeto']) assert.equal(await secaoDosCaminhos.getByRole('combobox', { name: `O caminho: ${campo}` }).inputValue(), '', `${campo}: o campo aberto, vazio`);
           await capturarOCard(p, `${n++}-sem-atracao-${nome}`);
-          // #300: o convite sem a frase de explicação, só os botões (#294: e o "+ caminho", para digitar um)
-          assert.deepEqual((await painel.locator('.cu-convite').innerText()).split('\n').map((x) => x.trim()).filter(Boolean), ['Ligar a atração', '+ caminho'], 'o convite sem texto explicativo');
-          // #294: o "+ caminho" mostra os caminhos (abrindo a vaga), com o pedaço que falta tracejado, para digitar um
-          await painel.getByRole('button', { name: '+ caminho' }).click();
-          await secaoDosCaminhos.locator('.vaga-y.entrando .caminhos-do-card').waitFor();
-          await painel.locator('.cda-saida .cdc-linha .cdc-falta').waitFor();
-          assert.equal(await painel.locator('.cda-saida .cdc-linha .cdc-falta').textContent(), 'atração');
-          assert.equal(await painel.locator('.cda-saida .cdc-texto').getAttribute('aria-label'), '\\\\arte-ficticia\\PROMO\\OUTPUT\\atração', `${nome}: a raiz das atrações antes do que falta`);
-          assert.equal(await painel.locator('.cda-saida .copiar-caminho').count(), 0, 'sem a atração, não copia');
-          assert.equal(await painel.getByRole('button', { name: '+ caminho' }).count(), 0, 'o "+ caminho" sai quando os caminhos aparecem');
-          // digitado um caminho, ele fica: o card aberto de novo mostra os caminhos sem a atração
-          await painel.locator('.cda-saida .cdc-editar').click();
-          const campoDaSaida = painel.getByRole('combobox', { name: 'O caminho: Saída da arte' });
-          await campoDaSaida.fill('\\\\arte-ficticia\\PROMO\\AVULSOS');
+          // #300: o convite sem a frase de explicação, só o botão
+          assert.equal((await painel.locator('.cu-convite').innerText()).trim(), 'Ligar a atração', 'o convite sem texto explicativo');
+          // #294: digitar direto no campo, com o autocompletar: o começo conhecido pelo que se digita, o Tab aceita e as
+          // pastas seguintes já se oferecem; nada se preenche sozinho
+          const campoDaSaida = secaoDosCaminhos.getByRole('combobox', { name: 'O caminho: Saída da arte' });
+          await campoDaSaida.click();
+          assert.equal(await campoDaSaida.getAttribute('aria-expanded'), 'false', 'o campo vazio não abre a lista sozinho');
+          await campoDaSaida.pressSequentially('ar');
+          await secaoDosCaminhos.getByRole('option', { name: /arte-ficticia/ }).first().waitFor();
+          await campoDaSaida.press('Tab');
+          assert.equal(await campoDaSaida.inputValue(), '\\\\arte-ficticia\\', 'o Tab aceita o começo, com a barra no fim');
+          await secaoDosCaminhos.getByRole('option', { name: 'PROMO' }).waitFor();
+          await campoDaSaida.press('Tab');
+          assert.equal(await campoDaSaida.inputValue(), '\\\\arte-ficticia\\PROMO');
+          await campoDaSaida.pressSequentially('\\AV');
+          assert.equal(await campoDaSaida.getAttribute('aria-expanded'), 'false', 'sem pasta conhecida que comece assim, nada');
+          await campoDaSaida.pressSequentially('ULSOS');
           await campoDaSaida.press('Enter');
-          await painel.locator('.cda-saida[data-completo][data-ajustado]').waitFor();
+          await secaoDosCaminhos.locator('.cda-saida[data-completo][data-ajustado]').waitFor();
+          assert.equal((await secaoDosCaminhos.locator('.cda-saida .cdc-texto').getAttribute('aria-label')).replace(/\s/g, ''), '\\\\arte-ficticia\\PROMO\\AVULSOS');
+          // digitado, ele fica: o card aberto de novo mostra a saída; as bases e o projeto continuam vazios
           await p.keyboard.press('Escape');
           await painel.waitFor({ state: 'detached' });
           await tocar(novela);
           await painel.locator('.cda-saida[data-completo][data-ajustado]').waitFor();
-          assert.equal(await painel.locator('.cu-secao[data-secao="caminhos"] .vazio-a-mao').count(), 0, `${nome}: com o caminho digitado, sem o Vazio`);
+          assert.deepEqual(await secaoDosCaminhos.locator('.cdc-caminho[data-vazio]').evaluateAll((l) => l.map((e) => e.dataset.caminho)), ['base', 'projeto'], `${nome}: só o digitado deixa de ser vazio`);
           db.prepare("UPDATE producoes SET caminhos_a_mao = NULL WHERE claquete LIKE 'Novela Sinfonia%'").run();
           await p.keyboard.press('Escape');
           await painel.waitFor({ state: 'detached' });
           await tocar(novela);
-          await secaoDosCaminhos.locator('.vazio-a-mao', { hasText: 'sem caminhos' }).waitFor();
+          await secaoDosCaminhos.locator('.cda-saida[data-vazio]').waitFor();
           // #300: os "+ …" (o BotaoDeIncluir) sem sublinhado; ele aparece no hover e no foco do teclado, com o foco à vista
           const sublinhado = (l) => l.evaluate((e) => getComputedStyle(e).textDecorationLine);
           const maisArte = painel.getByRole('button', { name: '+ arte' });
@@ -2171,12 +2180,10 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           await painel.locator('.cu-convite').getByRole('button', { name: 'Ligar a atração' }).click();
           await painel.getByRole('textbox', { name: 'Buscar atração' }).fill('festa');
           await painel.getByRole('option', { name: 'Festa na Praça' }).click();
-          // #294: ligada a atração, o Vazio fecha a vaga e os caminhos abrem a deles, com as partes entrando
-          await secaoDosCaminhos.locator('.vaga-y.entrando .caminhos-do-card').waitFor();
+          // #294: ligada a atração, os campos se preenchem pela regra, com as partes entrando
           await painel.locator('.cdc-caminho.novo').first().waitFor();
           await painel.locator('.cda-saida[data-completo]').waitFor();
-          // o Vazio fecha a vaga dele e sai
-          await secaoDosCaminhos.locator('.vazio-a-mao').waitFor({ state: 'detached' });
+          assert.equal(await secaoDosCaminhos.locator('.cdc-caminho[data-vazio]').count(), 0, `${nome}: ligada a atração, nenhum vazio`);
           await p.keyboard.press('Escape');
           await painel.waitFor({ state: 'detached' });
           db.prepare("UPDATE producoes SET atracao = NULL WHERE claquete LIKE 'Novela Sinfonia%'").run();
@@ -6796,7 +6803,7 @@ async function ladoALado(navegador, pasta, sufixo, [esquerda, direita]) {
 }
 
 /**
- * As capturas do #294 (antes e depois): o card aberto da Novela com os Caminhos sem atração e sem caminho digitado, com
+ * As capturas do #294 (antes e depois): o card aberto da Novela com os campos dos Caminhos sem atração e sem caminho digitado (e o autocompletar aberto), com
  * um caminho digitado (sem atração) e com a atração ligada, nas visões designer (a Lia) e editor (o Edu), no computador
  * e no celular, no claro e no escuro. O card inteiro e o recorte da seção. As capturas em FOTOS_294.
  */
@@ -6822,6 +6829,7 @@ async function asFotosDo294(navegador, url, db) {
       for (const [tela, opcoes] of TELAS)
         for (const tema of ['light', 'dark']) {
           const nome = `${PREFIXO}-${estado}-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+          db.prepare("UPDATE producoes SET atracao = ?, caminhos_a_mao = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(atracao, aMao);
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
           p.setDefaultTimeout(15_000);
           await p.locator('.prod-bloco').first().waitFor();
@@ -6841,6 +6849,16 @@ async function asFotosDo294(navegador, url, db) {
           await secao.scrollIntoViewIfNeeded();
           await p.waitForTimeout(200);
           await secao.screenshot({ path: join(PASTA, `secao-${nome}.png`) });
+          // o autocompletar aberto no campo vazio da saída (#294)
+          if (PREFIXO === 'depois' && estado === 'sem-atracao' && funcao === 'designer') {
+            const campo = secao.getByRole('combobox', { name: 'O caminho: Saída da arte' });
+            await campo.click();
+            await campo.pressSequentially('ar');
+            await campo.press('Tab');
+            await secao.getByRole('option').first().waitFor();
+            await p.waitForTimeout(300);
+            await capturarOCardEm(p, join(PASTA, `${PREFIXO}-sugestoes-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}.png`));
+          }
           await ctx.close();
         }
   }

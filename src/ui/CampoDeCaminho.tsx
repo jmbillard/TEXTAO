@@ -57,8 +57,10 @@ export function CampoDeCaminho({
     const feito = aplicarSugestao(valor, e.selectionStart ?? valor.length, sugestoes, sugestoes.opcoes[k]);
     cursorDepois.current = feito.cursor;
     mudar(feito.texto);
-    // a pasta escolhida já mostra as que vêm depois só quando se digita a barra; o token fecha a lista
-    setSugestoes(null);
+    // a pasta escolhida já mostra as que vêm depois só quando se digita a barra; o token fecha a lista. O começo do
+    // caminho (#294) entra com a barra no fim: as pastas seguintes já se oferecem
+    if (/[\\/]$/.test(feito.texto.slice(0, feito.cursor))) sugerir(feito.texto, feito.cursor);
+    else setSugestoes(null);
   };
 
   const lista = sugestoes?.opcoes ?? [];
