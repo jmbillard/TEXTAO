@@ -6804,7 +6804,10 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
     assert.equal(await ia.getAttribute('aria-label'), 'uso de IA');
     assert.equal(await ia.locator('svg').count(), 1, `${nome}: o brilho na IA`);
   }
-  // alinhados às colunas: o "arte" no começo da bolinha, o "complexidade" pelo fim do fogo, o "IA" no meio do brilho
+  // alinhados às colunas: o "arte" no começo da bolinha, o "complexidade" pelo fim do fogo, o "IA" no meio do brilho.
+  // A medida espera o fim do movimento do card (#307): o card que ainda cresce do card da lista (a escala) desalinhava
+  // as medidas em até 2 px, conforme o instante (as animações sem fim, como o fogo, não contam)
+  await painel.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))));
   const linha = secao.locator('.pa-arte').first();
   const [arte, cx, ia, b, fogo, brilho] = await Promise.all([titulos.locator('.pa-titulo-arte'), titulos.locator('.pa-titulo-cx'), titulos.locator('.pa-titulo-ia'), linha.locator('.b'), linha.locator('.cx'), linha.locator('.pa-ia')].map((l) => l.boundingBox()));
   assert.ok(Math.abs(arte.x + 4 - b.x) <= 2, `${nome}: "arte" sobre a bolinha (${arte.x}, ${b.x})`);
