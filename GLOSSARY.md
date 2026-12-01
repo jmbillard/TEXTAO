@@ -14,9 +14,12 @@ está. A data do nome é lida **pelo contexto** (#342): quando os números permi
 a que cai mais perto de hoje (no relógio de Brasília), numa janela de 7 dias atrás até 92 dias à frente, e o número
 que sobra é a versão do roteiro. "26_12_2", lido em dezembro, é 26/12, versão 2; "CCXP_26_3_12" é 3/12 em dezembro e
 26/3, versão 12, em março. Sem leitura na janela, a data fica vazia, sem chute (nem a data da redação): a Fila diz
-"data a confirmar" e pede "Confirme a data", e quem revisa escolhe o dia. O **período** "26_12 a 10_1" (também com
-"-", "até" ou "_a_") fica inteiro na claquete ("26/12 A 10/1"), aparece como período (na Fila, no card e, pelo nome,
-na agenda e na pauta) e vira o ano; para ordenar e cruzar com a pauta e as Produções, vale o começo.
+"data a confirmar" e pede "Confirme a data", com as leituras possíveis como botões ("26/12?", "12/2?", #346; um toque
+confirma) e o seletor de data. O nome continua como está ("5 6" fora da janela aparece como "5/6"). O **período**
+"26_12 a 10_1" (também com "-", "até" ou "_a_") fica inteiro na claquete ("26/12 A 10/1") e vira o ano; o do mesmo mês,
+"8 A 20/9", também é período. O período vale se qualquer parte dele cruza a janela, e não só pelo começo (#346: com hoje
+em 1/12, "20_11 a 20_12" vale). Ele aparece como período na Fila, na revisão e no card, e com "até 20/9" junto do dia na
+agenda e na pauta; para ordenar e cruzar com a pauta e as Produções, vale o começo.
 _Evitar_: título, nome do roteiro
 
 **Apelido** (da claquete):
