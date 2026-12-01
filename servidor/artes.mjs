@@ -65,10 +65,11 @@ export function contarArtes(meta, doc) {
 /**
  * Os itens do checklist que o texto do roteiro pede (#255): as artes do envio, menos as que já existem, uma por tipo
  * quando a arte tem mais de um ("HOJE (RDP)", "HOJE (CRT)"), como o envio escreve (servidor/trello.mjs, itensDoChecklist).
+ * Com `enderecoInteiro: false`, a leitura de antes do #343 (cada marca uma arte, mesmo no mesmo endereço).
  */
-export function itensDoTexto(meta, doc) {
+export function itensDoTexto(meta, doc, { enderecoInteiro = true } = {}) {
   const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
-  return artesDoEnvio(exportar(roteiro), roteiro.meta)
+  return artesDoEnvio(exportar(roteiro, new Date(), { enderecoInteiro }), roteiro.meta)
     .filter((a) => !a.existe)
     .flatMap((a) => (a.tipos?.length > 1 ? a.tipos.map((t) => `${a.texto} (${t})`) : [a.texto]));
 }

@@ -34,10 +34,6 @@
 
 /* o bloco: o cartão das Produções (a mesma borda, o raio, o fundo e a sombra), sem rolar por dentro */
 .hoje-bloco { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
-.hoje-bloco-cabeca { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 12px 18px 10px; border-bottom: 1px solid var(--regua); }
-.hoje-bloco-cabeca h2 { margin: 0; font: 400 24px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
-.hoje-bloco-sub { font: 500 13px var(--sans); color: var(--tinta3); }
-.hoje-bloco-cabeca .prod-conta { align-self: center; }
 /* o vazio solto no corpo (a Fila vazia), com o mesmo recuo dos vazios das listas; com a dobra (#333), o corpo embrulha
    o conteúdo num div (#335) */
 .hoje-bloco-corpo > .vazio-a-mao, .hoje-bloco-corpo > div > .vazio-a-mao { margin: 0; padding: 14px 18px; }
@@ -95,11 +91,7 @@
 .prod-card.item > .prod-acoes .hoje-continuar { height: 32px; min-height: 32px; padding: 0 14px; font-size: 13px; }
 /* o pé do bloco: o Novo roteiro do Escrevendo */
 .hoje-bloco-pe { display: flex; padding: 4px 18px 16px; }
-/* o bloco que recolhe (O resto do ciclo): a cabeça toda é o botão, como os grupos das Produções; recolhido, sem o fio */
-.hoje-bloco-cabeca.recolhe { align-items: center; cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color var(--rapido) var(--suave); }
-.hoje-bloco-cabeca.recolhe:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
-.hoje-bloco[data-recolhido] .hoje-bloco-cabeca { border-bottom-color: transparent; }
-.hoje-bloco[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
+/* a cabeça dos blocos (a que recolhe também) mora em estilos.css: é a mesma da lateral do roteiro (#343) */
 
 /* as artes do item: as pílulas da arte (a `ArteDaProducao` com `chip`), a bolinha numerada e o nome; a feita, riscada */
 .artes.so-lista.pa-artes.hoje-artes { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; margin: 2px 0; padding: 0; --vaga-gap: 4px; }
@@ -158,7 +150,6 @@
   .hoje-aviso-abre { padding: 12px 4px 12px 16px; }
   /* o × no tamanho do dedo */
   .hoje-aviso-tirar.botao-icone.pequeno { width: 40px; height: 40px; margin-top: 4px; }
-  .hoje-bloco-cabeca { padding: 12px 16px 10px; }
   .prod-card.item { grid-template-columns: 8px minmax(0, 1fr); grid-template-areas: 'bol id' '. artes' '. linha' '. pe' '. acoes'; padding: 12px 16px; }
   .prod-card.item > .prod-acoes { justify-content: space-between; margin-top: 6px; }
   .prod-card.item > .prod-acoes .prod-mudar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; }

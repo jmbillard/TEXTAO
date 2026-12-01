@@ -170,12 +170,12 @@ async function naRevisao(navegador, s, { tema, celular }) {
 
     // 4. os atalhos da revisão: o Ctrl+Alt+A recolhe e mostra a lista das artes
     await p.evaluate(() => document.activeElement?.blur());
-    const cab = p.locator('.mesa .cab-que-recolhe').first();
+    const cab = p.locator('.mesa .bloco-que-recolhe .prod-grupo-chev').first();
     const antes = await cab.getAttribute('aria-expanded');
     await p.keyboard.press('Control+Alt+a');
-    await p.waitForFunction((a) => document.querySelector('.mesa .cab-que-recolhe')?.getAttribute('aria-expanded') !== a, antes, { timeout: 3000 });
+    await p.waitForFunction((a) => document.querySelector('.mesa .bloco-que-recolhe .prod-grupo-chev')?.getAttribute('aria-expanded') !== a, antes, { timeout: 3000 });
     await p.keyboard.press('Control+Alt+a');
-    await p.waitForFunction((a) => document.querySelector('.mesa .cab-que-recolhe')?.getAttribute('aria-expanded') === a, antes, { timeout: 3000 });
+    await p.waitForFunction((a) => document.querySelector('.mesa .bloco-que-recolhe .prod-grupo-chev')?.getAttribute('aria-expanded') === a, antes, { timeout: 3000 });
     // o "?" abre os atalhos da Revisão (a lupa do topo não toma a tecla), e o Esc fecha
     await p.locator('body').click({ position: { x: 5, y: 600 } });
     await p.keyboard.press('?');

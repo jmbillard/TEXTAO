@@ -3,6 +3,7 @@ import type { ArteDoCard } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
 import { Fogo, FogoComTroca } from './fogo';
 import { Icone } from './icones';
+import { BolinhaDeEstado } from './pecas';
 import './producoes.css';
 
 /* Uma arte da Produção, como a janela do After (#160, #174): a bolinha laranja numerada, a feita riscada (o risco se
@@ -16,7 +17,7 @@ import './producoes.css';
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, alteracao = false, chip = false, marcar, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; alteracao?: boolean; marcar?: () => void; subirFogo?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, marcar, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; subirFogo?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
   return (
     <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}`} data-arte={a.nome}>
@@ -35,6 +36,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
               nome
             )}
           </b>
+          {aviso && !chip && <AvisoNaArte texto={aviso} />}
         </span>
       </button>
       {extra}
@@ -54,6 +56,19 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
         </button>
       )}
     </li>
+  );
+}
+
+/**
+ * O aviso de uma arte na lista (#343): a `BolinhaDeEstado` da falta e o que pede atenção ("pontuação sobrando"), embaixo
+ * do nome, no texto (sem faixa). A mesma peça na lista da revisão e nas artes do card na revisão.
+ */
+export function AvisoNaArte({ texto }: { texto: string }) {
+  return (
+    <span className="aviso-na-arte">
+      <BolinhaDeEstado estado="falta" />
+      {texto}
+    </span>
   );
 }
 

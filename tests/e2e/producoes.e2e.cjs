@@ -3957,7 +3957,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
     { onde: 'a folha', filhos: 'article.folha', exceto: ['camada-riscos', 'minimapa-trilho'] },
     { onde: 'o topo', filhos: '.topo-esq' },
     { onde: 'o lado', filhos: 'aside.lado' },
-    { onde: 'as informações', itens: '.ir-status > *, .ir-pessoas > div', bloco: '.info-da-revisao' },
+    { onde: 'as informações', itens: '.ir-status > *', bloco: '.info-da-revisao' },
     { onde: 'as pessoas', filhos: '.ir-pessoas dd' },
     { onde: 'a claquete', filhos: '.claquete .nome-e-depois' },
   ];
@@ -3984,21 +3984,21 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       // a prioridade (#247): só o grifo no título do topo; nenhuma palavra de prioridade na claquete preta
       await p.locator('.topo .trilha .grifo-prioridade[data-prioridade="com"] .marca-texto').waitFor({ timeout: 5000 });
       assert.equal(await p.locator('.prio-nota, .cu-prioridade').count(), 0, `${onde}: nenhum texto de prioridade, só o grifo`);
-      // sem as pessoas e sem a linha do apelido na claquete
-      assert.equal(await p.locator('.claquete .dupla, .claquete .apelido-claquete').count(), 0, `${onde}: a claquete sem as pessoas e sem o apelido`);
-      assert.deepEqual(await p.locator('.claquete small').allInnerTexts().then((l) => l.filter((t) => /redator|editor/i.test(t))), [], `${onde}: sem Redator e Editor na claquete`);
-      // a praça veio com o roteiro da redação: travada, com o porquê
-      const pracas = p.locator('.claquete .pracas-c button');
-      assert.ok((await pracas.count()) > 0, `${onde}: as praças`);
-      for (const b of await pracas.all()) assert.ok(await b.isDisabled(), `${onde}: a praça da redação fica travada`);
-      assert.match((await pracas.first().getAttribute('title')) ?? '', /redação/, `${onde}: o porquê da praça travada`);
-      // as informações: o status, o andamento, o redator, o editor (da Pauta, sem escolher) e o designer
+      // sem a linha do apelido na claquete; as pessoas (#343) dentro dela, com as bolinhas
+      assert.equal(await p.locator('.claquete .dupla, .claquete .apelido-claquete').count(), 0, `${onde}: a claquete sem o apelido`);
+      // a praça veio com o roteiro da redação: o seletor compacto (#343) travado, com o porquê
+      const praca = p.locator('.claquete .praca-c .escolha-no-balao');
+      assert.equal(await praca.count(), 1, `${onde}: a praça`);
+      assert.ok(await praca.isDisabled(), `${onde}: a praça da redação fica travada`);
+      assert.match((await praca.getAttribute('title')) ?? '', /redação/, `${onde}: o porquê da praça travada`);
+      // as informações (#343): o estado no topo e a linha do tempo do card
       const info = p.locator('.info-da-revisao');
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
-      assert.ok((await info.locator('.ir-andamento').innerText()).trim().length > 0, `${onde}: o andamento`);
-      // o redator, o editor e o designer com as bolinhas; o balão do redator tem a troca (o palpite e a lista)
-      assert.equal(await info.locator('.ir-pessoas .cu-pessoa').count(), 3, `${onde}: o redator, o editor e o designer com as bolinhas`);
-      await info.locator('.ir-redator .cu-pessoa').click();
+      assert.equal(await info.locator('.ir-status + .ir-tempo').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o "nada ainda" do card)`);
+      // o redator, o editor e o designer com as bolinhas, na claquete; o balão do redator tem a troca (o palpite e a lista)
+      const pessoas = p.locator('.claquete .ir-pessoas');
+      assert.equal(await pessoas.locator('.cu-pessoa').count(), 3, `${onde}: o redator, o editor e o designer com as bolinhas`);
+      await pessoas.locator('.ir-redator .cu-pessoa').click();
       await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
       assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Rita Sousa[\s\S]*Redator/, `${onde}: o balão do redator com o nome completo`);
       await p.locator('.cu-balao-pessoa').getByRole('button', { name: 'Trocar o redator' }).click();
@@ -4008,7 +4008,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       await p.mouse.click(5, 5);
       assert.equal(await p.getByText(/incluir editor/i).count(), 0, `${onde}: sem o "incluir editor"`);
       assert.equal(await p.locator('.pendencias-editor li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${onde}: o editor não se escolhe na revisão`);
-      await info.locator('.cu-pessoa', { hasText: 'Lia' }).click();
+      await pessoas.locator('.cu-pessoa', { hasText: 'Lia' }).click();
       await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
       assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Lia Moraes/, `${onde}: o balão com o nome completo`);
       await p.evaluate(() => scrollTo(0, 0));

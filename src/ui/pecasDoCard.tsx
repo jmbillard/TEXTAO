@@ -5,6 +5,8 @@ import type { Comentario } from '../modelo/comentarios';
 import { corDe, iniciais, primeiroNome } from '../dados/colaboracao';
 import { semOPrefixo } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
+import type { ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
+import { quandoEscrito } from '../modelo/prazo';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { BalaoDeEscolha, EscolhaNoBalao } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
@@ -433,5 +435,34 @@ export function ForaDoTexto({
         }
       </Vagas>
     </ul>
+  );
+}
+
+/** Um evento da linha do tempo (#295): a bolinha, quem fez e o quê (quebra dentro da linha) e o quando relativo na
+    ponta, com a data completa no `title`. A mesma peça na lista aberta e no resumo da recolhida (só spans: vai dentro
+    do botão do resumo). */
+export function ItemDoTempo({ i, ultimo = false, chave }: { i: ItemDaLinhaDoTempo; ultimo?: boolean; /** a chave do item na lista (o e2e acha o que entrou por ela) */ chave?: string }) {
+  const q = quandoEscrito(i.quando);
+  return (
+    <span className={`cu-tempo-item${i.doPROMeiro ? ' promeiro' : ''}${ultimo ? ' ultimo' : ''}`} data-card={chave}>
+      <span className="cu-tempo-texto">{i.texto}</span>
+      <time dateTime={i.quando} title={q.completo}>
+        {q.curto}
+      </time>
+    </span>
+  );
+}
+
+/**
+ * A linha do tempo do card (#295), a lista: vertical, a mais recente primeiro (o que acontece entra no topo abrindo a
+ * vaga); uns 8 à vista, e o resto rola dentro dela. A mesma no card aberto e na lateral do roteiro (#343).
+ */
+export function ListaDoTempo({ itens, className = '' }: { itens: readonly ItemDaLinhaDoTempo[]; className?: string }) {
+  return (
+    <ol className={`cu-tempo-lista${className ? ` ${className}` : ''}`} aria-label="Linha do tempo">
+      <Vagas como="li" itens={[...itens]} chave={(i) => `${i.quando}|${i.texto}`}>
+        {(i) => <ItemDoTempo i={i} ultimo={i === itens[0]} chave={`${i.quando}|${i.texto}`} />}
+      </Vagas>
+    </ol>
   );
 }

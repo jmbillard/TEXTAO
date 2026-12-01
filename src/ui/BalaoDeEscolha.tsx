@@ -56,6 +56,7 @@ export function BalaoDeEscolha({
   semLista = false,
   limite,
   vazio = 'ninguém com esse nome',
+  teclado = false,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -82,10 +83,28 @@ export function BalaoDeEscolha({
   limite?: number;
   /** o que diz a busca sem nada */
   vazio?: string;
+  /** o teclado (#343): o foco abre na escolhida e as setas andam pelas opções (o `EscolhaNoBalao`, no lugar do select) */
+  teclado?: boolean;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
   useFecharFora(caixa, true, fechar);
+  // pelo teclado (#343): sem a busca, o foco abre na opção escolhida (ou na primeira); as setas andam pelas opções e,
+  // da busca, a seta para baixo desce para elas
+  useEffect(() => {
+    if (!teclado || comBusca || semLista) return;
+    const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];
+    (ops.find((b) => b.getAttribute('aria-current') === 'true') ?? ops[0])?.focus();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const andar = (e: React.KeyboardEvent) => {
+    if (!teclado || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];
+    if (!ops.length) return;
+    e.preventDefault();
+    const i = ops.indexOf(document.activeElement as HTMLButtonElement);
+    const j = i < 0 ? (e.key === 'ArrowDown' ? 0 : ops.length - 1) : Math.min(ops.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    ops[j].focus();
+  };
   const doNome = new Set(candidatos);
   const atual = new Set(atuais);
   const palavras = semAcento(busca.trim().toLowerCase()).split(/\s+/).filter(Boolean);
@@ -102,7 +121,7 @@ export function BalaoDeEscolha({
   const top = ancora.bottom + 6;
   // no corpo da página (fora da seção), na altura do botão que abriu
   return createPortal(
-    <div className={`cfg-escolher ${className}`.trim()} ref={caixa} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={{ left, top: top + window.scrollY, width: largura }}>
+    <div className={`cfg-escolher ${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={{ left, top: top + window.scrollY, width: largura }}>
       {comBusca && (
         <label className="cfg-escolher-busca">
           <Icone nome="lupa" tam={15} />
@@ -167,15 +186,20 @@ export interface OpcaoDaEscolha {
 export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
+  const botao = useRef<HTMLButtonElement>(null);
   const atual = fixo ? undefined : opcoes.find((o) => o.id === valor);
   const fechar = () => {
     fechouEm.current = performance.now();
     setAncora(null);
+    // o foco que estava no balão (o teclado) volta para a pílula
+    const foco = document.activeElement;
+    if (!foco || foco === document.body || foco.closest('.escolha-no-balao-lista')) requestAnimationFrame(() => botao.current?.focus());
   };
   const parar = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <span className={`escolha-no-balao-caixa ${className}`.trim()} onPointerDown={parar} onClick={parar}>
       <button
+        ref={botao}
         type="button"
         className={`escolha-no-balao${atual ? '' : ' vazia'}${icone ? ' so-icone' : ''}`}
         aria-haspopup="dialog"
@@ -212,6 +236,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
           emOrdem={emOrdem}
           largura={Math.min(largura, window.innerWidth - 24)}
           className="escolha-no-balao-lista"
+          teclado
         />
       )}
     </span>
