@@ -23,6 +23,10 @@
 // 10. a marca "mudou" (#271): o card que outra pessoa mudou depois da última vez que a Lia o abriu ganha a etiqueta
 //    (a mesma do "novo"), que continua ao recarregar; abrir o card (pela claquete ou pelo aviso) a tira, e ela não volta
 //    ao recarregar; as checagens de coerência com a marca, nos 5 estilos, no claro e no escuro, e no celular.
+// 11. todo bloco recolhe (#333): a cabeça (o mouse) e a seta (Enter e espaço, com o aria-expanded) recolhem e abrem;
+//    recolhido, fica a cabeça com a contagem; a escolha fica lembrada ao recarregar, por pessoa neste navegador; a
+//    busca abre todos e mostra o que achou; as checagens de coerência com os blocos recolhidos, no computador e no
+//    celular, no claro e no escuro.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:inicio
@@ -173,7 +177,8 @@ async function coerente(p, onde) {
   assert.equal(await vazaDeLado(p), false, `${onde}: nada vaza para o lado`);
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
-    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco' },
+    // o bloco recolhido (#333) guarda os itens dobrados dentro dele: só os blocos abertos
+    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco:not([data-recolhido])' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
     { onde: 'as artes', itens: '.pa-arte.chip', bloco: '.prod-card.item' },
   ];
@@ -520,6 +525,72 @@ async function rodar() {
         await ctx.close();
       }
       ok('a marca nos 5 estilos, no claro e no escuro, e no celular: as checagens de coerência e nada vaza');
+    }
+    /* ---------- 11. todo bloco recolhe (#333) ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      await noBloco(p, 'meus').first().waitFor();
+      await p.locator('.hoje-bloco[data-bloco="avisos"]').waitFor();
+      const ids = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
+      assert.ok(['meus', 'chegou', 'avisos', 'fila'].every((id) => ids.includes(id)), `os blocos da Lia: ${ids}`);
+      const setas = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, b.querySelector(':scope > .hoje-bloco-cabeca > .prod-grupo-chev')?.getAttribute('aria-expanded') ?? null]));
+      assert.deepEqual(setas, ids.map((id) => [id, 'true']), 'todo bloco com a seta, aberto de início');
+      const recolhido = (id) => p.locator(`.hoje-bloco[data-bloco="${id}"]`).evaluate((b) => b.hasAttribute('data-recolhido'));
+      const seta = (id) => p.locator(`.hoje-bloco[data-bloco="${id}"] .prod-grupo-chev`);
+      // o mouse: o clique na cabeça
+      await p.locator('.hoje-bloco[data-bloco="meus"] .hoje-bloco-cabeca h2').click();
+      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
+      assert.equal(await seta('meus').getAttribute('aria-expanded'), 'false');
+      assert.match(await p.locator('.hoje-bloco[data-bloco="meus"] .hoje-bloco-cabeca').innerText(), /Meus cards\s+1/, 'recolhido, a cabeça com a contagem');
+      ok('o clique na cabeça recolhe os Meus cards, que ficam com a contagem');
+      // o teclado: a seta com Enter e espaço
+      await seta('chegou').focus();
+      await p.keyboard.press('Enter');
+      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
+      await p.keyboard.press('Space');
+      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
+      await p.keyboard.press('Enter');
+      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
+      assert.equal(await seta('chegou').getAttribute('aria-expanded'), 'false');
+      ok('pelo teclado, a seta recolhe e abre (Enter e espaço), com o aria-expanded');
+      // a coluna da direita também: os Avisos e a Fila
+      for (const id of ['avisos', 'fila']) {
+        await seta(id).click();
+        await p.waitForFunction((id) => document.querySelector(`.hoje-bloco[data-bloco="${id}"]`)?.hasAttribute('data-recolhido'), id);
+      }
+      assert.match(await p.locator('.hoje-bloco[data-bloco="avisos"] .hoje-bloco-cabeca').innerText(), /Avisos\s+\d+/);
+      ok('os Avisos e a Fila recolhem também');
+      await coerente(p, 'o Hoje com os blocos recolhidos');
+      // lembrado ao recarregar, por pessoa
+      await p.reload();
+      await p.locator('.hoje-bloco[data-bloco="avisos"]').waitFor();
+      await p.waitForTimeout(400);
+      for (const id of ['meus', 'chegou', 'avisos', 'fila']) assert.equal(await recolhido(id), true, `${id} lembrado recolhido`);
+      assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com'))), { meus: true, chegou: true, avisos: true, fila: true });
+      ok('a escolha fica lembrada ao recarregar, por pessoa neste navegador');
+      // a busca abre todos e mostra o que achou
+      await p.keyboard.press('/');
+      await p.keyboard.type('Cozinha');
+      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-recolhido]'));
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
+      ok('a busca abre todos os blocos; sem ela, voltam a recolher');
+      await capturar(p, 'recolhidos-computador-claro');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      for (const [celular, modo] of [[false, 'escuro'], [true, 'claro'], [true, 'escuro']]) {
+        const lugar = celular ? 'celular' : 'computador';
+        const o = await abrir(b, s, { celular, modo });
+        await noBloco(o.p, 'chegou').first().waitFor({ state: 'attached' });
+        await o.p.evaluate(() => localStorage.setItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com', JSON.stringify({ meus: true, avisos: true })));
+        await o.p.reload();
+        await o.p.locator('.hoje-bloco[data-bloco="meus"][data-recolhido]').waitFor();
+        await coerente(o.p, `o Hoje com blocos recolhidos no ${lugar} ${modo}`);
+        await capturar(o.p, `recolhidos-${lugar}-${modo}`);
+        assert.deepEqual(o.erros, []);
+        await o.ctx.close();
+      }
+      ok('as checagens de coerência com os blocos recolhidos, no computador e no celular, no claro e no escuro');
     }
     console.log('\nTudo certo no Hoje.');
   } finally {

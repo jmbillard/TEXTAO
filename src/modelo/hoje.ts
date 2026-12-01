@@ -64,6 +64,42 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   };
 }
 
+/** Todos os blocos do Hoje, para conferir o que veio guardado. */
+const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'avisos', 'escala', 'fila'];
+
+/** Os blocos que a pessoa recolheu ou abriu (#333): só os que ela mexeu; o resto segue o começo de cada um. */
+export type BlocosRecolhidos = Partial<Record<IdDoBloco, boolean>>;
+
+/** Os blocos que começam recolhidos: O resto do ciclo (#273). */
+const COMECAM_RECOLHIDOS: readonly IdDoBloco[] = ['ciclo'];
+
+/** A chave do guardado neste navegador, por pessoa (o e-mail); sem e-mail (fora do servidor), a do navegador. */
+export const chaveDosBlocosRecolhidos = (email: string) => {
+  const quem = email.trim().toLowerCase();
+  return quem ? `promeiro.hoje.recolhidos:${quem}` : 'promeiro.hoje.recolhidos';
+};
+
+/** O que veio guardado: o estragado ou de outro formato vira nada guardado; só valem os blocos conhecidos. */
+export function lerBlocosRecolhidos(texto: string | null): BlocosRecolhidos {
+  if (!texto) return {};
+  let lido: unknown;
+  try {
+    lido = JSON.parse(texto);
+  } catch {
+    return {};
+  }
+  if (!lido || typeof lido !== 'object' || Array.isArray(lido)) return {};
+  const certo: BlocosRecolhidos = {};
+  for (const [id, v] of Object.entries(lido)) if ((TODOS_OS_BLOCOS as readonly string[]).includes(id) && typeof v === 'boolean') certo[id as IdDoBloco] = v;
+  return certo;
+}
+
+/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. */
+export const blocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco) => guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+
+/** A pessoa recolheu ou abriu o bloco. */
+export const alternarBlocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco): BlocosRecolhidos => ({ ...guardados, [id]: !blocoRecolhido(guardados, id) });
+
 /** Os caminhos do topo, pela ordem fixa (#168, #238): o Hoje (#269) primeiro. */
 export type IdDoCaminho = 'hoje' | 'agenda' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta';
 

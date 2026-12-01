@@ -162,7 +162,7 @@ async function coerente(p, onde) {
   assert.deepEqual(unhas, [], `${onde}: nada de unha`);
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
-    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-bloco' },
+    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-bloco:not([data-recolhido])' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
   ];
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);

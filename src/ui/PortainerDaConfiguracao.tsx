@@ -1,18 +1,28 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { lerListaDoPortainer, type ListaDoPortainer, type VariavelDoPortainer } from '../dados/armazenamento';
 import { Icone } from './icones';
-import { BolinhaDeEstado, Marca } from './pecas';
-import { useTelaDeCelular } from './faixa';
-import './configuracao.css';
+import { BolinhaDeEstado } from './pecas';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 
-/* "Pode apagar do Portainer" (#79), a página ligada pelo rodapé da Configuração: as variáveis que o Portainer ainda
-   tem, em três grupos, cada um com uma linha curta. Pode apagar (o valor já está salvo na tela, ou o PROMeiro não lê
-   mais), com "Copiar os nomes"; ainda não (sem valor salvo: continuam valendo), com o porquê de cada uma; e as que
-   ficam (segredos e infraestrutura). Só aparecem as que o Portainer tem com valor. */
+/* "Pode apagar do Portainer" (#79), uma página do Sistema (#330: dentro da Configuração, com o topo do app e a coluna
+   marcando o Sistema): as variáveis que o Portainer ainda tem, em três grupos, cada um com uma linha curta. Pode
+   apagar (o valor já está salvo na tela, ou o PROMeiro não lê mais), com "Copiar os nomes"; ainda não (sem valor
+   salvo: continuam valendo), com o porquê de cada uma; e as que ficam (segredos e infraestrutura). Só aparecem as que
+   o Portainer tem com valor. A lupa do topo busca pelo nome e pelo porquê. */
 
 interface Props {
-  voltar: () => void;
+  celular: boolean;
   avisar: (texto: string) => void;
+}
+
+/** A linha de resumo do Portainer: o que pode apagar em destaque, e o resto. */
+export function resumoDoPortainer(lista: ListaDoPortainer | null, falha = ''): ResumoDaPagina {
+  if (falha) return { n: 0, cor: 'falta', destaque: 'não consegui ler o Portainer', partes: [] };
+  if (!lista) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
+  const n = lista.podeApagar.length;
+  return { n, cor: n ? 'tem' : 'ok', destaque: n ? plural(n, 'pode apagar', 'podem apagar') : '', partes: [plural(lista.aindaNao.length, 'ainda não', 'ainda não'), plural(lista.ficam.length, 'fica', 'ficam')] };
 }
 
 /** Copia o texto (a API da área de transferência, ou o jeito antigo onde ela não existe). */
@@ -29,8 +39,8 @@ async function copiar(texto: string) {
   if (!ok) throw new Error('Não consegui copiar.');
 }
 
-export function PortainerDaConfiguracao({ voltar, avisar }: Props) {
-  const celular = useTelaDeCelular();
+export function PaginaDoPortainer({ celular, avisar }: Props) {
+  const [busca, setBusca] = useBuscaDaTela();
   const [lista, setLista] = useState<ListaDoPortainer | null>(null);
   const [falha, setFalha] = useState('');
   const carregar = useCallback(() => {
@@ -49,39 +59,33 @@ export function PortainerDaConfiguracao({ voltar, avisar }: Props) {
       .catch((e) => avisar(e instanceof Error ? e.message : String(e)));
   };
 
+  const ve = (v: VariavelDoPortainer) => casaComABusca(busca, v.nome, v.porque);
+  // com a busca, o grupo sem nenhuma diz o que se buscou
+  const vazio = (texto: string) => (busca.trim() ? `nada com “${busca.trim()}”` : texto);
+
   return (
-    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`}>
-      <header className="cad-topo">
-        <button className="voltar-cad" onClick={voltar}>
-          <Icone nome="voltar" tam={16} /> Configuração
-        </button>
-        <Marca />
-        <span />
-      </header>
-      <main className="cfg">
-        <div className="cfg-cabeca">
-          <h1>Portainer</h1>
-        </div>
-        {falha ? (
-          <p className="cfg-falha" role="alert">
-            {falha} <button className="botao-texto" onClick={carregar}>Tentar de novo</button>
-          </p>
-        ) : !lista ? (
-          <p className="cfg-lendo">Lendo as variáveis…</p>
-        ) : (
-          <section className="cfg-secao cfg-port" aria-label="Variáveis do Portainer">
-            <Grupo id="cfg-port-pode" titulo="Pode apagar" variaveis={lista.podeApagar} linha="O valor já está salvo na tela, ou o PROMeiro não lê mais." vazio="Nada para apagar agora." classe="pode">
-              {lista.podeApagar.length > 0 && (
-                <button type="button" className="botao cfg-port-copiar" onClick={copiarOsNomes}>
-                  <Icone nome="copiar" tam={14} /> Copiar os nomes
-                </button>
-              )}
-            </Grupo>
-            <Grupo id="cfg-port-ainda" titulo="Ainda não" variaveis={lista.aindaNao} linha="Sem valor salvo na tela: a do Portainer continua valendo." vazio="Nenhuma: tudo o que a tela guarda já está salvo." classe="nao-ainda" comPorque />
-            <Grupo id="cfg-port-ficam" titulo="Ficam" variaveis={lista.ficam} linha="Segredos e infraestrutura: o lugar delas é o Portainer." vazio="Nenhuma." classe="fica" />
-          </section>
-        )}
-      </main>
+    <div className="cfg-portainer-pagina">
+      <CabecaDaPagina titulo="Portainer" quem="só o admin" resumo={resumoDoPortainer(lista, falha)} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar uma variável" rotulo="Buscar no Portainer" />
+      {falha ? (
+        <p className="cfg-falha" role="alert">
+          {falha} <button className="botao-texto" onClick={carregar}>Tentar de novo</button>
+        </p>
+      ) : !lista ? (
+        <p className="cfg-lendo">Lendo as variáveis…</p>
+      ) : (
+        <section className="cfg-secao cfg-port" aria-label="Variáveis do Portainer">
+          <Grupo id="cfg-port-pode" titulo="Pode apagar" variaveis={lista.podeApagar.filter(ve)} linha="O valor já está salvo na tela, ou o PROMeiro não lê mais." vazio={vazio('Nada para apagar agora.')} classe="pode">
+            {lista.podeApagar.length > 0 && (
+              <button type="button" className="botao cfg-port-copiar" onClick={copiarOsNomes}>
+                <Icone nome="copiar" tam={14} /> Copiar os nomes
+              </button>
+            )}
+          </Grupo>
+          <Grupo id="cfg-port-ainda" titulo="Ainda não" variaveis={lista.aindaNao.filter(ve)} linha="Sem valor salvo na tela: a do Portainer continua valendo." vazio={vazio('Nenhuma: tudo o que a tela guarda já está salvo.')} classe="nao-ainda" comPorque />
+          <Grupo id="cfg-port-ficam" titulo="Ficam" variaveis={lista.ficam.filter(ve)} linha="Segredos e infraestrutura: o lugar delas é o Portainer." vazio={vazio('Nenhuma.')} classe="fica" />
+        </section>
+      )}
     </div>
   );
 }

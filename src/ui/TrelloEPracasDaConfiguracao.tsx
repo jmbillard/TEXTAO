@@ -1,13 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { type SecaoCard, type SecaoPracas } from '../dados/armazenamento';
-import { CHAVE_DO_CAMPO, FLUXOS_DO_N8N, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
+import { CHAVE_DO_CAMPO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
 import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { pracaSemOpcaoDoCard, reconhecerPraca, type Praca, type RegraDaPraca } from '../modelo/pracas';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BotaoDeIncluir, NadaNaBusca } from './pecas';
-import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
+import { AvisoDoN8n, CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -148,22 +148,6 @@ export function SecaoDasPracas(props: PropsDaSecao) {
         {verTudo && estado && <TudoDasPracas {...props} estado={estado} />}
       </div>
     </section>
-  );
-}
-
-/** A linha de estado com o serviço fora do ar (#79). */
-/** A praça nova ainda não está nos fluxos do n8n (eles têm as praças escritas dentro). */
-function AvisoDoN8n({ siglas }: { siglas: string[] }) {
-  return (
-    <div className="cfg-exc problema cfg-n8n" role="note">
-      <span className="cfg-exc-ico" aria-hidden>
-        <Icone nome="atencao" tam={14} traco={2.2} />
-      </span>
-      <span className="cfg-exc-texto">
-        <strong>O n8n ainda não conhece {siglas.join(' e ')}</strong>
-        <span>ajustar: {FLUXOS_DO_N8N.join(' · ')}</span>
-      </span>
-    </div>
   );
 }
 

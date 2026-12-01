@@ -3,7 +3,8 @@
      a barra do topo, do mesmo jeito; no Ano Novo não há um equivalente pendurado, e o logo fica sem nada;
    - a cabeça do Hoje (`Enfeites`, uma camada por cima da página do Hoje): no Natal, o varal de pisca-pisca com as bolas,
      no vão entre o título com a data e o resumo (no celular, à direita do resumo); no Ano Novo, as taças e, no dia 31,
-     a contagem (no dia 1º, o "2027!").
+     a contagem (no dia 1º, o "2027!"); e, no Natal, a neve (#333): poucos flocos à mão caindo devagar nas margens
+     laterais vazias do Hoje, só no computador.
    Nada fica sobre os controles do topo, os blocos ou o texto, e nada muda o layout. A camada do Hoje é medida nas peças
    da cabeça e redesenhada quando elas mudam. Com o movimento reduzido, tudo parado (enfeites.css). */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -100,7 +101,7 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
 
 /* ---------- as medidas ---------- */
 
-const SELETORES_OBSERVADOS = ['.hoje-cabeca', '.hoje-cabeca h1', '.hoje-resumo'];
+const SELETORES_OBSERVADOS = ['.barra-topo', '.hoje-cabeca', '.hoje-cabeca h1', '.hoje-resumo', '.hoje-mesa'];
 const pecasObservadas = (pagina: HTMLElement) => [pagina, ...SELETORES_OBSERVADOS.flatMap((s) => [...pagina.querySelectorAll<HTMLElement>(s)])];
 /** O tamanho e a posição das peças de que os enfeites dependem: redesenha só quando algo muda de verdade. */
 const assinaturaDa = (pagina: HTMLElement) =>
@@ -158,7 +159,7 @@ function desenhar(camada: HTMLElement, pagina: HTMLElement, tema: TemaDaData) {
   const W = pagina.clientWidth;
   const H = pagina.offsetHeight;
   const svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, camada);
-  const m: Medidas = { caixa, q, celular: ehCelular(), svg, camada, tema };
+  const m: Medidas = { caixa, q, W, celular: ehCelular(), svg, camada, tema };
   if (tema.tema === 'natal') natal(m);
   else anoNovo(m);
 }
@@ -166,6 +167,7 @@ function desenhar(camada: HTMLElement, pagina: HTMLElement, tema: TemaDaData) {
 interface Medidas {
   caixa: (el: Element | null | undefined) => Caixa | null;
   q: <T extends Element = HTMLElement>(sel: string) => T | null;
+  W: number;
   celular: boolean;
   svg: SVGElement;
   camada: HTMLElement;
@@ -197,7 +199,23 @@ function faixaDoHoje({ caixa, q }: Medidas): (Caixa & { linha: Caixa; teto: numb
   return r - x < 120 ? null : { x, r, w: r - x, y: resumo.y, h: resumo.h + 11, b: resumo.b + 11, linha: resumo, teto: h1.b + 1 };
 }
 
-/* ---------- Natal: o varal da cabeça e as bolas ---------- */
+/** As margens vazias dos lados da mesa do Hoje (#333), da barra do topo até o pé da página (com os blocos recolhidos, a
+    mesa fica curta e a neve continua caindo): no computador comum, o recuo da página; no largo, também o que sobra do
+    quadro. Nada de controle nem de texto mora nelas. */
+function margens({ caixa, q, W, svg }: Medidas): Caixa[] {
+  const mesa = caixa(q('.hoje-mesa'));
+  const barra = caixa(q('.barra-topo'));
+  if (!mesa || !barra) return [];
+  const y = barra.b + 8;
+  const b = Math.max(mesa.b, Number(svg.getAttribute('height')) - 60) - 14;
+  if (b - y < 160) return [];
+  const areas: Caixa[] = [];
+  if (mesa.x - 10 >= 18) areas.push({ x: 4, r: mesa.x - 6, w: mesa.x - 10, y, b, h: b - y });
+  if (W - mesa.r - 10 >= 18) areas.push({ x: mesa.r + 6, r: W - 4, w: W - mesa.r - 10, y, b, h: b - y });
+  return areas;
+}
+
+/* ---------- Natal: o varal da cabeça, as bolas e a neve ---------- */
 
 /** O brilho de cada cor de lâmpada (#319): um degradê redondo da cor para o transparente, desenhado uma vez por camada. */
 function brilhos(svg: Element) {
@@ -270,16 +288,43 @@ function bola(pai: Element, ax: number, ay: number, comp: number, raio: number, 
   g.addEventListener('animationend', () => g.classList.remove('balanca'));
 }
 
-/** A cabeça do Hoje no Natal (#310, #319): um varal curto entre o título e o resumo, com as bolas onde o fio encosta;
-    no celular também, quando sobra o vão. */
+/** A neve à mão, rara (de antes do #319, de volta no #333): poucos flocos caindo devagar, só nas margens vazias. Na
+    margem estreita (o recuo da página), os flocos descem pelo meio dela, sem passar para a mesa. */
+function neve(pai: Element, areas: Caixa[]) {
+  const r = sorteio(7);
+  for (const a of areas) {
+    const n = Math.max(2, Math.round(a.h / 320), Math.round((a.w * a.h) / 60000));
+    const recuo = Math.min(12, a.w / 2);
+    for (let i = 0; i < n; i++) {
+      const x = a.x + recuo + r() * Math.max(0, a.w - 2 * recuo);
+      const y0 = a.y + r() * a.h * 0.3;
+      const tam = 3 + r() * 2.5;
+      const queda = a.y + a.h - y0 - 10;
+      const g = s('g', { transform: `translate(${f(x)} ${f(y0)})` }, pai);
+      const fl = s('g', { class: 'floco', style: `--queda:${f(queda)}px;--dur:${f(30 + r() * 22)}s;--atraso:${f(-r() * 40)}s` }, g);
+      for (const ang of [0, 60, 120]) {
+        const ra = ((ang + 15) * Math.PI) / 180;
+        s('path', { d: `M${f(-Math.cos(ra) * tam)} ${f(-Math.sin(ra) * tam)} L${f(Math.cos(ra) * tam)} ${f(Math.sin(ra) * tam)}` }, fl);
+      }
+    }
+  }
+}
+
+/** As cores das bolas do varal, revezando. */
+const CORES_DAS_BOLAS = ['--producao', '--sonoplastia', '--ultra', '--edicao'];
+
+/** O Hoje no Natal (#310, #319, #333): um varal curto entre o título e o resumo, com uma bola em cada ponto preso do
+    fio, entre um vão e outro (no celular também, quando sobra o vão); no computador, a neve nas margens. */
 function natal(m: Medidas) {
   const { celular, svg } = m;
   const fh = faixaDoHoje(m);
-  if (!fh || fh.w <= (celular ? 120 : 180)) return;
-  brilhos(svg);
-  const ganchos = varal(svg, fh.x, fh.r, fh.y, { vao: Math.min(150, fh.w / 2), prof: 13, semente: 11, maxProf: Math.min(15, fh.h - 14) });
-  const funda = Math.max(0, fh.h - 26);
-  ganchos.slice(0, 2).forEach((x, i) => bola(svg, x, fh.y + 0.5, Math.min(i ? 21 : 11, funda), i ? 7 : 6, i ? '--sonoplastia' : '--producao', 7 + i * 4));
+  if (fh && fh.w > (celular ? 120 : 180)) {
+    brilhos(svg);
+    const ganchos = varal(svg, fh.x, fh.r, fh.y, { vao: Math.min(150, fh.w / 2), prof: 13, semente: 11, maxProf: Math.min(15, fh.h - 14) });
+    const funda = Math.max(0, fh.h - 26);
+    ganchos.forEach((x, i) => bola(svg, x, fh.y + 0.5, Math.min(i % 2 ? 21 : 11, funda), i % 2 ? 7 : 6, CORES_DAS_BOLAS[i % CORES_DAS_BOLAS.length], 7 + i * 4));
+  }
+  if (!celular) neve(svg, margens(m));
 }
 
 /* ---------- Ano Novo: as taças e a contagem ---------- */

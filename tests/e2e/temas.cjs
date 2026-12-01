@@ -652,8 +652,8 @@ function conferirARolagem(r, onde, estilo) {
 }
 
 /** O topo no celular (#311, #313), a 390 e a 360 px, como designer e como administradora (que tem as três áreas e
-    mais telas, e o menu rola de lado): o seletor de área é só a setinha, centrada na caixa de 44 px, com o nome da
-    área no title e no aria-label; a setinha, os ícones do menu, a bolinha separadora, a lupa e o perfil no mesmo eixo
+    mais telas, e o menu rola de lado): o seletor do "ver como" (só do Administrador, #276/#326; a designer não tem) é
+    só a setinha, centrada na caixa de 44 px, com o papel visto no title e no aria-label; a setinha, os ícones do menu, a bolinha separadora, a lupa e o perfil no mesmo eixo
     (o centro vertical, com 1 px de tolerância). A rolagem do menu (#313): nenhum ícone cortado em seco nas pontas, a
     tela aberta à vista (depois que a letra do estilo carrega, ao girar o aparelho e ao voltar), o vão menor e o fundo
     do aberto justo ao ícone. Com TOPO=pasta, as capturas do topo (com zoom: densidade 3), rolado como abre, ao início e
@@ -695,6 +695,7 @@ async function topoNoCelular(b, s, estilo, modo) {
       }
       await zoom.close();
     }
+    if (quem === 'designer') assert.equal(await p.locator('.barra-topo .seletor-area').count(), 0, `${onde}: o "ver como" é só do Administrador`);
     if (quem === 'admin') {
       const r = await p.evaluate(() => {
         const barra = document.querySelector('.barra-topo');
@@ -720,8 +721,9 @@ async function topoNoCelular(b, s, estilo, modo) {
         };
       });
       assert.equal(r.visiveis, 1, `${onde}: o seletor de área só com a setinha`);
-      assert.match(r.rotulo ?? '', /designer/, `${onde}: a área no aria-label do seletor`);
-      assert.match(r.dica ?? '', /designer/, `${onde}: a área no title do seletor`);
+      // #276/#326: o seletor é o "ver como" do Administrador; o papel visto vai no aria-label e no title
+      assert.equal(r.rotulo, 'Ver o Hoje como: Administrador. Trocar', `${onde}: o papel visto no aria-label do seletor`);
+      assert.equal(r.dica, 'Ver o Hoje como: Administrador', `${onde}: o papel visto no title do seletor`);
       assert.ok(r.caixa[0] >= 44 && r.caixa[1] >= 44, `${onde}: o seletor com 44 px de toque (${r.caixa})`);
       assert.ok(Math.abs(r.folga[0] - r.folga[1]) <= 1 && Math.abs(r.folga[2] - r.folga[3]) <= 1, `${onde}: a setinha no meio da caixa (${r.folga})`);
       const eixo = r.eixos[0][1];
