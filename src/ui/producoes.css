@@ -114,8 +114,19 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* o nome da praça aberta chega deitando, de onde estava em pé na fechada */
 /* o nome chega esmaecendo, aberto ou fechado: deitado nos dois (#267) */
 .prod-bloco.chegando:not(.recolhido) .prod-bloco-topo h2 { animation: surgir-recolhido var(--dur) var(--suave) both; }
-.prod-bloco-topo h2 { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin: 0; }
+.prod-bloco-topo h2 { display: flex; align-items: baseline; gap: 10px; flex: 0 1 auto; min-width: 0; margin: 0; }
 .prod-sigla { font: 400 28px/1 var(--serifa); color: var(--tinta); }
+/* #350: o nome do bloco numa linha só, com reticências (o title tem o inteiro): o nome longo do designer não quebra nem
+   passa por cima das colunas. A folga embaixo guarda a perna das letras */
+.prod-bloco-topo .prod-sigla { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 0.16em; margin-bottom: -0.16em; }
+.prod-bloco-topo .prod-nome { flex: 0 1000 auto; min-width: 0; }
+/* a carga do bloco (#350), a mesma da cabeça do grupo: depois das produções; no bloco estreito, só a barrinha */
+.prod-bloco-topo { container: topo-do-bloco / inline-size; }
+.prod-bloco-topo .prod-carga { flex: 0 0 auto; margin-left: 0; }
+.prod-bloco-topo .prod-total { flex: none; }
+/* (o nome do bloco vem primeiro: no bloco estreito, sai antes o texto da carga e depois a barrinha) */
+@container topo-do-bloco (max-width: 560px) { .prod-bloco-topo .prod-carga > span:not(.prod-barra) { display: none; } }
+@container topo-do-bloco (max-width: 440px) { .prod-bloco-topo .prod-carga { display: none; } }
 .prod-nome { font: 500 13px var(--sans); color: var(--tinta3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-total { margin-left: auto; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
 
@@ -361,6 +372,12 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-coluna.sobre::after { box-shadow: inset 0 0 0 2px var(--ultra); }
 .prod-coluna.sobre, .prod-coluna.sobre h3::before { background: var(--ultra-suave); }
 
+/* ---------- #350: a busca filtra a visualização escolhida; em cima, a linha do que achou (o topo dos achados) ---------- */
+.prod-na-busca { position: relative; margin-top: -6px; }
+.prod-na-busca .prod-busca-topo { position: relative; padding: 0 2px 8px; background: none; }
+.prod-na-busca .prod-busca-topo h2 { font-size: 20px; }
+.prod-na-busca .prod-busca-mais { margin: 0; align-self: baseline; font-size: 12px; animation: none; }
+
 /* ---------- a busca no histórico (#161): a lista dos achados, no lugar dos blocos ---------- */
 .prod-pagina > .prod-busca {
   flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px;
@@ -507,8 +524,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .pa-campo.campanhas-do-card { grid-column: 1 / -1; }
 .pa-campo.campanhas-do-card .pa-chips { gap: 4px; }
 .pa-campo.campanhas-do-card .campanha { height: 24px; font-size: 12px; }
-.pa-menu-campanha { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; transform-origin: top left; animation: pa-menu-campanha-abre 0.22s var(--suave) both; }
-.pa-menu-campanha .escolha-nome-menu { position: static; width: 300px; max-width: calc(100vw - 32px); }
 @keyframes pa-menu-campanha-abre { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -574,8 +589,11 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 
 /* a linha densa (a Lista): a claquete (com o pôster do filme) primeiro, os designers, as artes e o prazo, os botões
    e o status por último. Sem a moldura do card: as linhas se separam por um fio, e o seu fica tingido */
+/* (#350: as colunas da linha, as mesmas dos títulos das colunas em cima de cada grupo; os botões numa coluna de largura
+   firme, para as colunas ficarem no mesmo lugar em todas as linhas) */
+.prod-grupos { --colunas-da-linha: minmax(0, 1fr) minmax(110px, 200px) minmax(120px, 170px) minmax(96px, max-content) 108px; }
 .prod-card.linha {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 200px) minmax(120px, 170px) auto 108px;
+  display: grid; grid-template-columns: var(--colunas-da-linha);
   grid-template-areas: 'id pe linha acoes status' 'id quem linha acoes status'; align-items: center; gap: 2px 14px;
   padding: 8px 14px; border: 0; border-radius: 0; background: transparent;
 }
@@ -590,6 +608,19 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-card.linha > .prod-acoes .prod-mudar { width: auto; }
 .prod-card.linha > .prod-aviso { grid-column: 1 / -1; }
 .prod-card.linha > .prod-status { grid-area: status; justify-self: end; margin: 0; }
+/* #350: tudo pelo meio da linha: sozinhos, os designers (ou o redator) ocupam as duas linhas da grade; juntos, o par
+   fica no meio (os designers em cima do meio, o redator embaixo) */
+@media (min-width: 901px) {
+  .prod-card.linha:not(:has(> .prod-quem)) > .prod-pe { grid-row: 1 / span 2; }
+  .prod-card.linha:not(:has(> .prod-pe)) > .prod-quem { grid-row: 1 / span 2; }
+  .prod-card.linha:has(> .prod-quem) > .prod-pe { align-self: end; }
+  .prod-card.linha:has(> .prod-pe) > .prod-quem { align-self: start; }
+}
+/* #350: os títulos das colunas da Lista, no estilo dos da lista das artes (o .pa-titulo), alinhados às colunas */
+.prod-lista-titulos { display: grid; grid-template-columns: var(--colunas-da-linha); column-gap: 14px; padding: 8px 14px 2px; }
+.prod-lista-titulos .pa-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.prod-lista-titulos .direita { justify-content: flex-end; }
+@media (max-width: 900px) { .prod-lista-titulos { display: none; } }
 /* a claquete e a atração juntas, à direita do mini-pôster (a linha, e o card do filme) */
 /* #283: o pôster alinhado pelo topo do texto da claquete (a meia entrelinha dela) */
 .prod-identidade { display: flex; align-items: flex-start; gap: 9px; min-width: 0; --topo-do-texto: 4px; }
@@ -723,7 +754,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
     animation: esmaecer 0.18s ease-out both !important; animation-delay: 0ms !important;
   }
   .pagina.producoes .prod-busca.saindo { animation: sumir 0.18s ease-out both !important; }
-  .pagina.producoes .prod-busca.buscando .prod-busca-fio::after { animation: none; opacity: 0.6; transform: none; width: 100%; }
+  .pagina.producoes .prod-busca.buscando .prod-busca-fio::after, .pagina.producoes .prod-na-busca.buscando .prod-busca-fio::after { animation: none; opacity: 0.6; transform: none; width: 100%; }
   .prod-achado-abrir:hover { transform: none; }
   .pagina.producoes .prod-conta.mudou { animation: none !important; }
   .prod-card:hover { transform: none; }
@@ -756,6 +787,12 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-coluna.fina .prod-pedir { writing-mode: horizontal-tb; transform: none; padding: 2px 6px; }
 }
 
+/* #340: a arte que mudou no Trello (ou no card) e reescreveu o roteiro: a etiqueta dos novos depois do nome, até alguém
+   abrir o roteiro (nada de unha: o estado vai na etiqueta) */
+.pa-arte .txt > .pa-arte-mudou { align-self: flex-start; margin-top: 3px; color: var(--papel); font-size: 10.5px; }
+.pa-arte.chip.mudou .txt { flex-direction: row; align-items: center; }
+.pa-arte.chip .txt > .pa-arte-mudou { align-self: center; margin: 0 0 0 5px; padding: 0 5px; font-size: 10px; }
+.cu-resumo .pa-arte-mudou { margin-inline-start: 8px; font-size: 10.5px; }
 /* o aviso de uma arte na lista (#343, `AvisoNaArte`): a bolinha da falta e o texto, embaixo do nome, sem faixa */
 .aviso-na-arte { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font: 500 12px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--falta); }
 .artes .txt > .aviso-na-arte { font-size: 12px; color: var(--falta); }

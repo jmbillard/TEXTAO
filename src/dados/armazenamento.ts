@@ -2038,7 +2038,25 @@ export interface ArteDoCard {
   itens: string[];
   feita: boolean;
   fogo: 1 | 2 | 3;
+  /** #340: a arte mudou no Trello (ou no card) e reescreveu o roteiro, e ninguém abriu o roteiro ainda */
+  mudou?: MarcaDaArteMudada;
 }
+/** A marca da arte que mudou no Trello ou no card (#340): de onde, quem (o nome; null quando a fonte não diz), quando e
+    o nome de antes. */
+export interface MarcaDaArteMudada {
+  deOnde: 'trello' | 'lista';
+  quem: string | null;
+  quando: string;
+  antes: string;
+}
+/** A arte mudada como a revisão recebe ao abrir o roteiro (#340): o nome de agora e a marca. */
+export interface ArteMudada extends MarcaDaArteMudada {
+  arte: string;
+}
+/** Abri o roteiro (#340): as artes que mudaram no Trello ou no card e reescreveram o texto. Elas deixam de estar marcadas
+    no card, na lista e no Hoje (quem abriu fica na linha do tempo). Sem servidor, nenhuma. */
+export const verArtesMudadas = async (roteiro: string): Promise<ArteMudada[]> =>
+  armazenamento.tipo !== 'servidor' ? [] : ((await pedir<{ artes: ArteMudada[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/artes-mudadas`, { method: 'POST', body: '{}' })).artes ?? []);
 /** Os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; vazio sem nenhum. */
 export const lerCaminhosDoRoteiro = (roteiro: string) => pedir<{ producoes: { praca: string; caminhos: CaminhosDaArte }[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/caminhos`);
 /** As Produções do Roteiro (#240): o id e a praça de cada uma (vazio antes de ir para a produção da arte). */
@@ -2201,7 +2219,7 @@ export const mudarArteDaProducao = (producao: string, arte: string, acao: 'marca
 /** Ligar a Produção a uma campanha (`liga`) ou tirar dela (#178): só no PROMeiro, nada vai ao Trello. */
 export const mudarCampanhaDaProducao = (producao: string, campanha: string, liga: boolean) => noCardAberto('campanha', { producao, campanha, liga });
 /** Criar uma campanha e ligar a Produção a ela (#178); o nome que já existe liga a que existe. */
-export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome });
+export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome }) as Promise<RespostaDoCardAberto & { feito: { campanha?: CampanhaDoCard; criada?: boolean } }>;
 /** Incluir uma alteração (#234): o checklist recebe "ALTERAÇÃO: " na frente; o Trello que falha traz o aviso. */
 /** A arte que saiu do texto do roteiro fica no card (#255, o "manter"): não pergunta mais. */
 export const manterForaDoTexto = (producao: string, arte: string) => noCardAberto('fora-do-texto', { producao, arte });

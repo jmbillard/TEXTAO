@@ -68,6 +68,8 @@ import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
 import { novoRastro } from '../editor/sugestoes';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
+import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
+import { useArtesMudadas } from './useArtesMudadas';
 
 
 /** No tour, quanto tempo o Enviar do exemplo mostra "Mandando…" antes de voltar para a fila. */
@@ -566,11 +568,17 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // #281: o "Cadastrar «nome»" do ligar da claquete (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar);
   const aoClicar = useRef<(pos: number) => void>(() => {});
+  // #340: as artes que mudaram no Trello (ou no card) e reescreveram o roteiro: abrir a revisão as vê (e tira a marca das
+  // outras telas); aqui, a etiqueta "mudou no Trello" depois da arte no texto e na lista das artes, até sair do roteiro
+  const artesMudadas = useArtesMudadas(inicial.id, !doTour);
+  const artesMudadasRef = useRef(artesMudadas);
+  artesMudadasRef.current = artesMudadas;
 
   const editor = useEditor({
     extensions: [
       // o schema do Roteiro, com o tipo do trecho guardado no parágrafo (#187)
       ...extensoesDoRoteiro(), Reconhecimento, Teclado.configure({ programa: () => metaRef.current.programa }),
+      ArtesMudadas.configure({ mudadas: () => artesMudadasRef.current }),
       SoMarcas.configure({ aviso: () => avisoTexto.current(), destravado: () => destravadoRef.current, comCadeado: (tr) => mudancaComCadeado.current(tr) }),
       ...(sala
         ? [
@@ -605,6 +613,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     onSelectionUpdate: () => setSelVersao((v) => v + 1),
   });
 
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) redecorarArtesMudadas(editor.view);
+  }, [editor, artesMudadas]);
   // a sala ao vivo, com a mesma regra da folha de escrita (useSalaAoVivo): com edição simultânea, o texto só está aqui
   // depois de sincronizar e preencher; antes disso, nada é salvo. No celular, a folha libera só para leitura
   const { sincronizado, liberado, presentes } = useSalaAoVivo(sala, editor, {
@@ -1814,6 +1825,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const artesNaLateral = (
     <ArtesDaRevisao
       producao={producaoDoRoteiro}
+      mudadas={artesMudadas}
       noTexto={nAProduzir}
       avisos={avisosDasArtes}
       recolhida={artesRecolhidasAgora}

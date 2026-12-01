@@ -372,15 +372,16 @@ describe('rotas do envio', () => {
     expect(recebidos).toHaveLength(1);
   });
 
-  it('versão nova que substitui a anterior herda o card do Trello', async () => {
+  it('versão nova que substitui a anterior herda o card do Trello (#340: como o reenvio do escrito, o "herdado" até a revisão enviar)', async () => {
     const doc = { type: 'doc', content: [] };
     await ana('/api/roteiros/rot-nova-1', { method: 'PUT', body: JSON.stringify({ roteiro: { meta: { claquete: 'Festa 19/11' }, doc }, nArtes: 0 }) });
     const r = await (await ana('/api/roteiros/rot-nova-1/trello', { method: 'POST', body: JSON.stringify({ herdarDe: 'rot-trello-1' }) })).json();
     expect(r.herdado).toBe(true);
     await ana('/api/roteiros/rot-trello-1', { method: 'DELETE' });
     const lista = await (await ana('/api/roteiros')).json();
-    expect(lista.find((x: { id: string }) => x.id === 'rot-nova-1').trello).toMatchObject({ estado: 'enviado', url: 'https://trello.com/c/C1' });
-    // de novo, sem pedir: continua recusado, agora para a versão nova
+    expect(lista.find((x: { id: string }) => x.id === 'rot-nova-1').trello).toMatchObject({ estado: 'herdado', url: 'https://trello.com/c/C1' });
+    // a revisão envia: vai ao card que já existe (nenhum card novo); de novo, sem pedir, é recusado
+    expect((await (await ana('/api/roteiros/rot-nova-1/trello', { method: 'POST', body: '{}' })).json()).estado).toBe('enviado');
     expect((await ana('/api/roteiros/rot-nova-1/trello', { method: 'POST', body: '{}' })).status).toBe(409);
   });
 
