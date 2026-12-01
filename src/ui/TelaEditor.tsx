@@ -25,13 +25,13 @@ import {
   atualizarMarca, dividirArte, extensoesDoRoteiro, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, partesDaArte, prepararColagem, Reconhecimento, SoMarcas, Teclado, type MarcaNoDoc,
 } from '../editor/extensoes';
-import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, type Complexidade, type Saida } from '../modelo/exportar';
+import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { agruparPorDia, claqueteParaMostrar, pedeRevisao, pendentes, proximoParaRevisar } from './fila';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
   ETIQUETAS, juntarTipos, metaVazia, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
 } from '../modelo/tipos';
-import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, MarcaDeSalvo, MenuDeOpcoes, Miniatura, PalpiteAMao, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
+import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, MarcaDeSalvo, MenuDeOpcoes, Miniatura, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useTelaDeCelular } from './faixa';
 import { Icone, Selo, type NomeIcone } from './icones';
@@ -39,8 +39,8 @@ import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
 import { ehDocx, ehPdf, SeletorDoOriginal, VisorOriginal } from './VisorOriginal';
-import { acharPrograma, atracoesDaKeyEmConflito, programasConhecidos, redatoresConhecidos } from '../modelo/vocabularios';
-import { atalho, baixar, copiarTexto, dataCurtaComDia, haQuantoTempo, nomeDoArquivo, plural, semMovimento } from './util';
+import { acharPrograma, atracoesDaKeyEmConflito, programasConhecidos, redatoresConhecidos, sugestoesDaData } from '../modelo/vocabularios';
+import { atalho, baixar, copiarTexto, dataCurtaComDia, dataPorExtenso, haQuantoTempo, nomeDoArquivo, plural, semMovimento } from './util';
 import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
@@ -1565,6 +1565,16 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           <span>{p.texto}</span>
           <span className="pendencia-acoes">
             {p.id === 'sem-redator' && acoesDoRedator()}
+            {/* a data a confirmar (#346): as leituras possíveis do nome como botões ("26/12?"), um toque confirma; o
+                seletor continua no "Escolher" */}
+            {p.id === 'sem-data' && p.texto === TEXTO_CONFIRMAR_DATA && !leitura && (
+              <SugestoesEmBotoes
+                className="sugestoes-da-data"
+                rotulo="Qual é a data?"
+                opcoes={sugestoesDaData(meta.claquete, meta.programa ? [meta.programa] : []).map((x) => ({ valor: x.iso, nome: x.rotulo, dica: dataPorExtenso(x.iso, true) }))}
+                escolher={(iso) => mudarMeta({ dataExibicao: iso })}
+              />
+            )}
             {p.id === 'sem-data' && (
               <button className="botao-texto" onClick={() => escolherNaFicha('.campo-data button')}>Escolher</button>
             )}

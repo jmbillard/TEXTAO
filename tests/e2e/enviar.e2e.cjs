@@ -34,8 +34,14 @@ const MARINA = 'marina.teles@exemplo.com';
 const DAVI = 'davi.rocha@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [{ nome: 'Brasa na Panela', chaves: ['BRASA'] }], redatores: ['Marina Teles'], editores: ['Caio Brandão'], pauta: [] };
-// um dia de dezembro que ainda não passou: a claquete não sai como exibida
-const ANO = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+// o ano do 18/12 como o app o lê na claquete (dataDaClaquete, #346): o deste ano, e o do seguinte só quando o deste já
+// ficou mais de meio ano para trás. Antes, em dezembro, o teste somava um ano e esperava o 18/12 do ano seguinte, mas o
+// 18/12 a poucos dias é deste ano
+const ANO = (() => {
+  const hoje = new Date();
+  const ano = hoje.getFullYear();
+  return new Date(ano, 11, 18).getTime() < hoje.getTime() - 183 * 864e5 ? ano + 1 : ano;
+})();
 const DIA = '18/12';
 const DIA_ISO = `${ANO}-12-18`;
 
@@ -146,7 +152,8 @@ async function aMarinaEnvia(navegador, url) {
 }
 
 async function oDaviNaFila(navegador, url, { ficha = 1, artes = 2 } = {}, nome) {
-  const { ctx, p, erros } = await entrar(navegador, url, '#/', DAVI, { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
+  // a Fila do designer (o "#/" abre o Hoje desde o #269)
+  const { ctx, p, erros } = await entrar(navegador, url, '#/designer', DAVI, { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
   await p.waitForSelector('.ficha .ficha-escrito');
   assert.equal(await fichasNaFila(p).count(), ficha, 'uma ficha só: o último envio');
   assert.match(await fichasNaFila(p).first().innerText(), new RegExp(`BRASA[\\s\\S]*escrito no PROMeiro`));

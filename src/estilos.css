@@ -1396,6 +1396,10 @@ kbd {
 .pendencia-acoes { display: inline-flex; gap: 10px; flex: none; }
 .pendencia-acoes .botao-texto { font-size: 12.5px; }
 .pendencia-acoes .forte { color: var(--tinta); font-weight: 600; }
+/* as leituras possíveis da data a confirmar (#346, SugestoesEmBotoes): "26/12?" "12/2?", antes do "Escolher" */
+.pendencia-acoes:has(.sugestoes-em-botoes) { align-items: baseline; }
+.pendencia-acoes .sugestoes-em-botoes { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.pendencia-acoes .sugestoes-em-botoes .ligar-sug { font-size: 14px; }
 
 /* editor: próximo para revisar */
 .botao.proximo { height: 36px; gap: 7px; }
@@ -1967,6 +1971,10 @@ a.ficha-marca.trello { text-decoration: none; }
 .semana-avulsa { margin-top: 18px; }
 .semana-avulsa h3 { margin: 0 0 8px 6px; font: 600 11.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .semana-avulsa ul { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); }
+
+/* o "até 20/9" do período da claquete, junto do dia (#346, AteDoPeriodo): o texto de apoio, na agenda e na pauta */
+.ate-do-periodo { font: 500 11px/1.25 var(--sans); color: var(--tinta3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.card-semana-ate { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
 
 /* o card fechado (formato A): sem sombra e sem realce embaixo, só a borda fina */
 .card-semana { position: relative; border-radius: 10px; background: var(--cartao); border: 1px solid var(--regua); transition: border-color var(--medio) var(--suave), background-color var(--medio) var(--suave); }
@@ -3085,6 +3093,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .secao-trello.encolhida .coluna-corpo { min-height: 0; }
   .secao-trello.encolhida .card-semana .card-semana-abrir { min-height: 44px; display: flex; align-items: center; padding: 6px 16px 6px 9px; }
   .secao-trello.encolhida .card-semana .card-semana-sinal { right: 8px; }
+  /* com o "até 20/9" (#346), a claquete e ele um embaixo do outro */
+  .secao-trello.encolhida .card-semana .card-semana-abrir:has(.card-semana-ate) { flex-direction: column; align-items: stretch; justify-content: center; }
   .secao-trello.encolhida .card-semana .card-semana-claquete { font-size: 12px; white-space: normal; overflow: visible; text-overflow: clip; }
   /* o "sem data" numa grade de dois, embaixo; no pé, o "ver a semana inteira" e os "dias anteriores" */
   .semana-avulsa { margin-top: 16px; }
