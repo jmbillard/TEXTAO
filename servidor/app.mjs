@@ -79,6 +79,9 @@ import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs'
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
 import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
+import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
+import { reescreverArtesNaSala } from './arte-na-sala.mjs';
+import { reescreverArtes } from '../src/modelo/arteNoTexto.ts';
 import { andamentoDaArte, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
 import { juntarODia } from '../src/modelo/juntarODia.ts';
@@ -1568,6 +1571,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const mudancaDeArte = criarMudancaDeArte({
     producoes,
     trello: () => trello,
+    // #340: a mudança do Trello ou do card reescreve a marca no texto do roteiro (a sala ao vivo, a guardada, o JSON)
+    reescreverNoRoteiro: (...a) => reescreverNoRoteiro(...a),
     async artesNoTeable(cardId, { artes, quantidade }) {
       const tabela = trello?.config?.teable?.producao;
       if (!tabela || !trello.producaoDosCards || !trello.teableAtualizar) return 'a produção da arte não está configurada';
@@ -2219,6 +2224,56 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
     doc.destroy();
   }
+  /** De onde a mudança de arte veio, no histórico do roteiro (#340). */
+  const ONDE_NO_HISTORICO = { trello: 'no Trello', lista: 'no card' };
+  /**
+   * A marca da arte reescrita no texto do roteiro (#340, a mudança de arte do Trello ou do card): na sala aberta (quem
+   * está com a revisão aberta recebe na hora, e o que ele digita se junta), no estado guardado da sala fechada e no JSON
+   * do roteiro (o que a lista, o card e o Enviar leem), com a versão no histórico: quem mudou, de onde e o antes e o
+   * depois. Não passa pelo salvar da revisão: não vira mudança do roteiro nem volta ao card.
+   * @param renomear [{ antes, depois }] os nomes no texto
+   * @returns { reescritas, meta, doc } (o texto como ficou), ou null sem o roteiro
+   */
+  function reescreverNoRoteiro(id, renomear, { quem = null, deOnde = 'trello' } = {}) {
+    const linha = q.um.get(id);
+    if (!linha) return null;
+    const meta = JSON.parse(linha.meta);
+    const r = reescreverArtes(JSON.parse(linha.doc), renomear);
+    const sala = salas.get(id);
+    let naSalaDele = [];
+    if (sala) naSalaDele = reescreverArtesNaSala(sala.doc, renomear);
+    else if (linha.tem_ydoc) {
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, q.ydoc.get(id).ydoc);
+      naSalaDele = reescreverArtesNaSala(doc, renomear);
+      if (naSalaDele.length) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
+      doc.destroy();
+    }
+    const reescritas = renomear.filter((x) => r.reescritas.includes(x) || naSalaDele.includes(x));
+    if (!reescritas.length) return { reescritas, meta, doc: r.doc };
+    // o roteiro escrito com a sala grava pela sala; a cópia da fila (e o de fora), aqui
+    if (!(linha.escrito && (sala || linha.tem_ydoc)) && r.reescritas.length) {
+      const agora = new Date().toISOString();
+      const doc = JSON.stringify(r.doc);
+      q.conteudo.run(linha.meta, doc, linha.n_artes, agora, id);
+      q.versoesLidas.run(JSON.stringify(versoesLidas(meta, r.doc)), id);
+      const onde = ONDE_NO_HISTORICO[deOnde] ?? 'no Trello';
+      const motivo = `mudou a arte ${onde}: ${reescritas.map((x) => `${x.antes} → ${x.depois}`).join(', ')}`;
+      versionar(id, { email: quem?.email ?? '', nome: quem?.nome || (deOnde === 'trello' ? 'Trello' : 'PROMeiro') }, linha.meta, doc, motivo, agora);
+      avisarFila('alterado', id, { email: quem?.email ?? '', nome: quem?.nome ?? '' });
+    }
+    console.log(`[arte] ${id}: a marca de ${reescritas.length} arte(s) reescrita no texto (${deOnde})`);
+    return { reescritas, meta, doc: r.doc };
+  }
+  /** As artes do card com a marca "mudou no Trello" (ou "no card", #340) das que reescreveram o roteiro e ninguém viu. */
+  function comAMarca(id, artes) {
+    const marcas = producoes.artesMudadas(id);
+    if (!marcas.length) return artes;
+    return artes.map((a) => {
+      const m = marcas.find((x) => chaveDeArte(x.arte) === chaveDeArte(a.nome));
+      return m ? { ...a, mudou: { deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando, antes: m.antes } } : a;
+    });
+  }
   /** Copia os metadados para o documento compartilhado do roteiro (na memória, se a sala estiver aberta, ou no banco). */
   /**
    * #281: o desfazer do cadastro de uma atração devolve o que a ganhou nesse meio-tempo (`volta`, de
@@ -2683,7 +2738,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (typeof corpo.herdarDe === 'string') {
       if (!ID_VALIDO.test(corpo.herdarDe) || !acesso(corpo.herdarDe, eu).editar) return json(res, 404, { erro: 'Roteiro anterior não encontrado.' });
       const e = q.envio.get(corpo.herdarDe);
-      if (e) q.marcarEnvio.run(id, e.estado, e.card_id, e.url, e.erro, e.avisos, e.em, null, e.por_nome);
+      // #340: com card, igual ao reenvio do escrito (#347): a nova fica com o card e com a Produção (o "herdado") e entra
+      // na Fila; o card e o Trello só mudam quando a revisão envia
+      if (e && comCardHerdado(e)) {
+        q.marcarEnvio.run(id, ENVIO_HERDADO, e.card_id, e.url, null, e.avisos, e.em, null, e.por_nome);
+        producoes.passarORoteiro(corpo.herdarDe, id);
+        avisarFila('alterado', id, eu);
+      } else if (e) q.marcarEnvio.run(id, e.estado, e.card_id, e.url, e.erro, e.avisos, e.em, null, e.por_nome);
       return json(res, 200, { herdado: !!e });
     }
     // "é o mesmo roteiro que já está na produção": liga ao card que já existe, sem mandar nada
@@ -2694,7 +2755,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     // #347: o reenvio que ficou com o card (o "herdado"): a revisão envia as artes ao card que já existe
     const herdado = q.envio.get(id);
-    if (herdado?.estado === ENVIO_HERDADO && herdado.card_id) return enviarAoCardHerdado(res, eu, id, herdado);
+    if (herdado?.estado === ENVIO_HERDADO && herdado.card_id) return enviarAoCardHerdado(res, eu, id, herdado, atual, corpo);
     if (!trello.ligado) return json(res, 503, { erro: 'O envio para o Trello não está configurado neste servidor.' });
     const antes = herdado;
     if (antes?.estado === 'enviado' && !corpo.deNovo) return json(res, 409, { erro: 'Este roteiro já está no Trello.', url: antes.url });
@@ -2772,7 +2833,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * quem enviou: a Produção, o nome do item no checklist do Trello, o item novo e a coluna das artes do Teable. Nada
    * novo no fluxo do Trello.
    */
-  async function enviarAoCardHerdado(res, eu, id, e) {
+  async function enviarAoCardHerdado(res, eu, id, e, atual, corpo = {}) {
     if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
     enviando.add(id);
     try {
@@ -2781,12 +2842,45 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!producoes.idsDoRoteiro(id).length) producoes.ligarORoteiroDoCard(e.card_id);
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       for (const pid of producoes.idsDoRoteiro(id)) await checklistDoCard.sincronizar(pid, { quem, soTexto: true });
+      // #340: como o fluxo antigo (o atualizarCard), o card ganha o PDF da versão nova e o comentário de quem enviou
+      const avisos = await versaoNovaNoCard(e.card_id, id, atual, corpo, quem);
       console.log(`[roteiros] ${eu.email} enviou o reenvio ${id} ao card que já existia`);
-      return json(res, 200, { estado: 'enviado', url: e.url ?? undefined, avisos: [] });
+      return json(res, 200, { estado: 'enviado', url: e.url ?? undefined, avisos });
     } finally {
       enviando.delete(id);
       avisarFila('alterado', id, eu);
     }
+  }
+
+  /**
+   * A versão nova no card que já existe (#340): o PDF dela anexado e o comentário "V2 enviada por Fulano", o que o envio
+   * antigo de uma versão nova fazia (o atualizarCard do servidor/trello.mjs). Nada novo no fluxo do Trello. Nunca
+   * lança: o que o Trello recusa vira aviso. @returns os avisos
+   */
+  async function versaoNovaNoCard(card, id, linha, corpo, quem) {
+    if (!trello.ligado || !trello.pdfDoRoteiro || !linha) return [];
+    const avisos = [];
+    const meta = JSON.parse(linha.meta);
+    const marca = marcaDaLetraEVersao(letraEVersaoDaFoto(meta)) || 'Versão nova';
+    try {
+      const o = q.original.get(id);
+      const v1 = q.primeiraVersao.get(id);
+      const artes = Array.isArray(corpo.artes) ? corpo.artes.slice(0, 200).map((a) => (typeof a === 'string' ? a.slice(0, 500) : { texto: String(a?.texto ?? '').slice(0, 500), tipo: String(a?.tipo ?? '').slice(0, 40) })) : [];
+      const pdf = await trello.pdfDoRoteiro(
+        { meta, doc: JSON.parse(linha.doc), ...(v1 ? { docOriginal: JSON.parse(v1.doc), metaOriginal: JSON.parse(v1.meta) } : {}), ...(o?.texto ? { textoOriginal: JSON.parse(o.texto) } : {}), original: o ? { nome: o.nome, tipo: o.tipo, dados: Buffer.from(o.dados) } : null },
+        artes,
+      );
+      if (pdf) await trello.anexarNoCard(card, { nome: pdf.nome.replace(/(\.pdf)$/i, ` ${marca}$1`), mime: 'application/pdf', dados: pdf.dados });
+    } catch (e) {
+      avisos.push(`anexar o roteiro novo: ${e instanceof Error ? e.message : e}`);
+    }
+    try {
+      await trello.comentar(card, `${marca} enviada por ${quem.nome}`);
+    } catch (e) {
+      avisos.push(`comentar no card: ${e instanceof Error ? e.message : e}`);
+    }
+    if (avisos.length) console.warn(`[trello] ${id}: ${avisos.join(' · ')}`);
+    return avisos;
   }
 
   /* ---------- o Enviar do Roteiro escrito no PROMeiro (#194) ---------- */
@@ -5602,7 +5696,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       for (const c of meus) {
         const j = producoes.naJanela(c.id);
         const fogo = j ? fogoDasArtes(j) : () => null;
-        extras[c.id] = { artesDoCard: (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })), ...(await caminhosDe(c)) };
+        extras[c.id] = { artesDoCard: comAMarca(c.id, (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) }))), ...(await caminhosDe(c)) };
       }
       for (const c of chegou) extras[c.id] = { entradaEm: producoes.daCampanha(c.id)?.entradaEm ?? null };
       // a pauta do Editor (#272): sem repetir o card que já está nos blocos do Designer
@@ -6224,7 +6318,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const atual = artes.find((a) => k(a) === k(texto));
         if (!atual || artes.some((a) => k(a) === k(arte))) return json(res, 409, { erro: 'Essa arte já mudou de novo: não dá para desfazer.' });
         const desfaz = producoes.ultimaApontada(producao, arte, atual);
-        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: atual, depois: arte }], desfaz });
+        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: atual, depois: arte }], desfaz }, { reescrever: false });
         // a pergunta como estava (a tela a guardou para o desfazer): as opções valem só as que o card ainda tem
         const opcoes = Array.isArray(corpo.opcoes) ? corpo.opcoes.filter((o) => typeof o === 'string').map((o) => o.slice(0, 500)).slice(0, 20) : [];
         producoes.semDuvida(producao, texto, { texto, antes: typeof corpo.antes === 'string' ? corpo.antes.slice(0, 500) : '', opcoes: opcoes.length ? opcoes : [arte], quem, quando: new Date().toISOString() });
@@ -6232,7 +6326,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const duvida = producoes.artesEmDuvida(producao).find((d) => k(d.texto) === k(texto));
         const daCard = duvida?.opcoes.find((o) => k(o) === k(arte));
         if (!duvida || !daCard) return json(res, 409, { erro: 'Essa pergunta já foi respondida.' });
-        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: daCard, depois: duvida.texto }] });
+        feito = await mudancaDeArte.aplicar(producao, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear: [{ antes: daCard, depois: duvida.texto }], apontou: true }, { reescrever: false });
         producoes.semDuvida(producao, texto);
       }
       avisarAsTelas();
@@ -6304,6 +6398,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doComentario = /^\/api\/roteiros\/([^/]+)\/comentarios(?:\/(visto|ancoras)|\/([\w-]{6,80})\/(resolver|reabrir|aceitar|recusar))?$/.exec(caminho);
     if (doComentario) return rotaDosComentarios(req, res, eu, doComentario[1], doComentario[2] ?? doComentario[4], doComentario[3]);
     // a revisão que volta como sugestão (#196): o designer, na cópia da fila, sugere ao escrito
+    // #340: abrir o roteiro tira a marca das artes que mudaram no Trello (ou no card), e quem abriu fica registrado
+    const dasMudadas = /^\/api\/roteiros\/([^/]+)\/artes-mudadas$/.exec(caminho);
+    if (dasMudadas) return rotaDasArtesMudadas(req, res, eu, dasMudadas[1]);
     const daSugestao = /^\/api\/roteiros\/([^/]+)\/sugestoes$/.exec(caminho);
     if (daSugestao) return rotaDasSugestoes(req, res, eu, daSugestao[1]);
     if (caminho === '/api/avisos') {
@@ -6708,6 +6805,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     console.log(`[comentarios] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${id}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);
     avisarComentarios(id, eu);
     return json(res, 201, { comentario });
+  }
+
+  /**
+   * As artes que mudaram no Trello ou no card e reescreveram o texto (#340). POST /api/roteiros/<id>/artes-mudadas: quem
+   * abriu o roteiro recebe as marcas das Produções dele (para a revisão mostrar), e elas saem do card, da lista e do
+   * Hoje, com quem viu na linha do tempo. → { artes: [{ arte, antes, deOnde, quem, quando }] }
+   */
+  async function rotaDasArtesMudadas(req, res, eu, id) {
+    if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+    if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+    const a = acesso(id, eu);
+    if (!a.linha || !a.ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+    const quem = { email: eu.email, nome: eu.nome || eu.email };
+    const artes = producoes.idsDoRoteiro(id).flatMap((pid) => producoes.artesVistas(pid, quem));
+    if (artes.length) avisarAsTelas();
+    return json(res, 200, { artes: artes.map((m) => ({ arte: m.arte, antes: m.antes, deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando })) });
   }
 
   /**
@@ -7136,7 +7249,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const daPauta = producoes.naPauta('').find((p) => p.id === id);
         return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
       })(),
-      artesDoCard: (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })),
+      artesDoCard: comAMarca(id, (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) }))),
       // as artes que saíram do texto do roteiro e esperam a confirmação para sair do card (#255)
       foraDoTexto: producoes.foraDoTexto(id),
       // #347: as artes do texto que não casaram sozinhas com nenhuma do card: "qual arte é esta?"
