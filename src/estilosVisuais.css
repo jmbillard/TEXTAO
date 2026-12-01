@@ -194,6 +194,7 @@
   --sonoplastia: #52525b;
   --producao: #52525b;
   --falta: #52525b;
+  --claquete-falta: #52525b;
   --falta-fundo: #f1f1f2;
   --ok: #8a8a93;
   --ok-fundo: #f0f0f1;
@@ -240,6 +241,7 @@
     --sonoplastia: #a1a1aa;
     --producao: #a1a1aa;
     --falta: #a1a1aa;
+    --claquete-falta: #a1a1aa;
     --falta-fundo: #26262b;
     --ok: #71717a;
     --ok-fundo: #26262b;
@@ -286,6 +288,7 @@
   --sonoplastia: #a1a1aa;
   --producao: #a1a1aa;
   --falta: #a1a1aa;
+  --claquete-falta: #a1a1aa;
   --falta-fundo: #26262b;
   --ok: #71717a;
   --ok-fundo: #26262b;

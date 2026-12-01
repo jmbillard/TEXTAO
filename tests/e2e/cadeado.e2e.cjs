@@ -166,7 +166,7 @@ async function noComputador(navegador, s, tema) {
   // o colega na sala vê a mudança, e o texto salva no servidor
   await beto.p.waitForFunction(`(${textoDoParagrafo})(1) === ${JSON.stringify(novo)}`, null, { timeout: 10000 });
   assert.equal(await beto.p.locator('.cadeado-do-texto').getAttribute('aria-pressed'), 'false', 'o cadeado é de quem abriu: o do Beto continua fechado');
-  await p.locator('.salvo.ok').waitFor({ timeout: 15000 });
+  await p.locator('.topo .marca-de-salvo[data-salvamento="salvo"]').waitFor({ timeout: 15000 });
   const salvoNoServidor = async () => JSON.stringify((await (await fetch(`${s.api}/roteiros/${id}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json()).doc).includes('AO VIVO!');
   for (let i = 0; i < 30 && !(await salvoNoServidor()); i++) await p.waitForTimeout(500);
   assert.ok(await salvoNoServidor(), 'o texto destravado salva no servidor');

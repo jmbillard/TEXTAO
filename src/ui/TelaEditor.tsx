@@ -31,7 +31,7 @@ import { chaveDeArte } from '../modelo/diferencas';
 import {
   ETIQUETAS, juntarTipos, metaVazia, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
 } from '../modelo/tipos';
-import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, Marca, MenuDeOpcoes, Miniatura, PalpiteAMao, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
+import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, MarcaDeSalvo, MenuDeOpcoes, Miniatura, PalpiteAMao, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useTelaDeCelular } from './faixa';
 import { Icone, Selo, type NomeIcone } from './icones';
@@ -46,6 +46,7 @@ import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
 import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete } from './Apelido';
+import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
 import { versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
@@ -392,7 +393,7 @@ function PonteirosDaSala({ sala, eu, editor }: { sala: Sala; eu: string; editor:
 
 /* ---------- tela ---------- */
 
-export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app no link quebrado (#264: a revisão tem a barra dela, e o link que não abre fica com a de todas, como na escrita) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
+export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, comparar, avisar, pessoa, cadastrarAtracao, buscarNaFila, abrirNaEscrita, topo }: { /** a barra do topo do app (#331): a mesma de todas as telas, com os caminhos, a lupa e o perfil; também no link quebrado (#264) */ topo?: ReactNode; id: string; voltar: () => void; /** o destino do voltar (#228, #240): de onde a pessoa veio; sem ele, a Fila */ rotuloDoVoltar?: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void; buscarNaFila?: (termo: string) => void; /** o roteiro ainda sendo escrito (#189) não está na revisão: abre na folha de escrita */ abrirNaEscrita?: (id: string) => void }) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
@@ -416,10 +417,10 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
         <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
-  return <Folha inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
+  return <Folha topo={topo} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;
 }
 
-function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
+function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
   const pessoaRef = useRef(pessoa);
   pessoaRef.current = pessoa;
   const mexeu = useRef(false);
@@ -546,6 +547,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
 
   const area = useRef<HTMLDivElement>(null);
+  // a lateral cabe na janela (#331): embaixo da barra do topo do app ela começa mais abaixo, e a altura de sempre
+  // cortava o último cartão no pé; a mesma peça do Montar a pauta, grudada embaixo da barra do roteiro (72 px) e
+  // parando acima da barra das contagens (34 px, fixa no pé) com a folga de sempre
+  const lado = useRef<HTMLElement>(null);
+  useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 46 });
   const arrastando = useRef(false);
   const revisao = useRef(inicial.revisao);
   const metaRef = useRef(meta);
@@ -1795,6 +1801,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
   return (
     <div className="pagina editor">
       {sala && sincronizado && <PonteirosDaSala sala={sala} eu={pessoa?.email ?? ''} editor={editor} />}
+      {/* #331: a barra do topo do app (o logo, os caminhos, a lupa e o perfil), como em todas as telas; embaixo, a barra
+          do roteiro (o voltar, a claquete, o salvo e as ações) */}
+      {topo}
       <header className="topo" data-ancora="topo">
         {celular ? (
           <>
@@ -1806,17 +1815,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
           <>
             <div className="topo-esq">
               <BotaoDeVoltar rotulo={rotuloDoVoltar} voltar={voltar} />
-              <Marca />
               {tituloNoTopo}
               {leitura ? (
                 <span className="salvo so-leitura">
                   <Icone nome="olho" tam={13} /> só leitura
                 </span>
               ) : (
-                <span className={`salvo ${salvo ? 'ok' : ''}`} aria-live="polite">
-                  <Icone nome="certo" tam={12} traco={2.6} />
-                  {salvo ? 'salvo' : 'salvando'}
-                </span>
+                // o salvo na bolinha (#331), o mesmo da folha de escrita: nunca um ✓
+                <MarcaDeSalvo marca={salvo ? 'salvo' : 'salvando'} />
               )}
               {doTour && <span className="nota-exemplo">exemplo do tour</span>}
             </div>
@@ -1985,7 +1991,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pesso
           ) : (
             /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, a Produção e as pessoas, as
                Artes (Do pedido + Alterações), os caminhos e os blocos de decupagem. Só o que se muda trava (inert) */
-            <aside className="lado" data-ancora="lado" aria-label="Claquete e artes">
+            <aside className="lado" ref={lado} data-ancora="lado" aria-label="Claquete e artes">
               <div className="lado-ficha" inert={travado}>
                 {ficha}
               </div>

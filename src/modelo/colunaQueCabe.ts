@@ -7,9 +7,11 @@ export const FOLGA_DA_COLUNA = 12;
 /** A coluna nunca fica mais baixa que isto (com a janela muito baixa, a altura de sempre). */
 export const MINIMO_DA_COLUNA = 240;
 
-export function alturaDaColuna({ topo, janela, conteudo, folga = FOLGA_DA_COLUNA }: { topo: number; janela: number; conteudo: number; folga?: number }): { maxima: number; reserva: number } {
-  const deSempre = Math.max(0, janela - 2 * folga);
-  const cabe = janela - Math.max(folga, topo) - folga;
+/** `alto`: onde a coluna gruda (o `top` do sticky; na revisão, embaixo da barra do roteiro, #331); `pe`: o que fica
+    livre embaixo. Os dois são a `folga` se a tela não diz outra coisa. */
+export function alturaDaColuna({ topo, janela, conteudo, folga = FOLGA_DA_COLUNA, alto = folga, pe = folga }: { topo: number; janela: number; conteudo: number; folga?: number; alto?: number; pe?: number }): { maxima: number; reserva: number } {
+  const deSempre = Math.max(0, janela - alto - pe);
+  const cabe = janela - Math.max(alto, topo) - pe;
   const maxima = Math.round(Math.min(deSempre, Math.max(MINIMO_DA_COLUNA, cabe)));
   return { maxima, reserva: Math.round(Math.min(conteudo, deSempre)) };
 }

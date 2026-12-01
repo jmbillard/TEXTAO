@@ -21,7 +21,7 @@ import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useTelaDeCelular } from './faixa';
-import { BolinhaDeEstado } from './pecas';
+import { MarcaDeSalvo, type Salvamento } from './pecas';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, trocarComTransicao } from './util';
@@ -161,9 +161,6 @@ const sobreOEnvio = (e: UltimoEnvio['envio']) => {
   const dia = new Date(e.em).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   return { marca, quando: `${dataPorExtenso(dia)} às ${hora}` };
 };
-
-/** O que a folha salva agora. */
-type Salvamento = 'salvo' | 'salvando' | 'erro';
 
 function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: { inicial: Roteiro; voltar: () => void; rotuloDoVoltar?: string; avisar: (t: string) => void; pessoa?: Pessoa; topo: ReactNode; enviar?: EnviarDaFolha; envio?: UltimoEnvio; abrirOEscrito?: (id: string) => void; descartar?: DescartarDaFolha }) {
   const meu = !envio && inicial.meu !== false;
@@ -512,10 +509,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           <Icone nome="voltar" tam={14} traco={2} /> {rotuloDoVoltar ?? 'Roteiros'}
         </button>
         {escreve ? (
-          <span className="escrita-salvo" data-salvamento={marca} role="status" aria-live="polite" title={marca === 'salvo' ? 'O roteiro está salvo' : gravacao === 'sem-conexao' ? 'Sem conexão: o que você escreveu vai quando ela voltar' : undefined}>
-            <BolinhaDeEstado estado={marca === 'salvo' ? 'salvou' : marca === 'erro' ? 'arquivada' : 'salvando'} />
-            {marca === 'salvo' ? 'salvo' : gravacao === 'sem-conexao' ? 'sem conexão' : marca === 'erro' ? 'não salvou' : 'salvando'}
-          </span>
+          <MarcaDeSalvo marca={marca} semConexao={gravacao === 'sem-conexao'} className="escrita-salvo" />
         ) : (
           <span className="escrita-so-lendo-curto">só lendo</span>
         )}
