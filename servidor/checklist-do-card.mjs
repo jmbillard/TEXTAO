@@ -129,7 +129,13 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       // #340: o item renomeado no Trello reescreve a marca da arte no texto do roteiro, com quem e quando (a primeira
       // leitura, sem o visto, só acerta o card com o checklist: não é mudança feita no Trello)
       const renomeadas = visto ? mudancas.filter((m) => m.tipo === 'arte-renomeada') : [];
-      if (renomeadas.length) mudanca.noTexto(id, renomeadas.map((m) => ({ antes: m.antes, depois: m.depois, quem: datas.get(m.item)?.quem && datas.get(m.item).quem !== TRELLO ? datas.get(m.item).quem.nome : null, quando: datas.get(m.item)?.quando || em })), { deOnde: 'trello' });
+      if (renomeadas.length) {
+        const deQuem = (m) => (datas.get(m.item)?.quem && datas.get(m.item).quem !== TRELLO ? datas.get(m.item).quem : null);
+        const pares = renomeadas.map((m) => ({ antes: m.antes, depois: m.depois, quem: deQuem(m)?.nome ?? null, quando: datas.get(m.item)?.quando || em }));
+        // #364: os irmãos do item (a arte de vários tipos, "HOJE (RDP)" e "HOJE (CRT)") acompanham no card e no Trello
+        const irmaos = await mudanca.irmaosDoTrello(id, pares, { quem: deQuem(renomeadas[0]) ?? TRELLO, quando: pares[0].quando });
+        mudanca.noTexto(id, [...pares, ...irmaos.map((r) => ({ antes: r.antes, depois: r.depois, quem: pares[0].quem, quando: pares[0].quando }))], { deOnde: 'trello' });
+      }
       // #338: o nome, o item novo ou o apagado no Trello também vão à coluna das artes do Teable
       if (mudancas.some((m) => m.tipo !== 'arte-marcada' && m.tipo !== 'arte-desmarcada')) await mudanca.noTeable(id);
       return n;

@@ -2189,6 +2189,8 @@ export interface RespostaDoCardAberto {
   aberta: ProducaoAberta | null;
   /** o que mudou só no PROMeiro (o Trello recusou o prazo, #222) */
   aviso?: string;
+  /** #364: a arte renomeada não está no texto do roteiro ligado (só no card, ou na dúvida) */
+  soNoCard?: boolean;
 }
 const noCardAberto = (o: string, corpo: object) => pedir<RespostaDoCardAberto>(`/api/producoes/${o}`, { method: 'POST', body: JSON.stringify(corpo) });
 /** O prazo da Produção (#222): o instante ISO (o dia e a hora de São Paulo), ou null para tirar. O PROMeiro grava, e o
@@ -2233,8 +2235,10 @@ export interface ArteEmDuvida {
 export const apontarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, arte: string, desfazer = false) =>
   noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte, ...(desfazer ? { desfazer: true, antes: duvida.antes, opcoes: duvida.opcoes } : {}) });
 /** A arte renomeada na lista (#339), da revisão ou do card: reescreve a marca no texto do roteiro e vai ao card, ao
-    Trello e ao Teable; `desfazer` devolve o nome de antes (marcado como desfeito na linha do tempo). */
-export const renomearArteDaProducao = (producao: string, arte: string, nome: string, desfazer = false) => noCardAberto('renomear-arte', { producao, arte, nome, ...(desfazer ? { desfazer: true } : {}) });
+    Trello e ao Teable; `desfazer` devolve o nome de antes (marcado como desfeito na linha do tempo); `daRevisao` (#364),
+    a lista da própria revisão, que não deixa a marca "mudou no card". */
+export const renomearArteDaProducao = (producao: string, arte: string, nome: string, desfazer = false, daRevisao = false) =>
+  noCardAberto('renomear-arte', { producao, arte, nome, ...(desfazer ? { desfazer: true } : {}), ...(daRevisao ? { daRevisao: true } : {}) });
 export const incluirAlteracao = (producao: string, texto: string) => noCardAberto('arte', { producao, arte: texto, acao: 'incluir', alteracao: true });
 /** As escolhas das etiquetas da arte (#237): as do quadro do Trello, sem o IGNORAR e sem as automáticas, com o tom. */
 export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: string; tom: number | null }[] }>('/api/etiquetas-da-arte')).escolhas;
