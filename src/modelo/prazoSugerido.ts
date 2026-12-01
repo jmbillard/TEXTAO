@@ -60,30 +60,58 @@ export function faixaDeArtes(n: number | null): number | null {
 
 const comparavel = (s: string | null | undefined) => nomeComparavel(s ?? '');
 
+/** Uma entrega do histórico já com a folga contada e as chaves dos grupos, para os cards da mesma leitura. */
+interface EntregaContada {
+  f: number;
+  praca: string;
+  complexidade: string;
+  faixa: number | null;
+}
+type FolgaTipica = { dias: number; grupo: 'parecidos' | 'praca' | 'todos'; n: number } | null;
+
+/* A tela de produções sugere o prazo de todos os cards abertos com o mesmo histórico: a folga de cada entrega (o dia de
+   São Paulo, caro de contar) é contada uma vez por histórico, e a folga típica uma vez por grupo (a praça, a
+   complexidade e a faixa de artes). Antes, cada card refazia a conta das entregas todas, e a leitura da tela levava
+   minutos com o histórico de 180 dias. Guardado pelo próprio histórico (o mesmo array): um histórico novo conta de novo. */
+const contadas = new WeakMap<readonly EntregaDoHistorico[], { entregas: EntregaContada[]; tipicas: Map<string, FolgaTipica> }>();
+
+function contadasDe(historico: readonly EntregaDoHistorico[]) {
+  let c = contadas.get(historico);
+  if (!c) {
+    const entregas = historico.flatMap((e) => {
+      const f = folgaEmDias(e.entregaEm, e.exibe);
+      return f === null ? [] : [{ f, praca: comparavel(e.praca), complexidade: comparavel(e.complexidade), faixa: faixaDeArtes(e.artes) }];
+    });
+    c = { entregas, tipicas: new Map() };
+    contadas.set(historico, c);
+  }
+  return c;
+}
+
 /** A folga típica do card: a mediana das folgas do grupo mais estreito que basta (os parecidos, só a praça, todos). */
-export function folgaTipica(card: CardParaSugerir, historico: readonly EntregaDoHistorico[]): { dias: number; grupo: 'parecidos' | 'praca' | 'todos'; n: number } | null {
-  const comFolga = historico.flatMap((e) => {
-    const f = folgaEmDias(e.entregaEm, e.exibe);
-    return f === null ? [] : [{ e, f }];
-  });
+export function folgaTipica(card: CardParaSugerir, historico: readonly EntregaDoHistorico[]): FolgaTipica {
+  const { entregas, tipicas } = contadasDe(historico);
   const praca = comparavel(card.praca);
   const complexidade = comparavel(card.complexidade);
   const faixa = faixaDeArtes(card.artes);
+  const chave = `${praca}|${complexidade}|${faixa}`;
+  if (tipicas.has(chave)) return tipicas.get(chave) ?? null;
   const grupos = [
-    {
-      grupo: 'parecidos' as const,
-      vale: !!complexidade && faixa !== null,
-      filtro: (e: EntregaDoHistorico) => comparavel(e.praca) === praca && comparavel(e.complexidade) === complexidade && faixaDeArtes(e.artes) === faixa,
-    },
-    { grupo: 'praca' as const, vale: !!praca, filtro: (e: EntregaDoHistorico) => comparavel(e.praca) === praca },
+    { grupo: 'parecidos' as const, vale: !!complexidade && faixa !== null, filtro: (e: EntregaContada) => e.praca === praca && e.complexidade === complexidade && e.faixa === faixa },
+    { grupo: 'praca' as const, vale: !!praca, filtro: (e: EntregaContada) => e.praca === praca },
   ];
+  let tipica: FolgaTipica = null;
   for (const g of grupos) {
     if (!g.vale) continue;
-    const fs = comFolga.filter((x) => g.filtro(x.e)).map((x) => x.f);
-    if (fs.length >= PARECIDOS_QUE_BASTAM) return { dias: mediana(fs), grupo: g.grupo, n: fs.length };
+    const fs = entregas.filter(g.filtro).map((x) => x.f);
+    if (fs.length >= PARECIDOS_QUE_BASTAM) {
+      tipica = { dias: mediana(fs), grupo: g.grupo, n: fs.length };
+      break;
+    }
   }
-  if (!comFolga.length) return null;
-  return { dias: mediana(comFolga.map((x) => x.f)), grupo: 'todos', n: comFolga.length };
+  if (!tipica && entregas.length) tipica = { dias: mediana(entregas.map((x) => x.f)), grupo: 'todos', n: entregas.length };
+  tipicas.set(chave, tipica);
+  return tipica;
 }
 
 /**

@@ -327,10 +327,13 @@ const altaDaLinha = (l) => prioridadeQueVale(ehAlta(l.prioridade), lerAjuste(l.p
 const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (lista(l.artes_apagadas).length || lista(l.artes_novas).length ? null : l.artes_quantidade) ?? null;
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
-  COALESCE((SELECT e.por_email FROM envios e WHERE (p.card_id IS NOT NULL AND e.card_id = p.card_id) OR (p.roteiro_id IS NOT NULL AND e.roteiro_id = p.roteiro_id) ORDER BY e.em LIMIT 1),
-    -- a Produção que nasceu de um Pedido avulso (#211): quem pediu
-    (SELECT ev.quem_id FROM eventos ev WHERE ev.producao_id = p.id AND ev.tipo = 'pedido' AND ev.campo = 'criado' ORDER BY ev.quando LIMIT 1)) AS criada_por
+export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
+  -- o primeiro envio do card ou do Roteiro: as duas buscas separadas, cada uma no índice dela (com o OR, o SQLite lia os
+  -- envios todos para cada Produção, e a tela de produções levava meio segundo só nisso)
+  COALESCE((SELECT x.por_email FROM (SELECT e.por_email, e.em FROM envios e WHERE e.card_id = p.card_id UNION ALL SELECT e.por_email, e.em FROM envios e WHERE e.roteiro_id = p.roteiro_id) x ORDER BY x.em LIMIT 1),
+    -- a Produção que nasceu de um Pedido avulso (#211): quem pediu (o +tipo deixa o SQLite ir pelo índice da Produção, não
+    -- pelo do tipo, que lê os pedidos de todas)
+    (SELECT ev.quem_id FROM eventos ev WHERE ev.producao_id = p.id AND +ev.tipo = 'pedido' AND ev.campo = 'criado' ORDER BY ev.quando LIMIT 1)) AS criada_por
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
 /** O evento como a API mostra. */
@@ -645,7 +648,7 @@ export function criarProducoes(db) {
     apagadasComTrello: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"trello\":\"pendente\"%'"),
     mudarForaDoTrello: db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?'),
     // o último evento do pedido na Produção: o "novo" da Entrada (#211)
-    ultimoPedido: db.prepare("SELECT campo, quando FROM eventos WHERE producao_id = ? AND tipo = 'pedido' ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
+    ultimoPedido: db.prepare("SELECT campo, quando FROM eventos WHERE producao_id = ? AND +tipo = 'pedido' ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     // as Produções que a sugestão do pedido lê: as não arquivadas que entraram desde a data, as que ainda vão ao ar e as abertas
     paraOPedido: db.prepare(`${DA_TELA} WHERE p.arquivada = 0 AND p.apagada IS NULL AND (COALESCE(p.entrada_em, p.criada_em) >= ? OR p.exibicao_em >= ? OR p.etapa IN ('entrada', 'produzindo'))`),
     anotarDoTeable: db.prepare(

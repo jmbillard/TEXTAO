@@ -68,3 +68,19 @@ describe('o prazo sugerido pela exibição (#293)', () => {
     expect(prazoSugerido(card, [entrega(-2), entrega(45), entrega(1)], HOJE)).toBe('2026-12-09T21:00:00.000Z');
   });
 });
+
+describe('o prazo sugerido na carga da tela de produções', () => {
+  it('a folga de cada entrega é contada uma vez por histórico, não uma vez por card: 600 cards com 4000 entregas cabem num instante', () => {
+    // a tela de produções sugere o prazo de cada card aberto sem prazo com o mesmo histórico; antes, cada card refazia a
+    // folga (o dia de São Paulo da entrega) das 4000 entregas, e a leitura da tela levava minutos
+    const pracas = ['SP', 'RJ', 'G5', 'INTER'];
+    const historico = Array.from({ length: 4000 }, (_, i) => entrega((i % 9) + 1, { praca: pracas[i % 4], complexidade: ['BAIXA', 'MÉDIA', 'ALTA'][i % 3], artes: (i % 5) + 1 }));
+    const cards = Array.from({ length: 600 }, (_, i) => ({ ...card, praca: pracas[i % 4], complexidade: ['BAIXA', 'MÉDIA', 'ALTA'][i % 3] }));
+    const antes = performance.now();
+    const sugeridos = cards.map((c) => prazoSugerido(c, historico, HOJE));
+    expect(performance.now() - antes).toBeLessThan(1500);
+    expect(sugeridos.every((s) => typeof s === 'string')).toBe(true);
+    // o mesmo resultado de um card sozinho, com o histórico sem o atalho (uma cópia)
+    expect(sugeridos[5]).toBe(prazoSugerido(cards[5], [...historico], HOJE));
+  });
+});
