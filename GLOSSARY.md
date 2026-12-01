@@ -945,6 +945,11 @@ filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) v
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
 card, a volta e a entrega são "← Entrada" e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
+#350: os Filmes e os VTs são **praças**: só no agrupamento por praça têm o bloco (e o grupo) deles; por designer, o
+card de filme ou de VT vai para o designer que pegou (sem designer, para o Sem designer), e por atração, para a
+categoria da atração dele. A **lupa** filtra a visualização escolhida, sem trocar a tela por uma lista: no Kanban e na
+Lista, as mesmas praças, colunas e grupos, só com os cards que batem (as entregues há mais tempo que a busca acha entram
+na coluna Entregue); o Esc limpa e a visualização fica.
 #236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela, com as claquetes da pauta da
 edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
 de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é

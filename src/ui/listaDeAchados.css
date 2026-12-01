@@ -10,7 +10,7 @@
 /* o fio embaixo do topo: parado, uma régua; buscando, um brilho que corre por ele */
 .prod-busca-fio { position: absolute; left: 2px; right: 2px; bottom: 0; height: 1px; overflow: hidden; background: var(--regua); }
 .prod-busca-fio::after { content: ''; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, var(--ultra), transparent); opacity: 0; transform: translateX(-100%); }
-.prod-busca.buscando .prod-busca-fio::after { opacity: 1; animation: correr-fio 0.9s var(--suave) infinite; }
+.prod-busca.buscando .prod-busca-fio::after, .prod-na-busca.buscando .prod-busca-fio::after { opacity: 1; animation: correr-fio 0.9s var(--suave) infinite; }
 @keyframes correr-fio { to { transform: translateX(340%); } }
 .prod-busca-nada { margin: 6px 4px; }
 .prod-achados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; --vaga-gap: 6px; transition: opacity 0.18s var(--suave); }
