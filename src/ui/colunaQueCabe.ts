@@ -5,8 +5,9 @@
 import { useLayoutEffect, type RefObject } from 'react';
 import { alturaDaColuna } from '../modelo/colunaQueCabe';
 
-/** `na tela`: muda quando a coluna entra ou sai da tela (o dia carregado), para medir de novo. */
-export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: RefObject<HTMLElement | null>, naTela: unknown): void {
+/** `na tela`: muda quando a coluna entra ou sai da tela (o dia carregado), para medir de novo. `alto` e `pe`: onde a
+    coluna gruda e o que fica livre embaixo, quando não são a folga de sempre (a lateral da revisão, #331). */
+export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: RefObject<HTMLElement | null>, naTela: unknown, { alto, pe }: { alto?: number; pe?: number } = {}): void {
   useLayoutEffect(() => {
     const el = coluna.current;
     const fora = corpo.current;
@@ -14,7 +15,7 @@ export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: R
     let quadro = 0;
     const medir = () => {
       quadro = 0;
-      const { maxima, reserva } = alturaDaColuna({ topo: el.getBoundingClientRect().top, janela: innerHeight, conteudo: el.scrollHeight });
+      const { maxima, reserva } = alturaDaColuna({ topo: el.getBoundingClientRect().top, janela: innerHeight, conteudo: el.scrollHeight, alto, pe });
       el.style.setProperty('--coluna-maxima', `${maxima}px`);
       fora.style.setProperty('--coluna-reserva', `${reserva}px`);
     };
@@ -41,5 +42,5 @@ export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: R
       tamanho?.disconnect();
       filhos?.disconnect();
     };
-  }, [coluna, corpo, naTela]);
+  }, [coluna, corpo, naTela, alto, pe]);
 }

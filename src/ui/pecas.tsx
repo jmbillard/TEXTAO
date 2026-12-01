@@ -70,6 +70,22 @@ export function BolinhaDeEstado({ estado, tam = 'pequena', className = '' }: { e
   return <i className={`bolinha-estado ${estado}${tam === 'ficha' ? ' tam-ficha' : ''}${className ? ` ${className}` : ''}`} data-estado={estado} aria-hidden="true" />;
 }
 
+/** O andamento da gravação: gravado, gravando ou falhou. */
+export type Salvamento = 'salvo' | 'salvando' | 'erro';
+
+/**
+ * A marca de salvo (#189, #331): a `BolinhaDeEstado` laranja e a palavra, nunca um ✓. A mesma na folha de escrita e na
+ * revisão do roteiro. `semConexao` diz por que não salvou ainda (o que foi escrito vai quando a conexão voltar).
+ */
+export function MarcaDeSalvo({ marca, semConexao = false, className = '' }: { marca: Salvamento; semConexao?: boolean; className?: string }) {
+  return (
+    <span className={`marca-de-salvo${className ? ` ${className}` : ''}`} data-salvamento={marca} role="status" aria-live="polite" title={marca === 'salvo' ? 'O roteiro está salvo' : semConexao ? 'Sem conexão: o que você escreveu vai quando ela voltar' : undefined}>
+      <BolinhaDeEstado estado={marca === 'salvo' ? 'salvou' : marca === 'erro' ? 'arquivada' : 'salvando'} />
+      {marca === 'salvo' ? 'salvo' : semConexao ? 'sem conexão' : marca === 'erro' ? 'não salvou' : 'salvando'}
+    </span>
+  );
+}
+
 /**
  * A bolinha de aviso (#192): o pontinho laranja que surge com um pulo e uma onda, o mesmo do aviso dos Filmes no topo
  * (`caminho-aviso`). Marca o que é novo para a pessoa: o comentário que a cita ou que chegou no roteiro dela, na lista

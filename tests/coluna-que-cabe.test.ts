@@ -27,4 +27,12 @@ describe('a coluna lateral que cabe na janela (#332)', () => {
     expect(alturaDaColuna({ topo: 590, janela: 1000, conteudo: 500 }).reserva).toBe(500);
     expect(alturaDaColuna({ topo: 12, janela: 1000, conteudo: 3000 }).reserva).toBe(976);
   });
+
+  // #331: a lateral da revisão gruda embaixo da barra do roteiro (72 px) e deixa 16 px no pé: o alto e o pé são opções
+  it('com o alto e o pé próprios: gruda embaixo da barra presa e para antes do pé', () => {
+    expect(alturaDaColuna({ topo: 72, janela: 900, conteudo: 3000, alto: 72, pe: 16 })).toEqual({ maxima: 812, reserva: 812 });
+    // ainda embaixo da barra do topo do app: só o que cabe até o pé
+    expect(alturaDaColuna({ topo: 148, janela: 900, conteudo: 3000, alto: 72, pe: 16 }).maxima).toBe(736);
+    expect(alturaDaColuna({ topo: -50, janela: 900, conteudo: 3000, alto: 72, pe: 16 }).maxima).toBe(812);
+  });
 });

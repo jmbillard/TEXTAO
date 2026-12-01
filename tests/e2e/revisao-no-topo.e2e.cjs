@@ -1,0 +1,207 @@
+// Ponta a ponta da revisão do roteiro na língua do app (#331), rodado à parte do vitest: `npm run e2e:revisao-no-topo`.
+//
+// Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios, nada sai para a rede). Um roteiro
+// fictício da Lia, aberto na revisão (#/r/…), no computador e no celular, no claro e no escuro. Confere:
+// 1. a barra do topo do app (o logo, os caminhos, a lupa e o perfil) em cima da barra do roteiro, com um logo só;
+// 2. o salvo na `BolinhaDeEstado` (a marca de salvo da folha de escrita), sem o ✓: "salvando" e depois "salvo";
+// a lateral cabe na janela, sem cortar o último cartão no pé (o `useColunaQueCabe`);
+// 3. o "LOC:" do texto e os "???" que faltam na claquete com pelo menos 4,5:1 sobre o fundo de cada um;
+// 4. os atalhos da revisão como antes: o Ctrl+Alt+A recolhe e mostra a lista das artes, o "?" abre os atalhos da
+//    Revisão e o Esc fecha.
+// Com CAPTURAS=<pasta>, guarda as capturas da tela inteira.
+//
+// Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:revisao-no-topo
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:revisao-no-topo');
+  process.exit(2);
+}
+
+const CAPTURAS = process.env.CAPTURAS;
+const LIA = 'lia.moraes@exemplo.com';
+const VOCAB = { programas: [{ nome: 'Programa Fictício', chaves: ['CHAMADA'], categoria: 'variedades' }], redatores: ['Redator Fictício'], editores: ['Editor Fictício'], pauta: [] };
+const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const P = (...partes) => ({
+  type: 'paragraph',
+  content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', sugerido: false } }] })),
+});
+const DOC = {
+  type: 'doc',
+  content: [
+    P('TÉC: abre na plateia lotada, as luzes do palco acendendo.'),
+    P('LOC: NESTE SÁBADO, O PALCO É DE QUEM CANTA.'),
+    P({ a: 'LOGO DO FESTIVAL FICTÍCIO', id: 'c1' }),
+    P('LOC: DOZE VOZES, UMA SÓ FINAL.'),
+    P({ a: 'SÁBADO, DEPOIS DO JORNAL', id: 'c2' }),
+  ],
+};
+const h = (email) => ({ 'content-type': 'application/json', 'cf-access-authenticated-user-email': email });
+
+async function semear(api, id) {
+  const d = new Date();
+  const dia = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4);
+  const claquete = `CHAMADA_FESTIVAL_${String(dia.getDate()).padStart(2, '0')}/${String(dia.getMonth() + 1).padStart(2, '0')}`;
+  const meta = { claquete, titulo: 'Festival', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: isoLocal(dia), capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Editor Fictício', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const agora = new Date().toISOString();
+  const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ roteiro: { id, meta, doc: DOC, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 2 }) });
+  if (!r.ok) throw new Error(`semear ${id}: ${r.status} ${await r.text()}`);
+}
+
+async function abrir(navegador, s, id, { tema, celular }) {
+  const ctx = await navegador.newContext({
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } }),
+    colorScheme: tema === 'escuro' ? 'dark' : 'light',
+    extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
+  });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${s.url}#/r/${id}`);
+  await p.waitForSelector('.texto u.arte[data-id="c2"]', { timeout: 45000 });
+  await p.waitForFunction(() => !document.querySelector('[inert] ol.artes'), null, { timeout: 20000 });
+  return { ctx, p, erros };
+}
+
+/** O contraste da WCAG entre duas cores do navegador ("rgb(…)"), na página. */
+const contrasteNaPagina = () => {
+  const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  const luz = ([r, g, b]) => {
+    const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  /** o fundo de verdade: o primeiro ancestral com a cor de fundo opaca */
+  const fundo = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const c = getComputedStyle(e).backgroundColor;
+      const a = (c.match(/[\d.]+/g) || [])[3];
+      if (c && c !== 'transparent' && (a === undefined || Number(a) > 0.9)) return c;
+    }
+    return getComputedStyle(document.body).backgroundColor;
+  };
+  const razao = (a, b) => {
+    const [x, y] = [luz(rgb(a)), luz(rgb(b))].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  const loc = document.querySelector('.texto .p-loc .marca-ed');
+  const locutor = document.querySelector('.claquete input[aria-label="Locutor"]');
+  const selo = document.querySelector('.claquete .campo-selo .duvida');
+  return {
+    loc: loc ? razao(getComputedStyle(loc).color, fundo(loc.closest('.folha'))) : null,
+    locutor: locutor ? razao(getComputedStyle(locutor, '::placeholder').color, fundo(locutor)) : null,
+    selo: selo ? razao(getComputedStyle(selo).color, fundo(selo)) : null,
+  };
+};
+
+async function naRevisao(navegador, s, { tema, celular }) {
+  const onde = `${celular ? 'celular' : 'computador'}, ${tema}`;
+  const id = `revisao-topo-${celular ? 'celular' : 'computador'}-${tema}`;
+  await semear(s.api, id);
+  const { ctx, p, erros } = await abrir(navegador, s, id, { tema, celular });
+
+  // 1. a barra do topo do app, em cima da barra do roteiro, com um logo só
+  const ordem = await p.evaluate(() => [...document.querySelector('.pagina.editor').children].map((e) => e.className.split(' ')[0]).filter((c) => c === 'barra-topo' || c === 'topo'));
+  assert.deepEqual(ordem, ['barra-topo', 'topo'], `${onde}: a barra do app e, embaixo, a do roteiro`);
+  const barra = p.locator('.pagina.editor > .barra-topo');
+  assert.equal(await barra.locator('.caminhos-do-topo').count(), 1, `${onde}: os caminhos`);
+  assert.equal(await barra.locator('.perfil').count(), 1, `${onde}: o perfil`);
+  assert.equal(await p.locator('.pagina.editor .logo-app').count(), 1, `${onde}: um logo só, o da barra do app`);
+  assert.equal(await p.locator('.pagina.editor > .topo .logo-app').count(), 0, `${onde}: a barra do roteiro sem o logo`);
+  // a revisão mora na Fila: o caminho da Fila fica aberto
+  assert.equal(await barra.locator('.caminhos-do-topo .topo-agenda[aria-current]').count(), 1, `${onde}: a Fila aberta`);
+  // o voltar da revisão continua na barra do roteiro
+  assert.equal(await p.locator('.pagina.editor > .topo .aberto-voltar').count(), 1, `${onde}: o voltar`);
+  const largura = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(largura <= 0, `${onde}: a página não rola para o lado (${largura})`);
+
+  // a lateral cabe na janela (o `useColunaQueCabe`): embaixo da barra do topo do app, o pé dela não passa da janela
+  if (!celular) {
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(300);
+    const pe = await p.evaluate(() => ({ base: document.querySelector('.lado').getBoundingClientRect().bottom, barra: document.querySelector('.estatisticas')?.getBoundingClientRect().top ?? innerHeight }));
+    assert.ok(pe.base <= pe.barra - 8, `${onde}: a lateral inteira à vista, acima da barra das contagens (${Math.round(pe.base)}, a barra em ${Math.round(pe.barra)})`);
+  }
+
+  // 2. o salvo na bolinha (no computador; no celular a barra fica só com o essencial)
+  if (!celular) {
+    const salvo = p.locator('.pagina.editor > .topo .marca-de-salvo');
+    await salvo.waitFor();
+    assert.equal(await salvo.locator('.bolinha-estado').count(), 1, `${onde}: a BolinhaDeEstado`);
+    assert.equal(await salvo.locator('svg').count(), 0, `${onde}: sem o ✓`);
+    assert.equal(await salvo.getAttribute('data-salvamento'), 'salvo');
+    assert.equal((await salvo.innerText()).trim(), 'salvo');
+  } else {
+    assert.equal(await p.locator('.pagina.editor > .topo .marca-de-salvo').isVisible(), false, `${onde}: o salvo fica de fora no celular`);
+  }
+
+  // 3. o LOC: e os ??? com contraste
+  if (celular) await p.locator('.ficha-celular .ripa-botao').click().catch(() => {});
+  await p.waitForTimeout(400);
+  const c = await p.evaluate(contrasteNaPagina);
+  assert.ok(c.loc >= 4.5, `${onde}: o LOC: com ${c.loc?.toFixed(2)}:1`);
+  assert.ok(c.locutor >= 4.5, `${onde}: os ??? do locutor com ${c.locutor?.toFixed(2)}:1`);
+  if (c.selo !== null) assert.ok(c.selo >= 4.5, `${onde}: os ?? do selo com ${c.selo.toFixed(2)}:1`);
+
+  if (CAPTURAS) {
+    mkdirSync(CAPTURAS, { recursive: true });
+    if (celular) await p.locator('.ficha-celular .ripa-botao').click().catch(() => {});
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(600);
+    await p.screenshot({ path: join(CAPTURAS, `revisao-${celular ? 'celular' : 'computador'}-${tema}.png`) });
+  }
+
+  if (!celular) {
+    // o salvo anda: mudar o locutor grava, com "salvando" e depois "salvo"
+    const salvo = p.locator('.pagina.editor > .topo .marca-de-salvo');
+    await p.locator('.claquete input[aria-label="Locutor"]').fill('LOCUTOR FICTÍCIO');
+    await p.waitForFunction(() => document.querySelector('.topo .marca-de-salvo')?.getAttribute('data-salvamento') === 'salvando', null, { timeout: 3000 });
+    assert.equal(await salvo.locator('svg').count(), 0, `${onde}: salvando, sem o ✓`);
+    await p.waitForFunction(() => document.querySelector('.topo .marca-de-salvo')?.getAttribute('data-salvamento') === 'salvo', null, { timeout: 10000 });
+    const lido = await (await fetch(`${s.api}/roteiros/${id}`, { headers: h(LIA) })).json();
+    assert.equal(lido.meta.locutor, 'LOCUTOR FICTÍCIO', `${onde}: gravou no servidor`);
+
+    // 4. os atalhos da revisão: o Ctrl+Alt+A recolhe e mostra a lista das artes
+    await p.evaluate(() => document.activeElement?.blur());
+    const cab = p.locator('.mesa .cab-que-recolhe').first();
+    const antes = await cab.getAttribute('aria-expanded');
+    await p.keyboard.press('Control+Alt+a');
+    await p.waitForFunction((a) => document.querySelector('.mesa .cab-que-recolhe')?.getAttribute('aria-expanded') !== a, antes, { timeout: 3000 });
+    await p.keyboard.press('Control+Alt+a');
+    await p.waitForFunction((a) => document.querySelector('.mesa .cab-que-recolhe')?.getAttribute('aria-expanded') === a, antes, { timeout: 3000 });
+    // o "?" abre os atalhos da Revisão (a lupa do topo não toma a tecla), e o Esc fecha
+    await p.locator('body').click({ position: { x: 5, y: 600 } });
+    await p.keyboard.press('?');
+    await p.locator('.atalhos-cartao', { hasText: 'Revisão' }).waitFor({ timeout: 2000 });
+    await p.keyboard.press('Escape');
+    await p.locator('.atalhos-cartao').waitFor({ state: 'detached', timeout: 2000 });
+  }
+
+  assert.deepEqual(erros, [], `${onde}: sem erro na página`);
+  await ctx.close();
+  console.log(`ok: ${onde}`);
+}
+
+(async () => {
+  const s = await subir();
+  await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(LIA) });
+  const navegador = await chromium.launch();
+  let falhou = false;
+  try {
+    for (const tema of ['claro', 'escuro']) for (const celular of [false, true]) await naRevisao(navegador, s, { tema, celular });
+  } catch (e) {
+    falhou = true;
+    console.error(e);
+  } finally {
+    await navegador.close();
+    await s.descer();
+  }
+  process.exit(falhou ? 1 : 0);
+})();
