@@ -78,6 +78,8 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+/** Os 44 px de toque, com a folga do arredondamento do subpixel (#335: a pílula media 43.99998 px, que é 44 na tela). */
+const DEDO = 44 - 0.01;
 const { botoesDescentrados, letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -603,12 +605,12 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   }
 
   // os caminhos do topo (#156, #168, #180, #189, #210, #231): "Fila · Produções · Roteiros · Campanhas · Pauta da edição", com
-  // as Produções abertas e a bolinha antes das telas de todo mundo (#238), sem o "De todo mundo"
+  // as Produções abertas e as telas de todo mundo (#238) por último, sem a bolinha (#335) e sem o "De todo mundo"
   const caminhos = p.locator('.barra-topo nav.caminhos-do-topo');
   assert.deepEqual((await caminhos.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).slice(0, 6), ['Hoje', 'Fila', 'Produções', 'Campanhas', 'Roteiros', 'Pauta da edição']);
   assert.equal(await caminhos.locator('[aria-current="page"]').getAttribute('aria-label'), 'Produções', 'as Produções são o caminho atual');
-  assert.equal(await caminhos.locator('.caminho-bolinha').count(), 1, 'uma bolinha só');
-  assert.equal(await caminhos.locator('.caminho-bolinha + .topo-roteiros + .topo-pauta').count(), 1, 'a bolinha antes dos Roteiros e da Pauta');
+  assert.equal(await caminhos.locator(':scope > :not(a)').count(), 0, 'sem a bolinha separadora (#335): só os caminhos');
+  assert.equal(await caminhos.locator('.topo-campanhas + .topo-roteiros + .topo-pauta').count(), 1, 'os Roteiros e a Pauta logo depois das Campanhas');
   assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, 'sem o "De todo mundo"');
   // a volta para a Agenda, com o topo parado
   await p.locator('.barra-topo .topo-agenda').click();
@@ -893,7 +895,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await cel.p.locator('.prod-bloco').first().waitFor();
   await quieta(cel.p);
   const alturas = await cel.p.locator('.prod-mudar').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
-  assert.ok(alturas.length > 0 && alturas.every((h) => h >= 44), `no celular, os botões têm 44px (${alturas})`);
+  assert.ok(alturas.length > 0 && alturas.every((h) => h >= DEDO), `no celular, os botões têm 44px (${alturas})`);
   await semRolagemDeLado(cel.p, 'celular com os botões');
   await capturar(cel.p, '06-producoes-celular-botoes');
   assert.deepEqual(cel.erros, []);
@@ -1085,7 +1087,7 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.match(await caixa.textContent(), /Jogo Final .* voltou para a Entrada/);
   await quieta(cel.p);
   const alturas = await caixa.locator('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
-  assert.ok(alturas.length === 2 && alturas.every((h) => h >= 44), `no celular, os botões da caixinha têm 44px (${alturas})`);
+  assert.ok(alturas.length === 2 && alturas.every((h) => h >= DEDO), `no celular, os botões da caixinha têm 44px (${alturas})`);
   await semRolagemDeLado(cel.p, 'celular com a caixinha de desfazer');
   await capturar(cel.p, '12-producoes-celular-desfazer');
   await caixa.getByRole('button', { name: 'Desfazer' }).tap();
@@ -1149,7 +1151,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   assert.ok(linha < 80, `no celular, o recolhido é uma linha (${linha}px)`);
   await quieta(cel.p);
   const toque = await cel.p.locator('.prod-bloco[data-praca="INTER"] .prod-mostrar').evaluate((b) => b.getBoundingClientRect().height);
-  assert.ok(toque >= 44, `no celular, o botão de mostrar tem 44px (${toque})`);
+  assert.ok(toque >= DEDO, `no celular, o botão de mostrar tem 44px (${toque})`);
   await semRolagemDeLado(cel.p, 'celular com os recolhidos');
   await capturar(cel.p, '14-producoes-celular-recolhidos');
   assert.deepEqual(cel.erros, []);
@@ -2856,7 +2858,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     assert.ok(caixa.x <= 1 && Math.abs(caixa.width - 390) <= 1, `celular ${nome}: a tela toda (${JSON.stringify(caixa)})`);
     await semRolagemDeLado(cel.p, `celular ${nome} com o card aberto`);
     const fechar = await painel.getByRole('button', { name: 'Fechar a Produção' }).boundingBox();
-    assert.ok(fechar.width >= 44 && fechar.height >= 44, 'o X no tamanho do dedo');
+    assert.ok(fechar.width >= DEDO && fechar.height >= DEDO, 'o X no tamanho do dedo');
     await abrirOTempo(painel, true);
     await painel.locator('.pa-tempo-lista li').first().waitFor();
     await cel.p.waitForTimeout(400);
@@ -3278,7 +3280,7 @@ async function oFiltroDaCampanha(navegador, url, chamadasAoTrello, db, api) {
     await cardDe(p, 'Festa na Praça').waitFor();
     const botao = p.getByRole('button', { name: 'Filtrar por uma campanha' });
     const caixa = await botao.boundingBox();
-    assert.ok(caixa.width >= 44 && caixa.height >= 44, `o botão no tamanho do dedo (${caixa.width}×${caixa.height})`);
+    assert.ok(caixa.width >= DEDO && caixa.height >= DEDO, `o botão no tamanho do dedo (${caixa.width}×${caixa.height})`);
     await botao.tap();
     await p.getByRole('option', { name: 'Lançamento Domingo' }).tap();
     await filtroNoTopo(p).filter({ hasText: 'Lançamento Domingo' }).waitFor();
@@ -3437,7 +3439,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').waitFor();
     await prio(cel.p).waitFor();
-    assert.ok((await prio(cel.p).boundingBox()).height >= 44, 'no celular, a pílula com 44px');
+    assert.ok((await prio(cel.p).boundingBox()).height >= DEDO, 'no celular, a pílula com 44px');
     await prio(cel.p).click();
     await quieta(cel.p);
     assert.deepEqual(await aVista(cel.p), ['Festa na Praça']);
@@ -3619,7 +3621,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').waitFor();
     const alturas = await cel.p.locator('.prod-filtros .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
-    assert.ok(alturas.length === 3 && alturas.every((h) => h >= 44), `no celular, as pílulas com 44px (${alturas})`);
+    assert.ok(alturas.length === 3 && alturas.every((h) => h >= DEDO), `no celular, as pílulas com 44px (${alturas})`);
     await semRolagemDeLado(cel.p, `celular ${nome}, com os filtros`);
     // (#284: as recolhidas na pilha, em cima; as com Produção abertas, até três, os VTs por último)
     assert.deepEqual(await cel.p.locator('.prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['RJ', 'INTER', 'VTS', 'G5', 'FILMES', 'SP']);
@@ -3888,7 +3890,7 @@ async function asVisoes(navegador, url, db, api) {
       await quieta(p);
       if (onde === 'celular') {
         const alturas = await p.locator('.prod-visoes [role="radio"]').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
-        assert.ok(alturas.every((h) => h >= 44), `no celular, os seletores no tamanho do dedo (${alturas})`);
+        assert.ok(alturas.every((h) => h >= DEDO), `no celular, os seletores no tamanho do dedo (${alturas})`);
       }
       for (const [visualizacao, agrupamento] of [['kanban', 'praca'], ['kanban', 'designer'], ['kanban', 'atracao'], ['lista', 'atracao'], ['lista', 'designer'], ['lista', 'praca']]) {
         if ((await opcao(p, 'visualizacao', visualizacao).getAttribute('aria-checked')) !== 'true') await opcao(p, 'visualizacao', visualizacao).click();

@@ -734,10 +734,12 @@ async function caminhosDoTopo(navegador, url) {
       // os Roteiros (#238) depois da bolinha, com as telas de todo mundo, logo antes da Pauta
       // #266: o rótulo curto ("Pauta"); o nome inteiro segue no aria-label
       assert.deepEqual(nomes.slice(0, 7), ['Hoje', 'Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta'], `${onde}: Hoje · Fila · Produções · Filmes · Campanhas · Roteiros · Pauta (#238, #266, #269)`);
-      // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora abre as telas de todo mundo (#238)
+      // #168: todos os caminhos, o da fila aberto e marcado; as telas de todo mundo (#238) por último, sem a bolinha
+      // separadora (#335: só os caminhos, nada entre eles)
       // (no celular, os caminhos que a designer não usa levam o fora-do-celular, #269: a ordem é a mesma)
       const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? [e.classList[0], e.classList.contains('aberto') ? 'aberto' : ''].filter(Boolean).join(' ') : `• ${e.classList[0]}`)));
-      assert.deepEqual(filhos.slice(0, 8), ['topo-hoje', 'topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '• caminho-bolinha', 'topo-roteiros', 'topo-pauta'], `${onde}: a bolinha antes dos Roteiros e da Pauta`);
+      assert.deepEqual(filhos.slice(0, 8), ['topo-hoje', 'topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-campanhas', 'topo-roteiros', 'topo-pauta'], `${onde}: os Roteiros e a Pauta por último, sem a bolinha`);
+      assert.equal(await nav.locator(':scope > :not(a)').count(), 0, `${onde}: nada entre os caminhos (#335)`);
       assert.equal(await nav.locator('[aria-current="page"]').evaluate((a) => a.classList[0]), 'topo-agenda', `${onde}: o caminho da fila é o atual`);
       assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, `${onde}: sem o "De todo mundo"`);
       assert.equal(await nav.evaluate((n) => getComputedStyle(n).borderLeftWidth), '0px', `${onde}: sem a linha vertical`);

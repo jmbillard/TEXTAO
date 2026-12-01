@@ -1,5 +1,6 @@
 /* Os caminhos do topo (#168): só os ícones, sempre na mesma ordem e no mesmo lugar; o da tela atual se abre com o
-   texto, como as abas dos Cadastros. A bolinha separadora abre as telas comuns (Roteiros e Pauta; #238; o Montar mora na Pauta, #286), e o
+   texto, como as abas dos Cadastros. As telas comuns (Roteiros e Pauta; #238; o Montar mora na Pauta, #286) vêm por último, sem a bolinha
+   separadora (#335), e o
    aviso de filme para revisar vai no ícone dos Filmes. */
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -57,7 +58,7 @@ function abertos() {
 describe('os caminhos do topo', () => {
   it('o Hoje (#269) vem primeiro, com o calendário, e o endereço da raiz', async () => {
     await montar({ ...todos, hoje: nada, atual: 'hoje' });
-    expect(filhos()).toEqual(['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-filmes', '•', 'topo-pauta']);
+    expect(filhos()).toEqual(['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-pauta']);
     const hoje = caixa.querySelector('nav a.topo-hoje')!;
     expect([hoje.getAttribute('href'), hoje.getAttribute('aria-label'), hoje.getAttribute('aria-current')]).toEqual(['#/', 'Hoje', 'page']);
   });
@@ -69,10 +70,10 @@ describe('os caminhos do topo', () => {
     // nas Campanhas, o caminho dela fica à vista
     await montar({ ...todos, hoje: nada, campanhas: nada, atual: 'campanhas' });
     expect(noCelular()).toEqual(['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-campanhas']);
-    // a redatora: Hoje · Roteiros e Pauta, com a bolinha entre eles
+    // a redatora: Hoje, Roteiros e Pauta, sem nada entre eles (#335)
     quem.permissoes = ['ver', 'revisar', 'escrever', 'campanhas'];
     await montar({ hoje: nada, roteiros: nada, pauta: nada, atual: 'hoje' });
-    expect(noCelular()).toEqual(['topo-hoje', '•', 'topo-roteiros', 'topo-pauta']);
+    expect(noCelular()).toEqual(['topo-hoje', 'topo-roteiros', 'topo-pauta']);
     quem.permissoes = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'pedir-arte', 'campanhas'];
     // o caminho com aviso não se esconde: o filme para revisar acende os Filmes também no celular
     previas.lista = [{ paginas: 1, diasParaApagar: null }];
@@ -84,18 +85,18 @@ describe('os caminhos do topo', () => {
   it('ficam sempre na mesma ordem, com o da tela atual no lugar e marcado', async () => {
     for (const atual of ['agenda', 'producoes', 'filmes', 'pauta'] as const) {
       await montar({ ...todos, atual });
-      expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', '•', 'topo-pauta']);
+      expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-pauta']);
       const marcados = [...caixa.querySelectorAll('nav a[aria-current="page"]')].map((e) => e.classList[0]);
       expect(marcados).toEqual([`topo-${atual}`]);
       expect(abertos()).toEqual([`topo-${atual}`]);
     }
   });
 
-  it('a bolinha abre as telas comuns (#238), mesmo sem nada antes; sem tela comum, não há bolinha', async () => {
+  it('nada entre os caminhos (#335): sem a bolinha separadora, com ou sem tela comum', async () => {
     await montar({ ...todos, atual: 'agenda' });
-    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', '•', 'topo-pauta']);
+    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-pauta']);
     await montar({ pauta: nada });
-    expect(filhos()).toEqual(['•', 'topo-pauta']);
+    expect(filhos()).toEqual(['topo-pauta']);
     await montar({ agenda: nada, producoes: nada, atual: 'agenda' });
     expect(filhos()).toEqual(['topo-agenda', 'topo-producoes']);
   });
@@ -136,20 +137,20 @@ describe('os caminhos do topo', () => {
     expect(caixa.querySelector('nav a.topo-filmes')!.getAttribute('aria-label')).toBe('Filmes');
   });
 
-  it('os Roteiros (#189) vêm logo depois da bolinha, antes da Pauta (#238), no endereço da área', async () => {
+  it('os Roteiros (#189) vêm logo antes da Pauta (#238), no endereço da área', async () => {
     await montar({ ...todos, roteiros: nada, atual: 'roteiros' });
-    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', '•', 'topo-roteiros', 'topo-pauta']);
+    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-roteiros', 'topo-pauta']);
     expect(caixa.querySelector('nav a.topo-roteiros')!.getAttribute('href')).toBe('#/roteiros');
     expect(abertos()).toEqual(['topo-roteiros']);
     // o redator vê "· Roteiros, Pauta"
     await montar({ roteiros: nada, roteirosEm: '#/redator', pauta: nada, atual: 'roteiros' });
-    expect(filhos()).toEqual(['•', 'topo-roteiros', 'topo-pauta']);
+    expect(filhos()).toEqual(['topo-roteiros', 'topo-pauta']);
     expect(caixa.querySelector('nav a.topo-roteiros')!.getAttribute('href')).toBe('#/redator');
   });
 
-  it('a ordem (#238): Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros e Pauta (o Montar não é caminho, #286)', async () => {
+  it('a ordem (#238): Fila, Produções, Filmes, Campanhas, Roteiros e Pauta, sem bolinha (#335; o Montar não é caminho, #286)', async () => {
     await montar({ ...todos, campanhas: nada, roteiros: nada, atual: 'campanhas' });
-    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '•', 'topo-roteiros', 'topo-pauta']);
+    expect(filhos()).toEqual(['topo-agenda', 'topo-producoes', 'topo-filmes', 'topo-campanhas', 'topo-roteiros', 'topo-pauta']);
     expect([...caixa.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta da edição']);
     expect(caixa.querySelector('nav a[href*="montar"]')).toBeNull();
   });

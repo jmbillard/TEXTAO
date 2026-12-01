@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
 import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
 import { TODAS, type Permissao } from '../modelo/papeis';
@@ -160,9 +160,6 @@ interface Caminho {
   ir: () => void;
 }
 
-/** As telas de todo mundo, depois da bolinha (#238). */
-const COMUNS: IdDoCaminho[] = ['roteiros', 'pauta'];
-
 /** O caminho aberto na última linha do logo montada: a tela nova abre com ele e anima a troca (#168). Cada tela monta o
     próprio topo, então a memória fica fora do componente. */
 let abertoAntes: IdDoCaminho | undefined;
@@ -295,9 +292,9 @@ function useRolagemDoTopo(nav: HTMLElement | null, atual: IdDoCaminho | undefine
  * "No Trello · Produções · Campanhas (#180) · Filmes · Pauta da edição"; no Redator e no Editor, só a Pauta. O da tela atual não some: se
  * abre com o texto, como as abas dos Cadastros, e a largura anima (a tela nova começa com o caminho da anterior aberto e
  * troca no quadro seguinte). O Montar a pauta (#123) não é caminho (#286): entra pela cabeça da Pauta, e na tela dele
- * a Pauta fica aberta (`dentro`), com o clique que volta a ela. A única bolinha
- * separadora abre as telas de todo mundo (#238): Roteiros e Pauta, nesta ordem; ela vem mesmo sem nada antes
- * (o redator vê "· Roteiros, Pauta"). O aviso de filme para revisar é uma bolinha laranja no ícone dos Filmes. O nome
+ * a Pauta fica aberta (`dentro`), com o clique que volta a ela. As telas de todo mundo (#238), Roteiros e Pauta,
+ * vêm por último, nesta ordem, sem separador (#335: a bolinha saiu, o espaço é dos caminhos). O aviso de filme para
+ * revisar é uma bolinha laranja no ícone dos Filmes. O nome
  * de cada um vai na dica (hover e foco) e no `aria-label`. No celular, só os ícones. Os Roteiros (#189), os escritos no
  * PROMeiro: na Designer (a equipe toda e a coordenação) em #/roteiros e, no Redator, a própria área (`roteirosEm`
  * "#/redator"). No Editor (#236), as Produções da edição (`producoesEm` "#/editor/producoes") e os Roteiros da área
@@ -332,23 +329,19 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
     ...(hoje ? [{ id: 'hoje' as const, href: '#/', nome: 'Hoje', icone: 'calendario' as const, ir: hoje }] : []),
     ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'quadro' as const, ir: agenda }] : []),
     ...(producoes ? [{ id: 'producoes' as const, href: producoesEm, nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
-    // a ordem (#238), uma regra só para todas as áreas: Fila, Produções, Filmes, Campanhas; a bolinha; Roteiros e Pauta
+    // a ordem (#238), uma regra só para todas as áreas: Fila, Produções, Filmes, Campanhas, Roteiros e Pauta
     ...(filmes ? [{ id: 'filmes' as const, href: '#/filmes', nome: 'Filmes', icone: 'filme' as const, ir: filmes }] : []),
     // as campanhas (#180)
     ...(campanhas ? [{ id: 'campanhas' as const, href: '#/campanhas', nome: 'Campanhas', icone: 'megafone' as const, ir: campanhas }] : []),
-    // depois da bolinha, as telas de todo mundo: os Roteiros escritos no PROMeiro (#189) e a Pauta (o Montar mora nela, #286)
+    // por último, as telas de todo mundo: os Roteiros escritos no PROMeiro (#189) e a Pauta (o Montar mora nela, #286)
     ...(roteiros ? [{ id: 'roteiros' as const, href: roteirosEm, nome: 'Roteiros', icone: 'lapis' as const, ir: roteiros }] : []),
     ...(pauta ? [{ id: 'pauta' as const, href: '#/pauta', nome: 'Pauta da edição', curto: 'Pauta', icone: 'edicao' as const, ir: pauta }] : []),
   ];
   if (!caminhos.length) return null;
-  const primeiraComum = caminhos.find((c) => COMUNS.includes(c.id))?.id;
   // a mesma bolinha: o filme para revisar (#156), o comentário novo para a pessoa (#192) e a menção na conversa (#246)
   const temAviso = (c: Caminho) => (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado) || (c.id === 'producoes' && !!chamado);
   // no celular, o caminho fica à vista quando é do papel, quando é o da tela ou quando tem aviso (o aviso não se esconde)
   const noCelular = (c: Caminho) => c.id === atual || doPapel.includes(c.id) || temAviso(c);
-  // a bolinha some no celular quando não há caminho à vista antes ou depois dela
-  const i = caminhos.findIndex((c) => c.id === primeiraComum);
-  const bolinhaNoCelular = i > 0 && caminhos.slice(0, i).some(noCelular) && caminhos.slice(i).some(noCelular);
   return (
     <nav className="caminhos-do-topo" aria-label="Caminhos" data-nomes={nomes} ref={pegarONav}>
       {caminhos.map((c) => {
@@ -362,40 +355,37 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
         const agora = c.id === atual;
         const classe = `topo-${c.id}`;
         return (
-          <Fragment key={c.id}>
-            {/* as telas de todo mundo (#238): a bolinha abre o grupo, mesmo sem nada antes ("· Roteiros, Pauta") */}
-            {c.id === primeiraComum && <i className={`caminho-bolinha${bolinhaNoCelular ? '' : ' fora-do-celular'}`} aria-hidden="true" />}
-            <a
-              className={`${classe}${c.id === aberto ? ' aberto' : ''}${noCelular(c) ? '' : ' fora-do-celular'}`}
-              href={c.href}
-              aria-label={aviso ? textoDoAviso[0] : c.nome}
-              aria-current={agora ? (dentro ? 'location' : 'page') : undefined}
-              data-dica={aviso ? textoDoAviso[1] : c.nome}
-              onClick={(e) => {
-                e.preventDefault();
-                // o aviso da conversa (#246) leva ao card com o painel aberto
-                if (c.id === 'producoes' && chamado) pedirConversa(chamado.id);
-                if (!agora || dentro) c.ir();
-              }}
-            >
-              <span className="caminho-icone">
-                <IconeDoSeletor escolhido={c.id === aberto}>
-                  <Icone nome={c.icone} tam={17} traco={1.7} />
-                </IconeDoSeletor>
-                {aviso && <i className="caminho-aviso" aria-hidden="true" />}
-              </span>
-              <span className="caminho-nome" aria-hidden="true">
-                <span>
-                  <span className="caminho-texto">
-                    {c.curto ?? c.nome}
-                    {c.id === aberto && (
-                      <Rabisco />
-                    )}
-                  </span>
+          <a
+            key={c.id}
+            className={`${classe}${c.id === aberto ? ' aberto' : ''}${noCelular(c) ? '' : ' fora-do-celular'}`}
+            href={c.href}
+            aria-label={aviso ? textoDoAviso[0] : c.nome}
+            aria-current={agora ? (dentro ? 'location' : 'page') : undefined}
+            data-dica={aviso ? textoDoAviso[1] : c.nome}
+            onClick={(e) => {
+              e.preventDefault();
+              // o aviso da conversa (#246) leva ao card com o painel aberto
+              if (c.id === 'producoes' && chamado) pedirConversa(chamado.id);
+              if (!agora || dentro) c.ir();
+            }}
+          >
+            <span className="caminho-icone">
+              <IconeDoSeletor escolhido={c.id === aberto}>
+                <Icone nome={c.icone} tam={17} traco={1.7} />
+              </IconeDoSeletor>
+              {aviso && <i className="caminho-aviso" aria-hidden="true" />}
+            </span>
+            <span className="caminho-nome" aria-hidden="true">
+              <span>
+                <span className="caminho-texto">
+                  {c.curto ?? c.nome}
+                  {c.id === aberto && (
+                    <Rabisco />
+                  )}
                 </span>
               </span>
-            </a>
-          </Fragment>
+            </span>
+          </a>
         );
       })}
     </nav>

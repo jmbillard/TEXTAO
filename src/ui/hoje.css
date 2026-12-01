@@ -38,7 +38,9 @@
 .hoje-bloco-cabeca h2 { margin: 0; font: 400 24px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
 .hoje-bloco-sub { font: 500 13px var(--sans); color: var(--tinta3); }
 .hoje-bloco-cabeca .prod-conta { align-self: center; }
-.hoje-bloco-corpo > .vazio-a-mao { margin: 0; padding: 14px 18px; }
+/* o vazio solto no corpo (a Fila vazia), com o mesmo recuo dos vazios das listas; com a dobra (#333), o corpo embrulha
+   o conteúdo num div (#335) */
+.hoje-bloco-corpo > .vazio-a-mao, .hoje-bloco-corpo > div > .vazio-a-mao { margin: 0; padding: 14px 18px; }
 
 /* a lista: os itens um embaixo do outro, separados por um fio (as Vagas abrem e fecham o espaço) */
 .hoje-lista { list-style: none; margin: 0; padding: 0; --vaga-gap: 0px; }

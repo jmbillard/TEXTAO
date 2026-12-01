@@ -600,7 +600,6 @@ const lerARolagem = (p) =>
     const links = [...nav.querySelectorAll(':scope > a')].filter((a) => getComputedStyle(a).display !== 'none');
     const itens = [
       ...links.map((a) => [a.classList[0], a.querySelector('.caminho-icone svg').getBoundingClientRect()]),
-      ...[...nav.querySelectorAll('.caminho-bolinha')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => ['bolinha', e.getBoundingClientRect()]),
     ];
     // cortado em seco: parte dentro, parte fora, e a parte de dentro passa do esmaecido daquela ponta
     const cortados = itens
@@ -710,14 +709,13 @@ async function topoNoCelular(b, s, estilo, modo) {
         const ss = seta.getBoundingClientRect();
         const nav = barra.querySelector('nav.caminhos-do-topo');
         const icones = [...nav.querySelectorAll(':scope > a')].filter((a) => getComputedStyle(a).display !== 'none').map((a) => [a.classList[0], meio(a.querySelector('.caminho-icone svg'))]);
-        const bolinha = [...nav.querySelectorAll('.caminho-bolinha')].find((e) => getComputedStyle(e).display !== 'none');
         return {
           visiveis: visiveis.length,
           rotulo: seletor.getAttribute('aria-label'),
           dica: seletor.getAttribute('title'),
           caixa: [cs.width, cs.height],
           folga: [ss.left - cs.left, cs.right - ss.right, ss.top - cs.top, cs.bottom - ss.bottom],
-          eixos: [['seta', meio(seta)], ...icones, ...(bolinha ? [['bolinha', meio(bolinha)]] : []), ['lupa', meio(barra.querySelector('.lupa-do-topo svg'))], ['perfil', meio(barra.querySelector('.perfil-botao'))]],
+          eixos: [['seta', meio(seta)], ...icones, ['lupa', meio(barra.querySelector('.lupa-do-topo svg'))], ['perfil', meio(barra.querySelector('.perfil-botao'))]],
         };
       });
       assert.equal(r.visiveis, 1, `${onde}: o seletor de área só com a setinha`);
