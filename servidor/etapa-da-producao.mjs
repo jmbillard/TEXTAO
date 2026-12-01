@@ -87,10 +87,10 @@ export function passoDoMembro(p, entra, membro, trello) {
 
 /**
  * O passo que move o card para a lista `destino`, em 2º (#348, #362: toda ida à entrada e volta à saída, como a equipe
- * faz à mão), e, se a lista `volta` é dada, o devolve a ela quando um passo seguinte falha.
+ * faz à mão), e, se a lista `volta` é dada, o devolve a ela, também em 2º (#365), quando um passo seguinte falha.
  */
 export function passoDoCardMovido(p, destino, volta, trello) {
-  return { nome: 'card-movido', fazer: () => trello.moverCardEmSegundo(p.cardId, destino), desfazer: volta ? () => trello.moverCard(p.cardId, volta) : null };
+  return { nome: 'card-movido', fazer: () => trello.moverCardEmSegundo(p.cardId, destino), desfazer: volta ? () => trello.moverCardEmSegundo(p.cardId, volta) : null };
 }
 
 /**
