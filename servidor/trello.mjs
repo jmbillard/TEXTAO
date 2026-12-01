@@ -95,7 +95,7 @@ export const chaveDaAtracao = (claquete, pracas = pracasRegistradas()) =>
 /** Comparação de claquetes escritas de jeitos diferentes ("Festa_19_11" e "Festa 19/11"; "(DIA)" e "(D)", #118: o
     PROMeiro grava o código de versão no padrão, e o que veio antes, ou de fora, pode estar em outra grafia). */
 const comparavel = (claquete) => chaveN8n(claqueteNoPadrao(String(claquete || '').trim())).replace(/ /g, '');
-const mesmaClaquete = (a, b) => comparavel(a) === comparavel(b);
+export const mesmaClaquete = (a, b) => comparavel(a) === comparavel(b);
 
 /** O que o cadastro escreve quando não sabe o caminho (o card fica sem; a importação do acervo também ignora). */
 export const SEM_CAMINHO = /^(cole_aqui_o_caminho|caminho_nao_encontrado)$/;
@@ -473,8 +473,21 @@ export function criarTrello(env, deps = {}) {
 
   /* ---------- o que o n8n descobria no Postgres ---------- */
 
-  /** Já entrou hoje na produção da arte (pelo PROMeiro ou pelo upload antigo)? */
+  /**
+   * Já entrou hoje na produção da arte (pelo PROMeiro ou pelo upload antigo)? #355: primeiro as Produções do PROMeiro
+   * (`deps.local`, a mesma regra); o Teable só de reserva, quando nenhuma entrou hoje (o upload antigo, que não vira
+   * Produção na hora). Com o Teable fora, vale o que o PROMeiro respondeu.
+   */
   async function jaEntrouHoje(claquete) {
+    if (deps.local) {
+      if (deps.local.jaEntrouHoje(claquete)) return true;
+      if (!t.producao) return false;
+      return jaEntrouHojeNoTeable(claquete).catch((e) => (console.warn(`[trello] o Teable não respondeu se ${String(claquete).slice(0, 80)} já entrou hoje: ${e instanceof Error ? e.message : e}`), false));
+    }
+    return jaEntrouHojeNoTeable(claquete);
+  }
+  /** Já entrou hoje, na produção da arte do Teable (a regra de antes do #355). */
+  async function jaEntrouHojeNoTeable(claquete) {
     if (!t.producao) return false;
     // "hoje" é o dia de Brasília, não o do relógio UTC do banco
     const linhas = await sql(
@@ -1001,6 +1014,13 @@ export function criarTrello(env, deps = {}) {
    * @returns { card, url, registro, claquete, entrada, status: string[], artes: number, listaDeArtes: string[], texto } | null
    */
   async function naProducao(claquete) {
+    // #355: primeiro as Produções do PROMeiro, pela mesma regra; o Teable só de reserva, quando nenhuma casa
+    const local = claquete && deps.local ? deps.local.naProducao(claquete) : undefined;
+    if (local !== undefined) return local;
+    return naProducaoNoTeable(claquete);
+  }
+  /** A claquete na produção da arte do Teable (a regra de antes do #355; também o doc do PDF antigo). */
+  async function naProducaoNoTeable(claquete) {
     if (!t.producao || !claquete) return null;
     // a key como chegou e a da claquete no padrão (#118): a linha gravada antes ou depois do padrão
     const chaves = [chaveN8n(claquete), chaveN8n(claqueteNoPadrao(String(claquete).trim()))];
@@ -1046,9 +1066,17 @@ export function criarTrello(env, deps = {}) {
    * não são lidos no Trello (ADR 0006).
    */
   async function pdfDaProducao(claquete) {
-    const p = await naProducao(claquete);
+    let p = await naProducao(claquete);
     if (!p) return null;
-    const guardado = deps.anexos?.pdfDoCard(p.card) ?? deps.anexos?.pdfDoEndereco(p.doc);
+    let guardado = deps.anexos?.pdfDoCard(p.card) ?? deps.anexos?.pdfDoEndereco(p.doc);
+    // #355: a Produção do PROMeiro sem o PDF guardado: o doc antigo continua o do Teable (o mesmo card)
+    if (!guardado && !p.doc && p.producao) {
+      const doTeable = await naProducaoNoTeable(claquete).catch(() => null);
+      if (doTeable?.card === p.card) {
+        p = doTeable;
+        guardado = deps.anexos?.pdfDoEndereco(p.doc);
+      }
+    }
     if (guardado) return { nome: guardado.nome, dados: guardado.dados };
     if (!c.ligado) return null;
     const url = p.doc && /\.pdf($|\?)/i.test(p.doc) ? p.doc : '';

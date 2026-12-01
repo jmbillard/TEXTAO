@@ -36,6 +36,7 @@ import { criarEspelhoDosFilmes } from './espelho-dos-filmes.mjs';
 import { CAMPOS_DO_ESPELHO, ligarOEspelho, nomesDoEspelho, textoDoProblemaDoEspelho } from '../src/modelo/espelhoDosFilmes.ts';
 import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
+import { criarProducoesLocais } from './producoes-locais.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
 import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
@@ -104,7 +105,7 @@ import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
-import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
+import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
@@ -580,11 +581,11 @@ export function copiarMetaParaYdoc(doc, meta) {
  * (env, deps) => módulo, que é chamada de novo quando a configuração muda, ou por um módulo pronto, que fica o mesmo.
  */
 const FABRICAS = {
-  trello: (env, { abrirPg, anexos }) => criarTrello(env, { abrirPg, anexos }),
+  trello: (env, { abrirPg, anexos, local }) => criarTrello(env, { abrirPg, anexos, local }),
   acervo: (env, { abrirPg, trello, buscar }) => criarAcervo(env, { abrirPg, buscar, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
   cadastros: (env, { vocabulario }) => criarCadastros(env, { vocabulario }),
   redatorProvavel: (env, { abrirPg }) => criarRedatorProvavel(env, { abrirPg }),
-  duplicadas: (env, { trello, acervo, registro, promeiro }) => criarDuplicadas({ trello, acervo, registro, promeiro, soOlhar: soOlharNasDuplicadas(env) }),
+  duplicadas: (env, { trello, acervo, registro, promeiro, local }) => criarDuplicadas({ trello, acervo, registro, promeiro, local, soOlhar: soOlharNasDuplicadas(env) }),
   // a aba Filmes nasce uma vez (a fila de leitura da prévia não para); na mudança, só o envio e a conferência mudam
   filmes: (env, { db, trello, abrirPg, anexos }) => criarFilmes(env, { db, pasta: env.FILMES_PASTA, trello, abrirPg, anexos }),
 };
@@ -674,6 +675,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const registroDasDuplicadas = criarRegistroDasDuplicadas(db);
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
   const producoes = criarProducoes(db);
+  // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
+  const producoesLocais = criarProducoesLocais(db);
   // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
   const etapaDaProducao = criarEtapaDaProducao({ producoes });
   // o card aberto da tela de produções (#160): o prazo, a atração, os designers e as artes
@@ -755,7 +758,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const env = envDosModulos(valores, tabelas);
     // as praças da configuração (a coleção salva ou as de fábrica): o servidor passa estas a cada reconhecimento
     const g = { env, pracas: pracasDaConfiguracao(env), emCurso: 0, drenou: null };
-    g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos });
+    g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
     g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir);
     g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia);
@@ -771,7 +774,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
-    g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas });
+    g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas, local: producoesLocais });
     return g;
   }
   // #282, uma vez só: a coleção de praças salva antes ganha os Filmes e os VTs (sem opção no Trello)
@@ -1633,6 +1636,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     })().finally(() => (lendoOsFilmes = null));
     return lendoOsFilmes;
   }
+  /** #355: a leitura dos cards de filme agora (o card de filme novo do aviso); com uma em curso, outra logo depois. */
+  let filmesDeNovo = null;
+  function lerOsCardsDeFilmeAgora() {
+    if (!lendoOsFilmes) return lerOsCardsDeFilme();
+    filmesDeNovo ??= lendoOsFilmes.then(() => {
+      filmesDeNovo = null;
+      return lerOsCardsDeFilme();
+    });
+    return filmesDeNovo;
+  }
   // depois da primeira releitura (a carga do Teable vem antes: o card que ela tem não duplica) e a cada 5 minutos
   const cardsDeFilmeProntos = releituraPronta.then(() => primeiraVerificacao).then(() => lerOsCardsDeFilme());
   const leituraDosFilmes = agendar(() => lerOsCardsDeFilme(), 5 * UM_MINUTO);
@@ -1697,14 +1710,39 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * telas abertas são avisadas quando alguma Produção mudou. Corre dentro da fila dos avisos.
    * @returns { anotados, repetidos, ignorados }
    */
-  function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar }) {
-    const r = producoes.anotar(acoes.flatMap((a) => eventosDoAviso(a, doQuadro)), pracasDeAgora, { criar });
+  async function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar }) {
+    const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro));
+    // #355: o card novo que é card de filme (pela regra das praças) nasce já como card de filme, pela leitura dos cards
+    // de filme (as regras dele), agora: o "criada" do aviso não faz a Produção comum
+    const deFilme = await cardsNovosDeFilme(eventos, criar, pracasDeAgora);
+    const pode = (ev) => (typeof criar === 'function' ? criar(ev) : criar);
+    const r = producoes.anotar(eventos, pracasDeAgora, { criar: deFilme.size ? (ev) => !deFilme.has(ev.cardId) && pode(ev) : criar });
     for (const acao of acoes) {
       const leitura = leituraDoAviso(acao, doQuadro);
-      if (leitura) lerOCardDepois(acao, leitura);
+      if (leitura && !deFilme.has(leitura.cardId)) lerOCardDepois(acao, leitura);
     }
+    if (deFilme.size) lerOsCardsDeFilmeAgora();
     if (r.anotados) avisarAsTelas();
     return r;
+  }
+  /**
+   * #355: os cards novos destas ações que seriam Produção nova (o "criada" que cria, sem Produção do card) e que são
+   * cards de filme pela regra das praças (o nome e as etiquetas, lidos do card: a ação de criar não traz as etiquetas).
+   * O card que não dá para ler segue como antes (a Produção comum). Nunca lança.
+   */
+  async function cardsNovosDeFilme(eventos, criar, pracasDeAgora) {
+    const deFilme = new Set();
+    if (!trello.ler || !trello.config?.chave || !trello.config?.token || !trello.config?.filmes?.lista) return deFilme;
+    const novos = [...new Set(eventos.filter((ev) => ev.tipo === 'criada' && (typeof criar === 'function' ? criar(ev) : criar) && !producoes.doAviso({ card: ev.cardId })).map((ev) => ev.cardId))];
+    for (const cardId of novos) {
+      try {
+        const lido = await trello.ler(`/cards/${encodeURIComponent(cardId)}`, { fields: 'name,labels' });
+        if (lido && typeof lido === 'object' && cardDeFilmePelaPraca(lido, pracasDeAgora)) deFilme.add(cardId);
+      } catch (e) {
+        console.warn(`[aviso do trello] não li o card novo ${String(cardId).slice(0, 40)}: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    return deFilme;
   }
   // as leituras pedidas e ainda não feitas, por card: os avisos seguidos do mesmo card (os itens do checklist que o envio
   // cria um a um) viram uma leitura só
@@ -1864,11 +1902,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // a configuração de quando chegou: o quadro (listas, campos, designers) e as praças
     const doQuadro = quadroDeAgora();
     const pracasDeAgora = pracas;
-    naFilaDosAvisos(() => {
+    naFilaDosAvisos(async () => {
       let acao = null;
       try {
         acao = JSON.parse(corpo.toString('utf8'))?.action ?? null;
-        const r = aplicarAsAcoes([acao], doQuadro, pracasDeAgora, { criar: true });
+        const r = await aplicarAsAcoes([acao], doQuadro, pracasDeAgora, { criar: true });
         if (r.anotados || r.ignorados) console.log(`[aviso do trello] ${String(acao?.type ?? '?').slice(0, 40)}: ${r.anotados} anotados, ${r.repetidos} repetidos, ${r.ignorados} fora do domínio`);
       } catch (e) {
         // só o tipo e o id da ação: o corpo não vai para o log
