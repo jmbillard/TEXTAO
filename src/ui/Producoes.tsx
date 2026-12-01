@@ -9,7 +9,7 @@ import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, faltaArte, lembrarODia, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { contaDasPrioridades, contasDosFiltros, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
+import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { GruposDasProducoes } from './GruposDasProducoes';
@@ -19,7 +19,7 @@ import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
-import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -934,22 +934,23 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [filtros, setFiltros] = useState<FiltrosDasProducoes>(filtrosDasProducoes);
   // as praças abertas de antes do "meus cards" (#266), para voltar a elas ao desligar
   const antesDosMeus = useRef<readonly string[] | null>(null);
-  const alternarFiltro = (qual: keyof FiltrosDasProducoes) => {
-    const novos = { ...filtros, [qual]: !filtros[qual] };
+  const mudarOsFiltros = (novos: FiltrosDasProducoes) => {
     setFiltros(novos);
     setRefiltrou(true);
     // "meus cards" (#266): ligar abre só as praças com card da pessoa; desligar volta às que estavam abertas antes
-    if (qual === 'meus') {
+    if (novos.meus !== filtros.meus) {
       if (novos.meus) {
         antesDosMeus.current = abertasParaOPedido.current.abertas;
         setAbertas(null);
       } else {
-        setAbertas(antesDosMeus.current);
+        // (#317: sem nenhuma aberta antes, como com as prioridades escondendo tudo, as de sempre)
+        setAbertas(antesDosMeus.current?.length ? antesDosMeus.current : null);
         antesDosMeus.current = null;
       }
     }
     void lembrarFiltrosDasProducoes(novos);
   };
+  const alternarFiltro = (qual: keyof FiltrosDasProducoes) => mudarOsFiltros({ ...filtros, [qual]: !filtros[qual] });
   // a visualização e o agrupamento (#223, #239), lembrados por pessoa. Os grupos recolhidos (na Lista e no Kanban por
   // grupo) e os entregues abertos ficam só nesta visita; as praças começam como a pessoa as deixou recolhidas
   const [escolhaLembrada, setEscolha] = useState<EscolhaDaVisao>(visaoDasProducoes);
@@ -1149,11 +1150,19 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const filtrada = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
   // o filtro das prioridades (#285), o mesmo da Agenda da fila: a pílula "prioridades N" conta as de prioridade do que
   // os outros filtros deixaram; ligado, só elas, de estalo (sem vaga nem deslize: a troca remonta os blocos, pela `key`).
-  // Não fica lembrado e desliga sozinho sem prioridade à vista
+  // Não fica lembrado; sem prioridade à vista, continua ligado, com o aviso (#317)
   const nPrioridades = filtrada ? contaDasPrioridades(filtrada) : 0;
-  const prioridades = useFiltroDasPrioridades(nPrioridades);
+  const prioridades = useFiltroDasPrioridades();
   const doFiltro = prioridades.ligado ? 'prioridades' : 'todos';
   const vista = filtrada && soAsPrioridadesDaTela(filtrada, prioridades.ligado);
+  // #317: os filtros ligados que escondem todas as Produções (os que valem de fato: na edição, só o "meus cards"; ele,
+  // só com a pessoa ligada). No lugar das praças abertas, o aviso com o desligar: um toque desliga todos os ligados
+  const escondem = vista && filtrosQueEscondemTudo(vista, { semDesigner: !edicao && filtros.semDesigner, meus: filtros.meus && !!(edicao ? editor : designer), prioridades: prioridades.ligado });
+  const desligarOsFiltros = () => {
+    prioridades.desligar();
+    if (filtros.meus || (!edicao && filtros.semDesigner)) mudarOsFiltros({ semDesigner: edicao ? filtros.semDesigner : false, meus: false });
+  };
+  const avisoDosFiltros = escondem && <NadaNoFiltro className="prod-nada-no-filtro" frase={fraseDoFiltroQueEsconde(escondem)} varios={Object.values(escondem).filter(Boolean).length > 1} desligar={desligarOsFiltros} />;
   const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
   const blocosDasPracas = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocosDasPracas.map((b) => b.praca);
@@ -1458,6 +1467,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {/* a largura de cada bloco: o aberto cresce para ocupar a sobra; o recolhido, uma coluna estreita (#113). As
                 duas formas têm o mesmo jeito (o mínimo e a fração), para a largura deslizar ao abrir e fechar (#159) */}
             {presenca.montado && <BuscaDasProducoes termo={busca} saindo={presenca.saindo} diaEscrito={(d) => diaEscrito(d, hoje)} prazoEscrito={(p) => prazoEscrito(p, hoje)} abrir={abrirAProducao} {...(edicao ? { fonte: buscarNaEdicao } : {})} />}
+            {!kanban && avisoDosFiltros}
             {!kanban && (
               <GruposDasProducoes
                 key={doFiltro}
@@ -1482,13 +1492,15 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
               className={`prod-blocos${reordenar.levantada ? ' reordenando' : ''}${voltando ? ' voltando' : ''}`}
               // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
               // #284: as recolhidas numa coluna só, à esquerda
-              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)`)].join(' ') }}
+              // #317: com os filtros escondendo tudo, o aviso ocupa o lugar das abertas, ao lado da pilha
+              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)`), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
                 <div className="prod-pilha" aria-label="As praças recolhidas">
                   {pilha.map((b, i) => blocoDaTela(b, i))}
                 </div>
               )}
+              {avisoDosFiltros}
               {blocosAbertos.map((b, i) => blocoDaTela(b, pilha.length + i))}
             </div>
             )}

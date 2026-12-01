@@ -184,7 +184,7 @@ async function aEditora(navegador, url, api) {
 
 /** O filtro das prioridades na edição (#285): a mesma pílula "prioridades N" da Agenda da fila e das Produções do
     design. Liga e desliga, só a de prioridade fica (de estalo), não fica lembrado e, com "meus cards" (a Carla não tem
-    prioridade), vai a zero e desliga sozinho. */
+    prioridade), vai a zero e continua ligado, com o aviso dos filtros que escondem tudo (#317) e o desligar. */
 async function asPrioridades(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, CARLA);
   const prio = p.locator('.prod-filtros .cfg-filtro', { hasText: 'prioridades' });
@@ -199,17 +199,27 @@ async function asPrioridades(navegador, url) {
   const todos = await p.evaluate(() => [...document.querySelectorAll('.prod-bloco .vaga-y:not(.saindo) .prod-claquete-texto')].map((e) => e.textContent.trim()));
   assert.deepEqual(todos, [NOVELA], `ligado, só a de prioridade (${todos})`);
   await capturar(p, '07-editora-prioridades');
-  // com "meus cards", nenhuma prioridade da Carla à vista: o número vai a zero e o filtro desliga sozinho
-  await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
+  // com "meus cards", nenhuma prioridade da Carla à vista: o número vai a zero e o filtro continua ligado (#317), com o
+  // aviso no lugar das praças: "nenhuma prioridade sua" e o "desligar os filtros", que desliga os dois
+  const meus = p.locator('.prod-filtros button', { hasText: 'meus cards' });
+  await meus.click();
   await p.waitForFunction(() => [...document.querySelectorAll('.prod-filtros .cfg-filtro')].find((b) => /prioridades/.test(b.textContent))?.querySelector('b')?.textContent === '0');
-  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'desligou sozinho');
-  await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
-  await p.waitForTimeout(300);
-  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'continua desligado');
+  assert.equal(await prio.getAttribute('aria-pressed'), 'true', 'continua ligado, com o aviso');
+  const aviso = p.locator('.nada-no-filtro');
+  await aviso.waitFor();
+  assert.match(await aviso.innerText(), /^nenhuma prioridade sua\s*·?\s*desligar os filtros$/);
+  assert.equal(await p.locator('.prod-card').count(), 0);
+  await coerente(p, 'o aviso dos filtros');
+  await capturar(p, '08-editora-aviso-dos-filtros');
+  await aviso.getByRole('button', { name: 'desligar os filtros' }).click();
+  await aviso.waitFor({ state: 'detached' });
+  assert.equal(await prio.getAttribute('aria-pressed'), 'false', 'o toque desliga as prioridades');
+  assert.equal(await meus.getAttribute('aria-pressed'), 'false', 'e o "meus cards"');
+  await cardDe(p, 'Novela Sinfonia').waitFor();
   assert.ok(lembrou.every((d) => !/prioridade/.test(d ?? '')), 'o filtro das prioridades não fica lembrado');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: #285, o filtro das prioridades na edição: liga, só a de prioridade, desliga sozinho sem prioridade à vista');
+  console.log('ok: #285, o filtro das prioridades na edição: liga, só a de prioridade; #317: sem prioridade à vista, o aviso com o desligar');
 }
 
 async function aProdutora(navegador, url) {
@@ -240,6 +250,16 @@ async function asCapturas(navegador, url) {
         }
         await coerente(p, `${quem} ${nome}`);
         await capturar(p, `10-${quem}-${nome}`);
+        // #317: o aviso dos filtros que escondem tudo (a editora: "meus cards" e "prioridades", sem prioridade dela)
+        if (quem === 'editora') {
+          await p.locator('.prod-filtros button', { hasText: 'meus cards' }).click();
+          await p.locator('.prod-filtros button', { hasText: 'prioridades' }).click();
+          await p.locator('.nada-no-filtro').waitFor();
+          await coerente(p, `${quem} ${nome}, o aviso dos filtros`);
+          await capturar(p, `12-${quem}-${nome}-aviso-dos-filtros`);
+          await p.locator('.nada-no-filtro').getByRole('button').click();
+          await p.locator('.nada-no-filtro').waitFor({ state: 'detached' });
+        }
         await cardDe(p, 'Cozinha de Vó').click();
         await p.getByRole('dialog').locator('.cu-colunas').waitFor();
         await coerente(p, `${quem} ${nome}, o card aberto`);

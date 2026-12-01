@@ -36,7 +36,8 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { BolinhaDeEstado, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { BolinhaDeEstado, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -875,9 +876,9 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   // o resumo dos dias à vista: no celular, os dois dias da faixa; no computador, a semana
   const resumo = f ? resumoDosDias(f.dias.slice(faixa.vista[0], faixa.vista[0] + 2)) : s;
   // o filtro das prioridades (#285, o mesmo das Produções): a pílula "prioridades N" mostra só os cards de prioridade,
-  // de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das listas); não fica guardado e desliga sozinho
-  // quando os dias à vista não têm prioridade
-  const filtro = useFiltroDasPrioridades(resumo.comPrioridade);
+  // de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das listas); não fica guardado. #317: sem
+  // prioridade nos dias à vista (o número da pílula em zero), continua ligado e a agenda mostra o aviso com o desligar
+  const filtro = useFiltroDasPrioridades();
   const doFiltro = filtro.ligado ? 'prioridades' : 'todos';
   const agenda = filtro.ligado ? soAsPrioridades(f ?? s) : (f ?? s);
   // no computador estreito (a semana rola de lado), hoje fica à vista: com ontem antes dele; por entrada, no fim
@@ -1029,6 +1030,8 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       {f ? topoDoCelular(f) : topoDoComputador}
       {/* a busca da lupa vale para a agenda (#171): sem nenhum card com o termo, a agenda fica e diz, à mão */}
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
+      {/* #317: o filtro das prioridades sem nenhuma à vista: o aviso, no mesmo lugar, com o desligar */}
+      {filtro.ligado && resumo.comPrioridade === 0 && <NadaNoFiltro className="nada-na-agenda" frase={fraseDoFiltroQueEsconde({ semDesigner: false, meus: false, prioridades: true })} varios={false} desligar={filtro.desligar} />}
       {/* no celular, cada dia é uma coluna da faixa; no computador, as sete colunas ficam no lugar quando a semana troca:
           os números contam e as marcas do dia (o hoje circulado) se escrevem quando a contagem termina */}
       <div className="semana" ref={f ? trilho : grade}>

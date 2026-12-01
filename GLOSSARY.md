@@ -627,7 +627,8 @@ linha do tempo. Ele **vale mais que a lista até a lista seguinte mudar aquela c
 aí vale a lista. O Roteiro e as Produções dele mudam juntos (a claquete é uma só), e o card no Trello espelha no campo
 Prioridade que já tem: a ALTA ou vazio. O filtro **"prioridades N"** (#285) é a conta e o filtro, não um texto
 na claquete: a mesma pílula de "sem designer" e "meus cards", na Agenda da fila e nas Produções (do design e da edição).
-Liga e desliga sem animação, não fica lembrado e desliga sozinho sem prioridade à vista.
+Liga e desliga sem animação e não fica lembrado. Sem prioridade à vista, continua ligado, e a tela diz "nenhuma
+prioridade" com o desligar (#317, o aviso dos filtros que escondem tudo).
 _Evitar_: MÉDIA, prioridade alta (na tela), urgência
 
 **Etapa** (da Produção):
