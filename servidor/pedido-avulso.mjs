@@ -27,7 +27,7 @@ import { semOPrefixo } from '../src/modelo/alteracoes.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
-import { executar } from './etapa-da-producao.mjs';
+import { executar, passoDoCardMovido } from './etapa-da-producao.mjs';
 import { claqueteDaPraca, pracaDasListas, pracaDaSigla, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { blocoDoCard } from '../src/modelo/producoesPorPraca.ts';
 
@@ -172,7 +172,7 @@ export function criarPedidoAvulso({ db, producoes }) {
           const praca = pracaDasListas(p, ctx.pracas);
           const entrada = praca?.entrada || ctx.trello.config.listas?.padrao || '';
           if (!entrada) passos.push({ erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de entrada na Configuração.` });
-          else passos.push({ nome: 'card-movido', fazer: () => ctx.trello.moverCard(p.cardId, entrada), desfazer: praca?.saida ? () => ctx.trello.moverCard(p.cardId, praca.saida) : null });
+          else passos.push(passoDoCardMovido(p, entrada, praca?.saida, ctx.trello));
         }
         const r = await executar(p, passos);
         if (r.erro) {
@@ -297,7 +297,7 @@ export function criarPedidoAvulso({ db, producoes }) {
           .map((i) => ({ nome: 'item-apagado', fazer: () => ctx.trello.apagarItemDoCard(i.lista, i.id), desfazer: () => ctx.trello.incluirItemNoCard(p.cardId, i.lista, i.nome, i.feito) }));
         if (volta) {
           const praca = pracaDasListas(p, ctx.pracas);
-          if (praca?.saida) passos.push({ nome: 'card-movido', fazer: () => ctx.trello.moverCard(p.cardId, praca.saida), desfazer: praca.entrada ? () => ctx.trello.moverCard(p.cardId, praca.entrada) : null });
+          if (praca?.saida) passos.push(passoDoCardMovido(p, praca.saida, praca.entrada, ctx.trello));
         }
         const x = await executar(p, passos);
         if (x.erro) throw new Error(x.erro.replace(/ Nada mudou no PROMeiro\./, ''));

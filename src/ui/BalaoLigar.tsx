@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { darKey, lerCadastros, sugerirLigacao, type AtracaoCadastro } from '../dados/armazenamento';
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { MenuLigar, comoKey, nomeDaAtracaoNova, type AtracaoNova } from './pecasDosCadastros';
+import { keysDaAtracao } from '../modelo/vocabularios';
 import { plural } from './util';
 import type { CadastrarAtracao } from './cadastroDeAtracao';
 
@@ -68,7 +69,7 @@ export function BalaoLigar({ claquete, ligado, nova, cadastrar, fechar, avisar, 
       {atracoes === null ? (
         <p className="balao-carregando">Carregando as atrações…</p>
       ) : (
-        <MenuLigar dentro atracoes={nomes} ligar={(n) => void ligar(n)} nova={(busca) => nova({ nome: nomeDaAtracaoNova(busca, key, [claquete], nomes), key: comoKey(key) })} cadastrar={cadastrar && ((n, outra) => cadastrar(n, { outra, key, ligar: cadastrada }))} fechar={fechar} />
+        <MenuLigar dentro atracoes={nomes} ligar={(n) => void ligar(n)} nova={(busca) => nova({ nome: nomeDaAtracaoNova(busca, key, [claquete], nomes), key: comoKey(key) })} cadastrar={cadastrar && ((n, opcoes) => cadastrar(n, { ...opcoes, key, ligar: cadastrada }))} fechar={fechar} keysDe={keysDaAtracao} claquete={claquete} keyDoCadastro={key} />
       )}
     </div>
   );

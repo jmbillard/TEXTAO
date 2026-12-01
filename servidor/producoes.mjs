@@ -345,6 +345,38 @@ const altaDaLinha = (l) => prioridadeQueVale(ehAlta(l.prioridade), lerAjuste(l.p
 /** As artes a produzir sem repetir (a conta da agenda, `artesDaProducao`); sem a lista, a quantidade da coluna. */
 const artesAProduzir = (l) => artesDaProducao(artesQueValem(l).join(' | ')) ?? (lista(l.artes_apagadas).length || lista(l.artes_novas).length ? null : l.artes_quantidade) ?? null;
 
+/** As etiquetas que são a própria etapa (não o marcador): a Produção diz a etapa, e elas seguem a etapa dela. */
+const ETIQUETA_DA_ETAPA = /^\s*(PRODUZINDO|FINALIZADO)\s*$/i;
+
+/**
+ * O andamento de uma Produção (#352) na forma que a Fila, a Agenda e a revisão já leem (o `/api/andamento`, que antes
+ * vinha só da produção da arte no Teable): a Produção do PROMeiro é o dado ao vivo. A etapa é a da Produção: as
+ * etiquetas PRODUZINDO e FINALIZADO seguem a etapa (Produzindo leva a PRODUZINDO; Entregue fica com a FINALIZADO
+ * que já tinha e é entregue); as outras etiquetas (em aprovação, caiu, aguardando material…) vão como estão. Os
+ * designers, as datas e o nome do card são os da Produção; as artes, a conta da agenda (`artesDaProducao`), ausente
+ * sem nenhuma (vale a do PROMeiro, como antes).
+ * @param l a linha do SQLite
+ * @returns { status, designers, entregue, entrega, entrada, claquete?, artes? }
+ */
+export function andamentoDaProducao(l) {
+  const etiquetas = [...new Set(etiquetasDaLinha(l))];
+  const daEtapa = (x) => ETIQUETA_DA_ETAPA.test(x);
+  const produzindo = l.etapa === 'produzindo';
+  const status = etiquetas.filter((x) => !daEtapa(x) || (produzindo && /PRODUZINDO/i.test(x)) || (l.etapa === 'entregue' && /FINALIZADO/i.test(x)));
+  if (produzindo && !status.some((x) => /PRODUZINDO/i.test(x))) status.push('PRODUZINDO');
+  const artes = artesDaProducao(artesQueValem(l).join(' | '));
+  const claquete = String(l.claquete ?? '').trim();
+  return {
+    status,
+    designers: JSON.parse(l.designers ?? '[]'),
+    entregue: l.etapa === 'entregue',
+    entrega: l.entrega_em ?? null,
+    entrada: l.entrada_em ?? null,
+    ...(claquete ? { claquete } : {}),
+    ...(artes !== null ? { artes } : {}),
+  };
+}
+
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
 export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
   -- o primeiro envio do card ou do Roteiro: as duas buscas separadas, cada uma no índice dela (com o OR, o SQLite lia os
@@ -1998,6 +2030,12 @@ export function criarProducoes(db) {
     };
   }
 
+  /** A linha da Produção do Roteiro: a do card do envio (a mais recente, como o aviso) ou, sem ela, a do Roteiro ligado. */
+  function linhaDoRoteiro({ roteiro, card }) {
+    const id = card ? q.daUltimaDoCard.get(card)?.id : null;
+    return (id ? q.doId.get(id) : null) ?? (roteiro ? q.daUltimaDoRoteiro.get(roteiro) : null);
+  }
+
   /**
    * O que o ciclo do roteiro (#102) lê da Produção do Roteiro: pelo card do envio (o mais recente, como o aviso) ou,
    * sem ele, pelo Roteiro ligado. null sem nenhuma. As artes (a coluna da produção da arte) e as marcadas no checklist
@@ -2005,11 +2043,25 @@ export function criarProducoes(db) {
    * @returns { etapa, entradaEm, entregaEm, designers, artes, artesMarcadas, prazoEm (#222) } | null
    */
   function doRoteiro({ roteiro, card }) {
-    const id = card ? q.daUltimaDoCard.get(card)?.id : null;
-    const l = (id ? q.doId.get(id) : null) ?? (roteiro ? q.daUltimaDoRoteiro.get(roteiro) : null);
+    const l = linhaDoRoteiro({ roteiro, card });
     if (!l) return null;
     const p = daLinha(l);
     return { id: l.id, praca: l.praca ?? '', etapa: p.etapa, entradaEm: p.entradaEm, entregaEm: p.entregaEm, designers: p.designers, artes: p.artes, artesMarcadas: p.artesMarcadas, prazoEm: p.prazoEm };
+  }
+
+  /** O andamento da Produção do Roteiro (#352), pela mesma ligação de `doRoteiro` (o card do envio ou, sem ele, o
+      Roteiro). null sem Produção: vale a reserva (a produção da arte no Teable). */
+  function andamentoDoRoteiro({ roteiro, card }) {
+    const l = linhaDoRoteiro({ roteiro, card });
+    return l ? andamentoDaProducao(l) : null;
+  }
+
+  /** O andamento da Produção do card de filme (#352), a mais recente do card, com o "ignorar" (a etiqueta IGNORAR ou o
+      separador, como na leitura do card). null sem Produção. */
+  function andamentoDoCard(card) {
+    const id = card ? q.daUltimaDoCard.get(card)?.id : null;
+    const l = id ? q.doId.get(id) : null;
+    return l ? { ...andamentoDaProducao(l), ignorar: ignorarCard({ etiquetas: etiquetasDaLinha(l), claquete: l.claquete }) } : null;
   }
 
   return {
@@ -2035,6 +2087,8 @@ export function criarProducoes(db) {
         desde `desde`): os que saíram da lista dos filmes são lidos um a um. */
     cardsDeFilmeAbertos: (desde) => q.cardsDeFilmeAbertos.all(desde).map((l) => l.card_id),
     doRoteiro,
+    andamentoDoRoteiro,
+    andamentoDoCard,
     naTela,
     umaNaTela,
     sugerirPrazo,
