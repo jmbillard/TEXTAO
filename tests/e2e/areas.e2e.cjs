@@ -8,11 +8,11 @@
 // Ligar pessoa e cadastro pelo e-mail (#106): desde o #220, o e-mail dos cadastros fica só no Teable (o PROMeiro só
 // lê). A Marina já está ligada pelo e-mail no Teable falso; a tela dos Cadastros que ligava saiu.
 //
-// O seletor de área (#101), "PROMeiro / designer ▾" na linha do logo: o Caio (redator e editor nos cadastros, pelo
-// e-mail) entra na raiz e cai na Designer (a fila); troca para o Redator e para o Editor, cada um com o endereço
-// próprio e os "meus roteiros" dele por dia; recarregada a raiz, o PROMeiro abre no Hoje (#269). A Joana, sem
-// cadastro, tem uma área só e não vê o seletor. A administradora sem cadastro vê as três e o aviso de "meus roteiros"
-// vazio. No celular (escuro), a Mariana (redatora, ligada pelo "É") troca de área pelo seletor.
+// As áreas (#101), cada uma com o endereço próprio (o seletor ao lado do logo virou o "ver como" do Administrador,
+// #276, e ninguém mais o vê): o Caio (redator e editor nos cadastros, pelo e-mail) abre a Fila, o Redator e o Editor,
+// cada um com os "meus roteiros" dele por dia; recarregada a raiz, o PROMeiro abre no Hoje (#269). A Joana, sem
+// cadastro, não vê o seletor. A administradora sem cadastro vê o aviso de "meus roteiros" vazio. No celular (escuro),
+// a Mariana (redatora, ligada pelo "É") abre a Designer pelo endereço, sem o seletor.
 //
 // O ciclo do roteiro (#102): o Chef do Caio foi para o Trello e está com a Tânia (o envio e a Produção arrumados no
 // SQLite, como o envio e a releitura da produção da arte deixam); a lista mostra "Produzindo", os passos com a data e
@@ -160,32 +160,24 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   return { ctx, p, erros, aoTrello };
 }
 const hashDe = (p) => new URL(p.url()).hash;
-const nomeDaArea = async (p) => (await p.locator('.seletor-area-nome').innerText()).trim();
 const claquetes = (p) => p.locator('.meus-roteiros .ficha-claquete b').allInnerTexts();
+/** As áreas pelo endereço de cada uma (#276: o seletor ao lado do logo virou o "ver como" do Administrador). */
 async function escolherArea(p, nome) {
-  await p.locator('.seletor-area').click();
-  await p.locator('.areas-menu .area-item', { hasText: nome }).click();
-  await p.locator('.areas-menu').waitFor({ state: 'detached' });
+  const hash = `#/${nome.toLowerCase()}`;
+  await p.evaluate((h) => (location.hash = h), hash);
+  await p.waitForFunction((h) => location.hash === h, hash);
+  await p.locator(nome === 'Designer' ? '.biblioteca.fila' : '.meus-roteiros').waitFor();
 }
 
 async function trocarDeArea(navegador, url) {
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/designer', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   // na Fila (#/designer): a área Designer (a raiz é o Hoje, #269, com a barra da área do trabalho da pessoa)
-  await p.locator('.seletor-area').waitFor();
-  assert.equal(await nomeDaArea(p), 'designer');
+  await p.locator('.biblioteca.fila').waitFor();
   assert.ok(await p.locator('.topo-pauta').isVisible(), 'a Pauta da edição continua no topo');
-  // a lista das áreas: as três, cada uma com o que mostra e o endereço
-  await p.locator('.seletor-area').click();
-  const itens = p.locator('.areas-menu .area-item');
-  assert.equal(await itens.count(), 3, 'o Caio é redator e editor: as três áreas');
-  assert.deepEqual((await itens.locator('b').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Designer /designer', 'Redator /redator', 'Editor /editor']);
-  assert.match(await itens.nth(1).locator('small').innerText(), /roteiros que você escreve/);
-  assert.equal(await itens.nth(0).getAttribute('aria-checked'), 'true');
-  await capturar(p, '04-seletor-de-area-aberto-claro');
-  await p.locator('.areas-menu .area-item', { hasText: 'Redator' }).click();
-  await p.locator('.meus-roteiros').waitFor();
+  // #276: o seletor ao lado do logo é só do Administrador (o "ver como"); o Caio troca de área pelo endereço
+  assert.equal(await p.locator('.seletor-area').count(), 0, 'o Caio não vê o seletor');
+  await escolherArea(p, 'Redator');
   assert.equal(hashDe(p), '#/redator');
-  assert.equal(await nomeDaArea(p), 'redator');
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   // os roteiros em que o Caio é o redator (o nome sem acento também é ele), por dia
   assert.deepEqual(await claquetes(p), ['CHEF_FUTURO SP', 'NOVELA7_CAP SP']);
@@ -196,13 +188,13 @@ async function trocarDeArea(navegador, url) {
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(hashDe(p), '#/editor');
   assert.deepEqual(await claquetes(p), ['FESTIVAL_VER REDE']);
-  // de volta à Designer, pelo seletor: o endereço dela e a fila
+  // de volta à Designer: o endereço dela e a fila
   await escolherArea(p, 'Designer');
   assert.equal(hashDe(p), '#/designer');
   await p.locator('.biblioteca.fila').waitFor();
   await escolherArea(p, 'Editor');
   await p.locator('.meus-roteiros .ficha').first().waitFor();
-  console.log('ok: "PROMeiro / designer ▾" troca para o Redator e o Editor, cada um com o endereço e os roteiros dele');
+  console.log('ok: o Redator e o Editor, cada um com o endereço e os roteiros dele (sem o seletor, só do Administrador)');
 
   // recarregar na raiz (#269): o PROMeiro abre no Hoje, a tela inicial de todos (o "abrir na última área" saiu)
   // (o Hoje do Caio, redator e editor, não tem bloco de trabalho: os do Designer são de quem atribui arte, e os Avisos
@@ -471,7 +463,7 @@ async function umaAreaSo(navegador, url) {
   // a raiz é o Hoje (#269): a cabeça "Hoje" (a mesa pode estar vazia, sem bloco para o papel e sem aviso)
   await p.locator('.pagina.hoje .hoje-cabeca h1').waitFor();
   await p.waitForTimeout(300);
-  assert.equal(await p.locator('.seletor-area').count(), 0, 'sem cadastro, uma área só: sem o seletor');
+  assert.equal(await p.locator('.seletor-area').count(), 0, 'quem não é Administrador não vê o seletor (#276)');
   assert.equal(hashDe(p), '');
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -624,16 +616,13 @@ async function areasNoCelular(navegador, url) {
   assert.deepEqual(await claquetes(p), ['FESTIVAL_VER REDE'], 'a Mariana, ligada pelo "É", é a redatora Marina Teles');
   await semRolagemDeLado(p, 'áreas no celular');
   await capturar(p, '06-meus-roteiros-no-celular-escuro');
-  await p.locator('.seletor-area').click();
-  assert.equal(await p.locator('.areas-menu .area-item').count(), 2, 'redatora: Designer e Redator');
-  await semRolagemDeLado(p, 'seletor no celular');
-  await capturar(p, '07-seletor-no-celular-escuro');
-  await p.locator('.areas-menu .area-item', { hasText: 'Designer' }).click();
-  await p.locator('.biblioteca.fila').waitFor();
+  // #276: o seletor é só do Administrador; a redatora não o vê
+  assert.equal(await p.locator('.seletor-area').count(), 0, 'redatora: sem o seletor');
+  await escolherArea(p, 'Designer');
   assert.equal(hashDe(p), '#/designer');
   assert.deepEqual(erros, [], 'celular: erros na página');
   await ctx.close();
-  console.log('ok: no celular, "meus roteiros" cabe na tela e o seletor troca de área');
+  console.log('ok: no celular, "meus roteiros" cabe na tela, sem o seletor (só do Administrador)');
 }
 
 /* ---------- os caminhos do topo (#156) ---------- */

@@ -2,7 +2,7 @@
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { alteracoesParaORedator, ausenciasQueChegaram, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, oQueOHojeMostra, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -17,8 +17,8 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(doPapel('produtor'))).toEqual({ colunas: [['meus'], ['panorama', 'equipe', 'semdesigner']], lateral: ['avisos', 'escala', 'fila'] });
     // pela permissão da escala da arte, não pelo nome do papel: um papel novo com ela ganha os blocos sozinho
     expect(blocosDoHoje(['ver', 'producoes', 'escala-arte']).colunas).toEqual([['meus'], ['panorama', 'equipe', 'semdesigner']]);
-    // a escala da arte sem atribuir arte não dá os blocos da coordenação do design
-    expect(blocosDoHoje(['ver', 'escala-arte']).colunas).toEqual([[], []]);
+    // a escala da arte sem atribuir arte não dá os blocos da coordenação do design (sem bloco de trabalho, o No ar hoje)
+    expect(blocosDoHoje(['ver', 'escala-arte']).colunas).toEqual([['noar'], []]);
   });
 
   it('quem não atribui arte não vê os blocos do Designer nem a Fila; os Avisos são de todos', () => {
@@ -43,8 +43,8 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(['ver', 'pauta']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
   });
 
-  it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala', 'fila'] });
+  it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis, com o Precisa de você (#276) antes de todos', () => {
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala', 'fila'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
@@ -472,5 +472,56 @@ describe('as ausências que chegaram (#275)', () => {
       { hoje: '2026-12-01', agora, eu: 'rui@exemplo.com' },
     );
     expect(l.map((x) => x.id)).toEqual(['nova', 'ferias']);
+  });
+});
+
+describe('o Administrador e o Convidado no Hoje (#276)', () => {
+  it('o Precisa de você é de quem cuida da Configuração, pela permissão (não pelo nome do papel)', () => {
+    expect(blocosDoHoje(doPapel('admin')).colunas[0][0]).toBe('precisa');
+    expect(blocosDoHoje(['ver', 'configuracao']).colunas).toEqual([['precisa', 'noar'], []]);
+    for (const papel of ['designer', 'editor', 'redator', 'produtor', 'produtor-edicao']) expect(blocosDoHoje(doPapel(papel)).colunas.flat()).not.toContain('precisa');
+  });
+
+  it('o Convidado liberado (só ver) tem o No ar hoje e os Avisos; o sem OK não tem nada (fica na tela de espera)', () => {
+    expect(blocosDoHoje(['ver'])).toEqual({ colunas: [['noar'], []], lateral: ['avisos'] });
+    expect(blocosDoHoje(doPapel('convidado')).colunas).toEqual([[], []]);
+    // quem tem bloco de trabalho não vê o No ar hoje
+    for (const papel of ['designer', 'editor', 'redator', 'produtor', 'produtor-edicao', 'admin']) expect(blocosDoHoje(doPapel(papel)).colunas.flat()).not.toContain('noar');
+  });
+
+  it('o que o Hoje mostra a cada papel, numa linha (o seletor do "ver como")', () => {
+    expect(oQueOHojeMostra(doPapel('designer'))).toBe('Meus cards, Chegou e Fila');
+    expect(oQueOHojeMostra(doPapel('editor'))).toBe('Recado do dia, Minha pauta e Próximos dias');
+    expect(oQueOHojeMostra(doPapel('redator'))).toBe('Escrevendo, Voltou para você e O resto do ciclo');
+    expect(oQueOHojeMostra(['ver'])).toBe('No ar hoje');
+    expect(oQueOHojeMostra([])).toBe('só os Avisos');
+  });
+
+  it('o No ar hoje: as que vão ao ar hoje, a arte que falta primeiro e as entregues no fim', () => {
+    const c = (id: string, claquete: string, exibe: string | null, etapa: CardDaProducao['etapa']) => ({ id, claquete, exibe, etapa }) as CardDaProducao;
+    const cards = [c('1', 'Show B 01/12', '2026-12-01', 'entregue'), c('2', 'Feira 01/12', '2026-12-01', 'produzindo'), c('3', 'Amanhã 02/12', '2026-12-02', 'entrada'), c('4', 'Cozinha 01/12', '2026-12-01', 'entrada'), c('5', 'Sem dia', null, 'entrada'), c('6', 'Bola 01/12', '2026-12-01', 'produzindo')];
+    expect(noArHoje(cards, '2026-12-01').map((x) => x.id)).toEqual(['4', '6', '2', '1']);
+    expect(noArHoje(cards, '2026-12-03')).toEqual([]);
+  });
+
+  it('o Precisa de você: só os assuntos com algo, na ordem, as pessoas mais recentes primeiro', () => {
+    const pessoas = [
+      { email: 'ana@exemplo.com', nome: 'Ana', grupo: 'esperando', entrouEm: '2026-11-30T10:00:00Z' },
+      { email: 'bia@exemplo.com', nome: '', grupo: 'esperando', entrouEm: '2026-12-01T09:00:00Z' },
+      { email: 'caio@exemplo.com', nome: 'Caio', grupo: 'comOk', entrouEm: '2026-11-01T09:00:00Z' },
+      { email: 'duda@exemplo.com', nome: 'Duda', grupo: 'comPapel', entrouEm: '2026-11-01T09:00:00Z' },
+      { email: 'eva@exemplo.com', nome: 'Eva', grupo: 'ignorada', entrouEm: '2026-11-01T09:00:00Z' },
+    ];
+    const itens = precisaDeVoce({ pessoas, novidades: 2, duplicadas: { pendentes: 3, claquetes: ['Show 01/12 SP', 'Feira 02/12 RJ'] }, foraDoAr: [{ servico: 'Trello', desde: '2026-12-01T08:00:00Z' }] });
+    expect(itens.map((i) => [i.id, i.n, i.nomes, i.ir])).toEqual([
+      ['esperando', 2, ['bia@exemplo.com', 'Ana'], 'pessoas'],
+      ['semfuncao', 1, ['Caio'], 'pessoas'],
+      ['novidades', 2, [], 'pessoas'],
+      ['duplicadas', 3, ['Show 01/12 SP', 'Feira 02/12 RJ'], 'duplicadas'],
+      ['trello', 1, [], 'trello'],
+    ]);
+    expect(itens.at(-1)).toMatchObject({ titulo: 'Trello fora do ar', estado: 'falta', desde: '2026-12-01T08:00:00Z' });
+    expect(precisaDeVoce({ pessoas: [], foraDoAr: [{ servico: 'Teable', desde: '' }] })).toEqual([{ id: 'teable', titulo: 'Teable fora do ar', estado: 'falta', n: 1, nomes: [], desde: null, ir: 'sistema' }]);
+    expect(precisaDeVoce({ pessoas: pessoas.slice(3), novidades: 0, duplicadas: { pendentes: 0, claquetes: [] } })).toEqual([]);
   });
 });

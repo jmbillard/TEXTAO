@@ -103,7 +103,7 @@ import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
@@ -135,6 +135,7 @@ import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
 import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
+import { CABECALHO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -3346,6 +3347,34 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * (`ausenciasQueChegaram`), com o nome de quem marcou. Com a Pauta fora do ar, a edição de hoje só com o que vai ao ar
    * e o motivo em `erro`. Só lê; nada vai ao Trello.
    */
+  /**
+   * O Precisa de você do Hoje (#276, `precisaDeVoce` em src/modelo/hoje.ts): as pessoas esperando o OK e as com o OK sem
+   * função (as Pessoas da Configuração), as novidades nas Pessoas (o pontinho do menu do perfil), os casos de duplicada
+   * pendentes (para quem tem a manutenção; a leitura guardada da produção da arte, sem o Trello) e o Teable e o Trello
+   * fora do ar. O que não responde fica de fora, sem derrubar o Hoje. Só lê.
+   */
+  async function precisaNoHoje(eu) {
+    const lista = papeis.pessoas().map((p) => ({ email: p.email, nome: p.nome || nomeDoUsuario.get(p.email)?.nome || '', grupo: p.grupo, entrouEm: p.entrouEm }));
+    let novidades = 0;
+    try {
+      novidades = estadoDasPessoas(eu, pessoas.guardada()).novidades.length;
+    } catch (e) {
+      console.error('[inicio] as novidades nas Pessoas:', e instanceof Error ? e.message : e);
+    }
+    let duplicadasPendentes = null;
+    if (pode(eu, 'manutencao')) {
+      try {
+        // a leitura fica guardada por alguns minutos; a primeira, demorada, não segura o Hoje (fica para a próxima)
+        const d = await Promise.race([duplicadas.listar({ dias: DIAS_PADRAO }), new Promise((ok) => setTimeout(() => ok({ ligado: false }), 4000).unref?.())]);
+        if (d.ligado) duplicadasPendentes = { pendentes: d.pendentes, claquetes: d.casos.map((k) => k.claquete).filter(Boolean) };
+      } catch (e) {
+        console.error('[inicio] as duplicadas:', e instanceof Error ? e.message : e);
+      }
+    }
+    const foraDoAr = ['teable', 'trello'].map((s) => fora.estado(s)).filter(Boolean);
+    return precisaDeVoce({ pessoas: lista, novidades, duplicadas: duplicadasPendentes, foraDoAr });
+  }
+
   async function coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) {
     const hoje = diaEmSaoPaulo(Date.now());
     const amanha = diaVizinho(hoje, 1);
@@ -4664,6 +4693,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function api(req, res, caminho) {
     const eu = await quemPede(req);
     if (caminho === '/api/entrar' || caminho === '/api/sair') return rotaDoAcessoLocal(req, res, caminho, eu);
+    // o "ver como" do Administrador (#276, src/modelo/verComo.ts): com o cabeçalho, o pedido vale com as permissões que
+    // ele tem e o papel visto também tem, nunca uma a mais; a resposta e a ação são as do papel visto. Só o Administrador
+    // (pelo papel) pede; o /api/eu sempre responde com as de verdade (o navegador nunca perde as dele ao sair)
+    const pedidoDoVerComo = req.headers[CABECALHO_DO_VER_COMO];
+    if (eu && typeof pedidoDoVerComo === 'string' && pedidoDoVerComo && caminho !== '/api/eu') {
+      const visto = papelVisto(eu, pedidoDoVerComo, papeisParaVer(papeis.papeis()));
+      if ('erro' in visto) return json(res, visto.status, { erro: visto.erro });
+      eu.permissoes = permissoesVistas(eu.permissoes ?? [], visto.papel.permissoes);
+      eu.verComo = visto.papel.id;
+    }
     if (caminho === '/api/eu') {
       if (eu) {
         // quem entra passa a constar na lista de pessoas com quem se pode compartilhar
@@ -4679,8 +4718,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const novidades = admin ? estadoDasPessoas(eu, pessoas.guardada()).novidades.length + papeis.esperando() : undefined;
         // as áreas de trabalho (#101), pelas permissões do papel; a de entrada e as preferências
         const dela = pode(eu, 'ver') ? daPessoa(eu) : { areas: [], area: 'designer', preferencias: {} };
+        // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
+        const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...dela });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
@@ -5388,7 +5429,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const escalaNoHoje = comEscala ? { escala: comEscala } : {};
       // os do Produtor da edição (#275): de quem monta a pauta
       const montaAPauta = pode(eu, 'pauta');
-      if (!designer && !editor && !escreve && !montaAPauta) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje });
+      // o Precisa de você (#276), de quem cuida da Configuração; o No ar hoje, de quem vê e não tem bloco de trabalho
+      const blocos = blocosDoHoje(eu.permissoes ?? []).colunas.flat();
+      const precisa = blocos.includes('precisa') ? { precisa: await precisaNoHoje(eu) } : {};
+      const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
+      if (!designer && !editor && !escreve && !montaAPauta) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr });
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -5424,7 +5469,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const abertos = cardsAbertos.abertos(eu.email, [...naTela.map((c) => c.id), ...dosRoteiros]);
       const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
-      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje });
+      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa });
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico

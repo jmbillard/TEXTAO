@@ -19,8 +19,8 @@ import type { CardDaProducao } from './producoesPorPraca.ts';
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
     Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. Os do Produtor da edição (#275): Hoje na
-    edição, Amanhã e as Ausências. */
-export type IdDoBloco = 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'escala' | 'fila';
+    edição, Amanhã e as Ausências. O do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje. */
+export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'escala' | 'fila';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
     depois as colunas e a Fila no fim). */
@@ -36,7 +36,9 @@ export interface BlocosDoHoje {
  * (`escrever`); os do Produtor do design (#274: o Panorama, A equipe hoje e o Sem designer, no lugar do Chegou), de quem
  * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: Hoje na edição, Amanhã e as
  * Ausências, antes dos Próximos dias), de quem monta a pauta (`pauta`); quem tem mais de um junta todos, na ordem
- * Designer, Editor, Redator. A Fila é de quem revisa a arte
+ * Designer, Editor, Redator. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
+ * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
+ * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. A Fila é de quem revisa a arte
  * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos; a Minha escala (#320), de
  * quem atribui arte ou edita (o servidor não manda nada sem a escala da pessoa, e o bloco não aparece).
  */
@@ -50,9 +52,11 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   // a coordenação da edição (#275): quem monta a pauta vê a edição de hoje, a pauta de amanhã e as ausências
   const montaAPauta = tem('pauta');
   const escreve = tem('escrever');
+  // o No ar hoje (#276): quem vê e não tem bloco de trabalho nenhum (o Convidado com o OK) lê o que vai ao ar hoje
+  const soVe = tem('ver') && !arte && !edita && !montaAPauta && !escreve;
   return {
     colunas: [
-      [...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
+      [...(tem('configuracao') ? (['precisa'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
       [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha', 'ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
@@ -529,4 +533,100 @@ export function ausenciasQueChegaram(historico: readonly AusenciaMarcada[], { ho
   return historico
     .filter((a) => !a.apagadaEm && a.ate >= hoje && Date.parse(a.em) >= desde && (a.por ?? '').trim().toLowerCase() !== minha)
     .sort((a, b) => b.em.localeCompare(a.em));
+}
+
+/* ---------- o Administrador e o Convidado (#276) ---------- */
+
+/** O nome de cada bloco, como a cabeça dele diz: o mesmo no seletor do "ver como". */
+export const NOMES_DOS_BLOCOS: Record<IdDoBloco, string> = {
+  precisa: 'Precisa de você',
+  noar: 'No ar hoje',
+  meus: 'Meus cards',
+  chegou: 'Chegou',
+  panorama: 'Panorama',
+  equipe: 'A equipe hoje',
+  semdesigner: 'Sem designer',
+  recado: 'Recado do dia',
+  pauta: 'Minha pauta',
+  edicao: 'Hoje na edição',
+  amanha: 'Amanhã',
+  ausencias: 'Ausências',
+  proximos: 'Próximos dias',
+  escrevendo: 'Escrevendo',
+  voltou: 'Voltou para você',
+  ciclo: 'O resto do ciclo',
+  avisos: 'Avisos',
+  escala: 'Minha escala',
+  fila: 'Fila',
+};
+
+/**
+ * O que o Hoje mostra a quem tem estas permissões, numa linha (o seletor do "ver como", #276): os blocos de trabalho na
+ * ordem da mesa e a Fila ("Meus cards, Chegou e Fila"). Os Avisos (de todos) e a Minha escala (só com a escala da
+ * pessoa) não entram; sem bloco nenhum, "só os Avisos".
+ */
+export function oQueOHojeMostra(permissoes: readonly Permissao[]): string {
+  const b = blocosDoHoje(permissoes);
+  const nomes = [...b.colunas[0], ...b.colunas[1], ...b.lateral.filter((id) => id === 'fila')].map((id) => NOMES_DOS_BLOCOS[id]);
+  if (!nomes.length) return 'só os Avisos';
+  return nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
+}
+
+/** A ordem das etapas no No ar hoje: o que ainda não tem a arte entregue primeiro. */
+const ORDEM_NO_AR: Record<string, number> = { entrada: 0, produzindo: 1, entregue: 2 };
+
+/**
+ * O No ar hoje do Convidado liberado (#276, a spec #268, história 29), só para ler: as Produções que vão ao ar hoje (o
+ * dia da claquete, `exibe`), as que ainda esperam a arte primeiro (a Entrada, depois Produzindo) e as entregues no fim;
+ * na mesma etapa, pela claquete.
+ */
+export function noArHoje(cards: readonly CardDaProducao[], hoje: string): CardDaProducao[] {
+  return cards
+    .filter((c) => c.exibe === hoje)
+    .sort((a, b) => (ORDEM_NO_AR[a.etapa] ?? 3) - (ORDEM_NO_AR[b.etapa] ?? 3) || a.claquete.localeCompare(b.claquete, 'pt-BR'));
+}
+
+/** Para onde leva cada linha do Precisa de você: a aba Pessoas, as Duplicadas ou as páginas do sistema da Configuração. */
+export type DestinoDoPrecisa = 'pessoas' | 'duplicadas' | 'sistema' | 'trello';
+
+/** Uma linha do Precisa de você (#276): o que é, quantos, os nomes (as pessoas, as claquetes), desde quando e o destino. */
+export interface ItemQuePrecisa {
+  id: 'esperando' | 'semfuncao' | 'novidades' | 'duplicadas' | 'teable' | 'trello';
+  titulo: string;
+  /** a bolinha: a "falta" (pede atenção) para o que está fora do ar; a da entrada para o que espera */
+  estado: 'entrada' | 'falta';
+  n: number;
+  nomes: string[];
+  desde: string | null;
+  ir: DestinoDoPrecisa;
+}
+
+/** Uma pessoa como as Pessoas da Configuração mostram: o grupo diz se espera o OK ou a função. */
+export interface PessoaQueEspera {
+  email: string;
+  nome: string;
+  grupo: string;
+  entrouEm: string;
+}
+
+/**
+ * O Precisa de você do Administrador (#276, a spec #268, história 27): uma linha por assunto, só os que têm algo, nesta
+ * ordem: as pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), as novidades nas Pessoas
+ * (o mesmo pontinho do menu do perfil), os casos de duplicada pendentes e o sistema (o Teable e o Trello fora do ar, com
+ * desde quando). Sem nada, a lista vazia.
+ */
+export function precisaDeVoce({ pessoas, novidades = 0, duplicadas = null, foraDoAr = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; duplicadas?: { pendentes: number; claquetes: readonly string[] } | null; foraDoAr?: readonly { servico: string; desde: string }[] }): ItemQuePrecisa[] {
+  const doGrupo = (grupo: string) => pessoas.filter((p) => p.grupo === grupo).sort((a, b) => (b.entrouEm || '').localeCompare(a.entrouEm || '')).map((p) => p.nome.trim() || p.email);
+  const itens: ItemQuePrecisa[] = [];
+  const esperando = doGrupo('esperando');
+  if (esperando.length) itens.push({ id: 'esperando', titulo: 'Esperando o seu OK', estado: 'entrada', n: esperando.length, nomes: esperando, desde: null, ir: 'pessoas' });
+  const semFuncao = doGrupo('comOk');
+  if (semFuncao.length) itens.push({ id: 'semfuncao', titulo: 'Com OK, sem função', estado: 'entrada', n: semFuncao.length, nomes: semFuncao, desde: null, ir: 'pessoas' });
+  if (novidades > 0) itens.push({ id: 'novidades', titulo: 'Novidades nas Pessoas', estado: 'entrada', n: novidades, nomes: [], desde: null, ir: 'pessoas' });
+  if (duplicadas && duplicadas.pendentes > 0) itens.push({ id: 'duplicadas', titulo: 'Duplicadas', estado: 'entrada', n: duplicadas.pendentes, nomes: [...duplicadas.claquetes], desde: null, ir: 'duplicadas' });
+  for (const f of foraDoAr) {
+    const id = nomeComparavel(f.servico).toLowerCase() === 'trello' ? 'trello' : 'teable';
+    if (!itens.some((i) => i.id === id)) itens.push({ id, titulo: `${id === 'trello' ? 'Trello' : 'Teable'} fora do ar`, estado: 'falta', n: 1, nomes: [], desde: f.desde || null, ir: id === 'trello' ? 'trello' : 'sistema' });
+  }
+  return itens;
 }

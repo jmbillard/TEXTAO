@@ -18,7 +18,7 @@ import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, souCoordenacao, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, definirVistaDoHoje, souCoordenacao, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { interpretar, lerArquivo, type Importacao } from './importar';
@@ -29,7 +29,7 @@ import { textoDoTrecho } from './modelo/trecho';
 import { docVazio, metaVazia, novoId, type ArteDoAcervo, type Pessoa, type Roteiro } from './modelo/tipos';
 import { AvisoDeSoltar, MarcaDoTopo } from './ui/pecas';
 import { Hoje } from './ui/Hoje';
-import { areaDoHoje } from './modelo/hoje';
+import { areaDoHoje, type DestinoDoPrecisa } from './modelo/hoje';
 import { chaveDeArte } from './modelo/diferencas';
 import { Biblioteca, Perfil } from './ui/Biblioteca';
 import { TelaEditor } from './ui/TelaEditor';
@@ -200,6 +200,13 @@ async function noCaminhoDaFila(roteiro: Roteiro, { arquivo, paragrafos, naFila, 
 
 export function App() {
   const [tela, setTela] = useState<Tela>(telaDoHash);
+  // o "ver como" do Administrador (#276): o papel escolhido no seletor ao lado do logo. Vale só no Hoje (fora dele, a
+  // visão e as permissões de sempre), e antes de qualquer `pode()` deste desenho: os caminhos do topo, o Hoje e o card
+  // aberto por ele seguem o papel visto, e os pedidos levam o papel (o servidor confere)
+  const [verComo, setVerComo] = useState<string | null>(null);
+  const papeisDoSeletor = papeisParaVerComo();
+  const vistoNoSeletor = (verComo && papeisDoSeletor.find((p) => p.id === verComo)) || null;
+  definirVistaDoHoje(tela.t === 'hoje' ? vistoNoSeletor : null);
   const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
   const [soltando, setSoltando] = useState(false);
   const arrasto = useRef(0);
@@ -666,11 +673,24 @@ export function App() {
   const montarAPauta = souCoordenacao() ? () => ir({ t: 'montar', dia: '' }) : undefined;
   // o mesmo atalho no Hoje do Produtor da edição (#275), no dia certo (o Escalar de hoje, o Montar de amanhã)
   const montarNoDia = souCoordenacao() ? (dia: string) => ir({ t: 'montar', dia }) : undefined;
-  const seletorDeArea = <SeletorDeArea areas={areas} atual={areaAgora ?? 'designer'} admin={pode('roteiros-de-todos')} trocar={irParaArea} />;
+  // o seletor ao lado do logo, só para o Administrador (#276): escolher um papel leva ao Hoje com a visão dele
+  const seletorDeArea = (
+    <SeletorDeArea
+      papeis={papeisDoSeletor}
+      atual={vistoNoSeletor}
+      trocar={(p) => {
+        setVerComo(p?.id ?? null);
+        if (tela.t !== 'hoje') ir({ t: 'hoje' });
+        else window.scrollTo(0, 0);
+      }}
+    />
+  );
   /** A linha do logo das telas da Designer fora da fila (#159): Produções, Filmes e a Pauta da edição. É a mesma da fila
       (o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares), para nada pular ao trocar de tela; os
       caminhos são os da Designer, todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
   const irParaOHoje = () => ir({ t: 'hoje' });
+  /** As linhas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema e o Trello da Configuração. */
+  const irAoQuePrecisa = (destino: DestinoDoPrecisa) => (destino === 'duplicadas' ? ir({ t: 'cadastros', aba: 'duplicadas' }) : ir({ t: 'configuracao', pagina: destino }));
   const topoDaDesigner = (atual?: 'hoje' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta', dentro = false) => (
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
@@ -723,7 +743,7 @@ export function App() {
     <ProvedorDaBuscaDaTela>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoDaTela()}>
-      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} montar={montarNoDia} />}
+      {tela.t === 'hoje' && <Hoje key={vistoNoSeletor?.id ?? 'eu'} topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} montar={montarNoDia} irAoQuePrecisa={irAoQuePrecisa} />}
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros

@@ -179,6 +179,28 @@ só: os Avisos primeiro, os blocos e a Fila no fim, e o topo mostra só os camin
 computador). Os do Designer (de quem atribui arte): **Meus cards** e **Chegou**. A lupa do topo busca nos blocos.
 _Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
 
+**Precisa de você** (no Hoje):
+O bloco do Administrador no Hoje (#276), antes de todos, de quem cuida da Configuração: uma linha por assunto, só os que
+têm algo: as pessoas **esperando o seu OK**, as **com OK, sem função**, as **novidades nas Pessoas**, os casos de
+**duplicada** pendentes e o **sistema** (o Teable ou o Trello fora do ar, desde quando). Cada linha diz quantos e quem,
+com o "Ver →" para a página que resolve (Pessoas e papéis, as Duplicadas, o Sistema). Não confundir com o "Precisa de
+você" do topo da aba Pessoas, de onde vêm as pessoas.
+_Evitar_: pendências, alertas
+
+**Ver como**:
+O seletor ao lado do logo ("PROMeiro / administrador ▾"), **só do Administrador** (#276): troca o **Hoje** para a visão
+de outro papel (Designer, Editor, Redator, os Produtores, os papéis criados depois e o **Convidado** com o OK), sem
+trocar o perfil. Só a visão muda: valem as permissões que ele tem e o papel visto também tem, nunca uma a mais; o
+pedido leva o papel e o servidor responde e age como o papel visto. Fora do Hoje, tudo volta ao de sempre; "Administrador"
+volta à visão dele. Nenhum outro papel vê o seletor.
+_Evitar_: personificar, impersonar, logar como
+
+**No ar hoje**:
+O bloco do **Convidado** com o OK no Hoje (#276), de quem vê o PROMeiro e não tem bloco de trabalho: as Produções que
+vão ao ar hoje (o dia da claquete), as que ainda esperam a arte primeiro, cada uma com a etapa, só para ler (sem botão).
+O Convidado sem o OK continua na tela de espera.
+_Evitar_: grade de hoje, exibição
+
 **Bloco do Hoje**:
 Um assunto do Hoje, no cartão das Produções: o título, o que ele é ao lado ("Entrada") e a contagem; os itens nas
 Vagas, cada um o card da Produção na forma de item (a bolinha da etapa, a claquete e a atração, as artes e o prazo,
@@ -1387,9 +1409,8 @@ _Evitar_: vínculo, mapeamento de usuário
 Uma visão do mesmo PROMeiro, com o mesmo login: **Designer** (a fila, a agenda, os filmes e a revisão), **Redator** e
 **Editor** ("meus roteiros": os roteiros em que a pessoa é o redator ou o editor, pelo nome do cadastro ligado pela
 **ligação pelo e-mail**). Todo mundo tem a Designer; o cadastro de redator dá a Redator e o de editor, a Editor; o
-administrador tem as três. Não é permissão: qualquer pessoa logada abre qualquer endereço. Fica no topo, na linha do
-logo, como o caminho **"PROMeiro / designer ▾"** (o **seletor de área**), que some para quem tem uma área só. Cada área
-tem o seu endereço; a raiz é o **Hoje** (#269: o "abrir na última área usada" saiu). No Redator e no Editor, a pessoa escolhe no topo da lista a
+administrador tem as três. Não é permissão: qualquer pessoa logada abre qualquer endereço. Cada área tem o seu
+endereço (o **seletor de área** da linha do logo virou o **ver como** do Administrador, #276); a raiz é o **Hoje** (#269: o "abrir na última área usada" saiu). No Redator e no Editor, a pessoa escolhe no topo da lista a
 **exibição** de "meus roteiros": **por dia** (pela data de exibição), **quadro** (uma coluna por estado do ciclo) ou
 **por estado** (uma lista agrupada, boa no celular), lembrada por pessoa e por área, sem aviso. O administrador vê no
 Editor os roteiros **de todos**, com o filtro **"de quem"** (uma pessoa, pelo nome do cadastro). Em **"Roteiros"** (o

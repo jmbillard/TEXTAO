@@ -1,21 +1,41 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
-import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
+import { caminhosDoPapel, oQueOHojeMostra, type IdDoCaminho } from '../modelo/hoje';
+import { TODAS, type Permissao } from '../modelo/papeis';
+import type { PapelParaVer } from '../modelo/verComo';
 import { lerAvisos, ouvirComentarios } from '../dados/comentarios';
 import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
-import { AREAS, type Area } from '../modelo/areas';
 import { nomesDoTopo, type NomesDoTopo } from '../modelo/nomesDoTopo';
 import { Rabisco } from './pecas';
 import { Icone, type NomeIcone } from './icones';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import './areas.css';
 
-const ICONE: Record<Area, NomeIcone> = { designer: 'arte', redator: 'arquivo', editor: 'edicao' };
+/** O ícone de um papel no seletor do "ver como" (#276), pelo que ele pode (nunca pelo nome: o papel novo ganha o
+    certo sozinho): a chave da Configuração, a semana de quem monta a pauta, as pessoas de quem cuida da escala da arte, a
+    arte, a edição, o lápis de quem escreve e o olho de quem só vê. */
+export function iconeDoPapel(permissoes: readonly Permissao[]): NomeIcone {
+  const tem = (p: Permissao) => permissoes.includes(p);
+  if (tem('configuracao')) return 'chave';
+  if (tem('pauta')) return 'semana';
+  if (tem('escala-arte')) return 'pessoas';
+  if (tem('producoes')) return 'arte';
+  if (tem('editar')) return 'edicao';
+  return tem('escrever') ? 'lapis' : 'olho';
+}
 
-/** O caminho "PROMeiro / designer ▾" na linha do logo (#101): o clique em "designer ▾" abre a lista das áreas da
-    pessoa, cada uma com o que mostra e o endereço dela. Para quem tem uma área só, nada aparece. */
-export function SeletorDeArea({ areas, atual, admin, trocar }: { areas: readonly Area[]; atual: Area; admin?: boolean; trocar: (area: Area) => void }) {
+/** O Administrador na lista do seletor: a visão de sempre, com tudo o que ele pode. */
+const EU = { id: 'admin', nome: 'Administrador' };
+
+/**
+ * O seletor ao lado do logo (#101), "PROMeiro / designer ▾", agora o "ver como" do Administrador (#276, a spec #268): só
+ * para ele (quem não recebe os papéis do servidor não vê nada). O clique abre a lista dos papéis, cada um com o ícone e o
+ * que o Hoje dele mostra; escolher um leva ao Hoje com a visão daquele papel, sem trocar o perfil nem as permissões de
+ * verdade (só a visão; o servidor confere). "Administrador" volta à visão de sempre. No tablet, só o ícone do papel; no
+ * celular, só a setinha (#311).
+ */
+export function SeletorDeArea({ papeis, atual, trocar }: { papeis: readonly PapelParaVer[]; atual: PapelParaVer | null; trocar: (papel: PapelParaVer | null) => void }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -29,40 +49,44 @@ export function SeletorDeArea({ areas, atual, admin, trocar }: { areas: readonly
       window.removeEventListener('keydown', tecla);
     };
   }, [aberto]);
-  if (areas.length < 2) return null;
+  if (!papeis.length) return null;
+  const nome = (atual ?? EU).nome;
+  const icone = iconeDoPapel(atual?.permissoes ?? TODAS);
+  const opcoes: { papel: PapelParaVer | null; id: string; nome: string; permissoes: readonly Permissao[] }[] = [{ papel: null, ...EU, permissoes: TODAS }, ...papeis.map((p) => ({ papel: p, ...p }))];
   return (
     <span className="caminho-area" ref={caixa}>
       <span className="caminho-area-barra" aria-hidden="true">/</span>
-      <button type="button" className="seletor-area" aria-haspopup="menu" aria-expanded={aberto} aria-label={`Área: ${atual}. Trocar de área`} title={`Área: ${atual}. Trocar de área`} onClick={() => setAberto((v) => !v)}>
-        {/* no tablet, o ícone da área no lugar do nome (#168); no celular, só a setinha (#311) */}
-        <span className="seletor-area-icone" aria-hidden="true"><Icone nome={ICONE[atual]} tam={20} /></span>
-        <span className="seletor-area-nome">{atual}</span>
+      <button type="button" className="seletor-area" aria-haspopup="menu" aria-expanded={aberto} aria-label={`Ver o Hoje como: ${nome}. Trocar`} title={`Ver o Hoje como: ${nome}`} onClick={() => setAberto((v) => !v)}>
+        {/* no tablet, o ícone do papel no lugar do nome (#168); no celular, só a setinha (#311) */}
+        <span className="seletor-area-icone" aria-hidden="true"><Icone nome={icone} tam={20} /></span>
+        <span className="seletor-area-nome">{nome.toLowerCase()}</span>
         <Icone nome="baixo" tam={14} traco={2.2} />
       </button>
       {aberto && (
-        <div className="areas-menu" role="menu" aria-label="Áreas">
-          {AREAS.filter((a) => areas.includes(a.id)).map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className="area-item"
-              role="menuitemradio"
-              aria-checked={a.id === atual}
-              onClick={() => {
-                setAberto(false);
-                if (a.id !== atual) trocar(a.id);
-              }}
-            >
-              <span className="area-bolha"><Icone nome={ICONE[a.id]} tam={17} /></span>
-              <b>
-                {a.nome}
-                <code>/{a.id}</code>
-              </b>
-              <small>{a.mostra}</small>
-              {a.id === atual && <span className="area-certo"><Icone nome="certo" tam={16} traco={2.4} /></span>}
-            </button>
-          ))}
-          {admin && <p className="areas-menu-pe">Como administrador, você vê as três.</p>}
+        <div className="areas-menu" role="menu" aria-label="Ver o Hoje como">
+          {opcoes.map((o) => {
+            const escolhido = o.id === (atual?.id ?? EU.id);
+            return (
+              <button
+                key={o.id}
+                type="button"
+                className="area-item"
+                role="menuitemradio"
+                aria-checked={escolhido}
+                data-papel={o.id}
+                onClick={() => {
+                  setAberto(false);
+                  trocar(o.papel);
+                }}
+              >
+                <span className="area-bolha"><Icone nome={iconeDoPapel(o.permissoes)} tam={17} /></span>
+                <b>{o.nome}</b>
+                <small>{o.papel ? oQueOHojeMostra(o.permissoes) : 'a sua visão, com o Precisa de você'}</small>
+                {escolhido && <span className="area-certo"><Icone nome="certo" tam={16} traco={2.4} /></span>}
+              </button>
+            );
+          })}
+          <p className="areas-menu-pe">Só muda o que o Hoje mostra: as suas permissões continuam as de administrador.</p>
         </div>
       )}
     </span>

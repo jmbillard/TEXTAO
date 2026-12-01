@@ -10,6 +10,7 @@ import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguraca
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { CABECALHO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
@@ -346,14 +347,34 @@ let minhasPracas: string[] | null = null;
 let meuEmailDoServidor = '';
 /** É o e-mail de quem está usando? (Quem criou a Produção define o prazo dela, #222.) */
 export const souEu = (email: string | null | undefined) => !!email && !!meuEmailDoServidor && email.trim().toLowerCase() === meuEmailDoServidor;
+/** Os papéis do "ver como" (#276), como o /api/eu disse: só o Administrador recebe; para os outros, nenhum. */
+let papeisDoVerComo: PapelParaVer[] = [];
+/** O papel que o Administrador está vendo no Hoje (#276), ou null: com ele, valem as permissões que ele tem e o papel
+    visto também tem, e cada pedido leva o papel no cabeçalho (o servidor confere e responde como o papel visto). */
+let vista: PapelParaVer | null = null;
+/** As permissões que valem agora: as de verdade, ou, no "ver como", só as que o papel visto também tem. */
+const permissoesQueValem = (): string[] => (vista ? permissoesVistas(minhasPermissoes, vista.permissoes) : minhasPermissoes);
+/** Os papéis que o seletor do "ver como" mostra (#276): vazio para quem não é Administrador (sem o seletor). */
+export const papeisParaVerComo = (): readonly PapelParaVer[] => (armazenamento.tipo === 'servidor' && meuPapel?.id === 'admin' ? papeisDoVerComo : []);
+/** O papel que o Hoje está mostrando no "ver como", ou null (a visão de sempre). */
+export const vendoComo = () => vista;
+/**
+ * Liga ou desliga o "ver como" (#276): o App chama a cada desenho, com o papel escolhido enquanto a tela é o Hoje e null
+ * fora dele. Só um papel da lista do Administrador vale; os pedidos passam a levar o cabeçalho (o servidor confere).
+ */
+export function definirVistaDoHoje(papel: PapelParaVer | null) {
+  vista = papel && papeisParaVerComo().some((p) => p.id === papel.id) ? papel : null;
+  const { [CABECALHO_DO_VER_COMO]: _antes, ...sem } = cabecalhos;
+  cabecalhos = vista ? { ...sem, [CABECALHO_DO_VER_COMO]: vista.id } : sem;
+}
 /** A pessoa pode? Com a praça, as permissões que mudam as coisas valem só nas praças dela (#203). Sem servidor (os
-    roteiros só neste navegador), tudo é dela. */
-export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: minhasPermissoes, pracas: minhasPracas }, permissao, praca);
+    roteiros só neste navegador), tudo é dela. No "ver como" (#276), só o que o papel visto também pode. */
+export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca);
 /** Por que a pessoa não pode mexer nesta praça ("só para quem é do SP"), ou null: o motivo da ação desabilitada. */
-export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (armazenamento.tipo === 'servidor' ? recusaDaPraca({ permissoes: minhasPermissoes, pracas: minhasPracas }, permissao, praca) : null);
+export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (armazenamento.tipo === 'servidor' ? recusaDaPraca({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca) : null);
 /** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do RJ: só para quem é do SP"), pelas
     praças das Produções dela, ou null. Sem as praças (a claquete que a tela ainda não conhece), o servidor decide. */
-export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (armazenamento.tipo === 'servidor' && pracas ? recusaDaClaquete({ permissoes: minhasPermissoes, pracas: minhasPracas }, pracas) : null);
+export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (armazenamento.tipo === 'servidor' && pracas ? recusaDaClaquete({ permissoes: permissoesQueValem(), pracas: minhasPracas }, pracas) : null);
 /** As praças de quem está usando (#203; null: todas, e sem servidor também). */
 export const minhasPracasNoPapel = () => (armazenamento.tipo === 'servidor' ? minhasPracas : null);
 /** O papel de quem está usando (null sem servidor). */
@@ -362,12 +383,12 @@ export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPape
 export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermissoes.includes('ver');
 /** Quem está usando vê a Configuração (e o Andamento): o menu do perfil mostra as duas. */
 /** As permissões de quem usa (#269: os blocos do Hoje e os caminhos do celular); sem o servidor, todas. */
-export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (minhasPermissoes.filter(ehPermissao) as Permissao[]) : TODAS);
+export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (permissoesQueValem().filter(ehPermissao) as Permissao[]) : TODAS);
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(minhasPermissoes) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
-export const souCoordenacao = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('pauta');
+export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
 /** Quantas novidades há no quadro (quem entrou, quem saiu), da última verificação: o pontinho no menu do perfil. */
 export const novidadesNoQuadro = () => (souAdministrador() ? novidades : 0);
 /** O servidor sabe mandar para o Trello (TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA configurados). */
@@ -1365,7 +1386,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null };
+    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
     if (d.email) {
       armazenamento = doServidor;
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
@@ -1374,6 +1395,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       filmesLigado = !!d.filmes;
       minhasPermissoes = (d.permissoes ?? []).filter((p): p is string => typeof p === 'string');
       meuPapel = d.papel ?? null;
+      papeisDoVerComo = Array.isArray(d.papeisParaVer) ? d.papeisParaVer.filter((p) => typeof p?.id === 'string' && typeof p.nome === 'string' && Array.isArray(p.permissoes)) : [];
       meuEmailDoServidor = d.email.trim().toLowerCase();
       minhasPracas = Array.isArray(d.minhasPracas) ? d.minhasPracas.filter((p): p is string => typeof p === 'string') : null;
       novidades = Number(d.novidades ?? 0) || 0;
@@ -1403,7 +1425,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { AusenciaMarcada, EdicaoDoDia, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -2071,6 +2093,10 @@ export interface LeituraDoHoje {
   edicao?: EdicaoDoDia & { erro?: string };
   amanha?: PautaDeAmanha;
   ausencias?: AusenciaMarcada[];
+  /** o Precisa de você (#276), de quem cuida da Configuração: as pessoas esperando o OK, as duplicadas e o sistema */
+  precisa?: ItemQuePrecisa[];
+  /** o No ar hoje (#276), de quem só vê (o Convidado liberado): as Produções que vão ao ar hoje, só para ler */
+  noAr?: CardDaProducao[];
 }
 /** A Minha escala no Hoje (#320). */
 export interface MinhaEscalaNoHoje {
