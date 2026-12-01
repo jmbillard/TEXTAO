@@ -215,6 +215,18 @@ Não confundir com a "Minha pauta" da Pauta da edição (a mesma ideia, só com 
 O bloco do Editor (#272) com as claquetes dele na pauta dos próximos seis dias e as Produções com o nome dele que vão
 ao ar neles, pelo dia ("na pauta amanhã", "vai ao ar qua 2/12"), sem o que já está na Minha pauta.
 
+**Panorama**, **A equipe hoje** e **Sem designer** (no Hoje):
+Os blocos do Produtor do design (#274), de quem atribui arte e cuida da escala da arte (as permissões `producoes` e
+`escala-arte`), ao lado dos Meus cards. **Panorama**: os números da **equipe inteira** (as atrasadas, as sem designer,
+as em Produzindo e as **entregues hoje**) e, embaixo, as atrasadas, a mais atrasada primeiro; o card que já está
+inteiro noutro bloco da pessoa vira a **linha curta** ("seu", que leva aos Meus cards; "sem designer", ao Sem designer),
+e o card de quem está fora hoje diz isso. **A equipe hoje**: as pessoas da arte pela **escala da arte** de hoje (o
+turno com as horas, a troca e o plantão valendo; a folga, as férias), com a **carga** de cada uma (as em andamento, as
+atrasadas e a barrinha das Produções); quem está fora hoje com card atrasado vem primeiro. **Sem designer**: a Entrada
+sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão do "+" dos designers do card aberto,
+com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia` e
+`equipeDoDia` (`src/modelo/hoje.ts`).
+
 **Escrevendo**, **Voltou para você** e **O resto do ciclo** (no Hoje):
 Os blocos do Redator (#273), de quem escreve roteiros (a permissão `escrever`), dos "Meus roteiros" do Redator, cada
 roteiro uma vez. **Escrevendo**: os Roteiros dele **sendo escritos**, o mexido por último primeiro, com o **Continuar**

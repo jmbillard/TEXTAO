@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type RefObject } from "react";
 import {
   cargaDoGrupo,
+  type CargaDosCards,
   type GrupoDasProducoes,
 } from "../modelo/visoesDasProducoes";
 import type { CardDaProducao } from "../modelo/producoesPorPraca";
@@ -65,7 +66,6 @@ function Cabeca({
     !!voce &&
     !!g.designer &&
     nomeComparavel(g.designer) === nomeComparavel(voce);
-  const parte = (n: number) => `${(100 * n) / Math.max(1, carga.andamento)}%`;
   return (
     <>
       {g.tipo !== "praca" && (
@@ -82,37 +82,46 @@ function Cabeca({
         n={carga.total}
         rotulo={plural(carga.total, "produção", "produções")}
       />
-      <span className="prod-carga">
-        <span>
-          <b>{carga.andamento}</b> em andamento
-        </span>
-        {carga.atrasadas > 0 && (
-          <span className="tarde">
-            <BolinhaDeEstado estado="falta" />
-            <b>{carga.atrasadas}</b>{" "}
-            {carga.atrasadas === 1 ? "atrasada" : "atrasadas"}
-          </span>
-        )}
-        {/* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada, nessa ordem */}
-        {carga.andamento > 0 && (
-          <span
-            className="prod-barra"
-            role="img"
-            aria-label={`${plural(carga.atrasadas, "atrasada", "atrasadas")}, ${carga.produzindo} produzindo, ${carga.entrada} na Entrada`}
-          >
-            <i
-              className="atrasadas"
-              style={{ width: parte(carga.atrasadas) }}
-            />
-            <i
-              className="produzindo"
-              style={{ width: parte(carga.produzindo) }}
-            />
-            <i className="entrada" style={{ width: parte(carga.entrada) }} />
-          </span>
-        )}
-      </span>
+      <CargaNaBarra carga={carga} />
     </>
+  );
+}
+
+/** A carga (#223; A equipe hoje do Hoje, #274): "N em andamento", as atrasadas em vermelho e a barrinha (as atrasadas,
+    as de Produzindo e as da Entrada, nessa ordem). A mesma peça na cabeça do grupo das Produções e na linha da pessoa. */
+export function CargaNaBarra({ carga }: { carga: CargaDosCards }) {
+  const parte = (n: number) => `${(100 * n) / Math.max(1, carga.andamento)}%`;
+  return (
+    <span className="prod-carga">
+      <span>
+        <b>{carga.andamento}</b> em andamento
+      </span>
+      {carga.atrasadas > 0 && (
+        <span className="tarde">
+          <BolinhaDeEstado estado="falta" />
+          <b>{carga.atrasadas}</b>{" "}
+          {carga.atrasadas === 1 ? "atrasada" : "atrasadas"}
+        </span>
+      )}
+      {/* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada, nessa ordem */}
+      {carga.andamento > 0 && (
+        <span
+          className="prod-barra"
+          role="img"
+          aria-label={`${plural(carga.atrasadas, "atrasada", "atrasadas")}, ${carga.produzindo} produzindo, ${carga.entrada} na Entrada`}
+        >
+          <i
+            className="atrasadas"
+            style={{ width: parte(carga.atrasadas) }}
+          />
+          <i
+            className="produzindo"
+            style={{ width: parte(carga.produzindo) }}
+          />
+          <i className="entrada" style={{ width: parte(carga.entrada) }} />
+        </span>
+      )}
+    </span>
   );
 }
 

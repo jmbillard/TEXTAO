@@ -5,7 +5,10 @@
 import { ehAlteracao, semOPrefixo } from './alteracoes.ts';
 import { chaveDeArte } from './diferencas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
-import { diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './prazo.ts';
+import { atrasou, diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './prazo.ts';
+import { turnoDaArteNoDia, type EscalaDaArte, type NoDiaDaArte } from './escalaDaArte.ts';
+import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
+import type { TurnoDaEscala } from './escala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import type { Turno } from './pauta.ts';
@@ -13,8 +16,9 @@ import type { Permissao } from './papeis.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
 
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
-    a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. */
-export type IdDoBloco = 'meus' | 'chegou' | 'recado' | 'pauta' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'fila';
+    a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
+    Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. */
+export type IdDoBloco = 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'fila';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
     depois as colunas e a Fila no fim). */
@@ -27,18 +31,22 @@ export interface BlocosDoHoje {
  * Os blocos de quem tem estas permissões. Os do Designer (Meus cards e Chegou) são de quem atribui arte (`producoes`);
  * os do Editor (#272: o Recado do dia e a Minha pauta numa coluna, os Próximos dias na outra), de quem edita (`editar`);
  * os do Redator (#273: Escrevendo e Voltou para você numa coluna, O resto do ciclo na outra), de quem escreve roteiros
- * (`escrever`); quem tem mais de um junta todos, na ordem Designer, Editor, Redator. A Fila é de quem revisa a arte
+ * (`escrever`); os do Produtor do design (#274: o Panorama, A equipe hoje e o Sem designer, no lugar do Chegou), de quem
+ * atribui arte e cuida da escala da arte (`escala-arte`); quem tem mais de um junta todos, na ordem Designer, Editor, Redator. A Fila é de quem revisa a arte
  * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos.
  */
 export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   const tem = (p: Permissao) => permissoes.includes(p);
   const arte = tem('producoes');
+  // a coordenação do design (#274): quem atribui arte e cuida da escala da arte vê a equipe; o Sem designer (com o
+  // Atribuir ao lado do Produzir) toma o lugar do Chegou, que mostraria os mesmos cards
+  const coordena = arte && tem('escala-arte');
   const edita = tem('editar');
   const escreve = tem('escrever');
   return {
     colunas: [
       [...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
-      [...(arte ? (['chegou'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
+      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     lateral: ['avisos', ...(arte && tem('revisar') ? (['fila'] as const) : [])],
   };
@@ -335,4 +343,84 @@ export function alteracoesParaORedator(
     porProducao[e.producao] = antes ? { quem: e.quem, quando: e.quando, texto: `${antes.texto}, ${semOPrefixo(e.nome)}`, n: antes.n + 1 } : { quem: e.quem, quando: e.quando, texto: semOPrefixo(e.nome), n: 1 };
   }
   return porProducao;
+}
+
+/* ---------- os blocos do Produtor do design (#274) ---------- */
+
+/** Os números do Panorama, da equipe inteira. */
+export interface NumerosDoPanorama {
+  atrasadas: number;
+  semDesigner: number;
+  produzindo: number;
+  entreguesHoje: number;
+}
+
+/** Uma atrasada no Panorama: o card inteiro ou, quando ele já mora noutro bloco da pessoa, a linha curta que leva até
+    lá (`meus`: o card é seu, nos Meus cards; `semdesigner`: no Sem designer). */
+export interface AtrasadaNoPanorama {
+  card: CardDaProducao;
+  curta: 'meus' | 'semdesigner' | null;
+}
+
+export interface PanoramaDoDia {
+  numeros: NumerosDoPanorama;
+  atrasadas: AtrasadaNoPanorama[];
+}
+
+/**
+ * O Panorama (#274, a spec #268, histórias 17 e 18): as atrasadas (pelo prazo, `atrasou`), as sem designer (a Entrada
+ * sem ninguém), as em Produzindo e as entregues hoje (o dia da entrega em São Paulo), contando a equipe inteira, o card
+ * seu também. Embaixo, as atrasadas, a mais atrasada primeiro: o card seu (`designer`) é a linha curta "seu", que leva
+ * aos Meus cards, e o que está no Sem designer da pessoa (`semDesigner`, os ids), a linha curta dele; os outros, inteiros.
+ * Assim nenhum card aparece inteiro duas vezes.
+ */
+export function panoramaDoDia(cards: readonly CardDaProducao[], { designer, hoje, agora = Date.now(), semDesigner }: { designer: string | null; hoje: string; agora?: number; semDesigner: ReadonlySet<string> }): PanoramaDoDia {
+  const atrasadas = peloPrazo(cards.filter((c) => atrasou(c, agora)));
+  return {
+    numeros: {
+      atrasadas: atrasadas.length,
+      semDesigner: cards.filter((c) => c.etapa === 'entrada' && !c.designers.length).length,
+      produzindo: cards.filter((c) => c.etapa === 'produzindo').length,
+      entreguesHoje: cards.filter((c) => c.etapa === 'entregue' && !!c.entregaEm && ehPrazo(c.entregaEm) && diaEHoraDoPrazo(c.entregaEm).dia === hoje).length,
+    },
+    atrasadas: atrasadas.map((card) => ({ card, curta: designer && ehDele(card, designer) ? 'meus' : semDesigner.has(card.id) ? 'semdesigner' : null })),
+  };
+}
+
+/** Uma pessoa da arte e o dia dela: o turno de hoje (o nome e as horas, "9h" e "18h"; sem horário, null), ou o motivo de
+    não estar (a folga, as férias, fora do padrão, sem escala). */
+export type DiaDaPessoa = { trabalha: true; turno: string; inicio: string | null; fim: string | null } | { trabalha: false; motivo: Extract<NoDiaDaArte, { trabalhou: false }>['motivo'] };
+
+/** Uma linha d'A equipe hoje: a pessoa (o nome de designer, como nos cards), se é você, o dia e a carga. */
+export interface PessoaDaEquipe {
+  nome: string;
+  email: string;
+  voce: boolean;
+  hoje: DiaDaPessoa;
+  carga: CargaDosCards;
+}
+
+/** Está fora hoje (a folga, as férias, o dia fora do padrão), com o padrão marcado; sem escala nenhuma, não se sabe. */
+export const foraHoje = (d: DiaDaPessoa) => !d.trabalha && d.motivo !== 'sem-padrao';
+
+const horaDoTurno = (instante: string | null) => (instante ? horaCurta(instante.slice(11, 16)) : null);
+
+/**
+ * A equipe hoje (#274, histórias 19 e 20), pela escala da arte: de cada pessoa da arte (`pessoas`, na ordem de quem
+ * chama), o turno de hoje (a troca e o plantão valem sobre o padrão, `turnoDaArteNoDia`), a folga e a carga (os cards
+ * dela em andamento, `cargaDosCards`). Quem está fora hoje com card atrasado vem primeiro, à vista; os outros, na ordem.
+ */
+export function equipeDoDia(
+  pessoas: readonly { nome: string; email: string }[],
+  cards: readonly CardDaProducao[],
+  { dia, escala, turnos, agora = Date.now(), eu }: { dia: string; escala: EscalaDaArte; turnos: readonly TurnoDaEscala[]; agora?: number; eu: string },
+): PessoaDaEquipe[] {
+  const minha = eu.trim().toLowerCase();
+  const linhas = pessoas.map((p): PessoaDaEquipe => {
+    const n = turnoDaArteNoDia(p.email, dia, escala, turnos);
+    const hoje: DiaDaPessoa = n.trabalhou ? { trabalha: true, turno: n.turno.nome, inicio: horaDoTurno(n.inicio), fim: horaDoTurno(n.fim) } : { trabalha: false, motivo: n.motivo };
+    return { nome: p.nome, email: p.email, voce: p.email.trim().toLowerCase() === minha, hoje, carga: cargaDosCards(cards.filter((c) => ehDele(c, p.nome)), agora) };
+  });
+  const avista = (p: PessoaDaEquipe) => foraHoje(p.hoje) && p.carga.atrasadas > 0;
+  return [...linhas.filter(avista), ...linhas.filter((p) => !avista(p))];
 }

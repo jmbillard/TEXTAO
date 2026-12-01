@@ -1403,7 +1403,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { PanoramaDoDia, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
 import type { FotoDoDia } from '../modelo/fotoDaPlanilha';
@@ -2057,6 +2057,11 @@ export interface LeituraDoHoje {
   raizes: PastasDaAtracao;
   /** a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que você os abriu */
   mudou?: string[];
+  /** os do Produtor do design (#274), para quem atribui arte e cuida da escala da arte: o Panorama da equipe inteira,
+      A equipe hoje (pela escala da arte) e os designers ativos, para o Atribuir */
+  panorama?: PanoramaDoDia;
+  equipe?: PessoaDaEquipe[];
+  designers?: string[];
 }
 /** O "abriu o card" que ainda vai ao servidor (#271): a leitura do Hoje espera por ele, para a marca não voltar. */
 let abrindo: Promise<unknown> = Promise.resolve();
