@@ -5,7 +5,7 @@ import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
 import { useDeslize } from './movimentoDasProducoes';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 
 /* O Histórico da Configuração (#78), uma página do Sistema (#330: dentro da Configuração, com o topo do app e a coluna
@@ -25,20 +25,6 @@ export function resumoDoHistorico(entradas: EntradaDoHistorico[] | null, falha =
   if (!entradas) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
   const travadas = entradas.filter((e) => !e.voltar.pode && !e.voltar.jaVale).length;
   return { n: 0, cor: 'ok', destaque: '', partes: [entradas.length ? plural(entradas.length, 'mudança', 'mudanças') : 'nada mudou ainda', travadas ? `${plural(travadas, 'travada', 'travadas')} para voltar` : ''].filter(Boolean) };
-}
-
-const doisDigitos = (n: number) => String(n).padStart(2, '0');
-/** "hoje, 10:12", "ontem, 16:05", "21/11, 09:30" (de outro ano, "21/11/2025, 09:30"). */
-export function quandoFoi(em: string, agora = new Date()): string {
-  const d = new Date(em);
-  if (Number.isNaN(d.getTime())) return '';
-  const hora = `${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`;
-  const dia = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const dias = Math.round((dia(agora) - dia(d)) / 86_400_000);
-  if (dias === 0) return `hoje, ${hora}`;
-  if (dias === 1) return `ontem, ${hora}`;
-  const data = `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}${d.getFullYear() === agora.getFullYear() ? '' : `/${d.getFullYear()}`}`;
-  return `${data}, ${hora}`;
 }
 
 export function PaginaDoHistorico({ celular, avisar }: Props) {

@@ -23,10 +23,18 @@ const useColunaRecolhida = () => useSyncExternalStore(assinarPreferencias, colun
 export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular }: { paginas: PaginaDaConfiguracao[]; aberta: IdDaPagina; resumos: Record<IdDaPagina, ResumoDaPagina>; irPara: (p: IdDaPagina) => void; celular: boolean }) {
   const lembrada = useColunaRecolhida();
   const nav = useRef<HTMLElement>(null);
-  // no celular, a pílula da página aberta fica à vista na fila
+  // no celular, a pílula da página aberta fica à vista na fila; também quando as bolinhas chegam e alargam as pílulas
+  // de antes (#330: no Histórico e no Portainer, o Sistema ficava cortado na ponta)
+  const larguras = paginas.map((p) => `${resumos[p.id]?.n ?? 0}${resumos[p.id]?.cor ?? ''}`).join();
+  // (só a fila rola de lado: a página não sai do lugar)
   useEffect(() => {
-    if (celular) nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [celular, aberta]);
+    const fila = nav.current;
+    const pilula = fila?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!celular || !fila || !pilula) return;
+    const a = fila.getBoundingClientRect();
+    const b = pilula.getBoundingClientRect();
+    fila.scrollLeft += b.left + b.width / 2 - (a.left + a.width / 2);
+  }, [celular, aberta, larguras]);
   const recolhida = lembrada && !celular;
   const item = (p: PaginaDaConfiguracao) => {
     const r = resumos[p.id];
