@@ -3219,6 +3219,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
+   * As claquetes da Pauta já ligadas à Produção (a da praça da claquete, como nas Produções da edição), pelo mesmo
+   * cruzamento da Pauta: uma por linha, com o dia, o editor ('' sem editor) e o turno. Para a pauta do Editor (#272) e
+   * Hoje na edição (#275) no Hoje.
+   */
+  function posicoesDaPauta(lidas, atracaoDaClaquete) {
+    const semPraca = (chave) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
+    const cruzadas = cruzarComAProducao(lidas, producoes.naPauta(new Date(Date.now() - 120 * 86_400_000).toISOString(), atracaoDaClaquete), semPraca);
+    return soAsQueCasam(cruzadas).linhas.flatMap((l) => {
+      const p = l.tipo === 'claquete' ? producaoDaClaqueteDaPauta(l, pracas) : null;
+      return p ? [{ producao: p.id, dia: l.dia, editor: l.editor ?? '', turno: l.turno }] : [];
+    });
+  }
+
+  /**
    * A pauta do Editor no Hoje (#272, `pautaDoEditor` em src/modelo/hoje.ts): as posições dele de hoje até os próximos
    * dias, pela mesma junção da Pauta (a do Teable e a publicada) e o mesmo cruzamento com a Produção (a da praça da
    * claquete, como nas Produções da edição), unidas às Produções em que ele é o editor gravado. Junto, o recado do dia
@@ -3230,12 +3244,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const hoje = diaEmSaoPaulo(Date.now());
     const dias = Array.from({ length: DIAS_DOS_PROXIMOS + 1 }, (_, i) => diaVizinho(hoje, i));
     const { linhas: lidas, erro } = await pautaJuntaNosDias(dias);
-    const semPraca = (chave) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
-    const cruzadas = cruzarComAProducao(lidas, producoes.naPauta(new Date(Date.now() - 120 * 86_400_000).toISOString(), atracaoDaClaquete), semPraca);
-    const posicoes = soAsQueCasam(cruzadas).linhas.flatMap((l) => {
-      const p = l.tipo === 'claquete' && ehDaPessoa(l.editor, editor) ? producaoDaClaqueteDaPauta(l, pracas) : null;
-      return p ? [{ producao: p.id, dia: l.dia, editor: l.editor, turno: l.turno }] : [];
-    });
+    const posicoes = posicoesDaPauta(lidas, atracaoDaClaquete).filter((p) => ehDaPessoa(p.editor, editor));
     // as Produções do nome dele (as da tela, com as entregues da última semana) e as da pauta, cada uma uma vez
     const gravadas = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
     const jaLidas = new Set(gravadas.map((c) => c.id));
@@ -3261,12 +3270,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const hoje = diaEmSaoPaulo(Date.now());
     const amanha = diaVizinho(hoje, 1);
     const { linhas: lidas, erro } = await pautaJuntaNosDias([hoje]);
-    const semPraca = (chave) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
-    const cruzadas = cruzarComAProducao(lidas, producoes.naPauta(new Date(Date.now() - 120 * 86_400_000).toISOString(), atracaoDaClaquete), semPraca);
-    const posicoes = soAsQueCasam(cruzadas).linhas.flatMap((l) => {
-      const p = l.tipo === 'claquete' ? producaoDaClaqueteDaPauta(l, pracas) : null;
-      return p ? [{ producao: p.id, dia: l.dia, editor: l.editor ?? '' }] : [];
-    });
+    const posicoes = posicoesDaPauta(lidas, atracaoDaClaquete);
     const naTela = producoes.naTela(new Date(Date.now() - 7 * 86_400_000).toISOString(), atracaoDaClaquete);
     const jaLidas = new Set(naTela.map((c) => c.id));
     const daPauta = [...new Set(posicoes.map((p) => p.producao))].filter((id) => !jaLidas.has(id)).map((id) => producoes.umaNaTela(id, atracaoDaClaquete)).filter(Boolean);
