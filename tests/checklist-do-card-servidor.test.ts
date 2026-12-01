@@ -20,10 +20,10 @@ const P = (...partes: (string | [string, string])[]) => ({
 });
 const docCom = (...ps: ReturnType<typeof P>[]) => ({ type: 'doc', content: ps });
 
-function montado(itens: Item[]) {
+function montado(itens: Item[], doPedido = ['ON SECADA', 'MARINA ELALI']) {
   const db = abrirBanco(':memory:');
   const producoes = criarProducoes(db);
-  const id = producoes.criarDoPedido({ claquete: 'Encontro 30/11', praca: 'RJ', artes: ['ON SECADA', 'MARINA ELALI'], cardId: CARD, classificacao: 'arte-nova', quem: { email: 'ana@empresa.com', nome: 'Ana' } });
+  const id = producoes.criarDoPedido({ claquete: 'Encontro 30/11', praca: 'RJ', artes: doPedido, cardId: CARD, classificacao: 'arte-nova', quem: { email: 'ana@empresa.com', nome: 'Ana' } });
   const estado = { itens, acoes: [] as { date: string; data: { checkItem: { id: string } } }[], lidas: 0, escritas: [] as string[] };
   const trello = {
     config: { chave: 'k', token: 't' },
@@ -204,6 +204,35 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     expect(artes()).toEqual([
       ['JON SECADA', true],
       ['MARINA ELALI', true],
+    ]);
+  });
+
+  it('#343: a regra do endereço inteiro não muda sozinha o card já enviado; a edição seguinte do texto segue valendo', async () => {
+    const { checklist, id, producoes, artes, texto, estado, andar } = montado([
+      { id: 'i1', nome: 'CONSULTE O REGULAMENTO EM EXEMPLO.COM', feito: false },
+      { id: 'i2', nome: 'BBB', feito: true },
+      { id: 'i3', nome: 'É VOCÊ NO BBB!', feito: false },
+    ], ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'BBB', 'É VOCÊ NO BBB!']);
+    const doc = (fim: string) => docCom(P(['CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'a1'], '/', ['BBB', 'a2']), P('OLHO NA TELA ', [fim, 'a3']));
+    texto(doc('É VOCÊ NO BBB!'));
+    // a última leitura foi antes da regra: as duas marcas eram duas artes
+    producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'BBB', 'É VOCÊ NO BBB!'] });
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual([]);
+    expect(producoes.foraDoTexto(id)).toEqual([]);
+    expect(artes().slice(0, 2)).toEqual([
+      ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', false],
+      ['BBB', true],
+    ]);
+    // a revisão muda outra arte depois: só ela vai ao card
+    texto(doc('É VOCÊ NO BBB 27!'));
+    andar('2026-11-29T10:20:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual(['renomeou i3 para É VOCÊ NO BBB 27!']);
+    expect(producoes.foraDoTexto(id)).toEqual([]);
+    expect(artes().slice(0, 2)).toEqual([
+      ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', false],
+      ['BBB', true],
     ]);
   });
 });

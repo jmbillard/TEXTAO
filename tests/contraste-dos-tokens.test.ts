@@ -164,7 +164,9 @@ describe('a linha da atração da claquete no Careta (#335)', () => {
   // o texto de cada peça, sobre o cartão da claquete (a praça escolhida: o texto sobre o fundo dela)
   const pecas: [string, string][] = [
     ['.claquete .escolha-nome-valor', 'cartao'],
-    ['.claquete .pracas-c button', 'cartao'],
+    // a praça no seletor compacto (#343), sem fundo próprio, e as pessoas na claquete (#343)
+    ['.claquete .praca-c .escolha-no-balao', 'cartao'],
+    ['.claquete .ir-pessoas :is(.cu-pessoa, .escolha-nome-valor)', 'cartao'],
     ['.claquete .cadastrar-c', 'cartao'],
     ['.claquete .qual-atracao-c small', 'cartao'],
   ];
@@ -175,7 +177,5 @@ describe('a linha da atração da claquete no Careta (#335)', () => {
         const cor = tokenDa(peca, 'color');
         expect(contraste(t[cor], t[fundo]), `${peca} (--${cor}) sobre --${fundo}`).toBeGreaterThanOrEqual(4.5);
       }
-      const escolhida = ".claquete .pracas-c button[aria-checked='true']";
-      expect(contraste(t[tokenDa(escolhida, 'color')], t[tokenDa(escolhida, 'background')]), 'a praça escolhida').toBeGreaterThanOrEqual(4.5);
     });
 });

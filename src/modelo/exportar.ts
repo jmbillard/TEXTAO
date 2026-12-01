@@ -1,6 +1,7 @@
 import { analisarSonoras, ehLocucao, lerContexto, lerTimecodeSolto, RE_LINHA_LOC, textoDaLocucao, type ContextoSonora } from './sonora';
 import { nomesDosTipos, normalizarSubtipo, siglaDoTipo, tiposDaArte, SCHEMA_VERSION, type Meta, type NoJSON, type Pessoa, type Roteiro, type SubtipoArte, type TipoEtiqueta } from './tipos';
 import { chaveDeArte } from './diferencas';
+import { enderecosNoTexto } from './marcaDaArte';
 
 /* Do documento do editor para o contrato de saída (JSON canônico).
    Função pura: o mesmo roteiro sempre gera a mesma saída, com os mesmos IDs. */
@@ -22,6 +23,8 @@ export interface ArteSaida {
   /** Quanto tempo a arte fica no ar: a leitura da frase em que ela aparece, no ritmo da locução. */
   duracaoEstimadaSeg: number;
   status: 'pendente';
+  /** #343: as outras marcas que viraram esta arte (as marcas no mesmo endereço, "EXEMPLO.COM" e "/BBB"); só quando há */
+  juntas?: string[];
 }
 export interface OrientacaoSaida {
   id: string;
@@ -115,7 +118,11 @@ function duracaoDaArte(total: string, ini: number, fim: number) {
 const palavras = (s: string) => (s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu) ?? []).length;
 const limpo = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-export function exportar(roteiro: Roteiro, agora = new Date()): Saida {
+/**
+ * @param opcoes.enderecoInteiro false lê como antes do #343, cada marca uma arte, mesmo no mesmo endereço (o servidor
+ *   compara com a última leitura do card já enviado, para a regra nova não mudar o card sozinha)
+ */
+export function exportar(roteiro: Roteiro, agora = new Date(), { enderecoInteiro = true }: { enderecoInteiro?: boolean } = {}): Saida {
   const blocos = achatar(roteiro.doc);
   const colunas = roteiro.meta.layout === 'ilustracao_audio' ? { e: 'ilustracao', d: 'audio' } : { e: 'instrucoes', d: 'texto' };
   const nomeColuna = (c: Bloco['coluna']) => (c ? colunas[c] : null);
@@ -258,6 +265,8 @@ export function exportar(roteiro: Roteiro, agora = new Date()): Saida {
     }
   }
 
+  if (enderecoInteiro) juntarOsEnderecos(artes, locais);
+
   const versoes = [
     ...new Set(artes.filter((a) => a.grupoVersoes && /^\p{L}/u.test(a.texto)).map((a) => a.texto.toUpperCase().replace(/[\s.…,!?:;]+$/, ''))),
   ];
@@ -305,6 +314,55 @@ export function exportar(roteiro: Roteiro, agora = new Date()): Saida {
   };
 }
 
+/**
+ * O endereço é uma coisa só (#343): a marca que toca um endereço (site, @ ou e-mail) pega o endereço inteiro, e as
+ * marcas no mesmo endereço viram uma arte só ("CONSULTE O REGULAMENTO EM EXEMPLO.COM" e "/BBB" viram "CONSULTE O
+ * REGULAMENTO EM EXEMPLO.COM/BBB"). Fica a primeira, com o id dela; as outras vão em `juntas`, e os tipos se somam. A
+ * barra do endereço separou as marcas como versões ("AMANHÃ/HOJE"): a arte que sobra sozinha no grupo deixa de ser
+ * versão. Muda as duas listas no lugar.
+ */
+function juntarOsEnderecos(artes: ArteSaida[], locais: { bloco: Bloco; ini: number; fim: number; total: string }[]) {
+  const enderecos = new Map<Bloco, { ini: number; fim: number }[]>();
+  // quem tocou um endereço, pelo lugar no texto (os índices mudam quando as artes se juntam)
+  const tocou = new Set<(typeof locais)[number]>();
+  locais.forEach((l) => {
+    if (!enderecos.has(l.bloco)) enderecos.set(l.bloco, enderecosNoTexto(l.total));
+    for (const e of enderecos.get(l.bloco)!) {
+      if (l.ini >= e.fim || l.fim <= e.ini) continue;
+      l.ini = Math.min(l.ini, e.ini);
+      l.fim = Math.max(l.fim, e.fim);
+      tocou.add(l);
+    }
+  });
+  if (!tocou.size) return;
+  const gruposDesfeitos = new Set<string>();
+  for (let k = artes.length - 1; k > 0; k--) {
+    const [a, b] = [locais[k - 1], locais[k]];
+    if (a.bloco !== b.bloco || b.ini >= a.fim || !(tocou.has(a) && tocou.has(b))) continue;
+    const [primeira, outra] = [artes[k - 1], artes[k]];
+    a.fim = Math.max(a.fim, b.fim);
+    primeira.juntas = [...(primeira.juntas ?? []), outra.id, ...(outra.juntas ?? [])];
+    primeira.subtipos = tiposDaArte([...primeira.subtipos, ...outra.subtipos]);
+    primeira.subtipo = primeira.subtipos[0] ?? '';
+    primeira.subtipoNome = nomesDosTipos(primeira.subtipos);
+    primeira.observacao ||= outra.observacao;
+    primeira.conferida &&= outra.conferida;
+    if (primeira.grupoVersoes && primeira.grupoVersoes === outra.grupoVersoes) gruposDesfeitos.add(primeira.grupoVersoes);
+    artes.splice(k, 1);
+    locais.splice(k, 1);
+  }
+  locais.forEach((l, k) => {
+    if (!tocou.has(l)) return;
+    const a = artes[k];
+    a.texto = limpo(l.total.slice(l.ini, l.fim));
+    a.contexto = { ...a.contexto, trechoAnterior: limpo(l.total.slice(0, l.ini)).slice(-80), trechoPosterior: limpo(l.total.slice(l.fim)).slice(0, 80) };
+  });
+  for (const g of gruposDesfeitos) {
+    const doGrupo = artes.filter((a) => a.grupoVersoes === g);
+    if (doGrupo.length === 1) doGrupo[0].grupoVersoes = null;
+  }
+}
+
 /** Uma arte da lista, sem repetição: `ids` são todas as vezes em que ela aparece no texto (a primeira é o `id`). */
 export type ArteUnica = ArteSaida & { ids: string[] };
 
@@ -321,10 +379,10 @@ export function artesUnicas(artes: ArteSaida[]): ArteUnica[] {
     const k = chaveDeArte(a.texto);
     const ja = porChave.get(k);
     if (!ja) {
-      porChave.set(k, { ...a, subtipos: [...a.subtipos], ids: [a.id] });
+      porChave.set(k, { ...a, subtipos: [...a.subtipos], ids: [a.id, ...(a.juntas ?? [])] });
       continue;
     }
-    ja.ids.push(a.id);
+    ja.ids.push(a.id, ...(a.juntas ?? []));
     ja.subtipos = tiposDaArte([...ja.subtipos, ...a.subtipos]);
     ja.subtipo = ja.subtipos[0] ?? '';
     ja.subtipoNome = nomesDosTipos(ja.subtipos);

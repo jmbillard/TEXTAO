@@ -410,4 +410,37 @@ async function botoesDescentrados(p, raiz = null) {
   }, raiz);
 }
 
-module.exports = { botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/**
+ * As bolas do logo inteiras (#343): para cada bola (`.bolas-do-logo .bola`), a caixa visível é a caixa inteira. Nenhum
+ * ancestral a corta (o corte de cada eixo, `overflow-x` e `overflow-y`, só no eixo dele) e nada pinta por cima dela: o
+ * globo é o primeiro na pilha no ponto de baixo, no do meio e nos dos lados (a barra do roteiro, presa no alto com o
+ * fundo dela, cobria a ponta da bola na revisão). Devolve o que está errado, uma frase por bola.
+ */
+async function bolasCortadas(p) {
+  return p.evaluate(() => {
+    const fora = [];
+    for (const [i, g] of [...document.querySelectorAll('.bolas-do-logo .bola')].entries()) {
+      const globo = g.querySelector('.globo');
+      const r = (globo ?? g).getBoundingClientRect();
+      if (!r.width) continue;
+      let v = { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      for (let a = g.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        const c = a.getBoundingClientRect();
+        if (cs.overflowX !== 'visible') v = { ...v, left: Math.max(v.left, c.left), right: Math.min(v.right, c.right) };
+        if (cs.overflowY !== 'visible') v = { ...v, top: Math.max(v.top, c.top), bottom: Math.min(v.bottom, c.bottom) };
+      }
+      if (v.bottom < r.bottom - 0.5 || v.top > r.top + 0.5 || v.left > r.left + 0.5 || v.right < r.right - 0.5) fora.push(`bola ${i + 1}: cortada por um ancestral`);
+      const cx = (r.left + r.right) / 2;
+      const cy = (r.top + r.bottom) / 2;
+      for (const [x, y, onde] of [[cx, r.bottom - 1.5, 'embaixo'], [cx, cy, 'no meio'], [r.left + 1.5, cy, 'à esquerda'], [r.right - 1.5, cy, 'à direita']]) {
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+        const primeiro = document.elementsFromPoint(x, y)[0];
+        if (primeiro && !primeiro.closest('.bolas-do-logo')) fora.push(`bola ${i + 1}: coberta ${onde} por ${primeiro.tagName.toLowerCase()}.${String(primeiro.className).trim().split(/\s+/).join('.')}`);
+      }
+    }
+    return fora;
+  });
+}
+
+module.exports = { bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };

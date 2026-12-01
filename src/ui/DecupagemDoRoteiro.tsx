@@ -49,7 +49,7 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
   const [recolhida, setRecolhida] = useState(false);
   if (!editor || !blocos.length) return null;
   return (
-    <CartaoQueRecolhe n={blocos.length} palavras={['bloco', 'blocos']} rotulo="Blocos de decupagem" extra={<span className="rotulo">de decupagem</span>} className="blocos-da-decupagem" recolhida={recolhida} alternar={() => setRecolhida((r) => !r)}>
+    <CartaoQueRecolhe n={blocos.length} palavras={['bloco', 'blocos']} rotulo="Blocos de decupagem" className="blocos-da-decupagem" bloco recolhida={recolhida} alternar={() => setRecolhida((r) => !r)}>
       <ol className="bdd-lista">
         {blocos.map((b, i) => (
           <li key={`${b.onde}-${i}`} className="bdd-item" style={{ '--ordem': Math.min(i, 10) } as React.CSSProperties}>

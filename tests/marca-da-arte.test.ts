@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { artesDoEnvio, artesUnicas, exportar } from '../src/modelo/exportar';
+import { enderecosNoTexto, pontuacaoSobrando } from '../src/modelo/marcaDaArte';
+import { metaVazia, type NoJSON, type Roteiro } from '../src/modelo/tipos';
+
+/* #343: a marca da arte na revisão. A pontuação que sobra na ponta da marca ganha um aviso (nada se limpa sozinho), e a
+   marca que toca um endereço (site, @ ou e-mail) pega o endereço inteiro: as marcas no mesmo endereço viram uma arte. */
+
+type Pedaco = string | { a: string; id: string; grupo?: string; subtipo?: string };
+const par = (...pedacos: Pedaco[]): NoJSON => ({
+  type: 'paragraph',
+  content: pedacos.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: x.subtipo ?? '', grupo: x.grupo ?? null, obs: '' } }] })),
+});
+const roteiro = (...paragrafos: NoJSON[]): Roteiro => ({ id: 't', meta: { ...metaVazia(), redator: 'Fulana', editor: 'Fulano', dataExibicao: '2026-12-01' }, doc: { type: 'doc', content: paragrafos }, revisao: 1, criadoEm: '', atualizadoEm: '' });
+
+describe('pontuação sobrando na marca', () => {
+  it('a marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaço', () => {
+    for (const t of ['. 1 VAGA NO BBB 27', '1 VAGA NO BBB 27.', ', HOJE', 'HOJE,', ': HOJE', 'HOJE:', '- HOJE', 'HOJE -', '– HOJE', 'HOJE —', ' HOJE', 'HOJE ']) expect(pontuacaoSobrando(t), t).toBe(true);
+  });
+  it('a marca acertada não tem aviso; a pontuação do meio e as outras pontas ficam como estão', () => {
+    for (const t of ['1 VAGA NO BBB 27', 'É VOCÊ NO BBB!', 'QUEM VAI SAIR?', 'N. ° 06.054689/2026', 'SORTEIO (13/12)', '']) expect(pontuacaoSobrando(t), t).toBe(false);
+  });
+});
+
+describe('os endereços no texto', () => {
+  const achados = (t: string) => enderecosNoTexto(t).map((e) => t.slice(e.ini, e.fim));
+  it('o site, com o caminho, o @ e o e-mail', () => {
+    expect(achados('CONSULTE O REGULAMENTO EM EXEMPLO.COM/BBB')).toEqual(['EXEMPLO.COM/BBB']);
+    expect(achados('acesse www.exemplo.com.br/bbb27/regulamento.')).toEqual(['www.exemplo.com.br/bbb27/regulamento']);
+    expect(achados('SIGA @BBB.OFICIAL NAS REDES')).toEqual(['@BBB.OFICIAL']);
+    expect(achados('ESCREVA PARA FALE@EXEMPLO.COM, HOJE')).toEqual(['FALE@EXEMPLO.COM']);
+    expect(achados('https://portal.exemplo.com/realities/bbb')).toEqual(['https://portal.exemplo.com/realities/bbb']);
+  });
+  it('número, data, sigla e frase com ponto não são endereço', () => {
+    for (const t of ['NO BBB 27. 1 VAGA', 'N. ° 06.054689/2026', 'SPA/ME', 'AMANHÃ/HOJE', 'DIA 13/12', 'R$ 1.000,00', 'ATENÇÃO.ATENÇÃO']) expect(achados(t), t).toEqual([]);
+  });
+});
+
+describe('a marca que toca um endereço pega o endereço inteiro', () => {
+  it('duas marcas no mesmo endereço viram uma arte só, com o endereço inteiro (o caso do BBB)', () => {
+    // o redator sublinhou "CONSULTE O REGULAMENTO EM EXEMPLO.COM/BBB" e a barra separou as duas (como as versões)
+    const s = exportar(roteiro(par({ a: 'CONSULTE O REGULAMENTO EM EXEMPLO.COM', id: 'a1', grupo: 'g1' }, '/', { a: 'BBB', id: 'a2', grupo: 'g1' })));
+    expect(s.artes.map((a) => a.texto)).toEqual(['CONSULTE O REGULAMENTO EM EXEMPLO.COM/BBB']);
+    expect(s.artes[0].id).toBe('a1');
+    // a outra marca é a mesma arte: a lista, o número no texto e o balão a acham
+    expect(s.artes[0].juntas).toEqual(['a2']);
+    expect(artesUnicas(s.artes)[0].ids).toEqual(['a1', 'a2']);
+    // uma arte só não é uma versão da chamada
+    expect(s.artes[0].grupoVersoes).toBeNull();
+    expect(s.roteiro.versoes).toEqual([]);
+  });
+
+  it('a marca que corta o endereço no meio se estende até o fim dele', () => {
+    const s = exportar(roteiro(par('ACESSE ', { a: 'EXEMPLO', id: 'a1' }, '.COM/BBB AGORA')));
+    expect(s.artes.map((a) => a.texto)).toEqual(['EXEMPLO.COM/BBB']);
+    expect(s.artes[0].juntas).toBeUndefined();
+  });
+
+  it('o @ e o e-mail também', () => {
+    const s = exportar(roteiro(par('SIGA ', { a: '@BBB', id: 'a1' }, '.OFICIAL'), par('ESCREVA PARA ', { a: 'FALE', id: 'a2' }, '@', { a: 'EXEMPLO.COM', id: 'a3' })));
+    expect(s.artes.map((a) => a.texto)).toEqual(['@BBB.OFICIAL', 'FALE@EXEMPLO.COM']);
+    expect(s.artes[1].juntas).toEqual(['a3']);
+  });
+
+  it('a marca que não toca o endereço fica como está, e o envio leva a arte uma vez', () => {
+    const s = exportar(roteiro(par({ a: 'CONSULTE O REGULAMENTO', id: 'a1' }, ' EM EXEMPLO.COM/BBB'), par({ a: 'AMANHÃ', id: 'a2', grupo: 'g2' }, '/', { a: 'HOJE', id: 'a3', grupo: 'g2' })));
+    expect(s.artes.map((a) => a.texto)).toEqual(['CONSULTE O REGULAMENTO', 'AMANHÃ', 'HOJE']);
+    expect(s.artes[1].grupoVersoes).toBe('g2');
+    expect(artesDoEnvio(exportar(roteiro(par({ a: 'EM EXEMPLO.COM', id: 'a1' }, '/', { a: 'BBB', id: 'a2' }))), metaVazia()).map((a) => a.texto)).toEqual(['EM EXEMPLO.COM/BBB']);
+  });
+});

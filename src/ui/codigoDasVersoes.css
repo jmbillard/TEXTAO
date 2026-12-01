@@ -1,5 +1,6 @@
 /* O sufixo das versões da chamada (#152): colado no fim do nome, no mesmo texto (serve no papel, no card e na ficha
-   escura do editor), sem etiqueta. Não quebra no meio do código. */
-.sufixo-versoes { white-space: nowrap; cursor: help; text-transform: none; }
+   escura do editor), sem etiqueta. Não quebra no meio do código.
+   O nome das versões vai no `title` (#343: sem o cursor de ajuda, o "?", que irritava ao passar o mouse). */
+.sufixo-versoes { white-space: nowrap; text-transform: none; }
 /* o código que o PROMeiro não conhece: cru, com um sublinhado pontilhado discreto */
 .sufixo-versoes.desconhecido { text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }

@@ -857,7 +857,9 @@ kbd {
 
 /* a coluna da direita (a ficha, o "Para revisar" e a lista de artes): 400px, para o selo e os nomes caberem */
 .area, .area.larga { grid-template-columns: minmax(0, 760px) 400px; column-gap: 24px; }
-.lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 72px; max-height: var(--coluna-maxima, calc(100vh - 118px)); overflow-y: auto; padding-bottom: 4px; scrollbar-width: thin; }
+/* a coluna rola só quando há o que rolar (#343), e a barra corre numa faixa só dela, à direita dos cartões: nunca passa
+   por cima de um canto arredondado (a de sobrepor, a do Mac, também); a faixa fica fora do alinhamento dos cartões */
+.lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 72px; max-height: var(--coluna-maxima, calc(100vh - 118px)); overflow-y: auto; padding-bottom: 4px; padding-right: 10px; margin-right: -10px; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
 /* #331: a altura que cabe de onde a lateral começa até o pé (o `useColunaQueCabe`, a peça do Montar a pauta); a reserva
    na área deixa a página com a mesma altura ao rolar */
 @media (min-width: 1081px) { .pagina.editor .area { min-height: var(--coluna-reserva, 0); } }
@@ -940,12 +942,33 @@ kbd {
 .artes-que-recolhem[data-recolhida] .cab-extra { opacity: 0; }
 .artes-que-recolhem[data-recolhida] .chev svg { transform: none; }
 /* a pílula */
-.artes-que-recolhem[data-recolhida]:not(.com-antes) { width: max-content; padding: 7px 10px 7px 15px; border-radius: 999px; cursor: pointer; }
-.artes-que-recolhem[data-recolhida]:not(.com-antes) .cab-que-recolhe { gap: 8px; }
-.artes-que-recolhem[data-recolhida]:not(.com-antes) .cab-que-recolhe b { font-size: 16px; }
-.artes-que-recolhem[data-recolhida]:not(.com-antes) .cab-extra { flex: 0 1 0; }
-.artes-que-recolhem[data-recolhida]:not(.com-antes):hover { background: color-mix(in srgb, var(--papel) 60%, var(--neutro)); }
-.artes-que-recolhem[data-recolhida]:not(.com-antes):hover .chev { background: none; }
+.artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe) { width: max-content; padding: 7px 10px 7px 15px; border-radius: 999px; cursor: pointer; }
+.artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe) .cab-que-recolhe { gap: 8px; }
+.artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe) .cab-que-recolhe b { font-size: 16px; }
+.artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe) .cab-extra { flex: 0 1 0; }
+.artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe):hover { background: color-mix(in srgb, var(--papel) 60%, var(--neutro)); }
+.artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe):hover .chev { background: none; }
+/* a cabeça dos blocos do Hoje (#269, #333) e do cartão da lateral do roteiro (#343, o `CartaoQueRecolhe` com `bloco`), a
+   `CabecaQueRecolhe`: o título na serifa, o que ele é e a `Conta`; a que recolhe tem a seta à esquerda e a cabeça toda é o
+   botão, como os grupos das Produções; recolhida, sem o fio */
+.hoje-bloco-cabeca { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 12px 18px 10px; border-bottom: 1px solid var(--regua); }
+.hoje-bloco-cabeca h2 { margin: 0; font: 400 24px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
+.hoje-bloco-sub { font: 500 13px var(--sans); color: var(--tinta3); }
+.hoje-bloco-cabeca .prod-conta { align-self: center; }
+.hoje-bloco-cabeca.recolhe { align-items: center; cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.hoje-bloco-cabeca.recolhe:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.hoje-bloco-cabeca[data-recolhido] { border-bottom-color: transparent; }
+.hoje-bloco-cabeca[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
+.hoje-bloco-cabeca .cabeca-extra { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 10px; transition: opacity var(--medio) var(--suave); }
+.hoje-bloco-cabeca[data-recolhido] .cabeca-extra { opacity: 0; }
+@media (max-width: 700px) { .hoje-bloco-cabeca { padding: 12px 16px 10px; } }
+/* o cartão da lateral com a cabeça do Hoje: na largura da coluna, aberto e recolhido; o corpo com o recuo do cartão */
+.artes-que-recolhem.bloco-que-recolhe { padding: 0; overflow: clip; }
+.bloco-que-recolhe > .hoje-bloco-cabeca { padding-inline: 16px; }
+.bloco-que-recolhe > .artes-dobra > div { margin-inline: 0; padding: 10px 16px 12px; transition: padding var(--dobra) var(--suave); }
+.bloco-que-recolhe[data-recolhida] > .artes-dobra > div { padding-block: 0; }
+.bloco-que-recolhe > .antes-do-bloco { padding: 14px 16px 4px; }
+
 @media (prefers-reduced-motion: reduce) {
   .artes-que-recolhem, .cab-que-recolhe, .cab-que-recolhe b, .cab-que-recolhe .chev svg, .artes-dobra, .artes-dobra[data-dobrada], .artes-que-recolhem[data-recolhida] .artes-dobra { transition: none; }
 }
@@ -1029,7 +1052,7 @@ kbd {
 
 @media (max-width: 1080px) {
   .area, .area.larga { grid-template-columns: minmax(0, 1fr); }
-  .lado { position: static; max-height: none; overflow: visible; }
+  .lado { position: static; max-height: none; overflow: visible; padding-right: 0; margin-right: 0; }
   .topo-folha { padding: 24px 28px 18px; }
   .decupagem { padding: 20px 28px 26px; }
   .folha-original .original { padding: 24px 18px 20px; }
@@ -2230,13 +2253,14 @@ a.ficha-marca.trello { text-decoration: none; }
 .atracao-c .qual-atracao-c { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; flex: 0 1 auto; }
 .atracao-c .qual-atracao-c small { font: 500 11px var(--sans); color: rgb(244 241 234 / 65%); }
 .atracao-c .qual-atracao-c .ligar-sug { font-size: 19px; }
-.cadastrar-c { border: 0; background: none; padding: 0; color: rgb(244 241 234 / 65%); font: 500 12px var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.cadastrar-c:hover { color: #f4f1ea; }
-.pracas-c { display: flex; gap: 3px; flex: none; }
-.pracas-c button { height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid rgb(244 241 234 / 28%); background: none; color: rgb(244 241 234 / 60%); font: 600 11px var(--sans); cursor: pointer; }
-.pracas-c button:hover:not(:disabled) { color: #f4f1ea; border-color: rgb(244 241 234 / 55%); }
-.pracas-c button[aria-checked='true'] { background: #f4f1ea; border-color: #f4f1ea; color: #1a1916; }
-.pracas-c button[aria-checked='true']:hover { color: #1a1916; border-color: #f4f1ea; }
+/* o "+ cadastrar" da atração (o `BotaoDeIncluir`) e a praça no seletor compacto (#343, o `EscolhaNoBalao`), na claquete */
+.claquete .cadastrar-c { padding: 0; color: rgb(244 241 234 / 65%); font: 500 12px var(--sans); }
+.claquete .cadastrar-c:hover, .claquete .cadastrar-c:focus-visible { color: #f4f1ea; }
+.claquete .praca-c { flex: none; }
+.claquete .praca-c .escolha-no-balao { height: 26px; padding: 0 9px 0 11px; border: 1px solid rgb(244 241 234 / 28%); background: none; color: #f4f1ea; font: 600 11.5px var(--sans); }
+.claquete .praca-c .escolha-no-balao svg { color: rgb(244 241 234 / 60%); }
+.claquete .praca-c .escolha-no-balao:hover:not(:disabled), .claquete .praca-c .escolha-no-balao[aria-expanded='true'] { background: rgb(244 241 234 / 12%); border-color: rgb(244 241 234 / 55%); }
+.claquete .praca-c .escolha-no-balao:disabled { opacity: 0.7; cursor: not-allowed; }
 @media (max-width: 640px) { .pular { display: none; } }
 /* pendências no alto do cartão de artes, com um separador antes da lista */
 .cartao > .pendencias-editor { margin-bottom: 4px; }
@@ -3144,8 +3168,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .ficha-celular .trio > :first-child { grid-column: 1 / -1; border-bottom: 1px solid rgb(244 241 234 / 30%); }
   .ficha-celular .trio > :nth-child(2) { border-left: 0; padding-left: 0; }
   /* as praças: o desenho de sempre, o alvo de toque mais alto */
-  .ficha-celular .pracas-c button { position: relative; }
-  .ficha-celular .pracas-c button::after { content: ''; position: absolute; inset: -9px -2px; }
+  .claquete .praca-c .escolha-no-balao { height: 36px; }
 
   /* ---- "Para revisar": recolhido, as pendências numa linha; aberto, a lista com "Ver" e "Escolher" ---- */
   .cartao.pendencias-celular { padding: 0; }
@@ -3742,33 +3765,35 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .claquete .nome-e-depois { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .claquete .nome-e-depois > input { flex: 1; min-width: 0; }
 .claquete .conflito-versoes { display: block; margin-top: 4px; font: 500 12px var(--sans); color: var(--claquete-falta); }
-.pracas-c button:disabled:not([aria-checked='true']) { opacity: 0.45; cursor: not-allowed; }
-.pracas-c button[aria-checked='true']:disabled { cursor: not-allowed; }
-/* as informações: o status, o andamento, as pessoas e as Alterações */
-.info-da-revisao { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+/* as informações (#343): o estado no topo e a linha do tempo do card embaixo (a `ListaDoTempo`, a mesma do card aberto) */
+.info-da-revisao { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 10px; }
 .ir-status { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta); }
 .ir-status .ir-onde { font-weight: 500; letter-spacing: 0.04em; color: var(--tinta3); }
-.ir-andamento { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--tinta2); }
-.ir-andamento:empty { display: none; }
-.ir-pessoas { margin: 0; display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--regua); }
-.ir-pessoas > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 30px; }
-.ir-pessoas dt { font: 600 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
-.ir-pessoas dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
-.info-da-revisao .escolha-nome-valor { font: 500 14px/1.4 var(--sans); color: var(--tinta); border-bottom: 1px dashed transparent; }
-.info-da-revisao .escolha-nome-valor:hover, .info-da-revisao .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: var(--regua-forte); }
-.info-da-revisao .escolha-nome-valor.vago .duvida { color: var(--falta); }
-.info-da-revisao .escolha-nome { flex: 1; min-width: 0; }
+.info-da-revisao .ir-tempo { margin: 0; padding-top: 6px; border-top: 1px solid var(--regua); }
+/* as pessoas na claquete (#343): o mesmo arranjo do locutor, do selo e do tempo (a `.trio`), com as bolinhas */
+.claquete .ir-pessoas { margin: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); }
+.claquete .ir-pessoas dt { margin: 0; }
+.claquete .ir-pessoas dd { margin: 0 0 0 -3px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; min-width: 0; }
+.claquete .ir-pessoas .cu-pessoa { height: 28px; padding-right: 7px; font-size: 13.5px; color: #f4f1ea; }
+.claquete .ir-pessoas .cu-pessoa:hover, .claquete .ir-pessoas .cu-pessoa[aria-expanded='true'] { background: rgb(244 241 234 / 12%); }
+/* o "você" na claquete escura: o laranja vivo (o --ultra-tinta é para o papel claro) */
+.claquete .ir-pessoas .cu-pessoa.voce .cu-nome { color: var(--ultra); }
+.claquete .ir-pessoas .vazio-a-mao { color: rgb(244 241 234 / 62%); padding-left: 3px; }
+.claquete .ir-pessoas .escolha-nome-valor { font: 500 13.5px/1.4 var(--sans); color: #f4f1ea; border-bottom: 1px dashed transparent; }
+.claquete .ir-pessoas .escolha-nome-valor:hover, .claquete .ir-pessoas .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: rgb(244 241 234 / 45%); }
+.claquete .ir-pessoas .escolha-nome-valor.vago .duvida { color: var(--claquete-falta); }
+.claquete .ir-pessoas .escolha-nome { flex: 1; min-width: 0; }
 /* o redator sem nome (#240): a bolinha tracejada e "escolher" */
 .ir-escolher-redator { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; padding-left: 3px; }
 .cu-bolinha.vaga { background: none !important; border: 1.5px dashed var(--regua-forte); }
-.info-da-revisao .escolher-vago { color: var(--tinta3); border-bottom: 1px dashed var(--regua-forte); }
+.claquete .ir-pessoas .escolher-vago { color: rgb(244 241 234 / 62%); border-bottom: 1px dashed rgb(244 241 234 / 45%); }
 .cu-balao-pe .cu-trocar { color: var(--tinta); }
 .cu-balao-pe:has(.cu-trocar + .cu-tirar) { display: flex; gap: 14px; }
 .ir-alteracoes { padding-top: 10px; border-top: 1px solid var(--regua); }
 .ir-alteracoes .cab-artes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 @media (max-width: 600px) {
   .pagina.editor .topo .aberto-voltar { min-height: 44px; padding-right: 4px; }
-  .ir-pessoas > div { min-height: 44px; }
+  .claquete .ir-pessoas .cu-pessoa { height: 36px; }
 }
 
 /* a proteção de erro por tela (#266): o cartão de aviso no lugar da tela que caiu, com a barra do topo em cima */
