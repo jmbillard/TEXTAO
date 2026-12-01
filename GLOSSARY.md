@@ -285,7 +285,8 @@ hoje, de qualquer editor, e as que vão ao ar hoje, com o prazo da arte vencido)
 "sem editor") e "no ar hoje"; o card que já está inteiro noutro bloco da pessoa vira a **linha curta** ("sua pauta",
 "seu", "no Panorama"); embaixo, o que **sobrou sem editor** hoje, com o **Distribuir** (o Montar a pauta de hoje; pôr a claquete num editor é
 pauta, não escala, #370).
-**Amanhã**: a pauta de amanhã como está no Montar (o estado do dia, as claquetes, as sem editor e quantos estão fora),
+**Amanhã**: a pauta de amanhã como está no Montar (o estado do dia, as claquetes, as sem editor e quantos estão
+ausentes),
 com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as do rascunho que não casam), com o **Ver**.
 Os atalhos do Montar só aparecem para quem monta a pauta (#286). **Ausências** (que chegaram): as ausências marcadas
 por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período, a observação e quem marcou. As regras são
@@ -332,7 +333,7 @@ Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
 _Evitar_: Entreguei, Editei
 
 **Mudou** (a marca, no Hoje):
-A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou a releitura da produção da arte) depois
+A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou o aviso do Trello) depois
 da última vez que a pessoa abriu o card: o PROMeiro guarda, por pessoa, quando ela abriu cada card (o card aberto
 universal, de qualquer tela, ao abrir e ao fechar), e conta as mudanças da linha do tempo pelo instante em que soube
 delas. O que a própria pessoa mudou não conta, abrir o projeto no After também não, e o card que ela nunca abriu não tem
@@ -751,13 +752,16 @@ _Evitar_: card perdido, card órfão
 
 **Produção**:
 O trabalho da arte de uma claquete numa praça (ou de um card de filme), com **id próprio do PROMeiro**, guardado no
-SQLite (sem nada que só o SQLite tenha, para a troca por Postgres). Tem claquete, praça, **etapa**, marcador, designers,
+PROMeiro. Tem claquete, praça, **etapa**, marcador, designers,
 artes, as datas (entrada, entrega, exibição), o Roteiro e o filme ligados quando houver, e se está arquivada. O card do
 Trello e o registro da produção da arte no Teable são só **referências** dela, as duas opcionais (ADR 0006): trocar ou
-apagar o card não deixa nada órfão. A **carga** lê a produção da arte inteira (abertas e arquivadas, com e sem card,
+apagar o card não deixa nada órfão. Quem a mantém em dia é o **aviso do Trello** (veja Evento), a única fonte; o
+PROMeiro não lê do Teable para atualizá-la.
+A **carga** lê a produção da arte inteira (abertas e arquivadas, com e sem card,
 filmes incluídos; nada do Trello, que tem muito lixo) e faz uma Produção por linha, pela chave do registro do Teable:
-rodar de novo atualiza, não duplica. Roda na subida, quando não há nenhuma Produção, e quando um administrador pede
-"recarregar"; as Produções carregadas entram com o estado de agora, sem eventos passados. O Roteiro liga pelo envio
+rodar de novo atualiza, não duplica. Serve para **começar do zero**: roda na subida, quando não há nenhuma Produção, e
+quando um administrador pede "recarregar"; as Produções carregadas entram com o estado de agora, sem eventos passados.
+O Roteiro liga pelo envio
 (o card para onde ele foi); o filme, pela linha ou pela exibição do card. O **card de filme** não entra na produção da arte (ADR 0001): o
 PROMeiro lê a lista dos filmes no Trello e grava a Produção de cada card de filme ativo (#239), ligado à tabela de filmes
 pela exibição (o card criado pelo PROMeiro) ou pelo nome "SESSÃO DD/MM - TÍTULO" (o card legado do FilmeBOT), sem
@@ -785,46 +789,37 @@ prioridade" com o desligar (#317, o aviso dos filtros que escondem tudo).
 _Evitar_: MÉDIA, prioridade alta (na tela), urgência
 
 **Etapa** (da Produção):
-Onde a Produção está no fluxo: **Entrada** → **Produzindo** → **Entregue**, mais **Arquivada**. Sem o Trello, sai da
-produção da arte: arquivada vence tudo; entregue (ou o status FINALIZADO) é Entregue; com designer ou status de
-trabalho, Produzindo; senão, Entrada. O status detalhado (aguardando material, em aprovação, pedido de alteração…) não
-é etapa: é o **marcador** dentro de Produzindo.
-Com o aviso do Trello (desligado por padrão, ADR 0006), a lista para onde o card foi diz a etapa: as entradas (das
-praças, a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra
-lista do quadro, Produzindo. O membro e a etiqueta seguem a regra de cima (#322): o designer leva a Produzindo, como o
-**Produzir**.
+Onde a Produção está no fluxo: **Entrada** → **Produzindo** → **Entregue**, mais **Arquivada**. A **regra da etapa**:
+arquivada vence tudo; entregue (ou o status FINALIZADO) é Entregue; com designer ou status de trabalho, Produzindo;
+senão, Entrada. O status detalhado (aguardando material, em aprovação, pedido de alteração…) não é etapa: é o
+**marcador** dentro de Produzindo.
+Pelo **aviso do Trello**, a fonte (ADR 0006, #322), a lista para onde o card foi diz a etapa: as entradas (das praças,
+a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra lista do
+quadro, Produzindo. O membro e a etiqueta seguem a regra da etapa: o designer leva a Produzindo, como o **Produzir**.
+Na **carga** (o começo do zero), a regra da etapa é aplicada à produção da arte do Teable.
 Na **Pauta da edição** (a do dia, a da semana e a do Montar), a etapa Entregue se escreve **Arte OK** (#227): lá,
 "Entregue" fazia o editor achar que a chamada é que foi entregue. Produções, o card aberto da Produção e as outras telas
 continuam com Entregue.
 _Evitar_: status, coluna, lista (a lista é do Trello); "Entregue" na Pauta
 
 **Evento** (da Produção):
-O que aconteceu com a Produção, anotado no SQLite, com quando e, se a fonte diz, quem. A fonte, por enquanto, é a
-**produção da arte do Teable** (ADR 0006: o PROMeiro só escreve no Trello; lê do Teable). A **releitura**: de minuto em
-minuto, o PROMeiro lê as linhas que o Teable mudou desde a última vez (pela coluna `__last_modified_time`, até 2000 por
-vez, nunca antes de 30 dias, com 2 minutos de margem; a marca fica guardada no SQLite) e compara cada uma com a Produção
-guardada. Os tipos:
-- **criada**: a linha nova na produção da arte vira Produção (quando: a data de entrada). Um "criada" que chega para
+O que aconteceu com a Produção, anotado no PROMeiro, com quando e, se a fonte diz, quem. O Trello fala direto com o
+PROMeiro: o **aviso do Trello**, ligado, é a **única fonte** do que muda no quadro (ADR 0006, #322); o Padeiro e
+as ações feitas no próprio PROMeiro anotam os delas. O Teable não é fonte: é um **registro que o PROMeiro escreve**
+(veja Produção da arte), e a **releitura do Teable** (a fonte de antes) não roda. Os tipos:
+- **criada**: o card novo vira Produção. Um "criada" que chega para
   uma Produção que já existe (o aviso do card que o envio já criou, a leitura dos cards de filme, a recuperação) só
   confirma: conta como repetido, sem outro evento (#354, #355). A exceção é a volta do card movido para outro quadro
   (#324), que anota de novo;
-- **mudou de etapa** (antes → depois): a etapa pela regra da etapa mudou (designer ou status de trabalho, entregue ou
-  FINALIZADO);
-- **arquivada** e **desarquivada**: a coluna arquivado;
-- **designer entrou** e **designer saiu**: os **designers da produção** (sem caixa nem acento). Muda os designers da
-  Produção;
-- **campo mudado** (antes → depois): a **praça** (pela sigla; muda a praça da Produção), a **prioridade** e a
-  **complexidade** (pelo nome do nível: BAIXA, MÉDIA, ALTA). A Produção que ainda não guardava a prioridade e a
-  complexidade não ganha evento delas na primeira releitura.
-O quando é a modificação da linha no Teable; o quem fica vazio (o Teable não diz: quem grava lá é o n8n). Cada evento
-tem uma **chave** estável (registro + tipo + campo + valor + quando): a mesma linha relida duas vezes não duplica. As
-**artes marcadas** não viram evento pelo Teable (ele não sabe do checklist). As Produções da carga não têm eventos
-passados.
-**O aviso do Trello** (#87, #88, #322), desligado por padrão (`TRELLO_AVISO`): o webhook do quadro, que chama o
-PROMeiro direto na única rota fora do Cloudflare Access (`/api/trello/aviso`), com a assinatura do Trello, e a
-**recuperação** das ações do quadro desde o último evento (na subida e de hora em hora). Ligado (`TRELLO_AVISO=1`), ele
-é a **única fonte** (a releitura do Teable não roda): o quem é o membro do Trello, o quando é a data da ação, o id da
-ação não repete. O que ele traz (#322, em dia com as Produções):
+- **mudou de etapa** (antes → depois): pela regra da etapa (veja Etapa);
+- **arquivada** e **desarquivada**;
+- **designer entrou** e **designer saiu**: mudam os designers da Produção;
+- **campo mudado** (antes → depois): a **praça** (muda a praça da Produção), a **prioridade** e a **complexidade**
+  (pelo nome do nível: BAIXA, MÉDIA, ALTA).
+O mesmo aviso recebido duas vezes não duplica. As Produções da carga não têm eventos passados.
+**O aviso do Trello** (#87, #88, #322), ligado: o webhook do quadro, que chama o PROMeiro direto, com a assinatura do
+Trello, e a **recuperação** das ações do quadro desde o último evento (na subida e de hora em hora). O quem é o membro
+do Trello, o quando é a data da ação, a mesma ação não repete. O que ele traz (#322, em dia com as Produções):
 - o **card novo** vira Produção (pelo aviso ao vivo; a recuperação cria só a do card do PROMeiro, o do envio, e a do
   card criado numa lista de entrada, #354), já com as etiquetas, os membros e o
   checklist com que nasceu (lidos do card), o Roteiro do envio para o card e as **artes do envio** (#324: a lista e a
@@ -856,8 +851,8 @@ O aviso atrasado (mais velho que o último da mesma família: a etapa, o mesmo d
 mesma etiqueta) fica no histórico sem mudar a Produção. O aviso que só repete o último evento da família (o **espelho**:
 o Trello devolvendo o que o próprio PROMeiro fez) e o due igual ao prazo não viram evento de novo. Quando o aviso muda
 alguma Produção, as telas abertas (as Produções, o Hoje, a Pauta) releem sozinhas.
-Ligado, a **correção feita à mão no Teable** (na linha da produção da arte) **não chega** ao PROMeiro (#324): o certo
-é corrigir no card do Trello (o nome, a etiqueta, o membro, o checklist, o anexo do filme), que avisa.
+A **correção feita à mão no Teable** (na linha da produção da arte) **não chega** ao PROMeiro (#324): o certo é
+corrigir no card do Trello (o nome, a etiqueta, o membro, o checklist, o anexo do filme), que avisa.
 **O aviso do Padeiro** (#139) grava os eventos com a origem "Padeiro", o quando da abertura do projeto e, como quem, o
 designer da chave: a etapa e o **designer entrou** do Produzir, ou, na Produção Entregue, só **abriu o projeto**. O
 atrasado segue a mesma regra da família.
@@ -875,8 +870,8 @@ etapa é "voltou para a produção" ou "voltou para a entrada"; os campos são "
 "praça SP", "prazo 27/11 18h00". A Produção que já estava lá antes do primeiro evento começa por "na produção desde
 20/11"; sem eventos, mostra só o estado atual (desde quando está na produção e, se saiu, a entrega), e sem nada, nada.
 Aparece, discreta e só de leitura, no card aberto da Agenda e na linha "Linha do tempo" do caso aberto das
-Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Os eventos vêm da releitura do Teable, sem
-quem (só o designer, que é o nome da coluna). Qualquer pessoa logada lê (é o trabalho que a
+Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Os eventos vêm do aviso do Trello (com quem
+fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
 _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do tempo das edições, no editor do roteiro
 (as versões dele).
@@ -1103,9 +1098,11 @@ login, para o Padeiro.
 _Evitar_: anexo do card (é o do Trello), link temporário (o do Teable, que vence)
 
 **Produção da arte (ARTE_producao)**:
-A tabela do Teable com o registro de cada card (status, designers, entrega), que o n8n sincroniza com o Trello. É de
-onde a carga tira as Produções do PROMeiro; cada linha dela vira uma Produção.
-_Evitar_: demanda
+A tabela do Teable com o registro de cada card (status, designers, entrega). É um **registro que o PROMeiro escreve**
+(a linha nasce no envio, e as artes seguem as da Produção); o andamento (status, designers, entrega) o n8n ainda
+escreve, a partir do Trello. Não é fonte: o PROMeiro não lê dela para se atualizar (ADR 0006, #322). Só serve à
+**carga**, para começar do zero, em que cada linha vira uma Produção.
+_Evitar_: demanda; fonte (dos eventos ou das Produções)
 
 **Critério da agenda**:
 O que decide o dia de cada card na Agenda. É um de três; a escolha fica no navegador:
@@ -1200,19 +1197,20 @@ _Evitar_: normalização, limpeza, saneamento
 ## Pauta da edição
 
 **Pauta da edição**:
-O que cada editor vai editar em cada dia: as claquetes que casam com uma **Produção** (ADR 0008), com as **infos**
+**O que fazer**: o que cada editor vai editar em cada dia. "Pauta é o que fazer. Escala é quando fazer." (o
+usuário). São as claquetes que casam com uma **Produção** (ADR 0008), com as **infos**
 delas, e os **avisos** de cada **posição** da **escala**, mais o **recado do dia**. A **tarefa** e a claquete sem
 Produção ficam no Teable, fora da tela (o que fica **de fora**). Mora na tabela do Teable (EDICAO_producao), que diz quem edita cada claquete, em
 que dia e em que turno; o **Produtor** monta e publica a pauta no PROMeiro, que grava no Teable ao **publicar**, no
 lugar da planilha da edição (ADR 0006). A **correção de grafia** também escreve nela. É também a página do PROMeiro,
 aberta a qualquer pessoa logada, com a **Semana** (um editor por linha, um dia por coluna) e o **Dia** (um editor por
 coluna: você, o que sobrou sem editor e a equipe, na ordem de início do turno). No alto, o **Minha pauta** de quem é
-editor, com a **contagem do dia** (as claquetes com a arte entregue), ao lado do que sobrou e de quem está fora. No
+editor, com a **contagem do dia** (as claquetes com a arte entregue), ao lado do que sobrou e dos **ausentes**. No
 Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou um **aviso**; na tela, só a claquete que casa, a info
 e o aviso. O que sobrou sem editor aparece só para o **Produtor** e os editores. Na Semana, o **horário da semana** de cada editor (o
 turno que mais se repete nos dias dele) fica na coluna do editor, embaixo do nome; a célula só mostra o horário quando o
 daquele dia é diferente (troca de turno, plantão), levemente destacado (#227).
-_Evitar_: escala (a escala é quem trabalha, não o que edita), grade da edição
+_Evitar_: escala (a escala é quando e onde: o dia, o turno e a ilha; a pauta é o que fazer), grade da edição
 
 **Contagem do dia**:
 O "N de M" do editor na Pauta da edição: quantas das claquetes dele naquele dia já têm a arte entregue (ou
@@ -1359,9 +1357,10 @@ _Evitar_: toast, snackbar
 _Evitar_: modal, popup
 
 **Escala da edição**:
-Quem trabalha em cada dia, em que turno e em que ilha, e quem está fora: as **posições** do dia e as **ausências**. Não
-é a pauta: a escala diz onde cada um está; a pauta, o que cada um edita.
-_Evitar_: pauta, plantão
+**Quando e onde fazer**: o dia, o turno e a ilha de cada editor, e quem está ausente: as **posições** do dia e as
+**ausências**. "Pauta é o que fazer. Escala é quando fazer." (o usuário): a escala diz quando e onde cada um está; a
+pauta, o que cada um edita.
+_Evitar_: pauta (a pauta é o que fazer), plantão
 
 **Posição** (na escala):
 O lugar de um editor num turno do dia, com ilha e horário próprios. É a ela que se prendem as claquetes (com as infos)
@@ -1376,16 +1375,18 @@ escala é esquecimento ou ilha ainda por definir, nunca "a de sempre" (confirmad
 ilha está **ocupada** quando outra posição do mesmo turno já está nela. Na Pauta, a ilha de cada editor no dia aparece
 ao lado do horário e do turno ("06:00–15:00 · AVID 22 · manhã"); a ocupada aparece como a **ilha dividida** ("AVID 22
 também com Fulano, das 6h às 15h", com a bolinha da falta). Enquanto a montagem vem da planilha, a ilha, o turno e
-quem está fora na Pauta saem da foto da planilha que o n8n manda (a mesma leitura do colar da planilha); no dia
+quem está ausente na Pauta saem da foto da planilha que o n8n manda (a mesma leitura do colar da planilha); no dia
 publicado que vale, da escala publicada.
 _Evitar_: sala, estação; "ilha de sempre" para a ilha em branco
 
 **Ausência**:
-O período em que uma pessoa está fora: férias, folga, **dispensa médica** (o "DM" no horário da planilha) ou licença.
-Todos veem só "fora"; o motivo, só o Produtor. O período das férias não fica na planilha da pauta, e sim noutra
+O período em que uma pessoa não trabalha: férias, folga, **dispensa médica** (o "DM" no horário da planilha) ou
+licença. Na tela da Pauta, quem tem ausência no dia aparece em **Ausentes**; todos veem só isso, o motivo, só o
+Produtor. O "fora" fica para o que é **de fora** (da Pauta) e o card **fora do Trello**.
+O período das férias não fica na planilha da pauta, e sim noutra
 planilha; a da pauta tem, além dos dias, as abas "escala do mês" e "controle de férias". (Confirmado por um produtor
 da edição, em 27/11/2026.)
-_Evitar_: falta, afastamento
+_Evitar_: falta, afastamento, fora, "Fora no dia"
 
 **Produtor**:
 Desde o #215, são dois papéis, os dois protegidos (não se apagam):
@@ -1480,7 +1481,8 @@ mesmas regras e a mesma edição dos turnos da edição, guardada à parte. É o
 _Evitar_: turno da edição, período
 
 **Escala da arte**:
-Quais dias e em que **turno da arte** cada pessoa da arte trabalha (#224). As pessoas da arte são as do papel Designer e
+**Quando fazer**, na arte: quais dias e em que **turno da arte** cada pessoa da arte trabalha (#224); o que cada uma
+faz são as Produções. As pessoas da arte são as do papel Designer e
 as de um papel que herda dele (o Produtor do design). Cada uma tem um **padrão** fixo (o turno e os dias da semana) e,
 por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do padrão), as **férias** (um período), a
 **troca** de turno (trabalha no dia, em outro turno) e o **plantão** (trabalha num dia fora do padrão). A exceção de um
@@ -1488,7 +1490,7 @@ dia vale por cima das férias, e as férias por cima do padrão. Uma função s�
 de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
 dia seguinte, e conta no dia em que começou. Fica na Configuração › Arte, guardada no PROMeiro; todos veem, e
 muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Não é a **escala da edição**.
-_Evitar_: escala da edição, pauta, plantão (no sentido da edição)
+_Evitar_: escala da edição, pauta (a pauta é o que fazer), plantão (no sentido da edição)
 
 **Versões da chamada** (o código de dia, na pauta):
 É assim que a equipe chama o código de dia (AH, NAH, PNAH): o código no fim da claquete da pauta, entre parênteses ou, depois da data, sem eles, em qualquer caixa e com ou sem
