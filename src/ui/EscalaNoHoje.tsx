@@ -18,8 +18,8 @@ import { Vagas } from './vagas';
 import './semanaDaEscala.css';
 import './producoes.css';
 
-/* A Minha escala no Hoje (#320): o bloco da coluna da direita com os dias da pessoa (#323: os 21 a partir de hoje,
-   agrupados por semana de segunda a domingo, com a divisória recolhível das Produções; o turno com as horas, a folga, a
+/* A Minha escala no Hoje (#320): o bloco da coluna da direita com os dias da pessoa (#323: os 21 a partir de hoje;
+   #328: até o domingo da última semana; agrupados por semana de segunda a domingo, com a divisória recolhível das Produções; o turno com as horas, a folga, a
    ausência; hoje em destaque) e os próximos plantões nesses dias, pela escala da arte e pela da edição
    (src/modelo/minhaEscala.ts). Um toque abre a escala da equipe por cima do Hoje, no painel do card aberto
    (`CardAberto`): a semana pessoa × dia (a `SemanaDaEscala`, a mesma da escala da arte da Configuração), as setas, você
@@ -100,8 +100,8 @@ function SemanasDaMinhaEscala({ m, de, abrir }: { m: MinhaEscala; de: string; ab
   );
 }
 
-/** O bloco Minha escala: de cada escala da pessoa, as semanas dos 21 dias e os próximos plantões; o pé abre a escala da
-    equipe. */
+/** O bloco Minha escala: de cada escala da pessoa, as semanas dos 21 dias (até o domingo) e os próximos plantões; o pé
+    abre a escala da equipe. */
 export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoje; abrir: (origem: HTMLElement, equipe: EquipeDaEscala) => void }) {
   const duas = escala.minhas.length > 1;
   return (

@@ -3432,7 +3432,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * A Minha escala do Hoje (#320, `minhaEscala` em src/modelo/minhaEscala.ts): os 21 dias a partir de hoje (#323), a escala
+   * A Minha escala do Hoje (#320, `minhaEscala` em src/modelo/minhaEscala.ts): os 21 dias a partir de hoje (#323), até o
+   * domingo da última semana (#328, os plantões dela também), a escala
    * da arte de quem é da arte (pelo e-mail) e a da edição do editor ligado, cada uma com os dias e os plantões neles; a que
    * não tem escala nenhuma não vem. As equipes (`equipesDaEscala`) são as das abas da escala da equipe. Só lê.
    */

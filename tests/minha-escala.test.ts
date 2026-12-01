@@ -45,31 +45,54 @@ describe('a regra do plantão', () => {
 });
 
 describe('os dias da minha escala', () => {
-  it('os 21 dias a partir de hoje, atravessando o mês', () => {
+  it('os 21 dias a partir de hoje, completando a última semana até o domingo (#328), atravessando o mês', () => {
     const dias = diasDaMinhaEscala(TER);
-    expect(dias).toHaveLength(21);
+    // a terça: os 21 dias acabam numa segunda (21/12); a semana vai até o domingo 27/12
+    expect(dias).toHaveLength(27);
     expect(dias[0]).toBe(TER);
-    expect(dias.at(-1)).toBe('2026-12-21');
+    expect(dias.at(-1)).toBe('2026-12-27');
     expect(diasDaMinhaEscala('2026-12-29').slice(0, 4)).toEqual(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
-    expect(diasDaMinhaEscala('2026-12-29').at(-1)).toBe('2027-01-18');
+    expect(diasDaMinhaEscala('2026-12-29').at(-1)).toBe('2027-01-24');
+  });
+
+  it('um hoje em cada dia da semana: pelo menos os 21 dias, sempre até um domingo, sem passar de uma semana a mais', () => {
+    // de segunda (7/12) a domingo (13/12)
+    const esperado: [string, number, string][] = [
+      ['2026-12-07', 21, '2026-12-27'],
+      ['2026-12-08', 27, '2027-01-03'],
+      ['2026-12-09', 26, '2027-01-03'],
+      ['2026-12-10', 25, '2027-01-03'],
+      ['2026-12-11', 24, '2027-01-03'],
+      ['2026-12-12', 23, '2027-01-03'],
+      ['2026-12-13', 22, '2027-01-03'],
+    ];
+    for (const [hoje, n, ultimo] of esperado) {
+      const dias = diasDaMinhaEscala(hoje);
+      expect([hoje, dias.length, dias.at(-1)]).toEqual([hoje, n, ultimo]);
+      expect(new Date(`${dias.at(-1)}T12:00:00Z`).getUTCDay()).toBe(0);
+      // as semanas: todas de segunda a domingo, menos a de hoje (que começa hoje)
+      const semanas = semanasDaMinhaEscala(dias.map((dia) => trabalha(dia)), hoje);
+      expect(semanas.slice(1).every((s) => s.dias.length === 7)).toBe(true);
+    }
   });
 });
 
 describe('os dias e os próximos plantões', () => {
   const dias = diasDaMinhaEscala(TER).map((dia, i): DiaNaEscala => (i === 2 ? { dia, estado: 'folga', motivo: '' } : trabalha(dia)));
 
-  it('os dias são os 21 a partir de hoje; os plantões, os desses mesmos 21 dias', () => {
+  it('os dias são os 21 a partir de hoje até o domingo; os plantões, os desses mesmos dias (#328: os da semana completada)', () => {
     const m = minhaEscala(dias, Date.parse('2026-12-01T15:00:00Z'))!;
     expect(m.hoje).toBe(TER);
     expect(m.dias.map((d) => d.dia)).toEqual(diasDaMinhaEscala(TER));
     expect(m.dias[2]).toEqual({ dia: '2026-12-03', estado: 'folga', motivo: '' });
-    // os fins de semana em que trabalha, nos 21 dias (até 21/12)
-    expect(m.plantoes.map((d) => d.dia)).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20']);
+    // os fins de semana em que trabalha, até o domingo da última semana (27/12)
+    expect(m.plantoes.map((d) => d.dia)).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20', '2026-12-26', '2026-12-27']);
   });
 
   it('a virada do mês não esconde plantão: em 28/12, os plantões de janeiro entram', () => {
     const dias28 = diasDaMinhaEscala('2026-12-28').map((dia) => trabalha(dia));
     const m = minhaEscala(dias28, Date.parse('2026-12-28T15:00:00Z'))!;
+    // em 28/12 (segunda), os 21 dias já acabam no domingo 17/1
     expect(m.plantoes.map((d) => d.dia)).toEqual(['2027-01-02', '2027-01-03', '2027-01-09', '2027-01-10', '2027-01-16', '2027-01-17']);
   });
 
@@ -78,8 +101,9 @@ describe('os dias e os próximos plantões', () => {
     const m = minhaEscala(daVespera, Date.parse('2026-12-01T02:00:00Z'))!;
     expect(m.hoje).toBe('2026-11-30');
     expect(m.dias[0].dia).toBe('2026-11-30');
+    // 30/11 é segunda: os 21 dias já acabam no domingo 20/12; o que vem depois fica de fora
     expect(m.dias).toHaveLength(21);
-    // os plantões de dezembro entram (os 21 dias vão até 20/12)
+    expect(m.dias.at(-1)!.dia).toBe('2026-12-20');
     expect(m.plantoes[0].dia).toBe('2026-12-05');
   });
 
@@ -96,13 +120,13 @@ describe('os dias e os próximos plantões', () => {
 describe('as semanas da minha escala', () => {
   const dosDias = (hoje: string) => diasDaMinhaEscala(hoje).map((dia) => trabalha(dia));
 
-  it('de segunda a domingo, com o período; os plantões de cada uma; abertas as que têm os 7 dias a partir de hoje', () => {
+  it('de segunda a domingo, com o período; os plantões de cada uma; abertas as que têm os 7 dias a partir de hoje; a última inteira (#328)', () => {
     const s = semanasDaMinhaEscala(dosDias(TER), TER);
     expect(s.map((x) => [x.segunda, x.periodo, x.dias.length, x.plantoes, x.atual, x.recolhida])).toEqual([
       ['2026-11-30', '1 a 6/12', 6, 2, true, false],
       ['2026-12-07', '7 a 13/12', 7, 2, false, false],
       ['2026-12-14', '14 a 20/12', 7, 2, false, true],
-      ['2026-12-21', '21/12', 1, 0, false, true],
+      ['2026-12-21', '21 a 27/12', 7, 2, false, true],
     ]);
   });
 

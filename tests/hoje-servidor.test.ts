@@ -427,7 +427,7 @@ describe('os blocos do Redator no Hoje (#273)', () => {
   });
 });
 
-/* A Minha escala (#320; #323): GET /api/inicio dá os 21 dias da pessoa e os próximos plantões neles, pela escala da arte (de
+/* A Minha escala (#320; #323; #328): GET /api/inicio dá os 21 dias da pessoa, até o domingo da última semana, e os próximos plantões neles, pela escala da arte (de
    quem é da arte) e pela da edição (do editor ligado); sem escala, nada. GET /api/inicio/escala dá a escala da equipe
    numa semana, uma linha por pessoa, você primeiro. Só o que o PROMeiro guarda: nada vai ao Trello. */
 type DiaNaEscala = { dia: string; estado: string; turno?: string; inicio?: string | null; fim?: string | null; ilha?: string; marca?: string; plantao?: boolean; motivo?: string };
@@ -436,6 +436,12 @@ type EscalaDaEquipeLida = { equipe: string; semana: string; dias: string[]; linh
 const hojeEmSP = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const maisDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
 const fimDeSemana = (iso: string) => [0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());
+/** O último dia da minha escala (#328): o domingo da semana do 21º dia (a semana vai de segunda a domingo). */
+const domingoDoUltimo = (hoje: string) => {
+  const vigesimo = maisDias(hoje, 20);
+  return maisDias(vigesimo, (7 - new Date(`${vigesimo}T12:00:00Z`).getUTCDay()) % 7);
+};
+const diasAte = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / DIA) + 1;
 
 describe('a Minha escala da arte no Hoje (#320)', () => {
   it('a designer recebe os 21 dias (o turno, a folga) e os plantões neles; a escala da equipe vem com ela primeiro; nada vai ao Trello', async () => {
@@ -448,19 +454,25 @@ describe('a Minha escala da arte no Hoje (#320)', () => {
     expect((await ana('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: 'dora@empresa.com', tipo: 'folga', de: maisDias(hoje, 1) }) })).status).toBe(201);
     const util = [2, 3, 4, 5, 6].map((n) => maisDias(hoje, n)).find((d) => !fimDeSemana(d))!;
     expect((await ana('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: 'dora@empresa.com', tipo: 'plantao', de: util, turno: 'noite' }) })).status).toBe(201);
+    // e de plantão no último domingo (#328: a semana completada também traz os plantões)
+    const ultimo = domingoDoUltimo(hoje);
+    expect((await ana('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: 'dora@empresa.com', tipo: 'plantao', de: ultimo, turno: 'manha' }) })).status).toBe(201);
     const antes = pedidosAoTrello.length;
     const h = (await (await dora('/api/inicio')).json()) as ComEscala;
     expect(h.escala?.equipes).toEqual(['arte']);
     const m = h.escala!.minhas[0];
     expect(m.equipe).toBe('arte');
     expect(m.hoje).toBe(hoje);
-    expect(m.dias).toHaveLength(21);
-    expect(m.dias.at(-1)!.dia).toBe(maisDias(hoje, 20));
+    // os 21 dias e o resto da última semana, até o domingo (#328)
+    expect(m.dias).toHaveLength(diasAte(hoje, ultimo));
+    expect(m.dias.length).toBeGreaterThanOrEqual(21);
+    expect(m.dias.at(-1)!.dia).toBe(ultimo);
+    expect(m.dias.at(-1)).toMatchObject({ estado: 'trabalha', turno: 'Manhã', marca: 'plantão', plantao: true });
     expect(m.dias[0]).toMatchObject(fimDeSemana(hoje) ? { estado: 'folga' } : { estado: 'trabalha', turno: 'Manhã', inicio: '07:00', fim: '16:00' });
     expect(m.dias[1]).toEqual({ dia: maisDias(hoje, 1), estado: 'folga', motivo: '' });
     expect(m.dias.find((d) => d.dia === util)).toMatchObject({ estado: 'trabalha', turno: 'Noite', marca: 'plantão', plantao: true });
-    // o plantão marcado entra nos plantões, mesmo no mês seguinte (os mesmos 21 dias)
-    expect(m.plantoes.map((d) => d.dia)).toEqual([util]);
+    // o plantão marcado entra nos plantões, mesmo no mês seguinte e na semana completada (os mesmos dias)
+    expect(m.plantoes.map((d) => d.dia)).toEqual([util, ultimo]);
     // a escala da equipe: a Dora primeiro, a Ana sem padrão (sem escala)
     const r = await dora(`/api/inicio/escala?equipe=arte&semana=${hoje}`);
     expect(r.status).toBe(200);
@@ -530,6 +542,8 @@ describe('a Minha escala da edição no Hoje (#320)', () => {
       [HOJE, [{ id: 'p1', turno: 'tarde', editor: 'Téo Barreto', ilha: 'ilha-avid-3', horario: '14h às 22h' }, { id: 'p2', turno: 'manha', editor: 'Bruno Regis', ilha: '', horario: '6h às 15h' }]],
       [mais(1), [{ id: 'p3', turno: 'manha', editor: 'Bruno Regis', ilha: '', horario: '6h às 15h' }]],
       [mais(2), [{ id: 'p4', turno: 'manha', editor: 'Téo Barreto', ilha: '', horario: '10h às 19h' }]],
+      // o último domingo da escala (#328): o Téo de plantão na semana completada
+      [domingoDoUltimo(HOJE), [{ id: 'p5', turno: 'manha', editor: 'Téo Barreto', ilha: '', horario: '6h às 15h' }]],
     ];
     for (const [dia, posicoes] of dias) {
       const put = await chefe(`/api/montar-pauta?dia=${dia}`, { method: 'PUT', body: JSON.stringify({ posicoes: posicoes.map((p) => ({ ...p, demandas: [], avisos: [] })), recado: '' }) });
@@ -557,7 +571,10 @@ describe('a Minha escala da edição no Hoje (#320)', () => {
     expect(m.dias[2]).toMatchObject({ estado: 'trabalha', inicio: '10:00', fim: '19:00', plantao: true });
     // os dias sem escala publicada: sem escala
     expect(m.dias[3]).toEqual({ dia: mais(3), estado: 'sem', motivo: '' });
-    expect(m.plantoes.map((d) => d.dia)).toEqual([HOJE, mais(2)].filter((d) => d !== HOJE || fimDeSemana(HOJE)));
+    // os dias vão até o domingo da última semana (#328), com o plantão dele
+    expect(m.dias.at(-1)).toMatchObject({ dia: domingoDoUltimo(HOJE), estado: 'trabalha', plantao: true });
+    expect(m.dias).toHaveLength(diasAte(HOJE, domingoDoUltimo(HOJE)));
+    expect(m.plantoes.map((d) => d.dia)).toEqual([...[HOJE, mais(2)].filter((d) => d !== HOJE || fimDeSemana(HOJE)), domingoDoUltimo(HOJE)]);
     const e = (await (await teo(`/api/inicio/escala?equipe=edicao&semana=${HOJE}`)).json()) as EscalaDaEquipeLida;
     expect(e.linhas.map((l) => [l.nome, l.voce])).toEqual([
       ['Téo Barreto', true],

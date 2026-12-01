@@ -1,4 +1,4 @@
-// Ponta a ponta da Minha escala no Hoje (#320; #323: 21 dias por semana), rodado à parte do vitest: `npm run e2e:hoje-escala`.
+// Ponta a ponta da Minha escala no Hoje (#320; #323: 21 dias por semana; #328: até o domingo), rodado à parte do vitest: `npm run e2e:hoje-escala`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable de mentira e
 // pessoas fictícias. Na escala da arte, a Nina (designer) trabalha de segunda a sexta na Manhã, está de folga amanhã e
@@ -7,10 +7,10 @@
 // depois de amanhã faz o plantão das 10h às 19h; o Bruno está de DM depois de amanhã. A Lia é das duas equipes (um
 // papel que herda do Designer e edita): a Manhã da arte todos os dias e a manhã da edição hoje.
 // Confere, no navegador:
-// 1. a Nina vê a Minha escala na coluna da direita: os 21 dias agrupados por semana (de segunda a domingo, a divisória
-//    recolhível das Produções; abertas as semanas dos 7 dias a partir de hoje, as outras recolhidas com a conta dos
-//    plantões; abrir e recolher), hoje em destaque, a folga de amanhã, o plantão do sábado nos dias e nos próximos
-//    plantões (os mesmos 21 dias);
+// 1. a Nina vê a Minha escala na coluna da direita: os 21 dias, até o domingo da última semana (#328), agrupados por
+//    semana (de segunda a domingo, a divisória recolhível das Produções; abertas as semanas dos 7 dias a partir de
+//    hoje, as outras recolhidas com a conta dos plantões; abrir e recolher, a última inteira), hoje em destaque, a folga
+//    de amanhã, o plantão do sábado nos dias e nos próximos plantões (os mesmos dias);
 // 2. um toque abre a escala da equipe por cima do Hoje (o painel do card aberto): a semana pessoa × dia com a Nina
 //    primeiro, em destaque; as setas andam a semana e o "voltar para hoje" volta; a busca filtra as pessoas; o Esc fecha;
 // 3. o Téo vê a escala da edição: o turno com a ilha, a folga, o plantão do turno especial; na equipe, o Bruno "fora";
@@ -56,6 +56,9 @@ const semana = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 const fimDeSemana = (iso) => [0, 6].includes(semana(iso));
 // o próximo sábado depois de amanhã (o plantão da Nina)
 const sabado = Array.from({ length: 8 }, (_, i) => mais(hoje, i + 2)).find((d) => semana(d) === 6);
+// os dias da minha escala (#328): os 21 a partir de hoje e o resto da última semana, até o domingo
+const ultimoDia = mais(mais(hoje, 20), (7 - semana(mais(hoje, 20))) % 7);
+const DIAS = Math.round((Date.parse(`${ultimoDia}T12:00:00Z`) - Date.parse(`${hoje}T12:00:00Z`)) / 86_400_000) + 1;
 const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
 
 async function montar() {
@@ -193,6 +196,16 @@ async function capturasDe(b, s, email, visao) {
       const { ctx, p, erros } = await abrir(b, s, email, { celular, modo });
       const onde = `${visao} no ${celular ? 'celular' : 'computador'} ${modo}`;
       await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-bloco`);
+      // a última semana aberta (#328: vai até o domingo), no claro; e recolhe de novo
+      if (CAPTURAS && modo === 'claro') {
+        const ultima = p.locator('.hoje-bloco[data-bloco="escala"] .hoje-escala-grupo').last();
+        await ultima.locator('.prod-dia-botao').click();
+        await ultima.locator('.hoje-escala-dia').last().waitFor();
+        await ultima.scrollIntoViewIfNeeded();
+        await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-ultima-semana`);
+        await ultima.locator('.prod-dia-botao').click();
+        await ultima.locator('.hoje-escala-dia').first().waitFor({ state: 'detached' });
+      }
       if (SO_ANTES) {
         await ctx.close();
         continue;
@@ -215,13 +228,13 @@ async function rodar() {
       const { ctx, p, erros } = await abrir(b, s, NINA);
       assert.deepEqual(await p.locator('.hoje-lateral .hoje-bloco').evaluateAll((bs) => bs.map((e) => e.dataset.bloco)), ['escala', 'fila'], 'a Minha escala na coluna da direita, antes da Fila');
       const dias = await meusDias(p, 'arte');
-      // as semanas: de segunda a domingo, nos 21 dias; abertas as dos 7 dias a partir de hoje
+      // as semanas: de segunda a domingo, nos 21 dias até o domingo (#328); abertas as dos 7 dias a partir de hoje
       const semanas = await p.locator('.hoje-escala[data-equipe="arte"] .hoje-escala-grupo').evaluateAll((gs) => gs.map((g) => [g.dataset.semana, !!g.querySelector('.prod-dia[data-recolhido]'), g.querySelector('.prod-dia-botao span').textContent]));
       const segunda = (iso) => mais(iso, -((semana(iso) + 6) % 7));
-      const esperadas = [...new Set(Array.from({ length: 21 }, (_, i) => segunda(mais(hoje, i))))];
-      assert.deepEqual(semanas.map((x) => x[0]), esperadas, 'as semanas de segunda a domingo nos 21 dias');
+      const esperadas = [...new Set(Array.from({ length: DIAS }, (_, i) => segunda(mais(hoje, i))))];
+      assert.deepEqual(semanas.map((x) => x[0]), esperadas, 'as semanas de segunda a domingo nos 21 dias até o domingo');
       assert.deepEqual(semanas.map((x) => x[1]), esperadas.map((x) => x > mais(hoje, 6)), 'abertas as semanas dos 7 dias a partir de hoje');
-      assert.equal(dias.length, Array.from({ length: 21 }, (_, i) => mais(hoje, i)).filter((d) => segunda(d) <= mais(hoje, 6)).length, 'os dias das semanas abertas');
+      assert.equal(dias.length, Array.from({ length: DIAS }, (_, i) => mais(hoje, i)).filter((d) => segunda(d) <= mais(hoje, 6)).length, 'os dias das semanas abertas');
       assert.equal(dias[0][0], hoje);
       assert.equal(await p.locator('.hoje-escala-dia[data-hoje]').count(), 1, 'hoje em destaque');
       assert.match(dias[0][2], /hoje/);
@@ -231,18 +244,20 @@ async function rodar() {
       if (doSabado) assert.match(doSabado[2], /Manhã 7h–16h plantão$/i);
       // o plantão nos mesmos 21 dias, mesmo no mês seguinte
       assert.deepEqual(await plantoes(p, 'arte'), [sabado]);
-      // a última semana, recolhida: abre (os dias até o 21º) e recolhe de novo
+      // a última semana, recolhida: abre (inteira, de segunda a domingo, #328) e recolhe de novo
       const ultima = p.locator('.hoje-escala[data-equipe="arte"] .hoje-escala-grupo').last();
       await ultima.locator('.prod-dia-botao').click();
-      await ultima.locator(`.hoje-escala-dia[data-dia="${mais(hoje, 20)}"]`).waitFor();
-      assert.equal(await p.locator(`.hoje-escala[data-equipe="arte"] .hoje-escala-dia[data-dia="${mais(hoje, 21)}"]`).count(), 0, 'só os 21 dias');
+      await ultima.locator(`.hoje-escala-dia[data-dia="${ultimoDia}"]`).waitFor();
+      assert.equal(semana(ultimoDia), 0, 'a escala acaba num domingo');
+      assert.equal(await ultima.locator('.hoje-escala-dia').count(), 7, 'a última semana inteira');
+      assert.equal(await p.locator(`.hoje-escala[data-equipe="arte"] .hoje-escala-dia[data-dia="${mais(ultimoDia, 1)}"]`).count(), 0, 'nada depois do domingo');
       await coerente(p, 'o Hoje da Nina, com a última semana aberta');
       await capturar(p, 'hoje-escala-designer-computador-claro-semana-aberta');
       await ultima.locator('.prod-dia-botao').click();
       await ultima.locator('.prod-dia[data-recolhido]').waitFor();
-      await ultima.locator('.hoje-escala-dia').waitFor({ state: 'detached' });
+      await ultima.locator('.hoje-escala-dia').first().waitFor({ state: 'detached' });
       assert.match(await p.locator('.hoje-bloco[data-bloco="escala"] .hoje-bloco-sub').innerText(), /da arte/);
-      ok('a Nina vê a Minha escala: os 21 dias por semana (abrir e recolher), hoje em destaque, a folga de amanhã e o plantão do sábado');
+      ok('a Nina vê a Minha escala: os 21 dias até o domingo, por semana (abrir e recolher), hoje em destaque, a folga de amanhã e o plantão do sábado');
       await coerente(p, 'o Hoje da Nina');
 
       /* ---------- 2. a escala da equipe por cima do Hoje ---------- */

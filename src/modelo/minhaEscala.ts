@@ -1,4 +1,5 @@
-/* Minha escala no Hoje (#320; #323: 21 dias): os dias da pessoa (os 21 a partir de hoje: o turno, a folga, a ausência),
+/* Minha escala no Hoje (#320; #323: 21 dias; #328: até o domingo): os dias da pessoa (os 21 a partir de hoje e o resto
+   da última semana, até o domingo: o turno, a folga, a ausência),
    agrupados por semana, e os próximos plantões nesses dias, e a escala da equipe por cima do Hoje. Dois lugares de onde o dia vem, no mesmo formato
    (DiaNaEscala): a escala da arte (`turnoDaArteNoDia`, a mesma d'A equipe hoje, #274) e a escala da edição (a da Pauta,
    `escalaNaPauta`, com as ausências). A regra do plantão é uma só para as duas. O dia é o de São Paulo. As regras sem
@@ -53,9 +54,13 @@ const diaMes = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(
 /** Quantos dias a minha escala olha (#323: três semanas, para planejar as folgas da 5x2). */
 export const DIAS_DA_MINHA_ESCALA = 21;
 
-/** Os dias que a minha escala olha: os 21 a partir de hoje. */
+/** Os dias que a minha escala olha: os 21 a partir de hoje e, para nenhuma semana ficar pela metade (#328), até o
+    domingo da semana do 21º dia (a semana vai de segunda a domingo, como a da escala da equipe): de 21 a 27 dias. */
 export function diasDaMinhaEscala(hoje: string): string[] {
-  return Array.from({ length: DIAS_DA_MINHA_ESCALA }, (_, i) => somarDias(hoje, i));
+  const vigesimoPrimeiro = somarDias(hoje, DIAS_DA_MINHA_ESCALA - 1);
+  const ate = somarDias(segundaDaSemana(vigesimoPrimeiro, hoje), 6);
+  const n = Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${hoje}T12:00:00Z`)) / 86_400_000) + 1;
+  return Array.from({ length: n }, (_, i) => somarDias(hoje, i));
 }
 
 /** O dia pela escala da arte (`turnoDaArteNoDia`): o turno com as horas, a troca e o plantão marcados; a folga e o dia
@@ -86,7 +91,7 @@ export function diaDaEdicao({ dia, naEscala, fora, conhecido }: { dia: string; n
   return conhecido ? { dia, estado: 'folga', motivo: '' } : { dia, estado: 'sem', motivo: '' };
 }
 
-/** A minha escala no Hoje: o hoje (de São Paulo), os 21 dias e os próximos plantões. */
+/** A minha escala no Hoje: o hoje (de São Paulo), os 21 dias até o domingo e os próximos plantões. */
 export interface MinhaEscala {
   hoje: string;
   dias: DiaNaEscala[];
@@ -94,19 +99,19 @@ export interface MinhaEscala {
 }
 
 /**
- * Os 21 dias a partir de hoje e os próximos plantões (os dias trabalhados de plantão nesses mesmos dias: a virada do
- * mês não esconde plantão), dos dias da pessoa. O hoje é o de São Paulo. Sem escala em nenhum dia, null: o bloco não
+ * Os 21 dias a partir de hoje, até o domingo da última semana (#328), e os próximos plantões (os dias trabalhados de
+ * plantão nesses mesmos dias: a virada do mês não esconde plantão), dos dias da pessoa. O hoje é o de São Paulo. Sem escala em nenhum dia, null: o bloco não
  * aparece.
  */
 export function minhaEscala(dias: readonly DiaNaEscala[], agora: number = Date.now()): MinhaEscala | null {
   const hoje = diaEmSaoPaulo(agora);
-  const ate = somarDias(hoje, DIAS_DA_MINHA_ESCALA - 1);
+  const ate = diasDaMinhaEscala(hoje).at(-1)!;
   const daqui = [...dias].filter((d) => d.dia >= hoje && d.dia <= ate).sort((a, b) => a.dia.localeCompare(b.dia));
   if (!daqui.some((d) => d.estado !== 'sem')) return null;
   return { hoje, dias: daqui, plantoes: daqui.filter((d) => d.estado === 'trabalha' && d.plantao) };
 }
 
-/** Uma semana da minha escala (de segunda a domingo, só os dias dos 21): a segunda, o período escrito ("1 a 6/12",
+/** Uma semana da minha escala (de segunda a domingo; a primeira começa hoje, a última vai até o domingo, #328): a segunda, o período escrito ("1 a 6/12",
     "28/12 a 3/1"), os dias, quantos plantões, se é a de hoje e se começa recolhida. */
 export interface SemanaDaMinhaEscala {
   segunda: string;
