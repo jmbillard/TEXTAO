@@ -106,7 +106,43 @@ function medirBordas() {
  * Os quatro cantos de cada tabela fecham (#51): numa captura de perto de cada canto, a linha vertical desce (ou sobe)
  * até a última fileira de pixels da horizontal, e a horizontal vai até a última coluna da vertical, com folga de 0,5 px
  * do CSS (meio pixel da tela não conta; na tela Retina, um). Devolve, por tabela, os cantos abertos e quanto faltou.
+ *
+ * No zoom quebrado (0,9×, #307), a página escalada desenha as beiradas em meio-tom, e um pixel ser "escuro" ou não
+ * depende da posição fracionária da tabela: o limite fixo dava canto aberto num canto que fecha. Ali a conta é pela
+ * cobertura (`cantoPelaCobertura`): a tinta do pixel da quina comparada com a das duas linhas retas do mesmo canto.
  */
+/** O pixel escuro da tela inteira (1×, 2×): o cinza abaixo de 110, como antes (#51). */
+const ESCURO = (255 - 110) / 255;
+/** A tinta a partir da qual a linha passa por um pixel (a beirada em meio-tom, no zoom quebrado). */
+const PASSA = 0.1;
+
+/**
+ * O canto pela cobertura (#307), na captura de perto (`tintas`, de 0 a 1 por pixel) de um canto que abre para (dx, dy).
+ * As linhas retas medem a si mesmas longe da quina: as duas colunas de dentro (do lado oposto ao canto) só têm a
+ * horizontal, e as duas fileiras de dentro só têm a vertical. A fileira de fora é a última da horizontal (b, a tinta
+ * dela ali) e a coluna de fora é a última da vertical (a). Num canto que fecha, o pixel da quina (a coluna de fora na
+ * fileira de fora) tem pelo menos a parte de pixel que as duas linhas cobrem juntas (a × b); num canto aberto, a linha
+ * para antes e ele fica com pouca ou nenhuma tinta. A metade de a × b é a margem do meio-tom. Devolve o que falta, ou
+ * '' quando fecha.
+ */
+function cantoPelaCobertura(tintas, dx, dy) {
+  const h = tintas.length;
+  const w = tintas[0]?.length ?? 0;
+  if (h < 5 || w < 5) return 'captura pequena demais';
+  const dentroX = dx > 0 ? [0, 1] : [w - 1, w - 2];
+  const dentroY = dy > 0 ? [0, 1] : [h - 1, h - 2];
+  const daHorizontal = [...Array(h).keys()].map((y) => Math.max(...dentroX.map((x) => tintas[y][x])));
+  const daVertical = [...Array(w).keys()].map((x) => Math.max(...dentroY.map((y) => tintas[y][x])));
+  const fileiras = [...Array(h).keys()].filter((y) => daHorizontal[y] >= PASSA);
+  const colunas = [...Array(w).keys()].filter((x) => daVertical[x] >= PASSA);
+  if (!fileiras.length || !colunas.length) return 'sem linha';
+  const fora = dy > 0 ? Math.max(...fileiras) : Math.min(...fileiras);
+  const lado = dx > 0 ? Math.max(...colunas) : Math.min(...colunas);
+  const esperado = daVertical[lado] * daHorizontal[fora];
+  const quina = tintas[fora][lado];
+  return quina >= esperado / 2 ? '' : `a quina com ${Math.round(quina * 100)}% de tinta, das linhas ${Math.round(esperado * 100)}%`;
+}
+
 async function medirCantos(p) {
   const dpr = await p.evaluate(() => window.devicePixelRatio || 1);
   const folga = Math.floor(0.5 * dpr + 1e-6);
@@ -130,7 +166,7 @@ async function medirCantos(p) {
     ]) {
       const png = await p.screenshot({ clip: { x: x - R, y: y - R, width: 2 * R, height: 2 * R } });
       // os pixels escuros da captura, lidos no próprio navegador (sem decodificador de PNG no Node)
-      const escuros = await p.evaluate(async (b64) => {
+      const tintas = await p.evaluate(async (b64) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
         await img.decode();
@@ -145,12 +181,19 @@ async function medirCantos(p) {
           const linha = [];
           for (let xx = 0; xx < img.width; xx++) {
             const i = (yy * img.width + xx) * 4;
-            linha.push((d[i] + d[i + 1] + d[i + 2]) / 3 < 110);
+            // a tinta do pixel, de 0 (o papel) a 1 (a linha cheia)
+            linha.push(Math.max(0, Math.min(1, (255 - (d[i] + d[i + 1] + d[i + 2]) / 3) / 255)));
           }
           m.push(linha);
         }
         return m;
       }, png.toString('base64'));
+      if (!Number.isInteger(dpr)) {
+        const falta = cantoPelaCobertura(tintas, dx, dy);
+        if (falta) abertos.push(`${nome} (${falta})`);
+        continue;
+      }
+      const escuros = tintas.map((l) => l.map((t) => t > ESCURO));
       const h = escuros.length;
       const w = escuros[0]?.length ?? 0;
       const linhas = [...Array(h).keys()].filter((yy) => escuros[yy].some(Boolean));
@@ -173,6 +216,31 @@ async function medirCantos(p) {
   return resultado;
 }
 
+/**
+ * A prova da conta pela cobertura (#307): numa página de exemplo no zoom de 0,9×, duas tabelas de 2×2 desenhadas como
+ * o visor desenha (as faixas de 1,5 px em volta das beiradas, nas posições fracionárias da tabela 4 de verdade). Na
+ * primeira os quatro cantos fecham; na segunda, a vertical da direita para 1,5 px antes do fim, e o canto de baixo à
+ * direita fica aberto de propósito. A checagem tem que pegar esse canto, e só ele.
+ */
+async function aChecagemPegaOCantoAberto(navegador, conferir) {
+  const ctx = await navegador.newContext({ viewport: { width: 520, height: 260 }, deviceScaleFactor: 0.9 });
+  const p = await ctx.newPage();
+  const tabela = (topo, curta) => {
+    const faixa = (l, t, w, h) => `<div style="position:absolute;left:${l}px;top:${t}px;width:${w}px;height:${h}px;background:#000"></div>`;
+    const celula = (l, t) => `<div class="docx-table-cell" style="position:absolute;left:${l}px;top:${t}px;width:150px;height:17px"></div>`;
+    return `<div class="docx-table-fragment" style="position:absolute;left:125.078px;top:${topo}px;width:300px;height:34px">
+      ${celula(0, 0)}${celula(150, 0)}${celula(0, 17)}${celula(150, 17)}
+      ${faixa(0, -0.422, 300, 1.5)}${faixa(0, 32.953, 300, 1.5)}${faixa(0, 15.953, 300, 1.5)}
+      ${faixa(-0.734, -0.422, 1.5, 34.844)}${faixa(149.266, -0.422, 1.5, 34.844)}${faixa(299.25, -0.422, 1.5, 34.844 - (curta ? 1.5 : 0))}
+    </div>`;
+  };
+  await p.setContent(`<!doctype html><body style="margin:0;background:#fff"><div class="visor-docx">${tabela(67.156, false)}${tabela(167.156, true)}</div></body>`);
+  const [fecha, aberta] = await medirCantos(p);
+  conferir(fecha.length === 0, `a prova, 0,9x: a tabela que fecha, sem canto aberto${fecha.length ? ` (${fecha.join(', ')})` : ''}`);
+  conferir(aberta.length === 1 && aberta[0].startsWith('de baixo à direita'), `a prova, 0,9x: o canto aberto de propósito é pego, e só ele (${aberta.join(', ') || 'nenhum'})`);
+  await ctx.close();
+}
+
 async function principal() {
   const amb = await subir();
   const navegador = await chromium.launch();
@@ -182,6 +250,7 @@ async function principal() {
     if (!ok) falhou = true;
   };
   try {
+    await aChecagemPegaOCantoAberto(navegador, conferir);
     await semear(amb.api);
     // dois zooms: a vista "Original" do editor larga e a página estreita, como num lado da comparação; e a página
     // estreita na tela Retina (2 pixels por px) e com o zoom do navegador em 90%
