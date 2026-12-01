@@ -32,6 +32,7 @@ import { SUAVE, TROCA_ENTRA_MS, useSentidoDaTroca, VoltarParaHoje } from './topo
 import { useGestoDaSemana } from './gestoDaSemana';
 import { dataPorExtenso, semMovimento } from './util';
 import { useDeslize } from './movimentoDasProducoes';
+import { useColunaQueCabe } from './colunaQueCabe';
 
 /* Montar a pauta (#123): a tela em que a coordenação monta o rascunho do dia, numa grade parecida com a planilha
    (a alternativa A do protótipo aprovado). Abas com os dias da semana, cada uma com o estado do dia (vazio ou
@@ -649,6 +650,9 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const rel = atual ? perto(atual.dia, hoje) : '';
   // a troca de dia (#171): o dia novo chega como a troca da agenda e da Pauta, em vez de trocar seco
   const corpo = useRef<HTMLDivElement>(null);
+  // a coluna lateral cabe na janela, de onde começa até o pé (#332)
+  const coluna = useRef<HTMLElement>(null);
+  useColunaQueCabe(coluna, corpo, atual && vista === 'montar' && !falha ? atual.dia : null);
   const diaNaTela = useRef<string | null>(null);
   const diaAtual = atual?.dia ?? null;
   useLayoutEffect(() => {
@@ -782,7 +786,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
           {colando && <ColarDaPlanilha dados={atual} posicoes={posicoes} jaFora={foraNoDia ?? []} novoId={novoId} fechar={() => setColando(false)} aplicar={aplicarOColado} />}
           <div ref={corpo} className={`montar-corpo${arrastado ? ` arrastando-${arrastado.tipo}` : ''}`}>
           {/* a coluna lateral (#126): para distribuir, sem escala e fora (as ausências, #128) */}
-          <aside className="montar-coluna" aria-label="Coluna lateral">
+          <aside ref={coluna} className="montar-coluna" aria-label="Coluna lateral">
             {erroDaColuna && (
               <p className="aus-erro" role="alert">
                 {erroDaColuna}

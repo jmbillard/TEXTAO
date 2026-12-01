@@ -856,6 +856,15 @@ async function cabecasNiveladas(p, rotulo) {
 
 /** A Carla (editora, com o e-mail no cadastro): o "Minha pauta" no alto, a linha "você" na Semana e, no Dia, a coluna
     dela primeiro, depois o que sobrou e a equipe. */
+/** #332: os horários, a ilha e os turnos na Inter (a regra do #264: a mono é só para a claquete). */
+async function naInter(p, seletores, onde) {
+  for (const seletor of seletores) {
+    const fams = await p.locator(seletor).evaluateAll((els) => els.map((e) => getComputedStyle(e).fontFamily.split(',')[0].replace(/["']/g, '').trim()));
+    assert.ok(fams.length > 0, `${onde}: ${seletor} na tela`);
+    assert.ok(fams.every((f) => /inter/i.test(f)), `${onde}: ${seletor} na Inter (${fams.join(', ')})`);
+  }
+}
+
 async function oDia(navegador, url, tema, teable, api) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
@@ -880,6 +889,7 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.equal((await minha.locator('.pauta-conta-num').textContent()).replace(/\s+/g, ' ').trim(), '0 de 1');
   assert.equal(await minha.locator('.pauta-conta-bolinhas i').count(), 1);
   assert.equal(await minha.locator('.pauta-conta-bolinhas i.sim').count(), 0);
+  await naInter(p, ['.pauta-minha-meta', '.pauta-editor-meta', '.pauta-editor-meta .pauta-turno'], `semana ${nome}`);
   await capturar(p, `07-semana-minha-pauta-${nome}`);
 
   // um clique no dia da Semana abre aquele Dia, com endereço próprio
@@ -924,6 +934,7 @@ async function oDia(navegador, url, tema, teable, api) {
   assert.deepEqual(await checksVerdes(p), [], 'o Dia com a ilha: nenhum check verde');
   assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o Dia com a ilha: nenhum check verde · sem letra à mão nem texto torto (#262)');
   assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'o Dia com a ilha: nenhum check verde'}`);
+  await naInter(p, ['.pauta-coluna-topo .pauta-turno', '.pauta-coluna-ilha'], `dia ${nome}`);
   await capturar(p, `08-dia-ilha-${nome}`, false);
   // a contagem de cada coluna
   assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-conta-num').textContent()).replace(/\s+/g, ' ').trim(), '0 de 2');
@@ -1027,6 +1038,7 @@ async function oDiaNoCelular(navegador, url, tema) {
   // #287: no celular também, as cabeças niveladas e o anel no Bruno
   await cabecasNiveladas(p, `dia ${nome}`);
   await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira'), `dia ${nome}`);
+  await naInter(p, ['.pauta-coluna-topo .pauta-turno', '.pauta-coluna-ilha'], `dia ${nome}`);
   await capturar(p, `09-dia-${nome}`);
   // a ficha no celular: a tela toda
   await cardDe(p.locator('.pauta-coluna.eu'), 'Festa da Vila').locator('.pauta-claquete-botao').tap();

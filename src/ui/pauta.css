@@ -62,7 +62,7 @@
 .pauta-folha-topo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
 .pauta-minha-topo { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 14px; }
 .pauta-minha-quem h2 { margin: 4px 0 0; font: 400 27px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); }
-.pauta-minha-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font: 500 12.5px var(--mono); color: var(--tinta2); }
+.pauta-minha-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); }
 
 /* a contagem "N de M": o número vira quando muda; uma bolinha por claquete, laranja quando a arte chegou */
 .pauta-conta { text-align: right; }
@@ -185,14 +185,14 @@
 .pauta-editor { padding: 12px; font-weight: 400; }
 .pauta-editor-linha { display: flex; align-items: center; gap: 9px; min-width: 0; font: 600 13.5px/1.3 var(--sans); color: var(--tinta); }
 .pauta-editor .pauta-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pauta-editor-meta { display: block; margin: 4px 0 0 37px; font: 500 11px var(--mono); color: var(--tinta3); }
+.pauta-editor-meta { display: block; margin: 4px 0 0 37px; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); }
 tr.eu > td, tr.eu > th { background: color-mix(in srgb, var(--ultra-suave) 22%, var(--cartao)); }
 tr.eu > td.pauta-celula.hoje { background: color-mix(in srgb, var(--ultra-suave) 62%, var(--cartao)); }
 tr.eu .pauta-avatar { background: var(--ultra-tinta); color: var(--papel); }
 tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--tinta3); }
 .pauta-celula { padding: 9px 10px 11px; }
 .pauta-celula-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 22px; margin-bottom: 2px; }
-.pauta-turno { font: 500 11.5px var(--mono); color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pauta-turno { font: 500 12px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* o horário da semana fica na coluna do editor (#227); a célula com outro horário (troca de turno, plantão) o mostra
    levemente destacado, no fundo tingido */
 .pauta-editor-meta .pauta-turno { font-size: inherit; color: var(--tinta2); }
@@ -330,7 +330,7 @@ tr.sem-editor .pauta-nome { font-weight: 500; font-style: italic; color: var(--t
    na mesma ilha, com a bolinha da falta e o fundo levemente tingido (sem "unha") */
 .pauta-meta-parte::before { content: '·'; margin-right: 10px; color: var(--tinta3); }
 .pauta-coluna-onde { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
-.pauta-coluna-ilha { font: italic 500 12px var(--mono); color: var(--tinta3); white-space: nowrap; }
+.pauta-coluna-ilha { font: 600 12px var(--sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: var(--tinta3); white-space: nowrap; }
 .pauta-ilha-dividida { display: flex; align-items: baseline; gap: 6px; width: fit-content; max-width: 100%; margin-top: 8px; padding: 4px 9px 4px 8px; border-radius: 8px; background: var(--falta-fundo); font: 500 11.5px/1.35 var(--sans); color: var(--falta); animation: pauta-ilha-dividida-entra 0.32s var(--suave, ease-out) both; }
 .pauta-ilha-dividida .bolinha-estado { transform: translateY(-1px); }
 @keyframes pauta-ilha-dividida-entra { from { opacity: 0; transform: translateY(-3px); } }
