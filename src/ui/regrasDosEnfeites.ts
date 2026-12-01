@@ -1,4 +1,4 @@
-/* Os enfeites de fim de ano do Hoje (a tela inicial), da Fila e da Agenda: o Natal de 1º a 25 de dezembro e o Ano Novo de 26 de
+/* Os enfeites de fim de ano (a cabeça do Hoje e as bolas do logo da barra do topo, #319): o Natal de 1º a 25 de dezembro e o Ano Novo de 26 de
    dezembro a 1º de janeiro, sempre pelo relógio de Brasília. No dia 2 de janeiro tudo some. Quem não quiser desliga
    no perfil ("Enfeites"); a escolha fica só neste navegador. */
 

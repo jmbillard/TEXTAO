@@ -772,7 +772,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
             )}
             <CaixinhaDoDesfazer caixinha={caixinhaDoAviso ?? outraCaixinha} />
           </main>
-          {/* os enfeites de fim de ano (#310): a mesma camada da Fila, nos vãos do Hoje */}
+          {/* os enfeites de fim de ano (#310, #319): só na cabeça do Hoje (as bolas do logo vêm com a MarcaDoTopo) */}
           {enfeite && <Enfeites tema={enfeite} />}
         </div>
       </PrazoNaTela.Provider>

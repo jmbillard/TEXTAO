@@ -1,9 +1,8 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { CRITERIOS, duracaoDoPeriodo, NOME_DO_CRITERIO, periodoNaContagem, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
 import { Rabisco } from './pecas';
 import { semMovimento } from './util';
-import { AnoNovoNaAgenda } from './Enfeites';
 
 /* O topo da Agenda, no celular (#41) e no computador: o período do seletor, o resumo dos dias à vista, o
    "voltar para hoje" e, no computador, o cabeçalho de cada dia. Quando os dias à vista mudam, os números contam do
@@ -335,9 +334,6 @@ export function Periodo({ dia1, mes1, dia2, mes2, mesesApagados, largura, semana
     (`escrever`). */
 export function TopoDoDia({ d, numero = d.numero, marcas = true, escrever: escreve = false }: { d: DiaDaSemana; numero?: number; marcas?: boolean; escrever?: boolean }) {
   const marca = marcas ? d.marca : '';
-  // os enfeites de Ano Novo: o dia 1º, quando é "amanhã" (no dia 31) ou "hoje", vira "2027!" à mão
-  const anoNovo = useContext(AnoNovoNaAgenda);
-  const virada = anoNovo && d.iso === `${anoNovo}-01-01` && (marca === 'amanhã' || marca === 'hoje') ? `${anoNovo}!` : undefined;
   const rel = useRef<HTMLSpanElement>(null);
   const antes = useRef(marca);
   useLayoutEffect(() => {
@@ -355,7 +351,7 @@ export function TopoDoDia({ d, numero = d.numero, marcas = true, escrever: escre
         <span className="dia-sem">{d.diaDaSemana}</span>
         <span className="dia-num">{numero}</span>
         {marca && (
-          <span ref={rel} className={`dia-rel${virada ? ' virada' : ''}`} data-virada={virada}>
+          <span ref={rel} className="dia-rel">
             {marca}
           </span>
         )}

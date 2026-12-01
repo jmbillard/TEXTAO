@@ -1,15 +1,17 @@
-// Ponta a ponta dos enfeites de fim de ano (#310), rodado à parte do vitest: `npm run e2e:enfeites`.
+// Ponta a ponta dos enfeites de fim de ano (#310, #319), rodado à parte do vitest: `npm run e2e:enfeites`.
 //
 // Sobe o servidor e o Vite com os dados do e2e do Hoje (inicio.cjs: o Teable e o Trello de mentira, pessoas fictícias)
 // e fixa o relógio do navegador (`page.clock`). Confere, no navegador:
-// 1. 10/12, sem nada guardado: os enfeites de Natal estão no Hoje (ligados de fábrica), no computador e no celular, e
-//    continuam na Fila; nenhuma peça cobre um controle do topo (o menu, #305, a lupa e o perfil), a cabeça do Hoje ou
-//    os blocos, e o ponto do meio de cada controle do topo é dele (nenhum enfeite rouba o clique);
-// 2. 31/12 às 22h: as taças e a contagem ("faltam 2h00 para 2027") no Hoje, sem cobrir nada; da Fila, o clique no
-//    "Hoje" do menu leva ao Hoje;
-// 3. 1º/1: o "2027!" no Hoje;
-// 4. o perfil (o de toda tela, aqui o do Hoje) desliga: os enfeites somem na hora, continuam desligados ao recarregar
-//    e voltam ao ligar de novo.
+// 1. 10/12, sem nada guardado (ligados de fábrica), no computador e no celular: sem o gorro e sem o varal do alto da
+//    barra do topo; o Hoje com o varal da cabeça (as lâmpadas piscando cada uma no seu tempo, com o brilho) e as bolas
+//    do logo; a Fila e as Produções só com as bolas do logo (nem varal, nem neve, nem a régua da agenda); nenhuma peça
+//    cobre um controle do topo, a cabeça do Hoje ou os blocos, e o ponto do meio de cada controle do topo é dele;
+// 2. as bolas do logo, sem o gorro, nos 5 estilos, sem cobrir os controles do topo;
+// 3. 31/12 às 22h: as taças e a contagem ("faltam 2h00 para 2027") na cabeça do Hoje, sem cobrir nada; a Fila sem
+//    nada (no Ano Novo não há enfeite pendurado no logo); da Fila, o clique no "Hoje" do menu leva ao Hoje;
+// 4. 1º/1: o "2027!" no Hoje;
+// 5. o perfil (o de toda tela, aqui o do Hoje) desliga: os enfeites somem na hora (também as bolas do logo),
+//    continuam desligados ao recarregar e voltam ao ligar de novo.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:enfeites
@@ -29,9 +31,9 @@ const NATAL = '2026-12-10T15:00:00-03:00';
 const DIA_31 = '2026-12-31T22:00:00-03:00';
 const DIA_1 = '2027-01-01T10:00:00-03:00';
 
-async function abrir(b, s, { quando, hash = '#/', celular = false }) {
-  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+async function abrir(b, s, { quando, hash = '#/', celular = false, email = LIA }) {
+  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
   await p.clock.setFixedTime(new Date(quando));
   const erros = [];
@@ -54,7 +56,7 @@ async function desenhada(p, peca) {
 const cobertos = (p) =>
   p.evaluate(() => {
     const R = (e) => e.getBoundingClientRect();
-    const pecas = [...document.querySelectorAll('.enfeites :is(.lampada, .bola, .tacas, .contagem-mao, .estouro, .floco, .confete .pedaco)')].map((e) => ({ e, r: R(e) })).filter((x) => x.r.width > 0);
+    const pecas = [...document.querySelectorAll('.enfeites :is(.lampada, .bola, .tacas, .contagem-mao)')].map((e) => ({ e, r: R(e) })).filter((x) => x.r.width > 0);
     const controles = [...document.querySelectorAll('.barra-topo :is(a, button, input), .barra-topo .lupa-do-topo, .barra-topo .perfil, .hoje-cabeca h1, .hoje-resumo > *, .hoje-bloco')]
       .filter((e) => !e.closest('.bib-marca'))
       .map((e) => ({ e, r: R(e) }))
@@ -74,79 +76,147 @@ const cobertos = (p) =>
     return [...new Set(fora)];
   });
 
+/** O que sobrou de cada peça que saiu no #319 (o gorro, o varal do topo, a neve, os fogos, o confete, a régua da agenda,
+    o "2027!" da agenda) e as lâmpadas fora da cabeça do Hoje. Vazio é o certo. */
+const pecasQueSairam = (p) =>
+  p.evaluate(() => {
+    const fora = [...document.querySelectorAll('.enfeites :is(.gorro, .floco, .estouro, .confete), .dia-rel.virada')].map((e) => e.getAttribute('class'));
+    const cabeca = document.querySelector('.hoje-cabeca')?.getBoundingClientRect();
+    for (const l of document.querySelectorAll('.enfeites .lampada')) {
+      const r = l.getBoundingClientRect();
+      // a lâmpada só na linha do título do Hoje (a cabeça), nunca no alto da barra do topo
+      if (!cabeca || r.top < cabeca.top - 14 || r.bottom > cabeca.bottom + 24) fora.push(`lâmpada em ${Math.round(r.left)},${Math.round(r.top)}`);
+    }
+    return fora;
+  });
+
+/** As bolas de fora do logo: no Hoje, só as da cabeça; nas outras telas, nenhuma. Devolve [no logo, fora do logo]. */
+const bolas = (p) =>
+  p.evaluate(() => {
+    const todas = [...document.querySelectorAll('.enfeites .bola')];
+    const noLogo = todas.filter((b) => b.closest('.bib-marca .bolas-do-logo')).length;
+    return [noLogo, todas.length - noLogo];
+  });
+
+/** As lâmpadas piscam cada uma no seu tempo (#319): os ciclos e os começos diferentes, e o brilho na cor de cada uma. */
+const pisca = (p) =>
+  p.evaluate(() => {
+    const ls = [...document.querySelectorAll('.enfeites .lampada')];
+    const ciclos = new Set(ls.map((l) => getComputedStyle(l.querySelector('.vidro')).animationDuration));
+    const atrasos = new Set(ls.map((l) => getComputedStyle(l.querySelector('.vidro')).animationDelay));
+    const brilhos = ls.filter((l) => getComputedStyle(l.querySelector('.halo')).animationName === 'enfeite-brilha' && /^url\(/.test(l.querySelector('.halo').getAttribute('fill'))).length;
+    return { n: ls.length, ciclos: ciclos.size, atrasos: atrasos.size, brilhos };
+  });
+
 async function rodar() {
   const s = await montar();
   const b = await chromium.launch();
   try {
-    /* ---------- 1. o Natal, ligado de fábrica, no Hoje e na Fila ---------- */
+    /* ---------- 1. o Natal: o Hoje com o varal da cabeça; as outras telas só com as bolas do logo ---------- */
     for (const celular of [false, true]) {
       const onde = celular ? 'no celular' : 'no computador';
       const { ctx, p, erros } = await abrir(b, s, { quando: NATAL, celular });
       await p.locator('.hoje-mesa').waitFor();
-      await desenhada(p, '.gorro');
+      await desenhada(p, '.lampada');
       assert.equal(await p.locator('.pagina.hoje > .enfeites').getAttribute('data-tema'), 'natal');
       assert.equal(await p.evaluate(() => localStorage.getItem('promeiro.enfeites')), null, 'nada guardado');
-      assert.ok((await p.locator('.enfeites .bola').count()) >= 1, 'as bolas');
-      if (!celular) assert.ok((await p.locator('.enfeites .lampada').count()) > 0, 'o varal');
+      assert.deepEqual(await pecasQueSairam(p), [], `o Natal no Hoje ${onde}: sem o gorro e sem o varal do topo`);
+      const [noLogo, naCabeca] = await bolas(p);
+      assert.equal(noLogo, celular ? 1 : 2, 'as bolas do logo');
+      assert.ok(naCabeca >= 1, 'as bolas do varal da cabeça');
+      const { n, ciclos, atrasos, brilhos } = await pisca(p);
+      assert.ok(n >= 4 && ciclos > n / 2 && atrasos > n / 2, `as lâmpadas piscam cada uma no seu tempo (${n}, ${ciclos} ciclos, ${atrasos} começos)`);
+      assert.equal(brilhos, n, 'cada lâmpada com o brilho na cor dela');
       assert.deepEqual(await cobertos(p), [], `o Natal no Hoje ${onde}: nada coberto`);
-      ok(`10/12, sem nada guardado: o Natal no Hoje ${onde}, sem cobrir o menu, a lupa, o perfil nem os blocos`);
-      await p.goto(`${s.url}#/designer`);
-      await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
-      await desenhada(p, '.gorro');
-      assert.equal(await p.locator('.pagina > .enfeites').getAttribute('data-tema'), 'natal');
-      assert.deepEqual(await cobertos(p), [], `o Natal na Fila ${onde}: nada coberto`);
-      ok(`a Fila continua com o Natal ${onde}, sem cobrir o topo`);
+      ok(`10/12, sem nada guardado: o Hoje ${onde} com o varal da cabeça (piscando, com brilho) e as bolas do logo, sem gorro nem varal do topo, sem cobrir nada`);
+      for (const [hash, nome] of [['#/designer', 'Fila'], ['#/designer/producoes', 'Produções']]) {
+        await p.goto(`${s.url}${hash}`);
+        await p.locator(`.caminhos-do-topo > a[aria-current="page"][aria-label="${nome}"]`).waitFor();
+        await p.locator('.bib-marca .bolas-do-logo .bola').first().waitFor();
+        await p.waitForTimeout(700);
+        assert.equal(await p.locator('.pagina > .enfeites').count(), 0, `${nome}: sem a camada (nem varal, nem neve, nem régua)`);
+        assert.deepEqual(await pecasQueSairam(p), [], `${nome} ${onde}: nada do que saiu`);
+        assert.deepEqual(await bolas(p), [celular ? 1 : 2, 0], `${nome} ${onde}: só as bolas do logo`);
+        assert.deepEqual(await cobertos(p), [], `o Natal na ${nome} ${onde}: nada coberto`);
+        ok(`a ${nome} ${onde} só com as bolas do logo, sem cobrir o topo`);
+      }
       assert.deepEqual(erros, []);
       await ctx.close();
     }
 
-    /* ---------- 2. o dia 31: as taças e a contagem; o clique no "Hoje" ---------- */
+    /* ---------- 2. as bolas do logo, sem o gorro, nos 5 estilos ---------- */
+    const h = { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' };
+    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+      assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
+      const { ctx, p, erros } = await abrir(b, s, { quando: NATAL, hash: '#/designer' });
+      await p.locator('.bib-marca .bolas-do-logo .bola').first().waitFor();
+      await p.waitForTimeout(700);
+      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+      assert.deepEqual(await pecasQueSairam(p), [], `${estilo}: sem o gorro`);
+      assert.deepEqual(await bolas(p), [2, 0], `${estilo}: só as bolas do logo`);
+      assert.deepEqual(await cobertos(p), [], `${estilo}: nada coberto`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
+    ok('nos 5 estilos: as bolas no logo, sem o gorro, sem cobrir o topo');
+
+    /* ---------- 3. o dia 31: as taças e a contagem na cabeça do Hoje; o clique no "Hoje" ---------- */
     for (const celular of [false, true]) {
       const onde = celular ? 'no celular' : 'no computador';
       const { ctx, p, erros } = await abrir(b, s, { quando: DIA_31, celular });
       await p.locator('.hoje-mesa').waitFor();
-      await desenhada(p, '.tacas');
+      await desenhada(p, '.contagem-mao');
       assert.equal(await p.locator('.pagina.hoje > .enfeites').getAttribute('data-tema'), 'ano-novo');
       assert.equal((await p.locator('.enfeites .contagem-mao').innerText()).trim(), 'faltam 2h00 para 2027');
+      if (!celular) assert.equal(await p.locator('.enfeites .tacas').count(), 1, 'as taças na cabeça');
+      assert.equal(await p.locator('.bolas-do-logo').count(), 0, 'no Ano Novo, nada pendurado no logo');
+      assert.deepEqual(await pecasQueSairam(p), [], `o dia 31 no Hoje ${onde}: sem fogos nem confete`);
       assert.deepEqual(await cobertos(p), [], `o dia 31 no Hoje ${onde}: nada coberto`);
-      ok(`31/12 às 22h: as taças e a contagem no Hoje ${onde}, sem cobrir nada`);
+      ok(`31/12 às 22h: as taças e a contagem na cabeça do Hoje ${onde}, sem cobrir nada`);
       await p.goto(`${s.url}#/designer`);
       await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
-      await p.locator('.enfeites').waitFor({ state: 'attached' });
       await p.waitForTimeout(600);
-      assert.deepEqual(await cobertos(p), [], `o dia 31 na Fila ${onde}: nada coberto`);
+      assert.equal(await p.locator('.enfeites').count(), 0, `o dia 31 na Fila ${onde}: nada`);
       await p.locator('.caminhos-do-topo > a[aria-label="Hoje"]').click();
       await p.locator('.hoje-mesa').waitFor();
       assert.equal(new URL(p.url()).hash, '#/');
-      ok(`da Fila, o clique no "Hoje" do menu leva ao Hoje ${onde} (as taças não roubam o clique)`);
+      ok(`a Fila ${onde} sem nada no Ano Novo; o clique no "Hoje" do menu leva ao Hoje`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
 
-    /* ---------- 3. o dia 1º: o ano novo ---------- */
+    /* ---------- 4. o dia 1º: o ano novo ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { quando: DIA_1 });
       await p.locator('.hoje-mesa').waitFor();
       await desenhada(p, '.contagem-mao');
       assert.equal((await p.locator('.enfeites .contagem-mao').innerText()).trim(), '2027!');
+      assert.deepEqual(await pecasQueSairam(p), [], 'o dia 1º no Hoje: nada do que saiu');
       assert.deepEqual(await cobertos(p), [], 'o dia 1º no Hoje: nada coberto');
       ok('1º/1: o "2027!" no Hoje');
+      await p.goto(`${s.url}#/designer`);
+      await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator('.enfeites, .dia-rel.virada').count(), 0, 'o dia 1º na Fila: nada (nem o "2027!" da agenda)');
+      ok('1º/1: a Fila sem nada');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
 
-    /* ---------- 4. o perfil desliga, e fica desligado ao recarregar ---------- */
+    /* ---------- 5. o perfil desliga, e fica desligado ao recarregar ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { quando: NATAL });
       await p.locator('.hoje-mesa').waitFor();
-      await desenhada(p, '.gorro');
+      await desenhada(p, '.lampada');
       await p.locator('.barra-topo .perfil-botao').click();
       const escolha = p.getByRole('radiogroup', { name: 'Enfeites' });
       await escolha.waitFor();
       assert.equal(await escolha.getByRole('radio', { name: 'Ligados', exact: true }).getAttribute('aria-checked'), 'true');
       await escolha.getByRole('radio', { name: 'Desligados' }).click();
-      await p.locator('.enfeites').waitFor({ state: 'detached' });
-      ok('o perfil do Hoje desliga: os enfeites somem na hora');
+      await p.locator('.enfeites').first().waitFor({ state: 'detached' });
+      assert.equal(await p.locator('.enfeites').count(), 0, 'nem a cabeça nem as bolas do logo');
+      ok('o perfil do Hoje desliga: os enfeites somem na hora, também as bolas do logo');
       await p.reload();
       await p.locator('.hoje-mesa').waitFor();
       await p.waitForTimeout(800);
@@ -159,7 +229,7 @@ async function rodar() {
       ok('continuam desligados ao recarregar, no Hoje e na Fila');
       await p.locator('.barra-topo .perfil-botao').click();
       await p.getByRole('radiogroup', { name: 'Enfeites' }).getByRole('radio', { name: 'Ligados', exact: true }).click();
-      await desenhada(p, '.gorro');
+      await p.locator('.bib-marca .bolas-do-logo .bola').first().waitFor();
       assert.equal(await p.evaluate(() => localStorage.getItem('promeiro.enfeites')), null);
       ok('ligados de novo, voltam e nada fica guardado');
       assert.deepEqual(erros, []);

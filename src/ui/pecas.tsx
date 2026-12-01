@@ -8,6 +8,7 @@ import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
 import { Icone } from './icones';
 import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
+import { BolasDoLogo } from './Enfeites';
 import { riscoDoEstilo } from '../modelo/estiloVisual';
 
 /** Os traços do círculo à caneta (viewBox 0 0 64 44, pathLength 1): a contagem de artes da fila e o pôster da prévia. */
@@ -472,10 +473,11 @@ export const Marca = () => (
   </span>
 );
 
-/** O logo na barra do topo (#269): leva ao Hoje, a tela inicial. */
+/** O logo na barra do topo (#269): leva ao Hoje, a tela inicial. No Natal, com as bolas penduradas (#319). */
 export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
   return (
     <h1 className="bib-marca">
+      <BolasDoLogo />
       {hoje ? (
         <a
           href="#/"

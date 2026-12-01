@@ -25,7 +25,7 @@ import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meu
 import { aplicarTema, temaSalvo, type Tema } from './tema';
 import { EscolhaDaTextura } from './TexturaDoPapel';
 import { EscolhaDoEstilo } from './EstiloVisual';
-import { AnoNovoNaAgenda, Enfeites, useEnfeite, useEnfeitesLigados, useTemaDaData } from './Enfeites';
+import { useEnfeitesLigados, useTemaDaData } from './Enfeites';
 import { ligarEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
 import { sair, type Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
@@ -1074,9 +1074,6 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
 export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
-  // os enfeites de fim de ano (#310: também no Hoje), não com a comparação aberta por cima
-  const enfeiteLigado = useEnfeite();
-  const enfeite = aoFundo ? null : enfeiteLigado;
   // tirar da fila: some na hora, mas só é apagado depois de alguns segundos, para dar tempo de desfazer
   const [saindo, setSaindo] = useState<Resumo | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<'prontos' | 'revisar' | null>(null);
@@ -1561,13 +1558,10 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
       </main>
       {!vazio && roteiros && (enviados.length > 0 || (!!termo && todos.some(noTrello))) && (
-        <AnoNovoNaAgenda.Provider value={enfeite?.anoNovo ?? null}>
-          <NoTrello lista={enviados} busca={busca} eu={eu} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
-        </AnoNovoNaAgenda.Provider>
+        <NoTrello lista={enviados} busca={busca} eu={eu} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
       )}
       <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />
       <Ponteiros lista={Object.values(ponteiros)} />
-      {enfeite && <Enfeites tema={enfeite} />}
     </div>
   );
 }
