@@ -10,6 +10,7 @@
 // - as vagas (#261): o item que entra numa lista abre o espaço e o que sai fecha, a altura passando por valores
 //   intermediários, sem o vizinho pular; com o movimento reduzido, nada anima.
 // - o PROMeiro sóbrio (#262): nenhum texto na letra à mão (a Caveat, ou qualquer cursiva) e nenhum texto inclinado.
+// - o texto inteiro nos botões (#348): nenhuma letra com a descida (g, j, p, q, y) ou o topo cortados pela caixa visível.
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -410,4 +411,66 @@ async function botoesDescentrados(p, raiz = null) {
   }, raiz);
 }
 
-module.exports = { botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/**
+ * #348: o texto dos botões inteiro, sem a descida das letras (g, j, p, q, y) nem o topo cortados. Para cada botão à vista
+ * (`button`, `.botao`, `[role="button"]` e os links que se expandem), mede a caixa de cada texto (o `Range`: a altura da
+ * letra, da subida à descida da fonte) contra a caixa visível: a de todo pai do texto que corta na altura (o
+ * `overflow-y` que não é `visible`), até o próprio botão. Só na altura: o corte de lado é do texto que se abre ou da
+ * reticência (o `overflow: clip visible`). Devolve os que passam de 0,5 px, com o texto e quanto; a lista vazia é o certo.
+ */
+async function textoCortadoNosBotoes(p, raiz = null) {
+  return p.evaluate((sel) => {
+    const base = sel ? document.querySelector(sel) : document;
+    if (!base) return [`sem ${sel}`];
+    const aVista = (e) => {
+      for (let x = e; x && x.nodeType === 1; x = x.parentElement) {
+        const c = getComputedStyle(x);
+        if (c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) < 0.05) return false;
+      }
+      return true;
+    };
+    // só o corte na altura conta (o `overflow: clip visible` corta de lado e deixa a altura livre)
+    const corta = (e) => getComputedStyle(e).overflowY !== 'visible';
+    const cortaDeLado = (e) => getComputedStyle(e).overflowX !== 'visible';
+    const botoes = [...base.querySelectorAll('button, .botao, [role="button"], a.botao-que-se-expande')];
+    return botoes.flatMap((b) => {
+      const rb = b.getBoundingClientRect();
+      if (rb.width < 1 || rb.height < 1 || !aVista(b)) return [];
+      const andar = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      const erros = [];
+      for (let n = andar.nextNode(); n; n = andar.nextNode()) {
+        if (!n.nodeValue.trim() || !n.parentElement || !aVista(n.parentElement)) continue;
+        const faixa = document.createRange();
+        faixa.selectNodeContents(n);
+        const t = faixa.getBoundingClientRect();
+        if (t.width < 1 || t.height < 1) continue;
+        // a caixa visível: a de cada um que corta, do pai do texto até o próprio botão (o botão que não corta deixa a
+        // letra passar da borda sem cortar nada)
+        let topo = -Infinity;
+        let fundo = Infinity;
+        let largura = rb.width;
+        let quem = '';
+        for (let x = n.parentElement; x && x !== b.parentElement; x = x.parentElement) {
+          if (cortaDeLado(x)) largura = Math.min(largura, x.getBoundingClientRect().width);
+          if (!corta(x)) continue;
+          const r = x.getBoundingClientRect();
+          const c = getComputedStyle(x);
+          const t2 = r.top + parseFloat(c.borderTopWidth);
+          const f2 = r.bottom - parseFloat(c.borderBottomWidth);
+          if (t2 > topo || f2 < fundo) quem = String(x.className).trim() ? `.${String(x.className).trim().split(/\s+/).join('.')}` : x.tagName.toLowerCase();
+          topo = Math.max(topo, t2);
+          fundo = Math.min(fundo, f2);
+        }
+        // o texto que se abre ainda fechado (a caixa sem largura) não está à vista
+        if (largura < 1) continue;
+        const cima = topo - t.top;
+        const baixo = t.bottom - fundo;
+        const cortes = [cima > 0.5 && `topo ${cima.toFixed(1)} px`, baixo > 0.5 && `descida ${baixo.toFixed(1)} px`].filter(Boolean);
+        if (cortes.length && quem) erros.push(`${(b.getAttribute('aria-label') || b.textContent).trim().slice(0, 40)} [${n.nodeValue.trim().slice(0, 20)}] (${cortes.join(', ')}, por ${quem})`);
+      }
+      return erros;
+    });
+  }, raiz);
+}
+
+module.exports = { textoCortadoNosBotoes, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };

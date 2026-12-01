@@ -224,6 +224,19 @@ function descricaoDoCard(artes, existentes) {
 }
 
 /** A complexidade da arte que chegou no envio: 1, 2 ou 3 (BAIXA, MÉDIA, ALTA); o resto vale BAIXA. */
+/**
+ * A pos que deixa o card em 2º na lista (#348): entre a do 1º e a do 2º, na ordem das pos. Lista vazia ou com um card
+ * só (sem contar o próprio card, se já estiver nela): 'bottom', o fim.
+ * @param cards a resposta do GET /lists/{id}/cards ([{ id, pos }])
+ */
+export function posicaoEmSegundo(cards, cardId) {
+  const pos = (Array.isArray(cards) ? cards : [])
+    .filter((c) => c && c.id !== cardId && typeof c.pos === 'number' && Number.isFinite(c.pos))
+    .map((c) => c.pos)
+    .sort((a, b) => a - b);
+  return pos.length < 2 ? 'bottom' : (pos[0] + pos[1]) / 2;
+}
+
 export const nivelDeComplexidade = (v) => ([1, 2, 3].includes(Number(v)) ? Number(v) : 1);
 
 /** A complexidade do card: a maior das artes a produzir (a que já existe não conta); sem nenhuma, BAIXA. */
@@ -1264,6 +1277,14 @@ export function criarTrello(env, deps = {}) {
   }
   /** Move o card para a lista. */
   const moverCard = (card, lista) => trello('PUT', `/cards/${encodeURIComponent(card)}`, { consulta: { idList: lista } });
+  /**
+   * O Entregar (#348): move o card para a lista em 2º, logo abaixo do 1º, como a equipe faz à mão. As posições da lista
+   * vêm numa leitura só, na hora; sem conseguir lê-las, o card vai para o fim (a entrega não para por isso).
+   */
+  async function entregarCard(card, lista) {
+    const cards = await trello('GET', `/lists/${encodeURIComponent(lista)}/cards`, { consulta: { fields: 'pos' } }).catch(() => []);
+    return trello('PUT', `/cards/${encodeURIComponent(card)}`, { consulta: { idList: lista, pos: posicaoEmSegundo(cards, card) } });
+  }
 
   /* ---------- o card aberto da tela de produções (#160): o prazo e o checklist das artes ---------- */
   /** O prazo (due) do card (#222): o instante do prazo da Produção (o dia e a hora de São Paulo, já em UTC); null limpa.
@@ -1768,5 +1789,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, entregarCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }
