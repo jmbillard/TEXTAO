@@ -205,8 +205,11 @@ async function trocarDeArea(navegador, url) {
   console.log('ok: "PROMeiro / designer ▾" troca para o Redator e o Editor, cada um com o endereço e os roteiros dele');
 
   // recarregar na raiz (#269): o PROMeiro abre no Hoje, a tela inicial de todos (o "abrir na última área" saiu)
+  // (o Hoje do Caio, redator e editor, não tem bloco de trabalho: os do Designer são de quem atribui arte, e os Avisos
+  // só abrem com o primeiro aviso; a mesa fica vazia, e o que mostra a tela é a cabeça "Hoje")
   await p.goto(url);
-  await p.locator('.hoje-mesa').waitFor();
+  await p.locator('.pagina.hoje .hoje-cabeca h1').waitFor();
+  assert.equal(await p.locator('.hoje-mesa').count(), 1, 'a mesa do Hoje');
   assert.equal(hashDe(p), '');
   assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('aria-label'), 'Hoje');
   console.log('ok: a raiz abre no Hoje, também depois de usar outra área');
@@ -465,8 +468,8 @@ async function roteiroAberto(navegador, url, db) {
 
 async function umaAreaSo(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '', OUTRA, { viewport: { width: 1440, height: 900 } });
-  // a raiz é o Hoje (#269)
-  await p.locator('.hoje-mesa').waitFor();
+  // a raiz é o Hoje (#269): a cabeça "Hoje" (a mesa pode estar vazia, sem bloco para o papel e sem aviso)
+  await p.locator('.pagina.hoje .hoje-cabeca h1').waitFor();
   await p.waitForTimeout(300);
   assert.equal(await p.locator('.seletor-area').count(), 0, 'sem cadastro, uma área só: sem o seletor');
   assert.equal(hashDe(p), '');
