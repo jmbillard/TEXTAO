@@ -134,6 +134,42 @@ export function recusaDaHeranca(id: string, base: string | null, papeis: readonl
   return null;
 }
 
+/* ---------- as funções que não se misturam (#326) ---------- */
+
+/** As funções do trabalho, pela permissão que dá cada uma: o Redator escreve roteiros, o Editor edita chamadas e o
+    Designer atribui arte. O Redator não se mistura com as outras duas (o Editor e o Designer juntos, sim). */
+const FUNCOES: readonly { nome: string; permissao: Permissao }[] = [
+  { nome: 'Redator', permissao: 'escrever' },
+  { nome: 'Editor', permissao: 'editar' },
+  { nome: 'Designer', permissao: 'producoes' },
+];
+
+/** As funções que o papel mistura (["Redator", "Editor"]), ou [] quando não mistura. O Administrador pode tudo e não
+    conta; os Produtores herdam só os da sua equipe. */
+export function funcoesMisturadas(id: string, permissoes: readonly string[]): string[] {
+  if (id === ADMIN || !permissoes.includes('escrever')) return [];
+  const outras = FUNCOES.slice(1).filter((f) => permissoes.includes(f.permissao));
+  return outras.length ? [FUNCOES[0].nome, ...outras.map((f) => f.nome)] : [];
+}
+
+/** "Redator e Editor", "Redator, Editor e Designer". */
+export const textoDaMistura = (funcoes: readonly string[]) => (funcoes.length > 1 ? `${funcoes.slice(0, -1).join(', ')} e ${funcoes.at(-1)}` : (funcoes[0] ?? ''));
+
+/**
+ * Por que a mudança nos papéis (de `antes` para `depois`) não vale: um papel, ou quem herda dele, passaria a misturar o
+ * Redator com o Editor ou com o Designer. A mistura que já havia antes (o conflito de antes, para o administrador
+ * resolver) não trava as outras mudanças nem o desligar; só não pode crescer.
+ */
+export function recusaDaMistura(antes: readonly Papel[], depois: readonly Papel[]): string | null {
+  for (const p of depois) {
+    const agora = funcoesMisturadas(p.id, permissoesDoPapel(p.id, depois));
+    if (!agora.length) continue;
+    const era = antes.some((a) => a.id === p.id) ? funcoesMisturadas(p.id, permissoesDoPapel(p.id, antes)) : [];
+    if (agora.some((f) => !era.includes(f))) return `O ${p.nome} ficaria ${textoDaMistura(agora)}: o Redator não se mistura com o Editor nem com o Designer.`;
+  }
+  return null;
+}
+
 /** Os papéis que herdam deste (direto ou não): os que perdem a base se ele sair. */
 export const herdeirosDe = (id: string, papeis: readonly Pick<Papel, 'id' | 'herda'>[]) => papeis.filter((p) => p.id !== id && basesDe(p.id, papeis).includes(id)).map((p) => p.id);
 

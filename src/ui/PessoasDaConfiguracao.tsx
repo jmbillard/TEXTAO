@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { type AcaoNasPessoas, type NovidadeDoQuadro, type PessoaComPapel, type PessoasDaConfiguracao } from '../dados/armazenamento';
+import { funcoesMisturadas, textoDaMistura } from '../modelo/papeis';
 import { contagensDasPessoas, estadoDaMarcacao, marcavel, mudancasDoGrupo, pessoasDaTabela, proximaOrdem, textoDasPracas, type ColunaDaOrdem, type FiltroDasPessoas, type OrdemDaTabela } from '../modelo/tabelaDasPessoas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -17,8 +18,9 @@ import './configuracao.css';
 /* A página Pessoas e papéis da Configuração (#218, #219), só do administrador, em duas abas (a AbaComRabisco, com o
    ícone): as Pessoas e os Papéis. A lupa do topo busca na aba aberta.
 
-   As Pessoas (#77, #203, #219): no topo, só o "Precisa de você": quem espera o seu OK, quem tem o OK sem função e as
-   novidades da produção da arte (quem apareceu nela e não é designer, o designer sem produção há 60 dias). Cadastrar
+   As Pessoas (#77, #203, #219): no topo, só o "Precisa de você": quem espera o seu OK, quem tem o OK sem função, quem
+   tem um papel que mistura o Redator com o Editor ou o Designer (#326: o conflito de antes, que ninguém muda sozinho; o
+   balão do papel não oferece o papel misturado) e as novidades da produção da arte (quem apareceu nela e não é designer, o designer sem produção há 60 dias). Cadastrar
    como designer e marcar inativo saíram (#219: a tabela designers só se muda no Teable): no lugar, "Abrir no Teable".
    Embaixo, a tabela densa de todas as pessoas com papel: os filtros por papel e por praça, a ordem pelas colunas (o
    que muda de lugar desliza), o nome em preto para quem já entrou e em cinza para quem ainda não, o papel e as praças
@@ -67,7 +69,7 @@ export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaCo
 
 /* ---------- a aba Pessoas ---------- */
 
-type Item = { tipo: 'pessoa'; p: PessoaComPapel } | { tipo: 'novidade'; x: NovidadeDoQuadro };
+type Item = { tipo: 'pessoa'; p: PessoaComPapel } | { tipo: 'mistura'; p: PessoaComPapel; mistura: string } | { tipo: 'novidade'; x: NovidadeDoQuadro };
 type Escolha = { quem: string; o: 'papel' | 'pracas'; ancora: DOMRect } | null;
 const GRUPO = '\u0000grupo';
 const NOVA = '\u0000nova';
@@ -103,7 +105,11 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasD
   const ignoradas = todas.filter((p) => p.grupo === 'ignorada');
   const esperam: Item[] = [...todas.filter((p) => p.grupo === 'esperando'), ...todas.filter((p) => p.grupo === 'comOk')].map((p) => ({ tipo: 'pessoa', p }));
   const novidades: Item[] = pessoas.novidades.filter((x) => !escondidos.includes(x.chave)).map((x) => ({ tipo: 'novidade', x }));
-  const precisa = [...esperam, ...novidades];
+  /** #326: o papel que mistura o Redator com o Editor ou o Designer ("Redator e Editor"), ou '' quando não mistura. */
+  const misturaDe = (id: string) => textoDaMistura(funcoesMisturadas(id, papeis.find((p) => p.id === id)?.permissoes ?? []));
+  // quem já tem um papel misturado (o conflito de antes): fica no "Precisa de você" até o administrador escolher um só
+  const misturadas: Item[] = comPapel.flatMap((p) => (misturaDe(p.papel) ? [{ tipo: 'mistura' as const, p, mistura: misturaDe(p.papel) }] : []));
+  const precisa = [...esperam, ...misturadas, ...novidades];
   const linhas = pessoasDaTabela(comPapel, papeis, { ...filtro, busca }, ordem);
   const contagens = contagensDasPessoas(comPapel);
   const marcadasVivas = new Set(comPapel.filter((p) => marcadas.has(p.email) && marcavel(p)).map((p) => p.email));
@@ -181,6 +187,30 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasD
   const filtrar = (f: Partial<typeof filtro>) => setFiltro((x) => ({ ...x, ...f }));
 
   const linhaQuePrecisa = (it: Item) => {
+    if (it.tipo === 'mistura') {
+      const p = it.p;
+      return (
+        <div className="cfg-precisa-l mistura" data-email={p.email}>
+          <span className="cfg-pessoa-av" aria-hidden>
+            {iniciaisDe(nomeDe(p))}
+          </span>
+          <span className="cfg-precisa-t">
+            <strong>
+              {nomeDe(p)}
+              <BolinhaDeAviso rotulo={`${nomeDoPapel(p.papel)} junta ${it.mistura}`} className="cfg-aviso-pessoa" />
+            </strong>
+            <span>{[p.nome && p.email, `${nomeDoPapel(p.papel)} junta ${it.mistura}`, 'escolha um papel só'].filter(Boolean).join(' · ')}</span>
+          </span>
+          {podeMudar && !p.mestra && !p.eu && (
+            <span className="cfg-exc-acoes">
+              <button type="button" className="botao" aria-haspopup="dialog" onClick={abrir(p.email, 'papel')}>
+                Escolher o papel <Icone nome="baixo" tam={12} />
+              </button>
+            </span>
+          )}
+        </div>
+      );
+    }
     if (it.tipo === 'pessoa') {
       const p = it.p;
       return (
@@ -308,7 +338,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasD
               <span>só aparece aqui quem espera</span>
             </div>
             <ul className="cfg-precisa-lista">
-              <Vagas como="li" itens={precisa} chave={(it) => (it.tipo === 'pessoa' ? it.p.email : it.x.chave)}>
+              <Vagas como="li" itens={precisa} chave={(it) => (it.tipo === 'pessoa' ? it.p.email : it.tipo === 'mistura' ? `mistura:${it.p.email}` : it.x.chave)}>
                 {linhaQuePrecisa}
               </Vagas>
             </ul>
@@ -466,7 +496,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasD
         <BalaoDeEscolha
           titulo={escolha.quem === GRUPO ? `O papel das ${plural(nMarcadas, 'marcada', 'marcadas')}` : daEscolha ? `O papel de ${nomeDe(daEscolha)}` : 'O papel de quem chega'}
           ancora={escolha.ancora}
-          opcoes={papeis.map((p) => ({ id: p.id, nome: p.nome, nota: p.id === 'convidado' ? 'sem função' : p.herda ? `tudo do ${nomeDoPapel(p.herda)} e mais ${p.proprias.length}` : `${p.permissoes.length} permissões`, desligada: false }))}
+          opcoes={papeis.map((p) => ({ id: p.id, nome: p.nome, nota: misturaDe(p.id) ? `junta ${misturaDe(p.id)}` : p.id === 'convidado' ? 'sem função' : p.herda ? `tudo do ${nomeDoPapel(p.herda)} e mais ${p.proprias.length}` : `${p.permissoes.length} permissões`, desligada: !!misturaDe(p.id) }))}
           candidatos={[]}
           atuais={escolha.quem === GRUPO ? [] : [daEscolha?.papel ?? nova.papel]}
           emOrdem

@@ -15,22 +15,20 @@
 .seletor-area-icone { display: none; }
 .seletor-area .seletor-area-icone svg { color: inherit; margin: 0; }
 .areas-menu {
-  position: absolute; left: 0; top: calc(100% + 8px); z-index: 40; width: 340px; max-width: calc(100vw - 32px); padding: 6px; border-radius: 14px;
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 40; width: 260px; max-width: calc(100vw - 32px); padding: 6px; border-radius: 14px;
   background: var(--cartao); box-shadow: var(--sombra-menu); animation: abrir 0.14s var(--suave); transform-origin: top left;
 }
 .area-item {
-  display: grid; grid-template-columns: 36px minmax(0, 1fr) 18px; gap: 2px 12px; align-items: center; width: 100%; padding: 10px; border: 0;
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) 18px; gap: 12px; align-items: center; width: 100%; padding: 8px; border: 0;
   border-radius: 10px; background: none; color: inherit; text-align: left; transition: background 0.1s var(--suave);
 }
 .area-item:hover { background: var(--neutro); }
 .area-item[aria-checked='true'] { background: var(--ultra-suave); }
-.area-item .area-bolha { grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--neutro); color: var(--tinta2); }
+.area-item .area-bolha { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--neutro); color: var(--tinta2); }
 .area-item[aria-checked='true'] .area-bolha { background: var(--ultra); color: var(--no-ultra); }
-.area-item b { font: 600 14.5px var(--sans); display: flex; align-items: baseline; gap: 8px; }
+.area-item b { font: 600 14.5px var(--sans); min-width: 0; overflow-wrap: anywhere; }
 .area-item code { font: 500 11px var(--mono); color: var(--tinta3); }
-.area-item small { grid-column: 2; font-size: 12px; line-height: 1.35; color: var(--tinta2); }
-.area-item .area-certo { grid-row: 1 / 3; grid-column: 3; color: var(--ultra); display: grid; }
-.areas-menu-pe { margin: 4px 6px 2px; padding: 9px 4px 3px; border-top: 1px solid var(--regua); font-size: 12px; line-height: 1.45; color: var(--tinta3); }
+.area-item .area-certo { grid-column: 3; color: var(--ultra); display: grid; }
 
 /* ---------- meus roteiros ---------- */
 .ficha.ficha-minha { grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr) auto; }

@@ -3356,12 +3356,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   /**
    * O Precisa de você do Hoje (#276, `precisaDeVoce` em src/modelo/hoje.ts): as pessoas esperando o OK e as com o OK sem
-   * função (as Pessoas da Configuração), as novidades nas Pessoas (o pontinho do menu do perfil), os casos de duplicada
+   * função (as Pessoas da Configuração), quem tem um papel que mistura o Redator (#326), as novidades nas Pessoas (o pontinho do menu do perfil), os casos de duplicada
    * pendentes (para quem tem a manutenção; a leitura guardada da produção da arte, sem o Trello) e o Teable e o Trello
    * fora do ar. O que não responde fica de fora, sem derrubar o Hoje. Só lê.
    */
   async function precisaNoHoje(eu) {
-    const lista = papeis.pessoas().map((p) => ({ email: p.email, nome: p.nome || nomeDoUsuario.get(p.email)?.nome || '', grupo: p.grupo, entrouEm: p.entrouEm }));
+    const lista = papeis.pessoas().map((p) => ({ email: p.email, nome: p.nome || nomeDoUsuario.get(p.email)?.nome || '', grupo: p.grupo, entrouEm: p.entrouEm, mistura: p.mistura }));
     let novidades = 0;
     try {
       novidades = estadoDasPessoas(eu, pessoas.guardada()).novidades.length;

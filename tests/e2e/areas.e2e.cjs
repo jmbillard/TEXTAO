@@ -9,8 +9,9 @@
 // lê). A Marina já está ligada pelo e-mail no Teable falso; a tela dos Cadastros que ligava saiu.
 //
 // As áreas (#101), cada uma com o endereço próprio (o seletor ao lado do logo virou o "ver como" do Administrador,
-// #276, e ninguém mais o vê): o Caio (redator e editor nos cadastros, pelo e-mail) abre a Fila, o Redator e o Editor,
-// cada um com os "meus roteiros" dele por dia; recarregada a raiz, o PROMeiro abre no Hoje (#269). A Joana, sem
+// #276, e ninguém mais o vê): o Caio (Redator, no cadastro de redatores pelo e-mail) abre a Fila e o Redator, e o Davi
+// (Editor, no de editores) o Editor, cada um com os "meus roteiros" dele por dia (#326: o Redator não se mistura com o
+// Editor, cada pessoa tem um papel só); recarregada a raiz, o PROMeiro abre no Hoje (#269). A Joana, sem
 // cadastro, não vê o seletor. A administradora sem cadastro vê o aviso de "meus roteiros" vazio. No celular (escuro),
 // a Mariana (redatora, ligada pelo "É") abre a Designer pelo endereço, sem o seletor.
 //
@@ -22,7 +23,7 @@
 // As três exibições (#103): o Caio escolhe no topo de "meus roteiros" por dia, quadro (uma coluna por estado do ciclo,
 // os passos de antes numa coluna "em breve") ou por estado (a faixa com quantos em cada estado, um toque mostra só um,
 // e a lista agrupada). A escolha fica guardada por pessoa e por área (o Redator em quadro, o Editor por estado) e volta
-// depois de recarregar e em outro navegador. No tablet, o quadro rola dentro dele; no celular (escuro), as colunas
+// depois de recarregar e em outro navegador (o Caio no Redator em quadro, o Davi no Editor por estado). No tablet, o quadro rola dentro dele; no celular (escuro), as colunas
 // empilham, por estado cabe na tela e a escolha volta depois de recarregar.
 //
 // O roteiro aberto (#104): no Redator, o Caio abre o Chef pela lista (o quadro): o endereço é o do roteiro, o texto
@@ -65,6 +66,7 @@ const OUTRA = 'joana.prado@exemplo.com';
 const MARIANA = 'mariana.telles@exemplo.com';
 const BRUNO = 'bruno.regis@exemplo.com';
 const CAIO = 'caio.brandao@exemplo.com';
+const DAVI = 'davi.moura@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 
@@ -93,7 +95,7 @@ const TABELAS = {
   ],
   tblEdi: [
     { id: 'recE1', fields: { editor: 'Bruno Regis' } },
-    { id: 'recE2', fields: { editor: 'Caio Brandão', email: CAIO } },
+    { id: 'recE2', fields: { editor: 'Davi Moura', email: DAVI } },
   ],
   tblKeyEdi: [],
 };
@@ -133,7 +135,7 @@ const iso = (dias) => {
 };
 const ROTEIROS = [
   { id: 'areas-chef', meta: { claquete: 'CHEF_FUTURO SP', programa: 'Chef do Futuro', praca: 'SP', dataExibicao: iso(1), redator: 'Caio Brandão', editor: 'Bruno Regis' } },
-  { id: 'areas-fest', meta: { claquete: 'FESTIVAL_VER REDE', programa: 'Festival de Verão', praca: 'G5', dataExibicao: iso(3), redator: 'Marina Teles', editor: 'Caio Brandão' } },
+  { id: 'areas-fest', meta: { claquete: 'FESTIVAL_VER REDE', programa: 'Festival de Verão', praca: 'G5', dataExibicao: iso(3), redator: 'Marina Teles', editor: 'Davi Moura' } },
   { id: 'areas-nov', meta: { claquete: 'NOVELA7_CAP SP', programa: 'Sete Mares', praca: 'SP', dataExibicao: iso(3), redator: 'Caio Brandao', editor: 'Bruno Regis' } },
 ];
 async function semearRoteiros(api) {
@@ -184,21 +186,24 @@ async function trocarDeArea(navegador, url) {
   assert.deepEqual((await p.locator('.meus-roteiros .dia-topo h3').allInnerTexts()).map((t) => t.split('\n')[0].trim()).slice(0, 1), ['Amanhã']);
   assert.match(await p.locator('.meus-roteiros .fila-conta').innerText(), /como redator: Caio Brandão/);
   await capturar(p, '05-meus-roteiros-do-redator-claro');
-  await escolherArea(p, 'Editor');
-  await p.locator('.meus-roteiros .ficha').first().waitFor();
-  assert.equal(hashDe(p), '#/editor');
-  assert.deepEqual(await claquetes(p), ['FESTIVAL_VER REDE']);
   // de volta à Designer: o endereço dela e a fila
   await escolherArea(p, 'Designer');
   assert.equal(hashDe(p), '#/designer');
   await p.locator('.biblioteca.fila').waitFor();
-  await escolherArea(p, 'Editor');
+  await escolherArea(p, 'Redator');
   await p.locator('.meus-roteiros .ficha').first().waitFor();
+  // o Editor é do Davi (#326: o Redator não se mistura com o Editor): os roteiros em que ele é o editor
+  const davi = await entrar(navegador, url, '#/designer', DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  await davi.p.locator('.biblioteca.fila').waitFor();
+  await escolherArea(davi.p, 'Editor');
+  await davi.p.locator('.meus-roteiros .ficha').first().waitFor();
+  assert.equal(hashDe(davi.p), '#/editor');
+  assert.deepEqual(await claquetes(davi.p), ['FESTIVAL_VER REDE']);
+  assert.deepEqual(davi.erros, [], 'o Editor do Davi: erros na página');
+  await davi.ctx.close();
   console.log('ok: o Redator e o Editor, cada um com o endereço e os roteiros dele (sem o seletor, só do Administrador)');
 
   // recarregar na raiz (#269): o PROMeiro abre no Hoje, a tela inicial de todos (o "abrir na última área" saiu)
-  // (o Hoje do Caio, redator e editor, não tem bloco de trabalho: os do Designer são de quem atribui arte, e os Avisos
-  // só abrem com o primeiro aviso; a mesa fica vazia, e o que mostra a tela é a cabeça "Hoje")
   await p.goto(url);
   await p.locator('.pagina.hoje .hoje-cabeca h1').waitFor();
   assert.equal(await p.locator('.hoje-mesa').count(), 1, 'a mesa do Hoje');
@@ -277,8 +282,8 @@ async function semLembrado(p) {
 }
 const coluna = (p, nome) => p.locator('.coluna-meus', { has: p.locator('h4', { hasText: nome }) });
 const cartoesDa = async (p, nome) => (await coluna(p, nome).locator('.cartao-meu b').allInnerTexts()).map((t) => t.trim());
-const exibicoesGuardadas = async (url) => {
-  const d = await (await fetch(`${url.replace(/\/$/, '')}/api/eu`, { headers: { 'cf-access-authenticated-user-email': CAIO } })).json();
+const exibicoesGuardadas = async (url, email = CAIO) => {
+  const d = await (await fetch(`${url.replace(/\/$/, '')}/api/eu`, { headers: { 'cf-access-authenticated-user-email': email } })).json();
   return { redator: d.preferencias['exibicao.redator'], editor: d.preferencias['exibicao.editor'] };
 };
 
@@ -328,25 +333,27 @@ async function tresExibicoes(navegador, url) {
   assert.equal(await p.locator('.grupo-estado').count(), 2, 'o segundo toque mostra todos de novo');
   console.log('ok: por estado, a faixa conta cada estado, a lista vem agrupada e um toque mostra só um estado');
 
-  // a exibição é por área: o Editor do Caio continua por dia; ele escolhe por estado lá, e o quadro no Redator
-  await escolherArea(p, 'Editor');
-  await p.locator('.meus-roteiros .ficha').first().waitFor();
-  assert.equal(await exibicaoAtual(p), 'dia', 'o Editor tem a sua exibição');
-  await exibir(p, 'estado');
-  await semLembrado(p);
-  await escolherArea(p, 'Redator');
-  await p.locator('.meus-roteiros.exibe-estado').waitFor();
+  // a exibição é por pessoa e por área: o quadro no Redator do Caio; o Editor do Davi continua por dia, e ele escolhe
+  // por estado lá (#326: cada pessoa, um papel)
   await exibir(p, 'quadro');
   await semLembrado(p);
-  assert.deepEqual(await exibicoesGuardadas(url), { redator: 'quadro', editor: 'estado' });
+  const davi = await entrar(navegador, url, '#/editor', DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  await davi.p.locator('.meus-roteiros .ficha').first().waitFor();
+  assert.equal(await exibicaoAtual(davi.p), 'dia', 'o Editor tem a sua exibição');
+  await exibir(davi.p, 'estado');
+  await semLembrado(davi.p);
+  assert.deepEqual(await exibicoesGuardadas(url), { redator: 'quadro', editor: undefined });
+  assert.deepEqual(await exibicoesGuardadas(url, DAVI), { redator: undefined, editor: 'estado' });
 
   // recarregada, cada área volta na sua exibição; em outro navegador (outro aparelho), também
   await p.reload();
   await p.locator('.meus-roteiros.exibe-quadro .cartao-meu').first().waitFor();
   assert.equal(await exibicaoAtual(p), 'quadro');
-  await escolherArea(p, 'Editor');
-  await p.locator('.meus-roteiros.exibe-estado .linha-meu').first().waitFor();
-  assert.equal(await exibicaoAtual(p), 'estado');
+  await davi.p.reload();
+  await davi.p.locator('.meus-roteiros.exibe-estado .linha-meu').first().waitFor();
+  assert.equal(await exibicaoAtual(davi.p), 'estado');
+  assert.deepEqual(davi.erros, [], 'exibições do Davi: erros na página');
+  await davi.ctx.close();
   const outro = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
   await outro.p.locator('.meus-roteiros.exibe-quadro .cartao-meu').first().waitFor();
   await outro.ctx.close();
@@ -390,22 +397,17 @@ async function tresExibicoes(navegador, url) {
 const comArte = (texto, subtipo, id) => ({ type: 'paragraph', content: [{ type: 'text', text: texto, marks: [{ type: 'arte', attrs: { id, subtipo, obs: '' } }] }] });
 
 async function roteiroAberto(navegador, url, db) {
-  // #248: a tela é a da revisão, com as permissões de quem olha: o Caio edita chamadas e não atribui arte (é da edição),
-  // então só lê
-  const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  // #248: a tela é a da revisão, com as permissões de quem olha. O Caio é o Redator (#326: só Redator) e abre pela lista;
+  // quem só lê é a edição (o Davi, abaixo)
+  let { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   // a lista do Redator está por dia (a última escolha das exibições, acima): um toque na ficha abre o roteiro
   await fichaDe(p, 'CHEF_FUTURO SP').click();
   const texto = p.locator('article.folha .texto');
   await texto.waitFor();
   assert.equal(hashDe(p), '#/redator/r/areas-chef', 'o roteiro aberto tem endereço próprio');
-  // #248: a tela da revisão, só para ler, com a claquete no título e na claquete preta à direita
+  // #248: a tela da revisão, com a claquete no título e na claquete preta à direita
   assert.match((await p.locator('.topo .trilha').innerText()).trim(), /^CHEF_FUTURO SP/);
-  await p.locator('.topo .so-leitura').waitFor();
   await p.waitForFunction(() => document.querySelector('article.folha .texto')?.textContent?.trim() === 'LOC: HOJE', null, { timeout: 15000 });
-  assert.equal(await texto.getAttribute('contenteditable'), 'false', 'o texto é só para leitura');
-  await texto.click();
-  await p.keyboard.type('XYZ');
-  assert.equal((await texto.innerText()).trim(), 'LOC: HOJE', 'digitar não muda o texto');
   const [lado, folha] = await Promise.all([p.locator('aside.lado').boundingBox(), p.locator('article.folha').boundingBox()]);
   assert.ok(lado.x >= folha.x + folha.width, 'a lateral à direita da folha');
   await p.locator('aside.lado .claquete').waitFor();
@@ -417,17 +419,32 @@ async function roteiroAberto(navegador, url, db) {
   await p.locator('.topo .aberto-voltar').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(hashDe(p), '#/redator');
-  console.log('ok: o roteiro aberto tem endereço e é a tela da revisão, só para ler, com a lateral à direita');
+  assert.deepEqual(erros, [], 'roteiro aberto no Redator: erros na página');
+  await ctx.close();
+  // a edição só lê (#248: quem edita chamadas e não atribui arte), aberto de onde for: o Davi, pelo endereço
+  ({ ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/editor', DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' }));
+  await p.evaluate(() => (location.hash = '#/editor/r/areas-chef'));
+  const textoDoDavi = p.locator('article.folha .texto');
+  await textoDoDavi.waitFor();
+  await p.locator('.topo .so-leitura').waitFor();
+  await p.waitForFunction(() => document.querySelector('article.folha .texto')?.textContent?.trim() === 'LOC: HOJE', null, { timeout: 15000 });
+  assert.equal(await textoDoDavi.getAttribute('contenteditable'), 'false', 'o texto é só para leitura');
+  await textoDoDavi.click();
+  await p.keyboard.type('XYZ');
+  assert.equal((await textoDoDavi.innerText()).trim(), 'LOC: HOJE', 'digitar não muda o texto');
+  console.log('ok: o roteiro aberto tem endereço e é a tela da revisão, com a lateral à direita; a edição só lê');
 
   // no Editor: um roteiro com artes, enviado e com a Produção em Produzindo; o designer pôs uma arte direto na produção
   const doc = { type: 'doc', content: [comArte('NESTA QUARTA', 'rodape', 'a1'), comArte('12 COZINHEIROS', 'cartao', 'a2'), comArte('CHEF DO FUTURO', 'lettering', 'a3')] };
-  const meta = { titulo: '', tipoPrograma: 'outro', capitulo: null, edicao: '', locutor: '', selo: '', duracaoAlvoSeg: null, claquete: 'CHEF_FUTURO 2 SP', programa: 'Chef do Futuro', praca: 'SP', dataExibicao: iso(2), redator: 'Beatriz Lins', editor: 'Caio Brandão', jaExiste: ['CHEF DO FUTURO'] };
+  const meta = { titulo: '', tipoPrograma: 'outro', capitulo: null, edicao: '', locutor: '', selo: '', duracaoAlvoSeg: null, claquete: 'CHEF_FUTURO 2 SP', programa: 'Chef do Futuro', praca: 'SP', dataExibicao: iso(2), redator: 'Beatriz Lins', editor: 'Davi Moura', jaExiste: ['CHEF DO FUTURO'] };
   const resp = await fetch(`${url.replace(/\/$/, '')}/api/roteiros/areas-artes`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': OUTRA }, body: JSON.stringify({ roteiro: { meta, doc }, nArtes: 2 }) });
   assert.equal(resp.status, 200);
   enviar(db, 'areas-artes', 'cardareasartes', new Date().toISOString());
   producao(db, 'prod-areas-artes', 'cardareasartes', { etapa: 'produzindo', designers: ['Tânia Arruda'] });
   db.prepare("UPDATE producoes SET artes = ?, artes_marcadas = ? WHERE id = 'prod-areas-artes'").run(JSON.stringify(['NESTA QUARTA', '12 COZINHEIROS', 'SELO AO VIVO']), JSON.stringify(['NESTA QUARTA']));
-  await escolherArea(p, 'Editor');
+  // o Editor é do Davi (#326): a lista dele está por estado (a escolha das exibições, acima)
+  await p.goto(`${url}#/editor`);
+  await p.reload();
   await p.locator('.meus-roteiros .linha-meu', { hasText: 'CHEF_FUTURO 2 SP' }).click();
   // #248: as Artes num bloco só, Do pedido + Alterações, a pronta riscada e o contador de todas
   const bloco = p.locator('aside.lado .artes-da-revisao');
@@ -445,7 +462,7 @@ async function roteiroAberto(navegador, url, db) {
   await ctx.close();
 
   // no celular (escuro): a claquete e as pessoas antes do texto, as Artes depois; nada rola para o lado
-  const cel = await entrar(navegador, url, '#/editor', CAIO, { ...devices['iPhone 13'], colorScheme: 'dark' });
+  const cel = await entrar(navegador, url, '#/editor', DAVI, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.evaluate(() => (location.hash = '#/editor/r/areas-artes'));
   await cel.p.locator('article.folha .texto').waitFor();
   await cel.p.locator('.depois-do-texto .artes-da-revisao').waitFor({ timeout: 15000 });
@@ -500,7 +517,7 @@ async function administradora(navegador, url) {
   const todos = await claquetes(p);
   for (const c of ['CHEF_FUTURO SP', 'FESTIVAL_VER REDE', 'NOVELA7_CAP SP']) assert.ok(todos.includes(c), `de todos: ${c} em ${todos.join(', ')}`);
   // de todos, cada roteiro diz também quem é o redator
-  assert.match(await fichaDe(p, 'FESTIVAL_VER REDE').locator('.ficha-de').innerText(), /^redator: Marina Teles · edição: Caio Brandão$/);
+  assert.match(await fichaDe(p, 'FESTIVAL_VER REDE').locator('.ficha-de').innerText(), /^redator: Marina Teles · edição: Davi Moura$/);
   // o filtro "de quem": de todos, com quantos, e cada redator (o nome do cadastro, também para "Caio Brandao")
   assert.match(await p.locator('.de-quem').innerText(), /de\s+todos/);
   await p.locator('.de-quem').click();
@@ -519,7 +536,7 @@ async function administradora(navegador, url) {
   assert.match(await p.locator('.meus-roteiros .fila-conta').innerText(), /redator: Marina Teles/);
   assert.match(await p.locator('.de-quem').innerText(), /de\s+Marina Teles/);
   // na lista de uma pessoa, a ficha volta a mostrar só a edição
-  assert.equal((await fichaDe(p, 'FESTIVAL_VER REDE').locator('.ficha-de').innerText()).trim(), 'edição: Caio Brandão');
+  assert.equal((await fichaDe(p, 'FESTIVAL_VER REDE').locator('.ficha-de').innerText()).trim(), 'edição: Davi Moura');
   // o roteiro aberto (#248: a tela da revisão) e o voltar à lista filtrada
   await fichaDe(p, 'FESTIVAL_VER REDE').click();
   await p.locator('.topo .trilha', { hasText: 'FESTIVAL_VER REDE' }).waitFor();
@@ -533,7 +550,7 @@ async function administradora(navegador, url) {
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.match(await p.locator('.meus-roteiros .fila-conta').innerText(), /de todos os editores/);
   await escolherDeQuem(p, 'Bruno Regis');
-  for (const c of await claquetes(p)) assert.ok(c !== 'FESTIVAL_VER REDE', 'o Festival é do Caio, não do Bruno');
+  for (const c of await claquetes(p)) assert.ok(c !== 'FESTIVAL_VER REDE', 'o Festival é do Davi, não do Bruno');
   console.log('ok: a administradora vê os roteiros de todos no Redator e no Editor, com o filtro "de quem"');
 
   // os caminhos do topo, em todas as áreas: levam à Pauta da edição; o "De todo mundo" saiu (#156)
@@ -579,7 +596,7 @@ async function soOsSeus(navegador, url) {
   assert.equal(await p.locator('.de-quem').count(), 0, 'sem o filtro "de quem"');
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible());
   await p.locator('.perfil-botao').click();
-  assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Redação e edição']);
+  assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Redator']);
   assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
   assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Duplicadas' }).count(), 0);
   // a rota recusa "de todos" para quem não é administrador
@@ -662,7 +679,9 @@ const naFaixa = (p) =>
 /** No Redator e no Editor, em todos os tamanhos e nos dois temas: a faixa sem sobreposição e sem corte; os caminhos
     "· Roteiros, Pauta" (o Roteiros depois da bolinha) e a lupa no topo. A exibição volta à de antes no fim. */
 async function faixaDosEstados(navegador, url) {
-  const antes = await exibicoesGuardadas(url);
+  // cada área com a pessoa dela (#326): o Redator do Caio, o Editor do Davi
+  const QUEM = { redator: CAIO, editor: DAVI };
+  const antes = { redator: (await exibicoesGuardadas(url, CAIO)).redator, editor: (await exibicoesGuardadas(url, DAVI)).editor };
   const tamanhos = [
     ['computador', { viewport: { width: 1440, height: 900 } }],
     ['estreito', { viewport: { width: 1024, height: 768 } }],
@@ -673,7 +692,7 @@ async function faixaDosEstados(navegador, url) {
     for (const [onde, opcoes] of tamanhos)
       for (const tema of ['light', 'dark']) {
         const sufixo = `${area}, ${onde}, ${tema === 'light' ? 'claro' : 'escuro'}`;
-        const { ctx, p, erros } = await entrar(navegador, url, `#/${area}`, CAIO, { ...opcoes, colorScheme: tema });
+        const { ctx, p, erros } = await entrar(navegador, url, `#/${area}`, QUEM[area], { ...opcoes, colorScheme: tema });
         await p.locator('.meus-roteiros .exibir').waitFor();
         if ((await exibicaoAtual(p)) !== 'estado') await exibir(p, 'estado');
         await p.locator('.faixa-ciclo .seg-ciclo').first().waitFor();
@@ -694,16 +713,14 @@ async function faixaDosEstados(navegador, url) {
         await ctx.close();
       }
   // a exibição de cada área volta à de antes
-  const h = { 'cf-access-authenticated-user-email': CAIO };
-  const { ctx, p } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, extraHTTPHeaders: h });
   for (const area of ['redator', 'editor']) {
     if (!antes[area] || antes[area] === 'estado') continue;
-    await p.goto(`${url}#/${area}`);
+    const { ctx, p } = await entrar(navegador, url, `#/${area}`, QUEM[area], { viewport: { width: 1440, height: 900 } });
     await p.locator('.meus-roteiros .exibir').waitFor();
     await exibir(p, antes[area]);
     await p.waitForTimeout(400);
+    await ctx.close();
   }
-  await ctx.close();
   console.log('ok: no Redator e no Editor, a faixa dos estados sem sobreposição e sem corte (computador, tablet e celular, claro e escuro), "· Roteiros, Pauta" e a lupa no topo');
 }
 
@@ -812,14 +829,13 @@ async function principal() {
   const cadastros = criarCadastros({ ...ENV_CADASTROS, CADASTRO_ADMINS: LIA }, { buscar: buscarNoTeable });
   const s = await subir({ cadastros, env: { CADASTRO_ADMINS: LIA } });
   // quem já entrou no PROMeiro (o nome sai do e-mail); a Renata só entra no celular
-  for (const email of [LIA, OUTRA, MARIANA, BRUNO]) await fetch(`${s.api}/eu`, { headers: { 'cf-access-authenticated-user-email': email } });
+  for (const email of [LIA, OUTRA, MARIANA, BRUNO, DAVI]) await fetch(`${s.api}/eu`, { headers: { 'cf-access-authenticated-user-email': email } });
   // o tour da revisão já visto: o convite não cobre a fila das áreas
-  for (const email of [LIA, OUTRA, MARIANA, CAIO]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
-  // #203: o papel vem do PROMeiro. O Caio (redator e editor nos cadastros) ganha, da administradora, um papel com as
-  // duas áreas; a Mariana, ligada pelo "É" no meio do teste, ganha o de Redator logo depois
+  for (const email of [LIA, OUTRA, MARIANA, CAIO, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
+  // #203: o papel vem do PROMeiro. Cada pessoa, um papel (#326: o Redator não se mistura com o Editor): o Caio é
+  // Redator e o Davi, Editor; a Mariana, ligada pelo "É" no meio do teste, ganha o de Redator logo depois
   const comoLia = (caminho, corpo) => fetch(`${s.api}${caminho}`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
-  await comoLia('/configuracao/papeis', { acao: 'criar', nome: 'Redação e edição', permissoes: ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'escrever', 'editar', 'campanhas'] });
-  await comoLia('/configuracao/pessoas', { acao: 'papel', email: CAIO, papel: 'redacao-e-edicao' });
+  for (const [email, papel] of [[CAIO, 'redator'], [DAVI, 'editor']]) assert.equal((await comoLia('/configuracao/pessoas', { acao: 'papel', email, papel })).status, 200, `${email}: ${papel}`);
   await semearRoteiros(s.api);
   const navegador = await chromium.launch();
   try {

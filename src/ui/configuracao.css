@@ -806,3 +806,9 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 @media (prefers-reduced-motion: reduce) {
   .cfg-dia-do-padrao { transition: none; }
 }
+
+/* #326: o papel que já mistura o Redator com o Editor ou o Designer (o conflito de antes): a bolinha e o "junta…" na
+   cabeça da coluna, quebrando dentro dela */
+.cfg-matriz-conta { vertical-align: top; }
+.cfg-papel-mistura { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: 0 0 4px; font: 500 11.5px/15px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.cfg-papel-mistura .bolinha-aviso { flex: none; position: relative; top: -1px; }

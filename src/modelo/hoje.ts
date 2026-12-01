@@ -537,41 +537,6 @@ export function ausenciasQueChegaram(historico: readonly AusenciaMarcada[], { ho
 
 /* ---------- o Administrador e o Convidado (#276) ---------- */
 
-/** O nome de cada bloco, como a cabeça dele diz: o mesmo no seletor do "ver como". */
-export const NOMES_DOS_BLOCOS: Record<IdDoBloco, string> = {
-  precisa: 'Precisa de você',
-  noar: 'No ar hoje',
-  meus: 'Meus cards',
-  chegou: 'Chegou',
-  panorama: 'Panorama',
-  equipe: 'A equipe hoje',
-  semdesigner: 'Sem designer',
-  recado: 'Recado do dia',
-  pauta: 'Minha pauta',
-  edicao: 'Hoje na edição',
-  amanha: 'Amanhã',
-  ausencias: 'Ausências',
-  proximos: 'Próximos dias',
-  escrevendo: 'Escrevendo',
-  voltou: 'Voltou para você',
-  ciclo: 'O resto do ciclo',
-  avisos: 'Avisos',
-  escala: 'Minha escala',
-  fila: 'Fila',
-};
-
-/**
- * O que o Hoje mostra a quem tem estas permissões, numa linha (o seletor do "ver como", #276): os blocos de trabalho na
- * ordem da mesa e a Fila ("Meus cards, Chegou e Fila"). Os Avisos (de todos) e a Minha escala (só com a escala da
- * pessoa) não entram; sem bloco nenhum, "só os Avisos".
- */
-export function oQueOHojeMostra(permissoes: readonly Permissao[]): string {
-  const b = blocosDoHoje(permissoes);
-  const nomes = [...b.colunas[0], ...b.colunas[1], ...b.lateral.filter((id) => id === 'fila')].map((id) => NOMES_DOS_BLOCOS[id]);
-  if (!nomes.length) return 'só os Avisos';
-  return nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
-}
-
 /** A ordem das etapas no No ar hoje: o que ainda não tem a arte entregue primeiro. */
 const ORDEM_NO_AR: Record<string, number> = { entrada: 0, produzindo: 1, entregue: 2 };
 
@@ -591,7 +556,7 @@ export type DestinoDoPrecisa = 'pessoas' | 'duplicadas' | 'sistema' | 'trello';
 
 /** Uma linha do Precisa de você (#276): o que é, quantos, os nomes (as pessoas, as claquetes), desde quando e o destino. */
 export interface ItemQuePrecisa {
-  id: 'esperando' | 'semfuncao' | 'novidades' | 'duplicadas' | 'teable' | 'trello';
+  id: 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'duplicadas' | 'teable' | 'trello';
   titulo: string;
   /** a bolinha: a "falta" (pede atenção) para o que está fora do ar; a da entrada para o que espera */
   estado: 'entrada' | 'falta';
@@ -607,11 +572,14 @@ export interface PessoaQueEspera {
   nome: string;
   grupo: string;
   entrouEm: string;
+  /** #326: o papel dela mistura o Redator com o Editor ou o Designer ("Redator e Editor"), o conflito de antes */
+  mistura?: string;
 }
 
 /**
  * O Precisa de você do Administrador (#276, a spec #268, história 27): uma linha por assunto, só os que têm algo, nesta
- * ordem: as pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), as novidades nas Pessoas
+ * ordem: as pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), quem tem um papel que
+ * mistura o Redator (#326, o conflito de antes), as novidades nas Pessoas
  * (o mesmo pontinho do menu do perfil), os casos de duplicada pendentes e o sistema (o Teable e o Trello fora do ar, com
  * desde quando). Sem nada, a lista vazia.
  */
@@ -622,6 +590,8 @@ export function precisaDeVoce({ pessoas, novidades = 0, duplicadas = null, foraD
   if (esperando.length) itens.push({ id: 'esperando', titulo: 'Esperando o seu OK', estado: 'entrada', n: esperando.length, nomes: esperando, desde: null, ir: 'pessoas' });
   const semFuncao = doGrupo('comOk');
   if (semFuncao.length) itens.push({ id: 'semfuncao', titulo: 'Com OK, sem função', estado: 'entrada', n: semFuncao.length, nomes: semFuncao, desde: null, ir: 'pessoas' });
+  const misturadas = pessoas.filter((p) => p.mistura).map((p) => p.nome.trim() || p.email);
+  if (misturadas.length) itens.push({ id: 'mistura', titulo: 'Redator junto de outra função', estado: 'entrada', n: misturadas.length, nomes: misturadas, desde: null, ir: 'pessoas' });
   if (novidades > 0) itens.push({ id: 'novidades', titulo: 'Novidades nas Pessoas', estado: 'entrada', n: novidades, nomes: [], desde: null, ir: 'pessoas' });
   if (duplicadas && duplicadas.pendentes > 0) itens.push({ id: 'duplicadas', titulo: 'Duplicadas', estado: 'entrada', n: duplicadas.pendentes, nomes: [...duplicadas.claquetes], desde: null, ir: 'duplicadas' });
   for (const f of foraDoAr) {

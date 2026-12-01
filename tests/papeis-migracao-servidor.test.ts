@@ -215,6 +215,17 @@ describe('a migração para os papéis (#203), rota a rota', () => {
     const oque = historico.entradas.flatMap((e: { linhas: { oque: string }[] }) => e.linhas.map((l) => l.oque));
     expect(oque).toEqual(expect.arrayContaining(['Papéis · Designer 4', 'Papéis · nome', 'Papéis · Arte 4']));
   });
+  it('o Redator não se mistura (#326): a rota recusa Redator + Editor e Redator + Designer, e o papel misturado de antes não se dá', async () => {
+    const adm = como(ADM);
+    const r = await adm('/api/configuracao/papeis', json({ acao: 'criar', nome: 'Redação e edição', permissoes: ['ver', 'escrever', 'editar'] }));
+    expect(r.status).toBe(422);
+    expect((await r.json()).erro).toMatch(/Redator e Editor/);
+    expect((await adm('/api/configuracao/papeis', json({ acao: 'permissao', papel: 'redator', permissao: 'producoes', liga: true }))).status).toBe(422);
+    expect((await adm('/api/configuracao/papeis', json({ acao: 'permissao', papel: 'designer', permissao: 'escrever', liga: true }))).status).toBe(422);
+    expect((await adm('/api/configuracao/papeis', json({ acao: 'base', papel: 'redator', base: 'editor' }))).status).toBe(422);
+    const papeis = (await (await adm('/api/configuracao/papeis')).json()).papeis;
+    expect(papeis.find((p: { id: string }) => p.id === 'redator').permissoes).not.toEqual(expect.arrayContaining(['editar']));
+  });
   it('o papel de base (#215): "tudo do Editor, e mais", recusa a volta e a que vem da base, e fica no histórico', async () => {
     const adm = como(ADM);
     const criado = await (await adm('/api/configuracao/papeis', json({ acao: 'criar', nome: 'Editor chefe', permissoes: ['ver'] }))).json();

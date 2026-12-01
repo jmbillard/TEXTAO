@@ -14,7 +14,7 @@
    duas ou mais ganha só o OK, com a dica das tabelas, para o administrador escolher o papel. Depois dela, o Teable nunca
    mais é lido para pessoas ou papéis. O SQL é portável (vale também no Postgres): sem INSERT OR REPLACE, sem
    json_extract. */
-import { ADMIN, CONVIDADO, basesDe, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, basesDe, funcoesMisturadas, recusaDaMistura, textoDaMistura, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
 import { chaveMestra } from '../src/modelo/pessoas.ts';
 
 const EMAIL = /^[^\s@,;"]+@[^\s@,;"]+$/;
@@ -259,10 +259,14 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
   const semeado = () => !!q.papel.get(ADMIN)?.semeado_em;
   const pessoas = () => {
     const m = mestra();
+    // #326: o papel que mistura o Redator (o conflito de antes) vem marcado em quem o tem, para o administrador resolver
+    const todos = crus();
+    const misturas = new Map(todos.map((p) => [p.id, textoDaMistura(funcoesMisturadas(p.id, permissoesDoPapel(p.id, todos)))]));
     const lista = q.pessoas.all().map((p) => {
       const papel = papelDaLinha(p.email, p);
       const grupo = papel !== CONVIDADO ? 'comPapel' : p.ignorada_em ? 'ignorada' : p.ok_por ? 'comOk' : 'esperando';
-      return { email: p.email, nome: p.nome, papel, pracas: pracasDaLinha(p), por: p.papel_por ?? '', em: p.papel_em ?? '', entrouEm: p.visto_em ?? '', mestra: m.includes(p.email), ok: papel !== CONVIDADO || !!p.ok_por, okPor: p.ok_por ?? '', dica: p.dica ?? '', grupo };
+      const mistura = misturas.get(papel) || undefined;
+      return { email: p.email, nome: p.nome, papel, pracas: pracasDaLinha(p), por: p.papel_por ?? '', em: p.papel_em ?? '', entrouEm: p.visto_em ?? '', mestra: m.includes(p.email), ok: papel !== CONVIDADO || !!p.ok_por, okPor: p.ok_por ?? '', dica: p.dica ?? '', grupo, ...(mistura ? { mistura } : {}) };
     });
     for (const e of m) if (!lista.some((p) => p.email === e)) lista.push({ email: e, nome: '', papel: ADMIN, pracas: null, por: 'CADASTRO_ADMINS', em: '', entrouEm: '', mestra: true, ok: true, okPor: '', dica: '', grupo: 'comPapel' });
     return lista;
@@ -306,6 +310,9 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       if (!q.papel.get(papel)) throw erro('Esse papel não existe mais.', 404);
       const recusa = recusaDaTroca({ email: e, papel, eu: minusculo(eu), admins: admins(), mestra: mestra() });
       if (recusa) throw erro(recusa, 422);
+      // #326: o papel que mistura o Redator (o conflito de antes) fica com quem já tem, mas não se dá a mais ninguém
+      const mistura = funcoesMisturadas(papel, permissoesDoPapel(papel, crus()));
+      if (mistura.length) throw erro(`O ${q.papel.get(papel).nome} junta ${textoDaMistura(mistura)}: o Redator não se mistura com o Editor nem com o Designer. Desligue uma na aba Papéis, ou escolha outro papel.`, 422);
       const antes = q.pessoa.get(e);
       if (!antes) garantir(e, nome);
       q.atribuir.run(papel, minusculo(eu), agora(), e);
@@ -343,6 +350,8 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       if (recusa) throw erro(recusa, 422);
       const daBase = new Set(base ? permissoesDoPapel(base, crus()) : []);
       const lista = permissoesLimpas(id, Array.isArray(permissoes) ? permissoes : []).filter((p) => !daBase.has(p));
+      const mistura = recusaDaMistura(crus(), [...crus(), { id, nome: r.nome, herda: base, permissoes: lista }]);
+      if (mistura) throw erro(mistura, 422);
       q.criarPapel.run(id, r.nome, (q.maiorOrdem.get()?.m ?? 0) + 1, JSON.stringify(lista), minusculo(por), agora(), base);
       return umPapel(id);
     },
@@ -357,7 +366,7 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       const linha = q.papel.get(id);
       if (!linha) throw erro('Esse papel não existe mais.', 404);
       const nova = base ? String(base) : null;
-      const recusa = recusaDaHeranca(id, nova, crus());
+      const recusa = recusaDaHeranca(id, nova, crus()) ?? recusaDaMistura(crus(), crus().map((p) => (p.id === id ? { ...p, herda: nova } : p)));
       if (recusa) throw erro(recusa, 422);
       const todos = crus();
       const agoraPode = permissoesDoPapel(id, todos);
@@ -384,7 +393,10 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       const lista = new Set(lerPermissoes(linha));
       if (liga) lista.add(permissao);
       else lista.delete(permissao);
-      q.mudarPermissoes.run(JSON.stringify(permissoesLimpas(id, [...lista])), id);
+      const limpas = permissoesLimpas(id, [...lista]);
+      const mistura = recusaDaMistura(crus(), crus().map((p) => (p.id === id ? { ...p, permissoes: limpas } : p)));
+      if (mistura) throw erro(mistura, 422);
+      q.mudarPermissoes.run(JSON.stringify(limpas), id);
       return umPapel(id);
     },
     /** As praças da pessoa: null (ou "todas") vale em todas; a lista limita as permissões com praça. Quem não está nas

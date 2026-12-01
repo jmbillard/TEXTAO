@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada } from '../src/modelo/papeis';
+import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, funcoesMisturadas, recusaDaMistura, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -503,5 +503,63 @@ describe('a claquete do Montar a pauta é da praça das Produções dela (#212)'
     // todas as praças, ou sem a pauta (a rota já recusa), não é recusado aqui
     expect(recusaDaClaquete({ ...sp, pracas: null }, [])).toBeNull();
     expect(recusaDaClaquete({ permissoes: ['ver'], pracas: ['SP'] }, ['RJ'])).toBeNull();
+  });
+});
+
+describe('o Redator não se mistura (#326): nem com o Editor, nem com o Designer', () => {
+  it('as funções de cada papel: escrever (Redator), editar (Editor), atribuir arte (Designer); o Administrador não conta', () => {
+    expect(funcoesMisturadas('redator', de('redator'))).toEqual([]);
+    expect(funcoesMisturadas('x', ['ver', 'escrever', 'editar'])).toEqual(['Redator', 'Editor']);
+    expect(funcoesMisturadas('x', ['escrever', 'producoes'])).toEqual(['Redator', 'Designer']);
+    expect(funcoesMisturadas('x', ['escrever', 'editar', 'producoes'])).toEqual(['Redator', 'Editor', 'Designer']);
+    // o Editor e o Designer juntos não é mistura do Redator; os Produtores herdam só os da sua equipe
+    expect(funcoesMisturadas('x', ['editar', 'producoes'])).toEqual([]);
+    for (const p of PAPEIS_INICIAIS) expect(funcoesMisturadas(p.id, de(p.id))).toEqual([]);
+    expect(funcoesMisturadas('admin', TODAS)).toEqual([]);
+  });
+
+  it('a recusa: o papel (ou quem herda dele) que passaria a misturar; desligar ou o que já misturava antes não é recusado', () => {
+    const iniciais = PAPEIS_INICIAIS.map((p) => ({ ...p }));
+    const com = (id: string, mudar: (p: (typeof iniciais)[number]) => object) => iniciais.map((p) => (p.id === id ? { ...p, ...mudar(p) } : p));
+    expect(recusaDaMistura(iniciais, com('redator', (p) => ({ permissoes: [...p.permissoes, 'editar'] })))).toMatch(/Redator ficaria Redator e Editor/);
+    expect(recusaDaMistura(iniciais, com('redator', (p) => ({ permissoes: [...p.permissoes, 'producoes'] })))).toMatch(/Redator e Designer/);
+    // pela base: o Redator herdar do Editor; o Editor ganhar o escrever passa ao Produtor da edição, que herda dele
+    expect(recusaDaMistura(iniciais, com('redator', () => ({ herda: 'editor' })))).toMatch(/Redator ficaria Redator e Editor/);
+    expect(recusaDaMistura(iniciais, com('editor', (p) => ({ permissoes: [...p.permissoes, 'escrever'] })))).toMatch(/não se mistura/);
+    // um papel novo
+    expect(recusaDaMistura(iniciais, [...iniciais, { id: 'novo', nome: 'Novo', permissoes: ['escrever'], herda: 'designer' }])).toMatch(/Novo ficaria Redator e Designer/);
+    // o que não mistura passa; o que já misturava (o conflito de antes) não trava outra mudança, nem o desligar
+    expect(recusaDaMistura(iniciais, com('redator', (p) => ({ permissoes: [...p.permissoes, 'pauta'] })))).toBeNull();
+    const misturado = com('redator', (p) => ({ permissoes: [...p.permissoes, 'editar', 'producoes'] }));
+    expect(recusaDaMistura(misturado, misturado.map((p) => (p.id === 'redator' ? { ...p, permissoes: [...p.permissoes, 'pauta'] } : p)))).toBeNull();
+    expect(recusaDaMistura(misturado, misturado.map((p) => (p.id === 'redator' ? { ...p, permissoes: p.permissoes.filter((x) => x !== 'producoes') } : p)))).toBeNull();
+    // o Administrador pode tudo
+    expect(recusaDaMistura(iniciais, com('admin', () => ({ permissoes: [...TODAS] })))).toBeNull();
+  });
+
+  it('no SQLite: criar, ligar e a base recusam a mistura; o papel misturado não se dá a ninguém; o de antes fica como está', () => {
+    const db = abrirBanco(':memory:');
+    const p = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: 'mestra@x.com' }) });
+    expect(() => p.criar({ nome: 'Redação e edição', permissoes: ['ver', 'escrever', 'editar'] }, 'mestra@x.com')).toThrow(/Redator e Editor/);
+    expect(() => p.criar({ nome: 'Arte e texto', permissoes: ['escrever'], herda: 'designer' }, 'mestra@x.com')).toThrow(/Redator e Designer/);
+    expect(() => p.mudarPermissao('redator', 'editar', true)).toThrow(/não se mistura/);
+    expect(() => p.mudarPermissao('editor', 'escrever', true)).toThrow(/não se mistura/);
+    expect(() => p.mudarBase('redator', 'designer')).toThrow(/Redator e Designer/);
+    expect(p.umPapel('redator').permissoes).not.toContain('editar');
+    // o Editor e o Designer juntos continuam valendo (não é o Redator)
+    expect(p.criar({ nome: 'Designer e editora', permissoes: ['editar'], herda: 'designer' }, 'mestra@x.com').permissoes).toEqual(expect.arrayContaining(['editar', 'producoes']));
+    // o conflito de antes (o banco já tinha): fica, ninguém muda sozinho; não se dá a mais ninguém; desligar resolve
+    db.prepare('UPDATE papeis SET permissoes = ? WHERE id = ?').run(JSON.stringify([...de('redator'), 'editar']), 'redator');
+    p.atribuir('caio@x.com', 'editor', 'mestra@x.com');
+    db.prepare("UPDATE usuarios SET papel = 'redator' WHERE email = 'caio@x.com'").run();
+    expect(p.daPessoa('caio@x.com').permissoes).toEqual(expect.arrayContaining(['escrever', 'editar']));
+    expect(() => p.atribuir('bia@x.com', 'redator', 'mestra@x.com')).toThrow(/Redator e Editor/);
+    p.mudarPermissao('redator', 'pauta', true);
+    p.mudarPermissao('redator', 'editar', false);
+    expect(p.umPapel('redator').permissoes).not.toContain('editar');
+    p.atribuir('bia@x.com', 'redator', 'mestra@x.com');
+    // o Administrador pode tudo e se dá a quem quiser
+    p.atribuir('ana@x.com', 'admin', 'mestra@x.com');
+    expect(p.daPessoa('ana@x.com').papel.id).toBe('admin');
   });
 });

@@ -1,10 +1,10 @@
 import { Fragment, useState } from 'react';
 import { mudarPapeis, type PapelDoPromeiro } from '../dados/armazenamento';
-import { PERMISSOES, PERMISSOES_COM_PRACA, TEMAS_DAS_PERMISSOES, recusaDaHeranca, travada, type Permissao } from '../modelo/papeis';
+import { PERMISSOES, PERMISSOES_COM_PRACA, TEMAS_DAS_PERMISSOES, funcoesMisturadas, recusaDaHeranca, recusaDaMistura, textoDaMistura, travada, type Papel, type Permissao } from '../modelo/papeis';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
 import { Icone } from './icones';
-import { AbaComRabisco, BotaoDeIncluir, Interruptor, NadaNaBusca } from './pecas';
+import { AbaComRabisco, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca } from './pecas';
 import { casaComABusca, plural } from './pecasDaConfiguracao';
 import { Vagas } from './vagas';
 
@@ -12,7 +12,8 @@ import { Vagas } from './vagas';
    tema (Roteiros, Filmes e produção, Pauta, Cadastros, Arquivo e manutenção, Configuração). Cada célula é o
    interruptor da Pauta (a mesma peça): aceso no laranja quando é do próprio papel; mais claro, travado e com o "do
    Editor" à mão quando vem do papel de base (#215: muda lá, ou troque a base); o Administrador e o Convidado, travados
-   no que não muda. No cabeçalho de cada papel: o nome (o lápis renomeia), quantas pessoas, a base (o balão da base,
+   no que não muda; o que misturaria o Redator com o Editor ou o Designer (#326) fica travado, com o motivo, e o papel
+   que já mistura (o conflito de antes) diz "junta Redator e Editor" na cabeça. No cabeçalho de cada papel: o nome (o lápis renomeia), quantas pessoas, a base (o balão da base,
    o mesmo do papel das Pessoas) e o apagar (com a caixinha do desfazer); "+ Novo papel" fica em cima, à direita.
    A cabeça é de três linhas da tabela (#303), para ficarem no mesmo nível em todas as colunas: o nome (que quebra,
    alinhado pelo pé), quantas pessoas e a base (ou a nota, que quebra dentro da coluna), com o apagar. A tabela rola
@@ -30,12 +31,31 @@ const SEM_BASE: Record<string, string> = { [ADMIN]: 'pode tudo', [CONVIDADO]: 's
 const temasDaBusca = (busca: string) =>
   TEMAS_DAS_PERMISSOES.map((t) => ({ nome: t.nome, permissoes: t.permissoes.filter((id) => casaComABusca(busca, t.nome, DA_PERMISSAO.get(id)?.nome, DA_PERMISSAO.get(id)?.oque)) })).filter((t) => t.permissoes.length > 0);
 
-/** A célula de um papel numa permissão: o interruptor, a origem dela e por que está travada. */
+/** Os papéis como as regras leem (#326): as permissões a mais e a base. */
+const crus = (papeis: readonly PapelDoPromeiro[]): Papel[] => papeis.map((p) => ({ id: p.id, nome: p.nome, herda: p.herda, permissoes: p.proprias }));
+/** O papel misturado (o conflito de antes, #326): "Redator e Editor", ou ''. */
+const misturaDo = (p: PapelDoPromeiro) => textoDaMistura(funcoesMisturadas(p.id, p.permissoes));
+
+/** A célula de um papel numa permissão: o interruptor, a origem dela e por que está travada. Ligar o que misturaria o
+    Redator com o Editor ou o Designer (#326), nele ou em quem herda dele, fica travado com o motivo; o servidor recusa. */
 function origem(papel: PapelDoPromeiro, perm: Permissao, papeis: readonly PapelDoPromeiro[]) {
   const ligada = papel.permissoes.includes(perm);
   const herdada = papel.herdadas.includes(perm) && !!papel.herda;
   const base = herdada && papel.herda ? nomeDoPapel(papeis, papel.herda) : null;
-  return { ligada, herdada, base, trava: travada(papel.id, perm) ?? (base ? `vem do ${base}: muda lá, ou troque a base` : null) };
+  const antes = crus(papeis);
+  const mistura = ligada ? null : recusaDaMistura(antes, antes.map((p) => (p.id === papel.id ? { ...p, permissoes: [...p.permissoes, perm] } : p)));
+  return { ligada, herdada, base, trava: travada(papel.id, perm) ?? (base ? `vem do ${base}: muda lá, ou troque a base` : mistura) };
+}
+
+/** O papel que já mistura o Redator (o conflito de antes, #326): a bolinha e "junta Redator e Editor", até o
+    administrador desligar uma. */
+function MisturaDoPapel({ mistura }: { mistura: string }) {
+  return (
+    <span className="cfg-papel-mistura" title="O Redator não se mistura com o Editor nem com o Designer: desligue uma.">
+      <BolinhaDeAviso />
+      junta {mistura}
+    </span>
+  );
 }
 
 export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avisar }: { papeis: PapelDoPromeiro[]; podeMudar: boolean; celular: boolean; busca: string; mudou: (p: PapelDoPromeiro[]) => void; avisar: (t: string) => void }) {
@@ -173,6 +193,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
               <header className="cfg-papel-topo">
                 <h3>{papelDoCelular.nome}</h3>
                 <span className="cfg-papel-conta">{SEM_BASE[papelDoCelular.id] ?? (papelDoCelular.herda ? `tudo do ${nomeDoPapel(papeis, papelDoCelular.herda)}, e mais:` : 'sem base')}</span>
+                {misturaDo(papelDoCelular) && <MisturaDoPapel mistura={misturaDo(papelDoCelular)} />}
               </header>
               {temas.map((t) => (
                 <Fragment key={t.nome}>
@@ -211,6 +232,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
                     {visiveis.map((p) => (
                       <td key={p.id} className={`cfg-matriz-conta${p.id === novo ? ' novo' : ''}`} data-papel={p.id}>
                         <span className="cfg-papel-conta">{plural(p.pessoas, 'pessoa', 'pessoas')}</span>
+                        {misturaDo(p) && <MisturaDoPapel mistura={misturaDo(p)} />}
                       </td>
                     ))}
                   </tr>
@@ -283,7 +305,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
             ...visiveis
               .filter((p) => p.id !== daBase.id && p.id !== ADMIN && p.id !== CONVIDADO)
               .map((p) => {
-                const recusa = recusaDaHeranca(daBase.id, p.id, papeis);
+                const recusa = recusaDaHeranca(daBase.id, p.id, papeis) ?? recusaDaMistura(crus(papeis), crus(papeis).map((x) => (x.id === daBase.id ? { ...x, herda: p.id } : x)));
                 return { id: p.id, nome: p.nome, nota: recusa ?? `${p.permissoes.length} permissões, e as dele seguem junto`, desligada: !!recusa };
               }),
           ]}

@@ -181,7 +181,8 @@ _Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
 
 **Precisa de você** (no Hoje):
 O bloco do Administrador no Hoje (#276), antes de todos, de quem cuida da Configuração: uma linha por assunto, só os que
-têm algo: as pessoas **esperando o seu OK**, as **com OK, sem função**, as **novidades nas Pessoas**, os casos de
+têm algo: as pessoas **esperando o seu OK**, as **com OK, sem função**, quem tem um papel que mistura o **Redator**
+(#326, ver **Papel**), as **novidades nas Pessoas**, os casos de
 **duplicada** pendentes e o **sistema** (o Teable ou o Trello fora do ar, desde quando). Cada linha diz quantos e quem,
 com o "Ver →" para a página que resolve (Pessoas e papéis, as Duplicadas, o Sistema). Não confundir com o "Precisa de
 você" do topo da aba Pessoas, de onde vêm as pessoas.
@@ -190,7 +191,7 @@ _Evitar_: pendências, alertas
 **Ver como**:
 O seletor ao lado do logo ("PROMeiro / administrador ▾"), **só do Administrador** (#276): troca o **Hoje** para a visão
 de outro papel (Designer, Editor, Redator, os Produtores, os papéis criados depois e o **Convidado** com o OK), sem
-trocar o perfil. Só a visão muda: valem as permissões que ele tem e o papel visto também tem, nunca uma a mais; o
+trocar o perfil. A lista tem só o ícone e o nome de cada papel (#326). Só a visão muda: valem as permissões que ele tem e o papel visto também tem, nunca uma a mais; o
 pedido leva o papel e o servidor responde e age como o papel visto. Fora do Hoje, tudo volta ao de sempre; "Administrador"
 volta à visão dele. Nenhum outro papel vê o seletor.
 _Evitar_: personificar, impersonar, logar como
@@ -587,6 +588,13 @@ O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. 
 iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
+**O Redator não se mistura** (#326): ninguém é Redator (escrever roteiros) e Editor (editar chamadas), nem Redator e
+Designer (atribuir arte). Nenhum papel junta essas permissões, nem pela base; o Editor e o Designer juntos, sim. Os
+Produtores herdam só os da sua equipe, e o Administrador continua com tudo. Em Configuração › Pessoas e papéis, o
+interruptor e a base que misturariam ficam travados com o motivo, e o servidor recusa. O papel que já misturava antes
+fica como está, com quem o tem (nada muda sozinho): a cabeça dele diz "junta Redator e Editor", ele não se dá a mais
+ninguém, e as pessoas dele aparecem no **Precisa de você** (o das Pessoas e o do Hoje) até o administrador escolher um
+papel só ou desligar uma das permissões.
 _Evitar_: perfil, cargo, grupo
 
 **Papel de base**:

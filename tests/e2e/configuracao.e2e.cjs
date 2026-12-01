@@ -1343,7 +1343,7 @@ async function papeis(navegador, url, tema) {
   // o balão da base: o Editor não pode herdar do Produtor da edição (seria uma volta)
   await coluna('editor').locator('.cfg-papel-base-botao').click();
   await balao(p).waitFor();
-  assert.equal(await balao(p).locator('button', { hasText: 'Produtor da edição' }).isDisabled(), true);
+  assert.equal(await balao(p).locator('button[data-valor="produtor-edicao"]').isDisabled(), true);
   await capturar(p, `62-papeis-balao-da-base-${nome}`);
   await p.keyboard.press('Escape');
   await p.mouse.click(5, 5);
@@ -1482,6 +1482,88 @@ async function cabecaDosPapeis(navegador, { url, api }) {
     console.log(`ok: a cabeça dos papéis em ${nome}: os nomes, as contagens e os seletores alinhados, nada cortado${rolaDeLado ? ', a rolagem de lado dentro do raio, com a coluna das permissões parada' : ', a tabela cabe na caixa'}`);
   }
   await lembrarOEstilo(api, 'classico');
+}
+
+/**
+ * O Redator não se mistura (#326): na tabela dos papéis, ligar o que misturaria o Redator com o Editor ou o Designer
+ * fica travado com o motivo, e a base também; o conflito de antes (o banco já tinha o Redator com o "editar") fica como
+ * está, aparece para a administradora (a cabeça do papel, o "Precisa de você" das Pessoas e o do Hoje) e o papel
+ * misturado não se oferece a mais ninguém; desligar resolve.
+ */
+async function misturaDoRedator(navegador, s, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const cel = (p, perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
+  const coluna = (p, id) => p.locator(`${PAPEIS} .cfg-matriz thead [data-papel="${id}"]`);
+  const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
+  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+  await p.locator(`${PAPEIS} .cfg-matriz`).waitFor();
+  for (const [perm, papel] of [['editar', 'redator'], ['producoes', 'redator'], ['escrever', 'editor'], ['escrever', 'designer'], ['escrever', 'produtor-edicao']]) {
+    assert.equal(await cel(p, perm, papel).getAttribute('aria-disabled'), 'true', `${papel}: ${perm} travado`);
+    assert.match(await cel(p, perm, papel).getAttribute('title'), /o Redator não se mistura com o Editor nem com o Designer/);
+  }
+  // o Editor e o Designer juntos, sim
+  assert.equal(await cel(p, 'editar', 'designer').getAttribute('aria-disabled'), null, 'o Designer pode editar');
+  await coluna(p, 'redator').locator('.cfg-papel-base-botao').click();
+  await balao(p).waitFor();
+  for (const base of ['editor', 'designer']) assert.equal(await balao(p).locator(`button[data-valor="${base}"]`).isDisabled(), true, `o Redator não herda do ${base}`);
+  await capturar(p, `65-mistura-balao-da-base-${nome}`);
+  await p.keyboard.press('Escape');
+  await p.mouse.click(5, 5);
+  await balao(p).waitFor({ state: 'detached' });
+  assert.equal(await p.locator(`${PAPEIS} .cfg-papel-mistura`).count(), 0, 'sem conflito, nada na cabeça');
+
+  // o conflito de antes: o Redator do banco já tinha o "editar", e a Rita é Redatora
+  const rita = `rita.${nome}@exemplo.com`;
+  const r = await fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'adicionar', email: rita, nome: `Rita ${nome}`, papel: 'redator' }) });
+  assert.equal(r.status, 200, 'a Rita, Redatora');
+  const redator = s.db.prepare("SELECT permissoes FROM papeis WHERE id = 'redator'").get();
+  s.db.prepare("UPDATE papeis SET permissoes = ? WHERE id = 'redator'").run(JSON.stringify([...JSON.parse(redator.permissoes), 'editar']));
+  await p.reload();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+  await coluna(p, 'redator').locator('.cfg-papel-mistura', { hasText: 'junta Redator e Editor' }).waitFor();
+  // nada mudou sozinho: o "editar" continua ligado, e desligar não é travado
+  assert.deepEqual([await cel(p, 'editar', 'redator').getAttribute('aria-checked'), await cel(p, 'editar', 'redator').getAttribute('aria-disabled')], ['true', null]);
+  assert.deepEqual((await foraDaCabeca(p)).fora, [], 'a cabeça com o conflito continua alinhada');
+  await semRolagemDeLado(p, `mistura ${nome}, papéis`);
+  await capturar(p, `66-mistura-papeis-${nome}`);
+  // nas Pessoas: a Rita no "Precisa de você", e o balão do papel não oferece o Redator
+  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Pessoas"]').click();
+  const linha = p.locator(`${PESSOAS} .cfg-precisa-l.mistura[data-email="${rita}"]`);
+  await linha.waitFor();
+  assert.match(await linha.innerText(), /Redator junta Redator e Editor · escolha um papel só/);
+  await semRolagemDeLado(p, `mistura ${nome}, pessoas`);
+  await capturar(p, `67-mistura-pessoas-${nome}`);
+  await linha.locator('.botao', { hasText: 'Escolher o papel' }).click();
+  await balao(p).waitFor();
+  const opcao = balao(p).locator('button[data-valor="redator"]');
+  assert.equal(await opcao.isDisabled(), true, 'o Redator misturado não se oferece');
+  assert.match(await opcao.innerText(), /junta Redator e Editor/);
+  await capturar(p, `68-mistura-balao-do-papel-${nome}`);
+  await p.keyboard.press('Escape');
+  await p.mouse.click(5, 5);
+  await balao(p).waitFor({ state: 'detached' });
+  // o servidor também não dá o Redator misturado a mais ninguém
+  const outra = await fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: `nao.${nome}@exemplo.com`, papel: 'redator' }) });
+  assert.equal(outra.status, 422);
+  assert.match((await outra.json()).erro, /O Redator junta Redator e Editor/);
+  // no Hoje da administradora: a linha no Precisa de você, com a Rita
+  await p.goto(`${s.url}#/`);
+  const noHoje = p.locator('.hoje-bloco[data-bloco="precisa"] [data-resumo="mistura"]');
+  await noHoje.waitFor();
+  assert.match(await noHoje.innerText(), new RegExp(`Redator junto de outra função[\\s\\S]*Rita ${nome}`));
+  await capturar(p, `69-mistura-no-hoje-${nome}`);
+  // desligar resolve: o conflito some das Pessoas e da cabeça
+  await p.goto(`${s.url}#/configuracao/pessoas`);
+  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+  await cel(p, 'editar', 'redator').click();
+  await p.locator(`${PAPEIS} tr[data-permissao="editar"] td[data-papel="redator"] .interruptor[aria-checked="false"]`).waitFor();
+  await p.locator(`${PAPEIS} .cfg-papel-mistura`).waitFor({ state: 'detached' });
+  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Pessoas"]').click();
+  await p.locator(`${PESSOAS} .cfg-tabela-pessoas`).waitFor();
+  assert.equal(await p.locator(`${PESSOAS} .cfg-precisa-l.mistura`).count(), 0, 'resolvido, sai do Precisa de você');
+  assert.deepEqual(erros, [], `mistura ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: mistura ${nome}: o Redator não liga o editar nem a arte (nem pela base), o conflito de antes aparece na cabeça, nas Pessoas e no Hoje, sem mudar sozinho, e desligar resolve`);
 }
 
 /** A tela de espera do Convidado sem OK (#203): o nome, o aviso, a musiquinha e a troca sozinha quando o OK chega. */
@@ -2791,6 +2873,7 @@ async function principal() {
     if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('escalaDaArte')) for (const tema of ['light', 'dark']) await escalaDaArte(navegador, s.url, tema);
     if (rodar('andamento')) for (const tema of ['light', 'dark']) await andamento(navegador, s.url, github, tema);
+    if (rodar('misturaDoRedator')) for (const tema of ['light', 'dark']) await misturaDoRedator(navegador, s, tema);
   } finally {
     await navegador.close();
     await s.descer();

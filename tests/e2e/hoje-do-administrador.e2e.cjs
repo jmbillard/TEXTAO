@@ -240,18 +240,19 @@ async function rodar() {
         const u = new URL(r.url());
         if (u.pathname.startsWith('/api/')) cabecalhos.push([u.pathname, r.headers()['x-ver-como'] ?? null]);
       });
-      // o seletor: a Administradora e cada papel, com o que o Hoje dele mostra
+      // o seletor: a Administradora e cada papel, só com o ícone e o nome (#326: sem a linha do que o Hoje mostra nem a
+      // nota do pé)
       await p.locator('.barra-topo .seletor-area').click();
-      const itens = await p.locator('.areas-menu .area-item').evaluateAll((is) => is.map((i) => [i.querySelector('b').textContent.trim(), i.querySelector('small').textContent.trim(), i.getAttribute('aria-checked')]));
+      const itens = await p.locator('.areas-menu .area-item').evaluateAll((is) => is.map((i) => [i.textContent.trim(), !!i.querySelector('.area-bolha svg'), i.getAttribute('aria-checked')]));
       assert.deepEqual(itens.map((i) => i[0]), ['Administrador', 'Designer', 'Editor', 'Redator', 'Produtor do design', 'Produtor da edição', 'Convidado']);
-      assert.deepEqual(itens[1], ['Designer', 'Meus cards, Chegou e Fila', 'false']);
-      assert.deepEqual(itens[6], ['Convidado', 'No ar hoje', 'false']);
-      assert.equal(itens[0][2], 'true');
+      assert.ok(itens.every((i) => i[1]), 'cada papel com o ícone');
+      assert.deepEqual(itens.map((i) => i[2]), ['true', 'false', 'false', 'false', 'false', 'false', 'false']);
+      assert.equal(await p.locator('.areas-menu small, .areas-menu p').count(), 0, 'sem texto explicativo');
       await coerente(p, 'o seletor aberto');
       await capturar(p, 'seletor-aberto-computador-claro', false);
       await p.keyboard.press('Escape');
       await p.locator('.areas-menu').waitFor({ state: 'detached' });
-      ok('o seletor ao lado do logo: "Ver o Hoje como", a Administradora e cada papel, com o que o Hoje dele mostra');
+      ok('o seletor ao lado do logo: "Ver o Hoje como", a Administradora e cada papel, só com o ícone e o nome');
 
       // Designer
       await verComo(p, 'Designer');

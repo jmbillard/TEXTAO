@@ -384,6 +384,7 @@ function AtribuirNoItem({ c, designers, equipe, atribuir }: { c: CardDaProducao;
 const NO_PRECISA: Record<ItemQuePrecisa['id'], { um: string; varios: string; ir: string }> = {
   esperando: { um: 'pessoa', varios: 'pessoas', ir: 'Ver as pessoas esperando o seu OK em Pessoas e papéis' },
   semfuncao: { um: 'pessoa', varios: 'pessoas', ir: 'Dar a função em Pessoas e papéis' },
+  mistura: { um: 'pessoa', varios: 'pessoas', ir: 'Escolher um papel só em Pessoas e papéis' },
   novidades: { um: 'novidade', varios: 'novidades', ir: 'Ver as novidades em Pessoas e papéis' },
   duplicadas: { um: 'caso', varios: 'casos', ir: 'Ver as duplicadas' },
   teable: { um: '', varios: '', ir: 'Ver o Sistema na Configuração' },
