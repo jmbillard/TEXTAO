@@ -1964,6 +1964,12 @@ export function criarProducoes(db) {
     };
   }
 
+  /** A linha da Produção do Roteiro: a do card do envio (a mais recente, como o aviso) ou, sem ela, a do Roteiro ligado. */
+  function linhaDoRoteiro({ roteiro, card }) {
+    const id = card ? q.daUltimaDoCard.get(card)?.id : null;
+    return (id ? q.doId.get(id) : null) ?? (roteiro ? q.daUltimaDoRoteiro.get(roteiro) : null);
+  }
+
   /**
    * O que o ciclo do roteiro (#102) lê da Produção do Roteiro: pelo card do envio (o mais recente, como o aviso) ou,
    * sem ele, pelo Roteiro ligado. null sem nenhuma. As artes (a coluna da produção da arte) e as marcadas no checklist
@@ -1971,8 +1977,7 @@ export function criarProducoes(db) {
    * @returns { etapa, entradaEm, entregaEm, designers, artes, artesMarcadas, prazoEm (#222) } | null
    */
   function doRoteiro({ roteiro, card }) {
-    const id = card ? q.daUltimaDoCard.get(card)?.id : null;
-    const l = (id ? q.doId.get(id) : null) ?? (roteiro ? q.daUltimaDoRoteiro.get(roteiro) : null);
+    const l = linhaDoRoteiro({ roteiro, card });
     if (!l) return null;
     const p = daLinha(l);
     return { id: l.id, praca: l.praca ?? '', etapa: p.etapa, entradaEm: p.entradaEm, entregaEm: p.entregaEm, designers: p.designers, artes: p.artes, artesMarcadas: p.artesMarcadas, prazoEm: p.prazoEm };
@@ -1981,8 +1986,7 @@ export function criarProducoes(db) {
   /** O andamento da Produção do Roteiro (#352), pela mesma ligação de `doRoteiro` (o card do envio ou, sem ele, o
       Roteiro). null sem Produção: vale a reserva (a produção da arte no Teable). */
   function andamentoDoRoteiro({ roteiro, card }) {
-    const id = card ? q.daUltimaDoCard.get(card)?.id : null;
-    const l = (id ? q.doId.get(id) : null) ?? (roteiro ? q.daUltimaDoRoteiro.get(roteiro) : null);
+    const l = linhaDoRoteiro({ roteiro, card });
     return l ? andamentoDaProducao(l) : null;
   }
 
