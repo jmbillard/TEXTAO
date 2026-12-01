@@ -334,7 +334,7 @@ describe('entregar pela janela do After', () => {
     expect(r.corpo.feito).toEqual({ eventos: ['etapa'], trello: ['card-movido'] });
     expect(r.corpo.producao).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'] });
     // #255: entregar também lê o checklist do card para marcar o que falta (aqui, o card sem checklist)
-    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'saidaSP' } }]);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'saidaSP', pos: 'bottom' } }]);
     expect(producao(festa)).toEqual({ etapa: 'entregue', designers: ['Ana Souza'], entregaEm: feitaEm });
     const evs = await linhaDoTempo(festa);
     // #255: e entregar quer dizer tudo pronto: as artes ficam marcadas, com a mesma hora e a mesma origem

@@ -184,12 +184,11 @@ describe('o envio guarda as artes do card na Produção (#324)', () => {
   it('o envio termina antes de o aviso do card novo chegar: a Produção nasce com as artes e a quantidade do envio', async () => {
     const { avisar, doCard, naTela, roteiro, enviar, falso } = await comServidor();
     roteiro('rotArtes', { claquete: 'Show da Noite 28/11 SP', praca: 'SP', programa: 'Show da Noite', dataExibicao: '2026-11-28' });
-    const r = enviar('rotArtes', ['GC SHOW', 'LETTERING DO SHOW']);
-    // o card nasce no Trello: o aviso dele chega (sem o checklist lido ainda)
-    const resposta = await r;
+    const resposta = await enviar('rotArtes', ['GC SHOW', 'LETTERING DO SHOW']);
     expect(resposta.status).toBe(200);
-    const p = await doCard('cardEnviado1');
-    expect(p).toBeUndefined();
+    // #354: a Produção nasce no envio, sem esperar o aviso
+    expect(await doCard('cardEnviado1')).toMatchObject({ artes: ['GC SHOW', 'LETTERING DO SHOW'], artesQuantidade: 2, roteiroId: 'rotArtes' });
+    // o aviso do card chega depois (sem o checklist lido ainda): só confirma
     await avisar(criado('cardEnviado1', 'Show da Noite 28/11 SP'));
     const depois = await doCard('cardEnviado1');
     expect(depois).toMatchObject({ artes: ['GC SHOW', 'LETTERING DO SHOW'], artesQuantidade: 2, roteiroId: 'rotArtes' });

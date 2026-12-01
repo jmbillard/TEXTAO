@@ -259,7 +259,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-dia-nome { display: flex; align-items: center; gap: 8px; margin: 2px 2px 0 4px; font: 600 11px var(--sans); color: var(--tinta3); }
 .prod-dia-nome::after { content: ''; flex: 1; height: 1px; background: var(--regua-forte); }
 .prod-dia-botao { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 24px; margin: 0; padding: 0 6px 0 2px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.prod-dia-botao > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prod-dia-botao > span { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; } /* #348: corta só de lado */
 .prod-dia-botao:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
 .prod-dia-botao svg { flex: none; transition: transform var(--medio) var(--suave); }
 .prod-dia[data-recolhido] .prod-dia-botao svg { transform: rotate(-90deg); }

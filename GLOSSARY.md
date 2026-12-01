@@ -798,10 +798,12 @@ PROMeiro direto na única rota fora do Cloudflare Access (`/api/trello/aviso`), 
 **recuperação** das ações do quadro desde o último evento (na subida e de hora em hora). Ligado (`TRELLO_AVISO=1`), ele
 é a **única fonte** (a releitura do Teable não roda): o quem é o membro do Trello, o quando é a data da ação, o id da
 ação não repete. O que ele traz (#322, em dia com as Produções):
-- o **card novo** vira Produção (só pelo aviso ao vivo; a recuperação não cria), já com as etiquetas, os membros e o
+- o **card novo** vira Produção (pelo aviso ao vivo; a recuperação cria só a do card do PROMeiro, o do envio, e a do
+  card criado numa lista de entrada, #354), já com as etiquetas, os membros e o
   checklist com que nasceu (lidos do card), o Roteiro do envio para o card e as **artes do envio** (#324: a lista e a
   quantidade que o envio do roteiro guarda na Produção na hora, sem ler de volta a coluna do Teable; o Pedido avulso já
-  nasce com elas);
+  nasce com elas). O **envio** cria a Produção do card na hora (#354), pela mesma tradução, com as artes, os designers e
+  a praça do envio: o aviso do card, quando chega, só confirma (um "criada" só);
 - o **filme** do card de atração da sessão (#324): o card novo e o que muda de nome são ligados ao filme pela **grade**
   (as exibições da sessão no dia da claquete), com a regra do anexo: um filme só, sem ambiguidade. O **card do filme
   anexado** manda sobre a grade; **tirar o anexo** desliga o pôster;
