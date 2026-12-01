@@ -177,6 +177,25 @@ const fundoEscuro = (p) =>
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
     return r + g + b < 200;
   });
+/**
+ * A vaga do item passa pelo `estado` (`saindo` ou `entrando`) durante a `acao` (#307). O estado dura o tempo da
+ * animação: esperar por ele depois da ação perdia a vaga quando a página ocupada a terminava antes da primeira olhada
+ * (o "card aberto" que às vezes parava 30 s). O observador entra antes da ação e anota a vaga no instante em que ela
+ * aparece no diálogo.
+ */
+async function passaPelaVaga(p, estado, item, texto, acao) {
+  await p.evaluate(([estado, item, texto]) => {
+    window.__vagaPassou = false;
+    const olhar = () => {
+      if ([...document.querySelectorAll(`[role="dialog"] .vaga-y.${estado} ${item}`)].some((e) => e.textContent.includes(texto))) window.__vagaPassou = true;
+    };
+    window.__olhoDaVaga = new MutationObserver(olhar);
+    window.__olhoDaVaga.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  }, [estado, item, texto]);
+  await acao();
+  await p.waitForFunction(() => window.__vagaPassou);
+  await p.evaluate(() => window.__olhoDaVaga.disconnect());
+}
 const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -2733,16 +2752,14 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await novela.locator('.prod-artes', { hasText: '1/2 artes' }).waitFor();
       // apagar: a linha recolhe; o "Desfazer" traz de volta
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).hover();
-      await painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click();
-      await painel.locator('.vaga-y.saindo .pa-arte', { hasText: 'AMANHÃ' }).waitFor();
+      await passaPelaVaga(p, 'saindo', '.pa-arte', 'AMANHÃ', () => painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click());
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).waitFor({ state: 'detached' });
       await p.locator('.desfazer', { hasText: 'Apagou AMANHÃ' }).waitFor();
       // #171: a caixinha do apagar é a mesma das outras, no mesmo lugar: embaixo, no meio da janela, fora do card
       const lugar = await p.locator('.desfazer').evaluate((c) => ({ dentro: !!c.closest('[role="dialog"]'), meio: Math.abs(c.getBoundingClientRect().left + c.getBoundingClientRect().width / 2 - innerWidth / 2), baixo: innerHeight - c.getBoundingClientRect().bottom }));
       assert.ok(!lugar.dentro && lugar.meio < 2 && lugar.baixo >= 14 && lugar.baixo <= 26, `a caixinha do apagar no lugar das outras (${JSON.stringify(lugar)})`);
       await capturar(p, `22-card-aberto-${nome}-apagou`);
-      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-      await painel.locator('.vaga-y.entrando .pa-arte', { hasText: 'AMANHÃ' }).waitFor();
+      await passaPelaVaga(p, 'entrando', '.pa-arte', 'AMANHÃ', () => p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click());
       await novela.locator('.prod-artes', { hasText: '1/2 artes' }).waitFor();
       // "+ arte"
       await painel.getByRole('button', { name: '+ arte' }).click();
