@@ -5,7 +5,7 @@
    tela, as mesmas no servidor e no navegador (só sintaxe que o Node apaga). */
 import { horarioEntendido, lerHorario } from './escala.ts';
 import { ehPlantao as ehFimDeSemana } from './prazo.ts';
-import { diaEmSaoPaulo } from './pauta.ts';
+import { diaEmSaoPaulo, segundaDaSemana } from './pauta.ts';
 import { nomeDaExcecao, type NoDiaDaArte } from './escalaDaArte.ts';
 import type { EscalaNaPauta } from './escalaNaPauta.ts';
 import type { Permissao } from './papeis.ts';
@@ -131,7 +131,7 @@ export function semanasDaMinhaEscala(dias: readonly DiaNaEscala[], hoje: string)
   const semanas: SemanaDaMinhaEscala[] = [];
   const ultimoAberto = somarDias(hoje, 6);
   for (const d of dias) {
-    const segunda = somarDias(d.dia, -((new Date(`${d.dia}T12:00:00Z`).getUTCDay() + 6) % 7));
+    const segunda = segundaDaSemana(d.dia, hoje);
     let s = semanas.at(-1);
     if (!s || s.segunda !== segunda) {
       s = { segunda, periodo: '', dias: [], plantoes: 0, atual: d.dia <= hoje && hoje <= somarDias(segunda, 6), recolhida: d.dia > ultimoAberto };

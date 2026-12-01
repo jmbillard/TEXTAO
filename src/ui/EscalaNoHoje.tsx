@@ -3,7 +3,7 @@ import { lerEscalaDaEquipe, type MinhaEscalaNoHoje } from '../dados/armazenament
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { segundaDaSemana } from '../modelo/pauta';
-import { horaCurta } from '../modelo/prazo';
+import { ehPlantao as ehFimDeSemana, horaCurta } from '../modelo/prazo';
 import { semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
 import { BlocoDoHoje } from './Hoje';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
@@ -71,8 +71,6 @@ function DiaDaMinhaSemana({ d, hoje }: { d: DiaNaEscala; hoje: string }) {
     </span>
   );
 }
-
-const ehFimDeSemana = (dia: string) => [0, 6].includes(new Date(`${dia}T12:00:00Z`).getUTCDay());
 
 /** As semanas de uma escala minha: a divisória de cada uma (o período, recolhível, com a conta dos plantões quando
     recolhida) e os dias, que abrem a escala da equipe. Começam abertas as semanas dos 7 dias a partir de hoje. */
