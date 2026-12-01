@@ -10,6 +10,9 @@ const PONTA_QUE_SOBRA = /^[\s.,:\-–—]|[\s.,:\-–—]$/u;
 /** A marca começa ou termina em pontuação (ou espaço) que não é da arte: ". 1 VAGA NO BBB 27". */
 export const pontuacaoSobrando = (textoDaMarca: string): boolean => PONTA_QUE_SOBRA.test(textoDaMarca);
 
+/** O texto da marca sem a pontuação (e o espaço) que sobra nas pontas (#345): ". 1 VAGA" é "1 VAGA". */
+export const semAPontaQueSobra = (textoDaMarca: string): string => textoDaMarca.replace(/^[\s.,:\-–—]+|[\s.,:\-–—]+$/gu, '');
+
 /** O aviso, como a revisão escreve. */
 export const AVISO_DA_PONTUACAO = 'pontuação sobrando';
 

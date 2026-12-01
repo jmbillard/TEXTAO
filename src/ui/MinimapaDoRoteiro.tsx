@@ -203,6 +203,14 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
     },
     [corpo],
   );
+  /** #345: o quadro pego anda a rolagem do ponto em que foi pego (o tanto do texto que o ponteiro andou no mapa) */
+  const pegar = useCallback(() => {
+    const c = corpo.current;
+    if (!c) return () => {};
+    const altura = textoDe(c).getBoundingClientRect().height;
+    const de = scrollY;
+    return (andou: number) => scrollTo({ top: de + andou * altura, behavior: 'auto' });
+  }, [corpo]);
 
   return (
     <div className="minimapa-trilho" aria-hidden={!lugar || undefined} style={lugar ? { top: lugar.topo, height: lugar.altura } : { visibility: 'hidden' }}>
@@ -210,6 +218,7 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
         eixo="y"
         janela={janela}
         irPara={irPara}
+        pegar={pegar}
         rotulo="O roteiro inteiro: arraste a janela para ir a outro trecho"
         valorEscrito={`${Math.round(janela.ini * 100)}% do texto`}
         passo={0.05}

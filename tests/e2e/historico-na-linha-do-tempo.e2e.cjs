@@ -1,0 +1,188 @@
+// Ponta a ponta do histórico do texto na linha do tempo e do baixar original (#345), rodado à parte do vitest:
+// `npm run e2e:historico`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, dados fictícios, nada sai para a rede). Um roteiro
+// fictício da Lia com duas versões guardadas (a criação e uma exportação, com o texto mudado) e o original em Word
+// (o .docx fictício das fixtures), aberto na revisão, no computador e no celular, no claro e no escuro. Confere:
+// 1. as versões do texto na linha do tempo vertical da lateral ("Lia Moraes exportou o texto"), cada uma com o "ver" e,
+//    a de antes da mais recente, com o "restaurar"; sem o botão do relógio no topo e sem o balão do histórico;
+// 2. o "ver" abre a versão (o card aberto, com o texto de então) e o "restaurar" volta o texto, com a caixinha do
+//    desfazer, que devolve o texto de antes;
+// 3. o baixar original só na vista do original (o topo sem ele), e o minimapa escondido nela.
+// Com CAPTURAS=<pasta>, guarda as capturas.
+//
+// Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:historico
+const assert = require('node:assert/strict');
+const { mkdirSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:historico');
+  process.exit(2);
+}
+
+const RAIZ = join(__dirname, '..', '..');
+const CAPTURAS = process.env.CAPTURAS;
+const LIA = 'lia.moraes@exemplo.com';
+const VOCAB = { programas: [{ nome: 'Programa Fictício', chaves: ['CHAMADA'], categoria: 'variedades' }], redatores: ['Redator Fictício'], editores: ['Editor Fictício'], pauta: [] };
+const ARQUIVO = 'Ficticio_Bordas_Tabela.docx';
+const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const P = (...partes) => ({
+  type: 'paragraph',
+  content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', sugerido: false } }] })),
+});
+const doc = (fala) => ({ type: 'doc', content: [P('TÉC: abre na plateia lotada.'), P(`LOC: ${fala}`), P({ a: 'LOGO DO FESTIVAL FICTÍCIO', id: 'c1' }), P({ a: 'SÁBADO, DEPOIS DO JORNAL', id: 'c2' })] });
+const h = (email) => ({ 'content-type': 'application/json', 'cf-access-authenticated-user-email': email });
+
+async function semear(api, id) {
+  const d = new Date();
+  const dia = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4);
+  const claquete = `CHAMADA_FESTIVAL_${String(dia.getDate()).padStart(2, '0')}/${String(dia.getMonth() + 1).padStart(2, '0')}`;
+  const meta = { claquete, titulo: 'Festival', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: isoLocal(dia), capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Editor Fictício', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const agora = new Date().toISOString();
+  const guardar = async (fala, marco) => {
+    const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ roteiro: { id, meta, doc: doc(fala), revisao: 1, criadoEm: agora, atualizadoEm: new Date().toISOString() }, nArtes: 2, marco }) });
+    if (!r.ok) throw new Error(`semear ${id}: ${r.status} ${await r.text()}`);
+  };
+  await guardar('A PRIMEIRA FALA DA VERSÃO UM.');
+  await guardar('A FALA NOVA DEPOIS DA EXPORTAÇÃO.', 'exportou');
+  const o = await fetch(`${api}/roteiros/${id}/original`, {
+    method: 'PUT',
+    headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'x-arquivo': ARQUIVO },
+    body: readFileSync(join(RAIZ, 'tests', 'fixtures', ARQUIVO)),
+  });
+  if (!o.ok) throw new Error(`original ${id}: ${o.status} ${await o.text()}`);
+}
+
+async function abrir(navegador, s, id, { tema, celular }) {
+  const ctx = await navegador.newContext({
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } }),
+    colorScheme: tema === 'escuro' ? 'dark' : 'light',
+    acceptDownloads: true,
+    extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
+  });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${s.url}#/r/${id}`);
+  await p.waitForSelector('.texto u.arte[data-id="c2"]', { timeout: 45000 });
+  await p.waitForFunction(() => !document.querySelector('[inert] ol.artes'), null, { timeout: 20000 });
+  return { ctx, p, erros };
+}
+
+const capturar = async (p, nome) => {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
+};
+
+const textoDaFolha = (p) => p.locator('.corpo .texto').innerText();
+
+async function naRevisao(navegador, s, { tema, celular }) {
+  const onde = `${celular ? 'celular' : 'computador'}, ${tema}`;
+  const nome = `${celular ? 'celular' : 'computador'}-${tema}`;
+  const id = `historico-${nome}`;
+  await semear(s.api, id);
+  const { ctx, p, erros } = await abrir(navegador, s, id, { tema, celular });
+
+  // 1. as versões na linha do tempo da lateral; nada de relógio nem de balão
+  const tempo = p.locator('.info-da-revisao .cu-tempo-lista');
+  await tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes exportou o texto' }).waitFor({ timeout: 15000 });
+  const criou = tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes criou o texto' });
+  await criou.waitFor();
+  const exportou = tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes exportou o texto' });
+  assert.equal(await exportou.locator('.versao-ver').count(), 1, `${onde}: a mais recente tem o ver`);
+  assert.equal(await exportou.locator('.versao-restaurar').count(), 0, `${onde}: a mais recente é o texto de agora: sem o restaurar`);
+  assert.equal(await criou.locator('.versao-ver').count(), 1, `${onde}: a de antes tem o ver`);
+  // o restaurar muda o texto: segue o cadeado (no celular, onde o texto da revisão não muda, só o ver)
+  assert.equal(await criou.locator('.versao-restaurar').count(), celular ? 0 : 1, `${onde}: a de antes tem o restaurar${celular ? ' (no computador)' : ''}`);
+  assert.equal(await p.locator('[aria-label="Histórico de versões"]').count(), 0, `${onde}: sem o relógio e sem o balão`);
+  assert.equal(await p.locator('aside.historico').count(), 0, `${onde}: sem o balão do histórico`);
+  if (celular) {
+    await p.locator('.mais-acoes').click();
+    assert.equal(await p.locator('.menu-exportar', { hasText: 'Histórico' }).count(), 0, `${onde}: o menu sem o histórico`);
+    await p.locator('.mais-acoes').click();
+  }
+  // a mesma peça do card: o ItemDoTempo, sem faixa
+  const unha = await criou.evaluate((e) => parseFloat(getComputedStyle(e).borderLeftWidth) || 0);
+  assert.ok(unha < 2, `${onde}: sem unha`);
+  await criou.scrollIntoViewIfNeeded();
+  await capturar(p, `01-linha-do-tempo-${nome}`);
+
+  // 2. o ver: a versão aberta, com o texto de então
+  await criou.locator('.versao-ver').click();
+  const aberta = p.locator('.versao-aberta');
+  await aberta.waitFor({ timeout: 10000 });
+  await aberta.locator('.comparar-texto').waitFor({ timeout: 10000 });
+  assert.match(await aberta.locator('.comparar-texto').innerText(), /A PRIMEIRA FALA DA VERSÃO UM/, `${onde}: o ver mostra o texto da versão`);
+  assert.ok((await aberta.locator('.comparar-texto mark').count()) > 0, `${onde}: o que mudou desde então, marcado`);
+  await capturar(p, `02-versao-aberta-${nome}`);
+  await p.keyboard.press('Escape');
+  await aberta.waitFor({ state: 'detached', timeout: 5000 });
+
+  if (!celular) {
+    // o restaurar (com o texto destravado), e o desfazer devolve o texto de antes
+    // fechado o cadeado, o restaurar não muda o texto: o cadeado chacoalha e avisa
+    await criou.locator('.versao-restaurar').click();
+    await p.waitForTimeout(600);
+    assert.match(await textoDaFolha(p), /A FALA NOVA DEPOIS DA EXPORTAÇÃO/, `${onde}: com o cadeado fechado, o texto fica`);
+    if (await p.locator('.cadeado-do-texto:not(.aberto)').count()) {
+      await p.locator('.cadeado-do-texto').click();
+      await p.locator('.cadeado-do-texto.aberto').waitFor({ timeout: 3000 });
+    }
+    assert.match(await textoDaFolha(p), /A FALA NOVA DEPOIS DA EXPORTAÇÃO/);
+    await criou.locator('.versao-restaurar').click();
+    await p.waitForFunction(() => /A PRIMEIRA FALA DA VERSÃO UM/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 8000 });
+    const caixinha = p.locator('.desfazer', { hasText: 'Versão 1 restaurada' });
+    await caixinha.waitFor({ timeout: 5000 });
+    await capturar(p, `03-restaurada-${nome}`);
+    await caixinha.locator('.desfazer-botao').click();
+    await p.waitForFunction(() => /A FALA NOVA DEPOIS DA EXPORTAÇÃO/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 8000 });
+    // a restauração e o desfazer são marcos: entram na linha do tempo
+    await tempo.locator('.cu-tempo-item', { hasText: 'restaurou a versão 1' }).waitFor({ timeout: 15000 });
+  }
+
+  // 3. o baixar original: o topo sem ele; na vista do original, no canto; o minimapa escondido nela
+  await p.evaluate(() => window.scrollTo(0, 0));
+  assert.equal(await p.locator('.topo .baixar-original').count(), 0, `${onde}: o topo sem o baixar original`);
+  assert.equal(await p.locator('.baixar-original').count(), 0, `${onde}: nas marcações, sem o baixar original`);
+  await p.locator('.vista-folha [data-vista="original"], .vista-folha button', { hasText: /Original/ }).first().click().catch(async () => p.locator('.vista-folha button').last().click());
+  const baixar = p.locator('.folha.no-original .canto-da-folha .baixar-original');
+  await baixar.waitFor({ timeout: 15000 });
+  await p.locator('.folha.no-original .docx-wrapper, .folha.no-original .visor-original').first().waitFor({ timeout: 20000 });
+  assert.equal(await p.locator('.minimapa-roteiro').count(), 0, `${onde}: o minimapa escondido no original`);
+  if (!celular) {
+    const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), baixar.click()]);
+    assert.equal(download.suggestedFilename(), ARQUIVO, `${onde}: baixa o original`);
+  }
+  await p.waitForTimeout(800);
+  await capturar(p, `04-original-com-o-baixar-${nome}`);
+
+  assert.deepEqual(erros, [], `${onde}: sem erro na página`);
+  await ctx.close();
+  console.log(`ok: ${onde}`);
+}
+
+(async () => {
+  const s = await subir();
+  await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(LIA) });
+  const navegador = await chromium.launch();
+  let falhou = false;
+  try {
+    for (const tema of ['claro', 'escuro']) for (const celular of process.env.SO_CELULAR ? [true] : [false, true]) await naRevisao(navegador, s, { tema, celular });
+  } catch (e) {
+    falhou = true;
+    console.error(e);
+  } finally {
+    await navegador.close();
+    await s.descer();
+  }
+  process.exit(falhou ? 1 : 0);
+})();

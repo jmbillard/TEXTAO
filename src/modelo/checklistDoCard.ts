@@ -8,6 +8,7 @@
 
    A mesma regra de casar a arte velha com a nova (`casarArtes`) serve para o texto do roteiro mudado depois do envio. */
 import { chaveDeArte } from './diferencas.ts';
+import { pontuacaoSobrando, semAPontaQueSobra } from './marcaDaArte.ts';
 
 /** Um item do checklist do card, como o Trello diz agora. */
 export interface ItemDoChecklist {
@@ -323,4 +324,40 @@ export function mudancasDoTexto({
   const incluir = entraram.map((j) => agora[j]).filter((a) => !tem(a));
   const sairamDoCard = sairam.map((i) => doCard[i]).filter((a): a is string => a !== null && tem(a));
   return { renomear, incluir, sairam: sairamDoCard, mantidas, duvidas };
+}
+
+/**
+ * Os acertos da pontuação (#345): a marca do texto que tinha a pontuação sobrando (". 1 VAGA") e foi acertada na revisão
+ * ("1 VAGA") leva o nome limpo ao item do card que ainda tem a sobra. Para a regra de mudança (`mudancasDoTexto`), as
+ * duas são a mesma arte (a mesma chave) e nada muda; aqui elas viram um renomear do tipo acerto (não contam como
+ * alteração). Só a sobra tirada: o acento, a caixa e a pontuação do meio continuam como estão.
+ * @param visto os itens das artes do texto na última leitura
+ * @param agora os itens das artes do texto de agora
+ * @param artes os itens das artes da Produção como valem agora
+ * @param antigos { nome de agora no card: os nomes que ela já teve }
+ */
+export function acertosDaPontuacao({
+  visto,
+  agora,
+  artes,
+  antigos = {},
+}: {
+  visto: readonly string[];
+  agora: readonly string[];
+  artes: readonly string[];
+  antigos?: Readonly<Record<string, readonly string[]>>;
+}): { antes: string; depois: string }[] {
+  const k = chaveDeArte;
+  const { doCard } = casarPeloTexto(visto, artes, antigos);
+  const { pares } = casarArtes(visto, agora);
+  const out: { antes: string; depois: string }[] = [];
+  for (const [i, j] of pares) {
+    const [de, para, noCard] = [visto[i], agora[j], doCard[i]];
+    if (noCard === null || k(de) !== k(para) || k(noCard) !== k(para)) continue;
+    if (!pontuacaoSobrando(de) || pontuacaoSobrando(para) || !pontuacaoSobrando(noCard)) continue;
+    // só a sobra das pontas: o miolo (acento, caixa) igual ao do texto acertado
+    if (semAPontaQueSobra(de) !== para.trim() || semAPontaQueSobra(noCard) !== para.trim()) continue;
+    if (!out.some((x) => x.antes === noCard)) out.push({ antes: noCard, depois: para.trim() });
+  }
+  return out;
 }

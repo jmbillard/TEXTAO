@@ -56,3 +56,23 @@ describe('o voltar do roteiro aberto (#228)', () => {
     expect(origemDaLeitura(daPauta, { hash: '#/editor/r/rot-1', rolagem: 0 }, '#/designer/producoes')).toEqual(daPauta);
   });
 });
+
+describe('#345: o topo marca a tela de onde a pessoa abriu o roteiro, como o voltar', () => {
+  it('cada tela de origem acende o caminho dela no topo', async () => {
+    const { caminhoDaVolta } = await import('../src/modelo/voltaDoRoteiro');
+    expect(caminhoDaVolta('#/designer/producoes')).toBe('producoes');
+    expect(caminhoDaVolta('#/editor/producoes')).toBe('producoes');
+    expect(caminhoDaVolta('#/roteiros')).toBe('roteiros');
+    expect(caminhoDaVolta('#/redator')).toBe('roteiros');
+    expect(caminhoDaVolta('#/')).toBe('hoje');
+    expect(caminhoDaVolta('')).toBe('hoje');
+    expect(caminhoDaVolta('#/designer')).toBe('agenda');
+    expect(caminhoDaVolta('#/pauta/dia/2026-11-28')).toBe('pauta');
+    expect(caminhoDaVolta('#/pauta/montar/2026-11-28')).toBe('pauta');
+    expect(caminhoDaVolta('#/campanhas')).toBe('campanhas');
+    expect(caminhoDaVolta('#/campanhas/c1')).toBe('campanhas');
+    expect(caminhoDaVolta('#/filmes')).toBe('filmes');
+    // a tela fora dos caminhos não acende nenhum
+    expect(caminhoDaVolta('#/configuracao')).toBeNull();
+  });
+});
