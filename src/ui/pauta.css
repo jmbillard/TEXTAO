@@ -103,6 +103,8 @@
 .pauta-item.compacta .pauta-claquete-botao, .pauta-item.compacta .pauta-tarefa-corpo { gap: 1px; padding: 3px 22px 3px 4px; }
 .pauta-nome-com-versoes { position: relative; display: block; padding-left: 12px; font: 600 13.5px/1.35 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .pauta-item.compacta .pauta-nome-com-versoes { padding-left: 11px; font-size: 12.5px; }
+/* o "até 20/9" do período (#346), depois do nome, no texto de apoio (estilos.css: .ate-do-periodo) */
+.pauta-nome-com-versoes .pauta-ate { margin-left: 6px; }
 /* a etapa da claquete: a bolinha de estado da agenda (BolinhaDeEstado), no começo do nome */
 .pauta-bolinha { position: absolute; left: 0; top: 0.5em; }
 /* a tarefa: outro visual (o quadradinho, sem mono) */

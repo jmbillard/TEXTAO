@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
@@ -21,6 +22,11 @@ const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
 const CARD = 'c0ffee000000000000000338';
 const CHEFE = 'chefe@empresa.com';
 const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', atracoes: 'atracoes_pg' };
+/** O aviso do Trello (o webhook do quadro), de mentira: assinado como o Trello assina (#347). */
+const SEGREDO = 'segredo-de-mentira';
+const PROMEIRO = 'https://promeiro.exemplo.com';
+const ROTA_DO_AVISO = '/api/trello/aviso';
+const COM_AVISO = { TRELLO_AVISO: '1', TRELLO_SEGREDO: SEGREDO, PROMEIRO_URL: `${PROMEIRO}/` };
 const ENV = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ', TRELLO_QUADRO: 'quadroFalso' };
 
 type No = { type: string; text?: string; content?: No[]; marks?: unknown[] };
@@ -49,6 +55,12 @@ function trelloFalso(teable: (u: string, i?: RequestInit) => Promise<unknown>, n
       if (i && url.searchParams.get('name')) i.name = url.searchParams.get('name')!;
       return Response.json(i ?? {});
     }
+    const apagado = /^\/checklists\/[^/]+\/checkItems\/([^/]+)$/.exec(c);
+    if (apagado && metodo === 'DELETE') {
+      const i = itens.findIndex((x) => x.id === apagado[1]);
+      if (i >= 0) itens.splice(i, 1);
+      return Response.json({});
+    }
     const novo = /^\/checklists\/([^/]+)\/checkItems$/.exec(c);
     if (novo && metodo === 'POST') {
       const i = { id: `item${itens.length + 1}`, name: url.searchParams.get('name') ?? '', state: 'incomplete' };
@@ -66,15 +78,25 @@ afterEach(async () => {
   parar = null;
 });
 
-type Evento = { tipo: string; antes: string | null; depois: string | null; quem: string | null; origem?: string; deOnde?: string };
-type Aberta = { artesDoCard: { nome: string }[]; foraDoTexto: string[]; eventos: Evento[] };
+type Evento = { tipo: string; antes: string | null; depois: string | null; quem: string | null; quando: string; origem?: string; deOnde?: string; desfez?: boolean };
+type Duvida = { texto: string; antes: string; opcoes: string[] };
+type Aberta = { artesDoCard: { nome: string }[]; foraDoTexto: string[]; artesEmDuvida: Duvida[]; eventos: Evento[] };
 
-async function preparado({ noTrello, noTeable, primeira, escrito = false }: { noTrello: string; noTeable: string; primeira: string; escrito?: boolean }) {
-  const linha = { id: 'recBBB', fields: { card_ID: CARD, claquete: 'BBB FICTICIO 02/12 RJ', status: '[]', designers: null, arquivado: false, entregue: false, artes: `${noTeable} | PAREDAO`, artes_quantidade: 2, data_entrada: ha(1), __last_modified_time: ha(1) } };
-  const teable = teableFalso(NOMES, { registros: { ARTE_producao: [linha], exibicoes: [], designers: [], atracoes: [] } });
-  const t = trelloFalso(teable, [noTrello, 'PAREDAO']);
+/**
+ * O card do BBB, com o Roteiro, o card no Trello falso e a linha na produção da arte do Teable falso.
+ * @param noTrello o nome da primeira arte no checklist do card (a segunda é PAREDAO); `artes` dá a lista inteira
+ * @param noTeable o nome dela na coluna das artes do Teable (o que o envio escreveu, ou o n8n)
+ * @param aviso o aviso do Trello ligado (TRELLO_AVISO): `avisar` manda uma ação do card
+ */
+async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrito = false, aviso = false }: { noTrello?: string; noTeable?: string; artes?: string[]; primeira: string; escrito?: boolean; aviso?: boolean }) {
+  const daColuna = artes ?? [noTeable, 'PAREDAO'];
+  const linha = { id: 'recBBB', fields: { card_ID: CARD, claquete: 'BBB FICTICIO 02/12 RJ', status: '[]', designers: null, arquivado: false, entregue: false, artes: daColuna.join(' | '), artes_quantidade: daColuna.length, data_entrada: ha(1), __last_modified_time: ha(1) } };
+  // quem pede também é designer (o card aberto muda as artes de quem está ligado a um designer)
+  const designers = [{ id: 'recChefe', fields: { designer: 'Chefe Designer', email: CHEFE, status: 'ativo', designer_ID: 'membroChefe' } }];
+  const teable = teableFalso(NOMES, { registros: { ARTE_producao: [linha], exibicoes: [], designers, atracoes: [] } });
+  const t = trelloFalso(teable, artes ?? [noTrello, 'PAREDAO']);
   const db = abrirBanco(':memory:');
-  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }), trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar: t.buscar }) });
+  const app = criarApp({ db, env: aviso ? { ...ENV, ...COM_AVISO } : ENV, esperaDoAviso: 0, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }), trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar: t.buscar }) });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
   parar = async () => {
@@ -116,7 +138,32 @@ async function preparado({ noTrello, noTeable, primeira, escrito = false }: { no
     expect((await chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, doc }, nArtes: 2 }) })).status).toBe(200);
   };
   const roteiroDaProducao = () => String(db.prepare('SELECT roteiro_id FROM producoes WHERE id = ?').get(producao).roteiro_id);
-  return { db, chefe, producao, aberta, salvar, enviar, revisar, roteiroDaProducao, trello: t, teable: linha, eu, ROT };
+  /** O aviso do Trello com uma ação do card, e a fila dos avisos andando até o fim (a leitura do card também). */
+  const avisar = async (acao: Record<string, unknown>) => {
+    const texto = JSON.stringify({ action: acao });
+    const r = await fetch(base + ROTA_DO_AVISO, { method: 'POST', body: texto, headers: { 'content-type': 'application/json', 'x-trello-webhook': createHmac('sha1', SEGREDO).update(texto + PROMEIRO + ROTA_DO_AVISO).digest('base64') } });
+    expect(r.status).toBe(200);
+    await app.avisosEmDia();
+    await app.avisosEmDia();
+  };
+  /** Uma ação do card no card aberto: { arte, acao, alteracao? }. */
+  const naArte = async (corpo: Record<string, unknown>) => {
+    const r = await chefe('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect(r.status).toBe(200);
+  };
+  /** "qual arte é esta?" respondida (ou desfeita) no card aberto. */
+  const apontar = async (corpo: Record<string, unknown>) => {
+    const r = await chefe('/api/producoes/arte-em-duvida', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect(r.status).toBe(200);
+    return (await r.json()) as { aberta: Aberta };
+  };
+  /** O Enviar da revisão (o roteiro da fila para o Trello). */
+  const enviarDaRevisao = async (id: string) => {
+    const r = await chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: '{}' });
+    expect(r.status).toBe(200);
+    return r.json();
+  };
+  return { db, chefe, producao, aberta, salvar, enviar, revisar, roteiroDaProducao, trello: t, teable: linha, eu, ROT, avisar, naArte, apontar, enviarDaRevisao };
 }
 
 describe('a arte é um dado só (#338)', () => {
@@ -145,27 +192,41 @@ describe('a arte é um dado só (#338)', () => {
     expect((await aberta()).foraDoTexto).toEqual(['AO VIVO HOJE XYZ (BBB)']);
   });
 
-  it('o reenvio (V2 e letra) continua ligado ao card: a edição do texto segue chegando a ele', async () => {
-    const { aberta, enviar, revisar, roteiroDaProducao, trello, teable, eu } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', escrito: true });
+  it('#347: o reenvio (V2 e letra) só mantém o vínculo e entra na Fila; o card e o Trello mudam quando a revisão envia', async () => {
+    const { aberta, enviar, revisar, enviarDaRevisao, roteiroDaProducao, trello, teable, eu, chefe } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', escrito: true });
     expect(roteiroDaProducao()).toBe('envio338a');
     expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
-    // a V2 (ainda não liberada): a cópia nova assume a Produção na hora, e o texto dela chega ao card
+    const noTeable = String(teable.fields.artes);
+    const naFila = async (id: string) => ((await (await chefe('/api/roteiros')).json()) as { id: string; trello?: { estado: string } }[]).find((r) => r.id === id);
+    // a V2 (ainda não liberada): a cópia nova fica com a Produção, mas o card, o Trello e o Teable não mudam
     await enviar(docCom('AO VIVO HOJE'), 'envio338b', false);
     expect(roteiroDaProducao()).toBe('envio338b');
-    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
-    // a revisão da V2 também chega
+    expect((await naFila('envio338b'))?.trello?.estado).toBe('herdado');
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
+    // a revisão mexe no texto: ainda nada no card
     await revisar('envio338b', docCom('AO VIVO HOJE NA TV'));
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
+    expect(trello.escritas).toEqual([]);
+    expect(teable.fields.artes).toBe(noTeable);
+    // a revisão envia: as artes vão ao card, ao Trello e ao Teable, com o nome de quem enviou
+    expect(await enviarDaRevisao('envio338b')).toMatchObject({ estado: 'enviado' });
+    expect((await naFila('envio338b'))?.trello?.estado).toBe('enviado');
     expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE NA TV', 'PAREDAO']);
+    expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO HOJE NA TV', 'PAREDAO']);
     // a letra nova (já liberada para exibição): o mesmo
     await enviar(docCom('AO VIVO AGORA NA TV'), 'envio338c', true);
     expect(roteiroDaProducao()).toBe('envio338c');
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE NA TV', 'PAREDAO']);
+    expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO HOJE NA TV', 'PAREDAO']);
+    await enviarDaRevisao('envio338c');
     const a = await aberta();
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO AGORA NA TV', 'PAREDAO']);
     expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO AGORA NA TV', 'PAREDAO']);
     expect(teable.fields).toMatchObject({ artes: 'AO VIVO AGORA NA TV | PAREDAO', artes_quantidade: 2 });
+    // nada novo no Trello além do nome do item, e nenhum card novo
+    expect(trello.escritas).toEqual(['PUT /cards/c0ffee000000000000000338/checkItem/item1 AO VIVO HOJE NA TV', 'PUT /cards/c0ffee000000000000000338/checkItem/item1 AO VIVO AGORA NA TV']);
     expect(a.eventos.filter((e) => e.deOnde === 'roteiro').map((e) => [e.antes, e.depois, e.quem])).toEqual([
-      ['AO VIVO HOJE XYZ (BBB)', 'AO VIVO HOJE', eu.nome],
-      ['AO VIVO HOJE', 'AO VIVO HOJE NA TV', eu.nome],
+      ['AO VIVO HOJE XYZ (BBB)', 'AO VIVO HOJE NA TV', eu.nome],
       ['AO VIVO HOJE NA TV', 'AO VIVO AGORA NA TV', eu.nome],
     ]);
   });
@@ -179,5 +240,94 @@ describe('a arte é um dado só (#338)', () => {
     const a = await aberta();
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
     expect(a.eventos.filter((e) => e.tipo === 'arte-mantida').map((e) => [e.antes, e.depois, e.deOnde])).toEqual([['AO VIVO HOJE', 'AO VIVO HOJE XYZ (BBB)', 'roteiro']]);
+  });
+
+  it('#347: a mudança de arte do Trello leva a hora e a pessoa da ação do card, que decidem quem vence', async () => {
+    const { aberta, avisar, trello, db, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', aviso: true });
+    await aberta();
+    // a Juliana renomeia o item no Trello às "14h02" (uns 5 h atrás); o aviso chega agora
+    const as1402 = ha(0.2);
+    trello.itens[0].name = 'AO VIVO HOJE XYZ (TV)';
+    await avisar({
+      id: 'acao347a',
+      type: 'updateCheckItem',
+      date: as1402,
+      idMemberCreator: 'membroJu',
+      memberCreator: { id: 'membroJu', fullName: 'Juliana Ficticia', username: 'juficticia' },
+      data: { board: { id: 'quadroFalso' }, card: { id: CARD, name: 'BBB FICTICIO 02/12 RJ' }, checklist: { id: 'lista1' }, checkItem: { id: 'item1', name: 'AO VIVO HOJE XYZ (TV)', state: 'incomplete' }, old: { name: 'AO VIVO HOJE XYZ (BBB)' } },
+    });
+    let a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE XYZ (TV)', 'PAREDAO']);
+    const doTrello = a.eventos.filter((e) => e.deOnde === 'trello' && e.tipo === 'arte-renomeada' && e.depois === 'AO VIVO HOJE XYZ (TV)');
+    expect(doTrello.map((e) => [e.quem, e.quando])).toEqual([['Juliana Ficticia', as1402]]);
+    // o texto mudado depois da Juliana (uns 2 h atrás), visto só agora: vence o texto, porque a hora é a da ação
+    db.prepare('UPDATE roteiros SET doc = ?, atualizado_em = ? WHERE id = ?').run(JSON.stringify(docCom('AO VIVO HOJE')), ha(0.1), ROT);
+    a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    expect(a.eventos.some((e) => e.tipo === 'arte-mantida')).toBe(false);
+  });
+
+  it('#347: a do Trello mudada depois do texto vence, pela hora da ação (o texto fica na linha do tempo)', async () => {
+    const { aberta, avisar, trello, db, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', aviso: true });
+    await aberta();
+    // o texto mudou uns 5 h atrás (sem ninguém ver); a Juliana renomeou no Trello uns 2 h atrás
+    db.prepare('UPDATE roteiros SET atualizado_em = ? WHERE id = ?').run(ha(0.2), ROT);
+    trello.itens[0].name = 'AO VIVO HOJE XYZ (TV)';
+    await avisar({
+      id: 'acao347b',
+      type: 'updateCheckItem',
+      date: ha(0.1),
+      memberCreator: { id: 'membroJu', fullName: 'Juliana Ficticia', username: 'juficticia' },
+      data: { board: { id: 'quadroFalso' }, card: { id: CARD }, checkItem: { id: 'item1', name: 'AO VIVO HOJE XYZ (TV)' }, old: { name: 'AO VIVO HOJE XYZ (BBB)' } },
+    });
+    db.prepare('UPDATE roteiros SET doc = ?, atualizado_em = ? WHERE id = ?').run(JSON.stringify(docCom('AO VIVO HOJE')), ha(0.2), ROT);
+    const a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE XYZ (TV)', 'PAREDAO']);
+    expect(a.eventos.filter((e) => e.tipo === 'arte-mantida').map((e) => [e.antes, e.depois])).toEqual([['AO VIVO HOJE', 'AO VIVO HOJE XYZ (TV)']]);
+  });
+
+  it('#347: duas artes parecidas sem nome anterior: nenhuma casa sozinha, o card pergunta, e a escolha grava (com o desfazer)', async () => {
+    const artes = ['AO VIVO HOJE XYZ NA TV', 'AO VIVO HOJE XYZ NO SITE', 'PAREDAO'];
+    const { aberta, salvar, apontar, trello, teable, eu } = await preparado({ artes, primeira: 'AO VIVO HOJE XYZ' });
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(artes);
+    // o texto tira o "XYZ": nenhuma das duas é claramente a mais parecida
+    await salvar(docCom('AO VIVO HOJE'));
+    let a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(artes);
+    expect(trello.escritas).toEqual([]);
+    expect(a.artesEmDuvida).toEqual([{ texto: 'AO VIVO HOJE', antes: 'AO VIVO HOJE XYZ', opcoes: ['AO VIVO HOJE XYZ NA TV', 'AO VIVO HOJE XYZ NO SITE'] }]);
+    // alguém aponta: é a do site
+    const duvida = a.artesEmDuvida[0];
+    a = (await apontar({ texto: 'AO VIVO HOJE', arte: 'AO VIVO HOJE XYZ NO SITE' })).aberta;
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE XYZ NA TV', 'AO VIVO HOJE', 'PAREDAO']);
+    expect(a.artesEmDuvida).toEqual([]);
+    expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO HOJE XYZ NA TV', 'AO VIVO HOJE', 'PAREDAO']);
+    expect(teable.fields).toMatchObject({ artes: 'AO VIVO HOJE XYZ NA TV | AO VIVO HOJE | PAREDAO', artes_quantidade: 3 });
+    expect(a.eventos.filter((e) => e.deOnde === 'lista').map((e) => [e.antes, e.depois, e.quem])).toEqual([['AO VIVO HOJE XYZ NO SITE', 'AO VIVO HOJE', eu.nome]]);
+    // o desfazer devolve o nome e a pergunta
+    a = (await apontar({ texto: 'AO VIVO HOJE', arte: 'AO VIVO HOJE XYZ NO SITE', desfazer: true, antes: duvida.antes, opcoes: duvida.opcoes })).aberta;
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(artes);
+    expect(a.artesEmDuvida).toEqual([duvida]);
+    expect(trello.itens.map((i) => i.name)).toEqual(artes);
+    expect(a.eventos.filter((e) => e.deOnde === 'lista' && e.desfez).map((e) => [e.antes, e.depois])).toEqual([['AO VIVO HOJE', 'AO VIVO HOJE XYZ NO SITE']]);
+    // a escolha grava: lida de novo, a da TV
+    await apontar({ texto: 'AO VIVO HOJE', arte: 'AO VIVO HOJE XYZ NA TV' });
+    a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE', 'AO VIVO HOJE XYZ NO SITE', 'PAREDAO']);
+    expect(a.artesEmDuvida).toEqual([]);
+  });
+
+  it('#347: o Teable fica só com as artes do pedido, e o desfazer de uma arte apagada regrava a coluna', async () => {
+    const { aberta, naArte, teable } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ' });
+    await aberta();
+    await naArte({ arte: 'PAREDAO', acao: 'apagar' });
+    expect(teable.fields).toMatchObject({ artes: 'AO VIVO HOJE XYZ', artes_quantidade: 1 });
+    // o desfazer do apagar: a arte volta ao Teable
+    await naArte({ arte: 'PAREDAO', acao: 'voltar' });
+    expect(teable.fields).toMatchObject({ artes: 'AO VIVO HOJE XYZ | PAREDAO', artes_quantidade: 2 });
+    // a alteração tem a lista dela: não vai à coluna das artes
+    await naArte({ arte: 'TROCAR A COR', acao: 'incluir', alteracao: true });
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: TROCAR A COR');
+    expect(teable.fields).toMatchObject({ artes: 'AO VIVO HOJE XYZ | PAREDAO', artes_quantidade: 2 });
   });
 });

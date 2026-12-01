@@ -107,6 +107,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-fora-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border-radius: 8px; background: var(--falta-fundo); font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
 .cu-fora-item > span { flex: 1 1 auto; min-width: 0; }
 .cu-fora-do-texto b { font-weight: 600; color: var(--tinta); }
+.cu-fora-item > .cu-fora-pergunta, .cu-fora-item > .escolha-no-balao-caixa { flex: 0 0 auto; }
+.cu-fora-item > .cu-fora-pergunta { color: var(--tinta2); font-style: italic; }
 /* "N no texto" (#255), ao lado do contador das artes, os dois juntos */
 .cu-contas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 .cu-no-texto { font: 500 12px var(--sans); color: var(--tinta3); white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -2,9 +2,9 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttribut
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, periodoDaClaquete, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { atalho, dataCurtaComDia, dataPorExtenso, ehMac } from './util';
+import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, textoDaExibicao } from './util';
 import { Icone } from './icones';
 import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
@@ -380,6 +380,14 @@ export function pedacosDaClaquete(palavra: string): string[] {
     .filter(Boolean);
 }
 
+/** "até 20/9" junto do dia (#346): o fim do período da claquete ("8 A 20/9", "26/12 A 10/1") que começa em `iso`, na
+    agenda e na pauta, que já mostram o começo. O texto é o `textoDaExibicao` (util.ts); sem período, nada. */
+export function AteDoPeriodo({ claquete, iso, className = '' }: { claquete: string | null | undefined; iso: string; className?: string }) {
+  const texto = textoDaExibicao(claquete, iso, 'ate');
+  if (!texto) return null;
+  return <span className={`ate-do-periodo ${className}`.trim()}>{texto}</span>;
+}
+
 /** O texto da claquete em pedaços, cada um terminando no seu sublinhado (`CHAMADA_` `NOVELA_` `25/11`), na ficha e no
     card. No computador os pedaços correm juntos, como texto corrido; no celular (estilos.css) a claquete quebra depois
     de cada sublinhado, e o pedaço que não cabe na linha termina em reticências. Com `quebras` (o card da agenda), a
@@ -586,20 +594,26 @@ export interface FichaRecolhivel {
   mudar: (aberta: boolean) => void;
 }
 
-/** A pergunta da key em conflito (#220): "DONA é de qual?" e as atrações dela, para escolher uma. Nada sem conflito. */
-function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: (nome: string) => void }) {
-  const candidatas = atracoesDaKeyEmConflito(claquete);
-  if (!candidatas.length) return null;
+/** As sugestões como botões, com o "?" ("TERRA?", "26/12?"): a pergunta pequena (opcional) e um botão por opção; um
+    toque escolhe. A peça da pergunta da key em conflito (#220) e das leituras da data a confirmar (#346). */
+export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, className = '' }: { rotulo: string; pergunta?: string; opcoes: readonly { valor: string; nome: string; dica?: string }[]; escolher: (valor: string) => void; className?: string }) {
+  if (!opcoes.length) return null;
   return (
-    <span className="qual-atracao-c" role="group" aria-label="A key é de mais de uma atração: qual é?">
-      <small>a key é de mais de uma: qual é?</small>
-      {candidatas.map((n) => (
-        <button key={n} type="button" className="ligar-sug" onClick={() => escolher(n)}>
-          {n}?
+    <span className={`sugestoes-em-botoes ${className}`.trim()} role="group" aria-label={rotulo}>
+      {pergunta && <small>{pergunta}</small>}
+      {opcoes.map((o) => (
+        <button key={o.valor} type="button" className="ligar-sug" title={o.dica} onClick={() => escolher(o.valor)}>
+          {o.nome}?
         </button>
       ))}
     </span>
   );
+}
+
+/** A pergunta da key em conflito (#220): "DONA é de qual?" e as atrações dela, para escolher uma. Nada sem conflito. */
+function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: (nome: string) => void }) {
+  const candidatas = atracoesDaKeyEmConflito(claquete);
+  return <SugestoesEmBotoes className="qual-atracao-c" rotulo="A key é de mais de uma atração: qual é?" pergunta="a key é de mais de uma: qual é?" opcoes={candidatas.map((n) => ({ valor: n, nome: n }))} escolher={escolher} />;
 }
 
 /**
@@ -629,9 +643,8 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
     );
   // na conferência do arquivo, o que não foi identificado não aparece
   const mostra = (v: string) => !!mudar || !!v;
-  // a exibição por extenso; no período de duas datas da claquete, as duas (#342)
-  const periodo = periodoDaClaquete(dados.claquete ?? '', dados.dataExibicao);
-  const exibicaoPorExtenso = periodo ? `${dataPorExtenso(periodo.de)} a ${dataPorExtenso(periodo.ate)}` : dataPorExtenso(dados.dataExibicao);
+  // a exibição por extenso; no período da claquete, as duas pontas (#342, #346)
+  const exibicaoPorExtenso = textoDaExibicao(dados.claquete, dados.dataExibicao, 'inteiro', dataPorExtenso);
   const quadro = (
     <div className="quadro">
       {mostra(dados.claquete) && (
