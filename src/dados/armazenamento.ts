@@ -72,8 +72,9 @@ export interface Resumo {
   avisos?: { n: number; mencao: boolean };
 }
 export interface EnvioTrello {
-  /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). */
-  estado: 'enviando' | 'enviado' | 'duplicado' | 'erro';
+  /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). "herdado" (#347): o
+      reenvio (V2 ou letra) que ficou com o card do envio anterior e espera a revisão enviar as artes a ele. */
+  estado: 'enviando' | 'enviado' | 'duplicado' | 'erro' | 'herdado';
   /** o card do Trello (o id): a linha do tempo da Produção é lida por ele */
   card?: string;
   url?: string;
@@ -1957,6 +1958,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   artesDoCard?: ArteDoCard[];
   /** #255: as artes que saíram do texto do roteiro e esperam a confirmação para sair do card */
   foraDoTexto?: string[];
+  /** #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card: "qual arte é esta?" */
+  artesEmDuvida?: ArteEmDuvida[];
   /** #297: o card não está mais no Trello (apagado ou arquivado lá): sem o link, com a marca */
   foraDoTrello?: boolean;
   /** #160: a versão do Roteiro ligado (V1 sem versão nova) e quando ele chegou; null sem Roteiro */
@@ -2202,6 +2205,15 @@ export const novaCampanhaNaProducao = (producao: string, nome: string) => noCard
 /** Incluir uma alteração (#234): o checklist recebe "ALTERAÇÃO: " na frente; o Trello que falha traz o aviso. */
 /** A arte que saiu do texto do roteiro fica no card (#255, o "manter"): não pergunta mais. */
 export const manterForaDoTexto = (producao: string, arte: string) => noCardAberto('fora-do-texto', { producao, arte });
+/** A arte do texto mudada que o card pergunta "qual arte é esta?" (#347): o nome no texto, o de antes e as do card. */
+export interface ArteEmDuvida {
+  texto: string;
+  antes: string;
+  opcoes: string[];
+}
+/** Responde "qual arte é esta?" (#347): a arte do card ganha o nome do texto; `desfazer` devolve o nome e a pergunta. */
+export const apontarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, arte: string, desfazer = false) =>
+  noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte, ...(desfazer ? { desfazer: true, antes: duvida.antes, opcoes: duvida.opcoes } : {}) });
 export const incluirAlteracao = (producao: string, texto: string) => noCardAberto('arte', { producao, arte: texto, acao: 'incluir', alteracao: true });
 /** As escolhas das etiquetas da arte (#237): as do quadro do Trello, sem o IGNORAR e sem as automáticas, com o tom. */
 export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: string; tom: number | null }[] }>('/api/etiquetas-da-arte')).escolhas;
