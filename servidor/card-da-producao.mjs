@@ -41,7 +41,7 @@ const SEM_TRELLO = { status: 503, corpo: { erro: 'O Trello não está configurad
 /** As ações das artes no card aberto. */
 export const ACOES_DA_ARTE = ['marcar', 'desmarcar', 'apagar', 'voltar', 'incluir'];
 /** O tamanho máximo do nome da arte incluída. */
-const NOME_DA_ARTE = 120;
+export const NOME_DA_ARTE = 120;
 
 
 /**

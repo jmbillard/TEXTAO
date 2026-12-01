@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { ArteDoCard, MarcaDaArteMudada } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
 import { EtiquetaDeNovo } from './ConversaDoCard';
@@ -17,35 +17,103 @@ import './producoes.css';
    com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301) anda com o fogo: o brilho de cada arte,
    desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). #340: a arte que mudou no
    Trello (ou no card) e reescreveu o roteiro leva a etiqueta "mudou no Trello" (a `EtiquetaDeNovo`, com quem, quando e
-   o nome de antes na dica) até alguém abrir o roteiro: `arte.mudou`, ou `mudou` (a revisão, que guarda as que viu). */
+   o nome de antes na dica) até alguém abrir o roteiro: `arte.mudou`, ou `mudou` (a revisão, que guarda as que viu). #339: fora da pílula, o
+   número com a bolinha marca (`marcar`) e o clique no texto abre o campo ali mesmo (`renomear`: Enter ou sair guarda,
+   Esc desiste), pelo mouse, pelo teclado e pelo leitor de tela; a pílula do Hoje marca inteira. */
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, mudou, marcar, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; /** #340: a marca da arte que mudou no Trello (a revisão, que guarda as que viu) */ mudou?: MarcaDaArteMudada; marcar?: () => void; subirFogo?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, mudou, marcar, renomear, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; /** #340: a marca da arte que mudou no Trello (a revisão, que guarda as que viu) */ mudou?: MarcaDaArteMudada; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
   const marca = mudou ?? a.mudou;
-  const texto = marca ? textoDaMarca(marca) : null;
+  const daMarca = marca ? textoDaMarca(marca) : null;
+  const [editando, setEditando] = useState<string | null>(null);
+  const textoRef = useRef<HTMLButtonElement>(null);
+  const guardar = (valor: string, voltarOFoco = false) => {
+    setEditando(null);
+    if (voltarOFoco) requestAnimationFrame(() => textoRef.current?.focus());
+    const novo = valor.replace(/\s+/g, ' ').trim();
+    if (novo && novo !== a.nome) renomear?.(novo);
+  };
+  const bolinha = (
+    <>
+      <span className="num">{n || ''}</span>
+      <Icone nome="certo" tam={11} traco={2.8} />
+    </>
+  );
+  const texto = (
+    <>
+      <b>
+        {a.feita ? (
+          <Riscado semente={n} desde={desde}>
+            {nome}
+          </Riscado>
+        ) : (
+          nome
+        )}
+      </b>
+      {daMarca && <EtiquetaDeNovo texto={chip ? 'mudou' : daMarca.rotulo} titulo={daMarca.dica} className="pa-arte-mudou" />}
+      {aviso && !chip && <AvisoNaArte texto={aviso} />}
+    </>
+  );
   return (
-    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${marca ? ' mudou' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}`} data-arte={a.nome}>
-      <button type="button" className="arte-linha" disabled={!marcar} title={marcar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : a.feita ? 'Feita' : undefined} aria-pressed={a.feita} onClick={marcar}>
-        <span className="b" data-marca={a.feita ? 'existe' : 'produzir'}>
-          <span className="num">{n || ''}</span>
-          <Icone nome="certo" tam={11} traco={2.8} />
-        </span>
-        <span className="txt">
-          <b>
-            {a.feita ? (
-              <Riscado semente={n} desde={desde}>
-                {nome}
-              </Riscado>
-            ) : (
-              nome
-            )}
-          </b>
-          {texto && <EtiquetaDeNovo texto={chip ? 'mudou' : texto.rotulo} titulo={texto.dica} className="pa-arte-mudou" />}
-          {aviso && !chip && <AvisoNaArte texto={aviso} />}
-        </span>
-      </button>
+    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${marca ? ' mudou' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}${editando !== null ? ' editando' : ''}`} data-arte={a.nome}>
+      {chip ? (
+        // a pílula do Hoje (#269): a pílula inteira marca
+        <button type="button" className="arte-linha" disabled={!marcar} title={marcar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : a.feita ? 'Feita' : undefined} aria-pressed={a.feita} onClick={marcar}>
+          <span className="b" data-marca={a.feita ? 'existe' : 'produzir'}>
+            {bolinha}
+          </span>
+          <span className="txt">{texto}</span>
+        </button>
+      ) : (
+        // #339 (decidido pelo usuário): o número com a bolinha marca a arte como feita; o texto abre a edição ali mesmo
+        <div className="arte-linha">
+          {marcar ? (
+            <button type="button" className="b" data-marca={a.feita ? 'existe' : 'produzir'} aria-pressed={a.feita} aria-label={`Arte ${n}, ${nome}: ${a.feita ? 'feita' : 'marcar como feita'}`} title={a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita'} onClick={marcar}>
+              {bolinha}
+            </button>
+          ) : (
+            <span className="b" data-marca={a.feita ? 'existe' : 'produzir'} title={a.feita ? 'Feita' : undefined}>
+              {bolinha}
+            </span>
+          )}
+          {editando !== null ? (
+            <span className="txt">
+              <input
+                autoFocus
+                className="pa-arte-campo"
+                value={editando}
+                aria-label={`Texto da arte ${n}`}
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={120}
+                onChange={(e) => setEditando(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onBlur={() => guardar(editando)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    guardar(editando, true);
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setEditando(null);
+                    requestAnimationFrame(() => textoRef.current?.focus());
+                  }
+                }}
+              />
+            </span>
+          ) : renomear ? (
+            <button type="button" ref={textoRef} className="txt" title="Clique para mudar o texto da arte" aria-label={`Mudar o texto da arte ${n}: ${nome}`} onClick={() => setEditando(a.nome)}>
+              {texto}
+            </button>
+          ) : (
+            <span className="txt">{texto}</span>
+          )}
+        </div>
+      )}
       {extra}
       {fogo && !chip && (
       <button type="button" className="cx" disabled={!subirFogo} aria-label={`Complexidade ${NIVEL[a.fogo]}`} title={`Complexidade: ${NIVEL[a.fogo]}`} onClick={subirFogo}>

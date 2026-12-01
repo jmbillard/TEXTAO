@@ -227,7 +227,7 @@ async function naRevisao(navegador, s, { tema, celular }) {
 
   // 10. arte feita é riscada: marcar a arte pronta na lista do card risca a marca dela no texto, na hora; desmarcar tira
   if (!celular) {
-    const linha = artes.locator('[data-parte="pedido"] li.pa-arte[data-arte="VOCÊ NO REALITY"] .arte-linha');
+    const linha = artes.locator('[data-parte="pedido"] li.pa-arte[data-arte="VOCÊ NO REALITY"] button.b');
     const riscada = () => p.locator('.texto u.arte[data-id="b2"]').evaluate((u) => getComputedStyle(u).textDecorationColor === 'rgba(0, 0, 0, 0)');
     assert.equal(await riscada(), false, `${onde}: a arte por fazer, sem risco no texto`);
     await linha.scrollIntoViewIfNeeded();

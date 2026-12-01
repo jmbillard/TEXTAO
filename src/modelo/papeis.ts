@@ -296,6 +296,16 @@ export const pode = (quem: { permissoes?: readonly string[]; pracas?: readonly s
   !!quem?.permissoes?.includes(permissao) && !recusaDaPraca(quem, permissao, praca);
 
 /**
+ * Quem mexe nas artes da lista (#339: renomear e marcar, na revisão e no card aberto): quem atribui arte na praça do
+ * card (o administrador também: ele pode tudo) ou o designer do card, mesmo sem a ligação de designer de quem atribui.
+ * @param podeAtribuir a pessoa tem "atribuir arte" na praça do card
+ * @param voce o nome de designer da pessoa (a ligação), ou null
+ * @param designers os designers do card
+ */
+export const podeMexerNaArte = ({ podeAtribuir, voce = null, designers = [] }: { podeAtribuir: boolean; voce?: string | null; designers?: readonly string[] }): boolean =>
+  podeAtribuir || (!!voce && designers.some((d) => nomeComparavel(d) === nomeComparavel(voce)));
+
+/**
  * Mudar o papel de alguém sem trancar ninguém fora: ninguém muda o próprio papel, e o último administrador (fora a
  * chave-mestra do Portainer) não deixa de ser.
  * @param admins os e-mails com o papel de administrador agora

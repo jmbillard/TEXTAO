@@ -1,0 +1,274 @@
+// @vitest-environment node
+import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
+import { afterEach, describe, expect, it } from 'vitest';
+// @ts-expect-error módulo JS sem tipos
+import { abrirBanco, criarApp } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarTrello } from '../servidor/trello.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarCadastros } from '../servidor/cadastros.mjs';
+import { darPapel } from './fixtures/papeis';
+
+/* A lista reescreve o roteiro (#339), pela API, com o Trello e o Teable de mentira: renomear a arte na lista (da revisão
+   ou do card aberto) muda a marca no texto da cópia da fila, o card, o checklist do Trello, a coluna do Teable e a linha
+   do tempo; o card sem roteiro (o criado à mão no Trello) edita na própria lista, e o checklist espelha; e o
+   administrador sem a ligação de designer também renomeia e marca. O arnês é o do arte-unica-servidor.test.ts. */
+
+const DIA = 86_400_000;
+const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
+const CARD = 'c0ffee000000000000000339';
+const CHEFE = 'chefe@empresa.com';
+const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', atracoes: 'atracoes_pg' };
+/** O aviso do Trello (o webhook do quadro), de mentira: assinado como o Trello assina (#347). */
+const SEGREDO = 'segredo-de-mentira';
+const PROMEIRO = 'https://promeiro.exemplo.com';
+const ROTA_DO_AVISO = '/api/trello/aviso';
+const COM_AVISO = { TRELLO_AVISO: '1', TRELLO_SEGREDO: SEGREDO, PROMEIRO_URL: `${PROMEIRO}/` };
+const ENV = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ', TRELLO_QUADRO: 'quadroFalso' };
+
+type No = { type: string; text?: string; content?: No[]; marks?: unknown[] };
+const P = (...partes: (string | [string, string])[]): No => ({
+  type: 'paragraph',
+  content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x[0], marks: [{ type: 'arte', attrs: { id: x[1], subtipo: '', sugerido: false } }] })),
+});
+const docCom = (primeira: string) => ({ type: 'doc', content: [P('LOC: HOJE TEM'), P([primeira, 'a1']), P('LOC: E O '), P(['PAREDAO', 'a2'])] });
+
+type Item = { id: string; name: string; state: string };
+function trelloFalso(teable: (u: string, i?: RequestInit) => Promise<unknown>, nomes: string[]) {
+  const itens: Item[] = nomes.map((name, i) => ({ id: `item${i + 1}`, name, state: 'incomplete' }));
+  const escritas: string[] = [];
+  const buscar = async (endereco: string, init: RequestInit = {}) => {
+    const url = new URL(endereco);
+    if (url.origin === new URL(TEABLE_FALSO.TEABLE_URL).origin) return teable(endereco, init);
+    const metodo = init.method ?? 'GET';
+    const c = url.pathname.replace(/^\/1/, '');
+    if (metodo !== 'GET') escritas.push(`${metodo} ${c} ${url.searchParams.get('name') ?? ''}`.trim());
+    const lista = [{ id: 'lista1', name: 'ARTES PRODUZIDAS', checkItems: itens }];
+    if (metodo === 'GET' && /^\/cards\/[^/]+\/checklists$/.test(c)) return Response.json(lista);
+    if (metodo === 'GET' && /^\/cards\/[0-9a-f]{24}$/.test(c)) return Response.json({ id: CARD, closed: false, idBoard: 'quadroFalso', checklists: lista, attachments: [] });
+    const it = /^\/cards\/[^/]+\/checkItem\/([^/]+)$/.exec(c);
+    if (it && metodo === 'PUT') {
+      const i = itens.find((x) => x.id === it[1]);
+      if (i && url.searchParams.get('name')) i.name = url.searchParams.get('name')!;
+      return Response.json(i ?? {});
+    }
+    const apagado = /^\/checklists\/[^/]+\/checkItems\/([^/]+)$/.exec(c);
+    if (apagado && metodo === 'DELETE') {
+      const i = itens.findIndex((x) => x.id === apagado[1]);
+      if (i >= 0) itens.splice(i, 1);
+      return Response.json({});
+    }
+    const novo = /^\/checklists\/([^/]+)\/checkItems$/.exec(c);
+    if (novo && metodo === 'POST') {
+      const i = { id: `item${itens.length + 1}`, name: url.searchParams.get('name') ?? '', state: 'incomplete' };
+      itens.push(i);
+      return Response.json(i);
+    }
+    return Response.json(metodo === 'GET' ? [] : {});
+  };
+  return { itens, escritas, buscar };
+}
+
+let parar: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await parar?.();
+  parar = null;
+});
+
+type Evento = { tipo: string; antes: string | null; depois: string | null; quem: string | null; quando: string; origem?: string; deOnde?: string; desfez?: boolean };
+type Duvida = { texto: string; antes: string; opcoes: string[] };
+type Aberta = { artesDoCard: { nome: string; feita?: boolean }[]; foraDoTexto: string[]; artesEmDuvida: Duvida[]; eventos: Evento[] };
+
+/**
+ * O card do BBB, com o Roteiro, o card no Trello falso e a linha na produção da arte do Teable falso.
+ * @param noTrello o nome da primeira arte no checklist do card (a segunda é PAREDAO); `artes` dá a lista inteira
+ * @param noTeable o nome dela na coluna das artes do Teable (o que o envio escreveu, ou o n8n)
+ * @param aviso o aviso do Trello ligado (TRELLO_AVISO): `avisar` manda uma ação do card
+ */
+async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrito = false, aviso = false, semRoteiro = false, semLigacao = false }: { noTrello?: string; noTeable?: string; artes?: string[]; primeira: string; escrito?: boolean; aviso?: boolean; semRoteiro?: boolean; semLigacao?: boolean }) {
+  const daColuna = artes ?? [noTeable, 'PAREDAO'];
+  const linha = { id: 'recBBB', fields: { card_ID: CARD, claquete: 'BBB FICTICIO 02/12 RJ', status: '[]', designers: null, arquivado: false, entregue: false, artes: daColuna.join(' | '), artes_quantidade: daColuna.length, data_entrada: ha(1), __last_modified_time: ha(1) } };
+  // quem pede também é designer (o card aberto muda as artes de quem está ligado a um designer)
+  const designers = semLigacao ? [] : [{ id: 'recChefe', fields: { designer: 'Chefe Designer', email: CHEFE, status: 'ativo', designer_ID: 'membroChefe' } }];
+  const teable = teableFalso(NOMES, { registros: { ARTE_producao: [linha], exibicoes: [], designers, atracoes: [] } });
+  const t = trelloFalso(teable, artes ?? [noTrello, 'PAREDAO']);
+  const db = abrirBanco(':memory:');
+  const app = criarApp({ db, env: aviso ? { ...ENV, ...COM_AVISO } : ENV, esperaDoAviso: 0, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }), trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar: t.buscar }) });
+  const servidor = createServer(app);
+  await new Promise<void>((ok) => servidor.listen(0, ok));
+  parar = async () => {
+    await app.fechar();
+    await new Promise<void>((ok) => servidor.close(() => ok()));
+  };
+  await app.tabelasProntas;
+  await app.releituraPronta;
+  await app.pessoasProntas;
+  const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+  const chefe = (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json', ...init.headers } });
+  const meta = { claquete: 'BBB FICTICIO 02/12 RJ', titulo: 'BBB', programa: 'BBB Fictício', dataExibicao: new Date(Date.now() + DIA).toISOString().slice(0, 10), praca: 'RJ', status: 'rascunho' };
+  const ROT = 'rotbbb339';
+  const salvar = async (doc: ReturnType<typeof docCom>) => {
+    const r = await chefe(`/api/roteiros/${ROT}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: ROT, meta, doc, revisao: 1, criadoEm: ha(1), atualizadoEm: ha(1), publico: true }, nArtes: 2 }) });
+    expect(r.status).toBe(200);
+  };
+  // o Roteiro escrito no PROMeiro (#194): a fila e o card recebem a cópia de cada envio
+  const enviar = async (doc: ReturnType<typeof docCom>, copia: string, liberada?: boolean) => {
+    const r = await chefe(`/api/roteiros-escritos/${ROT}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc }, copia, ...(liberada === undefined ? {} : { liberada }) }) });
+    expect(r.status).toBe(201);
+  };
+  let naFila = ROT;
+  if (escrito) {
+    expect((await chefe('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ROT, titulo: 'BBB' }) })).status).toBe(201);
+    const r = await (await chefe(`/api/roteiros/${ROT}`)).json();
+    expect((await chefe(`/api/roteiros/${ROT}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, doc: docCom(primeira) }, nArtes: 2 }) })).status).toBe(200);
+    await enviar(docCom(primeira), 'envio338a');
+    naFila = 'envio338a';
+  } else if (!semRoteiro) await salvar(docCom(primeira));
+  if (!semRoteiro) db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(naFila, CARD, `https://trello.com/c/${CARD}`, ha(0.9), CHEFE);
+  expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(200);
+  const producao = String(db.prepare('SELECT id FROM producoes').get().id);
+  const aberta = async () => (await (await chefe(`/api/producoes/aberta?producao=${producao}`)).json()) as Aberta;
+  const eu = (await (await chefe('/api/eu')).json()) as { nome: string };
+    /** A revisão salva o texto da cópia da fila. */
+  const revisar = async (id: string, doc: ReturnType<typeof docCom>) => {
+    const r = await (await chefe(`/api/roteiros/${id}`)).json();
+    expect((await chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, doc }, nArtes: 2 }) })).status).toBe(200);
+  };
+  const roteiroDaProducao = () => String(db.prepare('SELECT roteiro_id FROM producoes WHERE id = ?').get(producao).roteiro_id);
+  /** O aviso do Trello com uma ação do card, e a fila dos avisos andando até o fim (a leitura do card também). */
+  const avisar = async (acao: Record<string, unknown>) => {
+    const texto = JSON.stringify({ action: acao });
+    const r = await fetch(base + ROTA_DO_AVISO, { method: 'POST', body: texto, headers: { 'content-type': 'application/json', 'x-trello-webhook': createHmac('sha1', SEGREDO).update(texto + PROMEIRO + ROTA_DO_AVISO).digest('base64') } });
+    expect(r.status).toBe(200);
+    await app.avisosEmDia();
+    await app.avisosEmDia();
+  };
+  /** Uma ação do card no card aberto: { arte, acao, alteracao? }. */
+  const naArte = async (corpo: Record<string, unknown>) => {
+    const r = await chefe('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect(r.status).toBe(200);
+  };
+  /** "qual arte é esta?" respondida (ou desfeita) no card aberto. */
+  const apontar = async (corpo: Record<string, unknown>) => {
+    const r = await chefe('/api/producoes/arte-em-duvida', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect(r.status).toBe(200);
+    return (await r.json()) as { aberta: Aberta };
+  };
+  /** O Enviar da revisão (o roteiro da fila para o Trello). */
+  const enviarDaRevisao = async (id: string) => {
+    const r = await chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: '{}' });
+    expect(r.status).toBe(200);
+    return r.json();
+  };
+  return { db, chefe, producao, aberta, salvar, enviar, revisar, roteiroDaProducao, trello: t, teable: linha, eu, ROT, avisar, naArte, apontar, enviarDaRevisao };
+}
+
+type Resposta = { aviso?: string; aberta: Aberta };
+
+describe('a lista reescreve o roteiro (#339)', () => {
+  const renomear = async (chefe: (c: string, i?: RequestInit) => Promise<Response>, producao: string, corpo: Record<string, unknown>, status = 200) => {
+    const r = await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect(r.status).toBe(status);
+    return (await r.json()) as Resposta;
+  };
+  const textoDoRoteiro = (db: { prepare: (s: string) => { get: (...a: unknown[]) => { doc: string } } }, id: string) => JSON.stringify(JSON.parse(db.prepare('SELECT doc FROM roteiros WHERE id = ?').get(id).doc));
+
+  it('o caso do BBB: renomear na lista muda o texto do roteiro, o card, o Trello e o Teable, com o evento na linha do tempo', async () => {
+    const { db, chefe, producao, aberta, revisar, trello, teable, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ' });
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
+    const { aberta: a, aviso } = await renomear(chefe, producao, { arte: 'AO VIVO HOJE XYZ (BBB)', nome: 'AO VIVO HOJE' });
+    expect(aviso).toBeUndefined();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    // a marca no texto da cópia da fila: a mesma arte (o id), com o nome novo
+    const texto = textoDoRoteiro(db, ROT);
+    expect(texto).toContain('{"type":"text","text":"AO VIVO HOJE","marks":[{"type":"arte","attrs":{"id":"a1"');
+    expect(texto).not.toContain('XYZ');
+    expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    expect(trello.escritas).toEqual([`PUT /cards/${CARD}/checkItem/item1 AO VIVO HOJE`]);
+    expect(teable.fields).toMatchObject({ artes: 'AO VIVO HOJE | PAREDAO', artes_quantidade: 2 });
+    expect(a.eventos.filter((e) => e.tipo === 'arte-renomeada' && e.deOnde !== 'trello').map((e) => [e.deOnde, e.antes, e.depois, e.quem])).toEqual([['lista', 'AO VIVO HOJE XYZ (BBB)', 'AO VIVO HOJE', 'Chefe Designer']]);
+    // a revisão que salva o texto novo depois não muda o card de novo
+    await revisar(ROT, docCom('AO VIVO HOJE'));
+    const depois = await aberta();
+    expect(depois.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    expect(depois.eventos.filter((e) => e.tipo.startsWith('arte-') && e.deOnde !== 'trello').length).toBe(1);
+    expect(trello.escritas.length).toBe(1);
+  });
+
+  it('o desfazer devolve o nome no texto e no card, marcado como desfeito', async () => {
+    const { db, chefe, producao, aberta, trello, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SEGUNDA"');
+    expect(textoDoRoteiro(db, ROT)).not.toContain('"text":"PRIMEIRA"');
+    const { aberta: a } = await renomear(chefe, producao, { arte: 'SEGUNDA', nome: 'PRIMEIRA', desfazer: true });
+    expect(textoDoRoteiro(db, ROT)).not.toContain('"text":"SEGUNDA"');
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['PRIMEIRA', 'PAREDAO']);
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"PRIMEIRA"');
+    expect(trello.itens.map((i) => i.name)).toEqual(['PRIMEIRA', 'PAREDAO']);
+    expect(a.eventos.filter((e) => e.tipo === 'arte-renomeada').map((e) => [e.antes, e.depois, !!e.desfez])).toEqual([
+      ['PRIMEIRA', 'SEGUNDA', false],
+      ['SEGUNDA', 'PRIMEIRA', true],
+    ]);
+  });
+
+  it('o nome novo sem nada do antigo também muda o texto, e o desfazer volta', async () => {
+    const { db, chefe, producao, aberta, ROT } = await preparado({ noTrello: 'SORTEIO 13 DE DEZEMBRO', noTeable: 'SORTEIO 13 DE DEZEMBRO', primeira: 'SORTEIO 13 DE DEZEMBRO' });
+    await aberta();
+    await renomear(chefe, producao, { arte: 'SORTEIO 13 DE DEZEMBRO', nome: 'GANHE UM KIT' });
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"GANHE UM KIT"');
+    await renomear(chefe, producao, { arte: 'GANHE UM KIT', nome: 'SORTEIO 13 DE DEZEMBRO', desfazer: true });
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SORTEIO 13 DE DEZEMBRO"');
+    expect(textoDoRoteiro(db, ROT)).not.toContain('GANHE');
+  });
+
+  it('o texto que ainda não foi lido pelo card (sem o visto) também muda', async () => {
+    const { db, chefe, producao, aberta, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    db.prepare('UPDATE producoes SET texto_visto = NULL WHERE id = ?').run(producao);
+    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SEGUNDA"');
+  });
+
+  it('o card sem roteiro (criado à mão no Trello): a lista é a fonte, e o checklist espelha', async () => {
+    const { chefe, producao, aberta, trello, teable } = await preparado({ noTrello: 'ARTE DO TRELLO', noTeable: 'ARTE DO TRELLO', primeira: '', semRoteiro: true });
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['ARTE DO TRELLO', 'PAREDAO']);
+    const { aberta: a, aviso } = await renomear(chefe, producao, { arte: 'ARTE DO TRELLO', nome: 'ARTE DA LISTA' });
+    expect(aviso).toBeUndefined();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['ARTE DA LISTA', 'PAREDAO']);
+    expect(trello.itens.map((i) => i.name)).toEqual(['ARTE DA LISTA', 'PAREDAO']);
+    expect(teable.fields).toMatchObject({ artes: 'ARTE DA LISTA | PAREDAO', artes_quantidade: 2 });
+    expect(a.eventos.filter((e) => e.tipo === 'arte-renomeada').map((e) => [e.deOnde, e.antes, e.depois, e.quem])).toEqual([['lista', 'ARTE DO TRELLO', 'ARTE DA LISTA', 'Chefe Designer']]);
+  });
+
+  it('o administrador sem a ligação de designer também renomeia e marca', async () => {
+    const { chefe, producao, aberta, trello } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA', semLigacao: true });
+    await aberta();
+    expect((await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' })).aberta.artesDoCard.map((x) => x.nome)).toEqual(['SEGUNDA', 'PAREDAO']);
+    const r = await chefe('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'SEGUNDA', acao: 'marcar' }) });
+    expect(r.status).toBe(200);
+    expect(trello.escritas.at(-1)).toMatch(/^PUT \/cards\/[0-9a-f]+\/checkItem\/item1/);
+    expect(((await r.json()) as Resposta).aberta.artesDoCard.find((x) => x.nome === 'SEGUNDA')).toMatchObject({ feita: true });
+    // o resto do card continua pedindo a ligação
+    expect((await chefe('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'PAREDAO', acao: 'apagar' }) })).status).toBe(403);
+  });
+
+  it('recusa o nome que já é de outra arte, a arte que não está no card e a alteração', async () => {
+    const { db, chefe, producao, aberta, trello } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'Paredão!' }, 409);
+    await renomear(chefe, producao, { arte: 'NENHUMA', nome: 'OUTRA' }, 404);
+    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'ALTERAÇÃO: OUTRA' }, 400);
+    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: ' ! ' }, 400);
+    expect(trello.escritas).toEqual([]);
+    // quem só vê o card (o editor, o convidado) não renomeia
+    for (const papel of ['editor', 'convidado']) {
+      darPapel(db, 'ana@empresa.com', papel);
+      const r = await fetch((await chefe('/api/eu')).url.replace('/api/eu', '/api/producoes/renomear-arte'), { method: 'POST', body: JSON.stringify({ producao, arte: 'PRIMEIRA', nome: 'OUTRA' }), headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json' } });
+      expect(r.status, papel).toBe(403);
+    }
+  });
+});
