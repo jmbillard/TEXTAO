@@ -44,7 +44,7 @@ async function lembrar(api, estilo) {
 }
 
 /** As medidas do botão: o centro dele, o do ícone e, com o texto à vista, o recuo de cada lado do conteúdo. */
-const medir = (b) => {
+const medir = (b, seletorDoTexto) => {
   const r = b.getBoundingClientRect();
   const svg = b.querySelector(':scope > svg');
   const icone = svg.getBoundingClientRect();
@@ -63,13 +63,25 @@ const medir = (b) => {
     }
   }
   const tinta = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, largura: x1 - x0, altura: y1 - y0 };
-  const caixa = b.querySelector('.botao-que-se-expande-texto');
+  const caixa = b.querySelector(seletorDoTexto);
   const aberto = Number(getComputedStyle(caixa).opacity) > 0.5;
-  const faixa = document.createRange();
-  faixa.selectNodeContents(caixa);
-  const texto = faixa.getBoundingClientRect();
+  // as letras (os nós de texto), não a caixa do span: o vão e a folga dele (::before, ::after) não são tinta
+  const texto = { left: Infinity, right: -Infinity };
+  const letras = document.createTreeWalker(caixa, NodeFilter.SHOW_TEXT);
+  for (let n = letras.nextNode(); n; n = letras.nextNode()) {
+    if (!n.textContent.trim()) continue;
+    const faixa = document.createRange();
+    faixa.selectNodeContents(n);
+    const q = faixa.getBoundingClientRect();
+    texto.left = Math.min(texto.left, q.left);
+    texto.right = Math.max(texto.right, q.right);
+  }
   const esq = Math.min(icone.left, aberto ? texto.left : Infinity);
   const dir = Math.max(icone.right, aberto ? texto.right : -Infinity);
+  // #298: o que o olho vê é a tinta do ícone e o texto, não a caixa do svg (a folga do desenho dentro do quadro só existe
+  // do lado do ícone)
+  const esqTinta = Math.min(x0, aberto ? texto.left : Infinity);
+  const dirTinta = Math.max(x1, aberto ? texto.right : -Infinity);
   return {
     largura: r.width,
     altura: r.height,
@@ -82,21 +94,25 @@ const medir = (b) => {
     aberto,
     // o conteúdo (o ícone e o texto) no centro: o mesmo recuo dos dois lados
     lados: aberto ? esq - r.left - (r.right - dir) : 0,
+    // o mesmo, com a tinta do ícone no lugar da caixa do svg
+    ladosTinta: aberto ? esqTinta - r.left - (r.right - dirTinta) : 0,
   };
 };
 
-async function conferirBotao(p, seletor, onde, conferir, { celular, nome }) {
+async function conferirBotao(p, seletor, onde, conferir, { celular, nome, texto = '.botao-que-se-expande-texto', comTexto = celular }) {
   const b = p.locator(seletor).first();
   await b.waitFor({ timeout: 8000 });
   await b.scrollIntoViewIfNeeded();
   if (!celular) await p.mouse.move(2, 2);
   await p.waitForTimeout(450);
-  const m = await b.evaluate(medir);
+  const m = await b.evaluate(medir, texto);
   medidas.push({ onde, ...m });
   const fmt = (x) => x.toFixed(2);
-  if (celular) {
-    conferir(m.aberto, `${onde}: no toque, o texto à vista`);
-    conferir(Math.abs(m.lados) <= TOLERANCIA * 2, `${onde}: o ícone e o texto no centro do botão (diferença dos recuos ${fmt(m.lados)}px)`);
+  if (comTexto) {
+    conferir(m.aberto, `${onde}: o texto à vista`);
+    // #298: a tinta do ícone e o texto no centro, com a mesma folga do ícone sozinho (a caixa do svg, como antes, junto)
+    conferir(Math.abs(m.ladosTinta) <= TOLERANCIA * 2, `${onde}: a tinta do ícone e o texto no centro do botão (diferença dos recuos ${fmt(m.ladosTinta)}px; com a caixa do svg, ${fmt(m.lados)}px)`);
+    conferir(Math.abs(m.dy) <= TOLERANCIA, `${onde}: a tinta do ícone no meio da altura (dy ${fmt(m.dy)})`);
   } else {
     conferir(!m.aberto, `${onde}: fechado, só o ícone`);
     conferir(Math.abs(m.dx) <= TOLERANCIA && Math.abs(m.dy) <= TOLERANCIA, `${onde}: o desenho do ícone (a tinta) no centro (dx ${fmt(m.dx)}, dy ${fmt(m.dy)}; a caixa do svg dx ${fmt(m.dxCaixa)}, dy ${fmt(m.dyCaixa)}; ${fmt(m.largura)}×${fmt(m.altura)})`);
@@ -145,6 +161,8 @@ async function naAgenda(navegador, amb, estilo, modo, celular, conferir) {
     await p.locator('.card-aberto .cu-colunas').waitFor({ timeout: 8000 });
     await p.waitForTimeout(800);
     await conferirBotao(p, '.card-aberto .cr-recolher', onde('o voltar ao resumo do card completo'), conferir, { celular, nome: `recolher-${sufixo}` });
+    // #298: o balão da conversa, o ícone e o número, no computador e no celular
+    await conferirBotao(p, '.card-aberto .cu-conversa', onde('o balão da conversa'), conferir, { celular, nome: `conversa-${sufixo}`, texto: '.cu-conversa-n', comTexto: true });
     // o Trello do card completo, quando a Produção tem o card (no resumo de teste, pode não ter)
     if (await p.locator('.card-aberto .cu-colunas .botao-do-trello').count()) await conferirBotao(p, '.card-aberto .cu-colunas .botao-do-trello', onde('o Trello do card completo'), conferir, { celular, nome: `trello-completo-${sufixo}` });
     conferir(erros.length === 0, onde(`sem erro na página (${erros.join(' | ')})`));

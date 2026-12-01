@@ -13,7 +13,10 @@
 .cu-conversa:hover, .cu-conversa.aberta { background: var(--regua); color: var(--tinta); }
 .cu-conversa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cu-conversa.com-novos { color: var(--tinta); }
+/* #298: a folga do desenho dentro do quadro do svg, a mesma do botão que se expande, do outro lado do número: a tinta
+   do ícone e o número no centro do balão */
 .cu-conversa-n { font-variant-numeric: tabular-nums; }
+.cu-conversa-n:last-child { margin-inline-end: var(--folga-do-icone); }
 /* a etiqueta dos novos: tinta cheia, como um balãozinho de mensagem (não se parece com a bolinha de estado) */
 .cu-conversa-novos {
   display: inline-block; padding: 2px 7px; border-radius: 9px 9px 9px 3px; background: var(--tinta); color: var(--papel);

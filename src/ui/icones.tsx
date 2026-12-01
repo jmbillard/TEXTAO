@@ -16,19 +16,19 @@ export const PARTES_DO_CADEADO = {
 } as const;
 
 const D = {
-  arte: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M6 14h8',
+  arte: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6 15h8',
   // a edição: a tira de filme vazada em volta da agulha do playhead
   edicao:
     'M8.5 2.5h7v3L12 8.8 8.5 5.5z M12 8.8v12.7 M9.4 12.5H4A1.5 1.5 0 0 0 2.5 14v5A1.5 1.5 0 0 0 4 20.5h5.4 M14.6 12.5H20a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-5.4 M6.2 12.5v8 M17.8 12.5v8',
-  locutor: 'M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z M5 10a7 7 0 0 0 14 0 M12 17v4',
+  locutor: 'M12 2.5a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3z M5 10.5a7 7 0 0 0 14 0 M12 17.5v4',
   sonoplastia: 'M9 18V5l12-2v13 M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
-  cortavel: 'M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M20 4L8.1 15.9 M14.5 14.5L20 20 M8.1 8.1L12 12',
+  cortavel: 'M3.5 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M3.5 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M20.5 4L8.6 15.9 M15 14.5L20.5 20 M8.6 8.1L12.5 12',
   producao: 'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-  comentario: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
+  comentario: 'M20.5 11.25a8 8 0 0 1-11.6 7.1L3.5 19.25l1-4.6A8 8 0 1 1 20.5 11.25z',
   voltar: 'M15 18l-6-6 6-6',
   atencao: 'M12 5v9 M12 19v.01',
   lupa: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M16 16l4.5 4.5',
-  colar: 'M9 4h6v3H9z M15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3 M9 12h6 M9 16h4',
+  colar: 'M9 3.5h6v3H9z M15 4.5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h3 M9 11.5h6 M9 15.5h4',
   seta: 'M5 12h14 M13 6l6 6-6 6',
   // abrir o card completo (#241): as duas setas que alargam, para os cantos
   expandir: 'M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7',
@@ -36,53 +36,53 @@ const D = {
   recolher: 'M20 4l-6 6 M14 5v5h5 M4 20l6-6 M10 19v-5H5',
   baixo: 'M6 9l6 6 6-6',
   direita: 'M9 6l6 6-6 6',
-  certo: 'M20 6L9 17l-5-5',
+  certo: 'M20 6.5L9 17.5l-5-5',
   mais: 'M12 5v14 M5 12h14',
   subir: 'M12 19V6 M6 11l6-6 6 6',
-  importar: 'M12 15V3 M7 8l5-5 5 5 M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
-  baixar: 'M12 3v12 M7 10l5 5 5-5 M4 19h16',
+  importar: 'M12 15.5V3.5 M7 8.5l5-5 5 5 M4 15.5v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
+  baixar: 'M12 4v12 M7 11l5 5 5-5 M4 20h16',
   corrido: 'M6 6h12 M6 12h12 M6 18h8',
   colunas: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M10 4v16',
   // a subpasta da saída (#254): a pasta, com a aba
   pasta: 'M3.5 7V18a1 1 0 0 0 1 1h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-8l-2-2.5h-5a1 1 0 0 0-1 1z',
   arquivo: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5',
-  copiar: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  copiar: 'M9.5 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9.5a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z M5.5 15H4.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   imprimir: 'M6 9V3h12v6 M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2 M6 14h12v7H6z',
   // o quadro do Trello: duas colunas, a da esquerda mais comprida
   // as exibições de "meus roteiros" (#103): por dia, quadro e por estado
-  calendario: 'M4.5 5.5h15v14h-15z M4.5 10h15 M8.5 3v4 M15.5 3v4',
+  calendario: 'M4.5 6.25h15v14h-15z M4.5 10.75h15 M8.5 3.75v4 M15.5 3.75v4',
   // a escala da semana do Gantt da campanha (#256): o calendário com as linhas da semana
-  semana: 'M4.5 5.5h15v14h-15z M4.5 10h15 M8.5 3v4 M15.5 3v4 M8 13.5h8 M8 16.5h5',
+  semana: 'M4.5 6.25h15v14h-15z M4.5 10.75h15 M8.5 3.75v4 M15.5 3.75v4 M8 14.25h8 M8 17.25h5',
   lista: 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
   quadro: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M8.6 7.6v8.4 M15.4 7.6v4.6',
   // a aba Filmes (#156): a tira de filme, com os furos dos dois lados
   filme: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M7.5 3.5v17 M16.5 3.5v17 M3.5 8h4 M3.5 12h4 M3.5 16h4 M16.5 8h4 M16.5 12h4 M16.5 16h4',
   // o lápis do apelido (#156)
-  lapis: 'M4 20l1.1-4.6L15.6 4.9a2.1 2.1 0 0 1 3 3L8.1 18.4z M13.6 6.9l3 3',
+  lapis: 'M4.4 20l1.1-4.6L16 4.9a2.1 2.1 0 0 1 3 3L8.5 18.4z M14 6.9l3 3',
   // a campanha (#254): o megafone, a boca para a direita e o cabo embaixo
-  megafone: 'M3.5 10v4a1 1 0 0 0 1 1H7l7.6 4.3a.6.6 0 0 0 .9-.5V5.2a.6.6 0 0 0-.9-.5L7 9H4.5a1 1 0 0 0-1 1z M7 15l1.2 4.4a.8.8 0 0 0 .8.6h1.2a.8.8 0 0 0 .8-1L10.1 16.7 M19 9.5a3.5 3.5 0 0 1 0 5',
+  megafone: 'M3.5 9.7v4a1 1 0 0 0 1 1H7l7.6 4.3a.6.6 0 0 0 .9-.5V4.9a.6.6 0 0 0-.9-.5L7 8.7H4.5a1 1 0 0 0-1 1z M7 14.7l1.2 4.4a.8.8 0 0 0 .8.6h1.2a.8.8 0 0 0 .8-1L10.1 16.4 M19 9.2a3.5 3.5 0 0 1 0 5',
   // as etiquetas do card (#237); a campanha é o megafone (#254)
   etiqueta: 'M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.4 7.4a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.4-7.4a1 1 0 0 1-.3-.7z M8 8h.01',
   // a atração (#220): a TV, o mesmo desenho da aba Atrações dos Cadastros de antes
-  atracao: 'M4 7h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M8.5 3l3.5 4 3.5-4',
+  atracao: 'M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M8.5 4l3.5 4 3.5-4',
   lixo: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   duplicar: 'M8 8h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M4 16V4a1 1 0 0 1 1-1h11',
   fechar: 'M6 6l12 12 M18 6L6 18',
-  pessoas: 'M3 20a6 6 0 0 1 12 0 M5.5 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M16 4.6a3.5 3.5 0 0 1 0 6.8 M18 14.5a6 6 0 0 1 3 5.5',
+  pessoas: 'M3 19.7a6 6 0 0 1 12 0 M5.5 8.2a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M16 4.3a3.5 3.5 0 0 1 0 6.8 M18 14.2a6 6 0 0 1 3 5.5',
   desfazer: 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   refazer: 'M15 14l5-5-5-5 M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   // o Andamento do projeto: as barras subindo
-  andamento: 'M4 20h16 M6 16v-3 M11 16V9 M16 16V5',
+  andamento: 'M4 19.5h16 M6 15.5v-3 M11 15.5V8.5 M16 15.5V4.5',
   historico: 'M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2',
   cadeado: `${PARTES_DO_CADEADO.caixa} ${PARTES_DO_CADEADO.arco}`,
   olho: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
-  borracha: 'M20 20H9 M4.5 14.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 20H8l-3.5-3.5a1.4 1.4 0 0 1 0-2z',
+  borracha: 'M20 19.55H9 M4.5 14.05l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 19.55H8l-3.5-3.5a1.4 1.4 0 0 1 0-2z',
   // a Configuração: os controles, a alça de arrastar, a padrão e o ligado à mão
   ajustes: 'M4 6h9 M17 6h3 M15 4v4 M4 12h3 M11 12h9 M9 10v4 M4 18h11 M19 18h1 M17 16v4',
   alca: 'M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01',
   // a sirene (#247): a luz da viatura, com o brilho; a prioridade no menu do título
   sirene: 'M7 18v-5a5 5 0 0 1 10 0v5 M5 18h14v3H5z M12 2.5v2 M4.6 5.6l1.4 1.4 M19.4 5.6L18 7 M2.5 12.5h2 M19.5 12.5h2 M10 12.5a2 2 0 0 1 2-2',
-  estrela: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
+  estrela: 'M12 3.95l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   // a seção Pessoas (#77): a pessoa da novidade e a chave-mestra
   pessoa: 'M5 20a7 7 0 0 1 14 0 M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
   // a foto da pessoa que ainda não veio (#233: o balão da pessoa no card aberto)
@@ -91,7 +91,7 @@ const D = {
   // os tipos do trecho na escrita (#190): a fala da locução, as aspas da sonora, o pino da locação, o relógio do timecode
   // e as linhas do texto sem tipo
   fala: 'M4 10v4 M8 7v10 M12 4v16 M16 7v10 M20 10v4',
-  aspas: 'M6 8h4v4c0 2.6-1.6 4.6-4 5.6 M14 8h4v4c0 2.6-1.6 4.6-4 5.6',
+  aspas: 'M6 7.2h4v4c0 2.6-1.6 4.6-4 5.6 M14 7.2h4v4c0 2.6-1.6 4.6-4 5.6',
   pino: 'M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z M12 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
   relogio: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2',
   texto: 'M5 6h14 M5 12h14 M5 18h9',
@@ -101,15 +101,18 @@ const D = {
   // os ícones dos temas visuais (#265), no seletor do perfil: a pena (Clássico), o brilho (Gradientes), a folha lisa
   // (Careta), o controle de videogame (Retrô 8-bit) e o chip (Cyberpunk); o brilho, centrado no quadro, é também o uso de
   // IA das artes (#301)
-  pena: 'M5 19c4-1 9.5-5 13-13-6 .5-11 4.5-12 11z M5 19l7-7',
+  pena: 'M5.5 18.5c4-1 9.5-5 13-13-6 .5-11 4.5-12 11z M5.5 18.5l7-7',
   brilho: 'M10.75 3l1.9 5.1 5.1 1.9-5.1 1.9L10.75 17l-1.9-5.1L3.75 10l5.1-1.9z M17.25 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
   quadrado: 'M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5z M8.5 10h7 M8.5 14h5',
   controle: 'M7 7h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L14.5 14h-5l-1.1 1.8A3 3 0 0 1 3 14v-3a4 4 0 0 1 4-4z M7.5 9.5v3 M6 11h3 M15.5 10.5h.01 M17.5 12h.01',
   chip: 'M8 5h8l3 3v8l-3 3H8l-3-3V8z M10 10h4v4h-4z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3',
-  mao: 'M9 11V5.5a1.5 1.5 0 0 1 3 0V10 M12 9.5V8a1.5 1.5 0 0 1 3 0v3 M15 10a1.5 1.5 0 0 1 3 0v4.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.7-2.3L3.6 15a1.5 1.5 0 0 1 2.3-1.9L9 15.5',
+  mao: 'M10.3 10.5V5a1.5 1.5 0 0 1 3 0V9.5 M13.3 9V7.5a1.5 1.5 0 0 1 3 0v3 M16.3 9.5a1.5 1.5 0 0 1 3 0v4.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.7-2.3L4.9 14.5a1.5 1.5 0 0 1 2.3-1.9L10.3 15',
 } as const;
 
 export type NomeIcone = keyof typeof D;
+
+/** Todos os ícones da biblioteca, para quem confere a biblioteca inteira (o desenho no centro do quadro, #298). */
+export const NOMES_DOS_ICONES = Object.keys(D) as NomeIcone[];
 
 /** O traço de um ícone, para quem desenha o próprio <svg> (os Cadastros). */
 export const caminhoDoIcone = (nome: NomeIcone): string => D[nome];

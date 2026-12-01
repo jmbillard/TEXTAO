@@ -3667,6 +3667,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .botao-que-se-expande-texto > span::before { content: ''; display: inline-block; width: 6px; }
 .botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::before { content: none; }
 .botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::after { content: ''; display: inline-block; width: 6px; }
+/* #298: aberto, o que o olho vê é a tinta do ícone e o texto. O desenho tem uma folga dentro do quadro do svg (~2 px num
+   ícone de 16) que só existe do lado do ícone: a mesma folga, do outro lado do texto, deixa os dois juntos no centro.
+   Fica dentro da coluna que se abre, como o vão: fechado, o ícone sozinho segue no centro */
+.botao-que-se-expande, .cu-conversa { --folga-do-icone: 2px; }
+.botao-que-se-expande:not(.texto-antes) .botao-que-se-expande-texto > span::after,
+.botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::before { content: ''; display: inline-block; width: var(--folga-do-icone); }
 .botao-que-se-expande:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
 @media (hover: none) { .botao-que-se-expande .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .botao-que-se-expande-texto { transition: none !important; } }
