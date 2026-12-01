@@ -10,7 +10,13 @@ O identificador de um roteiro que pede arte: o nome da atração (ou a key dela)
 Ganhar claquete própria é o que faz de algo uma atração. Do nome do arquivo que entra na Fila, o PROMeiro tira só a
 data, a **letra da chamada** e a **versão do roteiro** (o versionamento: "D", "B V2"); nada mais vira dado (#334): nem
 as **versões da chamada**, nem o ano, nem letras ou números soltos (CCXP, 2026, VT2). O nome continua aparecendo como
-está. O ano em dois dígitos na frente da data ("CCXP_26_3_12") não abre a data: é 3/12.
+está. A data do nome é lida **pelo contexto** (#342): quando os números permitem mais de uma leitura de dia e mês, vale
+a que cai mais perto de hoje (no relógio de Brasília), numa janela de 7 dias atrás até 92 dias à frente, e o número
+que sobra é a versão do roteiro. "26_12_2", lido em dezembro, é 26/12, versão 2; "CCXP_26_3_12" é 3/12 em dezembro e
+26/3, versão 12, em março. Sem leitura na janela, a data fica vazia, sem chute (nem a data da redação): a Fila diz
+"data a confirmar" e pede "Confirme a data", e quem revisa escolhe o dia. O **período** "26_12 a 10_1" (também com
+"-", "até" ou "_a_") fica inteiro na claquete ("26/12 A 10/1"), aparece como período (na Fila, no card e, pelo nome,
+na agenda e na pauta) e vira o ano; para ordenar e cruzar com a pauta e as Produções, vale o começo.
 _Evitar_: título, nome do roteiro
 
 **Apelido** (da claquete):

@@ -394,7 +394,9 @@ export const TEXTO_SEM_EDITOR = 'Sem editor';
 export const TEXTO_SEM_REDATOR = 'Sem redator';
 // o texto de antes, que roteiros já guardados ainda têm
 const SEM_EDITOR_ANTIGO = 'Sem editor: a claquete não está na pauta';
-const NAO_SEGURAM = new Set([TEXTO_SEM_REDATOR, 'Sem editor', SEM_EDITOR_ANTIGO, 'Sem data', 'Sem data de exibição']);
+/** #342: a data do nome do arquivo que não caiu perto de hoje: quem revisa confirma. */
+export const TEXTO_CONFIRMAR_DATA = 'Confirme a data';
+const NAO_SEGURAM = new Set([TEXTO_SEM_REDATOR, 'Sem editor', SEM_EDITOR_ANTIGO, 'Sem data', 'Sem data de exibição', TEXTO_CONFIRMAR_DATA]);
 export const travamTrello = (revisar: string[] | undefined) => (revisar ?? []).filter((t) => !NAO_SEGURAM.has(t));
 
 export type IdPendencia = 'sem-arte' | 'muitas-artes' | 'arte-longa' | 'sem-redator' | 'sem-editor' | 'sem-data' | 'ocr' | 'v2' | 'repetida' | 'ja-existem';
@@ -421,7 +423,7 @@ export function pendenciasDetalhadas(saida: Saida): Pendencia[] {
   if (longa) p.push({ id: 'arte-longa', texto: 'Arte longa', dispensavel: true, arte: longa.id });
   if (!r.redator) p.push({ id: 'sem-redator', texto: TEXTO_SEM_REDATOR, dispensavel: false });
   if (!r.editor) p.push({ id: 'sem-editor', texto: TEXTO_SEM_EDITOR, dispensavel: false });
-  if (!r.dataExibicao) p.push({ id: 'sem-data', texto: 'Sem data', dispensavel: false });
+  if (!r.dataExibicao) p.push({ id: 'sem-data', texto: r.dataAConfirmar ? TEXTO_CONFIRMAR_DATA : 'Sem data', dispensavel: false });
   if (r.lidoPorOcr) p.push({ id: 'ocr', texto: 'Lido por OCR', dispensavel: true });
   // claquete que já estava na produção da arte: fica marcada até alguém conferir
   // artes que a atração já tem: quem revisa confere no servidor e, se achar, exclui da lista

@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as Y from 'yjs';
 import { abrirBanco, copiarMetaParaYdoc } from './app.mjs';
 import { criarCache } from './cache.mjs';
-import { claqueteDoArquivo, dataDaClaquete, lerDataDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
+import { claqueteDoArquivo, dataDaClaquete, hojeEmBrasilia, lerDataDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 
 /** Estados de envio que tiram o roteiro da fila (ou o põem a caminho do Trello): esses não se mexem. */
 const NO_TRELLO = new Set(['enviado', 'duplicado', 'enviando']);
@@ -37,7 +37,8 @@ function saiuDosNumeros(iso, textos) {
  * data reescrita com a barra.
  */
 function pelaRegraAtual(claquete, arquivo, criadoEm) {
-  const doArquivo = arquivo ? claqueteDoArquivo(arquivo) : '';
+  // a data do nome pelo contexto do dia em que o roteiro chegou (#342), não de hoje
+  const doArquivo = arquivo ? claqueteDoArquivo(arquivo, [], hojeEmBrasilia(new Date(criadoEm))) : '';
   let nova = doArquivo && semSeparadores(doArquivo) === semSeparadores(claquete) ? doArquivo : claquete;
   const lida = lerDataDaClaquete(nova);
   if (!lida) return null;

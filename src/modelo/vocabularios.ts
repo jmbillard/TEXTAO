@@ -45,15 +45,17 @@ const SELOS_CURTOS: Record<string, string> = { 'Verifique a classificação indi
 export const seloCurto = (selo: string) => SELOS_CURTOS[selo] ?? selo;
 /** A data achada numa claquete ou num nome de arquivo, e onde ela está no texto. */
 export interface DataLida {
-  /** O dia da exibição: num período ("8 a 20/9"), o primeiro dia. */
+  /** O dia da exibição: num período ("8 a 20/9", "26/12 a 10/1"), o primeiro dia. */
   dia: number;
   mes: number;
   inicio: number;
   fim: number;
-  /** O trecho reescrito com a barra, em caixa alta: "5/12-2", "8 A 20/9-2". */
+  /** O trecho reescrito com a barra, em caixa alta: "5/12-2", "8 A 20/9-2", "26/12 A 10/1". */
   comBarra: string;
   /** Onde está, no texto, o separador entre o dia e o mês (a barra, o traço…). */
   separador: number;
+  /** #342: o fim do período de duas datas ("26/12 A 10/1"): o dia, o mês e onde está o separador dele. */
+  ate?: { dia: number; mes: number; separador: number };
 }
 
 /* A claquete original é "D/M", com a versão opcional "-V" ("5/12-2"), ou um período "D a D/M" ("8 a 20/9-2").
@@ -61,21 +63,71 @@ export interface DataLida {
    Cada candidato é um par "dia separador mês" que começa em qualquer número; os candidatos se sobrepõem. */
 const RE_PAR =
   /(?<!\d)(?=(((\d{1,2})[ _.-]+A[ _.-]+)?(\d{1,2})([/ _.-])(\d{1,2})(?!\d)(-[\p{L}\d]+|[ _](\d{1,2})(?![\p{L}\d]))?))/giu;
+/* #342: o período de duas datas, "26_12 a 10_1": as duas no mesmo separador, ligadas por "a", "até" ou "-". */
+const RE_PERIODO = /(?<!\d)(?=((\d{1,2})([/ _.-])(\d{1,2})([ _]+(?:A|AT[EÉ])[ _]+|[ _]*-[ _]*)(\d{1,2})\3(\d{1,2})(?!\d)))/giu;
 
-/**
- * A data da claquete ou do nome do arquivo.
- * - Com barra, vale o último "D/M" válido, como sempre foi ("Terra 20/11-2 (AH)" → 20/11).
- * - Sem barra, valem os primeiros números do grupo: em "5-12-2" ou "5_12_2" o par é 5/12 e o 2 é a versão;
- *   o número que já é o mês de um par válido não abre outro par. Entre grupos, vale o último.
- * - Um número grudado em letras não abre par ("SP2_3_4" → 3/4, "V2-26-10" → 26/10).
- * - Os números do nome da atração no começo do texto não entram na data: com "Fórmula 1" cadastrada,
- *   "FORMULA 1 5-12-2" é 5/12, versão 2 (sem o cadastro, vale a regra dos primeiros números: 1/5).
- * @param semBarra se o traço, o underline, o espaço e o ponto também separam dia e mês (nome de arquivo); na
- *   claquete digitada, só o traço; no nome do card ('nome'), o traço, o underline e o ponto, mas não o espaço.
- * @param atracoes nomes de atração além dos cadastros que o navegador já tem (a que o servidor achou depois da leitura).
- */
-export function lerDataDaClaquete(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome' = 'claquete', atracoes: string[] = []): DataLida | null {
+/** #342: a janela da leitura pelo contexto, em dias a partir de hoje: alguns dias atrás até uns 3 meses à frente. */
+export const JANELA_DA_DATA = { atras: 7, frente: 92 } as const;
+
+/** Hoje (AAAA-MM-DD) no relógio de Brasília. */
+export const hojeEmBrasilia = (agora = new Date()) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+const DIA_MS = 864e5;
+const msDoDia = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
+/** O dia e o mês no ano que os deixa mais perto de hoje, e a distância em dias (negativa: antes de hoje). */
+function maisPertoDeHoje(dia: number, mes: number, hoje: string): { iso: string; dias: number } | null {
+  const base = msDoDia(hoje);
+  const ano = Number(hoje.slice(0, 4));
+  let melhor: { iso: string; dias: number } | null = null;
+  for (const a of [ano - 1, ano, ano + 1]) {
+    const d = new Date(Date.UTC(a, mes - 1, dia, 12));
+    if (d.getUTCDate() !== dia) continue; // 29/2 fora do ano bissexto não é data
+    const dias = Math.round((d.getTime() - base) / DIA_MS);
+    if (!melhor || Math.abs(dias) < Math.abs(melhor.dias)) melhor = { iso: d.toISOString().slice(0, 10), dias };
+  }
+  return melhor;
+}
+/** O fim do período, no primeiro ano em que ele não fica antes do começo ("26/12 a 10/1": o 10/1 do ano seguinte). */
+function fimDoPeriodo(de: string, dia: number, mes: number): string {
+  const ano = Number(de.slice(0, 4));
+  const ate = diaIso(ano, mes, dia);
+  return ate < de ? diaIso(ano + 1, mes, dia) : ate;
+}
+
+/** A leitura da data de um nome: a data (ou o período) e, pelo contexto, os dias dela no calendário. */
+export interface DataDoNome {
+  lida: DataLida | null;
+  /** O primeiro dia (AAAA-MM-DD), no ano mais perto de hoje; vazio sem leitura. */
+  de: string;
+  /** O último dia do período de duas datas; vazio quando não é período. */
+  ate: string;
+  /** #342: o nome tem números que dão data, mas nenhuma leitura cai na janela: a data fica vazia, para quem revisa
+      confirmar. */
+  aConfirmar: boolean;
+}
+
+function lerDatas(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome', atracoes: string[], hoje: string | undefined): DataDoNome {
   const depoisDaAtracao = fimDosNumerosDaAtracao(texto, atracoes);
+  const separadorVale = (sep: string) => sep === '/' || sep === '-' || semBarra === 'arquivo' || (semBarra === 'nome' && sep !== ' ');
+  const depoisDeLetra = (i: number) => /\p{L}/u.test(texto[i - 1] ?? '');
+  const periodos = [...texto.matchAll(RE_PERIODO)]
+    .filter((m) => m.index! >= depoisDaAtracao)
+    .map((m) => {
+      const [, todo, d1, sep, m1, liga, d2, m2] = m;
+      const i = m.index!;
+      const lida: DataLida = {
+        dia: +d1,
+        mes: +m1,
+        inicio: i,
+        fim: i + todo.length,
+        comBarra: `${d1}/${m1}${liga}${d2}/${m2}`,
+        separador: i + d1.length,
+        ate: { dia: +d2, mes: +m2, separador: i + d1.length + sep.length + m1.length + liga.length + d2.length },
+      };
+      return { lida, sep, pos: i };
+    })
+    .filter(({ lida, sep }) => dataValida(lida.dia, lida.mes) && dataValida(lida.ate!.dia, lida.ate!.mes) && separadorVale(sep) && (sep === '/' || !depoisDeLetra(lida.inicio)));
+  const dentroDeUmPeriodo = (ini: number, fim: number) => periodos.some((p) => ini < p.lida.fim && fim > p.lida.inicio);
   const cands = [...texto.matchAll(RE_PAR)].filter((m) => m.index! >= depoisDaAtracao).map((m) => {
     const [, todo, periodo = '', ini, d, sep, mes, versao = '', versaoSolta] = m;
     const posDia = m.index! + periodo.length;
@@ -85,28 +137,80 @@ export function lerDataDaClaquete(texto: string, semBarra: 'arquivo' | 'claquete
     (c) =>
       c.d >= 1 && c.d <= 31 && c.mes >= 1 && c.mes <= 12 &&
       (!c.ini || (+c.ini >= 1 && +c.ini <= 31)) &&
-      (c.sep === '/' || c.sep === '-' || semBarra === 'arquivo' || (semBarra === 'nome' && c.sep !== ' ')) &&
+      separadorVale(c.sep) &&
       // a versão solta (sem hífen) só existe no nome do arquivo, onde o hífen pode ter virado underline ou espaço
       (!c.versaoSolta || semBarra === 'arquivo') &&
-      (c.sep === '/' || !/\p{L}/u.test(texto[(c.periodo ? c.m.index! : c.posDia) - 1] ?? '')),
+      (c.sep === '/' || !depoisDeLetra(c.periodo ? c.m.index! : c.posDia)) &&
+      !dentroDeUmPeriodo(c.m.index!, c.m.index! + c.todo.length),
   );
-  // #334: o ano em dois dígitos na frente da data ("CCXP_26_3_12") não abre o par: a "versão" 12 que sobraria é o mês
-  // de um par válido logo depois (3/12); a versão do roteiro solta é de um dígito ("5_12_2" continua 5/12, versão 2)
-  const anoNaFrente = (c: (typeof validos)[number]) => !!c.versaoSolta && +c.versaoSolta >= 10 && validos.some((o) => o.posDia === c.posMes);
-  const semOAno = validos.filter((c) => !anoNaFrente(c));
-  const comBarra = semOAno.filter((c) => c.sep === '/');
-  const escolhidos = comBarra.length ? comBarra : semOAno.filter((c) => !semOAno.some((o) => o.posMes === c.posDia));
-  // o mesmo par com e sem o período na frente: fica o do período
-  const c = escolhidos.filter((x) => !escolhidos.some((o) => o !== x && o.periodo && o.posDia === x.posDia)).at(-1);
-  if (!c) return null;
-  return {
+  const comoLida = (c: (typeof validos)[number]): DataLida => ({
     dia: c.ini ? +c.ini : c.d,
     mes: c.mes,
     inicio: c.m.index!,
     fim: c.m.index! + c.todo.length,
     comBarra: `${c.ini ? `${c.ini} A ` : ''}${c.dTexto}/${c.mesTexto}${c.versaoSolta ? `-${c.versaoSolta}` : c.versao}`,
     separador: c.posMes - 1,
-  };
+  });
+  // o mesmo par com e sem o período "D a D/M" na frente: fica o do período
+  const semRepetir = (lista: typeof validos) => lista.filter((x) => !lista.some((o) => o !== x && o.periodo && o.posDia === x.posDia));
+  const comBarra = validos.filter((c) => c.sep === '/');
+  const periodosComBarra = periodos.filter((p) => p.sep === '/');
+  const temBarra = comBarra.length + periodosComBarra.length > 0;
+  const nada: DataDoNome = { lida: null, de: '', ate: '', aConfirmar: false };
+  if (!hoje) {
+    // sem o contexto: com barra, a última "D/M"; sem barra, valem os primeiros números do grupo (o número que já é o mês
+    // de um par válido não abre outro par); entre grupos, a última
+    const pares = temBarra ? comBarra : validos.filter((c) => !validos.some((o) => o.posMes === c.posDia));
+    const todas = [...semRepetir(pares).map(comoLida), ...(temBarra ? periodosComBarra : periodos).map((p) => p.lida)].sort((a, b) => a.inicio - b.inicio);
+    const lida = todas.at(-1) ?? null;
+    return lida ? { ...nada, lida } : nada;
+  }
+  // #342: pelo contexto, vale a leitura que cai mais perto de hoje, na janela; o número que sobra é a versão do roteiro.
+  // No período, vale o começo.
+  const leituras = [...semRepetir(temBarra ? comBarra : validos).map(comoLida), ...(temBarra ? periodosComBarra : periodos).map((p) => p.lida)].sort((a, b) => a.inicio - b.inicio);
+  if (!leituras.length) return nada;
+  let melhor: { lida: DataLida; iso: string; dias: number } | null = null;
+  for (const lida of leituras) {
+    const perto = maisPertoDeHoje(lida.dia, lida.mes, hoje);
+    if (!perto || perto.dias < -JANELA_DA_DATA.atras || perto.dias > JANELA_DA_DATA.frente) continue;
+    // no empate, a última (como sem o contexto)
+    if (!melhor || Math.abs(perto.dias) <= Math.abs(melhor.dias)) melhor = { lida, ...perto };
+  }
+  if (!melhor) return { ...nada, aConfirmar: true };
+  const { lida, iso } = melhor;
+  return { lida, de: iso, ate: lida.ate ? fimDoPeriodo(iso, lida.ate.dia, lida.ate.mes) : '', aConfirmar: false };
+}
+
+/**
+ * A data da claquete ou do nome do arquivo.
+ * - Com barra, vale o último "D/M" válido, como sempre foi ("Terra 20/11-2 (AH)" → 20/11).
+ * - Sem barra, valem os primeiros números do grupo: em "5-12-2" ou "5_12_2" o par é 5/12 e o 2 é a versão;
+ *   o número que já é o mês de um par válido não abre outro par. Entre grupos, vale o último.
+ * - Um número grudado em letras não abre par ("SP2_3_4" → 3/4, "V2-26-10" → 26/10).
+ * - Os números do nome da atração no começo do texto não entram na data: com "Fórmula 1" cadastrada,
+ *   "FORMULA 1 5-12-2" é 5/12, versão 2 (sem o cadastro, vale a regra dos primeiros números: 1/5).
+ * - O período de duas datas ("26/12 a 10/1", também com "-", "até" ou "_a_"): vale o começo, e o fim vai em `ate`.
+ * - #342: no nome do arquivo ('arquivo'), a leitura é pelo contexto (`lerDataDoNome`): vale a que cai mais perto de
+ *   hoje, na janela; sem leitura na janela, null.
+ * @param semBarra se o traço, o underline, o espaço e o ponto também separam dia e mês (nome de arquivo); na
+ *   claquete digitada, só o traço; no nome do card ('nome'), o traço, o underline e o ponto, mas não o espaço.
+ * @param atracoes nomes de atração além dos cadastros que o navegador já tem (a que o servidor achou depois da leitura).
+ * @param hoje AAAA-MM-DD, o dia do contexto no nome do arquivo (de fábrica, hoje no relógio de Brasília)
+ */
+export function lerDataDaClaquete(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome' = 'claquete', atracoes: string[] = [], hoje?: string): DataLida | null {
+  return lerDatas(texto, semBarra, atracoes, semBarra === 'arquivo' ? (hoje ?? hojeEmBrasilia()) : undefined).lida;
+}
+
+/**
+ * #342: a data do nome do arquivo que entra na Fila, pelo contexto. Quando os números permitem mais de uma leitura de
+ * dia e mês, vale a que cai mais perto de `hoje`, na janela (`JANELA_DA_DATA`: alguns dias atrás até uns 3 meses à
+ * frente), e o número que sobra é a versão do roteiro: "26_12_2" em dezembro é 26/12, versão 2; "CCXP_26_3_12" em
+ * dezembro é 3/12 e, em março, 26/3, versão 12. Sem leitura na janela, a data fica vazia (`aConfirmar`). O período
+ * ("26_12 a 10_1") fica inteiro, e o começo é o que vale na janela.
+ * @param texto o nome já com os espaços no lugar dos underlines, em caixa alta (o de `claqueteDoArquivo`)
+ */
+export function lerDataDoNome(texto: string, atracoes: string[] = [], hoje: string = hojeEmBrasilia()): DataDoNome {
+  return lerDatas(texto, 'arquivo', atracoes, hoje);
 }
 
 const DIAS_DO_MES = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -152,6 +256,8 @@ function dataComEspacoComBarra(claquete: string, pracas: readonly Praca[]): stri
  */
 export function claqueteComBarra(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const lida = lerDataDaClaquete(claquete, 'nome');
+  // o período de duas datas (#342): as duas ganham a barra ("26-12 a 10-1" → "26/12 a 10/1")
+  if (lida?.ate) return [lida.separador, lida.ate.separador].reduce((t, i) => t.slice(0, i) + '/' + t.slice(i + 1), claquete);
   if (lida) {
     if (claquete[lida.separador] === '/') return claquete;
     const comBarra = (texto: string) => texto.slice(0, lida.separador) + '/' + texto.slice(lida.separador + 1);
@@ -222,18 +328,45 @@ export function dataDaClaquete(claquete: string, hoje = new Date(), atracoes: st
 export function jaFoiExibida(claquete: string, agora = new Date()): boolean {
   const lida = lerDataDaClaquete(String(claquete ?? ''));
   if (!lida) return false;
-  const ultimoDia = Number(/(\d{1,2})\//.exec(lida.comBarra)![1]); // "18 A 25/11" → 25
-  const hoje = agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD
+  // "18 A 25/11" → 25; no período de duas datas (#342), o fim dele ("26/12 A 10/1" → 10/1)
+  const ultimoDia = lida.ate?.dia ?? Number(/(\d{1,2})\//.exec(lida.comBarra)![1]);
+  const mes = lida.ate?.mes ?? lida.mes;
+  const hoje = hojeEmBrasilia(agora); // AAAA-MM-DD
   const [anoHoje, mesHoje] = hoje.split('-').map(Number);
-  const ano = lida.mes - mesHoje > 6 ? anoHoje - 1 : mesHoje - lida.mes > 6 ? anoHoje + 1 : anoHoje;
-  return diaIso(ano, lida.mes, ultimoDia) < hoje;
+  const ano = mes - mesHoje > 6 ? anoHoje - 1 : mesHoje - mes > 6 ? anoHoje + 1 : anoHoje;
+  return diaIso(ano, mes, ultimoDia) < hoje;
 }
 
 const diaIso = (ano: number, mes: number, dia: number) => `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 
+/**
+ * O período de duas datas da claquete (#342), quando ele começa em `de` (a data de exibição, AAAA-MM-DD): o fim, no
+ * ano certo ("26/12 A 10/1" com o começo em 2026-12-26 → 2027-01-10). null sem período, ou quando a exibição já não é o
+ * começo dele (quem revisa trocou a data).
+ */
+export function periodoDaClaquete(claquete: string, de: string): { de: string; ate: string } | null {
+  const lida = lerDataDaClaquete(String(claquete ?? ''));
+  if (!lida?.ate || !/^\d{4}-\d{2}-\d{2}$/.test(de ?? '')) return null;
+  const [, mes, dia] = de.split('-').map(Number);
+  if (mes !== lida.mes || dia !== lida.dia) return null;
+  return { de, ate: fimDoPeriodo(de, lida.ate.dia, lida.ate.mes) };
+}
+
+/** A claquete e a data tiradas do nome do arquivo que entra na Fila, pelo contexto (#342, `lerDataDoNome`). */
+export interface ClaqueteDoArquivo extends Omit<DataDoNome, 'lida'> {
+  claquete: string;
+}
+
 /** "Expedicao_Rio_11_07_Rede.docx" → "EXPEDICAO RIO 11/07 REDE": a barra da data não cabe em nome de arquivo. Sai no
-    padrão da casa (`claquetePadrao`): "Eliana_(Reperc)_29_11.docx" → "ELIANA(REPERC)29/11". */
-export function claqueteDoArquivo(arquivo: string, atracoes: string[] = []): string {
+    padrão da casa (`claquetePadrao`): "Eliana_(Reperc)_29_11.docx" → "ELIANA(REPERC)29/11". A data é lida pelo
+    contexto (#342): sem leitura na janela, os números ficam como estão, sem barra. */
+export function claqueteDoArquivo(arquivo: string, atracoes: string[] = [], hoje: string = hojeEmBrasilia()): string {
+  return lerOArquivo(arquivo, atracoes, hoje).claquete;
+}
+
+/** A claquete do nome do arquivo (`claqueteDoArquivo`) com a data lida pelo contexto: o começo, o fim do período e se
+    fica a confirmar (#342). */
+export function lerOArquivo(arquivo: string, atracoes: string[] = [], hoje: string = hojeEmBrasilia()): ClaqueteDoArquivo {
   const texto = arquivo
     .replace(/\.[^.]+$/, '')
     .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2') // "AmaPrologo" → "Ama Prologo"
@@ -241,8 +374,8 @@ export function claqueteDoArquivo(arquivo: string, atracoes: string[] = []): str
     .replace(/[_\s]+/g, ' ')
     .trim()
     .toUpperCase();
-  const data = lerDataDaClaquete(texto, 'arquivo', atracoes);
-  return claqueteSemEspacoNosParenteses(data ? texto.slice(0, data.inicio) + data.comBarra + texto.slice(data.fim) : texto);
+  const { lida: data, ...datas } = lerDataDoNome(texto, atracoes, hoje);
+  return { claquete: claqueteSemEspacoNosParenteses(data ? texto.slice(0, data.inicio) + data.comBarra + texto.slice(data.fim) : texto), ...datas };
 }
 
 /**
@@ -255,15 +388,17 @@ export function refazerPelaAtracao(
   meta: { claquete: string; dataExibicao: string },
   arquivo: string,
   atracao: string,
-): { claquete: string; dataExibicao: string } | null {
-  if (!/\d/.test(atracao) || meta.claquete !== claqueteDoArquivo(arquivo)) return null;
-  const claquete = claqueteDoArquivo(arquivo, [atracao]);
-  if (claquete === meta.claquete) return null;
+  hoje: string = hojeEmBrasilia(),
+): { claquete: string; dataExibicao: string; dataAConfirmar?: boolean } | null {
+  if (!/\d/.test(atracao) || meta.claquete !== claqueteDoArquivo(arquivo, [], hoje)) return null;
+  // a nova leitura também é pelo contexto (#342): sem leitura na janela, a data que saiu do nome fica a confirmar
+  const nova = lerOArquivo(arquivo, [atracao], hoje);
+  if (nova.claquete === meta.claquete) return null;
   const antes = lerDataDaClaquete(meta.claquete);
-  const depois = lerDataDaClaquete(claquete);
-  const [ano, mes, dia] = meta.dataExibicao.split('-').map(Number);
+  const [, mes, dia] = meta.dataExibicao.split('-').map(Number);
   const daClaquete = !!antes && mes === antes.mes && dia === antes.dia;
-  return { claquete, dataExibicao: daClaquete && depois ? diaIso(ano, depois.mes, depois.dia) : meta.dataExibicao };
+  if (!daClaquete) return { claquete: nova.claquete, dataExibicao: meta.dataExibicao };
+  return { claquete: nova.claquete, dataExibicao: nova.de, ...(nova.aConfirmar ? { dataAConfirmar: true } : {}) };
 }
 
 export const NOMES_TIPO_PROGRAMA: Record<TipoPrograma, string> = {

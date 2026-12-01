@@ -41,18 +41,19 @@ describe('o nome ainda dá a data', () => {
   it('a data sai do nome com o ano e o CCXP no meio', () => {
     expect(dataDaClaquete('CCXP 2026 VT2 3/12', new Date('2026-12-01T12:00:00Z'))).toBe('2026-12-03');
     expect(dataDaClaquete('CCXP 3/12 (2026)', new Date('2026-12-01T12:00:00Z'))).toBe('2026-12-03');
-    expect(claqueteDoArquivo('CCXP_2026_VT2_3_12.docx')).toBe('CCXP 2026 VT2 3/12');
+    expect(claqueteDoArquivo('CCXP_2026_VT2_3_12.docx', [], HOJE)).toBe('CCXP 2026 VT2 3/12');
   });
 
-  it('o ano em dois dígitos no nome do arquivo não vira a data ("CCXP_26_3_12" é 3/12, não 26/3 com a versão 12)', () => {
-    expect(claqueteDoArquivo('CCXP_26_3_12.docx')).toBe('CCXP 26 3/12');
-    expect(claqueteDoArquivo('CCXP26_3_12.docx')).toBe('CCXP 26 3/12');
-    expect(lerDataDaClaquete('CCXP 26 3 12', 'arquivo')).toMatchObject({ dia: 3, mes: 12 });
+  // #342: a leitura é pelo contexto (a mais perto de hoje); com hoje em dezembro, "CCXP_26_3_12" é 3/12
+  it('em dezembro, "CCXP_26_3_12" é 3/12 (o 26/3 com a versão 12 cai longe demais)', () => {
+    expect(claqueteDoArquivo('CCXP_26_3_12.docx', [], HOJE)).toBe('CCXP 26 3/12');
+    expect(claqueteDoArquivo('CCXP26_3_12.docx', [], HOJE)).toBe('CCXP 26 3/12');
+    expect(lerDataDaClaquete('CCXP 26 3 12', 'arquivo', [], HOJE)).toMatchObject({ dia: 3, mes: 12 });
   });
 
   it('a versão do roteiro solta no nome do arquivo continua: "5_12_2" é 5/12, versão 2', () => {
-    expect(claqueteDoArquivo('Expedicao_Rio_5_12_2.docx')).toBe('EXPEDICAO RIO 5/12-2');
-    expect(lerDataDaClaquete('SHOW 5 12 2', 'arquivo')).toMatchObject({ dia: 5, mes: 12, comBarra: '5/12-2' });
+    expect(claqueteDoArquivo('Expedicao_Rio_5_12_2.docx', [], HOJE)).toBe('EXPEDICAO RIO 5/12-2');
+    expect(lerDataDaClaquete('SHOW 5 12 2', 'arquivo', [], HOJE)).toMatchObject({ dia: 5, mes: 12, comBarra: '5/12-2' });
   });
 });
 

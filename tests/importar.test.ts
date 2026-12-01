@@ -5,9 +5,10 @@ import { interpretar, lerArquivo, montarDoc } from '../src/importar';
 import { exportar, roteiroDoJson } from '../src/modelo/exportar';
 import type { Roteiro } from '../src/modelo/tipos';
 
-async function importar(nome: string) {
+// #342: a data do nome do arquivo é lida pelo contexto; as fixtures são de outubro de 2026
+async function importar(nome: string, hoje = '2026-10-25') {
   const dados = new Uint8Array(readFileSync(join(__dirname, 'fixtures', nome)));
-  const imp = interpretar(await lerArquivo(dados, nome), { anoPadrao: 2026 });
+  const imp = interpretar(await lerArquivo(dados, nome), { anoPadrao: 2026, hoje });
   const roteiro: Roteiro = { id: 'teste', meta: imp.meta, doc: montarDoc(imp), revisao: 1, criadoEm: '', atualizadoEm: '' };
   return { imp, saida: exportar(roteiro, new Date('2026-10-27T12:00:00Z')) };
 }
@@ -122,7 +123,7 @@ describe('Futebol Brasileirão (.docx, coluna única)', async () => {
 });
 
 describe('Eliana (.rtf, cp1252)', async () => {
-  const { imp, saida } = await importar('Eliana_20_9.rtf');
+  const { imp, saida } = await importar('Eliana_20_9.rtf', '2026-09-19');
 
   it('cabeçalho', () => {
     expect(saida.roteiro).toMatchObject({

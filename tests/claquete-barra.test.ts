@@ -187,8 +187,10 @@ describe('claquetePadrao: a barra na data e sem espaço em volta dos parênteses
 
 describe('o roteiro que entra já tem a claquete no padrão', () => {
   it('a claquete tirada do nome do arquivo', () => {
-    expect(claqueteDoArquivo('Eliana_(Reperc)_29_11.docx')).toBe('ELIANA(REPERC)29/11');
-    expect(claqueteDoArquivo('Terra_26_11_2.docx')).toBe('TERRA 26/11-2');
-    for (const a of ['Eliana_(Reperc)_29_11.docx', 'Festa (AH) 3_12 SP.docx', 'Passeio_No_Parque_11_07_Rede.docx']) expect(claquetePadrao(claqueteDoArquivo(a))).toBe(claqueteDoArquivo(a));
+    // #342: a data do nome é lida pelo contexto (a mais perto de hoje)
+    const hoje = (a: string) => (a.includes('11_07') ? '2026-07-10' : '2026-11-25');
+    expect(claqueteDoArquivo('Eliana_(Reperc)_29_11.docx', [], hoje(''))).toBe('ELIANA(REPERC)29/11');
+    expect(claqueteDoArquivo('Terra_26_11_2.docx', [], hoje(''))).toBe('TERRA 26/11-2');
+    for (const a of ['Eliana_(Reperc)_29_11.docx', 'Festa (AH) 3_12 SP.docx', 'Passeio_No_Parque_11_07_Rede.docx']) expect(claquetePadrao(claqueteDoArquivo(a, [], hoje(a)))).toBe(claqueteDoArquivo(a, [], hoje(a)));
   });
 });

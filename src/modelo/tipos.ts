@@ -66,8 +66,11 @@ export interface Meta {
   titulo: string;
   programa: string;
   tipoPrograma: TipoPrograma;
-  /** ISO 8601 (AAAA-MM-DD) ou vazio. */
+  /** ISO 8601 (AAAA-MM-DD) ou vazio. No período de duas datas da claquete ("26/12 A 10/1", #342), o começo. */
   dataExibicao: string;
+  /** #342: o nome do arquivo tinha números de data, mas nenhuma leitura caiu perto de hoje: a data ficou vazia, para
+      quem revisa confirmar. */
+  dataAConfirmar?: boolean;
   capitulo: number | null;
   /** Edição do programa quando não é capítulo (ex.: "PGM 23"). */
   edicao: string;
