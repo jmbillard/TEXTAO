@@ -10,6 +10,7 @@ import { atalho, ehMac, plural, trocarComTransicao } from './util';
 import './areas.css';
 import { AbaComRabisco, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
+import { ouvirMudancas } from '../dados/eventos';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { abaDosRoteiros, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
@@ -307,9 +308,12 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
     const t = setInterval(deNovo, LER_ANDAMENTO_MS);
     document.addEventListener('visibilitychange', deNovo);
     window.addEventListener('focus', deNovo);
+    // ao vivo (#344): um roteiro ou uma Produção mudou no servidor
+    const pararMudancas = ouvirMudancas({ roteiros: true, producoes: true }, deNovo);
     return () => {
       vivo = false;
       pararComentarios();
+      pararMudancas();
       clearInterval(t);
       document.removeEventListener('visibilitychange', deNovo);
       window.removeEventListener('focus', deNovo);

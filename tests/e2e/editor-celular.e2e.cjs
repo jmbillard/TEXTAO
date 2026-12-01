@@ -231,17 +231,18 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   assert.ok(await barra.isVisible(), `${nome}: a barra de baixo aparece`);
   assert.equal(await p.locator('.topo .acao-principal').count(), 0, `${nome}: o Enviar sai do topo`);
 
-  // a ficha: recolhida mostra a exibição e o tempo (as pessoas saíram da claquete, #240); um toque abre inteira,
-  // editável; a seta recolhe
+  // a ficha: recolhida mostra a exibição e o tempo; um toque abre inteira, editável, com as pessoas (#343: o redator, o
+  // editor e os designers voltaram para a claquete, com as bolinhas); a seta recolhe
   const claquete = p.locator('.claquete');
   // a ficha inteira está à vista quando a dobra dela tem altura (recolhida, ela fica no DOM com altura zero)
   const fichaInteira = () => p.locator('.claquete .dobra.inteira').evaluate((el) => el.getBoundingClientRect().height > 100);
   assert.match(await p.locator('.ficha-resumo').innerText(), /EXIBIÇÃO[\s\S]*TEMPO/i);
-  assert.doesNotMatch(await p.locator('.claquete').innerText(), /REDATOR|EDITOR/i, `${nome}: sem as pessoas na claquete`);
-  // as pessoas nas informações: o redator do roteiro e o editor, que vem da Pauta (sem escolher)
+  assert.doesNotMatch(await p.locator('.ficha-resumo').innerText(), /REDATOR|EDITOR/i, `${nome}: o resumo sem as pessoas`);
+  assert.equal(await p.locator('.info-da-revisao .ir-pessoas').count(), 0, `${nome}: as pessoas saem das informações`);
+  // as pessoas na claquete: o redator do roteiro e o editor, que vem da Pauta (sem escolher)
   // a bolinha com o primeiro nome; o nome inteiro na dica e no balão
-  assert.equal(await p.locator('.info-da-revisao .ir-redator .cu-pessoa[title="Redator Fictício"]').count(), 1, `${nome}: o redator do roteiro`);
-  assert.match(await p.locator('.info-da-revisao .ir-pessoas').innerText(), /fora da Pauta/);
+  assert.equal(await p.locator('.claquete .ir-redator .cu-pessoa[title="Redator Fictício"]').count(), 1, `${nome}: o redator do roteiro`);
+  assert.match(await p.locator('.claquete .ir-pessoas').textContent(), /fora da Pauta/);
   assert.equal(await fichaInteira(), false, `${nome}: a ficha começa recolhida`);
   await p.locator('.ficha-resumo').tap();
   await p.waitForTimeout(400);

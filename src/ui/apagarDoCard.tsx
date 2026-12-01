@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { PRODUCOES_MUDARAM, useAoMudar } from './aoVivo';
 import { apagarProducao, devolverProducao } from '../dados/armazenamento';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
-import { ouvirProducoes } from '../dados/eventos';
 
 /* Apagar no card aberto (#297), do lado da tela: a Produção apagada some na hora de todas as telas (as Produções, o
    Hoje, a Pauta, as contagens), antes de o servidor responder, e a caixinha do desfazer (60 s, a mesma de sempre com o
@@ -11,8 +11,7 @@ import { ouvirProducoes } from '../dados/eventos';
 
 /** O prazo da caixinha do apagar (o servidor espera um pouco mais para apagar no Trello). */
 export const PRAZO_DO_APAGAR = 60_000;
-/** O aviso para as telas relerem (o desfazer devolveu, ou o apagar foi recusado). */
-export const PRODUCOES_MUDARAM = 'promeiro:producoes-mudaram';
+export { PRODUCOES_MUDARAM };
 
 const apagadas = new Set<string>();
 let fotografia: ReadonlySet<string> = new Set();
@@ -26,18 +25,9 @@ const ouvir = (f: () => void) => (ouvintes.add(f), () => void ouvintes.delete(f)
 /** As Produções apagadas agora nesta janela (para tirar das listas na hora). */
 export const useApagadas = (): ReadonlySet<string> => useSyncExternalStore(ouvir, () => fotografia, () => fotografia);
 
-/** Relê as telas quando o apagar volta atrás (o desfazer, a recusa) e quando o aviso do Trello mudou alguma Produção
-    (#322: o servidor avisa ao vivo, e as Vagas da tela mostram o card que entrou, saiu ou mudou de coluna). */
-export function useRelerQuandoMudar(reler: () => void) {
-  useEffect(() => {
-    window.addEventListener(PRODUCOES_MUDARAM, reler);
-    const parar = ouvirProducoes(reler);
-    return () => {
-      window.removeEventListener(PRODUCOES_MUDARAM, reler);
-      parar();
-    };
-  }, [reler]);
-}
+/** Relê as telas das Produções (as Produções, o Hoje, a Pauta) quando o apagar volta atrás (a recusa, o desfazer) e
+    quando qualquer Produção ou Roteiro muda no servidor (#344: o evento único "mudou", também o do aviso do Trello). */
+export const useRelerQuandoMudar = (reler: () => void) => useAoMudar({ producoes: true, roteiros: true }, reler);
 
 interface Caixinha {
   id: number;
