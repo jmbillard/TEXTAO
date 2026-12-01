@@ -41,6 +41,7 @@ export function criarRegistroDeCorrecoes({ db, desfazedores = {} }) {
     uma: db.prepare('SELECT * FROM correcoes_aplicadas WHERE id = ?'),
     total: db.prepare('SELECT count(*) AS n FROM correcoes_aplicadas'),
     pagina: db.prepare('SELECT * FROM correcoes_aplicadas ORDER BY em DESC, id DESC LIMIT ? OFFSET ?'),
+    todas: db.prepare('SELECT * FROM correcoes_aplicadas ORDER BY em DESC, id DESC'),
     desfeita: db.prepare('UPDATE correcoes_aplicadas SET desfeita_por = ?, desfeita_em = ? WHERE id = ? AND desfeita_em IS NULL'),
   };
   const lida = (l) =>
@@ -70,9 +71,18 @@ export function criarRegistroDeCorrecoes({ db, desfazedores = {} }) {
     },
     /** Uma correção do registro, ou null. */
     pegar: (id) => lida(q.uma.get(String(id))) ?? null,
-    /** Uma página do registro, a mais recente primeiro. @param pagina a partir de 1 */
-    listar(pagina = 1) {
-      const itens = q.pagina.all(REGISTROS_POR_PAGINA, (pagina - 1) * REGISTROS_POR_PAGINA).map(lida);
+    /**
+     * Uma página do registro, a mais recente primeiro. @param pagina a partir de 1
+     * @param casa a busca (#277): só as correções em que ela diz sim, e `achados` diz quantas são (o registro é
+     *   pequeno: a busca passa por ele inteiro); o `total` continua o de todas
+     */
+    listar(pagina = 1, casa = null) {
+      const inicio = (pagina - 1) * REGISTROS_POR_PAGINA;
+      if (casa) {
+        const achadas = q.todas.all().map(lida).filter(casa);
+        return { pagina, porPagina: REGISTROS_POR_PAGINA, total: q.total.get().n, achados: achadas.length, itens: achadas.slice(inicio, inicio + REGISTROS_POR_PAGINA) };
+      }
+      const itens = q.pagina.all(REGISTROS_POR_PAGINA, inicio).map(lida);
       return { pagina, porPagina: REGISTROS_POR_PAGINA, total: q.total.get().n, itens };
     },
     /**

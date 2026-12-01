@@ -183,6 +183,16 @@ describe('o registro e o desfazer', () => {
     expect(Date.now() - Date.parse(reg.itens[0].em)).toBeLessThan(60_000);
   });
 
+  it('a busca (#277) filtra o registro no servidor, pela claquete, pelo editor ou por quem aplicou', async () => {
+    const { chefe } = await comServidor();
+    await chefe('/api/correcoes/pauta/aplicar', { propostas: marcadas(await propostas(chefe), ['recC1', 'recC3']) });
+    const achou = await ler<Registro & { achados: number }>(await chefe('/api/correcoes/registro?busca=' + encodeURIComponent('show da')));
+    expect(achou.itens.map((i) => i.alvo)).toEqual(['recC1']);
+    expect(achou).toMatchObject({ total: 2, achados: 1 });
+    expect((await ler<Registro>(await chefe('/api/correcoes/registro?busca=beto'))).itens.map((i) => i.alvo)).toEqual(['recC1']);
+    expect((await ler<Registro & { achados: number }>(await chefe('/api/correcoes/registro?busca=zzz')))).toMatchObject({ achados: 0, itens: [] });
+  });
+
   it('o registro fica no SQLite: vale depois de reiniciar', async () => {
     const db = abrirBanco(':memory:');
     const um = await comServidor({ db });

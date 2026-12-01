@@ -18,6 +18,9 @@
 // Juntar (#117), no computador: "Juntar…" abre a escolha da ficha que fica (a sugerida é a com mais artes) e do nome
 // final; juntar passa as artes do acervo, a key e a regra para a que fica, renomeia e apaga a que sai, no Teable falso;
 // o grupo sai, a caixinha de desfazer e o registro mostram o resumo; desfazer recria a ficha que saiu e religa as artes.
+// A busca (#277), no computador e no celular: a lupa do topo, à esquerda do perfil, no mesmo lugar da Pauta e escala;
+// o "/" abre, o texto vai ao servidor (?busca=) e as tabelas da pauta e as atrações mostram só o que casa, com a conta
+// do que achou; a seção sem nada mostra o "nada com “x”", que entra pela vaga; o Esc limpa e tudo volta.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:correcoes
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
@@ -25,6 +28,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { lugarDaLupa, foraDoLugar, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -294,6 +298,84 @@ async function noCelular(navegador, url, tema) {
   console.log(`ok: celular ${nome}: só mostra, cada linha um cartão, sem rolar para o lado`);
 }
 
+/** A busca na lupa do topo (#277): no lugar de todas as telas, filtra no servidor e mostra o vazio pela vaga. */
+async function aBusca(navegador, url, opcoes, sufixo) {
+  const { ctx, p, erros } = await abrir(navegador, url, opcoes, { hash: '#/configuracao/pauta' });
+  const pedidos = [];
+  p.on('request', (r) => r.url().includes('/api/correcoes/') && pedidos.push(decodeURIComponent(new URL(r.url()).search)));
+  // a lupa no mesmo lugar da Pauta e escala (outra página da Configuração)
+  await p.locator('.lupa-do-topo .busca.lupa').waitFor();
+  const daPauta = await lugarDaLupa(p);
+  assert.ok(daPauta.ok, `${sufixo}, Pauta e escala: ${JSON.stringify(daPauta)}`);
+  await p.goto(`${url}#/configuracao/grafia`);
+  await grupo(p, 'corrigir').locator('.cor-tabela tbody tr').first().waitFor();
+  await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();
+  await p.locator('.lupa-do-topo .busca.lupa').waitFor();
+  const daGrafia = await lugarDaLupa(p);
+  assert.ok(daGrafia.ok, `${sufixo}, Correção de grafia: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(daGrafia)})`);
+  assert.deepEqual(foraDoLugar({ pauta: daPauta, grafia: daGrafia }), [], `${sufixo}: a lupa no mesmo lugar das outras telas`);
+
+  // o "/" abre a lupa do topo; o texto vai ao servidor e as tabelas mostram só o que casa (pelo editor)
+  const campo = p.locator('.lupa-do-topo input');
+  if (sufixo === 'computador') {
+    await p.locator('body').click({ position: { x: 2, y: 300 } }).catch(() => {});
+    await p.keyboard.press('/');
+    assert.ok(await campo.evaluate((c) => c === document.activeElement), `${sufixo}: o "/" abre a lupa do topo`);
+  } else await p.locator('.lupa-do-topo .busca.lupa').click();
+  const atracoes = grupo(p, 'atracoes');
+  const nadaNasAtracoes = '.cor-secao[data-grupo="atracoes"] .nada-na-busca';
+  // o vazio das atrações entra pela vaga (a vaga abre aos poucos)
+  const medida = await movimentoDaVaga(p, {
+    item: nadaNasAtracoes,
+    acao: async () => {
+      await p.keyboard.type('bruno');
+      await p.locator(nadaNasAtracoes).waitFor();
+    },
+  });
+  if (sufixo === 'computador') assert.deepEqual(vagaSemSalto(medida), [], `${sufixo}: o "nada com" entra pela vaga (${JSON.stringify(medida.tamanhos)})`);
+  const corrigir = grupo(p, 'corrigir');
+  await corrigir.locator('.cor-conta', { hasText: /^1$/ }).waitFor();
+  assert.deepEqual(await textos(corrigir.locator('.cor-tabela tbody tr .cor-de-para')), ['Jogo Final 4/12 Dp → Jogo Final 4/12 (DP)']);
+  assert.deepEqual(await textos(grupo(p, 'nao-reconhecido').locator('.cor-tabela tbody tr .cor-de-para')), ['Show Extra 28/11 (XYZ)']);
+  assert.equal((await p.locator(nadaNasAtracoes).textContent()).trim(), 'nada com “bruno” nas Atrações');
+  assert.equal(await p.locator(nadaNasAtracoes).evaluate((e) => !!e.closest('.vaga-y')), true, 'o vazio dentro da vaga');
+  assert.equal((await atracoes.locator('.cor-conta').textContent()).trim(), '0');
+  assert.equal(await atracoes.locator('.cor-grupo').count(), 0);
+  // a cabeça continua com o resumo da pauta inteira (o grupo das Antárticas já saiu, no "Não são a mesma")
+  assert.equal((await p.locator('.cfg-resumo').textContent()).replace(/\s+/g, ' ').trim(), '3 propostas de correção · 1 grupo de atrações parecidas · 1 código não reconhecido');
+  // a busca foi ao servidor, nas duas tabelas da pauta e nas atrações
+  for (const rota of ['grupo=corrigir', 'grupo=nao-reconhecido']) assert.ok(pedidos.some((q) => q.includes(rota) && q.includes('busca=bruno')), `${sufixo}: ${rota} com a busca (${pedidos.join(' | ')})`);
+  assert.ok(pedidos.some((q) => q === '?pagina=1&busca=bruno'), `${sufixo}: as atrações e o registro com a busca (${pedidos.join(' | ')})`);
+  await semRolagemDeLado(p, `${sufixo}, com a busca`);
+  await capturar(p, `20-busca-${sufixo}-editor`);
+
+  // pela atração: a pauta fica sem nada (o vazio de cada tabela) e as atrações, só o grupo que casa
+  await campo.fill('clinica');
+  await corrigir.locator('.nada-na-busca').waitFor();
+  await atracoes.locator('.cor-conta', { hasText: /^1$/ }).waitFor();
+  assert.deepEqual(await atracoes.locator('.cor-grupo').evaluateAll((g) => g.map((x) => x.dataset.id)), ['recAtrE2e1+recAtrE2e2']);
+  await corrigir.locator('.nada-na-busca').waitFor();
+  assert.equal((await corrigir.locator('.nada-na-busca').textContent()).trim(), 'nada com “clinica” na Pauta da edição');
+  assert.equal(await corrigir.locator('.cor-tabela').count(), 0);
+  assert.equal((await corrigir.locator('.cor-conta').textContent()).trim(), '0');
+  await capturar(p, `21-busca-${sufixo}-atracao`);
+
+  // o Esc limpa, e tudo volta
+  if (sufixo === 'computador') {
+    await campo.focus();
+    await p.keyboard.press('Escape');
+  } else await campo.fill('');
+  assert.equal(await campo.inputValue(), '', `${sufixo}: limpa`);
+  await corrigir.locator('.cor-conta', { hasText: /^3$/ }).waitFor();
+  await atracoes.locator('.cor-conta', { hasText: /^1$/ }).waitFor();
+  assert.equal(await atracoes.locator('.cor-grupo').count(), 1);
+  assert.equal(await corrigir.locator('.cor-tabela tbody tr').count(), 3);
+  await p.locator('.cor-secao .nada-na-busca').first().waitFor({ state: 'detached' });
+  assert.deepEqual(erros, [], `${sufixo}: erros na página`);
+  await ctx.close();
+  console.log(`ok: ${sufixo}: a busca na lupa do topo, no servidor, com o vazio pela vaga`);
+}
+
 /** Aplicar e desfazer (#115): marcar, aplicar, a linha que mudou, a caixinha de desfazer e o registro. */
 async function aplicarEDesfazer(navegador, url, teable) {
   const daPauta = (claquete) => PAUTA.find((l) => l.fields.claquete === claquete);
@@ -449,6 +531,9 @@ async function principal() {
     await asPaginas(navegador, s.url);
     await semSerAdministrador(navegador, s.url, s.api, teable);
     for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    await aBusca(navegador, s.url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' }, 'computador');
+    const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+    await aBusca(navegador, s.url, { ...iphone, colorScheme: 'light' }, 'celular');
     await aplicarEDesfazer(navegador, s.url, teable);
     await juntarEDesfazer(navegador, s.url, teable);
   } catch (e) {

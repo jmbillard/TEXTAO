@@ -115,9 +115,33 @@ describe('as propostas da pauta da edição', () => {
       expect(c.sql).not.toMatch(/CURRENT_DATE/);
     }
     // a página 3 do grupo, com 50 por página
-    expect(daPauta.some((c: { params: unknown[] }) => JSON.stringify(c.params) === JSON.stringify(['nao-reconhecido', 50, 100]))).toBe(true);
+    expect(daPauta.some((c: { params: unknown[] }) => JSON.stringify(c.params) === JSON.stringify(['nao-reconhecido', 50, 100, '']))).toBe(true);
     // nada vai à API do Teable para gravar
     expect(teable.estado.pedidos.filter((p: string) => !p.startsWith('GET '))).toEqual([]);
+  });
+
+  it('a busca (#277) filtra no servidor, pela claquete ou pelo editor, e diz quantas achou em cada grupo; o resumo é o da pauta inteira', async () => {
+    const { chefe, teable } = await comServidor();
+    const p = (await (await chefe('/api/correcoes/pauta?grupo=corrigir&busca=' + encodeURIComponent('Beto'))).json()) as Pagina & { busca: string; achadas: { corrigir: number; naoReconhecido: number } };
+    expect(p.propostas.map((x) => x.id)).toEqual(['recC1']);
+    expect(p.achadas).toEqual({ corrigir: 1, naoReconhecido: 1 });
+    expect(p.resumo).toEqual({ corrigir: 3, naoReconhecido: 1 });
+    expect(p.busca).toBe('BETO');
+    // pela claquete, sem acento nem caixa
+    const m = (await (await chefe('/api/correcoes/pauta?busca=' + encodeURIComponent('festival 3/1 (mês)'))).json()) as Pagina;
+    expect(m.propostas.map((x) => x.id)).toEqual(['recC2']);
+    // o termo vai ao Postgres como parâmetro, já comparável: a página e a contagem do banco respeitam a busca
+    const daPauta = teable.estado.consultas.map((sql: string, i: number) => ({ sql, params: teable.estado.parametros[i] })).filter((c: { sql: string }) => c.sql.includes('"bseFalso"."pauta_pg"'));
+    expect(daPauta.some((c: { params: unknown[] }) => JSON.stringify(c.params) === JSON.stringify(['corrigir', 50, 0, 'BETO']))).toBe(true);
+    expect(daPauta.some((c: { params: unknown[] }) => JSON.stringify(c.params) === JSON.stringify(['BETO']))).toBe(true);
+    expect(daPauta.every((c: { sql: string }) => !c.sql.includes('Beto') && !c.sql.includes('BETO'))).toBe(true);
+  });
+
+  it('sem nada na busca, nenhuma proposta e as contas zeradas', async () => {
+    const { chefe } = await comServidor();
+    const p = (await (await chefe('/api/correcoes/pauta?busca=zzz')).json()) as Pagina & { achadas: { corrigir: number; naoReconhecido: number } };
+    expect(p.propostas).toEqual([]);
+    expect(p.achadas).toEqual({ corrigir: 0, naoReconhecido: 0 });
   });
 
   it('a página que não é número vale a primeira; o grupo desconhecido vale o de corrigir', async () => {
