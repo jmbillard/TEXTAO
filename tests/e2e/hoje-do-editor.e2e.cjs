@@ -6,11 +6,11 @@
 // Final não está na pauta, mas tem o nome do Téo no card (o editor do Roteiro ligado), como o Show.
 // Confere, no navegador:
 // 1. o Téo abre o PROMeiro e cai no Hoje: o Recado do dia, a Minha pauta (o turno e o AVID na cabeça; a Cozinha com
-//    "Arte OK" e o copiar das bases, o Show com "Produzindo") e os Próximos dias (o Rio Verão, "na pauta amanhã"); o
+//    "Arte OK" e o copiar da saída da arte, de onde a edição pega as artes para importar, o Show com "Produzindo") e os Próximos dias (o Rio Verão, "na pauta amanhã"); o
 //    resumo "1 de 2 com a arte entregue";
 // 2. o nome dele gravado no card: o Jogo entra na Minha pauta e o Show (na pauta e com o nome dele) continua uma vez só;
 // 3. o card sem pauta: a Rita, editora sem pauta hoje, vê só o card com o nome dela;
-// 4. copiar as bases leva o caminho da regra (EDIT, a categoria, a atração e a claquete);
+// 4. copiar a saída da arte leva a pasta de output da atração (de onde a edição pega as artes para importar);
 // 5. o clique no item abre o card aberto universal, no ponto de vista do editor (o "Entregar" da edição);
 // 6. a busca na lupa do topo filtra os blocos;
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, barra sobre canto arredondado, nada
@@ -60,7 +60,8 @@ const EDITORES = { teo: { id: 'recEdTeo', title: 'Téo Barreto' }, bruno: { id: 
 const naPauta = (id, claquete, editor, dia) => ({ id, fields: { claquete, key: claquete.toUpperCase(), editor, data: sp(dia, '00:00'), expediente_inicio: sp(dia, '06:00'), expediente_fim: sp(dia, '15:00'), anotacao: null, alterado_em: sp(dia, '05:00') } });
 const arte = (id, claquete, extra = {}) => ({ id, fields: { card_ID: '', claquete, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA | HOJE', praca: null, filme: null, data_entrada: ha(2), ...extra } });
 const ARTE = [arte('recArCozinha', COZINHA, { status: '["ENTREGUE"]', entregue: true }), arte('recArShow', SHOW), arte('recArJogo', JOGO, { designers: '["Lia Moraes"]' }), arte('recArRio', RIO, { status: '[]', designers: null }), arte('recArNovela', NOVELA)];
-const ATRACOES = [{ id: 'recAtr1', fields: { atracao: 'Cozinha de Vó', categoria: 'Variedades' } }];
+const SAIDA = '\\\\arte-ficticia\\PROMO\\OUTPUT\\COZINHA DE VO';
+const ATRACOES = [{ id: 'recAtr1', fields: { atracao: 'Cozinha de Vó', categoria: 'Variedades', output_win: SAIDA } }];
 
 const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
 
@@ -92,7 +93,7 @@ async function montar() {
   const em = new Date().toISOString();
   for (const [email, nome] of [[TEO, 'Téo Barreto'], [RITA, 'Rita Campos']]) s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', 'editor', 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(email, nome, em);
   for (const email of [CHEFE, TEO, RITA]) await como(email)('/eu/tour', { method: 'POST' });
-  // a atração da Cozinha, ligada no card (o vocabulário do Teable de mentira não tem as keys): as bases saem dela
+  // a atração da Cozinha, ligada no card (o vocabulário do Teable de mentira não tem as keys): a saída da arte sai dela
   s.db.prepare('UPDATE producoes SET atracao = ? WHERE claquete = ?').run('Cozinha de Vó', COZINHA);
   // o dia de hoje publicado pela coordenação, gravado no Teable (a virada): a ilha AVID 3, o turno e o recado
   s.db.prepare("INSERT INTO ilhas (id, tipo, numero, nome, por, em) VALUES ('ilha-avid-3', 'AVID', '3', '', ?, ?)").run(CHEFE, em);
@@ -202,12 +203,12 @@ async function rodar() {
       assert.match(await item(p, 'proximos', 'Rio').innerText(), /Entrada.*na pauta amanhã/s);
       assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /1 de 2 com a arte entregue/);
       ok('o Recado do dia, a Minha pauta (o turno, o AVID, "Arte OK" e "Produzindo") e os Próximos dias; o resumo');
-      // a arte pronta com o copiar das bases; a que não está pronta, sem
-      assert.equal(await item(p, 'pauta', 'Show').getByRole('button', { name: 'Copiar as bases' }).count(), 0);
-      await item(p, 'pauta', 'Cozinha').getByRole('button', { name: 'Copiar as bases' }).click();
+      // a arte pronta com o copiar da saída da arte (o mesmo dos Meus cards); a que não está pronta, sem
+      assert.equal(await item(p, 'pauta', 'Show').getByRole('button', { name: 'Copiar a saída da arte' }).count(), 0);
+      await item(p, 'pauta', 'Cozinha').getByRole('button', { name: 'Copiar a saída da arte' }).click();
       const copiado = await p.evaluate(() => navigator.clipboard.readText());
-      assert.equal(copiado, `EDIT SP\\VARIEDADES\\COZINHA DE VO\\COZINHA DE VÓ ${dm(hoje).replace("/", "-")} SP`, `as bases: ${copiado}`);
-      ok(`a arte pronta com o copiar das bases (${copiado})`);
+      assert.equal(copiado, SAIDA, `a saída da arte: ${copiado}`);
+      ok(`a arte pronta com o copiar da saída da arte (${copiado})`);
       assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
       await coerente(p, 'só a pauta');
       await capturar(p, 'hoje-editor-com-pauta-computador-claro');

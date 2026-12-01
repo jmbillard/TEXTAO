@@ -222,7 +222,7 @@ describe('a marca "mudou" do Hoje (#271)', () => {
 
 /* Os blocos do Editor (#272): o GET /api/inicio de quem edita traz a pauta dele (o hoje, a união da pauta do dia com as
    Produções em que ele é o editor gravado, sem repetir, e os próximos dias), o turno, o recado do dia e o que o caminho
-   das bases pede. A pauta vem do Teable de mentira; nada vai ao Trello. */
+   da saída da arte pede (de onde a edição pega as artes para importar). A pauta vem do Teable de mentira; nada vai ao Trello. */
 describe('a pauta do Editor no Hoje (#272)', () => {
   const HOJE = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const mais = (n: number) => new Date(Date.parse(`${HOJE}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
@@ -281,14 +281,14 @@ describe('a pauta do Editor no Hoje (#272)', () => {
     const agora = new Date().toISOString();
     db.prepare("INSERT INTO roteiros (id, meta, doc, revisao, criado_em, atualizado_em, dono_email, dono_nome, publico) VALUES ('rot-teo', ?, '{}', 1, ?, ?, 'rita@empresa.com', 'Rita', 1)").run(JSON.stringify({ editor: 'Téo Barreto' }), agora, agora);
     for (const c of [OS_DOIS, SO_GRAVADO]) db.prepare("UPDATE producoes SET roteiro_id = 'rot-teo' WHERE claquete = ?").run(c);
-    // a atração da Cozinha, escolhida no card aberto: as bases saem da categoria dela
+    // a atração da Cozinha, escolhida no card aberto: a saída da arte sai do cadastro dela
     db.prepare("UPDATE producoes SET atracao = 'Cozinha de Vó' WHERE claquete = ?").run(NA_PAUTA);
     return { db, teo, pedidosAoTrello };
   }
 
   type Pauta = { hoje: { card: Card }[]; proximos: { card: Card; dia: string; de: string }[]; turno: { inicio: string; fim: string } | null; recado: { texto: string }[]; editor: string };
 
-  it('o editor recebe o hoje (a pauta e o nome dele, sem repetir), os próximos dias, o turno, o recado e as bases; nada vai ao Trello', async () => {
+  it('o editor recebe o hoje (a pauta e o nome dele, sem repetir), os próximos dias, o turno, o recado e a saída da arte; nada vai ao Trello', async () => {
     const { db, teo, pedidosAoTrello } = await doEditor();
     darPapel(db, 'teo@empresa.com', 'editor');
     const antes = pedidosAoTrello.length;
@@ -301,9 +301,10 @@ describe('a pauta do Editor no Hoje (#272)', () => {
     expect(h.pauta.proximos.map((i) => [i.card.claquete, i.dia, i.de])).toEqual([[AMANHA, mais(1), 'pauta']]);
     expect(h.pauta.turno).toEqual({ inicio: '14:00', fim: '22:00' });
     expect(h.pauta.recado.map((l) => l.texto)).toEqual(['Reunião de pauta às 17h']);
-    // o que o caminho das bases pede: as pastas da atração e a categoria
+    // o que o caminho da saída da arte pede: as pastas da atração e a categoria
     const cozinha = h.pauta.hoje[0].card.id;
     expect(h.extras[cozinha].categoria).toBe('Variedades');
+    expect(h.extras[cozinha].pastas?.saida).toBe(SAIDA);
     expect([h.meus, h.chegou]).toEqual([[], []]);
     expect(pedidosAoTrello.slice(antes)).toEqual([]);
   });
