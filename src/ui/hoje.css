@@ -255,7 +255,7 @@
   .hoje-escala-grade .cfg-arte-dia { justify-content: center; padding: 8px 2px 6px; font-size: 16px; white-space: normal; }
   .hoje-escala-grade .cfg-arte-dia .desliza { display: flex; flex-direction: column; align-items: center; }
   .hoje-escala-grade .cfg-arte-dia-num { margin: 0; }
-  .hoje-escala-grade .cfg-arte-linha.cabeca .cfg-arte-quem { font-size: 9px; letter-spacing: 0.04em; }
+  .hoje-escala-grade .cfg-arte-linha.cabeca .cfg-arte-quem { padding-inline: 4px; font-size: 9px; letter-spacing: 0; overflow-wrap: normal; }
   .hoje-escala-grade .cfg-arte-dia-rel { display: none; }
   .hoje-escala-grade .cfg-arte-celula > span { padding: 5px 3px; }
   .hoje-escala-grade .cfg-arte-celula.trabalha b, .hoje-escala-grade .cfg-arte-celula.excecao b { display: none; }
