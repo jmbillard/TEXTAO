@@ -314,3 +314,54 @@ describe('a pauta do Editor no Hoje (#272)', () => {
     expect(await (await teo('/api/inicio')).json()).not.toHaveProperty('pauta');
   });
 });
+
+/* Os blocos do Redator (#273): GET /api/inicio dá, para quem escreve roteiros, os "Meus roteiros" do Redator em três
+   blocos: o que ele está escrevendo, o que voltou para ele (o comentário mais novo ainda não visto no Roteiro escrito
+   e as alterações pedidas por outra pessoa na Produção do roteiro) e o resto do ciclo. Nada vai ao Trello. */
+type RoteiroNoHoje = { id: string; escrito: string | null; claquete: string; titulo: string; atracao: string; estado: string; producao: string | null; comentario?: { quem: { nome: string; email: string }; texto: string; n: number }; alteracao?: { quem: { nome: string }; texto: string; n: number } };
+type DoRedator = { roteiros?: { escrevendo: RoteiroNoHoje[]; voltou: RoteiroNoHoje[]; ciclo: RoteiroNoHoje[] } };
+
+describe('os blocos do Redator no Hoje (#273)', () => {
+  /** Um envio do Roteiro escrito: o escrito passa a enviado e a cópia do envio entra na fila, dela. */
+  function enviado(db: { prepare: (sql: string) => { run: (...a: unknown[]) => unknown } }, escrito: string, fila: string, meta: Record<string, unknown>) {
+    const em = new Date().toISOString();
+    db.prepare("UPDATE roteiros SET escrito = 'enviado' WHERE id = ?").run(escrito);
+    db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em, escrito_de) VALUES (?, 'ana@empresa.com', 'Ana Souza', 1, ?, '{\"type\":\"doc\",\"content\":[]}', ?, ?, ?)").run(fila, JSON.stringify(meta), em, em, escrito);
+  }
+
+  it('Escrevendo, Voltou para você (o comentário e a alteração) e o resto do ciclo; nada vai ao Trello', async () => {
+    const { db, ana, dora, pedidosAoTrello } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'redator', 'Ana Souza');
+    darPapel(db, 'dora@empresa.com', 'designer');
+    for (const [id, titulo] of [['esc-premios', 'Noite de Prêmios'], ['esc-riso', 'Clube do Riso'], ['esc-viagem', 'Viagem Sonora']]) expect((await ana('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo }) })).status).toBe(201);
+    enviado(db, 'esc-riso', 'fila-riso', { claquete: 'Novela Sinfonia 20/12 SP', titulo: 'Clube do Riso', programa: 'Clube do Riso', praca: 'SP', dataExibicao: '2099-12-20' });
+    enviado(db, 'esc-viagem', 'fila-viagem', { claquete: 'Viagem Sonora 03/12 RJ', titulo: 'Viagem Sonora', programa: 'Viagem Sonora', praca: 'RJ', dataExibicao: '2099-12-03' });
+    // a Produção da Novela é a do Clube do Riso: a Dora comenta no escrito e pede uma alteração no card
+    db.prepare("UPDATE producoes SET roteiro_id = 'fila-riso' WHERE claquete = 'Novela Sinfonia 20/12 SP'").run();
+    const producao = (db as unknown as { prepare: (s: string) => { get: () => { id: string } } }).prepare("SELECT id FROM producoes WHERE claquete = 'Novela Sinfonia 20/12 SP'").get().id;
+    expect((await dora('/api/roteiros/esc-riso/comentarios', { method: 'POST', body: JSON.stringify({ texto: 'A locução do bloco 2 mudou?', ancora: { trecho: 'BLOCO 2', antes: '', depois: '', pos: 0 } }) })).status).toBe(201);
+    expect((await dora('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'trocar quarta por amanhã', acao: 'incluir', alteracao: true }) })).status).toBe(200);
+    const antes = pedidosAoTrello.filter((p) => !p.startsWith('GET')).length;
+    const h = (await (await ana('/api/inicio')).json()) as DoRedator;
+    expect(h.roteiros?.escrevendo.map((r) => [r.id, r.titulo, r.estado])).toEqual([['esc-premios', 'Noite de Prêmios', 'escrevendo']]);
+    expect(h.roteiros?.voltou.map((r) => [r.id, r.escrito, r.producao])).toEqual([['fila-riso', 'esc-riso', producao]]);
+    const voltou = h.roteiros!.voltou[0];
+    expect(voltou.comentario).toMatchObject({ quem: { email: 'dora@empresa.com' }, texto: 'A locução do bloco 2 mudou?', n: 1 });
+    expect(voltou.alteracao).toMatchObject({ texto: 'TROCAR QUARTA POR AMANHÃ', n: 1 });
+    expect(h.roteiros?.ciclo.map((r) => [r.id, r.claquete, r.atracao, r.estado])).toEqual([['fila-viagem', 'Viagem Sonora 03/12 RJ', 'Viagem Sonora', 'revisao']]);
+    expect(pedidosAoTrello.filter((p) => !p.startsWith('GET')).length).toBe(antes);
+
+    // ver o roteiro tira o comentário; marcar a alteração como feita tira a alteração: o roteiro vai para o ciclo
+    expect((await ana('/api/roteiros/esc-riso/comentarios/visto', { method: 'POST' })).status).toBe(200);
+    expect((await dora('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'ALTERAÇÃO: TROCAR QUARTA POR AMANHÃ', acao: 'marcar' }) })).status).toBe(200);
+    const depois = (await (await ana('/api/inicio')).json()) as DoRedator;
+    expect(depois.roteiros?.voltou).toEqual([]);
+    expect(depois.roteiros?.ciclo.map((r) => r.id).sort()).toEqual(['fila-riso', 'fila-viagem']);
+  });
+
+  it('quem não escreve não recebe os blocos do Redator', async () => {
+    const { db, ana } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect(await (await ana('/api/inicio')).json()).not.toHaveProperty('roteiros');
+  });
+});

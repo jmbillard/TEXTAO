@@ -2,7 +2,7 @@
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { areaDoHoje, blocosDoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, areaDoHoje, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -18,7 +18,14 @@ describe('os blocos do Hoje, pelas permissões', () => {
   });
 
   it('quem não atribui arte não vê os blocos do Designer nem a Fila; os Avisos são de todos', () => {
-    expect(blocosDoHoje(doPapel('redator'))).toEqual({ colunas: [[], []], lateral: ['avisos'] });
+    expect(blocosDoHoje(doPapel('convidado')).lateral).toEqual(['avisos']);
+    expect(blocosDoHoje(doPapel('redator')).lateral).toEqual(['avisos']);
+  });
+
+  it('o Redator (#273) vê Escrevendo e Voltou para você numa coluna e O resto do ciclo na outra, pela permissão de escrever', () => {
+    expect(blocosDoHoje(doPapel('redator'))).toEqual({ colunas: [['escrevendo', 'voltou'], ['ciclo']], lateral: ['avisos'] });
+    // um papel novo com "escrever" ganha os blocos sozinho
+    expect(blocosDoHoje(['ver', 'escrever']).colunas).toEqual([['escrevendo', 'voltou'], ['ciclo']]);
   });
 
   it('o Editor (#272) vê o Recado do dia e a Minha pauta numa coluna e os Próximos dias na outra; o Produtor da edição herda', () => {
@@ -27,7 +34,7 @@ describe('os blocos do Hoje, pelas permissões', () => {
   });
 
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta'], ['chegou', 'proximos']], lateral: ['avisos', 'fila'] });
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['chegou', 'proximos', 'ciclo']], lateral: ['avisos', 'fila'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
@@ -208,5 +215,61 @@ describe('o "hoje" do Editor (#272): a pauta do dia junto com as Produções em 
   it('a posição sem o card (apagado ou arquivado) fica fora; sem posição hoje, sem turno', () => {
     const p = pautaDoEditor({ posicoes: [na('sumiu', HOJE), na('pauta-depois', '2026-12-02')], cards: [card('pauta-depois')], editor: 'Teo Barreto', hoje: HOJE });
     expect([ids(p.hoje), ids(p.proximos), p.turno]).toEqual([[], ['pauta-depois'], null]);
+  });
+});
+
+describe('os blocos do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo', () => {
+  const r = (id: string, estado: RoteiroNoHoje['estado'], extra: Partial<RoteiroNoHoje> = {}): RoteiroNoHoje => ({ id, escrito: null, claquete: id, titulo: '', atracao: '', praca: 'SP', estado, quando: null, producao: null, ...extra });
+  const volta = (quando: string, texto = 'oi') => ({ quem: { nome: 'Téo Barreto', email: 'teo@exemplo.com' }, texto, quando, n: 1 });
+
+  it('o sendo escrito vai para Escrevendo, o mexido por último primeiro', () => {
+    const b = roteirosDoRedator([r('a', 'escrevendo', { quando: '2026-11-30T10:00:00Z' }), r('b', 'escrevendo', { quando: '2026-11-30T12:00:00Z' })]);
+    expect(b.escrevendo.map((x) => x.id)).toEqual(['b', 'a']);
+    expect(b.voltou).toEqual([]);
+    expect(b.ciclo).toEqual([]);
+  });
+
+  it('o enviado com comentário não visto ou alteração pedida volta para você, o mais novo primeiro; o resto fica no ciclo', () => {
+    const b = roteirosDoRedator([
+      r('rev', 'revisao', { quando: '2026-11-30T09:40:00Z' }),
+      r('com', 'revisao', { comentario: volta('2026-11-30T08:47:00Z') }),
+      r('alt', 'produzindo', { alteracao: volta('2026-11-30T11:00:00Z', 'TROCAR QUARTA') }),
+      r('ent', 'entregue', { quando: '2026-11-30T09:50:00Z' }),
+      r('prod', 'produzindo', { quando: '2026-11-29T17:00:00Z' }),
+    ]);
+    expect(b.voltou.map((x) => x.id)).toEqual(['alt', 'com']);
+    // o ciclo pela ordem dos estados: Em revisão, Produzindo, Entregue
+    expect(b.ciclo.map((x) => x.id)).toEqual(['rev', 'prod', 'ent']);
+  });
+
+  it('o comentário num roteiro sendo escrito fica no Escrevendo; o Exibido sai; cada roteiro uma vez', () => {
+    const b = roteirosDoRedator([r('a', 'escrevendo', { comentario: volta('2026-11-30T08:00:00Z') }), r('x', 'exibido', { alteracao: volta('2026-11-30T08:00:00Z') }), r('b', 'revisao'), r('b', 'revisao')]);
+    expect(b.escrevendo.map((x) => x.id)).toEqual(['a']);
+    expect(b.voltou).toEqual([]);
+    expect(b.ciclo.map((x) => x.id)).toEqual(['b']);
+  });
+});
+
+describe('as alterações pedidas ao redator (#273)', () => {
+  const ev = (producao: string, nome: string, quem: string, quando: string) => ({ producao, nome, quem: { nome: quem, email: `${quem.split(' ')[0].toLowerCase()}@exemplo.com` }, quando });
+  const artes: Record<string, { nome: string; feita: boolean }[]> = {
+    p1: [{ nome: 'HOJE', feita: false }, { nome: 'ALTERAÇÃO: TROCAR QUARTA POR AMANHÃ', feita: false }, { nome: 'ALTERAÇÃO: SELO', feita: false }, { nome: 'ALTERAÇÃO: CHROMA', feita: true }],
+    p2: [{ nome: 'ALTERAÇÃO: MINHA', feita: false }],
+  };
+  const ler = (producao: string) => artes[producao] ?? null;
+
+  it('junta as pendentes de outra pessoa por Produção, com a mais nova; sem a feita, a tirada, a dele e a arte comum', () => {
+    const r = alteracoesParaORedator(
+      [
+        ev('p1', 'ALTERAÇÃO: TROCAR QUARTA POR AMANHÃ', 'Rui Paiva', '2026-11-29T18:00:00Z'),
+        ev('p1', 'ALTERAÇÃO: SELO', 'Téo Barreto', '2026-11-30T09:00:00Z'),
+        ev('p1', 'ALTERAÇÃO: CHROMA', 'Rui Paiva', '2026-11-30T08:00:00Z'),
+        ev('p1', 'ALTERAÇÃO: TIRADA', 'Rui Paiva', '2026-11-30T08:00:00Z'),
+        ev('p1', 'HOJE', 'Rui Paiva', '2026-11-30T08:00:00Z'),
+        ev('p2', 'ALTERAÇÃO: MINHA', 'Lúcia Mendes', '2026-11-30T08:00:00Z'),
+      ],
+      { email: 'lucia@exemplo.com', nomes: ['Lúcia Mendes'], artes: ler },
+    );
+    expect(r).toEqual({ p1: { quem: { nome: 'Téo Barreto', email: 'téo@exemplo.com' }, quando: '2026-11-30T09:00:00Z', texto: 'TROCAR QUARTA POR AMANHÃ, SELO', n: 2 } });
   });
 });

@@ -69,6 +69,9 @@ export function criarComentarios(db) {
     naoVistos: db.prepare(
       `SELECT roteiro_id, COUNT(*) AS n, MAX(motivo = 'mencao') AS mencao FROM avisos_de_comentario WHERE email = ? AND visto_em IS NULL GROUP BY roteiro_id`,
     ),
+    naoVistosComOTexto: db.prepare(
+      `SELECT a.roteiro_id, c.autor_nome, c.autor_email, c.texto, c.sugerido, c.criado_em FROM avisos_de_comentario a JOIN comentarios c ON c.id = a.comentario_id WHERE a.email = ? AND a.visto_em IS NULL ORDER BY c.criado_em, c.rowid`,
+    ),
   };
 
   const paraFora = (l) => ({
@@ -154,5 +157,15 @@ export function criarComentarios(db) {
     visto: (email, roteiro, em) => Number(q.visto.run(em, email, roteiro).changes),
     /** Os avisos ainda não vistos da pessoa, por roteiro: { id: { n, mencao } }. */
     naoVistos: (email) => Object.fromEntries(q.naoVistos.all(email).map((l) => [l.roteiro_id, { n: Number(l.n), mencao: !!l.mencao }])),
+    /** O que voltou para a pessoa em cada roteiro (o Hoje do Redator, #273): o comentário mais novo ainda não visto (quem,
+        o texto e quando; na sugestão, o texto sugerido) e quantos são: { id: { quem, texto, quando, n } }. */
+    ultimosNaoVistos(email) {
+      const r = {};
+      for (const l of q.naoVistosComOTexto.all(email)) {
+        const texto = String(l.texto || l.sugerido || '').trim();
+        r[l.roteiro_id] = { quem: { nome: l.autor_nome, email: l.autor_email }, texto, quando: l.criado_em, n: (r[l.roteiro_id]?.n ?? 0) + 1 };
+      }
+      return r;
+    },
   };
 }

@@ -2,16 +2,19 @@
    pessoa (nunca pelo nome do papel): um papel novo ganha os blocos certos sozinho, e quem tem mais de um papel (os
    Produtores, pela herança) junta os blocos de todos. As regras sem tela, as mesmas no servidor e no navegador. Só
    sintaxe que o Node apaga. */
+import { ehAlteracao, semOPrefixo } from './alteracoes.ts';
+import { chaveDeArte } from './diferencas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './prazo.ts';
 import type { Area } from './areas.ts';
+import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import type { Turno } from './pauta.ts';
 import type { Permissao } from './papeis.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
 
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
-    a Minha pauta e os Próximos dias. */
-export type IdDoBloco = 'meus' | 'chegou' | 'recado' | 'pauta' | 'proximos' | 'avisos' | 'fila';
+    a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. */
+export type IdDoBloco = 'meus' | 'chegou' | 'recado' | 'pauta' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'fila';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
     depois as colunas e a Fila no fim). */
@@ -23,17 +26,19 @@ export interface BlocosDoHoje {
 /**
  * Os blocos de quem tem estas permissões. Os do Designer (Meus cards e Chegou) são de quem atribui arte (`producoes`);
  * os do Editor (#272: o Recado do dia e a Minha pauta numa coluna, os Próximos dias na outra), de quem edita (`editar`);
- * quem tem as duas junta os dois, os do Designer em cima. A Fila é de quem revisa a arte (`revisar` com `producoes`, a
- * mesma regra do convite do tour, #266); os Avisos, de todos.
+ * os do Redator (#273: Escrevendo e Voltou para você numa coluna, O resto do ciclo na outra), de quem escreve roteiros
+ * (`escrever`); quem tem mais de um junta todos, na ordem Designer, Editor, Redator. A Fila é de quem revisa a arte
+ * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos.
  */
 export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   const tem = (p: Permissao) => permissoes.includes(p);
   const arte = tem('producoes');
   const edita = tem('editar');
+  const escreve = tem('escrever');
   return {
     colunas: [
-      [...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : [])],
-      [...(arte ? (['chegou'] as const) : []), ...(edita ? (['proximos'] as const) : [])],
+      [...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
+      [...(arte ? (['chegou'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     lateral: ['avisos', ...(arte && tem('revisar') ? (['fila'] as const) : [])],
   };
@@ -173,10 +178,22 @@ export function pautaDoEditor({ posicoes, cards, editor, hoje, fora = new Set() 
 /** "chegou hoje, 9h40", "chegou ontem, 16h", "chegou sex 27/11, 11h": quando o card entrou, no item do Chegou; '' sem
     a entrada. */
 export function quandoChegou(entradaEm: string | null | undefined, hoje: string): string {
-  if (!entradaEm || !ehPrazo(entradaEm)) return '';
-  const { dia, hora } = diaEHoraDoPrazo(entradaEm);
-  return `chegou ${diaEscrito(dia, hoje)}, ${horaCurta(hora)}`;
+  return quandoAconteceu('chegou', entradaEm, hoje);
 }
+
+/** "<verbo> hoje, 9h40", "<verbo> ontem, 16h", "<verbo> sex 27/11, 11h", pelo relógio de São Paulo; '' sem o instante. */
+function quandoAconteceu(verbo: string, instante: string | null | undefined, hoje: string): string {
+  if (!instante || !ehPrazo(instante)) return '';
+  const { dia, hora } = diaEHoraDoPrazo(instante);
+  return `${verbo} ${diaEscrito(dia, hoje)}, ${horaCurta(hora)}`;
+}
+
+/** O que cada estado do ciclo diz antes do quando, no item do roteiro (os mesmos verbos do ciclo, `frasesDoCiclo`). */
+const VERBO_DO_ESTADO: Partial<Record<EstadoDoCiclo, string>> = { revisao: 'chegou', produzindo: 'no Trello', entregue: 'entregue' };
+
+/** "chegou hoje, 9h40", "no Trello 29/11, 17h", "entregue hoje, 9h50": quando o roteiro entrou no estado, no item do
+    Redator (#273); '' no estado sem verbo ou sem o instante (o Escrevendo diz há quanto foi mexido). */
+export const quandoDoRoteiro = (estado: EstadoDoCiclo, quando: string | null, hoje: string) => (VERBO_DO_ESTADO[estado] ? quandoAconteceu(VERBO_DO_ESTADO[estado], quando, hoje) : '');
 
 /** Os cards com prazo hoje (o dia do prazo em São Paulo), para o resumo do Hoje. */
 export const comPrazoHoje = <T extends { prazo: string | null }>(cards: readonly T[], hoje: string): T[] => cards.filter((c) => !!c.prazo && ehPrazo(c.prazo) && diaEHoraDoPrazo(c.prazo).dia === hoje);
@@ -217,4 +234,105 @@ export function cardsQueMudaram(mudancas: readonly MudancaDoCard[], { abertos, e
     mudou.add(m.producao);
   }
   return [...mudou];
+}
+
+/* ---------- os blocos do Redator (#273) ---------- */
+
+/** O que voltou para o redator num roteiro dele: quem, o que (o comentário, ou as alterações sem o prefixo), quando e
+    quantos (comentários não vistos, ou alterações pedidas). */
+export interface VoltaDoRoteiro {
+  quem: { nome: string; email: string };
+  texto: string;
+  quando: string;
+  n: number;
+}
+
+/** Um roteiro do redator no Hoje, como o servidor monta (do "Meus roteiros" do Redator, com o ciclo). */
+export interface RoteiroNoHoje {
+  /** o roteiro: o Roteiro sendo escrito, ou o da fila (o último envio, ou o que chegou de fora) */
+  id: string;
+  /** o Roteiro escrito no PROMeiro que abre na folha de escrita (o próprio, ou o de onde o envio saiu); null no que
+      chegou de fora, que abre para ler */
+  escrito: string | null;
+  claquete: string;
+  titulo: string;
+  /** a atração (o programa da meta) e a praça */
+  atracao: string;
+  praca: string;
+  estado: EstadoDoCiclo;
+  /** quando o estado começou (o Escrevendo: a última mudança no texto); null sem data conhecida */
+  quando: string | null;
+  /** a Produção ligada ao roteiro, quando há (a marca "mudou") */
+  producao: string | null;
+  /** o comentário ainda não visto no roteiro (o mais novo) e quantos são */
+  comentario?: VoltaDoRoteiro;
+  /** as alterações pedidas por outra pessoa na Produção do roteiro, ainda por fazer */
+  alteracao?: VoltaDoRoteiro;
+}
+
+/** Os blocos do Redator: o que ele está escrevendo, o que voltou para ele e o resto do ciclo. */
+export interface RoteirosDoRedator {
+  escrevendo: RoteiroNoHoje[];
+  voltou: RoteiroNoHoje[];
+  ciclo: RoteiroNoHoje[];
+}
+
+/** Os estados do resto do ciclo, na ordem (o Exibido já foi ao ar e sai do Hoje). */
+const ORDEM_DO_CICLO: readonly EstadoDoCiclo[] = ['aprovacao', 'aprovado', 'revisao', 'produzindo', 'entregue'];
+const maisNovoPrimeiro = (a: string | null | undefined, b: string | null | undefined) => (b ?? '').localeCompare(a ?? '');
+/** O instante mais novo do que voltou (o comentário ou a alteração). */
+const quandoVoltou = (r: RoteiroNoHoje) => [r.comentario?.quando ?? '', r.alteracao?.quando ?? ''].sort().at(-1) ?? '';
+
+/**
+ * Os blocos do Redator (#273, a spec #268, histórias 13 a 16). **Escrevendo**: os Roteiros dele sendo escritos, o
+ * mexido por último primeiro. **Voltou para você**: os enviados com um comentário ainda não visto ou uma alteração
+ * pedida por outra pessoa ainda por fazer, o que voltou por último primeiro. **O resto do ciclo**: os outros a caminho
+ * do ar (Em revisão, Produzindo, Entregue), pela ordem do ciclo e, no mesmo estado, o mais novo primeiro; o Exibido sai.
+ * Cada roteiro uma vez.
+ */
+export function roteirosDoRedator(roteiros: readonly RoteiroNoHoje[]): RoteirosDoRedator {
+  const vistos = new Set<string>();
+  const unicos = roteiros.filter((r) => !vistos.has(r.id) && !!vistos.add(r.id));
+  const escrevendo = unicos.filter((r) => r.estado === 'escrevendo').sort((a, b) => maisNovoPrimeiro(a.quando, b.quando));
+  const enviados = unicos.filter((r) => r.estado !== 'escrevendo' && r.estado !== 'exibido');
+  const voltou = enviados.filter((r) => r.comentario || r.alteracao).sort((a, b) => maisNovoPrimeiro(quandoVoltou(a), quandoVoltou(b)));
+  const ciclo = enviados
+    .filter((r) => !r.comentario && !r.alteracao)
+    .sort((a, b) => ORDEM_DO_CICLO.indexOf(a.estado) - ORDEM_DO_CICLO.indexOf(b.estado) || maisNovoPrimeiro(a.quando, b.quando));
+  return { escrevendo, voltou, ciclo };
+}
+
+/** A alteração incluída na Produção de um roteiro, como a linha do tempo guarda. */
+export interface AlteracaoIncluida {
+  producao: string;
+  nome: string;
+  quem: { nome: string; email: string };
+  quando: string;
+}
+
+/**
+ * As alterações pedidas ao redator (#273), por Produção: as incluídas por outra pessoa (não pelo e-mail nem por um dos
+ * nomes dele) que ainda estão no card e não foram feitas (`artes`: as do card, com a marca). As da mesma Produção viram
+ * uma volta só: a pessoa e o instante da mais nova, os textos juntos sem o prefixo e quantas são.
+ */
+export function alteracoesParaORedator(
+  eventos: readonly AlteracaoIncluida[],
+  { email, nomes, artes }: { email: string; nomes: readonly string[]; artes: (producao: string) => readonly { nome: string; feita: boolean }[] | null },
+): Record<string, VoltaDoRoteiro> {
+  const eu = email.trim().toLowerCase();
+  const meus = new Set(nomes.filter(Boolean).map(nomeComparavel));
+  const porProducao: Record<string, VoltaDoRoteiro> = {};
+  const ja = new Set<string>();
+  for (const e of [...eventos].sort((a, b) => a.quando.localeCompare(b.quando))) {
+    if (!ehAlteracao(e.nome)) continue;
+    if ((e.quem.email && e.quem.email.trim().toLowerCase() === eu) || meus.has(nomeComparavel(e.quem.nome))) continue;
+    const chave = `${e.producao}|${chaveDeArte(e.nome)}`;
+    if (ja.has(chave)) continue;
+    const doCard = artes(e.producao)?.find((a) => chaveDeArte(a.nome) === chaveDeArte(e.nome));
+    if (!doCard || doCard.feita) continue;
+    ja.add(chave);
+    const antes = porProducao[e.producao];
+    porProducao[e.producao] = antes ? { quem: e.quem, quando: e.quando, texto: `${antes.texto}, ${semOPrefixo(e.nome)}`, n: antes.n + 1 } : { quem: e.quem, quando: e.quando, texto: semOPrefixo(e.nome), n: 1 };
+  }
+  return porProducao;
 }

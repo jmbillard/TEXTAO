@@ -215,6 +215,17 @@ Não confundir com a "Minha pauta" da Pauta da edição (a mesma ideia, só com 
 O bloco do Editor (#272) com as claquetes dele na pauta dos próximos seis dias e as Produções com o nome dele que vão
 ao ar neles, pelo dia ("na pauta amanhã", "vai ao ar qua 2/12"), sem o que já está na Minha pauta.
 
+**Escrevendo**, **Voltou para você** e **O resto do ciclo** (no Hoje):
+Os blocos do Redator (#273), de quem escreve roteiros (a permissão `escrever`), dos "Meus roteiros" do Redator, cada
+roteiro uma vez. **Escrevendo**: os Roteiros dele **sendo escritos**, o mexido por último primeiro, com o **Continuar**
+(abre a folha de escrita) e, no pé, o **Novo roteiro** (a mesma peça da lista de "Roteiros"); a folha aberta pelo Hoje
+volta ao Hoje. **Voltou para você**: os já enviados com um **comentário** ainda não visto no Roteiro escrito (o mais novo:
+quem, quando e o que disse; sai quando ele vê os comentários) ou com **alterações** pedidas por outra pessoa na Produção
+do roteiro, dos últimos 14 dias e ainda por fazer (saem quando a alteração é feita). **O resto do ciclo**: os outros a
+caminho do ar (Em revisão, Produzindo, Entregue), pela ordem do ciclo; começa **recolhido** a cada vez que o Hoje abre
+(a cabeça abre e fecha; com a busca, mostra o que achou); o Exibido sai. O clique abre o roteiro (o escrito, na folha).
+A regra é `roteirosDoRedator` (`src/modelo/hoje.ts`).
+
 **Produzir** (o botão):
 O botão que leva o card da Entrada para Produzindo: quem clica entra como designer (no card do Trello também) e, no
 Hoje, o card vai para os Meus cards. A caixinha do desfazer diz "Produzindo <claquete>". Na edição, leva a claquete para

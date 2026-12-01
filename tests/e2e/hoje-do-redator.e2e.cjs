@@ -1,0 +1,315 @@
+// Ponta a ponta dos blocos do Redator no Hoje (#273), rodado à parte do vitest: `npm run e2e:hoje-do-redator`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable de mentira e
+// pessoas fictícias. A Lúcia (Redatora) está escrevendo a Noite de Prêmios; o Clube do Riso, já enviado, voltou para ela
+// (o Téo comentou no roteiro e pediu uma alteração no card); a Viagem Sonora está em revisão e a Cozinha Aberta, com a
+// arte entregue.
+// Confere, no navegador:
+// 1. a Lúcia abre o PROMeiro e cai no Hoje: Escrevendo (a Noite, com o Continuar, e o Novo roteiro) e Voltou para você
+//    (o Clube, com o comentário e a alteração) numa coluna, O resto do ciclo na outra, recolhido; o resumo "1
+//    escrevendo · 1 voltou para você";
+// 2. O resto do ciclo abre e fecha pela cabeça (a Viagem "Em revisão" e a Cozinha "Entregue");
+// 3. o Continuar abre a folha de escrita do roteiro, e o voltar dela ("Hoje") volta ao Hoje;
+// 4. o Novo roteiro começa um roteiro e abre a folha, que também volta ao Hoje;
+// 5. o clique no que voltou abre o escrito; ver os comentários tira o comentário do Voltou para você;
+// 6. a busca na lupa do topo filtra os blocos (e abre o ciclo recolhido com o que achou);
+// 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, barra sobre canto arredondado, nada
+//    sai do bloco) e nada vaza, nos 5 estilos, no claro e no escuro, e no celular.
+//
+// Nomes, e-mails e claquetes fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
+// NODE_PATH=$(npm root -g) npm run e2e:hoje-do-redator
+// Com CAPTURAS=pasta, grava as capturas (densidade 2): o Hoje da redatora (com o ciclo recolhido e aberto), no computador
+// e no celular, claro e escuro, e uma por estilo no computador claro. Com SO=antes, só as capturas da tela como ela está
+// (para o antes e depois de outra versão do código), sem as conferências.
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const RAIZ = join(__dirname, '..', '..');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:hoje-do-redator');
+  process.exit(2);
+}
+
+const CAPTURAS = process.env.CAPTURAS || '';
+const SO_ANTES = process.env.SO === 'antes';
+const CHEFE = 'chefe.ficticia@exemplo.com';
+const LUCIA = 'lucia.mendes@exemplo.com';
+const TEO = 'teo.barreto@exemplo.com';
+
+const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
+const ha = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
+
+const CLUBE = `Clube do Riso ${dm(mais(hoje, 2))} SP`;
+const VIAGEM = `Viagem Sonora ${dm(mais(hoje, 3))} RJ`;
+const COZINHA = `Cozinha Aberta ${dm(mais(hoje, 1))} SP`;
+const COMENTARIO = 'A locução do bloco 2 mudou?';
+const ALTERACAO = 'trocar quarta por amanhã';
+
+const arte = (id, claquete, extra = {}) => ({ id, fields: { card_ID: '', claquete, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA | HOJE', praca: null, filme: null, data_entrada: ha(1), ...extra } });
+const ARTE = [arte('recArClube', CLUBE), arte('recArCozinha', COZINHA, { status: '["ENTREGUE"]', entregue: true })];
+
+const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
+
+/** Um envio do Roteiro escrito: o escrito passa a enviado e a cópia do envio entra na fila, da Lúcia. */
+function enviado(db, escrito, fila, meta) {
+  const em = new Date().toISOString();
+  db.prepare("UPDATE roteiros SET escrito = 'enviado' WHERE id = ?").run(escrito);
+  db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em, escrito_de) VALUES (?, ?, 'Lúcia Mendes', 1, ?, '{\"type\":\"doc\",\"content\":[]}', ?, ?, ?)").run(fila, LUCIA, JSON.stringify({ redator: 'Lúcia Mendes', praca: 'SP', ...meta }), em, em, escrito);
+}
+
+async function montar() {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
+  const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
+  const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
+  const registros = {
+    ARTE_producao: ARTE,
+    atracoes: [],
+    editores: [{ id: 'recEdTeo', fields: { editor: 'Téo Barreto', email: TEO } }],
+    KEY_editores: [],
+    designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } }],
+  };
+  const teable = teableFalso({ ARTE_producao: 'arte_e2e', atracoes: 'atracoes_e2e', editores: 'editores_e2e', KEY_editores: 'key_editores_e2e', designers: 'designers_e2e' }, { registros });
+  const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
+  const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' };
+  const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores' }, { buscar: teable });
+  const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
+  const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { ...h(email), ...init.headers } });
+  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  const em = new Date().toISOString();
+  for (const [email, nome, papel] of [[LUCIA, 'Lúcia Mendes', 'redator'], [TEO, 'Téo Barreto', 'editor']]) s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', ?, 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, nome = excluded.nome, pracas = excluded.pracas").run(email, nome, papel, em);
+  for (const email of [CHEFE, LUCIA, TEO]) await como(email)('/eu/tour', { method: 'POST' });
+  // os Roteiros que a Lúcia começou no PROMeiro
+  for (const [id, titulo] of [['esc-premios', 'Noite de Prêmios'], ['esc-clube', 'Clube do Riso'], ['esc-viagem', 'Viagem Sonora'], ['esc-cozinha', 'Cozinha Aberta']]) {
+    const r = await como(LUCIA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo }) });
+    assert.equal(r.status, 201, `o roteiro ${titulo}: ${await r.text()}`);
+  }
+  // três já enviados: o Clube e a Cozinha com a Produção ligada, a Viagem ainda na revisão
+  enviado(s.db, 'esc-clube', 'fila-clube', { claquete: CLUBE, titulo: 'Clube do Riso', programa: 'Clube do Riso', dataExibicao: mais(hoje, 2) });
+  enviado(s.db, 'esc-viagem', 'fila-viagem', { claquete: VIAGEM, titulo: 'Viagem Sonora', programa: 'Viagem Sonora', praca: 'RJ', dataExibicao: mais(hoje, 3) });
+  enviado(s.db, 'esc-cozinha', 'fila-cozinha', { claquete: COZINHA, titulo: 'Cozinha Aberta', programa: 'Cozinha Aberta', dataExibicao: mais(hoje, 1) });
+  s.db.prepare("UPDATE producoes SET roteiro_id = 'fila-clube' WHERE claquete = ?").run(CLUBE);
+  s.db.prepare("UPDATE producoes SET roteiro_id = 'fila-cozinha' WHERE claquete = ?").run(COZINHA);
+  return { s, como };
+}
+
+/** O Téo comenta no Clube e pede uma alteração no card dele: o Clube volta para a Lúcia. */
+async function voltarOClube(s, como) {
+  const r = await como(TEO)('/roteiros/esc-clube/comentarios', { method: 'POST', body: JSON.stringify({ texto: COMENTARIO, ancora: { trecho: 'BLOCO 2', antes: '', depois: '', pos: 0 } }) });
+  assert.equal(r.status, 201, `o comentário: ${await r.text()}`);
+  const producao = s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLUBE).id;
+  const a = await como(TEO)('/producoes/arte', { method: 'POST', body: JSON.stringify({ producao, arte: ALTERACAO, acao: 'incluir', alteracao: true }) });
+  assert.equal(a.status, 200, `a alteração: ${await a.text()}`);
+}
+
+async function abrir(b, s, email, { celular = false, modo = 'claro' } = {}) {
+  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${s.url}#/`);
+  await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
+  if (!SO_ANTES) await p.locator('.hoje-bloco[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor({ timeout: 15000 });
+  await p.waitForTimeout(900);
+  return { ctx, p, erros };
+}
+const ok = (t) => console.log(`  ✓ ${t}`);
+const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
+async function capturar(p, nome) {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await quieta(p);
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
+}
+const nomes = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .vaga-y:not(.saindo) .hoje-roteiro`).evaluateAll((cs) => cs.map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
+const item = (p, bloco, inicio) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .vaga-y:not(.saindo) .hoje-roteiro`, { has: p.locator('.prod-claquete', { hasText: inicio }) }).first();
+const recolhido = (p) => p.locator('.hoje-bloco[data-bloco="ciclo"]').evaluate((b) => b.hasAttribute('data-recolhido'));
+async function coerente(p, onde) {
+  await quieta(p);
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
+  assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
+  assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
+  assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${onde}: nada vaza para o lado`);
+  const unhas = await p.evaluate(() =>
+    [...document.querySelectorAll('.hoje-pagina *')].filter((e) => {
+      const c = getComputedStyle(e);
+      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
+    }).map((e) => e.className),
+  );
+  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  const regras = [
+    { onde: 'a mesa', filhos: '.hoje-mesa' },
+    // o bloco recolhido (O resto do ciclo) guarda os itens dobrados dentro dele: só os blocos abertos
+    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco:not([data-recolhido])' },
+    { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
+  ];
+  assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
+}
+
+/** As capturas da Lúcia no computador e no celular, claro e escuro: o ciclo recolhido e aberto. */
+async function capturasDe(b, s, nome) {
+  for (const celular of [false, true])
+    for (const modo of ['claro', 'escuro']) {
+      const { ctx, p, erros } = await abrir(b, s, LUCIA, { celular, modo });
+      const lugar = `${celular ? 'celular' : 'computador'}-${modo}`;
+      if (!SO_ANTES) await coerente(p, `${nome} no ${lugar}`);
+      await capturar(p, `${nome}-${lugar}`);
+      if (!SO_ANTES) {
+        await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
+        await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+        await coerente(p, `${nome} com o ciclo aberto no ${lugar}`);
+        await capturar(p, `${nome}-ciclo-aberto-${lugar}`);
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+}
+
+async function rodar() {
+  const { s, como } = await montar();
+  await voltarOClube(s, como);
+  const b = await chromium.launch();
+  try {
+    if (SO_ANTES) {
+      await capturasDe(b, s, 'hoje-redator');
+      console.log('ok: as capturas de antes em', CAPTURAS);
+      return;
+    }
+    /* ---------- 1. os três blocos ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s, LUCIA);
+      assert.equal(await p.locator('.caminhos-do-topo > a[aria-current="page"]').getAttribute('aria-label'), 'Hoje');
+      assert.deepEqual(await p.locator('.hoje-coluna').evaluateAll((cs) => cs.map((c) => [...c.querySelectorAll('.hoje-bloco')].map((e) => e.dataset.bloco))), [['escrevendo', 'voltou'], ['ciclo']]);
+      assert.deepEqual(await nomes(p, 'escrevendo'), ['Noite de Prêmios']);
+      const noite = item(p, 'escrevendo', 'Noite');
+      assert.match(await noite.innerText(), /Escrevendo\s+mexido/);
+      await noite.getByRole('button', { name: 'Continuar' }).waitFor();
+      await p.locator('.hoje-bloco[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).waitFor();
+      assert.deepEqual(await nomes(p, 'voltou'), [CLUBE]);
+      const clube = await item(p, 'voltou', 'Clube').innerText();
+      assert.match(clube, /Produzindo/);
+      assert.match(clube, /T[ée]o Barreto comentou/);
+      assert.ok(clube.includes(`“${COMENTARIO}”`), 'o comentário do editor');
+      assert.match(clube, /T[ée]o Barreto pediu uma alteração/);
+      assert.ok(clube.includes(`“${ALTERACAO.toUpperCase()}”`), 'a alteração pedida');
+      ok('Escrevendo (a Noite com o Continuar e o Novo roteiro) e Voltou para você (o Clube, com o comentário e a alteração)');
+      // O resto do ciclo começa recolhido, com a conta
+      assert.equal(await recolhido(p), true, 'O resto do ciclo começa recolhido');
+      assert.equal(await p.locator('.hoje-bloco[data-bloco="ciclo"] .prod-grupo-chev').getAttribute('aria-expanded'), 'false');
+      assert.match(await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').innerText(), /O resto do ciclo\s+2/);
+      assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /1 escrevendo.*1 voltou para você/);
+      assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
+      await coerente(p, 'os três blocos');
+      await capturar(p, 'hoje-redator-computador-claro-conferido');
+      /* ---------- 2. o ciclo abre e fecha ---------- */
+      await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
+      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+      assert.deepEqual(await nomes(p, 'ciclo'), [VIAGEM, COZINHA]);
+      assert.match(await item(p, 'ciclo', 'Viagem').innerText(), /Em revisão/);
+      assert.match(await item(p, 'ciclo', 'Cozinha').innerText(), /Entregue/);
+      await p.locator('.hoje-bloco[data-bloco="ciclo"] .prod-grupo-chev').click();
+      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+      ok('O resto do ciclo começa recolhido e abre e fecha pela cabeça (a Viagem em revisão, a Cozinha entregue)');
+      /* ---------- 6. a busca ---------- */
+      await p.keyboard.press('/');
+      await p.keyboard.type('viagem');
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="escrevendo"] .vaga-y:not(.saindo) .hoje-roteiro').length === 0);
+      await quieta(p);
+      assert.equal(await recolhido(p), false, 'com a busca, o ciclo mostra o que achou');
+      assert.deepEqual(await nomes(p, 'ciclo'), [VIAGEM]);
+      assert.deepEqual(await nomes(p, 'voltou'), []);
+      await capturar(p, 'hoje-redator-busca-computador-claro');
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="escrevendo"] .vaga-y:not(.saindo) .hoje-roteiro').length === 1);
+      assert.equal(await recolhido(p), true, 'sem a busca, o ciclo volta a recolher');
+      ok('a busca na lupa do topo filtra os blocos do Redator (e mostra o ciclo com o que achou)');
+      /* ---------- 3. o Continuar ---------- */
+      await noite.getByRole('button', { name: 'Continuar' }).click();
+      await p.waitForFunction(() => location.hash === '#/roteiros/esc-premios');
+      const voltar = p.locator('.escrita-voltar');
+      await voltar.waitFor();
+      assert.match(await voltar.innerText(), /Hoje/);
+      await voltar.click();
+      await p.locator('.hoje-bloco[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor();
+      ok('o Continuar abre a folha de escrita, e o voltar dela ("Hoje") volta ao Hoje');
+      /* ---------- 4. o Novo roteiro ---------- */
+      await p.locator('.hoje-bloco[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).click();
+      await p.waitForFunction(() => /^#\/roteiros\/[^/]+$/.test(location.hash) && location.hash !== '#/roteiros/esc-premios');
+      await p.locator('.escrita-voltar').waitFor();
+      assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM roteiros WHERE dono_email = ? AND escrito = 'sendo-escrito'").get(LUCIA).n, 2, 'o roteiro novo nasceu sendo escrito');
+      await p.locator('.escrita-voltar').click();
+      await p.locator('.hoje-bloco[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor();
+      ok('o Novo roteiro começa um roteiro e abre a folha, que volta ao Hoje');
+      /* ---------- 5. o que voltou abre o escrito ---------- */
+      await item(p, 'voltou', 'Clube').locator('.prod-claquete').click();
+      await p.waitForFunction(() => location.hash === '#/roteiros/esc-clube');
+      await p.locator('.escrita-voltar').waitFor();
+      // ver os comentários tira o comentário (a alteração continua até ser feita)
+      assert.equal((await como(LUCIA)('/roteiros/esc-clube/comentarios/visto', { method: 'POST' })).status, 200);
+      await p.locator('.escrita-voltar').click();
+      await p.locator('.hoje-bloco[data-bloco="voltou"] .hoje-roteiro').first().waitFor();
+      await p.waitForTimeout(600);
+      const depois = await item(p, 'voltou', 'Clube').innerText();
+      assert.doesNotMatch(depois, /comentou/);
+      assert.match(depois, /pediu uma alteração/);
+      ok('o clique no que voltou abre o escrito; o comentário visto sai, a alteração fica');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    // o comentário de volta, para as capturas
+    await como(TEO)('/roteiros/esc-clube/comentarios', { method: 'POST', body: JSON.stringify({ texto: COMENTARIO, ancora: { trecho: 'BLOCO 2', antes: '', depois: '', pos: 0 } }) });
+    // o roteiro novo em branco (sem título e sem texto) não entra nas listas
+    s.db.prepare("DELETE FROM roteiros WHERE dono_email = ? AND escrito = 'sendo-escrito' AND id <> 'esc-premios'").run(LUCIA);
+
+    /* ---------- 7. as capturas e os 5 estilos ---------- */
+    if (CAPTURAS) await capturasDe(b, s, 'hoje-redator');
+    else
+      for (const celular of [false, true]) {
+        const { ctx, p, erros } = await abrir(b, s, LUCIA, { celular });
+        await coerente(p, `o Hoje do redator no ${celular ? 'celular' : 'computador'}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+      assert.equal((await como(LUCIA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
+      for (const modo of ['claro', 'escuro']) {
+        const { ctx, p, erros } = await abrir(b, s, LUCIA, { modo });
+        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+        await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
+        await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+        await coerente(p, `o Hoje do redator no ${estilo} ${modo}`);
+        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-redator-computador-claro-${estilo}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    }
+    assert.equal((await como(LUCIA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
+    ok('os 5 estilos, no claro e no escuro, e o celular: as checagens de coerência e nada vaza');
+  } finally {
+    await b.close();
+    await s.descer();
+  }
+}
+
+rodar().then(
+  () => {
+    console.log('ok: os blocos do Redator no Hoje (#273)');
+    process.exit(0);
+  },
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

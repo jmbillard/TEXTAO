@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Comparar } from './ui/Comparar';
 import { Atalhos } from './ui/Atalhos';
 import { Cadastros, abaDaManutencao, manutencaoDosCadastros, type AbaDaManutencao } from './ui/Cadastros';
@@ -364,11 +364,15 @@ export function App() {
   const listaDosRoteiros = useRef<'redator' | 'roteiros' | null>(null);
   if (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro) listaDosRoteiros.current = 'redator';
   if (tela.t === 'roteiros' && !tela.id) listaDosRoteiros.current = 'roteiros';
+  // a folha aberta pelo Hoje (#273: o Continuar, o Novo roteiro, o escrito que voltou) volta para o Hoje; abrir a folha
+  // de outra tela esquece
+  const folhaDoHoje = useRef(false);
+  if (tela.t !== 'roteiros' || !tela.id || tela.envio) folhaDoHoje.current = tela.t === 'hoje';
   const listaDaFolha = listaDosRoteiros.current ?? (areas.includes('redator') ? 'redator' : 'roteiros');
   // a área em que a pessoa está (o seletor e a barra das telas de fora das áreas); os Roteiros (#189) são da área de onde
   // vieram
   const areaAgora = tela.t === 'roteiros' && tela.envio ? null : tela.t === 'roteiros' ? (tela.id ? listaDaFolha : 'roteiros') === 'redator' ? 'redator' : 'designer' : areaDaTela(tela);
-  const voltarAosRoteiros = useCallback(() => ir(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' }), [ir, listaDaFolha]);
+  const voltarAosRoteiros = useCallback(() => ir(folhaDoHoje.current ? { t: 'hoje' } : listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' }), [ir, listaDaFolha]);
   // o voltar do roteiro aberto para ler (#228): para de onde a pessoa veio (a Pauta refaz a rolagem e a ficha; as
   // outras telas, a rolagem), com o rótulo do destino; sem origem conhecida, `padrao` (a lista de Roteiros)
   const voltarDaLeitura = useCallback(
@@ -390,6 +394,8 @@ export function App() {
   }, [tela.t]);
   const abrirNaRevisao = useCallback((id: string) => ir({ t: 'editor', id }, { substituir: true }), [ir]);
   const abrirEscrito = useCallback((id: string) => ir({ t: 'roteiros', id }), [ir]);
+  // os caminhos do Redator a partir do Hoje (#273): a folha de escrita e o roteiro aberto para ler
+  const roteirosDoHoje = useMemo(() => ({ abrirEscrito, abrirRoteiro: (id: string) => ir({ t: 'area', area: 'redator', roteiro: id }) }), [abrirEscrito, ir]);
   const levarAEscrita = useCallback((id: string) => ir({ t: 'roteiros', id }, { substituir: true }), [ir]);
   // o "Buscar na fila" do link quebrado: a fila abre de novo, já com a busca
   const [buscaNaFila, setBuscaNaFila] = useState<{ termo: string; n: number } | null>(null);
@@ -715,7 +721,7 @@ export function App() {
     <ProvedorDaBuscaDaTela>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoDaTela()}>
-      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} />}
+      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} />}
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
@@ -747,7 +753,7 @@ export function App() {
         <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDaDesigner('pauta')} />
       )}
       {tela.t === 'roteiros' && tela.id && !tela.envio && (
-        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator') : topoDaDesigner('roteiros')} />
+        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator') : topoDaDesigner('roteiros')} />
       )}
       {tela.t === 'producoes' && (
         <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} topo={tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes')} />

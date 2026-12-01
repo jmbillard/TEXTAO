@@ -81,6 +81,24 @@
 .hoje-mesa .pauta-recado { margin: 0; }
 .hoje-resumo-arte .ct-num { color: var(--ultra-tinta, var(--ultra)); }
 
+/* os itens do Redator (#273, o `ItemDoRoteiro`, no desenho do item): o estado do ciclo com a cor dele e o quando; no
+   Voltou para você, o que voltou (o comentário e a alteração) embaixo, na letra dos Avisos; o Continuar à direita */
+.prod-card.item.hoje-roteiro { cursor: pointer; }
+.prod-card.item.hoje-roteiro:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.prod-card.item > .prod-linha > .estado-nome { font: 600 12px/1.35 var(--sans); }
+.prod-card.item > .hoje-voltas { grid-area: pe; display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-top: 4px; }
+.hoje-volta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.hoje-volta .hoje-aviso-quem { font-size: 12px; }
+.hoje-volta .hoje-aviso-frase { font-size: 12.5px; -webkit-line-clamp: 2; }
+.prod-card.item > .prod-acoes .hoje-continuar { height: 32px; min-height: 32px; padding: 0 14px; font-size: 13px; }
+/* o pé do bloco: o Novo roteiro do Escrevendo */
+.hoje-bloco-pe { display: flex; padding: 4px 18px 16px; }
+/* o bloco que recolhe (O resto do ciclo): a cabeça toda é o botão, como os grupos das Produções; recolhido, sem o fio */
+.hoje-bloco-cabeca.recolhe { align-items: center; cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color var(--rapido) var(--suave); }
+.hoje-bloco-cabeca.recolhe:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
+.hoje-bloco[data-recolhido] .hoje-bloco-cabeca { border-bottom-color: transparent; }
+.hoje-bloco[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
+
 /* as artes do item: as pílulas da arte (a `ArteDaProducao` com `chip`), a bolinha numerada e o nome; a feita, riscada */
 .artes.so-lista.pa-artes.hoje-artes { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; margin: 2px 0; padding: 0; --vaga-gap: 4px; }
 .artes.so-lista.pa-artes.hoje-artes li.pa-arte.chip { display: inline-flex; padding: 0; border-radius: 12px; }
@@ -147,4 +165,7 @@
   .hoje-artes .pa-arte.chip .arte-linha { height: 40px; min-height: 40px; border-radius: 20px; padding: 0 12px 0 8px; }
   .artes.so-lista.pa-artes.hoje-artes li.pa-arte.chip { border-radius: 20px; }
   .prod-card.item .prod-artes { font-size: 12px; }
+  .prod-card.item > .prod-acoes .hoje-continuar { flex: none; height: 44px; min-height: 44px; padding: 0 18px; margin-left: auto; }
+  .hoje-bloco-pe { padding: 4px 16px 16px; }
+  .hoje-bloco-pe .novo-roteiro { min-height: 44px; }
 }

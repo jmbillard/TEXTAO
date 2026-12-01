@@ -1265,6 +1265,8 @@ export interface MeuRoteiro extends Resumo {
   ciclo: CicloDoRoteiro;
   daArte: string[];
   artes: ArtesDoRoteiro;
+  /** a Produção ligada ao roteiro (pelo card do envio ou pelo Roteiro); null sem nenhuma */
+  producao?: string | null;
 }
 /** Os Roteiros escritos no PROMeiro que a pessoa lê (#189), para a lista de "Roteiros", e se ela pode começar um. */
 export interface RoteirosEscritos {
@@ -1401,7 +1403,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { ProximoDoEditor } from '../modelo/hoje';
+import type { ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
 import type { FotoDoDia } from '../modelo/fotoDaPlanilha';
@@ -2042,11 +2044,13 @@ export interface PautaDoEditorNoHoje {
   recado: LinhaDaPauta[];
   erro?: string;
 }
-/** A leitura do Hoje (#269): os blocos do Designer (os Meus cards e o que Chegou), os do Editor (#272, `pauta`) e as
-    raízes das pastas. */
+/** A leitura do Hoje (#269): os blocos do Designer (os Meus cards e o que Chegou), os do Editor (#272, `pauta`), os do
+    Redator (#273, `roteiros`) e as raízes das pastas. */
 export interface LeituraDoHoje {
   voce: { designer: string | null; editor?: string | null };
   pauta?: PautaDoEditorNoHoje;
+  /** os blocos do Redator (#273), para quem escreve roteiros: Escrevendo, Voltou para você e O resto do ciclo */
+  roteiros?: RoteirosDoRedator & { redator: string | null };
   meus: CardDaProducao[];
   chegou: CardDaProducao[];
   extras: Record<string, ExtrasDoCardNoHoje>;

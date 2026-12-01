@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, mudarArteDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, mudarArteDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, quandoChegou, type CardsDoHoje, type IdDoBloco } from '../modelo/hoje';
+import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, quandoChegou, quandoDoRoteiro, type CardsDoHoje, type IdDoBloco, type RoteiroNoHoje } from '../modelo/hoje';
+import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard } from '../modelo/caminhosDoCard';
 import { separarAsAlteracoes, semOPrefixo } from '../modelo/alteracoes';
@@ -21,7 +22,12 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Bolinha } from './pecasDoCard';
 import { Icone } from './icones';
-import { Conta, NadaNaBusca, Vazio } from './pecas';
+import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio } from './pecas';
+import { Dobra } from './ArtesQueRecolhem';
+import { EtiquetaDeNovo } from './ConversaDoCard';
+import { NomeDaClaquete } from './Apelido';
+import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
+import { BotaoNovoRoteiro } from './MeusRoteiros';
 import { ItemQueAbre, NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
 import { useDesdeDaMarca } from './riscos';
@@ -31,6 +37,7 @@ import { dataPorExtenso, haQuantoTempo } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
+import './areas.css';
 import './hoje.css';
 
 /* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Uma mesa de blocos por assunto,
@@ -40,19 +47,132 @@ import './hoje.css';
    `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
-   etapa da arte escrita como na Pauta e, na arte pronta, o copiar das bases. */
+   etapa da arte escrita como na Pauta e, na arte pronta, o copiar das bases. Os do Redator (#273): Escrevendo (o
+   Continuar e o Novo roteiro), Voltou para você (o comentário ainda não visto e a alteração pedida) e O resto do ciclo,
+   que começa recolhido (a `Dobra`, como os grupos das Produções); os itens no mesmo desenho do `CardDaTela` na forma
+   `item`, com o `ItemDoRoteiro`. */
 
-/** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. */
-export function BlocoDoHoje({ id, titulo, sub, n, rotulo, children }: { id: IdDoBloco; titulo: string; sub?: string; n?: number; rotulo?: string; children: ReactNode }) {
+/** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. Com
+    `recolhe` (#273, O resto do ciclo), a cabeça toda recolhe e mostra, com a seta, e o corpo dobra na `Dobra` (como os
+    grupos das Produções). */
+export function BlocoDoHoje({ id, titulo, sub, n, rotulo, recolhe, children }: { id: IdDoBloco; titulo: string; sub?: string; n?: number; rotulo?: string; recolhe?: { recolhido: boolean; alternar: () => void }; children: ReactNode }) {
+  const cabeca = (
+    <>
+      <h2 id={`hoje-bloco-${id}`}>{titulo}</h2>
+      {sub && <span className="hoje-bloco-sub">{sub}</span>}
+      {n !== undefined && <Conta n={n} rotulo={rotulo ?? `${n}`} />}
+    </>
+  );
+  if (recolhe)
+    return (
+      <section className="hoje-bloco" data-bloco={id} data-recolhido={recolhe.recolhido || undefined} aria-labelledby={`hoje-bloco-${id}`}>
+        <header className="hoje-bloco-cabeca recolhe" onClick={recolhe.alternar} title={recolhe.recolhido ? `Mostrar ${titulo}` : `Recolher ${titulo}`}>
+          <button
+            type="button"
+            className="prod-grupo-chev"
+            aria-expanded={!recolhe.recolhido}
+            aria-controls={`hoje-bloco-${id}-corpo`}
+            aria-label={`${recolhe.recolhido ? 'Mostrar' : 'Recolher'} ${titulo}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              recolhe.alternar();
+            }}
+          >
+            <Icone nome="baixo" tam={16} traco={2.2} />
+          </button>
+          {cabeca}
+        </header>
+        <Dobra id={`hoje-bloco-${id}-corpo`} dobrada={recolhe.recolhido} className="hoje-bloco-corpo">
+          {children}
+        </Dobra>
+      </section>
+    );
   return (
     <section className="hoje-bloco" data-bloco={id} aria-labelledby={`hoje-bloco-${id}`}>
-      <header className="hoje-bloco-cabeca">
-        <h2 id={`hoje-bloco-${id}`}>{titulo}</h2>
-        {sub && <span className="hoje-bloco-sub">{sub}</span>}
-        {n !== undefined && <Conta n={n} rotulo={rotulo ?? `${n}`} />}
-      </header>
+      <header className="hoje-bloco-cabeca">{cabeca}</header>
       <div className="hoje-bloco-corpo">{children}</div>
     </section>
+  );
+}
+
+/** A bolinha de cada estado do ciclo do roteiro: o Escrevendo é a do roteiro sendo escrito; Em revisão, a da Entrada. */
+const BOLINHA_DO_CICLO: Record<EstadoDoCiclo, string> = { escrevendo: 'escrevendo', aprovacao: 'entrada', aprovado: 'entrada', revisao: 'entrada', produzindo: 'produzindo', entregue: 'entregue', exibido: 'arquivada' };
+const nomeDoEstado = (e: EstadoDoCiclo) => CICLO.find((c) => c.id === e)?.nome ?? '';
+
+/** O roteiro na busca da lupa: a claquete, o título, a atração ou quem comentou e pediu, e o que disse. */
+const casaORoteiro = (r: RoteiroNoHoje, termo: string) => {
+  const t = nomeComparavel(termo);
+  return !t || [r.claquete, r.titulo, r.atracao, apelidoDoRoteiro(r.id) ?? '', r.comentario?.quem.nome ?? '', r.comentario?.texto ?? '', r.alteracao?.quem.nome ?? '', r.alteracao?.texto ?? ''].some((x) => nomeComparavel(x).includes(t));
+};
+
+/** O que voltou para o redator, como o aviso escreve: "Fulano comentou · 8h47" e o que disse; "pediu uma alteração". */
+function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentario']>; como: 'comentario' | 'alteracao'; hoje: string }) {
+  const quando = quandoDoAviso(v.quando, hoje);
+  const fez = como === 'alteracao' ? oQueFez({ tipo: 'alteracao', n: v.n }) : v.n === 1 ? 'comentou' : `fez ${v.n} comentários`;
+  return (
+    <span className="hoje-volta" data-volta={como}>
+      <span className="hoje-aviso-quem">
+        <b>{v.quem.nome}</b> {fez}
+        {quando && <span className="hoje-aviso-quando"> · {quando}</span>}
+      </span>
+      {v.texto && <span className="hoje-aviso-frase">“{v.texto}”</span>}
+    </span>
+  );
+}
+
+/**
+ * O roteiro do Redator no Hoje (#273): o mesmo desenho do item do `CardDaTela` (a bolinha do estado à esquerda, a
+ * claquete ou o título e a atração numa linha, o estado do ciclo e o quando embaixo, a marca "mudou" no lugar dela e o
+ * botão à direita), para o roteiro, que não é uma Produção. No Voltou para você, o comentário e a alteração embaixo.
+ * O clique abre o roteiro (o escrito, na folha de escrita).
+ */
+function ItemDoRoteiro({ r, hoje, mudou, abrir, botao }: { r: RoteiroNoHoje; hoje: string; mudou: boolean; abrir: () => void; botao?: ReactNode }) {
+  useApelidos();
+  const apelido = apelidoDoRoteiro(r.id);
+  const nome = apelido || r.claquete;
+  const mexido = r.quando ? haQuantoTempo(r.quando) : '';
+  const quando = r.estado === 'escrevendo' ? (mexido ? `mexido ${mexido === 'agora há pouco' ? 'agora' : mexido}` : '') : quandoDoRoteiro(r.estado, r.quando, hoje);
+  const atracao = [r.atracao, r.praca].filter(Boolean).join(' · ');
+  return (
+    <div
+      className="prod-card item hoje-roteiro"
+      data-roteiro={r.id}
+      data-estado={r.estado}
+      tabIndex={0}
+      onClick={(e) => !(e.target as HTMLElement).closest('button, a') && abrir()}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && e.key === 'Enter') {
+          e.preventDefault();
+          abrir();
+        }
+      }}
+    >
+      <BolinhaDeEstado estado={BOLINHA_DO_CICLO[r.estado]} />
+      <span className="prod-identidade">
+        <span className="prod-identidade-texto">
+          <span className="prod-claquete">
+            <span className="prod-claquete-texto" title={apelido ? `Claquete: ${r.claquete}` : undefined}>
+              {nome ? <NomeDaClaquete nome={nome} /> : r.titulo || 'Sem título'}
+            </span>
+          </span>
+          <Vagas eixo="x" itens={mudou ? ['mudou'] : []} chave={(k) => k}>
+            {() => <EtiquetaDeNovo className="prod-pedido-novo prod-mudou" texto="mudou" titulo="Mudou desde a última vez que você abriu o card" />}
+          </Vagas>
+          {atracao && <span className="prod-atracao">{atracao}</span>}
+        </span>
+      </span>
+      <span className="prod-linha">
+        <b className={`estado-nome e-${r.estado}`}>{nomeDoEstado(r.estado)}</b>
+        {quando && <span className="hoje-chegou">{quando}</span>}
+      </span>
+      {(r.comentario || r.alteracao) && (
+        <span className="hoje-voltas">
+          {r.comentario && <VoltaNoItem v={r.comentario} como="comentario" hoje={hoje} />}
+          {r.alteracao && <VoltaNoItem v={r.alteracao} como="alteracao" hoje={hoje} />}
+        </span>
+      )}
+      {botao && <span className="prod-acoes">{botao}</span>}
+    </div>
   );
 }
 
@@ -211,13 +331,24 @@ function AvisoNoHoje({ a, hoje, abrir, tirar }: { a: AvisoDoHoje; hoje: string; 
   );
 }
 
-export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void }) {
+/** Os caminhos do Redator a partir do Hoje (#273): a folha de escrita (o Continuar, o Novo roteiro e o escrito que
+    voltou) e o roteiro aberto para ler (o que chegou de fora). */
+export interface RoteirosNoHoje {
+  abrirEscrito: (id: string) => void;
+  abrirRoteiro: (id: string) => void;
+}
+
+export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRoteiros }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void; roteiros?: RoteirosNoHoje }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
   const temOsDoDesigner = doTrabalho.some((b) => b === 'meus' || b === 'chegou');
   const temOsDoEditor = doTrabalho.some((b) => b === 'pauta' || b === 'proximos');
-  const temBlocos = temOsDoDesigner || temOsDoEditor;
+  const temOsDoRedator = doTrabalho.some((b) => b === 'escrevendo' || b === 'voltou' || b === 'ciclo');
+  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator;
+  // O resto do ciclo do Redator (#273) começa recolhido
+  const [cicloRecolhido, setCicloRecolhido] = useState(true);
+  const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
   const [cardsDoServidor, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
@@ -238,6 +369,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const enfeite = useEnfeite();
   const [caixinhaDoAviso, setCaixinhaDoAviso] = useState<Desfazivel | null>(null);
   const designer = lido?.voce.designer ?? null;
+  const roteiros = lido?.roteiros ?? null;
   const reler = useRef<() => void>(() => {});
   useRelerQuandoMudar(useCallback(() => reler.current(), []));
   useEffect(() => {
@@ -370,6 +502,34 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const proximos = (pauta?.proximos ?? []).filter((i) => casa(i.card, busca));
   // o resumo do Editor: quantas do hoje dele já têm a arte entregue (a contagem do dia da Pauta)
   const nComArte = (pauta?.hoje ?? []).filter((i) => i.card.etapa === 'entregue').length;
+  // os do Redator (#273)
+  const escrevendo = (roteiros?.escrevendo ?? []).filter((r) => casaORoteiro(r, busca));
+  const voltouParaVoce = (roteiros?.voltou ?? []).filter((r) => casaORoteiro(r, busca));
+  const restoDoCiclo = (roteiros?.ciclo ?? []).filter((r) => casaORoteiro(r, busca));
+  /** Abrir o roteiro: o escrito na folha de escrita, o que chegou de fora para ler; a Produção dele conta como vista. */
+  const abrirORoteiro = (r: RoteiroNoHoje) => {
+    if (r.producao) {
+      tirarAMarca(r.producao);
+      marcarCardAberto(r.producao);
+    }
+    if (r.escrito) caminhosDosRoteiros?.abrirEscrito(r.escrito);
+    else caminhosDosRoteiros?.abrirRoteiro(r.id);
+  };
+  const itemDoRoteiro = (r: RoteiroNoHoje) => (
+    <ItemDoRoteiro
+      r={r}
+      hoje={hoje}
+      mudou={!!r.producao && mudou.has(r.producao)}
+      abrir={() => abrirORoteiro(r)}
+      botao={
+        r.estado === 'escrevendo' && r.escrito ? (
+          <button type="button" className="botao primario hoje-continuar" onClick={() => abrirORoteiro(r)}>
+            Continuar
+          </button>
+        ) : undefined
+      }
+    />
+  );
 
   const item = (c: CardDaProducao, seu: boolean) => (
     <CardDaTela
@@ -412,6 +572,49 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   );
 
   const bloco = (id: IdDoBloco): ReactNode => {
+    if (id === 'escrevendo')
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Escrevendo" n={escrevendo.length} rotulo={`${escrevendo.length} ${escrevendo.length === 1 ? 'roteiro sendo escrito' : 'roteiros sendo escritos'}`}>
+          <ul className="hoje-lista">
+            <Vagas itens={escrevendo} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro sendo escrito</Vazio>}>
+              {itemDoRoteiro}
+            </Vagas>
+          </ul>
+          {caminhosDosRoteiros && (
+            <div className="hoje-bloco-pe">
+              <BotaoNovoRoteiro abrir={caminhosDosRoteiros.abrirEscrito} falhou={setRecusaDoRoteiro} />
+            </div>
+          )}
+        </BlocoDoHoje>
+      );
+    if (id === 'voltou')
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Voltou para você" n={voltouParaVoce.length} rotulo={`${voltouParaVoce.length} ${voltouParaVoce.length === 1 ? 'roteiro voltou' : 'roteiros voltaram'}`}>
+          <ul className="hoje-lista">
+            <Vagas itens={voltouParaVoce} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada voltou para você</Vazio>}>
+              {itemDoRoteiro}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
+    if (id === 'ciclo')
+      return (
+        <BlocoDoHoje
+          key={id}
+          id={id}
+          titulo="O resto do ciclo"
+          n={restoDoCiclo.length}
+          rotulo={`${restoDoCiclo.length} ${restoDoCiclo.length === 1 ? 'roteiro no ciclo' : 'roteiros no ciclo'}`}
+          // com a busca, o bloco mostra o que achou
+          recolhe={{ recolhido: cicloRecolhido && !buscando, alternar: () => setCicloRecolhido((r) => !r) }}
+        >
+          <ul className="hoje-lista">
+            <Vagas itens={restoDoCiclo} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro seu no ciclo</Vazio>}>
+              {itemDoRoteiro}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
     if (id === 'recado') {
       // o recado do dia da coordenação (a peça da Pauta), abrindo a vaga quando chega e fechando quando sai
       const recado = pauta?.recado ?? [];
@@ -511,6 +714,17 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
                       <NumeroQueConta valor={nComArte} um={`de ${pauta.hoje.length} com a arte entregue`} varios={`de ${pauta.hoje.length} com a arte entregue`} />
                     </span>
                   )}
+                  {/* o do Redator (#273): quantos ele está escrevendo e, quando há, quantos voltaram para ele */}
+                  {temOsDoRedator && roteiros && (
+                    <>
+                      <span>
+                        <NumeroQueConta valor={roteiros.escrevendo.length} um="escrevendo" varios="escrevendo" />
+                      </span>
+                      <ItemQueAbre ver={roteiros.voltou.length > 0} classe="hoje-resumo-voltou">
+                        <NumeroQueConta valor={roteiros.voltou.length} um="voltou para você" varios="voltaram para você" />
+                      </ItemQueAbre>
+                    </>
+                  )}
                 </p>
               )}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />
@@ -520,9 +734,9 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
                 {erro}
               </p>
             )}
-            {(etapa.recusa || prazo.recusa || recusaDaArte || avisos.recusa) && (
+            {(etapa.recusa || prazo.recusa || recusaDaArte || avisos.recusa || recusaDoRoteiro) && (
               <p className="prod-recusa" role="alert">
-                <span>{etapa.recusa || prazo.recusa || recusaDaArte || avisos.recusa}</span>
+                <span>{etapa.recusa || prazo.recusa || recusaDaArte || avisos.recusa || recusaDoRoteiro}</span>
                 <button
                   type="button"
                   className="botao-texto"
@@ -530,6 +744,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
                     etapa.setRecusa('');
                     prazo.limparRecusa();
                     setRecusaDaArte('');
+                    setRecusaDoRoteiro('');
                     avisos.limparRecusa();
                   }}
                 >

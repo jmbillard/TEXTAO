@@ -81,6 +81,30 @@ function LixoDoRoteiro({ r, descarte }: { r: Resumo; descarte?: Descarte }) {
   );
 }
 
+/** O Novo roteiro (#189): o roteiro nasce sendo escrito e a folha de escrita abre com ele. A mesma peça na lista de
+    "Roteiros" e no bloco Escrevendo do Hoje (#273). `comecou` avisa quem usa enquanto o roteiro nasce. */
+export function BotaoNovoRoteiro({ abrir, falhou, ocupado = false, comecou }: { abrir: (id: string) => void; falhou: (erro: string) => void; ocupado?: boolean; comecou?: (sim: boolean) => void }) {
+  const [comecando, setComecando] = useState(false);
+  const comecar = () => {
+    if (comecando) return;
+    setComecando(true);
+    comecou?.(true);
+    comecarRoteiro().then(
+      (r) => abrir(r.id),
+      (e) => {
+        setComecando(false);
+        comecou?.(false);
+        falhou(e instanceof Error ? e.message : 'Não deu para começar o roteiro.');
+      },
+    );
+  };
+  return (
+    <button type="button" className="botao primario novo-roteiro" onClick={comecar} disabled={comecando || ocupado}>
+      <Icone nome="mais" tam={14} traco={2.2} /> Novo roteiro
+    </button>
+  );
+}
+
 const OUTRO: Record<AreaDosRoteiros, { campo: 'redator' | 'editor'; rotulo: string }> = {
   redator: { campo: 'editor', rotulo: 'edição' },
   editor: { campo: 'redator', rotulo: 'redator' },
@@ -498,17 +522,6 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
 
   // "Roteiros" (#189, #231): Meus e Todos, cada uma com quantos há (com a busca e o filtro); o Novo roteiro abre a folha
   const totalDaAba = (a: AbaDosRoteiros) => ((a === 'todos' ? todosLidos : meusLidos)?.roteiros ?? []).filter((r) => !fora?.has(r.id) && naLista(r)).length;
-  const comecar = () => {
-    if (!escrita || comecando) return;
-    setComecando(true);
-    comecarRoteiro().then(
-      (r) => escrita.abrir(r.id),
-      (e) => {
-        setComecando(false);
-        setErro(e instanceof Error ? e.message : 'Não deu para começar o roteiro.');
-      },
-    );
-  };
   const ICONE_DA_ABA: Record<AbaDosRoteiros, NomeIcone> = { meus: 'pessoa', todos: 'pessoas' };
   // a aba Todos só para quem vê os roteiros de todos; com uma aba só, nenhuma
   const abasVistas = ABAS_DOS_ROTEIROS.filter((a) => a.id === 'meus' || admin);
@@ -555,9 +568,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
                   >
                     <Icone nome="importar" tam={14} traco={2} /> {deFora.lendo ? 'Lendo…' : 'Abrir arquivo'}
                   </button>
-                  <button type="button" className="botao primario novo-roteiro" onClick={comecar} disabled={comecando || !!deFora.lendo}>
-                    <Icone nome="mais" tam={14} traco={2.2} /> Novo roteiro
-                  </button>
+                  <BotaoNovoRoteiro abrir={escrita.abrir} falhou={setErro} ocupado={!!deFora.lendo} comecou={setComecando} />
                 </>
               )}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />

@@ -102,7 +102,7 @@ import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { cardDeFilmeEntra, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, cardsDoHoje, cardsQueMudaram, pautaDoEditor } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, cardsDoHoje, cardsQueMudaram, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
@@ -3108,6 +3108,87 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
+   * "Meus roteiros" do Redator ou do Editor (#101), o mesmo para a rota e para o Hoje do Redator (#273): os roteiros
+   * guardados no PROMeiro em que a pessoa é o redator (ou o editor), cada um com o ciclo (#102), quem da arte está com
+   * ele, as artes (#104) e a Produção ligada. Com `de` (o administrador, #105), os de todos ou os de uma pessoa.
+   */
+  async function meusRoteirosDaArea(eu, area, de = null) {
+    const nome = (await areas.quemE(eu.email, cadastros))[area]?.nome ?? null;
+    // cada um com o ciclo (#102): o estado e os passos com data, e quem da arte está com ele (os designers da Produção)
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD no horário de Brasília
+    // e as artes do roteiro aberto (#104): as da revisão e as do designer, com o estado, pela Produção
+    const artesDe = (r, producao) => {
+      try {
+        return artesComOEstado(r.meta, JSON.parse(q.um.get(r.id)?.doc ?? 'null') ?? { type: 'doc', content: [] }, producao);
+      } catch (e) {
+        console.warn(`[meus-roteiros] as artes de ${r.id}: ${e instanceof Error ? e.message : e}`);
+        return { lista: [], aProduzir: r.nArtes ?? 0, entregues: 0 };
+      }
+    };
+    const comOCiclo = (r) => {
+      const enviado = r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado' ? r.trello : null;
+      const producao = producoes.doRoteiro({ roteiro: r.id, card: enviado?.card });
+      // o Roteiro sendo escrito (#189) ainda não chegou à fila: o ciclo está no Escrevendo, desde que ele começou
+      const escrito = r.escrito ? { escrito: r.escrito, escritoEm: r.criadoEm ?? null } : {};
+      const chegouEm = r.escrito === 'sendo-escrito' ? null : (q.chegou.get(r.id)?.criado_em ?? null);
+      const fatos = { chegouEm, enviadoEm: enviado?.em ?? null, producao, dataExibicao: r.meta?.dataExibicao, ...escrito };
+      return { ...r, ciclo: cicloDoRoteiro(fatos, hoje), daArte: producao?.designers ?? [], artes: artesDe(r, producao), producao: producao?.id ?? null };
+    };
+    // no Redator, os Roteiros sendo escritos no PROMeiro (#189) entram no Escrevendo: os que a pessoa lê, para o
+    // administrador; os dela (do autor), para os outros, também sem cadastro de redator (a coordenação, #189)
+    const escritos = area === 'redator' ? resumosPara(eu, { escritos: true }).filter((r) => r.escrito === 'sendo-escrito') : [];
+    if (de !== null) {
+      const todos = deTodos([...resumosPara(eu), ...escritos], area, de || 'todos', (await areas.nomesDosCadastros(cadastros))[area]);
+      return { area, nome, de: de || 'todos', pessoas: todos.pessoas, roteiros: todos.roteiros.map(comOCiclo) };
+    }
+    const meusEscritos = escritos.filter((r) => r.meu);
+    const daFila = nome ? dosMeusRoteiros(resumosPara(eu), area, nome) : [];
+    // o último envio de um Roteiro que a pessoa escreveu (#194) é dela no Redator, também sem o cadastro de redator
+    if (area === 'redator') for (const r of resumosPara(eu)) if (r.escritoDe && r.meu && !daFila.some((x) => x.id === r.id)) daFila.push(r);
+    // o último envio abre o escrito (#194): ele leva a bolinha dos avisos do escrito, os comentários e as sugestões
+    // da revisão (#196) que chegaram depois do Enviar
+    const avisosDosEscritos = area === 'redator' && daFila.some((r) => r.escritoDe) ? comentarios.naoVistos(eu.email) : {};
+    const comAviso = (r) => (r.escritoDe && avisosDosEscritos[r.escritoDe] ? { ...r, avisos: avisosDosEscritos[r.escritoDe] } : r);
+    return { area, nome, roteiros: [...meusEscritos, ...daFila.map(comAviso)].map(comOCiclo) };
+  }
+
+  /**
+   * Os blocos do Redator no Hoje (#273, `roteirosDoRedator` em src/modelo/hoje.ts), dos "Meus roteiros" do Redator: o
+   * que ele está escrevendo, o que voltou para ele (o comentário mais novo ainda não visto no Roteiro escrito, e as
+   * alterações pedidas por outra pessoa na Produção do roteiro, dos últimos dias, ainda por fazer) e o resto do ciclo.
+   * Só o que o PROMeiro guarda: nada do Trello.
+   */
+  async function roteirosDoRedatorNoHoje(eu, nomes) {
+    const { nome, roteiros } = await meusRoteirosDaArea(eu, 'redator');
+    const naoVistos = comentarios.ultimosNaoVistos(eu.email);
+    const dasProducoes = new Set(roteiros.map((r) => r.producao).filter(Boolean));
+    const desde = new Date(Date.now() - DIAS_DOS_AVISOS * 86_400_000).toISOString();
+    const eventos = dasProducoes.size ? producoes.incluidasDesde(desde).filter((e) => dasProducoes.has(e.producao)) : [];
+    const artes = (id) => producoes.naJanela(id)?.artes.map((a) => ({ nome: a.nome, feita: !!a.feita })) ?? null;
+    const alteracoes = alteracoesParaORedator(eventos, { email: eu.email, nomes: [...nomes, nome ?? ''], artes });
+    const naTela = roteiros.map((r) => {
+      const escrito = r.escrito ? r.id : (r.escritoDe ?? null);
+      const comentario = escrito ? naoVistos[escrito] : undefined;
+      const alteracao = r.producao ? alteracoes[r.producao] : undefined;
+      const agora = r.ciclo.passos.find((p) => p.situacao === 'agora');
+      return {
+        id: r.id,
+        escrito,
+        claquete: String(r.meta?.claquete ?? ''),
+        titulo: String(r.meta?.titulo ?? ''),
+        atracao: String(r.meta?.programa ?? ''),
+        praca: String(r.meta?.praca ?? ''),
+        estado: r.ciclo.estado,
+        quando: r.ciclo.estado === 'escrevendo' ? r.atualizadoEm : (agora?.quando ?? null),
+        producao: r.producao ?? null,
+        ...(comentario ? { comentario } : {}),
+        ...(alteracao ? { alteracao } : {}),
+      };
+    });
+    return { redator: nome, ...roteirosDoRedator(naTela) };
+  }
+
+  /**
    * A pauta do Editor no Hoje (#272, `pautaDoEditor` em src/modelo/hoje.ts): as posições dele de hoje até os próximos
    * dias, pela mesma junção da Pauta (a do Teable e a publicada) e o mesmo cruzamento com a Produção (a da praça da
    * claquete, como nas Produções da edição), unidas às Produções em que ele é o editor gravado. Junto, o recado do dia
@@ -4654,43 +4735,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // o administrador vê os roteiros de todos (#105): "de=todos" ou "de=<nome>"; para os outros, o pedido é recusado
       const de = new URL(req.url, 'http://x').searchParams.get('de');
       if (de !== null && !pode(eu, 'roteiros-de-todos')) return json(res, 403, { erro: 'Só quem vê os roteiros de todos pede "de todos".' });
-      const nome = (await areas.quemE(eu.email, cadastros))[area]?.nome ?? null;
-      // cada um com o ciclo (#102): o estado e os passos com data, e quem da arte está com ele (os designers da Produção)
-      const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD no horário de Brasília
-      // e as artes do roteiro aberto (#104): as da revisão e as do designer, com o estado, pela Produção
-      const artesDe = (r, producao) => {
-        try {
-          return artesComOEstado(r.meta, JSON.parse(q.um.get(r.id)?.doc ?? 'null') ?? { type: 'doc', content: [] }, producao);
-        } catch (e) {
-          console.warn(`[meus-roteiros] as artes de ${r.id}: ${e instanceof Error ? e.message : e}`);
-          return { lista: [], aProduzir: r.nArtes ?? 0, entregues: 0 };
-        }
-      };
-      const comOCiclo = (r) => {
-        const enviado = r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado' ? r.trello : null;
-        const producao = producoes.doRoteiro({ roteiro: r.id, card: enviado?.card });
-        // o Roteiro sendo escrito (#189) ainda não chegou à fila: o ciclo está no Escrevendo, desde que ele começou
-        const escrito = r.escrito ? { escrito: r.escrito, escritoEm: r.criadoEm ?? null } : {};
-        const chegouEm = r.escrito === 'sendo-escrito' ? null : (q.chegou.get(r.id)?.criado_em ?? null);
-        const fatos = { chegouEm, enviadoEm: enviado?.em ?? null, producao, dataExibicao: r.meta?.dataExibicao, ...escrito };
-        return { ...r, ciclo: cicloDoRoteiro(fatos, hoje), daArte: producao?.designers ?? [], artes: artesDe(r, producao) };
-      };
-      // no Redator, os Roteiros sendo escritos no PROMeiro (#189) entram no Escrevendo: os que a pessoa lê, para o
-      // administrador; os dela (do autor), para os outros, também sem cadastro de redator (a coordenação, #189)
-      const escritos = area === 'redator' ? resumosPara(eu, { escritos: true }).filter((r) => r.escrito === 'sendo-escrito') : [];
-      if (de !== null) {
-        const todos = deTodos([...resumosPara(eu), ...escritos], area, de || 'todos', (await areas.nomesDosCadastros(cadastros))[area]);
-        return json(res, 200, { area, nome, de: de || 'todos', pessoas: todos.pessoas, roteiros: todos.roteiros.map(comOCiclo) });
-      }
-      const meusEscritos = escritos.filter((r) => r.meu);
-      const daFila = nome ? dosMeusRoteiros(resumosPara(eu), area, nome) : [];
-      // o último envio de um Roteiro que a pessoa escreveu (#194) é dela no Redator, também sem o cadastro de redator
-      if (area === 'redator') for (const r of resumosPara(eu)) if (r.escritoDe && r.meu && !daFila.some((x) => x.id === r.id)) daFila.push(r);
-      // o último envio abre o escrito (#194): ele leva a bolinha dos avisos do escrito, os comentários e as sugestões
-      // da revisão (#196) que chegaram depois do Enviar
-      const avisosDosEscritos = area === 'redator' && daFila.some((r) => r.escritoDe) ? comentarios.naoVistos(eu.email) : {};
-      const comAviso = (r) => (r.escritoDe && avisosDosEscritos[r.escritoDe] ? { ...r, avisos: avisosDosEscritos[r.escritoDe] } : r);
-      return json(res, 200, { area, nome, roteiros: [...meusEscritos, ...daFila.map(comAviso)].map(comOCiclo) });
+      return json(res, 200, await meusRoteirosDaArea(eu, area, de));
     }
     if (caminho === '/api/eu/tour') {
       // a pessoa viu o tour da revisão: o convite não aparece mais, em nenhum navegador
@@ -5090,8 +5135,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // por entregar) com as artes do checklist e o que o caminho da saída pede (as pastas da atração, o ajuste do card e
       // a categoria), e o que Chegou (a Entrada sem designer, nas praças em que ele pega) com quando entrou. Os do Editor
       // (#272), para quem edita: o recado do dia, a pauta dele (o hoje e os próximos dias, a união da pauta com as
-      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho das bases pede. Só o que
-      // o PROMeiro guarda (e a Pauta, como a tela da Pauta lê): nada do Trello
+      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho das bases pede. Os do
+      // Redator (#273), para quem escreve: Escrevendo, Voltou para você e O resto do ciclo. Só o que o PROMeiro guarda (e
+      // a Pauta, como a tela da Pauta lê): nada do Trello
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const designer = pode(eu, 'producoes') ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null;
       const editor = pode(eu, 'editar') ? ((await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome ?? null) : null;
@@ -5099,7 +5145,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
       const cadastro = await atracoesDoCadastro();
       const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
-      if (!designer && !editor) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [] });
+      const escreve = pode(eu, 'escrever');
+      if (!designer && !editor && !escreve) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [] });
       /** O que o caminho do card pede (a saída para o designer, as bases para o editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -5117,11 +5164,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const daPauta = editor ? await pautaDoEditorNoHoje(editor, new Set([...meus, ...chegou].map((c) => c.id)), atracaoDaClaquete) : null;
       for (const c of daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []) extras[c.id] ??= await caminhosDe(c);
       const naTela = [...meus, ...chegou, ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : [])];
+      // os do Redator (#273): o que ele escreve, o que voltou para ele e o resto do ciclo (a marca "mudou" pela Produção)
+      const roteiros = escreve ? await roteirosDoRedatorNoHoje(eu, [designer ?? '', editor ?? '', eu.nome ?? '']) : null;
+      const dosRoteiros = roteiros ? [...roteiros.voltou, ...roteiros.ciclo].map((r) => r.producao).filter(Boolean) : [];
       // a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que esta pessoa os abriu
-      const abertos = cardsAbertos.abertos(eu.email, naTela.map((c) => c.id));
+      const abertos = cardsAbertos.abertos(eu.email, [...naTela.map((c) => c.id), ...dosRoteiros]);
       const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
-      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}) });
+      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}) });
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
