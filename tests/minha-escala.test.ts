@@ -1,9 +1,9 @@
-/* Minha escala no Hoje (#320): a semana da pessoa (os 7 dias a partir de hoje: o turno, a folga, a ausência), os
-   próximos plantões do mês e a regra do plantão, a mesma para a escala da arte e a da edição. O dia é o de São Paulo.
-   Nomes inventados. */
+/* Minha escala no Hoje (#320; #323: 21 dias): os dias da pessoa (os 21 a partir de hoje: o turno, a folga, a
+   ausência), agrupados por semana, os próximos plantões nos mesmos 21 dias e a regra do plantão, a mesma para a escala
+   da arte e a da edição. O dia é o de São Paulo. Nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { blocosDoHoje } from '../src/modelo/hoje';
-import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
+import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, semanasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
 import { turnoDaArteNoDia, type EscalaDaArte } from '../src/modelo/escalaDaArte';
 import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
@@ -45,33 +45,42 @@ describe('a regra do plantão', () => {
 });
 
 describe('os dias da minha escala', () => {
-  it('de hoje até o fim do mês, e pelo menos os 7 dias da semana (perto do fim do mês, entram dias do seguinte)', () => {
+  it('os 21 dias a partir de hoje, atravessando o mês', () => {
     const dias = diasDaMinhaEscala(TER);
+    expect(dias).toHaveLength(21);
     expect(dias[0]).toBe(TER);
-    expect(dias.at(-1)).toBe('2026-12-31');
-    expect(diasDaMinhaEscala('2026-12-29')).toEqual(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']);
+    expect(dias.at(-1)).toBe('2026-12-21');
+    expect(diasDaMinhaEscala('2026-12-29').slice(0, 4)).toEqual(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
+    expect(diasDaMinhaEscala('2026-12-29').at(-1)).toBe('2027-01-18');
   });
 });
 
-describe('a semana e os próximos plantões', () => {
+describe('os dias e os próximos plantões', () => {
   const dias = diasDaMinhaEscala(TER).map((dia, i): DiaNaEscala => (i === 2 ? { dia, estado: 'folga', motivo: '' } : trabalha(dia)));
 
-  it('a semana são os 7 dias a partir de hoje; os plantões, os de hoje até o fim do mês', () => {
+  it('os dias são os 21 a partir de hoje; os plantões, os desses mesmos 21 dias', () => {
     const m = minhaEscala(dias, Date.parse('2026-12-01T15:00:00Z'))!;
     expect(m.hoje).toBe(TER);
-    expect(m.semana.map((d) => d.dia)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07']);
-    expect(m.semana[2]).toEqual({ dia: '2026-12-03', estado: 'folga', motivo: '' });
-    // os fins de semana do mês em que trabalha
-    expect(m.plantoes.map((d) => d.dia)).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20', '2026-12-26', '2026-12-27']);
+    expect(m.dias.map((d) => d.dia)).toEqual(diasDaMinhaEscala(TER));
+    expect(m.dias[2]).toEqual({ dia: '2026-12-03', estado: 'folga', motivo: '' });
+    // os fins de semana em que trabalha, nos 21 dias (até 21/12)
+    expect(m.plantoes.map((d) => d.dia)).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20']);
+  });
+
+  it('a virada do mês não esconde plantão: em 28/12, os plantões de janeiro entram', () => {
+    const dias28 = diasDaMinhaEscala('2026-12-28').map((dia) => trabalha(dia));
+    const m = minhaEscala(dias28, Date.parse('2026-12-28T15:00:00Z'))!;
+    expect(m.plantoes.map((d) => d.dia)).toEqual(['2027-01-02', '2027-01-03', '2027-01-09', '2027-01-10', '2027-01-16', '2027-01-17']);
   });
 
   it('o hoje é o de São Paulo: às 23h de 30/11 em São Paulo (2h de 1/12 em UTC) ainda é 30/11', () => {
     const daVespera = [trabalha('2026-11-29'), trabalha('2026-11-30'), ...dias];
     const m = minhaEscala(daVespera, Date.parse('2026-12-01T02:00:00Z'))!;
     expect(m.hoje).toBe('2026-11-30');
-    expect(m.semana[0].dia).toBe('2026-11-30');
-    // o mês é novembro: os plantões de dezembro ainda não entram
-    expect(m.plantoes).toEqual([]);
+    expect(m.dias[0].dia).toBe('2026-11-30');
+    expect(m.dias).toHaveLength(21);
+    // os plantões de dezembro entram (os 21 dias vão até 20/12)
+    expect(m.plantoes[0].dia).toBe('2026-12-05');
   });
 
   it('a folga e a ausência num fim de semana não são plantão', () => {
@@ -81,6 +90,34 @@ describe('a semana e os próximos plantões', () => {
 
   it('sem escala nenhuma nos dias, não há bloco (null)', () => {
     expect(minhaEscala(diasDaMinhaEscala(TER).map((dia): DiaNaEscala => ({ dia, estado: 'sem', motivo: '' })), Date.parse('2026-12-01T15:00:00Z'))).toBeNull();
+  });
+});
+
+describe('as semanas da minha escala', () => {
+  const dosDias = (hoje: string) => diasDaMinhaEscala(hoje).map((dia) => trabalha(dia));
+
+  it('de segunda a domingo, com o período; os plantões de cada uma; abertas as que têm os 7 dias a partir de hoje', () => {
+    const s = semanasDaMinhaEscala(dosDias(TER), TER);
+    expect(s.map((x) => [x.segunda, x.periodo, x.dias.length, x.plantoes, x.atual, x.recolhida])).toEqual([
+      ['2026-11-30', '1 a 6/12', 6, 2, true, false],
+      ['2026-12-07', '7 a 13/12', 7, 2, false, false],
+      ['2026-12-14', '14 a 20/12', 7, 2, false, true],
+      ['2026-12-21', '21/12', 1, 0, false, true],
+    ]);
+  });
+
+  it('na segunda, três semanas inteiras; só a primeira aberta', () => {
+    const s = semanasDaMinhaEscala(dosDias('2026-12-07'), '2026-12-07');
+    expect(s.map((x) => [x.periodo, x.dias.length, x.recolhida])).toEqual([
+      ['7 a 13/12', 7, false],
+      ['14 a 20/12', 7, true],
+      ['21 a 27/12', 7, true],
+    ]);
+  });
+
+  it('a semana da virada do mês escreve os dois meses', () => {
+    const s = semanasDaMinhaEscala(dosDias('2026-12-28'), '2026-12-28');
+    expect(s.map((x) => x.periodo)).toEqual(['28/12 a 3/1', '4 a 10/1', '11 a 17/1']);
   });
 });
 
