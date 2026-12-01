@@ -106,14 +106,18 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
     try {
       const p = producoes.uma(id);
       const texto = producoes.textoDe(id);
-      if (!p?.roteiroId || !texto?.visto || !reescreverNoRoteiro || !renomear.length) return [];
+      if (!p?.roteiroId || !texto || !reescreverNoRoteiro || !renomear.length) return [];
+      // #339: o texto que ainda não foi lido (sem o visto) vale como está agora
+      const visto = texto.visto ?? itensDoTexto(texto.meta, texto.doc);
       const k = chaveDeArte;
       const nomes = producoes.nomesDasArtes(id);
-      const { doCard } = casarPeloTexto(texto.visto, p.artes, nomes.antigos);
+      const { doCard } = casarPeloTexto(visto, p.artes, nomes.antigos);
       const pares = renomear.flatMap((r) => {
-        const j = doCard.findIndex((a) => a !== null && k(a) === k(r.depois));
-        if (j < 0 || k(texto.visto[j]) === k(r.depois)) return [];
-        return [{ antes: texto.visto[j], depois: r.depois, de: r }];
+        let j = doCard.findIndex((a) => a !== null && k(a) === k(r.depois));
+        // #339: o texto que ainda diz o nome de antes, igual (o desfazer da lista, o nome novo sem nada parecido)
+        if (j < 0) j = visto.findIndex((t) => k(t) === k(r.antes));
+        if (j < 0 || k(visto[j]) === k(r.depois)) return [];
+        return [{ antes: visto[j], depois: r.depois, de: r }];
       });
       if (!pares.length) return [];
       const quemNoHistorico = quem ?? (pares[0].de.quem ? { email: '', nome: pares[0].de.quem } : null);

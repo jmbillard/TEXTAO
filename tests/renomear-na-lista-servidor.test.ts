@@ -203,7 +203,9 @@ describe('a lista reescreve o roteiro (#339)', () => {
     await aberta();
     await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
     expect(textoDoRoteiro(db, ROT)).toContain('"text":"SEGUNDA"');
+    expect(textoDoRoteiro(db, ROT)).not.toContain('"text":"PRIMEIRA"');
     const { aberta: a } = await renomear(chefe, producao, { arte: 'SEGUNDA', nome: 'PRIMEIRA', desfazer: true });
+    expect(textoDoRoteiro(db, ROT)).not.toContain('"text":"SEGUNDA"');
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['PRIMEIRA', 'PAREDAO']);
     expect(textoDoRoteiro(db, ROT)).toContain('"text":"PRIMEIRA"');
     expect(trello.itens.map((i) => i.name)).toEqual(['PRIMEIRA', 'PAREDAO']);
@@ -211,6 +213,24 @@ describe('a lista reescreve o roteiro (#339)', () => {
       ['PRIMEIRA', 'SEGUNDA', false],
       ['SEGUNDA', 'PRIMEIRA', true],
     ]);
+  });
+
+  it('o nome novo sem nada do antigo também muda o texto, e o desfazer volta', async () => {
+    const { db, chefe, producao, aberta, ROT } = await preparado({ noTrello: 'SORTEIO 13 DE DEZEMBRO', noTeable: 'SORTEIO 13 DE DEZEMBRO', primeira: 'SORTEIO 13 DE DEZEMBRO' });
+    await aberta();
+    await renomear(chefe, producao, { arte: 'SORTEIO 13 DE DEZEMBRO', nome: 'GANHE UM KIT' });
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"GANHE UM KIT"');
+    await renomear(chefe, producao, { arte: 'GANHE UM KIT', nome: 'SORTEIO 13 DE DEZEMBRO', desfazer: true });
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SORTEIO 13 DE DEZEMBRO"');
+    expect(textoDoRoteiro(db, ROT)).not.toContain('GANHE');
+  });
+
+  it('o texto que ainda não foi lido pelo card (sem o visto) também muda', async () => {
+    const { db, chefe, producao, aberta, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    db.prepare('UPDATE producoes SET texto_visto = NULL WHERE id = ?').run(producao);
+    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
+    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SEGUNDA"');
   });
 
   it('o card sem roteiro (criado à mão no Trello): a lista é a fonte, e o checklist espelha', async () => {
