@@ -40,7 +40,7 @@
 // celular (escuro), o filtro e o perfil cabem na tela.
 //
 // Os caminhos do topo (#156), sem o "De todo mundo" e sem o traço que o separava: na Designer, "Produções · Filmes ·
-// Pauta da edição", com bolinhas entre eles; a de depois de Filmes fica laranja só quando há filme esperando revisão na
+// Pauta da edição", sem nada entre eles (#335: sem a bolinha separadora); a bolinha do ícone dos Filmes fica laranja só quando há filme esperando revisão na
 // aba Filmes (a lista das prévias, de mentira aqui) e volta a ser neutra quando não há. No computador e no celular,
 // claro e escuro; no celular, só os ícones, sem rolar para o lado.
 //
@@ -677,7 +677,7 @@ const naFaixa = (p) =>
   ]);
 
 /** No Redator e no Editor, em todos os tamanhos e nos dois temas: a faixa sem sobreposição e sem corte; os caminhos
-    "· Roteiros, Pauta" (o Roteiros depois da bolinha) e a lupa no topo. A exibição volta à de antes no fim. */
+    "Roteiros, Pauta" (sem a bolinha separadora, #335) e a lupa no topo. A exibição volta à de antes no fim. */
 async function faixaDosEstados(navegador, url) {
   // cada área com a pessoa dela (#326): o Redator do Caio, o Editor do Davi
   const QUEM = { redator: CAIO, editor: DAVI };
@@ -701,10 +701,10 @@ async function faixaDosEstados(navegador, url) {
         assert.deepEqual(await naFaixa(p), [], `${sufixo}: a faixa dos estados sem sobreposição e sem corte`);
         // "Em aprovação · Aprovado (em breve)" inteiro
         assert.match(await p.locator('.seg-ciclo.antes span').innerText(), /^Em aprovação · Aprovado \(em breve\)$/, `${sufixo}: o rótulo inteiro`);
-        // os caminhos: a bolinha e as telas de todo mundo; no Redator, "· Roteiros, Pauta"; no Editor (#236), as
-        // Produções da edição antes: "Produções · Roteiros, Pauta"
+        // os caminhos: as telas de todo mundo por último, sem a bolinha (#335); no Redator, "Hoje, Roteiros, Pauta"; no
+        // Editor (#236), as Produções da edição antes: "Hoje, Produções, Roteiros, Pauta"
         const caminhos = await p.evaluate(() => [...document.querySelectorAll('.caminhos-do-topo > *')].map((e) => (e.tagName === 'A' ? e.classList[0] : '•')));
-        const esperados = area === 'redator' ? ['topo-hoje', '•', 'topo-roteiros', 'topo-pauta'] : ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta'];
+        const esperados = area === 'redator' ? ['topo-hoje', 'topo-roteiros', 'topo-pauta'] : ['topo-hoje', 'topo-producoes', 'topo-roteiros', 'topo-pauta'];
         assert.deepEqual(caminhos.slice(0, esperados.length), esperados, `${sufixo}: os caminhos (${caminhos.join(' ')})`);
         // a lupa no topo, em toda área
         assert.ok(await p.locator('.barra-topo .lupa-do-topo .busca.lupa').isVisible(), `${sufixo}: a lupa no topo`);
@@ -731,13 +731,15 @@ async function caminhosDoTopo(navegador, url) {
       const { ctx, p, erros } = await comFilmes(navegador, url, { ...opcoes, colorScheme: tema }, estado);
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');
       const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
-      // os Roteiros (#238) depois da bolinha, com as telas de todo mundo, logo antes da Pauta
+      // os Roteiros (#238), com as telas de todo mundo, logo antes da Pauta
       // #266: o rótulo curto ("Pauta"); o nome inteiro segue no aria-label
       assert.deepEqual(nomes.slice(0, 7), ['Hoje', 'Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta'], `${onde}: Hoje · Fila · Produções · Filmes · Campanhas · Roteiros · Pauta (#238, #266, #269)`);
-      // #168: todos os caminhos, o da fila aberto e marcado; a bolinha separadora abre as telas de todo mundo (#238)
+      // #168: todos os caminhos, o da fila aberto e marcado; as telas de todo mundo (#238) por último, sem a bolinha
+      // separadora (#335: só os caminhos, nada entre eles)
       // (no celular, os caminhos que a designer não usa levam o fora-do-celular, #269: a ordem é a mesma)
       const filhos = await nav.evaluate((n) => [...n.children].map((e) => (e.tagName === 'A' ? [e.classList[0], e.classList.contains('aberto') ? 'aberto' : ''].filter(Boolean).join(' ') : `• ${e.classList[0]}`)));
-      assert.deepEqual(filhos.slice(0, 8), ['topo-hoje', 'topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-campanhas', '• caminho-bolinha', 'topo-roteiros', 'topo-pauta'], `${onde}: a bolinha antes dos Roteiros e da Pauta`);
+      assert.deepEqual(filhos.slice(0, 8), ['topo-hoje', 'topo-agenda aberto', 'topo-producoes', 'topo-filmes', 'topo-campanhas', 'topo-roteiros', 'topo-pauta'], `${onde}: os Roteiros e a Pauta por último, sem a bolinha`);
+      assert.equal(await nav.locator(':scope > :not(a)').count(), 0, `${onde}: nada entre os caminhos (#335)`);
       assert.equal(await nav.locator('[aria-current="page"]').evaluate((a) => a.classList[0]), 'topo-agenda', `${onde}: o caminho da fila é o atual`);
       assert.equal(await p.locator('.barra-topo', { hasText: /de todo mundo/i }).count(), 0, `${onde}: sem o "De todo mundo"`);
       assert.equal(await nav.evaluate((n) => getComputedStyle(n).borderLeftWidth), '0px', `${onde}: sem a linha vertical`);

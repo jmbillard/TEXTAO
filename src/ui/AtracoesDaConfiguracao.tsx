@@ -687,10 +687,18 @@ function SubpastasDaFicha({ a, contexto, referencias, mudar }: { a: AtracaoCadas
     grava ao sair do campo ou no Enter. */
 export function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { nome: string; valor: string; salvar: (v: string) => Promise<void>; contexto: ContextoDosTokens; referencias: string[] }) {
   const [texto, setTexto] = useState(valor);
-  useEffect(() => setTexto(valor), [valor]);
-  const gravar = () => (texto.trim() !== valor.trim() ? void salvar(texto) : undefined);
+  // #335: uma releitura das atrações no meio da digitação não atropela o que a pessoa escreve; o valor de fora só vale
+  // com o campo parado (fora do foco); sem nada mudado à mão, sair do campo fica com o valor de fora, sem gravar
+  const noFoco = useRef<string | null>(null);
+  useEffect(() => {
+    if (noFoco.current === null) setTexto(valor);
+  }, [valor]);
+  const gravar = () => {
+    if (texto === noFoco.current) return setTexto(valor);
+    if (texto.trim() !== valor.trim()) void salvar(texto);
+  };
   return (
-    <label className="campo-cad cfg-atr-campo">
+    <label className="campo-cad cfg-atr-campo" onFocus={() => (noFoco.current ??= texto)} onBlur={() => (noFoco.current = null)}>
       <span>{nome.replace(/_/g, ' ')}</span>
       <CampoDeCaminho rotulo={nome.replace(/_/g, ' ')} valor={texto} mudar={setTexto} gravar={gravar} referencias={referencias} contexto={contexto} />
     </label>

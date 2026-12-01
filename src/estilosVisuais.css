@@ -684,7 +684,6 @@
 :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto { background: var(--papel); color: var(--ultra); }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a.aberto .caminho-texto { color: var(--tinta); }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a[aria-current='page']:hover { background: var(--papel); }
-:root[data-estilo='gradientes'] .caminho-bolinha { background: rgb(255 255 255 / 55%); }
 /* no celular (#313), o fundo do hover e do aberto fica no ícone, justo, e não no quadrado do toque */
 @media (max-width: 600px) {
   :root[data-estilo='gradientes'] .caminhos-do-topo > a:is(:hover, .aberto, [aria-current='page']:hover) { background: none; }
@@ -759,6 +758,16 @@
 :root[data-estilo='careta'] .claquete :is(.linha-tempo .modo-tempo, .tempo-c .estimada) { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c .campo-data button.vago, .campo-selo .duvida) { color: var(--tinta3); }
 :root[data-estilo='careta'] .ficha-celular .ripa-botao { color: var(--tinta2); }
+/* a linha da ATRAÇÃO (#335): o nome, as praças, o "cadastrar" e o "qual é?" nos tokens, legíveis sobre o cartão */
+:root[data-estilo='careta'] .claquete .escolha-nome-valor { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .escolha-nome-valor:is(:hover, [aria-expanded='true']) { border-bottom-color: var(--regua-forte); }
+:root[data-estilo='careta'] .claquete .pracas-c button { color: var(--tinta2); border-color: var(--regua-forte); }
+:root[data-estilo='careta'] .claquete .pracas-c button:hover:not(:disabled) { color: var(--tinta); border-color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete .pracas-c button[aria-checked='true'] { color: var(--cartao); background: var(--tinta); border-color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .pracas-c button[aria-checked='true']:hover:not(:disabled) { color: var(--cartao); border-color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .cadastrar-c { color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete .cadastrar-c:hover { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .qual-atracao-c small { color: var(--tinta3); }
 /* as pessoas e as campanhas sem cor: só cinzas (a escolha da cor de destaque, no perfil, continua com as cores) */
 :root[data-estilo='careta'] [style*='--cor']:not(.escolha-cor-grade button, .amostra-cor) { --cor: var(--tinta2) !important; }
 /* a bolinha diz o estado pela forma: a entrada vazada, produzindo cheia, a entregue quadrada */
@@ -820,7 +829,6 @@
 :root[data-estilo='retro'] .caminhos-do-topo > a.aberto { color: var(--px-destaque); }
 :root[data-estilo='retro'] .caminhos-do-topo > a:hover { background: rgb(255 255 255 / 10%); color: #f4f4f4; }
 :root[data-estilo='retro'] .caminhos-do-topo > a[aria-current='page']:hover { background: none; }
-:root[data-estilo='retro'] .caminho-bolinha { background: #94b0c2; }
 @media (max-width: 600px) {
   /* a letra pixel é mais larga: no celular, o logo na grade de 8 px dela (16 px), para sobrar lugar para o menu e a
      tela aberta ficar à vista mesmo a 360 px (#313); o título em volta no mesmo corpo, para a linha dele não baixar o
@@ -899,7 +907,6 @@
 /* a barra do topo: o fio neon embaixo, de ponta a ponta */
 :root[data-estilo='cyber'] body { --faixa-do-topo: linear-gradient(transparent calc(100% - 1px), var(--n-borda) 0); }
 :root[data-estilo='cyber'] .caminhos-do-topo > a.aberto { color: var(--n1); }
-:root[data-estilo='cyber'] .caminho-bolinha { transform: rotate(45deg); background: var(--n2); }
 /* os botões principais: o neon cheio, em caixa-alta */
 :root[data-estilo='cyber'] :is(.botao.primario:not(:disabled), .prod-mudar.produzir, .prod-mudar.entregar:not(.seta)) { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); text-transform: uppercase; letter-spacing: 0.08em; }
 :root[data-estilo='cyber'] .prod-mudar.entregar.seta { border-color: var(--n1); background: var(--n1); color: var(--btn-tinta); }

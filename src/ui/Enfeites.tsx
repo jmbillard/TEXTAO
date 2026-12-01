@@ -6,7 +6,8 @@
      a contagem (no dia 1º, o "2027!"); e, no Natal, a neve (#333): poucos flocos à mão caindo devagar nas margens
      laterais vazias do Hoje, só no computador.
    Nada fica sobre os controles do topo, os blocos ou o texto, e nada muda o layout. A camada do Hoje é medida nas peças
-   da cabeça e redesenhada quando elas mudam. Com o movimento reduzido, tudo parado (enfeites.css). */
+   da cabeça depois que a página assenta (#335: nada de desenhar no meio da montagem e pular depois) e redesenhada só
+   quando a medida assentada muda. Com o movimento reduzido, tudo parado (enfeites.css). */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { enfeitesLigados, ouvirEnfeites, temaDaData, type TemaDaData } from './regrasDosEnfeites';
 import { ehCelular } from './util';
@@ -57,35 +58,52 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
     const el = camada.current;
     const pagina = el?.parentElement;
     if (!el || !pagina) return;
+    // #335: o varal aparece já no lugar. Nada se desenha antes de a página assentar (as fontes carregadas e as peças
+    // paradas por alguns quadros seguidos: a entrada da página, o resumo que chega com os cards); e, depois, só se
+    // redesenha quando a medida assentada muda de verdade
     let assinatura = '';
-    let espera = 0;
+    let quadro = 0;
     let vivo = true;
-    const observador = new ResizeObserver(() => {
-      clearTimeout(espera);
-      espera = window.setTimeout(desenharSeMudou, 220);
-    });
-    const desenharSeMudou = () => {
-      if (!vivo) return;
-      const nova = assinaturaDa(pagina);
-      if (nova === assinatura) return;
-      assinatura = nova;
-      desenhar(el, pagina, atual.current);
-      observador.disconnect();
-      for (const peca of pecasObservadas(pagina)) observador.observe(peca);
+    let fontes = false;
+    const assentar = () => {
+      if (!vivo || !fontes) return;
+      cancelAnimationFrame(quadro);
+      let vista = '';
+      let parados = 0;
+      const comeco = performance.now();
+      const passo = () => {
+        if (!vivo) return;
+        const nova = assinaturaDa(pagina);
+        parados = nova === vista ? parados + 1 : 0;
+        vista = nova;
+        // o que nunca para (uma animação sem fim numa peça medida) não segura o varal para sempre
+        if (parados < QUADROS_PARADOS && performance.now() - comeco < ESPERA_MAXIMA) {
+          quadro = requestAnimationFrame(passo);
+          return;
+        }
+        if (nova === assinatura) return;
+        assinatura = nova;
+        desenhar(el, pagina, atual.current);
+        observador.disconnect();
+        for (const peca of pecasObservadas(pagina)) observador.observe(peca);
+      };
+      quadro = requestAnimationFrame(passo);
     };
+    const observador = new ResizeObserver(assentar);
     for (const peca of pecasObservadas(pagina)) observador.observe(peca);
     // o que entra na cabeça do Hoje sem mudar o tamanho dela (o resumo, quando os cards chegam) também redesenha
-    const entrou = new MutationObserver(() => {
-      clearTimeout(espera);
-      espera = window.setTimeout(desenharSeMudou, 220);
-    });
+    const entrou = new MutationObserver(assentar);
     const cabeca = pagina.querySelector('.hoje-cabeca');
     if (cabeca) entrou.observe(cabeca, { childList: true, subtree: true });
-    void document.fonts?.ready.then(desenharSeMudou);
-    desenharSeMudou();
+    const prontas = () => {
+      fontes = true;
+      assentar();
+    };
+    if (document.fonts) void document.fonts.ready.then(prontas);
+    else prontas();
     return () => {
       vivo = false;
-      clearTimeout(espera);
+      cancelAnimationFrame(quadro);
       observador.disconnect();
       entrou.disconnect();
       el.replaceChildren();
@@ -101,6 +119,9 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
 
 /* ---------- as medidas ---------- */
 
+/** Quantos quadros seguidos com as peças paradas contam como a página assentada; e quanto esperar, no máximo. */
+const QUADROS_PARADOS = 8;
+const ESPERA_MAXIMA = 2500;
 const SELETORES_OBSERVADOS = ['.barra-topo', '.hoje-cabeca', '.hoje-cabeca h1', '.hoje-resumo', '.hoje-mesa'];
 const pecasObservadas = (pagina: HTMLElement) => [pagina, ...SELETORES_OBSERVADOS.flatMap((s) => [...pagina.querySelectorAll<HTMLElement>(s)])];
 /** O tamanho e a posição das peças de que os enfeites dependem: redesenha só quando algo muda de verdade. */

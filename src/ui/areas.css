@@ -150,7 +150,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 /* os caminhos da linha do logo (#105, #156, #168): só os ícones, sempre no mesmo lugar; o da tela atual se abre com o
    nome, como as abas dos Cadastros (a cor, o peso e o rabisco embaixo). Só a largura do aberto muda, pela coluna da
    grade que vai de 0fr a 1fr com a curva --suave; o logo fica à esquerda e o perfil depois do espaço, então nada empurra
-   os dois. A bolinha separadora fica só antes da Pauta; o aviso de filme para revisar é a bolinha laranja no ícone. */
+   os dois. Sem separador entre eles (#335); o aviso de filme para revisar é a bolinha laranja no ícone. */
 .caminhos-do-topo { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-left: 8px; }
 .caminhos-do-topo > a {
   position: relative; display: inline-flex; align-items: center; height: 36px; padding: 0 9.5px; border-radius: 10px;
@@ -177,8 +177,6 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .caminho-nome .sub { position: absolute; left: 5px; top: calc(100% + 1px); width: calc(100% - 6px); height: 8px; overflow: visible; }
 /* o traço do rabisco é o das abas dos Cadastros (estilos.css); aqui, só começa depois, com o nome já abrindo */
 .caminho-nome .sub path { animation-delay: 0.22s; }
-/* a bolinha antes da Pauta, que é de todo mundo */
-.caminho-bolinha { flex: none; width: 4px; height: 4px; margin: 0 6px; border-radius: 50%; background: var(--regua-forte); }
 /* o aviso de filme para revisar (#156, #157): a bolinha laranja no canto do ícone dos Filmes, que surge com um pulo */
 .caminho-aviso {
   position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ultra);
@@ -245,7 +243,6 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .caminhos-do-topo > a:focus-visible .caminho-icone { outline: 2px solid var(--ultra); outline-offset: 1px; }
   .caminhos-do-topo .caminho-aviso { top: 3px; right: 2px; }
   .caminhos-do-topo .caminho-nome { display: none; }
-  .caminho-bolinha { margin: 0 3px; }
   /* as pontas da rolagem (#313): a que tem mais para rolar esmaece até sumir na borda, e nenhum ícone aparece cortado
      em seco (useRolagemDoTopo marca as pontas e mantém a tela aberta fora do esmaecido) */
   .caminhos-do-topo[data-mais-antes] { --esmaecer-antes: var(--esmaecer); }

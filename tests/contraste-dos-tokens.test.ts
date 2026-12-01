@@ -147,3 +147,35 @@ describe('o LOC: e os ??? da revisão (#331)', () => {
     expect(/--claquete-falta:\s*(#\w+)/.exec(sistema)?.[1]).toBe(ESCURO['claquete-falta']);
   });
 });
+
+/* A linha da ATRAÇÃO na claquete da revisão (#335): no Careta a claquete é o cartão neutro, e o nome da atração (a
+   `EscolhaDeNome`), as praças, o "cadastrar" e o "qual é?" da key em duas atrações saem dos tokens, com 4,5:1 sobre o
+   cartão, no claro e no escuro (antes, o claro de cima da claquete preta: quase invisível no Careta claro). */
+describe('a linha da atração da claquete no Careta (#335)', () => {
+  const careta = (escuro: boolean) => ({ ...(escuro ? ESCURO : CLARO), ...tokens(new RegExp(`^:root\\[data-estilo='careta'\\]${escuro ? "\\[data-theme='dark'\\]" : ''} \\{([\\s\\S]*?)\\n\\}`, 'm'), temas) });
+  /** A regra do Careta para a peça (o seletor exato) e o token de uma propriedade dela. */
+  const tokenDa = (peca: string, prop: 'color' | 'background') => {
+    const regra = [...temas.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].trim() === `:root[data-estilo='careta'] ${peca}`);
+    expect(regra, `a regra do Careta para ${peca}`).toBeTruthy();
+    const valor = new RegExp(`(?:^|;)\\s*${prop}:\\s*var\\(--([\\w-]+)\\)`).exec(regra![2])?.[1];
+    expect(valor, `${prop} de ${peca} num token`).toBeTruthy();
+    return valor!;
+  };
+  // o texto de cada peça, sobre o cartão da claquete (a praça escolhida: o texto sobre o fundo dela)
+  const pecas: [string, string][] = [
+    ['.claquete .escolha-nome-valor', 'cartao'],
+    ['.claquete .pracas-c button', 'cartao'],
+    ['.claquete .cadastrar-c', 'cartao'],
+    ['.claquete .qual-atracao-c small', 'cartao'],
+  ];
+  for (const escuro of [false, true])
+    it(`careta ${escuro ? 'escuro' : 'claro'}: o nome da atração e as praças passam de 4,5:1 sobre a claquete`, () => {
+      const t = careta(escuro);
+      for (const [peca, fundo] of pecas) {
+        const cor = tokenDa(peca, 'color');
+        expect(contraste(t[cor], t[fundo]), `${peca} (--${cor}) sobre --${fundo}`).toBeGreaterThanOrEqual(4.5);
+      }
+      const escolhida = ".claquete .pracas-c button[aria-checked='true']";
+      expect(contraste(t[tokenDa(escolhida, 'color')], t[tokenDa(escolhida, 'background')]), 'a praça escolhida').toBeGreaterThanOrEqual(4.5);
+    });
+});

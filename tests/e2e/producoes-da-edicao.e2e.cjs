@@ -91,8 +91,8 @@ const estadoNaPauta = async (api, claquete) => {
 
 async function aEditora(navegador, url, api) {
   const { ctx, p, erros } = await entrar(navegador, url, CARLA);
-  // o menu da área de editor (#236, #238, #269): o Hoje, Produções, a bolinha, Roteiros e Pauta (sem a permissão "pauta", sem o Montar)
-  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta']);
+  // o menu da área de editor (#236, #238, #269): o Hoje, Produções, Roteiros e Pauta, sem a bolinha (#335) (sem a permissão "pauta", sem o Montar)
+  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', 'topo-roteiros', 'topo-pauta']);
   assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('href'), '#/editor/producoes');
   assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
   // só a praça dela, com as claquetes de todos os editores do SP
@@ -224,7 +224,7 @@ async function asPrioridades(navegador, url) {
 
 async function aProdutora(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, PAULA);
-  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', '•', 'topo-roteiros', 'topo-pauta']);
+  assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', 'topo-roteiros', 'topo-pauta']);
   // (#284: as sem claquete, a G5 e o INTER, na pilha das recolhidas, à esquerda; as outras abertas)
   assert.deepEqual(await pracas(p), ['G5', 'INTER', 'RJ', 'SP']);
   assert.deepEqual(await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['G5', 'INTER']);
