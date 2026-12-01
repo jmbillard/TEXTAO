@@ -157,7 +157,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-contas-recolhido [data-coluna='entregue'] i { background: var(--ok); }
 
 .prod-colunas {
-  flex: 1; display: grid; grid-template-columns: var(--colunas, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)); gap: 4px; padding: 0 6px 6px;
+  flex: 1; display: grid; grid-template-columns: var(--colunas, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)); gap: 4px; padding: 0 6px;
+  /* o respiro de baixo fica fora da rolagem (#307): a barra de quem rola para no recuo do raio do bloco (14 px, 1 de
+     borda), sem passar pela curva do canto de baixo */
+  margin-bottom: 7px;
   transition: grid-template-columns var(--dur) var(--suave);
   /* cada praça rola sozinha (#210): a rolagem não passa para a área nem para a página */
   min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent;
@@ -619,7 +622,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-pagina > .prod-blocos { display: flex; flex-direction: column; gap: 22px; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
   .prod-bloco { padding: 12px 12px 14px; }
   .prod-bloco-topo { position: static; height: auto; padding: 0; margin-bottom: 12px; }
-  .prod-colunas { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
+  .prod-colunas { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; margin-bottom: 0; }
   .prod-coluna { padding: 10px 10px 12px; }
   /* #217: o nome alinhado com o texto do card (10 px da coluna, a borda e os 12 px de dentro do card) */
   .prod-coluna h3 { position: static; display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 0 2px 10px -1px; font-size: 12px; letter-spacing: 0.06em; background: none; }
