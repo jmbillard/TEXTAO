@@ -436,8 +436,9 @@ A resposta (`200`):
 - `diarias`: os dias trabalhados na peça pela escala da arte, de `pegou_em` a `entregue_em` (na peça em andamento, até
   agora), com duas casas. Conta por peça: no dia em que dois designers dela trabalharam, conta uma vez. O dia do começo
   e o do fim contam só as horas dentro do turno (4h30 de um turno de 9h: 0,5); folga, férias e o dia fora da escala
-  não contam. `null` sem `pegou_em` ou sem designer da peça na escala da arte. Sai da escala de agora: se a escala
-  muda, as diárias mudam.
+  não contam. `null` sem `pegou_em`, sem designer da peça na escala da arte, ou quando nenhum designer dela tem a
+  escala (padrão ou exceção) em nenhum dia do período (o "sem escala", #366: o `0` é só para quando havia escala). Sai
+  da escala de agora: se a escala muda, as diárias mudam.
 - `trello`: o link do card no Trello; `null` sem card.
 - `descricao`: a Descrição do card (#253), em markdown, escrita no PROMeiro (não é a descrição do card no Trello);
   `""` sem descrição.

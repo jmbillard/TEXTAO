@@ -66,9 +66,9 @@ describe('as diárias da peça (#225)', () => {
 
   /* #349, a investigação: o card entrou na sexta 27/11 às 22h10; o primeiro designer pegou às 22h50 de 27/11, o segundo
      em 30/11 às 18h37, e o card foi para Entregue em 1/12. O card mostrava "0 diária". A conta não erra: com os dois na
-     escala, dá mais que 0; só dá 0 quando nenhum dos designers tem turno na escala em nenhum desses dias (o "sem padrão"
-     conta 0, não null). Nomes e e-mails inventados. */
-  it('#349: a peça de sexta à noite até terça: com a escala, mais que 0; sem a escala dos designers, 0', async () => {
+     escala, dá mais que 0; sem a escala dos designers em nenhum desses dias, era 0 e, desde o #366, é "sem escala".
+     Nomes e e-mails inventados. */
+  it('#349: a peça de sexta à noite até terça: com a escala, mais que 0; sem a escala dos designers, "sem escala" (#366)', async () => {
     // @ts-expect-error módulo JS sem tipos
     const { temposDaLinhaDoTempo } = await import('../servidor/api-das-producoes.mjs');
     const eventos = [
@@ -87,8 +87,30 @@ describe('as diárias da peça (#225)', () => {
     expect(conta({ ...de, escala: naEscala })).toBe(1.53);
     // a Noite de sábado também conta, se ela estiver no padrão
     expect(conta({ ...de, escala: { ...naEscala, padroes: [{ email: YAGO, turno: 'noite', dias: [1, 2, 3, 4, 5, 6] }, naEscala.padroes[1]] } })).toBe(2.53);
-    // sem a escala dos dois (sem padrão e sem exceção), 0: é o "0 diária" do card
-    expect(conta({ ...de, escala: { padroes: [], excecoes: [] } })).toBe(0);
-    expect(conta({ ...de, escala: { padroes: [{ email: YAGO, turno: null, dias: [] }, { email: JANA, turno: null, dias: [] }], excecoes: [] } })).toBe(0);
+    // #366: sem a escala dos dois (sem padrão e sem exceção), "sem escala", e não 0 (era o "0 diária" do card)
+    expect(conta({ ...de, escala: { padroes: [], excecoes: [] } })).toBe('sem escala');
+    expect(conta({ ...de, escala: { padroes: [{ email: YAGO, turno: null, dias: [] }, { email: JANA, turno: null, dias: [] }], excecoes: [] } })).toBe('sem escala');
+    // um dos dois na escala basta: a conta é a dele
+    expect(conta({ ...de, escala: { padroes: [naEscala.padroes[1]], excecoes: [] } })).toBe(1.33);
+  });
+
+  /* #366: o 0 fica só para quando havia escala: a escala diz que ninguém trabalhou (a folga, as férias, o dia fora do
+     padrão), ou o período caiu fora do turno. Sem escala nenhuma de nenhum designer no período, "sem escala". */
+  it('#366: "sem escala" quando nenhum designer tem a escala no período; 0 quando havia escala', () => {
+    // sem padrão e sem exceção
+    expect(conta({ escala: { padroes: [], excecoes: [] }, pegouEm: sp('2026-11-30T07:00'), entregueEm: sp('2026-11-30T16:00') })).toBe('sem escala');
+    // o padrão sem turno também
+    expect(conta({ escala: { padroes: [{ email: ANA, turno: null, dias: [1, 2, 3, 4, 5] }], excecoes: [] }, pegouEm: sp('2026-11-30T07:00'), entregueEm: sp('2026-11-30T16:00') })).toBe('sem escala');
+    // com escala: a folga no único dia, 0
+    const folga: EscalaDaArte = { ...escala, excecoes: [{ id: 'f', email: ANA, tipo: 'folga', de: '2026-11-30', ate: '2026-11-30', turno: null, observacao: '' }] };
+    expect(conta({ escala: folga, pegouEm: sp('2026-11-30T07:00'), entregueEm: sp('2026-11-30T16:00') })).toBe(0);
+    // com escala: o fim de semana, fora do padrão, 0
+    expect(conta({ pegouEm: sp('2026-12-05T10:00'), entregueEm: sp('2026-12-06T18:00') })).toBe(0);
+    // com escala: fora do turno (a Manhã acaba às 16h), 0
+    expect(conta({ pegouEm: sp('2026-11-30T17:00'), entregueEm: sp('2026-11-30T20:00') })).toBe(0);
+    // só a exceção (o plantão de quem não tem padrão) já é escala
+    const soPlantao: EscalaDaArte = { padroes: [], excecoes: [{ id: 'p', email: ANA, tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: 'manha', observacao: '' }] };
+    expect(conta({ escala: soPlantao, pegouEm: sp('2026-12-04T07:00'), entregueEm: sp('2026-12-04T16:00') })).toBe('sem escala');
+    expect(conta({ escala: soPlantao, pegouEm: sp('2026-12-05T07:00'), entregueEm: sp('2026-12-05T16:00') })).toBe(1);
   });
 });

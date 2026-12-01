@@ -350,6 +350,14 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   await caminhos.locator('.cda-saida').getByRole('button', { name: /Copiar o caminho da pasta de saída/ }).click();
   await p.waitForFunction(() => document.querySelector('.cda-saida .copiar-caminho')?.textContent?.includes('Copiado'));
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA_WIN);
+  // #366: o projeto é só a pasta, sem o .aep (como o card, #349), no que se vê e no que se copia
+  const PASTA_DO_PROJETO = '\\\\servidor-falso\\ARTE\\SHOWS\\FESTA DA VILA\\01_PROJETOS';
+  assert.equal(await caminhos.locator('.cda-projeto .cda-texto').innerText(), PASTA_DO_PROJETO, 'o projeto sem o .aep');
+  await caminhos.locator('.cda-projeto').getByRole('button', { name: /Copiar o caminho do projeto/ }).click();
+  await p.waitForFunction(() => document.querySelector('.cda-projeto .copiar-caminho')?.textContent?.includes('Copiado'));
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), PASTA_DO_PROJETO, 'o copiar leva a pasta do projeto');
+  await caminhos.scrollIntoViewIfNeeded();
+  await capturar(p, `07c-caminhos-da-arte-${nome}`);
 
   // os blocos de decupagem, em ordem, com a entrada, a saída e a observação
   const blocos = lado.locator('.blocos-da-decupagem');

@@ -30,8 +30,9 @@ export const ALTERACAO = 'Alteração';
 export const EM_APROVACAO = 'Em aprovação';
 export const AGUARDANDO_ARTE = 'Aguardando arte';
 
-/** As etiquetas do quadro que não são escolha: o IGNORAR (a regra de sempre), as da etapa e a de todo card de filme. */
-const FORA_DA_ESCOLHA = new Set(['IGNORAR', 'ENTRADA', 'PRODUZINDO', 'FINALIZADO', 'FILME']);
+/** As etiquetas do quadro que não são escolha: o IGNORAR (a regra de sempre), as da etapa e a de todo card de filme
+    (FILME e, #366, FILMES: a etiqueta que faz o card de filme, #365). */
+const FORA_DA_ESCOLHA = new Set(['IGNORAR', 'ENTRADA', 'PRODUZINDO', 'FINALIZADO', 'FILME', 'FILMES']);
 /** As automáticas da arte (e as formas antigas delas no quadro): seguem a regra, não a escolha. */
 const AUTOMATICAS_DA_ARTE = new Set([ALTERACAO, EM_APROVACAO, 'Pedido de alteração'].map(etiquetaComparavel));
 
