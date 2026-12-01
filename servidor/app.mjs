@@ -40,6 +40,7 @@ import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
 import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
 import { criarChecklistDoCard } from './checklist-do-card.mjs';
+import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
@@ -1560,7 +1561,24 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // ao abrir o card e a cada 5 minutos, as Produções abertas com card (e as entregues há pouco), uma por vez: só leitura
   // #283: o card do filme anexado ao card da atração da sessão vira o vínculo (o pôster), na mesma leitura do card
   const filmeDoAnexo = criarFilmeDoAnexo({ producoes, trello: () => trello });
-  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar });
+  // a mudança de arte (#338): a Produção, a linha do tempo, o nome do item no checklist e a coluna das artes do Teable
+  const mudancaDeArte = criarMudancaDeArte({
+    producoes,
+    trello: () => trello,
+    async artesNoTeable(cardId, { artes, quantidade }) {
+      const tabela = trello?.config?.teable?.producao;
+      if (!tabela || !trello.producaoDosCards || !trello.teableAtualizar) return 'a produção da arte não está configurada';
+      const linha = ((await trello.producaoDosCards([cardId])) ?? []).find((l) => l.card === cardId);
+      if (!linha) return 'fora';
+      await trello.teableAtualizar(tabela, linha.registro, { artes: artes.join(' | '), artes_quantidade: quantidade });
+      return '';
+    },
+  });
+  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar, mudanca: mudancaDeArte });
+  /** O texto do Roteiro mudou (#338): as Produções dele recebem a mudança de arte na hora, com quem mudou. */
+  const textoMudou = (roteiroId, quem) => {
+    for (const pid of producoes.idsDoRoteiro(roteiroId)) void checklistDoCard.sincronizar(pid, { quem: quem ? { email: quem.email, nome: quem.nome || quem.email } : null, soTexto: true });
+  };
   // apagar no card aberto (#297): o Trello espera o desfazer; o que esperava numa queda do servidor volta a esperar
   const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, prazoMs: esperaDoApagar });
   apagarDoCard.retomar();
@@ -2756,6 +2774,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // a anterior: o card passa para a nova (o herdarDe de hoje) e ela sai da fila, com a lápide
         if (anteriorLinha) {
           if (herdado) q.marcarEnvio.run(novo, herdado.estado, herdado.card_id, herdado.url, herdado.erro, herdado.avisos, herdado.em, null, herdado.por_nome);
+          // #338: a Produção do card passa para a cópia nova na hora (a chave estrangeira soltaria o vínculo ao apagar)
+          producoes.passarORoteiro(anteriorLinha.id, novo);
           const velha = q.um.get(anteriorLinha.id);
           q.gravarLapide.run(velha.id, String(JSON.parse(velha.meta)?.claquete ?? ''), eu.nome, eu.email, agora, velha.publico ? 1 : 0, JSON.stringify([velha.dono_email, ...q.compartilhadoCom.all(velha.id).map((c) => c.email)]));
           q.apagar.run(velha.id);
@@ -2775,6 +2795,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         avisarFila('apagado', anteriorLinha.id, eu);
       }
       avisarFila('criado', novo, eu);
+      // #338: o texto do reenvio (a versão nova, a letra) chega ao card como a edição do texto
+      if (anteriorLinha) textoMudou(novo, eu);
       console.log(`[roteiros] ${eu.email} enviou o roteiro ${id} (envio ${n}) para a fila como ${novo}`);
       return json(res, 201, {
         copia: { ...paraFora(q.um.get(novo), eu), podeEditar: acesso(novo, eu).editar },
@@ -6341,6 +6363,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // escrito (#189) não está nela
       // nem o enviado (#194): na fila está a cópia do último envio
       if (atual?.escrito) return json(res, 200, { ok: true, atualizadoEm: agora });
+      // #338: a edição do texto chega ao card na hora, com o nome de quem editou
+      if (atual && atual.doc !== doc) textoMudou(id, eu);
       if (!atual) avisarFila('criado', id, eu);
       else if (novoRevisor || atual.meta !== meta || atual.n_artes !== nArtes) avisarFila('alterado', id, eu);
       return json(res, 200, { ok: true, atualizadoEm: agora });

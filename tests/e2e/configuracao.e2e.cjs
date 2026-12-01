@@ -2315,7 +2315,9 @@ async function atracoes(navegador, url, tema) {
     await lista.locator('[role="option"]').first().waitFor();
     assert.equal(await lista.getAttribute('data-tipo'), 'pastas');
     assert.equal((await lista.locator('[role="option"]').first().textContent()).replace(/\s+/g, ' ').trim(), '{atracao}A DONA DO SITIO');
-    await capturar(p, `96c-caminho-pastas-${nome}`);
+    // #335: com a lista aberta, só o que está à vista: a captura da página inteira (o scrollTo e o redimensionar dela)
+    // fechava a lista e devolvia o campo ao valor gravado, e o Enter seguinte não escolhia nada
+    await capturar(p, `96c-caminho-pastas-${nome}`, false);
     await pasta.press('Enter');
     assert.equal(await pasta.inputValue(), 'NOVELAS\\{atracao}');
     assert.equal(await lista.count(), 0, 'a escolha fecha a lista');
@@ -2326,7 +2328,7 @@ async function atracoes(navegador, url, tema) {
     await pasta.press('ArrowDown');
     await pasta.press('ArrowUp');
     assert.equal(await lista.locator('[aria-selected="true"] .pilula-token').textContent(), '{ano}');
-    await capturar(p, `96d-caminho-tokens-${nome}`);
+    await capturar(p, `96d-caminho-tokens-${nome}`, false);
     await pasta.press('Tab');
     assert.equal(await pasta.inputValue(), 'NOVELAS\\{atracao}\\{ano}');
     // as pílulas por cima do texto

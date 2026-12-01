@@ -24,6 +24,10 @@ export interface EventoDaLinha {
   origem?: string;
   /** o evento desfez outro (o desfazer) */
   desfez?: boolean;
+  /** a mudança de arte (#338): de onde veio ('roteiro', 'lista' ou 'trello') */
+  deOnde?: string;
+  /** a mudança de arte (#341): 'alteracao' ou 'acerto', quando quem mudou disse */
+  tipoDaMudanca?: string;
 }
 
 /** O que a linha do tempo lê da Produção: o estado de agora (para a Produção sem eventos) e o total de artes. */
@@ -161,8 +165,34 @@ const prazoCurto = (prazo: string) => {
   return `${diaCurto(dia)} ${horaCurta(hora)}`;
 };
 
+/** De onde veio a mudança de arte (#338), como a linha do tempo diz. */
+const DE_ONDE: Record<string, string> = { roteiro: 'no roteiro', lista: 'na lista', trello: 'no Trello' };
+/** O que quem fez com a arte, pelo tipo da mudança (#341): a alteração, o acerto do texto ou só a mudança. */
+const MUDOU: Record<string, string> = { alteracao: 'alterou a arte', acerto: 'acertou o texto da arte' };
+
+/**
+ * A mudança de arte (#338) com quem, de onde e o antes e o depois: "Ana Souza mudou a arte no roteiro: AO VIVO HOJE
+ * XYZ → AO VIVO HOJE". O evento de antes, que vinha do texto sem nome ("O texto do roteiro"), diz só de onde.
+ */
+function deOndeDoEvento(e: EventoDaLinha): { quem: string; onde: string } | null {
+  const quem = String(e.quem ?? '').trim();
+  if (quem === 'O texto do roteiro') return { quem: '', onde: DE_ONDE.roteiro };
+  const onde = e.deOnde ? DE_ONDE[e.deOnde] : undefined;
+  if (!onde) return null;
+  // o Trello não diz quem: "Trello mudou no Trello" fica só "mudou no Trello"
+  return { quem: e.deOnde === 'trello' && quem === 'Trello' ? '' : quem, onde };
+}
+
 /** A frase de um evento, com quem fez na frente quando se sabe; null para o que não se mostra. */
 function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
+  const mudanca = e.tipo.startsWith('arte-') ? deOndeDoEvento(e) : null;
+  if (mudanca) {
+    const por = (verbo: string) => (mudanca.quem ? `${mudanca.quem} ${verbo}` : verbo);
+    if (e.tipo === 'arte-renomeada') return por(`${MUDOU[e.tipoDaMudanca ?? ''] ?? 'mudou a arte'} ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
+    if (e.tipo === 'arte-incluida') return por(`incluiu ${itens} ${mudanca.onde}`);
+    // o texto que o card venceu (mudou depois): o card fica, e a linha do tempo conta o que o texto pediu
+    if (e.tipo === 'arte-mantida') return por(`mudou a arte ${mudanca.onde} para ${e.antes ?? ''}; o card ficou com ${e.depois ?? ''}, mudado depois`);
+  }
   const quem = String(e.quem ?? '').trim();
   const por = (verbo: string) => (quem ? `${quem} ${verbo}` : verbo);
   switch (e.tipo) {

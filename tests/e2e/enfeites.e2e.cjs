@@ -13,7 +13,9 @@
 //    nada (no Ano Novo não há enfeite pendurado no logo); da Fila, o clique no "Hoje" do menu leva ao Hoje;
 // 4. 1º/1: o "2027!" no Hoje;
 // 5. o perfil (o de toda tela, aqui o do Hoje) desliga: os enfeites somem na hora (também as bolas do logo),
-//    continuam desligados ao recarregar e voltam ao ligar de novo.
+//    continuam desligados ao recarregar e voltam ao ligar de novo;
+// 6. o varal não samba (#335): ao carregar o Hoje e ao trocar o papel no "ver como" do Administrador, as lâmpadas
+//    aparecem já no lugar: a posição delas, medida a cada quadro desde que aparecem, é sempre a mesma.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:enfeites
@@ -29,6 +31,7 @@ try {
 }
 
 const LIA = 'lia.moraes@exemplo.com';
+const CHEFE = 'chefe.ficticia@exemplo.com';
 const NATAL = '2026-12-10T15:00:00-03:00';
 const DIA_31 = '2026-12-31T22:00:00-03:00';
 const DIA_1 = '2027-01-01T10:00:00-03:00';
@@ -135,6 +138,33 @@ const pisca = (p) =>
     const brilhos = ls.filter((l) => getComputedStyle(l.querySelector('.halo')).animationName === 'enfeite-brilha' && /^url\(/.test(l.querySelector('.halo').getAttribute('fill'))).length;
     return { n: ls.length, ciclos: ciclos.size, atrasos: atrasos.size, brilhos };
   });
+
+/** As posições das lâmpadas da camada do Hoje (a nova, depois de `marca`), medidas a cada quadro desde que elas aparecem
+    até `ms` depois: devolve as posições diferentes vistas (uma só é o certo: o varal apareceu já no lugar). */
+const lampadasNoTempo = (p, ms = 1500) =>
+  p.evaluate(
+    (ms) =>
+      new Promise((pronto) => {
+        const vistas = [];
+        let inicio = 0;
+        const medir = () => {
+          const camada = document.querySelector('.pagina.hoje > .enfeites:not([data-velha])');
+          const ls = camada ? [...camada.querySelectorAll('.lampada')] : [];
+          if (ls.length) {
+            const pos = ls.map((l) => {
+              const r = l.getBoundingClientRect();
+              return `${Math.round(r.left)},${Math.round(r.top + scrollY)}`;
+            }).join(' ');
+            if (vistas[vistas.length - 1] !== pos) vistas.push(pos);
+            inicio ||= performance.now();
+          }
+          if (inicio && performance.now() - inicio > ms) pronto(vistas);
+          else requestAnimationFrame(medir);
+        };
+        medir();
+      }),
+    ms,
+  );
 
 async function rodar() {
   const s = await montar();
@@ -290,6 +320,28 @@ async function rodar() {
       ok('ligados de novo, voltam e nada fica guardado');
       assert.deepEqual(erros, []);
       await ctx.close();
+    }
+    /* ---------- 6. o varal não samba (#335): ao carregar e ao trocar o papel no "ver como" ---------- */
+    for (const celular of [false, true]) {
+      const onde = celular ? 'no celular' : 'no computador';
+      const { ctx, p, erros } = await abrir(b, s, { quando: NATAL, celular, email: CHEFE });
+      const naCarga = await lampadasNoTempo(p);
+      assert.equal(naCarga.length, 1, `${onde}, ao carregar: o varal aparece já no lugar (${naCarga.length} posições: ${naCarga.join(' → ')})`);
+      for (const papel of ['Designer', 'Editor', 'Administrador']) {
+        await p.evaluate(() => document.querySelectorAll('.pagina.hoje > .enfeites').forEach((e) => e.setAttribute('data-velha', '')));
+        await p.locator('.barra-topo .seletor-area').click();
+        await p.locator('.areas-menu .area-item', { hasText: papel }).first().click();
+        const naTroca = await lampadasNoTempo(p);
+        assert.equal(naTroca.length, 1, `${onde}, ver como ${papel}: o varal aparece já no lugar (${naTroca.length} posições: ${naTroca.join(' → ')})`);
+      }
+      // e continua piscando, com uma bola em cada ponto preso
+      const { n, ciclos } = await pisca(p);
+      assert.ok(n >= 4 && ciclos > n / 2, 'o pisca-pisca depois das trocas');
+      const [presos, semBola] = await pontosPresos(p);
+      assert.ok(presos >= 1 && semBola === 0, 'uma bola em cada ponto preso depois das trocas');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      ok(`o varal ${onde} não samba: ao carregar e ao trocar o papel no "ver como", as lâmpadas aparecem já no lugar`);
     }
     console.log('\nTudo certo com os enfeites.');
   } finally {
