@@ -15,6 +15,29 @@ import { mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoC
 import { itensDoTexto } from './artes.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 
+/** As ações do Trello num item do checklist (#347): a hora e o membro delas valem para a mudança do item. */
+const TIPOS_DO_ITEM = ['createCheckItem', 'updateCheckItem', 'deleteCheckItem', 'updateCheckItemStateOnCard'];
+/** Quem mudou no Trello, quando a ação do item não diz. */
+const TRELLO = Object.freeze({ id: 'trello', nome: 'Trello' });
+
+/**
+ * A hora e o membro de cada item pelas ações do card (#347: as do item, lidas ou do aviso): a mais recente de cada item.
+ * @returns Map(id do item → { quando (ISO), quem: { id, nome } })
+ */
+function daAcao(acoes) {
+  const datas = new Map();
+  for (const a of Array.isArray(acoes) ? acoes : []) {
+    const item = String(a?.data?.checkItem?.id ?? '');
+    const quando = typeof a?.date === 'string' && !Number.isNaN(new Date(a.date).getTime()) ? new Date(a.date).toISOString() : '';
+    if (!item || !quando || (datas.get(item)?.quando ?? '') >= quando) continue;
+    const m = a.memberCreator && typeof a.memberCreator === 'object' ? a.memberCreator : null;
+    const idDoMembro = String(m?.id ?? a.idMemberCreator ?? '').slice(0, 100);
+    const nome = String(m?.fullName || m?.username || '').trim().slice(0, 200);
+    datas.set(item, { quando, quem: idDoMembro && nome ? { id: idDoMembro, nome } : TRELLO });
+  }
+  return datas;
+}
+
 /** O card aberto de novo logo depois (o passar do mouse que já lê o card, o abrir) não lê o Trello outra vez. */
 export const MEMO_MS = 10_000;
 /** As entregues que a releitura periódica ainda acompanha. */
@@ -39,9 +62,10 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
    * @param o.quem { email, nome } de quem acabou de mudar o texto (#338: o salvar da revisão); sem ele, quem revisou
    *   o roteiro por último
    * @param o.soTexto só o texto do roteiro, sem ler o checklist do card
+   * @param o.acoes as ações do Trello que pediram a leitura (#347: o aviso do Trello), com a hora e o membro de cada item
    * @returns quantas mudanças valeram, ou null quando não leu (sem card, sem Trello, o Trello fora)
    */
-  async function sincronizar(id, { forcar = false, quem = null, soTexto = false } = {}) {
+  async function sincronizar(id, { forcar = false, quem = null, soTexto = false, acoes = [] } = {}) {
     const t = trello();
     await textoEmCurso.get(id);
     let p = typeof id === 'string' && id ? producoes.uma(id) : null;
@@ -82,24 +106,28 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
         comEvento: (arte) => producoes.temMarcaDe(id, arte),
       });
       const em = agora.toISOString();
-      // a mesma arte marcada aqui depois da última leitura: a hora da marca no Trello decide (as ações do card)
-      const datas = new Map();
-      const daMarca = (m) => m.tipo === 'arte-marcada' || m.tipo === 'arte-desmarcada';
-      if (visto && t.ler && mudancas.some((m) => daMarca(m) && (producoes.ultimaMarcaDe(id, m.depois ?? m.antes) ?? '') > visto.em)) {
+      // #347: a hora e o membro de cada mudança são os da ação do card no Trello (o item renomeado, o novo, o apagado, a
+      // marca), como a marca de pronta já fazia: o aviso que pediu a leitura traz as dele; as que faltam são lidas das
+      // ações do card desde a última leitura. Decidem quem vence (vale o mais recente) e vão à linha do tempo
+      const datas = daAcao(acoes);
+      if (visto && t.ler && mudancas.some((m) => !datas.has(m.item))) {
         try {
-          const acoes = await t.ler(`/cards/${encodeURIComponent(p.cardId)}/actions`, { filter: 'updateCheckItemStateOnCard', since: visto.em, limit: '100' });
-          for (const a of Array.isArray(acoes) ? acoes : []) {
-            const item = String(a?.data?.checkItem?.id ?? '');
-            if (item && typeof a.date === 'string' && (datas.get(item) ?? '') < a.date) datas.set(item, a.date);
-          }
+          const lidas = await t.ler(`/cards/${encodeURIComponent(p.cardId)}/actions`, { filter: TIPOS_DO_ITEM.join(','), since: visto.em, limit: '100' });
+          for (const [item, d] of daAcao(lidas)) if (!datas.has(item)) datas.set(item, d);
         } catch (e) {
           console.warn(`[checklist] não li as ações do card de ${id}: ${e instanceof Error ? e.message : e}`);
         }
       }
       const novoVisto = { em, itens: itens.map((i) => ({ id: String(i.id), nome: String(i.nome), feito: !!i.feito })) };
-      const n = producoes.doChecklist(id, mudancas, novoVisto, (m) => (daMarca(m) && datas.get(m.item)) || em);
+      const n = producoes.doChecklist(
+        id,
+        mudancas,
+        novoVisto,
+        (m) => datas.get(m.item)?.quando || em,
+        (m) => datas.get(m.item)?.quem ?? TRELLO,
+      );
       // #338: o nome, o item novo ou o apagado no Trello também vão à coluna das artes do Teable
-      if (mudancas.some((m) => !daMarca(m))) await mudanca.noTeable(id);
+      if (mudancas.some((m) => m.tipo !== 'arte-marcada' && m.tipo !== 'arte-desmarcada')) await mudanca.noTeable(id);
       return n;
     } catch (e) {
       console.warn(`[checklist] não li o checklist do card de ${id}: ${e instanceof Error ? e.message : e}`);

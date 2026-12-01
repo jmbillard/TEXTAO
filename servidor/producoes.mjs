@@ -151,6 +151,9 @@ export function criarTabelaDasProducoes(db) {
   // ('alteracao' ou 'acerto', o #341); vazios nos outros eventos
   if (!tem('eventos', 'de_onde')) db.exec('ALTER TABLE eventos ADD COLUMN de_onde TEXT');
   if (!tem('eventos', 'tipo_da_mudanca')) db.exec('ALTER TABLE eventos ADD COLUMN tipo_da_mudanca TEXT');
+  // #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card (na dúvida entre duas ou mais): o card
+  // pergunta "qual arte é esta?" ([{ texto, antes, opcoes, quem, quando }], em JSON)
+  if (!tem('producoes', 'artes_em_duvida')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_em_duvida TEXT NOT NULL DEFAULT '[]'`);
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
@@ -389,6 +392,11 @@ export const ORIGEM_PROMEIRO = 'PROMeiro';
 export const ORIGEM_PADEIRO = 'Padeiro';
 /** A origem dos eventos lidos do checklist do card no Trello (#255). */
 export const ORIGEM_TRELLO = 'Trello';
+/**
+ * O estado do envio da cópia do reenvio (#347): a V2 ou a letra nova que ficou com o card do envio anterior, mas que a
+ * revisão ainda não enviou. Está na Fila (pede a revisão), e o texto dela só chega ao card quando a revisão envia.
+ */
+export const ENVIO_HERDADO = 'herdado';
 /** De onde vem a mudança de arte (#338): o texto do roteiro, a lista das artes (da revisão ou do card) ou o Trello. */
 export const DE_ONDE = Object.freeze({ roteiro: 'roteiro', lista: 'lista', trello: 'trello' });
 
@@ -582,7 +590,7 @@ export function criarProducoes(db) {
     // #255: as artes renomeadas (o checklist do card ou o texto do roteiro) e o checklist do card como estava na última leitura
     mudarRenomeadas: db.prepare('UPDATE producoes SET artes_renomeadas = ?, artes_novas = ?, artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarChecklistVisto: db.prepare('UPDATE producoes SET checklist_visto = ? WHERE id = ?'),
-    textoDaProducao: db.prepare('SELECT p.texto_visto, p.fora_do_texto, r.meta, r.doc, r.atualizado_em, r.revisado_email, r.revisado_nome, r.dono_email, r.dono_nome FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
+    textoDaProducao: db.prepare('SELECT p.texto_visto, p.fora_do_texto, r.meta, r.doc, r.atualizado_em, r.revisado_email, r.revisado_nome, r.dono_email, r.dono_nome, (SELECT e.estado FROM envios e WHERE e.roteiro_id = r.id) AS envio_estado FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
     mudarTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ?, fora_do_texto = ? WHERE id = ?'),
     foraDoTexto: db.prepare('SELECT fora_do_texto FROM producoes WHERE id = ?'),
     paraOChecklist: db.prepare("SELECT id FROM producoes WHERE ((card_id IS NOT NULL AND card_id <> '') OR roteiro_id IS NOT NULL) AND arquivada = 0 AND apagada IS NULL AND card_de_filme = 0 AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND entrega_em >= ?)) ORDER BY atualizada_em DESC"),
@@ -591,8 +599,11 @@ export function criarProducoes(db) {
     ),
     // a mudança de arte (#338): com de onde veio e o tipo
     anotarAMudanca: db.prepare(
-      `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, de_onde, tipo_da_mudanca, anotado_em) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, de_onde, tipo_da_mudanca, desfaz, anotado_em) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
+    // #347: a arte apontada no card ("qual arte é esta?"), para o desfazer marcar o evento que ele desfaz
+    ultimaApontada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-renomeada' AND de_onde = 'lista' AND antes = ? AND depois = ? AND desfaz IS NULL ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
+    mudarArtesEmDuvida: db.prepare('UPDATE producoes SET artes_em_duvida = ? WHERE id = ?'),
     // os nomes que as artes do card já tiveram e a hora da última mudança de cada uma (#338)
     nomesDasArtes: db.prepare("SELECT tipo, antes, depois, quando FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
     // o Teable acompanhou (#338): a coluna das artes passa a ser a lista de agora, sem as renomeadas e as incluídas
@@ -1026,9 +1037,10 @@ export function criarProducoes(db) {
    * guardado como foi lido. A arte renomeada não tem família: o nome do Trello vale.
    * @param mudancas [{ tipo, antes, depois, item }]
    * @param quandoDe (mudanca) => a hora da mudança (ISO)
+   * @param quemDe (mudanca) => { id, nome } do membro do Trello que fez (#347: o da ação do card), ou o "Trello"
    * @returns quantos eventos mudaram a Produção
    */
-  function doChecklist(id, mudancas, visto, quandoDe) {
+  function doChecklist(id, mudancas, visto, quandoDe, quemDe = () => ({ id: 'trello', nome: 'Trello' })) {
     const em = new Date().toISOString();
     let mudaram = 0;
     db.exec('BEGIN');
@@ -1036,7 +1048,8 @@ export function criarProducoes(db) {
       for (const ev of mudancas) {
         const quando = quandoDe(ev);
         const vale = ev.tipo === 'arte-renomeada' || !atrasado(id, { ...ev, quando });
-        q.anotarAMudanca.run(randomUUID(), id, ev.tipo, ev.antes ?? null, ev.depois ?? null, 'trello', 'Trello', quando, ORIGEM_TRELLO, DE_ONDE.trello, null, em);
+        const quem = quemDe(ev);
+        q.anotarAMudanca.run(randomUUID(), id, ev.tipo, ev.antes ?? null, ev.depois ?? null, quem.id, quem.nome, quando, ORIGEM_TRELLO, DE_ONDE.trello, null, null, em);
         if (vale) {
           mudarAProducao(id, { ...ev, quando }, em, []);
           mudaram++;
@@ -1063,14 +1076,14 @@ export function criarProducoes(db) {
    * @param o.textoVisto os itens das artes do texto de agora (só do roteiro)
    * @returns { renomear, incluir } o que mudou a Produção
    */
-  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], mantidas = [], sairam = [] }, { textoVisto } = {}) {
+  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], mantidas = [], sairam = [], duvidas = [], desfaz = null }, { textoVisto } = {}) {
     const em = new Date().toISOString();
     const de = DE_ONDE[deOnde];
     if (!de) throw new Error(`a mudança de arte vem do roteiro, da lista ou do Trello, não de ${deOnde}`);
     const hora = quando || em;
     const origem = de === DE_ONDE.trello ? ORIGEM_TRELLO : ORIGEM_PROMEIRO;
     const anotar = (t, antes, depois) =>
-      q.anotarAMudanca.run(randomUUID(), id, t, antes, depois, quem?.email ?? (de === DE_ONDE.trello ? 'trello' : null), quem?.nome ?? (de === DE_ONDE.trello ? 'Trello' : null), hora, origem, de, tipo === 'alteracao' || tipo === 'acerto' ? tipo : null, em);
+      q.anotarAMudanca.run(randomUUID(), id, t, antes, depois, quem?.email ?? (de === DE_ONDE.trello ? 'trello' : null), quem?.nome ?? (de === DE_ONDE.trello ? 'Trello' : null), hora, origem, de, tipo === 'alteracao' || tipo === 'acerto' ? tipo : null, desfaz, em);
     db.exec('BEGIN');
     try {
       const evs = [...renomear.map((r) => ({ tipo: 'arte-renomeada', antes: r.antes, depois: r.depois })), ...incluir.map((a) => ({ tipo: 'arte-incluida', antes: null, depois: a }))];
@@ -1083,6 +1096,15 @@ export function criarProducoes(db) {
         const l = q.doId.get(id);
         const fora = [...new Set([...lista(l?.fora_do_texto), ...sairam])];
         q.mudarTextoVisto.run(textoVisto ? JSON.stringify(textoVisto) : (l?.texto_visto ?? null), JSON.stringify(fora), id);
+      }
+      // #347: a dúvida do texto de agora; a que o texto já deixou (o nome mudou de novo) não pergunta mais
+      if (textoVisto || duvidas.length) {
+        const k = chaveDeArte;
+        const doTexto = textoVisto ? new Set(textoVisto.map(k)) : null;
+        const novas = new Set(duvidas.map((d) => k(d.texto)));
+        const ficam = emDuvidaGuardadas(id).filter((d) => (!doTexto || doTexto.has(k(d.texto))) && !novas.has(k(d.texto)));
+        const vindas = duvidas.map((d) => ({ texto: String(d.texto), antes: String(d.antes ?? ''), opcoes: (d.opcoes ?? []).map(String), quem: quem ? { email: quem.email ?? null, nome: quem.nome ?? null } : null, quando: hora }));
+        q.mudarArtesEmDuvida.run(JSON.stringify([...ficam, ...vindas]), id);
       }
       db.exec('COMMIT');
     } catch (e) {
@@ -1132,17 +1154,25 @@ export function criarProducoes(db) {
   /**
    * O Teable acompanhou (#338): a coluna das artes da Produção passa a ser a que foi gravada lá (as renomeadas e as
    * incluídas entram nela), para a releitura do Teable, que traz a coluna de volta, não desfazer nem repetir nada.
+   * #347: a apagada fica no lugar dela na coluna daqui (as apagadas a escondem), para o desfazer devolvê-la ao mesmo lugar.
    */
   function teableAcompanhou(id, artes) {
     const l = q.doId.get(id);
     if (!l) return;
-    q.artesAcompanhadas.run(JSON.stringify(artes), artes.length, JSON.stringify(lista(l.artes_novas).filter((a) => ehAlteracao(a))), new Date().toISOString(), id);
+    const k = chaveDeArte;
+    const apagadas = new Set(lista(l.artes_apagadas).map(k));
+    const gravadas = new Set(artes.map(k));
+    const daqui = artesDaColuna(l).filter((a) => gravadas.has(k(a)) || apagadas.has(k(a)));
+    const coluna = [...daqui, ...artes.filter((a) => !daqui.some((x) => k(x) === k(a)))];
+    q.artesAcompanhadas.run(JSON.stringify(coluna), artes.length, JSON.stringify(lista(l.artes_novas).filter((a) => ehAlteracao(a))), new Date().toISOString(), id);
   }
 
   /** O texto do roteiro ligado (#255): { meta, doc, visto (os itens da última leitura, ou null) }, ou null sem ele. */
   function textoDe(id) {
     const r = q.textoDaProducao.get(id);
     if (!r) return null;
+    // #347: o reenvio (V2 ou letra) que a revisão ainda não enviou: o texto dele ainda não vale para o card
+    if (r.envio_estado === ENVIO_HERDADO) return null;
     try {
       const visto = JSON.parse(r.texto_visto ?? 'null');
       // quem mudou o texto por último (#338): quem revisou (o roteiro de fora, a cópia da fila) ou o dono
@@ -1152,6 +1182,44 @@ export function criarProducoes(db) {
       return null;
     }
   }
+
+  /** As dúvidas guardadas (#347), como estão na coluna. */
+  function emDuvidaGuardadas(id) {
+    try {
+      const v = JSON.parse(q.doId.get(id)?.artes_em_duvida ?? '[]');
+      return Array.isArray(v) ? v.filter((d) => d && typeof d.texto === 'string' && Array.isArray(d.opcoes)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * As artes do texto que o card pergunta "qual arte é esta?" (#347): a arte mudada no texto que não casou sozinha com
+   * nenhuma do card (duas ou mais parecidas, sem nome de antes registrado). Só as que ainda valem: o nome do texto que o
+   * card ainda não tem, e as opções que o card ainda tem.
+   * @returns [{ texto, antes, opcoes }]
+   */
+  function artesEmDuvida(id) {
+    const l = q.doId.get(id);
+    if (!l) return [];
+    const k = chaveDeArte;
+    const valem = artesQueValem(l).filter((a) => !ehAlteracao(a));
+    const tem = new Set(valem.map(k));
+    return emDuvidaGuardadas(id)
+      .filter((d) => !tem.has(k(d.texto)))
+      .map((d) => ({ texto: d.texto, antes: d.antes ?? '', opcoes: d.opcoes.map((o) => valem.find((a) => k(a) === k(o))).filter((o) => typeof o === 'string') }))
+      .filter((d) => d.opcoes.length);
+  }
+
+  /** A dúvida respondida sai (#347, o "qual arte é esta?"); com `volta`, o desfazer a põe de novo. */
+  function semDuvida(id, texto, volta = null) {
+    const k = chaveDeArte;
+    const ficam = emDuvidaGuardadas(id).filter((d) => k(d.texto) !== k(String(texto ?? '')));
+    q.mudarArtesEmDuvida.run(JSON.stringify(volta ? [...ficam, volta] : ficam), id);
+  }
+
+  /** A dúvida guardada de um nome do texto (#347), ou null. */
+  const duvidaDe = (id, texto) => emDuvidaGuardadas(id).find((d) => chaveDeArte(d.texto) === chaveDeArte(String(texto ?? ''))) ?? null;
 
   /** As artes que saíram do texto e ainda estão no card (#255): esperam a confirmação para sair. */
   function foraDoTexto(id) {
@@ -1900,6 +1968,11 @@ export function criarProducoes(db) {
     doChecklist,
     checklistVisto,
     mudancaDeArte,
+    artesEmDuvida,
+    semDuvida,
+    duvidaDe,
+    /** O evento da arte apontada no card (#347) que o desfazer marca. */
+    ultimaApontada: (id, antes, depois) => q.ultimaApontada.get(id, String(antes), String(depois))?.id ?? null,
     nomesDasArtes,
     artesParaOTeable,
     teableAcompanhou,

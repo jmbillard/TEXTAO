@@ -12,7 +12,7 @@ import { criarCache } from './cache.mjs';
 import { claqueteDoArquivo, dataDaClaquete, hojeEmBrasilia, lerDataDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 
 /** Estados de envio que tiram o roteiro da fila (ou o põem a caminho do Trello): esses não se mexem. */
-const NO_TRELLO = new Set(['enviado', 'duplicado', 'enviando']);
+const NO_TRELLO = new Set(['enviado', 'duplicado', 'enviando', 'herdado']);
 const MOTIVO = 'data corrigida (manutenção)';
 
 /** A claquete sem separadores, para ver se ela ainda é a que saiu do nome do arquivo (só a barra mudaria). */

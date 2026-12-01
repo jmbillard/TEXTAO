@@ -150,13 +150,17 @@ describe('o Enviar do Roteiro escrito no PROMeiro (#194)', () => {
 
     const naFila = (await fila()).filter((x) => x.escritoDe === 'escrito-envio-1');
     expect(naFila.map((x) => x.id)).toEqual(['envio-brasa-2']);
-    expect(naFila[0]).toMatchObject({ meta: { versao: 2, substituiu: { letra: 'A', versao: 1, liberada: false } }, trello: { estado: 'enviado', url: 'https://trello.com/c/BRASA01' } });
+    // #347: fica com o card da anterior, mas entra na Fila: espera a revisão enviar as artes ao card (o "herdado")
+    expect(naFila[0]).toMatchObject({ meta: { versao: 2, substituiu: { letra: 'A', versao: 1, liberada: false } }, trello: { estado: 'herdado', url: 'https://trello.com/c/BRASA01' } });
     expect(JSON.stringify((await ler(davi, 'envio-brasa-2')).doc)).toContain('UM TRECHO NOVO');
     // a anterior saiu da fila, com a lápide que aponta a nova
     const velha = await davi('/api/roteiros/envio-brasa-1');
     expect(velha.status).toBe(410);
     expect(await velha.json()).toMatchObject({ claquete: 'BRASA 21/11 (A)', substituto: 'envio-brasa-2' });
-    // a nova já está no Trello (o card herdado): mandar de novo sem pedir é recusado
+    // a revisão envia: nenhum card novo, as artes vão ao card herdado; e mandar de novo sem pedir é recusado
+    const enviada = await davi('/api/roteiros/envio-brasa-2/trello', { method: 'POST', body: '{}' });
+    expect(enviada.status).toBe(200);
+    expect(await enviada.json()).toMatchObject({ estado: 'enviado', url: 'https://trello.com/c/BRASA01' });
     expect((await davi('/api/roteiros/envio-brasa-2/trello', { method: 'POST', body: '{}' })).status).toBe(409);
     expect((await ler(marina, 'escrito-envio-1')).meta).toMatchObject({ versao: 2 });
   });

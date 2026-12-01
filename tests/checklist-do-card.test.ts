@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesDoCardPeloTexto, casarArtes, mudancasDoChecklist, mudancasDoTexto, type ItemDoChecklist } from '../src/modelo/checklistDoCard';
+import { artesDoCardPeloTexto, casarPeloTexto, casarArtes, mudancasDoChecklist, mudancasDoTexto, type ItemDoChecklist } from '../src/modelo/checklistDoCard';
 
 /* #255: a regra de casar a arte velha com a nova (pela posição e pela semelhança) e o que o checklist do card no Trello
    muda nas artes da Produção (o nome e a marca), lido ao abrir o card e na releitura periódica. */
@@ -113,15 +113,15 @@ describe('mudancasDoTexto: o texto do roteiro mudado depois do envio', () => {
         agora: ['JON SECADA', 'MARINA ELALI', 'AMANHA DE MANHA'],
         artes: ['ON SECADA', 'MARINA ELALI', 'HOJE'],
       }),
-    ).toEqual({ renomear: [{ antes: 'ON SECADA', depois: 'JON SECADA' }], incluir: ['AMANHA DE MANHA'], sairam: ['HOJE'], mantidas: [] });
+    ).toEqual({ renomear: [{ antes: 'ON SECADA', depois: 'JON SECADA' }], incluir: ['AMANHA DE MANHA'], sairam: ['HOJE'], mantidas: [], duvidas: [] });
   });
 
   it('o que o card já tem igual (o Trello renomeou antes, a alteração incluída) não muda de novo', () => {
-    expect(mudancasDoTexto({ visto: ['ON SECADA'], agora: ['JON SECADA', 'RODAPE'], artes: ['JON SECADA', 'RODAPE'] })).toEqual({ renomear: [], incluir: [], sairam: [], mantidas: [] });
+    expect(mudancasDoTexto({ visto: ['ON SECADA'], agora: ['JON SECADA', 'RODAPE'], artes: ['JON SECADA', 'RODAPE'] })).toEqual({ renomear: [], incluir: [], sairam: [], mantidas: [], duvidas: [] });
   });
 
   it('a arte que o card já não tem (apagada lá) não pede confirmação', () => {
-    expect(mudancasDoTexto({ visto: ['A', 'B'], agora: ['A'], artes: ['A'] })).toEqual({ renomear: [], incluir: [], sairam: [], mantidas: [] });
+    expect(mudancasDoTexto({ visto: ['A', 'B'], agora: ['A'], artes: ['A'] })).toEqual({ renomear: [], incluir: [], sairam: [], mantidas: [], duvidas: [] });
   });
 });
 
@@ -141,7 +141,7 @@ describe('a arte é um dado só (#338): o nome do card diferente do texto', () =
         quandoNoCard: (a) => (a === 'AO VIVO HOJE XYZ (BBB)' ? '2026-12-01T10:00:00.000Z' : null),
         quandoNoTexto: '2026-12-01T11:00:00.000Z',
       }),
-    ).toEqual({ renomear: [{ antes: 'AO VIVO HOJE XYZ (BBB)', depois: 'AO VIVO HOJE' }], incluir: [], sairam: [], mantidas: [] });
+    ).toEqual({ renomear: [{ antes: 'AO VIVO HOJE XYZ (BBB)', depois: 'AO VIVO HOJE' }], incluir: [], sairam: [], mantidas: [], duvidas: [] });
   });
 
   it('o card mudou a arte depois do texto: vence o card, e a mudança do texto não some (vem em mantidas)', () => {
@@ -153,10 +153,29 @@ describe('a arte é um dado só (#338): o nome do card diferente do texto', () =
         quandoNoCard: () => '2026-12-01T12:00:00.000Z',
         quandoNoTexto: '2026-12-01T11:00:00.000Z',
       }),
-    ).toEqual({ renomear: [], incluir: [], sairam: [], mantidas: [{ texto: 'AO VIVO HOJE', card: 'AO VIVO HOJE XYZ (BBB)' }] });
+    ).toEqual({ renomear: [], incluir: [], sairam: [], mantidas: [{ texto: 'AO VIVO HOJE', card: 'AO VIVO HOJE XYZ (BBB)' }], duvidas: [] });
   });
 
   it('a arte que sai do texto com outro nome no card também pede confirmação', () => {
     expect(mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ', 'PAREDAO'], agora: ['PAREDAO'], artes: ['AO VIVO HOJE XYZ (BBB)', 'PAREDAO'] }).sairam).toEqual(['AO VIVO HOJE XYZ (BBB)']);
+  });
+
+  it('#347: duas artes do card parecidas, sem nome de antes: nenhuma casa sozinha, e o texto fica na dúvida', () => {
+    const artes = ['AO VIVO HOJE XYZ (BBB)', 'AO VIVO HOJE XYZ (TV)', 'PAREDAO'];
+    expect(casarPeloTexto(['AO VIVO HOJE XYZ', 'PAREDAO'], artes)).toEqual({ doCard: [null, 'PAREDAO'], emDuvida: [['AO VIVO HOJE XYZ (TV)', 'AO VIVO HOJE XYZ (BBB)'], null] });
+    // o nome de antes registrado tira a dúvida
+    expect(artesDoCardPeloTexto(['AO VIVO HOJE XYZ'], artes, { 'AO VIVO HOJE XYZ (BBB)': ['AO VIVO HOJE XYZ'] })).toEqual(['AO VIVO HOJE XYZ (BBB)']);
+    // a mudança do texto não muda o card: vira a pergunta
+    expect(mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ', 'PAREDAO'], agora: ['AO VIVO HOJE', 'PAREDAO'], artes })).toEqual({
+      renomear: [],
+      incluir: [],
+      sairam: [],
+      mantidas: [],
+      duvidas: [{ texto: 'AO VIVO HOJE', antes: 'AO VIVO HOJE XYZ', opcoes: ['AO VIVO HOJE XYZ (TV)', 'AO VIVO HOJE XYZ (BBB)'] }],
+    });
+  });
+
+  it('#347: uma claramente a mais parecida casa (a outra bem longe)', () => {
+    expect(artesDoCardPeloTexto(['AO VIVO HOJE XYZ'], ['AO VIVO HOJE XYZ (BBB)', 'AO VIVO NA SEXTA'])).toEqual(['AO VIVO HOJE XYZ (BBB)']);
   });
 });
