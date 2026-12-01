@@ -19,6 +19,7 @@ import { juntarNaProducao, separarPessoas } from '../src/modelo/pessoas.ts';
 import { CAMPO_DOS_DESIGNERS } from '../src/modelo/tabelasDoTeable.ts';
 import { ignorarCard, ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 import { cardsAnexados, variosFilmes } from '../src/modelo/filmeDoCard.ts';
+import { diaEmSaoPaulo } from '../src/modelo/pauta.ts';
 
 /** A linha da produção da arte que não veio de um card ignorado (#214): o nome do card é a claquete. */
 const daProducao = (l) => !ignorarCard({ claquete: l?.claquete });
@@ -776,7 +777,8 @@ export function criarTrello(env, deps = {}) {
 
     // os membros que o card ganhou do card do filme (#282): o PROMeiro os põe como designers da Produção
     const membros = (doFilme?.members ?? []).filter((m) => m?.id && (doFilme.idMembers ?? []).includes(m.id)).map((m) => ({ id: String(m.id), nome: String(m.fullName ?? '').trim() }));
-    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos, ...(membros.length ? { membros } : {}) };
+    // #324: as artes do checklist (as mesmas da coluna da produção da arte): o PROMeiro as guarda na Produção na hora
+    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos, artes, ...(membros.length ? { membros } : {}) };
   }
 
   /**
@@ -988,7 +990,8 @@ export function criarTrello(env, deps = {}) {
         if (opcao) await tentar('atualizar a complexidade', () => campo(id, c.campos.complexidade, { idValue: opcao }));
         await teableAtualizar(c.teable.producao, registro, { artes: artes.join(' | '), artes_quantidade: artes.length, texto: String(r.texto ?? '').replaceAll('\u0000', ''), ...(mudou ? { complexidade } : {}) });
       });
-    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos, v2: true, novas: novas.length };
+    // #324: as artes do roteiro novo (as mesmas da coluna da produção da arte), para a Produção na hora
+    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos, v2: true, novas: novas.length, artes };
   }
 
   /**
@@ -1285,13 +1288,15 @@ export function criarTrello(env, deps = {}) {
   /**
    * O checklist do card e se ele ainda está no Trello (#297), numa leitura só (a mesma que o card aberto já fazia): o
    * card apagado (404) vem `fora: 'apagado'`, o arquivado `fora: 'arquivado'`, sem itens. Na mesma leitura, os cards do
-   * Trello anexados a ele (#283: o card do filme anexado ao card da atração da sessão), pelo id ou pelo shortLink.
-   * @returns { fora: null | 'apagado' | 'arquivado', itens: [{ lista, id, nome, feito }], anexados: string[] }
+   * Trello anexados a ele (#283: o card do filme anexado ao card da atração da sessão), pelo id ou pelo shortLink. O
+   * card movido para outro quadro (#324) vem `fora: 'movido'`.
+   * @returns { fora: null | 'apagado' | 'arquivado' | 'movido', itens: [{ lista, id, nome, feito }], anexados: string[] }
    */
   async function cardComItens(card) {
-    const lido = await lerSeExistir(`/cards/${encodeURIComponent(card)}`, { fields: 'closed', checklists: 'all', checklist_fields: 'name', attachments: 'true', attachment_fields: 'url' });
+    const lido = await lerSeExistir(`/cards/${encodeURIComponent(card)}`, { fields: 'closed,idBoard', checklists: 'all', checklist_fields: 'name', attachments: 'true', attachment_fields: 'url' });
     if (!lido) return { fora: 'apagado', itens: [], anexados: [] };
     if (lido.closed) return { fora: 'arquivado', itens: [], anexados: [] };
+    if (c.quadro && lido.idBoard && String(lido.idBoard) !== c.quadro) return { fora: 'movido', itens: [], anexados: [] };
     const listas = Array.isArray(lido.checklists) ? lido.checklists : [];
     return { fora: null, itens: listas.flatMap((l) => (l.checkItems ?? []).map((i) => ({ lista: String(l.id), id: String(i.id), nome: String(i.name ?? '').trim(), feito: i.state === 'complete' }))), anexados: cardsAnexados(lido.attachments) };
   }
@@ -1418,6 +1423,28 @@ export function criarTrello(env, deps = {}) {
     // #283: o pôster é de um filme só; o card das exibições de vários filmes (a semana) fica sem filme
     for (const [cardId, filmes] of filmesDoCard) if (variosFilmes(filmes)) porCard.get(cardId).filme = null;
     return porCard;
+  }
+
+  /**
+   * A grade do dia (#324): as exibições do dia (AAAA-MM-DD, em São Paulo), com a sessão e o filme, sem as canceladas e
+   * as que só separam. É a programação dos filmes que o PROMeiro já lê (a tabela de exibições). Sem a tabela, null.
+   * @returns [{ sessao, dia, filme: { id, titulo } | null }] | null
+   */
+  async function exibicoesDoDia(dia) {
+    if (!t.exibicoes || !consultar || !/^\d{4}-\d{2}-\d{2}$/.test(String(dia ?? ''))) return null;
+    const linhas = await sql(
+      `SELECT "sessao", "data_de_exibicao", "filme", "exibicao", "labels" FROM ${t.exibicoes}
+       WHERE ("data_de_exibicao" AT TIME ZONE 'America/Sao_Paulo')::date = $1::date`,
+      [dia],
+    );
+    return linhas
+      .filter((l) => !ignorarExibicao(l) && !/"CANCELADO"/i.test(typeof l.labels === 'string' ? l.labels : JSON.stringify(l.labels ?? [])))
+      .map((l) => {
+        const quando = instante(l.data_de_exibicao);
+        return { sessao: String(primeiroLigado(l.sessao)?.titulo ?? l.sessao ?? '').trim(), dia: quando ? diaEmSaoPaulo(quando) : null, filme: primeiroLigado(l.filme) };
+      })
+      // o Postgres de cada lugar: o dia confere de novo aqui
+      .filter((e) => e.dia === dia);
   }
 
   /* ---------- os cards de filme que viram Produção (#239) ---------- */
@@ -1741,5 +1768,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }

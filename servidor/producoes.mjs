@@ -166,6 +166,12 @@ export function criarTabelaDasProducoes(db) {
   // #282: os membros que o card ganhou no envio (os do card do filme, na sessão): viram os designers da Produção quando
   // ela existir (a releitura do Teable a cria), uma vez só
   db.exec('CREATE TABLE IF NOT EXISTS designers_do_envio (card_id TEXT PRIMARY KEY, nomes TEXT NOT NULL, em TEXT NOT NULL)');
+  // #324: as artes do envio (os itens do checklist que o PROMeiro criou no card), à espera da Produção do card quando o
+  // aviso dele chega depois de o envio terminar
+  db.exec('CREATE TABLE IF NOT EXISTS artes_do_envio (card_id TEXT PRIMARY KEY, artes TEXT NOT NULL, em TEXT NOT NULL)');
+  // #324: de onde veio o filme do card de atração da sessão: 'anexo' (o card do filme anexado, #283, manda) ou 'grade' (a
+  // exibição da sessão no dia); null: o de antes (a carga do Teable)
+  if (!tem('producoes', 'filme_por')) db.exec('ALTER TABLE producoes ADD COLUMN filme_por TEXT');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS eventos_chave ON eventos (chave)');
   separarOsDesignersGuardados(db);
 }
@@ -405,7 +411,7 @@ function lerApagada(texto) {
 /** Como o card saiu do Trello (#297): 'apagado' ou 'arquivado'; null no Trello. */
 const lerForaDoTrello = (texto) => {
   const como = lerApagada(texto)?.como;
-  return como === 'apagado' || como === 'arquivado' ? como : null;
+  return como === 'apagado' || como === 'arquivado' || como === 'movido' ? como : null;
 };
 
 /** A Produção como a API mostra. */
@@ -428,6 +434,8 @@ const daLinha = (l) => ({
   roteiroId: l.roteiro_id ?? null,
   filmeId: l.filme_id ?? null,
   filmeTitulo: l.filme_titulo ?? null,
+  // #324: de onde veio o filme ('anexo', 'grade' ou null)
+  filmePor: l.filme_por ?? null,
   // a regra "tem a etiqueta" das praças sem opção no Trello (#282): as etiquetas do card e o card da prévia
   etiquetasDoTrello: etiquetasDaLinha(l),
   daPrevia: !!l.card_de_filme,
@@ -510,7 +518,14 @@ export function criarProducoes(db) {
     // #283: o filme do card (o vínculo que dá o pôster): o da Produção do card, de preferência a do card de filme
     filmeDoCard: db.prepare("SELECT filme_id, filme_titulo FROM producoes WHERE card_id = ? AND filme_id IS NOT NULL AND filme_id <> '' AND apagada IS NULL ORDER BY card_de_filme DESC, atualizada_em DESC LIMIT 1"),
     // #283: o vínculo do card de atração da sessão ao filme do card anexado (nunca o card de filme, que já é o filme)
-    ligarOFilme: db.prepare('UPDATE producoes SET filme_id = ?, filme_titulo = ?, atualizada_em = ? WHERE id = ? AND card_de_filme = 0'),
+    ligarOFilme: db.prepare('UPDATE producoes SET filme_id = ?, filme_titulo = ?, filme_por = ?, atualizada_em = ? WHERE id = ? AND card_de_filme = 0'),
+    // #324: o anexo do filme tirado (ou a grade sem um filme só): o card fica sem filme e sem pôster
+    desligarOFilme: db.prepare('UPDATE producoes SET filme_id = NULL, filme_titulo = NULL, filme_por = NULL, atualizada_em = ? WHERE id = ? AND card_de_filme = 0'),
+    // #324: as artes do envio, guardadas e aplicadas
+    guardarArtesDoEnvio: db.prepare('INSERT INTO artes_do_envio (card_id, artes, em) VALUES (?, ?, ?) ON CONFLICT (card_id) DO UPDATE SET artes = excluded.artes, em = excluded.em'),
+    artesDoEnvio: db.prepare('SELECT artes FROM artes_do_envio WHERE card_id = ?'),
+    tirarArtesDoEnvio: db.prepare('DELETE FROM artes_do_envio WHERE card_id = ? OR em < ?'),
+    mudarArtesDoEnvio: db.prepare('UPDATE producoes SET artes = ?, artes_quantidade = ?, atualizada_em = ? WHERE id = ?'),
     daUltimaDoFilme: db.prepare('SELECT id FROM producoes WHERE filme_id = ? AND arquivada = 0 AND apagada IS NULL ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
     // a busca da tela de produções (#161): o histórico todo, também os entregues antigos, sem as arquivadas, das mais
     // recentes (pela entrega ou, sem ela, pela entrada) para as mais antigas
@@ -834,6 +849,19 @@ export function criarProducoes(db) {
     return Number(q.ligarORoteiro.run(e.roteiro_id, exibicao, em, id).changes ?? 0) > 0;
   }
 
+  /**
+   * As artes do envio para o card (#324), na Produção dele: a lista e a quantidade (como o envio escrevia na coluna da
+   * produção da arte), e a guardada sai. @returns se havia artes guardadas para o card
+   */
+  function aplicarArtesDoEnvio(id, cardId, em = new Date().toISOString()) {
+    const guardada = cardId ? q.artesDoEnvio.get(cardId) : null;
+    if (!guardada) return false;
+    const artes = lista(guardada.artes);
+    q.mudarArtesDoEnvio.run(JSON.stringify(artes), artes.length, em, id);
+    q.tirarArtesDoEnvio.run(cardId, '');
+    return true;
+  }
+
   /** O mesmo instante (o due do card e o prazo, em formas diferentes de escrever)? */
   const mesmoInstante = (a, b) => !!a && !!b && Date.parse(a) === Date.parse(b);
 
@@ -849,6 +877,8 @@ export function criarProducoes(db) {
     const fora = lerApagada(a.fora_do_trello)?.como ?? null;
     if (ev.tipo === 'arquivada' && fora !== 'apagado') q.mudarForaDoTrello.run(JSON.stringify({ como: 'arquivado', em }), id);
     else if (ev.tipo === 'desarquivada' && fora === 'arquivado') q.mudarForaDoTrello.run(null, id);
+    // o card movido de volta ao quadro (#324) volta ao Trello
+    else if (ev.tipo === 'criada' && fora === 'movido') q.mudarForaDoTrello.run(null, id);
     else if (ev.tipo === 'etiqueta') q.mudarEtiquetas.run(comOuSem(a.etiquetas_trello, ev.campo, !!ev.depois), em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'claquete' && ev.depois) q.mudarClaquete.run(ev.depois, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'prioridade') q.mudarPrioridade.run(ev.depois ?? '', em, id);
@@ -900,6 +930,7 @@ export function criarProducoes(db) {
           const claquete = String(ev.claquete ?? '').trim();
           q.criarDoAviso.run(id, claquete, reconhecerPraca(claquete, pracas), ev.depois, ev.cardId, ev.quando, em, em);
           ligarORoteiro(id, ev.cardId, em);
+          aplicarArtesDoEnvio(id, ev.cardId, em);
         }
         if (ev.tipo === 'campo' && ev.campo === 'entrega' && mesmoInstante(ev.depois, q.doCardDoAviso.get(id)?.prazo_em)) {
           r.repetidos++;
@@ -1858,10 +1889,32 @@ export function criarProducoes(db) {
      * vínculo (o pôster): a atração e a praça ficam; o card de filme (o da prévia) não muda. Nada vai ao Trello.
      * @returns se mudou
      */
-    ligarOFilme(id, filme) {
+    ligarOFilme(id, filme, por = 'anexo') {
       const l = typeof id === 'string' && id && filme?.id ? q.doId.get(id) : null;
-      if (!l || l.card_de_filme || l.filme_id === filme.id) return false;
-      return Number(q.ligarOFilme.run(filme.id, filme.titulo || null, new Date().toISOString(), id).changes ?? 0) > 0;
+      if (!l || l.card_de_filme || (l.filme_id === filme.id && (l.filme_por ?? null) === por)) return false;
+      q.ligarOFilme.run(filme.id, filme.titulo || null, por, new Date().toISOString(), id);
+      // só o de onde veio mudou (a grade e o anexo dizem o mesmo filme): o pôster é o mesmo
+      return l.filme_id !== filme.id;
+    },
+    /** #324: o card fica sem filme (o anexo do filme tirado; a grade sem um filme só). @returns se mudou */
+    desligarOFilme(id) {
+      const l = typeof id === 'string' && id ? q.doId.get(id) : null;
+      if (!l || l.card_de_filme || (!l.filme_id && !l.filme_titulo)) return false;
+      return Number(q.desligarOFilme.run(new Date().toISOString(), id).changes ?? 0) > 0;
+    },
+    /**
+     * As artes do envio para o card (#324: os itens do checklist que o PROMeiro criou), na hora: na Produção do card,
+     * se ela já existe (o aviso chegou antes de o envio terminar); senão, guardadas até o aviso criar a Produção. As
+     * guardadas há mais de 30 dias saem (o card que nunca virou Produção).
+     * @returns se a Produção mudou
+     */
+    artesDoEnvio(cardId, artes, em = new Date().toISOString()) {
+      const limpas = (Array.isArray(artes) ? artes : []).map((a) => String(a ?? '').trim()).filter(Boolean);
+      if (!cardId || !limpas.length) return false;
+      q.tirarArtesDoEnvio.run('', new Date(Date.parse(em) - 30 * 24 * 60 * 60 * 1000).toISOString());
+      q.guardarArtesDoEnvio.run(String(cardId), JSON.stringify(limpas), em);
+      const id = q.daUltimaDoCard.get(String(cardId))?.id;
+      return id ? aplicarArtesDoEnvio(id, String(cardId), em) : false;
     },
     /** Apaga a Produção que o Pedido avulso acabou de criar (#211, o desfazer), com os eventos dela. */
     apagarDoPedido: (id) => void q.apagarDoPedido.run(id),

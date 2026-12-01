@@ -768,10 +768,15 @@ PROMeiro direto na única rota fora do Cloudflare Access (`/api/trello/aviso`), 
 é a **única fonte** (a releitura do Teable não roda): o quem é o membro do Trello, o quando é a data da ação, o id da
 ação não repete. O que ele traz (#322, em dia com as Produções):
 - o **card novo** vira Produção (só pelo aviso ao vivo; a recuperação não cria), já com as etiquetas, os membros e o
-  checklist com que nasceu (lidos do card) e o Roteiro do envio para o card;
+  checklist com que nasceu (lidos do card), o Roteiro do envio para o card e as **artes do envio** (#324: a lista e a
+  quantidade que o envio do roteiro guarda na Produção na hora, sem ler de volta a coluna do Teable; o Pedido avulso já
+  nasce com elas);
+- o **filme** do card de atração da sessão (#324): o card novo e o que muda de nome são ligados ao filme pela **grade**
+  (as exibições da sessão no dia da claquete), com a regra do anexo: um filme só, sem ambiguidade. O **card do filme
+  anexado** manda sobre a grade; **tirar o anexo** desliga o pôster;
 - a **lista** diz a etapa (veja Etapa); a **entrega** concluída é Entregue; **arquivar** arquiva e marca **fora do
-  Trello**, e desarquivar tira a marca; o card **apagado** lá ganha a marca fora do Trello (o evento "apagou o card no
-  Trello"), e a Produção fica;
+  Trello**, e desarquivar tira a marca; o card **apagado** lá, ou **movido para outro quadro** (#324), ganha a marca fora
+  do Trello (o evento "apagou o card no Trello" ou "moveu o card para outro quadro"), e a Produção fica;
 - o **membro** que entra ou sai é o **designer entrou** ou **saiu**; a **etiqueta** posta ou tirada fica nas etiquetas
   do card da Produção (a FILMES leva ao bloco Filmes na hora) e vira o **marcador**. Depois de um membro ou de uma
   etiqueta, vale a regra da etapa da produção da arte: com designer ou etiqueta de trabalho, Produzindo; sem nada,
@@ -785,6 +790,8 @@ O aviso atrasado (mais velho que o último da mesma família: a etapa, o mesmo d
 mesma etiqueta) fica no histórico sem mudar a Produção. O aviso que só repete o último evento da família (o **espelho**:
 o Trello devolvendo o que o próprio PROMeiro fez) e o due igual ao prazo não viram evento de novo. Quando o aviso muda
 alguma Produção, as telas abertas (as Produções, o Hoje, a Pauta) releem sozinhas.
+Ligado, a **correção feita à mão no Teable** (na linha da produção da arte) **não chega** ao PROMeiro (#324): o certo
+é corrigir no card do Trello (o nome, a etiqueta, o membro, o checklist, o anexo do filme), que avisa.
 **O aviso do Padeiro** (#139) grava os eventos com a origem "Padeiro", o quando da abertura do projeto e, como quem, o
 designer da chave: a etapa e o **designer entrou** do Produzir, ou, na Produção Entregue, só **abriu o projeto**. O
 atrasado segue a mesma regra da família.

@@ -32,7 +32,7 @@ export interface ListasDoQuadro {
 }
 
 /** Os tipos de evento da Produção. "abriu-o-projeto" é só do aviso do Padeiro (#139), na Produção já Entregue;
-    "fora-do-trello" é o card apagado no quadro (#297, #322). */
+    "fora-do-trello" é o card apagado no quadro (#297, #322) ou movido para outro quadro (#324). */
 export type TipoDoEvento = 'fora-do-trello' | 'criada' | 'etapa' | 'arquivada' | 'desarquivada' | 'designer-entrou' | 'designer-saiu' | 'arte-marcada' | 'arte-desmarcada' | 'campo' | 'abriu-o-projeto' | 'fogo' | 'arte-apagada' | 'arte-incluida' | 'arte-renomeada' | 'campanha-ligada' | 'campanha-tirada' | 'editada' | 'etiqueta' | 'etiqueta-da-edicao' | 'anexo-incluido' | 'anexo-tirado' | 'pedido';
 
 export interface EventoDoAviso {
@@ -86,6 +86,9 @@ export const TIPOS_DE_ACAO = [
   'addLabelToCard',
   'removeLabelFromCard',
   'addAttachmentToCard',
+  // #324: o anexo tirado (o card do filme desliga o pôster) e o card movido para outro quadro (fora do Trello)
+  'deleteAttachmentFromCard',
+  'moveCardFromBoard',
   'updateCheckItemStateOnCard',
   ...DO_CHECKLIST,
   'updateCustomFieldItem',
@@ -124,12 +127,17 @@ function daAcao(acao: unknown, l: ListasDoQuadro) {
 }
 
 /** O que ler do card depois da ação (#322): o checklist (a leitura do #255), o card inteiro (o novo nasce com etiquetas,
-    membros e checklist que não vêm em ação nenhuma) e os cards anexados (o filme, #283). */
+    membros e checklist que não vêm em ação nenhuma) e os cards anexados (o filme, #283). #324: o filme pela grade (o
+    card novo e o nome mudado) e os anexos relidos depois de um anexo tirado. */
 export interface LeituraDoAviso {
   cardId: string;
   checklist: boolean;
   cardNovo: boolean;
   anexados: string[];
+  /** #324: ligar o filme pela grade (a exibição da sessão no dia), quando o anexo não manda */
+  grade?: boolean;
+  /** #324: um anexo saiu do card: os anexos são relidos; aqui, os cards do Trello que o anexo tirado dizia (o filme) */
+  anexoTirado?: string[];
 }
 
 /**
@@ -139,11 +147,22 @@ export interface LeituraDoAviso {
 export function leituraDoAviso(acao: unknown, l: ListasDoQuadro): LeituraDoAviso | null {
   const d = daAcao(acao, l);
   if (!d || ignorarCard(objeto(d.dados.card) ?? {})) return null;
-  if (DE_CARD_NOVO.has(d.tipo)) return { cardId: d.cardId, checklist: true, cardNovo: true, anexados: [] };
+  if (DE_CARD_NOVO.has(d.tipo)) return { cardId: d.cardId, checklist: true, cardNovo: true, anexados: [], grade: true };
   if (DO_CHECKLIST.has(d.tipo)) return { cardId: d.cardId, checklist: true, cardNovo: false, anexados: [] };
   if (d.tipo === 'addAttachmentToCard') {
     const anexados = cardsAnexados([objeto(d.dados.attachment)]);
     return anexados.length ? { cardId: d.cardId, checklist: false, cardNovo: false, anexados } : null;
+  }
+  // #324: o anexo tirado (o aviso não traz o link inteiro; o nome do anexo do card costuma ser o link)
+  if (d.tipo === 'deleteAttachmentFromCard') {
+    const a = objeto(d.dados.attachment);
+    return { cardId: d.cardId, checklist: false, cardNovo: false, anexados: [], anexoTirado: cardsAnexados([{ url: texto(a?.url, 500) || texto(a?.name, 500) }]) };
+  }
+  // #324: o nome mudado (a sessão ou o dia da claquete) liga o filme pela grade de novo
+  const velho = objeto(d.dados.old);
+  if (d.tipo === 'updateCard' && velho && 'name' in velho) {
+    const [de, para] = [texto(velho.name, 300), texto(objeto(d.dados.card)?.name, 300)];
+    return para && de !== para ? { cardId: d.cardId, checklist: false, cardNovo: false, anexados: [], grade: true } : null;
   }
   return null;
 }
@@ -160,7 +179,7 @@ export function etapaPeloCard({ etapa, designers, etiquetas }: { etapa: Etapa; d
 
 /**
  * Os eventos de uma ação do Trello (o `action` do aviso): card criado, copiado ou trazido de outro quadro → "criada";
- * card apagado → "fora-do-trello" (#297); card que mudou de lista para outra etapa → "etapa"; entrega concluída →
+ * card apagado ou movido para outro quadro → "fora-do-trello" (#297, #324); card que mudou de lista para outra etapa → "etapa"; entrega concluída →
  * "etapa" para Entregue (desfeita: a etapa da lista); arquivar → "arquivada"; desarquivar → "desarquivada"; membro
  * entrou ou saiu → "designer-entrou"/"-saiu"; etiqueta posta ou tirada → "etiqueta" (o nome no `campo`); item do
  * checklist marcado ou desmarcado → "arte-marcada"/"-desmarcada"; prioridade, complexidade ou praça (os campos
@@ -189,6 +208,8 @@ export function eventosDoAviso(acao: unknown, l: ListasDoQuadro): EventoDoAviso[
   if (DE_CARD_NOVO.has(tipo)) return [{ tipo: 'criada', ...base, claquete: texto(card.name, 300), antes: null, depois: etapaDaLista(listaDoCard, l) }];
   // o card apagado no quadro (#297): a Produção fica, com a marca "fora do Trello"
   if (tipo === 'deleteCard') return [{ tipo: 'fora-do-trello', ...base, antes: null, depois: 'apagado' }];
+  // o card movido para outro quadro (#324): a ação vem do quadro de onde ele saiu; a Produção fica, "fora do Trello"
+  if (tipo === 'moveCardFromBoard') return [{ tipo: 'fora-do-trello', ...base, antes: null, depois: 'movido' }];
   // a etiqueta do card, pelo nome (a de só cor não diz nada): o status do Teable de antes, e o bloco Filmes (#282)
   if (tipo === 'addLabelToCard' || tipo === 'removeLabelFromCard') {
     const nome = texto(objeto(dados.label)?.name, 100);
