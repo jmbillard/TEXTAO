@@ -1029,10 +1029,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as etiquetas do card (#237): as da arte (postas e tiradas no PROMeiro, e as automáticas) e as da edição
   const etiquetas = criarEtiquetas(db);
   /** As etiquetas da arte da Produção no card: as do Trello (o status lido), as postas e tiradas no PROMeiro e as
-      automáticas pela regra (src/modelo/etiquetas.ts). */
-  const etiquetasDaProducao = (card) => {
-    const j = producoes.naJanela(card.id);
-    const automaticas = j ? automaticasDaArte({ artes: j.artes, etapa: j.producao.etapa }) : [];
+      automáticas pela regra (src/modelo/etiquetas.ts). `artesDe` (opcional): as artes e a etapa já lidas de uma vez
+      (producoes.artesDeVarias, a lista inteira), sem ler a janela de cada card. */
+  const etiquetasDaProducao = (card, artesDe = null) => {
+    const janela = artesDe ? null : producoes.naJanela(card.id);
+    const j = artesDe ? artesDe.get(card.id) : janela && { artes: janela.artes, etapa: janela.producao.etapa };
+    const automaticas = j ? automaticasDaArte({ artes: j.artes, etapa: j.etapa }) : [];
     return etiquetasDaArte({ status: String(card.marcador ?? '').split(', ').filter(Boolean), ...etiquetas.daArte(card.id), automaticas });
   };
   /**
@@ -1087,17 +1089,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** O card da tela de produções com as versões da chamada (#121), prontas: as à mão no apelido da claquete (#152, #154),
       ou o código do apelido ou da claquete (sem a praça no fim), ou as do roteiro dele; o dia das etiquetas sem data na
       claquete é o da exibição (#222: o prazo é o deadline, não o dia em que vai ao ar). */
-  const comAsVersoes = (card, campanhasDe = campanhas.daProducao) => {
+  const comAsVersoes = (card, campanhasDe = campanhas.daProducao, artesDe = null) => {
     if (!card) return card;
     const doRoteiro = apelidos.roteiroDaProducao(card.id);
     // as versões lidas vão junto (#154): a Produção aberta edita as versões à mão e refaz a conta na hora; e as
     // campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta do card)
-    return { ...card, versoesLidas: doRoteiro.lidas, versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), dia: card.exibe ?? '' }), campanhas: campanhasDe(card.id), etiquetas: etiquetasDaProducao(card) };
+    return { ...card, versoesLidas: doRoteiro.lidas, versoesDaChamada: versoesDaChamada({ ...doRoteiro, claquete: semPracaNoFim(card.claquete ?? '', pracas), dia: card.exibe ?? '' }), campanhas: campanhasDe(card.id), etiquetas: etiquetasDaProducao(card, artesDe) };
   };
   /** O card da tela com as versões e as campanhas, para a lista inteira: as campanhas lidas de uma vez. */
   const comAsVersoesDeTodos = (cards) => {
     const campanhasDe = campanhas.porProducao();
-    return cards.map((c) => comAsVersoes(c, campanhasDe));
+    // as artes de todos os cards numa leitura (as etiquetas automáticas), em vez da janela de cada um
+    const artesDe = producoes.artesDeVarias(cards.map((c) => c.id));
+    return cards.map((c) => comAsVersoes(c, campanhasDe, artesDe));
   };
   /**
    * A página da campanha (#180), para qualquer pessoa logada: GET /api/campanhas/<id> (a página). Para o administrador,
@@ -5297,7 +5301,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // também pelo nome das campanhas da Produção (#181)
       const campanhasDe = campanhas.porProducao();
       const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe });
-      return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe)) });
+      const artesDe = producoes.artesDeVarias(r.cards.map((c) => c.id));
+      return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe, artesDe)) });
     }
     // pegar, entregar e mexer no card aberto das Produções pedem a permissão (#203), além do designer ligado; a arte
     // também é de quem edita chamadas, só para incluir a alteração (#234: a rota confere)

@@ -472,6 +472,8 @@ export function criarProducoes(db) {
     doCard: db.prepare('SELECT * FROM producoes WHERE card_id = ? ORDER BY entrada_em'),
     doRegistro: db.prepare('SELECT * FROM producoes WHERE teable_registro = ?'),
     doId: db.prepare('SELECT * FROM producoes WHERE id = ?'),
+    // as artes de várias Produções numa leitura (as etiquetas automáticas da tela de produções, sem ler uma por uma)
+    dosIds: db.prepare('SELECT * FROM producoes WHERE id IN (SELECT value FROM json_each(?))'),
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
     comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND apagada IS NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
     // a pauta da edição (#96): as que entraram desde a data (e as sem data de entrada)
@@ -1131,6 +1133,22 @@ export function criarProducoes(db) {
   }
 
   /**
+   * As artes (com `feita`) e a etapa de várias Produções numa leitura só, como `naJanela` as conta: o que as etiquetas
+   * automáticas do card precisam (a tela de produções inteira, sem ler a janela de cada uma). Sem a Produção, arquivada
+   * ou apagada, ela não entra (como o null de `naJanela`).
+   * @returns Map id → { artes: [{ nome, itens, feita }], etapa }
+   */
+  function artesDeVarias(ids) {
+    const r = new Map();
+    for (const l of q.dosIds.all(JSON.stringify([...new Set(ids)]))) {
+      if (l.arquivada || l.apagada) continue;
+      const p = daLinha(l);
+      r.set(p.id, { artes: artesFeitas(p), etapa: p.etapa });
+    }
+    return r;
+  }
+
+  /**
    * O fogo de uma arte da Produção sem Roteiro (#174), guardado nela, pela regra do Roteiro (fogoNoNivel): com `nivel`,
    * fica nesse nível; sem ele, sobe um. Com `gravar: false` (a ação atrasada), só diz o que seria.
    * @returns { antes, depois } (1, 2 ou 3), ou null sem a Produção
@@ -1504,14 +1522,14 @@ export function criarProducoes(db) {
     const palavras = nomeComparavel(termo).split(' ').filter(Boolean);
     const n = Math.max(0, Math.floor(Number(pagina)) || 0);
     if (!palavras.length) return { cards: [], total: 0, pagina: 0, mais: false };
-    const aTela = paraATela(atracaoDaClaquete);
-    const achadas = q.daBusca.all().flatMap((l) => {
-      const c = aTela(l);
+    // as palavras são conferidas na linha (a claquete, a atração, as pessoas e as campanhas, como o card mostra), e só
+    // os cards da página são montados: montar o card de todo o histórico a cada tecla deixava a busca lenta
+    const achadas = q.daBusca.all().filter((l) => {
       const meta = metaDaLinha(l);
-      const onde = ` ${nomeComparavel([c.claquete, c.atracao, ...c.designers, meta.redator, meta.editor, ...campanhasDe(c.id).map((x) => x.nome)].join(' '))}`;
-      return palavras.every((p) => onde.includes(` ${p}`)) ? [c] : [];
+      const onde = ` ${nomeComparavel([l.claquete, atracaoDaLinha(l, atracaoDaClaquete), ...JSON.parse(l.designers ?? '[]'), meta.redator, meta.editor, ...campanhasDe(l.id).map((x) => x.nome)].join(' '))}`;
+      return palavras.every((p) => onde.includes(` ${p}`));
     });
-    const cards = achadas.slice(n * porPagina, (n + 1) * porPagina);
+    const cards = achadas.slice(n * porPagina, (n + 1) * porPagina).map(paraATela(atracaoDaClaquete));
     return { cards, total: achadas.length, pagina: n, mais: (n + 1) * porPagina < achadas.length };
   }
 
@@ -1741,6 +1759,7 @@ export function criarProducoes(db) {
     paraOChecklist: (desde) => q.paraOChecklist.all(desde).map((l) => l.id),
     doAviso,
     naJanela,
+    artesDeVarias,
     fogoNaProducao,
     soltarFogos,
     comFogoParaPassar,
