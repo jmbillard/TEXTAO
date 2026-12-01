@@ -38,6 +38,8 @@ interface Props {
   caixa: RefObject<HTMLDivElement | null>;
   /** o título da coluna das pessoas (#350): "designer · redator"; nas Produções da edição, "pessoas" */
   pessoas?: string;
+  /** #363: na busca, os entregues são de qualquer tempo: "+ N entregues", sem o "nos últimos dias" */
+  buscando?: boolean;
 }
 
 /** O que vai no retrato do grupo: as iniciais do designer, o "?" do Sem designer e as duas letras da categoria e da
@@ -136,6 +138,7 @@ function Grupo({
   alternarEntregues,
   card,
   pessoas = "designer · redator",
+  buscando = false,
 }: Omit<
   Props,
   | "grupos"
@@ -210,8 +213,8 @@ function Grupo({
             onClick={alternarEntregues}
           >
             <Icone nome="baixo" tam={14} traco={2.2} />+{" "}
-            {plural(g.entregues.length, "entregue", "entregues")} nos últimos
-            dias
+            {plural(g.entregues.length, "entregue", "entregues")}
+            {!buscando && " nos últimos dias"}
           </button>
           <Dobra dobrada={!entreguesAberto}>{lista(g.entregues)}</Dobra>
         </div>

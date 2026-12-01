@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { acentuar } from '../modelo/acento';
-import { zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
-import { semAcento } from '../modelo/vocabularios';
+import { atualizarVocabulario, lerCadastros, sugerirLigacao, temCadastros, zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
+import { acharPrograma, atracoesDaKeyEmConflito, categoriaDaAtracao, keysDaAtracao, quantasAtracoes, semAcento } from '../modelo/vocabularios';
+import { atracaoNaBusca, categoriaSugerida, sugeridasPelaClaquete } from '../modelo/ligarAtracao';
 import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
 import { Icone } from './icones';
@@ -86,27 +87,69 @@ export function previaDoCaminho(formula: string, valores: Record<string, string>
     .join('');
 }
 
+/** O que o "Cadastrar «nome»" manda gravar (#351): se é outra que a parecida, as keys e a categoria do miniformulário. */
+export interface OpcoesDoCadastro {
+  outra: boolean;
+  keys?: string[];
+  categoria?: string;
+}
+
+/**
+ * As atrações que a claquete sugere no "ligar uma atração" (#351), na ordem: a leitura da claquete que o app já faz (a
+ * key no começo, as do conflito de key, a do nome antes da data) e as que têm uma key escrita na claquete.
+ */
+function sugeridasDaClaquete(claquete: string, atracoes: readonly string[]): string[] {
+  if (!claquete.trim()) return [];
+  const lidas = [acharPrograma(claquete)?.nome ?? '', ...atracoesDaKeyEmConflito(claquete), atracaoSugerida(claquete, atracoes)].filter(Boolean);
+  return sugeridasPelaClaquete(claquete, atracoes, keysDaAtracao, lidas);
+}
+
+/** #351: as keys das atrações vêm do vocabulário da casa, que nem toda tela carrega (as Produções não): quem busca
+    pelas keys o carrega na primeira vez e se desenha de novo quando ele chega. */
+function useVocabularioCarregado(precisa: boolean) {
+  const [, setChegou] = useState(0);
+  useEffect(() => {
+    if (!precisa || quantasAtracoes() || !temCadastros()) return;
+    let vivo = true;
+    void atualizarVocabulario().then(() => vivo && setChegou((n) => n + 1));
+    return () => {
+      vivo = false;
+    };
+  }, [precisa]);
+}
+
 /**
  * A busca para ligar um nome de uma lista (a atração do cadastro; #178, a campanha do card aberto): o campo, o "+ Nova"
- * preso embaixo dele e a lista filtrada sem caixa e acento, pelas setas e pelo Enter.
+ * preso embaixo dele e a lista filtrada sem caixa e acento, pelas setas e pelo Enter. A rolagem da lista acompanha só
+ * o teclado (#351): passar o mouse marca a opção, mas não rola.
  * @param dica o que o campo pede (padrão: "Buscar atração"); rotuloDaNova, o botão de criar (padrão: "+ Nova atração")
+ * @param keysDe #351: as keys de cada nome; a busca acha também por elas
  * @param cadastrar #281: sem o nome na lista, a última opção é "Cadastrar «nome»" (a busca como foi escrita; a de grafia
- *   parecida vem antes, e cadastrar mesmo assim vai com `outra`). Enquanto grava, "Cadastrando «nome»…".
+ *   parecida vem antes, e cadastrar mesmo assim vai com `outra`). #351: ela abre o miniformulário (o nome, as keys e a
+ *   categoria sugeridas), e "Cadastrar e ligar" grava; enquanto grava, "Cadastrando…".
+ * @param claquete #351: a claquete de quem liga: com `keysDe`, as atrações que ela sugere vêm no topo da lista, com a marca
+ *   "sugerida", e as keys do miniformulário saem dela; keyDoCadastro, a key já escrita (o "Ligar a…" da fila)
  * @param pe o que vem embaixo da lista, dentro da caixa (o "Desligar a atração")
  */
-export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração', pedirONome, pe }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; cadastrar?: (nome: string, outra: boolean) => Promise<unknown>; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string; /** #350: com a busca vazia, o "+ Nova" pede o nome no próprio campo (o texto dele, "Nome da nova campanha") */ pedirONome?: string; pe?: ReactNode }) {
+export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração', pedirONome, pe, keysDe, claquete = '', keyDoCadastro = '' }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string; /** #350: com a busca vazia, o "+ Nova" pede o nome no próprio campo (o texto dele, "Nome da nova campanha") */ pedirONome?: string; pe?: ReactNode; keysDe?: (nome: string) => readonly string[]; claquete?: string; keyDoCadastro?: string }) {
   const [busca, setBusca] = useState('');
   // #350: o campo pedindo o nome da nova (o "+ Nova" com a busca vazia): sem a lista, o Enter cria, o Esc volta à busca
   const [nomeando, setNomeando] = useState(false);
   const [marcado, setMarcado] = useState(0);
-  const [cadastrando, setCadastrando] = useState(false);
+  useVocabularioCarregado(!!keysDe);
+  // #351: o miniformulário do "Cadastrar «nome»" aberto no lugar da lista
+  const [cadastro, setCadastro] = useState<{ nome: string; outra: boolean; categoria: string } | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
-  const t = semAcento(busca.trim());
-  const achadas = atracoes.filter((a) => !t || semAcento(a).includes(t));
+  // #351: a lista rola só quando a marcada mudou pelas setas
+  const peloTeclado = useRef(false);
+  const naBusca = (a: string) => atracaoNaBusca(busca, a, keysDe?.(a) ?? []);
+  const achadas = atracoes.filter(naBusca);
+  const doTopo = keysDe ? sugeridasDaClaquete(claquete, atracoes).filter(naBusca) : [];
+  const ordenadas = doTopo.length ? [...doTopo, ...achadas.filter((a) => !doTopo.includes(a))] : achadas;
   // #281: o nome que não está na lista se cadastra dali; a de grafia parecida aparece primeiro
   const oferta = cadastrar ? cadastroDaBusca(busca, atracoes) : null;
-  const lista = oferta?.parecida && !achadas.includes(oferta.parecida) ? [oferta.parecida, ...achadas] : achadas;
+  const lista = oferta?.parecida && !ordenadas.includes(oferta.parecida) ? [oferta.parecida, ...ordenadas] : ordenadas;
   // -1 é o "+ Nova atração", preso embaixo da busca; sem nenhuma achada, ele já vem marcado. O "Cadastrar «nome»" é o
   // depois da última da lista
   const NOVA = -1;
@@ -118,24 +161,30 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     return () => document.removeEventListener('mousedown', fora);
   }, [fechar, dentro]);
   // o foco no campo sem rolar a página: quem abre a lista arruma o lugar dela antes (#281)
-  useEffect(() => campo.current?.focus({ preventScroll: true }), []);
-  useEffect(() => setMarcado(lista.length ? 0 : oferta ? CADASTRAR : nova ? NOVA : 0), [busca]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ul = useRef<HTMLUListElement>(null);
-  // a marcada à vista rolando só a lista (o scrollIntoView rolaria também o card e a página atrás, #281)
   useEffect(() => {
+    if (!cadastro) campo.current?.focus({ preventScroll: true });
+  }, [cadastro]);
+  const ul = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    setMarcado(lista.length ? 0 : oferta ? CADASTRAR : nova ? NOVA : 0);
+    if (ul.current) ul.current.scrollTop = 0;
+  }, [busca]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a marcada pelas setas à vista rolando só a lista (o scrollIntoView rolaria também o card e a página atrás, #281);
+  // a marcada pelo mouse já está à vista: rolar ali faria a lista andar sob o mouse (#351)
+  useEffect(() => {
+    if (!peloTeclado.current) return;
+    peloTeclado.current = false;
     const l = ul.current;
     const m = l?.querySelector<HTMLElement>('.marcado');
     if (!l || !m) return;
     if (m.offsetTop < l.scrollTop) l.scrollTop = m.offsetTop;
     else if (m.offsetTop + m.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = m.offsetTop + m.offsetHeight - l.clientHeight;
   }, [marcado]);
-  const fazerOCadastro = () => {
-    if (!oferta || !cadastrar || cadastrando) return;
-    setCadastrando(true);
-    cadastrar(oferta.nome, !!oferta.parecida).then(
-      () => setCadastrando(false),
-      () => setCadastrando(false),
-    );
+  const abrirOCadastro = () => {
+    if (!oferta || !cadastrar) return;
+    // #351: a categoria que as parecidas sugerem (as da claquete e as que a busca acha)
+    const parecidas = [...doTopo, ...(oferta.parecida ? [oferta.parecida] : []), ...achadas];
+    setCadastro({ nome: oferta.nome, outra: !!oferta.parecida, categoria: categoriaSugerida(parecidas, categoriaDaAtracao) });
   };
   /** O "+ Nova": com o nome (a busca), cria; com a busca vazia e `pedirONome`, o campo passa a pedir o nome. */
   const fazerANova = () => {
@@ -145,8 +194,25 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     setMarcado(NOVA);
     campo.current?.focus({ preventScroll: true });
   };
-  const escolher = (k: number) => (nomeando ? fazerANova() : k >= 0 && k < lista.length ? ligar(lista[k]) : k === CADASTRAR && oferta ? fazerOCadastro() : fazerANova());
+  const escolher = (k: number) => (nomeando ? fazerANova() : k >= 0 && k < lista.length ? ligar(lista[k]) : k === CADASTRAR && oferta ? abrirOCadastro() : fazerANova());
   const ultima = lista.length - (oferta ? 0 : 1);
+  if (cadastro && cadastrar)
+    return (
+      <div className="escolha-nome-menu menu-ligar" ref={caixa}>
+        <CadastroRapido
+          inicio={cadastro}
+          claquete={claquete}
+          keyDoCadastro={keyDoCadastro}
+          cadastrar={cadastrar}
+          voltar={() => setCadastro(null)}
+          fechar={fechar}
+        />
+      </div>
+    );
+  const mover = (m: number) => {
+    peloTeclado.current = true;
+    setMarcado(m);
+  };
   return (
     <div className="escolha-nome-menu menu-ligar" ref={caixa}>
       <input
@@ -161,8 +227,8 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
           else if (nomeando) {
             if (e.key === 'Enter') (e.preventDefault(), fazerANova());
           }
-          else if (e.key === 'ArrowDown') (e.preventDefault(), setMarcado((m) => Math.min(ultima, m + 1)));
-          else if (e.key === 'ArrowUp') (e.preventDefault(), setMarcado((m) => Math.max(nova ? NOVA : 0, m - 1)));
+          else if (e.key === 'ArrowDown') (e.preventDefault(), mover(Math.min(ultima, marcado + 1)));
+          else if (e.key === 'ArrowUp') (e.preventDefault(), mover(Math.max(nova ? NOVA : 0, marcado - 1)));
           else if (e.key === 'Enter') (e.preventDefault(), escolher(marcado));
         }}
       />
@@ -174,26 +240,128 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
       <ul role="listbox" aria-label={dica} ref={ul} hidden={nomeando}>
         {lista.map((a, k) => (
           <li key={a} role="option" aria-selected={k === marcado} className={k === marcado ? 'marcado' : ''} onMouseEnter={() => setMarcado(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(k)}>
-            {a}
+            <span className="nome-da-opcao">{a}</span>
+            {doTopo.includes(a) && (
+              <span className="marca-da-opcao" aria-hidden="true" title="Sugerida pela claquete">
+                sugerida
+              </span>
+            )}
           </li>
         ))}
         {oferta && (
           <li
             role="option"
             aria-selected={marcado === CADASTRAR}
-            aria-disabled={cadastrando || undefined}
-            className={`cadastrar-ligar${marcado === CADASTRAR ? ' marcado' : ''}${cadastrando ? ' cadastrando' : ''}`}
+            className={`cadastrar-ligar${marcado === CADASTRAR ? ' marcado' : ''}`}
             onMouseEnter={() => setMarcado(CADASTRAR)}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={fazerOCadastro}
+            onClick={abrirOCadastro}
           >
             <Icone nome="mais" tam={14} traco={2.2} />
-            <span>{cadastrando ? `Cadastrando «${oferta.nome}»…` : `Cadastrar «${oferta.nome}»`}</span>
+            <span>{`Cadastrar «${oferta.nome}»`}</span>
           </li>
         )}
         {!lista.length && !oferta && busca.trim() && <li className="vazio-ligar">Nenhuma com “{busca}”</li>}
       </ul>
       {pe}
+    </div>
+  );
+}
+
+/** A escolha da categoria: as opções do campo do Teable, uma marcada (clicar na marcada a tira). A da ficha da atração,
+    da atração nova e do miniformulário do cadastro (#351). */
+export function EscolhaDaCategoria({ categorias, valor, mudar, desligado = false }: { categorias: string[]; valor: string; mudar: (c: string) => void; desligado?: boolean }) {
+  return (
+    <div className="cats" role="radiogroup" aria-label="Categoria">
+      {categorias.map((c) => (
+        <button key={c} type="button" role="radio" aria-checked={valor === c} disabled={desligado} onClick={() => mudar(valor === c ? '' : c)}>
+          {c}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * O miniformulário do "Cadastrar «nome»" (#351), no lugar da lista do seletor: o nome (o da busca), as keys sugeridas
+ * pela claquete (a key da atração na claquete, sem a data, a versão, a letra e a praça: a leitura do servidor, a mesma
+ * do "Ligar a…" da fila), que se tiram e com o "+ key", e a categoria que as parecidas sugerem. "Cadastrar e ligar"
+ * grava pela mesma rota da Configuração › Atrações (as mesmas regras) e liga; "Voltar" volta à lista.
+ */
+function CadastroRapido({ inicio, claquete, keyDoCadastro, cadastrar, voltar, fechar }: { inicio: { nome: string; outra: boolean; categoria: string }; claquete: string; keyDoCadastro: string; cadastrar: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; voltar: () => void; fechar: () => void }) {
+  const [nome, setNome] = useState(inicio.nome);
+  const [keys, setKeys] = useState<string[] | null>(() => (keyDoCadastro.trim() ? [comoKey(keyDoCadastro)] : claquete.trim() && temCadastros() ? null : [comoKey(inicio.nome)].filter(Boolean)));
+  const [categoria, setCategoria] = useState(inicio.categoria);
+  const [categorias, setCategorias] = useState<string[]>(inicio.categoria ? [inicio.categoria] : []);
+  const [indo, setIndo] = useState(false);
+  const campoDoNome = useRef<HTMLInputElement>(null);
+  useEffect(() => campoDoNome.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    let vivo = true;
+    const doNome = [comoKey(inicio.nome)].filter(Boolean);
+    const cadastros = temCadastros() ? lerCadastros().catch(() => null) : Promise.resolve(null);
+    void cadastros.then((d) => vivo && d?.categorias.length && setCategorias(d.categorias));
+    if (keys === null)
+      Promise.all([sugerirLigacao(claquete), cadastros]).then(
+        ([r, d]) => {
+          // a key da claquete que já é de uma atração não serve para a nova (a key é de uma atração só): vai a do nome
+          const k = comoKey(r.key);
+          const usada = !!d?.atracoes.some((a) => a.keys.some((x) => comoKey(x.key) === k));
+          if (vivo) setKeys(k && !usada ? [k] : doNome);
+        },
+        () => vivo && setKeys(doNome),
+      );
+    return () => {
+      vivo = false;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pronto = !!nome.trim() && !!keys?.length && !indo;
+  const salvar = () => {
+    if (!pronto) return;
+    setIndo(true);
+    cadastrar(nome.replace(/\s+/g, ' ').trim(), { outra: inicio.outra && nome.trim() === inicio.nome, keys: keys!, categoria }).then(
+      () => setIndo(false),
+      () => setIndo(false),
+    );
+  };
+  return (
+    <div className="cadastro-rapido" role="group" aria-label="Cadastrar atração" onKeyDown={(e) => e.key === 'Escape' && !(e.target as HTMLElement).classList.contains('editando') && (e.stopPropagation(), fechar())}>
+      <label className="campo-cad">
+        <span>Nome</span>
+        <input ref={campoDoNome} className="entrada-cad" value={nome} aria-label="Nome da atração" onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), salvar())} />
+      </label>
+      <div className="campo-cad">
+        <span>Keys</span>
+        <div className="keys" role="group" aria-label="Keys">
+          {keys === null ? (
+            <span className="cadastro-rapido-lendo">lendo a claquete…</span>
+          ) : (
+            keys.map((k) => <ChipKey key={k} k={{ id: k, key: k }} recem={false} remover={() => setKeys(keys.filter((x) => x !== k))} />)
+          )}
+          {keys !== null && (
+            <NovaKey
+              salvar={async (k) => {
+                if (!keys.includes(k)) setKeys([...keys, k]);
+                return true;
+              }}
+            />
+          )}
+        </div>
+      </div>
+      {categorias.length > 0 && (
+        <div className="campo-cad">
+          <span>Categoria</span>
+          <EscolhaDaCategoria categorias={categorias} valor={categoria} mudar={setCategoria} />
+        </div>
+      )}
+      <div className="cadastro-rapido-acoes">
+        <button type="button" className="botao" onClick={voltar}>
+          Voltar
+        </button>
+        <button type="button" className="botao primario" disabled={!pronto} onClick={salvar}>
+          {indo ? 'Cadastrando…' : 'Cadastrar e ligar'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -207,7 +375,7 @@ const SAIDA_DO_SELETOR_MS = 140;
  * página. Abre e fecha animado; não passa da janela nem do card aberto (desliza de lado para caber e, sem lugar
  * embaixo, abre para cima). Com `cadastrar`, o "Cadastrar «nome»"; com `desligar`, o "Desligar a atração" no pé.
  */
-export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar, fechar }: { aberto: boolean; atracoes: string[]; ligar: (nome: string) => void; cadastrar?: (nome: string, outra: boolean) => Promise<unknown>; desligar?: () => void; fechar: () => void }) {
+export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar, fechar, claquete = '' }: { aberto: boolean; atracoes: string[]; ligar: (nome: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; desligar?: () => void; fechar: () => void; claquete?: string }) {
   return (
     <SeletorFlutuante aberto={aberto}>
       <MenuLigar
@@ -215,6 +383,8 @@ export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar,
         ligar={ligar}
         cadastrar={cadastrar}
         fechar={fechar}
+        keysDe={keysDaAtracao}
+        claquete={claquete}
         pe={
           desligar && (
             <button type="button" className="pa-desligar" onMouseDown={(e) => e.preventDefault()} onClick={desligar}>
@@ -236,9 +406,13 @@ export function SeletorFlutuante({ aberto, children, className = '' }: { aberto:
   // a saída animada: montado um pouco além do fechar (a mesma presença da busca das Produções)
   const { montado: visivel } = usePresenca(aberto, SAIDA_DO_SELETOR_MS);
   const caixa = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = caixa.current;
-    if (!aberto || !el) return;
+  // cada abertura começa da lista vazia (#351: reaberto ainda saindo, o miniformulário de antes não volta)
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    if (aberto) setVez((v) => v + 1);
+  }, [aberto]);
+  /** O lugar do seletor: dentro do card e da janela, de lado; sem lugar embaixo, para cima. */
+  const arrumar = (el: HTMLDivElement) => {
     el.style.translate = '';
     el.classList.remove('para-cima');
     // as medidas sem a animação de abrir (a escala e o deslize): o canto de cima à esquerda e o tamanho de verdade
@@ -259,11 +433,27 @@ export function SeletorFlutuante({ aberto, children, className = '' }: { aberto:
     const embaixo = Math.min(rolar?.bottom ?? innerHeight, innerHeight) - folga;
     const emCima = Math.max(rolar?.top ?? 0, 0) + folga;
     if (r.bottom > embaixo && botao && botao.top - r.height - 4 >= emCima) el.classList.add('para-cima');
+  };
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!aberto || !el) return;
+    arrumar(el);
+    // #351: o miniformulário do cadastro tem outra altura: o lugar se arruma de novo quando ele entra ou sai (a busca,
+    // que muda a altura da lista enquanto se digita, não mexe no lugar)
+    const comFormulario = () => !!el.querySelector('.cadastro-rapido');
+    let antes = comFormulario();
+    const obs = new ResizeObserver(() => {
+      if (comFormulario() === antes) return;
+      antes = !antes;
+      arrumar(el);
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
   }, [aberto]);
   if (!visivel) return null;
   return (
     <div className={`seletor-atracao${className ? ` ${className}` : ''}${aberto ? '' : ' saindo'}`} ref={caixa} inert={!aberto || undefined}>
-      {children}
+      <Fragment key={vez}>{children}</Fragment>
     </div>
   );
 }

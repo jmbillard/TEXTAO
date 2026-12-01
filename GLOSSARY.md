@@ -950,6 +950,11 @@ card de filme ou de VT vai para o designer que pegou (sem designer, para o Sem d
 categoria da atração dele. A **lupa** filtra a visualização escolhida, sem trocar a tela por uma lista: no Kanban e na
 Lista, as mesmas praças, colunas e grupos, só com os cards que batem (as entregues há mais tempo que a busca acha entram
 na coluna Entregue); o Esc limpa e a visualização fica.
+#363: no agrupamento **por designer** (no Kanban e na Lista), a Produção de dois ou mais designers aparece no bloco de
+**cada um** deles (o card diz "com" os outros), e a contagem de cada bloco a conta uma vez; abrir, arrastar e as vagas
+valem igual em qualquer das cópias (o arrasto solta só no bloco de onde saiu). Por praça e por atração, cada card fica
+num bloco só. Na Lista, durante a busca, o rodapé dos entregues diz "+ N entregues" (sem o "nos últimos dias": a busca
+traz as entregues de qualquer tempo).
 #236: as **Produções da edição**, na área Editor (`#/editor/producoes`): a mesma tela, com as claquetes da pauta da
 edição no lugar das Produções. Entram só as claquetes com Produção, da praça de quem edita (a da Produção da claquete),
 de todos os editores dessa praça; o Produtor da edição (e quem é de todas as praças) vê todas. Cada posição da pauta é

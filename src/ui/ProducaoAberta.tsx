@@ -709,9 +709,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       aberto={aberto}
       atracoes={lida?.atracoes ?? []}
       ligar={ligarAtracao}
-      cadastrar={cadastro.cadastrar && ((nome, outra) => cadastro.cadastrar!(nome, { outra, ligar: ligarACadastrada }))}
+      cadastrar={cadastro.cadastrar && ((nome, opcoes) => cadastro.cadastrar!(nome, { ...opcoes, ligar: ligarACadastrada }))}
       desligar={card.atracao ? () => ligarAtracao('') : undefined}
       fechar={fecharMenu}
+      claquete={card.claquete}
     />
   );
 

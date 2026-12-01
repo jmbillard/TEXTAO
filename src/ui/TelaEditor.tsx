@@ -18,6 +18,7 @@ import { abrirSala, corDe, ponteirosDaSala, type Sala } from '../dados/colaborac
 import { useSalaAoVivo } from './salaAoVivo';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
+import { useAoMudar } from './aoVivo';
 import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
@@ -495,11 +496,14 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     sugestoesDaRevisao.current?.doCadeado.add(tr);
     return true;
   };
-  // na lista de prioridade? O mesmo andamento que marca a ficha da fila e o card da agenda (o servidor guarda por 30 s):
-  // a claquete do topo ganha o grifo (#247). O mesmo andamento traz o nome de hoje na produção da
-  // arte (o card no Trello): o topo mostra esse, como a agenda, para o roteiro não aparecer com dois nomes
+  // na lista de prioridade? O mesmo andamento que marca a ficha da fila e o card da agenda: a claquete do topo ganha o
+  // grifo (#247). O mesmo andamento traz o nome de hoje do card (a Produção, com o aviso do Trello ligado, #352; senão,
+  // a produção da arte): o topo mostra esse, como a agenda, para o roteiro não aparecer com dois nomes. Ao vivo
+  // (#352): a Produção mudou, o topo relê
   const [prioridade, setPrioridade] = useState(false);
   const [nomeNaProducao, setNomeNaProducao] = useState<string | undefined>();
+  const [andamentoAoVivo, setAndamentoAoVivo] = useState(0);
+  useAoMudar(comServidor ? { producoes: true } : null, () => setAndamentoAoVivo((n) => n + 1));
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;
@@ -511,7 +515,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     return () => {
       vivo = false;
     };
-  }, [comServidor, inicial.id]);
+  }, [comServidor, inicial.id, andamentoAoVivo]);
   // edição simultânea: só existe com servidor. Quem só lê o roteiro cuja sala está vazia (o ydoc parado esvaziado,
   // #205) lê o texto guardado, sem a sala: não espera alguém que edita abrir
   const [sala] = useState(() => (comServidor && !inicial.semSala ? abrirSala(inicial.id) : null));

@@ -105,14 +105,31 @@ describe('por designer', () => {
     expect(ids(g[0]).flatMap(([, cs]) => cs).sort()).toEqual(['filmeSem', 'semA', 'vtSem']);
   });
 
-  it('a Produção de vários designers aparece uma vez só, no grupo do primeiro; o card da sessão ligado ao filme fica com o designer', () => {
+  it('#363: a Produção de vários designers aparece no grupo de cada um; o card da sessão ligado ao filme fica com o designer', () => {
     const g = gruposPorDesigner(cards, 'Lia Moraes');
     const dora = g.find((x) => x.nome === 'Dora Lima')!;
     expect(ids(dora).flatMap(([, cs]) => cs).sort()).toEqual(['duas', 'filmeDora', 'sessaoDora']);
     expect(dora.designer).toBe('Dora Lima');
-    expect(ids(g.find((x) => x.nome === 'Lia Moraes')!).flatMap(([, cs]) => cs).sort()).toEqual(['liaA', 'vtLia']);
+    expect(ids(g.find((x) => x.nome === 'Lia Moraes')!).flatMap(([, cs]) => cs).sort()).toEqual(['duas', 'liaA', 'vtLia']);
+    // cada card em algum grupo; o de dois designers, nos dois
     const todos = g.flatMap((x) => [...x.secoes.flatMap((s) => s.cards), ...x.entregues]).map((c) => c.id);
-    expect(todos.sort()).toEqual(cards.map((c) => c.id).sort());
+    expect(todos.sort()).toEqual([...cards.map((c) => c.id), 'duas'].sort());
+  });
+
+  it('#363: a contagem de cada grupo conta o card uma vez por designer; o mesmo designer repetido no card, uma vez só', () => {
+    const g = gruposPorDesigner([card('x', { designers: ['Dora Lima', 'Lia Moraes', 'dora lima'], etapa: 'produzindo' }), card('y', { designers: ['Lia Moraes'] })], null);
+    expect(g.map((x) => [x.nome, cargaDoGrupo(x, AGORA).total])).toEqual([
+      ['Sem designer', 0],
+      ['Dora Lima', 1],
+      ['Lia Moraes', 2],
+    ]);
+    // no Kanban, o bloco de cada um tem o card na coluna dele
+    const b = blocosDosGrupos(g);
+    expect(b.map((x) => [x.praca, x.colunas.produzindo.map((c) => c.id)])).toEqual([
+      ['sem-designer', []],
+      ['designer:DORA LIMA', ['x']],
+      ['designer:LIA MORAES', ['x']],
+    ]);
   });
 
   it('#350: o card de filme e o de VT vão para o designer que pegou; sem designer, para o Sem designer', () => {

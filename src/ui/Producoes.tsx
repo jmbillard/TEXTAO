@@ -209,9 +209,11 @@ interface Acoes {
   arrastar: ((sim: boolean) => void) | null;
 }
 
-/** O arrasto em curso (#112): o card e, se está sobre uma, a coluna de destino. */
+/** O arrasto em curso (#112): o card, o bloco de onde saiu (#363: o card de vários designers está no bloco de cada um, e
+    só o bloco de onde saiu aceita) e, se está sobre uma, a coluna de destino. */
 interface Arrasto {
   card: CardDaProducao;
+  bloco: string;
   sobre: ColunaDoBloco | null;
 }
 
@@ -520,11 +522,9 @@ export function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
   );
 }
 
-/** O que a coluna faz com o arrasto em curso (#112): aceita o card (do mesmo bloco, para onde ele pode ir) e solta. */
+/** O que a coluna faz com o arrasto em curso (#112): aceita o card (do bloco de onde saiu, para onde ele pode ir) e solta. */
 interface Soltar {
   arrasto: Arrasto | null;
-  /** o bloco do card no agrupamento à vista (#239): a praça (`blocoDoCard`) ou o grupo */
-  blocoDe: (c: CardDaProducao) => string;
   sobre: (k: ColunaDoBloco | null) => void;
   soltar: (k: ColunaDoBloco) => void;
 }
@@ -602,8 +602,8 @@ function Bloco(props: PropsDoBloco) {
 /** As colunas finas do bloco (#159, #239): toda coluna da etapa vazia fica estreita, na vertical, com o nome e o zero; a
     que pode receber o card no ar se abre (o arrasto, o "Produzir"). A mesma peça e o mesmo movimento da Produzindo fina de
     antes, agora para as três. */
-function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto' | 'blocoDe'>): ColunaDoBloco[] {
-  const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
+function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto'>): ColunaDoBloco[] {
+  const arrasto = solta.arrasto?.bloco === b.praca ? solta.arrasto : null;
   return COLUNAS_DO_BLOCO.filter((k) => !b.colunas[k].length && !(arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k)));
 }
 /** As larguras das colunas (a mesma lista, com a fração zerada na fina, para deslizar ao abrir e fechar). */
@@ -613,8 +613,9 @@ const larguraDasColunas = (finas: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.
 export const minimoDoBloco = (finas: readonly ColunaDoBloco[]) => `calc(${COLUNAS_DO_BLOCO.length - finas.length} * var(--coluna-min) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
 
 function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
-  // o card arrastado muda de coluna só no bloco dele (o filme no dos Filmes, o VT no dos VTs, #282)
-  const arrasto = solta.arrasto && solta.blocoDe(solta.arrasto.card) === b.praca ? solta.arrasto : null;
+  // o card arrastado muda de coluna só no bloco de onde saiu (o filme no dos Filmes, o VT no dos VTs, #282; #363: o
+  // card de vários designers, no bloco do designer em que foi pego)
+  const arrasto = solta.arrasto?.bloco === b.praca ? solta.arrasto : null;
   const sigla = siglaDoBloco(b);
   const aceita = (k: ColunaDoBloco) => !!arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k);
   const total = COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0);
@@ -1128,9 +1129,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         reler.current();
       });
   };
-  const acoes = (c: CardDaProducao, noCardAberto = false): Acoes | null => {
+  /** As ações do card; `bloco`, o bloco do Kanban em que ele está (o arrasto só solta nele). */
+  const acoes = (c: CardDaProducao, noCardAberto = false, bloco = ''): Acoes | null => {
     if (!mexe) return null;
-    const a = etapa.acoes(c, { semAviso: !noCardAberto && aberta?.card.id === c.id, arrastar: (sim) => setArrasto(sim ? { card: c, sobre: null } : null) });
+    const a = etapa.acoes(c, { semAviso: !noCardAberto && aberta?.card.id === c.id, arrastar: (sim) => setArrasto(sim ? { card: c, bloco, sobre: null } : null) });
     // no celular, só os botões (#112)
     return { ...a, fazer: (para) => mudar(c, para), aviso: a.aviso && { ...a.aviso, entregar: () => mudar(c, 'entregue', true) }, arrastar: noCelular ? null : a.arrastar };
   };
@@ -1169,9 +1171,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const cardsAVista = vista && !porPraca ? todosOsCards(vista) : [];
   const grupos = porPraca ? gruposPorPraca(blocosDasPracas) : escolha.agrupamento === 'designer' ? gruposPorDesigner(cardsAVista, designer) : gruposPorAtracao(cardsAVista, categoriaDaAtracao);
   const blocos = porPraca ? blocosDasPracas : blocosDosGrupos(grupos);
-  /** O bloco do card no agrupamento à vista: a praça dele (a sem opção no Trello que bate nele, #282) ou o grupo. */
-  const grupoDoCard = new Map(porPraca ? [] : grupos.flatMap((g) => [...g.secoes.flatMap((x) => x.cards), ...g.entregues].map((c) => [c.id, g.chave] as const)));
-  const blocoDe = (c: CardDaProducao) => (porPraca ? blocoDoCard(c) : (grupoDoCard.get(c.id) ?? ''));
   const caixaDosGrupos = useRef<HTMLDivElement>(null);
   const pagina = useRef<HTMLElement>(null);
   /* #210: a tela abre com o que couber expandido. A medida é uma só, na chegada (antes de pintar): quantas praças abertas
@@ -1351,7 +1350,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       b={b}
       entregueDias={lido?.entregueDias ?? 0}
       hoje={hoje}
-      acoes={acoes}
+      acoes={(c) => acoes(c, false, b.praca)}
       solta={solta}
       pedir={pedir && (porPraca ? (b.semOpcao || pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
       bloco={{
@@ -1371,7 +1370,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   );
   const solta: Soltar = {
     arrasto,
-    blocoDe,
     sobre: (k) => setArrasto((a) => a && { ...a, sobre: k }),
     soltar: (k) => {
       const a = arrasto;
@@ -1498,6 +1496,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                 caixa={caixaDosGrupos}
                 grupos={grupos}
                 pessoas={edicao ? 'pessoas' : undefined}
+                buscando={buscando}
                 voce={edicao ? null : designer}
                 agora={Date.now()}
                 deslizam={deslizam}

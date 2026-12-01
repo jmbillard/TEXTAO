@@ -49,7 +49,8 @@ const designers = () => [
 type Pedido = { metodo: string; caminho: string; consulta: Record<string, string> };
 /** O Trello de mentira: anota cada pedido (sem a chave e o token) e responde ok, ou recusa o que `recusar` disser. */
 function trelloFalso() {
-  const estado: { recusar: ((p: Pedido) => boolean) | null } = { recusar: null };
+  // listas: os cards (id e pos) de cada lista, para o GET /lists/{id}/cards (#348, #362)
+  const estado: { recusar: ((p: Pedido) => boolean) | null; listas: Record<string, { id: string; pos: number }[]> } = { recusar: null, listas: {} };
   const pedidos: Pedido[] = [];
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     const url = new URL(endereco);
@@ -57,9 +58,20 @@ function trelloFalso() {
     const p = { metodo: init.method ?? 'GET', caminho: url.pathname.replace(/^\/1/, ''), consulta };
     if (estado.recusar?.(p)) return new Response('card fora do ar', { status: 500 });
     pedidos.push(p);
+    const daLista = /^\/lists\/([^/]+)\/cards$/.exec(p.caminho);
+    if (p.metodo === 'GET' && daLista) return Response.json(estado.listas[daLista[1]] ?? []);
     return Response.json({});
   };
   return { pedidos, buscar, estado };
+}
+
+/** Uma lista com três cards fora de ordem: o 2º lugar fica na pos 1536, entre a do 1º (1024) e a do 2º (2048). */
+function tresCards() {
+  return [
+    { id: 'cardC', pos: 4096 },
+    { id: 'cardA', pos: 1024 },
+    { id: 'cardB', pos: 2048 },
+  ];
 }
 
 let parar: (() => Promise<void>) | null = null;
@@ -407,10 +419,13 @@ describe('voltar para a Entrada pela janela do After', () => {
   it('a Produção Entregue volta para a Entrada (o card volta para a entrada da praça), como na tela', async () => {
     const { agir, idDe, producao, trello } = await preparado();
     const jogo = idDe('Jogo Final');
+    // #362: a ida à entrada põe o card em 2º, como o Entregar (#348)
+    trello.estado.listas.entradaSP = tresCards();
     expect(await agir('voltar', { producao: jogo })).toMatchObject({ status: 200, corpo: { feito: { eventos: ['etapa', 'designer-saiu'], trello: ['card-movido', 'membro-saiu'] }, producao: { etapa: 'entrada', designers: [] } } });
     expect(producao(jogo)).toMatchObject({ etapa: 'entrada', designers: [] });
     expect(trello.pedidos).toEqual([
-      { metodo: 'PUT', caminho: `/cards/${card(4)}`, consulta: { idList: 'entradaSP' } },
+      { metodo: 'GET', caminho: '/lists/entradaSP/cards', consulta: { fields: 'pos' } },
+      { metodo: 'PUT', caminho: `/cards/${card(4)}`, consulta: { idList: 'entradaSP', pos: '1536' } },
       { metodo: 'DELETE', caminho: `/cards/${card(4)}/idMembers/membroAna`, consulta: {} },
     ]);
   });
@@ -433,7 +448,8 @@ describe('desfazer a última ação pela janela do After', () => {
     expect(r.status).toBe(200);
     expect(r.corpo.feito).toEqual({ eventos: ['etapa'], trello: ['card-movido'] });
     expect(r.corpo.producao).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
-    expect(trello.pedidos.filter((p) => p.metodo !== 'GET').at(-1)).toEqual({ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'entradaSP' } });
+    // #362: a volta à entrada põe o card em 2º; com a lista vazia, no fim
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET').at(-1)).toEqual({ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'entradaSP', pos: 'bottom' } });
     expect(producao(festa)).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
     const evs = await linhaDoTempo(festa);
     // #255: a entrega marcou as artes; o desfazer devolve as marcas
@@ -452,6 +468,31 @@ describe('desfazer a última ação pela janela do After', () => {
     expect(await agir('desfazer', { producao: festa })).toMatchObject({ status: 200, corpo: { feito: { eventos: ['etapa', 'designer-entrou'], trello: ['membro-entrou'] }, producao: { etapa: 'produzindo', designers: ['Ana Souza'] } } });
     expect(producao(festa)).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
     expect(trello.pedidos.at(-1)).toEqual({ metodo: 'POST', caminho: `/cards/${card(2)}/idMembers`, consulta: { value: 'membroAna' } });
+  });
+
+  it('depois de voltar a Entregue para a Entrada (#362): o card volta em 2º para a saída, e a desfeita da entrega também vai em 2º', async () => {
+    const { agir, idDe, producao, trello } = await preparado();
+    const jogo = idDe('Jogo Final');
+    expect((await agir('voltar', { producao: jogo, acao: 'volta' })).status).toBe(200);
+    trello.pedidos.length = 0;
+    trello.estado.listas.saidaSP = tresCards();
+    expect(await agir('desfazer', { producao: jogo, desfaz: 'volta' })).toMatchObject({ status: 200, corpo: { feito: { trello: ['card-movido', 'membro-entrou'] }, producao: { etapa: 'entregue' } } });
+    expect(producao(jogo)).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'] });
+    expect(trello.pedidos).toEqual([
+      { metodo: 'GET', caminho: '/lists/saidaSP/cards', consulta: { fields: 'pos' } },
+      { metodo: 'PUT', caminho: `/cards/${card(4)}`, consulta: { idList: 'saidaSP', pos: '1536' } },
+      { metodo: 'POST', caminho: `/cards/${card(4)}/idMembers`, consulta: { value: 'membroAna' } },
+    ]);
+  });
+
+  it('depois de entregar, com a entrada cheia (#362): o card volta em 2º, com a pos entre a do 1º e a do 2º', async () => {
+    const { agir, idDe, trello } = await preparado();
+    const festa = idDe('Festa na Praça');
+    expect((await agir('entregar', { producao: festa, acao: 'entrega' })).status).toBe(200);
+    trello.pedidos.length = 0;
+    trello.estado.listas.entradaSP = tresCards();
+    expect((await agir('desfazer', { producao: festa, desfaz: 'entrega' })).status).toBe(200);
+    expect(trello.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `/cards/${card(2)}`)).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'entradaSP', pos: '1536' } }]);
   });
 
   it('depois de pegar (o aviso de abrir o projeto): a Produção volta para a Entrada, e a designer sai do card', async () => {

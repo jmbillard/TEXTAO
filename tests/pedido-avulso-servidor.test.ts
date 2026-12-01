@@ -50,7 +50,7 @@ function trelloFalso() {
     { id: `item${++n}`, name: 'HOJE', state: 'complete' as const, card: card(42) },
   ];
   const listaDe = new Map<string, string>([['lista41', card(41)], ['lista42', card(42)]]);
-  const estado = { recusar: null as null | ((p: Pedido) => boolean), itens, cards: [] as { id: string; nome: string; lista: string }[], apagados: [] as string[] };
+  const estado = { recusar: null as null | ((p: Pedido) => boolean), itens, cards: [] as { id: string; nome: string; lista: string }[], apagados: [] as string[], listas: {} as Record<string, { id: string; pos: number }[]> };
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     const url = new URL(endereco);
     const consulta = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'key' && k !== 'token'));
@@ -69,6 +69,9 @@ function trelloFalso() {
       return Response.json(lista ? [{ id: lista, name: 'ARTES PRODUZIDAS', checkItems: estado.itens.filter((i) => i.card === doCard[1]) }] : []);
     }
     if (p.metodo === 'GET' && p.caminho === '/boards/quadroFalso/labels') return Response.json(ETIQUETAS_DO_QUADRO);
+    // os cards (id e pos) de cada lista, para o GET /lists/{id}/cards (#362)
+    const daLista = /^\/lists\/([^/]+)\/cards$/.exec(p.caminho);
+    if (p.metodo === 'GET' && daLista) return Response.json(estado.listas[daLista[1]] ?? []);
     if (p.metodo === 'GET' && /^\/boards\/quadroFalso\/(lists|customFields)$/.test(p.caminho)) return Response.json([]);
     if (p.metodo === 'POST' && p.caminho === '/cards') {
       const id = `cardnovo${String(estado.cards.length + 1).padStart(16, '0')}`;
@@ -94,6 +97,13 @@ function trelloFalso() {
   };
   return { pedidos, estado, buscar };
 }
+
+/** Uma lista com três cards fora de ordem: o 2º lugar fica na pos 1536, entre a do 1º (1024) e a do 2º (2048). */
+const TRES_CARDS = () => [
+  { id: 'cardC', pos: 4096 },
+  { id: 'cardA', pos: 1024 },
+  { id: 'cardB', pos: 2048 },
+];
 
 let parar: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -199,6 +209,8 @@ describe('o Pedido avulso (#211)', () => {
   it('juntar a uma entregue: ela volta para a Entrada, e o card para a entrada da praça', async () => {
     const { db, pedir, entregue, trello, escritas } = await preparado();
     darPapel(db, 'edu@empresa.com', 'designer');
+    // #362: a reaberta vai em 2º na entrada, como o Entregar (#348)
+    trello.estado.listas.entradaSP = TRES_CARDS();
     const r = await pedir({ acao: 'juntar', producao: entregue, artes: ['selo'], classificacao: 'alteracao' });
     expect(r.status).toBe(200);
     expect(r.corpo.producao?.etapa).toBe('entrada');
@@ -208,7 +220,7 @@ describe('o Pedido avulso (#211)', () => {
         ['PUT', `/cards/${card(42)}`, 'entradaSP'],
       ]),
     );
-    void trello;
+    expect(trello.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `/cards/${card(42)}`).map((p) => p.consulta)).toEqual([{ idList: 'entradaSP', pos: '1536' }]);
   });
 
   it('o Trello que recusa não impede o juntar: fica no PROMeiro, com o aviso; e o criar deixa a Produção sem card', async () => {
@@ -279,12 +291,14 @@ describe('o Pedido avulso (#211)', () => {
     expect(r.corpo.producao?.etapa).toBe('entrada');
     const avisos = async () => ((await (await caio('/api/avisos')).json()) as { cards?: Record<string, unknown> }).cards ?? {};
     expect(Object.keys(await avisos())).toEqual([entregue]);
+    // #362: a volta à saída põe o card em 2º
+    trello.estado.listas.saidaSP = TRES_CARDS();
     const d = await desfazer(r.corpo.pedido);
     expect(d.status, JSON.stringify(d.corpo)).toBe(200);
     expect(d.corpo.producao?.etapa).toBe('entregue');
     expect((await aberta(entregue)).artesDoCard.map((a) => a.nome)).toEqual(['HOJE']);
     expect(trello.estado.itens.filter((i) => i.card === card(42)).map((i) => i.name)).toEqual(['HOJE']);
-    expect(trello.pedidos.some((p) => p.metodo === 'PUT' && p.caminho === `/cards/${card(42)}` && p.consulta.idList === 'saidaSP')).toBe(true);
+    expect(trello.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `/cards/${card(42)}` && p.consulta.idList === 'saidaSP').map((p) => p.consulta)).toEqual([{ idList: 'saidaSP', pos: '1536' }]);
     expect(await avisos()).toEqual({});
     expect((await aberta(entregue)).eventos.filter((e) => e.tipo === 'pedido').map((e) => e.campo)).toEqual(['juntado', 'desfeito']);
   });
