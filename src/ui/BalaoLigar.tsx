@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { darKey, lerCadastros, sugerirLigacao, type AtracaoCadastro } from '../dados/armazenamento';
 import { reconhecerNaFila } from '../dados/reconhecer';
-import { MenuLigar, comoKey, nomeDaAtracaoNova, sugeridasDaClaquete, useVocabularioCarregado, type AtracaoNova } from './pecasDosCadastros';
+import { MenuLigar, comoKey, nomeDaAtracaoNova, type AtracaoNova } from './pecasDosCadastros';
 import { keysDaAtracao } from '../modelo/vocabularios';
 import { plural } from './util';
 import type { CadastrarAtracao } from './cadastroDeAtracao';
@@ -15,7 +15,6 @@ export function BalaoLigar({ claquete, ligado, nova, cadastrar, fechar, avisar, 
   const [atracoes, setAtracoes] = useState<AtracaoCadastro[] | null>(null);
   const [indo, setIndo] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
-  useVocabularioCarregado(true);
   useEffect(() => {
     const fora = (e: MouseEvent) => !caixa.current?.contains(e.target as Node) && fechar();
     document.addEventListener('mousedown', fora);
@@ -70,7 +69,7 @@ export function BalaoLigar({ claquete, ligado, nova, cadastrar, fechar, avisar, 
       {atracoes === null ? (
         <p className="balao-carregando">Carregando as atrações…</p>
       ) : (
-        <MenuLigar dentro atracoes={nomes} ligar={(n) => void ligar(n)} nova={(busca) => nova({ nome: nomeDaAtracaoNova(busca, key, [claquete], nomes), key: comoKey(key) })} cadastrar={cadastrar && ((n, opcoes) => cadastrar(n, { ...opcoes, key, ligar: cadastrada }))} fechar={fechar} keysDe={keysDaAtracao} sugeridas={sugeridasDaClaquete(claquete, nomes)} claquete={claquete} keyDoCadastro={key} />
+        <MenuLigar dentro atracoes={nomes} ligar={(n) => void ligar(n)} nova={(busca) => nova({ nome: nomeDaAtracaoNova(busca, key, [claquete], nomes), key: comoKey(key) })} cadastrar={cadastrar && ((n, opcoes) => cadastrar(n, { ...opcoes, key, ligar: cadastrada }))} fechar={fechar} keysDe={keysDaAtracao} claquete={claquete} keyDoCadastro={key} />
       )}
     </div>
   );

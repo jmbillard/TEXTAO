@@ -98,7 +98,7 @@ export interface OpcoesDoCadastro {
  * As atrações que a claquete sugere no "ligar uma atração" (#351), na ordem: a leitura da claquete que o app já faz (a
  * key no começo, as do conflito de key, a do nome antes da data) e as que têm uma key escrita na claquete.
  */
-export function sugeridasDaClaquete(claquete: string, atracoes: readonly string[]): string[] {
+function sugeridasDaClaquete(claquete: string, atracoes: readonly string[]): string[] {
   if (!claquete.trim()) return [];
   const lidas = [acharPrograma(claquete)?.nome ?? '', ...atracoesDaKeyEmConflito(claquete), atracaoSugerida(claquete, atracoes)].filter(Boolean);
   return sugeridasPelaClaquete(claquete, atracoes, keysDaAtracao, lidas);
@@ -106,7 +106,7 @@ export function sugeridasDaClaquete(claquete: string, atracoes: readonly string[
 
 /** #351: as keys das atrações vêm do vocabulário da casa, que nem toda tela carrega (as Produções não): quem busca
     pelas keys o carrega na primeira vez e se desenha de novo quando ele chega. */
-export function useVocabularioCarregado(precisa: boolean) {
+function useVocabularioCarregado(precisa: boolean) {
   const [, setChegou] = useState(0);
   useEffect(() => {
     if (!precisa || quantasAtracoes() || !temCadastros()) return;
@@ -124,14 +124,14 @@ export function useVocabularioCarregado(precisa: boolean) {
  * o teclado (#351): passar o mouse marca a opção, mas não rola.
  * @param dica o que o campo pede (padrão: "Buscar atração"); rotuloDaNova, o botão de criar (padrão: "+ Nova atração")
  * @param keysDe #351: as keys de cada nome; a busca acha também por elas
- * @param sugeridas #351: as sugeridas (pela claquete), no topo da lista, com a marca "sugerida"
  * @param cadastrar #281: sem o nome na lista, a última opção é "Cadastrar «nome»" (a busca como foi escrita; a de grafia
  *   parecida vem antes, e cadastrar mesmo assim vai com `outra`). #351: ela abre o miniformulário (o nome, as keys e a
  *   categoria sugeridas), e "Cadastrar e ligar" grava; enquanto grava, "Cadastrando…".
- * @param claquete #351: a claquete de quem liga, para as keys sugeridas do miniformulário; keyDoCadastro, a key já escrita
+ * @param claquete #351: a claquete de quem liga: com `keysDe`, as atrações que ela sugere vêm no topo da lista, com a marca
+ *   "sugerida", e as keys do miniformulário saem dela; keyDoCadastro, a key já escrita (o "Ligar a…" da fila)
  * @param pe o que vem embaixo da lista, dentro da caixa (o "Desligar a atração")
  */
-export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração', pe, keysDe, sugeridas = [], claquete = '', keyDoCadastro = '' }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string; pe?: ReactNode; keysDe?: (nome: string) => readonly string[]; sugeridas?: readonly string[]; claquete?: string; keyDoCadastro?: string }) {
+export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração', pe, keysDe, claquete = '', keyDoCadastro = '' }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string; pe?: ReactNode; keysDe?: (nome: string) => readonly string[]; claquete?: string; keyDoCadastro?: string }) {
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
   useVocabularioCarregado(!!keysDe);
@@ -143,7 +143,7 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
   const peloTeclado = useRef(false);
   const naBusca = (a: string) => atracaoNaBusca(busca, a, keysDe?.(a) ?? []);
   const achadas = atracoes.filter(naBusca);
-  const doTopo = sugeridas.filter((a) => atracoes.includes(a) && naBusca(a));
+  const doTopo = keysDe ? sugeridasDaClaquete(claquete, atracoes).filter(naBusca) : [];
   const ordenadas = doTopo.length ? [...doTopo, ...achadas.filter((a) => !doTopo.includes(a))] : achadas;
   // #281: o nome que não está na lista se cadastra dali; a de grafia parecida aparece primeiro
   const oferta = cadastrar ? cadastroDaBusca(busca, atracoes) : null;
@@ -193,7 +193,7 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
           inicio={cadastro}
           claquete={claquete}
           keyDoCadastro={keyDoCadastro}
-          cadastrar={(nome, opcoes) => cadastrar(nome, opcoes)}
+          cadastrar={cadastrar}
           voltar={() => setCadastro(null)}
           fechar={fechar}
         />
@@ -365,8 +365,6 @@ export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar,
   // a saída animada: montado um pouco além do fechar (a mesma presença da busca das Produções)
   const { montado: visivel } = usePresenca(aberto, SAIDA_DO_SELETOR_MS);
   const caixa = useRef<HTMLDivElement>(null);
-  // as sugeridas pela claquete e a busca pelas keys pedem o vocabulário (#351)
-  useVocabularioCarregado(aberto);
   // cada abertura começa da lista vazia (#351: reaberto ainda saindo, o miniformulário de antes não volta)
   const [vez, setVez] = useState(0);
   useEffect(() => {
@@ -421,7 +419,6 @@ export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar,
         cadastrar={cadastrar}
         fechar={fechar}
         keysDe={keysDaAtracao}
-        sugeridas={sugeridasDaClaquete(claquete, atracoes)}
         claquete={claquete}
         pe={
           desligar && (
