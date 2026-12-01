@@ -2,7 +2,7 @@
    lá só as claquetes dos roteiros. Por isso o PROMeiro lê os cards de filme direto do Trello (a exceção do ADR 0006,
    "o andamento dos cards de filme") e grava a Produção de cada um no SQLite dele.
 
-   Entra o card de filme ativo: na lista dos filmes, ligado à tabela de filmes (tem exibição), sem a etiqueta IGNORAR,
+   Entra o card de filme ativo: com a etiqueta dos Filmes, em qualquer lista (#365), ligado à tabela de filmes (tem exibição), sem a etiqueta IGNORAR,
    sem ser o separador de sessão (#232) nem o "DIA N" (#214), não arquivado, na Entrada ou em Produzindo, e de um filme
    que ainda não passou (a exibição de ontem em diante). A Produção leva a etapa (pela regra de sempre, etapaDaProducao,
    com as etiquetas de status do card), os designers (os membros, pelo nome do cadastro), as artes (o checklist), as
@@ -42,8 +42,8 @@ export interface ExibicaoDoCard {
 
 /** O que a regra precisa saber do quadro e da Configuração. */
 export interface RegrasDosCardsDeFilme {
-  /** a lista dos filmes (id) */
-  lista: string;
+  /** a lista dos filmes (id): só onde o card de filme nasce; quem é card de filme é a etiqueta (#365) */
+  lista?: string;
   /** as listas em que o card conta como entregue: as saídas das praças e a dos entregues */
   saidas: readonly string[];
   /** o campo Praça (id) */
@@ -144,21 +144,22 @@ export function producaoDoCardDeFilme(card: CardDeFilmeLido, exibicao: ExibicaoD
 }
 
 /**
- * O card novo é card de filme? #355: pela regra das praças (a mesma que põe o card no bloco dos Filmes, #282), e não
- * pela lista em que ele nasceu: a praça sem opção no Trello em que o card fica é a da regra "tem a etiqueta" (a
- * etiqueta de todos os cards de filme). O card que ela não põe num bloco assim segue como Produção comum.
+ * O card é card de filme? #355, #365: só a etiqueta decide, pela regra das praças (a mesma que põe o card no bloco dos
+ * Filmes, #282), em qualquer lista: a praça sem opção no Trello em que o card fica é a praça dos filmes (a marcada, e
+ * não outra com regra de etiqueta). O card que ela não põe nos Filmes segue como Produção comum.
  */
 export function cardDeFilmePelaPraca(card: { name?: string; labels?: { name?: string }[] }, pracas: readonly Praca[] = pracasRegistradas()): boolean {
   const etiquetasDoTrello = (card.labels ?? []).map((l) => String(l?.name ?? '').trim()).filter(Boolean);
-  return pracaSemOpcaoDoCard({ claquete: String(card.name ?? ''), etiquetasDoTrello }, pracas)?.regra?.onde === 'etiqueta';
+  return pracaSemOpcaoDoCard({ claquete: String(card.name ?? ''), etiquetasDoTrello }, pracas)?.filmes === true;
 }
 
 /**
- * O card de filme vira Produção? Na lista dos filmes, com exibição (ligado à tabela de filmes), sem IGNORAR, sem ser
- * separador, não arquivado, na Entrada ou em Produzindo e de um filme que ainda não passou (de ontem em diante).
+ * O card de filme vira Produção? Com a etiqueta dos Filmes, em qualquer lista (#365: só a etiqueta decide), com exibição
+ * (ligado à tabela de filmes), sem IGNORAR, sem ser separador, não arquivado, na Entrada ou em Produzindo e de um filme
+ * que ainda não passou (de ontem em diante).
  */
 export function cardDeFilmeEntra(card: CardDeFilmeLido, exibicao: ExibicaoDoCard | null, r: RegrasDosCardsDeFilme): boolean {
-  if (!r.lista || card.idList !== r.lista || card.closed) return false;
+  if (card.closed || !cardDeFilmePelaPraca(card, r.pracas ?? pracasRegistradas())) return false;
   if (!exibicao || ignorarCard(card) || eSeparadorDeSessao(card.name)) return false;
   const dia = exibicao.data ? diaEmSaoPaulo(exibicao.data) : diaDoNome(card.name, r.hoje);
   if (dia && dia < ontem(r.hoje)) return false;

@@ -1606,12 +1606,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!trello.cardsDeFilme) return null;
       const quando = new Date().toISOString();
       try {
-        const lidos = await trello.cardsDeFilme();
-        if (!lidos) return null;
         const cfg = trello.config ?? {};
+        const saidas = [...pracas.map((p) => p.saida), cfg.entregues].filter(Boolean);
+        // #365: card de filme é o que tem a etiqueta dos Filmes, em qualquer lista (o que já saiu para uma saída e é
+        // Produção vem pelo id, abaixo)
+        const lidos = await trello.cardsDeFilme((card) => !saidas.includes(String(card.idList ?? '')) && cardDeFilmePelaPraca(card, pracas));
+        if (!lidos) return null;
         const regras = {
           lista: cfg.filmes?.lista ?? '',
-          saidas: [...pracas.map((p) => p.saida), cfg.entregues].filter(Boolean),
+          saidas,
           campoPraca: cfg.campos?.praca ?? '',
           pracaDosFilmes: cfg.filmes?.praca ?? '',
           campoPrioridade: cfg.campos?.prioridade ?? '',
@@ -1629,7 +1632,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const sairam = await trello.cardsDeFilmePorId(producoes.cardsDeFilmeAbertos(desde).filter((id) => !naLista.has(id)));
         const itens = [...lidos.cards, ...sairam].map((card) => {
           const exibicao = exibicaoDoCard(card, lidos.exibicoes, lidos.filmes);
-          return { producao: producaoDoCardDeFilme(card, exibicao, regras), criar: cardDeFilmeEntra(card, exibicao, regras) };
+          // #365: a etiqueta posta depois converte a Produção comum do card em card de filme
+          return { producao: producaoDoCardDeFilme(card, exibicao, regras), criar: cardDeFilmeEntra(card, exibicao, regras), deFilme: cardDeFilmePelaPraca(card, pracas) };
         });
         const r = producoes.dosCardsDeFilme(itens, quando);
         if (r.novas || r.anotados) console.log(`[producoes] cards de filme: ${r.lidos} lidos, ${r.novas} Produções novas, ${r.anotados} eventos`);
@@ -1641,6 +1645,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     })().finally(() => (lendoOsFilmes = null));
     return lendoOsFilmes;
   }
+  /** A leitura dos cards de filme está ligada: o Trello e a lista dos filmes configurados (a leitura lê o quadro, #365). */
+  const podeLerOsFilmes = () => !!(trello.cardsDeFilme && trello.config?.chave && trello.config?.token && trello.config?.filmes?.lista);
   /** #355: a leitura dos cards de filme agora (o card de filme novo do aviso); com uma em curso, outra logo depois. */
   let filmesDeNovo = null;
   function lerOsCardsDeFilmeAgora() {
@@ -1726,7 +1732,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const leitura = leituraDoAviso(acao, doQuadro);
       if (leitura && !deFilme.has(leitura.cardId)) lerOCardDepois(acao, leitura);
     }
-    if (deFilme.size) lerOsCardsDeFilmeAgora();
+    // #365: a etiqueta dos Filmes posta depois num card que é Produção comum: a leitura dos cards de filme a converte
+    const virou = podeLerOsFilmes() && eventos.some((ev) => ev.tipo === 'etiqueta' && ev.depois && cardDeFilmePelaPraca({ labels: [{ name: ev.campo }] }, pracasDeAgora) && producoes.doAviso({ card: ev.cardId })?.daPrevia === false);
+    if (deFilme.size || virou) lerOsCardsDeFilmeAgora();
     if (r.anotados) avisarAsTelas();
     return r;
   }
@@ -1737,7 +1745,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   async function cardsNovosDeFilme(eventos, criar, pracasDeAgora) {
     const deFilme = new Set();
-    if (!trello.ler || !trello.config?.chave || !trello.config?.token || !trello.config?.filmes?.lista) return deFilme;
+    if (!trello.ler || !podeLerOsFilmes()) return deFilme;
     const novos = [...new Set(eventos.filter((ev) => ev.tipo === 'criada' && (typeof criar === 'function' ? criar(ev) : criar) && !producoes.doAviso({ card: ev.cardId })).map((ev) => ev.cardId))];
     for (const cardId of novos) {
       try {

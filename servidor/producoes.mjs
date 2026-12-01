@@ -705,6 +705,8 @@ export function criarProducoes(db) {
     marcasDaAcao: db.prepare("SELECT depois FROM eventos WHERE producao_id = ? AND quem_id = ? AND acao_do_padeiro = ? AND tipo = 'arte-marcada' ORDER BY anotado_em"),
     marcadasDe: db.prepare("SELECT depois, quem_nome, quando FROM eventos WHERE producao_id = ? AND tipo = 'arte-marcada' ORDER BY quando, anotado_em"),
     /* ---------- os cards de filme (#239) ---------- */
+    // #365: a Produção comum cujo card ganhou a etiqueta dos Filmes vira card de filme
+    virarCardDeFilme: db.prepare('UPDATE producoes SET card_de_filme = 1, atualizada_em = ? WHERE id = ? AND card_de_filme = 0 AND teable_registro IS NULL'),
     criarDoCardDeFilme: db.prepare(
       `INSERT INTO producoes (id, claquete, praca, etapa, marcador, designers, artes, artes_marcadas, entrada_em, entrega_em, exibicao_em, card_id, filme_id, filme_titulo, arquivada, prioridade, etiquetas_trello, card_de_filme, criada_em, atualizada_em)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
@@ -1650,8 +1652,9 @@ export function criarProducoes(db) {
    * não é Produção vira uma (com `criar`), com o evento "criada". O que o PROMeiro criou acompanha o card: o que mudou
    * (a etapa, os designers, as artes marcadas) vira evento; o due não é prazo (o prazo é o definido no PROMeiro) com a chave do card, e o evento mais velho que o
    * último da mesma família (o "pegar" feito no PROMeiro depois que o Trello foi lido) fica de fora; o resto (o nome, a
-   * praça, as artes do checklist, o filme) é o do card.
-   * @param itens [{ producao: ProducaoDoCardDeFilme, criar }]
+   * praça, as artes do checklist, o filme) é o do card. #365: a Produção comum do card (sem o registro do Teable) que
+   * ganhou a etiqueta dos Filmes (`deFilme`) vira card de filme, a mesma, e passa a acompanhar o card.
+   * @param itens [{ producao: ProducaoDoCardDeFilme, criar, deFilme }]
    * @param quando o instante em que o Trello foi lido (ISO)
    * @returns { lidos, novas, mudadas, anotados }
    */
@@ -1660,10 +1663,15 @@ export function criarProducoes(db) {
     if (!itens?.length) return r;
     db.exec('BEGIN');
     try {
-      for (const { producao: p, criar } of itens) {
+      for (const { producao: p, criar, deFilme } of itens) {
         if (!p?.cardId) continue;
         const atual = q.daUltimaDoCard.get(p.cardId);
         const guardada = atual ? q.doId.get(atual.id) : null;
+        const virou = !!guardada && !guardada.teable_registro && !guardada.card_de_filme && !!deFilme;
+        if (virou) {
+          q.virarCardDeFilme.run(agora, guardada.id);
+          guardada.card_de_filme = 1;
+        }
         if (guardada && (guardada.teable_registro || !guardada.card_de_filme)) continue;
         if (!guardada) {
           if (!criar) continue;
@@ -1684,7 +1692,7 @@ export function criarProducoes(db) {
         }
         const mudou = guardada.claquete !== p.claquete || (guardada.praca ?? '') !== p.praca || (guardada.marcador ?? '') !== p.marcador || guardada.artes !== JSON.stringify(p.artes) || (guardada.prioridade ?? null) !== p.prioridade || (p.filmeId && guardada.filme_id !== p.filmeId) || (p.variosFilmes && (guardada.filme_id || guardada.filme_titulo)) || (p.exibicaoEm && guardada.exibicao_em !== p.exibicaoEm) || (guardada.etiquetas_trello ?? '[]') !== JSON.stringify(p.etiquetas ?? []);
         if (mudou) q.mudarDoCardDeFilme.run(p.claquete, p.praca, p.marcador, JSON.stringify(p.artes), p.variosFilmes ? 1 : 0, p.filmeId, p.variosFilmes ? 1 : 0, p.filmeTitulo, p.exibicaoEm, p.prioridade, JSON.stringify(p.etiquetas ?? []), agora, guardada.id);
-        if (mudou || eventos.length) r.mudadas++;
+        if (mudou || eventos.length || virou) r.mudadas++;
       }
       db.exec('COMMIT');
     } catch (e) {

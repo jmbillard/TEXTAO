@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAVE_DOS_FILTROS, SEM_FILTROS, contasDosFiltros, ehDoDesigner, filtrosDe, passaNosFiltros, recusaDosFiltros, soComOsFiltros } from '../src/modelo/filmesEVts.ts';
 import { COLUNAS_DO_BLOCO, abertasNoComeco, blocoDoCard, blocosDasProducoes, comOCard, siglaDoBloco, type CardDaProducao, type TelaDeProducoes } from '../src/modelo/producoesPorPraca.ts';
+import { cardDeFilmePelaPraca } from '../src/modelo/cardsDeFilme.ts';
 import { PRACAS_DE_FABRICA, bateNoCard, claqueteDaPraca, comAsSemOpcaoDeFabrica, pracaDasListas, pracaSemOpcaoDoCard, pracasDaConfiguracao, reconhecerPraca, siglasDasPracas, type Praca } from '../src/modelo/pracas.ts';
 
 /* #217, #282: nas Produções, os Filmes e os VTs são praças sem opção no Trello, com a regra, a ordem e o "também lida
@@ -78,6 +79,29 @@ describe('os Filmes e os VTs como praças sem opção no Trello (#282)', () => {
     expect(lidas.map((p) => [p.sigla, p.semOpcao ?? false, p.padrao, p.opcao, p.regra?.onde ?? null])).toEqual([['FILMES', true, false, '', 'etiqueta'], ['G5', false, true, '', null], ['XX', false, false, '', null]]);
     // só praças sem opção: valem as de fábrica
     expect(pracasDaConfiguracao({ PRACAS: JSON.stringify([{ sigla: 'FILMES', semOpcao: true }]) }).map((p) => p.sigla)).toEqual(PRACAS_DE_FABRICA.map((p) => p.sigla));
+  });
+});
+
+describe('#365: a praça Filmes fica marcada de forma explícita', () => {
+  const EVENTOS: Praca = { ...FILMES, sigla: 'EVENTOS', nome: 'Eventos', regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, filmes: undefined };
+  it('de fábrica, só a Filmes é a dos filmes', () => {
+    expect(PRACAS_DE_FABRICA.filter((p) => p.filmes).map((p) => p.sigla)).toEqual(['FILMES']);
+  });
+  it('a coleção salva antes do #365 (sem a marca) ganha a marca na praça FILMES sem opção; a salva com a marca fica com ela', () => {
+    const antes = pracasDaConfiguracao({ PRACAS: JSON.stringify([{ sigla: 'G5', padrao: true }, { sigla: 'EVENTOS', semOpcao: true, regra: { onde: 'etiqueta', palavras: ['EVENTO'] } }, { sigla: 'FILMES', semOpcao: true, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] } }]) });
+    expect(antes.map((p) => [p.sigla, p.filmes ?? false])).toEqual([['G5', false], ['EVENTOS', false], ['FILMES', true]]);
+    const marcada = pracasDaConfiguracao({ PRACAS: JSON.stringify([{ sigla: 'G5', padrao: true }, { sigla: 'CINEMA', semOpcao: true, filmes: true, regra: { onde: 'etiqueta', palavras: ['FILMES'] } }, { sigla: 'FILMES', semOpcao: true, regra: { onde: 'etiqueta', palavras: ['FILME'] } }]) });
+    expect(marcada.map((p) => [p.sigla, p.filmes ?? false])).toEqual([['G5', false], ['CINEMA', true], ['FILMES', false]]);
+    // a marca é de uma só, e só da praça sem opção no Trello
+    const duas = pracasDaConfiguracao({ PRACAS: JSON.stringify([{ sigla: 'G5', padrao: true, filmes: true }, { sigla: 'A', semOpcao: true, filmes: true }, { sigla: 'B', semOpcao: true, filmes: true }]) });
+    expect(duas.map((p) => [p.sigla, p.filmes ?? false])).toEqual([['G5', false], ['A', true], ['B', false]]);
+  });
+  it('outra praça com regra de etiqueta não vira filme, nem antes dos Filmes; o card da prévia fica nos Filmes', () => {
+    const pracas = [PRACAS_DE_FABRICA[0], EVENTOS, ...PRACAS_DE_FABRICA.slice(1)];
+    expect(cardDeFilmePelaPraca({ name: 'FESTA 25/12', labels: [{ name: 'EVENTO' }] }, pracas)).toBe(false);
+    expect(blocoDoCard({ claquete: 'FESTA 25/12', praca: 'G5', etiquetasDoTrello: ['EVENTO'] }, pracas)).toBe('EVENTOS');
+    expect(cardDeFilmePelaPraca({ name: 'SUPERCINE 25/12 - X', labels: [{ name: 'FILMES' }] }, pracas)).toBe(true);
+    expect(blocoDoCard({ claquete: 'SUPERCINE 25/12 - X', praca: 'G5', daPrevia: true }, pracas)).toBe('FILMES');
   });
 });
 

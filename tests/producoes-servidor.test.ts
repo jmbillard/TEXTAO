@@ -652,13 +652,15 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     const { idDe, mudar, daClaquete, trello } = await preparado();
     trello.estado.recusar = (p) => p.metodo === 'DELETE';
     const jogo = await idDe('Jogo Final');
+    // #365: a volta automática do passo desfeito também põe o card em 2º, como a ida (#362)
+    trello.estado.listas.saidaSP = TRES_CARDS();
     expect((await mudar(jogo, 'entrada')).status).toBe(502);
-    // #362: a ida à entrada lê a lista antes (a pos do 2º); a volta do passo desfeito não muda (#348)
-    expect(trello.pedidos.filter((p) => p.metodo !== 'GET').map((p) => [p.metodo, p.consulta.idList ?? ''])).toEqual([
-      ['PUT', 'entradaSP'],
-      ['DELETE', ''],
-      ['PUT', 'saidaSP'],
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET').map((p) => [p.metodo, p.consulta.idList ?? '', p.consulta.pos ?? ''])).toEqual([
+      ['PUT', 'entradaSP', 'bottom'],
+      ['DELETE', '', ''],
+      ['PUT', 'saidaSP', '1536'],
     ]);
+    expect(trello.pedidos.filter((p) => p.metodo === 'GET').map((p) => p.caminho)).toEqual(['/lists/entradaSP/cards', '/lists/saidaSP/cards']);
     expect(await daClaquete('Jogo Final')).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'] });
   });
 

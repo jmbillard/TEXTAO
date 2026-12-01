@@ -20,15 +20,17 @@ export function atracaoNaBusca(busca: string, nome: string, keys: readonly strin
 /**
  * As atrações que a claquete sugere, na ordem: primeiro as da leitura da claquete que o app já faz (`lidas`: a da key
  * no começo, as do conflito de key, a do nome antes da data), depois as que têm uma key escrita na claquete como
- * palavra inteira, em qualquer ponto ("VC NO BBB 2 A 11/12" → a da key BBB), a key mais longa primeiro. Só as que estão
- * em `atracoes`, sem repetir.
+ * palavra inteira: no começo, qualquer key; no meio (#365), só a de 3 letras ou mais ("VC NO BBB 2 A 11/12" → a da key
+ * BBB; "CHAMADA MV 11/12" não sugere a da key MV), a key mais longa primeiro. Só as que estão em `atracoes`, sem repetir.
  */
 export function sugeridasPelaClaquete(claquete: string, atracoes: readonly string[], keysDe: (nome: string) => readonly string[], lidas: readonly string[] = []): string[] {
   const n = comparavel(claquete);
   if (!n) return [];
   const existe = new Set(atracoes);
+  // no começo, qualquer key; no meio, só a de 3 letras ou mais (#365)
+  const escrita = (k: string) => `${n} `.startsWith(`${k} `) || (k.replace(/ /g, '').length >= 3 && ` ${n} `.includes(` ${k} `));
   const pelasKeys = atracoes
-    .map((a) => ({ a, tam: Math.max(0, ...keysDe(a).map(comparavel).filter((k) => k && ` ${n} `.includes(` ${k} `)).map((k) => k.length)) }))
+    .map((a) => ({ a, tam: Math.max(0, ...keysDe(a).map(comparavel).filter((k) => k && escrita(k)).map((k) => k.length)) }))
     .filter((x) => x.tam > 0)
     .sort((x, y) => y.tam - x.tam)
     .map((x) => x.a);

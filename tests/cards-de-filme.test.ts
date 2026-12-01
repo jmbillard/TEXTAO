@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { cardDeFilmeEntra, criadoEm, diaDoNome, exibicaoDoCard, type ExibicaoLida, eventosDoCardDeFilme, producaoDoCardDeFilme, type CardDeFilmeLido, type RegrasDosCardsDeFilme } from '../src/modelo/cardsDeFilme';
+import { cardDeFilmeEntra, cardDeFilmePelaPraca, criadoEm, diaDoNome, exibicaoDoCard, type ExibicaoLida, eventosDoCardDeFilme, producaoDoCardDeFilme, type CardDeFilmeLido, type RegrasDosCardsDeFilme } from '../src/modelo/cardsDeFilme';
 import { pracasDaConfiguracao } from '../src/modelo/pracas';
 
 /* #239: o card de filme ativo no Trello vira Produção. Tudo fictício. */
@@ -83,11 +83,18 @@ describe('a Produção do card de filme', () => {
 describe('quais cards de filme viram Produção', () => {
   it('o card ativo na lista dos filmes, com exibição, com ou sem designer', () => {
     expect(cardDeFilmeEntra(cardDe(), exibicao, regras)).toBe(true);
-    expect(cardDeFilmeEntra(cardDe({ members: [], labels: [] }), exibicao, regras)).toBe(true);
+    expect(cardDeFilmeEntra(cardDe({ members: [], labels: [{ name: 'FILMES' }] }), exibicao, regras)).toBe(true);
   });
 
-  it('fora: outra lista, sem exibição, IGNORAR, separador de sessão, "DIA N", arquivado, entregue, filme que já passou', () => {
-    expect(cardDeFilmeEntra(cardDe({ idList: 'entradaSP' }), exibicao, regras)).toBe(false);
+  it('#365: só a etiqueta decide: com ela, em qualquer lista; sem ela, nem na lista dos filmes', () => {
+    expect(cardDeFilmeEntra(cardDe({ idList: 'entradaSP', labels: [{ name: 'FILMES' }] }), exibicao, regras)).toBe(true);
+    expect(cardDeFilmeEntra(cardDe({ idList: 'outraLista', labels: [{ name: 'Filmes' }] }), exibicao, regras)).toBe(true);
+    expect(cardDeFilmeEntra(cardDe({ idList: 'listaFilmes', labels: [{ name: 'CINEMA ESPECIAL' }] }), exibicao, regras)).toBe(false);
+    expect(cardDeFilmePelaPraca({ name: 'QUALQUER 25/12', labels: [{ name: 'FILMES' }] }, pracas)).toBe(true);
+    expect(cardDeFilmePelaPraca({ name: 'QUALQUER 25/12', labels: [{ name: 'PRODUZINDO' }] }, pracas)).toBe(false);
+  });
+  it('fora: sem a etiqueta, sem exibição, IGNORAR, separador de sessão, "DIA N", arquivado, entregue, filme que já passou', () => {
+    expect(cardDeFilmeEntra(cardDe({ labels: [] }), exibicao, regras)).toBe(false);
     expect(cardDeFilmeEntra(cardDe(), null, regras)).toBe(false);
     expect(cardDeFilmeEntra(cardDe({ labels: [{ name: 'Ignorar' }] }), exibicao, regras)).toBe(false);
     expect(cardDeFilmeEntra(cardDe({ name: 'CINEMA ESPECIAL' }), exibicao, regras)).toBe(false);

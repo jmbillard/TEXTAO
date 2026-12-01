@@ -25,8 +25,8 @@ const comparavel = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** Os status que não são trabalho: a entrada e a etiqueta de todos os cards de filme. */
-const SEM_TRABALHO = new Set(['ENTRADA', 'FILME']);
+/** Os status que não são trabalho: a entrada e a etiqueta de todos os cards de filme (FILME e FILMES, #365). */
+const SEM_TRABALHO = new Set(['ENTRADA', 'FILME', 'FILMES']);
 /** Os status que já são a etapa (não viram marcador). */
 const DA_ETAPA = new Set(['PRODUZINDO', 'FINALIZADO']);
 /** O status por extenso, pela forma sem acento; o que não está aqui vira só minúscula. */

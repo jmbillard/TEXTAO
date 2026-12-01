@@ -47,6 +47,7 @@ type Acao = { id: string; type: string; date: string; [k: string]: unknown };
 /** O Trello de mentira: os webhooks, as ações do quadro, a lista dos filmes e a leitura do card (com as etiquetas). */
 function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
   const webhooks: { id: string; callbackURL: string; idModel: string; active: boolean }[] = [];
+  const lidasDoQuadro: string[] = [];
   const ok = (dados: unknown) => ({ ok: true, status: 200, json: async () => dados, text: async () => JSON.stringify(dados) });
   const nada = { ok: false, status: 404, json: async () => ({}), text: async () => 'not found' };
   const doCard = (id: string) => {
@@ -67,15 +68,25 @@ function trelloFalso(acoes: Acao[], cards: Record<string, CardFalso>) {
       const p = url.searchParams;
       return ok([...acoes].sort((a, b) => (a.date < b.date ? 1 : -1)).filter((a) => !p.get('since') || a.date >= String(p.get('since'))));
     }
+    // #365: a leitura dos cards de filme lê os cards abertos do quadro (o nome e as etiquetas) e, dos de filme, o card
+    // inteiro pelo /batch
+    if (metodo === 'GET' && rota === `/boards/${QUADRO}/cards`) {
+      lidasDoQuadro.push(url.searchParams.get('fields') ?? '');
+      return ok(Object.keys(cards).map((id) => ({ id, name: cards[id].name, idList: cards[id].idList, labels: cards[id].labels ?? [] })));
+    }
     if (metodo === 'GET' && rota.startsWith(`/boards/${QUADRO}/`)) return ok([]);
     if (metodo === 'GET' && rota === '/lists/lFilmes/cards') return ok(Object.keys(cards).filter((id) => cards[id].idList === 'lFilmes').map(doCard));
-    if (metodo === 'GET' && rota === '/batch') return ok([]);
+    if (metodo === 'GET' && rota === '/batch')
+      return ok(String(url.searchParams.get('urls') ?? '').split(',').map((u) => {
+        const id = /\/cards\/([0-9a-f]{24})/.exec(u)?.[1] ?? '';
+        return cards[id] ? { 200: doCard(id) } : { 404: 'not found' };
+      }));
     const umCard = /^\/cards\/([A-Za-z0-9]+)$/.exec(rota);
     if (metodo === 'GET' && umCard) return cards[umCard[1]] ? ok(doCard(umCard[1])) : nada;
     if (metodo === 'GET' && /^\/cards\/\w+\/actions$/.test(rota)) return ok([]);
     return nada;
   };
-  return { buscar };
+  return { buscar, lidasDoQuadro };
 }
 
 let parar: (() => Promise<void>) | null = null;
@@ -103,11 +114,11 @@ const FILMES = [{ id: 'etqFilmes', name: 'FILMES' }];
 /** A exibição ligada ao card (a tabela de exibições do Teable de mentira). */
 const exibicao = (card: string, data: string, titulo: string) => ({ id: `exb${card.slice(-3)}`, fields: { sessao: { id: 'recSabado', title: 'Sessão de Sábado' }, data_de_exibicao: data, filme: [{ id: `recF${card.slice(-3)}`, title: titulo }], exibicao: `SESSÃO DE SÁBADO - ${titulo}`, card_ID: card, labels: [] } });
 
-async function comServidor({ acoes = [] as Acao[], cards = {} as Record<string, CardFalso>, depois = {} as Record<string, CardFalso>, exibicoes = [] as { id: string; fields: Record<string, unknown> }[], producao = [] as { id: string; fields: Record<string, unknown> }[] } = {}) {
+async function comServidor({ acoes = [] as Acao[], cards = {} as Record<string, CardFalso>, depois = {} as Record<string, CardFalso>, exibicoes = [] as { id: string; fields: Record<string, unknown> }[], producao = [] as { id: string; fields: Record<string, unknown> }[], env = {} as Record<string, string> } = {}) {
   const falso = trelloFalso(acoes, cards);
   const teable = teableFalso({ ARTE_producao: 'arte_producao_pg', designers: 'designers_pg', exibicoes: 'exibicoes_pg', filmes: 'filmes_pg' }, { registros: { ARTE_producao: producao, designers: [], exibicoes, filmes: [] } });
   const db = abrirBanco(':memory:');
-  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, esperaDoAviso: 0, trello: (e: Record<string, string>, d: Record<string, unknown>) => criarTrello(e, { ...d, buscar: falso.buscar, consultar: teable.consultar }) });
+  const app = criarApp({ db, env: { ...ENV, ...env }, buscarNoTeable: teable, abrirPg: teable.abrirPg, esperaDoAviso: 0, trello: (e: Record<string, string>, d: Record<string, unknown>) => criarTrello(e, { ...d, buscar: falso.buscar, consultar: teable.consultar }) });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
   parar = async () => {
@@ -139,7 +150,7 @@ async function comServidor({ acoes = [] as Acao[], cards = {} as Record<string, 
     }
     return lerCard(card);
   };
-  return { app, teable, avisar, doCard, chefe };
+  return { app, teable, avisar, doCard, chefe, falso };
 }
 
 describe('o card de filme nasce pelo aviso, já com as regras dele (#355)', () => {
@@ -206,5 +217,73 @@ describe('com o Teable fora, a pergunta de V2 responde pelas Produções (#355)'
     const r = await (await chefe(`/api/producao?claquete=${encodeURIComponent('NOVELA DAS NOVE 21/12 SP')}`)).json();
     expect(r).toMatchObject({ card, claquete: 'Novela das Nove 21/12 SP', url: `https://trello.com/c/${card}` });
     expect(await (await chefe(`/api/producao?claquete=${encodeURIComponent('Outra Coisa 21/12')}`)).json()).toBeNull();
+  });
+});
+
+/** A ação de pôr uma etiqueta no card (o aviso do Trello). */
+const etiquetaPosta = (id: string, card: string, nome: string, etiqueta: { id: string; name: string }, date = new Date().toISOString()): Acao => ({
+  id,
+  type: 'addLabelToCard',
+  date,
+  idMemberCreator: QUEM.id,
+  memberCreator: QUEM,
+  data: { board: { id: QUADRO, name: 'Quadro de teste' }, card: { id: card, name: nome, idShort: 8, shortLink: 'sLnk0002' }, label: { ...etiqueta, color: 'purple' }, text: etiqueta.name },
+});
+
+describe('#365: card de filme é o que tem a etiqueta FILMES, em qualquer lista', () => {
+  it('a etiqueta fora da lista dos Filmes: o card criado na entrada de uma praça com FILMES nasce card de filme', async () => {
+    const card = ID(6);
+    const cards: Record<string, CardFalso> = { [card]: { name: 'SESSÃO DE SÁBADO 29/12 - FORA DA LISTA', idList: 'lEntradaSP', labels: FILMES } };
+    const { avisar, doCard } = await comServidor({ depois: cards, exibicoes: [exibicao(card, '2026-12-29T22:30:00.000Z', 'FORA DA LISTA (2003)')] });
+    await avisar({ action: criacao('criouForaDaLista', card, cards[card].name, 'lEntradaSP'), model: { id: QUADRO } });
+    const [p, ...outras] = await doCard(card, 1);
+    expect(outras).toEqual([]);
+    expect(p).toMatchObject({ daPrevia: true, etapa: 'entrada', filmeTitulo: 'FORA DA LISTA (2003)' });
+  });
+
+  it('a leitura de 5 em 5 minutos lê os cards do quadro, não só os da lista dos Filmes', async () => {
+    const card = ID(7);
+    const cards: Record<string, CardFalso> = {
+      [card]: { name: 'SESSÃO DE SÁBADO 30/12 - NO QUADRO', idList: 'lQualquer', labels: FILMES },
+      // sem a etiqueta, nem na lista dos filmes é card de filme
+      [ID(8)]: { name: 'SESSÃO DE SÁBADO 30/12 - SEM A ETIQUETA', idList: 'lFilmes' },
+    };
+    const { app, doCard, falso } = await comServidor({ cards, exibicoes: [exibicao(card, '2026-12-30T22:30:00.000Z', 'NO QUADRO (2010)'), exibicao(ID(8), '2026-12-30T22:30:00.000Z', 'SEM A ETIQUETA (2010)')] });
+    await app.lerOsCardsDeFilme();
+    expect(falso.lidasDoQuadro.length).toBeGreaterThan(0);
+    expect(await doCard(card, 1)).toMatchObject([{ daPrevia: true, filmeTitulo: 'NO QUADRO (2010)' }]);
+    expect(await doCard(ID(8))).toEqual([]);
+  });
+
+  it('a etiqueta posta depois (o FilmeBOT) converte a Produção comum em card de filme, a mesma, sem levar a Produzindo', async () => {
+    const card = ID(9);
+    const cards: Record<string, CardFalso> = { [card]: { name: 'SESSÃO DE SÁBADO 31/12 - DEPOIS', idList: 'lEntradaSP' } };
+    const { avisar, doCard } = await comServidor({ depois: cards, exibicoes: [exibicao(card, '2026-12-31T22:30:00.000Z', 'DEPOIS (2015)')] });
+    await avisar({ action: criacao('criouComum', card, cards[card].name, 'lEntradaSP'), model: { id: QUADRO } });
+    const [comum] = await doCard(card, 1);
+    expect(comum).toMatchObject({ daPrevia: false, etapa: 'entrada' });
+    cards[card].labels = FILMES;
+    expect((await avisar({ action: etiquetaPosta('posFilmes', card, cards[card].name, FILMES[0]), model: { id: QUADRO } })).status).toBe(200);
+    let ps: Producao[] = [];
+    for (let i = 0; i < 40 && !ps[0]?.daPrevia; i++) {
+      ps = await doCard(card, 1);
+      if (!ps[0]?.daPrevia) await new Promise((ok) => setTimeout(ok, 25));
+    }
+    expect(ps).toHaveLength(1);
+    expect(ps[0]).toMatchObject({ id: comum.id, daPrevia: true, etapa: 'entrada', filmeTitulo: 'DEPOIS (2015)' });
+    expect(ps[0].eventos.filter((e) => e.tipo === 'criada')).toHaveLength(1);
+  });
+
+  it('FILMES não é etiqueta de trabalho: o aviso dela na Produção comum não a leva a Produzindo', async () => {
+    const card = ID(10);
+    // o card lido ainda sem a etiqueta: a Produção segue comum, só com o aviso da etiqueta
+    const cards: Record<string, CardFalso> = { [card]: { name: 'Novela das Sete 22/12 SP', idList: 'lEntradaSP' } };
+    const { avisar, doCard } = await comServidor({ depois: cards });
+    await avisar({ action: criacao('criouNovela7', card, cards[card].name, 'lEntradaSP'), model: { id: QUADRO } });
+    expect(await doCard(card, 1)).toMatchObject([{ etapa: 'entrada' }]);
+    await avisar({ action: etiquetaPosta('posFilmes7', card, cards[card].name, FILMES[0]), model: { id: QUADRO } });
+    const [p] = await doCard(card, 1);
+    expect(p.eventos.some((e) => e.tipo === 'etiqueta')).toBe(true);
+    expect(p).toMatchObject({ etapa: 'entrada' });
   });
 });
