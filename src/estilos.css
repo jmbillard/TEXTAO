@@ -3709,7 +3709,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    No toque (sem hover), o texto fica à vista */
 .botao-que-se-expande { display: inline-flex; align-items: center; justify-content: center; gap: 0; }
 .botao-que-se-expande-texto { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns var(--medio) var(--suave), opacity var(--medio) var(--suave); }
-.botao-que-se-expande-texto > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+/* #348: o texto corta só de lado (o que se abre); na altura, nada corta: a descida das letras (g, j, p, q, y) e o topo
+   ficam inteiros mesmo com a linha justa (line-height 1). O `hidden` antes é a volta de quem não conhece o `clip` */
+.botao-que-se-expande-texto > span { min-width: 0; overflow: hidden; overflow: clip visible; white-space: nowrap; }
 /* #290: o vão entre o ícone e o texto fica dentro da coluna que se abre (não é recuo da caixa): fechado, a coluna tem 0 px
    e o ícone fica no centro do botão, em todo botão desta peça; aberto, o vão desliza junto com o texto */
 .botao-que-se-expande-texto > span::before { content: ''; display: inline-block; width: 6px; }
