@@ -219,15 +219,19 @@ export function lerAjusteDosCaminhos(v: unknown): AjusteDosCaminhos | null {
   return Object.keys(ajuste).length ? ajuste : null;
 }
 
-/** Os Caminhos do card vazios (#294): sem a atração ligada, sem as pastas do filme (#312) e sem nenhum caminho digitado
-    no card, não há nada a montar (nem as bases pela regra, que pedem a categoria e a atração): a seção fica só com o
-    `Vazio`. Ligada a atração, com o filme ou com um caminho digitado, os caminhos aparecem. */
-export function caminhosVazios({ atracao, pastas, ajuste }: { atracao: string; pastas: PastasDaAtracao | null; ajuste: AjusteDosCaminhos | null | undefined }): boolean {
-  if (atracao.trim() || pastas?.doFilme) return false;
-  return !CAMINHOS_DO_AJUSTE.some((q) => {
-    const v = ajuste?.[q];
-    return Array.isArray(v) ? v.length > 0 : !!v?.trim();
-  });
+/** Os caminhos do card vazios (#294): sem a atração ligada e sem as pastas do filme (#312), não há regra para montar as
+    bases, a saída e o projeto; cada um fica vazio (nada pela metade, sem as lacunas "categoria"/"atração") até alguém
+    digitar nele. Com a atração ou o filme, nenhum: a regra preenche. */
+export function caminhosVazios({ atracao, pastas, ajuste }: { atracao: string; pastas: PastasDaAtracao | null; ajuste: AjusteDosCaminhos | null | undefined }): Exclude<QualCaminho, 'subpastas'>[] {
+  if (atracao.trim() || pastas?.doFilme) return [];
+  return (['bases', 'saida', 'projeto'] as const).filter((q) => !ajuste?.[q]?.trim());
+}
+
+/** Os caminhos digitados à mão nos cards (#294), para o autocompletar dos outros: as bases, a saída, o projeto e as
+    subpastas soltas (as de baixo da base são só um nome), sem repetir. */
+export function caminhosDigitados(ajustes: readonly (AjusteDosCaminhos | null | undefined)[]): string[] {
+  const todos = ajustes.flatMap((a) => (a ? [a.bases, a.saida, a.projeto, ...(a.subpastas ?? []).filter((s) => s.solta).map((s) => s.caminho)] : []));
+  return [...new Set(todos.map((x) => x?.trim() ?? '').filter(Boolean))];
 }
 
 /** O ajuste com um caminho mudado (`valor`) ou de volta ao da atração (null ou vazio); null sem nada ajustado. */

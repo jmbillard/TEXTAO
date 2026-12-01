@@ -981,8 +981,8 @@ async function cardResumido(navegador, url, conferir) {
       const secoes = await completo.locator('.cu-secao[data-secao]').evaluateAll((ss) => ss.map((x) => x.dataset.secao));
       conferir(['artes', 'tempo', 'roteiro', 'caminhos'].every((x) => secoes.includes(x)), rotulo(`sem Produção, o completo traz as artes, a linha do tempo, o roteiro e os caminhos (${secoes.join(', ')})`));
       conferir((await completo.locator('.cu-artes .pa-arte').count()) > 0 || (await completo.locator('[data-secao="artes"] .vazio-a-mao').count()) === 1, rotulo('as artes do roteiro'));
-      // #294: o roteiro sem atração e sem caminho digitado: os Caminhos só com o Vazio, nada montado pela metade
-      conferir((await completo.locator('.caminhos-do-card').count()) === 0 && (await completo.locator('[data-secao="caminhos"] .vazio-a-mao').innerText()).trim() === 'sem caminhos', rotulo('sem atração, os Caminhos vazios'));
+      // #294: o roteiro sem atração e sem caminho digitado: os campos dos caminhos vazios, nada montado pela metade
+      conferir((await completo.locator('.caminhos-do-card').count()) === 1 && (await completo.locator('.caminhos-do-card .cdc-caminho:not([data-vazio]), .caminhos-do-card .cdc-falta').count()) === 0 && (await completo.locator('.caminhos-do-card .cdc-caminho[data-vazio]').count()) >= 2, rotulo('sem atração, os campos dos caminhos vazios'));
       conferir((await completo.locator('.cu-pessoa').count()) === 3, rotulo('as pessoas por papel'));
       if (!celular) conferir((await p.locator('.card-aberto').boundingBox()).width > 900, rotulo('o card se alarga até o completo'));
       if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/01b-completo-sem-producao-${sufixo}.png` });

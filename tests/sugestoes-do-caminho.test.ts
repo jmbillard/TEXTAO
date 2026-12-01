@@ -55,6 +55,29 @@ describe('as pastas, depois da barra', () => {
   });
 });
 
+describe('o começo do caminho, antes da primeira barra (#294)', () => {
+  it('o que se digita no campo vazio filtra os começos conhecidos (o servidor, com as barras), o mais comum primeiro', () => {
+    const s = no('ar');
+    expect(s?.tipo).toBe('pastas');
+    expect(s?.de).toBe(0);
+    // a barra normal e a invertida do mesmo servidor contam como um só
+    expect(s?.opcoes.map((o) => [o.rotulo, o.valor])).toEqual([['\\\\arte-srv', '\\\\arte-srv\\']]);
+    expect(nomes(no('o'))).toEqual(['\\\\outro-srv']);
+  });
+
+  it('a escolha entra com a barra no fim: as pastas seguintes já se oferecem', () => {
+    const s = no('ar')!;
+    const depois = aplicarSugestao('ar', 2, s, s.opcoes[0]);
+    expect(depois.texto).toBe('\\\\arte-srv\\');
+    expect(nomes(no(depois.texto))).toEqual(['PROMO']);
+  });
+
+  it('o campo vazio não abre nada sozinho; nenhum começo parecido, nada', () => {
+    expect(no('')).toBeNull();
+    expect(no('zz')).toBeNull();
+  });
+});
+
 describe('os tokens, depois da chave', () => {
   it('todos, com o valor de exemplo para a atração aberta (ou o que ele é, sem valor)', () => {
     const s = no('\\\\arte-srv\\PROMO\\{');

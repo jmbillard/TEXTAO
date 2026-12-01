@@ -111,7 +111,7 @@ import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
-import { pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
+import { caminhosDigitados, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { CHAVE_DA_FOLHA, recusaDaFolha } from '../src/modelo/folhaDoRoteiro.ts';
@@ -624,6 +624,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const subpastasDaSaida = criarSubpastasDaSaida(db);
   /** As pastas de quem vai ao card (#312): as do filme ligado à Produção (o card do filme e o da sessão com o filme,
       #283), gravadas na tabela dos filmes, com `doFilme` (o projeto é a pasta, como na ficha); senão, as da atração. */
+  /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
+      nos cards e as pastas dos filmes. Só o que está gravado; sem a tabela, nada. */
+  const caminhosDosCardsEDosFilmes = () => {
+    try {
+      const digitados = caminhosDigitados(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE caminhos_a_mao IS NOT NULL AND apagada IS NULL LIMIT 1000').all().map((l) => lerAjusteDosCaminhos(l.caminhos_a_mao)));
+      const filmes = db.prepare('SELECT projeto, saida FROM filmes_pastas LIMIT 2000').all().flatMap((l) => [l.projeto, l.saida]);
+      return [...digitados, ...filmes];
+    } catch {
+      return [];
+    }
+  };
   const pastasDaProducao = async (id, daAtracao) => {
     const filme = producoes.uma(id)?.filmeId;
     if (filme) {
@@ -6513,8 +6524,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a Descrição do card (#253), em markdown; '' sem ela
       descricao: producoes.uma(id)?.descricao ?? '',
       // as referências do autocompletar dos caminhos do card (#254): os das atrações, as subpastas delas e as pastas dos
-      // projetos que o Padeiro registrou (lidas com cache)
-      caminhosConhecidos: [...new Set([...cadastro.flatMap((a) => Object.values(a.caminhos ?? {})), ...(await geracao.caminhosDaArte.pastasConhecidas())].map((c) => String(c ?? '').trim()).filter(Boolean))].slice(0, 2000),
+      // projetos que o Padeiro registrou (lidas com cache); #294: os digitados nos outros cards e as pastas dos filmes
+      caminhosConhecidos: [...new Set([...cadastro.flatMap((a) => Object.values(a.caminhos ?? {})), ...(await geracao.caminhosDaArte.pastasConhecidas()), ...caminhosDosCardsEDosFilmes()].map((c) => String(c ?? '').trim()).filter(Boolean))].slice(0, 2000),
       naPauta,
       diarias,
       // as notas das alterações (#234), pela chave da alteração

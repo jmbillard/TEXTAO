@@ -11,7 +11,6 @@ import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, PessoaNoCard, type Pessoa
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
-import { caminhosVazios } from '../modelo/caminhosDoCard';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { Vagas } from './vagas';
 import './lateralDoRoteiro.css';
@@ -319,8 +318,6 @@ export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, altern
   if (!raizes) return null;
   const daArte = funcaoDeQuemUsa() === 'designer';
   const atracao = lida ? (lida.card?.atracao ?? '') : (semProducao?.atracao ?? '');
-  // #294: sem atração, sem filme e sem caminho digitado, nada a mostrar: o cartão não aparece
-  if (caminhosVazios({ atracao, pastas, ajuste: lida?.ajusteDosCaminhos })) return null;
   return (
     <CartaoQueRecolhe n={daArte ? 3 : 2} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" recolhida={recolhida} alternar={alternar}>
       <CaminhosDoCard praca={lida?.card?.praca || praca} atracao={atracao} claquete={lida?.card?.claquete || claquete} categoria={lida ? lida.categoria : semProducao?.categoria} pastas={pastas} raizes={raizes} projeto={daArte} ajuste={lida?.ajusteDosCaminhos ?? null} />

@@ -54,6 +54,24 @@ function proximasPastas(digitado: string, fragmento: string, referencias: readon
     });
 }
 
+/** Os começos dos caminhos conhecidos (#294), para o campo ainda sem barra: as barras do começo e a primeira pasta (o
+    servidor, o volume), com a barra no fim, para as pastas seguintes já se oferecerem; a barra normal e a invertida do
+    mesmo começo contam como um só, os mais comuns primeiro. */
+function comecosConhecidos(fragmento: string, referencias: readonly string[]): SugestaoDoCaminho[] {
+  const conta = new Map<string, { rotulo: string; sep: string; n: number }>();
+  for (const r of new Set(referencias)) {
+    const ref = emPastas(r);
+    const primeira = ref.pastas[0];
+    if (!primeira || !comeca(primeira, fragmento) || igual(primeira, fragmento)) continue;
+    const sep = /^[\\/]*/.exec(r)![0][0] ?? (r.includes('/') && !r.includes('\\') ? '/' : '\\');
+    const chave = `${ref.lead}|${primeira.toLocaleLowerCase('pt-BR')}`;
+    const atual = conta.get(chave);
+    if (atual) atual.n++;
+    else conta.set(chave, { rotulo: sep.repeat(ref.lead) + primeira, sep, n: 1 });
+  }
+  return [...conta.values()].sort((a, b) => b.n - a.n || a.rotulo.localeCompare(b.rotulo, 'pt-BR')).map(({ rotulo, sep }) => ({ valor: rotulo + sep, rotulo, tipo: 'pasta' as const }));
+}
+
 /** Os tokens que combinam com o que se digitou depois da chave: os que começam assim, depois os que têm no meio. */
 function tokensQueCombinam(fragmento: string, contexto: ContextoDosTokens): SugestaoDoCaminho[] {
   const f = fragmento.toLowerCase();
@@ -76,7 +94,12 @@ export function sugestoesDoCaminho({ texto, cursor, referencias, contexto = {}, 
     return opcoes.length ? { tipo: 'tokens', de: chave, opcoes } : null;
   }
   const barra = Math.max(antes.lastIndexOf('\\'), antes.lastIndexOf('/'));
-  if (barra < 0) return null;
+  if (barra < 0) {
+    // #294: sem barra ainda, os começos conhecidos pelo que se digitou (o campo vazio não abre nada sozinho)
+    if (!antes.trim()) return null;
+    const opcoes = comecosConhecidos(antes, referencias).slice(0, limite);
+    return opcoes.length ? { tipo: 'pastas', de: 0, opcoes } : null;
+  }
   const opcoes = proximasPastas(antes.slice(0, barra + 1), antes.slice(barra + 1), referencias, contexto).slice(0, limite);
   return opcoes.length ? { tipo: 'pastas', de: barra + 1, opcoes } : null;
 }
