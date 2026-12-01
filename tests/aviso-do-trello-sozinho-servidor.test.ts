@@ -281,7 +281,7 @@ describe('o filme do card de sessão pela grade (#324)', () => {
 });
 
 describe('o card movido para outro quadro (#324)', () => {
-  it('fica "fora do Trello" (movido) na hora, e a leitura do card não tira a marca', async () => {
+  it('fica "fora do Trello" (movido) na hora, a leitura do card não tira a marca, e trazido de volta, perde', async () => {
     const cards: Record<string, CardFalso> = { cardMovido: { name: 'Show da Noite 20/11 SP' } };
     const { avisar, doCard } = await comServidor({ cards });
     await avisar(criado('cardMovido', 'Show da Noite 20/11 SP'));
@@ -291,5 +291,9 @@ describe('o card movido para outro quadro (#324)', () => {
     // uma leitura do card (o checklist mudado) não desfaz: o card está em outro quadro
     await avisar(aviso('createCheckItem', { card: doCardNoAviso('cardMovido', 'Show da Noite 20/11 SP'), checkItem: { id: 'i9', name: 'X' } }, '2026-11-26T13:05:00.000Z'));
     expect(await doCard('cardMovido')).toMatchObject({ foraDoTrello: 'movido' });
+    // trazido de volta ao quadro: volta ao Trello
+    cards.cardMovido.idBoard = QUADRO;
+    await avisar(aviso('moveCardToBoard', { card: doCardNoAviso('cardMovido', 'Show da Noite 20/11 SP'), boardSource: { id: 'quadroDeFora' } }, '2026-11-26T14:00:00.000Z'));
+    expect(await doCard('cardMovido')).toMatchObject({ foraDoTrello: null });
   });
 });
