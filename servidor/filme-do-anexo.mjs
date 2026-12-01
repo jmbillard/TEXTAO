@@ -34,6 +34,16 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
     return ids.get(anexado);
   }
 
+  /** Os filmes das Produções dos cards anexados ao card da Produção `p` (o próprio card fica de fora). */
+  async function filmesDosAnexados(p, anexados) {
+    const filmes = [];
+    for (const anexado of anexados) {
+      const card = await idDe(trello(), anexado);
+      if (card && card !== p.cardId) filmes.push(producoes.filmeDoCard(card));
+    }
+    return filmes;
+  }
+
   /**
    * Liga a Produção ao filme dos cards anexados ao card dela. Nunca lança.
    * @param anexados os cards do Trello anexados (o id ou o shortLink), da leitura do card
@@ -43,12 +53,7 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
     try {
       const p = producoes.uma(id);
       if (!p || p.daPrevia || !anexados?.length) return false;
-      const filmes = [];
-      for (const anexado of anexados) {
-        const card = await idDe(trello(), anexado);
-        if (card && card !== p.cardId) filmes.push(producoes.filmeDoCard(card));
-      }
-      const filme = filmeSo(filmes);
+      const filme = filmeSo(await filmesDosAnexados(p, anexados));
       return filme ? producoes.ligarOFilme(id, filme, 'anexo') : false;
     } catch (e) {
       console.warn(`[filme do anexo] não liguei o filme de ${id}: ${e instanceof Error ? e.message : e}`);
@@ -75,14 +80,7 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
       if (!agora?.filmeId || agora.filmePor === 'grade') return false;
       if (agora.filmePor !== 'anexo' && !tirados.length) return false;
       // o filme ainda vem de um card anexado: fica
-      if (agora.filmePor === 'anexo' && lido.anexados?.length) {
-        const filmes = [];
-        for (const anexado of lido.anexados) {
-          const card = await idDe(t, anexado);
-          if (card && card !== p.cardId) filmes.push(producoes.filmeDoCard(card));
-        }
-        if (filmes.some((f) => f?.id === agora.filmeId)) return false;
-      }
+      if (agora.filmePor === 'anexo' && lido.anexados?.length && (await filmesDosAnexados(p, lido.anexados)).some((f) => f?.id === agora.filmeId)) return false;
       return producoes.desligarOFilme(id);
     } catch (e) {
       console.warn(`[filme do anexo] não reli os anexos de ${id}: ${e instanceof Error ? e.message : e}`);
