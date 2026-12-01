@@ -750,7 +750,10 @@ const designersDe = async (c) => ((await c.locator('.prod-designers').count()) ?
     marcar; ler pode, e as escritas continuam conferidas uma a uma). */
 // a leitura do checklist do card (#255), que desde o #297 é a do card com o checklist (e o "fora do Trello")
 const ehLeituraDoChecklist = (c) => c.startsWith('GET ') && (/\/checklists\?/.test(c) || /\/cards\/[0-9a-f]{24}\?fields=closed(%2CidBoard)?&checklists=all/.test(c));
-const semAsLeituras = (chamadas) => chamadas.filter((c) => !ehLeituraDoChecklist(c));
+// #348: o Entregar lê as posições dos cards da lista de destino (uma leitura só) para pôr o card em 2º
+const ehLeituraDaLista = (c) => /^GET \S*\/1\/lists\/[^/]+\/cards\?/.test(c);
+const leiturasDaLista = (chamadas) => chamadas.filter(ehLeituraDaLista).map((c) => new URL(c.slice(4)).pathname.replace(/^\/1/, ''));
+const semAsLeituras = (chamadas) => chamadas.filter((c) => !ehLeituraDoChecklist(c) && !ehLeituraDaLista(c));
 
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
@@ -872,7 +875,9 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor();
   await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled, .prod-aviso'));
   // e o espelho da entrega no checklist (#255): a arte que faltava fica marcada no card
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP`, `PUT /cards/${card(2)}/checkItem/item1 ?state=complete`]);
+  // #348: o card vai em 2º na saída do SP (entre o 1º, na pos 16384, e o 2º, na 32768), com as posições lidas uma vez
+  assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaSP/cards'], 'o Entregar lê a saída uma vez');
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP&pos=24576`, `PUT /cards/${card(2)}/checkItem/item1 ?state=complete`]);
   // a sem card, sem a lista de artes: entregue direto, sem aviso, só no PROMeiro
   await cardDe(p, 'Cozinha de Vó').locator('.prod-mudar.entregar').click();
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Cozinha de Vó' }).waitFor();
@@ -1028,7 +1033,8 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
   // e o espelho da entrega no checklist (#255): as duas artes que faltavam ficam marcadas no card
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`]);
+  // #348: a saída do G5 está vazia: o card vai para o fim
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5&pos=bottom`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`]);
   assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Novela Sinfonia .* foi entregue/);
   // desfazer a entrega: o card volta para a entrada da praça
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
@@ -5911,6 +5917,9 @@ async function principal() {
       itens.push(item);
       return Response.json(item);
     }
+    // #348: os cards das listas de saída (id e pos), para o Entregar pôr o card em 2º; a do SP com três, as outras vazias
+    const daLista = /^\/1\/lists\/([^/]+)\/cards$/.exec(caminho);
+    if (daLista && metodo === 'GET') return Response.json(daLista[1] === 'saidaSP' ? [{ id: 'cardDaSaida3', pos: 49152 }, { id: 'cardDaSaida1', pos: 16384 }, { id: 'cardDaSaida2', pos: 32768 }] : []);
     // #237: as etiquetas do quadro (as que já existem; o PROMeiro não cria nenhuma), lidas para as escolhas da arte
     if (metodo === 'GET' && caminho === '/1/boards/quadroE2e/labels') return Response.json([{ id: 'lbIgnorar', name: 'IGNORAR', color: 'black' }, { id: 'lbMaterial', name: 'AGUARDANDO MATERIAL', color: 'yellow' }, { id: 'lbAprovacao', name: 'EM APROVAÇÃO', color: 'purple' }, { id: 'lbCaiu', name: 'CAIU', color: 'red' }]);
     if (metodo === 'GET' && /^\/1\/boards\/quadroE2e(\/(lists|customFields))?$/.test(caminho)) return Response.json(caminho.endsWith('quadroE2e') ? { name: 'Quadro fictício' } : []);
@@ -5984,6 +5993,11 @@ async function principal() {
       await osBotoes(navegador, s.url, chamadasAoTrello);
       await arrastarEDesfazer(navegador, s.url, chamadasAoTrello, trelloFalso);
       await recolherEAbrir(navegador, s.url, chamadasAoTrello, s.db);
+    }
+    // SO=botoes roda só os botões da etapa e o arrastar (o Entregar e o card em 2º na saída do Trello, #348)
+    else if (process.env.SO === 'botoes') {
+      await osBotoes(navegador, s.url, chamadasAoTrello);
+      await arrastarEDesfazer(navegador, s.url, chamadasAoTrello, trelloFalso);
     }
     else if (process.env.SO === 'campanhas') await asCampanhas(navegador, s.url, chamadasAoTrello, s.db);
     // SO=filtro roda só o filtro por campanha (#179) e o vídeo dele

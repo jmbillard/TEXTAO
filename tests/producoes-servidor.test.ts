@@ -509,13 +509,16 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
   /** O Trello de mentira: anota cada pedido (sem a chave e o token) e responde ok, ou recusa onde `recusar` disser. */
   function trelloFalso() {
     const pedidos: Pedido[] = [];
-    const estado = { recusar: null as null | ((p: Pedido) => boolean) };
+    // listas: os cards (id e pos) de cada lista, para o GET /lists/{id}/cards (#348)
+    const estado = { recusar: null as null | ((p: Pedido) => boolean), listas: {} as Record<string, { id: string; pos: number }[]> };
     const buscar = async (endereco: string, init: RequestInit = {}) => {
       const url = new URL(endereco);
       const consulta = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'key' && k !== 'token'));
       const p = { metodo: init.method ?? 'GET', caminho: url.pathname.replace(/^\/1/, ''), consulta };
       pedidos.push(p);
       if (estado.recusar?.(p)) return new Response('invalid value for idMembers', { status: 400 });
+      const daLista = /^\/lists\/([^/]+)\/cards$/.exec(p.caminho);
+      if (p.metodo === 'GET' && daLista) return Response.json(estado.listas[daLista[1]] ?? []);
       return Response.json({});
     };
     return { pedidos, estado, buscar };
@@ -678,7 +681,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect(await r.json()).toMatchObject({ feito: { antes: 'produzindo', depois: 'entregue', semCard: false }, producao: { id, etapa: 'entregue', designers: ['Ana Souza'] } });
     // só a escrita: o card vai para a lista de saída da praça (a da Configuração)
     // #255: entregar também lê o checklist do card para marcar o que falta (aqui, o card sem checklist)
-    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP' } }]);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP', pos: 'bottom' } }]);
     const naTela = await daClaquete('Novela Sinfonia');
     expect(naTela).toMatchObject({ etapa: 'entregue' });
     const evs = await linhaDoTempo(id);
@@ -687,6 +690,27 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect(teable.estado.pedidos.slice(pedidosAoTeable).filter((p: string) => !p.startsWith('GET'))).toEqual([]);
     // entregar de novo: já está em Entregue
     expect((await mudar(id, 'entregue')).status).toBe(409);
+  });
+
+  it('"Entregar" (#348): o card vai em 2º na saída, com a pos entre a do 1º e a do 2º, lidas numa chamada só', async () => {
+    const { idDe, mudar, trello } = await preparado();
+    const id = await idDe('Novela Sinfonia');
+    trello.estado.listas.saidaSP = [
+      { id: 'cardC', pos: 4096 },
+      { id: 'cardA', pos: 1024 },
+      { id: 'cardB', pos: 2048 },
+    ];
+    expect((await mudar(id, 'entregue', undefined, { assimMesmo: true })).status).toBe(200);
+    expect(trello.pedidos.filter((p) => p.caminho === '/lists/saidaSP/cards')).toEqual([{ metodo: 'GET', caminho: '/lists/saidaSP/cards', consulta: { fields: 'pos' } }]);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP', pos: '1536' } }]);
+  });
+
+  it('"Entregar" (#348): a saída vazia ou com um card só, o card vai para o fim', async () => {
+    const { idDe, mudar, trello } = await preparado();
+    const id = await idDe('Novela Sinfonia');
+    trello.estado.listas.saidaSP = [{ id: 'cardA', pos: 1024 }];
+    expect((await mudar(id, 'entregue', undefined, { assimMesmo: true })).status).toBe(200);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP', pos: 'bottom' } }]);
   });
 
   it('"Entregar" com arte faltando: devolve as que faltam e nada muda, nem no Trello', async () => {
@@ -709,7 +733,7 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     const r = await mudar(id, 'entregue', undefined, { assimMesmo: true });
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ feito: { antes: 'produzindo', depois: 'entregue' }, producao: { etapa: 'entregue' } });
-    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP' } }]);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(25)}`, consulta: { idList: 'saidaSP', pos: 'bottom' } }]);
     expect(await daClaquete('Novela Sinfonia')).toMatchObject({ etapa: 'entregue' });
     // #255: entregar quer dizer tudo pronto: as que faltavam ficam marcadas
     expect(resumo(await linhaDoTempo(id))).toEqual([
