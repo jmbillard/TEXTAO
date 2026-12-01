@@ -45,11 +45,7 @@ export function ListaDeAchados<T>({ itens, chave, linha, dados, titulo, dica, na
 
   return (
     <section className={`prod-busca ${classe}${saindo ? ' saindo' : ''}${buscando ? ' buscando' : ''}`} aria-label="Resultados da busca" aria-busy={buscando}>
-      <header className="prod-busca-topo">
-        <h2 aria-live="polite">{titulo}</h2>
-        <span className="prod-busca-dica">{dica}</span>
-        <i className="prod-busca-fio" aria-hidden="true" />
-      </header>
+      <TopoDosAchados titulo={titulo} dica={dica} />
       {nada != null && <Vazio className="prod-busca-nada">{nada}</Vazio>}
       <ol ref={lista} className="prod-achados">
         {/* ao refinar, o achado que sai fecha a vaga e o que entra abre (#261) */}
@@ -63,5 +59,19 @@ export function ListaDeAchados<T>({ itens, chave, linha, dados, titulo, dica, na
       </ol>
       {mais}
     </section>
+  );
+}
+
+/** O topo do que a lupa achou (#161): o título ("3 produções com «festa»", ou a falha), a dica e o fio que corre
+    enquanto busca (o `.buscando` de quem está em volta). O mesmo na lista dos achados e em cima da visualização das
+    Produções na busca (#350). */
+export function TopoDosAchados({ titulo, dica, depois }: { titulo: ReactNode; dica: ReactNode; depois?: ReactNode }) {
+  return (
+    <header className="prod-busca-topo">
+      <h2 aria-live="polite">{titulo}</h2>
+      <span className="prod-busca-dica">{dica}</span>
+      {depois}
+      <i className="prod-busca-fio" aria-hidden="true" />
+    </header>
   );
 }

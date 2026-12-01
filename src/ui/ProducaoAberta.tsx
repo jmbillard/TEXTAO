@@ -25,6 +25,7 @@ import {
   mudarCampanhaDaProducao,
   mudarDesignerDaProducao,
   novaCampanhaNaProducao,
+  apagarCampanha,
   pode,
   secoesDoCardAbertas,
   subirFogoDaProducao,
@@ -47,7 +48,7 @@ import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
-import { MenuLigar, SeletorDeAtracao, atracaoSugerida } from './pecasDosCadastros';
+import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
@@ -176,6 +177,8 @@ interface Desfazivel {
   vez: number;
   arte?: { arte: ArteDoCard; lugar: number; vez: number };
   campanha?: CampanhaDoCard;
+  /** a campanha nova pelo card (#350): o desfazer tira a ligação e, a criada agora, a campanha */
+  novaCampanha?: { campanha: CampanhaDoCard; criada: boolean };
   /** a etiqueta posta ou tirada (#237): o desfazer faz o contrário */
   etiquetaArte?: { nome: string; poe: boolean };
   etiquetaEdicao?: { linha: LinhaDoCardNaPauta; id: string; nome: string; poe: boolean };
@@ -560,11 +563,39 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       setDesfazivel(null);
     });
   };
+  /** A campanha nova pelo card (#178, #350): criada com o nome (o que já existe liga a que existe) e já ligada; a
+      caixinha desfaz (tira a ligação e, se foi criada agora, a campanha). */
   const novaCampanha = (nome: string) => {
     const n = nome.trim().replace(/\s+/g, ' ');
     if (!n) return;
     fecharMenu();
-    void agir(`criou a campanha ${n}`, () => novaCampanhaNaProducao(card.id, n));
+    setDesfazivel(null);
+    void agir(`criou a campanha ${n}`, async () => {
+      const r = await novaCampanhaNaProducao(card.id, n);
+      const c = r.feito.campanha;
+      if (c)
+        setDesfazivel({
+          texto: (
+            <>
+              {r.feito.criada ? 'Criou a campanha' : 'Ligou à campanha'} <b>{c.nome}</b>
+            </>
+          ),
+          novaCampanha: { campanha: c, criada: !!r.feito.criada },
+          vez: Date.now(),
+        });
+      return r;
+    });
+  };
+  /** O desfazer da campanha nova: tira o card dela e apaga a criada agora. */
+  const desfazerANova = ({ campanha: c, criada }: { campanha: CampanhaDoCard; criada: boolean }) => {
+    setDesfazivel(null);
+    const atual = cardAgora.current ?? card;
+    mudou({ ...atual, campanhas: (atual.campanhas ?? []).filter((x) => x.id !== c.id) });
+    void agir(`desfez a campanha ${c.nome}`, async () => {
+      const r = await mudarCampanhaDaProducao(card.id, c.id, false);
+      if (criada) await apagarCampanha(c.id);
+      return r;
+    });
   };
   const designer = (nome: string, entra: boolean) => {
     fecharMenu();
@@ -1020,21 +1051,21 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                 <Icone nome="mais" tam={14} traco={2.2} />
               </button>
             )}
-            {menu === 'campanha' && (
-              <div className="pa-menu-campanha">
-                <MenuLigar
-                  atracoes={paraLigar.map((c) => c.nome)}
-                  ligar={(nome) => {
-                    const c = paraLigar.find((x) => x.nome === nome);
-                    if (c) campanha(c, true);
-                  }}
-                  nova={novaCampanha}
-                  fechar={fecharMenu}
-                  dica="Buscar campanha"
-                  rotuloDaNova="+ Nova campanha"
-                />
-              </div>
-            )}
+            {/* #350: o mesmo balão flutuante do seletor de atração, inteiro e por cima do card */}
+            <SeletorFlutuante aberto={menu === 'campanha'} className="pa-menu-campanha">
+              <MenuLigar
+                atracoes={paraLigar.map((c) => c.nome)}
+                ligar={(nome) => {
+                  const c = paraLigar.find((x) => x.nome === nome);
+                  if (c) campanha(c, true);
+                }}
+                nova={novaCampanha}
+                fechar={fecharMenu}
+                dica="Buscar campanha"
+                rotuloDaNova="+ Nova campanha"
+                pedirONome="Nome da nova campanha"
+              />
+            </SeletorFlutuante>
           </dd>
         </>
       )}
@@ -1284,7 +1315,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }

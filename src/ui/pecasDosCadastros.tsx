@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { acentuar } from '../modelo/acento';
 import { atualizarVocabulario, lerCadastros, sugerirLigacao, temCadastros, zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
 import { acharPrograma, atracoesDaKeyEmConflito, categoriaDaAtracao, keysDaAtracao, quantasAtracoes, semAcento } from '../modelo/vocabularios';
@@ -131,8 +131,10 @@ function useVocabularioCarregado(precisa: boolean) {
  *   "sugerida", e as keys do miniformulário saem dela; keyDoCadastro, a key já escrita (o "Ligar a…" da fila)
  * @param pe o que vem embaixo da lista, dentro da caixa (o "Desligar a atração")
  */
-export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração', pe, keysDe, claquete = '', keyDoCadastro = '' }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string; pe?: ReactNode; keysDe?: (nome: string) => readonly string[]; claquete?: string; keyDoCadastro?: string }) {
+export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = false, dica = 'Buscar atração', rotuloDaNova = '+ Nova atração', pedirONome, pe, keysDe, claquete = '', keyDoCadastro = '' }: { atracoes: string[]; ligar: (nome: string) => void; nova?: (busca: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; fechar: () => void; dentro?: boolean; dica?: string; rotuloDaNova?: string; /** #350: com a busca vazia, o "+ Nova" pede o nome no próprio campo (o texto dele, "Nome da nova campanha") */ pedirONome?: string; pe?: ReactNode; keysDe?: (nome: string) => readonly string[]; claquete?: string; keyDoCadastro?: string }) {
   const [busca, setBusca] = useState('');
+  // #350: o campo pedindo o nome da nova (o "+ Nova" com a busca vazia): sem a lista, o Enter cria, o Esc volta à busca
+  const [nomeando, setNomeando] = useState(false);
   const [marcado, setMarcado] = useState(0);
   useVocabularioCarregado(!!keysDe);
   // #351: o miniformulário do "Cadastrar «nome»" aberto no lugar da lista
@@ -184,7 +186,15 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     const parecidas = [...doTopo, ...(oferta.parecida ? [oferta.parecida] : []), ...achadas];
     setCadastro({ nome: oferta.nome, outra: !!oferta.parecida, categoria: categoriaSugerida(parecidas, categoriaDaAtracao) });
   };
-  const escolher = (k: number) => (k >= 0 && k < lista.length ? ligar(lista[k]) : k === CADASTRAR && oferta ? abrirOCadastro() : nova?.(busca));
+  /** O "+ Nova": com o nome (a busca), cria; com a busca vazia e `pedirONome`, o campo passa a pedir o nome. */
+  const fazerANova = () => {
+    if (!nova) return;
+    if (busca.trim() || !pedirONome) return nova(busca);
+    setNomeando(true);
+    setMarcado(NOVA);
+    campo.current?.focus({ preventScroll: true });
+  };
+  const escolher = (k: number) => (nomeando ? fazerANova() : k >= 0 && k < lista.length ? ligar(lista[k]) : k === CADASTRAR && oferta ? abrirOCadastro() : fazerANova());
   const ultima = lista.length - (oferta ? 0 : 1);
   if (cadastro && cadastrar)
     return (
@@ -209,21 +219,25 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
         ref={campo}
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
-        placeholder={dica}
-        aria-label={dica}
+        placeholder={nomeando ? pedirONome : dica}
+        aria-label={nomeando ? pedirONome : dica}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') fechar();
+          if (e.key === 'Escape' && nomeando) (e.preventDefault(), e.stopPropagation(), setNomeando(false), setBusca(''));
+          else if (e.key === 'Escape') fechar();
+          else if (nomeando) {
+            if (e.key === 'Enter') (e.preventDefault(), fazerANova());
+          }
           else if (e.key === 'ArrowDown') (e.preventDefault(), mover(Math.min(ultima, marcado + 1)));
           else if (e.key === 'ArrowUp') (e.preventDefault(), mover(Math.max(nova ? NOVA : 0, marcado - 1)));
           else if (e.key === 'Enter') (e.preventDefault(), escolher(marcado));
         }}
       />
       {nova && (
-        <button type="button" className={`nova-ligar ${marcado === NOVA ? 'marcado' : ''}`} onMouseEnter={() => setMarcado(NOVA)} onMouseDown={(e) => e.preventDefault()} onClick={() => nova(busca)}>
-          {rotuloDaNova}
+        <button type="button" className={`nova-ligar ${marcado === NOVA || nomeando ? 'marcado' : ''}`} disabled={nomeando && !busca.trim()} onMouseEnter={() => setMarcado(NOVA)} onMouseDown={(e) => e.preventDefault()} onClick={fazerANova}>
+          {nomeando && busca.trim() ? `Criar «${busca.trim()}»` : rotuloDaNova}
         </button>
       )}
-      <ul role="listbox" aria-label={dica} ref={ul}>
+      <ul role="listbox" aria-label={dica} ref={ul} hidden={nomeando}>
         {lista.map((a, k) => (
           <li key={a} role="option" aria-selected={k === marcado} className={k === marcado ? 'marcado' : ''} onMouseEnter={() => setMarcado(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(k)}>
             <span className="nome-da-opcao">{a}</span>
@@ -362,6 +376,33 @@ const SAIDA_DO_SELETOR_MS = 140;
  * embaixo, abre para cima). Com `cadastrar`, o "Cadastrar «nome»"; com `desligar`, o "Desligar a atração" no pé.
  */
 export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar, fechar, claquete = '' }: { aberto: boolean; atracoes: string[]; ligar: (nome: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; desligar?: () => void; fechar: () => void; claquete?: string }) {
+  return (
+    <SeletorFlutuante aberto={aberto}>
+      <MenuLigar
+        atracoes={atracoes}
+        ligar={ligar}
+        cadastrar={cadastrar}
+        fechar={fechar}
+        keysDe={keysDaAtracao}
+        claquete={claquete}
+        pe={
+          desligar && (
+            <button type="button" className="pa-desligar" onMouseDown={(e) => e.preventDefault()} onClick={desligar}>
+              Desligar a atração
+            </button>
+          )
+        }
+      />
+    </SeletorFlutuante>
+  );
+}
+
+/**
+ * O balão flutuante dos seletores do card aberto (#281; #350: também o das campanhas): o que vai dentro (o `MenuLigar`)
+ * por cima de tudo, preso embaixo do botão que abriu, sem mover nada da página. Abre e fecha animado; não passa da
+ * janela nem do card aberto (desliza de lado para caber e, sem lugar embaixo, abre para cima).
+ */
+export function SeletorFlutuante({ aberto, children, className = '' }: { aberto: boolean; children: ReactNode; className?: string }) {
   // a saída animada: montado um pouco além do fechar (a mesma presença da busca das Produções)
   const { montado: visivel } = usePresenca(aberto, SAIDA_DO_SELETOR_MS);
   const caixa = useRef<HTMLDivElement>(null);
@@ -411,23 +452,8 @@ export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar,
   }, [aberto]);
   if (!visivel) return null;
   return (
-    <div className={`seletor-atracao${aberto ? '' : ' saindo'}`} ref={caixa} inert={!aberto || undefined}>
-      <MenuLigar
-        key={vez}
-        atracoes={atracoes}
-        ligar={ligar}
-        cadastrar={cadastrar}
-        fechar={fechar}
-        keysDe={keysDaAtracao}
-        claquete={claquete}
-        pe={
-          desligar && (
-            <button type="button" className="pa-desligar" onMouseDown={(e) => e.preventDefault()} onClick={desligar}>
-              Desligar a atração
-            </button>
-          )
-        }
-      />
+    <div className={`seletor-atracao${className ? ` ${className}` : ''}${aberto ? '' : ' saindo'}`} ref={caixa} inert={!aberto || undefined}>
+      <Fragment key={vez}>{children}</Fragment>
     </div>
   );
 }

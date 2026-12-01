@@ -1,19 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { buscarProducoes } from '../dados/armazenamento';
 import { ROTULO_DA_COLUNA, diaDoPrazo, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { atrasou } from '../modelo/prazo';
 import './prazoDaProducao.css';
-import { ListaDeAchados } from './ListaDeAchados';
-import { plural, semMovimento } from './util';
+import { semMovimento } from './util';
 import { BolinhaDeEstado } from './pecas';
 
 /* A busca da tela de produções (#161): o que a lupa do topo acha no histórico todo (também os entregues de mais de 3
-   dias, que os blocos não mostram), pela claquete, pela atração e pelas pessoas, numa lista no lugar dos blocos. Cada
-   linha diz a etapa (na bolinha), a praça, os designers e o dia: o da entrega, para as entregues; o prazo (#222: o
-   definido, ou "sem prazo", com a exibição à parte), para as
-   outras. Um clique abre a Produção. A lista e os movimentos dela são os da ListaDeAchados (a mesma da agenda de filmes,
-   #182). As páginas seguintes chegam pelo "Mais resultados". */
+   dias, que os blocos não mostram), pela claquete, pela atração e pelas pessoas. #350: o achado fica na visualização
+   escolhida (o Kanban e a Lista, Producoes.tsx), sem trocar a tela por uma lista; as páginas seguintes chegam pelo
+   "Mais resultados". A linha do achado (`AchadoDaProducao`) fica para o "ligar Produções" da página da campanha. */
 
 /** Quanto a busca espera a pessoa parar de digitar. */
 const ESPERA_MS = 220;
@@ -45,47 +42,58 @@ export function usePresenca(ativo: boolean, ms = SAIDA_DA_BUSCA_MS) {
   return { montado: ativo || montado, saindo: !ativo && montado };
 }
 
-interface Props {
-  /** o termo como a pessoa digitou ('' quando a lupa está vazia, na saída) */
+/** O que a busca no histórico achou (#161, #350): o termo que vale (o de quando a pessoa parou de digitar; '' sem
+    busca), as achadas (as páginas lidas), o total, se há mais, e o andamento. */
+export interface BuscaNoHistorico {
   termo: string;
-  saindo: boolean;
-  /** o dia como a tela escreve ("hoje", "ontem", "qua 25/11") e o prazo como o card mostra */
-  diaEscrito: (dia: string) => string;
-  prazoEscrito: (prazo: string) => string;
-  abrir: (c: CardDaProducao, origem: HTMLElement) => void;
-  /** a busca sem o servidor (#236: as Produções da edição buscam nas claquetes lidas da pauta); sem ela, o histórico */
-  fonte?: (termo: string) => { cards: CardDaProducao[]; total: number };
+  achadas: CardDaProducao[];
+  total: number;
+  mais: boolean;
+  buscando: boolean;
+  erro: string;
+  maisUma: () => void;
 }
 
-export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abrir, fonte }: Props) {
-  const fonteAgora = useRef(fonte);
-  fonteAgora.current = fonte;
-  useApelidos();
+/**
+ * A busca da tela de produções (#161; #350: ela filtra a visualização escolhida, sem trocar a tela por uma lista): o
+ * termo vale quando a pessoa para de digitar; no histórico todo do servidor (também os entregues de mais de 3 dias, que
+ * a tela não mostra), em páginas. Com `local`, sem o servidor (as Produções da edição, #236, buscam nas claquetes
+ * lidas): só o termo. A resposta de um termo velho não vale.
+ */
+export function useBuscaNoHistorico(termo: string, local = false): BuscaNoHistorico {
+  const limpo = termo.trim();
   const [achados, setAchados] = useState<Achados | null>(null);
+  const [aplicado, setAplicado] = useState('');
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState('');
-  const limpo = termo.trim();
-  // a primeira página, quando a pessoa para de digitar; a resposta de um termo velho não vale
   useEffect(() => {
-    if (!limpo) return;
+    if (!limpo) {
+      setAplicado('');
+      setAchados(null);
+      setBuscando(false);
+      setErro('');
+      return;
+    }
     const pedido = new AbortController();
     setBuscando(true);
     const t = setTimeout(() => {
-      const local = fonteAgora.current;
       if (local) {
-        setAchados({ termo: limpo, ...local(limpo), pagina: 0, mais: false });
+        setAplicado(limpo);
+        setAchados({ termo: limpo, cards: [], total: 0, pagina: 0, mais: false });
         setErro('');
         setBuscando(false);
         return;
       }
       buscarProducoes(limpo, 0, pedido.signal).then(
         (r) => {
+          setAplicado(limpo);
           setAchados({ termo: limpo, ...r });
           setErro('');
           setBuscando(false);
         },
         (e) => {
           if (pedido.signal.aborted) return;
+          setAplicado(limpo);
           setErro(e instanceof Error ? e.message : 'A busca não respondeu.');
           setBuscando(false);
         },
@@ -95,9 +103,9 @@ export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abr
       clearTimeout(t);
       pedido.abort();
     };
-  }, [limpo]);
+  }, [limpo, local]);
   const maisUma = () => {
-    if (!achados || buscando) return;
+    if (!achados || buscando || local) return;
     const { termo: de, pagina } = achados;
     setBuscando(true);
     buscarProducoes(de, pagina + 1).then(
@@ -111,41 +119,8 @@ export function BuscaDasProducoes({ termo, saindo, diaEscrito, prazoEscrito, abr
       },
     );
   };
-  const cards = achados?.cards ?? [];
-  return (
-    <ListaDeAchados
-      itens={cards}
-      chave={(c) => c.id}
-      dados={(c) => ({ 'data-etapa': c.etapa })}
-      saindo={saindo}
-      buscando={buscando}
-      titulo={
-        erro ? (
-          <span className="prod-busca-falha">{erro}</span>
-        ) : !achados ? (
-          'Buscando…'
-        ) : achados.total ? (
-          <>
-            {plural(achados.total, 'produção', 'produções')} com <q>{achados.termo}</q>
-          </>
-        ) : (
-          <>
-            Nada com <q>{achados.termo}</q>
-          </>
-        )
-      }
-      dica={fonte ? 'nas claquetes da pauta destes dias · Esc limpa' : 'também as entregues há mais tempo · Esc limpa'}
-      nada={achados && !achados.total && !erro ? (fonte ? 'nenhuma claquete da pauta com isso' : 'nenhuma Produção com isso, nem nas antigas') : null}
-      linha={(c) => <AchadoDaProducao c={c} diaEscrito={diaEscrito} prazoEscrito={prazoEscrito} aoClicar={(el) => abrir(c, el)} naPauta={!!fonte} />}
-      mais={
-        achados?.mais && (
-          <button type="button" className="botao prod-busca-mais" disabled={buscando} onClick={maisUma}>
-            {buscando ? 'Buscando…' : `Mais resultados (${achados.total - cards.length})`}
-          </button>
-        )
-      }
-    />
-  );
+  const vale = !!limpo && !!aplicado;
+  return { termo: vale ? aplicado : '', achadas: vale ? (achados?.cards ?? []) : [], total: vale ? (achados?.total ?? 0) : 0, mais: vale && !!achados?.mais, buscando, erro: vale ? erro : '', maisUma };
 }
 
 /**
