@@ -161,8 +161,12 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           <AbasDaForma forma={forma} mudar={mudar} />
           {agenda && (
             <span className="secao-trello-conta agenda-filmes-conta">
-              <ResumoQueConta total={resumo.total} entregues={resumo.entregues} palavras={PALAVRAS} />
-              {!porData && <span className="agenda-filmes-daqui"> daqui em diante</span>}
+              {/* o resumo e o "daqui em diante" numa linha de texto só (#314): o espaço entre eles não some no flex do
+                  celular, e a linha quebra dentro da tela */}
+              <span className="agenda-filmes-resumo">
+                <ResumoQueConta total={resumo.total} entregues={resumo.entregues} palavras={PALAVRAS} />
+                {!porData && <span className="agenda-filmes-daqui"> daqui em diante</span>}
+              </span>
             </span>
           )}
         </span>
