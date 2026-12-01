@@ -1916,6 +1916,11 @@ a.ficha-marca.trello { text-decoration: none; }
 .aviso-de-falta, .cfg-falha, .cfg-aviso-topo, .cfg-fora, .prod-falha, .pauta-falha, .pauta-copia, .and-aviso.fora {
   padding: 10px 14px; border-radius: 10px; background: var(--falta-fundo); color: var(--falta); font: 400 13.5px/1.45 var(--sans);
 }
+/* #317: o aviso dos filtros que escondem tudo (a NadaNoFiltro): a linha curta no fundo neutro (o mesmo das notas das
+   Produções), sem faixa na borda, na largura do texto (no celular, na largura toda); o desligar é o botão de texto */
+.nada-no-filtro { box-sizing: border-box; width: fit-content; max-width: 100%; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--neutro); color: var(--tinta2); font: 500 14px/1.45 var(--sans); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .nada-no-filtro { width: auto; } }
+.nada-no-filtro .botao-texto { font-size: inherit; color: var(--tinta); }
 .nada-na-agenda { margin: 2px 6px 12px; }
 /* o "você" à mão (VoceAMao): a sua linha na Pauta, a cabeça do seu grupo nas Produções (o card leva o nome na cor, #299) */
 .rel-a-mao { display: inline-block; font: 500 14.5px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ultra-tinta); }
@@ -3667,6 +3672,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .botao-que-se-expande-texto > span::before { content: ''; display: inline-block; width: 6px; }
 .botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::before { content: none; }
 .botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::after { content: ''; display: inline-block; width: 6px; }
+/* #298: aberto, o que o olho vê é a tinta do ícone e o texto. O desenho tem uma folga dentro do quadro do svg (~2 px num
+   ícone de 16) que só existe do lado do ícone: a mesma folga, do outro lado do texto, deixa os dois juntos no centro.
+   Fica dentro da coluna que se abre, como o vão: fechado, o ícone sozinho segue no centro */
+.botao-que-se-expande, .cu-conversa { --folga-do-icone: 2px; }
+.botao-que-se-expande:not(.texto-antes) .botao-que-se-expande-texto > span::after,
+.botao-que-se-expande.texto-antes .botao-que-se-expande-texto > span::before { content: ''; display: inline-block; width: var(--folga-do-icone); }
 .botao-que-se-expande:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
 @media (hover: none) { .botao-que-se-expande .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .botao-que-se-expande-texto { transition: none !important; } }

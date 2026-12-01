@@ -189,6 +189,37 @@ async function semRolagemDeLado(p, onde) {
   assert.ok(conteudo <= largura, `${onde}: a página rola para o lado (${conteudo} > ${largura})`);
 }
 
+/** O resumo da agenda por sessão (#314): "N exibições · M inéditas daqui em diante", com o espaço, e dentro da tela (a
+    linha quebra na caixa, nada passa da borda nem fica cortado). */
+async function resumoDentroDaTela(p, onde, tela) {
+  const r = await p.evaluate(() => {
+    const conta = document.querySelector('.agenda-filmes-conta');
+    const caixa = conta.getBoundingClientRect();
+    const pedacos = [...conta.querySelectorAll('*')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
+    // o espaço que aparece: entre o fim de "inéditas" e o "d" do "daqui", na mesma linha, a largura de um espaço
+    const daqui = conta.querySelector('.agenda-filmes-daqui').firstChild;
+    const d = document.createRange();
+    const i = daqui.textContent.indexOf('d');
+    d.setStart(daqui, i);
+    d.setEnd(daqui, i + 1);
+    const antes = [...conta.querySelectorAll('.ct-item, .ct-entregues')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0).at(-1);
+    const rd = d.getBoundingClientRect();
+    return {
+      texto: conta.textContent.replace(/\s+/g, ' ').trim(),
+      espaco: Math.abs(rd.top - antes.top) < 4 ? rd.left - antes.right : null,
+      direita: Math.max(caixa.right, ...pedacos.map((b) => b.right)),
+      cortado: conta.scrollWidth > conta.clientWidth + 0.5,
+      janela: innerWidth,
+    };
+  });
+  assert.match(r.texto, /^\d+ exibiç(ão|ões) · \d+ inédita(s)? daqui em diante$/, `${onde}: o texto do resumo ("${r.texto}")`);
+  assert.ok(r.espaco === null || r.espaco >= 2, `${onde}: falta o espaço antes do "daqui em diante" (${r.espaco} px)`);
+  // o celular afasta a página quando algo passa da tela: a janela fica mais larga que a tela
+  assert.ok(r.janela <= tela, `${onde}: a página ficou mais larga que a tela (${r.janela} > ${tela})`);
+  assert.ok(r.direita <= tela - 15.5, `${onde}: o resumo passa da borda (${Math.round(r.direita)} de ${tela})`);
+  assert.ok(!r.cortado, `${onde}: o resumo fica cortado na caixa`);
+}
+
 /** Os alvos de toque da agenda e do card aberto, à vista, têm pelo menos 44px. */
 async function alvosDe44(p, onde, seletor) {
   const pequenos = await p.evaluate(
@@ -568,7 +599,16 @@ async function noCelular(navegador, s) {
   await p.locator('.faixa-sessao').first().waitFor();
   await p.waitForTimeout(1000);
   await semRolagemDeLado(p, 'celular, a agenda por sessão');
+  await resumoDentroDaTela(p, 'celular (390 px), por sessão', 390);
   await capturar(p, 'filmes-07-celular-por-sessao');
+  // #314: num Android estreito (360 px), o resumo também quebra dentro da tela
+  await p.setViewportSize({ width: 360, height: 780 });
+  await p.waitForTimeout(500);
+  await semRolagemDeLado(p, 'celular (360 px), a agenda por sessão');
+  await resumoDentroDaTela(p, 'celular (360 px), por sessão', 360);
+  await capturar(p, 'filmes-07b-celular-360-por-sessao');
+  await p.setViewportSize(devices['iPhone 13'].viewport);
+  await p.waitForTimeout(500);
   // #304: no celular também, parados, do mesmo tamanho, o título em duas linhas e a ficha do título longo sem vazar
   assert.deepEqual(await pôsteresQueSeMexem(p, '.filmes-sessoes'), [], 'celular: nenhum pôster se move');
   assert.deepEqual(await cardsDoMesmoTamanho(p, '.faixa-sessao ul'), { alturas: 1, topos: [] }, 'celular: os cards do mesmo tamanho');

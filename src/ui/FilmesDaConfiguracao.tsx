@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { gravarRegraDosCaminhosDosFilmes, lerRegraDosCaminhosDosFilmes } from '../dados/armazenamento';
+import { gravarRegraDosCaminhosDosFilmes, lerEspelhoDosFilmes, lerRegraDosCaminhosDosFilmes, ligarEspelhoDosFilmes, type EspelhoDosFilmes } from '../dados/armazenamento';
+import { CAMPOS_DO_ESPELHO, textoDoProblemaDoEspelho, type CampoDoEspelho } from '../modelo/espelhoDosFilmes';
+import { CampoDoCadastro } from './AgendaDeFilmes';
 import { pastasDoFilme, type RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import { CampoDaPasta } from './AtracoesDaConfiguracao';
 import { BotaoDeCopiar } from './CaminhosDaArte';
@@ -364,6 +366,69 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
   );
 }
 
+/** "1/12/2026, 14:03" (em São Paulo). */
+const quandoFoi = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/**
+ * O espelho no Teable (#315): os dois campos de texto da tabela filmes do Teable que recebem o Projeto e a Saída de cada
+ * filme (os que o PROMeiro grava), ligados pelo nome. O servidor confere (o campo existe e é de texto) antes de salvar;
+ * sem os campos, nada vai ao Teable. Ligar manda todos os filmes, uma vez. O campo guarda ao sair, como o da ficha do
+ * filme.
+ */
+function SecaoDoEspelho({ podeMudar }: { podeMudar: boolean }) {
+  const [espelho, setEspelho] = useState<EspelhoDosFilmes | null>(null);
+  const [falha, setFalha] = useState('');
+  useEffect(() => {
+    lerEspelhoDosFilmes()
+      .then(setEspelho)
+      .catch((e) => setFalha(e instanceof Error ? e.message : String(e)));
+  }, []);
+  const guardar = (id: CampoDoEspelho) => async (nome: string) => setEspelho(await ligarEspelhoDosFilmes({ [id]: nome }));
+  const campos = espelho?.campos ?? [];
+  const ligados = campos.filter((c) => c.campo).length;
+  const comProblema = campos.some((c) => c.problema);
+  return (
+    <section className="cfg-secao" aria-labelledby="cfg-espelho-dos-filmes" data-secao="espelho-dos-filmes">
+      <TopoDaSecao
+        id="cfg-espelho-dos-filmes"
+        titulo="Espelho no Teable"
+        ajuda="O Projeto e a Saída de cada filme também vão para dois campos de texto da tabela filmes do Teable, criados à mão lá. Ligue cada um pelo nome: o PROMeiro confere se o campo existe e é de texto. Ao ligar, todos os filmes vão uma vez; depois, cada filme gravado vai junto. O que o PROMeiro grava vale: o Teable é espelho."
+        cor={falha || comProblema ? 'falta' : ligados === 2 ? 'ok' : 'tem'}
+        resumo={!espelho ? (falha ? 'não li' : 'lendo') : comProblema ? 'um campo não confere' : ligados === 2 ? 'o Projeto e a Saída vão ao Teable' : ligados ? (campos.find((c) => c.campo)?.id === 'projeto' ? 'só o Projeto vai ao Teable' : 'só a Saída vai ao Teable') : 'desligado: nada vai ao Teable'}
+        verTudo={null}
+        alternarVerTudo={() => {}}
+      />
+      <div className="cfg-secao-corpo cfg-caminhos-dos-filmes">
+        {falha && <p className="cfg-nota">{falha}</p>}
+        {espelho &&
+          CAMPOS_DO_ESPELHO.map((c) => {
+            const l = espelho.campos.find((x) => x.id === c.id);
+            const estado = l?.problema ? 'falta' : l?.campo ? 'ok' : 'entrada';
+            return (
+              <div key={c.id} className="cfg-atr-pasta-bloco cfg-espelho" data-espelho={c.id}>
+                <div className="cfg-lig">
+                  <BolinhaDeEstado estado={estado} />
+                  <span className="cfg-lig-texto">
+                    <b>{c.rotulo}</b>
+                    <small>
+                      <code>{l?.nome || '—'}</code> · {l?.problema ? textoDoProblemaDoEspelho(l) : l?.campo ? 'recebe o espelho' : 'desligado'}
+                    </small>
+                  </span>
+                </div>
+                {podeMudar && <CampoDoCadastro rotulo={`Campo no Teable: ${c.rotulo}`} valor={l?.nome ?? ''} placeholder={espelho.sugeridos[c.id]} guardar={guardar(c.id)} />}
+              </div>
+            );
+          })}
+        {espelho?.inteiro && (
+          <p className="cfg-nota">
+            {plural(espelho.inteiro.filmes, 'filme espelhado', 'filmes espelhados')} de uma vez em {quandoFoi(espelho.inteiro.em)}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** A página Filmes (#218): para onde vai o card, a etiqueta de cada sessão (agrupadas) e a leitura da prévia. */
 export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean }) {
   const [busca, setBusca] = useBuscaDaTela();
@@ -375,6 +440,7 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
   const vePara = casaComABusca(busca, 'para onde vai o card praça lista etiqueta de todos', estado?.lista.nome, estado?.etiqueta.nome, e.rascunhoFilmes?.praca);
   const vePrevia = casaComABusca(busca, 'leitura da prévia pausa espera pôsteres');
   const veCaminhos = casaComABusca(busca, 'caminhos dos filmes projeto saída output pasta regra tokens');
+  const veEspelho = casaComABusca(busca, 'espelho no teable campo projeto saída texto');
   const veSessoes = !!estado && estado.sessoes.some((s) => casaComABusca(busca, s.sessao, s.nome));
   return (
     <>
@@ -387,12 +453,14 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
           {vePara && <SecaoDosFilmes {...props} />}
           {estado && (veSessoes || !busca) && <SecaoDasSessoes {...props} estado={estado} busca={busca} />}
           {estado && vePrevia && <SecaoDaPrevia {...props} estado={estado} />}
-          {busca && !vePara && !veSessoes && !vePrevia && !veCaminhos && <NadaNaBusca termo={busca} onde="nos Filmes" />}
+          {busca && !vePara && !veSessoes && !vePrevia && !veCaminhos && !veEspelho && <NadaNaBusca termo={busca} onde="nos Filmes" />}
         </>
       )}
       {/* #312: a regra dos caminhos dos filmes não depende do quadro do Trello */}
       {/* quem abre a Configuração › Filmes (o admin) muda a regra; no celular, só lê, como o resto da página */}
       {veCaminhos && <SecaoDosCaminhos podeMudar={!celular} />}
+      {/* #315: o espelho do Projeto e da Saída nos dois campos de texto da tabela filmes do Teable */}
+      {veEspelho && <SecaoDoEspelho podeMudar={!celular} />}
       {e.escolhaFilmes && e.quadro && e.rascunhoFilmes && (
         <EscolherNosFilmes escolha={e.escolhaFilmes} quadro={e.quadro} rascunho={e.rascunhoFilmes} estado={e.estadoFilmes} ligar={(id) => e.ligarNosFilmes(e.escolhaFilmes!.chave, id)} fechar={e.fecharEscolhaFilmes} />
       )}

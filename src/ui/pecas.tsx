@@ -248,6 +248,21 @@ export function NadaNaBusca({ termo, onde, className = '' }: { termo: string; on
   );
 }
 
+/** O aviso dos filtros que escondem tudo (#317): a linha curta, de estado, com o que os filtros ligados não acharam
+ *  ("nenhum card seu", "nenhuma prioridade") e o "desligar o filtro" (com mais de um, "desligar os filtros"), que
+ *  desliga todos os ligados e mostra tudo de novo na hora. No fundo neutro, sem faixa na borda e sem ícone. */
+export function NadaNoFiltro({ frase, varios, desligar, className = '' }: { frase: string; varios: boolean; desligar: () => void; className?: string }) {
+  return (
+    <p className={`nada-no-filtro${className ? ` ${className}` : ''}`} role="status">
+      <span>{frase}</span>
+      <span aria-hidden="true"> · </span>
+      <button type="button" className="botao-texto" onClick={desligar}>
+        {varios ? 'desligar os filtros' : 'desligar o filtro'}
+      </button>
+    </p>
+  );
+}
+
 /** A passada de marca-texto da claquete com prioridade (o grifo do `GrifoDaPrioridade`, #247): em linha, uma
  *  passada por linha que quebra; `traco` escolhe qual das três formas do pincel (veja `.marca-texto` em estilos.css). */
 export function MarcaTexto({ children, traco = 0, className = '', style, onAnimationEnd }: { children: React.ReactNode; traco?: number; /** a fase da passada (o `GrifoDaPrioridade`: passando, parado, apagando) */ className?: string; style?: React.CSSProperties; onAnimationEnd?: (e: React.AnimationEvent) => void }) {

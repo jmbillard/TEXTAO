@@ -3330,7 +3330,7 @@ async function filmarOFiltro(navegador, url, api) {
  * #285: o filtro das prioridades nas Produções, a mesma pílula e o mesmo comportamento da Agenda da fila: "prioridades N"
  * na ponta da linha do título, depois de "sem designer" e "meus cards" (a `PilulaDeFiltro`); ligado, só os cards de
  * prioridade, de estalo (nenhuma vaga fechando nem card deslizando); vale junto com os outros filtros (o número conta o
- * que eles deixaram); sem prioridade à vista, o número vai a zero e desliga sozinho; não fica lembrado. No celular, no
+ * que eles deixaram); sem prioridade à vista, o número vai a zero e continua ligado, com o aviso (#317); não fica lembrado. No celular, no
  * tamanho do dedo e sem rolar para o lado.
  */
 async function oFiltroDasPrioridades(navegador, url, db, api) {
@@ -3397,11 +3397,16 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await pilula(p, 'sem designer').click();
     await pilula(p, 'meus cards').click();
     await p.waitForFunction(() => [...document.querySelectorAll('.prod-filtros .cfg-filtro')].find((b) => /prioridades/.test(b.textContent))?.querySelector('b')?.textContent === '0');
-    assert.equal(await prio(p).getAttribute('aria-pressed'), 'false', 'sem prioridade à vista, o número vai a zero e desliga sozinho');
+    // #317: sem prioridade à vista, o número vai a zero e o filtro continua ligado, com o aviso dos filtros
+    assert.equal(await prio(p).getAttribute('aria-pressed'), 'true', 'sem prioridade à vista, continua ligado');
+    await p.locator('.nada-no-filtro', { hasText: 'nenhuma prioridade sua' }).waitFor();
     await pilula(p, 'meus cards').click();
     await p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
     await quieta(p);
-    assert.equal(await prio(p).getAttribute('aria-pressed'), 'false', 'continua desligado');
+    assert.equal(await prio(p).getAttribute('aria-pressed'), 'true', 'continua ligado');
+    assert.deepEqual(await aVista(p), ['Festa na Praça'], 'sem o "meus cards", a de prioridade de novo');
+    await prio(p).click();
+    await quieta(p);
     // não fica lembrado: ligado e recarregado, volta desligado
     await prio(p).click();
     await p.reload();
@@ -3428,7 +3433,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await cel.ctx.close();
   }
   assert.equal((await preferir(limpo)).status, 200);
-  console.log('ok: #285, o filtro das prioridades nas Produções (a pílula da Fila: liga e desliga de estalo, com os outros filtros, desliga sozinho, não fica lembrado), no computador e no celular');
+  console.log('ok: #285, o filtro das prioridades nas Produções (a pílula da Fila: liga e desliga de estalo, com os outros filtros, continua ligado sem prioridade, não fica lembrado), no computador e no celular');
 }
 
 async function filmesEVtsEFiltros(navegador, url, db, api) {
@@ -5888,6 +5893,8 @@ async function principal() {
     // SO=prioridades roda só o filtro das prioridades (#285)
     else if (process.env.SO === 'prioridades') await oFiltroDasPrioridades(navegador, s.url, s.db, s.api);
     // SO=pilha roda só a pilha das recolhidas e as divisórias recolhíveis (#284), com as capturas em CAPTURAS_284
+    // SO=aviso roda só o aviso dos filtros que escondem tudo (#317), com as capturas em CAPTURAS_317
+    else if (process.env.SO === 'aviso') await oAvisoDosFiltros(navegador, s.url, s.db, s.api);
     else if (process.env.SO === 'pilha') await aPilhaEAsDivisorias(navegador, s.url, s.db, s.api);
     // SO=arrumar roda só o arrumar as praças (#159)
     else if (process.env.SO === 'arrumar') await arrumarAsPracas(navegador, s.url);
@@ -5971,7 +5978,157 @@ async function principal() {
     if (vale('asFotosDo283')) await asFotosDo283(navegador, s.url, s.db, s.api, chamadasAoTrello, s.app);
     // #295: a linha do tempo do card aberto com 15 eventos (troca os eventos da Festa)
     if (vale('aLinhaDoTempo')) await aLinhaDoTempo(navegador, s.url, s.db);
+    // #317: o aviso dos filtros que escondem tudo e a pílula ligada bem marcada
+    if (vale('oAvisoDosFiltros')) await oAvisoDosFiltros(navegador, s.url, s.db, s.api);
   }
+}
+
+/**
+ * #317: o filtro que esconde tudo não parece mais uma tela quebrada. A pílula ligada (a `PilulaDeFiltro`) se distingue
+ * de longe da desligada; com os filtros ligados escondendo todas as Produções, no lugar das praças abertas (ao lado da
+ * pilha das recolhidas, que continuam com as contagens em zero) fica a linha curta com o que está escondendo ("nenhum
+ * card seu", "nenhuma prioridade") e o "desligar o filtro", que mostra tudo de novo na hora; com mais de um, um toque
+ * desliga todos. Com o filtro que esconde só parte, nada muda. No Kanban e na Lista, no computador e no celular, claro e
+ * escuro (a Agenda da fila fica no agenda-celular.e2e.cjs). Com CAPTURAS_317=pasta, as capturas (com ANTES=1, as do código de antes, sem conferir).
+ */
+async function oAvisoDosFiltros(navegador, url, db, api) {
+  const PASTA = process.env.CAPTURAS_317 || '';
+  const ANTES = process.env.ANTES === '1';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const prefixo = ANTES ? 'antes' : 'depois';
+  const foto = async (p, nome, alvo) => {
+    if (!PASTA) return;
+    await quieta(p);
+    await p.waitForTimeout(250);
+    await (alvo ?? p).screenshot({ path: join(PASTA, `${prefixo}-${nome}.png`) });
+  };
+  // o palco: as Produções do começo; nenhuma da Lia, nenhuma de prioridade; a Festa sem designer (o filtro parcial)
+  const DO_COMECO = ['Show da Noite', 'Festa na Praça', 'Cozinha de Vó', 'Novela Sinfonia', 'Jogo Final', 'Filme da Tarde'];
+  const guardadas = db.prepare('SELECT id, claquete, designers, prioridade, prioridade_a_mao, arquivada FROM producoes').all();
+  const arquivar = db.prepare('UPDATE producoes SET arquivada = ? WHERE id = ?');
+  for (const l of guardadas) arquivar.run(DO_COMECO.some((c) => l.claquete.startsWith(c)) ? 0 : 1, l.id);
+  db.prepare('UPDATE producoes SET prioridade = NULL, prioridade_a_mao = NULL').run();
+  db.prepare("UPDATE producoes SET designers = ? WHERE claquete NOT LIKE 'Festa na Praça%'").run(JSON.stringify(['Dora Lima']));
+  db.prepare("UPDATE producoes SET designers = '[]', etapa = 'entrada' WHERE claquete LIKE 'Festa na Praça%'").run();
+  db.prepare("UPDATE producoes SET entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(ha(1));
+  const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const pilula = (p, nome) => p.locator('.prod-filtros .cfg-filtro', { hasText: nome });
+  const aviso = (p) => p.locator('.nada-no-filtro');
+  const cardsAVista = (p) => p.locator('.prod-card').count();
+  // PARTES_317=producoes,pilulas escolhe as partes (para repetir só uma)
+  const parte = (k) => (process.env.PARTES_317 || 'producoes,pilulas').split(',').includes(k);
+  try {
+    // ---------- no computador e no celular, claro e escuro: o Kanban e a Lista ----------
+    if (parte('producoes')) for (const [onde, opcoes] of [['computador', { viewport: { width: COMPUTADOR, height: 1000 } }], ['celular', devices['iPhone 13']]])
+      for (const tema of ['light', 'dark']) {
+        const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        assert.equal((await preferir(limpo)).status, 200);
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 });
+        await cardDe(p, 'Festa na Praça').waitFor();
+        await quieta(p);
+        const todos = await cardsAVista(p);
+        assert.ok(todos > 2, `${nome}: abre com todos (${todos})`);
+        await foto(p, `designer-${nome}-sem-filtro`);
+        // o filtro parcial ("sem designer": só a Festa): nada muda, nenhum aviso
+        await pilula(p, 'sem designer').click();
+        await quieta(p);
+        await p.waitForTimeout(500);
+        if (!ANTES) {
+          assert.equal(await cardsAVista(p), 1, `${nome}: "sem designer" deixa só a Festa`);
+          assert.equal(await aviso(p).count(), 0, `${nome}: com o filtro parcial, nenhum aviso`);
+        }
+        await foto(p, `designer-${nome}-filtro-parcial`);
+        await foto(p, `designer-${nome}-pilulas`, p.locator('.prod-cabeca'));
+        await pilula(p, 'sem designer').click();
+        await quieta(p);
+        // "meus cards" sem nenhum card da Lia: o aviso, no lugar das praças abertas
+        await pilula(p, 'meus cards').click();
+        await quieta(p);
+        await p.waitForTimeout(500);
+        await foto(p, `designer-${nome}-meus-cards`);
+        if (!ANTES) {
+          await aviso(p).waitFor();
+          assert.equal(await cardsAVista(p), 0);
+          assert.match(await aviso(p).innerText(), /^nenhum card seu\s*·?\s*desligar o filtro$/, `${nome}: o aviso diz o filtro e o desligar`);
+          // as praças continuam: todas na pilha das recolhidas (vazias), com as contagens em zero; o aviso ao lado, no
+          // lugar das abertas (no celular, antes da pilha, logo embaixo das pílulas)
+          const forma = await p.evaluate(() => {
+            const a = document.querySelector('.nada-no-filtro').getBoundingClientRect();
+            const pi = document.querySelector('.prod-pilha')?.getBoundingClientRect();
+            return { pilha: !!pi, aoLado: pi ? a.left >= pi.right - 1 : false, antes: pi ? a.bottom <= pi.top + 1 : false, abertas: document.querySelectorAll('.prod-blocos > .prod-bloco').length, dentro: a.right <= innerWidth + 1 };
+          });
+          assert.ok(forma.pilha && forma.abertas === 0 && forma.dentro && (onde === 'computador' ? forma.aoLado : forma.antes), `${nome}: a pilha das recolhidas e o aviso no lugar das abertas (${JSON.stringify(forma)})`);
+          await semRolagemDeLado(p, `${nome}, com o aviso`);
+          assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+          // o desligar: tudo de novo, na hora, e o filtro desligado
+          await aviso(p).getByRole('button', { name: 'desligar o filtro' }).click();
+          await aviso(p).waitFor({ state: 'detached' });
+          assert.equal(await pilula(p, 'meus cards').getAttribute('aria-pressed'), 'false');
+          await cardDe(p, 'Festa na Praça').waitFor();
+          assert.equal(await cardsAVista(p), todos, `${nome}: desligar mostra tudo de novo`);
+          // "prioridades" sem nenhuma prioridade: liga e mostra o aviso
+          await pilula(p, 'prioridades').click();
+          await aviso(p).waitFor();
+          assert.equal(await pilula(p, 'prioridades').getAttribute('aria-pressed'), 'true', `${nome}: o filtro das prioridades fica ligado, com o aviso`);
+          assert.match(await aviso(p).innerText(), /^nenhuma prioridade\s*·?\s*desligar o filtro$/);
+          await foto(p, `designer-${nome}-prioridades`);
+          // com dois ligados, um toque desliga os dois
+          await pilula(p, 'meus cards').click();
+          await quieta(p);
+          assert.match(await aviso(p).innerText(), /desligar os filtros$/, `${nome}: com dois ligados, "desligar os filtros"`);
+          await foto(p, `designer-${nome}-dois-filtros`);
+          await aviso(p).getByRole('button', { name: 'desligar os filtros' }).click();
+          await aviso(p).waitFor({ state: 'detached' });
+          assert.deepEqual(await p.locator('.prod-filtros .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-pressed'))), ['false', 'false', 'false'], `${nome}: um toque desliga todos`);
+          await cardDe(p, 'Festa na Praça').waitFor();
+          // na Lista, o mesmo aviso no lugar dos grupos
+          await p.locator('.prod-visualizacao [data-visualizacao="lista"]').click();
+          await quieta(p);
+          await pilula(p, 'meus cards').click();
+          await aviso(p).waitFor();
+          assert.equal(await cardsAVista(p), 0);
+          await semRolagemDeLado(p, `${nome}, a Lista com o aviso`);
+          await foto(p, `designer-${nome}-lista-meus-cards`);
+          await aviso(p).getByRole('button', { name: 'desligar o filtro' }).click();
+          await aviso(p).waitFor({ state: 'detached' });
+          await cardDe(p, 'Festa na Praça').waitFor();
+          await p.locator('.prod-visualizacao [data-visualizacao="kanban"]').click();
+        } else {
+          await pilula(p, 'meus cards').click();
+          await quieta(p);
+          await p.locator('.prod-visualizacao [data-visualizacao="lista"]').click();
+          await quieta(p);
+          await pilula(p, 'meus cards').click();
+          await quieta(p);
+          await p.waitForTimeout(500);
+          await foto(p, `designer-${nome}-lista-meus-cards`);
+          await pilula(p, 'meus cards').click();
+          await p.locator('.prod-visualizacao [data-visualizacao="kanban"]').click();
+        }
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    // ---------- a pílula ligada × desligada nos 5 estilos, claro e escuro ----------
+    if (parte('pilulas')) for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
+      for (const tema of ['light', 'dark']) {
+        assert.equal((await preferir({ ...limpo, 'tema.estilo': estilo, 'producoes.filtros': { semDesigner: true, meus: false } })).status, 200);
+        const { ctx, p } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 700 }, colorScheme: tema, deviceScaleFactor: 2 });
+        await cardDe(p, 'Festa na Praça').waitFor();
+        await foto(p, `pilulas-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}`, p.locator('.prod-filtros'));
+        if (!ANTES) {
+          // ligada × desligada, de longe: o fundo e o texto da ligada contrastam com os da desligada
+          const [ligada, desligada] = await p.locator('.prod-filtros .cfg-filtro').evaluateAll((bs) => bs.slice(0, 2).map((b) => { const c = getComputedStyle(b); return { fundo: c.backgroundColor, texto: c.color, prensada: b.getAttribute('aria-pressed') }; }));
+          assert.ok(ligada.prensada === 'true' && desligada.prensada === 'false' && ligada.fundo !== desligada.fundo && ligada.texto !== desligada.texto, `${estilo} ${tema}: a ligada se distingue (${JSON.stringify([ligada, desligada])})`);
+        }
+        await ctx.close();
+      }
+  } finally {
+    const voltar = db.prepare('UPDATE producoes SET designers = ?, prioridade = ?, prioridade_a_mao = ?, arquivada = ? WHERE id = ?');
+    for (const l of guardadas) voltar.run(l.designers, l.prioridade, l.prioridade_a_mao, l.arquivada, l.id);
+    await preferir(limpo);
+  }
+  if (!ANTES) console.log('ok: #317, o aviso dos filtros que escondem tudo (com o desligar) e a pílula ligada bem marcada, no Kanban e na Lista, no computador e no celular');
 }
 /**
  * #284: as praças recolhidas empilhadas numa coluna só, à esquerda, na ordem das praças (os Filmes e os VTs no fim), sem

@@ -44,6 +44,11 @@
   .agenda-filmes-topo.secao-trello-topo { grid-template-areas: 'titulo titulo' 'nav nav' 'crit crit'; }
   .agenda-filmes-topo .semana-nav { justify-self: stretch; justify-content: flex-end; margin: 4px -10px 0 0; min-width: 0; }
   .agenda-filmes-topo .secao-trello-conta { grid-area: auto; }
+  /* #314: as abas e o resumo quebram dentro da tela. Sem lugar ao lado das abas, o resumo desce para a linha de baixo e,
+     se ainda não couber, quebra entre as palavras (até no meio de uma, se preciso) */
+  .agenda-filmes-topo .linha-criterio { flex-wrap: wrap; row-gap: 0; min-width: 0; }
+  .agenda-filmes-topo .agenda-filmes-conta { flex: 1 1 auto; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .agenda-filmes-resumo { line-height: 1.35; padding-block: 12px; }
 }
 /* fechada a busca, a agenda volta subindo de leve (como os blocos de Produções) */
 .agenda-filmes-corpo.voltando { animation: voltar-agenda 0.32s var(--suave) both; }

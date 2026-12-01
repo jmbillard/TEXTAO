@@ -161,8 +161,12 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           <AbasDaForma forma={forma} mudar={mudar} />
           {agenda && (
             <span className="secao-trello-conta agenda-filmes-conta">
-              <ResumoQueConta total={resumo.total} entregues={resumo.entregues} palavras={PALAVRAS} />
-              {!porData && <span className="agenda-filmes-daqui"> daqui em diante</span>}
+              {/* o resumo e o "daqui em diante" numa linha de texto só (#314): o espaço entre eles não some no flex do
+                  celular, e a linha quebra dentro da tela */}
+              <span className="agenda-filmes-resumo">
+                <ResumoQueConta total={resumo.total} entregues={resumo.entregues} palavras={PALAVRAS} />
+                {!porData && <span className="agenda-filmes-daqui"> daqui em diante</span>}
+              </span>
             </span>
           )}
         </span>
@@ -430,8 +434,9 @@ const emBase64 = (arquivo: File) =>
     leitor.readAsDataURL(arquivo);
   });
 
-/** Um campo do cadastro na edição (o ano, o título original): Enter ou sair do campo guarda; Esc desiste. */
-function CampoDoCadastro({ rotulo, valor, guardar, numero = false, placeholder }: { rotulo: string; valor: string; guardar: (v: string) => Promise<void>; numero?: boolean; placeholder?: string }) {
+/** Um campo de texto que guarda ao sair (ou no Enter; o Esc desiste) e diz o erro embaixo: o ano e o título original da
+    ficha do filme e os campos do espelho no Teable na Configuração › Filmes (#315). */
+export function CampoDoCadastro({ rotulo, valor, guardar, numero = false, placeholder }: { rotulo: string; valor: string; guardar: (v: string) => Promise<void>; numero?: boolean; placeholder?: string }) {
   const [texto, setTexto] = useState(valor);
   const [erro, setErro] = useState('');
   useEffect(() => setTexto(valor), [valor]);
