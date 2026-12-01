@@ -267,8 +267,8 @@ export function pracasDaConfiguracao(env: Ambiente = {}): Praca[] {
   const padrao = unicas.find((p) => p.padrao) ?? unicas.find((p) => !p.semOpcao)!;
   const filmes = pracaDosFilmesSalva(unicas);
   return unicas.map((p) => {
-    const { filmes: _marca, ...sem } = p;
-    return { ...sem, padrao: p === padrao, ...(p === filmes ? { filmes: true as const } : {}) };
+    const { filmes: _marca, ...semAMarca } = p;
+    return { ...semAMarca, padrao: p === padrao, ...(p === filmes ? { filmes: true as const } : {}) };
   });
 }
 
