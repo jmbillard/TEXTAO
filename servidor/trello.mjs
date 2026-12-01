@@ -791,7 +791,8 @@ export function criarTrello(env, deps = {}) {
     // os membros que o card ganhou do card do filme (#282): o PROMeiro os põe como designers da Produção
     const membros = (doFilme?.members ?? []).filter((m) => m?.id && (doFilme.idMembers ?? []).includes(m.id)).map((m) => ({ id: String(m.id), nome: String(m.fullName ?? '').trim() }));
     // #324: as artes do checklist (as mesmas da coluna da produção da arte): o PROMeiro as guarda na Produção na hora
-    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos, artes, ...(membros.length ? { membros } : {}) };
+    // #354: o nome, a lista e a praça do card novo: o PROMeiro cria a Produção dele na hora, sem esperar o aviso
+    return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}`, nome: claquete, lista }, praca, avisos, artes, ...(membros.length ? { membros } : {}) };
   }
 
   /**

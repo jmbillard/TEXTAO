@@ -436,13 +436,13 @@ describe('recuperar o que faltou (#88): as ações do quadro desde o último eve
     expect((await doCard('cardFora'))[0].eventos).toHaveLength(4);
   });
 
-  it('a recuperação não cria Produção: o card novo lido do quadro é ignorado (com o que veio depois); o mesmo card pelo aviso ao vivo vira Produção', async () => {
+  it('a recuperação não cria a Produção do card avulso (fora das entradas e sem envio, #354): ignorado (com o que veio depois); o mesmo card pelo aviso ao vivo vira Produção', async () => {
     const agora = Date.now();
     const ha = (min: number) => new Date(agora - min * 60_000).toISOString();
-    const criacao = acaoDoQuadro('soNoQuadro', 'createCard', ha(20), { card: { id: 'cardAvulso', name: 'Card Avulso 21/11 SP' }, list: { id: 'lEntradaSP' } });
+    const criacao = acaoDoQuadro('soNoQuadro', 'createCard', ha(20), { card: { id: 'cardAvulso', name: 'Card Avulso 21/11 SP' }, list: { id: 'lProduzindo' } });
     const acoes = [
       criacao,
-      acaoDoQuadro('soNoQuadro2', 'copyCard', ha(15), { card: { id: 'cardCopiado', name: 'Cópia Avulsa 21/11 SP' }, list: { id: 'lEntradaSP' } }),
+      acaoDoQuadro('soNoQuadro2', 'copyCard', ha(15), { card: { id: 'cardCopiado', name: 'Cópia Avulsa 21/11 SP' }, list: { id: 'lProduzindo' } }),
       acaoDoQuadro('soNoQuadro3', 'addMemberToCard', ha(10), { card: { id: 'cardAvulso' }, idMember: 'membroX', member: { id: 'membroX', name: 'Fulano' } }),
     ];
     const { app, avisar, doCard } = await comServidor({ acoes });
@@ -453,7 +453,7 @@ describe('recuperar o que faltou (#88): as ações do quadro desde o último eve
     // a mesma criação pelo aviso ao vivo
     expect((await avisar({ action: criacao, model: { id: QUADRO } })).status).toBe(200);
     const [p] = await doCard('cardAvulso');
-    expect(p).toMatchObject({ claquete: 'Card Avulso 21/11 SP', etapa: 'entrada', teableRegistro: null });
+    expect(p).toMatchObject({ claquete: 'Card Avulso 21/11 SP', etapa: 'produzindo', teableRegistro: null });
     expect(p.eventos.map((e) => [e.tipo, e.acao])).toEqual([['criada', 'soNoQuadro']]);
   });
 
@@ -480,7 +480,7 @@ describe('recuperar o que faltou (#88): as ações do quadro desde o último eve
   it('respeita a janela (nunca antes de N dias) e o limite de páginas', async () => {
     const acoes = [1, 2, 3, 4, 5].map((i) => acaoDoQuadro(`velha${i}`, 'createCard', new Date(Date.now() - i * 60_000).toISOString(), { card: { id: `cardJ${i}`, name: `Card ${i} SP` }, list: { id: 'lEntradaSP' } }));
     const antes = Date.now();
-    // as Produções dos cards vieram da carga do Teable (a recuperação não cria Produção)
+    // as Produções dos cards vieram da carga do Teable
     const producaoDaArte = [1, 2, 3, 4, 5].map((i) => ({ id: `recJ${i}`, fields: { card_ID: `cardJ${i}`, claquete: `Card ${i} SP` } }));
     const { app, falso, doCard } = await comServidor({ acoes, producaoDaArte, recuperacao: { porPagina: 2, paginas: 2, dias: 30 } });
     const r = await app.recuperacaoPronta;

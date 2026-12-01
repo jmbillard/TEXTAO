@@ -1774,6 +1774,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     avisoDasTelas.unref?.();
   }
 
+  /** #354: a recuperação cria a Produção do card do PROMeiro e a do card criado numa lista de entrada. */
+  const criarNaRecuperacao = (ev) => ev.depois === 'entrada' || producoes.doEnvio(ev.cardId);
+  /**
+   * #354: a Produção do card que o envio acabou de criar, na hora (sem esperar o aviso nem o Teable), pela mesma
+   * tradução do aviso: a criação do card como o Trello a avisaria (o nome, a lista), com a praça do envio. O aviso do
+   * card, quando chegar, só confirma. Sem o quadro configurado, nada (como o aviso). @returns se criou
+   */
+  function producaoDoEnvio(card, praca) {
+    const doQuadro = quadroDeAgora();
+    const criacao = { id: `envio:${card.id}`, type: 'createCard', date: new Date().toISOString(), data: { board: { id: doQuadro.quadro }, card: { id: card.id, name: card.nome }, list: { id: card.lista } } };
+    const eventos = eventosDoAviso(criacao, doQuadro).map((ev) => (ev.tipo === 'criada' && praca ? { ...ev, praca } : ev));
+    const r = producoes.anotar(eventos, pracas, { criar: true });
+    if (r.anotados) avisarAsTelas();
+    return r.anotados > 0;
+  }
+
   /* ---------- recuperar o que faltou (#88): as ações do quadro desde o último evento ---------- */
   const limites = { ...RECUPERACAO, ...limitesDaRecuperacao };
   // desde quando ler: na subida, o evento mais novo guardado (antes de chegar qualquer aviso novo); depois, o começo
@@ -1785,7 +1801,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * Lê as ações do quadro desde a marca (só os tipos que a tradução lê, paginando até o limite) e anota pela mesma
    * tradução do aviso, na fila dos avisos: o id da ação não repete, então o que já chegou pelo aviso não duplica.
-   * Não cria Produção: as ações só viram eventos das Produções que já existem (da carga do Teable ou do aviso ao vivo).
+   * #354: cria a Produção do card que faltou só quando ele é do PROMeiro (o envio guardado aponta para ele) ou foi
+   * criado numa lista de entrada que o aviso conhece (a mesma tradução: o "criada" na Entrada); os outros cards novos
+   * do quadro (muito card avulso) continuam fora.
    * Nunca lança. @returns { desde, lidas, paginas, noLimite, anotados, repetidos, ignorados } ou null (sem o Trello)
    */
   function recuperarOQueFaltou() {
@@ -1803,7 +1821,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const { acoes, paginas, noLimite } = await acoesDesde(trello, { quadro, desde, porPagina: limites.porPagina, paginas: limites.paginas });
         const doQuadro = quadroDeAgora();
         const pracasDeAgora = pracas;
-        const r = await naFilaDosAvisos(() => aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar: false }));
+        const r = await naFilaDosAvisos(() => aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar: criarNaRecuperacao }));
         desdeAMarca = new Date(inicio - MARGEM).toISOString();
         ultimaRecuperacao = { em: new Date(inicio).toISOString(), desde, lidas: acoes.length, paginas, noLimite, ...r };
         if (r.anotados || noLimite) console.log(`[aviso do trello] recuperei ${r.anotados} eventos de ${acoes.length} ações desde ${desde}${noLimite ? ` (parei no limite de ${paginas} páginas: as mais velhas ficaram de fora)` : ''}`);
@@ -2666,6 +2684,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
       const estado = r.duplicado ? 'duplicado' : 'enviado';
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+      // #354: a Produção do card novo nasce agora, pelo card que o envio criou (o aviso dele só confirma)
+      if (estado === 'enviado' && r.card?.id && r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
       // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
       if (r.card?.id) producoes.ligarORoteiroDoCard(r.card.id);
       // #324: as artes e a quantidade do envio na Produção do card, na hora (sem ler de volta a coluna do Teable)
