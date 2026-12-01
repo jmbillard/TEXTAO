@@ -2,7 +2,7 @@
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { alteracoesParaORedator, areaDoHoje, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -13,8 +13,12 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(doPapel('designer'))).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'fila'] });
   });
 
-  it('o Produtor do design herda os blocos do Designer', () => {
-    expect(blocosDoHoje(doPapel('produtor'))).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'fila'] });
+  it('o Produtor do design (#274) tem os Meus cards do Designer e, na outra coluna, o Panorama, A equipe hoje e o Sem designer (no lugar do Chegou, sem repetir o card)', () => {
+    expect(blocosDoHoje(doPapel('produtor'))).toEqual({ colunas: [['meus'], ['panorama', 'equipe', 'semdesigner']], lateral: ['avisos', 'fila'] });
+    // pela permissão da escala da arte, não pelo nome do papel: um papel novo com ela ganha os blocos sozinho
+    expect(blocosDoHoje(['ver', 'producoes', 'escala-arte']).colunas).toEqual([['meus'], ['panorama', 'equipe', 'semdesigner']]);
+    // a escala da arte sem atribuir arte não dá os blocos da coordenação do design
+    expect(blocosDoHoje(['ver', 'escala-arte']).colunas).toEqual([[], []]);
   });
 
   it('quem não atribui arte não vê os blocos do Designer nem a Fila; os Avisos são de todos', () => {
@@ -34,7 +38,7 @@ describe('os blocos do Hoje, pelas permissões', () => {
   });
 
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['chegou', 'proximos', 'ciclo']], lateral: ['avisos', 'fila'] });
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'proximos', 'ciclo']], lateral: ['avisos', 'fila'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
@@ -271,5 +275,96 @@ describe('as alterações pedidas ao redator (#273)', () => {
       { email: 'lucia@exemplo.com', nomes: ['Lúcia Mendes'], artes: ler },
     );
     expect(r).toEqual({ p1: { quem: { nome: 'Téo Barreto', email: 'téo@exemplo.com' }, quando: '2026-11-30T09:00:00Z', texto: 'TROCAR QUARTA POR AMANHÃ, SELO', n: 2 } });
+  });
+});
+
+describe('o Panorama do Produtor do design (#274): a equipe inteira, e o card seu como a linha curta', () => {
+  const HOJE = '2026-12-01';
+  // 1/12, 15h de São Paulo
+  const agora = Date.parse('2026-12-01T18:00:00.000Z');
+  const ontem = '2026-11-30T21:00:00.000Z';
+  const cards = [
+    card('minha-atrasada', { etapa: 'produzindo', designers: ['Vera Antunes'], prazo: ontem }),
+    card('minha-no-prazo', { etapa: 'produzindo', designers: ['Vera Antunes'], prazo: '2026-12-02T12:00:00.000Z' }),
+    card('da-duda', { etapa: 'produzindo', designers: ['Duda Farias'], prazo: '2026-12-01T13:00:00.000Z' }),
+    card('sem-ninguem-atrasada', { etapa: 'entrada', prazo: ontem }),
+    card('sem-ninguem', { etapa: 'entrada' }),
+    card('sem-ninguem-rj', { etapa: 'entrada', praca: 'RJ', prazo: '2026-11-29T21:00:00.000Z' }),
+    card('do-nino', { etapa: 'produzindo', designers: ['Nino Prado'] }),
+    // entregue hoje (9h de São Paulo) e ontem: só a de hoje conta; o prazo que passou na entregue não é atraso
+    card('entregue-hoje', { etapa: 'entregue', designers: ['Nino Prado'], prazo: ontem, entregaEm: '2026-12-01T12:00:00.000Z' }),
+    card('entregue-ontem', { etapa: 'entregue', designers: ['Nino Prado'], entregaEm: '2026-11-30T12:00:00.000Z' }),
+  ];
+
+  it('as contagens são da equipe inteira: atrasadas, sem designer, produzindo e entregues hoje', () => {
+    const p = panoramaDoDia(cards, { designer: 'Vera Antunes', hoje: HOJE, agora, semDesigner: new Set() });
+    expect(p.numeros).toEqual({ atrasadas: 4, semDesigner: 3, produzindo: 4, entreguesHoje: 1 });
+  });
+
+  it('as atrasadas pelo prazo (a mais atrasada primeiro); o card seu é a linha curta "seu", e o que está no Sem designer, a linha curta dele', () => {
+    const p = panoramaDoDia(cards, { designer: 'vera antunes', hoje: HOJE, agora, semDesigner: new Set(['sem-ninguem-atrasada']) });
+    expect(p.atrasadas.map((a) => [a.card.id, a.curta])).toEqual([
+      ['sem-ninguem-rj', null],
+      ['minha-atrasada', 'meus'],
+      ['sem-ninguem-atrasada', 'semdesigner'],
+      ['da-duda', null],
+    ]);
+  });
+
+  it('sem o designer ligado, nada é seu: todas as atrasadas vêm inteiras', () => {
+    const p = panoramaDoDia(cards, { designer: null, hoje: HOJE, agora, semDesigner: new Set() });
+    expect(p.atrasadas.every((a) => a.curta === null)).toBe(true);
+    expect(p.numeros.atrasadas).toBe(4);
+  });
+});
+
+describe('A equipe hoje (#274), pela escala da arte', () => {
+  const HOJE = '2026-12-01'; // terça
+  const agora = Date.parse('2026-12-01T18:00:00.000Z');
+  const turnos = [
+    { id: 'manha', nome: 'Manhã', horario: '9h às 18h' },
+    { id: 'tarde', nome: 'Tarde', horario: '12h às 21h' },
+  ];
+  const escala = {
+    padroes: [
+      { email: 'nino@exemplo.com', turno: 'manha', dias: [1, 2, 3, 4, 5] },
+      { email: 'duda@exemplo.com', turno: 'tarde', dias: [1, 2, 3, 4, 5] },
+      { email: 'vera@exemplo.com', turno: 'manha', dias: [1, 2, 3, 4, 5] },
+    ],
+    excecoes: [
+      { id: 'x1', email: 'duda@exemplo.com', tipo: 'folga' as const, de: HOJE, ate: HOJE, turno: null, observacao: '' },
+      { id: 'x2', email: 'vera@exemplo.com', tipo: 'troca' as const, de: HOJE, ate: HOJE, turno: 'tarde', observacao: '' },
+    ],
+  };
+  const pessoas = [
+    { nome: 'Nino Prado', email: 'nino@exemplo.com' },
+    { nome: 'Duda Farias', email: 'duda@exemplo.com' },
+    { nome: 'Sol Ramos', email: 'sol@exemplo.com' },
+    { nome: 'Vera Antunes', email: 'vera@exemplo.com' },
+  ];
+  const cards = [
+    card('d1', { etapa: 'produzindo', designers: ['Duda Farias'], prazo: '2026-11-30T21:00:00.000Z' }),
+    card('n1', { etapa: 'produzindo', designers: ['Nino Prado'] }),
+    card('n2', { etapa: 'entrada', designers: ['nino prado'], prazo: '2026-12-03T12:00:00.000Z' }),
+    card('n3', { etapa: 'entregue', designers: ['Nino Prado'] }),
+    card('v1', { etapa: 'produzindo', designers: ['Vera Antunes', 'Nino Prado'] }),
+  ];
+
+  it('o turno de hoje (com a troca), a folga e a carga de cada um; quem está de folga com card atrasado vem primeiro', () => {
+    const e = equipeDoDia(pessoas, cards, { dia: HOJE, escala, turnos, agora, eu: 'VERA@exemplo.com' });
+    expect(e.map((p) => p.nome)).toEqual(['Duda Farias', 'Nino Prado', 'Sol Ramos', 'Vera Antunes']);
+    const [duda, nino, sol, vera] = e;
+    expect(duda.hoje).toEqual({ trabalha: false, motivo: 'folga' });
+    expect(duda.carga).toEqual({ andamento: 1, atrasadas: 1, produzindo: 0, entrada: 0 });
+    expect(nino.hoje).toEqual({ trabalha: true, turno: 'Manhã', inicio: '9h', fim: '18h' });
+    expect(nino.carga).toEqual({ andamento: 3, atrasadas: 0, produzindo: 2, entrada: 1 });
+    expect(sol.hoje).toEqual({ trabalha: false, motivo: 'sem-padrao' });
+    expect(vera).toMatchObject({ voce: true, hoje: { trabalha: true, turno: 'Tarde', inicio: '12h', fim: '21h' } });
+    expect(e.filter((p) => p.voce).map((p) => p.nome)).toEqual(['Vera Antunes']);
+  });
+
+  it('sem ninguém de folga com atraso, a ordem dos nomes fica', () => {
+    const e = equipeDoDia(pessoas, cards.filter((c) => c.id !== 'd1'), { dia: HOJE, escala, turnos, agora, eu: 'nino@exemplo.com' });
+    expect(e.map((p) => p.nome)).toEqual(['Nino Prado', 'Duda Farias', 'Sol Ramos', 'Vera Antunes']);
   });
 });

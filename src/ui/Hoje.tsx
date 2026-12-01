@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, mudarArteDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, mudarArteDaProducao, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, quandoChegou, quandoDoRoteiro, type CardsDoHoje, type IdDoBloco, type RoteiroNoHoje } from '../modelo/hoje';
+import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNoPanorama, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard } from '../modelo/caminhosDoCard';
@@ -22,18 +22,20 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Bolinha } from './pecasDoCard';
 import { Icone } from './icones';
-import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio } from './pecas';
+import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio, VoceAMao } from './pecas';
+import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { CargaNaBarra } from './GruposDasProducoes';
 import { Dobra } from './ArtesQueRecolhem';
 import { EtiquetaDeNovo } from './ConversaDoCard';
 import { NomeDaClaquete } from './Apelido';
-import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
+import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { BotaoNovoRoteiro } from './MeusRoteiros';
 import { ItemQueAbre, NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
 import { useDesdeDaMarca } from './riscos';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS, pendentes } from './fila';
-import { dataPorExtenso, haQuantoTempo } from './util';
+import { dataPorExtenso, haQuantoTempo, semMovimento } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
@@ -50,7 +52,10 @@ import './hoje.css';
    etapa da arte escrita como na Pauta e, na arte pronta, o copiar das bases. Os do Redator (#273): Escrevendo (o
    Continuar e o Novo roteiro), Voltou para você (o comentário ainda não visto e a alteração pedida) e O resto do ciclo,
    que começa recolhido (a `Dobra`, como os grupos das Produções); os itens no mesmo desenho do `CardDaTela` na forma
-   `item`, com o `ItemDoRoteiro`. */
+   `item`, com o `ItemDoRoteiro`. Os do Produtor do design (#274): o Panorama (os números da equipe inteira e as
+   atrasadas; o card que já mora noutro bloco é a `LinhaCurta`, "seu" leva aos Meus cards), A equipe hoje (pela escala da
+   arte: o turno, a folga e a `CargaNaBarra` dos grupos das Produções) e o Sem designer (o Atribuir, o `BalaoDeEscolha`
+   do "+" dos designers do card aberto com o turno e a carga, ao lado do Produzir, com a caixinha do desfazer). */
 
 /** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. Com
     `recolhe` (#273, O resto do ciclo), a cabeça toda recolhe e mostra, com a seta, e o corpo dobra na `Dobra` (como os
@@ -261,6 +266,102 @@ function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
   );
 }
 
+/* ---------- os blocos do Produtor do design (#274) ---------- */
+
+/** O dia da pessoa d'A equipe hoje: o turno com as horas ("Manhã, 9h–18h"), a folga, as férias, o dia fora do padrão. */
+function diaEscritoDaPessoa(d: DiaDaPessoa): string {
+  if (d.trabalha) return d.inicio && d.fim ? `${d.turno}, ${d.inicio}–${d.fim}` : d.turno;
+  return { folga: 'de folga hoje', ferias: 'de férias', 'fora-do-padrao': 'não trabalha hoje', 'sem-padrao': 'sem escala' }[d.motivo];
+}
+
+/** A nota do designer no balão do Atribuir, curta para caber ao lado do nome: você, as horas de hoje (ou a folga) e
+    quantos cards em andamento ("você · 7h–16h · 2 cards"). */
+function notaDoDesigner(nome: string, equipe: readonly PessoaDaEquipe[]): string {
+  const p = equipe.find((x) => nomeComparavel(x.nome) === nomeComparavel(nome));
+  if (!p) return '';
+  const dia = p.hoje.trabalha ? (p.hoje.inicio && p.hoje.fim ? `${p.hoje.inicio}–${p.hoje.fim}` : p.hoje.turno) : ({ folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'fora hoje', 'sem-padrao': 'sem escala' } as const)[p.hoje.motivo];
+  const n = p.carga.andamento;
+  return [p.voce ? 'você' : '', dia, `${n} ${n === 1 ? 'card' : 'cards'}`].filter(Boolean).join(' · ');
+}
+
+/**
+ * A linha curta do Panorama (#274, a spec #268): o card que já mora noutro bloco da pessoa (o seu, nos Meus cards; o do
+ * Sem designer) aparece só com a bolinha, a claquete, a marca ("seu", "sem designer") e "atrasada"; o toque leva até
+ * ele no bloco dele (a rolagem e o foco), sem repetir o card inteiro.
+ */
+function LinhaCurta({ c, marca, ir }: { c: CardDaProducao; marca: string; ir: () => void }) {
+  useApelidos();
+  const nome = apelidoDaProducao(c.id) || c.claquete || 'Sem claquete';
+  return (
+    <button type="button" className="hoje-curta" data-producao={c.id} onClick={ir} title={`Ir ao card em ${marca === 'seu' ? 'Meus cards' : 'Sem designer'}`}>
+      <BolinhaDeEstado estado={c.etapa} />
+      <span className="prod-claquete">
+        <NomeDaClaquete nome={nome} />
+      </span>
+      <span className="hoje-curta-marca">{marca}</span>
+      <span className="hoje-curta-tarde">atrasada</span>
+      <Icone nome="subir" tam={14} traco={2} />
+    </button>
+  );
+}
+
+/** Uma pessoa d'A equipe hoje: a bolinha das iniciais, o nome (o "você" à mão, como no grupo seu das Produções), o dia
+    (fora hoje, na cor do atraso) e a carga, a mesma peça da cabeça dos grupos das Produções. */
+function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
+  const fora = foraHoje(p.hoje);
+  return (
+    <div className="hoje-pessoa" data-pessoa={p.email} data-fora={fora || undefined}>
+      <Bolinha p={{ nome: p.nome, email: p.email, papel: 'Designer' }} />
+      <span className="hoje-pessoa-quem">
+        <span className="hoje-pessoa-nome">
+          {p.nome}
+          {p.voce && <VoceAMao />}
+        </span>
+        <small className="hoje-pessoa-dia">{diaEscritoDaPessoa(p.hoje)}</small>
+      </span>
+      <CargaNaBarra carga={p.carga} />
+    </div>
+  );
+}
+
+/** O Atribuir do Sem designer (#274): o botão que abre o balão de sempre (o do "+" dos designers do card aberto), com o
+    dia e a carga de cada um na nota. */
+function AtribuirNoItem({ c, designers, equipe, atribuir }: { c: CardDaProducao; designers: readonly string[]; equipe: readonly PessoaDaEquipe[]; atribuir: (nome: string) => void }) {
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className="botao hoje-atribuir"
+        aria-expanded={!!ancora}
+        aria-label={`Atribuir ${c.claquete} a um designer`}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAncora((a) => (a ? null : r));
+        }}
+      >
+        Atribuir
+      </button>
+      {ancora && (
+        <BalaoDeEscolha
+          className="cu-balao-designer"
+          titulo="Atribuir um designer"
+          largura={340}
+          ancora={ancora}
+          opcoes={designers.map((d) => ({ id: d, nome: d, nota: notaDoDesigner(d, equipe), desligada: false }))}
+          candidatos={[]}
+          atuais={[]}
+          escolher={(d) => {
+            setAncora(null);
+            atribuir(d);
+          }}
+          fechar={() => setAncora(null)}
+        />
+      )}
+    </>
+  );
+}
+
 /** O aviso na busca da lupa: a claquete, quem e o que disse. */
 const casaOAviso = (a: AvisoDoHoje, termo: string) => {
   const t = nomeComparavel(termo);
@@ -342,7 +443,9 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
-  const temOsDoDesigner = doTrabalho.some((b) => b === 'meus' || b === 'chegou');
+  const temOsDoDesigner = doTrabalho.some((b) => b === 'meus' || b === 'chegou' || b === 'semdesigner');
+  // os do Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer
+  const coordena = doTrabalho.includes('panorama');
   const temOsDoEditor = doTrabalho.some((b) => b === 'pauta' || b === 'proximos');
   const temOsDoRedator = doTrabalho.some((b) => b === 'escrevendo' || b === 'voltou' || b === 'ciclo');
   const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator;
@@ -367,6 +470,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const [busca, setBusca] = useBuscaDaTela();
   const avisos = useAvisosDoHoje();
   const enfeite = useEnfeite();
+  // a caixinha do × do aviso e do Atribuir (#274); a das outras ações (a etapa, o prazo) vem dos hooks delas
   const [caixinhaDoAviso, setCaixinhaDoAviso] = useState<Desfazivel | null>(null);
   const designer = lido?.voce.designer ?? null;
   const roteiros = lido?.roteiros ?? null;
@@ -403,13 +507,23 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     };
   }, [temBlocos]);
 
+  // o Panorama e A equipe hoje (#274) contam a equipe inteira, que só o servidor tem: depois de uma mudança (o Produzir,
+  // o Entregar, o Atribuir, o prazo), uma releitura logo depois da resposta acerta os números e a carga
+  const releituraDaCoordenacao = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => clearTimeout(releituraDaCoordenacao.current ?? undefined), []);
   /** O card que mudou (a etapa, o card aberto, o prazo) vai para o bloco certo, na hora. */
   const aplicar = useCallback(
     (c: CardDaProducao) => {
       if (designer) setCards((h) => comOCardNoHoje(h, c, designer));
       setPauta((p) => comOCardNaPauta(p, c));
+      // no Panorama, o card inteiro muda no lugar (o prazo, a etapa) até a releitura
+      setLido((l) => (l?.panorama ? { ...l, panorama: { ...l.panorama, atrasadas: l.panorama.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
+      if (coordena) {
+        clearTimeout(releituraDaCoordenacao.current ?? undefined);
+        releituraDaCoordenacao.current = setTimeout(() => reler.current(), 800);
+      }
     },
-    [designer],
+    [designer, coordena],
   );
   const etapa = useEtapaDoCard({ designer, aplicar, reler: () => reler.current() });
   const prazo = useDefinirPrazo(aplicar);
@@ -480,6 +594,56 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
       (e) => avisos.recusar(`Não abriu o card: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`),
     );
   };
+  /**
+   * O Atribuir do Sem designer (#274), como o "+" dos designers do card aberto: o card sai do bloco na hora (ou vai aos
+   * Meus cards, quando é você), com a caixinha do desfazer de sempre; o desfazer tira o designer de novo.
+   */
+  const atribuir = (c: CardDaProducao, nome: string) => {
+    setRecusaDaArte('');
+    aplicar({ ...c, designers: [...c.designers, nome] });
+    const voltar = () => aplicar(c);
+    mudarDesignerDaProducao(c.id, nome, true).then(
+      (r) => {
+        if (r.producao) aplicar(r.producao);
+        if (r.aviso) setRecusaDaArte(r.aviso);
+      },
+      (e) => {
+        voltar();
+        setCaixinhaDoAviso(null);
+        setRecusaDaArte(`Não atribuiu ${nome}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      },
+    );
+    const id = `atribuir:${c.id}:${Date.now()}`;
+    const claquete = apelidoDaProducao(c.id) || c.claquete;
+    setCaixinhaDoAviso({
+      id,
+      texto: (
+        <>
+          Você atribuiu <b>{nome}</b> a {claquete}.
+        </>
+      ),
+      desfazer: () => {
+        setCaixinhaDoAviso(null);
+        voltar();
+        mudarDesignerDaProducao(c.id, nome, false).then(
+          (r) => r.producao && aplicar(r.producao),
+          (e) => {
+            reler.current();
+            setRecusaDaArte(`Não desfez: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+          },
+        );
+      },
+      fechar: () => setCaixinhaDoAviso((x) => (x?.id === id ? null : x)),
+    });
+  };
+  /** A linha curta do Panorama leva ao card no bloco dele: a rolagem até ele e o foco. */
+  const irAoCard = (id: string, bloco: IdDoBloco) => {
+    const el = document.querySelector<HTMLElement>(`.hoje-bloco[data-bloco="${bloco}"] .prod-card[data-producao="${CSS.escape(id)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+  };
+
   /** O × do aviso, com a caixinha do desfazer de sempre. */
   const tirarOAviso = (a: AvisoDoHoje) => {
     avisos.tirar(a);
@@ -492,7 +656,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     if (outraCaixinha) setCaixinhaDoAviso(null);
   }, [outraCaixinha?.id]);
   const daPauta = pauta ? [...pauta.hoje, ...pauta.proximos].map((i) => i.card) : [];
-  const cardAberto = aberta && ([...cards.meus, ...cards.chegou, ...daPauta].find((c) => c.id === aberta.card.id) ?? aberta.card);
+  const doPanorama = (lido?.panorama?.atrasadas ?? []).filter((a) => !apagadas.has(a.card.id));
+  const cardAberto = aberta && ([...cards.meus, ...cards.chegou, ...daPauta, ...doPanorama.map((a) => a.card)].find((c) => c.id === aberta.card.id) ?? aberta.card);
 
   const meus = cards.meus.filter((c) => casa(c, busca));
   const chegou = cards.chegou.filter((c) => casa(c, busca));
@@ -531,6 +696,27 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     />
   );
 
+  // os do Produtor do design (#274)
+  const equipe = lido?.equipe ?? [];
+  const atrasadas = doPanorama.filter((a) => casa(a.card, busca));
+  const daEquipe = equipe.filter((p) => !buscando || nomeComparavel(p.nome).includes(nomeComparavel(busca)));
+  /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está fora hoje. */
+  const itemDoPanorama = (c: CardDaProducao) => {
+    const fora = c.designers.filter((d) => equipe.some((p) => nomeComparavel(p.nome) === nomeComparavel(d) && foraHoje(p.hoje)));
+    return (
+      <CardDaTela
+        como="div"
+        c={c}
+        hoje={hoje}
+        acoes={null}
+        abrir={(el) => abrir(c, el)}
+        forma={{ forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, depoisDoPrazo: fora.length > 0 && <span className="hoje-fora">{fora.map((d) => d.split(' ')[0]).join(', ')} fora hoje</span> }}
+      />
+    );
+  };
+  const atrasadaNoPanorama = (a: AtrasadaNoPanorama) =>
+    a.curta ? <LinhaCurta c={a.card} marca={a.curta === 'meus' ? 'seu' : 'sem designer'} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDoPanorama(a.card);
+
   const item = (c: CardDaProducao, seu: boolean) => (
     <CardDaTela
       como="div"
@@ -541,7 +727,13 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
       forma={
         seu
           ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarOCaminho c={c} extras={extras[c.id]} raizes={lido.raizes} qual="saida" /> }
-          : { forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span> }
+          : {
+              forma: 'item',
+              mudou: mudou.has(c.id) && aberta?.card.id !== c.id,
+              depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span>,
+              // no Sem designer (#274), o Atribuir ao lado do Produzir
+              antesDosBotoes: coordena && lido?.designers && <AtribuirNoItem c={c} designers={lido.designers} equipe={equipe} atribuir={(nome) => atribuir(c, nome)} />,
+            }
       }
     />
   );
@@ -666,6 +858,54 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
           </ul>
         </BlocoDoHoje>
       );
+    if (id === 'semdesigner')
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Sem designer" sub="Entrada" n={chegou.length} rotulo={`${chegou.length} sem designer`}>
+          <ul className="hoje-lista">
+            <Vagas itens={chegou} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada sem designer</Vazio>}>
+              {(c) => item(c, false)}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
+    if (id === 'panorama') {
+      const n = lido?.panorama?.numeros;
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Panorama" sub="da equipe">
+          {n && (
+            <div className="hoje-numeros" role="group" aria-label="Os números da equipe hoje">
+              <span className={`hoje-numero${n.atrasadas ? ' tarde' : ''}`} data-numero="atrasadas">
+                <NumeroQueConta valor={n.atrasadas} um="atrasada" varios="atrasadas" />
+              </span>
+              <span className="hoje-numero" data-numero="sem-designer">
+                <NumeroQueConta valor={n.semDesigner} um="sem designer" varios="sem designer" />
+              </span>
+              <span className="hoje-numero" data-numero="produzindo">
+                <NumeroQueConta valor={n.produzindo} um="produzindo" varios="produzindo" />
+              </span>
+              <span className="hoje-numero" data-numero="entregues-hoje">
+                <NumeroQueConta valor={n.entreguesHoje} um="entregue hoje" varios="entregues hoje" />
+              </span>
+            </div>
+          )}
+          <ul className="hoje-lista" aria-label="As atrasadas">
+            <Vagas itens={atrasadas} chave={(a) => a.card.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada atrasado</Vazio>}>
+              {atrasadaNoPanorama}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
+    }
+    if (id === 'equipe')
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="A equipe hoje" sub="pela escala da arte" n={equipe.length} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`}>
+          <ul className="hoje-lista">
+            <Vagas itens={daEquipe} chave={(p) => p.email} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>ninguém na escala da arte</Vazio>}>
+              {(p) => <PessoaNaEquipe p={p} />}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
     if (id === 'fila') return <FilaNoHoje key={id} irParaAFila={irParaAFila} />;
     // os Avisos (#270): o bloco abre a vaga dele quando chega o primeiro e fecha quando sai o último (no celular, vêm
     // antes dos blocos e somem quando não há nenhum)
@@ -705,6 +945,17 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                       </span>
                       <ItemQueAbre ver={nComPrazoHoje > 0} classe="hoje-resumo-prazo">
                         <NumeroQueConta valor={nComPrazoHoje} um="com prazo hoje" varios="com prazo hoje" />
+                      </ItemQueAbre>
+                    </>
+                  )}
+                  {/* o do Produtor do design (#274): as atrasadas e as sem designer da equipe, quando há */}
+                  {coordena && lido.panorama && (
+                    <>
+                      <ItemQueAbre ver={lido.panorama.numeros.atrasadas > 0} classe="hoje-resumo-atrasadas">
+                        <NumeroQueConta valor={lido.panorama.numeros.atrasadas} um="atrasada" varios="atrasadas" />
+                      </ItemQueAbre>
+                      <ItemQueAbre ver={lido.panorama.numeros.semDesigner > 0} classe="hoje-resumo-sem-designer">
+                        <NumeroQueConta valor={lido.panorama.numeros.semDesigner} um="sem designer" varios="sem designer" />
                       </ItemQueAbre>
                     </>
                   )}

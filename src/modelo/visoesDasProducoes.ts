@@ -212,12 +212,23 @@ export function blocosDosGrupos(grupos: readonly GrupoDasProducoes[]): BlocoDaPr
     pelo prazo, src/modelo/prazo.ts) e as partes da barrinha: as atrasadas, as de Produzindo e as da Entrada no prazo. */
 export function cargaDoGrupo(g: Pick<GrupoDasProducoes, 'secoes' | 'entregues'>, agora: number = Date.now()) {
   const andando = g.secoes.flatMap((s) => s.cards);
-  const atrasadas = andando.filter((c) => atrasou(c, agora));
+  return { total: andando.length + g.entregues.length, ...cargaDosCards(andando, agora) };
+}
+
+/** A carga de uma lista de cards (a cabeça do grupo e A equipe hoje do Hoje, #274): os em andamento (sem os entregues)
+    e as partes da barrinha: as atrasadas, as de Produzindo e as da Entrada no prazo. */
+export interface CargaDosCards {
+  andamento: number;
+  atrasadas: number;
+  produzindo: number;
+  entrada: number;
+}
+export function cargaDosCards(cards: readonly Pick<CardDaProducao, 'etapa' | 'prazo'>[], agora: number = Date.now()): CargaDosCards {
+  const andando = cards.filter((c) => c.etapa !== 'entregue');
   const noPrazo = andando.filter((c) => !atrasou(c, agora));
   return {
-    total: andando.length + g.entregues.length,
     andamento: andando.length,
-    atrasadas: atrasadas.length,
+    atrasadas: andando.length - noPrazo.length,
     produzindo: noPrazo.filter((c) => c.etapa === 'produzindo').length,
     entrada: noPrazo.filter((c) => c.etapa === 'entrada').length,
   };

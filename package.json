@@ -45,6 +45,7 @@
     "e2e:inicio": "node tests/e2e/inicio.cjs",
     "e2e:hoje-do-editor": "node tests/e2e/hoje-do-editor.e2e.cjs",
     "e2e:hoje-do-redator": "node tests/e2e/hoje-do-redator.e2e.cjs",
+    "e2e:hoje-do-produtor-do-design": "node tests/e2e/hoje-do-produtor-do-design.e2e.cjs",
     "e2e:producoes-da-edicao": "node tests/e2e/producoes-da-edicao.e2e.cjs",
     "e2e:cards-de-filme": "node tests/e2e/cards-de-filme.e2e.cjs",
     "e2e:campanhas": "node tests/e2e/campanhas.e2e.cjs",

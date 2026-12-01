@@ -114,6 +114,66 @@ describe('a leitura do Hoje (#269)', () => {
   });
 });
 
+/* Os blocos do Produtor do design (#274): o Panorama (os números da equipe inteira e as atrasadas, o card seu marcado
+   para a linha curta), A equipe hoje pela escala da arte (o turno, a folga e a carga) e os designers para o Atribuir.
+   Só para quem atribui arte e cuida da escala da arte; nada vai ao Trello. */
+type Panorama = { numeros: Record<string, number>; atrasadas: { card: Card; curta: string | null }[] };
+type DaEquipe = { nome: string; voce: boolean; hoje: { trabalha: boolean; turno?: string; motivo?: string }; carga: { andamento: number; atrasadas: number } };
+
+describe('os blocos do Produtor do design no Hoje (#274)', () => {
+  const hojeSP = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const diaDaSemana = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+
+  it('o Panorama conta a equipe inteira e marca o card seu; a equipe vem pela escala da arte, com a folga e a carga', async () => {
+    const { db, ana, pedidosAoTrello } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'produtor');
+    darPapel(db, 'dora@empresa.com', 'designer');
+    // o card da Ana e o da Dora atrasados (o prazo de ontem)
+    const ontem = new Date(Date.now() - DIA).toISOString();
+    db.prepare('UPDATE producoes SET prazo_em = ? WHERE claquete IN (?, ?)').run(ontem, 'Novela Sinfonia 20/12 SP', 'Jogo Final 22/12 SP');
+    // a Ana trabalha hoje pelo padrão; a Dora está de folga hoje
+    const hoje = hojeSP();
+    expect((await ana('/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email: 'ana@empresa.com', turno: 'manha', dias: [diaDaSemana(hoje)] }) })).status).toBe(200);
+    expect((await ana('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: 'dora@empresa.com', tipo: 'folga', de: hoje }) })).status).toBe(201);
+    const antes = pedidosAoTrello.length;
+    const h = (await (await ana('/api/inicio')).json()) as Inicio & { panorama: Panorama; equipe: DaEquipe[]; designers: string[] };
+    expect(h.panorama.numeros).toEqual({ atrasadas: 2, semDesigner: 1, produzindo: 2, entreguesHoje: 0 });
+    expect(h.panorama.atrasadas.map((a) => [a.card.claquete, a.curta])).toEqual([
+      ['Novela Sinfonia 20/12 SP', 'meus'],
+      ['Jogo Final 22/12 SP', null],
+    ]);
+    // a Dora, de folga com o card atrasado, vem primeiro
+    expect(h.equipe.map((p) => [p.nome, p.voce, p.hoje.trabalha, p.hoje.motivo ?? p.hoje.turno, p.carga.andamento, p.carga.atrasadas])).toEqual([
+      ['Dora Lima', false, false, 'folga', 1, 1],
+      ['Ana Souza', true, true, 'Manhã', 1, 1],
+    ]);
+    expect(h.designers).toEqual(['Ana Souza', 'Dora Lima']);
+    // o Sem designer é o que chegou (a Entrada sem designer)
+    expect(h.chegou.map((c) => c.claquete)).toEqual(['Show da Noite 21/12 SP']);
+    expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+
+  it('o designer sem a escala da arte não recebe o Panorama nem a equipe', async () => {
+    const { db, ana } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    const h = (await (await ana('/api/inicio')).json()) as Record<string, unknown>;
+    expect([h.panorama, h.equipe, h.designers]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('o Atribuir pelo Hoje tira o card do Sem designer na leitura seguinte, e o desfazer (tirar) o devolve', async () => {
+    const { db, ana } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'produtor');
+    const h = (await (await ana('/api/inicio')).json()) as Inicio;
+    const id = h.chegou[0].id;
+    expect((await ana('/api/producoes/designer', { method: 'POST', body: JSON.stringify({ producao: id, designer: 'Dora Lima', entra: true }) })).status).toBe(200);
+    const depois = (await (await ana('/api/inicio')).json()) as Inicio & { equipe: DaEquipe[] };
+    expect(depois.chegou).toEqual([]);
+    expect(depois.equipe.find((p) => p.nome === 'Dora Lima')?.carga.andamento).toBe(2);
+    expect((await ana('/api/producoes/designer', { method: 'POST', body: JSON.stringify({ producao: id, designer: 'Dora Lima', entra: false }) })).status).toBe(200);
+    expect(((await (await ana('/api/inicio')).json()) as Inicio).chegou.map((c) => c.id)).toEqual([id]);
+  });
+});
+
 /* Os Avisos do Hoje (#270): GET /api/inicio/avisos dá as menções na conversa do card e as alterações pedidas nos cards
    da pessoa; POST /api/inicio/avisos { id } tira o aviso (o ×), lembrado por pessoa, e { id, voltar: true } é o
    desfazer. Nada vai ao Trello na leitura nem no ×. */

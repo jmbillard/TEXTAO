@@ -169,3 +169,44 @@
   .hoje-bloco-pe { padding: 4px 16px 16px; }
   .hoje-bloco-pe .novo-roteiro { min-height: 44px; }
 }
+
+/* os blocos do Produtor do design (#274). O Panorama: os quatro números da equipe lado a lado (o número grande em cima,
+   a palavra embaixo; as atrasadas na cor do atraso), separados por um fio; embaixo, as atrasadas */
+.hoje-resumo-atrasadas .ct-num { color: var(--falta); }
+.hoje-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--regua); }
+.hoje-numero { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 18px 14px; font: 400 12px/1.3 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.hoje-numero + .hoje-numero { box-shadow: -1px 0 0 var(--regua); }
+.hoje-numero .ct-num { font: 600 26px/1.1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); }
+.hoje-numero.tarde .ct-num { color: var(--falta); }
+/* a linha curta: a bolinha, a claquete, a marca ("seu") e "atrasada", e a seta que leva ao bloco do card */
+.hoje-curta {
+  display: grid; grid-template-columns: 8px minmax(0, auto) auto auto 1fr; align-items: center; gap: 4px 10px; width: 100%; min-width: 0;
+  padding: 10px 18px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--rapido) var(--suave);
+}
+.hoje-curta:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+.hoje-curta:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.hoje-curta .prod-claquete { min-width: 0; overflow-wrap: anywhere; }
+.hoje-curta-marca { padding: 1px 7px; border-radius: 9px; background: color-mix(in srgb, var(--ultra-suave) 70%, transparent); font: 500 11px/1.4 var(--sans); color: var(--ultra-tinta, var(--ultra)); white-space: nowrap; }
+.hoje-curta-tarde { font: 500 12px/1.3 var(--sans); color: var(--falta); white-space: nowrap; }
+.hoje-curta > svg { justify-self: end; color: var(--tinta3); }
+.hoje-fora { font: 500 12px/1.35 var(--sans); color: var(--falta); }
+/* A equipe hoje: a bolinha, o nome e o dia, e a carga (a peça dos grupos das Produções) à direita */
+.hoje-pessoa { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 18px; }
+.hoje-pessoa .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
+.hoje-pessoa-quem { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.hoje-pessoa-nome { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; font: 500 14px/1.35 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.hoje-pessoa-dia { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+.hoje-pessoa[data-fora] .hoje-pessoa-dia { color: var(--falta); }
+.hoje-pessoa .prod-carga { margin-left: 0; }
+.prod-card.item > .prod-acoes .hoje-atribuir { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 700px) {
+  .hoje-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hoje-numero { padding: 10px 16px 12px; }
+  .hoje-numero:nth-child(3) { box-shadow: 0 -1px 0 var(--regua); }
+  .hoje-numero:nth-child(4) { box-shadow: -1px 0 0 var(--regua), 0 -1px 0 var(--regua); }
+  .hoje-curta { padding: 12px 16px; min-height: 44px; }
+  .hoje-pessoa { grid-template-columns: 30px minmax(0, 1fr); padding: 10px 16px; }
+  .hoje-pessoa .prod-carga { grid-column: 2; flex-wrap: wrap; white-space: normal; }
+  .prod-card.item > .prod-acoes .hoje-atribuir { flex: none; height: 44px; min-height: 44px; padding: 0 16px; }
+}
