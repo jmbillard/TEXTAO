@@ -1,4 +1,4 @@
-import type { Node as NoPM } from '@tiptap/pm/model';
+import type { Mark as MarcaPM, Node as NoPM } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey } from 'y-prosemirror';
@@ -187,6 +187,9 @@ export function aplicarSugestao(view: EditorView, ancora: Ancora, sugerido: stri
   const troca = trocaMinima(texto.slice(a.de, a.ate), sugerido);
   // a letra k do texto corrido, como lugar no documento: logo depois da letra de antes (no mesmo trecho), ou a própria
   const noDoc = (k: number) => lugarNoDoc(pos, k, view.state.doc);
+  // #369: o trecho que era uma arte inteira (a sugestão de arte, do Trello ou da lista): a marca cobre o sugerido inteiro
+  // (a arte não é inclusiva, e o que entra só na ponta ficaria de fora)
+  const arteInteira = arteQueCobre(view.state.doc, noDoc(a.de), noDoc(a.ate));
   const pDe = noDoc(a.de + troca.de);
   const pAte = troca.ate > troca.de ? noDoc(a.de + troca.ate) : pDe;
   const tr = view.state.tr;
@@ -201,7 +204,26 @@ export function aplicarSugestao(view: EditorView, ancora: Ancora, sugerido: stri
     if (l) tr.insertText(l, p);
     p += l.length;
   }
+  if (arteInteira && !sugerido.includes('\n') && sugerido.trim()) {
+    const ini = pDe - troca.de;
+    tr.addMark(ini, ini + sugerido.length, arteInteira);
+  }
   view.dispatch(tr);
   const depois = textoCorrido(view.state.doc).texto;
   return ancoraDe(depois, a.de, a.de + sugerido.length);
+}
+
+/** A marca de arte que cobre todo o texto de [de, ate), ou null (o trecho sem arte, ou com mais de uma). */
+function arteQueCobre(doc: NoPM, de: number, ate: number) {
+  // num parágrafo só (o lugar do sugerido se conta a partir do começo do trecho)
+  if (ate <= de || doc.resolve(de).parent !== doc.resolve(ate).parent) return null;
+  let marca: MarcaPM | null = null;
+  let inteira = true;
+  doc.nodesBetween(de, ate, (nd) => {
+    if (!nd.isText) return;
+    const m = nd.marks.find((x) => x.type.name === 'arte') ?? null;
+    if (!m || (marca && !marca.eq(m))) inteira = false;
+    else marca = m;
+  });
+  return inteira ? marca : null;
 }

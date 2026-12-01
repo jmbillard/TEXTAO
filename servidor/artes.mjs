@@ -74,6 +74,12 @@ export function itensDoTexto(meta, doc, { enderecoInteiro = true } = {}) {
     .flatMap((a) => (a.tipos?.length > 1 ? a.tipos.map((t) => `${a.texto} (${t})`) : [a.texto]));
 }
 
+/** As artes do texto com o endereço espalhado (#369): { id (o da marca), texto (o nome inteiro), noTexto (a marca) }. */
+export function espalhadasDoTexto(meta, doc) {
+  const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
+  return exportar(roteiro).artes.filter((a) => a.noTexto).map((a) => ({ id: a.id, texto: a.texto, noTexto: a.noTexto }));
+}
+
 /** O texto corrido do roteiro, como o envio grava na coluna texto da produção da arte (#355: a pergunta de V2 compara
     com ele quando a Produção do PROMeiro responde no lugar do Teable). */
 export function textoDoRoteiro(meta, doc) {

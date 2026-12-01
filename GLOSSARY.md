@@ -181,7 +181,8 @@ no mesmo endereço são uma arte só ("CONSULTE O REGULAMENTO EM EXEMPLO.COM" e 
 EXEMPLO.COM/BBB"); vale no envio novo e na leitura de um roteiro já marcado, e o card já enviado não muda sozinho.
 O ⌘U e o importador não partem o endereço (#345); com o endereço e as **versões** na mesma marca ("VEJA EM
 EXEMPLO.COM/BBB AMANHÃ/HOJE"), partem só nas barras das versões, e cada versão leva o endereço inteiro: "VEJA EM
-EXEMPLO.COM/BBB AMANHÃ" e "VEJA EM EXEMPLO.COM/BBB HOJE" (#367).
+EXEMPLO.COM/BBB AMANHÃ" e "VEJA EM EXEMPLO.COM/BBB HOJE" (#367). A marca da versão continua só "HOJE": renomear a arte
+inteira reescreve só a versão, nessa marca, e a leitura de antes (a versão sem o endereço) não é mudança no card (#369).
 A marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaço tem a **pontuação sobrando**: a revisão
 avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
 **Arte feita é riscada** (#343), um padrão só em todo o PROMeiro: a pronta e a que já existe (✓) aparecem riscadas à
@@ -1287,8 +1288,9 @@ no Trello", com quem mudou), aceita com um clique; até ele aceitar, o reenvio (
 não desfaz a correção. O **fogo** acompanha o nome novo (na lista, no Trello e no roteiro). Os **itens irmãos** da arte
 de vários tipos ("HOJE (RDP)" e "HOJE (CRT)") mudam juntos, no card e no Trello (#364). O renomear pela lista (do card
 ou da revisão) também chega ao escrito como sugestão ("Mudou a arte no card", #367); o redator que recusa decide, e o
-reenvio sai com o nome dele. A versão nova subida por arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no
-Trello que ainda não tinha, com a marca "mudou" para a revisão conferir (#367).
+reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A versão nova subida por
+arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
+marca "mudou" para a revisão conferir (#367, #369).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
 muda a marca no texto da cópia da fila, também na sala ao vivo (quem está na revisão vê na hora, sem perder o que
 digita), e vai ao card, ao Trello e ao Teable pela mesma operação, com o desfazer. No card sem roteiro (criado à mão no

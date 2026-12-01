@@ -286,4 +286,26 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     await checklist.sincronizar(id);
     expect(estado.escritas).toHaveLength(2);
   });
+  it('#369: ler de novo um roteiro com o endereço espalhado nas versões não muda o card; a mudança de verdade, sim', async () => {
+    const { checklist, id, producoes, artes, texto, estado, andar } = montado([
+      { id: 'i1', nome: 'VEJA EM EXEMPLO.COM/BBB AMANHÃ', feito: false },
+      { id: 'i2', nome: 'HOJE', feito: true },
+      { id: 'i3', nome: 'PAREDAO', feito: false },
+    ], ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
+    const versao = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ type: 'arte', attrs: { id, subtipo: '', grupo: 'g1' } }] });
+    const doc = (fim: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, versao('VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'a1'), { type: 'text', text: '/' }, versao('HOJE', 'a2')] }, P('E O ', [fim, 'a3'])] });
+    texto(doc('PAREDAO'));
+    // a última leitura foi antes do #367: a versão sem o endereço
+    producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'] });
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual([]);
+    expect(producoes.foraDoTexto(id)).toEqual([]);
+    expect(artes().map((a: unknown[]) => a[0])).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
+    // a mesma leitura com uma mudança de verdade: só ela vai ao card
+    producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'] });
+    texto(doc('PAREDAO AO VIVO'));
+    andar('2026-11-29T10:20:00.000Z');
+    await checklist.sincronizar(id);
+    expect(estado.escritas).toEqual(['renomeou i3 para PAREDAO AO VIVO']);
+  });
 });

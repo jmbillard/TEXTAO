@@ -51,7 +51,7 @@ export function reescreverArtesNaSala(ydoc, renomear, origem = 'promeiro') {
         j++;
       }
       pos += trecho.length;
-      const novo = textoNovoDaArte(trecho, renomear);
+      const novo = textoNovoDaArte(trecho, renomear, id);
       if (novo && novo.texto) {
         achados.add(novo.renomeio);
         daqui.push({ ini, tam: trecho.length, texto: comAsPontas(trecho, novo.texto), atributos: op.attributes });

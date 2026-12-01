@@ -169,6 +169,38 @@ describe('aceitar no escrito', () => {
     expect(editor.state.doc.textContent).toBe('NESTE DOMINGO, OITO CHURASQUEIROS NA BRASA.');
   });
 
+  it('#369: a sugestão de arte aceita deixa o nome sugerido inteiro marcado (o que só cresce no fim ou no começo)', () => {
+    const arteDe = () => {
+      const arte: string[] = [];
+      editor.state.doc.descendants((nd) => {
+        if (nd.isText && nd.marks.some((m) => m.type.name === 'arte')) arte.push(nd.text!);
+      });
+      return arte;
+    };
+    const comArte = (antes: string, nome: string, depois: string) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: antes }, { type: 'text', text: nome, marks: [{ type: 'arte', attrs: { id: 'a2', subtipo: 'rodape' } }] }, { type: 'text', text: depois }] }],
+    });
+    editor = new Editor({ extensions: extensoesDoRoteiro(), content: comArte('LOC: E NO FIM, O ', 'PAREDAO', '. NÃO PERCA.') });
+    let { texto } = textoCorrido(editor.state.doc);
+    aplicarSugestao(editor.view, ancoraDe(texto, texto.indexOf('PAREDAO'), texto.indexOf('PAREDAO') + 7), 'PAREDAO AO VIVO');
+    expect(editor.state.doc.textContent).toBe('LOC: E NO FIM, O PAREDAO AO VIVO. NÃO PERCA.');
+    expect(arteDe()).toEqual(['PAREDAO AO VIVO']);
+    // os atributos da arte (o tipo) ficam
+    let attrs: Record<string, unknown> | null = null;
+    editor.state.doc.descendants((nd) => {
+      const m = nd.marks.find((x) => x.type.name === 'arte');
+      if (m) attrs = m.attrs;
+    });
+    expect(attrs).toMatchObject({ id: 'a2', subtipo: 'rodape' });
+    // cresce no começo
+    editor.destroy();
+    editor = new Editor({ extensions: extensoesDoRoteiro(), content: comArte('LOC: ', 'VIVO', ' AGORA') });
+    ({ texto } = textoCorrido(editor.state.doc));
+    aplicarSugestao(editor.view, ancoraDe(texto, 5, 9), 'AO VIVO');
+    expect(arteDe()).toEqual(['AO VIVO']);
+  });
+
   it('o trecho que saiu do texto não se aceita', () => {
     editor = new Editor({ extensions: extensoesDoRoteiro(), content: { type: 'doc', content: [par('OUTRA COISA.')] } });
     const { texto } = textoCorrido(editor.state.doc);

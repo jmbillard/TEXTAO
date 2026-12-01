@@ -54,7 +54,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
 import { MARCA_TODAS, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, contarArtes, fogoNoNivel, versoesLidas } from './artes.mjs';
+import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, fogoNoNivel, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
@@ -81,7 +81,7 @@ import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
 import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
 import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { reescreverArtesNaSala } from './arte-na-sala.mjs';
-import { comAsPontas, metaComONome, reescreverArtes, renomeioNoTexto, sugestoesDaArte } from '../src/modelo/arteNoTexto.ts';
+import { comAsPontas, metaComONome, reescreverArtes, renomeioNoTexto, renomeiosNasMarcas, sugestoesDaArte } from '../src/modelo/arteNoTexto.ts';
 import { andamentoDaArte, docParaAFila, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
 import { juntarODia } from '../src/modelo/juntarODia.ts';
@@ -2246,8 +2246,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const linha = q.um.get(id);
     if (!linha) return null;
     const meta = JSON.parse(linha.meta);
-    const r = reescreverArtes(JSON.parse(linha.doc), renomear);
     const sala = salas.get(id);
+    // #369: a arte com o endereço espalhado ("VEJA EM EXEMPLO.COM/BBB HOJE") tem no texto só a marca da versão ("HOJE"):
+    // o renomeio dela vai a essa marca, pelo id; de volta, vale o renomeio do nome inteiro (`de`)
+    const docJ = JSON.parse(linha.doc);
+    const espalhadas = espalhadasDoTexto(meta, sala && salaPreenchida(sala.doc) ? docDaSala(sala.doc) : docJ);
+    const aqui = espalhadas.length ? [...renomear, ...renomeiosNasMarcas(espalhadas, renomear)] : renomear;
+    const deVolta = (lista) => [...new Set(lista.map((x) => x.de ?? x))];
+    const r0 = reescreverArtes(docJ, aqui);
+    const r = { ...r0, reescritas: deVolta(r0.reescritas) };
     // #364: o fogo (e a arte do acervo devolvida à lista) acompanha o nome novo, pelos nomes no texto
     const comONome = (m, lista) => lista.map(renomeioNoTexto).reduce((x, n) => metaComONome(x, n.antes, n.depois), m);
     const naMetaDaSala = (doc, lista) => {
@@ -2261,12 +2268,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     };
     let naSalaDele = [];
     if (sala) {
-      naSalaDele = reescreverArtesNaSala(sala.doc, renomear);
+      naSalaDele = deVolta(reescreverArtesNaSala(sala.doc, aqui));
       if (naSalaDele.length) naMetaDaSala(sala.doc, naSalaDele);
     } else if (linha.tem_ydoc) {
       const doc = new Y.Doc();
       Y.applyUpdate(doc, q.ydoc.get(id).ydoc);
-      naSalaDele = reescreverArtesNaSala(doc, renomear);
+      naSalaDele = deVolta(reescreverArtesNaSala(doc, aqui));
       if (naSalaDele.length) {
         naMetaDaSala(doc, naSalaDele);
         q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
@@ -2320,6 +2327,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         y.destroy();
       }
       const abertas = comentarios.sugestoesDaArte(escritoId, LOTE_DA_ARTE);
+      const docDaFila = docParaAFila(doc);
+      const espalhadas = espalhadasDoTexto(JSON.parse(escrito.meta), docDaFila);
       const novas = [];
       for (const r of renomear) {
         const n = renomeioNoTexto(r);
@@ -2328,7 +2337,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           comentarios.mudarSugestaoDaArte(ja.id, comAsPontas(ja.ancora.trecho, n.depois));
           continue;
         }
-        for (const s of sugestoesDaArte(docParaAFila(doc), [r])) novas.push({ id: `arte-${randomUUID()}`, ancora: ancoraDe(s.texto, s.de, s.ate), texto: s.sugerido });
+        // #369: a arte com o endereço espalhado sugere na marca da versão
+        const lista = espalhadas.length ? [r, ...renomeiosNasMarcas(espalhadas, [r])] : [r];
+        for (const s of sugestoesDaArte(docDaFila, lista)) novas.push({ id: `arte-${randomUUID()}`, ancora: ancoraDe(s.texto, s.de, s.ate), texto: s.sugerido });
       }
       const em = relogio().toISOString();
       const papel = PAPEL_DA_MUDANCA[deOnde] ?? PAPEL_DA_MUDANCA.trello;
@@ -2841,8 +2852,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (e && comCardHerdado(e)) {
         q.marcarEnvio.run(id, ENVIO_HERDADO, e.card_id, e.url, null, e.avisos, e.em, null, e.por_nome);
         producoes.passarORoteiro(corpo.herdarDe, id);
-        // #367: os nomes corrigidos no Trello que a versão nova ainda não tinha, com a marca "mudou"
-        for (const pid of producoes.idsDoRoteiro(id)) mudancaDeArte.nomesDoTrelloNoHerdado(pid);
+        // #367, #369: os nomes corrigidos no Trello ou na lista do card que a versão nova ainda não tinha, com a marca "mudou"
+        for (const pid of producoes.idsDoRoteiro(id)) mudancaDeArte.nomesDoCardNoHerdado(pid);
         avisarFila('alterado', id, eu);
       } else if (e) q.marcarEnvio.run(id, e.estado, e.card_id, e.url, e.erro, e.avisos, e.em, null, e.por_nome);
       return json(res, 200, { herdado: !!e });
