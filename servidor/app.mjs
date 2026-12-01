@@ -4038,7 +4038,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDasAusencias(req, res, eu, acao) {
     const leitura = ['ausencias', 'ausencias/onde', 'ausencias/historico'].includes(acao) && req.method === 'GET';
     if (!leitura && req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) marca as ausências.' });
+    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor da edição) marca as ausências da escala da edição.' });
     const busca = new URL(req.url, 'http://x').searchParams;
     const dia = diaOuHoje(busca.get('dia') ?? '', '') || diaVizinho(diaEmSaoPaulo(), 1);
     try {

@@ -17,8 +17,8 @@ export const PERMISSOES = [
   { id: 'pedir-arte', nome: 'Pedir arte', oque: 'o pedido avulso na Entrada das Produções: juntar a uma Produção ou criar o card novo, sem roteiro' },
   { id: 'campanhas', nome: 'Campanhas', oque: 'criar, renomear, ligar e tirar Produções das campanhas' },
   { id: 'cadastrar', nome: 'Cadastrar', oque: 'atrações, redatores, editores e keys' },
-  { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar, mudar, juntar e remover as ilhas' },
-  { id: 'pauta', nome: 'Montar e publicar a pauta', oque: 'o rascunho, publicar, as ausências (com o motivo) e o que ficou de fora' },
+  { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar, mudar, juntar e remover as ilhas da escala da edição' },
+  { id: 'pauta', nome: 'Montar e publicar a pauta', oque: 'o que cada editor edita: o rascunho, publicar e o que ficou de fora; junto, a escala da edição do dia (as posições e as ausências, com o motivo)' },
   { id: 'escala-arte', nome: 'Escala da arte', oque: 'o padrão de cada designer (o turno e os dias) e as exceções: folga, férias, troca e plantão' },
   { id: 'cadastros', nome: 'Cuidar dos cadastros', oque: 'o e-mail dos cadastros, ligar pessoas e cadastros, os nomes novos da pauta e os Padeiros' },
   { id: 'apagar', nome: 'Apagar', oque: 'remover cadastros e keys, apagar o Roteiro de outra pessoa, apagar e recriar duplicadas' },
@@ -33,11 +33,13 @@ export const PERMISSOES = [
 export type Permissao = (typeof PERMISSOES)[number]['id'];
 
 /** Os temas da tabela dos papéis (#219): as permissões agrupadas pelo assunto, na ordem da tela. Cada permissão está
-    em um tema só. */
+    em um tema só. A Pauta e a Escala são dois (#370): a pauta é o que cada um faz; a escala, quando (e, na edição, em
+    que ilha) cada um trabalha. Agrupar não muda o efeito de nenhuma permissão. */
 export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
   { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
   { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'pedir-arte', 'campanhas'] },
-  { nome: 'Pauta e escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
+  { nome: 'Pauta', permissoes: ['pauta'] },
+  { nome: 'Escala', permissoes: ['ilhas', 'escala-arte'] },
   { nome: 'Cadastros', permissoes: ['cadastrar', 'cadastros', 'acervo', 'apagar'] },
   { nome: 'Arquivo e manutenção', permissoes: ['ver-arquivo', 'excluir-arquivo', 'manutencao'] },
   { nome: 'Configuração', permissoes: ['configuracao'] },

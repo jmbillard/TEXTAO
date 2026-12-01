@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TEMAS_DAS_PERMISSOES, TODAS } from '../src/modelo/papeis';
+import { PAPEIS_INICIAIS, PERMISSOES, TEMAS_DAS_PERMISSOES, TODAS, permissoesDoPapel } from '../src/modelo/papeis';
 import { contagensDasPessoas, estadoDaMarcacao, marcavel, mudancasDoGrupo, pessoasDaTabela, proximaOrdem, type PessoaDaTabela } from '../src/modelo/tabelaDasPessoas';
 
 /* A tabela das Pessoas (#219): os filtros por papel e por praça, a busca, a ordenação pelas colunas, quem se marca e a
@@ -98,9 +98,39 @@ describe('a marcação e a ação em grupo', () => {
 
 describe('os temas das permissões (a tabela dos papéis)', () => {
   it('cada permissão em um tema só, e os temas na ordem da tela', () => {
-    expect(TEMAS_DAS_PERMISSOES.map((t) => t.nome)).toEqual(['Roteiros', 'Filmes e produção', 'Pauta e escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
+    expect(TEMAS_DAS_PERMISSOES.map((t) => t.nome)).toEqual(['Roteiros', 'Filmes e produção', 'Pauta', 'Escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
     const todas = TEMAS_DAS_PERMISSOES.flatMap((t) => t.permissoes);
     expect([...todas].sort()).toEqual([...TODAS].sort());
     expect(new Set(todas).size).toBe(TODAS.length);
+  });
+
+  // #370: "Pauta é o que fazer. Escala é quando fazer." A ilha (onde) vai com a escala, como no glossário.
+  it('a Pauta (o que cada um faz) e a Escala (quando e onde cada um trabalha) são temas separados', () => {
+    const doTema = (nome: string) => TEMAS_DAS_PERMISSOES.find((t) => t.nome === nome)?.permissoes;
+    expect(doTema('Pauta')).toEqual(['pauta']);
+    expect(doTema('Escala')).toEqual(['ilhas', 'escala-arte']);
+    expect(doTema('Pauta e escala')).toBeUndefined();
+  });
+
+  it('o nome e a ajuda das permissões da Escala não chamam de pauta o que é escala', () => {
+    const da = (id: string) => PERMISSOES.find((p) => p.id === id)!;
+    for (const id of TEMAS_DAS_PERMISSOES.find((t) => t.nome === 'Escala')!.permissoes) expect(`${da(id).nome} ${da(id).oque}`).not.toMatch(/pauta/i);
+    // a pauta é o que cada um edita; o que ela leva da escala da edição (as ausências) é dito como da escala
+    expect(da('pauta').oque).toMatch(/escala da edição/);
+    expect(da('ilhas').oque).toMatch(/escala da edição/);
+  });
+
+  it('separar os temas não muda nada nos papéis: cada um mantém exatamente as mesmas permissões (#370)', () => {
+    const de = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
+    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
+    expect(Object.fromEntries(PAPEIS_INICIAIS.map((p) => [p.id, de(p.id)]))).toEqual({
+      admin: TODAS,
+      'produtor-edicao': ['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'ver-arquivo', 'roteiros-de-todos'],
+      produtor: ['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos'],
+      designer: ['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'pedir-arte', 'campanhas', 'cadastrar', 'ver-arquivo'],
+      redator: ['ver', 'revisar', 'filmes', 'escrever', 'comentar', 'campanhas', 'cadastrar', 'ver-arquivo'],
+      editor: ['ver', 'revisar', 'filmes', 'editar', 'comentar', 'pedir-arte', 'cadastrar', 'ver-arquivo'],
+      convidado: [],
+    });
   });
 });

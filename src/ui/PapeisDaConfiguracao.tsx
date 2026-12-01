@@ -9,7 +9,7 @@ import { casaComABusca, plural } from './pecasDaConfiguracao';
 import { Vagas } from './vagas';
 
 /* Os papéis na Configuração (#203), em tabela (#219): os papéis nas colunas e as permissões nas linhas, agrupadas por
-   tema (Roteiros, Filmes e produção, Pauta, Cadastros, Arquivo e manutenção, Configuração). Cada célula é o
+   tema (Roteiros, Filmes e produção, Pauta, Escala, Cadastros, Arquivo e manutenção, Configuração). Cada célula é o
    interruptor da Pauta (a mesma peça): aceso no laranja quando é do próprio papel; mais claro, travado e com o "do
    Editor" à mão quando vem do papel de base (#215: muda lá, ou troque a base); o Administrador e o Convidado, travados
    no que não muda; o que misturaria o Redator com o Editor ou o Designer (#326) fica travado, com o motivo, e o papel

@@ -1328,7 +1328,7 @@ async function papeis(navegador, url, tema) {
   const cel = (perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
   // os papéis nas colunas, com quantas pessoas e a base; as permissões nas linhas, agrupadas por tema
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado']);
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta e escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta', 'Escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-base .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-base .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK']);
   // o Administrador: a Configuração travada e ligada; nada de check verde (o interruptor acende no laranja)
   assert.deepEqual([await cel('configuracao', 'admin').getAttribute('aria-disabled'), await cel('configuracao', 'admin').getAttribute('aria-checked')], ['true', 'true']);

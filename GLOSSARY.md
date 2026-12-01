@@ -282,7 +282,8 @@ Os blocos do Produtor da edição (#275), de quem monta a pauta (a permissão `p
 vê como qualquer editor). **Hoje na edição**: a **arte atrasada** do que a edição faz hoje (as claquetes da pauta de
 hoje, de qualquer editor, e as que vão ao ar hoje, com o prazo da arte vencido), com quem edita ("com Téo Barreto" ou
 "sem editor") e "no ar hoje"; o card que já está inteiro noutro bloco da pessoa vira a **linha curta** ("sua pauta",
-"seu", "no Panorama"); embaixo, o que **sobrou sem editor** hoje, com o **Escalar** (o Montar a pauta de hoje).
+"seu", "no Panorama"); embaixo, o que **sobrou sem editor** hoje, com o **Distribuir** (o Montar a pauta de hoje; pôr a claquete num editor é
+pauta, não escala, #370).
 **Amanhã**: a pauta de amanhã como está no Montar (o estado do dia, as claquetes, as sem editor e quantos estão fora),
 com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as do rascunho que não casam), com o **Ver**.
 Os atalhos do Montar só aparecem para quem monta a pauta (#286). **Ausências** (que chegaram): as ausências marcadas
@@ -549,8 +550,8 @@ Na tela, a criação mostra "sem opção no Trello"; no Pedido avulso, elas vêm
 _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
 **Configuração**:
-A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Pauta e
-escala de quem monta a pauta, e o resto só de administradores. É onde se muda o que antes só mudava no Portainer: onde as coisas
+A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Edição e
+a Arte (eram a Pauta e escala, #368) de quem monta a pauta ou cuida das ilhas ou da escala da arte, e o resto só de administradores. É onde se muda o que antes só mudava no Portainer: onde as coisas
 estão no Trello e no Teable, e as praças. O que é salvo nela vale por cima do Portainer e vale na hora; salvar passa
 sempre pela **conferência** (a lista existe e não está arquivada, a opção existe, o campo é do tipo certo) e, com
 erro, nada é salvo. Segredos e infraestrutura ficam no Portainer. No celular, só consulta. Toda gravação (de qualquer
@@ -647,7 +648,11 @@ Uma coisa que um papel pode fazer, de uma lista fixa (ver o PROMeiro, revisar e 
 atribuir arte, montar e publicar a pauta, cadastrar, apagar, a Configuração…). As que mudam as coisas numa praça
 (montar e publicar a pauta, mexer nas Produções, ligar campanhas) valem só nas **praças** da pessoa: o papel diz o
 quê, a pessoa diz onde ("todas", ou uma lista). Ver nunca se limita.
-_Evitar_: direito, acesso (sozinho)
+Na tabela dos papéis, as permissões vêm em **temas**: Roteiros, Filmes e produção, **Pauta**, **Escala**, Cadastros,
+Arquivo e manutenção e Configuração (`TEMAS_DAS_PERMISSOES`). A Pauta é o que cada um faz (montar e publicar a pauta);
+a Escala, quando e onde cada um trabalha (as ilhas da escala da edição e a escala da arte), #370. Montar e publicar a
+pauta leva junto a escala da edição do dia (as posições e as ausências), que se monta no mesmo Montar a pauta.
+_Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
 **Convidado**:
 O papel de quem não tem outro, como quem entra pela primeira vez. Sem o **OK**, vê só a tela de espera (com o nome dele,

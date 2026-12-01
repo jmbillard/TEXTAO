@@ -1062,7 +1062,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                     id="sobrou"
                     titulo="Sobrou · sem editor"
                     estado="falta"
-                    botao={montar && <IrAoAtalho rotulo="Escalar" descricao="Escalar o que sobrou no Montar a pauta de hoje" ir={() => montar(hoje)} />}
+                    botao={montar && <IrAoAtalho rotulo="Distribuir" descricao="Distribuir o que sobrou no Montar a pauta de hoje" ir={() => montar(hoje)} />}
                   >
                     <span className="hoje-resumo-n">
                       <NumeroQueConta valor={sobrou.length} um="hoje" varios="hoje" />

@@ -10,11 +10,11 @@
 // Confere, no navegador:
 // 1. o Rui cai no Hoje: a Minha pauta numa coluna (o Show) e Hoje na edição, Amanhã, as Ausências e os Próximos dias na
 //    outra; em Hoje na edição, a Cozinha ("com Téo Barreto", "no ar hoje") e a Viagem ("sem editor") inteiras, o Show
-//    como a linha curta "sua pauta" (o card não aparece inteiro duas vezes) e o "Sobrou · sem editor" com o Escalar; o
+//    como a linha curta "sua pauta" (o card não aparece inteiro duas vezes) e o "Sobrou · sem editor" com o Distribuir; o
 //    resumo do topo conta as artes atrasadas na edição e o que sobrou;
 // 2. a linha curta "sua pauta" leva ao card na Minha pauta (a rolagem e o foco);
 // 3. Amanhã: a pauta em rascunho (2 claquetes, 1 sem editor, 1 ausência) com o Montar, e as claquetes sem Produção (a
-//    Feira) com o Ver; o Montar leva ao Montar a pauta de amanhã e o Escalar, ao de hoje;
+//    Feira) com o Ver; o Montar leva ao Montar a pauta de amanhã e o Distribuir, ao de hoje;
 // 4. as Ausências que chegaram: a folga da Lia e as férias do Bruno, com quem marcou;
 // 5. a busca na lupa do topo filtra os blocos;
 // 6. o Editor (o Téo) não vê os blocos da coordenação da edição;
@@ -216,13 +216,13 @@ async function rodar() {
       assert.equal(await item(p, 'edicao', 'Cozinha').locator('.prod-mudar').count(), 0, 'o card da edição sem os botões da etapa');
       const sobrou = vivos(p, 'edicao', '[data-resumo="sobrou"]');
       assert.match((await sobrou.innerText()).replace(/\s+/g, ' '), /Sobrou · sem editor 1 hoje Viagem Sonora/);
-      assert.equal(await sobrou.getByRole('button', { name: /Escalar/ }).count(), 1);
+      assert.equal(await sobrou.getByRole('button', { name: /Distribuir/ }).count(), 1);
       // nenhum card inteiro duas vezes
       const todos = await p.locator('.hoje-mesa .vaga-y:not(.saindo) .prod-card[data-producao]').evaluateAll((cs) => cs.map((c) => c.dataset.producao));
       assert.equal(new Set(todos).size, todos.length, 'nenhum card repetido');
       assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /3 artes atrasadas na edição.*1 sem editor/);
       ok('a Minha pauta numa coluna; Hoje na edição, Amanhã, as Ausências e os Próximos dias na outra');
-      ok('Hoje na edição: as artes atrasadas com o editor e o "no ar hoje", o Show como a linha curta "sua pauta", o que sobrou com o Escalar');
+      ok('Hoje na edição: as artes atrasadas com o editor e o "no ar hoje", o Show como a linha curta "sua pauta", o que sobrou com o Distribuir');
       await coerente(p, 'o Hoje do Produtor da edição');
       await capturar(p, 'hoje-produtor-da-edicao-computador-claro-inteira');
 
@@ -243,12 +243,12 @@ async function rodar() {
       await p.locator('.montar-pauta').waitFor();
       await p.goBack();
       await vivos(p, 'edicao', '[data-resumo="sobrou"]').waitFor();
-      await vivos(p, 'edicao', '[data-resumo="sobrou"]').getByRole('button', { name: /Escalar/ }).click();
+      await vivos(p, 'edicao', '[data-resumo="sobrou"]').getByRole('button', { name: /Distribuir/ }).click();
       await p.waitForFunction((dia) => location.hash === `#/pauta/montar/${dia}`, hoje);
       await p.locator('.montar-pauta').waitFor();
       await p.goBack();
       await vivos(p, 'ausencias', '.hoje-ausencia').first().waitFor();
-      ok('o Montar leva ao Montar a pauta de amanhã; o Escalar, ao de hoje');
+      ok('o Montar leva ao Montar a pauta de amanhã; o Distribuir, ao de hoje');
 
       /* ---------- 4. as Ausências que chegaram ---------- */
       const ausencias = await texto(vivos(p, 'ausencias', '.hoje-ausencia'));

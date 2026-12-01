@@ -202,7 +202,7 @@ export function FormDaIlha({ estado, desenho, fechar }: { estado: EstadoDasIlhas
           <span className="bolha">{desenho}</span>
           {mudando ? 'Mudar a ilha' : 'Nova ilha'}
         </h2>
-        <p className="dica">A sala de edição. A coordenação escolhe a ilha de cada posição numa lista, ao montar a pauta.</p>
+        <p className="dica">A sala de edição. O Produtor da edição escolhe a ilha de cada posição da escala da edição numa lista, no Montar a pauta.</p>
         <div className="campo-cad">
           <span>Tipo</span>
           <div className="cats" role="radiogroup" aria-label="Tipo">

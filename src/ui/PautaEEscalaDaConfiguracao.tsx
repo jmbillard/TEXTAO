@@ -83,7 +83,7 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
       <TopoDaSecao
         id="cfg-ilhas"
         titulo="Ilhas"
-        ajuda="As salas de edição, para quem monta a pauta escolher a ilha de cada posição. AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Teable nem ao Trello. Remover não tira a ilha das posições que já a tinham."
+        ajuda="As salas de edição, para escolher a ilha de cada posição da escala da edição (no Montar a pauta). AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Teable nem ao Trello. Remover não tira a ilha das posições que já a tinham."
         cor={falha ? 'falta' : repetidas.size ? 'tem' : 'ok'}
         resumo={dados ? plural(dados.ilhas.length, 'sala', 'salas') : falha ? 'não consegui ler' : 'lendo…'}
         verTudo={null}
