@@ -1,12 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { mudarApelido } from '../dados/apelidos';
-import type { AlvoDoApelido, ArteDoCard } from '../dados/armazenamento';
+import type { AlvoDoApelido, ArteDoCard, ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
 import { corDe, iniciais, primeiroNome } from '../dados/colaboracao';
 import { semOPrefixo } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
-import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { BalaoDeEscolha, EscolhaNoBalao } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
 import { Icone } from './icones';
 import { BotaoDeIncluir } from './pecas';
@@ -378,30 +378,59 @@ export function ArtesNoTexto({ n }: { n: number | null | undefined }) {
 /**
  * As artes que saíram do texto do roteiro (#255): continuam no card até alguém confirmar. Cada uma pergunta "tirar do
  * card" (o apagar das artes, com o desfazer de sempre) ou "manter" (não pergunta mais). A mesma peça na revisão e no
- * card aberto; sem quem possa mexer, só avisa.
+ * card aberto; sem quem possa mexer, só avisa. #347: com `emDuvida`, a arte do texto mudada que não casou sozinha com
+ * nenhuma do card pergunta "qual arte é esta?" no mesmo lugar, com a `EscolhaNoBalao` (a escolha que age e não guarda).
  */
-export function ForaDoTexto({ artes, tirar, manter }: { artes: readonly string[]; tirar?: (nome: string) => void; manter?: (nome: string) => void }) {
+export function ForaDoTexto({
+  artes,
+  tirar,
+  manter,
+  emDuvida = [],
+  apontar,
+}: {
+  artes: readonly string[];
+  tirar?: (nome: string) => void;
+  manter?: (nome: string) => void;
+  /** #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card: a pergunta "qual arte é esta?" */
+  emDuvida?: readonly ArteEmDuvida[];
+  /** #347: a arte do card que é a do texto (quem pode mexer); sem ela, a pergunta só avisa */
+  apontar?: (duvida: ArteEmDuvida, arte: string) => void;
+}) {
   // a pergunta respondida fecha a vaga (#261); a lista fica montada para a última fechar a dela (vazia, some pelo CSS)
+  const itens = [...artes.map((nome) => ({ chave: `fora:${nome}`, nome, duvida: null as ArteEmDuvida | null })), ...emDuvida.map((d) => ({ chave: `duvida:${d.texto}`, nome: d.texto, duvida: d as ArteEmDuvida | null }))];
   return (
-    <ul className="cu-fora-do-texto" aria-label="Saíram do texto do roteiro">
-      <Vagas como="li" itens={artes} chave={(nome) => nome}>
-        {(nome) => (
-        <div className="cu-fora-item">
-          <span>
-            <b>{nome}</b> saiu do texto
-          </span>
-          {tirar && (
-            <button type="button" className="botao-texto" onClick={() => tirar(nome)}>
-              tirar do card
-            </button>
-          )}
-          {manter && (
-            <button type="button" className="botao-texto" onClick={() => manter(nome)}>
-              manter
-            </button>
-          )}
-        </div>
-        )}
+    <ul className="cu-fora-do-texto" aria-label="O texto do roteiro e o card">
+      <Vagas como="li" itens={itens} chave={(i) => i.chave}>
+        {({ nome, duvida }) =>
+          duvida ? (
+            <div className="cu-fora-item">
+              <span>
+                <b>{nome}</b> no texto{duvida.antes ? `, antes ${duvida.antes}` : ''}
+              </span>
+              {apontar ? (
+                <EscolhaNoBalao rotulo={`Qual arte do card é ${nome}?`} titulo="Qual arte é esta?" valor="" fixo vazio="qual arte é esta?" opcoes={duvida.opcoes.map((o) => ({ id: o, nome: o }))} escolher={(arte) => apontar(duvida, arte)} />
+              ) : (
+                <span className="cu-fora-pergunta">qual arte é esta?</span>
+              )}
+            </div>
+          ) : (
+            <div className="cu-fora-item">
+              <span>
+                <b>{nome}</b> saiu do texto
+              </span>
+              {tirar && (
+                <button type="button" className="botao-texto" onClick={() => tirar(nome)}>
+                  tirar do card
+                </button>
+              )}
+              {manter && (
+                <button type="button" className="botao-texto" onClick={() => manter(nome)}>
+                  manter
+                </button>
+              )}
+            </div>
+          )
+        }
       </Vagas>
     </ul>
   );

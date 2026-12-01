@@ -93,20 +93,65 @@ function fimDoPeriodo(de: string, dia: number, mes: number): string {
   const ate = diaIso(ano, mes, dia);
   return ate < de ? diaIso(ano + 1, mes, dia) : ate;
 }
+/** O fim do período de uma leitura, o de duas datas ("26/12 A 10/1" → 10/1) ou o do mesmo mês ("8 A 20/9" → 20/9, #346);
+    null quando é um dia só. */
+function fimDaLida(lida: Pick<DataLida, 'mes' | 'comBarra' | 'ate'>): { dia: number; mes: number } | null {
+  if (lida.ate) return { dia: lida.ate.dia, mes: lida.ate.mes };
+  const m = /^(\d{1,2}) A (\d{1,2})\//.exec(lida.comBarra);
+  return m ? { dia: +m[2], mes: lida.mes } : null;
+}
+
+/** Uma leitura de data posta no calendário pelo contexto: o começo e o fim (no período) no ano que a deixa mais perto de
+    hoje, e a distância em dias (0 quando o período passa por hoje; negativa quando já passou). */
+interface LeituraNoCalendario {
+  lida: DataLida;
+  de: string;
+  ate: string;
+  dias: number;
+}
+
+/** A leitura no ano mais perto de hoje. O período (#346) conta pela parte dele mais perto de hoje, e não só pelo
+    começo: "20/11 a 20/12", com hoje em 1/12, está a 0 dias. */
+function noCalendario(lida: DataLida, hoje: string): LeituraNoCalendario | null {
+  const fim = fimDaLida(lida);
+  if (!fim) {
+    const perto = maisPertoDeHoje(lida.dia, lida.mes, hoje);
+    return perto ? { lida, de: perto.iso, ate: '', dias: perto.dias } : null;
+  }
+  const base = msDoDia(hoje);
+  const ano = Number(hoje.slice(0, 4));
+  let melhor: LeituraNoCalendario | null = null;
+  for (const a of [ano - 1, ano, ano + 1]) {
+    const d = new Date(Date.UTC(a, lida.mes - 1, lida.dia, 12));
+    if (d.getUTCDate() !== lida.dia) continue;
+    const de = d.toISOString().slice(0, 10);
+    const ate = fimDoPeriodo(de, fim.dia, fim.mes);
+    const dias = de > hoje ? Math.round((msDoDia(de) - base) / DIA_MS) : ate < hoje ? Math.round((msDoDia(ate) - base) / DIA_MS) : 0;
+    if (!melhor || Math.abs(dias) < Math.abs(melhor.dias)) melhor = { lida, de, ate, dias };
+  }
+  return melhor;
+}
+const naJanela = (dias: number) => dias >= -JANELA_DA_DATA.atras && dias <= JANELA_DA_DATA.frente;
 
 /** A leitura da data de um nome: a data (ou o período) e, pelo contexto, os dias dela no calendário. */
 export interface DataDoNome {
   lida: DataLida | null;
   /** O primeiro dia (AAAA-MM-DD), no ano mais perto de hoje; vazio sem leitura. */
   de: string;
-  /** O último dia do período de duas datas; vazio quando não é período. */
+  /** O último dia do período (o de duas datas e, #346, o do mesmo mês); vazio quando não é período. */
   ate: string;
   /** #342: o nome tem números que dão data, mas nenhuma leitura cai na janela: a data fica vazia, para quem revisa
       confirmar. */
   aConfirmar: boolean;
 }
 
-function lerDatas(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome', atracoes: string[], hoje: string | undefined): DataDoNome {
+/** Uma leitura possível da data a confirmar: "26/12" e o dia no calendário. */
+export interface SugestaoDeData {
+  rotulo: string;
+  iso: string;
+}
+
+function lerDatas(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome', atracoes: string[], hoje: string | undefined): DataDoNome & { sugestoes?: SugestaoDeData[] } {
   const depoisDaAtracao = fimDosNumerosDaAtracao(texto, atracoes);
   const separadorVale = (sep: string) => sep === '/' || sep === '-' || semBarra === 'arquivo' || (semBarra === 'nome' && sep !== ' ');
   const depoisDeLetra = (i: number) => /\p{L}/u.test(texto[i - 1] ?? '');
@@ -166,19 +211,36 @@ function lerDatas(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome', atra
     return lida ? { ...nada, lida } : nada;
   }
   // #342: pelo contexto, vale a leitura que cai mais perto de hoje, na janela; o número que sobra é a versão do roteiro.
-  // No período, vale o começo.
+  // O período vale se qualquer parte dele cruza a janela (#346); para ordenar e cruzar, vale o começo.
   const leituras = [...semRepetir(temBarra ? comBarra : validos).map(comoLida), ...(temBarra ? periodosComBarra : periodos).map((p) => p.lida)].sort((a, b) => a.inicio - b.inicio);
   if (!leituras.length) return nada;
-  let melhor: { lida: DataLida; iso: string; dias: number } | null = null;
-  for (const lida of leituras) {
-    const perto = maisPertoDeHoje(lida.dia, lida.mes, hoje);
-    if (!perto || perto.dias < -JANELA_DA_DATA.atras || perto.dias > JANELA_DA_DATA.frente) continue;
+  const postas = leituras.map((lida) => noCalendario(lida, hoje)).filter((x): x is LeituraNoCalendario => !!x);
+  let melhor: LeituraNoCalendario | null = null;
+  for (const x of postas) {
+    if (!naJanela(x.dias)) continue;
     // no empate, a última (como sem o contexto)
-    if (!melhor || Math.abs(perto.dias) <= Math.abs(melhor.dias)) melhor = { lida, ...perto };
+    if (!melhor || Math.abs(x.dias) <= Math.abs(melhor.dias)) melhor = x;
   }
-  if (!melhor) return { ...nada, aConfirmar: true };
-  const { lida, iso } = melhor;
-  return { lida, de: iso, ate: lida.ate ? fimDoPeriodo(iso, lida.ate.dia, lida.ate.mes) : '', aConfirmar: false };
+  if (!melhor) return { ...nada, aConfirmar: true, sugestoes: sugestoesDe(postas, hoje) };
+  return { lida: melhor.lida, de: melhor.de, ate: melhor.ate, aConfirmar: false };
+}
+
+/** As leituras possíveis de uma data a confirmar (#346), uma por dia e mês, na ordem do nome: o dia no primeiro ano em
+    que ele não ficou para trás da janela (de 7 dias atrás em diante). */
+function sugestoesDe(postas: LeituraNoCalendario[], hoje: string): SugestaoDeData[] {
+  const desde = new Date(msDoDia(hoje) - JANELA_DA_DATA.atras * DIA_MS).toISOString().slice(0, 10);
+  const ano = Number(hoje.slice(0, 4));
+  const vistas = new Set<string>();
+  const lista: SugestaoDeData[] = [];
+  for (const { lida } of postas) {
+    const rotulo = `${lida.dia}/${lida.mes}`;
+    if (vistas.has(rotulo)) continue;
+    const iso = [ano, ano + 1, ano + 2].map((a) => diaIso(a, lida.mes, lida.dia)).find((d) => d >= desde && new Date(`${d}T12:00:00Z`).getUTCDate() === lida.dia);
+    if (!iso) continue;
+    vistas.add(rotulo);
+    lista.push({ rotulo, iso });
+  }
+  return lista;
 }
 
 /**
@@ -210,7 +272,18 @@ export function lerDataDaClaquete(texto: string, semBarra: 'arquivo' | 'claquete
  * @param texto o nome já com os espaços no lugar dos underlines, em caixa alta (o de `claqueteDoArquivo`)
  */
 export function lerDataDoNome(texto: string, atracoes: string[] = [], hoje: string = hojeEmBrasilia()): DataDoNome {
-  return lerDatas(texto, 'arquivo', atracoes, hoje);
+  const { sugestoes: _, ...lida } = lerDatas(texto, 'arquivo', atracoes, hoje);
+  return lida;
+}
+
+/**
+ * #346: as leituras possíveis da data a confirmar, para a pendência "Confirme a data" mostrar como botões ("26/12?",
+ * "12/2?"), uma por dia e mês, na ordem do nome. Cada uma no primeiro ano em que não ficou para trás da janela (de 7 dias
+ * atrás em diante). Vazio quando a data não fica a confirmar.
+ * @param claquete a claquete que saiu do nome do arquivo, com os números sem barra ("SHOW 26 12 2")
+ */
+export function sugestoesDaData(claquete: string, atracoes: string[] = [], hoje: string = hojeEmBrasilia()): SugestaoDeData[] {
+  return lerDatas(String(claquete ?? '').toUpperCase(), 'arquivo', atracoes, hoje).sugestoes ?? [];
 }
 
 const DIAS_DO_MES = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -340,16 +413,18 @@ export function jaFoiExibida(claquete: string, agora = new Date()): boolean {
 const diaIso = (ano: number, mes: number, dia: number) => `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 
 /**
- * O período de duas datas da claquete (#342), quando ele começa em `de` (a data de exibição, AAAA-MM-DD): o fim, no
- * ano certo ("26/12 A 10/1" com o começo em 2026-12-26 → 2027-01-10). null sem período, ou quando a exibição já não é o
- * começo dele (quem revisa trocou a data).
+ * O período da claquete, o de duas datas (#342) e o do mesmo mês ("8 A 20/9" → 20/9, #346), quando ele começa em `de`
+ * (a data de exibição, AAAA-MM-DD): o fim, no ano certo ("26/12 A 10/1" com o começo em 2026-12-26 → 2027-01-10). null
+ * sem período, ou quando a exibição já não é o começo dele (quem revisa trocou a data).
  */
 export function periodoDaClaquete(claquete: string, de: string): { de: string; ate: string } | null {
   const lida = lerDataDaClaquete(String(claquete ?? ''));
-  if (!lida?.ate || !/^\d{4}-\d{2}-\d{2}$/.test(de ?? '')) return null;
+  // o de duas datas e o do mesmo mês ("8 A 20/9", #346)
+  const fim = lida && fimDaLida(lida);
+  if (!lida || !fim || !/^\d{4}-\d{2}-\d{2}$/.test(de ?? '')) return null;
   const [, mes, dia] = de.split('-').map(Number);
   if (mes !== lida.mes || dia !== lida.dia) return null;
-  return { de, ate: fimDoPeriodo(de, lida.ate.dia, lida.ate.mes) };
+  return { de, ate: fimDoPeriodo(de, fim.dia, fim.mes) };
 }
 
 /** A claquete e a data tiradas do nome do arquivo que entra na Fila, pelo contexto (#342, `lerDataDoNome`). */

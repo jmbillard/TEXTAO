@@ -171,5 +171,18 @@ describe('a mudança de arte na linha do tempo (#338): quem, de onde e o antes e
     const itens = linhaDoTempoDoCard([ev('arte-renomeada', '2026-11-29T10:00:00Z', { antes: 'ON SECADA', depois: 'JON SECADA', quem: 'O texto do roteiro', origem: 'PROMeiro' })]);
     expect(itens.map((i) => i.texto)).toEqual(['mudou a arte no roteiro: ON SECADA → JON SECADA']);
   });
+
+  it('#347: a pessoa da ação do Trello, e a arte apontada no card com o desfazer', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('arte-renomeada', '2026-12-01T14:02:00Z', { antes: 'AO VIVO HOJE XYZ', depois: 'AO VIVO HOJE XYZ (TV)', quem: 'Juliana Ficticia', origem: 'Trello', deOnde: 'trello' }),
+      ev('arte-renomeada', '2026-12-01T15:00:00Z', { antes: 'AO VIVO NA TV', depois: 'AO VIVO HOJE', quem: 'Ana Souza', origem: 'PROMeiro', deOnde: 'lista' }),
+      ev('arte-renomeada', '2026-12-01T15:01:00Z', { antes: 'AO VIVO HOJE', depois: 'AO VIVO NA TV', quem: 'Ana Souza', origem: 'PROMeiro', deOnde: 'lista', desfez: true }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual([
+      'Ana Souza devolveu o nome da arte na lista: AO VIVO HOJE → AO VIVO NA TV',
+      'Ana Souza mudou a arte na lista: AO VIVO NA TV → AO VIVO HOJE',
+      'Juliana Ficticia mudou a arte no Trello: AO VIVO HOJE XYZ → AO VIVO HOJE XYZ (TV)',
+    ]);
+  });
 });
 

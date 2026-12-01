@@ -37,10 +37,10 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { BolinhaDeEstado, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { AteDoPeriodo, BolinhaDeEstado, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
-import { dataCurtaComDia, ehCelular, exibicaoCurtaComDia, plural } from './util';
+import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ehDoTour } from '../tour/exemplo';
@@ -531,7 +531,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
         <span className="some">
           {r.meta.programa || 'atração não reconhecida'}
           {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
-          {r.meta.dataExibicao ? ` · ${exibicaoCurtaComDia(r.meta.claquete, r.meta.dataExibicao)}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
+          {r.meta.dataExibicao ? ` · ${textoDaExibicao(r.meta.claquete, r.meta.dataExibicao)}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
           <ConflitoDoCard versoes={versoes} />
           {/* o roteiro que saiu do Enviar da folha de escrita (#194) */}
           {r.escritoDe && <span className="ficha-escrito" title="Escrito no PROMeiro: o último envio do roteiro">escrito no PROMeiro</span>}
@@ -687,7 +687,7 @@ function OutraData({ pe }: { pe: PeDoCard }) {
     não é o início ("B", "V2", "B V2"), e o card resumido deixa corrigir a resposta da liberação para exibição. O
     apelido se dá pelo menu do clique direito e pelo clique no título do card resumido: os dois abrem o título no
     campo. O minicard não tem o lápis (#336): editar fica no card resumido. */
-function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '' }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
+function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '', noDiaDaExibicao = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
   const { r, etapa, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
   const claquete = nomeNaTela(claqueteParaMostrar(r.meta, andamento, r.id)) || r.meta.titulo || 'Sem claquete';
@@ -743,6 +743,8 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
         <span className="card-semana-claquete" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
           {etapa === 'caiu' ? <Riscado className="apagado">{nomeDaClaquete}</Riscado> : nomeDaClaquete}
         </span>
+        {/* o fim do período da claquete, junto do dia (#346): a claquete corta em reticências na agenda */}
+        {noDiaDaExibicao && <AteDoPeriodo claquete={r.meta.claquete} iso={r.meta.dataExibicao} className="card-semana-ate" />}
         <ConflitoDoCard versoes={versoes} />
         <span className="card-semana-linha">
           <span className="card-quem">
@@ -920,6 +922,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
     <CardNoTrello
       c={c}
       pe={peDoCard(c, criterio, agora)}
+      noDiaDaExibicao={criterio === 'exibicao'}
       aberto={aberto === c.r.id}
       abrirCard={() => setAberto(c.r.id)}
       fecharCard={() => setAberto((a) => (a === c.r.id ? null : a))}
