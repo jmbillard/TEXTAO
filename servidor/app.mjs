@@ -2233,9 +2233,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const naFila = new Map(); // ws → { eu, vivo }
   const FILA = 'fila';
   const pessoasNaFila = () => [...new Map([...naFila.values()].filter((c) => !c.so).map(({ eu }) => [eu.email, { nome: eu.nome, email: eu.email }])).values()];
-  /** O que chega a quem só escuta os avisos dos comentários (#192): a folha de escrita e a bolinha do topo, sem contar
-      como presença na fila; e o aviso das Produções mudadas pelo Trello (#322), para as telas abertas relerem. */
-  const SO_DOS_COMENTARIOS = new Set(['comentarios', 'avisos', 'producoes']);
+  /** O que chega a quem escuta em silêncio (`?so=comentarios`, sem contar como presença na fila): os avisos dos
+      comentários (#192), da folha de escrita e da bolinha do topo, e o das Produções mudadas pelo Trello (#322). */
+  const EM_SILENCIO = new Set(['comentarios', 'avisos', 'producoes']);
   /** Em qual roteiro o aviso toca: o id, ou a ficha sob o ponteiro. */
   const roteiroDoAviso = (dado) => dado.id ?? (typeof dado.ancora === 'string' && dado.ancora.startsWith('ficha:') ? dado.ancora.slice(6) : null);
   const paraTodos = (dado) => {
@@ -2243,13 +2243,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const id = roteiroDoAviso(dado);
     for (const [ws, c] of naFila) {
       if (ws.readyState !== 1) continue;
-      // quem só escuta os comentários recebe só eles; a fila não os recebe (nada nela muda com um comentário)
-      if (!!c.so !== SO_DOS_COMENTARIOS.has(dado.tipo)) continue;
+      // quem escuta em silêncio recebe só esses; a fila não os recebe (nada nela muda com eles)
+      if (!!c.so !== EM_SILENCIO.has(dado.tipo)) continue;
       // no modo privado, ninguém fica sabendo de roteiro que não pode ler (o aviso de apagado só leva o id)
       // os comentários (#192) são do Roteiro escrito, que segue a regra dele também com o servidor aberto
       // a conversa do card (#246, o id `card:<Produção>`) é de todos que entram: não é roteiro
       const doCard = typeof id === 'string' && id.startsWith('card:');
-      if ((!aberto || SO_DOS_COMENTARIOS.has(dado.tipo)) && id && !doCard && dado.tipo !== 'apagado' && !acesso(id, c.eu).ler) continue;
+      if ((!aberto || EM_SILENCIO.has(dado.tipo)) && id && !doCard && dado.tipo !== 'apagado' && !acesso(id, c.eu).ler) continue;
       ws.send(msg);
     }
   };
