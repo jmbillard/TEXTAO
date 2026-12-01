@@ -89,7 +89,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { escolherNoBalao, letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
+const { escolherNoBalao, letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, rolagemNosCantos, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -434,6 +434,60 @@ async function noCelular(navegador, url) {
   assert.deepEqual(erros, [], 'celular: erros na página');
   await ctx.close();
   console.log('ok: no celular (escuro), o rascunho cabe na tela');
+}
+
+/* ---------- a lateral sem cortar e os números na Inter (#332) ---------- */
+/** A família de letra de cada elemento que casa com o seletor (o primeiro nome da pilha). */
+const letras = (p, seletor) => p.locator(seletor).evaluateAll((els) => els.map((e) => getComputedStyle(e).fontFamily.split(',')[0].replace(/["']/g, '').trim()));
+/** No rascunho de amanhã: a coluna lateral, que começa lá embaixo, cabe da posição dela até o pé da janela, e rolada por
+    dentro até o fim mostra o último cartão inteiro (no alto da página e com a página rolada); o horário, a ilha e o
+    turno na Inter, nunca na mono; nenhuma barra sobre canto arredondado. No computador e no celular, no claro e no
+    escuro (com CAPTURAS, `332-montar-…`). */
+async function lateralEInter(navegador, url) {
+  for (const [onde, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+    for (const tema of ['light', 'dark']) {
+      const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`, { ...opcoes, colorScheme: tema });
+      await p.locator('.montar-celula').first().waitFor();
+      await p.getByRole('region', { name: 'Claquetes das Produções' }).locator('.coluna-producao').first().waitFor();
+      const nome = `332-montar-${onde}-${tema === 'light' ? 'claro' : 'escuro'}`;
+      for (const [seletor, oque] of [['[data-campo="horario"]', 'o horário'], ['[data-campo="ilha"]', 'a ilha'], ['.montar-turno-h', 'o horário do turno']]) {
+        const fams = await letras(p, seletor);
+        assert.ok(fams.length > 0, `${oque} está na tela`);
+        assert.ok(fams.every((f) => /inter/i.test(f)), `${oque} na Inter (${onde}, ${tema}): ${fams.join(', ')}`);
+      }
+      assert.deepEqual(await rolagemNosCantos(p), [], `nenhuma barra sobre canto arredondado (${onde}, ${tema})`);
+      await semRolagemDeLado(p, `#332 ${onde} ${tema}`);
+      if (onde === 'computador') {
+        // no alto da página e com a página rolada um pouco (antes de grudar): rolada por dentro até o fim, a coluna
+        // cabe na janela e o último cartão aparece inteiro, dentro da coluna
+        for (const y of [0, 200, 100_000]) {
+          await p.evaluate((v) => scrollTo(0, v), y);
+          await p.waitForTimeout(120);
+          const m = await p.locator('.montar-coluna').evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
+            const c = el.getBoundingClientRect();
+            const ultimo = [...el.children].filter((f) => f.getBoundingClientRect().height > 0).pop().getBoundingClientRect();
+            return { rola: el.scrollHeight > el.clientHeight + 1, pe: c.bottom, ultimo: ultimo.bottom, topo: ultimo.top, cimaDaColuna: c.top, janela: innerHeight };
+          });
+          assert.ok(m.rola, `a coluna tem mais do que cabe e rola por dentro (rolada até ${y})`);
+          assert.ok(m.pe <= m.janela + 1, `a coluna termina dentro da janela, rolada até ${y} (${JSON.stringify(m)})`);
+          assert.ok(m.ultimo <= m.pe + 1 && m.ultimo <= m.janela + 1 && m.topo >= m.cimaDaColuna - 1, `o último cartão aparece inteiro, rolada até ${y} (${JSON.stringify(m)})`);
+          if (y === 0) {
+            await capturar(p, `${nome}-coluna-no-fim`);
+            await p.locator('.montar-coluna').evaluate((el) => (el.scrollTop = 0));
+          }
+        }
+        await p.evaluate(() => scrollTo(0, 0));
+        await p.locator('.montar-coluna').evaluate((el) => (el.scrollTop = 0));
+        await capturar(p, nome);
+      } else {
+        await capturar(p, nome, { fullPage: true });
+      }
+      assert.deepEqual(erros, [], `#332 ${onde} ${tema}: erros na página`);
+      await ctx.close();
+    }
+  }
+  console.log('ok: a lateral do Montar cabe na janela, com o último cartão inteiro, e o horário, a ilha e o turno na Inter (#332)');
 }
 
 /** As ilhas (#124) moram na Pauta e escala da Configuração desde o #218/#220 (os Cadastros não têm mais a aba). */
@@ -1489,12 +1543,20 @@ async function principal() {
     await marcarACoordenacao(s.api);
     // SO=gesto roda só o gesto de lado que passa a semana (#230)
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
+    // SO=332 roda só o começo (as ilhas e o rascunho) e a lateral com os números na Inter (#332)
+    if (process.env.SO === '332') {
+      await cadastrarAsIlhas(navegador, s.url, s.api);
+      await umaSemanaAntes(s.api);
+      await montarPeloTeclado(navegador, s.url);
+      return void (await lateralEInter(navegador, s.url));
+    }
     await quemNaoEDaCoordenacao(navegador, s.url, s.api);
     await cadastrarAsIlhas(navegador, s.url, s.api);
     await juntarAsRepetidas(navegador, s.url, s.api, s.db);
     await umaSemanaAntes(s.api);
     await montarPeloTeclado(navegador, s.url);
     await noCelular(navegador, s.url);
+    await lateralEInter(navegador, s.url);
     await oGestoDeLado(navegador, s.url);
     await conferirEPublicar(navegador, s.url, teable);
     await capturasDasClaquetes(navegador, s.url);
