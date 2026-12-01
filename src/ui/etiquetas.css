@@ -10,7 +10,7 @@
 .etiqueta-do-card[data-tom='5'] { --tom: var(--campanha-5); }
 .etiqueta-do-card.automatica svg { opacity: 0.7; }
 
-/* a lista da Configuração › Pauta e escala */
+/* a lista da Configuração › Edição */
 .cfg-etiquetas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; }
 .cfg-etiqueta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cfg-etiqueta > .etiqueta-do-card { min-width: 130px; }

@@ -11,7 +11,7 @@ import { resumoDoBanco } from './BancoDaConfiguracao';
 import { ColunaDaConfiguracao, type ResumoDaPagina } from './ColunaDaConfiguracao';
 import { useEstadoDaConfiguracao, type EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import { DialogoDeConferir, plural } from './pecasDaConfiguracao';
-import { PaginaDaPauta } from './PautaEEscalaDaConfiguracao';
+import { PaginaDaArte, PaginaDaEdicao } from './PautaEEscalaDaConfiguracao';
 import { PaginaDosFilmes } from './FilmesDaConfiguracao';
 import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
 import { PaginaDoSistema, errosDoSistema } from './SistemaDaConfiguracao';
@@ -26,16 +26,16 @@ import './configuracao.css';
 
 /* A Configuração (#72), por assunto (#218): uma página por assunto, numa coluna à esquerda que recolhe até ficar só
    com os ícones e as bolinhas de atenção (lembrada por pessoa). Cada página só aparece para quem tem a permissão
-   dela e abre com uma linha do que precisa de atenção: Pessoas e papéis, Atrações (#220), Pauta e escala, Filmes,
-   Trello e praças e,
+   dela e abre com uma linha do que precisa de atenção: Pessoas e papéis, Atrações (#220), Edição e Arte (#368: eram
+   a Pauta e escala), Filmes, Trello e praças e,
    no pé, o Sistema, que só chama atenção quando algo está errado. O que muda fica num rascunho até "Conferir e
    salvar", na barra de baixo, que vale para todas as páginas (estadoDaConfiguracao.ts). No celular, só consulta, e a
    coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. */
 
 interface Props {
-  /** a página pedida no endereço (#/configuracao/pauta); sem ela, a primeira que a pessoa vê. O Andamento (#242,
+  /** a página pedida no endereço (#/configuracao/edicao; o antigo #/configuracao/pauta leva à Edição, #368); sem ela, a primeira que a pessoa vê. O Andamento (#242,
       #/configuracao/andamento) é uma página do Sistema, só do admin, como o Histórico e o Portainer (#330); a Correção
-      de grafia (#267, #/configuracao/grafia), uma página ao lado da Pauta e escala, de quem tem a manutenção */
+      de grafia (#267, #/configuracao/grafia), uma página ao lado da Edição, de quem tem a manutenção */
   pagina?: IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia';
   irPara: (pagina: IdDaPagina) => void;
   /** abre o Histórico (#78), uma página do Sistema */
@@ -44,7 +44,7 @@ interface Props {
   portainer: () => void;
   /** abre o Andamento (#242), o painel da meta, dentro do Sistema */
   andamento: () => void;
-  /** abre a Correção de grafia (#267), ao lado da Pauta e escala */
+  /** abre a Correção de grafia (#267), ao lado da Edição */
   grafia?: () => void;
   avisar: (texto: string) => void;
   /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
@@ -61,13 +61,13 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   // o Andamento (#242), o Histórico e o Portainer (#330) moram no Sistema: a coluna marca o Sistema
   const noAndamento = pagina === 'andamento' && admin;
   const doSistema = (pagina === 'historico' || pagina === 'portainer') && admin ? pagina : null;
-  // a Correção de grafia (#267) mora ao lado da Pauta e escala: a coluna marca a Pauta e escala (ou a primeira que a pessoa vê)
+  // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && pode('manutencao');
-  const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('pauta', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'pauta';
+  const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'edicao';
   const e = useEstadoDaConfiguracao({ avisar, admin, pauta: permissoes.includes('pauta'), celular });
-  const ilhas = useIlhas(paginas.some((p) => p.id === 'pauta'), avisar);
+  const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
-  // os nomes que a pauta não reconhece (#220): o aviso da Pauta e escala, que some quando a pessoa ignora
+  // os nomes que a pauta não reconhece (#220): o aviso da Edição, que some quando a pessoa ignora
   const [ignorados, setIgnorados] = useState<string[]>([]);
   const nomesNovos = atracoes.dados && {
     nomes: (atracoes.dados.nomesNovos ?? []).filter((n) => !ignorados.includes(n.nome)),
@@ -87,7 +87,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const resumos = {
     ...base,
     atracoes: resumoDasAtracoes(atracoes),
-    pauta: nNomes ? { ...base.pauta, n: base.pauta.n + nNomes, cor: base.pauta.cor === 'falta' ? 'falta' : 'tem', destaque: [base.pauta.destaque, plural(nNomes, 'nome que a pauta não reconhece', 'nomes que a pauta não reconhece')].filter(Boolean).join(' · ') } : base.pauta,
+    edicao: nNomes ? { ...base.edicao, n: base.edicao.n + nNomes, cor: base.edicao.cor === 'falta' ? 'falta' : 'tem', destaque: [base.edicao.destaque, plural(nNomes, 'nome que a pauta não reconhece', 'nomes que a pauta não reconhece')].filter(Boolean).join(' · ') } : base.edicao,
   } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
   // a barra do topo que volta (#232): rolando para cima, ela reaparece presa no alto, deslizando
@@ -132,8 +132,10 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
                 Tentar de novo
               </button>
             </p>
-          ) : aberta === 'pauta' ? (
-            <PaginaDaPauta e={e} ilhas={ilhas} resumo={resumos.pauta} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} escalaDaArte avisar={avisar} grafia={pode('manutencao') ? grafia : undefined} />
+          ) : aberta === 'edicao' ? (
+            <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={pode('manutencao') ? grafia : undefined} />
+          ) : aberta === 'arte' ? (
+            <PaginaDaArte e={e} resumo={resumos.arte} celular={celular} turnos={permissoes.includes('pauta')} avisar={avisar} />
           ) : aberta === 'pessoas' ? (
             <PaginaDasPessoas e={e} resumo={resumos.pessoas} celular={celular} avisar={avisar} />
           ) : aberta === 'filmes' ? (
@@ -180,16 +182,19 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
           partes: [plural((p.pessoas ?? []).filter((x) => x.grupo === 'comPapel').length, 'pessoa', 'pessoas'), plural(p.papeis?.length ?? 0, 'papel', 'papéis')],
         };
 
-  // Pauta e escala: as ilhas repetidas e o cartão do Teams que não foi
+  // Edição (#368, era a Pauta e escala): as ilhas repetidas e o cartão do Teams que não foi
   const repetidas = ilhasRepetidas(ilhas ?? []);
   const t = e.daPauta;
   const teamsFalhou = !!t && (t.teams.falta.length > 0 || (t.teams.ultimo !== null && !t.teams.ultimo.ok));
-  const pauta: ResumoDaPagina = {
+  const edicao: ResumoDaPagina = {
     n: repetidas.length + (teamsFalhou ? 1 : 0),
     cor: repetidas.length || teamsFalhou ? 'tem' : 'ok',
     destaque: [...repetidas.map((g) => `${rotuloDaIlha(g[0])} ${g.length === 2 ? 'duas vezes' : `${g.length} vezes`}`), teamsFalhou && (t!.teams.falta.length ? 'o cartão do Teams sem o endereço' : 'o último cartão do Teams não foi')].filter(Boolean).join(' · '),
     partes: [t && plural(t.turnos.salvo.length, 'turno da edição', 'turnos da edição'), ilhas && plural(ilhas.length, 'ilha', 'ilhas'), t && plural(t.teams.horarios.length, 'horário do cartão', 'horários do cartão')].filter((x): x is string => !!x),
   };
+
+  // Arte (#368): os turnos da arte; a escala da arte não pede atenção na coluna
+  const arte: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: [t ? plural(t.turnosDaArte.salvo.length, 'turno da arte', 'turnos da arte') : 'a escala da arte'] };
 
   // Filmes: as exceções (o ligado à mão não pede nada)
   const f = e.estadoFilmes;
@@ -223,5 +228,5 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
     ? lendo
     : { n: erros.length, cor: erros.length ? 'falta' : 'ok', destaque: erros.join(' · '), partes: erros.length ? [] : ['tudo respondendo', banco?.texto ?? ''].filter(Boolean) };
 
-  return { pessoas, pauta, filmes, trello, sistema };
+  return { pessoas, edicao, arte, filmes, trello, sistema };
 }

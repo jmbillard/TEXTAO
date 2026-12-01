@@ -76,10 +76,10 @@ export function ListaDeExcecoes({ children }: { children: ReactNode }) {
 
 /** O aviso da Configuração (#330), a peça única de toda página dela: o "!" no círculo, o título e o detalhe, no fundo
     levemente tingido, sem faixa. A exceção das ligações é o problema (com "Escolher") ou o ligado à mão (com
-    "desfazer"); sem as ações, só consulta. Opções: `acao` põe outra ação à direita (o "ver as tabelas" do Sistema),
+    "desfazer"); sem as ações, só consulta (o aviso do topo do Sistema, #368). Opções:
     `children` vai entre o título e o detalhe (a lista das tabelas que faltam), `papel` dá o role (o alerta do topo) e
     `className` marca o lugar. */
-export function CartaoDeExcecao({ chave, mao = false, dobro = false, titulo, detalhe, escolher, desfazer, acao, papel, className, children }: { chave: string; mao?: boolean; dobro?: boolean; titulo: ReactNode; detalhe?: ReactNode; escolher?: (ancora: DOMRect) => void; desfazer?: () => void; acao?: ReactNode; papel?: 'alert' | 'note' | 'status'; className?: string; children?: ReactNode }) {
+export function CartaoDeExcecao({ chave, mao = false, dobro = false, titulo, detalhe, escolher, desfazer, papel, className, children }: { chave: string; mao?: boolean; dobro?: boolean; titulo: ReactNode; detalhe?: ReactNode; escolher?: (ancora: DOMRect) => void; desfazer?: () => void; papel?: 'alert' | 'note' | 'status'; className?: string; children?: ReactNode }) {
   return (
     <div className={`cfg-exc ${mao ? 'mao' : 'problema'}${className ? ` ${className}` : ''}`} data-chave={chave} role={papel}>
       <span className="cfg-exc-ico" aria-hidden>
@@ -90,18 +90,17 @@ export function CartaoDeExcecao({ chave, mao = false, dobro = false, titulo, det
         {children}
         {detalhe && <span>{detalhe}</span>}
       </span>
-      {acao ??
-        (mao
-          ? desfazer && (
-              <button type="button" className="botao-texto" onClick={desfazer}>
-                desfazer
-              </button>
-            )
-          : escolher && (
-              <button type="button" className="botao" onClick={(e) => escolher(e.currentTarget.getBoundingClientRect())}>
-                Escolher
-              </button>
-            ))}
+      {mao
+        ? desfazer && (
+            <button type="button" className="botao-texto" onClick={desfazer}>
+              desfazer
+            </button>
+          )
+        : escolher && (
+            <button type="button" className="botao" onClick={(e) => escolher(e.currentTarget.getBoundingClientRect())}>
+              Escolher
+            </button>
+          )}
     </div>
   );
 }
@@ -260,7 +259,7 @@ export const casaComABusca = (busca: string, ...textos: (string | null | undefin
   return !q || textos.some((t) => !!t && nomeComparavel(t).includes(q));
 };
 
-/** Uma seção curta (o Sistema; a Correção de grafia na Pauta e escala, #267): o título, o "?", o estado e, à direita, a ação (abrir a página inteira). */
+/** Uma seção curta (o Sistema; a Correção de grafia na Edição, #267): o título, o "?", o estado e, à direita, a ação (abrir a página inteira). */
 export function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: { id: string; titulo: string; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; acao?: ReactNode; children: ReactNode }) {
   return (
     <section className="cfg-secao" aria-labelledby={`cfg-${id}`} data-secao={id}>

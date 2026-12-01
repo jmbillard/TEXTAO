@@ -47,10 +47,12 @@
 // e a cópia de hoje lá, a bolinha e "Fora da máquina"; o "ver tudo" mede cada tabela e a cópia do Teable. No celular,
 // também (só consulta).
 //
-// As páginas por assunto (#218), claro e escuro: a coluna (Pessoas e papéis, Pauta e escala, Filmes, Trello e praças
+// As páginas por assunto (#218), claro e escuro: a coluna (Pessoas e papéis, Edição e Arte (#368), Filmes, Trello e praças
 // e o Sistema no pé), a linha de resumo de cada página, a coluna recolhida e lembrada, o tablet e o celular (as
-// pílulas); o Produtor da edição só com a Pauta e escala (a ilha nova e removida, o turno salvo). Cada cenário abre a
-// página dele (#/configuracao/trello, …/filmes, …/pauta, …/sistema, …/pessoas). SO=cenário,cenário roda só esses.
+// pílulas); o Produtor da edição com a Edição e a Arte (a ilha nova e removida, o turno salvo). Cada cenário abre a
+// página dele (#/configuracao/trello, …/filmes, …/edicao, …/arte, …/sistema, …/pessoas). SO=cenário,cenário roda só esses.
+// Os turnos alinhados (#368), claro e escuro, no computador e no celular, na Edição e na Arte: o nome e o horário na
+// mesma linha (a nota embaixo não empurra o campo), as setas e o × centrados, a primeira e a última linha dentro do raio.
 // A escala da arte (#224), claro e escuro: o Produtor do design muda o padrão (o turno e os dias, com desfazer) e marca
 // a folga e o plantão na semana; o servidor recusa o designer. No celular, só consulta.
 // O Andamento, o painel da meta (#242), claro e escuro, com o GitHub falso (tests/fixtures/github-falso.mjs, issues
@@ -299,7 +301,7 @@ async function noComputador(navegador, url, app, tema) {
   // a Configuração por assunto (#218): abre na primeira página da coluna; as praças ficam em "Trello e praças"
   await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Pessoas e papéis' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao');
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Sistema']);
   await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
@@ -1083,8 +1085,8 @@ async function conexoes(navegador, url, app, teable, tema) {
   // o Sistema só chama atenção quando algo está errado: a bolinha na coluna e a linha de resumo
   assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"] .cfg-pag-n.falta').count(), 1);
   assert.match(await p.locator('.cfg-resumo b').textContent(), /falta algo numa tabela do Teable/);
-  await p.locator(`${CONEXOES} .cfg-ver-tudo`).click();
-  await p.locator('.cfg-aviso-topo .botao-texto').click();
+  // #368: o aviso é só consulta, sem link (o "ver as tabelas" não levava a nada); a tabela com aviso fica nas Conexões
+  assert.equal(await p.locator('.cfg-aviso-topo button, .cfg-aviso-topo a').count(), 0, 'o aviso do topo sem link');
   assert.equal(await p.locator(`${CONEXOES} .cfg-tudo-l.com-aviso`).count(), 1);
   await semRolagemDeLado(p, `conexões ${nome}, aviso`);
   await p.evaluate(() => scrollTo(0, 0));
@@ -1984,7 +1986,7 @@ async function secaoTurnos(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await app.mudarConfiguracao({ TURNOS: null }).antigaFechada;
   pedidosAoTrello.length = 0;
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pauta' });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/edicao' });
   const turnos = p.locator(TURNOS);
   await turnos.waitFor();
   // sem nada salvo: os de fábrica, na ordem da grade
@@ -2043,12 +2045,15 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await app.mudarConfiguracao({ TURNOS: null, TURNOS_DA_ARTE: null }).antigaFechada;
   pedidosAoTrello.length = 0;
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pauta' });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/arte' });
   const arte = p.locator(ARTE);
   await arte.waitFor();
-  // logo depois dos turnos da edição, com o mesmo componente: a Manhã e a Noite de fábrica, a Noite virando o dia
+  // na página Arte (#368), a primeira seção, com o mesmo componente dos da edição: a Manhã e a Noite de fábrica, a
+  // Noite virando o dia; os da edição ficam na página Edição
+  assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Arte');
   assert.equal((await arte.locator('h2').textContent()).trim(), 'Turnos da arte');
-  assert.equal(await p.locator(`${TURNOS} + ${ARTE}`).count(), 1, 'os turnos da arte vêm logo depois dos da edição');
+  assert.equal(await p.locator('.cfg-grade > .cfg-secao').first().getAttribute('data-secao'), 'turnos-arte', 'os turnos da arte abrem a página Arte');
+  assert.equal(await p.locator(TURNOS).count(), 0, 'os turnos da edição não ficam na Arte');
   assert.equal(await resumo(p, ARTE), '2 turnos · os de fábrica');
   assert.deepEqual(await linhasDaArte(p), ['Manhã | 7h às 16h', 'Noite | 16h às 0h30']);
   await arte.locator('.cfg-turno', { has: p.locator('input[value="Noite"]') }).getByText('vira o dia').waitFor();
@@ -2067,9 +2072,15 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   await novo.getByLabel('Horário padrão de Tarde').fill('12 as 21');
   await arte.getByRole('button', { name: 'Subir Tarde' }).click();
   assert.deepEqual(await linhasDaArte(p), ['Manhã | 8h às 17h', 'Tarde | 12h às 21h', 'Noite | 16h às 0h30']);
-  // os da edição não mudaram
+  assert.equal(await barra(p), '2 mudanças');
+  // os da edição não mudaram (na página Edição); o rascunho da arte e a barra seguem junto, valendo para as duas
+  await p.locator('.cfg-pag[data-pagina="edicao"]').click();
+  await p.locator(TURNOS).waitFor();
   assert.deepEqual(await linhasDosTurnos(p), ['Madrugada | 22h às 6h', 'Manhã | 6h às 15h', 'Tarde | 14h às 23h', 'Noite | 20h às 2h']);
   assert.equal(await barra(p), '2 mudanças');
+  await p.locator('.cfg-pag[data-pagina="arte"]').click();
+  await arte.waitFor();
+  assert.deepEqual(await linhasDaArte(p), ['Manhã | 8h às 17h', 'Tarde | 12h às 21h', 'Noite | 16h às 0h30']);
   await semRolagemDeLado(p, `turnos da arte ${nome}`);
   await capturar(p, `38-turnos-da-arte-rascunho-${nome}`);
 
@@ -2094,6 +2105,78 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   console.log(`ok: turnos da arte ${nome}: Manhã 7h–16h e Noite 16h–0h30 de fábrica → editar, conferir e salvar à parte`);
 }
 
+/* ---------- os turnos alinhados (#368): a mesma peça na Edição e na Arte ---------- */
+
+/** O que está fora do lugar na lista dos turnos de uma seção: o nome e o horário na mesma linha (a nota embaixo não
+    empurra o campo), as setas e o × centrados no campo, e a primeira e a última linha dentro do raio da caixa. */
+const desalinhadosNosTurnos = (secao) =>
+  secao.evaluate((s) => {
+    const ul = s.querySelector('.cfg-turnos');
+    const caixa = ul.getBoundingClientRect();
+    const estilo = getComputedStyle(ul);
+    const raio = parseFloat(estilo.borderBottomLeftRadius);
+    const borda = parseFloat(estilo.borderBottomWidth);
+    const linhas = [...ul.querySelectorAll('.cfg-turno')].filter((l) => !l.closest('.saindo'));
+    const problemas = [];
+    const meio = (r) => r.top + r.height / 2;
+    linhas.forEach((l, i) => {
+      const nome = l.querySelector('.cfg-turno-nome').getBoundingClientRect();
+      const campo = l.querySelector('.cfg-turno-h input');
+      const horario = (campo ?? l.querySelector('.cfg-turno-h')).getBoundingClientRect();
+      const quem = l.querySelector('.cfg-turno-nome').value || l.querySelector('.cfg-turno-nome').textContent || `linha ${i + 1}`;
+      if (Math.abs(meio(nome) - meio(horario)) > 1) problemas.push(`${quem}: o nome (${meio(nome).toFixed(1)}) e o horário (${meio(horario).toFixed(1)}) fora da mesma linha`);
+      if (campo && Math.abs(nome.height - horario.height) > 1) problemas.push(`${quem}: o nome e o horário de alturas diferentes`);
+      for (const b of l.querySelectorAll('.botao-icone')) {
+        const r = b.getBoundingClientRect();
+        if (Math.abs(meio(r) - meio(nome)) > 1) problemas.push(`${quem}: ${b.getAttribute('aria-label')} fora do centro da linha (${meio(r).toFixed(1)} × ${meio(nome).toFixed(1)})`);
+      }
+      const r = l.getBoundingClientRect();
+      if (r.bottom > caixa.bottom - borda + 0.5) problemas.push(`${quem}: a linha passa do pé da caixa`);
+      const ls = getComputedStyle(l);
+      const fundo = ls.backgroundColor !== 'rgba(0, 0, 0, 0)';
+      const cortaNoRaio = estilo.overflow !== 'visible';
+      if (fundo && !cortaNoRaio && i === linhas.length - 1 && parseFloat(ls.borderBottomLeftRadius) < raio - borda - 0.5) problemas.push(`${quem}: o fundo da última linha sai do raio`);
+      if (fundo && !cortaNoRaio && i === 0 && parseFloat(ls.borderTopLeftRadius) < raio - borda - 0.5) problemas.push(`${quem}: o fundo da primeira linha sai do raio`);
+    });
+    return problemas;
+  });
+
+async function turnosAlinhados(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  await app.mudarConfiguracao({ TURNOS: null, TURNOS_DA_ARTE: null }).antigaFechada;
+  for (const [aparelho, opcoes] of [
+    ['computador', { viewport: { width: 1440, height: 1000 } }],
+    ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
+  ]) {
+    for (const [pagina, secao] of [
+      ['edicao', 'turnos'],
+      ['arte', 'turnos-arte'],
+    ]) {
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: `#/configuracao/${pagina}` });
+      const s = p.locator(`.cfg-secao[data-secao="${secao}"]`);
+      await s.waitFor();
+      // no computador, uma linha nova no pé (a "sem horário"), como no print do usuário
+      if (aparelho === 'computador') {
+        await s.getByRole('button', { name: '+ Novo turno' }).click();
+        await s.locator('.cfg-turno.novo').waitFor();
+        await p.waitForTimeout(400);
+      }
+      assert.deepEqual(await desalinhadosNosTurnos(s), [], `${pagina} ${aparelho} ${nome}: os turnos alinhados`);
+      assert.deepEqual(await rolagemNosCantos(p), [], `${pagina} ${aparelho} ${nome}: a barra fora dos cantos`);
+      await semRolagemDeLado(p, `${pagina} ${aparelho} ${nome}`);
+      if (CAPTURAS) {
+        await s.scrollIntoViewIfNeeded();
+        await p.waitForTimeout(200);
+        await s.screenshot({ path: join(CAPTURAS, `95-turnos-${pagina}-${aparelho}-${nome}.png`) });
+        await capturar(p, `96-pagina-${pagina}-${aparelho}-${nome}`);
+      }
+      assert.deepEqual(erros, [], `${pagina} ${aparelho} ${nome}: erros na página`);
+      await ctx.close();
+    }
+  }
+  console.log(`ok: turnos alinhados ${nome}: o nome e o horário na mesma linha, os botões centrados e a última linha dentro do raio, na Edição e na Arte, no computador e no celular`);
+}
+
 /* ---------- as páginas por assunto (#218): a coluna recolhível, a linha de resumo e quem vê cada página ---------- */
 
 const PRODUTORA = 'pri.produtora@exemplo.com';
@@ -2104,9 +2187,9 @@ async function paginasPorAssunto(navegador, url, tema) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
-    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Sistema']);
     assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
-    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['pauta', 'Pauta e escala'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['sistema', 'Sistema']]) {
+    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['edicao', 'Edição'], ['arte', 'Arte'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['sistema', 'Sistema']]) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
@@ -2144,9 +2227,12 @@ async function paginasPorAssunto(navegador, url, tema) {
     ['tablet', { viewport: { width: 834, height: 1112 }, hasTouch: true }],
     ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
   ]) {
+    // o endereço antigo da Pauta e escala (#368) leva à Edição, e o endereço vira o dela
     const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/pauta' });
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
-    for (const pagina of ['pauta', 'atracoes', 'filmes', 'trello', 'sistema', 'pessoas']) {
+    assert.equal(new URL(p.url()).hash, '#/configuracao/edicao', `${aparelho}: a rota antiga vira a da Edição`);
+    assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'edicao');
+    for (const pagina of ['edicao', 'arte', 'atracoes', 'filmes', 'trello', 'sistema', 'pessoas']) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-resumo:not(:empty)').waitFor();
       await p.waitForTimeout(400);
@@ -2156,7 +2242,8 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(erros, [], `${aparelho} ${nome}: erros na página`);
     await ctx.close();
   }
-  // o Produtor da edição (a pauta e as ilhas): só a Pauta e escala, com os turnos, as ilhas e o cartão do Teams
+  // o Produtor da edição (a pauta e as ilhas): a Edição (os turnos, as ilhas e o cartão do Teams) e a Arte (os turnos
+  // da arte e a escala da arte), #368
   await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: PRODUTORA, papel: 'produtor-edicao' }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
   // o convite do tour da revisão não aparece (ela já viu)
   await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': PRODUTORA } });
@@ -2167,12 +2254,20 @@ async function paginasPorAssunto(navegador, url, tema) {
     await p.locator('.perfil-botao').click();
     await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).click();
     await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
-    // as Atrações (#220) são de todos que cadastram; a Pauta e escala, de quem monta a pauta
-    assert.deepEqual(await coluna(p), ['Atrações', 'Pauta e escala']);
-    await p.locator('.cfg-pag[data-pagina="pauta"]').click();
-    await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
+    // as Atrações (#220) são de todos que cadastram; a Edição e a Arte, de quem monta a pauta
+    assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Arte']);
+    await p.locator('.cfg-pag[data-pagina="arte"]').click();
+    await p.locator('.cfg-secao[data-secao="turnos-arte"]').waitFor();
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta ou escala');
-    for (const secao of ['turnos', 'turnos-arte', 'ilhas', 'teams']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, secao);
+    // a Arte: os turnos da arte e a escala da arte (com o plantão), e nada da edição
+    for (const secao of ['turnos-arte', 'escala-arte']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, `arte: ${secao}`);
+    for (const secao of ['turnos', 'ilhas', 'teams', 'etiquetas-da-edicao']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 0, `arte sem ${secao}`);
+    await capturar(p, `94a-produtor-arte-${nome}`);
+    await p.locator('.cfg-pag[data-pagina="edicao"]').click();
+    await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
+    // a Edição: os turnos da edição, as ilhas, as etiquetas e o cartão do Teams, e nada da arte
+    for (const secao of ['turnos', 'ilhas', 'etiquetas-da-edicao', 'teams']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, `edição: ${secao}`);
+    for (const secao of ['turnos-arte', 'escala-arte']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 0, `edição sem ${secao}`);
     // a ilha nova pelo "+" (com a permissão das ilhas, #218, ela também remove)
     await p.locator('.cfg-secao[data-secao="ilhas"] .cfg-mais .botao-texto, .cfg-secao[data-secao="ilhas"] .cfg-ilha.mais').first().click();
     const form = p.locator('.cfg-secao[data-secao="ilhas"] .form-ilha');
@@ -2183,7 +2278,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     await form.locator('.botao', { hasText: 'Remover' }).click();
     await p.locator('.aviso', { hasText: 'removida' }).waitFor();
     await p.locator('.cfg-ilha', { hasText: '77' }).waitFor({ state: 'detached' });
-    // o turno da edição muda e salva pela barra (só a Pauta e escala vai)
+    // o turno da edição muda e salva pela barra (só o que é da pauta vai)
     await p.locator('.cfg-secao[data-secao="turnos"]').getByLabel('Horário padrão de Manhã').fill(tema === 'dark' ? '8 às 17' : '7 às 16');
     await p.locator('.cfg-barra-salvar').click();
     await p.locator('.cfg-modal h2', { hasText: 'Tudo confere' }).waitFor();
@@ -2193,13 +2288,13 @@ async function paginasPorAssunto(navegador, url, tema) {
     // as outras páginas não abrem: o endereço do Sistema volta para a primeira dela (as Atrações)
     await p.evaluate(() => (location.hash = '#/configuracao/sistema'));
     await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
-    await p.locator('.cfg-pag[data-pagina="pauta"]').click();
-    await p.locator('.cfg-cabeca h1', { hasText: 'Pauta e escala' }).waitFor();
-    await capturar(p, `94-produtor-pauta-${nome}`);
+    await p.locator('.cfg-pag[data-pagina="edicao"]').click();
+    await p.locator('.cfg-cabeca h1', { hasText: 'Edição' }).waitFor();
+    await capturar(p, `94-produtor-edicao-${nome}`);
     assert.deepEqual(erros, [], `produtora ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: páginas por assunto ${nome}: a coluna (seis páginas, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações e a Pauta e escala (ilha nova e removida, turno salvo)`);
+  console.log(`ok: páginas por assunto ${nome}: a coluna (sete páginas, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e a Arte (ilha nova e removida, turno salvo)`);
 }
 
 /* ---------- as Atrações (#220): o Teable falso das atrações e das keys (nomes inventados) ---------- */
@@ -2546,7 +2641,7 @@ async function transicoes(navegador, url, tema) {
   console.log(`ok: transições ${nome}: a página nova sobe, o ícone da escolhida pula, a barra do topo sai e volta presa no alto; com o movimento reduzido, nada anima`);
 }
 
-/* ---------- a escala da arte (#224): o padrão de cada designer e as exceções, na Pauta e escala ---------- */
+/* ---------- a escala da arte (#224): o padrão de cada designer e as exceções, na Arte (#368) ---------- */
 
 const PRODUTORA_DO_DESIGN = 'dora.design@exemplo.com';
 const ARTE_ANA = 'ana.traco@exemplo.com';
@@ -2569,11 +2664,13 @@ async function escalaDaArte(navegador, url, tema) {
   for (const s of [segunda, maisDias(segunda, 7)]) for (const x of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).excecoes) await api(LIA, `/api/escala-da-arte/excecoes/${x.id}`, { method: 'DELETE' });
   const noDia = async (dia) => (await api(ARTE_LEO, `/api/escala-da-arte/dia?email=${ARTE_ANA}&dia=${dia}`)).json();
 
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/pauta' });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   await secao.locator('.cfg-tabela-padrao').waitFor();
-  // o Produtor do design vê a Pauta e escala pela escala da arte (as Atrações, por cadastrar)
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Pauta e escala']);
+  // o Produtor do design vê a Arte pela escala da arte, e a Edição como via a antiga Pauta e escala (#368: as
+  // permissões ficam como estavam); as Atrações, por cadastrar
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Edição', 'Arte']);
+  assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'arte');
   // as pessoas da arte: as do Designer e a do Produtor do design
   for (const email of [ARTE_ANA, ARTE_LEO, PRODUTORA_DO_DESIGN]) await secao.locator(`.cfg-tabela-padrao [data-email="${email}"]`).waitFor();
 
@@ -2647,7 +2744,7 @@ async function escalaDaArte(navegador, url, tema) {
 
   // no celular, só consulta
   {
-    const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/pauta' });
+    const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
     const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
     await secao.locator('.cfg-arte-celula').first().waitFor();
     assert.equal(await secao.locator('.cfg-arte-celula button').count(), 0, 'no celular, só consulta');
@@ -2898,6 +2995,7 @@ async function principal() {
     if (rodar('posteresDaPrevia')) for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
     if (rodar('secaoTurnos')) for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);
     if (rodar('secaoTurnosDaArte')) for (const tema of ['light', 'dark']) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
+    if (rodar('turnosAlinhados')) for (const tema of ['light', 'dark']) await turnosAlinhados(navegador, s.url, s.app, tema);
     if (rodar('conexoes')) for (const tema of ['light', 'dark']) await conexoes(navegador, s.url, s.app, teable, tema);
     if (rodar('pessoas')) for (const tema of ['light', 'dark']) await pessoas(navegador, s.url, s.app, tema);
     if (rodar('pessoasNoCelular')) for (const tema of ['light', 'dark']) await pessoasNoCelular(navegador, s.url, s.app, tema);

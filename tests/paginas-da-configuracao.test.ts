@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGINAS_DA_CONFIGURACAO, avisoDaConfiguracaoFechada, colunaRecolhida, paginaQueAbre, paginasQueVe, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao';
+import { PAGINAS_DA_CONFIGURACAO, avisoDaConfiguracaoFechada, colunaRecolhida, paginaDoEndereco, paginaQueAbre, paginasQueVe, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
 
 /* As páginas da Configuração (#218): quem vê cada uma, a que abre, a coluna recolhida lembrada e o que quem tem só a
@@ -10,21 +10,22 @@ const ids = (permissoes: readonly string[]) => paginasQueVe(permissoes).map((p) 
 
 describe('as páginas da Configuração', () => {
   it('na ordem da coluna, com o Sistema no pé', () => {
-    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Pauta e escala', 'Filmes', 'Trello e praças', 'Sistema']);
+    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Sistema']);
     expect(PAGINAS_DA_CONFIGURACAO.filter((p) => p.noPe).map((p) => p.id)).toEqual(['sistema']);
   });
 
   it('cada página só aparece para quem tem a permissão dela', () => {
-    expect(ids(de('admin'))).toEqual(['pessoas', 'atracoes', 'pauta', 'filmes', 'trello', 'sistema']);
-    // o Produtor da edição monta a pauta e cuida das ilhas: as Atrações (todos cadastram) e a Pauta e escala
-    expect(ids(de('produtor-edicao'))).toEqual(['atracoes', 'pauta']);
-    // quem cuida só das ilhas também vê a página (as ilhas ficam nela)
-    expect(ids(['ver', 'ilhas'])).toEqual(['pauta']);
+    expect(ids(de('admin'))).toEqual(['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'sistema']);
+    // o Produtor da edição monta a pauta e cuida das ilhas: as Atrações (todos cadastram), a Edição e a Arte (#368: as
+    // duas, como a antiga Pauta e escala; os turnos da arte são de quem monta a pauta)
+    expect(ids(de('produtor-edicao'))).toEqual(['atracoes', 'edicao', 'arte']);
+    // quem cuida só das ilhas vê as duas, como via a antiga (a escala da arte, todos veem)
+    expect(ids(['ver', 'ilhas'])).toEqual(['edicao', 'arte']);
     // as Atrações (#220) são de quem tem "cadastrar": comuns a redação, design e edição
     for (const papel of ['designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes']);
-    // o Produtor do design cuida da escala da arte (#224), que fica na Pauta e escala
-    expect(ids(de('produtor'))).toEqual(['atracoes', 'pauta']);
-    expect(ids(['ver', 'escala-arte'])).toEqual(['pauta']);
+    // o Produtor do design cuida da escala da arte (#224), que fica na Arte (#368)
+    expect(ids(de('produtor'))).toEqual(['atracoes', 'edicao', 'arte']);
+    expect(ids(['ver', 'escala-arte'])).toEqual(['edicao', 'arte']);
     expect(ids(de('convidado'))).toEqual([]);
   });
 
@@ -32,9 +33,18 @@ describe('as páginas da Configuração', () => {
     expect(paginaQueAbre('sistema', de('admin'))).toBe('sistema');
     expect(paginaQueAbre(undefined, de('admin'))).toBe('pessoas');
     expect(paginaQueAbre('sistema', de('produtor-edicao'))).toBe('atracoes');
-    expect(paginaQueAbre('pauta', de('produtor-edicao'))).toBe('pauta');
-    expect(paginaQueAbre('pauta', de('editor'))).toBe('atracoes');
-    expect(paginaQueAbre('pauta', de('convidado'))).toBeNull();
+    expect(paginaQueAbre('edicao', de('produtor-edicao'))).toBe('edicao');
+    expect(paginaQueAbre('arte', de('produtor'))).toBe('arte');
+    expect(paginaQueAbre('edicao', de('editor'))).toBe('atracoes');
+    expect(paginaQueAbre('arte', de('convidado'))).toBeNull();
+  });
+
+  it('o endereço antigo da Pauta e escala leva à Edição (#368)', () => {
+    expect(paginaDoEndereco('pauta')).toBe('edicao');
+    expect(paginaDoEndereco('edicao')).toBe('edicao');
+    expect(paginaDoEndereco('arte')).toBe('arte');
+    expect(paginaDoEndereco('sistema')).toBe('sistema');
+    expect(paginaDoEndereco('outra')).toBeNull();
   });
 
   it('a coluna recolhida é uma preferência de verdadeiro ou falso; sem escolha, aberta', () => {

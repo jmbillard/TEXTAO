@@ -490,7 +490,8 @@ async function lateralEInter(navegador, url) {
   console.log('ok: a lateral do Montar cabe na janela, com o último cartão inteiro, e o horário, a ilha e o turno na Inter (#332)');
 }
 
-/** As ilhas (#124) moram na Pauta e escala da Configuração desde o #218/#220 (os Cadastros não têm mais a aba). */
+/** As ilhas (#124) moram na Configuração desde o #218/#220 (os Cadastros não têm mais a aba): na Edição, desde o #368.
+    O endereço antigo (#/configuracao/pauta) leva para lá. */
 const ILHAS = '.cfg-secao[data-secao="ilhas"]';
 const pilulas = (p) => p.locator(`${ILHAS} .cfg-ilhas-tipo`).evaluateAll((ts) => ts.map((t) => `${t.dataset.tipo} ${[...t.querySelectorAll('.cfg-ilha:not(.mais)')].map((b) => b.textContent.trim()).join(' ')}`));
 
@@ -522,7 +523,7 @@ async function cadastrarAsIlhas(navegador, url, api) {
   const lia = await (await fetch(`${api}/cadastros/ilhas`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
   assert.deepEqual(lia.ilhas.map((i) => `${i.tipo} ${i.numero}`).sort(), ['AVID 46', 'VDI 7']);
   assert.equal(lia.podeCadastrar, false, 'a Lia não cadastra');
-  console.log('ok: a coordenação cadastra as ilhas na Pauta e escala; quem não é só vê');
+  console.log('ok: a coordenação cadastra as ilhas na Edição (pelo endereço antigo da Pauta e escala); quem não é só vê');
 }
 
 /** A ILHA 46 repetida de antes da regra (#165): aparece para juntar, e só quem pode juntar junta, depois de conferir. */

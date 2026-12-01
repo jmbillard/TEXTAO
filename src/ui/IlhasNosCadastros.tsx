@@ -8,7 +8,7 @@ import { NadaNaBusca } from './pecas';
 /* A aba Ilhas dos Cadastros (#124): as salas de edição, com tipo, número e nome opcional, para a coordenação escolher
    a ilha da posição numa lista. Ficam no SQLite do PROMeiro (não vão ao Teable nem ao Trello). Todos veem; quem tem a
    permissão das ilhas cadastra, muda (clicar na linha abre a ilha no formulário), junta e remove (#218). Também na
-   Configuração › Pauta e escala, agrupadas pelo tipo. "AVID 46", "ILHA 46" e só "46" são a mesma sala (#165): a repetida é recusada, e as repetidas de antes da
+   Configuração › Edição, agrupadas pelo tipo. "AVID 46", "ILHA 46" e só "46" são a mesma sala (#165): a repetida é recusada, e as repetidas de antes da
    regra aparecem no alto da lista para um administrador juntar, depois de conferir quantas posições passam. */
 
 /** O caminho do ícone da aba (uma tela com o pé). */

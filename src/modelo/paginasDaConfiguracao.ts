@@ -4,7 +4,7 @@
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
 
-export type IdDaPagina = 'pessoas' | 'atracoes' | 'pauta' | 'filmes' | 'trello' | 'sistema';
+export type IdDaPagina = 'pessoas' | 'atracoes' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'sistema';
 
 export interface PaginaDaConfiguracao {
   id: IdDaPagina;
@@ -20,12 +20,15 @@ export interface PaginaDaConfiguracao {
 }
 
 /** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Atrações,
-    de quem cadastra (#220); Pauta e escala, de quem monta a pauta (e de quem cuida das ilhas e da escala da arte, #224, que ficam nela). */
+    de quem cadastra (#220). A Pauta e escala virou duas (#368): Edição (os turnos da edição, as ilhas, as etiquetas, o
+    cartão do Teams) e Arte (os turnos da arte e a escala da arte, com o plantão). As duas, como a antiga, de quem monta
+    a pauta e de quem cuida das ilhas ou da escala da arte (#224): as permissões de cada seção ficam como estavam. */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
   { id: 'atracoes', nome: 'Atrações', icone: 'atracao', quem: 'quem tem cadastrar', permissoes: ['cadastrar'] },
-  { id: 'pauta', nome: 'Pauta e escala', icone: 'calendario', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
+  { id: 'edicao', nome: 'Edição', icone: 'edicao', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
+  { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
@@ -50,6 +53,12 @@ export function avisoDaConfiguracaoFechada(pagina?: string): string {
 }
 
 export const ehPaginaDaConfiguracao = (x: unknown): x is IdDaPagina => PAGINAS_DA_CONFIGURACAO.some((p) => p.id === x);
+
+/** Os endereços antigos das páginas (#368): a Pauta e escala (#/configuracao/pauta) leva à Edição, onde a pauta mora. */
+const PAGINAS_ANTIGAS: Readonly<Record<string, IdDaPagina>> = { pauta: 'edicao' };
+
+/** A página do endereço (#/configuracao/<x>): a de agora, ou a que tomou o lugar da antiga; null quando não é página. */
+export const paginaDoEndereco = (x: string): IdDaPagina | null => (ehPaginaDaConfiguracao(x) ? x : (PAGINAS_ANTIGAS[x] ?? null));
 
 /** A preferência da pessoa: true quando ela recolheu a coluna das páginas. */
 export const CHAVE_DA_COLUNA = 'configuracao.recolhida';

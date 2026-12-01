@@ -424,7 +424,7 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-resumo b { color: var(--tinta); font-weight: 600; }
 .cfg-casca .cfg-so-consulta { margin: -12px 0 18px; }
 
-/* as seções em duas colunas, quando cabem (a Pauta e escala, o Sistema) */
+/* as seções em duas colunas, quando cabem (a Edição, a Arte, o Sistema) */
 .cfg-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
 .cfg-grade > .cfg-secao { margin: 0; min-width: 0; }
 .cfg-grade > .nada-na-busca { grid-column: 1 / -1; }
@@ -451,7 +451,7 @@ button.cfg-sessao:hover { background: color-mix(in srgb, var(--ultra) 14%, var(-
 .cfg-sessao code { font: 600 12px var(--mono); color: var(--ultra-tinta, var(--ultra)); }
 .cfg-sessao .seta { color: var(--tinta3); }
 
-/* Pauta e escala: as ilhas em pílulas, uma linha por tipo */
+/* Edição: as ilhas em pílulas, uma linha por tipo */
 .cfg-ilhas-tipo { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 14px; align-items: start; }
 .cfg-ilhas-rotulo { font: 600 11.5px var(--sans); letter-spacing: 0.08em; color: var(--tinta3); text-transform: uppercase; padding-top: 7px; overflow-wrap: anywhere; }
 .cfg-ilhas-pilulas { display: flex; flex-wrap: wrap; gap: 6px; }

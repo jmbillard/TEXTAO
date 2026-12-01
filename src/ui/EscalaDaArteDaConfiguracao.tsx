@@ -11,7 +11,7 @@ import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './Seman
 import { Vagas } from './vagas';
 import './configuracao.css';
 
-/* A escala da arte (#224), na Configuração › Pauta e escala: o padrão de cada pessoa da arte (o turno da arte e os dias
+/* A escala da arte (#224), na Configuração › Arte: o padrão de cada pessoa da arte (o turno da arte e os dias
    da semana), na tabela das pessoas, e as exceções por data (folga, férias, troca e plantão), num calendário curto por
    semana. Todos veem; quem tem a permissão "escala da arte" muda (o servidor confere), e cada mudança vai na hora, com
    a caixinha do desfazer. A semana anda como a da Pauta: as setas, o gesto de lado, o período que conta e o "voltar
@@ -70,7 +70,7 @@ function useEscalaDaArte(segunda: string, avisar: (t: string) => void) {
   return { semanas, ultima, falha, fazer };
 }
 
-/** A seção Escala da arte da Pauta e escala. */
+/** A seção Escala da arte da página Arte (#368). */
 export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca: string; celular: boolean; avisar: (t: string) => void; aoAchar?: (achou: boolean) => void }) {
   const hoje = diaEmSaoPaulo();
   const [segunda, setSegunda] = useState(() => segundaDaSemana(hoje, hoje));

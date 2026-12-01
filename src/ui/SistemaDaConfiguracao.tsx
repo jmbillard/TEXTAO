@@ -25,8 +25,9 @@ const AJUDA_DA_VIRADA =
 
 /* ---------- as Conexões (#76) ---------- */
 
-/** O aviso do topo: a tabela que não está na base, ou a coluna que o código usa e a tabela não tem. */
-export function AvisoDoTopo({ conexoes, abrir }: { conexoes: ConexoesDaConfiguracao; abrir: () => void }) {
+/** O aviso do topo: a tabela que não está na base, ou a coluna que o código usa e a tabela não tem. Só consulta, sem
+    link (#368: o "ver as tabelas" não levava a nada); vira uma pendência na página Pendências (#360). */
+export function AvisoDoTopo({ conexoes }: { conexoes: ConexoesDaConfiguracao }) {
   if (!conexoes.avisos.length) return null;
   return (
     <CartaoDeExcecao
@@ -35,11 +36,6 @@ export function AvisoDoTopo({ conexoes, abrir }: { conexoes: ConexoesDaConfigura
       papel="alert"
       titulo={conexoes.avisos.length === 1 ? conexoes.avisos[0].texto : `${conexoes.avisos.length} problemas nas tabelas do Teable`}
       detalhe={`O que usa ${conexoes.avisos.length === 1 ? 'essa tabela' : 'essas tabelas'} não funciona direito até o Teable ter o que falta.`}
-      acao={
-        <button type="button" className="botao-texto" onClick={abrir}>
-          ver as tabelas
-        </button>
-      }
     >
       {conexoes.avisos.length > 1 && (
         <ul>
@@ -368,7 +364,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
     <>
       <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={resumo} celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.trocando} dica="Buscar no sistema ou no histórico" rotulo="Buscar no Sistema" />
-      {secoes && <AvisoDoTopo conexoes={secoes.conexoes} abrir={() => setConexoesAbertas(true)} />}
+      {secoes && <AvisoDoTopo conexoes={secoes.conexoes} />}
       {!secoes || !vistas ? (
         <p className="cfg-lendo">Lendo…</p>
       ) : (
