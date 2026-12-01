@@ -1,6 +1,6 @@
 /*
- * Mudar a etapa pela tela de produções (#110): "Peguei" (Entrada → Produzindo), "Voltar para a Entrada" e, no #111,
- * "Entreguei" (→ Entregue). Quem clica
+ * Mudar a etapa pela tela de produções (#110): "Produzir" (Entrada → Produzindo), "Voltar para a Entrada" e, no #111,
+ * "Entregar" (→ Entregue). Quem clica
  * precisa estar ligado a um designer (o e-mail no cadastro de designers, servidor/configuracao-pessoas.mjs); qualquer
  * designer move qualquer card.
  *
@@ -23,7 +23,7 @@
  * ou no Teable) mudou a etapa depois, não desfaz. No Trello, o contrário do que a mudança fez: o card volta para a lista
  * de onde saiu e quem entrou sai (ou quem saiu entra de novo).
  *
- * O aviso do Padeiro (#139) é o Peguei feito pelo Padeiro, quando o designer abre ou cria o projeto: o designer da chave
+ * O aviso do Padeiro (#139) é o Produzir feito pelo Padeiro, quando o designer abre ou cria o projeto: o designer da chave
  * entra no card (só escrita) e na Produção (somado, se ela já tem outro), e a Produção na Entrada vai para Produzindo.
  * Os eventos levam a origem Padeiro e a hora da abertura, e seguem a regra do conflito (o atrasado fica só no
  * histórico; nada vai ao Trello por ele). A Produção Entregue não muda: fica só o evento "abriu-o-projeto". Abrir de novo
@@ -31,7 +31,7 @@
  *
  * As ações da janela do After (#147), também pela chave do Padeiro, com a origem Padeiro, a hora da ação e a regra do
  * conflito (o que chega atrasado na família fica só no histórico, e nada vai ao Trello por ele):
- * - entregar: como o Entreguei da tela (de Entrada ou Produzindo; o card vai para a saída da praça), mas sem a conferência
+ * - entregar: como o Entregar da tela (de Entrada ou Produzindo; o card vai para a saída da praça), mas sem a conferência
  *   das artes: o "entregar assim mesmo" é decidido na janela;
  * - voltar: o designer da chave sai da Produção e do card; sem ninguém, a Produção volta para a Entrada. A Entregue volta
  *   para a Entrada (o card para a entrada da praça), como na tela;
@@ -207,7 +207,7 @@ export function criarEtapaDaProducao({ producoes }) {
   }
 
   /**
-   * O aviso do Padeiro (#139): o Peguei pelo Padeiro, com a hora da abertura.
+   * O aviso do Padeiro (#139): o Produzir pelo Padeiro, com a hora da abertura.
    * @param p a Produção (producoes.doAviso)
    * @param designer { nome, membro } do designer ligado à chave
    * @param quem { id, nome } de quem os eventos dizem

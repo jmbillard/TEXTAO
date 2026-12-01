@@ -4,7 +4,7 @@
 // grava a Produção de cada card ativo. Aqui, dois cards da sessão Cinema Especial (fictícios): o criado pelo PROMeiro,
 // com designer e PRODUZINDO, vai para a praça dele (SP), em Produzindo; o legado do FilmeBOT, sem designer, casado pelo
 // nome com a exibição, vai para o bloco "Filmes · sem designer". O separador da sessão e o card com IGNORAR não
-// aparecem. A Lia pega o card do filme pelo "Peguei": ela entra no card do Trello (o espelho), e o card vai para a
+// aparecem. A Lia pega o card do filme pelo "Produzir": ela entra no card do Trello (o espelho), e o card vai para a
 // praça. No computador, claro e escuro, e no celular; sem unha e sem rolar para o lado.
 //
 // #312: os caminhos do filme. O card do filme (o da prévia) e o card da sessão ligado ao filme (Cinema Especial, a
@@ -276,7 +276,7 @@ async function principal() {
       await ctx.close();
     }
 
-    // a Lia pega o filme sem designer: entra no card do Trello, e o card fica nos Filmes (#282: o Peguei não o leva
+    // a Lia pega o filme sem designer: entra no card do Trello, e o card fica nos Filmes (#282: o Produzir não o leva
     // para a praça), em Produzindo
     {
       const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1920, height: 1000 }, colorScheme: 'light' });
@@ -284,7 +284,7 @@ async function principal() {
       const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
       if (await filmes.count()) await filmes.click();
       await cardDe(p, 'FILME ESPACIAL').waitFor();
-      await cardDe(p, 'DOUTOR MAGO').getByRole('button', { name: /Peguei/ }).click();
+      await cardDe(p, 'DOUTOR MAGO').getByRole('button', { name: /Produzir/ }).click();
       await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
       assert.ok(escritas.includes(`POST /cards/${idDoCard(3)}/idMembers`), 'a Lia entrou no card do Trello');
       // a próxima leitura do Trello não desfaz
@@ -309,7 +309,7 @@ async function principal() {
       await ctx.close();
     }
     await osCaminhosDoFilme(navegador, s);
-    console.log('ok: #239, #282: os cards de filme do Trello nas Produções (todos no bloco dos Filmes, com ou sem designer, o separador e o IGNORAR de fora, o "Peguei" espelhado no card), claro e escuro, no computador e no celular');
+    console.log('ok: #239, #282: os cards de filme do Trello nas Produções (todos no bloco dos Filmes, com ou sem designer, o separador e o IGNORAR de fora, o "Produzir" espelhado no card), claro e escuro, no computador e no celular');
   } catch (e) {
     falhou = true;
     console.error(e);
