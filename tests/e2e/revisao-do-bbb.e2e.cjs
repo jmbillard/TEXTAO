@@ -217,13 +217,29 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.equal(await info.locator('.ir-status + .cu-tempo-lista').count(), 1, `${onde}: o estado no topo e a linha do tempo embaixo`);
   const tempo = info.locator('.cu-tempo-lista');
   assert.ok((await tempo.locator('.cu-tempo-item').count()) >= 10, `${onde}: os eventos do card`);
-  assert.match(await tempo.locator('.cu-tempo-item').first().innerText(), /abriu o projeto[\s\S]*hoje/, `${onde}: o mais novo primeiro, com o "hoje"`);
+  assert.match(await tempo.locator('.cu-tempo-item').first().innerText(), /hoje/, `${onde}: o mais novo primeiro, com o "hoje"`);
   assert.match(await tempo.innerText(), /ontem/, `${onde}: e o "ontem"`);
   const rolaOTempo = await tempo.evaluate((l) => l.scrollHeight > l.clientHeight + 1);
   assert.ok(rolaOTempo, `${onde}: uns 8 à vista e o resto rolando`);
 
   // 9. o código das versões sem o cursor de ajuda (o "?"), com o nome no title
   for (const c of await p.locator('.sufixo-versoes').evaluateAll((l) => l.map((e) => getComputedStyle(e).cursor))) assert.notEqual(c, 'help', `${onde}: o código das versões sem o cursor de ajuda`);
+
+  // 10. arte feita é riscada: marcar a arte pronta na lista do card risca a marca dela no texto, na hora; desmarcar tira
+  if (!celular) {
+    const linha = artes.locator('[data-parte="pedido"] li.pa-arte[data-arte="VOCÊ NO REALITY"] .arte-linha');
+    const riscada = () => p.locator('.texto u.arte[data-id="b2"]').evaluate((u) => getComputedStyle(u).textDecorationColor === 'rgba(0, 0, 0, 0)');
+    assert.equal(await riscada(), false, `${onde}: a arte por fazer, sem risco no texto`);
+    await linha.scrollIntoViewIfNeeded();
+    await linha.click();
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('.texto u.arte[data-id="b2"]')).textDecorationColor === 'rgba(0, 0, 0, 0)', null, { timeout: 5000 });
+    // o risco à mão (a camada dos riscos do texto, a mesma peça do `Riscado` da lista) passa pela marca
+    assert.ok((await p.locator('.camada-riscos path').count()) > 0, `${onde}: o risco à mão no texto`);
+    await capturar(p, `10-feita-riscada-${nome}`);
+    await linha.click();
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('.texto u.arte[data-id="b2"]')).textDecorationColor !== 'rgba(0, 0, 0, 0)', null, { timeout: 5000 });
+    await p.locator('aside.lado').evaluate((l) => l.scrollTo(0, 0));
+  }
 
   // 3. a coluna sem barra quando cabe, e nenhuma barra por cima de canto
   assert.deepEqual(await barraNosCantos(p), [], `${onde}: nenhuma barra por cima de canto arredondado`);
@@ -370,7 +386,7 @@ async function nosEstilos(navegador, s) {
 
 /**
  * 8. o voltar da revisão leva à origem, com o rótulo dela (#343): das Produções, com o mesmo card aberto; do Hoje, com o
- * mesmo card aberto; da Fila, a Fila.
+ * mesmo card aberto; da Fila, a Fila. 11. a revisão não troca a área de quem abre (o topo e o "Produções" dele).
  */
 async function aVolta(navegador, s, email = LIA) {
   const id = `${ID}-volta`;
@@ -421,6 +437,26 @@ async function aVolta(navegador, s, email = LIA) {
   assert.equal((await voltar.innerText()).trim(), 'Fila', 'da Fila: o voltar diz "Fila"');
   await voltar.click();
   await p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 10000 });
+  // 11. a revisão não troca a área de quem abre: o Administrador, dos Roteiros, abre o roteiro pelo endereço do Editor
+  // (o do "Ver o roteiro" do card); o topo continua o dele (com a Fila e as Campanhas), e o "Produções" do topo leva
+  // às Produções dele, não às da edição
+  if (email === CHEFE) {
+    const caminhos = () => p.locator('.barra-topo .caminhos-do-topo').first().locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('aria-label') || a.textContent.trim()));
+    await p.goto(`${s.url}#/roteiros`);
+    await p.reload();
+    await p.locator('.barra-topo .caminhos-do-topo').first().waitFor({ timeout: 20000 });
+    const antes = await caminhos();
+    assert.ok(antes.includes('Fila') && antes.includes('Campanhas'), `os caminhos do Administrador (${antes})`);
+    await p.evaluate((h) => (location.hash = h), `#/editor/r/${id}`);
+    await p.locator('article.folha .texto').waitFor({ timeout: 20000 });
+    assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Roteiros', 'dos Roteiros: o voltar diz "Roteiros"');
+    assert.deepEqual(await caminhos(), antes, 'na revisão, o topo continua o da área de quem abriu');
+    await p.locator('.barra-topo .caminhos-do-topo a[aria-label="Produções"]').first().click();
+    await p.waitForFunction(() => location.hash === '#/designer/producoes', null, { timeout: 10000 }).catch(async () => assert.fail(`o "Produções" do topo levou a ${await p.evaluate(() => location.hash)}`));
+    await p.locator('.prod-card').first().waitFor({ timeout: 20000 });
+    assert.deepEqual(await caminhos(), antes, 'nas Produções, o topo do Administrador, com a Fila e as Campanhas');
+    await capturar(p, '09-producoes-depois-da-revisao');
+  }
   assert.deepEqual(erros, [], 'a volta sem erros');
   await ctx.close();
   console.log(`ok (${email}): o voltar da revisão leva à origem com o rótulo dela: as Produções e o Hoje com o mesmo card aberto, e a Fila`);

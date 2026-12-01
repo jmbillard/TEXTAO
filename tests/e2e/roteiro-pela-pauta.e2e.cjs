@@ -393,6 +393,8 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
 
   // o tablet: sem rolar para o lado
   await p.setViewportSize({ width: 900, height: 1100 });
+  // os caminhos do topo se medem de novo na largura nova (o nome some quando não cabe): espera assentar
+  await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, { timeout: 3000 }).catch(() => {});
   await p.waitForTimeout(300);
   await semRolagemDeLado(p, `o tablet no ${nome}`);
   await capturar(p, `09-roteiro-anexado-tablet-${nome}`);

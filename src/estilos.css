@@ -3754,6 +3754,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .claquete .ir-pessoas dd { margin: 0 0 0 -3px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; min-width: 0; }
 .claquete .ir-pessoas .cu-pessoa { height: 28px; padding-right: 7px; font-size: 13.5px; color: #f4f1ea; }
 .claquete .ir-pessoas .cu-pessoa:hover, .claquete .ir-pessoas .cu-pessoa[aria-expanded='true'] { background: rgb(244 241 234 / 12%); }
+/* o "você" na claquete escura: o laranja vivo (o --ultra-tinta é para o papel claro) */
+.claquete .ir-pessoas .cu-pessoa.voce .cu-nome { color: var(--ultra); }
 .claquete .ir-pessoas .vazio-a-mao { color: rgb(244 241 234 / 62%); padding-left: 3px; }
 .claquete .ir-pessoas .escolha-nome-valor { font: 500 13.5px/1.4 var(--sans); color: #f4f1ea; border-bottom: 1px dashed transparent; }
 .claquete .ir-pessoas .escolha-nome-valor:hover, .claquete .ir-pessoas .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: rgb(244 241 234 / 45%); }

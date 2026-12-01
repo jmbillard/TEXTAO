@@ -53,6 +53,7 @@ import { nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../modelo/versoe
 import { diaEmSaoPaulo } from '../modelo/pauta';
 import { cadeadoNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
+import { ehAlteracao } from '../modelo/alteracoes';
 import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
@@ -934,11 +935,14 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // o apelido da claquete aparece no topo no lugar dela (claqueteParaMostrar): redesenha quando ele muda
   useApelidos();
   // o risco à mão se escreve só na marca nova; o que já vem marcado ao abrir aparece pronto
-  const desdeDaMarca = useDesdeDaMarca([...marcadasJa, ...marcadasFora]);
+  // #343: arte feita é riscada, um padrão só: a arte pronta no card (a lista "Do pedido" da lateral) também se risca no
+  // texto, como a que já existe; marcar ou desmarcar na lista e o texto acompanha (a Produção, lida mais abaixo, avisa)
+  const [feitasNoCard, setFeitasNoCard] = useState<ReadonlySet<string>>(() => new Set());
+  const desdeDaMarca = useDesdeDaMarca([...marcadasJa, ...marcadasFora, ...feitasNoCard]);
   // "já existe" também no texto (#50): o trecho apaga, o sublinhado some e um risco à mão atravessa cada linha, numa
   // camada por cima da folha (o editor redesenha o texto a cada mudança, então nada vai dentro dele)
   const camadaDoTexto = useRef<SVGSVGElement>(null);
-  const jaNoTexto = todasAsArtes.filter((a) => marcadasJa.has(chaveDeArte(a.texto)));
+  const jaNoTexto = todasAsArtes.filter((a) => marcadasJa.has(chaveDeArte(a.texto)) || feitasNoCard.has(chaveDeArte(a.texto)));
   const redesenharRiscos = useCamadaDeRiscos(
     camadaDoTexto,
     () =>
@@ -1470,6 +1474,11 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} vazio={<span className="escolher-vago">escolher</span>} />
   );
   const pessoasDaRevisao = <PessoasDaRevisao producao={producaoDoRoteiro} editor={meta.editor ?? ''} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} />;
+  const artesDoCardLidas = producaoDoRoteiro.lida?.artesDoCard;
+  useEffect(() => {
+    const feitas = new Set((artesDoCardLidas ?? []).filter((a) => a.feita && !ehAlteracao(a.nome)).map((a) => chaveDeArte(a.nome)));
+    setFeitasNoCard((antes) => (antes.size === feitas.size && [...feitas].every((k) => antes.has(k)) ? antes : feitas));
+  }, [artesDoCardLidas]);
   const ficha = (
     <Claquete
       dados={meta}

@@ -758,6 +758,7 @@
 :root[data-estilo='careta'] .claquete .ir-pessoas :is(.cu-pessoa, .escolha-nome-valor) { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .ir-pessoas :is(.vazio-a-mao, .escolher-vago) { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete .ir-pessoas .cu-pessoa:hover { background: var(--neutro); }
+:root[data-estilo='careta'] .claquete .ir-pessoas .cu-pessoa.voce .cu-nome { color: var(--ultra-tinta); }
 :root[data-estilo='careta'] .claquete :is(.linha-tempo .modo-tempo, .tempo-c .estimada) { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c .campo-data button.vago, .campo-selo .duvida) { color: var(--tinta3); }
 :root[data-estilo='careta'] .ficha-celular .ripa-botao { color: var(--tinta2); }

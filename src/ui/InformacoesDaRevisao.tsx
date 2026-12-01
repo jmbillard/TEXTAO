@@ -131,7 +131,8 @@ export function InformacoesDaRevisao({ producao, chegou }: { producao: ProducaoD
         <b>{etapa ? ROTULO_DA_COLUNA[etapa] : 'Na revisão'}</b>
         <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>
       </div>
-      {itens.length > 0 && <ListaDoTempo itens={itens} className="ir-tempo" />}
+      {/* sem evento ainda, o vazio do card aberto */}
+      {itens.length > 0 ? <ListaDoTempo itens={itens} className="ir-tempo" /> : lida?.producao ? <Vazio pequeno className="ir-tempo">nada ainda</Vazio> : null}
     </section>
   );
 }

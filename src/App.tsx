@@ -377,7 +377,13 @@ export function App() {
   const listaDaFolha = listaDosRoteiros.current ?? (areas.includes('redator') ? 'redator' : 'roteiros');
   // a área em que a pessoa está (o seletor e a barra das telas de fora das áreas); os Roteiros (#189) são da área de onde
   // vieram
-  const areaAgora = tela.t === 'roteiros' && tela.envio ? null : tela.t === 'roteiros' ? (tela.id ? listaDaFolha : 'roteiros') === 'redator' ? 'redator' : 'designer' : areaDaTela(tela);
+  // #343: o roteiro aberto para ler (#/editor/r/…, #/redator/r/…, o "Ver o roteiro" do card) não troca a área de quem
+  // abre: o topo e os caminhos continuam os da área em que a pessoa estava (sem ela, a do Hoje dela)
+  const leituraNaArea = tela.t === 'area' && !!tela.roteiro;
+  const areaDaPessoa = useRef<Area | null>(null);
+  const areaDaTelaAgora = tela.t === 'roteiros' && tela.envio ? null : tela.t === 'roteiros' ? (tela.id ? listaDaFolha : 'roteiros') === 'redator' ? 'redator' : 'designer' : areaDaTela(tela);
+  if (!leituraNaArea && areaDaTelaAgora) areaDaPessoa.current = areaDaTelaAgora;
+  const areaAgora = leituraNaArea ? (areaDaPessoa.current ?? areaDoHoje(permissoesDeQuemUsa())) : areaDaTelaAgora;
   const voltarAosRoteiros = useCallback(() => ir(folhaDoHoje.current ? { t: 'hoje' } : listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' }), [ir, listaDaFolha]);
   // o voltar do roteiro aberto para ler (#228): para de onde a pessoa veio (a Pauta refaz a rolagem e a ficha; as
   // outras telas, a rolagem), com o rótulo do destino; sem origem conhecida, `padrao` (a lista de Roteiros)
@@ -738,7 +744,7 @@ export function App() {
   const topoDaTela = () =>
     tela.t === 'hoje' ? topoDoHoje()
     : tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))
-    : tela.t === 'area' ? topoDaArea(tela.area)
+    : tela.t === 'area' ? (tela.roteiro ? topoDaRevisao() : topoDaArea(tela.area))
     : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'roteiros' || tela.t === 'pauta' ? topoDaDesigner(tela.t)
     // o Montar mora na Pauta (#286): a Pauta aberta, com o clique que volta a ela
     : tela.t === 'montar' ? topoDaDesigner('pauta', true)
@@ -758,7 +764,7 @@ export function App() {
           aberto={tela.roteiro}
           abrir={(roteiro) => ir({ t: 'area', area: tela.area, roteiro })}
           // o roteiro aberto é a mesma tela da revisão (#248), com as permissões de quem olha
-          roteiro={(id) => <TelaEditor key={id} topo={topoDaArea(tela.area)} id={id} voltar={() => voltarDaLeitura({ t: 'area', area: tela.area })} rotuloDoVoltar={rotuloDaLeitura} abrir={(r) => ir({ t: 'area', area: tela.area, roteiro: r })} comparar={(r) => ir({ t: 'comparar', id: r })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} />}
+          roteiro={(id) => <TelaEditor key={id} topo={topoDaRevisao()} id={id} voltar={() => voltarDaLeitura({ t: 'area', area: tela.area })} rotuloDoVoltar={rotuloDaLeitura} abrir={(r) => ir({ t: 'area', area: tela.area, roteiro: r })} comparar={(r) => ir({ t: 'comparar', id: r })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} />}
           admin={pode('roteiros-de-todos')}
           // o Redator é "Roteiros" (#189): a busca, o Novo roteiro e as abas
           escrita={tela.area === 'redator' ? { abrir: abrirEscrito } : undefined}

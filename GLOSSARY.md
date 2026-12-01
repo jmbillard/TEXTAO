@@ -170,6 +170,8 @@ no mesmo endereço são uma arte só ("CONSULTE O REGULAMENTO EM EXEMPLO.COM" e 
 EXEMPLO.COM/BBB"); vale no envio novo e na leitura de um roteiro já marcado, e o card já enviado não muda sozinho.
 A marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaço tem a **pontuação sobrando**: a revisão
 avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
+**Arte feita é riscada** (#343), um padrão só em todo o PROMeiro: a pronta e a que já existe (✓) aparecem riscadas à
+mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteiro, que acompanha na hora quem marca.
 _Evitar_: GC, letreiro (no código), item
 
 **Artes a produzir**:
