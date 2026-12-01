@@ -47,7 +47,7 @@
 /* #254: a campanha é o megafone, na cor do tom dela (no lugar da bolinha) */
 .campanha-bolinha.campanha-icone { display: inline-grid; place-items: center; width: auto; height: auto; border-radius: 0; background: none; color: var(--tom); }
 .campanha:hover .campanha-bolinha { transform: scale(1.3); }
-.campanha-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.campanha-nome { min-width: 0; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; } /* #348: corta só de lado */
 .campanha-abrir { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 /* a que abre a campanha (#181): o anel no tom, em volta da pílula toda (nada de faixa na borda) */
 .campanha:has(> .campanha-abrir) { cursor: pointer; }
