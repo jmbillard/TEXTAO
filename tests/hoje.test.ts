@@ -2,7 +2,7 @@
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { areaDoHoje, blocosDoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { areaDoHoje, blocosDoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -19,7 +19,15 @@ describe('os blocos do Hoje, pelas permissões', () => {
 
   it('quem não atribui arte não vê os blocos do Designer nem a Fila; os Avisos são de todos', () => {
     expect(blocosDoHoje(doPapel('redator'))).toEqual({ colunas: [[], []], lateral: ['avisos'] });
-    expect(blocosDoHoje(doPapel('editor'))).toEqual({ colunas: [[], []], lateral: ['avisos'] });
+  });
+
+  it('o Editor (#272) vê o Recado do dia e a Minha pauta numa coluna e os Próximos dias na outra; o Produtor da edição herda', () => {
+    expect(blocosDoHoje(doPapel('editor'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos'] });
+    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos'] });
+  });
+
+  it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis', () => {
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['meus', 'recado', 'pauta'], ['chegou', 'proximos']], lateral: ['avisos', 'fila'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
@@ -141,5 +149,64 @@ describe('a marca "mudou" (#271)', () => {
     const abertos = { a: '2026-11-30T12:00:00.000Z', b: '2026-11-30T12:00:00.000Z' };
     const mudancas = [m('b', '2026-11-30T12:01:00.000Z'), m('a', '2026-11-30T12:02:00.000Z'), m('b', '2026-11-30T12:03:00.000Z')];
     expect(cardsQueMudaram(mudancas, { abertos, eu })).toEqual(['b', 'a']);
+  });
+});
+
+describe('o "hoje" do Editor (#272): a pauta do dia junto com as Produções em que ele é o editor gravado', () => {
+  const HOJE = '2026-11-30';
+  const turno = { inicio: '14:00', fim: '22:00' };
+  const na = (producao: string, dia: string, editor = 'Teo Barreto') => ({ producao, dia, editor, turno: dia === HOJE ? turno : { inicio: '06:00', fim: '15:00' } });
+  const ids = (l: readonly { card: CardDaProducao }[]) => l.map((i) => i.card.id);
+  const cards = [
+    card('pauta-1'),
+    card('pauta-2', { etapa: 'entregue' }),
+    // na pauta de hoje e com o nome dele no card: uma vez só
+    card('os-dois', { editor: 'Téo Barreto', etapa: 'produzindo' }),
+    // só com o nome dele no card: o que vai ao ar hoje, o atrasado e os dos próximos dias
+    card('gravado-hoje', { editor: 'teo barreto', exibe: HOJE, prazo: '2026-11-30T18:00:00.000Z' }),
+    card('gravado-atrasado', { editor: 'Teo Barreto', exibe: '2026-11-29', etapa: 'produzindo', prazo: '2026-11-29T21:00:00.000Z' }),
+    card('gravado-amanha', { editor: 'Teo Barreto', exibe: '2026-12-01' }),
+    // o que já passou e foi entregue, e o que vai ao ar longe demais, ficam fora
+    card('gravado-velho', { editor: 'Teo Barreto', exibe: '2026-11-27', etapa: 'entregue' }),
+    card('gravado-longe', { editor: 'Teo Barreto', exibe: '2026-12-20' }),
+    // de outro editor
+    card('do-bruno', { editor: 'Bruno Regis', exibe: HOJE }),
+    card('pauta-do-bruno'),
+    card('pauta-depois'),
+    card('pauta-e-gravado-depois', { editor: 'Teo Barreto', exibe: '2026-12-03' }),
+  ];
+  const posicoes = [na('pauta-1', HOJE), na('os-dois', HOJE), na('pauta-2', HOJE), na('pauta-do-bruno', HOJE, 'Bruno Regis'), na('pauta-depois', '2026-12-02'), na('pauta-e-gravado-depois', '2026-12-02'), na('ontem', '2026-11-29')];
+
+  it('a união sem repetir: a pauta de hoje na ordem dela, depois as do nome dele no card, pelo prazo', () => {
+    const p = pautaDoEditor({ posicoes, cards, editor: 'Teo Barreto', hoje: HOJE });
+    expect(ids(p.hoje)).toEqual(['pauta-1', 'os-dois', 'pauta-2', 'gravado-atrasado', 'gravado-hoje']);
+    expect(p.hoje.filter((i) => i.card.id === 'os-dois')).toHaveLength(1);
+    expect(p.turno).toEqual(turno);
+  });
+
+  it('os próximos dias à parte, pelo dia: o da pauta e o que vai ao ar, sem o que já está no hoje', () => {
+    const p = pautaDoEditor({ posicoes, cards, editor: 'Teo Barreto', hoje: HOJE });
+    expect(p.proximos.map((i) => [i.card.id, i.dia, i.de])).toEqual([
+      ['gravado-amanha', '2026-12-01', 'exibe'],
+      ['pauta-depois', '2026-12-02', 'pauta'],
+      ['pauta-e-gravado-depois', '2026-12-02', 'pauta'],
+    ]);
+  });
+
+  it('o card que está na pauta de hoje não aparece nos próximos dias, mesmo na pauta de amanhã também', () => {
+    const p = pautaDoEditor({ posicoes: [na('pauta-1', HOJE), na('pauta-1', '2026-12-01')], cards, editor: 'Teo Barreto', hoje: HOJE });
+    expect([ids(p.hoje), ids(p.proximos)]).toEqual([['pauta-1', 'gravado-atrasado', 'gravado-hoje', 'os-dois'], ['gravado-amanha', 'pauta-e-gravado-depois']]);
+  });
+
+  it('o card que já está em outro bloco da pessoa (os Meus cards) fica fora; sem o editor ligado, nada', () => {
+    const p = pautaDoEditor({ posicoes, cards, editor: 'Teo Barreto', hoje: HOJE, fora: new Set(['pauta-1', 'gravado-amanha']) });
+    expect(ids(p.hoje)).not.toContain('pauta-1');
+    expect(ids(p.proximos)).not.toContain('gravado-amanha');
+    expect(pautaDoEditor({ posicoes, cards, editor: null, hoje: HOJE })).toEqual({ hoje: [], proximos: [], turno: null });
+  });
+
+  it('a posição sem o card (apagado ou arquivado) fica fora; sem posição hoje, sem turno', () => {
+    const p = pautaDoEditor({ posicoes: [na('sumiu', HOJE), na('pauta-depois', '2026-12-02')], cards: [card('pauta-depois')], editor: 'Teo Barreto', hoje: HOJE });
+    expect([ids(p.hoje), ids(p.proximos), p.turno]).toEqual([[], ['pauta-depois'], null]);
   });
 });

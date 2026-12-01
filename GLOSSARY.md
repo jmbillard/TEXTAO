@@ -203,6 +203,18 @@ do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma id
 O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, com quando cada card chegou e o
 **Produzir**: o card vai para os Meus cards, com o desfazer.
 
+**Minha pauta** (no Hoje):
+O bloco do Editor (#272) com o **hoje do editor**: a **união** das claquetes dele na pauta do dia (na ordem da pauta)
+com as Produções em que ele é o **editor gravado** (o editor do Roteiro ligado), sem repetir o card. A Produção só com o
+nome dele entra pelo dia em que vai ao ar (hoje; sem o dia ou num dia que passou, enquanto a arte não foi entregue).
+Na cabeça, o turno e a ilha de hoje ("14:00–22:00 · AVID 3"); em cada item, a etapa da arte como a Pauta escreve
+("Arte OK", "Produzindo") e, na arte pronta, o copiar das **bases**. A regra é `pautaDoEditor` (`src/modelo/hoje.ts`).
+Não confundir com a "Minha pauta" da Pauta da edição (a mesma ideia, só com a pauta, dia a dia).
+
+**Próximos dias** (no Hoje):
+O bloco do Editor (#272) com as claquetes dele na pauta dos próximos seis dias e as Produções com o nome dele que vão
+ao ar neles, pelo dia ("na pauta amanhã", "vai ao ar qua 2/12"), sem o que já está na Minha pauta.
+
 **Produzir** (o botão):
 O botão que leva o card da Entrada para Produzindo: quem clica entra como designer (no card do Trello também) e, no
 Hoje, o card vai para os Meus cards. A caixinha do desfazer diz "Produzindo <claquete>". Na edição, leva a claquete para

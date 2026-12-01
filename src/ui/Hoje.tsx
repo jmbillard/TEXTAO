@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, mudarArteDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { armazenamento, lerAvisosDoHoje, lerHoje, lerProducaoAberta, mudarArteDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
 import { blocosDoHoje, comOCardNoHoje, comPrazoHoje, quandoChegou, type CardsDoHoje, type IdDoBloco } from '../modelo/hoje';
@@ -8,7 +8,8 @@ import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje
 import { caminhosDoCard } from '../modelo/caminhosDoCard';
 import { separarAsAlteracoes, semOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { hojeEmSaoPaulo } from '../modelo/prazo';
+import { diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
+import { ROTULO_DA_ETAPA_NA_PAUTA } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { BotoesDaEtapa, CardDaTela, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
@@ -28,13 +29,18 @@ import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS, pendentes } from './fila';
 import { dataPorExtenso, haQuantoTempo } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
+import { RecadoDoDia } from './MesaDaPauta';
+import { turnoEscrito } from './pecasDaPauta';
 import './hoje.css';
 
 /* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Uma mesa de blocos por assunto,
    escolhidos pelas permissões (src/modelo/hoje.ts): duas colunas de trabalho e, à direita, os Avisos (#270) e a Fila; no
    celular, os Avisos primeiro, as colunas e a Fila no fim. Os blocos do Designer: Meus cards (as artes, o prazo, marcar
    a arte, copiar a saída e o Entregue) e Chegou (o Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma
-   `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. */
+   `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Os do
+   Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
+   Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
+   etapa da arte escrita como na Pauta e, na arte pronta, o copiar das bases. */
 
 /** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. */
 export function BlocoDoHoje({ id, titulo, sub, n, rotulo, children }: { id: IdDoBloco; titulo: string; sub?: string; n?: number; rotulo?: string; children: ReactNode }) {
@@ -75,13 +81,23 @@ function ArtesNoItem({ artes, marcar }: { artes: ArteDoCard[]; marcar?: (a: Arte
   );
 }
 
-/** O copiar da saída da arte do card (#269), o mesmo dos caminhos do card aberto (o `BotaoDeCopiar` só ícone); sem a
-    saída inteira (sem atração, sem a pasta), não aparece. */
-function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes'] }) {
+/** O nome do caminho no copiar do item: a saída da arte (os Meus cards do Designer) ou as bases (a arte pronta do Editor). */
+const NOME_DO_COPIAR = { saida: 'a saída da arte', bases: 'as bases' } as const;
+
+/** O copiar de um caminho do card no item (#269: a saída da arte; #272: as bases), o mesmo dos caminhos do card aberto
+    (o `BotaoDeCopiar` só ícone); sem o caminho inteiro (sem atração, sem a pasta), não aparece. */
+function CopiarOCaminho({ c, extras, raizes, qual }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes']; qual: keyof typeof NOME_DO_COPIAR }) {
   const tipo = extras?.categoria || categoriaDaAtracao(c.atracao);
-  const saida = caminhosDoCard({ claquete: c.claquete, pastas: c.atracao || extras?.pastas?.doFilme ? (extras?.pastas ?? null) : null, raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
-  if (!saida.completo || !saida.texto) return null;
-  return <BotaoDeCopiar icone texto={saida.texto} rotulo="Copiar a saída da arte" descricao={`Copiar a saída da arte: ${saida.texto}`} />;
+  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: c.atracao || extras?.pastas?.doFilme ? (extras?.pastas ?? null) : null, raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null })[qual];
+  if (!caminho.completo || !caminho.texto) return null;
+  const nome = NOME_DO_COPIAR[qual];
+  return <BotaoDeCopiar icone texto={caminho.texto} rotulo={`Copiar ${nome}`} descricao={`Copiar ${nome}: ${caminho.texto}`} />;
+}
+
+/** O card mudou (o card aberto, a releitura): no mesmo lugar da pauta do Editor, quando está nela. */
+function comOCardNaPauta(p: PautaDoEditorNoHoje | null, c: CardDaProducao): PautaDoEditorNoHoje | null {
+  if (!p || ![...p.hoje, ...p.proximos].some((i) => i.card.id === c.id)) return p;
+  return { ...p, hoje: p.hoje.map((i) => (i.card.id === c.id ? { ...i, card: c } : i)), proximos: p.proximos.map((i) => (i.card.id === c.id ? { ...i, card: c } : i)) };
 }
 
 /** A Fila no Hoje: quantos roteiros esperam a revisão e há quanto o mais antigo chegou, com o Revisar. */
@@ -198,7 +214,10 @@ function AvisoNoHoje({ a, hoje, abrir, tirar }: { a: AvisoDoHoje; hoje: string; 
 export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
-  const temOsDoDesigner = [...blocos.colunas[0], ...blocos.colunas[1]].some((b) => b === 'meus' || b === 'chegou');
+  const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
+  const temOsDoDesigner = doTrabalho.some((b) => b === 'meus' || b === 'chegou');
+  const temOsDoEditor = doTrabalho.some((b) => b === 'pauta' || b === 'proximos');
+  const temBlocos = temOsDoDesigner || temOsDoEditor;
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
   const [cardsDoServidor, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
@@ -206,6 +225,9 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const apagadas = useApagadas();
   const cards = useMemo(() => (apagadas.size ? { meus: cardsDoServidor.meus.filter((c) => !apagadas.has(c.id)), chegou: cardsDoServidor.chegou.filter((c) => !apagadas.has(c.id)) } : cardsDoServidor), [cardsDoServidor, apagadas]);
   const [extras, setExtras] = useState<Record<string, ExtrasDoCardNoHoje>>({});
+  // a pauta do Editor (#272): o hoje dele e os próximos dias, sem o card apagado no card aberto
+  const [pautaDoServidor, setPauta] = useState<PautaDoEditorNoHoje | null>(null);
+  const pauta = useMemo(() => (pautaDoServidor && apagadas.size ? { ...pautaDoServidor, hoje: pautaDoServidor.hoje.filter((i) => !apagadas.has(i.card.id)), proximos: pautaDoServidor.proximos.filter((i) => !apagadas.has(i.card.id)) } : pautaDoServidor), [pautaDoServidor, apagadas]);
   // a marca "mudou" (#271): os cards que outra pessoa mudou depois da última vez que a pessoa os abriu
   const [mudou, setMudou] = useState<ReadonlySet<string>>(new Set());
   const [erro, setErro] = useState('');
@@ -219,7 +241,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   const reler = useRef<() => void>(() => {});
   useRelerQuandoMudar(useCallback(() => reler.current(), []));
   useEffect(() => {
-    if (!temOsDoDesigner) return;
+    if (!temBlocos) return;
     let vivo = true;
     const ler = (primeira: boolean) =>
       lerHoje().then(
@@ -228,6 +250,7 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
           setLido(d);
           setCards({ meus: d.meus, chegou: d.chegou });
           setExtras(d.extras);
+          setPauta(d.pauta ?? null);
           setMudou(new Set(d.mudou ?? []));
           setErro('');
           setHoje(hojeEmSaoPaulo());
@@ -246,10 +269,16 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
       clearInterval(t);
       document.removeEventListener('visibilitychange', deNovo);
     };
-  }, [temOsDoDesigner]);
+  }, [temBlocos]);
 
   /** O card que mudou (a etapa, o card aberto, o prazo) vai para o bloco certo, na hora. */
-  const aplicar = useCallback((c: CardDaProducao) => designer && setCards((h) => comOCardNoHoje(h, c, designer)), [designer]);
+  const aplicar = useCallback(
+    (c: CardDaProducao) => {
+      if (designer) setCards((h) => comOCardNoHoje(h, c, designer));
+      setPauta((p) => comOCardNaPauta(p, c));
+    },
+    [designer],
+  );
   const etapa = useEtapaDoCard({ designer, aplicar, reler: () => reler.current() });
   const prazo = useDefinirPrazo(aplicar);
   // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
@@ -330,12 +359,17 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
   useEffect(() => {
     if (outraCaixinha) setCaixinhaDoAviso(null);
   }, [outraCaixinha?.id]);
-  const cardAberto = aberta && ([...cards.meus, ...cards.chegou].find((c) => c.id === aberta.card.id) ?? aberta.card);
+  const daPauta = pauta ? [...pauta.hoje, ...pauta.proximos].map((i) => i.card) : [];
+  const cardAberto = aberta && ([...cards.meus, ...cards.chegou, ...daPauta].find((c) => c.id === aberta.card.id) ?? aberta.card);
 
   const meus = cards.meus.filter((c) => casa(c, busca));
   const chegou = cards.chegou.filter((c) => casa(c, busca));
   const buscando = !!busca.trim();
   const nComPrazoHoje = comPrazoHoje(cards.meus, hoje).length;
+  const minhaPauta = (pauta?.hoje ?? []).filter((i) => casa(i.card, busca));
+  const proximos = (pauta?.proximos ?? []).filter((i) => casa(i.card, busca));
+  // o resumo do Editor: quantas do hoje dele já têm a arte entregue (a contagem do dia da Pauta)
+  const nComArte = (pauta?.hoje ?? []).filter((i) => i.card.etapa === 'entregue').length;
 
   const item = (c: CardDaProducao, seu: boolean) => (
     <CardDaTela
@@ -346,13 +380,69 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
       abrir={(el) => abrir(c, el)}
       forma={
         seu
-          ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} /> }
+          ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarOCaminho c={c} extras={extras[c.id]} raizes={lido.raizes} qual="saida" /> }
           : { forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span> }
       }
     />
   );
 
+  /** O item da pauta do Editor (#272): o card sem os botões da etapa (a edição se entrega no card aberto), a etapa da
+      arte escrita como na Pauta ("Arte OK") e, nos Próximos dias, o dia; na arte pronta, o copiar das bases. */
+  const itemDaPauta = (c: CardDaProducao, dia?: { dia: string; de: 'pauta' | 'exibe' }) => (
+    <CardDaTela
+      como="div"
+      c={c}
+      hoje={hoje}
+      acoes={null}
+      abrir={(el) => abrir(c, el)}
+      forma={{
+        forma: 'item',
+        mudou: mudou.has(c.id) && aberta?.card.id !== c.id,
+        depoisDoPrazo: (
+          <>
+            <span className="pauta-producao" data-etapa={c.etapa}>
+              <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[c.etapa]}</span>
+            </span>
+            {dia && <span className="hoje-dia">{dia.de === 'pauta' ? `na pauta ${diaEscrito(dia.dia, hoje)}` : `vai ao ar ${diaEscrito(dia.dia, hoje)}`}</span>}
+          </>
+        ),
+        antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarOCaminho c={c} extras={extras[c.id]} raizes={lido.raizes} qual="bases" />,
+      }}
+    />
+  );
+
   const bloco = (id: IdDoBloco): ReactNode => {
+    if (id === 'recado') {
+      // o recado do dia da coordenação (a peça da Pauta), abrindo a vaga quando chega e fechando quando sai
+      const recado = pauta?.recado ?? [];
+      return (
+        <Vagas key={id} itens={recado.length ? [id] : []} chave={(k) => k}>
+          {() => <RecadoDoDia linhas={recado} dia={hoje} hoje={hoje} />}
+        </Vagas>
+      );
+    }
+    if (id === 'pauta') {
+      const sub = [turnoEscrito(pauta?.turno ?? null), pauta?.ilha ?? ''].filter(Boolean).join(' · ');
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Minha pauta" sub={sub || undefined} n={minhaPauta.length} rotulo={`${minhaPauta.length} ${minhaPauta.length === 1 ? 'claquete sua hoje' : 'claquetes suas hoje'}`}>
+          <ul className="hoje-lista">
+            <Vagas itens={minhaPauta} chave={(i) => i.card.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>{pauta?.erro ? 'a Pauta não respondeu' : 'nada na sua pauta hoje'}</Vazio>}>
+              {(i) => itemDaPauta(i.card)}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
+    }
+    if (id === 'proximos')
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Próximos dias" n={proximos.length} rotulo={`${proximos.length} ${proximos.length === 1 ? 'claquete nos próximos dias' : 'claquetes nos próximos dias'}`}>
+          <ul className="hoje-lista">
+            <Vagas itens={proximos} chave={(i) => i.card.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada nos próximos dias</Vazio>}>
+              {(i) => itemDaPauta(i.card, i)}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
     if (id === 'meus')
       return (
         <BlocoDoHoje key={id} id={id} titulo="Meus cards" n={meus.length} rotulo={`${meus.length} ${meus.length === 1 ? 'card seu' : 'cards seus'}`}>
@@ -403,14 +493,24 @@ export function Hoje({ topo, volta = null, irParaAFila }: { topo: ReactNode; /**
               <h1>
                 Hoje <small>{dataPorExtenso(hoje)}</small>
               </h1>
-              {temOsDoDesigner && lido && (
+              {temBlocos && lido && (
                 <p className="hoje-resumo">
-                  <span>
-                    <NumeroQueConta valor={cards.meus.length} um="card seu" varios="cards seus" />
-                  </span>
-                  <ItemQueAbre ver={nComPrazoHoje > 0} classe="hoje-resumo-prazo">
-                    <NumeroQueConta valor={nComPrazoHoje} um="com prazo hoje" varios="com prazo hoje" />
-                  </ItemQueAbre>
+                  {temOsDoDesigner && (
+                    <>
+                      <span>
+                        <NumeroQueConta valor={cards.meus.length} um="card seu" varios="cards seus" />
+                      </span>
+                      <ItemQueAbre ver={nComPrazoHoje > 0} classe="hoje-resumo-prazo">
+                        <NumeroQueConta valor={nComPrazoHoje} um="com prazo hoje" varios="com prazo hoje" />
+                      </ItemQueAbre>
+                    </>
+                  )}
+                  {/* o do Editor (#272): a contagem do dia da Pauta, "1 de 3 com a arte entregue" */}
+                  {temOsDoEditor && pauta && (
+                    <span className="hoje-resumo-arte">
+                      <NumeroQueConta valor={nComArte} um={`de ${pauta.hoje.length} com a arte entregue`} varios={`de ${pauta.hoje.length} com a arte entregue`} />
+                    </span>
+                  )}
                 </p>
               )}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />

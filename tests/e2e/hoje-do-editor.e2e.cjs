@@ -1,0 +1,308 @@
+// Ponta a ponta dos blocos do Editor no Hoje (#272), rodado à parte do vitest: `npm run e2e:hoje-do-editor`.
+//
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable de mentira e
+// pessoas fictícias. O Téo (Editor) tem, hoje, o dia publicado no PROMeiro (a virada ligada: a ilha AVID 3, das 14h às
+// 22h, e o recado do dia) com a Cozinha (a arte pronta) e o Show; amanhã, o Rio Verão (da pauta do Teable). O Jogo
+// Final não está na pauta, mas tem o nome do Téo no card (o editor do Roteiro ligado), como o Show.
+// Confere, no navegador:
+// 1. o Téo abre o PROMeiro e cai no Hoje: o Recado do dia, a Minha pauta (o turno e o AVID na cabeça; a Cozinha com
+//    "Arte OK" e o copiar das bases, o Show com "Produzindo") e os Próximos dias (o Rio Verão, "na pauta amanhã"); o
+//    resumo "1 de 2 com a arte entregue";
+// 2. o nome dele gravado no card: o Jogo entra na Minha pauta e o Show (na pauta e com o nome dele) continua uma vez só;
+// 3. o card sem pauta: a Rita, editora sem pauta hoje, vê só o card com o nome dela;
+// 4. copiar as bases leva o caminho da regra (EDIT, a categoria, a atração e a claquete);
+// 5. o clique no item abre o card aberto universal, no ponto de vista do editor (o "Entregar" da edição);
+// 6. a busca na lupa do topo filtra os blocos;
+// 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, barra sobre canto arredondado, nada
+//    sai do bloco) e nada vaza, nos 5 estilos, no claro e no escuro, e no celular (os blocos um embaixo do outro).
+//
+// Nomes, e-mails e caminhos fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
+// NODE_PATH=$(npm root -g) npm run e2e:hoje-do-editor
+// Com CAPTURAS=pasta, grava as capturas (densidade 2): só com a pauta, com o card sem pauta e com os dois sem repetir,
+// no computador e no celular, claro e escuro, e uma por estilo no computador claro. Com SO=antes, só as capturas da tela
+// como ela está (para o antes e depois de outra versão do código), sem as conferências.
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const RAIZ = join(__dirname, '..', '..');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:hoje-do-editor');
+  process.exit(2);
+}
+
+const CAPTURAS = process.env.CAPTURAS || '';
+const SO_ANTES = process.env.SO === 'antes';
+const CHEFE = 'chefe.ficticia@exemplo.com';
+const TEO = 'teo.barreto@exemplo.com';
+const RITA = 'rita.campos@exemplo.com';
+
+const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
+const sp = (iso, h) => new Date(`${iso}T${h}:00-03:00`).toISOString();
+const ha = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
+const amanha = mais(hoje, 1);
+
+const COZINHA = `Cozinha de Vó ${dm(hoje)} SP`;
+const SHOW = `Show da Tarde ${dm(hoje)} SP`;
+const JOGO = `Jogo Final ${dm(hoje)} SP`;
+const RIO = `Rio Verão ${dm(amanha)} SP`;
+const NOVELA = `Novela Sinfonia ${dm(hoje)} SP`;
+const RECADO = 'Reunião de pauta às 17h na ilha 2';
+
+const EDITORES = { teo: { id: 'recEdTeo', title: 'Téo Barreto' }, bruno: { id: 'recEdBruno', title: 'Bruno Regis' } };
+const naPauta = (id, claquete, editor, dia) => ({ id, fields: { claquete, key: claquete.toUpperCase(), editor, data: sp(dia, '00:00'), expediente_inicio: sp(dia, '06:00'), expediente_fim: sp(dia, '15:00'), anotacao: null, alterado_em: sp(dia, '05:00') } });
+const arte = (id, claquete, extra = {}) => ({ id, fields: { card_ID: '', claquete, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'VINHETA | HOJE', praca: null, filme: null, data_entrada: ha(2), ...extra } });
+const ARTE = [arte('recArCozinha', COZINHA, { status: '["ENTREGUE"]', entregue: true }), arte('recArShow', SHOW), arte('recArJogo', JOGO, { designers: '["Lia Moraes"]' }), arte('recArRio', RIO, { status: '[]', designers: null }), arte('recArNovela', NOVELA)];
+const ATRACOES = [{ id: 'recAtr1', fields: { atracao: 'Cozinha de Vó', categoria: 'Variedades' } }];
+
+const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
+
+async function montar() {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
+  const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
+  const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
+  const registros = {
+    // amanhã vem da pauta do Teable; hoje, do dia publicado no PROMeiro (a virada ligada)
+    EDICAO_producao: [naPauta('recPtRio', RIO, EDITORES.teo, amanha)],
+    ARTE_producao: ARTE,
+    atracoes: ATRACOES,
+    editores: [
+      { id: 'recEdTeo', fields: { editor: 'Téo Barreto', email: TEO } },
+      { id: 'recEdBruno', fields: { editor: 'Bruno Regis', email: 'bruno.regis@exemplo.com' } },
+      { id: 'recEdRita', fields: { editor: 'Rita Campos', email: RITA } },
+    ],
+    KEY_editores: [],
+    designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } }],
+  };
+  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', atracoes: 'atracoes_e2e', editores: 'editores_e2e', KEY_editores: 'key_editores_e2e', designers: 'designers_e2e' }, { registros });
+  const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+  const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
+  const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, PAUTA_NO_TEABLE: 'sim', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' };
+  const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores' }, { buscar: teable });
+  const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
+  const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { ...h(email), ...init.headers } });
+  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  const em = new Date().toISOString();
+  for (const [email, nome] of [[TEO, 'Téo Barreto'], [RITA, 'Rita Campos']]) s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', 'editor', 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(email, nome, em);
+  for (const email of [CHEFE, TEO, RITA]) await como(email)('/eu/tour', { method: 'POST' });
+  // a atração da Cozinha, ligada no card (o vocabulário do Teable de mentira não tem as keys): as bases saem dela
+  s.db.prepare('UPDATE producoes SET atracao = ? WHERE claquete = ?').run('Cozinha de Vó', COZINHA);
+  // o dia de hoje publicado pela coordenação, gravado no Teable (a virada): a ilha AVID 3, o turno e o recado
+  s.db.prepare("INSERT INTO ilhas (id, tipo, numero, nome, por, em) VALUES ('ilha-avid-3', 'AVID', '3', '', ?, ?)").run(CHEFE, em);
+  const posicoes = [
+    { id: 'pos-teo', turno: 'tarde', editor: 'Téo Barreto', ilha: 'ilha-avid-3', horario: '14h às 22h', demandas: [{ id: 'd-cozinha', texto: COZINHA }, { id: 'd-show', texto: SHOW }] },
+    { id: 'pos-bruno', turno: 'manha', editor: 'Bruno Regis', ilha: '', horario: '6h às 15h', demandas: [{ id: 'd-novela', texto: NOVELA }] },
+  ];
+  const put = await como(CHEFE)(`/montar-pauta?dia=${hoje}`, { method: 'PUT', body: JSON.stringify({ posicoes, recado: RECADO }) });
+  assert.equal(put.status, 200, `o dia montado: ${await put.text()}`);
+  assert.equal((await como(CHEFE)(`/montar-pauta/publicar?dia=${hoje}`, { method: 'POST', body: '{}' })).status, 200, 'o dia publicado');
+  s.db.prepare('INSERT INTO pauta_no_teable_dias (dia, em, erro) VALUES (?, ?, NULL) ON CONFLICT (dia) DO UPDATE SET em = excluded.em, erro = NULL').run(hoje, em);
+  return { s, como };
+}
+
+/** O nome do editor gravado no card: o Roteiro ligado, com o editor na meta. */
+function gravarOEditor(db, editor, claquetes) {
+  const agora = new Date().toISOString();
+  const id = `rot-${editor.split(' ')[0].normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase()}`;
+  db.prepare("INSERT INTO roteiros (id, meta, doc, revisao, criado_em, atualizado_em, dono_email, dono_nome, publico) VALUES (?, ?, '{}', 1, ?, ?, 'redacao@exemplo.com', 'Redação', 1) ON CONFLICT (id) DO NOTHING").run(id, JSON.stringify({ editor }), agora, agora);
+  for (const c of claquetes) db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run(id, c);
+}
+
+async function abrir(b, s, email, { celular = false, modo = 'claro' } = {}) {
+  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${s.url}#/`);
+  await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
+  if (!SO_ANTES) await p.locator('.hoje-bloco[data-bloco="pauta"]').waitFor({ timeout: 15000 });
+  await p.waitForTimeout(900);
+  return { ctx, p, erros };
+}
+const ok = (t) => console.log(`  ✓ ${t}`);
+const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
+async function capturar(p, nome) {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await quieta(p);
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
+}
+const claquetes = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
+const item = (p, bloco, inicio) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .vaga-y:not(.saindo) .prod-card`, { has: p.locator('.prod-claquete', { hasText: inicio }) }).first();
+async function coerente(p, onde) {
+  await quieta(p);
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
+  assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
+  assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
+  assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${onde}: nada vaza para o lado`);
+  const unhas = await p.evaluate(() =>
+    [...document.querySelectorAll('.hoje-pagina *')].filter((e) => {
+      const c = getComputedStyle(e);
+      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
+    }).map((e) => e.className),
+  );
+  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  const regras = [
+    { onde: 'a mesa', filhos: '.hoje-mesa' },
+    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco' },
+    { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
+  ];
+  assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
+}
+
+/** As capturas de uma pessoa no computador e no celular, claro e escuro. */
+async function capturasDe(b, s, email, nome) {
+  for (const celular of [false, true])
+    for (const modo of ['claro', 'escuro']) {
+      const { ctx, p, erros } = await abrir(b, s, email, { celular, modo });
+      if (!SO_ANTES) await coerente(p, `${nome} no ${celular ? 'celular' : 'computador'} ${modo}`);
+      await capturar(p, `${nome}-${celular ? 'celular' : 'computador'}-${modo}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+}
+
+async function rodar() {
+  const { s, como } = await montar();
+  const b = await chromium.launch();
+  try {
+    if (SO_ANTES) {
+      gravarOEditor(s.db, 'Téo Barreto', [SHOW, JOGO]);
+      gravarOEditor(s.db, 'Rita Campos', [NOVELA]);
+      await capturasDe(b, s, TEO, 'hoje-editor-os-dois');
+      await capturasDe(b, s, RITA, 'hoje-editor-card-sem-pauta');
+      console.log('ok: as capturas de antes em', CAPTURAS);
+      return;
+    }
+    /* ---------- 1. só a pauta ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s, TEO);
+      assert.equal(await p.locator('.caminhos-do-topo > a[aria-current="page"]').getAttribute('aria-label'), 'Hoje');
+      // a ordem dos blocos: o Recado e a Minha pauta numa coluna, os Próximos dias na outra, os Avisos à direita
+      assert.deepEqual(await p.locator('.hoje-coluna').evaluateAll((cs) => cs.map((c) => [...c.querySelectorAll('.hoje-bloco, .pauta-recado')].map((e) => e.dataset.bloco ?? 'recado'))), [['recado', 'pauta'], ['proximos']]);
+      assert.match(await p.locator('.pauta-recado').innerText(), new RegExp(`RECADO DO DIA · HOJE\\s+${RECADO}\\s+da coordenação`, 'i'));
+      const cabeca = p.locator('.hoje-bloco[data-bloco="pauta"] .hoje-bloco-cabeca');
+      assert.match(await cabeca.innerText(), /Minha pauta\s+14:00–22:00 · AVID 3\s+2/);
+      assert.deepEqual(await claquetes(p, 'pauta'), [COZINHA, SHOW]);
+      assert.deepEqual(await claquetes(p, 'proximos'), [RIO]);
+      assert.match(await item(p, 'pauta', 'Cozinha').innerText(), /Arte OK/);
+      assert.match(await item(p, 'pauta', 'Show').innerText(), /Produzindo/);
+      assert.match(await item(p, 'proximos', 'Rio').innerText(), /Entrada.*na pauta amanhã/s);
+      assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /1 de 2 com a arte entregue/);
+      ok('o Recado do dia, a Minha pauta (o turno, o AVID, "Arte OK" e "Produzindo") e os Próximos dias; o resumo');
+      // a arte pronta com o copiar das bases; a que não está pronta, sem
+      assert.equal(await item(p, 'pauta', 'Show').getByRole('button', { name: 'Copiar as bases' }).count(), 0);
+      await item(p, 'pauta', 'Cozinha').getByRole('button', { name: 'Copiar as bases' }).click();
+      const copiado = await p.evaluate(() => navigator.clipboard.readText());
+      assert.equal(copiado, `EDIT SP\\VARIEDADES\\COZINHA DE VO\\COZINHA DE VÓ ${dm(hoje).replace("/", "-")} SP`, `as bases: ${copiado}`);
+      ok(`a arte pronta com o copiar das bases (${copiado})`);
+      assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
+      await coerente(p, 'só a pauta');
+      await capturar(p, 'hoje-editor-com-pauta-computador-claro');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    if (CAPTURAS) await capturasDe(b, s, TEO, 'hoje-editor-com-pauta');
+
+    /* ---------- 2. o nome dele gravado no card: a união sem repetir ---------- */
+    gravarOEditor(s.db, 'Téo Barreto', [SHOW, JOGO]);
+    {
+      const { ctx, p, erros } = await abrir(b, s, TEO);
+      assert.deepEqual(await claquetes(p, 'pauta'), [COZINHA, SHOW, JOGO]);
+      assert.equal((await claquetes(p, 'pauta')).filter((c) => c === SHOW).length, 1, 'o Show, na pauta e com o nome dele, uma vez só');
+      assert.deepEqual(await claquetes(p, 'proximos'), [RIO]);
+      assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /1 de 3 com a arte entregue/);
+      ok('o Jogo (só com o nome dele no card) entra na Minha pauta, e o Show continua uma vez só');
+      // a lupa do topo filtra os blocos
+      await p.keyboard.press('/');
+      await p.keyboard.type('jogo');
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="pauta"] .vaga-y:not(.saindo) .prod-card').length === 1);
+      await quieta(p);
+      assert.deepEqual(await claquetes(p, 'pauta'), [JOGO]);
+      assert.deepEqual(await claquetes(p, 'proximos'), [], 'nada nos próximos dias com o termo');
+      await capturar(p, 'hoje-editor-busca-computador-claro');
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="pauta"] .vaga-y:not(.saindo) .prod-card').length === 3);
+      ok('a busca na lupa do topo filtra os blocos do Editor');
+      // o clique abre o card aberto universal, no ponto de vista do editor (o "Entregar" da edição)
+      await item(p, 'pauta', 'Show').locator('.prod-claquete').click();
+      const card = p.getByRole('dialog');
+      await card.locator('.cu-colunas').waitFor();
+      await card.locator('.cu-entregar-edicao').waitFor();
+      assert.equal(await card.locator('.cu-trello').count(), 0, 'o editor não vê o Trello');
+      await coerente(p, 'o card aberto do editor');
+      await capturar(p, 'hoje-editor-card-aberto-computador-claro');
+      await p.keyboard.press('Escape');
+      await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
+      ok('o clique no item abre o card aberto universal, com o "Entregar" da edição');
+      await coerente(p, 'os dois sem repetir');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 3. o card sem pauta: a Rita não está na pauta, mas tem o nome no card ---------- */
+    gravarOEditor(s.db, 'Rita Campos', [NOVELA]);
+    {
+      const { ctx, p, erros } = await abrir(b, s, RITA);
+      assert.deepEqual(await claquetes(p, 'pauta'), [NOVELA]);
+      assert.deepEqual(await claquetes(p, 'proximos'), []);
+      assert.equal((await p.locator('.hoje-bloco[data-bloco="pauta"] .hoje-bloco-cabeca').innerText()).includes('AVID'), false, 'sem posição hoje, sem turno nem ilha');
+      assert.match(await p.locator('.hoje-bloco[data-bloco="proximos"]').innerText(), /nada nos próximos dias/);
+      ok('a Rita, sem pauta hoje, vê o card com o nome dela na Minha pauta');
+      await coerente(p, 'o card sem pauta');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 4. as capturas e os 5 estilos ---------- */
+    if (CAPTURAS) {
+      await capturasDe(b, s, TEO, 'hoje-editor-os-dois');
+      await capturasDe(b, s, RITA, 'hoje-editor-card-sem-pauta');
+    } else
+      for (const celular of [false, true]) {
+        const { ctx, p, erros } = await abrir(b, s, TEO, { celular });
+        await coerente(p, `o Hoje do editor no ${celular ? 'celular' : 'computador'}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+      assert.equal((await como(TEO)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
+      for (const modo of ['claro', 'escuro']) {
+        const { ctx, p, erros } = await abrir(b, s, TEO, { modo });
+        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+        await coerente(p, `o Hoje do editor no ${estilo} ${modo}`);
+        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-editor-os-dois-computador-claro-${estilo}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    }
+    assert.equal((await como(TEO)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
+    ok('os 5 estilos, no claro e no escuro, e o celular: as checagens de coerência e nada vaza');
+  } finally {
+    await b.close();
+    await s.descer();
+  }
+}
+
+rodar().then(
+  () => {
+    console.log('ok: os blocos do Editor no Hoje (#272)');
+    process.exit(0);
+  },
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

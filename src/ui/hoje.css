@@ -73,6 +73,14 @@
 .prod-card.item .prod-artes { font-size: 12px; }
 .hoje-chegou { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
 
+/* os itens do Editor (#272): a etapa da arte escrita como na Pauta ("Arte OK" em verde, "Produzindo" na cor de
+   destaque) na frente da linha, e o dia dos Próximos dias no cinza de "quando chegou" */
+.prod-card.item .prod-linha > .pauta-producao { order: -1; display: inline; padding: 0; font: 400 12px/1.35 var(--sans); }
+.hoje-dia { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+/* o recado do dia (o da Pauta) no Hoje: sem a margem de baixo da Pauta (a coluna já separa os blocos) */
+.hoje-mesa .pauta-recado { margin: 0; }
+.hoje-resumo-arte .ct-num { color: var(--ultra-tinta, var(--ultra)); }
+
 /* as artes do item: as pílulas da arte (a `ArteDaProducao` com `chip`), a bolinha numerada e o nome; a feita, riscada */
 .artes.so-lista.pa-artes.hoje-artes { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; margin: 2px 0; padding: 0; --vaga-gap: 4px; }
 .artes.so-lista.pa-artes.hoje-artes li.pa-arte.chip { display: inline-flex; padding: 0; border-radius: 12px; }

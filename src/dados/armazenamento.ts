@@ -1400,7 +1400,8 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
-import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type SemanaDaPauta } from '../modelo/pauta';
+import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
+import type { ProximoDoEditor } from '../modelo/hoje';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
 import type { FotoDoDia } from '../modelo/fotoDaPlanilha';
@@ -2030,9 +2031,22 @@ export interface ExtrasDoCardNoHoje {
   ajusteDosCaminhos?: AjusteDosCaminhos | null;
   entradaEm?: string | null;
 }
-/** A leitura do Hoje (#269): os blocos do Designer (os Meus cards e o que Chegou) e as raízes das pastas. */
+/** A pauta do Editor no Hoje (#272, `pautaDoEditor`): o hoje dele e os próximos dias, o turno e a ilha de hoje e o
+    recado do dia; com a Pauta fora do ar, o motivo em `erro`. */
+export interface PautaDoEditorNoHoje {
+  editor: string;
+  hoje: { card: CardDaProducao }[];
+  proximos: ProximoDoEditor[];
+  turno: Turno | null;
+  ilha: string;
+  recado: LinhaDaPauta[];
+  erro?: string;
+}
+/** A leitura do Hoje (#269): os blocos do Designer (os Meus cards e o que Chegou), os do Editor (#272, `pauta`) e as
+    raízes das pastas. */
 export interface LeituraDoHoje {
-  voce: { designer: string | null };
+  voce: { designer: string | null; editor?: string | null };
+  pauta?: PautaDoEditorNoHoje;
   meus: CardDaProducao[];
   chegou: CardDaProducao[];
   extras: Record<string, ExtrasDoCardNoHoje>;
