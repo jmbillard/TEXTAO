@@ -2242,8 +2242,8 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(erros, [], `${aparelho} ${nome}: erros na página`);
     await ctx.close();
   }
-  // o Produtor da edição (a pauta e as ilhas): a Edição (os turnos, as ilhas e o cartão do Teams) e a Arte (os turnos
-  // da arte e a escala da arte), #368
+  // o Produtor da edição (a pauta, a Escala da edição e as ilhas): a Edição (os turnos, as ilhas e o cartão do Teams)
+  // e a Arte (a escala da arte; os turnos da arte são da escala da arte, #373), #368
   await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: PRODUTORA, papel: 'produtor-edicao' }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
   // o convite do tour da revisão não aparece (ela já viu)
   await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': PRODUTORA } });
@@ -2257,11 +2257,12 @@ async function paginasPorAssunto(navegador, url, tema) {
     // as Atrações (#220) são de todos que cadastram; a Edição e a Arte, de quem monta a pauta
     assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Arte']);
     await p.locator('.cfg-pag[data-pagina="arte"]').click();
-    await p.locator('.cfg-secao[data-secao="turnos-arte"]').waitFor();
+    await p.locator('.cfg-secao[data-secao="escala-arte"]').waitFor();
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta ou escala');
-    // a Arte: os turnos da arte e a escala da arte (com o plantão), e nada da edição
-    for (const secao of ['turnos-arte', 'escala-arte']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 1, `arte: ${secao}`);
-    for (const secao of ['turnos', 'ilhas', 'teams', 'etiquetas-da-edicao']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 0, `arte sem ${secao}`);
+    // a Arte: a escala da arte (com o plantão), e nada da edição; os turnos da arte são da escala da arte (#373), que
+    // ela não tem
+    assert.equal(await p.locator('.cfg-secao[data-secao="escala-arte"]').count(), 1, 'arte: escala-arte');
+    for (const secao of ['turnos-arte', 'turnos', 'ilhas', 'teams', 'etiquetas-da-edicao']) assert.equal(await p.locator(`.cfg-secao[data-secao="${secao}"]`).count(), 0, `arte sem ${secao}`);
     await capturar(p, `94a-produtor-arte-${nome}`);
     await p.locator('.cfg-pag[data-pagina="edicao"]').click();
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
@@ -2671,6 +2672,14 @@ async function escalaDaArte(navegador, url, tema) {
   // permissões ficam como estavam); as Atrações, por cadastrar
   assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Edição', 'Arte']);
   assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'arte');
+  // os turnos da arte são da escala da arte (#373): ele os vê e muda, e não os da edição nem o cartão do Teams
+  await p.locator('.cfg-secao[data-secao="turnos-arte"] input').first().waitFor();
+  assert.equal(await p.locator('.cfg-secao[data-secao="turnos-arte"] input').first().isEditable(), true, 'o Produtor do design muda os turnos da arte');
+  await capturar(p, `99-produtor-do-design-turnos-da-arte-${nome}`);
+  await p.locator('.cfg-pag[data-pagina="edicao"]').click();
+  await p.locator('.cfg-secao[data-secao="ilhas"]').waitFor();
+  for (const x of ['turnos', 'teams']) assert.equal(await p.locator(`.cfg-secao[data-secao="${x}"]`).count(), 0, `o Produtor do design sem ${x}`);
+  await p.locator('.cfg-pag[data-pagina="arte"]').click();
   // as pessoas da arte: as do Designer e a do Produtor do design
   for (const email of [ARTE_ANA, ARTE_LEO, PRODUTORA_DO_DESIGN]) await secao.locator(`.cfg-tabela-padrao [data-email="${email}"]`).waitFor();
 

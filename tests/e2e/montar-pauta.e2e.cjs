@@ -1528,6 +1528,95 @@ async function oGestoDeLado(navegador, url) {
   console.log('ok: o gesto de lado passa a semana (#230)');
 }
 
+/* ---------- a Escala da edição separada da pauta (#373) ---------- */
+// A administradora cria dois papéis: "Só pauta" (ver e montar a pauta) e "Só escala" (ver e a Escala da edição), e dá
+// um à Pia e o outro ao Edu. No editor de Papéis, a Escala da edição fica no tema Escala, entre as Ilhas e a Escala da
+// arte, ligada no Administrador e no Produtor da edição (que montava a pauta: ninguém perde acesso). No Montar a
+// pauta do mesmo dia: a Pia vê o editor, a ilha e o horário só para ler, sem o "+ posição", o "Tirar", o Colar e o
+// "+ marcar ausência", e mexe nas claquetes, nos avisos e no recado; o Edu, o contrário: as claquetes só para ler, com
+// o motivo, sem a coluna das Produções, o recado e a publicação, e muda o horário (gravado).
+async function escalaDaEdicao(navegador, url, api) {
+  const dia = mais(segunda, 59);
+  const chefe = { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' };
+  const post = (caminho, corpo, headers = chefe) => fetch(`${api}${caminho}`, { method: 'POST', headers, body: JSON.stringify(corpo) });
+  const PIA = 'pia.pauta@exemplo.com';
+  const EDU = 'edu.escala@exemplo.com';
+  for (const [nome, permissoes] of [['Só pauta', ['ver', 'pauta']], ['Só escala', ['ver', 'escala-edicao']]]) assert.equal((await post('/configuracao/papeis', { acao: 'criar', nome, permissoes })).status, 200);
+  for (const [email, nome, papel] of [[PIA, 'Pia Pauta', 'so-pauta'], [EDU, 'Edu Escala', 'so-escala']]) {
+    assert.equal((await post('/configuracao/pessoas', { acao: 'adicionar', email, nome, papel })).status, 200);
+    await fetch(`${api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
+  }
+  const bia = { 'cf-access-authenticated-user-email': BIA, 'content-type': 'application/json' };
+  const claquete = (await (await fetch(`${api}/montar-pauta/claquetes?dia=${dia}`, { headers: bia })).json()).claquetes[0]?.claquete;
+  const demandas = claquete ? [{ id: 'esc-d', texto: claquete }] : [];
+  const r = await fetch(`${api}/montar-pauta?dia=${dia}`, { method: 'PUT', headers: bia, body: JSON.stringify({ recado: 'reunião às 10h', posicoes: [{ id: 'esc-1', turno: 'manha', editor: 'Rui Teixeira', ilha: '', horario: '6h às 15h', demandas, avisos: [{ id: 'esc-a', texto: 'chega cedo' }] }] }) });
+  assert.equal(r.status, 200, await r.text());
+
+  // o editor de Papéis: a Escala da edição no tema Escala, ligada onde a pauta estava
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, CHEFE, '#/configuracao/pessoas', { viewport: { width: 1920, height: 1100 } });
+    await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+    const matriz = p.locator('.cfg-secao[data-secao="papeis"] .cfg-matriz');
+    await matriz.waitFor();
+    const linha = matriz.locator('tr[data-permissao="escala-edicao"]');
+    await linha.getByText('Escala da edição').waitFor();
+    const ordem = await matriz.locator('tr[data-permissao]').evaluateAll((l) => l.map((x) => x.getAttribute('data-permissao')));
+    assert.deepEqual(ordem.slice(ordem.indexOf('pauta'), ordem.indexOf('escala-arte') + 1), ['pauta', 'ilhas', 'escala-edicao', 'escala-arte']);
+    const ligada = (papel) => linha.locator(`td[data-papel="${papel}"] .interruptor`).getAttribute('aria-checked');
+    assert.equal(await ligada('produtor-edicao'), 'true');
+    assert.equal(await ligada('so-escala'), 'true');
+    assert.equal(await ligada('so-pauta'), 'false');
+    await linha.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await capturar(p, '373-editor-de-papeis');
+    // a matriz rola para o lado: as colunas dos papéis criados (Só pauta e Só escala), no fim
+    await matriz.evaluate((el) => {
+      for (let x = el.parentElement; x; x = x.parentElement) if (x.scrollWidth > x.clientWidth + 1) x.scrollLeft = x.scrollWidth;
+    });
+    await capturar(p, '373-editor-de-papeis-novos');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  // só com a pauta
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, PIA, `#/pauta/montar/${dia}`);
+    const celula = p.locator('.montar-celula[data-posicao-id="esc-1"]');
+    await celula.waitFor();
+    for (const rotulo of ['Editor', 'Ilha', 'Horário']) assert.equal(await celula.getByLabel(rotulo, { exact: true }).getAttribute('readonly'), '', `${rotulo}: só para ler`);
+    assert.equal(await celula.getByRole('button', { name: 'Tirar esta posição' }).count(), 0);
+    assert.equal(await p.getByRole('button', { name: '+ posição' }).count(), 0);
+    assert.equal(await p.getByRole('button', { name: /Colar da planilha/ }).count(), 0);
+    assert.equal(await p.getByRole('button', { name: '+ marcar ausência' }).count(), 0);
+    assert.equal(await celula.getByLabel('Aviso', { exact: true }).getAttribute('readonly'), null, 'o aviso muda');
+    await p.getByRole('button', { name: /Conferir e publicar/ }).waitFor();
+    await p.getByRole('region', { name: 'Para distribuir' }).waitFor();
+    await capturar(p, '373-montar-so-pauta');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  // só com a Escala da edição
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, EDU, `#/pauta/montar/${dia}`);
+    const celula = p.locator('.montar-celula[data-posicao-id="esc-1"]');
+    await celula.waitFor();
+    if (claquete) await celula.locator('.montar-demanda.travada').getByText('Só para quem monta a pauta').waitFor();
+    assert.equal(await celula.locator('.montar-mais-info, .mover-menu').count(), 0, 'sem o "+ info" e o ⇄');
+    assert.equal(await celula.getByLabel('Aviso', { exact: true }).getAttribute('readonly'), '', 'o aviso só para ler');
+    assert.equal(await celula.getByRole('button', { name: '+ aviso' }).count(), 0);
+    assert.equal(await p.locator('.montar-recado-in').getAttribute('readonly'), '');
+    assert.equal(await p.getByRole('button', { name: /Conferir e publicar/ }).count(), 0);
+    assert.equal(await p.getByRole('region', { name: 'Para distribuir' }).count(), 0);
+    await p.getByRole('button', { name: '+ marcar ausência' }).waitFor();
+    await p.getByRole('button', { name: '+ posição' }).first().waitFor();
+    await celula.getByLabel('Horário', { exact: true }).fill('7 às 16');
+    await celula.getByLabel('Horário', { exact: true }).blur();
+    await ate(async () => assert.equal((await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: bia })).json()).posicoes[0].horario, '7h às 16h'));
+    await capturar(p, '373-montar-so-escala');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log('ok: a Escala da edição (#373): o editor de Papéis e o Montar a pauta só com a pauta e só com a escala');
+}
+
 async function principal() {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   const cadastros = criarCadastros({ ...ENV_CADASTROS, CADASTRO_ADMINS: CHEFE }, { buscar: buscarNoTeable });
@@ -1544,6 +1633,8 @@ async function principal() {
     await marcarACoordenacao(s.api);
     // SO=gesto roda só o gesto de lado que passa a semana (#230)
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s.url));
+    // SO=373 roda só a Escala da edição separada da pauta
+    if (process.env.SO === '373') return void (await escalaDaEdicao(navegador, s.url, s.api));
     // SO=332 roda só o começo (as ilhas e o rascunho) e a lateral com os números na Inter (#332)
     if (process.env.SO === '332') {
       await cadastrarAsIlhas(navegador, s.url, s.api);
@@ -1571,6 +1662,7 @@ async function principal() {
     await colarDaPlanilha(navegador, s.url);
     await ladoALado(navegador, s.url, s.api);
     await pracaDoProdutor(navegador, s.url, s.api, s.db);
+    await escalaDaEdicao(navegador, s.url, s.api);
   } catch (e) {
     falhou = true;
     console.error(e);

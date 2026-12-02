@@ -1,3 +1,4 @@
+import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
@@ -395,6 +396,9 @@ export const souAdministrador = () => armazenamento.tipo === 'servidor' && minha
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(minhasPermissoes) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
+/** O que quem está usando pode no Montar a pauta (#373): entrar (com a pauta ou a Escala da edição), a pauta, a escala
+    e o Colar da planilha (as duas). Sem servidor, nada: o Montar é do servidor. */
+export const noMontar = (): OQuePodeNoMontar => oQuePodeNoMontar(armazenamento.tipo === 'servidor' ? permissoesQueValem() : []);
 /** Quantas novidades há no quadro (quem entrou, quem saiu), da última verificação: o pontinho no menu do perfil. */
 export const novidadesNoQuadro = () => (souAdministrador() ? novidades : 0);
 /** O servidor sabe mandar para o Trello (TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA configurados). */

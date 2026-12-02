@@ -26,6 +26,8 @@ interface Props {
   foraNoDia: (dia: string, nomes: string[]) => void;
   /** muda quando a outra pessoa da coordenação mexeu no dia (#131): o painel lê de novo */
   releitura?: number;
+  /** só para ler (#373: sem a Escala da edição): quem está fora e o motivo, sem marcar nem tirar */
+  soLer?: boolean;
 }
 
 type Formulario = Omit<Ausencia, 'id'>;
@@ -39,7 +41,7 @@ const ondeEscrito = (es: readonly EscaladaNoDia[], turnos: readonly TurnoDaEscal
 const diasDoPeriodo = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000) + 1;
 const erroDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia, releitura = 0 }: Props) {
+export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia, releitura = 0, soLer = false }: Props) {
   const [painel, setPainel] = useState<PainelDasAusencias | null>(null);
   const [form, setForm] = useState<Formulario | null>(null);
   const [aviso, setAviso] = useState('');
@@ -149,7 +151,7 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
           {erro}
         </p>
       )}
-      {doDia.noPublicado.map((o) => (
+      {!soLer && doDia.noPublicado.map((o) => (
         <div key={`${o.ausencia}:${o.dia}`} className="aus-oferta">
           <span>
             <strong>{o.editor}</strong> está fora, mas está na pauta publicada de {diaCurto(o.dia)} ({o.turnos.map((t) => nomeDoTurno(turnos, t)).join(' e ')}).
@@ -159,9 +161,9 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
           </button>
         </div>
       ))}
-      <BotaoDeIncluir className="aus-marcar" onClick={() => (setErro(''), setForm({ editor: '', tipo: 'folga', de: dia, ate: dia, observacao: '' }))}>
+      {!soLer && <BotaoDeIncluir className="aus-marcar" onClick={() => (setErro(''), setForm({ editor: '', tipo: 'folga', de: dia, ate: dia, observacao: '' }))}>
         + marcar ausência
-      </BotaoDeIncluir>
+      </BotaoDeIncluir>}
       {form && (
         <DialogoDaAusencia
           form={form}
