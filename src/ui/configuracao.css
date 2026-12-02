@@ -206,6 +206,11 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-carga > p { margin: 0; overflow-wrap: anywhere; }
 .cfg-carga-porque { font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
 .cfg-carga .cfg-falha { margin: 0; }
+/* o aviso do Trello sem o webhook (#386): o que falta, em código, quebrando dentro da caixa */
+.cfg-aviso-falta { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cfg-aviso-falta > p { margin: 0; overflow-wrap: anywhere; }
+.cfg-aviso-faltam { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.cfg-aviso-faltam li { font: 600 12.5px var(--mono); color: var(--tinta); background: var(--regua); border-radius: 8px; padding: 3px 8px; overflow-wrap: anywhere; }
 .cfg-num { display: inline-flex; align-items: center; gap: 6px; color: var(--tinta2); font: 400 13px var(--sans); }
 .cfg-num input { height: 30px; width: 84px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 600 12.5px var(--mono); padding: 0 9px; }
 .cfg-num input:focus { outline: 0; border-color: var(--ultra); }

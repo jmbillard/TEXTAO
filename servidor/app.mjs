@@ -49,7 +49,7 @@ import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { criarMudancas } from './mudancas.mjs';
-import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
+import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
@@ -1686,7 +1686,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const faltam = faltasDoAviso(env);
       if (faltam.length) {
         // o log diz o que falta uma vez (e de novo se mudar), não a cada hora
-        if (faltam.join() !== faltasAvisadas) console.log(`[aviso do trello] desligado: falta ${faltam.join(', ')}`);
+        if (faltam.join() !== faltasAvisadas) console.log(`[aviso do trello] ligado, sem o webhook: falta ${faltam.join(', ')}`);
         faltasAvisadas = faltam.join();
         return null;
       }
@@ -4385,6 +4385,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       virada: secaoDaVirada(),
       // o banco e o backup (#205): o tamanho do arquivo e os backups, com o aviso sem o destino fora da máquina
       banco: secaoDoBanco(),
+      // o aviso do Trello (#386): ligado sem o webhook, o Sistema diz o que falta (nada volta a ler do Teable)
+      avisoDoTrello: estadoDoAviso(env),
       pracas: travada(daPraca),
       card: travada(card),
       filmes: travada(filmes),

@@ -559,7 +559,7 @@ describe('ligado por padrão (#375); desliga só com o valor que desliga', () =>
     expect(falso.webhooks.some((w) => w.callbackURL === CALLBACK)).toBe(true);
   });
 
-  it.each(['0', 'não', 'nao', 'false', 'desligado', ' Desligado '])('com TRELLO_AVISO=%s, desligado: a rota não existe (404, também no HEAD), nenhum webhook é registrado e nada do quadro é lido', async (valor) => {
+  it.each(['0', 'não', 'nao', 'false', 'desligado', ' Desligado ', 'off', 'OFF', 'no', 'No'])('com TRELLO_AVISO=%s, desligado: a rota não existe (404, também no HEAD), nenhum webhook é registrado e nada do quadro é lido', async (valor) => {
     const { app, base, falso, avisar } = await comServidor({ env: { ...semAviso, TRELLO_AVISO: valor }, acoes: [{ id: 'acao1', type: 'createCard', date: '2026-11-26T12:00:00.000Z' }] });
     expect((await fetch(base + ROTA, { method: 'HEAD' })).status).toBe(404);
     expect((await avisar({ action: { id: 'acao2', type: 'createCard' } })).status).toBe(404);
@@ -568,5 +568,34 @@ describe('ligado por padrão (#375); desliga só com o valor que desliga', () =>
     // nenhum pedido ao Trello: nem os webhooks do token, nem as ações e os campos do quadro, nem os membros
     expect(falso.pedidos).toEqual([]);
     expect(falso.webhooks).toEqual([]);
+  });
+});
+
+describe('ligado sem o webhook (#386): o Sistema avisa o que falta, e nada volta a ler do Teable', () => {
+  type Aviso = { ligado: boolean; faltam: string[] };
+  const doSistema = async (chefe: (c: string) => Promise<Response>) => ((await (await chefe('/api/configuracao')).json()) as { avisoDoTrello: Aviso }).avisoDoTrello;
+
+  it.each([
+    ['TRELLO_SEGREDO', 'TRELLO_SEGREDO'],
+    ['PROMEIRO_URL', 'PROMEIRO_URL'],
+  ])('sem %s: ligado, sem webhook, com o que falta; a releitura do Teable não roda', async (variavel, falta) => {
+    const { [variavel]: _fora, ...env } = ENV as Record<string, string>;
+    const { app, chefe, falso } = await comServidor({ env, producaoDaArte: [{ id: 'recUm', fields: { card_ID: 'cardUm', claquete: 'Show da Noite 20/11 SP', data_entrada: '2026-11-26T12:00:00.000Z' } }] });
+    expect(await app.garantirOAviso()).toBeNull();
+    expect(falso.webhooks).toEqual([]);
+    expect(await doSistema(chefe)).toEqual({ ligado: true, faltam: [falta] });
+    await app.releituraPronta;
+    expect(await app.relerAProducao()).toBeNull();
+  });
+
+  it('com tudo configurado, ligado e nada falta', async () => {
+    const { chefe } = await comServidor();
+    expect(await doSistema(chefe)).toEqual({ ligado: true, faltam: [] });
+  });
+
+  it('desligado (TRELLO_AVISO=off), o Sistema diz desligado e não cobra nada', async () => {
+    const { TRELLO_SEGREDO: _s, ...env } = ENV as Record<string, string>;
+    const { chefe } = await comServidor({ env: { ...env, TRELLO_AVISO: 'off' } });
+    expect(await doSistema(chefe)).toEqual({ ligado: false, faltam: [] });
   });
 });
