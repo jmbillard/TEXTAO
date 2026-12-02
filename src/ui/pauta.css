@@ -285,3 +285,5 @@
   .pauta-designers { position: static; }
   .pauta-cartao-turno .pauta-lista { grid-template-columns: minmax(0, 1fr); }
 }
+/* com a coluna rolando por dentro (alturaNaTela), o painel fica preso no alto da coluna */
+.sanfona-rolo .pauta-designers { top: 0; }

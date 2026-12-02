@@ -345,16 +345,11 @@ describe('entregar pela janela do After', () => {
     expect(r.status).toBe(200);
     expect(r.corpo.feito).toEqual({ eventos: ['etapa'], trello: ['card-movido'] });
     expect(r.corpo.producao).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'] });
-    // #255: entregar também lê o checklist do card para marcar o que falta (aqui, o card sem checklist)
     expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([{ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'saidaSP', pos: 'bottom' } }]);
     expect(producao(festa)).toEqual({ etapa: 'entregue', designers: ['Ana Souza'], entregaEm: feitaEm });
     const evs = await linhaDoTempo(festa);
-    // #255: e entregar quer dizer tudo pronto: as artes ficam marcadas, com a mesma hora e a mesma origem
-    expect(resumo(evs)).toEqual([
-      ['etapa', 'produzindo', 'entregue', 'Ana Souza', 'Padeiro'],
-      ['arte-marcada', null, 'LETTERING', 'Ana Souza', 'Padeiro'],
-      ['arte-marcada', null, 'CARTÃO', 'Ana Souza', 'Padeiro'],
-    ]);
+    // #382: Entregue vale como pronto só na leitura: nenhuma marca é gravada
+    expect(resumo(evs)).toEqual([['etapa', 'produzindo', 'entregue', 'Ana Souza', 'Padeiro']]);
     expect(evs[0].quando).toBe(feitaEm);
   });
 
@@ -452,13 +447,9 @@ describe('desfazer a última ação pela janela do After', () => {
     expect(trello.pedidos.filter((p) => p.metodo !== 'GET').at(-1)).toEqual({ metodo: 'PUT', caminho: `/cards/${card(2)}`, consulta: { idList: 'entradaSP', pos: 'bottom' } });
     expect(producao(festa)).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
     const evs = await linhaDoTempo(festa);
-    // #255: a entrega marcou as artes; o desfazer devolve as marcas
-    expect(resumo(evs).slice(-3)).toEqual([
-      ['etapa', 'entregue', 'produzindo', 'Ana Souza', 'Padeiro'],
-      ['arte-desmarcada', 'LETTERING', null, 'Ana Souza', 'Padeiro'],
-      ['arte-desmarcada', 'CARTÃO', null, 'Ana Souza', 'Padeiro'],
-    ]);
-    expect(evs.slice(-3).every((e) => e.desfez)).toBe(true);
+    // #382: a entrega não marcou nada; o desfazer só volta a etapa
+    expect(resumo(evs).slice(1)).toEqual([['etapa', 'entregue', 'produzindo', 'Ana Souza', 'Padeiro']]);
+    expect(evs.at(-1)!.desfez).toBe(true);
   });
 
   it('depois de voltar: a designer entra de novo na Produção e no card, e a etapa volta', async () => {

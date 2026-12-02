@@ -191,4 +191,63 @@ describe('a Escala da edição separada da pauta (#373)', () => {
     expect((await salvo.json()).parcial).toBe(true);
     expect((await lia('/api/configuracao')).status).toBe(403);
   });
+
+  it('os turnos só para ler (#380): o Produtor da edição lê os Turnos da arte, o do design lê os da edição, e o servidor recusa a gravação', async () => {
+    const turnos = (await (await chefe('/api/configuracao')).json()).turnos.salvo;
+    const daArte = (await (await chefe('/api/configuracao')).json()).turnosDaArte.salvo;
+    for (const quem of [bia, duda, edu, pia]) {
+      const lido = await (await quem('/api/configuracao')).json();
+      expect(lido.turnos.salvo).toEqual(turnos);
+      expect(lido.turnosDaArte.salvo).toEqual(daArte);
+    }
+    for (const acao of ['conferir', 'salvar']) {
+      const daBia = await bia(`/api/configuracao/${acao}`, { method: 'POST', body: JSON.stringify({ turnosDaArte: daArte }) });
+      expect(daBia.status, acao).toBe(403);
+      const daDuda = await duda(`/api/configuracao/${acao}`, { method: 'POST', body: JSON.stringify({ turnos }) });
+      expect(daDuda.status, acao).toBe(403);
+    }
+    expect((await edu('/api/configuracao/salvar', { method: 'POST', body: JSON.stringify({ turnosDaArte: daArte }) })).status).toBe(403);
+  });
+
+  it('o motivo da ausência (#380): quem tem só a Escala da edição o vê na Pauta e na escala da equipe; o editor, não', async () => {
+    await comecar();
+    const marcada = await chefe(`/api/montar-pauta/ausencias?dia=${SEXTA}`, { method: 'POST', body: JSON.stringify({ editor: 'Elis Furtado', tipo: 'dm', de: SEXTA, ate: SEXTA, observacao: 'consulta' }) });
+    expect(marcada.status).toBe(200);
+    const { marcada: a } = await marcada.json();
+    try {
+      const fora = async (quem: ReturnType<typeof como>) => (await (await quem(`/api/pauta/dia?dia=${SEXTA}`)).json()).fora;
+      const comMotivo = [{ dia: SEXTA, editor: 'Elis Furtado', motivo: 'DM', observacao: 'consulta' }];
+      expect(await fora(edu)).toEqual(comMotivo);
+      expect(await fora(pia)).toEqual(comMotivo);
+      expect(await fora(lia)).toEqual([{ dia: SEXTA, editor: 'Elis Furtado' }]);
+      // a escala da equipe (a Minha escala no Hoje): o dia da Elis com o motivo, ou só "ausente"
+      const daElis = async (quem: ReturnType<typeof como>) => {
+        const e = await (await quem(`/api/inicio/escala?equipe=edicao&semana=${SEXTA}`)).json();
+        const linha = e.linhas.find((l: { nome: string }) => l.nome === 'Elis Furtado');
+        return linha.dias.find((d: { dia: string }) => d.dia === SEXTA);
+      };
+      expect(await daElis(edu)).toMatchObject({ estado: 'ausente', motivo: 'DM' });
+      expect(await daElis(lia)).toMatchObject({ estado: 'ausente', motivo: 'ausente' });
+    } finally {
+      expect((await chefe(`/api/montar-pauta/ausencias/apagar?dia=${SEXTA}`, { method: 'POST', body: JSON.stringify({ id: a.id }) })).status).toBe(200);
+    }
+  });
+
+  it('o bloco Ausências no Hoje (#380): quem tem só a Escala da edição recebe as que chegaram, sem Hoje na edição nem Amanhã; o editor, nada', async () => {
+    // uma ausência que ainda vale, marcada por outra pessoa (o chefe)
+    const dia = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const marcada = await chefe(`/api/montar-pauta/ausencias?dia=${dia}`, { method: 'POST', body: JSON.stringify({ editor: 'Rui Teixeira', tipo: 'dm', de: dia, ate: dia, observacao: '' }) });
+    expect(marcada.status).toBe(200);
+    const { marcada: a } = await marcada.json();
+    try {
+      const h = await (await edu('/api/inicio')).json();
+      expect(h.ausencias.map((x: { editor: string; tipo: string; de: string }) => [x.editor, x.tipo, x.de])).toEqual([['Rui Teixeira', 'dm', dia]]);
+      expect(h).not.toHaveProperty('edicao');
+      expect(h).not.toHaveProperty('amanha');
+      expect((await (await pia('/api/inicio')).json()).ausencias).toHaveLength(1);
+      expect(await (await lia('/api/inicio')).json()).not.toHaveProperty('ausencias');
+    } finally {
+      expect((await chefe(`/api/montar-pauta/ausencias/apagar?dia=${dia}`, { method: 'POST', body: JSON.stringify({ id: a.id }) })).status).toBe(200);
+    }
+  });
 });

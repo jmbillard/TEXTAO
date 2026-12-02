@@ -587,7 +587,7 @@ async function aEspiada(navegador, url) {
     // sair da sanfona fecha
     await espiar();
     await espiado.waitFor();
-    await p.mouse.move(5, 5);
+    await p.mouse.move(5, 5, { steps: 4 });
     await espiado.waitFor({ state: 'detached' });
     // ir ao dia fixo fecha
     await espiar();
@@ -742,6 +742,91 @@ async function noCelular(navegador, url, tema) {
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: ${nome}: o seletor preso no alto e só o dia escolhido; o toque troca o dia, abre o aviso e a ficha na tela toda`);
+}
+
+/**
+ * A altura das colunas e o dia vazio (#378, pedido do usuário; as duas opções da sanfona, para a Agenda herdar):
+ * - `alturaNaTela`: no computador e no tablet, cada coluna cabe na tela e rola sozinha, num filho de dentro (a barra
+ *   longe do raio), com o cabeçalho ou o seletor à vista; no dia aberto da Pauta, o painel Designers do dia fica preso;
+ *   no celular, a página rola;
+ * - `vazio`: o dia que passou vazio fica sem texto; o "nada ainda" (e o "Nada na pauta deste dia.") só em hoje e nos
+ *   dias que vêm.
+ */
+async function aAlturaEOVazio(navegador, url) {
+  for (const [onde, opcoes] of [
+    ['computador', { viewport: { width: 1440, height: 800 } }],
+    ['tablet', { viewport: { width: 1024, height: 700 }, hasTouch: true }],
+  ]) {
+    for (const tema of ['light', 'dark']) {
+      const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+      await comFora(ctx);
+      await p.locator(`${DIA_ABERTO} .pauta-cartao-turno`).first().waitFor();
+      await p.waitForTimeout(500);
+      // a página rolada até a sanfona: a coluna aberta inteira na tela, com o cabeçalho ou o seletor à vista
+      await p.locator('.pauta-sanfona').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY));
+      await p.waitForTimeout(300);
+      const m = await p.evaluate(() => {
+        const aberto = document.querySelector('.sanfona-dia.aberto');
+        const caixa = aberto.querySelector('.sanfona-aberto').getBoundingClientRect();
+        const rolo = aberto.querySelector('.sanfona-rolo');
+        const topo = (document.querySelector('.sanfona-dia.aberto > .sanfona-cab') ?? document.querySelector('.sanfona-celula[aria-selected="true"]')).getBoundingClientRect();
+        return { fundo: caixa.bottom, janela: innerHeight, topo: topo.top, rola: rolo.scrollHeight > rolo.clientHeight + 1, pagina: scrollY };
+      });
+      assert.ok(m.fundo <= m.janela + 1, `${nome}: a coluna cabe na tela (${JSON.stringify(m)})`);
+      assert.ok(m.topo >= -1, `${nome}: o cabeçalho ou o seletor à vista (${JSON.stringify(m)})`);
+      assert.ok(m.rola, `${nome}: o dia aberto rola sozinho (${JSON.stringify(m)})`);
+      // quem rola é o conteúdo do dia: a página fica; o painel Designers do dia fica preso (no computador, ao lado)
+      const rolo = p.locator('.sanfona-dia.aberto .sanfona-rolo');
+      const antes = await rolo.evaluate((r) => ({ lado: r.querySelector('.pauta-designers').getBoundingClientRect().top, rolo: r.getBoundingClientRect().top }));
+      await rolo.evaluate((r) => (r.scrollTop = 300));
+      await p.waitForTimeout(200);
+      const depois = await rolo.evaluate((r) => ({ lado: r.querySelector('.pauta-designers').getBoundingClientRect().top, rolo: r.getBoundingClientRect().top, rolou: r.scrollTop }));
+      assert.ok(depois.rolou > 0, `${nome}: o dia rolou`);
+      assert.equal(await p.evaluate(() => scrollY), m.pagina, `${nome}: a página ficou`);
+      if (onde === 'computador') assert.ok(Math.abs(depois.lado - depois.rolo) <= 1 && antes.lado >= antes.rolo - 1, `${nome}: o painel preso no alto da coluna (${JSON.stringify({ antes, depois })})`);
+      // a barra de rolagem fica dentro do raio
+      assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: a barra fora do canto`);
+      assert.deepEqual(await unhas(p.locator('.pauta-sanfona')), [], `${nome}: sem unha`);
+      await capturar(p, `10-altura-${nome}`, false);
+      assert.deepEqual(erros, [], `${nome}: erros na página`);
+      await ctx.close();
+    }
+  }
+  // no celular, a página rola (a coluna não)
+  {
+    const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+    const { ctx, p, erros } = await abrir(navegador, url, iphone, '#/pauta', null, CARLA, AS_15_30);
+    await p.locator('.pauta-sanfona.sanfona-celular').waitFor();
+    assert.equal(await p.locator('.sanfona-rolo').count(), 0, 'celular: a página rola');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+
+  // o dia vazio: no que passou, sem texto; em hoje e nos que vêm, "nada ainda"
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, `#/pauta/semana/${anterior}`, null, CARLA);
+  await p.locator(`.sanfona-dia[data-dia="${anterior}"]`).waitFor();
+  await p.waitForTimeout(500);
+  // um dia da semana anterior sem nada (sem a Conta no cabeçalho)
+  const vazioPassado = await p.locator('.sanfona-dia:not(.aberto)').evaluateAll((ss) => ss.filter((s) => !s.querySelector('.sanfona-cab .prod-conta')).map((s) => s.dataset.dia)[0]);
+  assert.ok(vazioPassado, 'há um dia vazio na semana anterior');
+  const fechadoPassado = p.locator(`.sanfona-dia[data-dia="${vazioPassado}"] .sanfona-fechado`);
+  assert.equal((await fechadoPassado.textContent()).trim(), '', 'o dia que passou, vazio, sem texto');
+  await abrirODia(p, vazioPassado);
+  const abertoPassado = p.locator(`${DIA_ABERTO}[data-coluna-dia="${vazioPassado}"]`);
+  assert.equal(await abertoPassado.locator('.pauta-vazia').count(), 0, 'o dia que passou, aberto e vazio, sem texto');
+  assert.equal(await abertoPassado.locator('.vazio-a-mao').count(), 0);
+  // a próxima semana, sem nada: os fechados com "nada ainda" e o aberto com "Nada na pauta deste dia."
+  await p.goto(`${url}#/pauta/semana/${proxima}`);
+  await p.locator(`.sanfona-dia.aberto[data-dia="${proxima}"]`).waitFor();
+  await p.locator(`${DIA_ABERTO} .pauta-vazia`).waitFor();
+  assert.deepEqual([...new Set(await textos(p.locator('.sanfona-fechado .sanfona-vazio')))], ['nada ainda']);
+  assert.equal(await p.locator('.sanfona-fechado .sanfona-vazio').count(), 6);
+  // hoje, quando vazio, também diz (a regra pura cobre; aqui, hoje tem pauta)
+  await capturar(p, '11-vazio-proxima', false);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: a altura das colunas (cada uma cabe na tela e rola sozinha, o cabeçalho ou o seletor à vista, o painel preso; no celular, a página) e o dia vazio (o que passou sem texto; "nada ainda" em hoje e nos que vêm)');
 }
 
 /**
@@ -1166,13 +1251,23 @@ async function oMovimento(navegador, url) {
     await cardDe(celula(p, 'Carla Duarte', dia), 'Festa da Vila').hover();
     await devagar(450);
   }
-  // a semana seguinte: o que sai anda para a esquerda (a navegação vai para a frente)
+  // a semana seguinte: o que sai anda para a esquerda (a navegação vai para a frente). As animações ficam anotadas quando
+  // começam (a troca é curta: esperar vê-las rodando dependia da hora em que a espera olhava)
+  await p.evaluate(() => {
+    window.__deslizes = [];
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function (quadros, opcoes) {
+      if (this.classList?.contains('desliza')) window.__deslizes.push(JSON.stringify(quadros));
+      return animar.call(this, quadros, opcoes);
+    };
+  });
   await p.getByRole('button', { name: 'Próxima semana' }).click();
-  await p.waitForFunction(() => [...document.querySelectorAll('.desliza')].some((e) => e.getAnimations().some((a) => JSON.stringify(a.effect.getKeyframes()).includes('translateX(-'))));
+  await p.waitForFunction(() => window.__deslizes.some((k) => k.includes('translateX(-')));
   await p.locator('.pauta-vazia').waitFor();
   await devagar(700);
+  await p.evaluate(() => (window.__deslizes = []));
   await p.getByRole('button', { name: 'Semana anterior' }).click();
-  await p.waitForFunction(() => [...document.querySelectorAll('.desliza')].some((e) => e.getAnimations().some((a) => JSON.stringify(a.effect.getKeyframes()).includes('translateX('))));
+  await p.waitForFunction(() => window.__deslizes.some((k) => k.includes('translateX(')));
   await p.locator(`.sanfona-dia[data-dia="${segunda}"]`).waitFor();
   await devagar(700);
   await p.getByRole('button', { name: 'Semana anterior' }).click();
@@ -1856,6 +1951,7 @@ async function principal() {
       await aEspiada(navegador, s.url);
       await noTablet(navegador, s.url);
       for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+      await aAlturaEOVazio(navegador, s.url);
       return;
     }
     // SO=dia roda só o dia da Carla
@@ -1869,6 +1965,7 @@ async function principal() {
     await aEspiada(navegador, s.url);
     await noTablet(navegador, s.url);
     for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    await aAlturaEOVazio(navegador, s.url);
     await entradaNoCelular(navegador, s.url);
     for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
     await oResumoEACopia(navegador, s.url, teable);

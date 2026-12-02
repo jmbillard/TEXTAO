@@ -3,7 +3,7 @@
    colunas da grade (o dia aberto largo, os fechados dividindo o resto) e o rótulo do dia ("Hoje · TER 1/12"). Datas
    fictícias: 1/12/2026 é uma terça. */
 import { describe, expect, it } from 'vitest';
-import { colunasDaSanfona, diaEscolhidoNaSanfona, faixaDaSanfona, rotuloDoDiaNaSanfona } from '../src/modelo/sanfona';
+import { colunasDaSanfona, diaEscolhidoNaSanfona, faixaDaSanfona, rotuloDoDiaNaSanfona, textoDoDiaVazio } from '../src/modelo/sanfona';
 
 const SEMANA = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
 const HOJE = '2026-12-01';
@@ -60,5 +60,13 @@ describe('o rótulo do dia', () => {
     expect(rotuloDoDiaNaSanfona('2026-12-02', HOJE, false)).toBe('QUA 2/12');
     expect(rotuloDoDiaNaSanfona(HOJE, HOJE, false)).toBe('TER 1/12');
     expect(rotuloDoDiaNaSanfona('2026-12-06', HOJE, false)).toBe('DOM 6/12');
+  });
+});
+
+describe('o dia vazio', () => {
+  it('no dia que passou, sem texto; em hoje e nos dias que vêm, o texto do vazio', () => {
+    expect(textoDoDiaVazio('2026-11-30', HOJE, 'nada ainda')).toBe('');
+    expect(textoDoDiaVazio(HOJE, HOJE, 'nada ainda')).toBe('nada ainda');
+    expect(textoDoDiaVazio('2026-12-03', HOJE, 'nada ainda')).toBe('nada ainda');
   });
 });

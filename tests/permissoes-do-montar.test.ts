@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { oQuePodeNoMontar, permissaoDaAcaoNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar } from '../src/modelo/permissoesDoMontar';
-import { permissaoDaSecao, podeSalvarSecoes, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao';
+import { oQuePodeNoMontar, permissaoDaAcaoNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar';
+import { permissaoDaSecao, podeMudarASecao, podeSalvarSecoes, veASecao, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao';
 
 /* A Escala da edição separada da pauta (#373): a pauta é o que cada editor edita (as claquetes, as infos, os avisos, o
    recado, distribuir e publicar); a Escala da edição, onde cada um está (as posições: o editor, o turno, a ilha e o
@@ -85,5 +85,34 @@ describe('a Configuração › Edição e Arte (#373): cada seção, pela sua pe
     expect(veSecoesDaPauta(SO_ESCALA)).toBe(true);
     expect(veSecoesDaPauta(['ver', 'escala-arte'])).toBe(true);
     expect(veSecoesDaPauta(['ver', 'ilhas'])).toBe(false);
+  });
+});
+
+describe('os turnos só para ler e as ausências para a Escala da edição (#380)', () => {
+  const ESCALA_DA_ARTE = ['ver', 'escala-arte'];
+  it('as duas seções de turnos aparecem para quem tem a pauta, a Escala da edição ou a escala da arte; o cartão do Teams, só para a pauta', () => {
+    for (const quem of [SO_PAUTA, SO_ESCALA, ESCALA_DA_ARTE]) {
+      expect(veASecao('turnos', quem), quem.join()).toBe(true);
+      expect(veASecao('turnosDaArte', quem), quem.join()).toBe(true);
+    }
+    expect(veASecao('teams', SO_PAUTA)).toBe(true);
+    expect(veASecao('teams', SO_ESCALA)).toBe(false);
+    expect(veASecao('teams', ESCALA_DA_ARTE)).toBe(false);
+    expect(veASecao('turnos', ['ver', 'ilhas'])).toBe(false);
+  });
+
+  it('cada um muda só os turnos da sua permissão; os outros ficam só para ler', () => {
+    expect([podeMudarASecao('turnos', SO_ESCALA), podeMudarASecao('turnosDaArte', SO_ESCALA)]).toEqual([true, false]);
+    expect([podeMudarASecao('turnos', ESCALA_DA_ARTE), podeMudarASecao('turnosDaArte', ESCALA_DA_ARTE)]).toEqual([false, true]);
+    expect([podeMudarASecao('turnos', SO_PAUTA), podeMudarASecao('turnosDaArte', SO_PAUTA)]).toEqual([false, false]);
+  });
+
+  it('o motivo da ausência é de quem monta a pauta ou tem a Escala da edição', () => {
+    expect(veOMotivoDaAusencia(SO_PAUTA)).toBe(true);
+    expect(veOMotivoDaAusencia(SO_ESCALA)).toBe(true);
+    expect(veOMotivoDaAusencia(AS_DUAS)).toBe(true);
+    expect(veOMotivoDaAusencia(['ver', 'editar'])).toBe(false);
+    expect(veOMotivoDaAusencia(ESCALA_DA_ARTE)).toBe(false);
+    expect(veOMotivoDaAusencia(undefined)).toBe(false);
   });
 });

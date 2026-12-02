@@ -95,7 +95,7 @@ function DesignersDoDia({ itens }: { itens: readonly LinhaDaPauta[] }) {
 }
 
 /** O dia aberto (e o espiado) da Pauta na sanfona. */
-export function DiaAbertoDaPauta(p: DoDia & { escala?: readonly EscalaNaPauta[]; fora: LeituraDaPauta['fora']; abrir: AbrirClaquete; agora: number }) {
+export function DiaAbertoDaPauta(p: DoDia & { passou: boolean; escala?: readonly EscalaNaPauta[]; fora: LeituraDaPauta['fora']; abrir: AbrirClaquete; agora: number }) {
   const { editores, sobra } = editoresESobra(p);
   const turnos = turnosDoDia(editores, { dia: p.dia, escala: p.escala, voce: p.voce });
   const ausentes = (p.fora ?? []).filter((f) => f.dia === p.dia);
@@ -105,7 +105,8 @@ export function DiaAbertoDaPauta(p: DoDia & { escala?: readonly EscalaNaPauta[];
   return (
     <div className="pauta-dia-aberto">
       <div className="pauta-turnos">
-        {!temPauta && <p className="pauta-vazia">Nada na pauta deste dia.</p>}
+        {/* o dia vazio que passou fica sem texto (#378); hoje e os que vêm dizem que não há nada */}
+        {!temPauta && !p.passou && <p className="pauta-vazia">Nada na pauta deste dia.</p>}
         {turnos.map((t) => (
           <section key={`${t.nome}|${t.horario}`} className="pauta-cartao-turno" aria-label={t.nome || t.horario}>
             <header className="pauta-cartao-turno-topo">
@@ -141,11 +142,12 @@ export function DiaAbertoDaPauta(p: DoDia & { escala?: readonly EscalaNaPauta[];
   );
 }
 
-/** O dia fechado: as bolinhas de cada editor (você primeiro), com o retrato; o que sobrou com o "–". */
+/** O dia fechado com claquetes: as bolinhas de cada editor (você primeiro), com o retrato; o que sobrou com o "–". */
 export function DiaFechadoDaPauta(p: DoDia) {
   const { editores, sobra } = editoresESobra(p);
   const grupos = [...editores.filter((c) => ehDaPessoa(c.editor, p.voce)), ...editores.filter((c) => !ehDaPessoa(c.editor, p.voce)), ...(sobra ? [sobra] : [])].filter((c) => c.itens.some((l) => l.tipo === 'claquete'));
-  if (!grupos.length) return <Vazio pequeno como="span" className="pauta-nada">nada ainda</Vazio>;
+  // o dia sem nada a contar é da sanfona (o vazio só em hoje e nos dias que vêm)
+  if (!grupos.length) return null;
   return (
     <div className="pauta-fechado-editores">
       {grupos.map((c) => (

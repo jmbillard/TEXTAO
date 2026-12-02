@@ -223,20 +223,14 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await modal.locator('.cda-saida .cdc-acao[aria-label^="Copiar o caminho"]').click();
       assert.match(await p.evaluate(() => navigator.clipboard.readText()), /OUTPUT\\COZINHA DE VO/);
       ok('6. a atração sugerida pela claquete se liga com um clique, e o caminho fica completo');
-      // 3: o pé fixo, a confirmação nele com o foco, e nada repetido no card atrás
+      // 3: o pé fixo, com o Entregar à vista (#382: entregar não pergunta mais, Entregue vale como pronto)
       const entregar = modal.locator('button.entregar');
       const pe = await modal.locator('.cu-pe').boundingBox();
       const painel = await modal.boundingBox();
       assert.ok(pe.y + pe.height <= painel.y + painel.height + 1 && pe.y >= painel.y, 'o pé à vista, dentro do card');
-      await entregar.click();
-      const assim = modal.locator('.cu-pe').getByRole('button', { name: 'Entregar assim mesmo' });
-      await assim.waitFor();
-      const ba = await assim.boundingBox();
-      assert.ok(ba.y + ba.height <= painel.y + painel.height, 'a confirmação à vista');
-      assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Entregar assim mesmo', 'o foco na confirmação');
-      assert.equal(await p.locator('.prod-card .prod-aviso').count(), 0, 'o aviso não se repete no card do quadro');
-      ok('3. "Falta marcar 2 artes · Entregar assim mesmo" no pé fixo, com o foco, sem cópia no card atrás');
-      await modal.locator('.cu-pe').getByRole('button', { name: 'Voltar' }).click();
+      const be = await entregar.boundingBox();
+      assert.ok(be.y + be.height <= painel.y + painel.height, 'o Entregar à vista');
+      ok('3. o pé fixo, com o Entregar à vista');
       // 7: a conversa abre com o foco no campo
       await modal.locator('button.cu-conversa').click();
       await p.getByPlaceholder(/Comentar/).waitFor();

@@ -70,7 +70,18 @@ export interface Papel {
   permissoes: Permissao[];
   /** o papel de base (#215): este tem tudo o que ele tem, e mais as permissões a mais; null, sem base */
   herda?: string | null;
+  /** #383: bate ponto (o turno com horário, na escala da arte). Sem a marca, bate: os papéis de antes seguem como
+      estavam. É do próprio papel: não vem da base. */
+  batePonto?: boolean;
 }
+
+/** O papel bate ponto (#383)? Sem a marca, bate. */
+export const batePonto = (papel: { batePonto?: boolean } | null | undefined) => papel?.batePonto !== false;
+
+/** Os e-mails (minúsculos) das pessoas cujo papel não bate ponto (#383): na escala da arte, elas têm só os dias, sem
+    turno e sem horário, e cada dia trabalhado conta uma diária inteira. */
+export const semPontoDe = (pessoas: readonly { email: string; papel: string }[], papeis: readonly { id: string; batePonto?: boolean }[]): string[] =>
+  pessoas.filter((p) => { const papel = papeis.find((x) => x.id === p.papel); return !!papel && !batePonto(papel); }).map((p) => p.email.trim().toLowerCase());
 
 /** A base de quem trabalha: ver, revisar e enviar (roteiros e filmes), comentar e cadastrar (o que todo mundo logado
     fazia antes do #203), e ver o Arquivo de roteiros (#206). */
