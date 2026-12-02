@@ -6170,7 +6170,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: SEM_LIGACAO };
-      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce });
+      // #402: a cor de cada designer nas bolinhas do card, a mesma do card aberto (o e-mail do cadastro)
+      const pessoasDaTela = pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '' }));
+      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: pessoasDaTela });
     }
     if (caminho === '/api/inicio/aberto') {
       // a marca "mudou" do Hoje (#271): o card aberto universal (de qualquer tela) manda { producao } ao abrir e ao fechar;

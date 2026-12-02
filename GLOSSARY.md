@@ -1373,6 +1373,11 @@ Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não
 na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu. #391: seguem o
 contador (#382): no card Entregue tudo conta como pronto e nenhuma aparece, na tela e no Trello.
 
+**Seção Em aprovação** (#402):
+O grupo no topo da coluna Produzindo das Produções com os cards que estão com a etiqueta **Em aprovação** (a automática
+ou a do Trello), com o rótulo e a contagem; os outros cards da Produzindo seguem embaixo, com as divisórias por dia. Só
+aparece com card nela. É só leitura: o status muda pelo card, e soltar um card na seção não o põe em aprovação.
+
 **Pedido avulso** (#211):
 O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas
 de uma atração, um ajuste pedido pela edição). Começa como rascunho, com a claquete, a praça e ao menos uma arte, e é

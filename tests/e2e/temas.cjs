@@ -297,7 +297,8 @@ const COR_DA_ETAPA = {
   cyber: { entrada: '--tinta3', produzindo: '--n2', entregue: '--ok' },
 };
 
-/** As colunas das Produções (#309): a aberta sem a bolinha e com o fundo tingido a 13% da cor da etapa (a coluna e a
+/** As colunas das Produções (#309): a aberta sem a bolinha e com o fundo tingido (#402: a Entrada clara; a Produzindo e
+    a Entregue a 24% da cor da etapa; a coluna e a
     parte arredondada da cabeça presa); a recolhida com a bolinha; os cards com a sombra colada (no Cyberpunk, no item
     da lista, por drop-shadow); o "seu card" com o fundo dele por cima da coluna. Devolve o que estiver fora. */
 const colunasTingidas = (p, estilo) =>
@@ -323,7 +324,8 @@ const colunasTingidas = (p, estilo) =>
         continue;
       }
       if (bolinhaVisivel) erros.push(`${onde}: a aberta com a bolinha`);
-      const esperado = corDe(`color-mix(in srgb, var(${cores[k]}) 13%, var(--neutro))`);
+      // #402 (a C3): a Entrada clara (o --neutro meio a meio com o --papel); a Produzindo e a Entregue com a tinta a 24%
+      const esperado = corDe(k === 'entrada' ? 'color-mix(in srgb, var(--neutro) 50%, var(--papel))' : `color-mix(in srgb, var(${cores[k]}) 24%, var(--neutro))`);
       const fundo = getComputedStyle(c).backgroundColor;
       if (fundo !== esperado) erros.push(`${onde}: o fundo ${fundo}, e não ${esperado}`);
       if (fundo === corDe('var(--neutro)')) erros.push(`${onde}: o fundo sem a tinta`);

@@ -799,3 +799,108 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* o aviso de uma arte na lista (#343, `AvisoNaArte`): a bolinha da falta e o texto, embaixo do nome, sem faixa */
 .aviso-na-arte { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font: 500 12px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--falta); }
 .artes .txt > .aviso-na-arte { font-size: 12px; color: var(--falta); }
+
+/* ---------- #402: as Produções na C3 (o protótipo do #398, "cores fortes") ---------- */
+/* as colunas: a Entrada num fundo claro (o --neutro meio a meio com o --papel); a Produzindo e a Entregue com a tinta da
+   etapa a 24%. Nas duas, o nome da coluna e o dia na --tinta (com a --tinta2 ou a --tinta3, o contraste ficava abaixo de
+   4,5:1); na Entrada, o dia na --tinta2. A largura (a Produzindo 1,5 vez) vem do --colunas da tela */
+.prod-coluna[data-coluna='entrada']:not(.fina) { --fundo-da-coluna: color-mix(in srgb, var(--neutro) 50%, var(--papel)); }
+.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) { --tinta-da-etapa: 24%; }
+.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) :is(h3, .prod-dia-nome, .prod-dia-nome.mao, .prod-recente) { color: var(--tinta); }
+.prod-coluna[data-coluna='entrada'] .prod-dia-nome { color: var(--tinta2); }
+.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) .prod-conta { color: var(--tinta); }
+
+/* o card: a letra maior (a claquete em 15 px), as etiquetas no topo, no lugar em que são atribuídas */
+.prod-coluna .prod-card:not(.uma) { gap: 4px; padding: 11px 12px 10px; border-radius: 11px; }
+.prod-coluna .prod-card:not(.uma) .prod-claquete { font-size: 15px; line-height: 1.3; }
+.prod-coluna .prod-card:not(.uma) .prod-atracao { font-size: 13px; }
+.prod-coluna .prod-card:not(.uma) .prod-linha { font-size: 12px; }
+.prod-coluna .prod-card:not(.uma) .prod-artes { font-size: 12.5px; }
+.prod-coluna .prod-card:not(.uma) .prod-quem { font-size: 12.5px; margin-top: 2px; gap: 2px 12px; }
+.prod-etiquetas-topo { display: flex; flex-wrap: wrap; gap: 4px; margin: -1px 0 3px; min-width: 0; }
+.prod-etiquetas-topo .etiqueta-do-card { white-space: normal; overflow-wrap: anywhere; }
+/* com a lista, a atração e o prazo na mesma linha */
+.prod-linha-atracao { align-items: baseline; flex-wrap: wrap; }
+.prod-linha-atracao > .prod-atracao { flex: 1 1 auto; min-width: 0; }
+
+/* a lista das artes: num fundo tingido, até 5 e o "+N"; a feita, riscada à mão. No seu card, o --papel com o fio */
+.prod-lista-artes { display: flex; flex-direction: column; margin-top: 5px; padding: 7px 10px 7px 8px; border-radius: 8px; background: color-mix(in srgb, var(--neutro) 70%, var(--papel)); }
+.prod-card.seu .prod-lista-artes { background: var(--papel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ultra) 22%, var(--regua)); }
+.prod-lista-artes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font: 500 13.5px/1.3 var(--sans); color: var(--tinta); }
+.prod-lista-artes li { position: relative; padding-left: 13px; min-width: 0; overflow-wrap: anywhere; }
+.prod-lista-artes li::before { content: ''; position: absolute; left: 2px; top: 0.58em; width: 5px; height: 5px; border-radius: 50%; background: var(--tinta3); }
+.prod-lista-artes li.feita { color: var(--tinta3); }
+.prod-lista-artes li.feita::before { background: var(--regua-forte); }
+.prod-lista-artes .riscado-mao path { stroke: var(--ultra); }
+.prod-mais-artes { align-self: flex-start; margin: 3px 0 0 7px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; font: 600 12.5px var(--sans); color: var(--tinta2); cursor: pointer; }
+.prod-mais-artes:hover, .prod-mais-artes:focus-visible { background: var(--papel); color: var(--tinta); }
+.prod-card.seu .prod-mais-artes:hover { background: var(--neutro); }
+
+/* o pé: as bolinhas dos designers (a Bolinha do card aberto), sobrepostas, que se afastam no hover e no foco; o "+" */
+.prod-card:not(.linha):not(.item) > .prod-pe { gap: 4px 8px; margin-top: 6px; min-height: 30px; }
+.prod-gente { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.prod-bolinhas { display: inline-flex; align-items: center; border-radius: 999px; }
+.prod-bolinhas .cu-bolinha { position: relative; width: 28px; height: 28px; font-size: 11px; box-shadow: 0 0 0 2px var(--fundo-do-card, var(--papel)); transition: margin var(--rapido) var(--suave); }
+.prod-bolinhas .cu-bolinha:nth-child(1) { z-index: 3; }
+.prod-bolinhas .cu-bolinha:nth-child(2) { z-index: 2; }
+
+.prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: -6px; }
+.prod-bolinhas:hover .cu-bolinha + .cu-bolinha, .prod-card:focus-visible .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: 3px; }
+.prod-bolinhas .prod-bolinha-resto, :root[data-theme='dark'] .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); font-size: 10.5px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
+.prod-card.seu { --fundo-do-card: color-mix(in srgb, var(--ultra-suave) 45%, var(--papel)); }
+.prod-nomes { min-width: 0; font: 500 13px/1.25 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.prod-nomes .prod-nome-seu { font-weight: 600; }
+/* o "+": o círculo vazio, tracejado; um clique e você entra como designer */
+.prod-pegar {
+  position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  border: 1.5px dashed var(--regua-forte); background: transparent; color: var(--tinta2); cursor: pointer;
+  transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
+}
+.prod-pegar:is(:hover, :focus-visible):not(:disabled) { border-style: solid; border-color: var(--tinta); background: var(--neutro); color: var(--tinta); }
+.prod-pegar:disabled { opacity: 0.5; cursor: default; }
+.prod-pegar svg { display: block; }
+.prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 30px; height: 30px; }
+
+/* a seção "Em aprovação" no topo da Produzindo: o rótulo de grupo da Pauta (o .rotulo) e a Conta, na linha toda da
+   grade, sem fio nem faixa; na Produzindo tingida, o rótulo na --tinta (o contraste) */
+.prod-cards > .vaga-y:has(> .vaga-dentro > .prod-secao) { grid-column: 1 / -1; }
+.prod-secao { display: flex; align-items: center; gap: 6px; min-height: 24px; margin: 2px 2px 0 6px; }
+.prod-secao .rotulo { min-width: 0; overflow-wrap: anywhere; }
+.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) .prod-secao .rotulo { color: var(--tinta); }
+
+/* o Entregue numa linha: as bolinhas, a claquete e, embaixo, a atração */
+.prod-card.uma { flex-direction: row; align-items: center; gap: 8px; padding: 7px 8px 7px 9px; }
+.prod-uma-texto { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.prod-uma-texto .prod-claquete { font-size: 13px; }
+.prod-uma-texto .prod-atracao { font-size: 12.5px; }
+.prod-card.uma .prod-bolinhas .cu-bolinha { width: 22px; height: 22px; font-size: 9px; }
+.prod-card.uma .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: -8px; }
+.prod-card.uma .prod-bolinhas:hover .cu-bolinha + .cu-bolinha, .prod-card.uma:focus-visible .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: 2px; }
+.prod-card.uma > .prod-acoes { margin: 0; flex: none; }
+/* o "+N" (por baixo das bolinhas) encosta menos, para o número se ler inteiro */
+.prod-bolinhas .cu-bolinha + .prod-bolinha-resto, .prod-card.uma .prod-bolinhas .cu-bolinha + .prod-bolinha-resto { margin-left: -2px; }
+
+/* as praças recolhidas, todas do mesmo tamanho; a sigla deitada corta no fim com reticências (o nome inteiro no title) */
+@media (min-width: 601px) {
+  .prod-pilha > .prod-bloco.recolhido { height: 236px; align-self: stretch; }
+  .prod-pilha .prod-recolhido { height: 100%; box-sizing: border-box; gap: 8px; }
+  .prod-pilha .prod-contas-recolhido { gap: 5px; }
+  .prod-pilha .prod-recolhido h2 { flex: 1 1 0; min-height: 0; max-height: none; overflow: hidden; }
+  .prod-pilha .prod-recolhido .prod-sigla { max-height: 100%; }
+}
+
+@media (max-width: 600px) {
+  .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha { width: 32px; height: 32px; font-size: 12px; }
+  .prod-bolinhas .cu-bolinha + .cu-bolinha { margin-left: -7px; }
+  .prod-coluna[data-coluna='entregue'] .prod-cards { --card-min: 100%; }
+  /* o "+" no tamanho do dedo, com o círculo tracejado dentro */
+  .prod-pegar, .prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 44px; height: 44px; margin: -7px 0 -7px -4px; border: 0; background: none; }
+  .prod-pegar::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px dashed var(--regua-forte); }
+  .prod-pegar:is(:hover, :focus-visible):not(:disabled) { background: none; }
+  .prod-pegar:is(:hover, :focus-visible):not(:disabled)::before { border-style: solid; border-color: var(--tinta); background: var(--neutro); }
+  .prod-pegar svg { position: relative; }
+  .prod-coluna .prod-card:not(.uma) .prod-claquete { font-size: 16px; }
+  .prod-lista-artes ul { font-size: 15px; }
+  .prod-card.uma > .prod-acoes .prod-mudar.seta { flex: none; width: 44px; }
+}

@@ -308,7 +308,8 @@ async function principal() {
       const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
       if (await filmes.count()) await filmes.click();
       await cardDe(p, 'FILME ESPACIAL').waitFor();
-      await cardDe(p, 'DOUTOR MAGO').getByRole('button', { name: /Produzir/ }).click();
+      // #402: no computador, o "+" do card pega (o "Produzir" saiu)
+      await cardDe(p, 'DOUTOR MAGO').getByRole('button', { name: /^Pegar/ }).click();
       await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
       assert.ok(escritas.includes(`POST /cards/${idDoCard(3)}/idMembers`), 'a Lia entrou no card do Trello');
       // a próxima leitura do Trello não desfaz
@@ -317,7 +318,7 @@ async function principal() {
       await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
       if (await filmes.count()) await filmes.click();
       await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
-      assert.match(await cardDe(p, 'DOUTOR MAGO').innerText(), /Lia Moraes/);
+      assert.ok(await cardDe(p, 'DOUTOR MAGO').locator('.cu-bolinha[title="Lia Moraes (você)"]').count(), 'a bolinha da Lia no card');
       await capturar(p, '02-cards-de-filme-pegou');
       assert.deepEqual(erros, []);
       await ctx.close();

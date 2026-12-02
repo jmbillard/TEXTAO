@@ -27,10 +27,12 @@ export interface PessoaDoCard {
   papel: string;
 }
 
-/** A bolinha das iniciais na cor fixa da pessoa (a que ela escolheu ou a sorteada pelo e-mail; sem ele, pelo nome). */
-export function Bolinha({ p, grande = false }: { p: PessoaDoCard; grande?: boolean }) {
+/** A bolinha das iniciais na cor fixa da pessoa (a que ela escolheu ou a sorteada pelo e-mail; sem ele, pelo nome).
+    Com `dica` (#402, as bolinhas dos designers no card das Produções), a bolinha fala por si: o nome na dica e no leitor
+    de tela. */
+export function Bolinha({ p, grande = false, dica }: { p: PessoaDoCard; grande?: boolean; dica?: string }) {
   return (
-    <span className={`cu-bolinha${grande ? ' grande' : ''}`} style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties} aria-hidden="true">
+    <span className={`cu-bolinha${grande ? ' grande' : ''}`} style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties} {...(dica ? { title: dica, role: 'img', 'aria-label': dica } : { 'aria-hidden': true })}>
       {iniciais(p.nome).toUpperCase()}
     </span>
   );

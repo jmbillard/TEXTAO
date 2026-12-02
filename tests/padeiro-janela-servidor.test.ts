@@ -285,11 +285,11 @@ describe('marcar a arte feita pela janela do After', () => {
     const r = await marcar({ producao: show, arte: 'HOJE' });
     expect(r.corpo.feito).toEqual({ eventos: ['arte-marcada', 'arte-marcada'] });
     expect(r.corpo.producao!.contagem).toEqual({ feitas: 1, total: 3 });
-    expect((await daClaquete('Show da Noite')).artes).toEqual({ aProduzir: 3, entregues: 1 });
+    expect((await daClaquete('Show da Noite')).artes).toMatchObject({ aProduzir: 3, entregues: 1 });
     // #382: o Entregar da tela entrega sem conferir as artes, e o card entregue conta tudo pronto
     const entregar = (await (await ana('/api/producoes/etapa', { method: 'POST', body: JSON.stringify({ producao: show, etapa: 'entregue' }) })).json()) as { faltam?: string[] };
     expect(entregar.faltam).toBeUndefined();
-    expect((await daClaquete('Show da Noite')).artes).toEqual({ aProduzir: 3, entregues: 3 });
+    expect((await daClaquete('Show da Noite')).artes).toMatchObject({ aProduzir: 3, entregues: 3 });
   });
 
   it('quem não está na Produção é recusado (403), e nada muda', async () => {

@@ -32,7 +32,8 @@ export interface CardDaProducao {
   marcador: string;
   designers: string[];
   /** as artes a produzir (sem repetir; null sem a lista) e as já marcadas no checklist */
-  artes: { aProduzir: number | null; entregues: number };
+  artes: { aProduzir: number | null; entregues: number; /** #402: a lista (o nome e se está feita, pela mesma regra da
+      contagem), que o card mostra com limite; ausente sem artes ou fora da tela das Produções */ lista?: { nome: string; feita: boolean }[] };
   /** a prioridade ALTA da produção da arte (o marca-texto) */
   alta: boolean;
   /** o prazo (#222): o deadline que alguém definiu, o instante ISO com dia e hora; null sem prazo. Nem a exibição nem a
@@ -102,6 +103,8 @@ export interface TelaDeProducoes {
   entregueDias: number;
   blocos: BlocoDaPraca[];
   voce: VoceNaTela;
+  /** #402: os designers do cadastro com o e-mail (a cor da bolinha, a mesma do card aberto); ausente na edição */
+  pessoas?: { nome: string; email: string }[];
 }
 
 /** Para onde os botões do card levam, na ordem: da Entrada, "Produzir" (#110); de Produzindo, "Entregar" (#111) e a volta

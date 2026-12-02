@@ -2055,6 +2055,13 @@ export function criarProducoes(db) {
     return prazoSugerido({ praca: praca ?? '', complexidade: null, artes: Number.isInteger(artes) && artes > 0 ? artes : null, exibe, prazo: null, etapa: 'entrada' }, historicoDoPrazo(), hojeEmSaoPaulo());
   }
 
+  /** As artes do card da tela: a contagem (#146) e, #402, a lista (o nome e se está feita, pela mesma regra), só com
+      artes. */
+  function artesDoCard(l) {
+    const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
+    return { aProduzir: artesAProduzir(l), entregues: feitas.filter((a) => a.feita).length, ...(feitas.length ? { lista: feitas.map((a) => ({ nome: a.nome, feita: a.feita })) } : {}) };
+  }
+
   function paraATela(atracaoDaClaquete) {
     // o histórico do prazo sugerido, lido uma vez por leitura (e só quando algum card precisa)
     let historico = null;
@@ -2076,8 +2083,9 @@ export function criarProducoes(db) {
         etapa: l.etapa,
         marcador: l.marcador ?? '',
         designers: JSON.parse(l.designers ?? '[]'),
-        // a contagem da janela do After (#146): as artes feitas de cada uma vez, pela mesma regra
-        artes: { aProduzir: artesAProduzir(l), entregues: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa }).filter((a) => a.feita).length },
+        // a contagem da janela do After (#146): as artes feitas de cada uma vez, pela mesma regra; #402: e a lista delas
+        // (o nome e se está feita), que o card mostra com limite
+        artes: artesDoCard(l),
         alta: altaDaLinha(l),
         // o prazo (#222): o deadline que alguém definiu, com dia e hora; sem ele, nenhum. Nem a exibição nem a claquete
         // são prazo: o "atrasou" vem só dele

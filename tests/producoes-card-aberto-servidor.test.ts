@@ -550,7 +550,7 @@ describe('o card aberto da tela de produções (#160)', () => {
       { metodo: 'PUT', caminho: `/cards/${card(31)}/checkItem/item1`, consulta: { state: 'complete' } },
       { metodo: 'PUT', caminho: `/cards/${card(31)}/checkItem/item2`, consulta: { state: 'complete' } },
     ]);
-    expect((await daClaquete('Novela Sinfonia')).artes).toEqual({ aProduzir: 3, entregues: 1 });
+    expect((await daClaquete('Novela Sinfonia')).artes).toMatchObject({ aProduzir: 3, entregues: 1 });
     expect((await pedir('arte', { producao: novela, arte: 'HOJE', acao: 'desmarcar' })).status).toBe(200);
     expect(trello.estado.itens.map((i) => i.state)).toEqual(['incomplete', 'incomplete', 'incomplete', 'incomplete']);
     expect((await doPROMeiro(novela)).map((e) => e[0])).toEqual(['arte-marcada', 'arte-marcada', 'arte-desmarcada', 'arte-desmarcada']);
@@ -564,7 +564,7 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect((await r.json()).feito).toEqual({ eventos: ['arte-apagada'], trello: ['item-apagado'] });
     expect(trello.estado.itens.map((i) => i.name)).toEqual(['HOJE (RDP)', 'HOJE (CRT)', 'DOMINGO']);
     expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toEqual(['HOJE', 'DOMINGO']);
-    expect((await daClaquete('Novela Sinfonia')).artes).toEqual({ aProduzir: 2, entregues: 0 });
+    expect((await daClaquete('Novela Sinfonia')).artes).toMatchObject({ aProduzir: 2, entregues: 0 });
     // o desfazer
     const v = await pedir('arte', { producao: novela, arte: 'AMANHÃ', acao: 'voltar' });
     expect(v.status).toBe(200);
