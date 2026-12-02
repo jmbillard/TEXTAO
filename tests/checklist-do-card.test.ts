@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesDoCardPeloTexto, artesForaDoTexto, casarPeloTexto, casarArtes, mudancasDoChecklist, mudancasDoTexto, type ItemDoChecklist } from '../src/modelo/checklistDoCard';
+import { artesDoCardPeloTexto, casarPeloTexto, casarArtes, mudancasDoChecklist, mudancasDoTexto, type ItemDoChecklist } from '../src/modelo/checklistDoCard';
 
 /* #255: a regra de casar a arte velha com a nova (pela posição e pela semelhança) e o que o checklist do card no Trello
    muda nas artes da Produção (o nome e a marca), lido ao abrir o card e na releitura periódica. */
@@ -180,21 +180,6 @@ describe('a arte é um dado só (#338): o nome do card diferente do texto', () =
 });
 
 describe('#372: a arte fora do texto (o "+ arte" da revisão e do card: um QR Code, a proposta da arte)', () => {
-  it('a arte do card que nenhuma arte do texto acha é "fora do texto"; a do texto, não', () => {
-    expect(artesForaDoTexto(['HOJE', 'PAREDAO'], ['HOJE', 'PAREDAO', 'QR CODE EXEMPLO.COM'])).toEqual(['QR CODE EXEMPLO.COM']);
-  });
-
-  it('a mesma regra do card que acha a arte do texto: o nome que ela já teve, a mais parecida e os itens de vários tipos', () => {
-    // corrigida no Trello (o card venceu) e a mais parecida: continuam sendo a arte do texto
-    expect(artesForaDoTexto(['ON SECADA', 'MARINA ELALI'], ['JON SECADA E BANDA', 'MARINA ELALI'], { 'JON SECADA E BANDA': ['ON SECADA'] })).toEqual([]);
-    expect(artesForaDoTexto(['AO VIVO HOJE XYZ'], ['AO VIVO HOJE XYZ (BBB)', 'QR CODE'])).toEqual(['QR CODE']);
-    expect(artesForaDoTexto(['HOJE (RDP)', 'HOJE (CRT)'], ['HOJE (RDP)', 'HOJE (CRT)'])).toEqual([]);
-  });
-
-  it('marcada no texto depois, a etiqueta sai', () => {
-    expect(artesForaDoTexto(['HOJE', 'QR CODE EXEMPLO.COM'], ['HOJE', 'QR CODE EXEMPLO.COM'])).toEqual([]);
-  });
-
   it('a releitura e o reenvio (V2) do roteiro não tiram a arte fora do texto do card nem perguntam "saiu do texto"', () => {
     const artes = ['ON SECADA', 'MARINA ELALI', 'QR CODE EXEMPLO.COM'];
     // a releitura: o texto mudou uma arte

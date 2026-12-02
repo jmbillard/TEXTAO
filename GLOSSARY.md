@@ -1505,7 +1505,7 @@ proposta da arte), incluída pelo **"+ arte"** da lista da revisão (a mesma pe�
 nenhuma arte do texto acha pela regra que acha a arte do card (o nome, o que ela já teve, a claramente mais parecida).
 Não some na releitura nem no reenvio. Na revisão sem Produção, fica guardada no roteiro e vai junto no envio que cria o
 card. Inclui quem inclui no card. **Na tela, não leva marca** (#414): aparece como as outras, sem etiqueta e sem
-riscado, na lista da revisão e no card.
+riscado, na lista da revisão e no card; #418: o servidor também não a marca mais (saiu o `soNoCard` das artes do card).
 **A arte que saiu do texto** (#255, #414): a arte do pedido cuja marca o redator tirou do texto continua no card, sem
 marca, sem riscado e sem pergunta ("tirar do card / manter" saiu da tela); o designer tira se quiser, como qualquer arte.
 #418: o servidor também não guarda mais quais são (saíram a lista `foraDoTexto` da Produção aberta e o "manter"); a

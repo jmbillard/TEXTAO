@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
+import { versoesDoPedidoDaEdicao } from '../modelo/transformacoes';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import {
@@ -481,7 +482,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const incluir = (nome: string) => {
     const n = nome.trim();
     if (!n) return;
-    void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1, ...(lida?.roteiro ? { soNoCard: true } : {}) }]));
+    void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]));
   };
   /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
      comentário da escrita */
@@ -978,29 +979,25 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     if (antes === estado) return;
     setMarcadas((m) => new Map(m).set(chave, estado));
     setRecusa('');
-    const vez = Date.now();
-    if (desfazendo) setDesfazivel(null);
-    else
-      setDesfazivel({
-        texto: (
-          <>
-            <b>{l.claquete}</b>: {FRASE_DA_EDICAO[estado]}
-          </>
-        ),
-        edicao: { linha: l, antes },
-        vez,
-      });
+    // #418: a caixinha do desfazer só aparece com a resposta (o `mudaram`): antes dela, não há o que desfazer certo
+    setDesfazivel(null);
     // as versões da claquete aberta na Pauta (#407): o "Entregar" monta todas, o "Desmarcar editada" desmarca todas; o
     // desfazer (#418) devolve só as que mudaram, cada uma como estava
     const daPosicao = daPauta?.posicao && l.dia === daPauta.posicao.dia && l.claquete === daPauta.posicao.claquete ? (daPauta.posicao.versoes ?? []) : [];
-    const versoes = desfazendo && mudaram ? daPosicao.filter((v) => mudaram.includes(v)) : daPosicao;
+    const versoes = versoesDoPedidoDaEdicao(daPosicao, desfazendo ? { mudaram } : undefined);
     mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado, versoes, desfazendo).then(
       (r) => {
         if (r.aberta) setLida(r.aberta);
-        if (!desfazendo && r.mudaram) {
-          const feitas = r.mudaram;
-          setDesfazivel((d) => (d && d.vez === vez && d.edicao ? { ...d, edicao: { ...d.edicao, mudaram: feitas } } : d));
-        }
+        if (!desfazendo)
+          setDesfazivel({
+            texto: (
+              <>
+                <b>{l.claquete}</b>: {FRASE_DA_EDICAO[estado]}
+              </>
+            ),
+            edicao: { linha: l, antes, mudaram: r.mudaram ?? [] },
+            vez: Date.now(),
+          });
         daPauta?.mudou?.();
       },
       (e) => {
