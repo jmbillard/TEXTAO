@@ -2080,7 +2080,8 @@ async function oRoteiroUmaVez({ p, painel, secao, nome, capturar }) {
   await capturar('roteiro-aberto-pelo-ver');
   // o voltar traz as Produções com o card aberto de novo
   await voltar.click();
-  await painel.locator('.cu-texto-pe .cu-texto-revisao').waitFor({ state: 'attached', timeout: 15000 });
+  // #417: no celular, a seção do texto volta recolhida, com o pé também na linha dela (dois no DOM): basta um
+  await painel.locator('.cu-texto-pe .cu-texto-revisao').first().waitFor({ state: 'attached', timeout: 15000 });
   await capturar('de-volta-ao-card');
   // o card reaberto é o mesmo de antes: o título com o código das versões ("(A)")
   assert.equal((await painel.locator('.cu-titulo-linha').first().innerText()).trim(), tituloAntes, `${nome}: o título do card reaberto igual ao de antes`);
@@ -2415,8 +2416,9 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         assert.doesNotMatch(await painel.locator('.cda-base .cdc-texto').getAttribute('aria-label'), /\(A\)/, `${nome}: as bases sem o código das versões`);
         // o fogo é de quem é da arte
         assert.equal(await painel.locator('.cu-secao[data-secao="artes"] .cx').count() > 0, funcao === 'designer', `${nome}: o fogo só para a arte`);
-        // #408: o "abrir a revisão" no pé do texto (no celular, dentro da seção do texto, recolhida de início); sem o Roteiro
-        await painel.locator('.cu-texto-pe .cu-texto-revisao').waitFor({ state: 'attached' });
+        // #408: o "abrir a revisão" no pé do texto (no celular, dentro da seção do texto, recolhida de início); sem o Roteiro.
+        // #417: no celular, com a seção recolhida, o mesmo pé também está na linha dela (dois no DOM): basta um
+        await painel.locator('.cu-texto-pe .cu-texto-revisao').first().waitFor({ state: 'attached' });
         assert.equal(await painel.locator('.cu-secao[data-secao="roteiro"]').count(), 0, `${nome}: sem o "Roteiro · Ver"`);
         // o Trello: o ícone só para quem é da arte (e para a coordenação)
         assert.equal(await painel.locator('.cu-trello').count(), funcao === 'designer' ? 1 : 0, `${nome}: o ícone do Trello`);
@@ -8252,7 +8254,9 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     antes = chamadasAoTrello.length;
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await p.waitForFunction(() => document.querySelectorAll('.prod-card[data-etapa="produzindo"] .prod-bolinhas').length && [...document.querySelectorAll('.prod-card')].find((c) => c.textContent.includes('Novela Sinfonia')).querySelectorAll('.prod-bolinhas .cu-bolinha').length === 2);
-    await p.waitForTimeout(300);
+    // #411: as bolinhas mudam na hora; o servidor, quando o card deixa de estar a caminho (os 300 ms de antes nem
+    // sempre bastavam com a máquina carregada)
+    await p.waitForFunction((s) => !document.querySelector(s), INDO);
     assert.deepEqual((await doServidor('Novela Sinfonia')).designers, ['Dora Lima', 'Enzo Prado'], 'desfeito, a Lia sai');
     assert.ok(chamadasAoTrello.slice(antes).some((c) => c.includes(card(4)) && c.startsWith('DELETE')), `e sai do card no Trello (${chamadasAoTrello.slice(antes)})`);
 
