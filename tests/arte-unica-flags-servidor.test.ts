@@ -434,3 +434,65 @@ describe('as flags do #364 decididas (#367)', () => {
     ]);
   });
 });
+
+describe('a origem certa e os ajustes do #369 (#371)', () => {
+  type Versao = { motivo: string };
+  const versoes = async (chefe: (c: string) => Promise<Response>, id: string) => ((await (await chefe(`/api/roteiros/${id}/versoes`)).json()) as Versao[]).map((v) => v.motivo);
+
+  it('o histórico do texto diz de onde veio o renomeio: na lista do card, na lista da revisão ou no Trello', async () => {
+    const { aberta, avisar, trello, chefe, ROT, producao } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA', aviso: true });
+    await aberta();
+    const renomear = (corpo: Record<string, unknown>) => chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect((await renomear({ arte: 'PRIMEIRA', nome: 'SEGUNDA' })).status).toBe(200);
+    expect((await renomear({ arte: 'SEGUNDA', nome: 'TERCEIRA', daRevisao: true })).status).toBe(200);
+    trello.itens[0].name = 'QUARTA';
+    await avisar(RENOMEOU('TERCEIRA', 'QUARTA', 'acao371a'));
+    const motivos = await versoes(chefe, ROT);
+    expect(motivos).toContain('mudou a arte na lista do card: PRIMEIRA → SEGUNDA');
+    expect(motivos).toContain('mudou a arte na lista da revisão: SEGUNDA → TERCEIRA');
+    expect(motivos).toContain('mudou a arte no Trello: TERCEIRA → QUARTA');
+  });
+
+  it('a sugestão ao escrito diz de onde veio: a lista da revisão tem o papel dela', async () => {
+    const { aberta, chefe, producao, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ', escrito: true });
+    await aberta();
+    expect((await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'AO VIVO HOJE XYZ', nome: 'AO VIVO HOJE', daRevisao: true }) })).status).toBe(200);
+    const sugestoes = ((await (await chefe(`/api/roteiros/${ROT}/comentarios`)).json()) as { comentarios: Sugestao[] }).comentarios.filter((c) => c.sugestao);
+    expect(sugestoes.map((x) => [x.papel, x.ancora.trecho, x.sugestao.texto])).toEqual([['Revisão', 'AO VIVO HOJE XYZ', 'AO VIVO HOJE']]);
+  });
+
+  const versao = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ type: 'arte', attrs: { id, subtipo: '', grupo: 'g1', sugerido: false } }] });
+  const comEndereco = (hoje = 'HOJE', extra: No[] = []): No => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, versao('VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'a1'), { type: 'text', text: '/' }, versao(hoje, 'a2')] } as No, P('LOC: E O '), P(['PAREDAO', 'a3']), ...extra] });
+
+  it('#369: o card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto', async () => {
+    const { aberta, trello } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'], primeira: '', doc: comEndereco() });
+    const a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO']);
+    expect(trello.itens.map((i) => i.name)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO']);
+    // como acerto do texto: não conta como alteração
+    const renomeio = a.eventos.find((e) => e.tipo === 'arte-renomeada' && e.depois === 'VEJA EM EXEMPLO.COM/BBB HOJE') as (Evento & { tipoDaMudanca?: string }) | undefined;
+    expect(renomeio).toMatchObject({ antes: 'HOJE', deOnde: 'roteiro', tipoDaMudanca: 'acerto' });
+  });
+
+  it('#369: o segundo renomeio atualiza a sugestão aberta achada pela marca da versão', async () => {
+    const { aberta, chefe, producao, ROT } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO'], primeira: '', doc: comEndereco(), escrito: true });
+    await aberta();
+    const renomear = (arte: string, nome: string) => chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, arte, nome }) });
+    expect((await renomear('VEJA EM EXEMPLO.COM/BBB HOJE', 'VEJA EM EXEMPLO.COM/BBB HOJE 22H')).status).toBe(200);
+    const sugestoes = async () => ((await (await chefe(`/api/roteiros/${ROT}/comentarios`)).json()) as { comentarios: Sugestao[] }).comentarios.filter((c) => c.sugestao);
+    expect((await sugestoes()).map((x) => [x.ancora.trecho, x.sugestao.texto])).toEqual([['HOJE', 'HOJE 22H']]);
+    expect((await renomear('VEJA EM EXEMPLO.COM/BBB HOJE 22H', 'VEJA EM EXEMPLO.COM/BBB HOJE 23H')).status).toBe(200);
+    expect((await sugestoes()).map((x) => [x.ancora.trecho, x.sugestao.texto])).toEqual([['HOJE', 'HOJE 23H']]);
+  });
+
+  it('#369: a sugestão guarda o id da marca: o reenvio troca só aquela marca, não outra com o mesmo texto', async () => {
+    const doc = comEndereco('HOJE', [P('LOC: E '), P(['HOJE', 'a4'])]);
+    const { aberta, chefe, producao, ROT, enviar } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO', 'HOJE'], primeira: '', doc, escrito: true });
+    await aberta();
+    expect((await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'VEJA EM EXEMPLO.COM/BBB HOJE', nome: 'VEJA EM EXEMPLO.COM/BBB HOJE 22H' }) })).status).toBe(200);
+    // o reenvio antes de aceitar: só a marca da versão leva o nome novo; a outra "HOJE" fica
+    await enviar(doc, 'envio371c', false);
+    expect(textoDasArtes((await (await chefe('/api/roteiros/envio371c')).json()).doc)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE 22H', 'PAREDAO', 'HOJE']);
+    expect(ROT).toBeTruthy();
+  });
+});

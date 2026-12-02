@@ -2055,8 +2055,10 @@ export interface MarcaDaArteMudada {
   quando: string;
   antes: string;
 }
-/** A arte mudada como a revisão recebe ao abrir o roteiro (#340): o nome de agora e a marca. */
-export interface ArteMudada extends MarcaDaArteMudada {
+/** A arte mudada como a revisão recebe ao abrir o roteiro (#340): o nome de agora e a marca. #371: 'revisao' é a
+    renomeada na lista da própria revisão, que só a página guarda (o riscado no texto). */
+export interface ArteMudada extends Omit<MarcaDaArteMudada, 'deOnde'> {
+  deOnde: MarcaDaArteMudada['deOnde'] | 'revisao';
   arte: string;
 }
 /** Abri o roteiro (#340): as artes que mudaram no Trello ou no card e reescreveram o texto. Elas deixam de estar marcadas

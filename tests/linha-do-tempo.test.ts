@@ -196,3 +196,17 @@ describe('a mudança de arte na linha do tempo (#338): quem, de onde e o antes e
     ]);
   });
 });
+
+/* #371: a linha do tempo da revisão aparece sempre: o "chegou" do roteiro fica nela também com a Produção (sem ele, o
+   card sem eventos e o leitor sem as versões viam só "nada ainda"). */
+describe('a linha do tempo da revisão (#371)', () => {
+  it('o "chegou" do roteiro com e sem a Produção, junto dos eventos do card e das versões do texto, o mais novo primeiro', async () => {
+    const { linhaDoTempoDaRevisao } = await import('../src/modelo/linhaDoTempo');
+    const chegou = em(26, 9, 0);
+    expect(linhaDoTempoDaRevisao({ eventos: null, chegou }).map((i) => i.texto)).toEqual(['chegou']);
+    expect(linhaDoTempoDaRevisao({ eventos: [], chegou }).map((i) => i.texto)).toEqual(['chegou']);
+    const comCard = linhaDoTempoDaRevisao({ eventos: [ev('designer-entrou', em(26, 10, 2), { depois: 'Rafael', quem: 'Rafael' })], chegou, doTexto: [{ quando: em(26, 9, 30), texto: 'Lia criou o texto', doPROMeiro: true }] });
+    expect(comCard.map((i) => i.texto)).toEqual(['Rafael pegou', 'Lia criou o texto', 'chegou']);
+    expect(linhaDoTempoDaRevisao({ eventos: [], chegou: '' })).toEqual([]);
+  });
+});

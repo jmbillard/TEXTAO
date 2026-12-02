@@ -144,7 +144,7 @@ export const ComentariosNoTexto = Extension.create({
                 if (sugerido === undefined) return [Decoration.inline(f.de, f.ate, { class: `comentario-trecho${ativo}`, 'data-comentario': id })];
                 // a sugestão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de alterações
                 return [
-                  Decoration.inline(f.de, f.ate, { class: `comentario-trecho sugestao-trecho${ativo}`, 'data-comentario': id }),
+                  Decoration.inline(f.de, f.ate, { class: `comentario-trecho sugestao-trecho ${CLASSE_DO_RISCADO}${ativo}`, 'data-comentario': id }),
                   Decoration.widget(f.ate, () => inseridoDaSugestao(id, sugerido, !!ativo), { side: 1, key: `sugerido-${id}-${ativo}-${sugerido}`, ignoreSelection: true }),
                 ];
               }),
@@ -155,6 +155,10 @@ export const ComentariosNoTexto = Extension.create({
     ];
   },
 });
+
+/** O riscado do controle de alterações (#196): o trecho de agora da sugestão e o nome de antes da arte renomeada no
+    texto da revisão (#371, src/editor/artesMudadas.ts), a mesma peça nos dois (comentarios.css). */
+export const CLASSE_DO_RISCADO = 'troca-riscada';
 
 /** O texto sugerido, inserido depois do trecho riscado (não é texto do documento: não se seleciona nem se edita). */
 function inseridoDaSugestao(id: string, sugerido: string, ativo: boolean): HTMLElement {
