@@ -5963,8 +5963,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
     if (caminho === '/api/producoes/etapa') {
       // pegar, voltar para a Entrada (#110) e entregar (#111), para quem está ligado a um designer: { producao, etapa
-      // (produzindo, entrada ou entregue), assimMesmo }. Entregar com arte faltando, sem assimMesmo, devolve as que
-      // faltam e nada muda. Escreve no Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
+      // (produzindo, entrada ou entregue) }. Entregar não confere as artes (#382: Entregue vale como pronto). Escreve no
+      // Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       // a praça (#203): mexer na Produção vale só nas praças da pessoa
@@ -5972,7 +5972,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa, assimMesmo: corpo.assimMesmo === true }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
+      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
       // as automáticas da arte (#237): a Entregue tira o "Em aprovação"
       if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
       return json(res, r.status, r.corpo);

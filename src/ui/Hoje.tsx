@@ -694,7 +694,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const etapa = useEtapaDoCard({ designer, aplicar, reler: () => reler.current() });
   const prazo = useDefinirPrazo(aplicar);
   // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
-  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { semAviso: !noCardAberto && aberta?.card.id === c.id, para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
+  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
 
   /** Marcar e desmarcar a arte, como no card aberto: na hora, e com a resposta, o que o servidor diz. */
   const marcar = (c: CardDaProducao, a: ArteDoCard) => {

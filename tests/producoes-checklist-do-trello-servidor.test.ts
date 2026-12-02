@@ -92,22 +92,23 @@ describe('as artes da Produção seguem o checklist do card (#255)', () => {
   });
 });
 
-describe('Entregue quer dizer tudo pronto (#255)', () => {
-  it('entregar marca todas as artes, aqui e no checklist do card; voltar para a Entrada não desmarca nada', async () => {
+describe('Entregue vale como pronto, só na leitura (#255, #382)', () => {
+  it('entregar não marca nada, aqui nem no checklist do card; o card entregue conta tudo pronto, e a volta mostra o que foi marcado', async () => {
     const { aberta, etapa, trello } = await preparado([
       { id: 'i1', name: 'ON SECADA', state: 'incomplete' },
       { id: 'i2', name: 'MARINA ELALI', state: 'complete' },
     ]);
-    expect((await etapa('entregue', { assimMesmo: true })).feito).toMatchObject({ depois: 'entregue' });
-    expect(trello.estado.escritas.filter((e) => e.includes('checkItem'))).toEqual([`PUT /cards/${CARD}/checkItem/i1 complete`]);
-    expect(trello.estado.itens.map((i) => i.state)).toEqual(['complete', 'complete']);
+    expect((await etapa('entregue')).feito).toMatchObject({ depois: 'entregue' });
+    // #382: nada é escrito no checklist do card por causa da regra
+    expect(trello.estado.escritas.filter((e) => e.includes('checkItem'))).toEqual([]);
+    expect(trello.estado.itens.map((i) => i.state)).toEqual(['incomplete', 'complete']);
     expect((await aberta()).map((a) => a.feita)).toEqual([true, true]);
     await etapa('entrada');
     expect((await aberta()).map((a) => [a.nome, a.feita])).toEqual([
-      ['ON SECADA', true],
+      ['ON SECADA', false],
       ['MARINA ELALI', true],
     ]);
-    expect(trello.estado.escritas.filter((e) => e.includes('incomplete'))).toEqual([]);
+    expect(trello.estado.escritas.filter((e) => e.includes('checkItem'))).toEqual([]);
   });
 
   it('o card que já estava entregue (sem as marcas) aparece com tudo pronto', async () => {

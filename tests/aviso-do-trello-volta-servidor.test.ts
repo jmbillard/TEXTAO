@@ -391,12 +391,12 @@ describe('a volta inteira do aviso do Trello: a ação do PROMeiro, o eco do web
     expect(await doCard(card(1))).toMatchObject({ etapa: 'produzindo', designers: ['Ana Souza'] });
   });
 
-  it('Entregar (o card vai para a saída e o checklist é marcado): os ecos da lista e dos itens não voltam', async () => {
+  it('Entregar (o card vai para a saída; #382: o checklist não é marcado): o eco da lista não volta', async () => {
     const { volta, post, ana, doCard } = await preparado();
     const id = await idDe(doCard, card(2));
-    const ecos = await volta(card(2), () => post(ana, '/api/producoes/etapa', { producao: id, etapa: 'entregue', assimMesmo: true }));
-    expect(ecos.map((e) => e.type)).toEqual(expect.arrayContaining(['updateCard', 'updateCheckItemStateOnCard']));
-    expect(await doCard(card(2))).toMatchObject({ etapa: 'entregue', artesMarcadas: ['VINHETA', 'CHAMADA'] });
+    const ecos = await volta(card(2), () => post(ana, '/api/producoes/etapa', { producao: id, etapa: 'entregue' }));
+    expect(ecos.map((e) => e.type)).toEqual(['updateCard']);
+    expect(await doCard(card(2))).toMatchObject({ etapa: 'entregue', artesMarcadas: [] });
   });
 
   it('marcar e desmarcar a arte (o item do checklist): cada eco volta sem evento novo', async () => {

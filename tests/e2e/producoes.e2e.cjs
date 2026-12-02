@@ -21,14 +21,12 @@
 // volta atrás e mostra o motivo; a Produção sem card muda sem ir ao Trello. Quem não está ligado vê a tela sem os
 // botões, com a explicação de a quem pedir. No celular, os botões têm 44px.
 //
-// #111, entregar: o card de Produzindo tem "Entregar". A Festa (1 arte, nenhuma marcada no checklist) mostra o aviso
-// com a arte que falta, "Entregar assim mesmo" e "Voltar": "Voltar" fecha o aviso e nada muda (nem no Trello);
-// "Entregar assim mesmo" leva o card para Entregue e, no Trello, para a saída da praça. A Cozinha (sem card, sem a
-// lista de artes) é entregue direto, sem aviso e sem ir ao Trello. Com o aviso aberto, nada passa da borda do card.
+// #111, entregar: o card de Produzindo tem "Entregar". A Festa (1 arte, nenhuma marcada no checklist) vai para Entregue
+// sem aviso (#382: Entregue vale como pronto) e, no Trello, para a saída da praça, sem marcar o checklist; entregue,
+// mostra só "1 arte", sem a contagem. A Cozinha (sem card, sem a lista de artes) é entregue direto, sem ir ao Trello.
 //
 // #112, arrastar e desfazer: no computador, a Lia arrasta o card entre as colunas do mesmo bloco, e o efeito é o dos
-// botões: pegar (entra no card do Trello), entregar direto da Entrada com o aviso de arte faltando (o card fica onde
-// está até "Entregar assim mesmo"); com o card no ar, só as colunas do bloco dele para onde ele pode ir ficam marcadas,
+// botões: pegar (entra no card do Trello), entregar direto da Entrada sem aviso (#382); com o card no ar, só as colunas do bloco dele para onde ele pode ir ficam marcadas,
 // e soltar no bloco de outra praça não muda nada. Depois de cada mudança, a caixinha de desfazer: "Desfazer" volta o
 // card na hora e faz o contrário no Trello (sai do card, volta para a entrada), e o desfeito fica depois de recarregar;
 // quando o Trello recusa o desfazer, o card volta para onde a mudança o deixou, com o motivo. No celular, o card não se
@@ -864,39 +862,48 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
   console.log('ok: os botões: Produzir, Voltar para a Entrada (de Produzindo e de Entregue), a recusa do Trello desfeita na tela, a sem card só no PROMeiro');
 
-  // "Entregar" com arte faltando (#111): o card fica em Produzindo, com o aviso das que faltam; nada vai ao Trello
+  // #382: "Entregar" com arte faltando entrega sem aviso (Entregue vale como pronto): o card vai para Entregue e, no
+  // Trello, só para a saída da praça; o checklist do card não é marcado
   const festaNoSP = cardDe(p, 'Festa na Praça');
+  assert.equal((await festaNoSP.locator('.prod-artes').textContent()).trim(), '1 arte');
   await festaNoSP.locator('.prod-mudar.entregar').click();
-  const aviso = festaNoSP.locator('.prod-aviso');
-  await aviso.waitFor();
-  assert.match(await aviso.locator('.prod-aviso-texto').textContent(), /Falta marcar 1 arte no checklist/);
-  assert.deepEqual(await textos(aviso.locator('.prod-aviso-artes li')), ['HOJE']);
-  assert.deepEqual(await textos(aviso.locator('button')), ['Entregar assim mesmo', 'Voltar']);
-  assert.deepEqual(await claquetes(p, 'SP', 'produzindo'), [`Cozinha de Vó ${dm(1)} SP`, `Festa na Praça ${dm(3)} SP`]);
-  assert.equal(await festaNoSP.locator('.prod-mudar').count(), 0, 'o aviso fica no lugar dos botões');
-  assert.deepEqual(await passamDaBorda(p), [], 'com o aviso, nada passa da borda do card');
-  assert.deepEqual(chamadasAoTrello, [], 'o aviso não vai ao Trello');
-  await capturar(p, '08-producoes-aviso-arte-faltando');
-  // "Voltar": fecha o aviso, e nada muda
-  await aviso.getByRole('button', { name: 'Voltar' }).click();
-  assert.equal(await aviso.count(), 0);
-  assert.deepEqual(await textos(festaNoSP.locator('.prod-mudar')), ['Entregar', 'Entrada']);
-  assert.deepEqual(await contas(p, 'SP'), [1, 2, 0]);
-  // "Entregar assim mesmo": o card vai para Entregue e, no Trello, para a saída da praça
-  await festaNoSP.locator('.prod-mudar.entregar').click();
-  await aviso.waitFor();
-  await aviso.getByRole('button', { name: 'Entregar assim mesmo' }).click();
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor();
-  await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled, .prod-aviso'));
-  // e o espelho da entrega no checklist (#255): a arte que faltava fica marcada no card
+  await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
+  assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
+  // o card entregue não mostra a contagem: só as artes
+  assert.equal((await cardDe(p, 'Festa na Praça').locator('.prod-artes').textContent()).trim(), '1 arte');
   // #348: o card vai em 2º na saída do SP (entre o 1º, na pos 16384, e o 2º, na 32768), com as posições lidas uma vez
   assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaSP/cards'], 'o Entregar lê a saída uma vez');
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP&pos=24576`, `PUT /cards/${card(2)}/checkItem/item1 ?state=complete`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP&pos=24576`]);
+  // #382: o card aberto da entregue, sem a contagem das artes, na visão da designer e na do editor
+  await cardDe(p, 'Festa na Praça').locator('.prod-claquete').click();
+  const abertaDaFesta = p.getByRole('dialog');
+  await abertaDaFesta.locator('.cu-secao, section').first().waitFor();
+  await p.waitForTimeout(600);
+  assert.equal(await abertaDaFesta.locator('#cu-artes .cu-conta, [data-secao="artes"] .cu-conta').count(), 0, 'o card aberto entregue sem a contagem');
+  await capturarOCard(p, 'card-382-designer-computador-claro');
+  await p.keyboard.press('Escape');
+  await abertaDaFesta.waitFor({ state: 'detached' });
+  for (const [quem, email, opcoes] of [
+    ['editor-computador-claro', EDU, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' }],
+    ['designer-celular-escuro', LIA, { ...devices['iPhone 13'], colorScheme: 'dark' }],
+    ['editor-celular-escuro', EDU, { ...devices['iPhone 13'], colorScheme: 'dark' }],
+  ]) {
+    const outro = await abrir(navegador, url, opcoes, '#/designer/producoes', { email });
+    await outro.p.locator('.prod-bloco').first().waitFor();
+    await abrirAsPracas(outro.p, ['SP'], quem.includes('celular'));
+    await cardDe(outro.p, 'Festa na Praça').locator('.prod-claquete').click();
+    await outro.p.getByRole('dialog').locator('.cu-secao, section').first().waitFor();
+    await outro.p.waitForTimeout(600);
+    await capturarOCard(outro.p, `card-382-${quem}`);
+    await outro.ctx.close();
+  }
+  // abrir o card só lê o checklist dele (#255)
+  assert.deepEqual(chamadasAoTrello.splice(0).filter((c) => !c.startsWith('GET ')), [], 'abrir o card não escreve no Trello');
   // a sem card, sem a lista de artes: entregue direto, sem aviso, só no PROMeiro
   await cardDe(p, 'Cozinha de Vó').locator('.prod-mudar.entregar').click();
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Cozinha de Vó' }).waitFor();
   await p.waitForFunction(() => !document.querySelector('.prod-mudar:disabled'));
-  assert.equal(await p.locator('.prod-aviso').count(), 0);
   assert.deepEqual(chamadasAoTrello, [], 'a entrega sem card não vai ao Trello');
   assert.deepEqual(await contas(p, 'SP'), [1, 0, 2]);
   // as divisórias por dia: as duas, entregues hoje
@@ -909,7 +916,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: Entregar: o aviso da arte faltando (Voltar e Entregar assim mesmo), o card na saída da praça, a sem card só no PROMeiro');
+  console.log('ok: Entregar: sem aviso de arte faltando e sem a contagem no entregue (#382), o card na saída da praça, a sem card só no PROMeiro');
 
   // no celular, os botões no tamanho do dedo
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
@@ -1035,27 +1042,19 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
   assert.deepEqual(chamadasAoTrello, [], 'soltar fora do bloco não vai ao Trello');
 
-  // arrastar da Entrada para Entregue, com arte faltando: o aviso, e o card fica onde está; "Entregar assim mesmo" entrega
+  // arrastar da Entrada para Entregue, com arte faltando: entrega sem aviso (#382), e nada é marcado no checklist
   await arrastar(p, novela(), coluna(p, 'G5', 'entregue'));
-  const aviso = novela().locator('.prod-aviso');
-  await aviso.waitFor();
-  assert.deepEqual(await textos(aviso.locator('.prod-aviso-artes li')), ['HOJE', 'AMANHÃ']);
-  assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
-  assert.deepEqual(chamadasAoTrello, [], 'o aviso não vai ao Trello');
-  assert.equal(await novela().getAttribute('draggable'), 'false', 'com o aviso aberto, o card não se arrasta');
-  await aviso.getByRole('button', { name: 'Entregar assim mesmo' }).click();
   await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
-  // e o espelho da entrega no checklist (#255): as duas artes que faltavam ficam marcadas no card
+  assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
   // #348: a saída do G5 está vazia: o card vai para o fim
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5&pos=bottom`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5&pos=bottom`]);
   assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Novela Sinfonia .* foi entregue/);
-  // desfazer a entrega: o card volta para a entrada da praça
+  // desfazer a entrega: o card volta para a entrada da praça (#362: em 2º), sem desmarcar nada
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
-  // o desfazer da entrega desmarca no checklist o que a entrega marcou (#255); #362: o card volta em 2º na entrada
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=entradaG5&pos=6144`, `PUT /cards/${card(4)}/checkItem/item2 ?state=incomplete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=incomplete`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=entradaG5&pos=6144`]);
 
   // o Trello recusa o desfazer: o card volta para onde a mudança o deixou, e a tela diz o motivo
   const jogo = () => cardDe(p, 'Jogo Final');
@@ -1096,7 +1095,7 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: arrastar: pegar e entregar da Entrada (com o aviso), só as colunas do bloco; desfazer na hora (também depois de recarregar), e a recusa do Trello desfeita na tela');
+  console.log('ok: arrastar: pegar e entregar da Entrada (sem aviso, #382), só as colunas do bloco; desfazer na hora (também depois de recarregar), e a recusa do Trello desfeita na tela');
 
   // no celular, o card não se arrasta: os botões, e a caixinha de desfazer com 44px
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
@@ -4273,8 +4272,8 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
 /**
  * #255, na revisão da Festa: as artes seguem o checklist do card no Trello (o nome corrigido e a marca, lidos ao abrir);
  * a arte mudada no texto do roteiro renomeia no card e no item do checklist, a nova entra nos dois, e a apagada do
- * texto pergunta antes de sair ("manter" fica); o "N no texto"; e entregar marca tudo, no card e no Trello, com tudo
- * riscado.
+ * texto pergunta antes de sair ("manter" fica); o "N no texto"; e entregar (#382) não marca nada no Trello: a revisão
+ * mostra tudo riscado e sem a contagem, e a volta para a Entrada traz a contagem real de novo.
  */
 async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, producao, blocoDasArtes }) {
   const lerAberta = async () => (await fetch(`${api}/producoes/aberta?producao=${producao}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
@@ -4325,14 +4324,28 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   await pergunta.waitFor({ state: 'detached', timeout: 5000 });
   assert.equal(await doPedido().filter({ hasText: 'O CORAL' }).count(), 1, '"manter" deixa a arte no card');
 
-  // entregar quer dizer tudo pronto: no card e no checklist do Trello
+  // #382: Entregue vale como pronto só na leitura: entregar não marca nada no checklist do Trello; a revisão mostra a
+  // lista toda riscada, sem a contagem
+  const antesDaEntrega = itensDe(card(2)).map((i) => `${i.name}=${i.state}`);
+  const contaAntes = (await blocoDasArtes.locator('.ar-conta').innerText()).trim();
+  assert.match(contaAntes, /^\d+ de \d+ prontas?$/);
   antes = chamadasAoTrello.length;
-  const r = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entregue', assimMesmo: true }) });
+  const r = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entregue' }) });
   assert.equal(r.status, 200, `entregar: ${await r.text()}`);
-  assert.ok(itensDe(card(2)).every((i) => i.state === 'complete'), `o checklist todo marcado: ${itensDe(card(2)).map((i) => `${i.name}=${i.state}`).join(', ')}`);
+  assert.deepEqual(itensDe(card(2)).map((i) => `${i.name}=${i.state}`), antesDaEntrega, 'o checklist do Trello fica como estava');
+  assert.deepEqual(chamadasAoTrello.slice(antes).filter((c) => c.includes('checkItem')), [], 'nada escrito no checklist');
   await recarregar();
-  await p.waitForFunction(() => /^(\d+) de \1 prontas?$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
-  await capturar(p, 'revisao-255-entregue-tudo-riscado');
+  await p.waitForFunction(() => document.querySelectorAll('.artes-da-revisao [data-parte="pedido"] li').length > 0 && !document.querySelector('.artes-da-revisao .ar-conta'), null, { timeout: 10000 });
+  assert.equal(await blocoDasArtes.locator('.ar-cab .cu-conta').count(), 0, 'nem a contagem das partes');
+  assert.ok((await lerAberta()).artesDoCard.every((a) => a.feita), 'todas prontas na leitura');
+  await capturar(p, 'revisao-382-entregue-sem-contagem');
+  // #382: de volta a Produzindo, a contagem real reaparece
+  const volta = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entrada' }) });
+  assert.equal(volta.status, 200, `voltar: ${await volta.text()}`);
+  await recarregar();
+  await p.waitForFunction(() => /^(\d+) de (\d+) prontas?$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
+  assert.equal((await blocoDasArtes.locator('.ar-conta').innerText()).trim(), contaAntes, 'a mesma contagem de antes da entrega');
+  await capturar(p, 'revisao-382-de-volta-com-a-contagem');
 }
 
 /* ---------- #247: a prioridade à mão ---------- */

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apontarArteEmDuvida, armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
-import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
+import { comOPrefixo, contaAsProntas, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -294,11 +294,12 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
     if (r.aberta) setLida(r.aberta);
   };
-  const conta = contaDasProntas(todas);
+  // #382: a contagem só em produção (no card entregue, nada: Entregue vale como pronto)
+  const conta = contaDasProntas(todas, card?.etapa);
   const parte = (titulo: string, lista: readonly ArteDoCard[]) => (
     <div className="ar-cab">
       <b>{titulo}</b>
-      {lista.length > 0 && (
+      {lista.length > 0 && contaAsProntas(card?.etapa) && (
         <span className="cu-conta">
           <BolinhaDeEstado estado={lista.every((a) => a.feita) ? 'ok' : 'produzindo'} />
           <span>
@@ -320,7 +321,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
         <>
           {/* #255: quantas o texto tem, para comparar com o card */}
           <ArtesNoTexto n={noTexto ?? lida?.roteiro?.artesNoTexto} />
-          {conta.total > 0 && (
+          {conta.total > 0 && conta.texto && (
             <span className={`ar-conta${conta.prontas === conta.total ? ' todas' : ''}`}>
               <BolinhaDeEstado estado={conta.prontas === conta.total ? 'ok' : 'produzindo'} />
               {conta.texto}

@@ -260,11 +260,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* #267: uma linha só acima do pé. A régua de uma seção que rola por baixo, logo acima do pé, somava uma segunda linha à do pé
    (no celular, com a confirmação do Entregar aberta): uma faixa do papel por cima do que passa ali a cobre */
 .card-aberto .cu-pe::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 24px; background: var(--papel); pointer-events: none; }
-.card-aberto .cu-pe .prod-aviso { flex-flow: row wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 8px 10px; }
-.card-aberto .cu-pe .prod-aviso-texto { flex: none; }
-.card-aberto .cu-pe .prod-aviso-artes { display: flex; flex-wrap: wrap; gap: 0 10px; flex: 1 1 auto; padding: 0; list-style: none; }
-.card-aberto .cu-pe .prod-aviso-botoes { flex-direction: row; gap: 8px; margin-left: auto; }
-.card-aberto .cu-pe .prod-aviso-botao { width: auto; min-height: 32px; padding: 4px 12px; }
 
 /* ---------- os caminhos do card (CaminhosDoCard) ---------- */
 .caminhos-do-card { display: grid; gap: 8px; }
