@@ -962,6 +962,17 @@ produção** é de pegou a entregue, em minutos. Cada Produção traz também as
 pedido pela escala da arte de agora. As horas vão no fuso de São Paulo.
 _Evitar_: exportação, relatório (não é um arquivo; é a rota que o dashboard puxa)
 
+**API da escala da arte**:
+A rota fora do login (`/api/publico/escala-da-arte`, #385) por onde o produtor do design lê e ajusta a **escala da
+arte** pelo lado dele, como puxa as Produções pela **API das Produções**. A leitura (`GET`, o período como o da API das
+Produções) traz os padrões, com a marca **bate ponto**, as exceções e a **supervisão do plantão** (o rodízio, as trocas
+à mão e quem supervisiona cada fim de semana e feriado). A escrita cria, muda e apaga as exceções e define a
+supervisão (a ordem, o início e as trocas); não mexe em padrões, papéis nem permissões. Lê com o token da API das
+Produções ou com o de escrita; escreve só com o token próprio (`ESCALA_DA_ARTE_API_TOKEN`, um segredo do Portainer).
+A escrita passa pelas mesmas regras da tela, e cada uma vai ao histórico da Configuração com a **origem "API"** no
+lugar de quem mudou.
+_Evitar_: integração, sincronização (o PROMeiro continua o dono da escala; a API só pede)
+
 **Diárias** (de uma Produção):
 Os dias trabalhados na peça (#225), do **pegou** ao **entregue** (na peça em andamento, até agora), pela **escala da
 arte**. Conta por peça, não por pessoa: em cada dia, vale a maior fração entre os designers da peça (os de agora e os

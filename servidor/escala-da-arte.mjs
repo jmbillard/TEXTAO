@@ -115,6 +115,15 @@ export function criarEscalaDaArte(db, { relogio = () => new Date() } = {}) {
     }
   };
 
+  const marcarSemTransacao = (email, x, por) => {
+    const e = minusculo(email);
+    const substituidas = x.tipo === 'ferias' ? [] : q.daPessoaNoDia.all(e, x.de).map((l) => l.id);
+    for (const id of substituidas) q.apagar.run(por, agora(), id);
+    const id = randomUUID();
+    q.marcar.run(id, e, x.tipo, x.de, x.ate, x.turno ?? null, x.horario ?? null, x.observacao ?? '', por, agora());
+    return { excecao: comoExcecao(q.uma.get(id)), substituidas };
+  };
+
   return {
     /** O padrão de todos e as exceções que tocam o período (AAAA-MM-DD, as duas pontas). */
     escala(de, ate) {
@@ -134,13 +143,15 @@ export function criarEscalaDaArte(db, { relogio = () => new Date() } = {}) {
     },
     /** Marca a exceção (já conferida). A de um dia troca a que a pessoa já tinha naquele dia: devolve as trocadas. */
     marcar(email, x, por) {
-      const e = minusculo(email);
+      return emTransacao(() => marcarSemTransacao(email, x, por));
+    },
+    /** Muda a exceção (#385, a API): tira a de antes e marca a nova (já conferida), juntas; devolve como `marcar`, com a
+        de antes entre as trocadas. */
+    trocar(id, email, x, por) {
       return emTransacao(() => {
-        const substituidas = x.tipo === 'ferias' ? [] : q.daPessoaNoDia.all(e, x.de).map((l) => l.id);
-        for (const id of substituidas) q.apagar.run(por, agora(), id);
-        const id = randomUUID();
-        q.marcar.run(id, e, x.tipo, x.de, x.ate, x.turno ?? null, x.horario ?? null, x.observacao ?? '', por, agora());
-        return { excecao: comoExcecao(q.uma.get(id)), substituidas };
+        q.apagar.run(por, agora(), String(id));
+        const feito = marcarSemTransacao(email, x, por);
+        return { ...feito, substituidas: [String(id), ...feito.substituidas] };
       });
     },
     /** A exceção pelo id (apagada ou não), ou null. */
