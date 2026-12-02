@@ -210,3 +210,29 @@ describe('a linha do tempo da revisão (#371)', () => {
     expect(linhaDoTempoDaRevisao({ eventos: [], chegou: '' })).toEqual([]);
   });
 });
+
+describe('o mesmo evento repetido (#390): da mesma pessoa e no mesmo minuto, aparece uma vez só', () => {
+  // o "pegou" que chega duas vezes (o PROMeiro e o aviso do Trello, segundos depois)
+  const repetidos = [
+    ev('designer-entrou', new Date(2026, 11, 3, 10, 2, 5).toISOString(), { depois: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
+    ev('etapa', new Date(2026, 11, 3, 10, 2, 6).toISOString(), { antes: 'entrada', depois: 'produzindo', quem: 'Rafael' }),
+    ev('designer-entrou', new Date(2026, 11, 3, 10, 2, 40).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
+  ];
+
+  it('no resumo', () => {
+    expect(frasesDaLinhaDoTempo(producao(), repetidos)).toEqual(['Rafael pegou 3/12 10h02', 'em produção 10h02']);
+  });
+
+  it('na lista da linha do tempo do card', () => {
+    expect(linhaDoTempoDoCard(repetidos).map((i) => i.texto)).toEqual(['em produção', 'Rafael pegou']);
+  });
+
+  it('em outro minuto, ou de outra pessoa, continua repetido', () => {
+    const outros = [
+      ev('designer-entrou', new Date(2026, 11, 3, 10, 2).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
+      ev('designer-entrou', new Date(2026, 11, 3, 10, 3).toISOString(), { depois: 'Rafael', quem: 'Rafael' }),
+      ev('designer-entrou', new Date(2026, 11, 3, 10, 3).toISOString(), { depois: 'Rafael', quem: 'Ana' }),
+    ];
+    expect(linhaDoTempoDoCard(outros).map((i) => i.texto)).toEqual(['Ana atribuiu Rafael', 'Rafael pegou', 'Rafael pegou']);
+  });
+});

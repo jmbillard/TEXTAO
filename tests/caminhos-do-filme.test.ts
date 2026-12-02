@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { caminhoDaFicha, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme';
-import { caminhosDoCard } from '../src/modelo/caminhosDoCard';
+import { caminhosDoCard, pastasQueValem } from '../src/modelo/caminhosDoCard';
 
 /* #312: os caminhos do filme (o Projeto e a Saída), pelo cadastro (os da ficha) ou pela regra com os tokens, como o
    tipo de projeto FILME do Padeiro. Servidores inventados. */
@@ -45,5 +45,23 @@ describe('os caminhos do filme (#312)', () => {
     // #349: o projeto da atração também é só a pasta
     const daAtracao = caminhosDoCard({ claquete: 'NOVELA 20/12', pastas: { saida: 'O:\\N', projeto: 'P:\\N' }, raizes: { saida: '', projeto: '' }, sistema: 'win' });
     expect(daAtracao.projeto.texto).toBe('P:\\N');
+  });
+});
+
+describe('o navegador segue as pastas que o servidor manda (#390)', () => {
+  const doFilme = { saida: 'O:\\FILMES\\SHREK (2001)', projeto: 'P:\\FILMES\\SHREK (2001)', doFilme: true as const };
+  const daTarde = { saida: 'O:\\SESSAO DA TARDE', projeto: 'P:\\SESSAO DA TARDE' };
+
+  it('as do filme, quando o servidor diz (com ou sem atração); as da atração, só com a atração ligada', () => {
+    expect(pastasQueValem({ atracao: 'Sessão de Sábado', pastas: doFilme })).toBe(doFilme);
+    expect(pastasQueValem({ atracao: '', pastas: doFilme })).toBe(doFilme);
+    expect(pastasQueValem({ atracao: 'Sessão da Tarde', pastas: daTarde })).toBe(daTarde);
+    expect(pastasQueValem({ atracao: '', pastas: daTarde })).toBeNull();
+    expect(pastasQueValem({ atracao: 'Sessão da Tarde', pastas: null })).toBeNull();
+  });
+
+  it('a Sessão da Tarde ligada ao filme: o servidor manda as dela, sem o "do filme", e o card mostra a saída dela', () => {
+    const c = caminhosDoCard({ claquete: 'SESSAO DA TARDE 03/12', pastas: pastasQueValem({ atracao: 'Sessão da Tarde', pastas: daTarde }), raizes: { saida: '', projeto: '' }, sistema: 'win', contexto: { atracao: 'Sessão da Tarde', praca: 'SP' } });
+    expect(c.saida.texto).toBe(daTarde.saida);
   });
 });

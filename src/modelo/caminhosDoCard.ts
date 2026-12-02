@@ -213,6 +213,13 @@ export function lerAjusteDosCaminhos(v: unknown): AjusteDosCaminhos | null {
   return Object.keys(ajuste).length ? ajuste : null;
 }
 
+/** As pastas que valem no card (#390): o navegador segue o que o servidor manda, sem decidir de novo entre o filme e a
+    atração (a regra do acervo fica só no servidor, ADR 0011). As do filme (`doFilme`) valem com ou sem atração; as da
+    atração, só com ela ligada (a atração tirada na tela não deixa a pasta de antes). */
+export function pastasQueValem({ atracao, pastas }: { atracao: string; pastas: PastasDaAtracao | null | undefined }): PastasDaAtracao | null {
+  return pastas && (pastas.doFilme || atracao.trim()) ? pastas : null;
+}
+
 /** Os caminhos do card vazios (#294): sem a atração ligada e sem as pastas do filme (#312), não há regra para montar as
     bases, a saída e o projeto; cada um fica vazio (nada pela metade, sem as lacunas "categoria"/"atração") até alguém
     digitar nele. Com a atração ou o filme, nenhum: a regra preenche. */

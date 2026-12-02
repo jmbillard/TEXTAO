@@ -454,7 +454,9 @@ Sessão da Tarde. Na prévia, é a fileira de cima.
 **Sessão da Tarde**:
 A sessão de filme cuja arte é um template vertical, sem identidade própria do filme: os filmes da semana viram um card
 só. Na prévia, é a fileira de baixo; um filme lido ali por engano é arrastado para a fileira de cima. As artes
-produzidas para cada filme (o título no template) entram no acervo dele como as de qualquer atração.
+produzidas para cada filme (o título no template) entram no acervo dele como as de qualquer atração. O **acervo da
+atração** dela é "próprio": o card dela ligado ao filme do dia continua com as pastas dela nos **caminhos da arte**,
+não as do filme (#390, ADR 0011).
 
 **Filme**:
 Um título da grade que passa numa sessão, sem claquete própria; mora na tabela `filmes`. Lançamento com claquete
@@ -1039,7 +1041,10 @@ de quem vê (#233: sem a troca Windows / Mac; sem saber o sistema, o Windows), c
 chegou do Mac ganha o do Windows pelo servidor do mesmo volume visto em outro registro. Sem projeto registrado, nada
 aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto, só a pasta,
 #349) e vêm das
-pastas da atração no cadastro; no card ligado a um filme, a saída e o projeto são os **caminhos do filme** (#312).
+pastas da atração no cadastro; no card do filme e no card ligado a um filme cuja atração tem o **acervo da atração**
+"do filme", a saída e o projeto são os **caminhos do filme** (#312). Com o acervo "próprio" (a **Sessão da Tarde**) ou
+"sem acervo", ficam as pastas da atração, mesmo com o filme ligado (#390, ADR 0011). A regra é uma só, no servidor; a
+tela segue o que ele manda.
 _Evitar_: path, output (na tela, é a pasta de saída)
 
 **Caminhos do filme** (#312):
@@ -1049,7 +1054,9 @@ dos filmes continua no Teable). Saem da **regra dos caminhos dos filmes** (Confi
 Os filmes que já existiam foram gravados uma vez pelo que a ficha mostrava (a pasta deles já existe); o filme que chega
 depois sai pela regra; mudar a regra só completa o filme sem pasta. O card do filme e o card da sessão ligado ao filme
 mostram esses caminhos (o projeto é a pasta do filme, sem o `.aep` da claquete), e a atração do card é a da sessão: o
-filme nunca é a atração, só o vínculo. A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
+filme nunca é a atração, só o vínculo. O card da sessão só os mostra quando o **acervo da atração** é "do filme" (Tela
+Quente, Supercine, Sessão de Sábado); a **Sessão da Tarde** (acervo próprio) ligada ao filme pela grade fica com as
+pastas dela, e o filme continua ligado só pelo pôster (#390, ADR 0011). A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
 mesmos, pelo canal de sempre.
 O que o PROMeiro grava vale: o Teable é **espelho** (#315). Com os dois campos de texto da tabela filmes do Teable
 ligados pelo nome na Configuração › Filmes (o **espelho no Teable**: o campo existe e é de texto; os de projeto e
@@ -1135,6 +1142,8 @@ Como o acervo de uma atração funciona. É um de três valores; sem valor, vale
 - **do filme**: a sessão de filme; as artes prontas são do filme daquele dia, em qualquer sessão;
 - **sem acervo**: a atração genérica (VTs, EVENTOS, Shows Diversos…), que não guarda arte; o que tem linguagem própria
   ganha atração própria.
+O acervo também decide os **caminhos da arte** do card ligado a um filme (#390, ADR 0011): só o "do filme" usa os
+**caminhos do filme**; o "próprio" e o "sem acervo" ficam com as pastas da atração. Veja **Sessão da Tarde**.
 Não é a categoria: a categoria diz o gênero (novela, show, filme…), e dentro de uma categoria há os três acervos.
 _Evitar_: tipo da atração, Genérica, Atração (como valor)
 
