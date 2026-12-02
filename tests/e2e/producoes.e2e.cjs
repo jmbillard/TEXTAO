@@ -2149,6 +2149,52 @@ async function semEscalaNoCard(navegador, url, api) {
 }
 
 /**
+ * #383: o papel da Lia (o Produtor do design) sem ponto: a escala dela só com os dias (todos), e a Festa, que ela pegou
+ * há dois dias, conta 1 diária inteira por dia trabalhado: anteontem, ontem e hoje, "3 diárias até agora", sem fração de
+ * hora. O editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as capturas.
+ * A marca e a escala voltam no fim.
+ */
+async function semPontoNoCard(navegador, url, api) {
+  const comoChefe = (caminho, corpo, method = 'POST') => fetch(`${api}${caminho}`, { method, headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const ponto = (liga) => comoChefe('/configuracao/papeis', { acao: 'ponto', papel: 'produtor', liga });
+  const desligou = await ponto(false);
+  assert.equal(desligou.status, 200, await desligou.clone().text());
+  assert.equal((await desligou.json()).papel.batePonto, false, 'o Produtor do design sem ponto');
+  const padrao = await comoChefe('/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }, 'PUT');
+  assert.equal((await padrao.json()).padrao.turno, null, 'sem ponto, o padrão guarda só os dias');
+  for (const funcao of ['designer', 'editor'])
+    for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
+      for (const tema of ['light', 'dark']) {
+        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
+        await p.locator('.prod-bloco').first().waitFor();
+        const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+        if (await sp.count()) {
+          await (tela === 'celular' ? sp.tap() : sp.click());
+          await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
+        }
+        const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+        await festa.scrollIntoViewIfNeeded();
+        await (tela === 'celular' ? festa.tap() : festa.click());
+        const painel = p.getByRole('dialog');
+        await painel.locator('.cu-colunas').waitFor();
+        await painel.locator('.cu-linha .cu-praca').waitFor();
+        if (funcao === 'designer') {
+          const diaria = painel.locator('.cu-linha .cu-diarias');
+          await diaria.waitFor();
+          assert.equal(await diaria.textContent(), '3 diárias até agora', `${nome}: um dia inteiro por dia trabalhado`);
+        } else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
+        await semRolagemDeLado(p, `${nome}: o card sem ponto`);
+        await capturarOCard(p, `383-sem-ponto-${nome}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+  assert.equal((await ponto(true)).status, 200, 'o ponto do Produtor do design de volta');
+  assert.equal((await comoChefe('/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }, 'PUT')).status, 200, 'a escala da Lia de volta');
+  console.log('ok (#383): o papel sem ponto conta 1 diária inteira por dia trabalhado no card ("3 diárias até agora"); o editor não vê');
+}
+
+/**
  * #233, o card aberto universal nas Produções, nos dois papéis. A designer (a Lia, Produtora do design) vê as Artes, as
  * Alterações e os Anexos na coluna larga, a ficha e o resto ao lado; o fogo; os três caminhos (as bases, a saída da arte
  * em destaque e o projeto), sem a troca Windows / Mac, pela atração do cadastro, e sem atração o pedaço que falta
@@ -2476,6 +2522,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
   assert.deepEqual(erros, []);
   await ctx.close();
   await semEscalaNoCard(navegador, url, api);
+  await semPontoNoCard(navegador, url, api);
   console.log('ok: o card aberto universal nas Produções (#233): a ordem pelo papel, as duas colunas, os três caminhos pela atração, o redator e o balão, o "Ver o roteiro", as seções guardadas, e o editor só lendo, sem projeto, sem fogo e sem Trello');
 }
 

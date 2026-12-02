@@ -1328,7 +1328,7 @@ async function papeis(navegador, url, tema) {
   const cel = (perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
   // os papéis nas colunas, com quantas pessoas e a base; as permissões nas linhas, agrupadas por tema
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado']);
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta', 'Escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta', 'Escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração', 'Ponto']);
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-base .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-base .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK']);
   // o Administrador: a Configuração travada e ligada; nada de check verde (o interruptor acende no laranja)
   assert.deepEqual([await cel('configuracao', 'admin').getAttribute('aria-disabled'), await cel('configuracao', 'admin').getAttribute('aria-checked')], ['true', 'true']);
@@ -2766,6 +2766,95 @@ async function escalaDaArte(navegador, url, tema) {
   console.log(`ok: escala da arte ${nome}: o padrão (turno pelo balão, dias, desfazer), a folga e o plantão na semana, tirar e desfazer, a semana seguinte e a volta, a lupa; o servidor recusa quem não tem a permissão; no celular, só consulta`);
 }
 
+/* ---------- o papel sem ponto (#383): a marca nos Papéis, e a escala da arte só com os dias ---------- */
+
+const ESTAGIO = 'edu.estagio@exemplo.com';
+async function semPonto(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
+  const nosPapeis = (corpo) => api(LIA, '/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(corpo) });
+  const lerPapeis = async () => (await (await api(LIA, '/api/configuracao/papeis')).json()).papeis;
+  // o Estagiário (o administrador cria pelo editor; aqui, pela mesma rota), com o Designer de base, batendo ponto
+  if (!(await lerPapeis()).some((x) => x.id === 'estagiario')) assert.equal((await nosPapeis({ acao: 'criar', nome: 'Estagiário', permissoes: ['ver'], base: 'designer' })).status, 200);
+  await nosPapeis({ acao: 'ponto', papel: 'estagiario', liga: true });
+  await api(ESTAGIO, '/api/eu/tour', { method: 'POST' });
+  for (const [email, papel] of [[PRODUTORA_DO_DESIGN, 'produtor'], [ESTAGIO, 'estagiario']]) await api(LIA, '/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, papel }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
+  const segunda = segundaDesta();
+  await api(LIA, '/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email: ESTAGIO, turno: null, dias: [] }) });
+  for (const s of [segunda, maisDias(segunda, 7)]) for (const x of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).excecoes) if (x.email === ESTAGIO) await api(LIA, `/api/escala-da-arte/excecoes/${x.id}`, { method: 'DELETE' });
+  const noDia = async (dia) => (await api(ARTE_LEO, `/api/escala-da-arte/dia?email=${ESTAGIO}&dia=${dia}`)).json();
+
+  // 1. o editor de Papéis: a marca "Bate ponto" embaixo das permissões, ligada em todos; o administrador desliga a do Estagiário
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
+    await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+    const linha = p.locator(`${PAPEIS} tr[data-permissao="bate-ponto"]`);
+    await linha.waitFor();
+    assert.equal((await linha.locator('th b').textContent()).trim(), 'Bate ponto');
+    const marca = (papel) => linha.locator(`td[data-papel="${papel}"] .interruptor`);
+    for (const papel of ['admin', 'produtor', 'designer', 'estagiario']) assert.equal(await marca(papel).getAttribute('aria-checked'), 'true', `${papel} bate ponto`);
+    await marca('estagiario').click();
+    await linha.locator('td[data-papel="estagiario"] .interruptor[aria-checked="false"]').waitFor();
+    assert.equal((await lerPapeis()).find((x) => x.id === 'estagiario').batePonto, false);
+    // a marca é do papel: o Designer, a base, segue batendo
+    assert.equal(await marca('designer').getAttribute('aria-checked'), 'true');
+    // a lupa acha a marca
+    await lupa(p).fill('ponto');
+    assert.deepEqual(await p.locator(`${PAPEIS} tr[data-permissao]`).evaluateAll((ts) => ts.map((t) => t.dataset.permissao)), ['bate-ponto']);
+    await lupa(p).press('Escape');
+    await linha.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await semRolagemDeLado(p, `bate ponto ${nome}`);
+    await capturar(p, `383a-papeis-bate-ponto-${nome}`, false);
+    assert.deepEqual(erros, [], `bate ponto ${nome}: erros na página`);
+    await ctx.close();
+  }
+
+  // 2. a escala da arte: o Estagiário só com os dias ("sem horário" no lugar do turno; o dia, "trabalha")
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
+  const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
+  const est = secao.locator(`.cfg-tabela-padrao [data-email="${ESTAGIO}"]`);
+  await est.waitFor();
+  assert.equal((await est.locator('.c-turno').textContent()).trim(), 'sem horário');
+  assert.equal(await est.locator('.c-turno button').count(), 0, 'sem o balão do turno');
+  for (const dia of ['seg', 'ter', 'qua']) {
+    await est.getByRole('button', { name: dia, exact: true }).click();
+    await est.locator(`.cfg-dia-do-padrao[title="${dia}"][aria-pressed="true"]`).waitFor();
+  }
+  await caixinha(p).filter({ hasText: 'seg a qua' }).waitFor();
+  assert.deepEqual(await noDia(segunda), { trabalhou: true, motivo: 'padrao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
+  const linha = secao.locator(`.cfg-arte-linha[data-email="${ESTAGIO}"]`);
+  const celula = (dia) => linha.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
+  await celula(segunda).locator('b', { hasText: 'trabalha' }).waitFor();
+  assert.equal(await celula(segunda).getAttribute('data-estado'), 'trabalha');
+  // no dia trabalhado: a folga, sem a troca de turno
+  await celula(maisDias(segunda, 1)).locator('button').click();
+  await balao(p).waitFor();
+  assert.deepEqual(await balao(p).locator('button[data-valor]').evaluateAll((l) => l.map((b) => b.dataset.valor)), ['folga']);
+  await p.keyboard.press('Escape');
+  await balao(p).waitFor({ state: 'detached' });
+  // no sábado, fora do padrão: o plantão, sem turno
+  const sabado = maisDias(segunda, 5);
+  await celula(sabado).locator('button').click();
+  await balao(p).waitFor();
+  assert.deepEqual(await balao(p).locator('button[data-valor]').evaluateAll((l) => l.map((b) => b.dataset.valor)), ['plantao']);
+  await capturar(p, `383b-escala-sem-ponto-balao-${nome}`, false);
+  await balao(p).locator('button[data-valor="plantao"]').click();
+  await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
+  assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno]), [true, 'plantao', null]);
+  // a folga na quarta continua valendo
+  const quarta = maisDias(segunda, 2);
+  await celula(quarta).locator('button').click();
+  await balao(p).locator('button[data-valor="folga"]').click();
+  await celula(quarta).locator('b', { hasText: 'folga' }).waitFor();
+  assert.deepEqual(await noDia(quarta).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
+  await semRolagemDeLado(p, `escala sem ponto ${nome}`);
+  await secao.scrollIntoViewIfNeeded();
+  await capturar(p, `383c-escala-sem-ponto-${nome}`, false);
+  assert.deepEqual(erros, [], `escala sem ponto ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok (#383): sem ponto ${nome}: a marca "Bate ponto" nos Papéis (ligada nos de antes, desliga no Estagiário, a lupa acha); na escala, "sem horário" no lugar do turno, os dias, o dia "trabalha", a folga sem a troca e o plantão sem turno`);
+}
+
 /* ---------- o Andamento, o painel da meta (#242) ---------- */
 const ANDAMENTO = (secao) => `.cfg-secao[data-secao="${secao}"]`;
 const numeros = async (l) => (await l.evaluateAll((xs) => xs.map((x) => Number(x.dataset.numero))));
@@ -3023,6 +3112,7 @@ async function principal() {
     if (rodar('transicoes')) for (const tema of ['light', 'dark']) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('escalaDaArte')) for (const tema of ['light', 'dark']) await escalaDaArte(navegador, s.url, tema);
+    if (rodar('semPonto')) for (const tema of ['light', 'dark']) await semPonto(navegador, s.url, tema);
     if (rodar('andamento')) for (const tema of ['light', 'dark']) await andamento(navegador, s.url, github, tema);
     if (rodar('misturaDoRedator')) for (const tema of ['light', 'dark']) await misturaDoRedator(navegador, s, tema);
   } finally {
