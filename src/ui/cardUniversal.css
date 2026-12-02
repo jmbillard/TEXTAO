@@ -134,8 +134,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-entregar-edicao { min-width: 96px; }
 .cu-secao[data-secao='roteiro']:not(.fechada) .cu-resumo-linha { float: right; margin-left: 12px; }
 
-/* a dobra: a altura desliza (como a do CartaoQueRecolhe); fechada, some para o leitor de tela e para o Tab (inert) */
-.cu-dobra, .lt-dobra { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.36s var(--suave), opacity var(--medio) var(--suave), visibility 0s; }
+/* a dobra: a altura desliza (como a do CartaoQueRecolhe); fechada, some para o leitor de tela e para o Tab (inert).
+   A coluna da grade é minmax(0, 1fr), como a das seções: com a coluna `auto`, a largura mínima do que vai dentro (a
+   palavra longa do texto do roteiro, que o Safari conta inteira) alargava a dobra e o card passava da tela (#417). */
+.cu-dobra, .lt-dobra { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.36s var(--suave), opacity var(--medio) var(--suave), visibility 0s; }
 .cu-dobra > div, .lt-dobra > div { min-height: 0; overflow: hidden; }
 .cu-dobra:not(.fechada) > div, .lt-dobra:not(.fechada) > div { overflow: visible; }
 .cu-dobra.fechada, .lt-dobra.fechada { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.36s var(--suave), opacity var(--rapido) var(--suave), visibility 0s 0.36s; }
