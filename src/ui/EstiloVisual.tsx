@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { assinarPreferencias, estiloVisual, lembrarEstiloVisual } from '../dados/armazenamento';
+import { assinarPreferencias, copiarPreferenciaNoNavegador, estiloVisual, lembrarEstiloVisual } from '../dados/armazenamento';
 import { ESTILOS_VISUAIS, type EstiloVisual } from '../modelo/estiloVisual';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone, type NomeIcone } from './icones';
@@ -18,12 +18,7 @@ export function aplicarEstiloVisual(estilo: EstiloVisual) {
   const raiz = document.documentElement;
   if (estilo === 'classico') raiz.removeAttribute('data-estilo');
   else raiz.setAttribute('data-estilo', estilo);
-  try {
-    if (estilo === 'classico') localStorage.removeItem(COPIA);
-    else localStorage.setItem(COPIA, estilo);
-  } catch {
-    /* sem armazenamento: só a preferência do servidor */
-  }
+  copiarPreferenciaNoNavegador(COPIA, estilo === 'classico' ? null : estilo);
 }
 
 /** O tema na raiz de agora (o que o index.html aplicou da cópia, enquanto a preferência não chega). */

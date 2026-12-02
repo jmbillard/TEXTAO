@@ -232,8 +232,10 @@ e o **Convidado** com o OK), sem trocar o perfil. A lista tem só o ícone e o n
 valem as permissões que ele tem e o papel visto também tem, nunca uma a mais, e as praças dele; cada pedido (e o tempo
 real) leva o papel e o servidor confere, responde e age como o papel visto. As ações são de verdade e ficam com o nome
 dele. Com um papel escolhido, o seletor mostra o nome do papel e fica marcado (o fundo tingido); a escolha fica lembrada
-no navegador ao recarregar, até ele voltar para "Administrador". Nenhum outro papel vê o seletor, e o servidor recusa o
-papel visto de quem não é Administrador.
+no navegador ao recarregar, até ele voltar para "Administrador". As **preferências** que ele muda vendo como um papel
+(a exibição dos roteiros, as seções do card, o agrupar da linha do tempo...) valem só na tela, sem gravar no servidor nem
+no navegador; ao voltar (ou recarregar), valem as de antes (#410). Nenhum outro papel vê o seletor, e o servidor recusa
+o papel visto de quem não é Administrador.
 _Evitar_: personificar, impersonar, logar como
 
 **No ar hoje**:

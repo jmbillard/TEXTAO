@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { assinarPreferencias, lembrarTexturaDoPapel, texturaDoPapel } from '../dados/armazenamento';
+import { assinarPreferencias, copiarPreferenciaNoNavegador, lembrarTexturaDoPapel, texturaDoPapel } from '../dados/armazenamento';
 import type { TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
@@ -16,12 +16,7 @@ export function aplicarTexturaDoPapel(textura: TexturaDoPapel) {
   const raiz = document.documentElement;
   if (textura === 'sem') raiz.setAttribute('data-textura', 'sem');
   else raiz.removeAttribute('data-textura');
-  try {
-    if (textura === 'sem') localStorage.setItem(COPIA, 'sem');
-    else localStorage.removeItem(COPIA);
-  } catch {
-    /* sem armazenamento: só a preferência do servidor */
-  }
+  copiarPreferenciaNoNavegador(COPIA, textura === 'sem' ? 'sem' : null);
 }
 
 /** Liga a raiz à preferência: a cada mudança das preferências (a chegada do servidor, a escolha no perfil), aplica. */

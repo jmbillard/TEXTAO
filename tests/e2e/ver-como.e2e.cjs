@@ -8,6 +8,8 @@
 //    do perfil (os links e o papel);
 // 2. a escolha fica lembrada ao recarregar (cada tela abre por um endereço novo) e o seletor mostra o papel, marcado;
 //    "Administrador" volta à visão de sempre e desmarca;
+// 2c. com um papel escolhido, a preferência mudada (a visualização das Produções) vale só na tela: nada vai ao servidor
+//    nem ao navegador; de volta a "Administrador" (ou ao recarregar), vale a de antes; sem papel, grava (#410);
 // 3. os pedidos levam o papel visto, e o servidor recusa o que o papel não pode (a Configuração dos papéis) e recusa o
 //    papel visto de quem não é Administrador.
 //
@@ -177,6 +179,52 @@ async function rodar() {
       assert.ok((await paginas()).includes('pessoas'), 'de volta, as Pessoas e papéis');
       assert.equal(await p.locator('.seletor-area.vendo-como').count(), 0, 'ao recarregar, continua desmarcado');
       ok('"Administrador" volta à visão de sempre (o seletor desmarcado, a Configuração abre), também ao recarregar');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 2c. as preferências mudadas no "ver como" não ficam gravadas (#410) ---------- */
+    {
+      const { ctx, p, erros } = await contexto(b, s, CHEFE);
+      const gravacoes = [];
+      p.on('request', (r) => {
+        if (new URL(r.url()).pathname === '/api/eu/preferencias' && r.method() === 'PUT') gravacoes.push(r.postData());
+      });
+      const visualizacao = () => p.locator('.prod-pagina [role="radio"][aria-checked="true"]', { hasText: /Lista|Kanban/ }).first().getAttribute('aria-label');
+      const abrirProducoes = async () => {
+        await p.goto('about:blank');
+        await p.goto(`${s.url}#/designer/producoes`);
+        await p.locator('.prod-pagina').waitFor({ timeout: 15000 });
+        await p.waitForTimeout(800);
+      };
+      const escolher = async (papel) => {
+        await p.locator('.barra-topo .seletor-area').click();
+        await p.locator('.areas-menu .area-item', { hasText: papel }).first().click();
+        await p.locator('.areas-menu').waitFor({ state: 'detached' });
+      };
+      await abrirProducoes();
+      const antes = await visualizacao();
+      await escolher('Designer');
+      await abrirProducoes();
+      const outra = antes === 'Lista' ? 'Kanban' : 'Lista';
+      await p.getByRole('radio', { name: outra }).click();
+      await p.waitForTimeout(600);
+      assert.equal(await visualizacao(), outra, 'vendo como Designer, a troca vale na tela');
+      if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, 'preferencia-no-ver-como.png') });
+      assert.deepEqual(gravacoes, [], 'vendo como Designer, nada vai ao servidor');
+      assert.equal(await p.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'promeiro.verComo' && /preferen|visao|producoes/i.test(k)).length), 0, 'nem ao navegador');
+      await abrirProducoes();
+      assert.equal(await visualizacao(), antes, 'ao recarregar vendo como Designer, vale a gravada');
+      await p.getByRole('radio', { name: outra }).click();
+      await escolher('Administrador');
+      await p.waitForTimeout(600);
+      assert.equal(await visualizacao(), antes, 'de volta a "Administrador", vale a de antes');
+      if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, 'preferencia-de-volta.png') });
+      assert.deepEqual(gravacoes, []);
+      await p.getByRole('radio', { name: outra }).click();
+      await p.waitForTimeout(800);
+      assert.equal(gravacoes.length, 1, 'sem papel escolhido, grava como sempre');
+      ok('vendo como um papel, a preferência mudada vale só na tela: nada gravado; de volta (ou ao recarregar), a de antes; sem papel, grava');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
