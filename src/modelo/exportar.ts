@@ -1,6 +1,7 @@
 import { analisarSonoras, ehLocucao, lerContexto, lerTimecodeSolto, RE_LINHA_LOC, textoDaLocucao, type ContextoSonora } from './sonora';
 import { nomesDosTipos, normalizarSubtipo, siglaDoTipo, tiposDaArte, SCHEMA_VERSION, type Meta, type NoJSON, type Pessoa, type Roteiro, type SubtipoArte, type TipoEtiqueta } from './tipos';
 import { chaveDeArte } from './diferencas';
+import { contaAsProntas } from './alteracoes';
 import { enderecosNoTexto } from './marcaDaArte';
 
 /* Do documento do editor para o contrato de saída (JSON canônico).
@@ -549,6 +550,13 @@ export function resumoDoForaDoCard(f: ArtesForaDoCard): string {
 
 /** O title do contador das Artes (#391: o "N no texto" saiu da vista): "4 no texto · 1 a produzir". */
 export const tituloDoTexto = (f: Pick<ArtesForaDoCard, 'noTexto' | 'aProduzir'>) => `${f.noTexto} no texto · ${f.aProduzir ? `${f.aProduzir} a produzir` : 'nenhuma a produzir'}`;
+
+/** Onde fica o title das Artes (#395): em produção, no contador; no card entregue (ou arquivado), que não conta as
+    prontas (#382), no rótulo "Artes". Sem a leitura do texto, nenhum. */
+export function ondeVaiOTituloDoTexto(etapa: string | null | undefined, f: Pick<ArtesForaDoCard, 'noTexto' | 'aProduzir'> | null | undefined): { contador?: string; rotulo?: string } {
+  if (!f) return {};
+  return contaAsProntas(etapa) ? { contador: tituloDoTexto(f) } : { rotulo: tituloDoTexto(f) };
+}
 
 /** Lista de artes em texto simples, para colar em e-mail, card ou planilha. */
 export function listaDeArtes(saida: Saida): string {

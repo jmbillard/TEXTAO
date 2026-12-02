@@ -4,7 +4,7 @@
    texto }), para o fluxo do Power Automate continuar igual.
    - O cartão: o dia ("PAUTA - SEXTA 27/11"), quando foi publicada, o recado do dia e, ao tocar no cabeçalho, a pauta por
      turno (na ordem da Configuração): cada posição com o editor, a ilha e o horário, as claquetes e os avisos (⚑); no
-     fim, o link para a Pauta do PROMeiro naquele dia.
+     fim, o botão "Abrir a pauta" (Action.OpenUrl, #396), para a Pauta do PROMeiro naquele dia.
    - Os horários: o servidor confere de minuto em minuto, no relógio de São Paulo. Cada horário que chegou (dentro de
      meia hora) leva a pauta publicada do dia (ou a de amanhã); o dia sem pauta publicada não manda nada.
    - teams_envios, no SQLite: cada envio, com a chave do horário (o dia e a hora em São Paulo) e a pauta como foi
@@ -105,8 +105,8 @@ export function oQueMudouNaPauta(antes, depois, { turnos = [], ilhas = [], junta
 const texto = (text, extra = {}) => ({ type: 'TextBlock', text, wrap: true, ...extra });
 
 /**
- * O Adaptive Card da pauta de um dia, no formato do n8n (o cabeçalho que abre e fecha a pauta, a pauta por turno e o
- * rodapé com o link).
+ * O Adaptive Card da pauta de um dia, no formato do n8n (o cabeçalho que abre e fecha a pauta e a pauta por turno), com
+ * o botão "Abrir a pauta" (#396).
  * @param o.dia o dia (AAAA-MM-DD); o.posicoes e o.recado como foram publicados; o.turnos (na ordem da grade) e o.ilhas
  *   para os nomes; o.publicadaEm quando foi publicada; o.link o endereço da Pauta do PROMeiro ('' sem); o.mudancas as
  *   linhas do que mudou (só na "pauta alterada")
@@ -165,8 +165,9 @@ export function cartaoDaPauta({ dia, posicoes, recado = '', turnos = [], ilhas =
         : []),
       ...(limpo(recado) ? [texto(`Recado do dia: ${limpo(recado)}`, { spacing: 'Medium', size: 'Small', weight: 'Bolder', color: 'Warning' })] : []),
       { type: 'Container', id: 'pautaContent', isVisible: false, items: porTurno },
-      ...(link ? [texto(`[Abrir a pauta no PROMeiro](${link})`, { id: 'footer', spacing: 'Large', size: 'Small', isSubtle: true })] : []),
     ],
+    // #396: o link para a Pauta do PROMeiro num botão do card (sem o endereço do PROMeiro, sem o botão)
+    ...(link ? { actions: [{ type: 'Action.OpenUrl', title: 'Abrir a pauta', url: link }] } : {}),
   };
 }
 

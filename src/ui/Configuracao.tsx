@@ -57,7 +57,8 @@ interface Props {
 export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, atracaoNova }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
-  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-edicao', 'escala-arte'] as const).filter((p) => pode(p)), []);
+  // #396: os filmes abrem o Teams (o endereço do cartão dos filmes)
+  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-edicao', 'escala-arte', 'filmes'] as const).filter((p) => pode(p)), []);
   const paginas = paginasQueVe(permissoes);
   // o Andamento (#242), o Histórico e o Portainer (#330) moram no Sistema: a coluna marca o Sistema
   const noAndamento = pagina === 'andamento' && admin;

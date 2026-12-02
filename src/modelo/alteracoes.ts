@@ -33,8 +33,9 @@ export function itensDaLinhaDoTempo(nomes: readonly string[]): string {
 }
 
 /** #382: Entregue vale como pronto. A contagem das prontas aparece só enquanto o card não foi entregue (em todo lugar:
-    o card, a revisão, o Hoje, as Produções e a Pauta); o card que sai de Entregue conta de novo o que foi marcado. */
-export const contaAsProntas = (etapa: string | null | undefined): boolean => etapa !== 'entregue';
+    o card, a revisão, o Hoje, as Produções e a Pauta); o card que sai de Entregue conta de novo o que foi marcado. #395: a
+    Arquivada também vale como pronto. */
+export const contaAsProntas = (etapa: string | null | undefined): boolean => etapa !== 'entregue' && etapa !== 'arquivada';
 
 /** O contador das artes (#248), o mesmo em todo lugar: as prontas (a feita, riscada) de todas, as do pedido e as
     alterações juntas: "3 de 4 prontas", "0 de 1 pronta"; sem nenhuma, "nenhuma arte". No card entregue (#382), todas

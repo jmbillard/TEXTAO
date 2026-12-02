@@ -111,7 +111,7 @@ describe('os endereços do Teams na Configuração (#388)', () => {
     expect(teams.pedidos.map((p) => p.url)).toEqual([ANTIGO]);
   });
 
-  it('cada pessoa muda só o endereço do seu cartão: a pauta, quem monta a pauta; o plantão, a escala da arte; os filmes, só o administrador', async () => {
+  it('cada pessoa muda só o endereço do seu cartão: a pauta, quem monta a pauta; o plantão, a escala da arte; os filmes, quem tem a permissão "filmes" (#396)', async () => {
     const papeis = (corpo: unknown) => chefe('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(corpo) });
     expect((await papeis({ acao: 'criar', nome: 'Só pauta', permissoes: ['ver', 'pauta'] })).status).toBe(200);
     expect((await papeis({ acao: 'criar', nome: 'Só filmes', permissoes: ['ver', 'filmes'] })).status).toBe(200);
@@ -125,14 +125,15 @@ describe('os endereços do Teams na Configuração (#388)', () => {
     const podem = async (email: string) => (await ler(como(email))).corpo.cartoes.filter((c: { podeMudar: boolean }) => c.podeMudar).map((c: { cartao: string }) => c.cartao);
     expect(await podem(PIA)).toEqual(['pauta']);
     expect(await podem(ART)).toEqual(['plantao']);
-    // a permissão "filmes" vem na base de todo mundo: o cartão dos filmes é do administrador, como a página Filmes
-    expect((await ler(como(FIL))).status).toBe(403);
-    expect((await ler(como(NADA))).status).toBe(403);
+    // #396: o dos filmes é de quem tem a permissão "filmes" ("é como uma pasta de projeto"); ela vem na base de todo
+    // mundo, então o designer também muda
+    expect(await podem(FIL)).toEqual(['filmes']);
+    expect(await podem(NADA)).toEqual(['filmes']);
 
     expect((await salvar('pauta', DA_PAUTA, como(PIA))).status).toBe(200);
     expect((await salvar('filmes', DOS_FILMES, como(PIA))).status).toBe(403);
-    expect((await salvar('filmes', DOS_FILMES, como(FIL))).status).toBe(403);
-    expect((await salvar('filmes', DOS_FILMES)).status).toBe(200);
+    expect((await salvar('filmes', DOS_FILMES, como(ART))).status).toBe(403);
+    expect((await salvar('filmes', DOS_FILMES, como(FIL))).status).toBe(200);
     expect((await salvar('plantao', DO_PLANTAO, como(PIA))).status).toBe(403);
     expect((await salvar('plantao', DO_PLANTAO, como(ART))).status).toBe(200);
     expect((await salvar('plantao', DO_PLANTAO, como(NADA))).status).toBe(403);
@@ -141,7 +142,7 @@ describe('os endereços do Teams na Configuração (#388)', () => {
     const r = (await ler()).corpo.cartoes;
     expect(r.map((c: { salvo: boolean; por: string; quem: string }) => [c.salvo, c.por, c.quem])).toEqual([
       [true, PIA, 'Pia Pauta'],
-      [true, CHEFE, expect.any(String)],
+      [true, FIL, 'Fil Filmes'],
       [true, ART, 'Art Escala'],
     ]);
   });

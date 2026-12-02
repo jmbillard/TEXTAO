@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesForaDoCard, resumoDoForaDoCard, tituloDoTexto } from '../src/modelo/exportar';
+import { artesForaDoCard, ondeVaiOTituloDoTexto, resumoDoForaDoCard, tituloDoTexto } from '../src/modelo/exportar';
 import type { Saida } from '../src/modelo/exportar';
 
 /* #391: as artes do texto que não viraram item do checklist (as que já existem, do acervo ou marcadas ✓, e as "não
@@ -44,5 +44,14 @@ describe('as artes do texto fora do card (#391)', () => {
     expect(resumoDoForaDoCard(artesForaDoCard(saida(['HOJE', 'AMANHA'], { jaExistem: doAcervo('HOJE') })))).toBe('1 a produzir · 1 já existe');
     expect(resumoDoForaDoCard(artesForaDoCard(saida(['HOJE'])))).toBe('');
     expect(tituloDoTexto(artesForaDoCard(saida(['HOJE'])))).toBe('1 no texto · 1 a produzir');
+  });
+
+  it('#395: em produção, o title no contador; no card entregue (ou arquivado), sem contador, no rótulo "Artes"', () => {
+    const f = { noTexto: 4, aProduzir: 1 };
+    expect(ondeVaiOTituloDoTexto('produzindo', f)).toEqual({ contador: '4 no texto · 1 a produzir' });
+    expect(ondeVaiOTituloDoTexto(null, f)).toEqual({ contador: '4 no texto · 1 a produzir' });
+    expect(ondeVaiOTituloDoTexto('entregue', f)).toEqual({ rotulo: '4 no texto · 1 a produzir' });
+    expect(ondeVaiOTituloDoTexto('arquivada', f)).toEqual({ rotulo: '4 no texto · 1 a produzir' });
+    expect(ondeVaiOTituloDoTexto('entregue', null)).toEqual({});
   });
 });

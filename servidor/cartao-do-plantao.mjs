@@ -11,6 +11,10 @@
      Teams que recusa é tentado de novo, até 3 vezes, enquanto a hora está na janela.
    - "Plantão atualizado": se o plantão muda depois de o card sair (e antes de acabar), sai o card com o que mudou. Ele
      espera a escala parar de mudar por alguns minutos, para uma sequência de ajustes sair num card só.
+   - A confirmação atrasada (#396): o plantão confirmado depois da janela da véspera sai na hora em que confirmam,
+     desde que antes de o plantão começar (o primeiro dia, no relógio de São Paulo).
+   - O plantão emendado (#396): dias de plantão seguidos (um feriado colado no fim de semana) vão num card só, na
+     véspera do primeiro dia, com a supervisão de cada parte quando ela muda; ele sai com todas as partes confirmadas.
    - teams_plantao_envios, no SQLite: cada envio (ou falha, ou a falta de confirmação), com o retrato do plantão como
      foi. Cada um também vai ao Histórico da Configuração, em nome do Sistema. */
 import { randomUUID } from 'node:crypto';
@@ -41,12 +45,54 @@ export { plantaoQueComecaEm };
 /** A chave do plantão de um dia (o sábado do fim de semana, ou o próprio feriado). */
 export const chaveDoPlantao = (dia) => chaveDaSupervisao(dia);
 
-/** "5 e 6/12" (o fim de semana; na virada do mês, "31/10 e 1/11"); "25/12" (o feriado). */
+/** "5 e 6/12" (o fim de semana; na virada do mês, "31/10 e 1/11"); "25/12" (o feriado); "24 a 27/12" (o plantão
+    emendado, #396, de mais de dois dias). */
 export function quandoDoPlantao({ dias }) {
   if (dias.length < 2) return diaCurto(dias[0]);
   const [a, b] = [dias[0], dias.at(-1)];
-  return `${a.slice(5, 7) === b.slice(5, 7) ? Number(a.slice(8, 10)) : diaCurto(a)} e ${diaCurto(b)}`;
+  const seguidos = somarDias(a, 1) === b;
+  return `${a.slice(5, 7) === b.slice(5, 7) ? Number(a.slice(8, 10)) : diaCurto(a)} ${seguidos ? 'e' : 'a'} ${diaCurto(b)}`;
 }
+
+/**
+ * O plantão emendado que começa no dia (#396): o plantão que começa ali e os que vêm colados depois dele (um feriado
+ * colado no fim de semana, ou dois feriados seguidos), num só. null: nenhum começa ali, ou o dia de antes já é de um
+ * plantão (este vai junto com aquele).
+ * @param plantaoDe (dia) => o plantão que começa no dia ({ chave, dias, ... }) ou null
+ * @returns { chave (a do primeiro), dias (todos), partes (os plantões, na ordem) } ou null
+ */
+export function plantaoEmendado(dia, plantaoDe) {
+  const primeiro = plantaoDe(dia);
+  if (!primeiro) return null;
+  const antes = somarDias(dia, -1);
+  if (plantaoDe(chaveDoPlantao(antes))?.dias.includes(antes)) return null;
+  const partes = [primeiro];
+  for (let p = plantaoDe(somarDias(primeiro.dias.at(-1), 1)); p && partes.length < 10; p = plantaoDe(somarDias(p.dias.at(-1), 1))) partes.push(p);
+  return { chave: primeiro.chave, dias: partes.flatMap((p) => p.dias), partes };
+}
+
+/**
+ * O retrato do plantão emendado (#396): os dias de todas as partes e a supervisão. Quando a mesma pessoa supervisiona
+ * todas, ela vai no `supervisor` (como no plantão de uma parte só); quando muda, `supervisor` é null e `supervisores`
+ * diz quem supervisiona cada parte, pelo quando.
+ * @param partes [{ plantao: { chave, dias }, retrato }], na ordem
+ */
+export function juntarRetratos(partes) {
+  if (partes.length === 1) return partes[0].retrato;
+  const dias = partes.flatMap((p) => p.retrato.dias);
+  const emails = new Set(partes.map((p) => p.retrato.supervisor?.email ?? null));
+  if (emails.size === 1) return { supervisor: partes[0].retrato.supervisor, dias };
+  return { supervisor: null, supervisores: partes.map((p) => ({ quando: quandoDoPlantao(p.plantao), supervisor: p.retrato.supervisor })), dias };
+}
+
+/** A supervisão escrita: "Sueli Visora"; no emendado com supervisões diferentes, "Ana Lima (25/12) · Bia Souza (26 e
+    27/12)"; ninguém, null. */
+function supervisaoEscrita(r) {
+  if (r.supervisores) return r.supervisores.map((s) => `${s.supervisor?.nome ?? 'ninguém'} (${s.quando})`).join(' · ');
+  return r.supervisor?.nome ?? null;
+}
+/** A supervisão comparável (os e-mails, por parte). */
+const supervisaoComparavel = (r) => (r.supervisores ? r.supervisores.map((s) => [s.quando, s.supervisor?.email ?? null]) : (r.supervisor?.email ?? null));
 
 const hora = (hhmm) => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -84,13 +130,13 @@ export function retratoDoPlantao({ plantao, pessoas, escala, turnos, supervisao 
 }
 
 /** O retrato sem os nomes (o que conta como mudança: quem, o horário e o supervisor; trocar o nome não é mudança). */
-export const retratoComparavel = (r) => JSON.stringify({ s: r.supervisor?.email ?? null, d: r.dias.map((d) => [d.dia, d.pessoas.map((p) => [p.email, p.horario])]) });
+export const retratoComparavel = (r) => JSON.stringify({ s: supervisaoComparavel(r), d: r.dias.map((d) => [d.dia, d.pessoas.map((p) => [p.email, p.horario])]) });
 
 /** O que mudou de um retrato para outro, em linhas legíveis: o supervisor e, a cada dia, o horário trocado, quem saiu
     e quem entrou. */
 export function oQueMudouNoPlantao(antes, depois) {
   const linhas = [];
-  if ((antes.supervisor?.email ?? null) !== (depois.supervisor?.email ?? null)) linhas.push(`Supervisão: ${antes.supervisor?.nome ?? 'ninguém'} → ${depois.supervisor?.nome ?? 'ninguém'}`);
+  if (JSON.stringify(supervisaoComparavel(antes)) !== JSON.stringify(supervisaoComparavel(depois))) linhas.push(`Supervisão: ${supervisaoEscrita(antes) ?? 'ninguém'} → ${supervisaoEscrita(depois) ?? 'ninguém'}`);
   for (const d of depois.dias) {
     const a = antes.dias.find((x) => x.dia === d.dia)?.pessoas ?? [];
     const dia = nomeDoDia(d.dia);
@@ -129,7 +175,7 @@ export function cartaoDoPlantao(retrato, { plantao, mudancas = null, link = '' }
             width: 'stretch',
             items: [
               texto(`${atualizado ? 'PLANTÃO ATUALIZADO' : 'PLANTÃO'} - ${quandoDoPlantao(plantao).toUpperCase()}`, { style: 'heading', size: 'Large', color: atualizado ? 'Attention' : 'Accent' }),
-              texto(retrato.supervisor ? `Supervisão: ${retrato.supervisor.nome}` : 'sem supervisão', { spacing: 'None', size: 'Small', weight: 'Bolder' }),
+              texto(supervisaoEscrita(retrato) ? `Supervisão: ${supervisaoEscrita(retrato)}` : 'sem supervisão', { spacing: 'None', size: 'Small', weight: 'Bolder' }),
             ],
           },
         ],
@@ -189,6 +235,8 @@ export function criarCartaoDoPlantao({ db, endereco: doCartao = () => '', planta
     // o que estava sem confirmação e foi confirmado ainda na janela: sai agora (não conta como tentativa)
     confirmado: db.prepare("UPDATE teams_plantao_envios SET estado = 'enviando', em = ?, retrato = ? WHERE id = ?"),
     fim: db.prepare('UPDATE teams_plantao_envios SET estado = ?, erro = ? WHERE id = ?'),
+    // #396: os cards da véspera que não saíram por falta de confirmação, de plantões que ainda não começaram
+    semConfirmacao: db.prepare("SELECT id, plantao FROM teams_plantao_envios WHERE tipo = 'plantao' AND estado = 'sem-confirmacao' AND plantao > ? ORDER BY plantao"),
     // os plantões que já foram ao Teams e ainda não acabaram
     enviados: db.prepare("SELECT DISTINCT plantao FROM teams_plantao_envios WHERE estado = 'enviado' AND ate >= ?"),
     ultimoEnviado: db.prepare("SELECT retrato FROM teams_plantao_envios WHERE plantao = ? AND estado = 'enviado' ORDER BY em DESC, rowid DESC LIMIT 1"),
@@ -203,6 +251,12 @@ export function criarCartaoDoPlantao({ db, endereco: doCartao = () => '', planta
   const esperando = new Map();
 
   const endereco = () => String(doCartao() ?? '').trim();
+  /** #396: o plantão emendado que começa no dia, com o retrato juntado; confirmado só com todas as partes confirmadas. */
+  const emendado = (dia) => {
+    const e = plantaoEmendado(dia, plantao);
+    if (!e) return null;
+    return { chave: e.chave, dias: e.dias, retrato: juntarRetratos(e.partes.map((p) => ({ plantao: p, retrato: p.retrato }))), confirmado: e.partes.every((p) => p.confirmado) };
+  };
   const horaDoCard = () => q.hora.get()?.hora ?? HORA_DE_FABRICA;
   const doPlantao = (p) => `plantão de ${quandoDoPlantao(p)}`;
   const historico = (depois) => anotar([{ oque: 'Teams: Cartão do plantão', antes: '—', depois }]);
@@ -226,7 +280,7 @@ export function criarCartaoDoPlantao({ db, endereco: doCartao = () => '', planta
   /** O card da véspera: na hora (dentro da janela), o plantão que começa amanhã, uma vez (pela chave do plantão). */
   async function vespera(agora) {
     for (const v of horariosVencidos([{ hora: horaDoCard(), dias: TODO_DIA, pauta: 'amanha' }], agora, JANELA_EM_MINUTOS)) {
-      const p = plantao(v.pautaDe);
+      const p = emendado(v.pautaDe);
       if (!p) continue;
       const chave = `${p.chave} véspera`;
       const ja = q.pelaChave.get(chave);
@@ -248,13 +302,23 @@ export function criarCartaoDoPlantao({ db, endereco: doCartao = () => '', planta
       esperando.delete(p.chave);
       await mandar(id, cartaoDoPlantao(p.retrato, { plantao: p, link: link() }), doPlantao(p));
     }
+    // #396: o que ficou sem confirmação na hora e foi confirmado depois da janela sai agora, se o plantão ainda não
+    // começou (o primeiro dia é depois de hoje, em São Paulo)
+    const { dia: hoje } = relogioDeSaoPaulo(agora);
+    for (const ja of q.semConfirmacao.all(hoje)) {
+      const p = emendado(ja.plantao);
+      if (!p?.confirmado) continue;
+      q.confirmado.run(agora.toISOString(), JSON.stringify(p.retrato), ja.id);
+      esperando.delete(p.chave);
+      await mandar(ja.id, cartaoDoPlantao(p.retrato, { plantao: p, link: link() }), doPlantao(p));
+    }
   }
 
   /** O "Plantão atualizado": o plantão que já foi e mudou desde o último card (e a escala parou de mudar). */
   async function correcoes(agora) {
     const { dia: hoje } = relogioDeSaoPaulo(agora);
     for (const { plantao: chave } of q.enviados.all(hoje)) {
-      const p = plantao(chave);
+      const p = emendado(chave);
       if (!p) continue;
       const antes = JSON.parse(q.ultimoEnviado.get(chave).retrato);
       const agoraComo = retratoComparavel(p.retrato);

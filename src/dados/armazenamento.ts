@@ -2264,16 +2264,10 @@ export interface ArteEmDuvida {
   texto: string;
   antes: string;
   opcoes: string[];
-  /** #387: o item só com a versão ("HOJE") que pode ser a outra arte "HOJE" do texto: a pergunta oferece "é a outra" */
-  daVersao?: boolean;
 }
 /** Responde "qual arte é esta?" (#347): a arte do card ganha o nome do texto; `desfazer` devolve o nome e a pergunta. */
 export const apontarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, arte: string, desfazer = false) =>
   noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte, ...(desfazer ? { desfazer: true, antes: duvida.antes, opcoes: duvida.opcoes } : {}) });
-/** "é a outra" (#387): o item só com a versão é a outra arte "HOJE" do texto; a pergunta sai sem renomear nada.
-    `desfazer` a traz de volta. */
-export const dispensarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, desfazer = false) =>
-  noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte: duvida.opcoes[0] ?? duvida.texto, outra: true, ...(desfazer ? { desfazer: true } : {}) });
 /** A arte renomeada na lista (#339), da revisão ou do card: reescreve a marca no texto do roteiro e vai ao card, ao
     Trello e ao Teable; `desfazer` devolve o nome de antes (marcado como desfeito na linha do tempo); `daRevisao` (#364),
     a lista da própria revisão, que não deixa a marca "mudou no card". */

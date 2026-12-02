@@ -4,7 +4,8 @@
      supervisão do plantão do período. Lê com o token da API das Produções (PRODUCOES_API_TOKEN) ou com o de escrita;
    - POST /excecoes, PUT e DELETE /excecoes/:id, PUT /supervisao, POST /supervisao/trocas e DELETE /supervisao/trocas/:id:
      só com o token de escrita (ESCALA_DA_ARTE_API_TOKEN). Não mexe em padrões, papéis nem permissões.
-   Cada escrita vai ao histórico da Configuração com a origem "API" (no lugar do e-mail de quem mudou). As regras da
+   Cada escrita vai ao histórico da Configuração com a origem "API" (no lugar do e-mail de quem mudou) ou, com o campo
+   `por` (#396, o e-mail de uma pessoa do PROMeiro), "Nome (pela API)". As regras da
    escala são as da tela (src/modelo/escalaDaArte.ts e src/modelo/supervisaoDoPlantao.ts), pelas mesmas funções do
    servidor (app.mjs). Aqui ficam só o caminho, o token e o formato da leitura. */
 import { tokenBearerConfere } from './foto-da-edicao.mjs';
@@ -15,6 +16,35 @@ import { diaVizinho } from '../src/modelo/pauta.ts';
 export const ROTA_DA_ESCALA_DA_ARTE = '/api/publico/escala-da-arte';
 /** Quem mudou, na escrita pela API: vai no `por` da exceção, da troca e do histórico (o PROMeiro mostra "API"). */
 export const ORIGEM_DA_API = 'API';
+/** #396: a escrita pela API que diz quem está mudando (o campo `por`) guarda "<e-mail> (pela API)". */
+const PELA_API = ' (pela API)';
+
+/**
+ * O `por` da escrita pela API (#396): o campo opcional `por` do corpo, o e-mail de quem está mudando. Sem ele, a origem
+ * "API"; com o e-mail de uma pessoa do PROMeiro, "<e-mail> (pela API)"; o que não é, o erro (a resposta é 400).
+ * @param corpo o corpo do pedido (ou null); pessoas os e-mails das pessoas do PROMeiro
+ * @returns { por } ou { erro }
+ */
+export function porDoPedido(corpo, pessoas) {
+  const cru = corpo && typeof corpo === 'object' ? corpo.por : undefined;
+  if (cru === undefined || cru === null || cru === '') return { por: ORIGEM_DA_API };
+  if (typeof cru !== 'string') return { erro: 'O `por` é o e-mail de quem está mudando.' };
+  const email = cru.trim().toLowerCase();
+  if (!email) return { por: ORIGEM_DA_API };
+  if (!pessoas.some((p) => String(p).trim().toLowerCase() === email)) return { erro: `O \`por\` (${email.slice(0, 120)}) não é de uma pessoa do PROMeiro.` };
+  return { por: `${email}${PELA_API}` };
+}
+
+/** A escrita veio pela API (com ou sem o `por`): ela confirma o plantão que toca (#389). */
+export const ehDaApi = (por) => por === ORIGEM_DA_API || String(por ?? '').endsWith(PELA_API);
+
+/** Quem mudou, como a tela mostra: "API", "Nome (pela API)" (#396) ou o nome de quem mudou pela tela. */
+export function quemMudou(por, nomeDe) {
+  const p = String(por ?? '');
+  if (p === ORIGEM_DA_API) return ORIGEM_DA_API;
+  if (p.endsWith(PELA_API)) return `${nomeDe(p.slice(0, -PELA_API.length))}${PELA_API}`;
+  return nomeDe(p);
+}
 
 const ID = '([\\w-]{1,40})';
 const CAMINHOS = [
