@@ -13,6 +13,7 @@
 
 import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { chaveDaPasta, chaveDoNome } from './projeto-do-padeiro.mjs';
+import { criarCadastroComCopia, criarCopiaNoTeable } from './cadastro-do-promeiro.mjs';
 import { areaDaPasta, camposQuePodeMudar, conflitosDasKeys, keyComparavel } from '../src/modelo/atracoesDaConfiguracao.ts';
 
 const POR_PAGINA = 1000;
@@ -63,12 +64,13 @@ export function acervoDaAtracao(linha) {
 /** Campos que nunca entram no formulário dos caminhos. */
 export const NAO_EDITAVEIS = new Set(['formula', 'link', 'lookup', 'rollup', 'createdTime', 'lastModifiedTime', 'createdBy', 'lastModifiedBy', 'autoNumber', 'button', 'attachment']);
 
-export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {}) {
+export function criarCadastros(env, { buscar = fetch, vocabulario = null, local = null } = {}) {
   const base = (env.TEABLE_URL || '').replace(/\/+$/, '');
   // um token só, que lê e grava (TEABLE_TOKEN_ESCRITA é o nome antigo, ainda aceito)
   const leitura = env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA || '';
   const escrita = leitura;
-  const t = {
+  // as tabelas do Teable (os ids da API)
+  const tt = {
     atracoes: env.TEABLE_CADASTRO || '',
     keysAtracoes: env.TEABLE_ATRACOES || '',
     redatores: env.TEABLE_REDATORES || '',
@@ -81,7 +83,14 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
   const campoKeyLink = env.TEABLE_CAMPO_ATRACAO || 'atracoes';
   const caminhos = (env.TEABLE_CAMPOS_CAMINHO || 'projeto_win,output_win').split(',').map((s) => s.trim()).filter(Boolean);
   const trello = { chave: env.TRELLO_KEY || '', token: env.TRELLO_TOKEN || '', api: (env.TRELLO_API || 'https://api.trello.com/1').replace(/\/+$/, '') };
-  const ligado = !!(base && leitura && (t.atracoes || t.redatores || t.editores));
+  const teableLigado = !!(base && leitura && (tt.atracoes || tt.redatores || tt.editores));
+  /* O cadastro do PROMeiro (#423, ADR 0013): com o armazém (`local`), as tabelas são as do SQLite, sempre ligadas, e o
+     Teable conectado recebe a cópia (e faz a carga inicial, uma vez). Sem ele, o de antes: lê e grava no Teable. */
+  const doPROMeiro = local
+    ? criarCadastroComCopia({ armazem: local, copia: criarCopiaNoTeable({ url: base, token: leitura, buscar }), doTeable: teableLigado ? tt : {} })
+    : null;
+  const t = doPROMeiro ? Object.fromEntries(Object.keys(tt).map((k) => [k, k])) : tt;
+  const ligado = doPROMeiro ? true : teableLigado;
 
   /* ---------- Teable ---------- */
   async function teable(metodo, caminho, corpo, token = escrita) {
@@ -98,6 +107,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
     return r.status === 204 ? {} : r.json().catch(() => ({}));
   }
   async function registros(tabela) {
+    if (doPROMeiro) return doPROMeiro.registros(tabela);
     const todos = [];
     for (let pular = 0; pular < 20 * POR_PAGINA; pular += POR_PAGINA) {
       const r = await teable('GET', `/table/${encodeURIComponent(tabela)}/record?fieldKeyType=name&take=${POR_PAGINA}&skip=${pular}`, null, leitura);
@@ -107,14 +117,22 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
     }
     return todos;
   }
-  const campos = (tabela) => teable('GET', `/table/${encodeURIComponent(tabela)}/field`, null, leitura).then((r) => (Array.isArray(r) ? r : []));
+  // o esquema (os campos) é sempre o do Teable: sem ele, nenhum (as categorias saem do que já está gravado)
+  const campos = (tabela) => {
+    const id = doPROMeiro ? (teableLigado ? tt[tabela] : '') : tabela;
+    if (!id) return Promise.resolve([]);
+    return teable('GET', `/table/${encodeURIComponent(id)}/field`, null, leitura).then((r) => (Array.isArray(r) ? r : []));
+  };
   async function criar(tabela, fields) {
+    if (doPROMeiro) return doPROMeiro.criar(tabela, fields);
     const r = await teable('POST', `/table/${encodeURIComponent(tabela)}/record`, { fieldKeyType: 'name', typecast: true, records: [{ fields }] });
     const rec = r.records?.[0];
     if (!rec?.id) throw Object.assign(new Error('O Teable não devolveu o registro criado.'), { status: 422 });
     return rec;
   }
-  const apagarRegistro = (tabela, id) => teable('DELETE', `/table/${encodeURIComponent(tabela)}/record/${encodeURIComponent(id)}`);
+  const mudarRegistro = (tabela, id, fields) =>
+    doPROMeiro ? doPROMeiro.mudar(tabela, id, fields) : teable('PATCH', `/table/${encodeURIComponent(tabela)}/record/${encodeURIComponent(id)}`, { fieldKeyType: 'name', typecast: true, record: { fields } });
+  const apagarRegistro = (tabela, id) => (doPROMeiro ? doPROMeiro.apagar(tabela, id) : teable('DELETE', `/table/${encodeURIComponent(tabela)}/record/${encodeURIComponent(id)}`));
 
   /* ---------- Trello: opção nova no campo personalizado ---------- */
   async function opcaoNoTrello(campo, nome) {
@@ -165,13 +183,16 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
         usados.push({ nome: c.name, tipo: c.type, opcoes: c.options?.choices?.map((x) => x.name) ?? null });
       }
     }
-    temAcervo = lista.some((c) => c.name === 'acervo');
+    // no PROMeiro, o acervo é sempre gravado (a cópia no Teable leva só o que a tabela de lá tem)
+    temAcervo = !!doPROMeiro || lista.some((c) => c.name === 'acervo');
     return { categorias, camposCaminho: usados, formulas, camposDasPastas };
   }
 
   async function ler(forcar = false) {
     if (!ligado) return { ligado: false, atracoes: [], redatores: [], editores: [], categorias: [], camposCaminho: [], formulas: {}, camposDasPastas: {}, conflitos: [] };
     if (lido && !forcar && Date.now() - lidoEm < 60_000) return lido;
+    // a carga inicial a partir do Teable (#423): uma vez por tabela; com o Teable fora, tenta de novo na próxima leitura
+    if (doPROMeiro?.faltaCarga()) await doPROMeiro.carregar().catch((e) => console.warn(`[cadastros] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
     const [atr, kAtr, red, kRed, edi, kEdi] = await Promise.all([
       t.atracoes ? registros(t.atracoes) : [],
       t.keysAtracoes ? registros(t.keysAtracoes) : [],
@@ -192,6 +213,8 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
     const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
     lido = {
       ligado: true,
+      // o Teable conectado (recebe a cópia); sem o armazém do PROMeiro, é ele a fonte
+      teable: teableLigado,
       atracoes: atr
         .map((l) => ({
           id: l.id,
@@ -243,6 +266,22 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
 
   return {
     ligado,
+    /** O Teable conectado: com o cadastro do PROMeiro, ele recebe a cópia (#423). */
+    teable: teableLigado,
+    /** A carga inicial (#423), na subida: as tabelas do PROMeiro ainda não carregadas recebem as do Teable, uma vez. */
+    carregar: async () => {
+      if (!doPROMeiro?.faltaCarga()) return {};
+      const feitas = await doPROMeiro.carregar();
+      lidoEm = 0;
+      return feitas;
+    },
+    /** O que mudou no Teable por fora do cadastro (juntar atrações, #117) volta para o PROMeiro. */
+    async relerAtracoes() {
+      if (!doPROMeiro) return;
+      await doPROMeiro.reler('atracoes');
+      await doPROMeiro.reler('keysAtracoes');
+      lidoEm = 0;
+    },
     /** A chave-mestra (CADASTRO_ADMINS) que este módulo recebeu: na partida, a mesma do servidor (#203). */
     chaveMestra: () => String(env.CADASTRO_ADMINS ?? ''),
     ler,
@@ -331,7 +370,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
         }
       }
       if (Object.keys(fields).length) {
-        await teable('PATCH', `/table/${encodeURIComponent(t.atracoes)}/record/${encodeURIComponent(id)}`, { fieldKeyType: 'name', typecast: true, record: { fields } });
+        await mudarRegistro(t.atracoes, id, fields);
         // o nome novo vale já para o reconhecimento (as keys continuam as mesmas)
         await depois(fields[campoAtracao] ? [{ nome: fields[campoAtracao], chaves: a.keys.map((k) => k.key) }] : null);
       }
@@ -365,7 +404,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
       const a = atual.atracoes.find((x) => x.id === id);
       exigir(a, 'Esta atração não está mais nos cadastros.');
       exigir(temAcervo, 'A tabela de atrações do Teable não tem a coluna do acervo.');
-      await teable('PATCH', `/table/${encodeURIComponent(t.atracoes)}/record/${encodeURIComponent(id)}`, { fieldKeyType: 'name', typecast: true, record: { fields: { acervo: OPCOES_DO_ACERVO[qual] } } });
+      await mudarRegistro(t.atracoes, id, { acervo: OPCOES_DO_ACERVO[qual] });
       await depois();
       return { id, nome: a.nome, acervo: qual };
     },
@@ -433,7 +472,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null } = {})
       exigir(item, 'Este cadastro não está mais no Teable.');
       const dono = email && lista.find((x) => x.id !== id && x.email === email);
       if (dono) throw erro(`${email} já é de ${dono.nome}.`, 409);
-      await teable('PATCH', `/table/${encodeURIComponent(tabela)}/record/${encodeURIComponent(id)}`, { fieldKeyType: 'name', typecast: true, record: { fields: { email: email || null } } });
+      await mudarRegistro(tabela, id, { email: email || null });
       await depois();
       return { id, nome: item.nome, email, antes: item.email };
     },

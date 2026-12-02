@@ -25,6 +25,7 @@ import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tab
 import { criarCache } from './cache.mjs';
 import { artesAgrupadas, chaveDaAtracao, criarTrello, nivelDeComplexidade, SEM_CAMINHO } from './trello.mjs';
 import { criarCadastros, normalizarKey } from './cadastros.mjs';
+import { criarArmazemDosCadastros } from './cadastro-do-promeiro.mjs';
 import { pastasQuePodeMudar } from '../src/modelo/atracoesDaConfiguracao.ts';
 import { criarAcervo } from './acervo.mjs';
 import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs';
@@ -602,7 +603,8 @@ export function copiarMetaParaYdoc(doc, meta) {
 const FABRICAS = {
   trello: (env, { abrirPg, anexos, local }) => criarTrello(env, { abrirPg, anexos, local }),
   acervo: (env, { abrirPg, trello, buscar }) => criarAcervo(env, { abrirPg, buscar, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
-  cadastros: (env, { vocabulario }) => criarCadastros(env, { vocabulario }),
+  // o cadastro do PROMeiro (#423): designers, editores, redatores e atrações no SQLite; o Teable conectado recebe a cópia
+  cadastros: (env, { vocabulario, local, buscar }) => criarCadastros(env, { vocabulario, local, buscar }),
   redatorProvavel: (env, { abrirPg }) => criarRedatorProvavel(env, { abrirPg }),
   duplicadas: (env, { trello, acervo, registro, promeiro, local }) => criarDuplicadas({ trello, acervo, registro, promeiro, local, soOlhar: soOlharNasDuplicadas(env) }),
   // a aba Filmes nasce uma vez (a fila de leitura da prévia não para); na mudança, só o envio e a conferência mudam
@@ -646,6 +648,8 @@ const DIAS_DA_CONTAGEM = 90;
  */
 export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, ...modulos }) {
   const fabricas = { ...FABRICAS };
+  // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
+  const armazemDosCadastros = criarArmazemDosCadastros(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
@@ -802,7 +806,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.caminhosDaArte = criarCaminhosDaArte(env, { abrirPg: abrir });
     // editar o filme pela ficha (#216): o Teable (o cadastro dos filmes e o vínculo da exibição) e a cópia do PROMeiro
     g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
-    g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario });
+    g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas, local: producoesLocais });
     return g;
@@ -956,6 +960,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const juntando = new Set();
   /** Depois de juntar ou desfazer: os cadastros e o reconhecimento das atrações leem o Teable de novo. */
   const depoisDeJuntar = async () => {
+    // juntar grava no Teable por fora do cadastro: as atrações voltam de lá para o PROMeiro (#423)
+    await cadastros.relerAtracoes?.().catch((e) => console.warn(`[correcoes] não reli as atrações do Teable: ${e instanceof Error ? e.message : e}`));
     await cadastros.ler(true).catch(() => {});
     await vocabulario.renovar?.(null).catch(() => {});
   };
@@ -1604,7 +1610,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return r;
   };
   // na partida (depois de achar as tabelas) e uma vez por dia, sem depender de alguém abrir a Configuração
-  const primeiraVerificacao = primeiraDescoberta.then(() => verificarPessoas()).catch(() => null);
+  // a carga inicial do cadastro do PROMeiro (#423): com o Teable conectado, uma vez, na primeira subida
+  const cargaDosCadastros = primeiraDescoberta.then(() => cadastros.carregar?.()).catch((e) => console.warn(`[cadastros] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
+  const primeiraVerificacao = cargaDosCadastros.then(() => verificarPessoas()).catch(() => null);
   // a semeadura dos papéis (#203) espera a verificação das pessoas da partida (a tabela designers guardada)
   const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
   // a carga inicial das Produções (#86): na subida, só quando não há nenhuma (depois de achar as tabelas); de novo,
