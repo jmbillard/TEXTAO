@@ -54,12 +54,18 @@
 // Os turnos alinhados (#368), claro e escuro, no computador e no celular, na Edição e na Arte: o nome e o horário na
 // mesma linha (a nota embaixo não empurra o campo), as setas e o × centrados, a primeira e a última linha dentro do raio.
 // A escala da arte (#224), claro e escuro: o Produtor do design muda o padrão (o turno e os dias, com desfazer) e marca
-// a folga e o plantão na semana; o servidor recusa o designer. No celular, só consulta.
+// a folga e o plantão na semana (#384: num turno de plantão e com o horário à mão); a supervisão do plantão (#384): a
+// marca, a ordem e o início do rodízio, a linha da semana, a troca de um fim de semana e o feriado, com o desfazer; o
+// servidor recusa o designer. No celular, só consulta.
 // O Andamento, o painel da meta (#242), claro e escuro, com o GitHub falso (tests/fixtures/github-falso.mjs, issues
 // fictícias): no Sistema, a seção curta e o "Abrir"; o painel no topo padrão, com as seis etapas e a atual, os
 // critérios de saída com os tickets que apoiam cada um, o que espera você, em andamento e próximos, os fechados na
 // semana e a lupa; "Ler de novo" com todos os critérios marcados deixa a etapa pronta; o GitHub fora; no celular, só
 // consulta; quem não é admin não abre.
+//
+// Os endereços do Teams (#388), claro e escuro, com o Teams falso: a página Teams com os três cartões, colar mascarado,
+// o salvo mascarado, "Enviar um teste" (chegou e recusado), tirar, quem monta a pauta muda só o da pauta, nenhum
+// endereço na tela nem nas respostas; no celular, só consulta.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
@@ -301,7 +307,7 @@ async function noComputador(navegador, url, app, tema) {
   // a Configuração por assunto (#218): abre na primeira página da coluna; as praças ficam em "Trello e praças"
   await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Pessoas e papéis' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao');
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Sistema']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
   await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
@@ -2187,9 +2193,9 @@ async function paginasPorAssunto(navegador, url, tema) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
-    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Sistema']);
+    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
-    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['edicao', 'Edição'], ['arte', 'Arte'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['sistema', 'Sistema']]) {
+    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['edicao', 'Edição'], ['arte', 'Arte'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
@@ -2232,7 +2238,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
     assert.equal(new URL(p.url()).hash, '#/configuracao/edicao', `${aparelho}: a rota antiga vira a da Edição`);
     assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'edicao');
-    for (const pagina of ['edicao', 'arte', 'atracoes', 'filmes', 'trello', 'sistema', 'pessoas']) {
+    for (const pagina of ['edicao', 'arte', 'atracoes', 'filmes', 'trello', 'teams', 'sistema', 'pessoas']) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-resumo:not(:empty)').waitFor();
       await p.waitForTimeout(400);
@@ -2255,7 +2261,8 @@ async function paginasPorAssunto(navegador, url, tema) {
     await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).click();
     await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
     // as Atrações (#220) são de todos que cadastram; a Edição e a Arte, de quem monta a pauta
-    assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Arte']);
+    // e o Teams (#388): o endereço do cartão da pauta é dela
+    assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Arte', 'Teams']);
     await p.locator('.cfg-pag[data-pagina="arte"]').click();
     await p.locator('.cfg-secao[data-secao="escala-arte"]').waitFor();
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta ou escala');
@@ -2298,7 +2305,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(erros, [], `produtora ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: páginas por assunto ${nome}: a coluna (sete páginas, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e a Arte (ilha nova e removida, turno salvo)`);
+  console.log(`ok: páginas por assunto ${nome}: a coluna (oito páginas, com o Teams, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e a Arte (ilha nova e removida, turno salvo)`);
 }
 
 /* ---------- as Atrações (#220): o Teable falso das atrações e das keys (nomes inventados) ---------- */
@@ -2666,6 +2673,9 @@ async function escalaDaArte(navegador, url, tema) {
   const segunda = segundaDesta();
   for (const email of [ARTE_ANA, ARTE_LEO]) await api(LIA, '/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email, turno: null, dias: [] }) });
   for (const s of [segunda, maisDias(segunda, 7)]) for (const x of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).excecoes) await api(LIA, `/api/escala-da-arte/excecoes/${x.id}`, { method: 'DELETE' });
+  // #384: e sem supervisão do plantão (ninguém marcado, nenhuma troca)
+  await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [], inicio: null }) });
+  for (const s of [segunda, maisDias(segunda, 7)]) for (const t of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).supervisao.trocas) await api(LIA, `/api/escala-da-arte/supervisao/trocas/${t.id}`, { method: 'DELETE' });
   const noDia = async (dia) => (await api(ARTE_LEO, `/api/escala-da-arte/dia?email=${ARTE_ANA}&dia=${dia}`)).json();
 
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
@@ -2673,7 +2683,7 @@ async function escalaDaArte(navegador, url, tema) {
   await secao.locator('.cfg-tabela-padrao').waitFor();
   // o Produtor do design vê a Arte pela escala da arte, e a Edição como via a antiga Pauta e escala (#368: as
   // permissões ficam como estavam); as Atrações, por cadastrar
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Edição', 'Arte']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Edição', 'Arte', 'Teams']);
   assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'arte');
   // os turnos da arte são da escala da arte (#373): ele os vê e muda; os da edição, só lê (#380); o cartão do Teams, não vê
   await p.locator('.cfg-secao[data-secao="turnos-arte"] input').first().waitFor();
@@ -2720,12 +2730,81 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(terca).locator('[data-estado="ausente"], b', { hasText: 'folga' }).first().waitFor();
   assert.equal(await celula(terca).getAttribute('data-estado'), 'ausente');
   assert.deepEqual(await noDia(terca).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
-  // o plantão no sábado, fora do padrão
+  // o plantão no sábado, fora do padrão, num dos turnos de plantão (#384: os da Configuração › Arte, não os da arte)
   const sabado = maisDias(segunda, 5);
   await celula(sabado).locator('button').click();
-  await p.locator('.cfg-escolher button', { hasText: 'Plantão na Manhã' }).click();
+  assert.equal(await balao(p).locator('button', { hasText: 'Plantão na Manhã' }).count(), 0, 'o plantão não vai nos turnos da arte');
+  await capturar(p, `384a-plantao-balao-${nome}`, false);
+  await p.locator('.cfg-escolher button', { hasText: 'Plantão 8h' }).click();
   await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
-  assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id]), [true, 'plantao', 'manha']);
+  await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
+  assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id, r.inicio]), [true, 'plantao', 'plantao-8h', `${sabado}T08:00`]);
+  // no domingo, o horário à mão (enquanto o padrão não fecha): o que não é horário não marca
+  const domingo = maisDias(segunda, 6);
+  await celula(domingo).locator('button').click();
+  const aMao = balao(p).getByLabel('O horário do plantão, à mão');
+  await aMao.fill('cedo');
+  assert.equal(await balao(p).locator('form:has([aria-label="O horário do plantão, à mão"])').getByRole('button', { name: 'Marcar' }).isDisabled(), true);
+  await aMao.fill('11 as 20');
+  await balao(p).locator('form:has([aria-label="O horário do plantão, à mão"])').getByRole('button', { name: 'Marcar' }).click();
+  await caixinha(p).filter({ hasText: 'plantão 11h às 20h' }).waitFor();
+  await celula(domingo).locator('b', { hasText: 'Plantão' }).waitFor();
+  await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
+  assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
+
+  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado desta semana
+  const sup = secao.locator('.cfg-supervisao');
+  assert.equal(await secao.locator('.cfg-arte-linha[data-supervisao]').count(), 0, 'sem ninguém marcado, sem a linha da supervisão');
+  await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca`).click();
+  await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
+  await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca`).click();
+  await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
+  await sup.getByLabel('O início do rodízio da supervisão').fill(sabado);
+  await caixinha(p).filter({ hasText: 'rodízio a partir de' }).waitFor();
+  const supervisao = secao.locator('.cfg-arte-linha[data-supervisao]');
+  const naSupervisao = (dia) => supervisao.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
+  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
+  // o rodízio: no fim de semana seguinte, a Ana
+  const rodizio = (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.rodizio;
+  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado });
+  // a ordem muda pelas setas, com o desfazer
+  await sup.getByRole('button', { name: /^Subir .* no rodízio$/ }).last().click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  await semRolagemDeLado(p, `supervisão ${nome}`);
+  await secao.scrollIntoViewIfNeeded();
+  await capturar(p, `384b-supervisao-semana-${nome}`, false);
+  // a troca à mão de um fim de semana: o balão da linha da supervisão, com o desfazer
+  await p.evaluate(() => window.scrollBy(0, 400));
+  await naSupervisao(domingo).locator('button').click();
+  await balao(p).waitFor();
+  await capturar(p, `384c-supervisao-balao-${nome}`, false);
+  await balao(p).locator('button', { hasText: 'Ana' }).click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
+  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'excecao');
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'trabalha');
+  // o feriado (a quarta): o supervisor à mão, com o desfazer
+  const quarta = maisDias(segunda, 2);
+  await naSupervisao(quarta).locator('button').click();
+  await balao(p).getByText('feriado', { exact: false }).first().waitFor();
+  await balao(p).locator('button', { hasText: 'Ana' }).click();
+  await naSupervisao(quarta).locator('b', { hasText: 'Ana' }).waitFor();
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await naSupervisao(quarta).locator('.cfg-arte-nada').waitFor();
+  // o feriado de novo, e "Tirar o supervisor do feriado" pelo balão
+  await naSupervisao(quarta).locator('button').click();
+  await balao(p).locator('button', { hasText: 'Ana' }).click();
+  await naSupervisao(quarta).locator('b', { hasText: 'Ana' }).waitFor();
+  await naSupervisao(quarta).locator('button').click();
+  await balao(p).locator('button', { hasText: 'Tirar o supervisor do feriado' }).click();
+  await naSupervisao(quarta).locator('.cfg-arte-nada').waitFor();
+  // sem a escala da arte, o servidor recusa
+  assert.equal((await api(ARTE_ANA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [ARTE_ANA], inicio: sabado }) })).status, 403);
+  assert.equal((await api(ARTE_ANA, '/api/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify({ dia: sabado, email: ARTE_ANA }) })).status, 403);
   await semRolagemDeLado(p, `escala da arte ${nome}`);
   await secao.scrollIntoViewIfNeeded();
   await capturar(p, `99c-escala-da-arte-semana-${nome}`, false);
@@ -2770,7 +2849,7 @@ async function escalaDaArte(navegador, url, tema) {
     assert.deepEqual(erros, [], `escala da arte no celular ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: escala da arte ${nome}: o padrão (turno pelo balão, dias, desfazer), a folga e o plantão na semana, tirar e desfazer, a semana seguinte e a volta, a lupa; o servidor recusa quem não tem a permissão; no celular, só consulta`);
+  console.log(`ok: escala da arte ${nome}: o padrão (turno pelo balão, dias, desfazer), a folga e o plantão na semana (#384: num turno de plantão e à mão), a supervisão do plantão (a marca, a ordem, o início, a troca e o feriado com o desfazer), tirar e desfazer, a semana seguinte e a volta, a lupa; o servidor recusa quem não tem a permissão; no celular, só consulta`);
 }
 
 /* ---------- o papel sem ponto (#383): a marca nos Papéis, e a escala da arte só com os dias ---------- */
@@ -3030,6 +3109,122 @@ async function andamento(navegador, url, github, tema) {
   console.log(`ok: andamento ${nome}: no Sistema (seção curta e "Abrir"), o topo padrão, as seis etapas com a atual, os critérios com os tickets, esperando você, em andamento e próximos (e sem etapa), fechados na semana, a lupa, "Ler de novo" com a etapa pronta pelos critérios, o GitHub fora, o endereço antigo; no celular, só consulta; quem não é admin não abre`);
 }
 
+/* ---------- os endereços do Teams (#388) ---------- */
+
+/** O Teams falso: guarda o que chegou e responde 202, ou o status pedido. Nada vai ao Teams de verdade. */
+function teamsFalso() {
+  const estado = { pedidos: [], status: 202 };
+  const buscar = async (u, init = {}) => {
+    estado.pedidos.push({ url: String(u), corpo: JSON.parse(String(init.body)) });
+    return { ok: estado.status < 300, status: estado.status, text: async () => '' };
+  };
+  return { estado, buscar };
+}
+const PRODUTORA_DA_PAUTA_TEAMS = 'paula.pauta@exemplo.com';
+const ENDERECO_DA_PAUTA = 'https://teams.falso.exemplo/fluxo/pauta?sig=ASSINATURAXPAUTA';
+const ENDERECO_DO_PLANTAO = 'https://teams.falso.exemplo/fluxo/plantao?sig=ASSINATURAXPLANTAO';
+
+/** A página Teams (#388), claro e escuro: o administrador cola o endereço da pauta (mascarado no campo e depois de
+    salvo), manda o teste ao Teams falso (chegou; e o Teams que recusa), tira; quem monta a pauta muda só o da pauta;
+    nenhum endereço na tela nem nas respostas; no celular, só consulta. */
+async function teamsNaConfiguracao(navegador, url, teams, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
+  // começa vazio
+  for (const cartao of ['pauta', 'filmes', 'plantao']) await api(LIA, '/api/configuracao/teams', { method: 'PUT', body: JSON.stringify({ cartao, endereco: '' }) });
+  const respostas = [];
+  const vigiar = (p) => p.on('response', async (r) => r.url().includes('/api/configuracao/teams') && respostas.push(await r.text().catch(() => '')));
+  const linha = (p, cartao) => p.locator(`.cfg-teams-w[data-cartao="${cartao}"]`);
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/teams' });
+    vigiar(p);
+    await p.locator('.cfg-secao[data-secao="teams-webhooks"]').waitFor();
+    assert.equal(await fundoEscuro(p), tema === 'dark');
+    assert.deepEqual(await textos(p.locator('.cfg-teams-w-t strong')), ['Cartão da pauta', 'Cartão dos filmes', 'Cartão do plantão']);
+    assert.equal(await p.locator('.cfg-teams-w[data-salvo="nao"]').count(), 3);
+    await capturar(p, `95-teams-vazio-${nome}`);
+    // colar o endereço da pauta: o campo é mascarado
+    await linha(p, 'pauta').locator('.botao', { hasText: 'Colar o endereço' }).click();
+    const campo = linha(p, 'pauta').locator('input');
+    assert.equal(await campo.getAttribute('type'), 'password');
+    await campo.fill('http://nao.serve');
+    await linha(p, 'pauta').locator('.botao.primario').click();
+    await linha(p, 'pauta').locator('.cfg-falha', { hasText: 'https://' }).waitFor();
+    await campo.fill(ENDERECO_DA_PAUTA);
+    await capturar(p, `95-teams-colando-${nome}`);
+    await linha(p, 'pauta').locator('.botao.primario').click();
+    await p.locator('.aviso', { hasText: 'Endereço do cartão da pauta salvo.' }).waitFor();
+    await p.locator('.cfg-teams-w[data-cartao="pauta"][data-salvo="sim"]').waitFor();
+    assert.equal((await linha(p, 'pauta').locator('.cfg-teams-w-endereco').textContent()).trim(), '•••••••••••••');
+    await linha(p, 'pauta').locator('.cfg-teams-w-quem', { hasText: 'salvo por' }).waitFor();
+    // o teste chega ao Teams falso
+    const antes = teams.estado.pedidos.length;
+    await linha(p, 'pauta').locator('.botao', { hasText: 'Enviar um teste' }).click();
+    await linha(p, 'pauta').locator('.cfg-teams-w-teste', { hasText: 'O Teams recebeu o cartão de prova' }).waitFor();
+    assert.equal(teams.estado.pedidos.length, antes + 1);
+    assert.equal(teams.estado.pedidos.at(-1).url, ENDERECO_DA_PAUTA);
+    assert.match(JSON.parse(teams.estado.pedidos.at(-1).corpo.card).body[0].text, /TESTE DO PROMEIRO · CARTÃO DA PAUTA/);
+    await capturar(p, `96-teams-teste-ok-${nome}`);
+    // o Teams que recusa
+    teams.estado.status = 500;
+    await linha(p, 'pauta').locator('.botao', { hasText: 'Enviar um teste' }).click();
+    await linha(p, 'pauta').locator('.cfg-teams-w-teste.falta', { hasText: 'o Teams respondeu 500' }).waitFor();
+    teams.estado.status = 202;
+    await capturar(p, `96-teams-teste-falhou-${nome}`);
+    // o plantão, colado e tirado
+    await linha(p, 'plantao').locator('.botao', { hasText: 'Colar o endereço' }).click();
+    await linha(p, 'plantao').locator('input').fill(ENDERECO_DO_PLANTAO);
+    await linha(p, 'plantao').locator('.botao.primario').click();
+    await p.locator('.cfg-teams-w[data-cartao="plantao"][data-salvo="sim"]').waitFor();
+    await linha(p, 'plantao').locator('.botao-texto', { hasText: 'Tirar' }).click();
+    await p.locator('.cfg-teams-w[data-cartao="plantao"][data-salvo="nao"]').waitFor();
+    const html = await p.content();
+    assert.ok(!html.includes('teams.falso.exemplo'), 'o endereço não fica na página');
+    await semRolagemDeLado(p, `teams ${nome}`);
+    assert.deepEqual(await rolagemNosCantos(p), [], `teams ${nome}: a barra fora dos cantos`);
+    // a Edição avisa sem o endereço do cartão da pauta só quando ele falta: agora não
+    await p.locator('.cfg-pag[data-pagina="edicao"]').click();
+    await p.locator('.cfg-secao[data-secao="teams"]').waitFor();
+    assert.equal(await p.locator('.cfg-secao[data-secao="teams"] .cfg-teams-estado.falta', { hasText: 'Falta o endereço' }).count(), 0);
+    await p.locator('.cfg-pag[data-pagina="teams"]').click();
+    await p.locator('.cfg-secao[data-secao="teams-webhooks"]').waitFor();
+    await capturar(p, `97-teams-salvo-${nome}`);
+    assert.deepEqual(erros, [], `teams ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // quem monta a pauta: muda só o cartão da pauta; os outros, só olha
+  await api(LIA, '/api/configuracao/papeis', { method: 'POST', body: JSON.stringify({ acao: 'criar', nome: 'Só a pauta (Teams)', permissoes: ['ver', 'pauta'] }) });
+  const papel = (await (await api(LIA, '/api/configuracao/papeis')).json()).papeis.find((x) => x.nome === 'Só a pauta (Teams)').id;
+  await api(LIA, '/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'adicionar', email: PRODUTORA_DA_PAUTA_TEAMS, nome: 'Paula Pauta', papel }) });
+  await api(PRODUTORA_DA_PAUTA_TEAMS, '/api/eu/tour', { method: 'POST' });
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DA_PAUTA_TEAMS, hash: '#/configuracao/teams' });
+    vigiar(p);
+    await p.locator('.cfg-secao[data-secao="teams-webhooks"]').waitFor();
+    assert.equal(await linha(p, 'pauta').locator('.cfg-teams-w-acoes .botao', { hasText: 'Enviar um teste' }).count(), 1);
+    for (const outro of ['filmes', 'plantao']) assert.equal(await linha(p, outro).locator('button').count(), 0, `${outro}: só olha`);
+    await capturar(p, `98-teams-pauta-${nome}`);
+    assert.deepEqual(erros, [], `teams da pauta ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // no celular: só consulta, sem rolar para o lado
+  {
+    const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+    void deviceScaleFactor;
+    const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/teams' });
+    vigiar(p);
+    await p.locator('.cfg-secao[data-secao="teams-webhooks"]').waitFor();
+    await p.locator('.cfg-so-consulta').waitFor();
+    assert.equal(await p.locator('.cfg-teams-w button').count(), 0);
+    await semRolagemDeLado(p, `teams no celular ${nome}`);
+    await capturar(p, `98-teams-celular-${nome}`);
+    assert.deepEqual(erros, [], `teams no celular ${nome}: erros na página`);
+    await ctx.close();
+  }
+  for (const r of respostas) assert.ok(!r.includes('teams.falso.exemplo') && !r.includes('ASSINATURAX'), `nenhum endereço na resposta: ${r.slice(0, 200)}`);
+  console.log(`ok: teams ${nome}: os três cartões, colar mascarado (o http:// recusado), salvo mascarado com quem salvou, o teste no Teams falso (chegou e recusado), tirar, quem monta a pauta muda só o da pauta, nenhum endereço na tela nem nas respostas; no celular, só consulta`);
+}
+
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
@@ -3071,7 +3266,9 @@ async function principal() {
   const { GITHUB_FALSO, githubFalso, pomar } = await import(join(RAIZ, 'tests', 'fixtures', 'github-falso.mjs'));
   const dadosDoGitHub = pomar();
   const github = Object.assign(githubFalso(dadosDoGitHub), { dados: dadosDoGitHub });
-  const s = await subir({ trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
+  // o Teams falso (#388)
+  const teams = teamsFalso();
+  const s = await subir({ teams: teams.buscar, trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
   // o convite do tour da revisão não aparece na fila (as duas já viram)
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();
@@ -3121,6 +3318,7 @@ async function principal() {
     if (rodar('escalaDaArte')) for (const tema of ['light', 'dark']) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of ['light', 'dark']) await semPonto(navegador, s.url, tema);
     if (rodar('andamento')) for (const tema of ['light', 'dark']) await andamento(navegador, s.url, github, tema);
+    if (rodar('teamsNaConfiguracao')) for (const tema of ['light', 'dark']) await teamsNaConfiguracao(navegador, s.url, teams, tema);
     if (rodar('misturaDoRedator')) for (const tema of ['light', 'dark']) await misturaDoRedator(navegador, s, tema);
   } finally {
     await navegador.close();

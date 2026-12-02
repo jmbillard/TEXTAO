@@ -74,6 +74,7 @@ export function reescreverArtesNaSala(ydoc, renomear, origem = 'promeiro') {
 /**
  * O trecho do tipo arte sem a marca, na sala do escrito (#377): ganha a marca de verdade, com um id novo (a regra do
  * JSON é `escritoComAsMarcas`, src/modelo/enviar.ts), numa transação da sala: quem está na folha recebe na hora.
+ * `novoId` recebe o texto do trecho (#387: o Enviar dá o mesmo id à cópia e ao escrito).
  * @returns quantos trechos ganharam a marca
  */
 export function marcarOsTrechosNaSala(ydoc, novoId, origem = 'promeiro') {
@@ -88,7 +89,7 @@ export function marcarOsTrechosNaSala(ydoc, novoId, origem = 'promeiro') {
       const ids = partes.map((op) => idDaArte(op.attributes));
       if (ids.every((id) => id !== undefined && id !== null && id === ids[0])) return;
       const ja = partes.map((op) => Object.entries(op.attributes ?? {}).find(([k, v]) => nomeDaMarca(k) === 'arte' && v && typeof v === 'object')?.[1]).find(Boolean);
-      trechos.push({ textos, attrs: ja ?? { id: novoId(), subtipo: '', grupo: null, obs: '', sugerido: false } });
+      trechos.push({ textos, attrs: ja ?? { id: novoId(partes.map((op) => op.insert).join('')), subtipo: '', grupo: null, obs: '', sugerido: false } });
       return;
     }
     for (const f of item.toArray()) andar(f);

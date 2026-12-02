@@ -377,11 +377,15 @@ export function ArtesNoTexto({ n }: { n: number | null | undefined }) {
   );
 }
 
+/** A escolha "é a outra" (#387): um id que nenhum nome de arte tem. */
+const E_A_OUTRA = '\u0000é-a-outra';
+
 /**
  * As artes que saíram do texto do roteiro (#255): continuam no card até alguém confirmar. Cada uma pergunta "tirar do
  * card" (o apagar das artes, com o desfazer de sempre) ou "manter" (não pergunta mais). A mesma peça na revisão e no
  * card aberto; sem quem possa mexer, só avisa. #347: com `emDuvida`, a arte do texto mudada que não casou sozinha com
  * nenhuma do card pergunta "qual arte é esta?" no mesmo lugar, com a `EscolhaNoBalao` (a escolha que age e não guarda).
+ * #387: a do item só com a versão ("HOJE", `daVersao`) oferece também "é a outra" (`dispensar`), que não renomeia nada.
  */
 export function ForaDoTexto({
   artes,
@@ -389,6 +393,7 @@ export function ForaDoTexto({
   manter,
   emDuvida = [],
   apontar,
+  dispensar,
 }: {
   artes: readonly string[];
   tirar?: (nome: string) => void;
@@ -397,6 +402,8 @@ export function ForaDoTexto({
   emDuvida?: readonly ArteEmDuvida[];
   /** #347: a arte do card que é a do texto (quem pode mexer); sem ela, a pergunta só avisa */
   apontar?: (duvida: ArteEmDuvida, arte: string) => void;
+  /** #387: "é a outra" na pergunta do item só com a versão: dispensa sem renomear */
+  dispensar?: (duvida: ArteEmDuvida) => void;
 }) {
   // a pergunta respondida fecha a vaga (#261); a lista fica montada para a última fechar a dela (vazia, some pelo CSS)
   const itens = [...artes.map((nome) => ({ chave: `fora:${nome}`, nome, duvida: null as ArteEmDuvida | null })), ...emDuvida.map((d) => ({ chave: `duvida:${d.texto}`, nome: d.texto, duvida: d as ArteEmDuvida | null }))];
@@ -410,7 +417,16 @@ export function ForaDoTexto({
                 <b>{nome}</b> no texto{duvida.antes ? `, antes ${duvida.antes}` : ''}
               </span>
               {apontar ? (
-                <EscolhaNoBalao rotulo={`Qual arte do card é ${nome}?`} titulo="Qual arte é esta?" valor="" fixo vazio="qual arte é esta?" opcoes={duvida.opcoes.map((o) => ({ id: o, nome: o }))} escolher={(arte) => apontar(duvida, arte)} />
+                <EscolhaNoBalao
+                  rotulo={`Qual arte do card é ${nome}?`}
+                  titulo="Qual arte é esta?"
+                  valor=""
+                  fixo
+                  vazio="qual arte é esta?"
+                  // #387: "é a outra" por último (o item do card é a outra arte do texto); a ordem é a dada
+                  opcoes={[...duvida.opcoes.map((o) => ({ id: o, nome: o })), ...(duvida.daVersao && dispensar ? [{ id: E_A_OUTRA, nome: 'é a outra' }] : [])]}
+                  escolher={(arte) => (arte === E_A_OUTRA && dispensar ? dispensar(duvida) : apontar(duvida, arte))}
+                />
               ) : (
                 <span className="cu-fora-pergunta">qual arte é esta?</span>
               )}

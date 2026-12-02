@@ -9,7 +9,7 @@ import { criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { SALVAVEIS } from '../servidor/configuracao.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { FICAM_NO_PORTAINER, listaDoPortainer } from '../servidor/configuracao-portainer.mjs';
+import { FICAM_NO_PORTAINER, MIGRAM_UMA_VEZ, listaDoPortainer } from '../servidor/configuracao-portainer.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 
@@ -168,6 +168,14 @@ describe('o GitHub do Andamento (#92, #242)', () => {
   });
 });
 
+describe('os endereços do Teams na Configuração (#388)', () => {
+  it('a TEAMS_PAUTA_URL pode sair do Portainer: migrou para a Configuração › Teams na primeira subida', () => {
+    const l = listaDoPortainer({ portainer: { TEAMS_PAUTA_URL: 'https://teams.falso.exemplo/fluxo' }, salvos: new Set(), valores: {}, descoberta: null });
+    expect(l.podeApagar).toEqual([{ nome: 'TEAMS_PAUTA_URL', porque: expect.stringMatching(/Configuração › Teams/) }]);
+    expect(l.ficam).toEqual([]);
+  });
+});
+
 describe('o banco enxuto (#205)', () => {
   it('as SFTP_* do OneDrive podem sair; o destino do backup fora fica, como infraestrutura (não é segredo)', () => {
     const portainer = { SFTP_HOST: 'onedrive', SFTP_USUARIO: 'u', SFTP_SENHA: 's', SFTP_PASTA: '/x', BACKUP_FORA: '/backup-fora', BACKUPS: '7' };
@@ -199,7 +207,7 @@ describe('o exemplo de ambiente e o compose do repositório', () => {
       ['stack.env.exemplo', doExemplo(ler('stack.env.exemplo'))],
       ['docker-compose.yml', doCompose(ler('docker-compose.yml'))],
     ] as const) {
-      const fora = variaveis.filter((n) => !FICAM_NO_PORTAINER.has(n) && !SALVAVEIS.has(n));
+      const fora = variaveis.filter((n) => !FICAM_NO_PORTAINER.has(n) && !SALVAVEIS.has(n) && !MIGRAM_UMA_VEZ.has(n));
       expect(fora, arquivo).toEqual([]);
       // nada de TEABLE_PG_* de tabela, da base de leitura antiga ou das obsoletas
       expect(variaveis.filter((n) => /^TEABLE_PG_(?!URL$|ESQUEMA$)|TEABLE_TOKEN_ESCRITA|TEABLE_PAUTA_VISAO/.test(n)), arquivo).toEqual([]);

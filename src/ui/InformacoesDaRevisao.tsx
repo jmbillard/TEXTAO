@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { apontarArteEmDuvida, armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { apontarArteEmDuvida, armazenamento, dispensarArteEmDuvida, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaAsProntas, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { podeMexerNaArte } from '../modelo/papeis';
@@ -274,6 +274,17 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
       (d) => (desfazendo ? [...d, duvida] : d.filter((x) => x.texto !== duvida.texto)),
     );
   };
+  /* #387: "é a outra" (a do card aberto): a pergunta sai sem renomear nada, com o desfazer */
+  const dispensar = (duvida: ArteEmDuvida, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else setDesfazivel({ texto: <><b>{duvida.opcoes.join(', ')}</b> é a outra</>, desfazer: () => dispensar(duvida, true), vez: Date.now() });
+    void agir(
+      desfazendo ? 'trouxe a pergunta de volta' : 'disse que é a outra arte',
+      () => dispensarArteEmDuvida(card.id, duvida, desfazendo),
+      (l) => l,
+      (d) => (desfazendo ? [...d, duvida] : d.filter((x) => x.texto !== duvida.texto)),
+    );
+  };
   // #255: a arte que saiu do texto sai do card (o apagar, com o desfazer) ou fica ("manter")
   const tirar = (nome: string) => {
     const a = todas.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome));
@@ -344,7 +355,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
           <Vazio pequeno>sem a lista de artes</Vazio>
         )}
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
-        <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
+        <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} dispensar={podeMudar ? (d) => dispensar(d) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
         {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer */}
         {podeMudar && daArte && <MaisArte incluir={incluirArte} />}
       </div>

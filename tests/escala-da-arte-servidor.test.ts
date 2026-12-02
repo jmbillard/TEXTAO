@@ -140,4 +140,60 @@ describe('a escala da arte no servidor (#224)', () => {
     expect((await ler()).semPonto).toEqual([]);
     expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-11-30`)).json()).toMatchObject({ trabalhou: false, motivo: 'sem-padrao' });
   });
+
+  it('#384: o horário de cada pessoa no plantão: um dos turnos de plantão ou à mão', async () => {
+    // os de fábrica, enquanto nada foi salvo na Configuração › Arte
+    expect((await ler()).turnosDePlantao.map((t: { id: string }) => t.id)).toEqual(['plantao-8h', 'plantao-10h', 'plantao-12h']);
+    const daLista = await marcar(pri, { email: ANA, tipo: 'plantao', de: '2026-12-05', turno: 'plantao-12h' });
+    expect(daLista.status).toBe(201);
+    expect((await daLista.json()).excecao).toMatchObject({ tipo: 'plantao', turno: 'plantao-12h', horario: '12h às 21h' });
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${ANA}&dia=2026-12-05`)).json()).toMatchObject({ trabalhou: true, motivo: 'plantao', turno: { id: 'plantao-12h', nome: 'Plantão 12h' }, inicio: '2026-12-05T12:00', fim: '2026-12-05T21:00' });
+    const aMao = await marcar(pri, { email: ANA, tipo: 'plantao', de: '2026-12-06', horario: '9 as 18' });
+    expect(aMao.status).toBe(201);
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${ANA}&dia=2026-12-06`)).json()).toMatchObject({ turno: { id: '', nome: 'Plantão' }, inicio: '2026-12-06T09:00', fim: '2026-12-06T18:00' });
+    expect((await marcar(pri, { email: ANA, tipo: 'plantao', de: '2026-12-06', horario: 'cedo' })).status).toBe(400);
+    expect((await marcar(ana, { email: ANA, tipo: 'plantao', de: '2026-12-06', horario: '9h às 18h' })).status).toBe(403);
+    // a lista é da Configuração › Arte: quem tem a escala da arte muda; quem não tem, não
+    const lista = [{ id: 'plantao-12h', nome: 'Plantão 12h', horario: '13h às 22h' }, { nome: 'Plantão 7h', horario: '7 as 16' }];
+    expect((await ana('/api/configuracao/salvar', { method: 'POST', body: JSON.stringify({ turnosDePlantao: lista }) })).status).toBe(403);
+    const salvou = await pri('/api/configuracao/salvar', { method: 'POST', body: JSON.stringify({ turnosDePlantao: lista }) });
+    expect(salvou.status).toBe(200);
+    expect((await salvou.json()).turnosDePlantao).toEqual({ salvo: [{ id: 'plantao-12h', nome: 'Plantão 12h', horario: '13h às 22h' }, { id: 'plantao-7h', nome: 'Plantão 7h', horario: '7h às 16h' }], deFabrica: false });
+    // o plantão da lista segue o horário novo; o que saiu dela fica com o de quando foi marcado
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${ANA}&dia=2026-12-05`)).json()).toMatchObject({ inicio: '2026-12-05T13:00', fim: '2026-12-05T22:00' });
+  });
+
+  it('#384: a supervisão do plantão: o rodízio, a troca à mão com o desfazer, e o 403 sem a escala da arte', async () => {
+    const sup = (quem: ReturnType<typeof como>, corpo: object) => quem('/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify(corpo) });
+    const trocar = (quem: ReturnType<typeof como>, corpo: object) => quem('/api/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify(corpo) });
+    // ninguém marcado ainda
+    expect((await ler(rui, '2026-12-07')).supervisao).toEqual({ rodizio: { ordem: [], inicio: null }, trocas: [] });
+    // sem a permissão: 403, em tudo
+    expect((await sup(ana, { ordem: [ANA, PRI], inicio: '2026-12-05' })).status).toBe(403);
+    expect((await trocar(rui, { dia: '2026-12-12', email: PRI })).status).toBe(403);
+    expect((await ana('/api/escala-da-arte/supervisao/trocas/qualquer', { method: 'DELETE' })).status).toBe(403);
+    // só quem é da arte
+    expect((await sup(pri, { ordem: [RUI], inicio: '2026-12-05' })).status).toBe(400);
+    const r = await sup(pri, { ordem: [PRI, ANA], inicio: '2026-12-05' });
+    expect(r.status).toBe(200);
+    expect((await r.json()).rodizio).toEqual({ ordem: [PRI, ANA], inicio: '2026-12-05' });
+    // a troca: só quem está marcado; o domingo vira o sábado do fim de semana
+    expect((await trocar(pri, { dia: '2026-12-13', email: RUI })).status).toBe(400);
+    const t = await trocar(pri, { dia: '2026-12-13', email: PRI });
+    expect(t.status).toBe(201);
+    const { troca } = await t.json();
+    expect(troca).toMatchObject({ dia: '2026-12-12', email: PRI });
+    // o feriado
+    expect((await trocar(chefe, { dia: '2026-12-08', email: ANA })).status).toBe(201);
+    expect((await ler(rui, '2026-12-07')).supervisao.trocas.map((x: { dia: string; email: string }) => [x.dia, x.email])).toEqual([
+      ['2026-12-12', PRI],
+      ['2026-12-08', ANA],
+    ]);
+    // o desfazer: tira e devolve
+    expect((await pri(`/api/escala-da-arte/supervisao/trocas/${troca.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await ler(rui, '2026-12-07')).supervisao.trocas).toHaveLength(1);
+    expect((await pri(`/api/escala-da-arte/supervisao/trocas/${troca.id}/voltar`, { method: 'POST' })).status).toBe(200);
+    expect((await ler(rui, '2026-12-07')).supervisao.trocas).toHaveLength(2);
+    expect((await pri('/api/escala-da-arte/supervisao/trocas/nao-existe', { method: 'DELETE' })).status).toBe(404);
+  });
 });

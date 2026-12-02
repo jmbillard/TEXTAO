@@ -464,6 +464,26 @@ As horas vão em ISO, no fuso de São Paulo (`-03:00`).
 **Para revogar:** troque o `PRODUCOES_API_TOKEN` (o token antigo passa a dar `401`) ou esvazie (a rota volta a
 responder `404`) e atualize a stack.
 
+## Os endereços do Teams: na Configuração, um por cartão (#388)
+
+Os cartões que o PROMeiro manda ao Teams saem pelo endereço do fluxo do Power Automate de cada um: o **cartão da
+pauta**, o **cartão dos filmes** e o **cartão do plantão**. Os três ficam na **Configuração › Teams**, guardados no
+banco do PROMeiro (entram no backup), e não mais no Portainer.
+
+- **Quem muda:** o da pauta, quem monta a pauta; o do plantão, quem cuida da escala da arte; o dos filmes, o
+  administrador. O administrador muda os três. Vale na hora e entra no Histórico da Configuração (sem o endereço).
+- **O endereço é quase um segredo** (quem o tem posta no canal): depois de salvo, a tela mostra só que há um, quem
+  salvou e quando. Ele nunca volta pela API, nunca vai a um log e sai de toda mensagem de erro.
+- **"Enviar um teste"** posta um cartão de prova no canal ("TESTE DO PROMEIRO · CARTÃO DA PAUTA", com a hora) e diz
+  se o Teams recebeu.
+- **A migração:** na primeira subida com esta versão, o valor da antiga `TEAMS_PAUTA_URL` do Portainer, se houver, vai
+  para o cartão da pauta, uma vez só. Depois disso vale a tela: mudar ou esvaziar a variável não muda nada, e a página
+  "Pode apagar do Portainer" a lista entre as que podem sair.
+
+**O seu lado:** suba a versão nova com a `TEAMS_PAUTA_URL` ainda no stack, abra a Configuração › Teams e confira que o
+cartão da pauta diz "salvo por Portainer (TEAMS_PAUTA_URL)". Use "Enviar um teste" e confira no canal. Depois, apague a
+variável do Portainer. O cartão dos filmes e o do plantão ficam vazios até alguém colar os endereços deles.
+
 ## A virada da pauta: o PROMeiro grava no Teable
 
 Passada a semana lado a lado (#134, ADR 0006), a pauta da edição passa a sair do PROMeiro: publicar grava o dia na
@@ -497,7 +517,7 @@ o editor e o expediente da posição; o recado do dia, como uma linha com a caix
 2. **No n8n, desative o fluxo que lê a planilha:** no fluxo **PROMO: ESTEIRA PÓS - EDITORES**, desligue o gatilho
    "updates regulares" e o ramo que grava a pauta (o `Get data` da planilha, o "Compare DEMANDAS" e os POST, PATCH e
    DELETE na `EDICAO_producao`, e a criação dos editores "(sem ID)*"). Se o cartão do Teams já sai pelo PROMeiro (#135,
-   `TEAMS_PAUTA_URL`), desligue também os gatilhos "MANHÃ" e "NOITE". O que o fluxo faz fora da planilha (o campo
+   o endereço do cartão da pauta na Configuração › Teams, #388), desligue também os gatilhos "MANHÃ" e "NOITE". O que o fluxo faz fora da planilha (o campo
    editor dos cards do Trello, os cards de filme) fica a seu critério; se ninguém mais precisa, desative o fluxo
    inteiro (o botão *Active*). Salve e confira em *Executions* que a rodada seguinte (no minuto 15) não grava mais.
 3. **No PROMeiro, ligue a chave:** Configuração › **Pauta no Teable** › "Ligar a gravação no Teable…" › "Já desativei:

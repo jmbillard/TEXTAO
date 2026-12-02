@@ -1439,6 +1439,7 @@ import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, Pauta
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
+import type { RodizioDaSupervisao, SupervisaoDoPlantao, TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
 import type { FotoDoDia } from '../modelo/fotoDaPlanilha';
 import type { DeOndeRepetir } from '../modelo/repetir';
 import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
@@ -1711,6 +1712,8 @@ export interface SecoesDaConfiguracao {
   turnos: { salvo: TurnoDaEscala[]; deFabrica: boolean };
   /** os turnos da arte (#175): os salvos, ou os de fábrica (manhã e noite); são os da escala da arte (#224) */
   turnosDaArte: { salvo: TurnoDaEscala[]; deFabrica: boolean };
+  /** os turnos de plantão da arte (#384): os horários do plantão (em teste), os salvos ou os de fábrica */
+  turnosDePlantao: { salvo: TurnoDaEscala[]; deFabrica: boolean };
   /** o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio */
   teams: CartaoDoTeamsDaConfiguracao;
   /** a chave da virada (#134): publicar grava a pauta no Teable; `tabela`: a tabela da pauta foi achada na base */
@@ -1721,7 +1724,7 @@ export interface SecoesDaConfiguracao {
   banco?: BancoDaConfiguracao;
 }
 /** O que quem tem só a pauta recebe da Configuração (#218): a Pauta e escala, sem o que é do Trello. */
-export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'teams'> & { parcial?: true };
+export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'turnosDePlantao' | 'teams'> & { parcial?: true };
 /** Os backups de uma pasta: quantos, o tamanho somado e o dia do último (AAAA-MM-DD). */
 export interface BackupsDaPasta {
   quantos: number;
@@ -1750,7 +1753,7 @@ export const mudarAVirada = (ligada: boolean) => pedir<{ virada: ViradaDaPauta }
 export interface CartaoDoTeamsDaConfiguracao {
   horarios: HorarioDoCartao[];
   deFabrica: boolean;
-  /** os segredos que faltam no Portainer (sem eles, nada é mandado) */
+  /** os cartões sem endereço na Configuração › Teams (#388: ['pauta'] quando falta o da pauta; sem ele, nada é mandado) */
   falta: string[];
   ultimo: { dia: string; tipo: 'pauta' | 'alterada'; em: string; ok: boolean; erro?: string } | null;
 }
@@ -1761,6 +1764,7 @@ export interface MudancasDaConfiguracao {
   filmes?: LigacoesDosFilmes;
   turnos?: TurnoDaEscala[];
   turnosDaArte?: TurnoDaEscala[];
+  turnosDePlantao?: TurnoDaEscala[];
   teams?: HorarioDoCartao[];
 }
 export const lerConfiguracao = () => pedir<SecoesDaConfiguracao | (SecoesDaPauta & { parcial: true })>('/api/configuracao');
@@ -1891,6 +1895,23 @@ export const apagarSenhaDaRede = () => pedir<SenhaDaRede>('/api/configuracao/sen
 export const lerPessoas = () => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas').then(comNovidades);
 /** Uma ação na seção Pessoas (vale na hora); devolve a seção de novo. */
 export const mudarPessoas = (a: AcaoNasPessoas) => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify(a) }).then(comNovidades);
+/** Um cartão do Teams na Configuração › Teams (#388): se há endereço salvo, quem salvou e quando. O endereço nunca volta. */
+export interface WebhookDoTeams {
+  cartao: 'pauta' | 'filmes' | 'plantao';
+  nome: string;
+  salvo: boolean;
+  por: string | null;
+  /** quem salvou, pelo nome (o migrado: "Portainer (TEAMS_PAUTA_URL)") */
+  quem: string | null;
+  em: string | null;
+  /** a pessoa tem a permissão deste cartão (o administrador, todos) */
+  podeMudar: boolean;
+}
+export const lerWebhooksDoTeams = () => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams').then((r) => r.cartoes);
+/** Grava o endereço do cartão ('' tira); vale na hora e devolve os cartões de novo. */
+export const salvarWebhookDoTeams = (cartao: string, endereco: string) => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams', { method: 'PUT', body: JSON.stringify({ cartao, endereco }) }).then((r) => r.cartoes);
+/** Posta o cartão de prova no canal pelo endereço salvo: { ok } ou { ok: false, erro }. */
+export const testarWebhookDoTeams = (cartao: string) => pedir<{ ok: boolean; erro?: string }>('/api/configuracao/teams/teste', { method: 'POST', body: JSON.stringify({ cartao }) });
 /** Uma linha do histórico da Configuração (#78): quem, quando, o antigo → o novo legível, e se dá para voltar. */
 export interface EntradaDoHistorico {
   id: number;
@@ -2140,7 +2161,8 @@ export interface LeituraDoHoje {
 /** A Minha escala no Hoje (#320). */
 export interface MinhaEscalaNoHoje {
   equipes: EquipeDaEscala[];
-  minhas: (MinhaEscala & { equipe: EquipeDaEscala })[];
+  /** `supervisiona` (#384): os dias em que a pessoa supervisiona o plantão da arte */
+  minhas: (MinhaEscala & { equipe: EquipeDaEscala; supervisiona?: string[] })[];
 }
 /** O "abriu o card" que ainda vai ao servidor (#271): a leitura do Hoje espera por ele, para a marca não voltar. */
 let abrindo: Promise<unknown> = Promise.resolve();
@@ -2244,10 +2266,16 @@ export interface ArteEmDuvida {
   texto: string;
   antes: string;
   opcoes: string[];
+  /** #387: o item só com a versão ("HOJE") que pode ser a outra arte "HOJE" do texto: a pergunta oferece "é a outra" */
+  daVersao?: boolean;
 }
 /** Responde "qual arte é esta?" (#347): a arte do card ganha o nome do texto; `desfazer` devolve o nome e a pergunta. */
 export const apontarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, arte: string, desfazer = false) =>
   noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte, ...(desfazer ? { desfazer: true, antes: duvida.antes, opcoes: duvida.opcoes } : {}) });
+/** "é a outra" (#387): o item só com a versão é a outra arte "HOJE" do texto; a pergunta sai sem renomear nada.
+    `desfazer` a traz de volta. */
+export const dispensarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, desfazer = false) =>
+  noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte: duvida.opcoes[0] ?? duvida.texto, outra: true, ...(desfazer ? { desfazer: true } : {}) });
 /** A arte renomeada na lista (#339), da revisão ou do card: reescreve a marca no texto do roteiro e vai ao card, ao
     Trello e ao Teable; `desfazer` devolve o nome de antes (marcado como desfeito na linha do tempo); `daRevisao` (#364),
     a lista da própria revisão, que não deixa a marca "mudou no card". */
@@ -2374,11 +2402,11 @@ export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ s
   const r = await fetch('/api/configuracao/salvar', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify(m) });
   const corpo = (await r.json().catch(() => null)) as (Partial<SecoesDaConfiguracao> & { parcial?: true; conferencia?: ConferenciaDasPracas; erro?: string }) | null;
   // quem tem só a pauta (#218) recebe de volta só a Pauta e escala
-  if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.teams) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, teams: corpo.teams, parcial: true } };
-  if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.teams) {
+  if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, parcial: true } };
+  if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams) {
     // as regras novas valem na hora também neste navegador
     registrarPracas(corpo.pracas.salvo.pracas);
-    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, teams: corpo.teams, virada: corpo.virada, banco: corpo.banco } };
+    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, virada: corpo.virada, banco: corpo.banco } };
   }
   if (corpo?.conferencia) return { conferencia: corpo.conferencia };
   throw new Error(corpo?.erro ?? `O servidor não respondeu (${r.status}).`);
@@ -2409,13 +2437,20 @@ export interface SemanaDaEscalaDaArte extends EscalaDaArte {
   semana: string;
   pessoas: { email: string; nome: string }[];
   turnos: TurnoDaEscala[];
+  /** a supervisão do plantão (#384): o rodízio e as trocas à mão da semana */
+  supervisao: SupervisaoDoPlantao;
   podeMudar: boolean;
 }
 export const lerEscalaDaArte = (semana: string) => pedir<SemanaDaEscalaDaArte>(`/api/escala-da-arte?semana=${encodeURIComponent(semana)}`);
 export const mudarPadraoDaArte = (email: string, turno: string | null, dias: number[]) => pedir<{ padrao: PadraoDaArte; antes: PadraoDaArte | null }>('/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email, turno, dias }) });
-export const marcarExcecaoDaArte = (x: Omit<ExcecaoDaArte, 'id' | 'turno' | 'observacao' | 'ate'> & Partial<Pick<ExcecaoDaArte, 'turno' | 'observacao' | 'ate'>>) => pedir<{ excecao: ExcecaoDaArte; substituidas: string[] }>('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify(x) });
+export const marcarExcecaoDaArte = (x: Omit<ExcecaoDaArte, 'id' | 'turno' | 'observacao' | 'ate'> & Partial<Pick<ExcecaoDaArte, 'turno' | 'horario' | 'observacao' | 'ate'>>) => pedir<{ excecao: ExcecaoDaArte; substituidas: string[] }>('/api/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify(x) });
 export const tirarExcecaoDaArte = (id: string) => pedir<{ ok: true }>(`/api/escala-da-arte/excecoes/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const voltarExcecaoDaArte = (id: string) => pedir<{ excecao: ExcecaoDaArte }>(`/api/escala-da-arte/excecoes/${encodeURIComponent(id)}/voltar`, { method: 'POST' });
+/** A supervisão do plantão (#384): o rodízio (as pessoas marcadas, na ordem, e o início) e as trocas à mão. */
+export const mudarRodizioDaSupervisao = (r: RodizioDaSupervisao) => pedir<{ rodizio: RodizioDaSupervisao; antes: RodizioDaSupervisao }>('/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify(r) });
+export const marcarTrocaDaSupervisao = (dia: string, email: string) => pedir<{ troca: TrocaDaSupervisao; substituidas: string[] }>('/api/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify({ dia, email }) });
+export const tirarTrocaDaSupervisao = (id: string) => pedir<{ ok: true }>(`/api/escala-da-arte/supervisao/trocas/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const voltarTrocaDaSupervisao = (id: string) => pedir<{ troca: TrocaDaSupervisao }>(`/api/escala-da-arte/supervisao/trocas/${encodeURIComponent(id)}/voltar`, { method: 'POST' });
 
 /* ---------- a página da campanha e a lista das campanhas (#180) ---------- */
 

@@ -4,7 +4,7 @@
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
 
-export type IdDaPagina = 'pessoas' | 'atracoes' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'sistema';
+export type IdDaPagina = 'pessoas' | 'atracoes' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'teams' | 'sistema';
 
 export interface PaginaDaConfiguracao {
   id: IdDaPagina;
@@ -22,7 +22,9 @@ export interface PaginaDaConfiguracao {
 /** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Atrações,
     de quem cadastra (#220). A Pauta e escala virou duas (#368): Edição (os turnos da edição, as ilhas, as etiquetas, o
     cartão do Teams) e Arte (os turnos da arte e a escala da arte, com o plantão). As duas, como a antiga, de quem monta
-    a pauta e de quem cuida das ilhas ou da escala da arte (#224), e mais de quem tem a Escala da edição (#373). */
+    a pauta e de quem cuida das ilhas ou da escala da arte (#224), e mais de quem tem a Escala da edição (#373). O Teams
+    (#388), os endereços dos cartões que vão ao canal: de quem monta a pauta (o cartão da pauta) ou cuida da escala da
+    arte (o do plantão); o dos filmes é do administrador. */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
@@ -31,6 +33,7 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
+  { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta ou a escala da arte', permissoes: ['configuracao', 'pauta', 'escala-arte'] },
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
 ];
 
@@ -71,15 +74,16 @@ export const recusaDaColuna = (valor: unknown): string | null => (typeof valor =
 
 /** As seções da Edição e da Arte que quem não é administrador lê e salva, cada uma pela sua permissão (#373): os
     turnos da edição são da Escala da edição, os da arte, da escala da arte, e o cartão do Teams, da pauta. */
-export const SECOES_DA_PAUTA = ['turnos', 'turnosDaArte', 'teams'] as const;
-export const permissaoDaSecao: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], Permissao>> = { turnos: 'escala-edicao', turnosDaArte: 'escala-arte', teams: 'pauta' };
+export const SECOES_DA_PAUTA = ['turnos', 'turnosDaArte', 'turnosDePlantao', 'teams'] as const;
+/** Os turnos de plantão da arte (#384) são da escala da arte, como os turnos da arte. */
+export const permissaoDaSecao: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], Permissao>> = { turnos: 'escala-edicao', turnosDaArte: 'escala-arte', turnosDePlantao: 'escala-arte', teams: 'pauta' };
 
 /** Quem lê essas seções sem a Configuração inteira: quem tem a permissão de uma delas. */
 export const veSecoesDaPauta = (permissoes: readonly string[]): boolean => Object.values(permissaoDaSecao).some((p) => permissoes.includes(p));
 
 /** Quem vê cada seção (#380): as duas de turnos, quem tem a pauta, a Escala da edição ou a escala da arte (cada um muda
     só a da sua permissão; a outra fica só para ler); o cartão do Teams, só quem tem a pauta. */
-const QUEM_VE_A_SECAO: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], readonly Permissao[]>> = { turnos: ['pauta', 'escala-edicao', 'escala-arte'], turnosDaArte: ['pauta', 'escala-edicao', 'escala-arte'], teams: ['pauta'] };
+const QUEM_VE_A_SECAO: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], readonly Permissao[]>> = { turnos: ['pauta', 'escala-edicao', 'escala-arte'], turnosDaArte: ['pauta', 'escala-edicao', 'escala-arte'], turnosDePlantao: ['pauta', 'escala-edicao', 'escala-arte'], teams: ['pauta'] };
 export const veASecao = (secao: (typeof SECOES_DA_PAUTA)[number], permissoes: readonly string[]): boolean => QUEM_VE_A_SECAO[secao].some((p) => permissoes.includes(p));
 
 /** A seção que a pessoa muda: a dela, e nunca no celular (só consulta). */

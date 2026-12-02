@@ -1162,7 +1162,7 @@ export function criarProducoes(db) {
         const doTexto = textoVisto ? new Set(textoVisto.map(k)) : null;
         const novas = new Set(duvidas.map((d) => k(d.texto)));
         const ficam = emDuvidaGuardadas(id).filter((d) => (!doTexto || doTexto.has(k(d.texto))) && !novas.has(k(d.texto)));
-        const vindas = duvidas.map((d) => ({ texto: String(d.texto), antes: String(d.antes ?? ''), opcoes: (d.opcoes ?? []).map(String), quem: quem ? { email: quem.email ?? null, nome: quem.nome ?? null } : null, quando: hora }));
+        const vindas = duvidas.map((d) => ({ texto: String(d.texto), antes: String(d.antes ?? ''), opcoes: (d.opcoes ?? []).map(String), ...(d.daVersao ? { daVersao: true } : {}), quem: quem ? { email: quem.email ?? null, nome: quem.nome ?? null } : null, quando: hora }));
         q.mudarArtesEmDuvida.run(JSON.stringify([...ficam, ...vindas]), id);
       }
       db.exec('COMMIT');
@@ -1313,8 +1313,9 @@ export function criarProducoes(db) {
   /**
    * As artes do texto que o card pergunta "qual arte é esta?" (#347): a arte mudada no texto que não casou sozinha com
    * nenhuma do card (duas ou mais parecidas, sem nome de antes registrado). Só as que ainda valem: o nome do texto que o
-   * card ainda não tem, e as opções que o card ainda tem.
-   * @returns [{ texto, antes, opcoes }]
+   * card ainda não tem, e as opções que o card ainda tem. #387: a dispensada ("é a outra") não pergunta; `daVersao`, a
+   * do item só com a versão ("HOJE") que pode ser a outra arte "HOJE" do texto.
+   * @returns [{ texto, antes, opcoes, daVersao? }]
    */
   function artesEmDuvida(id) {
     const l = q.doId.get(id);
@@ -1323,8 +1324,8 @@ export function criarProducoes(db) {
     const valem = artesQueValem(l).filter((a) => !ehAlteracao(a));
     const tem = new Set(valem.map(k));
     return emDuvidaGuardadas(id)
-      .filter((d) => !tem.has(k(d.texto)))
-      .map((d) => ({ texto: d.texto, antes: d.antes ?? '', opcoes: d.opcoes.map((o) => valem.find((a) => k(a) === k(o))).filter((o) => typeof o === 'string') }))
+      .filter((d) => !tem.has(k(d.texto)) && !d.dispensada)
+      .map((d) => ({ texto: d.texto, antes: d.antes ?? '', opcoes: d.opcoes.map((o) => valem.find((a) => k(a) === k(o))).filter((o) => typeof o === 'string'), ...(d.daVersao ? { daVersao: true } : {}) }))
       .filter((d) => d.opcoes.length);
   }
 
@@ -1335,7 +1336,21 @@ export function criarProducoes(db) {
     q.mudarArtesEmDuvida.run(JSON.stringify(volta ? [...ficam, volta] : ficam), id);
   }
 
-  /** A dúvida guardada de um nome do texto (#347), ou null. */
+  /**
+   * "é a outra" (#387): a dúvida do item só com a versão ("HOJE") que é a outra arte "HOJE" do texto sai da tela sem
+   * renomear nada, e fica guardada como dispensada (a leitura seguinte não pergunta de novo); `voltar` (o desfazer) a
+   * traz de volta. @returns se a dúvida existia
+   */
+  function dispensarDuvida(id, texto, voltar = false) {
+    const k = chaveDeArte;
+    const todas = emDuvidaGuardadas(id);
+    const d = todas.find((x) => k(x.texto) === k(String(texto ?? '')) && x.daVersao && !!x.dispensada === voltar);
+    if (!d) return false;
+    q.mudarArtesEmDuvida.run(JSON.stringify(todas.map((x) => (x !== d ? x : voltar ? (({ dispensada, ...resto }) => resto)(x) : { ...x, dispensada: true }))), id);
+    return true;
+  }
+
+  /** A dúvida guardada de um nome do texto (#347), ou null (#387: a dispensada também, que não volta a perguntar). */
   const duvidaDe = (id, texto) => emDuvidaGuardadas(id).find((d) => chaveDeArte(d.texto) === chaveDeArte(String(texto ?? ''))) ?? null;
 
   /** As marcas guardadas (#340), como estão na coluna. */
@@ -1369,6 +1384,17 @@ export function criarProducoes(db) {
 
   /** #377: o riscado da lista da própria revisão ('revisao') fica guardado para todos: não é a marca "mudou". */
   const daRevisao = (m) => m.deOnde === 'revisao';
+
+  /**
+   * O envio da revisão (#387): os riscados da lista da própria revisão ('revisao') saem; a versão seguinte chega limpa.
+   * A marca "mudou" (do card, do Trello) fica até alguém do card ver. @returns se algum saiu
+   */
+  function semRiscadosDaRevisao(id) {
+    const guardadas = mudadasGuardadas(id);
+    if (!guardadas.some(daRevisao)) return false;
+    q.mudarArtesMudadas.run(JSON.stringify(guardadas.filter((m) => !daRevisao(m))), id);
+    return true;
+  }
 
   /**
    * As artes marcadas como mudadas (#340) que ainda estão na Produção com esse nome. #377: com as renomeadas na lista
@@ -2202,6 +2228,8 @@ export function criarProducoes(db) {
     fogoComONome,
     artesEmDuvida,
     semDuvida,
+    dispensarDuvida,
+    semRiscadosDaRevisao,
     duvidaDe,
     /** O evento da arte apontada no card (#347) que o desfazer marca. */
     ultimaApontada: (id, antes, depois) => q.ultimaApontada.get(id, String(antes), String(depois))?.id ?? null,

@@ -328,7 +328,7 @@ function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
     <SecaoCurta
       id="portainer"
       titulo="Pode apagar do Portainer"
-      ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura)."
+      ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura). Os endereços do Teams saíram do Portainer (#388): ficam na Configuração › Teams, um por cartão; a antiga TEAMS_PAUTA_URL foi para o cartão da pauta na primeira subida e pode sair."
       cor={lista?.podeApagar.length ? 'tem' : 'ok'}
       resumo={lista ? (lista.podeApagar.length ? 'há o que apagar' : 'nada para apagar') : falha ? 'não consegui ler' : 'lendo…'}
       acao={

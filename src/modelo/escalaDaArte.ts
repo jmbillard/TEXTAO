@@ -4,7 +4,7 @@
    em que turno, de que hora a que hora?" (turnoDaArteNoDia): é ela que as diárias (#225) usam. A Noite (16h às 0h30)
    vira o dia: começa no dia D e termina no seguinte, e conta no dia em que começou. As regras sem rede, as mesmas no
    servidor e no navegador (só sintaxe que o Node apaga). */
-import { horarioEntendido, lerHorario, type TurnoDaEscala } from './escala.ts';
+import { horarioEntendido, horarioNoPadrao, lerHorario, type TurnoDaEscala } from './escala.ts';
 import { basesDe } from './papeis.ts';
 
 export type TipoDeExcecaoDaArte = 'folga' | 'ferias' | 'troca' | 'plantao';
@@ -28,7 +28,8 @@ export interface PadraoDaArte {
 }
 
 /** Uma exceção por data: o período (AAAA-MM-DD, as duas pontas incluídas; fora as férias, um dia só) e, na troca e no
-    plantão, o turno. */
+    plantão, o turno. No plantão (#384), o turno é um dos turnos de plantão (o de antes, um turno da arte) e o `horario`
+    é o de cada pessoa no dia: o do turno de plantão quando foi marcado, ou o escrito à mão (sem turno). */
 export interface ExcecaoDaArte {
   id: string;
   email: string;
@@ -36,6 +37,7 @@ export interface ExcecaoDaArte {
   de: string;
   ate: string;
   turno: string | null;
+  horario?: string | null;
   observacao: string;
 }
 
@@ -45,6 +47,8 @@ export interface EscalaDaArte {
   padroes: readonly PadraoDaArte[];
   excecoes: readonly ExcecaoDaArte[];
   semPonto?: readonly string[];
+  /** os turnos de plantão da Configuração › Arte (#384): os horários do plantão, que ainda estão em teste */
+  turnosDePlantao?: readonly TurnoDaEscala[];
 }
 
 /** A resposta: trabalhou (com o turno, o começo e o fim no relógio de São Paulo, "AAAA-MM-DDTHH:MM", e os minutos), ou
@@ -66,6 +70,21 @@ function noTurno(id: string, dia: string, turnos: readonly TurnoDaEscala[]) {
   const h = t ? lerHorario(t.horario) : null;
   if (!t || !horarioEntendido(h)) return { turno: { id, nome: t?.nome ?? id }, inicio: null, fim: null, minutos: 0 };
   return { turno: { id: t.id, nome: t.nome }, inicio: `${dia}T${h.inicio}`, fim: `${h.viraODia ? somarDias(dia, 1) : dia}T${h.fim}`, minutos: h.minutos };
+}
+
+/** O nome do plantão com o horário escrito à mão (ou com o turno de plantão que saiu da lista), #384. */
+export const NOME_DO_PLANTAO_A_MAO = 'Plantão';
+
+/** O plantão (#384): o turno de plantão da lista (o horário de agora); o turno de plantão que saiu dela, ou o horário
+    à mão, com o horário guardado; o de antes, num turno da arte. null: nenhum dos três (vale o que valia antes). */
+function noPlantao(x: ExcecaoDaArte, dia: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]) {
+  const dePlantao = escala.turnosDePlantao ?? [];
+  if (x.turno && dePlantao.some((t) => t.id === x.turno)) return noTurno(x.turno, dia, dePlantao);
+  if (x.horario) {
+    const h = lerHorario(x.horario);
+    if (horarioEntendido(h)) return noTurno('', dia, [{ id: '', nome: NOME_DO_PLANTAO_A_MAO, horario: x.horario }]);
+  }
+  return x.turno && turnos.some((t) => t.id === x.turno) ? noTurno(x.turno, dia, turnos) : null;
 }
 
 /** O que a tela escreve no dia de quem não bate ponto (#383): trabalha, sem turno nem horário (o mesmo da Minha escala). */
@@ -97,6 +116,8 @@ export function turnoDaArteNoDia(email: string, dia: string, escala: EscalaDaArt
   }
   if (excecao) {
     if (excecao.tipo === 'folga' || excecao.tipo === 'ferias') return { trabalhou: false, motivo: excecao.tipo, excecao };
+    const doPlantao = excecao.tipo === 'plantao' ? noPlantao(excecao, dia, escala, turnos) : null;
+    if (doPlantao) return { trabalhou: true, motivo: excecao.tipo, ...doPlantao, excecao };
     const turno = excecao.turno ?? padrao?.turno;
     if (turno) return { trabalhou: true, motivo: excecao.tipo, ...noTurno(turno, dia, turnos), excecao };
   }
@@ -121,8 +142,10 @@ export function padraoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[],
 }
 
 /** A exceção do pedido, conferida: o tipo, o período (fora as férias, um dia só), o turno (na troca e no plantão) e a
-    observação. Quem não bate ponto (#383) não tem turno: o plantão vai sem ele, e a troca de turno não existe. */
-export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[], { semPonto = false }: { semPonto?: boolean } = {}): { excecao: Omit<ExcecaoDaArte, 'id' | 'email'> } | { erro: string } {
+    observação. Quem não bate ponto (#383) não tem turno: o plantão vai sem ele, e a troca de turno não existe. O
+    plantão (#384) leva o horário da pessoa no dia: um dos turnos de plantão (guarda o horário dele junto), o horário
+    escrito à mão (no padrão), ou, como antes, um turno da arte. */
+export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[], { semPonto = false, turnosDePlantao = [] }: { semPonto?: boolean; turnosDePlantao?: readonly TurnoDaEscala[] } = {}): { excecao: Omit<ExcecaoDaArte, 'id' | 'email'> } | { erro: string } {
   const { tipo, de, ate, observacao } = (corpo ?? {}) as Record<string, unknown>;
   if (!ehTipoDeExcecaoDaArte(tipo)) return { erro: 'Tipo de exceção desconhecido (folga, férias, troca ou plantão).' };
   if (semPonto && tipo === 'troca') return { erro: 'Quem não bate ponto não troca de turno: marque a folga ou o plantão.' };
@@ -132,11 +155,22 @@ export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[]
   const fim = tipo === 'ferias' ? ate : de;
   if (!ehDia(fim) || fim < de) return { erro: 'O "até" é o último dia de férias, a partir do "de".' };
   if (Math.round((Date.parse(`${fim}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000) + 1 > LIMITES.dias) return { erro: `Férias longas demais (até ${LIMITES.dias} dias).` };
-  if (comTurno && (turno === null || turno === undefined || turno === '')) return { erro: 'A troca e o plantão dizem o turno.' };
-  if (comTurno && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos da arte.' };
+  const aMao = comTurno && tipo === 'plantao' && (turno === null || turno === undefined || turno === '') ? String((corpo as Record<string, unknown>).horario ?? '').trim() : '';
+  if (aMao) {
+    const h = lerHorario(aMao.slice(0, 40));
+    if (!horarioEntendido(h)) return { erro: `O horário do plantão não é um horário ("${aMao.slice(0, 40)}").` };
+  }
+  if (comTurno && !aMao && (turno === null || turno === undefined || turno === '')) return { erro: 'A troca e o plantão dizem o turno.' };
+  const dePlantao = tipo === 'plantao' && comTurno ? turnosDePlantao.find((t) => t.id === turno) : undefined;
+  if (comTurno && tipo === 'plantao' && !aMao && !dePlantao && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos de plantão.' };
+  if (comTurno && tipo === 'troca' && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos da arte.' };
   if (observacao !== undefined && observacao !== null && typeof observacao !== 'string') return { erro: 'Observação inválida.' };
   const obs = String(observacao ?? '').trim().replace(/\s+/g, ' ');
   if (obs.length > LIMITES.observacao) return { erro: `Observação longa demais (até ${LIMITES.observacao} letras).` };
+  if (tipo === 'plantao' && comTurno) {
+    const horario = aMao ? horarioNoPadrao(aMao.slice(0, 40)) : (dePlantao?.horario ?? null);
+    return { excecao: { tipo, de, ate: fim, turno: aMao ? null : String(turno), horario, observacao: obs } };
+  }
   return { excecao: { tipo, de, ate: fim, turno: comTurno ? String(turno) : null, observacao: obs } };
 }
 
