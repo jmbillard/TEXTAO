@@ -689,10 +689,11 @@ async function secaoFilmes(navegador, url, app, tema) {
   // tudo ligado: a linha de estado e a praça dos cards (a opção do Portainer é a da G5); sem exceção e sem barra
   assert.equal(await resumo(p, FILMES), '4 sessões · tudo ligado');
   assert.deepEqual(await pracaDosFilmes(p), ['G5']);
-  // as praças da tela: as de fábrica e, quando o passo da praça nova rodou antes, a MG junto (#411: o cenário roda
-  // também sozinho, com SO=secaoFilmes, e não conta com a MG)
-  const comMG = (await p.evaluate(() => fetch('/api/eu').then((r) => r.json()))).pracas.some((x) => x.sigla === 'MG');
-  assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), ['G5', 'RJ', 'SP', 'INTER', ...(comMG ? ['MG'] : [])]);
+  // as praças da tela: as salvas com opção no Trello, na ordem delas (com a MG, quando o passo da praça nova rodou antes),
+  // ou as de fábrica. #411: o cenário roda também sozinho (SO=secaoFilmes) e não conta com o que os outros salvaram
+  const salvas = app.modulos().env.PRACAS;
+  const comOpcao = salvas ? JSON.parse(salvas).filter((x) => !x.semOpcao).map((x) => x.sigla) : ['G5', 'RJ', 'SP', 'INTER'];
+  assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), comOpcao);
   assert.equal(await filmes.locator('.cfg-exc:not(.saindo .cfg-exc)').count(), 0);
   assert.equal(await barra(p), '');
   await filmes.locator('.cfg-ajuda button').click();
@@ -3383,6 +3384,40 @@ async function teamsNaConfiguracao(navegador, url, teams, tema) {
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
+/* ---------- os palcos dos cenários que só consultam (#411) ---------- */
+/* No celular, só se consulta o que o cenário do computador deixou salvo. Rodando sozinho (SO=noCelular, …), sem o do
+   computador antes, o cenário monta o mesmo palco: o que o do computador salva no fim (as exceções, o ligado à mão, as
+   regras e a ordem). Na rodada inteira, o palco já está lá e nada é gravado de novo. */
+const PRACAS_DO_COMPUTADOR = [
+  { sigla: 'G5', nome: 'Rede (G5)', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' },
+  { sigla: 'FILMES', nome: 'Filmes', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true, filmes: true },
+  { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true },
+  { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP', 'PAULISTA'] }, tambem: [], entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' },
+  { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' },
+  { sigla: 'INTER', nome: 'Internacional', padrao: false, regra: { onde: 'fim', palavras: ['INTER', 'INTERNACIONAL'] }, tambem: ['INTERNACIONAL'], entrada: 'lIN', saida: 'lINs', opcao: 'oINTER' },
+];
+const PALCOS = {
+  /** o fim do noComputador: a G5 nas listas do RJ e a saída de INTER, à mão; a regra de SP e a ordem mudadas */
+  async noCelular(app) {
+    await recomecar(app, { excecoes: true });
+    await app.mudarConfiguracao({ PRACAS: JSON.stringify(PRACAS_DO_COMPUTADOR), LIGADO_A_MAO: JSON.stringify(['G5.entrada', 'G5.saida', 'INTER.saida']) }).antigaFechada;
+  },
+  /** o fim do secaoCard: a ALTA em dobro escolhida e a Complexidade nova, sem a MÉDIA */
+  async cardNoCelular(app) {
+    await recomecarCard(app, { dobro: true });
+    await app.mudarConfiguracao({ TRELLO_PRIORIDADE_ALTA: 'pAlta2', TRELLO_CAMPO_COMPLEXIDADE: 'cCx2', TRELLO_COMPLEXIDADE_OPCOES: 'yBaixa,,yAlta', LIGADO_A_MAO: JSON.stringify(['card.prioridade.ALTA', 'card.complexidade']) }).antigaFechada;
+  },
+  /** o fim do secaoFilmes: o Domingo Maior ligado à mão, a praça SP e a pausa de 5 s */
+  async filmesNoCelular(app) {
+    await recomecarFilmes(app, { excecao: true });
+    await app.mudarConfiguracao({ TRELLO_FILMES_PRACA: 'SP', TRELLO_FILMES_ETIQUETAS_SESSAO: 'Supercine=eSuper,Tela Quente=eTQ,Corujão=eCoruja,Sessão da Tarde=eTarde,Domingo Maior=eDom', FILMES_INTERVALO_MS: '5000', LIGADO_A_MAO: JSON.stringify(['filmes.sessao.DOMINGO MAIOR']) }).antigaFechada;
+  },
+};
+/** O cenário que consulta, com o palco do anterior: montado só quando o anterior não rodou nesta rodada. */
+async function comPalco(cenario, anterior, app) {
+  if (!rodar(anterior)) await PALCOS[cenario](app);
+}
+
 async function principal() {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   // o cadastro de atrações do Teable, de mentira: só a leitura das sessões de filme (#75)
@@ -3430,6 +3465,7 @@ async function principal() {
   try {
     if (rodar('noComputador')) for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, s.app, tema);
     if (rodar('semSerAdministrador')) await semSerAdministrador(navegador, s.url);
+    if (rodar('noCelular')) await comPalco('noCelular', 'noComputador', s.app);
     if (rodar('noCelular')) for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
     if (pedidosAoTrello.length) assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'só leitura no Trello');
     // a praça nova: roteiros na fila, um deles de Minas (hoje lido como G5)
@@ -3445,9 +3481,11 @@ async function principal() {
     if (rodar('novaPraca')) for (const tema of ['light', 'dark']) await novaPraca(navegador, s.url, s.app, tema);
     if (rodar('novaSemOpcao')) for (const tema of ['light', 'dark']) await novaSemOpcao(navegador, s.url, s.app, tema);
     if (rodar('secaoCard')) for (const tema of ['light', 'dark']) await secaoCard(navegador, s.url, s.app, tema);
+    if (rodar('cardNoCelular')) await comPalco('cardNoCelular', 'secaoCard', s.app);
     if (rodar('cardNoCelular')) for (const tema of ['light', 'dark']) await cardNoCelular(navegador, s.url, tema);
     if (rodar('secaoFilmes')) for (const tema of ['light', 'dark']) await secaoFilmes(navegador, s.url, s.app, tema);
     if (rodar('espelhoDosFilmes')) for (const tema of ['light', 'dark']) await espelhoDosFilmes(navegador, s.url, s.app, tema);
+    if (rodar('filmesNoCelular')) await comPalco('filmesNoCelular', 'secaoFilmes', s.app);
     if (rodar('filmesNoCelular')) for (const tema of ['light', 'dark']) await filmesNoCelular(navegador, s.url, tema);
     if (rodar('posteresDaPrevia')) for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
     if (rodar('secaoTurnos')) for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);

@@ -761,6 +761,8 @@ const artesDoCard = async (c) => ((await c.locator('.prod-lista-artes ul').count
 /** Espera a contagem das artes do card (a linha ou o rótulo da lista, #402). */
 const esperarAsArtes = (c, texto) => c.locator(`.prod-lista-artes ul[aria-label="${texto}"]`).or(c.locator('.prod-artes', { hasText: texto })).waitFor();
 /** A mudança a caminho: o botão desligado ou, sem os botões (#402), o card ocupado. */
+/** O anexo já guardado no card aberto (o que ainda está subindo, o "guardando…", fica de fora: #411). */
+const ANEXO_GUARDADO = '.cu-anexo:not(.subindo)';
 const INDO = '.prod-mudar:disabled, .prod-pegar:disabled, .prod-card[aria-busy="true"]';
 /** #402: mudar a etapa do card como a tela deixa: com as setas (o celular, a Lista), o botão; sem elas (o computador), o
     "+" pega da Entrada para Produzindo, e as outras vão com ← e → no card em foco. */
@@ -1858,7 +1860,8 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
     await soltar.scrollIntoViewIfNeeded();
     const [escolha] = await Promise.all([p.waitForEvent('filechooser'), soltar.tap()]);
     await escolha.setFiles({ name: `roteiro-${tela}-${tema}.pdf`, mimeType: 'application/pdf', buffer: PDF_DE_MENTIRA });
-    await secao.locator('.cu-anexo', { hasText: `roteiro-${tela}-${tema}.pdf` }).waitFor();
+    // #411: o guardado, não o "guardando…" (a vaga dele fecha aos poucos, #261, e os dois ficam juntos um instante)
+    await secao.locator(ANEXO_GUARDADO, { hasText: `roteiro-${tela}-${tema}.pdf` }).waitFor();
     await capturar('anexos');
     return;
   }
@@ -1895,7 +1898,7 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
     document.activeElement?.blur?.();
     document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   });
-  const imagem = secao.locator('.cu-anexo', { has: p.locator('.cu-anexo-miniatura.imagem') }).first();
+  const imagem = secao.locator(ANEXO_GUARDADO, { has: p.locator('.cu-anexo-miniatura.imagem') }).first();
   await imagem.waitFor();
   assert.match(await imagem.locator('.cu-anexo-legenda b').textContent(), /^colada-\d\d-\d\d-\d\dh\d\d\.png$/, `${nome}: a colada com o dia e a hora`);
   assert.match(await imagem.locator('.cu-anexo-legenda').textContent(), /Lia Moraes/, `${nome}: quem incluiu`);
@@ -1914,7 +1917,7 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
   await capturar('anexos-soltando');
   await soltar.dispatchEvent('drop', { dataTransfer: transferencia });
   await p.locator('.soltar').waitFor({ state: 'detached' });
-  const pdf = secao.locator('.cu-anexo', { hasText: 'regulamento.pdf' });
+  const pdf = secao.locator(ANEXO_GUARDADO, { hasText: 'regulamento.pdf' });
   await pdf.locator('.cu-anexo-miniatura.pdf').waitFor();
   const falha = secao.locator('.cu-anexo-falha', { hasText: 'regulamento.pdf' });
   await falha.waitFor();
@@ -1936,7 +1939,7 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
   await pdf.waitFor({ state: 'detached' });
   await capturar('anexo-tirado');
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-  await secao.locator('.cu-anexo', { hasText: 'regulamento.pdf' }).waitFor();
+  await secao.locator(ANEXO_GUARDADO, { hasText: 'regulamento.pdf' }).waitFor();
   // o tipo de fora é recusado com a mensagem clara, antes de subir
   await soltar.dispatchEvent('drop', { dataTransfer: await p.evaluateHandle(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'video.mp4', { type: 'video/mp4' })); return dt; }) });
   await painel.getByText(/video\.mp4 não é um tipo aceito/).waitFor();
