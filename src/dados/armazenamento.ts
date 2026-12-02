@@ -1819,6 +1819,8 @@ export interface PapelDoPromeiro {
   herda: string | null;
   /** as que vêm da base (ligadas e travadas na tela) */
   herdadas: Permissao[];
+  /** #383: bate ponto (o turno com horário, na escala da arte); sem ponto, só os dias */
+  batePonto: boolean;
   pessoas: number;
 }
 export interface PessoasDaConfiguracao {
@@ -1855,6 +1857,7 @@ export type AcaoNosPapeis =
   | { acao: 'renomear'; papel: string; nome: string }
   | { acao: 'permissao'; papel: string; permissao: Permissao; liga: boolean }
   | { acao: 'base'; papel: string; base: string | null }
+  | { acao: 'ponto'; papel: string; liga: boolean }
   | { acao: 'apagar'; papel: string };
 export const mudarPapeis = (a: AcaoNosPapeis) => pedir<{ papeis: PapelDoPromeiro[]; papel?: PapelDoPromeiro }>('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(a) });
 /** O Convidado na tela de espera (#203) pergunta de novo se já tem o OK ou o papel: true quando já pode ver. */

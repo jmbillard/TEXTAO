@@ -6,7 +6,7 @@ import { ehAlteracao, semOPrefixo } from './alteracoes.ts';
 import { chaveDeArte } from './diferencas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { atrasou, diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './prazo.ts';
-import { turnoDaArteNoDia, type EscalaDaArte, type NoDiaDaArte } from './escalaDaArte.ts';
+import { DIA_SEM_HORARIO, turnoDaArteNoDia, type EscalaDaArte, type NoDiaDaArte } from './escalaDaArte.ts';
 import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
 import type { TurnoDaEscala } from './escala.ts';
 import type { Area } from './areas.ts';
@@ -466,7 +466,7 @@ export function equipeDoDia(
   const minha = eu.trim().toLowerCase();
   const linhas = pessoas.map((p): PessoaDaEquipe => {
     const n = turnoDaArteNoDia(p.email, dia, escala, turnos);
-    const hoje: DiaDaPessoa = n.trabalhou ? { trabalha: true, turno: n.turno.nome, inicio: horaDoTurno(n.inicio), fim: horaDoTurno(n.fim) } : { trabalha: false, motivo: n.motivo };
+    const hoje: DiaDaPessoa = n.trabalhou ? { trabalha: true, turno: n.turno?.nome ?? DIA_SEM_HORARIO, inicio: horaDoTurno(n.inicio), fim: horaDoTurno(n.fim) } : { trabalha: false, motivo: n.motivo };
     return { nome: p.nome, email: p.email, voce: p.email.trim().toLowerCase() === minha, hoje, carga: cargaDosCards(cards.filter((c) => ehDele(c, p.nome)), agora) };
   });
   const avista = (p: PessoaDaEquipe) => foraHoje(p.hoje) && p.carga.atrasadas > 0;

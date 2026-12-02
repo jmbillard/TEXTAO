@@ -152,7 +152,49 @@ describe('a semana da arte, para o calendário (#224)', () => {
     const s = semanaDaArte([{ email: ANA, nome: 'Ana Lima' }], '2026-11-30', escala([folga]), turnos);
     expect(s.dias).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
     expect(s.linhas).toHaveLength(1);
-    expect(s.linhas[0].celulas.map((c) => (c.trabalhou ? c.turno.nome : c.motivo))).toEqual(['Noite', 'folga', 'Noite', 'Noite', 'Noite', 'fora-do-padrao', 'fora-do-padrao']);
+    expect(s.linhas[0].celulas.map((c) => (c.trabalhou ? c.turno?.nome : c.motivo))).toEqual(['Noite', 'folga', 'Noite', 'Noite', 'Noite', 'fora-do-padrao', 'fora-do-padrao']);
     expect(s.linhas[0].celulas[1]).toMatchObject({ dia: '2026-12-01', excecao: folga });
+  });
+});
+
+describe('quem não bate ponto (#383): só os dias, sem turno e sem horário', () => {
+  // Ana sem ponto: o padrão só com os dias (o turno guardado de antes não vale)
+  const semPonto = (excecoes: ExcecaoDaArte[] = [], turno: string | null = null): EscalaDaArte => ({ padroes: [{ email: ANA, turno, dias: [1, 2, 3, 4, 5] }], excecoes, semPonto: [ANA] });
+
+  it('no dia do padrão, trabalha sem turno e sem horário; fora dele, não; sem dia nenhum, sem escala', () => {
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', semPonto(), turnos)).toEqual({ trabalhou: true, motivo: 'padrao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', semPonto([], 'noite'), turnos)).toMatchObject({ trabalhou: true, turno: null, inicio: null });
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', semPonto(), turnos)).toEqual({ trabalhou: false, motivo: 'fora-do-padrao', excecao: null });
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', { padroes: [{ email: ANA, turno: null, dias: [] }], excecoes: [], semPonto: [ANA] }, turnos)).toMatchObject({ trabalhou: false, motivo: 'sem-padrao' });
+    // o e-mail sem caixa
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', { ...semPonto(), semPonto: ['Ana.Lima@Empresa.com'] }, turnos)).toMatchObject({ turno: null });
+  });
+
+  it('as exceções continuam: a folga e as férias não trabalham; o plantão trabalha, sem horário', () => {
+    const folga = exc({ tipo: 'folga', de: '2026-12-01' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-01', semPonto([folga]), turnos)).toEqual({ trabalhou: false, motivo: 'folga', excecao: folga });
+    const ferias = exc({ tipo: 'ferias', de: '2026-12-07', ate: '2026-12-11' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-09', semPonto([ferias]), turnos)).toMatchObject({ trabalhou: false, motivo: 'ferias' });
+    const plantao = exc({ tipo: 'plantao', de: '2026-12-05' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', semPonto([plantao]), turnos)).toEqual({ trabalhou: true, motivo: 'plantao', turno: null, inicio: null, fim: null, minutos: 0, excecao: plantao });
+    // o plantão sozinho (sem padrão) também
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', { padroes: [], excecoes: [plantao], semPonto: [ANA] }, turnos)).toMatchObject({ trabalhou: true, motivo: 'plantao', turno: null });
+  });
+
+  it('quem bate ponto não muda', () => {
+    expect(turnoDaArteNoDia(ANA, '2026-11-30', { ...escala(), semPonto: ['outra@empresa.com'] }, turnos)).toMatchObject({ turno: { id: 'noite' }, inicio: '2026-11-30T16:00' });
+  });
+
+  it('o pedido: o padrão sem ponto guarda só os dias; o plantão vai sem turno; a troca de turno não existe', () => {
+    expect(padraoDoPedido({ turno: 'noite', dias: [5, 1] }, turnos, { semPonto: true })).toEqual({ padrao: { turno: null, dias: [1, 5] } });
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05' }, turnos, { semPonto: true })).toEqual({ excecao: { tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: null, observacao: '' } });
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', turno: 'noite' }, turnos, { semPonto: true })).toMatchObject({ excecao: { turno: null } });
+    expect(excecaoDoPedido({ tipo: 'troca', de: '2026-12-02', turno: 'noite' }, turnos, { semPonto: true })).toEqual({ erro: 'Quem não bate ponto não troca de turno: marque a folga ou o plantão.' });
+    expect(excecaoDoPedido({ tipo: 'folga', de: '2026-12-01' }, turnos, { semPonto: true })).toMatchObject({ excecao: { tipo: 'folga' } });
+  });
+
+  it('a semana: o dia sem horário', () => {
+    const s = semanaDaArte([{ email: ANA, nome: 'Ana Lima' }], '2026-11-30', semPonto([exc({ tipo: 'folga', de: '2026-12-01' })]), turnos);
+    expect(s.linhas[0].celulas.map((c) => (c.trabalhou ? (c.turno?.nome ?? 'dia') : c.motivo))).toEqual(['dia', 'folga', 'dia', 'dia', 'dia', 'fora-do-padrao', 'fora-do-padrao']);
   });
 });

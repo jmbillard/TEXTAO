@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { lerEscalaDaArte, marcarExcecaoDaArte, mudarPadraoDaArte, tirarExcecaoDaArte, voltarExcecaoDaArte, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
-import { DIAS_CURTOS, ORDEM_DOS_DIAS, diasEscritos, nomeDaExcecao, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
+import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, diasEscritos, naoBatePonto, nomeDaExcecao, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
 import { diaEmSaoPaulo, segundaDaSemana } from '../modelo/pauta';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -18,14 +18,15 @@ import './configuracao.css';
    para hoje". As regras ficam em modelo/escalaDaArte.ts. */
 
 const AJUDA =
-  'Quais dias e em que turno da arte cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão). As pessoas da arte são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala da arte". As diárias contam por aqui.';
+  'Quais dias e em que turno da arte cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão). Quem tem um papel que não bate ponto (a marca fica nos Papéis) tem só os dias, sem turno e sem horário, e cada dia trabalhado conta uma diária inteira. As pessoas da arte são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala da arte". As diárias contam por aqui.';
 
 type Pessoa = SemanaDaEscalaDaArte['pessoas'][number];
 const diaCurto = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 
 /** O que a célula escreve: o turno (e o horário), ou o motivo de não trabalhar. */
 function textoDaCelula(c: CelulaDaArte, horario: (id: string) => string) {
-  if (c.trabalhou) return { titulo: c.turno.nome, sub: horario(c.turno.id), marca: c.motivo === 'padrao' ? '' : nomeDaExcecao(c.motivo) };
+  // #383: quem não bate ponto trabalha o dia sem turno nem horário
+  if (c.trabalhou) return { titulo: c.turno?.nome ?? DIA_SEM_HORARIO, sub: c.turno ? horario(c.turno.id) : '', marca: c.motivo === 'padrao' ? '' : nomeDaExcecao(c.motivo) };
   if (c.motivo === 'folga' || c.motivo === 'ferias') return { titulo: nomeDaExcecao(c.motivo), sub: c.motivo === 'ferias' && c.excecao ? `até ${diaCurto(c.excecao.ate)}` : '', marca: '' };
   return { titulo: '', sub: '', marca: '' };
 }
@@ -112,7 +113,7 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
             mudar={(p, turno, dias) => {
               const antes = ultima.padroes.find((x) => x.email === p.email) ?? { turno: null, dias: [] as number[] };
               void fazer(() => mudarPadraoDaArte(p.email, turno, dias)).then(
-                (ok) => ok && comDesfazer(`${p.nome}: ${turno ? `${nomeDoTurno(turno)}, ${diasEscritos(dias)}` : 'sem padrão'}.`, () => mudarPadraoDaArte(p.email, antes.turno, antes.dias)),
+                (ok) => ok && comDesfazer(`${p.nome}: ${turno ? `${nomeDoTurno(turno)}, ${diasEscritos(dias)}` : naoBatePonto(p.email, ultima) && dias.length ? diasEscritos(dias) : 'sem padrão'}.`, () => mudarPadraoDaArte(p.email, antes.turno, antes.dias)),
               );
             }}
           />
@@ -164,16 +165,24 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
         <Vagas itens={pessoas} chave={(p) => p.email} vazio={busca.trim() ? <Vazio pequeno>ninguém com “{busca.trim()}”</Vazio> : <Vazio pequeno>ninguém da arte ainda</Vazio>}>
           {(p) => {
             const padrao = padraoDe(p.email);
+            // #383: quem não bate ponto tem só os dias: sem o turno
+            const semPonto = naoBatePonto(p.email, dados);
             return (
               <div className="cfg-tp-linha" role="row" data-email={p.email}>
                 <span role="cell" className="c-nome">
                   <b className="entrou">{p.nome}</b>
                 </span>
                 <span role="cell" className="c-turno">
+                  {semPonto ? (
+                    <span className="cfg-sem-horario" aria-label={`${p.nome} não bate ponto: sem turno e sem horário`}>
+                      sem horário
+                    </span>
+                  ) : (
                   <button type="button" className="cfg-papel-da-pessoa" aria-haspopup="dialog" disabled={!podeMudar} aria-label={`Turno de ${p.nome}: ${padrao.turno ? dados.turnos.find((t) => t.id === padrao.turno)?.nome ?? padrao.turno : 'sem turno'}`} onClick={(e) => setBalao({ email: p.email, ancora: e.currentTarget.getBoundingClientRect() })}>
                     {padrao.turno ? (dados.turnos.find((t) => t.id === padrao.turno)?.nome ?? padrao.turno) : 'sem turno'}
                     {podeMudar && <Icone nome="baixo" tam={11} />}
                   </button>
+                  )}
                 </span>
                 <span role="cell" className="c-dias" aria-label={`Dias de ${p.nome}: ${diasEscritos(padrao.dias)}`}>
                   {ORDEM_DOS_DIAS.map((d) => {
@@ -187,7 +196,7 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
                         disabled={!podeMudar}
                         title={DIAS_CURTOS[d]}
                         aria-label={`${DIAS_CURTOS[d]}${tem ? ', trabalha' : ''}`}
-                        onClick={() => mudar(p, padrao.turno ?? dados.turnos[0]?.id ?? null, tem ? padrao.dias.filter((x) => x !== d) : [...padrao.dias, d].sort())}
+                        onClick={() => mudar(p, semPonto ? null : (padrao.turno ?? dados.turnos[0]?.id ?? null), tem ? padrao.dias.filter((x) => x !== d) : [...padrao.dias, d].sort())}
                       >
                         {DIAS_CURTOS[d].slice(0, 1).toUpperCase()}
                       </button>
@@ -259,7 +268,7 @@ function SemanaDaArte({
       celulas: celulas.map((cel): CelulaDaSemana => {
         const t = textoDaCelula(cel, hor);
         const estado = cel.trabalhou ? (cel.motivo === 'padrao' ? 'trabalha' : 'excecao') : cel.motivo === 'folga' || cel.motivo === 'ferias' ? 'ausente' : 'livre';
-        const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno.nome}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
+        const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno?.nome ?? DIA_SEM_HORARIO}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
         return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, marca: t.marca, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
       }),
     }));
@@ -273,6 +282,7 @@ function SemanaDaArte({
           pessoa={semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa}
           celula={semana.linhas.find((l) => l.pessoa.email === balao.email)!.celulas.find((x) => x.dia === balao.dia)!}
           turnos={dados.turnos}
+          semPonto={naoBatePonto(balao.email, dados)}
           fechar={() => setBalao(null)}
           marcar={(x, rotulo) => (setBalao(null), marcar(semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa, x, rotulo))}
           tirar={(x) => (setBalao(null), tirar(semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa, x))}
@@ -290,6 +300,7 @@ function BalaoDaCelula({
   pessoa,
   celula,
   turnos,
+  semPonto,
   fechar,
   marcar,
   tirar,
@@ -299,17 +310,20 @@ function BalaoDaCelula({
   pessoa: Pessoa;
   celula: CelulaDaArte;
   turnos: SemanaDaEscalaDaArte['turnos'];
+  /** #383: a pessoa não bate ponto: sem a troca de turno, e o plantão vai sem turno */
+  semPonto: boolean;
   fechar: () => void;
   marcar: (x: { tipo: ExcecaoDaArte['tipo']; de: string; ate?: string; turno?: string | null }, rotulo: string) => void;
   tirar: (x: ExcecaoDaArte) => void;
 }) {
   const [ate, setAte] = useState(dia);
   const trabalhaPeloPadrao = celula.trabalhou && celula.motivo === 'padrao';
-  const turnoDoDia = celula.trabalhou ? celula.turno.id : null;
+  const turnoDoDia = celula.trabalhou ? (celula.turno?.id ?? null) : null;
   const opcoes: (OpcaoDoBalao & { fazer: () => void })[] = [];
   const quando = diaCurto(dia);
   if (celula.trabalhou) opcoes.push({ id: 'folga', nome: 'Folga', nota: 'não trabalha no dia', desligada: false, fazer: () => marcar({ tipo: 'folga', de: dia }, `folga ${quando}`) });
-  for (const t of turnos) {
+  if (semPonto && !celula.trabalhou) opcoes.push({ id: 'plantao', nome: 'Plantão', nota: 'trabalha no dia, sem horário', desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia }, `plantão ${quando}`) });
+  for (const t of semPonto ? [] : turnos) {
     if (t.id === turnoDoDia) continue;
     if (celula.trabalhou) opcoes.push({ id: `troca-${t.id}`, nome: `Troca para a ${t.nome}`, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'troca', de: dia, turno: t.id }, `troca para a ${t.nome} ${quando}`) });
     else opcoes.push({ id: `plantao-${t.id}`, nome: `Plantão na ${t.nome}`, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia, turno: t.id }, `plantão na ${t.nome} ${quando}`) });

@@ -18,7 +18,12 @@ import { Vagas } from './vagas';
    A cabeça é de três linhas da tabela (#303), para ficarem no mesmo nível em todas as colunas: o nome (que quebra,
    alinhado pelo pé), quantas pessoas e a base (ou a nota, que quebra dentro da coluna), com o apagar. A tabela rola
    para o lado num filho de dentro da caixa (o rolo), recuado do raio de baixo, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas com o rabisco escolhem qual. A lupa do topo filtra as
-   permissões. */
+   permissões. Embaixo das permissões, a marca "Bate ponto" (#383), no mesmo interruptor: é do próprio papel (não vem
+   da base) e muda a escala da arte de quem o tem (sem ponto, só os dias). */
+
+/** A marca "Bate ponto" (#383), na linha de baixo da tabela. Não é permissão: diz como a escala conta o dia. */
+const PONTO = { tema: 'Ponto', nome: 'Bate ponto', oque: 'o turno e o horário na escala da arte; sem ponto, só os dias, e cada dia trabalhado conta uma diária inteira' };
+const pontoNaBusca = (busca: string) => casaComABusca(busca, PONTO.tema, PONTO.nome, PONTO.oque);
 
 const nomeDoPapel = (papeis: readonly PapelDoPromeiro[], id: string) => papeis.find((p) => p.id === id)?.nome ?? id;
 const DA_PERMISSAO = new Map(PERMISSOES.map((p) => [p.id as Permissao, p]));
@@ -89,6 +94,13 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
       await fazer({ acao: 'apagar', papel: p.id });
     });
   const mudarPermissao = (p: PapelDoPromeiro, perm: Permissao, liga: boolean) => void fazer({ acao: 'permissao', papel: p.id, permissao: perm, liga });
+  const mudarPonto = (p: PapelDoPromeiro, liga: boolean) => void fazer({ acao: 'ponto', papel: p.id, liga });
+  const ponto = (p: PapelDoPromeiro, comNome = false) => (
+    <Interruptor className="cfg-cel" ligado={p.batePonto} travado={travaDoAparelho} mudar={(liga) => mudarPonto(p, liga)} rotulo={comNome ? undefined : `${p.nome}: ${PONTO.nome}`}>
+      {comNome && PONTO.nome}
+    </Interruptor>
+  );
+  const comPonto = pontoNaBusca(busca);
   const travaDoAparelho = !podeMudar ? 'No celular, só consulta.' : ocupado ? 'Salvando…' : null;
   const daBase = escolhendoBase ? visiveis.find((p) => p.id === escolhendoBase.id) : null;
 
@@ -207,7 +219,15 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
                   </ul>
                 </Fragment>
               ))}
-              {!temas.length && <NadaNaBusca termo={busca} onde="nas permissões" />}
+              {comPonto && (
+                <>
+                  <h4 className="cfg-grupo">{PONTO.tema}</h4>
+                  <ul className="cfg-permissoes" aria-label={`${PONTO.tema}: ${papelDoCelular.nome}`}>
+                    <li data-permissao="bate-ponto">{ponto(papelDoCelular, true)}</li>
+                  </ul>
+                </>
+              )}
+              {!temas.length && !comPonto && <NadaNaBusca termo={busca} onde="nas permissões" />}
             </div>
           )}
         </>
@@ -278,10 +298,30 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
                       })}
                     </Fragment>
                   ))}
+                  {comPonto && (
+                    <>
+                      <tr className="cfg-matriz-tema">
+                        <th scope="colgroup" colSpan={visiveis.length + 1}>
+                          {PONTO.tema}
+                        </th>
+                      </tr>
+                      <tr data-permissao="bate-ponto">
+                        <th scope="row" className="cfg-matriz-perm">
+                          <b>{PONTO.nome}</b>
+                          <small>{PONTO.oque}</small>
+                        </th>
+                        {visiveis.map((p) => (
+                          <td key={p.id} data-papel={p.id} className={p.id === novo ? 'novo' : undefined}>
+                            {ponto(p)}
+                          </td>
+                        ))}
+                      </tr>
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
-            {!temas.length && <NadaNaBusca termo={busca} onde="nas permissões" />}
+            {!temas.length && !comPonto && <NadaNaBusca termo={busca} onde="nas permissões" />}
           </div>
           <p className="cfg-legenda" aria-hidden="true">
             <span className="interruptor" role="presentation" aria-checked="true">
