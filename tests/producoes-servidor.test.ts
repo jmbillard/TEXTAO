@@ -1154,6 +1154,27 @@ describe('a tela de produções: a visão e o layout, lembrados por pessoa', () 
   });
 });
 
+/* Os dias da Agenda (#413): o que a pessoa abriu ou fechou, nas preferências dela. */
+describe('a Agenda: os dias abertos ou fechados, lembrados por pessoa', () => {
+  const CHAVE = 'agenda.dias';
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const escolher = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+
+  it('grava e lê os dias de cada pessoa; recusa o que não vale', async () => {
+    const s = await comServidor();
+    expect((await escolher(s, 'ana', { [CHAVE]: { '2026-12-01': true, '2026-12-03': false } })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: { '2026-12-01': true, '2026-12-03': false } });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+    for (const valor of [null, ['2026-12-01'], { ontem: true }, { '2026-12-01': 'sim' }]) {
+      const r = await escolher(s, 'chefe', { [CHAVE]: valor });
+      expect(r.status).toBe(400);
+      expect((await r.json()).erro).toMatch(/^Dias inválidos/);
+    }
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+  });
+});
+
 describe('os designers guardados juntados se separam por pessoa (#176)', () => {
   it('na partida, "Ana Prado, Bruno Sá" guardado como um designer vira dois; o resto fica; a segunda partida não muda nada', async () => {
     // @ts-expect-error módulo JS sem tipos
