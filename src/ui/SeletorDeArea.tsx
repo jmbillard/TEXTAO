@@ -31,8 +31,10 @@ const EU = { id: 'admin', nome: 'Administrador' };
 /**
  * O seletor ao lado do logo (#101), "PROMeiro / designer ▾", agora o "ver como" do Administrador (#276, a spec #268): só
  * para ele (quem não recebe os papéis do servidor não vê nada). O clique abre a lista dos papéis, cada um só com o ícone e
- * o nome (#326: sem a linha do que o Hoje mostra nem a nota do pé); escolher um leva ao Hoje com a visão daquele papel, sem trocar o perfil nem as permissões de
- * verdade (só a visão; o servidor confere). "Administrador" volta à visão de sempre. No tablet, só o ícone do papel; no
+ * o nome (#326: sem a linha do que o Hoje mostra nem a nota do pé); escolher um troca o app inteiro para a visão daquele
+ * papel (#404), sem trocar o perfil nem as permissões de verdade (só a visão; o servidor confere). Com um papel escolhido,
+ * o seletor mostra o nome dele e fica marcado (o fundo tingido), para ninguém esquecer. "Administrador" volta à visão de
+ * sempre. No tablet, só o ícone do papel; no
  * celular, só a setinha (#311).
  */
 export function SeletorDeArea({ papeis, atual, trocar }: { papeis: readonly PapelParaVer[]; atual: PapelParaVer | null; trocar: (papel: PapelParaVer | null) => void }) {
@@ -56,14 +58,14 @@ export function SeletorDeArea({ papeis, atual, trocar }: { papeis: readonly Pape
   return (
     <span className="caminho-area" ref={caixa}>
       <span className="caminho-area-barra" aria-hidden="true">/</span>
-      <button type="button" className="seletor-area" aria-haspopup="menu" aria-expanded={aberto} aria-label={`Ver o Hoje como: ${nome}. Trocar`} title={`Ver o Hoje como: ${nome}`} onClick={() => setAberto((v) => !v)}>
+      <button type="button" className={`seletor-area${atual ? ' vendo-como' : ''}`} aria-haspopup="menu" aria-expanded={aberto} aria-label={`Ver o PROMeiro como: ${nome}. Trocar`} title={`Ver o PROMeiro como: ${nome}`} onClick={() => setAberto((v) => !v)}>
         {/* no tablet, o ícone do papel no lugar do nome (#168); no celular, só a setinha (#311) */}
         <span className="seletor-area-icone" aria-hidden="true"><Icone nome={icone} tam={20} /></span>
         <span className="seletor-area-nome">{nome.toLowerCase()}</span>
         <Icone nome="baixo" tam={14} traco={2.2} />
       </button>
       {aberto && (
-        <div className="areas-menu" role="menu" aria-label="Ver o Hoje como">
+        <div className="areas-menu" role="menu" aria-label="Ver o PROMeiro como">
           {opcoes.map((o) => {
             const escolhido = o.id === (atual?.id ?? EU.id);
             return (

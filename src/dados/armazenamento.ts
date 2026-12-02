@@ -12,8 +12,8 @@ import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguraca
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
-import { CABECALHO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
-import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
+import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
+import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
@@ -222,6 +222,9 @@ let perfilLocal: Pessoa | null = null;
 
 /** O WebSocket do navegador não envia cabeçalhos; no modo de demonstração o perfil vai na URL. */
 export const parametrosDoPerfil = (): Record<string, string> => (perfilLocal?.email ? { email: perfilLocal.email, nome: perfilLocal.nome } : {});
+/** Os parâmetros da URL do tempo real (o WebSocket não leva cabeçalhos): o perfil local e o papel visto no "ver como"
+    (#404), que o servidor confere como no pedido. */
+export const parametrosDoTempoReal = (): Record<string, string> => ({ ...parametrosDoPerfil(), ...(vista ? { [PARAMETRO_DO_VER_COMO]: vista.id } : {}) });
 
 export async function pedir<T>(caminho: string, init: RequestInit = {}): Promise<T> {
   const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init.headers } });
@@ -356,23 +359,44 @@ export const meuEmail = () => meuEmailDoServidor;
 export const souEu = (email: string | null | undefined) => !!email && !!meuEmailDoServidor && email.trim().toLowerCase() === meuEmailDoServidor;
 /** Os papéis do "ver como" (#276), como o /api/eu disse: só o Administrador recebe; para os outros, nenhum. */
 let papeisDoVerComo: PapelParaVer[] = [];
-/** O papel que o Administrador está vendo no Hoje (#276), ou null: com ele, valem as permissões que ele tem e o papel
-    visto também tem, e cada pedido leva o papel no cabeçalho (o servidor confere e responde como o papel visto). */
+/** O papel que o Administrador está vendo (#276; o app inteiro desde o #404), ou null: com ele, valem as permissões que
+    ele tem e o papel visto também tem, e cada pedido leva o papel no cabeçalho (o servidor confere e responde como o
+    papel visto). As praças e o nome continuam os dele. */
 let vista: PapelParaVer | null = null;
 /** As permissões que valem agora: as de verdade, ou, no "ver como", só as que o papel visto também tem. */
 const permissoesQueValem = (): string[] => (vista ? permissoesVistas(minhasPermissoes, vista.permissoes) : minhasPermissoes);
 /** Os papéis que o seletor do "ver como" mostra (#276): vazio para quem não é Administrador (sem o seletor). */
 export const papeisParaVerComo = (): readonly PapelParaVer[] => (armazenamento.tipo === 'servidor' && meuPapel?.id === 'admin' ? papeisDoVerComo : []);
-/** O papel que o Hoje está mostrando no "ver como", ou null (a visão de sempre). */
+/** O papel que o app está mostrando no "ver como", ou null (a visão de sempre). */
 export const vendoComo = () => vista;
-/**
- * Liga ou desliga o "ver como" (#276): o App chama a cada desenho, com o papel escolhido enquanto a tela é o Hoje e null
- * fora dele. Só um papel da lista do Administrador vale; os pedidos passam a levar o cabeçalho (o servidor confere).
- */
-export function definirVistaDoHoje(papel: PapelParaVer | null) {
-  vista = papel && papeisParaVerComo().some((p) => p.id === papel.id) ? papel : null;
+/** Onde o navegador lembra o papel escolhido no "ver como" (#404): vale ao recarregar, até voltar para "Administrador". */
+const CHAVE_DO_VER_COMO = 'promeiro.verComo';
+const verComoLembrado = (): string | null => {
+  try {
+    return localStorage.getItem(CHAVE_DO_VER_COMO);
+  } catch {
+    return null;
+  }
+};
+/** Põe o papel visto (só um da lista do Administrador vale; o resto é a visão de sempre) e o cabeçalho dos pedidos. */
+function aplicarVerComo(id: string | null) {
+  vista = (id && papeisParaVerComo().find((p) => p.id === id)) || null;
   const { [CABECALHO_DO_VER_COMO]: _antes, ...sem } = cabecalhos;
   cabecalhos = vista ? { ...sem, [CABECALHO_DO_VER_COMO]: vista.id } : sem;
+}
+/**
+ * O Administrador escolhe no seletor o papel que vê (#276, #404), ou null ("Administrador", a visão de sempre): o app
+ * inteiro passa a seguir o papel, os pedidos levam o papel (o servidor confere) e a escolha fica lembrada neste
+ * navegador. Quem não é Administrador não escolhe nada.
+ */
+export function escolherVerComo(id: string | null) {
+  aplicarVerComo(id);
+  try {
+    if (vista) localStorage.setItem(CHAVE_DO_VER_COMO, vista.id);
+    else localStorage.removeItem(CHAVE_DO_VER_COMO);
+  } catch {
+    /* sem armazenamento local, vale só nesta visita */
+  }
 }
 /** A pessoa pode? Com a praça, as permissões que mudam as coisas valem só nas praças dela (#203). Sem servidor (os
     roteiros só neste navegador), tudo é dela. No "ver como" (#276), só o que o papel visto também pode. */
@@ -385,15 +409,15 @@ export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (arma
 /** As praças de quem está usando (#203; null: todas, e sem servidor também). */
 export const minhasPracasNoPapel = () => (armazenamento.tipo === 'servidor' ? minhasPracas : null);
 /** O papel de quem está usando (null sem servidor). */
-export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPapel : null);
+export const papelDeQuemUsa = () => (armazenamento.tipo !== 'servidor' ? null : vista ? { id: vista.id, nome: vista.nome } : meuPapel);
 /** O Convidado sem o OK (#203): só a tela de espera. */
 export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermissoes.includes('ver');
 /** Quem está usando vê a Configuração (e o Andamento): o menu do perfil mostra as duas. */
 /** As permissões de quem usa (#269: os blocos do Hoje e os caminhos do celular); sem o servidor, todas. */
 export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (permissoesQueValem().filter(ehPermissao) as Permissao[]) : TODAS);
-export const souAdministrador = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('configuracao');
+export const souAdministrador = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
-export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(minhasPermissoes) : []);
+export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem()) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
 /** O que quem está usando pode no Montar a pauta (#373): entrar (com a pauta ou a Escala da edição), a pauta, a escala
@@ -1058,8 +1082,9 @@ export async function quemNosRoteiros(): Promise<PresencaNosRoteiros> {
 /* ---------- áreas de trabalho (#101) ---------- */
 
 let minhasAreas: Area[] = ['designer'];
-/** As áreas de trabalho da pessoa (#101), para o menu do perfil (#105). Sem servidor, só a Designer. */
-export const minhasAreasDeTrabalho = (): readonly Area[] => minhasAreas;
+/** As áreas de trabalho da pessoa (#101), para o menu do perfil (#105). Sem servidor, só a Designer. No "ver como"
+    (#404), as do papel visto, pela mesma regra do servidor. */
+export const minhasAreasDeTrabalho = (): readonly Area[] => (vista ? areasDaPessoa({ admin: pode('roteiros-de-todos'), redator: pode('escrever'), editor: pode('editar') }) : minhasAreas);
 let areaLembrada: Area = 'designer';
 /** As preferências da pessoa como o servidor devolveu (e o que ela gravou desde então): a exibição de cada área (#103). */
 let minhasPreferencias: Record<string, unknown> = {};
@@ -1156,7 +1181,7 @@ export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoe
 
 /** A função de quem olha no card aberto universal (#233): pelo papel (as permissões) e, quando ele não decide, pela
     área de trabalho em que a pessoa está. Sem servidor, pela área. */
-export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? minhasPermissoes : [], area: areaLembrada });
+export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? permissoesQueValem() : [], area: areaDeEntrada(areaLembrada, minhasAreasDeTrabalho()) });
 
 /** As seções do card aberto universal (#233) abertas para a função: as de início, com as que a pessoa abriu ou fechou. */
 export const secoesDoCardAbertas = (funcao: FuncaoNoCard): Set<SecaoDoCard> => secoesAbertas(minhasPreferencias, funcao);
@@ -1399,6 +1424,8 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       minhasPermissoes = (d.permissoes ?? []).filter((p): p is string => typeof p === 'string');
       meuPapel = d.papel ?? null;
       papeisDoVerComo = Array.isArray(d.papeisParaVer) ? d.papeisParaVer.filter((p) => typeof p?.id === 'string' && typeof p.nome === 'string' && Array.isArray(p.permissoes)) : [];
+      // o "ver como" lembrado neste navegador (#404): ao recarregar, o Administrador continua vendo como o papel escolhido
+      aplicarVerComo(verComoLembrado());
       meuEmailDoServidor = d.email.trim().toLowerCase();
       minhasPracas = Array.isArray(d.minhasPracas) ? d.minhasPracas.filter((p): p is string => typeof p === 'string') : null;
       novidades = Number(d.novidades ?? 0) || 0;
