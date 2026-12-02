@@ -526,9 +526,10 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
               {nomes(agora)} {agora.length === 1 ? 'tá vendo' : 'tão vendo'}
             </span>
           ) : (
+            // quem revisou, só no texto, como no card resumido: o estado vai na bolinha da ficha, nunca num ✓
             r.revisadoPor && (
               <span className="rubrica some" title={`Revisado por ${r.revisadoPor.nome}`}>
-                rev. {r.revisadoPor.email === eu ? 'você' : primeiro(r.revisadoPor.nome)} ✓
+                rev. {r.revisadoPor.email === eu ? 'você' : primeiro(r.revisadoPor.nome)}
               </span>
             )
           )}

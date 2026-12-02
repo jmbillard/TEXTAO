@@ -58,11 +58,14 @@ export interface DataLida {
   ate?: { dia: number; mes: number; separador: number };
 }
 
-/* A claquete original é "D/M", com a versão opcional "-V" ("5/12-2"), ou um período "D a D/M" ("8 a 20/9-2").
+/* A claquete original é "D/M", com a versão opcional "-V" ("5/12-2"), ou um período "D a D/M" ("8 a 20/9-2") ou, #405,
+   "D E D/M" ("5 E 6/12", o fim de semana; com mais dias, "5, 6 E 7/12"), com ou sem espaços em volta do "E".
    Nome de arquivo não aceita barra: ela vira traço, underline ou espaço, e o hífen da versão às vezes também.
    Cada candidato é um par "dia separador mês" que começa em qualquer número; os candidatos se sobrepõem. */
 const RE_PAR =
-  /(?<!\d)(?=(((\d{1,2})[ _.-]+A[ _.-]+)?(\d{1,2})([/ _.-])(\d{1,2})(?!\d)(-[\p{L}\d]+|[ _](\d{1,2})(?![\p{L}\d]))?))/giu;
+  /(?<!\d)(?=(((\d{1,2})([ _.-]+A[ _.-]+|(?:[ _.-]*,[ _.-]*\d{1,2})*[ _.-]*E[ _.-]*))?(\d{1,2})([/ _.-])(\d{1,2})(?!\d)(-[\p{L}\d]+|[ _](\d{1,2})(?![\p{L}\d]))?))/giu;
+/** #405: o começo do período "D E D/M" ou "D, D E D/M" reescrito: "5, 6 E " ("5e6" → "5 E "). */
+const comecoComE = (ini: string, liga: string) => `${[ini, ...(liga.match(/\d{1,2}/g) ?? [])].join(', ')} E `;
 /* #342: o período de duas datas, "26_12 a 10_1": as duas no mesmo separador, ligadas por "a", "até" ou "-". */
 const RE_PERIODO = /(?<!\d)(?=((\d{1,2})([/ _.-])(\d{1,2})([ _]+(?:A|AT[EÉ])[ _]+|[ _]*-[ _]*)(\d{1,2})\3(\d{1,2})(?!\d)))/giu;
 
@@ -97,7 +100,8 @@ function fimDoPeriodo(de: string, dia: number, mes: number): string {
     null quando é um dia só. */
 function fimDaLida(lida: Pick<DataLida, 'mes' | 'comBarra' | 'ate'>): { dia: number; mes: number } | null {
   if (lida.ate) return { dia: lida.ate.dia, mes: lida.ate.mes };
-  const m = /^(\d{1,2}) A (\d{1,2})\//.exec(lida.comBarra);
+  // "8 A 20/9", e o "5 E 6/12" e o "5, 6 E 7/12" (#405): do primeiro ao último dia
+  const m = /^(\d{1,2})(?:, \d{1,2})* [AE] (\d{1,2})\//.exec(lida.comBarra);
   return m ? { dia: +m[2], mes: lida.mes } : null;
 }
 
@@ -174,14 +178,17 @@ function lerDatas(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome', atra
     .filter(({ lida, sep }) => dataValida(lida.dia, lida.mes) && dataValida(lida.ate!.dia, lida.ate!.mes) && separadorVale(sep) && (sep === '/' || !depoisDeLetra(lida.inicio)));
   const dentroDeUmPeriodo = (ini: number, fim: number) => periodos.some((p) => ini < p.lida.fim && fim > p.lida.inicio);
   const cands = [...texto.matchAll(RE_PAR)].filter((m) => m.index! >= depoisDaAtracao).map((m) => {
-    const [, todo, periodo = '', ini, d, sep, mes, versao = '', versaoSolta] = m;
+    const [, todo, periodo = '', ini, liga = '', d, sep, mes, versao = '', versaoSolta] = m;
     const posDia = m.index! + periodo.length;
-    return { m, todo, periodo, ini, dTexto: d, mesTexto: mes, d: +d, sep, mes: +mes, versao, versaoSolta, posDia, posMes: posDia + d.length + sep.length };
+    const comE = /E/i.test(liga);
+    return { m, todo, periodo, ini, liga, comE, dTexto: d, mesTexto: mes, d: +d, sep, mes: +mes, versao, versaoSolta, posDia, posMes: posDia + d.length + sep.length };
   });
   const validos = cands.filter(
     (c) =>
       c.d >= 1 && c.d <= 31 && c.mes >= 1 && c.mes <= 12 &&
       (!c.ini || (+c.ini >= 1 && +c.ini <= 31)) &&
+      // #405: "5e6/12" colado numa letra ("CAP2E3/12") não abre o período: lá, o "E" não liga dias
+      (!c.comE || /[\s_]/.test(c.liga) || !depoisDeLetra(c.m.index!)) &&
       separadorVale(c.sep) &&
       // a versão solta (sem hífen) só existe no nome do arquivo, onde o hífen pode ter virado underline ou espaço
       (!c.versaoSolta || semBarra === 'arquivo') &&
@@ -193,11 +200,12 @@ function lerDatas(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome', atra
     mes: c.mes,
     inicio: c.m.index!,
     fim: c.m.index! + c.todo.length,
-    comBarra: `${c.ini ? `${c.ini} A ` : ''}${c.dTexto}/${c.mesTexto}${c.versaoSolta ? `-${c.versaoSolta}` : c.versao}`,
+    comBarra: `${c.ini ? (c.comE ? comecoComE(c.ini, c.liga) : `${c.ini} A `) : ''}${c.dTexto}/${c.mesTexto}${c.versaoSolta ? `-${c.versaoSolta}` : c.versao}`,
     separador: c.posMes - 1,
   });
-  // o mesmo par com e sem o período "D a D/M" na frente: fica o do período
-  const semRepetir = (lista: typeof validos) => lista.filter((x) => !lista.some((o) => o !== x && o.periodo && o.posDia === x.posDia));
+  // o mesmo par com e sem o período "D a D/M" na frente: fica o do período, o que começa primeiro ("5, 6 E 7/12", e não
+  // o "6 E 7/12" de dentro dele, #405)
+  const semRepetir = (lista: typeof validos) => lista.filter((x) => !lista.some((o) => o !== x && o.periodo && o.posDia === x.posDia && o.m.index! < x.m.index!));
   const comBarra = validos.filter((c) => c.sep === '/');
   const periodosComBarra = periodos.filter((p) => p.sep === '/');
   const temBarra = comBarra.length + periodosComBarra.length > 0;
