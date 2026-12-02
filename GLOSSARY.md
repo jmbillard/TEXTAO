@@ -187,6 +187,11 @@ A marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaç
 avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
 **Arte feita é riscada** (#343), um padrão só em todo o PROMeiro: a pronta e a que já existe (✓) aparecem riscadas à
 mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteiro, que acompanha na hora quem marca.
+**Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
+equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
+marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
+marcado. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
+só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK").
 _Evitar_: GC, letreiro (no código), item
 
 **Artes a produzir**:
@@ -327,8 +332,8 @@ botões das etapas ficam no infinitivo (#302); a linha do tempo continua narrand
 _Evitar_: Peguei, Pegar
 
 **Entregar** (o botão):
-O botão que leva o card para Entregue: na arte, o card vai para a saída da praça (com arte faltando, o aviso com o
-"Entregar assim mesmo"); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
+O botão que leva o card para Entregue: na arte, o card vai para a saída da praça, sem aviso de arte faltando (#382:
+Entregue vale como pronto); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
 Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
 _Evitar_: Entreguei, Editei
 
@@ -807,7 +812,7 @@ _Evitar_: MÉDIA, prioridade alta (na tela), urgência
 **Etapa** (da Produção):
 Onde a Produção está no fluxo: **Entrada** → **Produzindo** → **Entregue**, mais **Arquivada**. A **regra da etapa**:
 arquivada vence tudo; entregue (ou o status FINALIZADO) é Entregue; com designer ou status de trabalho, Produzindo;
-senão, Entrada. O status detalhado (aguardando material, em aprovação, pedido de alteração…) não é etapa: é o
+senão, Entrada. A Entregue conta todas as artes como prontas, só na leitura (veja **Arte**, #382). O status detalhado (aguardando material, em aprovação, pedido de alteração…) não é etapa: é o
 **marcador** dentro de Produzindo.
 Pelo **aviso do Trello**, a fonte (ADR 0006, #322), a lista para onde o card foi diz a etapa: as entradas (das praças,
 a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra lista do
@@ -956,7 +961,7 @@ _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 A tela das Produções abertas por etapa, para qualquer designer (ADR 0006, interrogatório de 27/11): um **bloco da
 praça** por praça, cada um com as colunas Entrada · Produzindo · Entregue dentro. No computador, os blocos ficam lado
 a lado na largura toda (#119); no celular, um embaixo do outro. Mudar a etapa (arrastando ou com um botão)
-move o card no Trello; ao marcar Entregue, avisa se falta arte, mas deixa entregar. Se o PROMeiro e o Trello discordam,
+move o card no Trello; ao marcar Entregue, entrega sem aviso de arte faltando (#382: Entregue vale como pronto). Se o PROMeiro e o Trello discordam,
 vale o último que aconteceu, e os dois viram evento na linha do tempo. Cada bloco se recolhe numa coluna estreita, só
 com a sigla e a contagem de cada coluna, e o PROMeiro lembra os recolhidos por pessoa (#113). No máximo 3 praças
 ficam abertas: abrir a quarta fecha a aberta há mais tempo; a fechada mostra o nome na vertical (#159). A pessoa arruma

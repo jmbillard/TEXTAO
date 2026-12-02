@@ -7,7 +7,7 @@ import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, faltaArte, lembrarODia, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
@@ -58,12 +58,10 @@ import { CASCATA_MS } from './cena';
    #110: quem está ligado a um designer pega o card da Entrada ("Produzir") e volta o de Produzindo ou de Entregue para a
    Entrada. A mudança aparece na hora; se o servidor (o Trello) recusa, a tela volta atrás e diz o motivo. Quem não
    está ligado vê a tela, sem os botões, e a explicação de a quem pedir.
-   #111: o card de Produzindo ganha "Entregar": o card vai para Entregue (e, no Trello, para a saída da praça). Se
-   alguma arte do checklist não está marcada, o card fica onde está e mostra o aviso com as que faltam, com "Entregar
-   assim mesmo" e "Voltar". O card que já mostra arte faltando (a conta das artes) espera o servidor antes de mudar,
-   para não ir e voltar; o resto muda na hora.
+   #111: o card de Produzindo ganha "Entregar": o card vai para Entregue (e, no Trello, para a saída da praça). #382:
+   sem aviso de arte faltando: Entregue vale como pronto. A mudança aparece na hora.
    #112: no computador e no tablet, o card também muda arrastando, entre as colunas do mesmo bloco, com o mesmo efeito
-   dos botões (e o mesmo aviso de arte faltando). Depois de cada mudança, a caixinha de desfazer: desfazer é a ação
+   dos botões. Depois de cada mudança, a caixinha de desfazer: desfazer é a ação
    contrária, no servidor, só da última mudança da pessoa; a tela mostra na hora e volta atrás se o servidor recusa. No
    celular, nada de arrastar: os botões, no tamanho do dedo.
    #113: cada bloco se recolhe numa coluna estreita, só com a sigla e a contagem de cada coluna (no celular, uma linha);
@@ -163,7 +161,7 @@ export { diaEscrito, hojeEmSaoPaulo, prazoEscrito };
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** "3 artes"; com arte marcada no checklist, "1/3 artes" (#284); sem a lista, nada (a mesma da claquete da Pauta). */
-const artesEscritas = ({ aProduzir, entregues }: CardDaProducao['artes']) => artesNaClaquete(aProduzir, entregues);
+const artesEscritas = ({ artes: { aProduzir, entregues }, etapa }: CardDaProducao) => artesNaClaquete(aProduzir, entregues, etapa);
 
 /** O que o botão diz e a classe dele, pela etapa para onde leva (o rótulo é o do card aberto). #217: no card, a volta e
     a entrega são o texto com a seta para o lado do destino, na mesma linha: "← Entrada" (a seta antes) à esquerda e
@@ -199,13 +197,12 @@ function BotaoDeMudar({ etapa, acoes }: { etapa: ColunaDoBloco; acoes: Acoes }) 
   );
 }
 
-/** Os botões do card (para onde cada um leva), com a mudança a caminho, e o aviso de arte faltando aberto. */
+/** Os botões do card (para onde cada um leva), com a mudança a caminho. */
 interface Acoes {
   para: readonly ColunaDoBloco[];
   indo: boolean;
   fazer: (etapa: ColunaDoBloco) => void;
-  aviso: { faltam: string[]; entregar: () => void; voltar: () => void } | null;
-  /** começar a arrastar o card (#112); null quando não dá (celular, mudança a caminho, aviso aberto) */
+  /** começar a arrastar o card (#112); null quando não dá (celular, mudança a caminho) */
   arrastar: ((sim: boolean) => void) | null;
 }
 
@@ -257,35 +254,6 @@ function useNoCelular() {
   return sim;
 }
 
-/** O aviso ao entregar (#111): as artes do checklist que não estão marcadas, e as duas saídas. */
-function AvisoDeFalta({ aviso, indo, focar = false }: { aviso: NonNullable<Acoes['aviso']>; indo: boolean; /** no card aberto (#266): o foco vai para o "Entregar assim mesmo" */ focar?: boolean }) {
-  const n = aviso.faltam.length;
-  const assim = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (focar) assim.current?.focus({ preventScroll: true });
-  }, [focar]);
-  return (
-    <div className="prod-aviso" role="alert" aria-label="Arte faltando no checklist">
-      <p className="prod-aviso-texto">
-        {n === 1 ? 'Falta marcar 1 arte no checklist:' : `Faltam marcar ${n} artes no checklist:`}
-      </p>
-      <ul className="prod-aviso-artes">
-        {aviso.faltam.map((a) => (
-          <li key={a}>{a}</li>
-        ))}
-      </ul>
-      <span className="prod-aviso-botoes">
-        <button type="button" ref={assim} className="botao prod-aviso-botao assim-mesmo" disabled={indo} onClick={aviso.entregar}>
-          Entregar assim mesmo
-        </button>
-        <button type="button" className="botao prod-aviso-botao" disabled={indo} onClick={aviso.voltar}>
-          Voltar
-        </button>
-      </span>
-    </div>
-  );
-}
-
 /** Quanto dura a chegada de um bloco (as colunas em cascata, o nome girando). */
 const CHEGADA_MS = 600;
 /** O bloco que acabou de aparecer (#159): a classe da chegada fica só o tempo dela. O navegador recomeça a animação de
@@ -306,8 +274,8 @@ const Alca = () => (
   </span>
 );
 
-/** O clique que abre a Produção (#113): no card, fora dos botões, do link e do aviso de arte faltando. */
-const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).closest('button, a, input, .prod-aviso, .cfg-escolher');
+/** O clique que abre a Produção (#113): no card, fora dos botões e do link. */
+const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).closest('button, a, input, .cfg-escolher');
 
 /** O designer da pessoa logada (#171): o card em que ela é designer fica destacado, como a sua linha na Pauta. Nas
     Produções da edição (#236), o editor: o card da claquete dela na pauta. */
@@ -360,7 +328,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   // as versões refeitas com o apelido de agora (#154): a edição à mão na Produção aberta vale na hora
   const versoes = versoesDoCard(c);
   const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete'}</span>;
-  const artes = artesEscritas(c.artes);
+  const artes = artesEscritas(c);
   const arrastar = acoes?.arrastar ?? null;
   // o seu card (#171): o fundo levemente tingido; o seu nome na cor de destaque (#299, sem o "você" à mão)
   const voce = useContext(VoceNasProducoes);
@@ -483,17 +451,13 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
           {c.semCard && <span className="prod-sem-card">sem card</span>}
         </span>
       )}
-      {acoes?.aviso ? (
-        <AvisoDeFalta aviso={acoes.aviso} indo={acoes.indo} />
-      ) : (
-        (acoes || antesDosBotoes) && (
-          <span className={`prod-acoes${acoes?.para.some((e) => DO_BOTAO[e].seta) ? ' setas' : ''}`}>
-            {antesDosBotoes}
-            {acoes?.para.map((etapa) => (
-              <BotaoDeMudar key={etapa} etapa={etapa} acoes={acoes} />
-            ))}
-          </span>
-        )
+      {(acoes || antesDosBotoes) && (
+        <span className={`prod-acoes${acoes?.para.some((e) => DO_BOTAO[e].seta) ? ' setas' : ''}`}>
+          {antesDosBotoes}
+          {acoes?.para.map((etapa) => (
+            <BotaoDeMudar key={etapa} etapa={etapa} acoes={acoes} />
+          ))}
+        </span>
       )}
       {extra}
       {/* o status por último (#223): a bolinha da etapa e o rótulo */}
@@ -507,10 +471,9 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   );
 }
 
-/** Os botões da etapa no card aberto (#160): os mesmos do card, com o aviso de arte faltando. */
+/** Os botões da etapa no card aberto (#160): os mesmos do card. */
 export function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
   if (!acoes) return null;
-  if (acoes.aviso) return <AvisoDeFalta aviso={acoes.aviso} indo={acoes.indo} focar />;
   return (
     <span className="prod-acoes pa-acoes">
       {acoes.para.map((etapa, i) => (
@@ -720,30 +683,17 @@ function DivisoriaDoDia({ dia, n, hoje, recolhida, alternar }: { dia: string | n
 
 /** O Produzir, o Entregar e a volta para a Entrada de um card (#110, #111, #112), com o desfazer: a peça única das
     Produções e do Hoje (#269). A tela muda na hora (`aplicar`); com a resposta, fica o card que o servidor diz;
-    recusado, volta atrás, diz o motivo e lê de novo (`reler`). A entrega com arte faltando volta com as que faltam: o
-    card fica onde estava, com o aviso. Feita, a caixinha de desfazer abre com ela. */
+    recusado, volta atrás, diz o motivo e lê de novo (`reler`). Feita, a caixinha de desfazer abre com ela. */
 export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string | null; aplicar: (c: CardDaProducao) => void; reler: () => void }) {
   // a recusa da última mudança (o motivo), e os cards com a mudança a caminho do servidor
   const [recusa, setRecusa] = useState('');
   const [indo, setIndo] = useState<ReadonlySet<string>>(new Set());
-  // o aviso de arte faltando (#111) aberto em cada card: as artes que faltam
-  const [avisos, setAvisos] = useState<ReadonlyMap<string, string[]>>(new Map());
   // a caixinha de desfazer (#112)
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
   const aplicarAgora = useRef(aplicar);
   aplicarAgora.current = aplicar;
   const relerAgora = useRef(reler);
   relerAgora.current = reler;
-  const comAviso = useCallback(
-    (id: string, faltam: string[] | null) =>
-      setAvisos((m) => {
-        const n = new Map(m);
-        if (faltam) n.set(id, faltam);
-        else n.delete(id);
-        return n;
-      }),
-    [],
-  );
   const comIndo = useCallback(
     (id: string, sim: boolean) =>
       setIndo((s) => {
@@ -756,30 +706,22 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
   );
   /** Pegar, voltar ou entregar, como o designer ligado à pessoa. */
   const mudar = useCallback(
-    (c: CardDaProducao, etapa: ColunaDoBloco, assimMesmo = false) => {
+    (c: CardDaProducao, etapa: ColunaDoBloco) => {
       if (!designer) return;
       const eu = nomeComparavel(designer);
       const outros = c.designers.filter((d) => nomeComparavel(d) !== eu);
       const designers = etapa === 'produzindo' ? [...outros, designer] : etapa === 'entrada' ? outros : c.designers;
       const naHora: CardDaProducao = { ...c, etapa, designers };
-      // o card que já mostra arte faltando espera o servidor (que pode devolver o aviso), para não ir e voltar
-      const naHoraMesmo = etapa !== 'entregue' || assimMesmo || !faltaArte(c);
       setRecusa('');
       setDesfazivel(null);
-      comAviso(c.id, null);
       comIndo(c.id, true);
-      if (naHoraMesmo) aplicarAgora.current(naHora);
-      mudarEtapaDaProducao(c.id, etapa, assimMesmo)
+      aplicarAgora.current(naHora);
+      mudarEtapaDaProducao(c.id, etapa)
         .then(
           (r) => {
-            if (r.faltam?.length) {
-              aplicarAgora.current(r.producao ?? c);
-              comAviso(c.id, r.faltam);
-            } else {
-              const depois = r.producao ?? naHora;
-              aplicarAgora.current(depois);
-              setDesfazivel({ antes: c, depois, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
-            }
+            const depois = r.producao ?? naHora;
+            aplicarAgora.current(depois);
+            setDesfazivel({ antes: c, depois, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
           },
           (e) => {
             aplicarAgora.current(c);
@@ -790,7 +732,7 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
         )
         .finally(() => comIndo(c.id, false));
     },
-    [designer, comAviso, comIndo],
+    [designer, comIndo],
   );
   /** Desfazer (#112): o card volta na hora para onde estava; o servidor faz a ação contrária. Recusado, o card fica
       como estava depois da mudança, e a tela diz o motivo. */
@@ -810,19 +752,16 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
       )
       .finally(() => comIndo(d.antes.id, false));
   };
-  /** Os botões do card: para onde ele vai (`para` filtra, o Hoje só entrega), a mudança a caminho e o aviso de arte
-      faltando (fora, com `semAviso`: o card aberto mostra o dele no pé, #266); `arrastar` é o das colunas (#112). */
-  const acoes = (c: CardDaProducao, { semAviso = false, arrastar = null, para = (e) => e }: { semAviso?: boolean; arrastar?: ((sim: boolean) => void) | null; para?: (etapas: readonly ColunaDoBloco[]) => readonly ColunaDoBloco[] } = {}): Acoes => {
-    // o aviso fica só enquanto o card não foi entregue (a releitura pode trazer a entrega feita por outra pessoa)
-    const faltam = c.etapa === 'entregue' || semAviso ? undefined : avisos.get(c.id);
+  /** Os botões do card: para onde ele vai (`para` filtra, o Hoje só entrega) e a mudança a caminho; `arrastar` é o das
+      colunas (#112). */
+  const acoes = (c: CardDaProducao, { arrastar = null, para = (e) => e }: { arrastar?: ((sim: boolean) => void) | null; para?: (etapas: readonly ColunaDoBloco[]) => readonly ColunaDoBloco[] } = {}): Acoes => {
     const vai = indo.has(c.id);
     return {
       para: para(BOTOES_DO_CARD[c.etapa]),
       indo: vai,
       fazer: (etapa) => mudar(c, etapa),
-      aviso: faltam ? { faltam, entregar: () => mudar(c, 'entregue', true), voltar: () => comAviso(c.id, null) } : null,
-      // nada de arrastar o card com a mudança a caminho ou com o aviso aberto
-      arrastar: vai || faltam ? null : arrastar,
+      // nada de arrastar o card com a mudança a caminho
+      arrastar: vai ? null : arrastar,
     };
   };
   /** A caixinha do desfazer da última mudança, para a `CaixinhaDoDesfazer`. */
@@ -1046,7 +985,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   /** Pegar, voltar ou entregar (a peça única, `useEtapaDoCard`); nas Produções da edição (#236), o estado da edição. */
   const etapa = useEtapaDoCard({ designer, aplicar: (c) => setLido((t) => t && comOCard(t, c)), reler: () => reler.current() });
   const { recusa, setRecusa, comIndo, setDesfazivel } = etapa;
-  const mudar = (c: CardDaProducao, para: ColunaDoBloco, assimMesmo = false) => (edicao ? mudarAEdicao(c, para) : etapa.mudar(c, para, assimMesmo));
+  const mudar = (c: CardDaProducao, para: ColunaDoBloco) => (edicao ? mudarAEdicao(c, para) : etapa.mudar(c, para));
   /** O estado da edição da claquete (#236), pelo card da tela: o mesmo do "Entregar" e do estado do cabeçalho do card aberto
       (a rota do #233). Muda na hora, com a caixinha do desfazer; recusado, volta atrás e diz o motivo. Depois, a pauta é
       relida (o card aberto e a Pauta dizem o mesmo). */
@@ -1130,11 +1069,11 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       });
   };
   /** As ações do card; `bloco`, o bloco do Kanban em que ele está (o arrasto só solta nele). */
-  const acoes = (c: CardDaProducao, noCardAberto = false, bloco = ''): Acoes | null => {
+  const acoes = (c: CardDaProducao, bloco = ''): Acoes | null => {
     if (!mexe) return null;
-    const a = etapa.acoes(c, { semAviso: !noCardAberto && aberta?.card.id === c.id, arrastar: (sim) => setArrasto(sim ? { card: c, bloco, sobre: null } : null) });
+    const a = etapa.acoes(c, { arrastar: (sim) => setArrasto(sim ? { card: c, bloco, sobre: null } : null) });
     // no celular, só os botões (#112)
-    return { ...a, fazer: (para) => mudar(c, para), aviso: a.aviso && { ...a.aviso, entregar: () => mudar(c, 'entregue', true) }, arrastar: noCelular ? null : a.arrastar };
+    return { ...a, fazer: (para) => mudar(c, para), arrastar: noCelular ? null : a.arrastar };
   };
   // o filtro por campanha (#179): as praças de sempre, só com as Produções dela; o nome, o das etiquetas (a renomeada)
   // #350: na busca, a tela só com os cards que batem (e as entregues antigas que o servidor achou), antes dos filtros
@@ -1301,13 +1240,13 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // o prazo no card (#222): muda na hora, com a caixinha do desfazer
   const prazo = useDefinirPrazo(mudouNoCard);
   /* O espaço pega o card (#161): o card sob o mouse, se ele tem o "Produzir" à mão (a pessoa ligada a um designer, o card
-     na Entrada, sem mudança a caminho nem aviso aberto). Num campo de texto, num diálogo (a Produção aberta) ou com o
+     na Entrada, sem mudança a caminho). Num campo de texto, num diálogo (a Produção aberta) ou com o
      foco num botão ou num link, o espaço é do que tem o foco. */
   const pegarPeloEspaco = useRef<(id: string) => void>(() => {});
   pegarPeloEspaco.current = (id) => {
     const c = lido?.blocos.flatMap((b) => b.colunas.entrada).find((x) => x.id === id);
     const a = c && acoes(c);
-    if (c && a && !a.indo && !a.aviso && a.para.includes('produzindo')) mudar(c, 'produzindo');
+    if (c && a && !a.indo && a.para.includes('produzindo')) mudar(c, 'produzindo');
   };
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -1350,7 +1289,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       b={b}
       entregueDias={lido?.entregueDias ?? 0}
       hoje={hoje}
-      acoes={(c) => acoes(c, false, b.praca)}
+      acoes={(c) => acoes(c, b.praca)}
       solta={solta}
       pedir={pedir && (porPraca ? (b.semOpcao || pode('pedir-arte', b.praca) ? pedir : undefined) : (_praca, el) => pedir('', el))}
       bloco={{
@@ -1534,7 +1473,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                 hoje={hoje}
                 voce={designer}
                 recusa={recusa}
-                etapa={<BotoesDaEtapa acoes={acoes(cardAberto, true)} />}
+                etapa={<BotoesDaEtapa acoes={acoes(cardAberto)} />}
                 mudou={mudouNoCard}
                 fechar={fecharAberta}
               />
