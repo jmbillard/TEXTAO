@@ -73,6 +73,8 @@ export interface Papel {
   /** #383: bate ponto (o turno com horário, na escala da arte). Sem a marca, bate: os papéis de antes seguem como
       estavam. É do próprio papel: não vem da base. */
   batePonto?: boolean;
+  /** #394: faz plantão (a escala da arte oferece o plantão a quem o tem). Sem a marca, faz. É do próprio papel. */
+  fazPlantao?: boolean;
 }
 
 /** O papel bate ponto (#383)? Sem a marca, bate. */
@@ -82,6 +84,17 @@ export const batePonto = (papel: { batePonto?: boolean } | null | undefined) => 
     turno e sem horário, e cada dia trabalhado conta uma diária inteira. */
 export const semPontoDe = (pessoas: readonly { email: string; papel: string }[], papeis: readonly { id: string; batePonto?: boolean }[]): string[] =>
   pessoas.filter((p) => { const papel = papeis.find((x) => x.id === p.papel); return !!papel && !batePonto(papel); }).map((p) => p.email.trim().toLowerCase());
+
+/** O papel faz plantão (#394)? Sem a marca, faz. */
+export const fazPlantao = (papel: { fazPlantao?: boolean } | null | undefined) => papel?.fazPlantao !== false;
+
+/** Os e-mails (minúsculos) das pessoas cujo papel não faz plantão (#394): a escala da arte não lhes oferece o plantão, e
+    o servidor recusa. */
+export const semPlantaoDe = (pessoas: readonly { email: string; papel: string }[], papeis: readonly { id: string; fazPlantao?: boolean }[]): string[] =>
+  pessoas.filter((p) => { const papel = papeis.find((x) => x.id === p.papel); return !!papel && !fazPlantao(papel); }).map((p) => p.email.trim().toLowerCase());
+
+/** O Designer IV (#394), pelo nome ("Designer IV" ou "Designer 4", sem caixa): um papel que o administrador cria. */
+export const ehDesignerIV = (nome: string) => /^DESIGNER ?(IV|4)$/.test(nomeComparavel(nome));
 
 /** A base de quem trabalha: ver, revisar e enviar (roteiros e filmes), comentar e cadastrar (o que todo mundo logado
     fazia antes do #203), e ver o Arquivo de roteiros (#206). */

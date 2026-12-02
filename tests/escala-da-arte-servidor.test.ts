@@ -125,7 +125,8 @@ describe('a escala da arte no servidor (#224)', () => {
     // o padrão: o turno que vier não fica
     const r = await padrao(pri, { email: LIA, turno: 'manha', dias: [1, 2, 3] });
     expect((await r.json()).padrao).toEqual({ email: LIA, turno: null, dias: [1, 2, 3] });
-    expect((await ler()).semPonto).toEqual([LIA]);
+    // #394: o Produtor do design também não bate ponto (a migração única)
+    expect((await ler()).semPonto.sort()).toEqual([LIA, PRI].sort());
     expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-11-30`)).json()).toEqual({ trabalhou: true, motivo: 'padrao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
     // o plantão sem turno; a troca recusada; a folga continua
     expect((await marcar(pri, { email: LIA, tipo: 'plantao', de: '2026-12-05' })).status).toBe(201);
@@ -137,7 +138,7 @@ describe('a escala da arte no servidor (#224)', () => {
     expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-12-01`)).json()).toMatchObject({ trabalhou: false, motivo: 'folga' });
     // ligou de novo: volta ao turno (que é preciso escolher)
     await papeis({ acao: 'ponto', papel: 'estagiario', liga: true });
-    expect((await ler()).semPonto).toEqual([]);
+    expect((await ler()).semPonto).toEqual([PRI]);
     expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-11-30`)).json()).toMatchObject({ trabalhou: false, motivo: 'sem-padrao' });
   });
 
@@ -195,5 +196,34 @@ describe('a escala da arte no servidor (#224)', () => {
     expect((await pri(`/api/escala-da-arte/supervisao/trocas/${troca.id}/voltar`, { method: 'POST' })).status).toBe(200);
     expect((await ler(rui, '2026-12-07')).supervisao.trocas).toHaveLength(2);
     expect((await pri('/api/escala-da-arte/supervisao/trocas/nao-existe', { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('#394: o papel sem "Faz plantão": a escala não lhe oferece o plantão e o servidor recusa; a folga continua', async () => {
+    const EVA = 'eva.estagio@empresa.com';
+    const eva = como(EVA);
+    await eva('/api/eu');
+    const papeis = (corpo: object) => chefe('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(corpo) });
+    const criado = await papeis({ acao: 'criar', nome: 'Estagiário de plantão', permissoes: ['ver'], base: 'designer' });
+    const id = (await criado.json()).papel.id;
+    expect((await papel(EVA, id)).status).toBe(200);
+    expect((await (await chefe('/api/configuracao/papeis')).json()).papeis.find((p: { id: string }) => p.id === id).fazPlantao).toBe(true);
+    const desligou = await papeis({ acao: 'plantao', papel: id, liga: false });
+    expect(desligou.status).toBe(200);
+    expect((await desligou.json()).papel).toMatchObject({ id, fazPlantao: false });
+    expect((await ler()).semPlantao).toEqual([EVA]);
+    const recusa = await marcar(pri, { email: EVA, tipo: 'plantao', de: '2026-12-12', turno: 'plantao-12h' });
+    expect(recusa.status).toBe(400);
+    expect((await recusa.json()).erro).toMatch(/não faz plantão/);
+    expect((await marcar(pri, { email: EVA, tipo: 'folga', de: '2026-12-14' })).status).toBe(201);
+    await papeis({ acao: 'plantao', papel: id, liga: true });
+    expect((await ler()).semPlantao).toEqual([]);
+    expect((await marcar(pri, { email: EVA, tipo: 'plantao', de: '2026-12-12', turno: 'plantao-12h' })).status).toBe(201);
+  });
+
+  it('#394: supervisionar o plantão num dia de folga conta como dia trabalhado (a resposta do dia)', async () => {
+    expect((await pri('/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRI], inicio: '2026-12-19' }) })).status).toBe(200);
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${PRI}&dia=2026-12-20`)).json()).toMatchObject({ trabalhou: true, motivo: 'supervisao', turno: null });
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${ANA}&dia=2026-12-20`)).json()).toMatchObject({ trabalhou: false });
+    expect((await pri('/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [], inicio: null }) })).status).toBe(200);
   });
 });

@@ -76,6 +76,18 @@ describe('o retrato do plantão (#389)', () => {
     ]);
   });
 
+  it('#394: quem não bate ponto vai com o horário total do plantão do dia; o supervisor (no dia de folga) não entra como quem trabalha', () => {
+    const LIA = 'lia.sem.ponto@empresa.com';
+    const comLia = { ...escala, semPonto: [SUP, LIA], supervisao, excecoes: [...escala.excecoes, { id: 'x4', email: LIA, tipo: 'plantao', de: SAB, ate: SAB, turno: null, observacao: '' }] };
+    const r = retratoDoPlantao({ plantao, pessoas: [...PESSOAS, { email: LIA, nome: 'Lia Sem Ponto' }], escala: comLia, turnos: TURNOS, supervisao });
+    expect(r.dias[0].pessoas).toEqual([
+      { email: ANA, nome: 'Ana Lima', horario: 'De 8h às 17h' },
+      { email: LIA, nome: 'Lia Sem Ponto', horario: 'De 8h às 21h' },
+      { email: BIA, nome: 'Bia Souza', horario: 'De 12h às 21h' },
+    ]);
+    expect(r.dias[1].pessoas.map((p: { email: string }) => p.email)).toEqual([BIA]);
+  });
+
   it('no feriado, só quem está de plantão (o padrão do dia de semana não entra)', () => {
     const r = retratoDoPlantao({ plantao: { chave: NATAL, dias: [NATAL] }, pessoas: PESSOAS, escala: { ...escala, excecoes: [{ id: 'x9', email: BIA, tipo: 'plantao', de: NATAL, ate: NATAL, turno: 'plantao-12h', observacao: '' }] }, turnos: TURNOS, supervisao });
     expect(r.dias).toEqual([{ dia: NATAL, pessoas: [{ email: BIA, nome: 'Bia Souza', horario: 'De 12h às 21h' }] }]);

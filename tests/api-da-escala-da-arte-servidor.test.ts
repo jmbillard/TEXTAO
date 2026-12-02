@@ -157,7 +157,8 @@ describe('a API da escala da arte (#385)', () => {
     expect(escala.pessoas.map((p: { email: string; bate_ponto: boolean }) => [p.email, p.bate_ponto]).sort()).toEqual([
       [ANA, true],
       [LIA, false],
-      [PRI, true],
+      // #394: o Produtor do design não bate ponto (a migração única)
+      [PRI, false],
     ]);
     expect(escala.turnos.map((t: { id: string }) => t.id)).toEqual(['manha', 'noite']);
     expect(escala.turnos_de_plantao.map((t: { id: string }) => t.id)).toEqual(['plantao-8h', 'plantao-10h', 'plantao-12h']);

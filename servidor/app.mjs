@@ -146,7 +146,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca, semPontoDe } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -4012,8 +4012,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** Quem não bate ponto (#383): os e-mails das pessoas cujo papel tem a marca desligada. */
   const semPontoDaArte = () => semPontoDe(papeis.pessoas(), papeis.papeis());
-  /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias. */
-  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao') });
+  /** Quem não faz plantão (#394): os e-mails das pessoas cujo papel tem a marca "Faz plantão" desligada. */
+  const semPlantaoDaArte = () => semPlantaoDe(papeis.pessoas(), papeis.papeis());
+  /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias.
+      #394: com quem não faz plantão e a supervisão do plantão (supervisionar num dia de folga conta como trabalhado; o
+      sábado antes do domingo do começo vai junto, a chave do fim de semana é o sábado). */
+  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, semPlantao: semPlantaoDaArte(), turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao'), supervisao: escalaDaArte.supervisao(diaVizinho(de, -1), ate) });
 
   /** O plantão da arte que começa no dia (#389: o fim de semana pelo sábado, ou o feriado), com o retrato (o supervisor
       e quem trabalha em cada dia, com o horário) e se está confirmado; null quando nenhum começa ali. */
@@ -4176,7 +4180,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const conferir = (corpo) => {
       const pessoa = daPessoaDaArte(corpo.email);
       if (!pessoa) return [404, { erro: NAO_E_DA_ARTE }];
-      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email), turnosDePlantao: dePlantao });
+      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email), semPlantao: semPlantaoDaArte().includes(pessoa.email), turnosDePlantao: dePlantao });
       return 'erro' in r ? [400, { erro: r.erro }] : { pessoa, excecao: r.excecao };
     };
     return {
@@ -5082,7 +5086,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Os papéis (#203), na Configuração, só para administradores. GET: os papéis, cada um com as permissões e quantas
    * pessoas têm. POST { acao }: "criar" { nome, permissoes? }, "renomear" { papel, nome }, "permissao" { papel,
    * permissao, liga }, "base" { papel, base } (o papel de base, #215: null tira), "ponto" { papel, liga } (a marca "bate
-   * ponto", #383) e "apagar" { papel } (os fixos e a
+   * ponto", #383), "plantao" { papel, liga } (a marca "faz plantão", #394) e "apagar" { papel } (os fixos e a
    * base de outro não saem; quem tinha volta a esperar como Convidado). Cada um
    * vale na hora para todo mundo e entra no histórico. Responde { papeis, papel? }.
    */
@@ -5102,6 +5106,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const r = papeis.mudarPonto(id, corpo.liga === true);
         papel = r.papel;
         if (r.antes !== papel.batePonto) anotarNosPapeis(eu, `${papel.nome} · bate ponto`, r.antes ? 'bate ponto' : 'sem ponto', papel.batePonto ? 'bate ponto' : 'sem ponto');
+      } else if (acao === 'plantao') {
+        // #394: a marca "faz plantão" do papel
+        const r = papeis.mudarPlantao(id, corpo.liga === true);
+        papel = r.papel;
+        if (r.antes !== papel.fazPlantao) anotarNosPapeis(eu, `${papel.nome} · faz plantão`, r.antes ? 'faz plantão' : 'sem plantão', papel.fazPlantao ? 'faz plantão' : 'sem plantão');
       } else if (acao === 'renomear') {
         const r = papeis.renomear(id, corpo.nome);
         papel = r.papel;

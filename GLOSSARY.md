@@ -643,7 +643,11 @@ o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a
 IV e o Produtor do design; a marca não mexe nos papéis): uma pessoa por fim de semana, na ordem que quem cuida da escala
 definiu, a partir de uma data de início (o primeiro fim de semana a partir dela). Por cima do rodízio, as **exceções à
 mão**: a troca do supervisor de um fim de semana e o supervisor de um **feriado** (um dia fora do fim de semana). O
-rodízio continua depois da exceção, sem se deslocar. Muda quem tem a permissão `escala-arte`. A escala da arte mostra
+rodízio continua depois da exceção, sem se deslocar. **O rodízio não pula sozinho** (#394): quando o supervisor da vez
+está de folga ou de férias no dia, a linha da supervisão avisa ("de folga", "de férias", com a bolinha da falta) para
+alguém trocar à mão. **Supervisionar num dia de folga** (o dia fora do padrão, a folga marcada ou sem padrão; nas férias,
+não) **conta como dia trabalhado** (#394): sem turno nem horário, com a marca "supervisão", e entra nas **diárias**; no
+cartão do plantão, o supervisor vai no cabeçalho, não entre quem trabalha. Muda quem tem a permissão `escala-arte`. A escala da arte mostra
 quem supervisiona cada fim de semana; a Minha escala, os plantões em que a pessoa supervisiona. A regra é
 `supervisaoNoDia` (`src/modelo/supervisaoDoPlantao.ts`).
 _Evitar_: escala do plantão, plantonista (o plantão é o dia trabalhado; a supervisão é outra coisa)
@@ -660,7 +664,18 @@ plantões já marcados. Não são os **turnos da arte** (os do padrão e da troc
 arte não batem ponto (o Designer IV, o Produtor do design, o estagiário): na **escala da arte**, só os dias, e nas
 **diárias**, cada dia trabalhado conta 1 inteiro. A marca fica no papel, e não na pessoa, porque é como a empresa faz
 (e leva o cargo ao Microsoft 365 depois). Os papéis nascem batendo ponto e os de antes seguem batendo; o administrador
-liga e desliga por papel, no editor de Papéis. É do próprio papel: não vem do **papel de base**.
+liga e desliga por papel, no editor de Papéis. É do próprio papel: não vem do **papel de base**. Uma migração única
+(#394) desligou a marca no Produtor do design e no Designer IV (o papel chamado "Designer IV" ou "Designer 4", se
+existe); depois dela, o administrador liga e desliga à vontade.
+No **plantão**, quem não bate ponto tem o **horário total do plantão do dia** (#394): do primeiro início ao último fim
+entre quem bate ponto e está de plantão no dia (o plantão marcado; no fim de semana, quem trabalha). Aparece na escala da
+arte, na Minha escala e no **cartão do plantão**; sozinho no plantão, fica sem horário.
+
+**Faz plantão** (#394): a marca do papel, ao lado de **Bate ponto** (no tema "Ponto e plantão" dos Papéis), que diz se
+quem o tem fica de plantão. Nasce ligada em todos os papéis; o administrador a desliga (no Estagiário, por exemplo).
+Desligada, a escala da arte não oferece o plantão a quem tem o papel e o servidor recusa o plantão (pela tela e pela
+**API da escala da arte**); a folga, as férias e o que já estava marcado continuam. É do próprio papel, como o ponto.
+_Evitar_: escala de plantão, plantonista
 **O Redator não se mistura** (#326): ninguém é Redator (escrever roteiros) e Editor (editar chamadas), nem Redator e
 Designer (atribuir arte). Nenhum papel junta essas permissões, nem pela base; o Editor e o Designer juntos, sim. Os
 Produtores herdam só os da sua equipe, e o Administrador continua com tudo. Em Configuração › Pessoas e papéis, o
@@ -985,7 +1000,12 @@ período, é **sem escala**, e não 0 (#366): o 0 é só para quando havia escal
 ou o período fora do turno). O card mostra "sem escala" como texto de apoio, com os nomes de quem está sem escala no
 title; a API das Produções, que só dá número, dá null. Quem não **bate ponto** (#383, ver **Papel**) não tem horário:
 cada dia que ele trabalha (o do padrão e o do plantão) e que toca o período da peça conta 1 inteiro, sem fração de
-hora; a folga e as férias não contam, e com outros designers vale, em cada dia, a maior fração. Não fica guardada: mudou a escala, mudam as diárias. A regra é
+hora; a folga e as férias não contam, e com outros designers vale, em cada dia, a maior fração. **A ponta** (#394): o
+dia sem horário que a peça não ocupa inteiro (o primeiro ou o último) só conta se a peça ficou nele ao menos meio dia
+(12 horas); quando nenhum dia conta assim, conta 1, o dia em que ela mais ficou (das 23h50 à 0h10 dá 1 diária, não 2).
+A mesma regra vale para o dia da **supervisão do plantão** num dia de folga, que conta como trabalhado. **Quem pegou e
+saiu** (#394): o designer que já saiu da peça e ficou nela menos de 1 hora, somando as idas, não entra nas diárias nem
+no "sem escala"; quem ainda está na peça entra sempre. Não fica guardada: mudou a escala, mudam as diárias. A regra é
 `diariasDaPeca` (`src/modelo/diarias.ts`).
 _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
