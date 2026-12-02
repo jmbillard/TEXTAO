@@ -115,6 +115,9 @@ export interface Meta {
   jaExiste?: string[];
   /** Artes que quem revisa decidiu não produzir (pela chave): ficam no texto, saem do checklist, sem dizer que existem. */
   naoProduzir?: string[];
+  /** #372: as artes fora do texto que quem revisa incluiu pelo "+ arte" antes de o card existir (um QR Code, a proposta
+      da arte), pelo nome: vão junto quando o card for criado. A que o texto marcar depois vale como a do texto. */
+  artesForaDoTexto?: string[];
   /** Artes do acervo (que já viriam riscadas) que quem revisa mandou produzir de novo (↺), pela chave. */
   produzir?: string[];
   /** Complexidade de cada arte a produzir (pela chave): só MÉDIA (2) e ALTA (3) ficam guardadas; a ausência é BAIXA. */

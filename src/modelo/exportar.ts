@@ -453,6 +453,34 @@ export function artesUnicas(artes: ArteSaida[]): ArteUnica[] {
 
 /** O que vai ao Trello: cada arte uma vez, menos as que não vão ser produzidas (✕). A que já existe (✓, ou do acervo)
     vai marcada (fora do checklist, na linha JÁ EXISTEM); cada uma leva a sua complexidade. */
+/**
+ * As artes fora do texto da revisão sem Produção (#372): as incluídas pelo "+ arte" (`meta.artesForaDoTexto`) que o texto
+ * não marca (pela chave). Marcada no texto depois, a arte vale como a do texto.
+ */
+export function artesForaDoTextoDaRevisao(saida: Saida, meta: Pick<Meta, 'artesForaDoTexto'>): string[] {
+  const doTexto = new Set(saida.artes.map((a) => chaveDeArte(a.texto)));
+  return (meta.artesForaDoTexto ?? []).filter((n) => !doTexto.has(chaveDeArte(n)));
+}
+
+/** #372: a arte fora do texto incluída na revisão sem Produção (o nome em maiúsculas; a mesma, pela chave, não repete). */
+export function incluirForaDoTexto(meta: Pick<Meta, 'artesForaDoTexto'>, nome: string): Pick<Meta, 'artesForaDoTexto'> {
+  const n = nome.replace(/\s+/g, ' ').trim().toUpperCase();
+  const atuais = meta.artesForaDoTexto ?? [];
+  if (!n || atuais.some((a) => chaveDeArte(a) === chaveDeArte(n))) return { artesForaDoTexto: atuais };
+  return { artesForaDoTexto: [...atuais, n] };
+}
+
+/** #372: tira a arte fora do texto incluída na revisão sem Produção. */
+export function tirarForaDoTexto(meta: Pick<Meta, 'artesForaDoTexto'>, nome: string): Pick<Meta, 'artesForaDoTexto'> {
+  return { artesForaDoTexto: (meta.artesForaDoTexto ?? []).filter((a) => chaveDeArte(a) !== chaveDeArte(nome)) };
+}
+
+/** As artes que vão ao card no envio (#372): as do texto (`artesDoEnvio`) e, depois, as fora do texto da revisão. */
+export function artesParaOCard(saida: Saida, meta: Meta) {
+  const fora = artesForaDoTextoDaRevisao(saida, meta).map((texto) => ({ texto, tipo: '', tipos: [] as string[], existe: false, complexidade: complexidadeDaArte(meta, chaveDeArte(texto)) }));
+  return [...artesDoEnvio(saida, meta), ...fora];
+}
+
 export function artesDoEnvio(saida: Saida, meta: Meta) {
   const jaExiste = chavesQueExistem(meta);
   const fora = new Set(meta.naoProduzir ?? []);
