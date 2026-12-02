@@ -2472,6 +2472,10 @@ export interface ClaquetesDoMontar {
 export const escolherAClaquete = (dia: string, claquete: string, onde: { posicao?: string; antesDe?: string | null; id?: string } = {}) => naColuna(dia, 'escolher', { claquete, ...onde });
 /** As claquetes das Produções perto do dia que ainda não estão nele e o que o Teable tem no dia e não casa (#199). */
 export const lerAsClaquetesDoMontar = (dia: string) => pedir<ClaquetesDoMontar>(`/api/montar-pauta/claquetes?dia=${dia}`);
+/** "Para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta. */
+export const lerParaEscalar = () => pedir<{ claquetes: ClaqueteParaEscolher[] }>('/api/pauta/para-escalar').then((r) => r.claquetes);
+/** Leva a claquete do "para escalar" para o dia e o editor (#424): no rascunho e, com o dia publicado, na publicação. */
+export const escalarNaPauta = (claquete: string, dia: string, editor: string) => pedir<{ ok: true; publicado: boolean; editor: string }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor }) });
 /** Quais destes textos casam com uma Produção no dia (#199): o colar da planilha só põe no rascunho o que casa. */
 export const quaisCasam = (dia: string, textos: readonly string[]) => pedir<{ casam: boolean[] }>(`/api/montar-pauta/casam?dia=${dia}`, { method: 'POST', body: JSON.stringify({ textos }) }).then((r) => r.casam);
 /** Leva uma claquete de "Para distribuir" para a posição (antes de `antesDe`, ou no fim). */

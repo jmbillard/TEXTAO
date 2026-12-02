@@ -42,3 +42,19 @@ describe('para escalar (#424)', () => {
     expect(paraEscalar([producao('p1', 'Novela Sol 4/12', '2026-12-01T12:00:00Z')], HOJE, semPraca, { comCard: new Set(['p1']) })[0].noTrello).toBe(true);
   });
 });
+
+describe('os escalados sem nada recebem (#424)', () => {
+  it('entram vazios no fim, com o horário da posição; quem já tem coluna não repete', async () => {
+    const { comOsEscalados } = await import('../src/modelo/pautaNaSanfona');
+    const escala = [
+      { dia: HOJE, editor: 'Rui Teixeira', ilha: '', turno: 'Manhã', horario: '6h às 15h', divide: [] },
+      { dia: HOJE, editor: 'Elis Furtado', ilha: '', turno: 'Tarde', horario: '14h às 22h53', divide: [] },
+      { dia: '2026-12-03', editor: 'Gil Moura', ilha: '', turno: 'Tarde', horario: '14h às 22h53', divide: [] },
+    ];
+    const colunas = comOsEscalados([{ editor: 'Rui Teixeira', turno: { inicio: '06:00', fim: '15:00' }, itens: [], infos: [], avisos: [] }], escala, HOJE);
+    expect(colunas.map((c) => [c.editor, c.turno])).toEqual([
+      ['Rui Teixeira', { inicio: '06:00', fim: '15:00' }],
+      ['Elis Furtado', { inicio: '14:00', fim: '22:53' }],
+    ]);
+  });
+});

@@ -1,11 +1,12 @@
 import { colunasDoDia, ehDaPessoa, noArAgora, resumoDaProducao, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
-import { designersDoDia, turnosDoDia } from '../modelo/pautaNaSanfona';
+import { comOsEscalados, designersDoDia, turnosDoDia } from '../modelo/pautaNaSanfona';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import type { TurnoDaEscala } from '../modelo/escala';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ListaDaPauta } from './MesaDaPauta';
 import { Avisos, IlhaDividida, RetratoDaPauta, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
 import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from './pecas';
+import { useEditorQueRecebe, useRecebeNaPauta } from './ParaEscalarNaPauta';
 
 /* O dia da Pauta da edição na sanfona da semana (#378, o protótipo aprovado da rodada 7 do #353):
    - aberto: um cartão por turno (o nome em versalete, o horário e a Conta; um bloco por editor, com a pílula dele, e as
@@ -47,8 +48,10 @@ function BlocoDoEditor({ c, dia, voce, escala, abrir, horarioDoTurno, agora }: {
   // o horário do editor só quando é diferente do do turno (#227); a ilha do dia, da planilha
   const horario = turnoEscrito(c.turno);
   const meta = [horario && horario !== horarioDoTurno ? horario : '', naIlha?.ilha ?? ''].filter(Boolean);
+  // o bloco recebe a claquete arrastada do "para escalar" (#424), só para quem monta a pauta
+  const recebe = useEditorQueRecebe(dia, c.editor);
   return (
-    <div className="pauta-turno-editor" data-editor={c.editor}>
+    <div className={`pauta-turno-editor${recebe.className ?? ''}`} data-editor={c.editor} data-solta={recebe['data-solta']}>
       <div className="pauta-turno-editor-topo">
         <PilulaDoEditor c={c} eu={eu} noAr={noArAgora(dia, c.turno, agora)} />
         {meta.length > 0 && <span className="pauta-turno-editor-meta">{meta.join(' · ')}</span>}
@@ -97,7 +100,9 @@ function DesignersDoDia({ itens }: { itens: readonly LinhaDaPauta[] }) {
 
 /** O dia aberto (e o espiado) da Pauta na sanfona. */
 export function DiaAbertoDaPauta(p: DoDia & { passou: boolean; escala?: readonly EscalaNaPauta[]; turnos?: readonly TurnoDaEscala[]; fora: LeituraDaPauta['fora']; abrir: AbrirClaquete; agora: number }) {
-  const { editores, sobra } = editoresESobra(p);
+  const { editores: comPauta, sobra } = editoresESobra(p);
+  // quem monta a pauta (#424): os escalados sem nada aparecem vazios, para receber a claquete do "para escalar"
+  const editores = useRecebeNaPauta() ? comOsEscalados(comPauta, p.escala, p.dia) : comPauta;
   const turnos = turnosDoDia(editores, { dia: p.dia, escala: p.escala, turnos: p.turnos, voce: p.voce });
   const ausentes = (p.fora ?? []).filter((f) => f.dia === p.dia);
   // as claquetes da Conta do dia (o que sobrou só para quem o vê), na ordem em que o dia se lê: os turnos e o que sobrou

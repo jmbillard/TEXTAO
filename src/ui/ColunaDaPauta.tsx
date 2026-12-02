@@ -191,8 +191,12 @@ interface PropsDasClaquetes {
   /** null enquanto lê */
   claquetes: readonly ClaqueteParaEscolher[] | null;
   erro: string;
-  /** põe em "Para distribuir" */
-  escolher: (c: ClaqueteParaEscolher) => void;
+  /** põe em "Para distribuir" (o "+"); sem ele, sem o "+" (o "para escalar" da Pauta, #424, não tem a lista) */
+  escolher?: (c: ClaqueteParaEscolher) => void;
+  /** o título da caixa (o padrão, "Das Produções"; na Pauta, "Para escalar", #424) e o que diz vazia */
+  rotulo?: string;
+  vazio?: string;
+  className?: string;
   /** o "Pôr em…": uma posição do dia ou "lista" */
   destinos: readonly Destino[];
   porEm: (c: ClaqueteParaEscolher, destino: string) => void;
@@ -205,15 +209,15 @@ interface PropsDasClaquetes {
  * distribuir", tem o "+" (vai para "Para distribuir") e o "Pôr em…" (o caminho no celular e pelo teclado). A lupa da
  * tela filtra a lista: aqui o que não bate sai (é uma lista para achar), em vez de esmaecer.
  */
-export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, porEm, arraste: { iniciar, arrastado } }: PropsDasClaquetes) {
+export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, porEm, arraste: { iniciar, arrastado }, rotulo = 'Das Produções', vazio = 'nenhuma Produção perto do dia', className = '' }: PropsDasClaquetes) {
   const termo = useContext(BuscaNoMontar);
   const [todas, setTodas] = useState(false);
   const batem = (claquetes ?? []).filter((c) => !termo || semAcento(`${c.claquete} ${c.pracas.join(' ')}`).includes(termo));
   const vistas = termo || todas ? batem : batem.slice(0, NA_LISTA);
   return (
-    <section className="coluna-caixa coluna-producoes" aria-label="Claquetes das Produções">
+    <section className={`coluna-caixa coluna-producoes ${className}`.trim()} aria-label={rotulo === 'Das Produções' ? 'Claquetes das Produções' : rotulo}>
       <h2 className="coluna-rotulo">
-        Das Produções {claquetes && <span className="coluna-n">{claquetes.length}</span>}
+        {rotulo} {claquetes && <span className="coluna-n">{claquetes.length}</span>}
       </h2>
       {erro ? (
         <p className="aus-erro" role="alert">
@@ -222,7 +226,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
       ) : !claquetes ? (
         <p className="coluna-ninguem">lendo as Produções…</p>
       ) : !claquetes.length ? (
-        <Vazio className="coluna-ninguem">nenhuma Produção perto do dia</Vazio>
+        <Vazio className="coluna-ninguem">{vazio}</Vazio>
       ) : !batem.length ? (
         <NadaNaBusca termo={termo} onde="nas Produções" className="coluna-ninguem" />
       ) : (
@@ -233,7 +237,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                 // a claquete de outra praça (#212) aparece só para ler: sem arrastar, sem o "Pôr em…" e sem o "+"
                 const travada = motivoDaClaquete(c.pracas);
                 return (
-                <div className={`coluna-claquete coluna-producao${arrastado?.tipo === 'producao' && arrastado.id === c.chave ? ' indo' : ''}${travada ? ' travada' : ''}`} data-chave={c.chave} onPointerDown={travada ? undefined : iniciar({ tipo: 'producao', id: c.chave })}>
+                <div className={`coluna-claquete coluna-producao${escolher ? '' : ' sem-mais'}${arrastado?.tipo === 'producao' && arrastado.id === c.chave ? ' indo' : ''}${travada ? ' travada' : ''}`} data-chave={c.chave} onPointerDown={travada ? undefined : iniciar({ tipo: 'producao', id: c.chave })}>
                   {!travada && <Alca />}
                   {!travada && <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />}
                   <span className="coluna-claquete-corpo">
@@ -246,7 +250,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                     </span>
                     {travada && <SoParaLer motivo={travada} />}
                   </span>
-                  {!travada && (
+                  {!travada && escolher && (
                     <button type="button" className="botao-icone pequeno coluna-mais" aria-label={`Pôr ${c.claquete} em Para distribuir`} title="Pôr em Para distribuir" onClick={() => escolher(c)}>
                       +
                     </button>
