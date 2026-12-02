@@ -8,7 +8,9 @@ import './minimapa.css';
    página rola, com a janela do trecho à vista (a peça comum `MinimapaComJanela`, a mesma do Gantt da campanha). As
    artes na cor da arte no texto, as etiquetas na cor do tipo delas e as artes pendentes (sem o tipo, a arte longa) em
    vermelho. O desenho é uma tela (canvas) refeita só depois que a digitação para (nunca a cada tecla): a medida do
-   texto lê as caixas que o navegador já calculou. Só no computador: quem usa não põe a peça no celular. */
+   texto lê as caixas que o navegador já calculou. Só no computador: quem usa não põe a peça no celular.
+   O movimento (#393): o mapa entra deslizando da lateral quando aparece e sai do mesmo jeito (o Original); ao rolar, a
+   janela acompanha suave (no arrasto, presa ao ponteiro). Com o movimento reduzido, direto. */
 
 /** O tempo sem mudança no texto antes de redesenhar: a digitação nunca espera o desenho. */
 const PAUSA_MS = 260;
@@ -74,9 +76,11 @@ interface Props {
   pendentes: ReadonlySet<string>;
   /** muda quando o documento muda (a versão do editor) */
   versao: number;
+  /** #393: com o texto fora da tela (o Original), o mapa sai deslizando para a lateral, e volta do mesmo jeito */
+  visivel?: boolean;
 }
 
-export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
+export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true }: Props) {
   const tela = useRef<HTMLCanvasElement>(null);
   const [lugar, setLugar] = useState<{ topo: number; altura: number; desenho: number } | null>(null);
   const [janela, setJanela] = useState<JanelaDoMapa>({ ini: 0, fim: 1 });
@@ -213,7 +217,7 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao }: Props) {
   }, [corpo]);
 
   return (
-    <div className="minimapa-trilho" aria-hidden={!lugar || undefined} style={lugar ? { top: lugar.topo, height: lugar.altura } : { visibility: 'hidden' }}>
+    <div className={`minimapa-trilho${lugar ? ' pronto' : ''}${visivel ? '' : ' fora'}`} aria-hidden={!lugar || !visivel || undefined} inert={!visivel || undefined} style={lugar ? { top: lugar.topo, height: lugar.altura } : { visibility: 'hidden' }}>
       <MinimapaComJanela
         eixo="y"
         janela={janela}
