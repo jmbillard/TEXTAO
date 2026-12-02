@@ -14,12 +14,13 @@ import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import { criarVocabulario } from './vocabulario.mjs';
 import { abrirPg, criarPauta } from './pauta.mjs';
+import { criarCargaDaPauta } from './pauta-do-promeiro.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
 import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correcoes.mjs';
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
+import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -655,6 +656,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
+  // a carga inicial da pauta do Teable no PROMeiro (#424): a mesma em todas as gerações da configuração
+  const cargaDaPauta = criarCargaDaPauta(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
@@ -803,7 +806,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
     g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
-    g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia);
+    g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia, cargaDaPauta);
     // a correção de grafia (#114): a pauta inteira, lida do Postgres do Teable; aplicar e desfazer pela API (#115)
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
     // o índice do buscar do Padeiro (#143): os filmes e as mensagens do Teams, do Postgres do Teable (só leitura)
@@ -1372,6 +1375,30 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         .filter(Boolean);
     },
   });
+  /**
+   * "Para escalar" (#424, src/modelo/pauta.ts paraEscalar): as Produções que entraram nos últimos dias e ainda não têm
+   * dia. Tem dia a que casa com uma linha da pauta perto de hoje: o rascunho e o "Para distribuir" do Montar, os dias
+   * publicados e a pauta lida (a do Teable conectado, ou a da carga inicial sem ele).
+   */
+  async function claquetesParaEscalar() {
+    const hoje = diaEmSaoPaulo();
+    const primeiro = diaVizinho(hoje, -(PARA_ESCALAR_DIAS + 7));
+    const ultimo = diaVizinho(hoje, 21);
+    const desde = new Date(Date.parse(`${hoje}T12:00:00Z`) - PARA_ESCALAR_DIAS * 86_400_000).toISOString();
+    const ps = producoes.naPauta(desde);
+    const publicadas = escala.publicadas(primeiro, ultimo).flatMap((p) => p.posicoes.flatMap((pos) => pos.demandas.map((d) => ({ dia: p.dia, texto: d.texto }))));
+    const textos = [...escala.demandasNoPeriodo(primeiro, ultimo), ...distribuicao.doPeriodo(primeiro, ultimo), ...publicadas];
+    const linhas = textos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t.texto, data: t.dia })).filter(Boolean);
+    try {
+      const dias = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(primeiro)) / 86_400_000) + 1 }, (_, i) => diaVizinho(primeiro, i));
+      linhas.push(...(await pauta.dias(dias)).linhas);
+    } catch (e) {
+      // sem a pauta do Teable, vale o que o PROMeiro tem
+      console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
+    }
+    const comDia = new Set(cruzarComAProducao(linhas, ps, semPracaDaPauta).flatMap((l) => (l.producoes ?? []).map((p) => p.id)));
+    return paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia });
+  }
   /** As Produções que a Pauta cruza perto do dia (#96, #199): as que entraram nos 120 dias antes dele, ou depois. */
   function producoesPerto(dia) {
     return producoes.naPauta(desdeOCruzamento(dia));
@@ -1623,6 +1650,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   // na partida (depois de achar as tabelas) e uma vez por dia, sem depender de alguém abrir a Configuração
   // a carga inicial do cadastro do PROMeiro (#423): com o Teable conectado, uma vez, na primeira subida
+  // a carga inicial da pauta (#424): com o Postgres do Teable conectado, a pauta recente vem para o PROMeiro, uma vez
+  const pautaCarregada = primeiraDescoberta
+    .then(() => pauta.carregar?.())
+    .then((n) => n !== null && n !== undefined && console.log(`[pauta] a carga inicial trouxe ${n} linha(s) da pauta do Teable para o PROMeiro`))
+    .catch((e) => console.warn(`[pauta] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
   const cargaDosCadastros = primeiraDescoberta.then(() => cadastros.carregar?.()).catch((e) => console.warn(`[cadastros] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
   // a carga inicial das Produções (#86): na subida, só quando não há nenhuma (depois de achar as tabelas); de novo,
   // pela rota do administrador. Quem mantém em dia é a releitura da produção da arte (logo abaixo), de minuto em minuto
@@ -7007,7 +7039,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // PROMeiro gravou no Teable vale o publicado, e as linhas do Teable daquele dia (o espelho) saem
       const dias = ehDia ? [doTeable.dia] : doTeable.dias;
       const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
-      const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
+      // sem o Teable (#424), o PROMeiro manda: o dia publicado vale inteiro, por cima do que a carga inicial trouxe
+      const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) || pauta.doPROMeiro ? { ...p, vale: true } : p));
       const juntas = juntarAPublicada(doTeable.linhas, publicadas);
       const s = !publicadas.length ? doTeable : { ...doTeable, linhas: juntas, editores: ehDia ? colunasDoDia(juntas).map((c) => c.editor) : ordemDosEditores(juntas) };
       // a claquete com a produção da arte (#96): as Produções do PROMeiro (sem ler o Teable de novo), pela chave, com a
@@ -7303,6 +7336,46 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const papel = pode(eu, 'producoes') || doCard ? 'arte' : 'edição';
       notasDasAlteracoes.escrever({ producao, arte, autor: { email: eu.email, nome }, papel, texto });
       return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
+    }
+    if (caminho === '/api/pauta/para-escalar') {
+      // "para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta levar para o dia e o editor
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'O "para escalar" é de quem monta a pauta (o Produtor).' });
+      return json(res, 200, { claquetes: await claquetesParaEscalar() });
+    }
+    if (caminho === '/api/pauta/escalar') {
+      // levar uma claquete do "para escalar" para o dia e o editor, na própria Pauta (#424): { claquete, dia, editor }. A
+      // claquete entra no fim da posição do editor no rascunho do dia (o mesmo "escolher" do Montar a pauta) e, com o dia
+      // publicado, na publicação que vale também, sem publicar o resto do rascunho (`publicado` diz). Quem monta a pauta,
+      // na praça. O editor sem posição no rascunho do dia é recusado (409): escala-se no Montar a pauta
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Pôr a claquete no dia é de quem monta a pauta (o Produtor).' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
+      const claquete = typeof corpo.claquete === 'string' ? corpo.claquete.trim().slice(0, 200) : '';
+      const editor = typeof corpo.editor === 'string' ? corpo.editor.trim().slice(0, 80) : '';
+      if (!dia || !claquete || !editor) return json(res, 400, { erro: 'Falta a claquete, o dia ou o editor.' });
+      if (!casamNoDia([claquete], dia)[0]) return json(res, 422, { erro: 'Essa claquete não casa com nenhuma Produção: a Pauta só mostra as que casam.' });
+      const recusa = recusaNasClaquetes(eu, [claquete], dia);
+      if (recusa) return json(res, 403, { erro: recusa });
+      const posicao = escala.lerDia(dia).posicoes.find((p) => p.editor && nomeComparavel(p.editor) === nomeComparavel(editor));
+      if (!posicao) return json(res, 409, { erro: `${editor} não está escalado neste dia: escale no Montar a pauta.` });
+      let demanda;
+      try {
+        const id = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
+        demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === id);
+      } catch (e) {
+        return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
+      }
+      const publicado = !!demanda && escala.porNaPublicada(dia, posicao.id, demanda, eu.email);
+      console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} em ${dia}${publicado ? ' (publicado)' : ' (no rascunho)'}`);
+      if (publicado) {
+        // a publicação mudou: com a chave da virada (#134), o dia vai ao Teable; o Teams recebe a "pauta alterada" (#135)
+        await pautaNoTeable.gravar(dia);
+        void cartaoDoTeams.republicado(dia);
+      }
+      mudouOMontar();
+      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda, publicado });
     }
     if (caminho === '/api/pauta/editada') {
       // o estado da edição da claquete (#233): quem edita chamadas muda, no card aberto, o da claquete daquela posição da
@@ -8761,6 +8834,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.modulos = () => ({ ...geracao, filmes });
   /** A descoberta das tabelas do Teable feita na partida (os testes esperam por ela). */
   app.tabelasProntas = primeiraDescoberta;
+  app.pautaCarregada = pautaCarregada;
   /** Descobre as tabelas de novo (ou espera a descoberta que já está indo). */
   app.descobrirAsTabelas = redescobrir;
   /** A verificação dos membros do quadro feita na partida (os testes esperam por ela); e verificar de novo. */

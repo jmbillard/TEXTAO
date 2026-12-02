@@ -36,6 +36,7 @@ export function criarDistribuicao(db, escala) {
     usado: db.prepare('SELECT 1 AS sim FROM escala_para_distribuir WHERE id = ?'),
     inserir: db.prepare('INSERT INTO escala_para_distribuir (id, dia, ordem, texto, de_quem, por, em) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     tirar: db.prepare('DELETE FROM escala_para_distribuir WHERE dia = ? AND id = ?'),
+    doPeriodo: db.prepare('SELECT dia, texto FROM escala_para_distribuir WHERE dia >= ? AND dia <= ?'),
   };
   const posicoesDe = (dia) => escala.lerDia(dia).posicoes;
   /** Põe os textos no fim da lista do dia (com de quem eram, '' quando vêm da lista escrita). */
@@ -46,6 +47,8 @@ export function criarDistribuicao(db, escala) {
   };
 
   return {
+    /** As claquetes em "Para distribuir" dos dias do período ({ dia, texto }): já têm dia (o "para escalar", #424). */
+    doPeriodo: (primeiro, ultimo) => q.doPeriodo.all(primeiro, ultimo).map((l) => ({ dia: l.dia, texto: l.texto })),
     /** A lista "Para distribuir" do dia, na ordem. */
     paraDistribuir: (dia) => q.lista.all(dia).map((l) => ({ id: l.id, texto: l.texto, deQuem: l.de_quem })),
 

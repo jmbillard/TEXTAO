@@ -201,6 +201,9 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
    vagas (Vagas). */
 .coluna-producao { padding-right: 76px; }
 .coluna-producao > .mover-menu { right: 32px; }
+/* sem o "+" (o "para escalar" da Pauta, #424): o ⇄ volta para a direita */
+.coluna-producao.sem-mais { padding-right: 44px; }
+.coluna-producao.sem-mais > .mover-menu { right: 0; }
 .coluna-mais { position: absolute; top: 50%; right: 4px; width: 28px; height: 28px; transform: translateY(-50%); border-radius: 8px; color: var(--tinta2); font: 500 18px/1 var(--sans); transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave), transform var(--rapido) var(--suave); }
 .coluna-mais:hover, .coluna-mais:focus-visible { background: color-mix(in srgb, var(--ultra-suave) 80%, transparent); color: var(--ultra-tinta); }
 .coluna-mais:active { transform: translateY(-50%) scale(0.9); }

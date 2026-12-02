@@ -1,5 +1,7 @@
 /* Pauta da edição: quem está com cada claquete.
-   Com TEABLE_PG_URL, pergunta direto ao Postgres do Teable (só leitura): uma consulta por chave, sem depender
+   Sem o Teable conectado (nem TEABLE_URL nem TEABLE_PG_URL, #424, ADR 0013), o PROMeiro manda: a Pauta é feita dos dias
+   publicados no Montar a pauta (a rota junta) e das linhas que a carga inicial trouxe do Teable (pauta-do-promeiro.mjs),
+   com a origem 'promeiro'. Com TEABLE_PG_URL, pergunta direto ao Postgres do Teable (só leitura): uma consulta por chave, sem depender
    de visão nem de paginação. Se o banco não responder, vale a pauta lida pela API (vocabulario.mjs). */
 
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
@@ -38,9 +40,14 @@ export class ForaDaPauta extends Error {
   status = 503;
 }
 
-export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copia = null) {
+/** O Teable está conectado para a pauta? (a API ou o Postgres configurados) Sem ele, o PROMeiro é a única fonte (#424). */
+export const teableNaPauta = (env) => !!(String(env?.TEABLE_URL ?? '').trim() || String(env?.TEABLE_PG_URL ?? '').trim());
+
+/** @param carga a carga inicial da pauta do Teable no PROMeiro (criarCargaDaPauta), ou null */
+export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copia = null, carga = null) {
   const { esquema, tabela } = nomesDoPg(env, tabelaNoPg(env, 'EDICAO_producao'));
   const comBanco = !!(env.TEABLE_PG_URL && NOME.test(esquema) && NOME.test(tabela));
+  const doPROMeiro = !teableNaPauta(env);
   // a chave sem a praça do fim ("QUEM AMA 20 11 SP" → "QUEM AMA 20 11") ainda acha o editor
   const pracas = pracasDaConfiguracao(env);
   const semPraca = (chave) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
@@ -173,6 +180,8 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
    * vieram (#99): do banco ou, com ele fora do ar, da última cópia local daqueles dias, com a hora dela.
    */
   async function lerDias(dias) {
+    // sem o Teable (#424): o que a carga inicial trouxe; os dias publicados entram na rota, por cima
+    if (doPROMeiro) return { linhas: carga?.linhas(dias) ?? [], alteradoEm: null, origem: 'promeiro', copiaEm: null };
     if (!comBanco) throw new ForaDaPauta('A pauta da edição é lida do Postgres do Teable, que não está ligado (TEABLE_PG_URL e a tabela EDICAO_producao na base).');
     let rows;
     let copiaEm = null;
@@ -211,8 +220,29 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     return { dia: qual, editores: colunasDoDia(linhas).map((c) => c.editor), linhas, ...resto };
   }
 
+  /** A carga inicial (#424): com o Postgres do Teable, a pauta recente vem para o PROMeiro, uma vez só. Devolve quantas
+      linhas vieram, ou null quando não roda (sem o Postgres, sem a carga ou já feita). */
+  async function carregar() {
+    if (!comBanco || !carga || carga.feita()) return null;
+    const primeiro = diaVizinho(diaEmSaoPaulo(), -DIAS);
+    const dias = Array.from({ length: DIAS + ADIANTE + 1 }, (_, i) => diaVizinho(primeiro, i));
+    banco ??= await abrir(env.TEABLE_PG_URL);
+    // as colunas inteiras (t.*): a carga lê o que a Pauta lê, numa consulta só, à parte da leitura do período
+    const sqlDaCarga = `SELECT t."__id" AS id, t.* FROM "${esquema}"."${tabela}" t
+      WHERE t."data" >= $1::timestamptz AND t."data" < $2::timestamptz ORDER BY t."data", t."__auto_number"`;
+    const { rows } = await banco.query(sqlDaCarga, periodoDosDias(primeiro, dias.length));
+    const noPeriodo = new Set(dias);
+    const linhas = rows.map((bruta) => linhaDaPauta({ ...bruta, id: bruta.id ?? bruta.__id })).filter((l) => l && noPeriodo.has(l.dia));
+    linhas.sort((a, b) => a.dia.localeCompare(b.dia));
+    carga.guardar(linhas);
+    return linhas.length;
+  }
+
   return {
     comBanco,
+    /** sem o Teable conectado (#424): a Pauta é só do PROMeiro, e o dia publicado vale inteiro */
+    doPROMeiro,
+    carregar,
     semana,
     dia,
     /** As linhas da pauta de alguns dias seguidos (o histórico da continuidade do distribuir, #151). */

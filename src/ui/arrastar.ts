@@ -8,11 +8,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** O item arrastado; 'producao' é uma claquete da lista das Produções (#199), pela chave. */
 export type ItemArrastado = { tipo: 'lista' | 'demanda' | 'pessoa' | 'producao'; id: string };
-export type LugarDeSoltar = { tipo: 'posicao' | 'turno' | 'lista'; id: string; antesDe: string | null };
+/** 'editor' é o bloco do editor no dia aberto da Pauta (#424), com `dia` e o nome em `id`. */
+export type LugarDeSoltar = { tipo: 'posicao' | 'turno' | 'lista' | 'editor'; id: string; antesDe: string | null; dia?: string };
 
-/** O lugar de um `data-solta`: "posicao:id", "turno:id", "lista" ou "demanda:posicao:id" (antes daquela demanda). */
+/** O `data-solta` do bloco do editor na Pauta (#424): o dia e o nome (codificado: o nome pode ter ":"). */
+export const soltaNoEditor = (dia: string, editor: string) => `editor:${dia}:${encodeURIComponent(editor)}`;
+
+/** O lugar de um `data-solta`: "posicao:id", "turno:id", "lista", "demanda:posicao:id" (antes daquela demanda) ou
+    "editor:dia:nome" (soltaNoEditor). */
 export function lerLugar(valor: string): LugarDeSoltar | null {
   const [tipo, a = '', b = ''] = valor.split(':');
+  if (tipo === 'editor') return a && b ? { tipo, id: decodeURIComponent(b), antesDe: null, dia: a } : null;
   if (tipo === 'posicao' || tipo === 'turno') return a ? { tipo, id: a, antesDe: null } : null;
   if (tipo === 'lista') return { tipo, id: '', antesDe: null };
   if (tipo === 'demanda') return a && b ? { tipo: 'posicao', id: a, antesDe: b } : null;

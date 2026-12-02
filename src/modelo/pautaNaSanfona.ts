@@ -3,7 +3,7 @@
    puras, sem tela; só sintaxe que o Node apaga. */
 import { PERIODOS, artesNaClaquete, ehDaPessoa, fimNaRegua, naRegua, periodoDoTurno, resumoDaProducao, type ColunaDoDia, type LinhaDaPauta, type ProducaoNaPauta, type Turno } from './pauta.ts';
 import { naEscala, type EscalaNaPauta } from './escalaNaPauta.ts';
-import type { TurnoDaEscala } from './escala.ts';
+import { horarioEntendido, lerHorario, type TurnoDaEscala } from './escala.ts';
 import { turnoDoHorario } from './turnos.ts';
 import type { Etapa } from './producao.ts';
 
@@ -54,6 +54,23 @@ export function turnosDoDia(colunas: readonly ColunaDoDia[], o: { dia: string; e
     return { nome, horario, editores: ordem, n: editores.reduce((s, c) => s + claquetes(c), 0), inicio: cedo ? naRegua(cedo.inicio) : Infinity };
   });
   return turnos.sort((a, b) => a.inicio - b.inicio).map(({ inicio: _, ...t }) => t);
+}
+
+/**
+ * As colunas do dia com os editores escalados que ainda não têm nada (#424): para quem monta a pauta, o bloco vazio de
+ * cada um recebe a claquete do "para escalar" (só sem o Teable). Os escalados vêm da escala do dia publicado (`escala`), no fim, com o
+ * horário da posição (quando o PROMeiro o entende).
+ */
+export function comOsEscalados(colunas: readonly ColunaDoDia[], escala: readonly EscalaNaPauta[] | undefined, dia: string): ColunaDoDia[] {
+  const ja = new Set(colunas.map((c) => comparavel(c.editor)));
+  const vazios: ColunaDoDia[] = [];
+  for (const e of escala ?? []) {
+    if (e.dia !== dia || !e.editor.trim() || ja.has(comparavel(e.editor))) continue;
+    ja.add(comparavel(e.editor));
+    const h = lerHorario(e.horario);
+    vazios.push({ editor: e.editor, turno: horarioEntendido(h) ? { inicio: h.inicio, fim: h.fim } : null, itens: [], infos: [], avisos: [] });
+  }
+  return [...colunas, ...vazios];
 }
 
 /** As claquetes do dia (a Conta da sanfona): de todos os editores e, com `comSobra`, do que sobrou sem editor. */
