@@ -1449,8 +1449,9 @@ async function arrastarPraca(p, praca, destino, antes = async () => {}) {
   await antes();
   await p.mouse.up();
 }
-/** Arrasta a praça pela alça com o dedo (os toques do Chromium): encosta, anda, espera `segurar` ms (perto da borda, a
-    área rola sozinha) e solta. */
+/** Arrasta a praça pela alça com o dedo (os toques do Chromium): encosta, anda, segura (perto da borda, a área rola
+    sozinha) e solta. `segurar`: ms, ou uma função que espera a condição de soltar (a rolagem sozinha anda por quadro, e
+    sob carga o navegador dá menos quadros: um tempo fixo às vezes solta antes de chegar). */
 async function arrastarPracaNoDedo(p, praca, dx, dy, segurar = 0) {
   const cdp = await p.context().newCDPSession(p);
   const alca = await p.locator(`.prod-bloco[data-praca="${praca}"] .prod-alca`).boundingBox();
@@ -1461,7 +1462,7 @@ async function arrastarPracaNoDedo(p, praca, dx, dy, segurar = 0) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 12, y: y + (dy * i) / 12 }] });
     await p.waitForTimeout(16);
   }
-  await p.waitForTimeout(segurar);
+  await (typeof segurar === 'function' ? segurar() : p.waitForTimeout(segurar));
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
@@ -1547,7 +1548,11 @@ async function arrumarAsPracas(navegador, url) {
   await cel.p.locator(`.prod-bloco[data-praca="${ultima}"]`).evaluate((b) => b.scrollIntoView({ block: 'center' }));
   const alcaNoCel = await cel.p.locator(`.prod-bloco[data-praca="${ultima}"] .prod-alca`).boundingBox();
   const gc = guardou(cel.p);
-  await arrastarPracaNoDedo(cel.p, ultima, 0, 30 - alcaNoCel.y, 1600);
+  // segura até a página chegar ao topo (a rolagem sozinha), e um pouco mais para a praça assentar na frente
+  await arrastarPracaNoDedo(cel.p, ultima, 0, 30 - alcaNoCel.y, async () => {
+    await cel.p.waitForFunction(() => scrollY === 0, null, { timeout: 10_000 });
+    await cel.p.waitForTimeout(200);
+  });
   await cel.p.waitForTimeout(300);
   assert.equal(JSON.parse((await gc).postData())['producoes.ordem'][0], ultima, 'no celular, pela alça, de baixo para cima');
   assert.equal((await abertas(cel.p))[0], ultima);
@@ -2111,9 +2116,13 @@ async function capturarOCard(p, nome) {
 /**
  * #366: a Lia sem a escala da arte (o padrão sem turno): a diária da Festa é "sem escala", com o nome dela no title, só
  * para a arte; o editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as
- * capturas. A escala volta no fim.
+ * capturas. A escala volta no fim. Os designers da peça são os de agora e os que já entraram e saíram (#225): na
+ * sequência toda, o card aberto (#160) atribui o Caio à Festa e tira de novo, e ele, também sem escala, entra no title.
  */
-async function semEscalaNoCard(navegador, url, api) {
+async function semEscalaNoCard(navegador, url, api, db, festaId) {
+  // (#225: o Caio conta se já entrou na Festa, mesmo tendo saído; sozinho, este passo só tem a Lia)
+  const caioEntrou = !!db.prepare("SELECT 1 FROM eventos WHERE producao_id = ? AND tipo = 'designer-entrou' AND depois = 'Caio Prates'").get(festaId);
+  const titulo = `Sem escala: ${caioEntrou ? 'Lia Moraes e Caio Prates' : 'Lia Moraes'}`;
   const padrao = (corpo) => fetch(`${api}/escala-da-arte/padrao`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ email: LIA, ...corpo }) });
   assert.equal((await padrao({ turno: null, dias: [] })).status, 200, 'a Lia sem escala');
   for (const funcao of ['designer', 'editor'])
@@ -2137,7 +2146,7 @@ async function semEscalaNoCard(navegador, url, api) {
           const diaria = painel.locator('.cu-linha .cu-diarias');
           await diaria.waitFor();
           assert.equal(await diaria.textContent(), 'sem escala', `${nome}: "sem escala", e não 0`);
-          assert.equal(await diaria.getAttribute('title'), 'Sem escala: Lia Moraes', `${nome}: quem está sem escala no title`);
+          assert.equal(await diaria.getAttribute('title'), titulo, `${nome}: quem está sem escala no title`);
         } else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
         await semRolagemDeLado(p, `${nome}: o card sem escala`);
         await capturarOCard(p, `366-sem-escala-${nome}`);
@@ -2475,7 +2484,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
   assert.equal(await painel.locator('.cu-dobra').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s', 'a dobra não anima');
   assert.deepEqual(erros, []);
   await ctx.close();
-  await semEscalaNoCard(navegador, url, api);
+  await semEscalaNoCard(navegador, url, api, db, festaId);
   console.log('ok: o card aberto universal nas Produções (#233): a ordem pelo papel, as duas colunas, os três caminhos pela atração, o redator e o balão, o "Ver o roteiro", as seções guardadas, e o editor só lendo, sem projeto, sem fogo e sem Trello');
 }
 
