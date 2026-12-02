@@ -81,7 +81,7 @@ import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
 import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
 import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { reescreverArtesNaSala } from './arte-na-sala.mjs';
-import { comAsPontas, metaComONome, reescreverArtes, renomeioNoTexto, renomeiosNasMarcas, sugestoesDaArte } from '../src/modelo/arteNoTexto.ts';
+import { comAsPontas, metaComONome, nomeComAVersao, reescreverArtes, renomeioNoTexto, renomeiosNasMarcas, sugestoesDaArte } from '../src/modelo/arteNoTexto.ts';
 import { andamentoDaArte, docParaAFila, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
 import { juntarODia } from '../src/modelo/juntarODia.ts';
@@ -2232,8 +2232,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
     doc.destroy();
   }
-  /** De onde a mudança de arte veio, no histórico do roteiro (#340). */
-  const ONDE_NO_HISTORICO = { trello: 'no Trello', lista: 'no card' };
+  /** De onde a mudança de arte veio, no histórico do roteiro (#340; #371: a lista do card ou a da revisão). */
+  const ONDE_NO_HISTORICO = { trello: 'no Trello', lista: 'na lista do card', revisao: 'na lista da revisão' };
+  /** O lugar da mudança (#371): a da lista vem do card aberto ou da lista da própria revisão. */
+  const lugarDaMudanca = (deOnde, daRevisao) => (deOnde === 'lista' && daRevisao ? 'revisao' : deOnde);
   /**
    * A marca da arte reescrita no texto do roteiro (#340, a mudança de arte do Trello ou do card): na sala aberta (quem
    * está com a revisão aberta recebe na hora, e o que ele digita se junta), no estado guardado da sala fechada e no JSON
@@ -2242,7 +2244,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * @param renomear [{ antes, depois }] os nomes no texto
    * @returns { reescritas, meta, doc } (o texto como ficou), ou null sem o roteiro
    */
-  function reescreverNoRoteiro(id, renomear, { quem = null, deOnde = 'trello' } = {}) {
+  function reescreverNoRoteiro(id, renomear, { quem = null, deOnde = 'trello', daRevisao = false } = {}) {
     const linha = q.um.get(id);
     if (!linha) return null;
     const meta = JSON.parse(linha.meta);
@@ -2290,28 +2292,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const metaJ = JSON.stringify(metaNova);
       q.conteudo.run(metaJ, doc, linha.n_artes, agora, id);
       q.versoesLidas.run(JSON.stringify(versoesLidas(metaNova, r.doc)), id);
-      const onde = ONDE_NO_HISTORICO[deOnde] ?? 'no Trello';
+      const onde = ONDE_NO_HISTORICO[lugarDaMudanca(deOnde, daRevisao)] ?? 'no Trello';
       const motivo = `mudou a arte ${onde}: ${reescritas.map((x) => `${x.antes} → ${x.depois}`).join(', ')}`;
       versionar(id, { email: quem?.email ?? '', nome: quem?.nome || (deOnde === 'trello' ? 'Trello' : 'PROMeiro') }, metaJ, doc, motivo, agora);
       avisarFila('alterado', id, { email: quem?.email ?? '', nome: quem?.nome ?? '' });
     } else if (JSON.stringify(metaNova) !== JSON.stringify(meta)) q.soMeta.run(JSON.stringify(metaNova), agora, id);
     // #364: a mudança vinda do Trello chega ao escrito do redator como sugestão (o caminho da revisão, #196); #367: a da
     // lista (do card ou da revisão) também
-    if ((deOnde === 'trello' || deOnde === 'lista') && linha.escrito_de) sugerirAoEscrito(linha.escrito_de, id, reescritas, quem, deOnde);
+    if ((deOnde === 'trello' || deOnde === 'lista') && linha.escrito_de) sugerirAoEscrito(linha.escrito_de, id, reescritas, quem, lugarDaMudanca(deOnde, daRevisao));
     console.log(`[arte] ${id}: a marca de ${reescritas.length} arte(s) reescrita no texto (${deOnde})`);
     return { reescritas, meta: metaNova, doc: r.doc };
   }
   /** O lote das sugestões da mudança de arte do Trello ou da lista no escrito (#364): o reenvio as reconhece por ele. */
   const LOTE_DA_ARTE = 'arte-mudada-';
-  /** O papel da sugestão da mudança de arte (#364, #367): de onde ela veio, como o escrito diz ("Mudou a arte no card"). */
-  const PAPEL_DA_MUDANCA = { trello: 'Trello', lista: 'Card' };
+  /** O papel da sugestão da mudança de arte (#364, #367): de onde ela veio, como o escrito diz ("Mudou a arte na lista do
+      card"; #371: a da lista da revisão tem o papel dela). Os papéis das pessoas vêm em minúsculas: não se confundem. */
+  const PAPEL_DA_MUDANCA = { trello: 'Trello', lista: 'Card', revisao: 'Revisão' };
   /**
    * A mudança de arte do Trello no escrito do redator (#364): a arte que ainda diz o nome de antes vira uma sugestão,
    * pelo caminho da revisão (#196): com quem mudou no Trello e o aviso ao autor do escrito, e o redator aceita com um
    * clique. A arte que já tem uma sugestão aberta da mudança de antes (mudou de novo no Trello) fica com o nome novo
    * nela. Nunca lança. #367: a mudança da lista (do card ou da revisão) também, com quem renomeou.
    * @param renomear [{ antes, depois }] os nomes no texto da cópia da fila
-   * @param deOnde 'trello' ou 'lista'
+   * @param deOnde 'trello', 'lista' (a do card aberto) ou 'revisao' (a lista da revisão, #371)
    */
   function sugerirAoEscrito(escritoId, copia, renomear, quem, deOnde = 'trello') {
     try {
@@ -2337,9 +2340,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           comentarios.mudarSugestaoDaArte(ja.id, comAsPontas(ja.ancora.trecho, n.depois));
           continue;
         }
+        // #369: a sugestão aberta da marca da versão ("HOJE" → "HOJE 22H" na arte "VEJA EM EXEMPLO.COM/BBB HOJE") é
+        // achada pelo nome inteiro com a versão sugerida, e fica com a versão do nome novo
+        const naVersao = abertas.flatMap((s) => {
+          const a = espalhadas.find((x) => (s.ancora.arte !== undefined ? x.id === s.ancora.arte : chaveDeArte(x.noTexto) === chaveDeArte(s.ancora.trecho)));
+          const nome = a && nomeComAVersao(a, s.texto);
+          if (!nome || chaveDeArte(nome) !== chaveDeArte(n.antes)) return [];
+          const [marca] = renomeiosNasMarcas([{ id: a.id, texto: nome, noTexto: s.texto.trim() }], [n]);
+          return marca ? [{ s, depois: marca.depois }] : [];
+        });
+        if (naVersao.length) {
+          for (const { s, depois } of naVersao) comentarios.mudarSugestaoDaArte(s.id, comAsPontas(s.ancora.trecho, depois));
+          continue;
+        }
         // #369: a arte com o endereço espalhado sugere na marca da versão
         const lista = espalhadas.length ? [r, ...renomeiosNasMarcas(espalhadas, [r])] : [r];
-        for (const s of sugestoesDaArte(docDaFila, lista)) novas.push({ id: `arte-${randomUUID()}`, ancora: ancoraDe(s.texto, s.de, s.ate), texto: s.sugerido });
+        // #369: a âncora guarda o id da marca: o reenvio troca só aquela marca, não outra com o mesmo texto
+        for (const s of sugestoesDaArte(docDaFila, lista)) novas.push({ id: `arte-${randomUUID()}`, ancora: { ...ancoraDe(s.texto, s.de, s.ate), ...(s.id !== undefined ? { arte: s.id } : {}) }, texto: s.sugerido });
       }
       const em = relogio().toISOString();
       const papel = PAPEL_DA_MUDANCA[deOnde] ?? PAPEL_DA_MUDANCA.trello;
@@ -2415,11 +2432,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * editando, a guardada e o JSON). O card sem roteiro (o criado à mão no Trello) é a própria fonte: o checklist espelha.
    * @param renomear [{ antes, depois }] (#364: os itens da arte de vários tipos, juntos)
    * @param desfaz o evento que este desfaz (o desfazer da lista), ou null
-   * @param o.marcar false: a lista da própria revisão (sem a marca "mudou no card")
+   * @param o.daRevisao true: a lista da própria revisão (sem a marca "mudou no card"; o histórico e a sugestão dizem "na
+   *   lista da revisão", #371)
    * @returns { avisos, soNoCard }
    */
-  async function renomearNaLista(p, renomear, quem, desfaz = null, { marcar = true } = {}) {
-    const feito = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz }, { marcar });
+  async function renomearNaLista(p, renomear, quem, desfaz = null, { daRevisao = false } = {}) {
+    const feito = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz }, { marcar: !daRevisao, daRevisao });
     // #364: a arte com roteiro que não está no texto dele (só no card, ou na dúvida): a caixinha avisa
     const soNoCard = !!p.roteiroId && !!feito.noTexto && feito.noTexto.achadas === 0 && feito.renomear.length > 0;
     return { avisos: feito.avisos ?? [], soNoCard };
@@ -3083,8 +3101,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const meta = { ...r.meta, claquete: String(r.meta.claquete).trim().slice(0, 300) };
       // #364: a mudança de arte do Trello que o redator ainda não aceitou vale no reenvio (a cópia nova sai com o nome do
       // Trello, e a revisão que envia não a desfaz)
-      const doTrello = comentarios.sugestoesDaArte(id, LOTE_DA_ARTE).map((x) => ({ antes: x.ancora.trecho.trim(), depois: x.texto.trim() })).filter((x) => chaveDeArte(x.depois));
-      const docDoEnvio = doTrello.length ? reescreverArtes(docParaAFila(r.doc), doTrello).doc : r.doc;
+      // #369: pela marca que a sugestão guarda (o id); a marca que sumiu do texto, pelo trecho
+      const doTrello = comentarios.sugestoesDaArte(id, LOTE_DA_ARTE).map((x) => ({ antes: x.ancora.trecho.trim(), depois: x.texto.trim(), ...(x.ancora.arte !== undefined ? { id: x.ancora.arte } : {}) })).filter((x) => chaveDeArte(x.depois));
+      let docDoEnvio = r.doc;
+      if (doTrello.length) {
+        const pelaMarca = reescreverArtes(docParaAFila(r.doc), doTrello);
+        const semAMarca = doTrello.filter((x) => x.id !== undefined && !pelaMarca.reescritas.includes(x)).map(({ antes, depois }) => ({ antes, depois }));
+        docDoEnvio = semAMarca.length ? reescreverArtes(pelaMarca.doc, semAMarca).doc : pelaMarca.doc;
+      }
       const nova = roteiroDaFila({ id: novo, meta, doc: docDoEnvio, anterior, ultimo: ultimaFoto ? JSON.parse(ultimaFoto.meta) : null, liberada: !!corpo.liberada, agora });
       const metaJ = JSON.stringify(nova.meta);
       const docJ = JSON.stringify(nova.doc);
@@ -6502,7 +6526,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const renomear = grupo ? grupo.itens.map((i) => ({ antes: i, depois: `${nome} (${/\(([^()]*)\)\s*$/.exec(i)?.[1] ?? ''})` })) : [{ antes: atual, depois: nome }];
         const desfaz = corpo.desfazer === true && !grupo ? producoes.ultimaApontada(p.id, nome, atual) : null;
         // #364: a lista da própria revisão não deixa a marca "mudou no card" (quem renomeou está vendo o roteiro)
-        const r = await renomearNaLista(p, renomear, quem, desfaz, { marcar: corpo.daRevisao !== true });
+        const r = await renomearNaLista(p, renomear, quem, desfaz, { daRevisao: corpo.daRevisao === true });
         soNoCard = r.soNoCard;
         avisarAsTelas();
         if (r.avisos.length) return json(res, 200, { ok: true, aviso: r.avisos.join(' '), ...(soNoCard ? { soNoCard } : {}), aberta: await abertaNaTela(p.id, eu) });

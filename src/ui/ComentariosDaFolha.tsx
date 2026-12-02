@@ -12,6 +12,7 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { BolinhaDeAviso } from './pecas';
 import { haQuantoTempo, TELA_DE_CELULAR } from './util';
+import { rotuloDaSugestaoDaArte } from '../modelo/arteNoTexto';
 import './areas.css';
 import './comentarios.css';
 
@@ -456,7 +457,7 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando }
         ) : c.sugestao && c.ancora ? (
           <p className="sugestao-troca">
             {/* #364, #367: a mudança de arte que veio do Trello (o papel "Trello") ou da lista (o "Card") diz de onde veio */}
-            <span className="sugestao-rotulo">{c.papel === 'Trello' ? 'Mudou a arte no Trello:' : c.papel === 'Card' ? 'Mudou a arte no card:' : 'Sugere, na revisão:'}</span>{' '}
+            <span className="sugestao-rotulo">{rotuloDaSugestaoDaArte(c.papel) ?? 'Sugere, na revisão:'}</span>{' '}
             <del>{c.ancora.trecho}</del>
             {c.sugestao.texto ? (
               <>

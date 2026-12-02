@@ -13,7 +13,7 @@
  */
 import { acertosDoTexto, mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
 import { espalhadasDoTexto, itensDoTexto } from './artes.mjs';
-import { vistoComOEndereco } from '../src/modelo/arteNoTexto.ts';
+import { semOTipo, vistoComOEndereco } from '../src/modelo/arteNoTexto.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 
@@ -156,6 +156,13 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
   async function peloTexto(p, texto, quem) {
     try {
       const agora = itensDoTexto(texto.meta, texto.doc);
+      // #369 (#371): o card que ficou só com a versão ("HOJE", da leitura de antes do #367) recebe o nome inteiro da arte
+      // com o endereço espalhado ("VEJA EM EXEMPLO.COM/BBB HOJE") já na leitura, como acerto do texto (não é alteração)
+      const soAVersao = itemSoComAVersao(p.artes, agora, espalhadasDoTexto(texto.meta, texto.doc));
+      if (soAVersao.length) {
+        await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, tipo: 'acerto', quando: texto.em, renomear: soAVersao });
+        p = producoes.uma(p.id) ?? p;
+      }
       if (!texto.visto) return void producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em }, { textoVisto: agora });
       if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return;
       // #369: a versão que leva o endereço da vizinha ("HOJE" na arte "VEJA EM EXEMPLO.COM/BBB HOJE"): a leitura de antes
@@ -181,6 +188,20 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     } catch (e) {
       console.warn(`[checklist] o texto do roteiro de ${p.id} não foi ao card: ${e instanceof Error ? e.message : e}`);
     }
+  }
+
+  /**
+   * Os itens do card com só a versão da arte com o endereço espalhado (#369): o item "HOJE" (ou "HOJE (RDP)") da arte
+   * "VEJA EM EXEMPLO.COM/BBB HOJE", quando o card não tem o nome inteiro e o texto não tem uma arte "HOJE" à parte.
+   * @returns os renomeios para o nome inteiro (com o tipo do item)
+   */
+  function itemSoComAVersao(artes, doTexto, espalhadas) {
+    const k = (x) => chaveDeArte(semOTipo(x));
+    return espalhadas.flatMap((a) => {
+      const item = artes.find((x) => k(x) === k(a.noTexto));
+      if (!item || artes.some((x) => k(x) === k(a.texto)) || doTexto.some((t) => k(t) === k(a.noTexto))) return [];
+      return [{ antes: item, depois: `${a.texto}${item.slice(semOTipo(item).length)}` }];
+    });
   }
 
   let relendo = null;

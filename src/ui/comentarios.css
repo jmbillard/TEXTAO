@@ -22,10 +22,14 @@
 
 /* a sugestão da revisão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de
    alterações do Word; em laranja (o destaque), sem faixa nenhuma. O sugerido entra num deslize da esquerda. */
-.texto-escrita .comentario-trecho.sugestao-trecho {
+/* #371: o riscado é uma peça só (`troca-riscada`): o trecho da sugestão e o nome de antes da arte renomeada no texto da
+   revisão, com o mesmo fundo, a mesma cor e o mesmo risco */
+.texto-escrita .comentario-trecho.troca-riscada, .troca-riscada {
   background: color-mix(in srgb, var(--ultra) 7%, transparent); color: var(--tinta3);
   text-decoration: line-through; text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px;
 }
+/* o nome de antes, fora do texto: não se seleciona, e quebra dentro da folha como o resto */
+.arte-antes-no-texto { margin-right: 0.3em; padding: 0 2px; border-radius: 2px; user-select: none; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .texto-escrita .comentario-trecho.sugestao-trecho.ativo, .texto-escrita .comentario-trecho.sugestao-trecho:hover { background: color-mix(in srgb, var(--ultra) 14%, transparent); }
 .texto-escrita .sugestao-inserido {
   margin-left: 0.25em; padding: 0 2px; border-radius: 2px; cursor: pointer; user-select: none; white-space: pre-wrap;

@@ -123,6 +123,8 @@ describe('textoDaMarca', () => {
     const quando = new Date(2026, 11, 1, 14, 2).toISOString();
     expect(textoDaMarca({ deOnde: 'trello', quem: 'Juliana Ficticia', quando, antes: 'AO VIVO HOJE XYZ' })).toEqual({ rotulo: 'mudou no Trello', dica: 'Juliana Ficticia mudou no Trello em 1/12 14h02 · antes: AO VIVO HOJE XYZ' });
     expect(textoDaMarca({ deOnde: 'lista', quem: null, quando, antes: 'X' }).rotulo).toBe('mudou no card');
+    // #371: a renomeada na lista da própria revisão (o riscado, só nesta página)
+    expect(textoDaMarca({ deOnde: 'revisao', quem: null, quando, antes: 'X' }).rotulo).toBe('mudou na lista da revisão');
   });
 });
 
@@ -157,5 +159,25 @@ describe('as flags da arte única (#364)', () => {
     expect(podeTirarAMarca({ podeAtribuir: false, voce: { editor: 'Carla Duarte' }, card })).toBe(true);
     expect(podeTirarAMarca({ podeAtribuir: false, voce: {}, card, autorDoEscrito: true })).toBe(true);
     expect(podeTirarAMarca({ podeAtribuir: false, voce: { editor: 'Edu Editor', designer: 'Outra' }, card })).toBe(false);
+  });
+});
+
+/* #371: a sugestão ao escrito diz de onde veio o renomeio: a lista do card, a lista da revisão ou o Trello. */
+describe('rotuloDaSugestaoDaArte', () => {
+  it('a origem pelo papel da sugestão; a sugestão de uma pessoa não é da mudança de arte', async () => {
+    const { rotuloDaSugestaoDaArte } = await import('../src/modelo/arteNoTexto');
+    expect(rotuloDaSugestaoDaArte('Trello')).toBe('Mudou a arte no Trello:');
+    expect(rotuloDaSugestaoDaArte('Card')).toBe('Mudou a arte na lista do card:');
+    expect(rotuloDaSugestaoDaArte('Revisão')).toBe('Mudou a arte na lista da revisão:');
+    expect(rotuloDaSugestaoDaArte('redação')).toBeNull();
+  });
+});
+
+describe('nomeComAVersao (#369)', () => {
+  it('o nome inteiro com a versão da marca no lugar; sem achar o endereço, null', async () => {
+    const { nomeComAVersao } = await import('../src/modelo/arteNoTexto');
+    expect(nomeComAVersao({ id: 'a2', texto: 'VEJA EM EXEMPLO.COM/BBB HOJE', noTexto: 'HOJE' }, 'HOJE 22H')).toBe('VEJA EM EXEMPLO.COM/BBB HOJE 22H');
+    expect(nomeComAVersao({ id: 'a2', texto: 'HOJE VEJA EM EXEMPLO.COM/BBB', noTexto: 'HOJE' }, 'AGORA')).toBe('AGORA VEJA EM EXEMPLO.COM/BBB');
+    expect(nomeComAVersao({ id: 'a2', texto: 'VEJA HOJE EM EXEMPLO.COM', noTexto: 'HOJE' }, 'AGORA')).toBeNull();
   });
 });

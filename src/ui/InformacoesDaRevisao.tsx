@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteMudada, type CardSemProducao, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
-import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
+import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
-import { ArtesNoTexto, ForaDoTexto, ListaDeAlteracoes, ListaDoTempo, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
-import { juntarNoTempo } from '../modelo/versoesDoTexto';
+import { ArtesNoTexto, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
+import { Secao } from './ProducaoAberta';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
@@ -123,13 +123,16 @@ const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard 
 /**
  * O andamento da Produção na lateral (#240, #343): o estado no topo ("Produzindo · no Trello") e, embaixo, a linha do
  * tempo do card, a mesma peça do card aberto (`ListaDoTempo`): vertical, a mais recente primeiro, com o quando relativo
- * (hoje, ontem…), uns 8 à vista e o resto rolando. Antes do card, o estado "Na revisão" e quando o roteiro chegou.
+ * (hoje, ontem…), uns 8 à vista e o resto rolando. Antes do card, o estado "Na revisão". #371: aparece sempre, com e sem
+ * a Produção (o "chegou" do roteiro fica nela); no computador, sempre aberta; no celular (`recolhe`), a seção que recolhe
+ * do card aberto (`Secao`), fechada, com o último evento.
  */
-export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string; /** #345: as versões guardadas do texto, com o "ver" e o "restaurar", na mesma linha do tempo */ doTexto?: readonly ItemDoTempoComAcoes[] }) {
+export function InformacoesDaRevisao({ producao, chegou, doTexto = [], recolhe = false }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string; /** #345: as versões guardadas do texto, com o "ver" e o "restaurar", na mesma linha do tempo */ doTexto?: readonly ItemDoTempoComAcoes[]; /** #371: no celular, recolhida como a do card */ recolhe?: boolean }) {
   const { lida } = producao;
+  const [aberta, setAberta] = useState(false);
   const etapa = lida?.card?.etapa ?? null;
-  const doCard: ItemDoTempoComAcoes[] = lida?.producao ? linhaDoTempoDoCard(lida.eventos) : chegou ? [{ quando: chegou, texto: 'chegou', doPROMeiro: true }] : [];
-  const itens = juntarNoTempo(doCard, doTexto);
+  const itens: ItemDoTempoComAcoes[] = linhaDoTempoDaRevisao({ eventos: lida?.producao ? lida.eventos : null, chegou, doTexto });
+  const lista = itens.length > 0 ? <ListaDoTempo itens={itens} className="ir-tempo" /> : <Vazio pequeno className="ir-tempo">nada ainda</Vazio>;
 
   return (
     <section className="cartao info-da-revisao" aria-label="A Produção">
@@ -139,7 +142,16 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { produ
         <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>
       </div>
       {/* sem evento ainda, o vazio do card aberto */}
-      {itens.length > 0 ? <ListaDoTempo itens={itens} className="ir-tempo" /> : lida?.producao ? <Vazio pequeno className="ir-tempo">nada ainda</Vazio> : null}
+      {recolhe ? (
+        // o resumo é um botão: o último evento sem o "ver" e o "restaurar" (que ficam na lista aberta)
+        <div className="cu-tempo ir-tempo-recolhe">
+          <Secao id="tempo-da-revisao" titulo="Linha do tempo" resumo={itens[0] ? <ItemDoTempo i={{ ...itens[0], acoes: undefined }} ultimo /> : 'nada ainda'} aberta={aberta} alternar={() => setAberta((a) => !a)}>
+            {lista}
+          </Secao>
+        </div>
+      ) : (
+        lista
+      )}
     </section>
   );
 }
@@ -184,8 +196,10 @@ type Desfazivel = { texto: ReactNode; desfazer: () => void; vez: number };
  * arte marca, quem edita inclui a alteração, como no card aberto. Sem Produção (a revisão antes do Trello), a lista das
  * artes da revisão (`semProducao`), a que marca e classifica.
  */
-export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto, avisos, mudadas = [] }: { producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number; /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */ avisos?: ReadonlyMap<string, string>; /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */ mudadas?: readonly ArteMudada[] }) {
+export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto, avisos, mudadas = [], renomeou }: { /** #371: a arte renomeada aqui que mudou no texto (o riscado da revisão); o desfazer chama com os nomes trocados */ renomeou?: (antes: string, depois: string) => void; producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number; /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */ avisos?: ReadonlyMap<string, string>; /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */ mudadas?: readonly ArteMudada[] }) {
   const { lida, setLida, comServidor } = producao;
+  // #364: a renomeada na lista da própria revisão não leva a marca "mudou" na lista; no texto, o riscado (#371)
+  const deFora = mudadas.filter((m): m is ArteMudada & MarcaDaArteMudada => m.deOnde !== 'revisao');
   const [recusa, setRecusa] = useState('');
   const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
   const card = lida?.card ?? null;
@@ -234,7 +248,12 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
     if (desfazendo) setDesfazivel(null);
     else setDesfazivel({ texto: <><b>{antes}</b> virou <b>{depois}</b></>, desfazer: () => renomear(depois, antes, true), vez });
     void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo, true), (l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x))).then(
-      (r) => !desfazendo && r?.soNoCard && setDesfazivel((d) => (d && d.vez === vez ? { ...d, texto: <><b>{antes}</b> virou <b>{depois}</b> · {SO_NO_CARD}</> } : d)),
+      (r) => {
+        if (!r) return;
+        // #371: a que está no texto fica riscada nele, com o nome novo ao lado
+        if (!r.soNoCard) renomeou?.(antes, depois);
+        else if (!desfazendo) setDesfazivel((d) => (d && d.vez === vez ? { ...d, texto: <><b>{antes}</b> virou <b>{depois}</b> · {SO_NO_CARD}</> } : d));
+      },
     );
   };
   // #255: a arte que saiu do texto sai do card (o apagar, com o desfazer) ou fica ("manter")
@@ -299,7 +318,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
         {artes.length ? (
           <ListaDasArtes n={artes.length} fogo={daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
-              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} mudou={mudadas.find((m) => chaveDeArte(m.arte) === chaveDeArte(a.nome))} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
+              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} mudou={deFora.find((m) => chaveDeArte(m.arte) === chaveDeArte(a.nome))} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
             </Vagas>
           </ListaDasArtes>
         ) : (

@@ -14,7 +14,8 @@
 //   quem mudou), e ela aceita com um clique. A marca é a "mudou" do Hoje (a `EtiquetaMudou`, a mesma peça); a Carla (que
 //   não é do card) abre a revisão e a marca fica; a Dora (a designer) abre e ela sai. Renomear na lista da revisão não
 //   marca; renomear no card a arte que só está no card avisa "só no card: não está no roteiro".
-// - #367: o renomear pela lista da revisão também chega ao escrito como sugestão ("Mudou a arte no card").
+// - #367: o renomear pela lista da revisão também chega ao escrito como sugestão (#371: "Mudou a arte na lista da
+//   revisão"); #371: no texto da revisão, o nome de antes riscado ao lado do novo (do Trello e da lista da revisão).
 // Nada de unha nem de ✓ verde, nada vaza.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:arte-do-trello
@@ -287,6 +288,11 @@ async function principal() {
       assert.equal(await noTexto.innerText(), 'mudou', 'a etiqueta depois da arte no texto');
       await mesmaDoHoje(noTexto, 'o texto da revisão');
       assert.match(await noTexto.getAttribute('title'), /^Juliana Ficticia mudou no Trello em .* · antes: AO VIVO HOJE$/);
+      // #371: o nome de antes riscado logo antes do novo (a mesma peça do riscado das sugestões), fora do texto
+      const riscado = p.locator('.texto del.troca-riscada.arte-antes-no-texto').first();
+      assert.equal(await riscado.innerText(), 'AO VIVO HOJE', 'o nome de antes riscado');
+      assert.equal(await riscado.evaluate((d) => d.nextElementSibling?.matches('u.arte') && d.nextElementSibling.textContent), 'AO VIVO HOJE NA TV', 'o novo ao lado');
+      assert.match(await riscado.evaluate((d) => getComputedStyle(d).textDecorationLine), /line-through/);
       const naLista = p.locator('.pa-arte.mudou .pa-arte-mudou >> visible=true').first();
       await naLista.waitFor();
       assert.equal(await naLista.innerText(), 'mudou', 'a etiqueta na lista das artes da revisão');
@@ -306,6 +312,10 @@ async function principal() {
       await p.locator('.pa-arte[data-arte="PAREDAO AO VIVO"] >> visible=true').first().waitFor();
       await p.waitForTimeout(800);
       assert.equal((await aberta()).artesDoCard.find((a) => a.nome === 'PAREDAO AO VIVO')?.mudou, undefined, 'a lista da revisão não marca');
+      // #371: no texto da revisão, o riscado também (só ele: quem renomeou está aqui)
+      await p.waitForFunction(() => [...document.querySelectorAll('.texto del.troca-riscada')].some((d) => d.textContent === 'PAREDAO' && d.nextElementSibling?.textContent === 'PAREDAO AO VIVO'), null, { timeout: 8000 });
+      assert.equal(await p.locator('.texto .arte-mudou-no-texto').count(), 1, 'a marca "mudou" só na que veio do Trello');
+      await capturar(p, 'revisao-riscado-da-lista-computador-claro');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -342,7 +352,7 @@ async function principal() {
     console.log('ok: a arte que só está no card avisa na caixinha');
 
     // #364: a mudança do Trello chegou ao escrito da Chefe como sugestão; ela aceita com um clique. #367: o renomear pela
-    // lista da revisão (a Dora, PAREDAO → PAREDAO AO VIVO) também chegou, como "Mudou a arte no card"
+    // lista da revisão (a Dora, PAREDAO → PAREDAO AO VIVO) também chegou; #371: "Mudou a arte na lista da revisão"
     {
       const { ctx, p, erros } = await entrar(navegador, s.url, CHEFE, `#/roteiros/${ESC}`, { colorScheme: 'light' });
       const balao = p.locator('.balao-sugestao[aria-label="Sugestão de Juliana Ficticia"]');
@@ -350,7 +360,7 @@ async function principal() {
       await balao.waitFor({ timeout: 20000 });
       await daLista.waitFor({ timeout: 20000 });
       assert.match(await balao.locator('.sugestao-troca').innerText(), /Mudou a arte no Trello:\s*AO VIVO HOJE\s*→\s*AO VIVO HOJE NA TV/);
-      assert.match(await daLista.locator('.sugestao-troca').innerText(), /Mudou a arte no card:\s*PAREDAO\s*→\s*PAREDAO AO VIVO/);
+      assert.match(await daLista.locator('.sugestao-troca').innerText(), /Mudou a arte na lista da revisão:\s*PAREDAO\s*→\s*PAREDAO AO VIVO/);
       for (const tema of ['light', 'dark']) {
         await p.emulateMedia({ colorScheme: tema });
         await coerente(p, `o escrito com as sugestões do Trello e da lista ${tema}`);

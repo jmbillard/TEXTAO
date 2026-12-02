@@ -93,6 +93,11 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const { ctx, p, erros } = await abrir(navegador, s, id, { tema, celular });
 
   // 1. as versões na linha do tempo da lateral; nada de relógio nem de balão
+  // #371: no celular, a linha do tempo recolhe como a do card: abre para ver as versões
+  if (celular) {
+    await p.locator('.info-da-revisao .cu-secao.fechada .cu-rotulo button').click();
+    await p.locator('.info-da-revisao .cu-secao:not(.fechada)').waitFor({ timeout: 3000 });
+  }
   const tempo = p.locator('.info-da-revisao .cu-tempo-lista');
   await tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes exportou o texto' }).waitFor({ timeout: 15000 });
   const criou = tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes criou o texto' });

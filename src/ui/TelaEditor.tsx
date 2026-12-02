@@ -593,7 +593,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const aoClicar = useRef<(pos: number) => void>(() => {});
   // #340: as artes que mudaram no Trello (ou no card) e reescreveram o roteiro: abrir a revisão as vê (e tira a marca das
   // outras telas); aqui, a etiqueta "mudou no Trello" depois da arte no texto e na lista das artes, até sair do roteiro
-  const artesMudadas = useArtesMudadas(inicial.id, !doTour);
+  // #371: com a renomeada na lista da própria revisão (o riscado no texto, só nesta página)
+  const { mudadas: artesMudadas, anotar: anotarArteMudada } = useArtesMudadas(inicial.id, !doTour);
   const artesMudadasRef = useRef(artesMudadas);
   artesMudadasRef.current = artesMudadas;
 
@@ -1585,7 +1586,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </>
     ),
   }));
-  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} chegou={inicial.criadoEm} doTexto={doTexto} />;
+  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} chegou={inicial.criadoEm} doTexto={doTexto} recolhe={celular} />;
   const avisosDoTrello = (
     <>
       {perguntaProducao && (
@@ -1873,6 +1874,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     <ArtesDaRevisao
       producao={producaoDoRoteiro}
       mudadas={artesMudadas}
+      renomeou={(antes, depois) => anotarArteMudada({ arte: depois, antes, deOnde: 'revisao', quem: pessoaRef.current?.nome ?? null, quando: new Date().toISOString() })}
       noTexto={nAProduzir}
       avisos={avisosDasArtes}
       recolhida={artesRecolhidasAgora}

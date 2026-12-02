@@ -3763,6 +3763,10 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .ir-status { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta); }
 .ir-status .ir-onde { font-weight: 500; letter-spacing: 0.04em; color: var(--tinta3); }
 .info-da-revisao .ir-tempo { margin: 0; padding-top: 6px; border-top: 1px solid var(--regua); }
+/* #371: no celular, a seção que recolhe do card aberto (a `Secao`), com a régua dela em cima e o último evento fechada */
+.info-da-revisao .ir-tempo-recolhe { margin: 0; }
+.info-da-revisao .ir-tempo-recolhe > .cu-secao { padding: 6px 0 0; }
+.info-da-revisao .ir-tempo-recolhe .ir-tempo { padding-top: 0; border-top: 0; }
 /* as pessoas na claquete (#343): o mesmo arranjo do locutor, do selo e do tempo (a `.trio`), com as bolinhas */
 .claquete .ir-pessoas { margin: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); }
 .claquete .ir-pessoas dt { margin: 0; }

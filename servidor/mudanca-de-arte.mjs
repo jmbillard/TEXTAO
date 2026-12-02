@@ -23,7 +23,8 @@
  *
  * O renomear da lista (#339, a rota /api/producoes/renomear-arte) é a mudança da lista: o texto muda por aqui.
  *
- * Fica para o próximo: o tipo perguntado na hora, com o riscado e o grifado na revisão (#341).
+ * Fica para o próximo: o tipo perguntado na hora (#341). O riscado da revisão (o nome de antes riscado ao lado do novo)
+ * é a decoração do texto (src/editor/artesMudadas.ts, #371).
  */
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { casarPeloTexto } from '../src/modelo/checklistDoCard.ts';
@@ -35,7 +36,7 @@ import { itensDoTexto } from './artes.mjs';
  * @param trello () => o módulo do Trello de agora (itensDoCard, renomearItemDoCard, incluirItemNoCard, config)
  * @param artesNoTeable (cardId, { artes, quantidade }) => '' gravou, 'fora' (o card sem linha na produção da arte) ou o
  *   motivo de não ter gravado; lança quando o Teable recusa. Sem ela, o Teable fica de fora
- * @param reescreverNoRoteiro (roteiroId, renomear, { quem, deOnde }) => { reescritas, doc, meta }: a marca reescrita no
+ * @param reescreverNoRoteiro (roteiroId, renomear, { quem, deOnde, daRevisao }) => { reescritas, doc, meta }: a marca reescrita no
  *   texto do roteiro (a sala aberta, a guardada e o JSON), com a versão no histórico. Sem ela, o texto fica como está
  * @returns { aplicar(id, pedido, opcoes), noTexto(id, renomear, o), noTeable(id), irmaosDoTrello(id, renomear, o),
  *   nomesDoCardNoHerdado(id) }
@@ -48,6 +49,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
    * @param opcoes.reescrever false: a mudança da lista que não reescreve o texto (o "qual arte é esta?", que já é o nome
    *   do texto, e o desfazer dele)
    * @param opcoes.marcar false (#364): a mudança da lista da própria revisão, que não deixa a marca "mudou no card"
+   * @param opcoes.daRevisao true (#371): a mudança veio da lista da própria revisão (o histórico e a sugestão dizem isso)
    * @param opcoes.aoTrello true: o espelho no checklist mesmo na mudança que veio do Trello (os irmãos do item, #364)
    * @returns { renomear, incluir, avisos, noTexto: { feitas, achadas } | null }
    */
@@ -64,7 +66,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
     // #340: a mudança do card (a lista) reescreve o roteiro; a do Trello vem pela leitura do checklist (noTexto)
     let texto = null;
     if (pedido.deOnde === 'lista' && opcoes.reescrever !== false) {
-      texto = reescreverOTexto(id, feito.renomear.map((r) => ({ ...r, quem: pedido.quem?.nome ?? null, quando: pedido.quando })), { deOnde: 'lista', quem: pedido.quem, marcar: opcoes.marcar !== false });
+      texto = reescreverOTexto(id, feito.renomear.map((r) => ({ ...r, quem: pedido.quem?.nome ?? null, quando: pedido.quando })), { deOnde: 'lista', quem: pedido.quem, marcar: opcoes.marcar !== false, daRevisao: opcoes.daRevisao === true });
       // #364: o fogo da arte do card sem roteiro (guardado na Produção) acompanha o nome novo
       for (const r of feito.renomear) producoes.fogoComONome?.(id, r.antes, r.depois);
     }
@@ -136,7 +138,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
    * @param o.marcar false: sem a marca "mudou" (a lista da própria revisão)
    * @returns { feitas, achadas } (achadas: as que estão no texto, reescritas ou já com o nome novo)
    */
-  function reescreverOTexto(id, renomear, { deOnde, quem = null, marcar = true } = {}) {
+  function reescreverOTexto(id, renomear, { deOnde, quem = null, marcar = true, daRevisao = false } = {}) {
     const nada = { feitas: [], achadas: 0 };
     try {
       const p = producoes.uma(id);
@@ -161,7 +163,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
       });
       if (!pares.length) return { feitas: [], achadas };
       const quemNoHistorico = quem ?? (pares[0].de.quem ? { email: '', nome: pares[0].de.quem } : null);
-      const r = reescreverNoRoteiro(p.roteiroId, pares.map(({ antes, depois }) => ({ antes, depois })), { quem: quemNoHistorico, deOnde });
+      const r = reescreverNoRoteiro(p.roteiroId, pares.map(({ antes, depois }) => ({ antes, depois })), { quem: quemNoHistorico, deOnde, daRevisao });
       if (!r?.reescritas?.length) return { feitas: [], achadas };
       // #364: os irmãos ("HOJE (RDP)", "HOJE (CRT)") são a mesma arte no texto: a reescrita de um vale para todos
       const feitas = pares.filter((x) => r.reescritas.some((y) => (y.antes === x.antes && y.depois === x.depois) || mesmaArteNoTexto(x, y)));
