@@ -1720,8 +1720,12 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   await lupa.press('Escape');
   await topo.waitFor({ state: 'detached' });
   assert.ok(await p.locator('.prod-grupos').isVisible(), 'o Esc não troca a Lista');
+  // #411: a volta ao Kanban fica guardada no servidor (a preferência da pessoa) antes de fechar; sem esperar, com a
+  // máquina carregada, o contexto fechava antes do PUT e o celular, logo abaixo, abria na Lista, sem os blocos
+  const guardouOKanban = p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && /"kanban"/.test(r.request().postData() ?? ''));
   await p.getByRole('radio', { name: 'Kanban' }).click();
   await p.locator('.prod-blocos').waitFor();
+  await guardouOKanban;
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
   await ctx.close();
