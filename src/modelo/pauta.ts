@@ -111,8 +111,9 @@ export interface LeituraDaPauta {
   voce: { editor: string | null; designer: string | null };
   /** só para administradores: da pauta inteira do período, sem o filtro */
   resumo?: ResumoDaPauta;
-  /** 'copia': o Postgres do Teable não respondeu, e a pauta saiu da última cópia local, tirada em `copiaEm` */
-  origem: 'banco' | 'copia';
+  /** 'copia': o Postgres do Teable não respondeu, e a pauta saiu da última cópia local, tirada em `copiaEm`; 'promeiro':
+      sem o Teable conectado (#424), só a do PROMeiro */
+  origem: 'banco' | 'copia' | 'promeiro';
   copiaEm: string | null;
   /** quem está fora em cada dia (#128): o motivo e a observação só para a coordenação e os administradores; também quem
       a planilha diz que está fora, sem o motivo */

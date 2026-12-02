@@ -14,6 +14,7 @@ import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import { criarVocabulario } from './vocabulario.mjs';
 import { abrirPg, criarPauta } from './pauta.mjs';
+import { criarCargaDaPauta } from './pauta-do-promeiro.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
 import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correcoes.mjs';
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
@@ -652,6 +653,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
+  // a carga inicial da pauta do Teable no PROMeiro (#424): a mesma em todas as gerações da configuração
+  const cargaDaPauta = criarCargaDaPauta(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
@@ -800,7 +803,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
     g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
-    g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia);
+    g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia, cargaDaPauta);
     // a correção de grafia (#114): a pauta inteira, lida do Postgres do Teable; aplicar e desfazer pela API (#115)
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
     // juntar atrações (#117): a escrita no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
@@ -1620,6 +1623,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   // na partida (depois de achar as tabelas) e uma vez por dia, sem depender de alguém abrir a Configuração
   // a carga inicial do cadastro do PROMeiro (#423): com o Teable conectado, uma vez, na primeira subida
+  // a carga inicial da pauta (#424): com o Postgres do Teable conectado, a pauta recente vem para o PROMeiro, uma vez
+  const pautaCarregada = primeiraDescoberta
+    .then(() => pauta.carregar?.())
+    .then((n) => n !== null && n !== undefined && console.log(`[pauta] a carga inicial trouxe ${n} linha(s) da pauta do Teable para o PROMeiro`))
+    .catch((e) => console.warn(`[pauta] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
   const cargaDosCadastros = primeiraDescoberta.then(() => cadastros.carregar?.()).catch((e) => console.warn(`[cadastros] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
   // a carga inicial das Produções (#86): na subida, só quando não há nenhuma (depois de achar as tabelas); de novo,
   // pela rota do administrador. Quem mantém em dia é a releitura da produção da arte (logo abaixo), de minuto em minuto
@@ -6973,7 +6981,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // PROMeiro gravou no Teable vale o publicado, e as linhas do Teable daquele dia (o espelho) saem
       const dias = ehDia ? [doTeable.dia] : doTeable.dias;
       const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
-      const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
+      // sem o Teable (#424), o PROMeiro manda: o dia publicado vale inteiro, por cima do que a carga inicial trouxe
+      const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) || pauta.doPROMeiro ? { ...p, vale: true } : p));
       const juntas = juntarAPublicada(doTeable.linhas, publicadas);
       const s = !publicadas.length ? doTeable : { ...doTeable, linhas: juntas, editores: ehDia ? colunasDoDia(juntas).map((c) => c.editor) : ordemDosEditores(juntas) };
       // a claquete com a produção da arte (#96): as Produções do PROMeiro (sem ler o Teable de novo), pela chave, com a
@@ -8727,6 +8736,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.modulos = () => ({ ...geracao, filmes });
   /** A descoberta das tabelas do Teable feita na partida (os testes esperam por ela). */
   app.tabelasProntas = primeiraDescoberta;
+  app.pautaCarregada = pautaCarregada;
   /** Descobre as tabelas de novo (ou espera a descoberta que já está indo). */
   app.descobrirAsTabelas = redescobrir;
   /** A verificação dos membros do quadro feita na partida (os testes esperam por ela); e verificar de novo. */
