@@ -1136,6 +1136,12 @@ export const diasLembrados = (): Record<string, boolean> => diasDe(preferencias(
 /** A pessoa recolheu ou abriu uma divisória: como os recolhidos, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarOsDias = (dias: Readonly<Record<string, boolean>>): Promise<boolean> => guardarPreferencia(CHAVE_DOS_DIAS, { ...dias });
 
+/** As colunas do Kanban das Produções que a pessoa deixou compactas (#412); sem escolha, a Entregue. */
+export const colunasCompactas = (): ColunaDoBloco[] => compactasDe(preferencias());
+
+/** A pessoa alternou uma coluna entre grande e compacta: vale na hora, em todas as praças, e o servidor guarda, por pessoa. */
+export const lembrarAsCompactas = (compactas: readonly ColunaDoBloco[]): Promise<boolean> => guardarPreferencia(CHAVE_DAS_COMPACTAS, [...compactas]);
+
 /** Os dias da Agenda que a pessoa abriu ou fechou (#413); sem escolha, cada um como começa. */
 export const diasDaAgendaLembrados = (): Record<string, boolean> => diasDaAgendaDe(preferencias());
 
@@ -1504,7 +1510,7 @@ import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
 import { CHAVE_DOS_DIAS_DA_AGENDA, diasDaAgendaDe } from '../modelo/agendaNaSanfona';
-import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, diasDe, filtroDe, ordemDe, recolhidosDe, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, compactasDe, diasDe, filtroDe, ordemDe, recolhidosDe, type ColunaDoBloco, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';

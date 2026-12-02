@@ -32,7 +32,7 @@
   /* #239: a largura de leitura de cada coluna larga e a da fina; o mínimo do bloco aberto vem delas, e passou da
      largura, a área rola para o lado. O --bloco-min fica só para a medida de quantas praças abrem na chegada (#210).
      #284: bem mais largas, para a claquete, a atração e o pôster caberem sem quebrar em quatro linhas */
-  --coluna-min: 260px; --coluna-fina: 34px; --bloco-por-dentro: 22px; --bloco-min: 560px; --card-min: 236px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
+  --coluna-min: 260px; --coluna-compacta: 170px; --coluna-fina: 34px; --bloco-por-dentro: 22px; --bloco-min: 560px; --card-min: 236px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
 /* a linha do logo é a da fila (#159): a mesma largura e as mesmas margens, para nada pular ao trocar de tela */
 .pagina.producoes .barra-topo { flex: none; box-sizing: border-box; width: 100%; }
 .prod-pagina { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 14px var(--margem) 0; }
@@ -639,6 +639,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-achado-designers { display: none; }
   .prod-pagina > .prod-blocos { scroll-snap-type: x proximity; }
   .prod-bloco { scroll-snap-align: start; }
+  /* #412: com todas as praças abertas, a área quase sempre rola: a pilha das recolhidas também é um ponto de parada, para o
+     começo da área (a pilha) não pular para a primeira aberta */
+  .prod-pilha { scroll-snap-align: start; }
   /* #223: as ferramentas descem quando não cabem; a linha densa em duas linhas */
   .prod-cabeca { flex-wrap: wrap; row-gap: 8px; }
   /* #307: as ferramentas podem encolher até a largura da página e quebram por dentro (as pílulas do #285 entram na fila,
@@ -878,6 +881,20 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-card.uma > .prod-acoes { margin: 0; flex: none; }
 /* o "+N" (por baixo das bolinhas) encosta menos, para o número se ler inteiro */
 .prod-bolinhas .cu-bolinha + .prod-bolinha-resto, .prod-card.uma .prod-bolinhas .cu-bolinha + .prod-bolinha-resto { margin-left: -2px; }
+
+/* #412: o card da coluna compacta é o de uma linha (o do Entregue): o "+" do tamanho das bolinhas, e a atração também
+   numa linha, cortada no fim */
+.prod-card.uma .prod-atracao { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
+.prod-card.uma .prod-pegar { width: 22px; height: 22px; }
+.prod-card.uma .prod-pegar svg { width: 12px; height: 12px; }
+/* #412: o título numa linha só, cortado no fim com reticências (o inteiro no title): no card de uma linha (a coluna
+   compacta) e no Entregue, também com a coluna grande. Corta só de lado (#348): a perna das letras e o marca-texto ficam */
+.prod-claquete.numa-linha { min-width: 0; max-width: 100%; white-space: nowrap; overflow-wrap: normal; text-overflow: ellipsis; overflow: hidden; overflow: clip visible; }
+/* #412: expandir e contrair a coluna, no canto direito do topo dela (só o ícone, a peça `botao-icone pequeno`) */
+.prod-coluna:not(.fina) h3:has(.prod-compactar) { grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto; }
+.prod-compactar { grid-column: -2 / -1; grid-row: 1; justify-self: end; align-self: center; margin: -4px -2px -4px 0; letter-spacing: 0; }
+.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']) .prod-compactar { color: var(--tinta); }
+.prod-compactar:hover { background: color-mix(in srgb, var(--tinta) 8%, transparent); }
 
 /* as praças recolhidas, todas do mesmo tamanho; a sigla deitada corta no fim com reticências (o nome inteiro no title) */
 @media (min-width: 601px) {

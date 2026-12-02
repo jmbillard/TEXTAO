@@ -1081,6 +1081,34 @@ describe('a tela de produções: a ordem das praças, lembrada por pessoa', () =
   });
 });
 
+/* As colunas compactas (#412): a pessoa alterna cada coluna do Kanban entre grande e compacta, e o estado vale para todas
+   as praças; fica nas preferências dela, com a chave `producoes.compactas` (a lista das colunas compactas). */
+describe('a tela de produções: as colunas compactas, lembradas por pessoa', () => {
+  const CHAVE = 'producoes.compactas';
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+
+  it('grava e lê as compactas de cada pessoa (também a lista vazia, todas grandes)', async () => {
+    const s = await comServidor();
+    expect((await guardar(s, 'ana', { [CHAVE]: ['entrada', 'entregue'] })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: ['entrada', 'entregue'] });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+    expect((await guardar(s, 'ana', { [CHAVE]: [] })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: [] });
+  });
+
+  it('recusa o que não é uma lista das colunas', async () => {
+    const s = await comServidor();
+    for (const valor of ['entregue', null, ['saida'], ['entregue', 'entregue'], [1]]) {
+      const r = await guardar(s, 'ana', { [CHAVE]: valor });
+      expect(r.status).toBe(400);
+      expect((await r.json()).erro).toBe('Colunas compactas inválidas: mande a lista das colunas (entrada, produzindo, entregue).');
+    }
+    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
+  });
+});
+
 /* O filtro por campanha (#179): a campanha que filtra a tela de produções fica nas preferências da pessoa, com a chave
    `producoes.campanha` ({ id, nome }; null tira), como os recolhidos e a ordem. */
 describe('a tela de produções: o filtro por campanha, lembrado por pessoa', () => {

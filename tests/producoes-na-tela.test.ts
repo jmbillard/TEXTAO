@@ -1,34 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DAS_COMPACTAS, PRACAS_ABERTAS_NO_CELULAR, alternarACompacta, compactasDe, recusaDasCompactas, CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
-/* A tela de produções (#159): no máximo 3 praças abertas, a ordem das praças arrumada arrastando e o Entregue com as
-   divisórias por dia. A regra é pura; a tela só desenha. */
+/* A tela de produções (#159): as praças abertas (#412: todas no computador; no celular, no máximo 3), a ordem das praças
+   arrumada arrastando, as colunas compactas e o Entregue com as divisórias por dia. A regra é pura; a tela só desenha. */
 
-describe('no máximo 3 praças abertas', () => {
-  it('ao abrir a tela: as não recolhidas, na ordem da tela, até 3', () => {
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], [])).toEqual(['G5', 'RJ', 'SP']);
+const M = PRACAS_ABERTAS_NO_CELULAR;
+
+describe('as praças abertas (#412: todas no computador; no celular, no máximo 3)', () => {
+  it('#412: ao abrir a tela no computador, todas as não recolhidas, na ordem da tela, sem limite', () => {
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], [])).toEqual(['G5', 'RJ', 'SP', 'INTER']);
     expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['RJ'])).toEqual(['G5', 'SP', 'INTER']);
+    // mesmo sem lugar para todas: a área rola para o lado, como no Trello
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER', 'BH', 'DF'], ['RJ'], 2)).toEqual(['G5', 'SP', 'INTER', 'BH', 'DF']);
   });
 
-  it('#210: abre com o que couber; com lugar sobrando, as recolhidas também abrem (nunca tudo fechado)', () => {
-    expect(abertasNoComeco(['G5', 'RJ'], ['G5', 'RJ'])).toEqual(['G5', 'RJ']);
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5', 'RJ', 'SP', 'INTER'])).toEqual(['G5', 'RJ', 'SP']);
+  it('no celular, como antes: as não recolhidas, na ordem da tela, até 3', () => {
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], [], M, [], M)).toEqual(['G5', 'RJ', 'SP']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['RJ'], M, [], M)).toEqual(['G5', 'SP', 'INTER']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5', 'RJ', 'SP', 'INTER'], M, [], M)).toEqual(['G5', 'RJ', 'SP']);
+  });
+
+  it('#210: com lugar sobrando, as recolhidas também abrem, até o que couber (nunca tudo fechado)', () => {
+    expect(abertasNoComeco(['G5', 'RJ'], ['G5', 'RJ'], 3)).toEqual(['G5', 'RJ']);
     // com lugar para 2: as não recolhidas primeiro, e a ordem da tela
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5'], 2)).toEqual(['RJ', 'SP']);
     expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5', 'RJ', 'SP'], 2)).toEqual(['G5', 'INTER']);
     // sem lugar nem para uma, uma abre assim mesmo (a área rola para o lado)
-    expect(abertasNoComeco(['G5', 'RJ'], [], 0)).toEqual(['G5']);
+    expect(abertasNoComeco(['G5', 'RJ'], ['G5', 'RJ'], 0)).toEqual(['G5']);
     expect(abertasNoComeco([], [], 3)).toEqual([]);
   });
 
-  it('#266: com "meus cards", abrem só as praças em que a pessoa tem card, até as que cabem', () => {
+  it('#266: com "meus cards", abrem só as praças em que a pessoa tem card (no celular, até 3)', () => {
     const card = { id: 'x' } as CardDaProducao;
     const bloco = (praca: string, n: number) => ({ praca, nome: praca, colunas: { entrada: [], produzindo: Array.from({ length: n }, () => card), entregue: [] } });
     // o SP recolhido pela pessoa, mas é lá que está o card dela: abre o SP e fecha as vazias
     expect(abertasComOsMeus([bloco('G5', 0), bloco('RJ', 0), bloco('SP', 1), bloco('INTER', 0)], ['SP'], 2)).toEqual(['SP']);
     expect(abertasComOsMeus([bloco('G5', 1), bloco('RJ', 0), bloco('SP', 2)], ['G5', 'SP'], 3)).toEqual(['G5', 'SP']);
-    // mais praças com card do que cabem: as primeiras, na ordem da tela
-    expect(abertasComOsMeus([bloco('G5', 1), bloco('RJ', 1), bloco('SP', 1)], [], 2)).toEqual(['G5', 'RJ']);
+    // #412: mais praças com card do que cabem: todas, na ordem da tela; no celular, as primeiras 3
+    const quatro = [bloco('G5', 1), bloco('RJ', 1), bloco('SP', 1), bloco('INTER', 1)];
+    expect(abertasComOsMeus(quatro, [], 2)).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    expect(abertasComOsMeus(quatro, [], M, M)).toEqual(['G5', 'RJ', 'SP']);
     // nenhum card dela: as de sempre
     expect(abertasComOsMeus([bloco('G5', 0), bloco('RJ', 0), bloco('SP', 0)], ['G5'], 2)).toEqual(['RJ', 'SP']);
   });
@@ -46,10 +56,36 @@ describe('no máximo 3 praças abertas', () => {
     expect(quantasCabem(1392, 6, medidas)).toBe(3);
   });
 
-  it('abrir a quarta fecha a aberta há mais tempo; abrir de novo uma aberta a faz a mais nova', () => {
-    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'INTER')).toEqual(['RJ', 'SP', 'INTER']);
-    expect(abrirAPraca(['G5', 'RJ'], 'SP')).toEqual(['G5', 'RJ', 'SP']);
-    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'G5')).toEqual(['RJ', 'SP', 'G5']);
+  it('#412: no computador, abrir mais uma não fecha nenhuma; no celular, abrir a quarta fecha a aberta há mais tempo', () => {
+    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'INTER')).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    expect(abrirAPraca(['G5', 'RJ', 'SP', 'INTER', 'BH'], 'DF')).toEqual(['G5', 'RJ', 'SP', 'INTER', 'BH', 'DF']);
+    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'INTER', M)).toEqual(['RJ', 'SP', 'INTER']);
+    expect(abrirAPraca(['G5', 'RJ'], 'SP', M)).toEqual(['G5', 'RJ', 'SP']);
+    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'G5', M)).toEqual(['RJ', 'SP', 'G5']);
+  });
+});
+
+describe('as colunas grandes e compactas (#412)', () => {
+  it('sem escolha, a Entregue compacta; a lembrada vale, também a vazia (todas grandes)', () => {
+    expect(compactasDe(undefined)).toEqual(['entregue']);
+    expect(compactasDe({})).toEqual(['entregue']);
+    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: [] })).toEqual([]);
+    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: ['produzindo', 'entrada'] })).toEqual(['entrada', 'produzindo']);
+    // a lembrada que não vale conta como nenhuma escolha
+    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: ['saida'] })).toEqual(['entregue']);
+    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: 'entregue' })).toEqual(['entregue']);
+  });
+
+  it('alternar uma coluna a faz grande ou compacta, na ordem das colunas', () => {
+    expect(alternarACompacta(['entregue'], 'entregue')).toEqual([]);
+    expect(alternarACompacta(['entregue'], 'entrada')).toEqual(['entrada', 'entregue']);
+    expect(alternarACompacta([], 'produzindo')).toEqual(['produzindo']);
+  });
+
+  it('a recusa: só a lista das colunas, sem repetir', () => {
+    expect(recusaDasCompactas([])).toBe('');
+    expect(recusaDasCompactas([...COLUNAS_DO_BLOCO])).toBe('');
+    for (const ruim of [null, 'entregue', ['saida'], ['entregue', 'entregue'], [1]]) expect(recusaDasCompactas(ruim)).not.toBe('');
   });
 });
 

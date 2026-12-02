@@ -205,32 +205,35 @@ export const recolhidosDe = (preferencias: Record<string, unknown> | undefined):
   return ehListaDeSiglas(lembrados) ? lembrados : [];
 };
 
-/* ---------- no máximo 3 praças abertas (#159) ---------- */
+/* ---------- as praças abertas (#159; #412: todas no computador) ---------- */
 
-/** Quantas praças ficam abertas ao mesmo tempo: abrir mais uma fecha a que foi aberta há mais tempo. */
-export const PRACAS_ABERTAS_NO_MAXIMO = 3;
+/** No celular (#159), quantas praças ficam abertas ao mesmo tempo: abrir mais uma fecha a que foi aberta há mais tempo.
+    #412: no computador, sem limite: as praças ficam lado a lado e a área rola para o lado, como no Trello. */
+export const PRACAS_ABERTAS_NO_CELULAR = 3;
 
-/** As praças abertas ao abrir a tela, da aberta há mais tempo para a mais nova, na ordem da tela: as que couberem (#210),
-    até o máximo. Primeiro as que a pessoa não recolheu; com lugar sobrando, as recolhidas também abrem (o recolher diz
-    quem fica de fora quando falta lugar, e a tela nunca abre toda fechada). Sem lugar nem para uma, uma abre assim mesmo.
-    As praças sem opção no Trello (#282: os Filmes, os VTs) ficam por último em cada grupo (as não recolhidas e as
-    recolhidas): só abrem com lugar sobrando depois das outras.
-    @param cabem quantas abertas cabem na largura (`quantasCabem`); sem a medida, o máximo
-    @param porUltimo as siglas das praças sem opção no Trello */
-export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO, porUltimo: readonly string[] = []): string[] {
-  const n = Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO));
+/** As praças abertas ao abrir a tela, na ordem da tela. #412: todas as que a pessoa não recolheu (no celular, até o
+    máximo); com lugar sobrando (#210: as que couberem), as recolhidas também abrem (o recolher diz quem fica de fora, e a
+    tela nunca abre toda fechada). Sem lugar nem para uma, uma abre assim mesmo. As praças sem opção no Trello (#282: os
+    Filmes, os VTs) ficam por último em cada grupo (as não recolhidas e as recolhidas) e só abrem com lugar sobrando.
+    @param cabem quantas abertas cabem na largura (`quantasCabem`)
+    @param porUltimo as siglas das praças sem opção no Trello
+    @param maximo no celular, `PRACAS_ABERTAS_NO_CELULAR`; no computador, sem limite */
+export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly string[], cabem = 0, porUltimo: readonly string[] = [], maximo = Infinity): string[] {
   // as praças sem opção por último em cada grupo: as não recolhidas, depois as recolhidas
   const emOrdem = (xs: readonly string[]) => [...xs.filter((p) => !porUltimo.includes(p)), ...xs.filter((p) => porUltimo.includes(p))];
-  const escolhidas = new Set([...emOrdem(pracas.filter((p) => !recolhidos.includes(p))), ...emOrdem(pracas.filter((p) => recolhidos.includes(p)))].slice(0, n));
+  const naoRecolhidas = emOrdem(pracas.filter((p) => !recolhidos.includes(p)));
+  // as praças sem opção (#282) continuam abrindo só com lugar sobrando: o "todas abertas" é das praças
+  const n = Math.max(1, Math.min(maximo, Math.max(cabem, naoRecolhidas.filter((p) => !porUltimo.includes(p)).length)));
+  const escolhidas = new Set([...naoRecolhidas, ...emOrdem(pracas.filter((p) => recolhidos.includes(p)))].slice(0, n));
   return pracas.filter((p) => escolhidas.has(p));
 }
 
-/** "Meus cards" (#266): com o filtro ligado, abrem só as praças em que a pessoa tem card (os blocos já vêm filtrados), até
-    as que cabem, na ordem da tela; sem card dela em nenhuma, as de sempre (`abertasNoComeco`). */
-export function abertasComOsMeus(blocos: readonly Pick<BlocoDaPraca, 'praca' | 'colunas' | 'semOpcao'>[], recolhidos: readonly string[], cabem = PRACAS_ABERTAS_NO_MAXIMO): string[] {
+/** "Meus cards" (#266): com o filtro ligado, abrem só as praças em que a pessoa tem card (os blocos já vêm filtrados), na
+    ordem da tela (#412: todas; no celular, até o máximo); sem card dela em nenhuma, as de sempre (`abertasNoComeco`). */
+export function abertasComOsMeus(blocos: readonly Pick<BlocoDaPraca, 'praca' | 'colunas' | 'semOpcao'>[], recolhidos: readonly string[], cabem = 0, maximo = Infinity): string[] {
   const comCard = blocos.filter((b) => COLUNAS_DO_BLOCO.some((k) => b.colunas[k].length > 0)).map((b) => b.praca);
-  if (!comCard.length) return abertasNoComeco(blocos.map((b) => b.praca), recolhidos, cabem, blocos.filter((b) => b.semOpcao).map((b) => b.praca));
-  return comCard.slice(0, Math.max(1, Math.min(cabem, PRACAS_ABERTAS_NO_MAXIMO)));
+  if (!comCard.length) return abertasNoComeco(blocos.map((b) => b.praca), recolhidos, cabem, blocos.filter((b) => b.semOpcao).map((b) => b.praca), maximo);
+  return comCard.slice(0, Math.max(1, maximo));
 }
 
 /** Quantas praças abertas cabem na largura (#210), com os vãos entre elas; as fechadas ficam empilhadas numa coluna só
@@ -255,11 +258,35 @@ export const naFrente = (ordem: readonly string[], praca: string): string[] => m
     na ordem de antes. */
 export const ordemComAsAbertas = (ordem: readonly string[], abertas: readonly string[]): string[] => [...abertas, ...ordem.filter((p) => !abertas.includes(p))];
 
-/** Abrir a praça: ela vira a mais nova; passando do máximo, fecha a aberta há mais tempo. */
-export function abrirAPraca(abertas: readonly string[], praca: string, maximo = PRACAS_ABERTAS_NO_MAXIMO): string[] {
+/** Abrir a praça: ela vira a mais nova; passando do máximo (só no celular, #412), fecha a aberta há mais tempo. */
+export function abrirAPraca(abertas: readonly string[], praca: string, maximo = Infinity): string[] {
   const nova = [...abertas.filter((p) => p !== praca), praca];
   return nova.slice(Math.max(0, nova.length - maximo));
 }
+
+/* ---------- as colunas grandes e compactas (#412) ---------- */
+
+/** A chave das preferências da pessoa com as colunas do Kanban que ela deixou compactas (a lista; vazia, todas
+    grandes). O estado de cada coluna vale para todas as praças de uma vez. */
+export const CHAVE_DAS_COMPACTAS = 'producoes.compactas';
+/** Sem escolha, a Entregue começa compacta; a Entrada e a Produzindo, grandes. */
+export const COMPACTAS_DE_INICIO: readonly ColunaDoBloco[] = ['entregue'];
+const ehListaDeColunas = (valor: unknown): valor is ColunaDoBloco[] =>
+  Array.isArray(valor) && valor.every((k) => COLUNAS_DO_BLOCO.includes(k)) && new Set(valor).size === valor.length;
+const naOrdemDasColunas = (ks: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.filter((k) => ks.includes(k));
+
+/** A recusa das colunas compactas: '' quando vale (a lista das colunas, sem repetir, também vazia). */
+export const recusaDasCompactas = (valor: unknown): string => (ehListaDeColunas(valor) ? '' : 'Colunas compactas inválidas: mande a lista das colunas (entrada, produzindo, entregue).');
+
+/** As colunas compactas da pessoa, na ordem das colunas; sem escolha (ou com a lembrada que já não vale), as de início. */
+export const compactasDe = (preferencias: Record<string, unknown> | undefined): ColunaDoBloco[] => {
+  const lembradas = preferencias?.[CHAVE_DAS_COMPACTAS];
+  return naOrdemDasColunas(ehListaDeColunas(lembradas) ? lembradas : COMPACTAS_DE_INICIO);
+};
+
+/** A coluna alternada entre grande e compacta: as compactas novas, na ordem das colunas. */
+export const alternarACompacta = (compactas: readonly ColunaDoBloco[], k: ColunaDoBloco): ColunaDoBloco[] =>
+  naOrdemDasColunas(compactas.includes(k) ? compactas.filter((x) => x !== k) : [...compactas, k]);
 
 /* ---------- a ordem das praças, arrastando (#159) ---------- */
 

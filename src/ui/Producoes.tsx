@@ -1,14 +1,14 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, colunasCompactas, lembrarAsCompactas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, alternarACompacta, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
@@ -105,7 +105,12 @@ import { CASCATA_MS } from './cena';
    cada bloco vem das colunas dele: passou da largura, a área rola para o lado.
    #284: as praças recolhidas ficam empilhadas numa coluna só, à esquerda, na ordem das praças (a vazia fica lá e não
    abre); abrir leva a praça para a frente das abertas, deslizando. As colunas são mais largas, e todas têm as divisórias
-   de data, recolhíveis (o Entregue com 7 dias, os mais antigos recolhidos), lembradas por pessoa. */
+   de data, recolhíveis (o Entregue com 7 dias, os mais antigos recolhidos), lembradas por pessoa.
+   #412: no computador, todas as praças podem ficar abertas (sai o limite de 3; no celular, continua), lado a lado com a
+   área rolando para o lado, como no Trello. Cada coluna (Entrada, Produzindo, Entregue) alterna entre grande e compacta
+   pelo botão no canto do topo dela, em todas as praças de uma vez, lembrado por pessoa (a Entregue começa compacta): a
+   compacta é mais estreita, com o card de uma linha (o título cortado no fim, a atração embaixo e as bolinhas). O título
+   no Entregue fica sempre numa linha, também com a coluna grande. */
 
 /** As opções dos dois seletores (#239), independentes: a visualização e o agrupamento. A que não está escolhida mostra
     só o ícone. */
@@ -321,6 +326,9 @@ export interface FormaDoCard {
   /** a marca "mudou" (#271): outra pessoa mudou o card depois da última vez que você o abriu; a etiqueta dos novos, no
       lugar do "novo", que entra e sai pela vaga (sem a opção, a tela não tem a marca) */
   mudou?: boolean;
+  /** #412: o card compacto da coluna compacta do Kanban (o de uma linha: as bolinhas, o título cortado no fim e a atração
+      embaixo); false, o card inteiro, também no Entregue (a coluna grande). Sem a opção, o de uma linha só no Entregue */
+  compacto?: boolean;
 }
 
 
@@ -408,7 +416,7 @@ function ArtesDoCard({ lista, rotulo }: { lista: readonly { nome: string; feita:
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180)
     @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div
     @param forma a forma nas visões por grupo (#223): a linha densa, o status no fim e o "com" do designer do grupo */
-export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, mudou, sugerirPrazo = false } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
+export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, mudou, sugerirPrazo = false, compacto } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
@@ -427,7 +435,10 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   /* #402, o card da C3 (o card do Kanban e do Pedido avulso): as etiquetas no topo, as bolinhas dos designers e o "+",
      em Produzindo a lista das artes, e no Entregue uma linha só (as bolinhas, a claquete e a atração embaixo) */
   const cartao = forma === 'card';
-  const uma = cartao && c.etapa === 'entregue' && !status;
+  // #412: o compacto da coluna compacta; sem a opção, o Entregue
+  const uma = cartao && !status && (compacto ?? c.etapa === 'entregue');
+  // #412: o título numa linha só, cortado no fim (o inteiro no title): no card de uma linha e no Entregue
+  const tituloNumaLinha = uma || (cartao && c.etapa === 'entregue');
   const listaNoCard = cartao && c.etapa === 'produzindo' && c.artes.lista?.length ? c.artes.lista : null;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
   /* #402, a visão da edição: a bolinha do card é do editor da claquete (o seu, na cor de destaque); o designer fica
@@ -442,7 +453,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   const identidade = (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
-      <span className="prod-claquete">
+      <span className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha ? apelido || c.claquete || undefined : undefined}>
         <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'}>
           {claquete}
         </GrifoDaPrioridade>
@@ -517,8 +528,9 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
     >
       {uma ? (
         <>
-          {/* o Entregue numa linha (#402): as bolinhas, a claquete e, embaixo, a atração */}
-          <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={null} papel={papelDaBolinha} />
+          {/* o Entregue numa linha (#402; #412: também o card da coluna compacta): as bolinhas (com o "+", que pega ou
+              entra junto), a claquete e, embaixo, a atração */}
+          <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={naEdicao ? null : acoes} papel={papelDaBolinha} />
           <span className="prod-uma-texto">{identidade}</span>
           {acoesDoCard}
         </>
@@ -669,6 +681,9 @@ interface DoBloco {
   /** as divisórias por dia (#284): a recolhida e o clique que recolhe ou abre */
   diaRecolhido: (k: ColunaDoBloco, dia: string | null) => boolean;
   alternarDia: (k: ColunaDoBloco, dia: string | null) => void;
+  /** #412: as colunas compactas (as mesmas em todas as praças) e o botão que alterna uma; sem ele (o celular), sem o botão */
+  compactas: readonly ColunaDoBloco[];
+  alternarCompacta: ((k: ColunaDoBloco) => void) | null;
 }
 
 /** O bloco recolhido (#113): uma coluna estreita com a sigla deitada no topo (#267; o nome inteiro só no leitor de tela) e a contagem de cada coluna;
@@ -730,11 +745,19 @@ function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto'>): ColunaDo
 }
 /** A fração de cada coluna aberta (#402, a C3): a Produzindo 1,5 vez mais larga; a Entregue, como a Entrada. */
 const FRACAO_DA_COLUNA: Record<ColunaDoBloco, number> = { entrada: 1, produzindo: 1.5, entregue: 1 };
-/** As larguras das colunas (a mesma lista, com a fração zerada na fina, para deslizar ao abrir e fechar). */
-const larguraDasColunas = (finas: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.map((k) => (finas.includes(k) ? 'minmax(var(--coluna-fina), 0fr)' : `minmax(0, ${FRACAO_DA_COLUNA[k]}fr)`)).join(' ');
-/** O mínimo do bloco aberto (#239): a largura de leitura de cada coluna larga (--coluna-min), a fina e as margens; acima
-    disso, a área rola para o lado. */
-export const minimoDoBloco = (finas: readonly ColunaDoBloco[]) => `calc(${COLUNAS_DO_BLOCO.length - finas.length} * var(--coluna-min) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
+/** #412: a fração da coluna compacta, qualquer que seja ela. */
+const FRACAO_DA_COMPACTA = 0.6;
+/** As larguras das colunas (a mesma lista, com a fração zerada na fina e menor na compacta, que não fica mais estreita
+    que --coluna-compacta; o mesmo jeito em todas, para deslizar ao abrir, fechar, expandir e contrair). */
+const larguraDasColunas = (finas: readonly ColunaDoBloco[], compactas: readonly ColunaDoBloco[]) =>
+  COLUNAS_DO_BLOCO.map((k) => (finas.includes(k) ? 'minmax(var(--coluna-fina), 0fr)' : compactas.includes(k) ? `minmax(var(--coluna-compacta), ${FRACAO_DA_COMPACTA}fr)` : `minmax(0, ${FRACAO_DA_COLUNA[k]}fr)`)).join(' ');
+/** O mínimo do bloco aberto (#239): a largura de leitura de cada coluna larga (--coluna-min; #412: a compacta,
+    --coluna-compacta), a fina e as margens; acima disso, a área rola para o lado. */
+export const minimoDoBloco = (finas: readonly ColunaDoBloco[], compactas: readonly ColunaDoBloco[] = []) => {
+  const largas = COLUNAS_DO_BLOCO.filter((k) => !finas.includes(k));
+  const nCompactas = largas.filter((k) => compactas.includes(k)).length;
+  return `calc(${largas.length - nCompactas} * var(--coluna-min) + ${nCompactas} * var(--coluna-compacta) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
+};
 
 function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
   // o card arrastado muda de coluna só no bloco de onde saiu (o filme no dos Filmes, o VT no dos VTs, #282; #363: o
@@ -744,6 +767,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
   const aceita = (k: ColunaDoBloco) => !!arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k);
   const total = COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0);
   const id = idDoBloco(b);
+  const dicaDoPedido = `Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}`;
   const chegando = useChegando();
   // a coluna vazia fica fina (#159; #239: as três, sempre), e se abre quando o card no ar pode ir para ela
   const finas = colunasFinas(b, solta);
@@ -776,14 +800,14 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
           ) : x.tipo === 'dia' ? (
             <DivisoriaDoDia dia={x.dia} n={x.n} hoje={hoje} recolhida={x.recolhida} alternar={() => bloco.alternarDia(k, x.dia)} />
           ) : (
-            <CardDaTela como="div" c={x.c} hoje={hoje} acoes={acoes(x.c)} abrir={(el) => bloco.abrir(x.c, el)} />
+            <CardDaTela como="div" c={x.c} hoje={hoje} acoes={acoes(x.c)} abrir={(el) => bloco.abrir(x.c, el)} forma={{ compacto: bloco.compactas.includes(k) }} />
           )
         }
       </Vagas>
     </ul>
   );
   return (
-    <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas) } as CSSProperties}>
+    <section className={`prod-bloco${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} aria-labelledby={id} style={{ '--bloco-este-min': minimoDoBloco(finas, bloco.compactas) } as CSSProperties}>
       <header className={`prod-bloco-topo${bloco.ordenavel ? '' : ' fixo'}`} onPointerDown={bloco.ordenavel ? bloco.arrastar : undefined}>
         {bloco.ordenavel && <Alca />}
         {/* #350: o nome numa linha só, com reticências, e inteiro no title (o nome longo do designer não vaza) */}
@@ -798,12 +822,12 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
           <Icone nome="voltar" tam={16} traco={2.2} />
         </button>
       </header>
-      <div className="prod-colunas" style={{ '--colunas': larguraDasColunas(finas) } as CSSProperties}>
+      <div className="prod-colunas" style={{ '--colunas': larguraDasColunas(finas, bloco.compactas) } as CSSProperties}>
         {COLUNAS_DO_BLOCO.map((k, i) => (
           <section
             key={k}
             style={{ '--atraso': `${(bloco.cascata + i) * CASCATA_MS}ms` } as CSSProperties}
-            className={`prod-coluna${finas.includes(k) ? ' fina' : ''}${aceita(k) ? ' aceita' : ''}${aceita(k) && arrasto?.sobre === k ? ' sobre' : ''}`}
+            className={`prod-coluna${finas.includes(k) ? ' fina' : ''}${bloco.compactas.includes(k) ? ' compacta' : ''}${aceita(k) ? ' aceita' : ''}${aceita(k) && arrasto?.sobre === k ? ' sobre' : ''}`}
             data-coluna={k}
             aria-label={`${sigla} · ${ROTULO_DA_COLUNA[k]}`}
             onDragOver={(e) => {
@@ -833,10 +857,13 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
               )}
               {/* o Pedido avulso (#211): o rascunho no card aberto, que cresce do botão */}
               {k === 'entrada' && pedir && (
-                <BotaoDeIncluir className="prod-pedir" title={`Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}`} onClick={(e) => pedir(b.praca, e.currentTarget)}>
-                  + pedido
+                <BotaoDeIncluir className="prod-pedir" title={dicaDoPedido} aria-label={bloco.compactas.includes(k) ? dicaDoPedido : undefined} onClick={(e) => pedir(b.praca, e.currentTarget)}>
+                  {/* #412: na coluna compacta, só o "+" (o nome no title e no aria-label) */}
+                  {bloco.compactas.includes(k) ? '+' : '+ pedido'}
                 </BotaoDeIncluir>
               )}
+              {/* #412: expandir e contrair a coluna, em todas as praças (só o ícone; o nome no title e no aria-label) */}
+              {bloco.alternarCompacta && !finas.includes(k) && <BotaoDaCompacta k={k} compacta={bloco.compactas.includes(k)} alternar={bloco.alternarCompacta} />}
             </h3>
             {/* as divisórias por dia (#159; #284: em todas as colunas, recolhíveis): na Entrada, o dia em que entrou; em
                 Produzindo, o prazo (ou a exibição); no Entregue, a entrega */}
@@ -845,6 +872,17 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
         ))}
       </div>
     </section>
+  );
+}
+
+/** O botão que alterna a coluna entre grande e compacta (#412), no canto direito do topo dela: só o ícone (o expandir e
+    o recolher do card resumido, #241), com o nome no title e no aria-label. Vale para a coluna em todas as praças. */
+function BotaoDaCompacta({ k, compacta, alternar }: { k: ColunaDoBloco; compacta: boolean; alternar: (k: ColunaDoBloco) => void }) {
+  const nome = `${compacta ? 'Expandir' : 'Compactar'} a coluna ${ROTULO_DA_COLUNA[k]}`;
+  return (
+    <button type="button" className="botao-icone pequeno prod-compactar" aria-pressed={compacta} title={nome} aria-label={nome} onClick={() => alternar(k)}>
+      <Icone nome={compacta ? 'expandir' : 'recolher'} tam={14} traco={2.2} />
+    </button>
   );
 }
 
@@ -996,7 +1034,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [pedidoSalvo, setPedidoSalvo] = useState<(PedidoSalvo & { vez: number; desfazendo?: boolean }) | null>(null);
   // o rascunho descartado (#289), com a caixinha do desfazer
   const [pedidoDescartado, setPedidoDescartado] = useState<(PedidoDescartado & { vez: number; desfazendo?: boolean }) | null>(null);
-  // os blocos recolhidos (#113), lembrados por pessoa; as praças abertas (no máximo 3, #159), da aberta há mais tempo
+  // os blocos recolhidos (#113), lembrados por pessoa; as praças abertas (#412: todas no computador; no celular, até 3), da aberta há mais tempo
   // para a mais nova, que valem depois do primeiro clique; e a Produção aberta (o card como estava ao abrir)
   const [recolhidosLembrados] = useState(blocosRecolhidos);
   const [abertas, setAbertas] = useState<readonly string[] | null>(null);
@@ -1123,6 +1161,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [gruposRecolhidos, setGruposRecolhidos] = useState<ReadonlySet<string>>(() => new Set(recolhidosLembrados));
   // as divisórias por dia recolhidas ou abertas pela pessoa (#284), lembradas por pessoa
   const [diasEscolhidos, setDiasEscolhidos] = useState<Readonly<Record<string, boolean>>>(diasLembrados);
+  // #412: as colunas compactas (as mesmas em todas as praças), lembradas por pessoa; sem escolha, a Entregue
+  const [compactasLembradas, setCompactas] = useState<readonly ColunaDoBloco[]>(colunasCompactas);
   const [entreguesAbertos, setEntreguesAbertos] = useState<ReadonlySet<string>>(new Set());
   const alternarNo = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void) => (chave: string) =>
     set((s) => {
@@ -1259,9 +1299,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     // o card do pedido nasce à vista (#266): o bloco dele abre, se estava recolhido
     const novo = s.resposta.producao;
     if (novo) {
-      const { abertas: agora, cabem: lugar } = abertasParaOPedido.current;
+      const { abertas: agora, maximo: lugar } = abertasParaOPedido.current;
       const bloco = blocoDoCard(novo);
-      if (!agora.includes(bloco)) setAbertas(abrirAPraca(agora, bloco, Math.max(1, lugar)));
+      if (!agora.includes(bloco)) setAbertas(abrirAPraca(agora, bloco, lugar));
     }
     setPedidoSalvo({ ...s, vez: Date.now() });
     reler.current();
@@ -1336,7 +1376,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   useLayoutEffect(() => {
     const el = area.current;
     if (cabem !== null || !el || !blocosDasPracas.length || buscando) return;
-    if (noCelular) return setCabem(PRACAS_ABERTAS_NO_MAXIMO);
+    if (noCelular) return setCabem(PRACAS_ABERTAS_NO_CELULAR);
     const cs = getComputedStyle(el);
     const largura = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     setCabem(quantasCabem(largura, pracasQueAbrem.length, { aberta: parseFloat(cs.getPropertyValue('--bloco-min')) || 0, fechada: parseFloat(cs.getPropertyValue('--bloco-recolhido')) || 0, vao: parseFloat(cs.columnGap) || 0 }));
@@ -1347,21 +1387,24 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // como as outras praças, na ordem dela
   const porUltimo = blocosDasPracas.filter((b) => b.semOpcao && (!ordem.length || recolhidosLembrados.includes(b.praca))).map((b) => b.praca);
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
-  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO) : abertasNoComeco(pracasQueAbrem, recolhidosLembrados, cabem ?? PRACAS_ABERTAS_NO_MAXIMO, porUltimo))).filter((p) => pracasQueAbrem.includes(p));
-  /** O bloco do Kanban aberto: a praça (no máximo 3, #159) ou o grupo (todos, menos os que a pessoa recolheu, #239). */
-  const abertasParaOPedido = useRef({ abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO });
-  abertasParaOPedido.current = { abertas: abertasAgora, cabem: cabem ?? PRACAS_ABERTAS_NO_MAXIMO };
-  // #350: na busca, abrem as praças com achados (as abertas primeiro, até caber) e os grupos com achados; sem mudar o
-  // que a pessoa deixou aberto
-  const abertasNaTela = buscando ? [...abertasAgora, ...pracasQueAbrem.filter((p) => !abertasAgora.includes(p))].slice(0, Math.max(abertasAgora.length, cabem ?? PRACAS_ABERTAS_NO_MAXIMO)) : abertasAgora;
+  // #412: no computador, sem limite de praças abertas (a área rola para o lado); no celular, como antes, até 3
+  const maximo = noCelular ? PRACAS_ABERTAS_NO_CELULAR : Infinity;
+  const abertasAgora = (abertas ?? (filtros.meus ? abertasComOsMeus(blocosDasPracas, recolhidosLembrados, cabem ?? 0, maximo) : abertasNoComeco(pracasQueAbrem, recolhidosLembrados, cabem ?? 0, porUltimo, maximo))).filter((p) => pracasQueAbrem.includes(p));
+  /** O bloco do Kanban aberto: a praça (#412: todas no computador; no celular, até 3) ou o grupo (todos, menos os que a
+      pessoa recolheu, #239). */
+  const abertasParaOPedido = useRef({ abertas: abertasAgora, maximo });
+  abertasParaOPedido.current = { abertas: abertasAgora, maximo };
+  // #350: na busca, abrem as praças com achados (as abertas primeiro; no celular, até 3) e os grupos com achados; sem
+  // mudar o que a pessoa deixou aberto
+  const abertasNaTela = buscando ? [...abertasAgora, ...pracasQueAbrem.filter((p) => !abertasAgora.includes(p))].slice(0, Math.max(abertasAgora.length, maximo)) : abertasAgora;
   const gruposSemAchado = new Set(grupos.filter((g) => g.secoes.every((x) => !x.cards.length) && !g.entregues.length).map((g) => g.chave));
   const gruposComEntregues = new Set(grupos.filter((g) => g.entregues.length > 0).map((g) => g.chave));
   const aberto = (chave: string) => (porPraca ? abertasNaTela.includes(chave) : !(buscando ? gruposSemAchado : gruposRecolhidos).has(chave));
   /** A divisória do dia recolhida (#284); na busca (#350), todas abertas: o achado antigo fica à vista. */
   const recolhidoNoDia = (bloco: string, k: ColunaDoBloco, dia: string | null) => !buscando && diaRecolhido(bloco, k, dia, hoje, diasEscolhidos);
   const nNaBusca = buscando && vista ? todosOsCards(vista).length : 0;
-  /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. Abrir a quarta fecha
-      a aberta há mais tempo (#159); as fechadas são as recolhidas. #284: a que abre vai para a primeira posição das
+  /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. No celular, abrir a
+      quarta fecha a aberta há mais tempo (#159; #412: no computador, não há limite); as fechadas são as recolhidas. #284: a que abre vai para a primeira posição das
       abertas (a ordem fica guardada); a vazia não abre. */
   const alternar = (praca: string) => {
     if (abertasAgora.includes(praca)) return mudarAsAbertas(pracas.filter((p) => p !== praca && abertasAgora.includes(p)), true);
@@ -1372,7 +1415,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       as que saem fecham, e a ordem das abertas vale na ordem inteira. `guardar`: o servidor guarda para a pessoa. */
   function mudarAsAbertas(novas: readonly string[], guardar: boolean) {
     let n = abertasAgora.filter((p) => novas.includes(p));
-    for (const p of novas) if (!abertasAgora.includes(p)) n = abrirAPraca(n, p);
+    for (const p of novas) if (!abertasAgora.includes(p)) n = abrirAPraca(n, p, maximo);
     const novaOrdem = ordemComAsAbertas(pracas, novas);
     setAbertas(n);
     setOrdem(novaOrdem);
@@ -1391,6 +1434,14 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     const n = lembrarODia(diasEscolhidos, bloco, k, dia, !diaRecolhido(bloco, k, dia, hoje, diasEscolhidos), hoje);
     setDiasEscolhidos(n);
     void lembrarOsDias(n);
+  };
+  /** #412: as colunas compactas na tela (no celular, como antes: o Entregue de uma linha, sem o botão) e o alternar, que
+      vale na hora em todas as praças e o servidor guarda para a pessoa. */
+  const compactas: readonly ColunaDoBloco[] = noCelular ? ['entregue'] : compactasLembradas;
+  const alternarCompacta = (k: ColunaDoBloco) => {
+    const n = alternarACompacta(compactasLembradas, k);
+    setCompactas(n);
+    void lembrarAsCompactas(n);
   };
   /** Os cards à vista na coluna do bloco aberto: sem os das divisórias recolhidas (#284). */
   const cardsVisiveis = (b: BlocoDaPraca, k: ColunaDoBloco) => {
@@ -1525,6 +1576,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         vazio: blocoVazio(b),
         diaRecolhido: (k, dia) => recolhidoNoDia(b.praca, k, dia),
         alternarDia: (k, dia) => alternarDia(b.praca, k, dia),
+        compactas,
+        alternarCompacta: noCelular ? null : alternarCompacta,
       }}
     />
   );
@@ -1677,7 +1730,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
               // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
               // #284: as recolhidas numa coluna só, à esquerda
               // #317: com os filtros escondendo tudo, o aviso ocupa o lugar das abertas, ao lado da pilha
-              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => `minmax(${minimoDoBloco(colunasFinas(b, solta))}, 1fr)`), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
+              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => `minmax(${minimoDoBloco(colunasFinas(b, solta), compactas)}, 1fr)`), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
                 <div className="prod-pilha" aria-label="As praças recolhidas">
