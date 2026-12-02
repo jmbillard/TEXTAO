@@ -1980,7 +1980,7 @@ export interface ProducaoAberta extends LinhaDoTempo {
   /** #297: o card não está mais no Trello (apagado ou arquivado lá): sem o link, com a marca */
   foraDoTrello?: boolean;
   /** #160: a versão do Roteiro ligado (V1 sem versão nova) e quando ele chegou; null sem Roteiro */
-  roteiro?: { versao: number; em: string; /** #255: as artes do texto (a conta do checklist), o "N no texto" */ artesNoTexto?: number; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
+  roteiro?: { versao: number; em: string; /** #255: as artes do texto (a conta do checklist), o "N no texto" */ artesNoTexto?: number; /** #391: as artes do texto que ficaram fora do checklist (as que já existem e as ✕), com as contas */ artesDoTexto?: import('../modelo/exportar').ArtesForaDoCard; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
   /** #160: para escolher no card aberto: os designers ativos e as atrações do cadastro */
   designersAtivos?: string[];
   atracoes?: string[];

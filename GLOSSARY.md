@@ -962,6 +962,17 @@ produção** é de pegou a entregue, em minutos. Cada Produção traz também as
 pedido pela escala da arte de agora. As horas vão no fuso de São Paulo.
 _Evitar_: exportação, relatório (não é um arquivo; é a rota que o dashboard puxa)
 
+**API da escala da arte**:
+A rota fora do login (`/api/publico/escala-da-arte`, #385) por onde o produtor do design lê e ajusta a **escala da
+arte** pelo lado dele, como puxa as Produções pela **API das Produções**. A leitura (`GET`, o período como o da API das
+Produções) traz os padrões, com a marca **bate ponto**, as exceções e a **supervisão do plantão** (o rodízio, as trocas
+à mão e quem supervisiona cada fim de semana e feriado). A escrita cria, muda e apaga as exceções e define a
+supervisão (a ordem, o início e as trocas); não mexe em padrões, papéis nem permissões. Lê com o token da API das
+Produções ou com o de escrita; escreve só com o token próprio (`ESCALA_DA_ARTE_API_TOKEN`, um segredo do Portainer).
+A escrita passa pelas mesmas regras da tela, e cada uma vai ao histórico da Configuração com a **origem "API"** no
+lugar de quem mudou.
+_Evitar_: integração, sincronização (o PROMeiro continua o dono da escala; a API só pede)
+
 **Diárias** (de uma Produção):
 Os dias trabalhados na peça (#225), do **pegou** ao **entregue** (na peça em andamento, até agora), pela **escala da
 arte**. Conta por peça, não por pessoa: em cada dia, vale a maior fração entre os designers da peça (os de agora e os
@@ -1315,7 +1326,8 @@ _Evitar_: label, tag, marcador (o marcador é o status lido do Trello)
 A etiqueta que aparece e some pela regra (src/modelo/etiquetas.ts), com o reloginho: **Alteração** (arte e edição)
 enquanto alguma alteração não está pronta; **Em aprovação** (arte) com todas as artes e alterações marcadas, antes da
 Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não está marcada. Não se põe nem se tira à mão;
-na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu.
+na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu. #391: seguem o
+contador (#382): no card Entregue tudo conta como pronto e nenhuma aparece, na tela e no Trello.
 
 **Pedido avulso** (#211):
 O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas

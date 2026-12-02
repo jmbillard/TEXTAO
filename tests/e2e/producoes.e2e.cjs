@@ -2457,6 +2457,8 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
             await balaoDasEtiquetas.locator('li button', { hasText: 'AGUARDANDO MATERIAL' }).click();
             await sobre.locator('.etiqueta-do-card:not(.automatica)', { hasText: 'AGUARDANDO MATERIAL' }).waitFor();
             await p.locator('.desfazer', { hasText: 'Pôs a etiqueta' }).waitFor();
+            // #391: o marcador (o status lido do Trello) saiu do cabeçalho: o Status não se repete
+            assert.equal(await painel.locator('.cu-marcador').count(), 0, '#391: o cabeçalho do card aberto não repete o Status');
             await p.keyboard.press('Escape');
             await capturarOCard(p, `${n++}-etiquetas-arte-${nome}`);
             await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
@@ -4296,9 +4298,10 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   // na rodada inteira, o card aberto universal já deixou alterações na Festa: a conta cresce uma
   const alteracoes = blocoDasArtes.locator('[data-parte="alteracoes"]');
   const jaTinha = await alteracoes.locator('.cu-alteracoes li').count();
-  // #255: sem alteração, só o "+ alteração" (sai o "nenhuma alteração"); e o "N no texto" ao lado do contador
+  // #255: sem alteração, só o "+ alteração" (sai o "nenhuma alteração"); #391: o "N no texto" só no title do contador
   if (!jaTinha) assert.doesNotMatch(await alteracoes.innerText(), /nenhuma altera/, 'sem o "nenhuma alteração"');
-  assert.match(await blocoDasArtes.locator('.cu-no-texto').innerText(), /^\d+ no texto$/, 'o "N no texto"');
+  assert.doesNotMatch(await blocoDasArtes.innerText(), /\d+ no texto/, '#391: o "N no texto" não fica à vista');
+  assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('title'), /^\d+ no texto · (\d+|nenhuma) a produzir$/, '#391: o "N no texto · M a produzir" no title');
   await alteracoes.getByRole('button', { name: '+ alteração' }).click();
   await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placa do patrocinador');
   await p.keyboard.press('Enter');
@@ -4356,7 +4359,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   const lida = await lerAberta();
   assert.deepEqual(semAlteracoes(lida), [['HOJE NA PRAÇA DA MATRIZ', true], ['O CORAL', false]], 'o nome e a marca do Trello');
   assert.ok(lida.eventos.some((e) => e.tipo === 'arte-renomeada' && e.origem === 'Trello'), 'a linha do tempo diz que veio do Trello');
-  assert.match(await blocoDasArtes.locator('.cu-no-texto').innerText(), /^\d+ no texto$/);
+  assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('title'), /^\d+ no texto · /);
   await capturar(p, 'revisao-255-checklist-do-trello');
 
   // a arte apagada do texto pede confirmação antes de sair do card
@@ -7536,7 +7539,9 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   if (estado === 'completo') {
     // a "Alteração" automática na primeira abertura depois da mudança no checklist
     assert.equal(await painel.locator('.cu-sobre .etiqueta-do-card', { hasText: 'Alteração' }).count(), 1, `${nome}: a etiqueta "Alteração"`);
-    assert.match(await painel.locator('.cu-secao[data-secao="artes"] .cu-no-texto').innerText(), /^1 no texto$/, `${nome}: as artes do texto`);
+    // #391: o "N no texto · M a produzir" só no title do contador
+    assert.equal(await painel.locator('.cu-secao[data-secao="artes"] .cu-no-texto').count(), 0, `${nome}: sem o "N no texto" à vista`);
+    assert.match(await painel.locator('.cu-secao[data-secao="artes"] .cu-contas').getAttribute('title'), /^\d+ no texto · 1 a produzir$/, `${nome}: as artes do texto`);
   }
 }
 

@@ -9,7 +9,8 @@ import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
-import { ArtesNoTexto, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
+import { tituloDoTexto, type ArtesForaDoCard as ArtesForaDoCardDoTexto } from '../modelo/exportar';
+import { ArtesForaDoCard, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
 import { Secao } from './ProducaoAberta';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
@@ -196,7 +197,7 @@ type Desfazivel = { texto: ReactNode; desfazer: () => void; vez: number };
  * arte marca, quem edita inclui a alteração, como no card aberto. Sem Produção (a revisão antes do Trello), a lista das
  * artes da revisão (`semProducao`), a que marca e classifica.
  */
-export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noTexto, avisos, mudadas = [], renomeou }: { /** #371: a arte renomeada aqui que mudou no texto (o riscado da revisão); o desfazer chama com os nomes trocados */ renomeou?: (antes: string, depois: string) => void; producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #255: as artes do texto do roteiro, para o "N no texto" */ noTexto?: number; /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */ avisos?: ReadonlyMap<string, string>; /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */ mudadas?: readonly ArteMudada[] }) {
+export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doTexto, avisos, mudadas = [], renomeou }: { /** #371: a arte renomeada aqui que mudou no texto (o riscado da revisão); o desfazer chama com os nomes trocados */ renomeou?: (antes: string, depois: string) => void; producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #391: as artes do texto e as que ficaram fora do card (as que já existem e as ✕), lidas da revisão aberta */ doTexto?: ArtesForaDoCardDoTexto; /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */ avisos?: ReadonlyMap<string, string>; /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */ mudadas?: readonly ArteMudada[] }) {
   const { lida, setLida, comServidor } = producao;
   // #364: a renomeada na lista da própria revisão não leva a marca "mudou" na lista; no texto, o riscado (#371)
   const deFora = mudadas.filter((m): m is ArteMudada & MarcaDaArteMudada => m.deOnde !== 'revisao');
@@ -205,6 +206,8 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
   const card = lida?.card ?? null;
   const todas = lida?.artesDoCard ?? [];
   const { artes, alteracoes } = separarAsAlteracoes(todas);
+  // #391: o texto aberto na revisão vale sobre o que o servidor leu
+  const fora = doTexto ?? lida?.roteiro?.artesDoTexto ?? null;
   const desde = useDesdeDaMarca(todas.filter((a) => a.feita).map((a) => a.nome));
   const daArte = funcaoDeQuemUsa() === 'designer';
   // a mesma regra do card aberto: quem atribui arte (com a ligação de designer) marca; quem edita também inclui
@@ -330,10 +333,9 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
       bloco
       extra={
         <>
-          {/* #255: quantas o texto tem, para comparar com o card */}
-          <ArtesNoTexto n={noTexto ?? lida?.roteiro?.artesNoTexto} />
+          {/* #391: o "N no texto · M a produzir" (#255) só no title do contador */}
           {conta.total > 0 && conta.texto && (
-            <span className={`ar-conta${conta.prontas === conta.total ? ' todas' : ''}`}>
+            <span className={`ar-conta${conta.prontas === conta.total ? ' todas' : ''}`} title={fora ? tituloDoTexto(fora) : undefined}>
               <BolinhaDeEstado estado={conta.prontas === conta.total ? 'ok' : 'produzindo'} />
               {conta.texto}
             </span>
@@ -351,9 +353,9 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
               {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} mudou={deFora.find((m) => chaveDeArte(m.arte) === chaveDeArte(a.nome))} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
             </Vagas>
           </ListaDasArtes>
-        ) : (
-          <Vazio pequeno>sem a lista de artes</Vazio>
-        )}
+        ) : null}
+        {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
+        <ArtesForaDoCard fora={fora} noCard={todas} semArtes={!artes.length} />
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
         <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} dispensar={podeMudar ? (d) => dispensar(d) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
         {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer */}

@@ -503,6 +503,53 @@ export function quantasAProduzir(saida: Saida, meta: Meta = saida.roteiro): numb
   return artesDoEnvio(saida, meta).filter((a) => !a.existe).length;
 }
 
+/** As artes do texto que não viraram item do checklist (#391), para dizer o que ficou fora do card. */
+export interface ArtesForaDoCard {
+  /** as artes do texto, cada uma uma vez */
+  noTexto: number;
+  /** as do checklist: a mesma conta de `quantasAProduzir` */
+  aProduzir: number;
+  /** as que já existem, na ordem do texto: do acervo da atração (vieram riscadas sozinhas) ou marcadas ✓ na revisão */
+  jaExistem: { texto: string; deOnde: 'acervo' | 'marcada' }[];
+  /** as marcadas ✕ (não produzir), na ordem do texto */
+  naoProduzir: string[];
+}
+
+/**
+ * #391: as artes do texto que ficaram fora do checklist, pelas mesmas regras do envio (`artesDoEnvio`,
+ * `chavesQueExistem`): só lê, não muda nada. A que está no acervo (e não foi devolvida à produção) diz "acervo"; a
+ * marcada ✓ fora do acervo, "marcada".
+ */
+export function artesForaDoCard(saida: Saida, meta: Meta = saida.roteiro): ArtesForaDoCard {
+  const fora = new Set(meta.naoProduzir ?? []);
+  const produzir = new Set(meta.produzir ?? []);
+  const doAcervo = new Set((meta.jaExistem ?? []).map((a) => a.chave).filter((k) => !produzir.has(k)));
+  const unicas = artesUnicas(saida.artes);
+  const envio = artesDoEnvio(saida, meta);
+  return {
+    noTexto: unicas.length,
+    aProduzir: envio.filter((a) => !a.existe).length,
+    jaExistem: envio.filter((a) => a.existe).map((a) => ({ texto: a.texto, deOnde: doAcervo.has(chaveDeArte(a.texto)) ? 'acervo' : 'marcada' })),
+    naoProduzir: unicas.filter((a) => fora.has(chaveDeArte(a.texto))).map((a) => a.texto),
+  };
+}
+
+const quantas = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** O resumo do que ficou fora do card, no lugar do "sem a lista de artes" (#391): "nenhuma a produzir · 3 já existem";
+    '' quando nada do texto ficou fora. */
+export function resumoDoForaDoCard(f: ArtesForaDoCard): string {
+  if (!f.jaExistem.length && !f.naoProduzir.length) return '';
+  return [
+    f.aProduzir ? `${f.aProduzir} a produzir` : 'nenhuma a produzir',
+    f.jaExistem.length && quantas(f.jaExistem.length, 'já existe', 'já existem'),
+    f.naoProduzir.length && `${f.naoProduzir.length} não produzir`,
+  ].filter(Boolean).join(' · ');
+}
+
+/** O title do contador das Artes (#391: o "N no texto" saiu da vista): "4 no texto · 1 a produzir". */
+export const tituloDoTexto = (f: Pick<ArtesForaDoCard, 'noTexto' | 'aProduzir'>) => `${f.noTexto} no texto · ${f.aProduzir ? `${f.aProduzir} a produzir` : 'nenhuma a produzir'}`;
+
 /** Lista de artes em texto simples, para colar em e-mail, card ou planilha. */
 export function listaDeArtes(saida: Saida): string {
   const r = saida.roteiro;

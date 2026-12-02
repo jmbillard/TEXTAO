@@ -464,6 +464,108 @@ As horas vão em ISO, no fuso de São Paulo (`-03:00`).
 **Para revogar:** troque o `PRODUCOES_API_TOKEN` (o token antigo passa a dar `401`) ou esvazie (a rota volta a
 responder `404`) e atualize a stack.
 
+## A API da escala da arte
+
+Para o produtor do design ler e ajustar a **escala da arte** pelo lado dele (#385), do mesmo jeito que puxa as Produções
+pela [API das Produções](#a-api-das-produções): os padrões, as exceções e a supervisão do plantão de um período, e a
+escrita das exceções e da supervisão. A API **não mexe** em padrões, papéis nem permissões (isso continua na tela).
+
+**Os tokens:**
+
+- **Ler:** o `PRODUCOES_API_TOKEN` (o mesmo da API das Produções) ou o de escrita.
+- **Escrever:** só o `ESCALA_DA_ARTE_API_TOKEN`, um token próprio. O token de leitura na escrita é `401`.
+- Sem o token, ou com o errado, `401`. Sem nenhum dos dois no Portainer, a API fica desligada (`404`); sem o
+  `ESCALA_DA_ARTE_API_TOKEN`, só a escrita fica desligada (`404`). O caminho torto (`%2e%2e`, barras repetidas, outra
+  caixa, a barra no fim) é `404` e nunca chega às rotas com login; o método que não é do caminho, `405`.
+- Até **30 pedidos por minuto** (contados à parte dos da API das Produções); passados eles, `429`, com o `Retry-After`.
+
+**As regras são as da tela:** cada escrita passa pelas mesmas conferências da Configuração › Arte (a pessoa tem de ser
+da arte; quem não bate ponto não troca de turno; a troca diz um turno da arte; o plantão, um turno de plantão ou o
+horário escrito; a supervisão só com quem é da arte, e a troca dela só com quem está no rodízio) e devolve o mesmo
+`erro` (`400`; `404` para quem não é da arte). A exceção de um dia troca a que a pessoa já tinha no mesmo dia, como na
+tela. **Cada escrita vai ao Histórico da Configuração** com quem mudou **"API"** e a hora.
+
+### Ler: `GET /api/publico/escala-da-arte?de=AAAA-MM-DD&ate=AAAA-MM-DD`
+
+O período segue a regra da API das Produções: dias de São Paulo, os dois inclusive; sem nenhum dos dois, a **semana
+atual** (de segunda a domingo); até **31 dias**; o período errado, `400`.
+
+```json
+{
+  "periodo": { "de": "2026-12-01", "ate": "2026-12-07" },
+  "gerado_em": "2026-12-02T14:00:00-03:00",
+  "pessoas": [
+    { "email": "ana@exemplo.com", "nome": "Ana Souza", "bate_ponto": true },
+    { "email": "caio@exemplo.com", "nome": "Caio Prates", "bate_ponto": false }
+  ],
+  "turnos": [{ "id": "manha", "nome": "Manhã", "horario": "7h às 16h" }],
+  "turnos_de_plantao": [{ "id": "plantao-12h", "nome": "Plantão 12h", "horario": "12h às 21h" }],
+  "padroes": [
+    { "email": "ana@exemplo.com", "turno": "manha", "dias": [1, 2, 3, 4, 5], "bate_ponto": true },
+    { "email": "caio@exemplo.com", "turno": null, "dias": [1, 3, 5], "bate_ponto": false }
+  ],
+  "excecoes": [
+    { "id": "<id da exceção>", "email": "ana@exemplo.com", "tipo": "plantao", "de": "2026-12-05", "ate": "2026-12-05",
+      "turno": "plantao-12h", "horario": "12h às 21h", "observacao": "" }
+  ],
+  "supervisao": {
+    "rodizio": { "ordem": ["ana@exemplo.com", "caio@exemplo.com"], "inicio": "2026-11-28" },
+    "trocas": [{ "id": "<id da troca>", "dia": "2026-12-08", "email": "caio@exemplo.com" }],
+    "dias": [
+      { "dia": "2026-12-05", "email": "caio@exemplo.com", "motivo": "rodizio" },
+      { "dia": "2026-12-06", "email": "caio@exemplo.com", "motivo": "rodizio" }
+    ]
+  }
+}
+```
+
+- `pessoas`: as pessoas da arte (o papel Designer ou um que herda dele), com o `bate_ponto` do papel.
+- `padroes`: o padrão de cada uma: o `turno` (o id de `turnos`; `null` em quem não bate ponto, que tem só os dias) e os
+  `dias` da semana (`0` domingo … `6` sábado), com o `bate_ponto`.
+- `excecoes`: as que tocam o período, na ordem em que foram marcadas. `tipo`: `folga`, `ferias`, `troca` ou `plantao`;
+  `de` e `ate` (iguais, menos nas férias); o `turno` da troca e do plantão (`null` nos outros e no plantão com o
+  horário escrito); o `horario` do plantão (`null` nos outros).
+- `supervisao`: o `rodizio` (as pessoas na ordem e o dia de `inicio`), as `trocas` à mão do período (o fim de semana
+  guardado no sábado, ou o feriado) e, em `dias`, quem supervisiona cada sábado, domingo e feriado do período, com o
+  `motivo` (`rodizio` ou `troca`; `email` e `motivo` `null` sem ninguém).
+
+### Escrever (só com o `ESCALA_DA_ARTE_API_TOKEN`)
+
+| Pedido | Corpo | Resposta |
+| --- | --- | --- |
+| `POST /api/publico/escala-da-arte/excecoes` | `{ email, tipo, de, ate?, turno?, horario?, observacao? }` | `201` `{ excecao, substituidas }` |
+| `PUT /api/publico/escala-da-arte/excecoes/<id>` | o mesmo; sem `email`, vale o da exceção | `200` `{ excecao, substituidas, antes }` |
+| `DELETE /api/publico/escala-da-arte/excecoes/<id>` | — | `200` `{ ok: true }` |
+| `PUT /api/publico/escala-da-arte/supervisao` | `{ ordem: [e-mails], inicio }` | `200` `{ rodizio, antes }` |
+| `POST /api/publico/escala-da-arte/supervisao/trocas` | `{ dia, email }` | `201` `{ troca, substituidas }` |
+| `DELETE /api/publico/escala-da-arte/supervisao/trocas/<id>` | — | `200` `{ ok: true }` |
+
+- **Mudar uma exceção** tira a de antes e marca a nova: a nova tem **outro `id`**, e a de antes vem em `antes` (e em
+  `substituidas`). A exceção que não existe, ou que já foi tirada, é `404`.
+- `ferias` leva o `ate` (o último dia, até 366 dias); a `troca` leva o `turno` (um id de `turnos`); o `plantao` leva o
+  `turno` (um id de `turnos_de_plantao`) ou o `horario` escrito ("9 às 18").
+- A troca da supervisão num sábado ou domingo vale para o fim de semana inteiro (fica no sábado); num dia de semana, é
+  o supervisor do feriado. A do mesmo dia é trocada.
+
+```sh
+curl -s 'https://<PROMEIRO_URL>/api/publico/escala-da-arte/excecoes' \
+  -H 'Authorization: Bearer <token de escrita>' -H 'content-type: application/json' \
+  -d '{ "email": "ana@exemplo.com", "tipo": "folga", "de": "2026-12-09", "observacao": "consulta" }'
+```
+
+**O seu lado:**
+
+1. **No Portainer:** gere o token de escrita (`openssl rand -hex 24`, diferente do `PRODUCOES_API_TOKEN`), ponha em
+   `ESCALA_DA_ARTE_API_TOKEN` e atualize a stack. É um segredo: fica no Portainer (ADR 0007), e a Configuração › Sistema ›
+   Portainer o mostra entre os que ficam.
+2. **No Cloudflare Access:** uma aplicação **só para o caminho `api/publico/escala-da-arte`**, com a política **Bypass**
+   para Everyone (como a da API das Produções). Ela cobre os caminhos de baixo (`/excecoes`, `/supervisao`).
+3. **Passe ao produtor** o endereço e o token (por um canal seguro). Confira também que `curl -i <PROMEIRO_URL>/api/eu`
+   continua pedindo o login.
+
+**Para revogar:** troque o `ESCALA_DA_ARTE_API_TOKEN` (o antigo passa a dar `401`) ou esvazie (a escrita volta a
+responder `404`; a leitura segue com o `PRODUCOES_API_TOKEN`) e atualize a stack.
+
 ## Os endereços do Teams: na Configuração, um por cartão (#388)
 
 Os cartões que o PROMeiro manda ao Teams saem pelo endereço do fluxo do Power Automate de cada um: o **cartão da
