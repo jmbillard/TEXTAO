@@ -4863,13 +4863,8 @@ async function osCaminhosEditaveis(navegador, url, db) {
     // #261, as vagas: com a linha do tempo aberta, o que acontece entra no topo (#295) abrindo a vaga (sem vizinho: o lápis da
     // saída, que a ação abre e fecha, também mexe no que vem embaixo)
     await abrirOTempo(painel);
-    // #390: a linha do tempo junta o mesmo evento da mesma pessoa no mesmo minuto, e o voltar, o desfazer e o voltar de
-    // novo repetiriam o "voltou ao da atração" de agora há pouco (o mesmo antes): a saída ganha antes um ajuste novo, e o
-    // voltar medido é outro evento
-    await saida.locator('.cdc-editar').click();
-    await campo.fill('/Volumes/EDIT_IN_PLACE/PROMO/outra_saida/{atracao}');
-    await p.keyboard.press('Enter');
-    await p.waitForFunction(() => document.querySelector('.cda-saida .cdc-texto')?.getAttribute('aria-label')?.includes('outra_saida'));
+    // #397: o voltar, o desfazer e o voltar de novo são da própria pessoa (só o eco do Trello se junta): o segundo
+    // "voltou ao da atração" entra como um item novo
     await p.waitForTimeout(400);
     // o item novo é o de chave (data-card) que não estava lá: marcado a cada quadro, mesmo se a lista for redesenhada
     await p.evaluate(() => {
@@ -4895,6 +4890,10 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await abrirOTempo(painel);
     assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes ajustou as subpastas da saída deste card/);
     assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes voltou a saída da arte ao da atração/);
+    // #397: a ação repetida da própria pessoa aparece toda: o desfazer do primeiro ajuste, o voltar e o voltar de novo
+    // (depois do desfazer, com o mesmo antes) são três "voltou"; com a regra de antes, o segundo voltar sumia
+    const voltas = (await painel.locator('.pa-tempo').textContent()).match(/Lia Moraes voltou a saída da arte ao da atração/g) ?? [];
+    assert.equal(voltas.length, 3, '#397: os três "voltou ao da atração" na linha do tempo');
     await painel.getByRole('button', { name: 'Linha do tempo' }).click();
     // só neste card: a atração não ganhou subpastas, e o ajuste está na Produção
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM subpastas_da_saida').get().n, 0, 'a atração não muda');

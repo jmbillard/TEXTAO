@@ -916,7 +916,11 @@ Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Na late
 sempre, com e sem a Produção: os eventos do card, as versões do texto (no modo privado, também para quem revisa, sem o
 restaurar, #377) e o "chegou" do roteiro; aberta no computador e,
 no celular, recolhida como a do card, com o último evento. Os eventos vêm do aviso do Trello (com quem
-fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Qualquer pessoa logada lê (é o trabalho que a
+fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Só o **eco** se junta (#390, #397, confirmado pelo usuário
+em 03/12): o mesmo evento (o tipo, o campo, o antes e o depois) da mesma pessoa no mesmo minuto, chegando pelo PROMeiro
+e de novo pelo aviso do Trello, aparece uma vez, com a linha do PROMeiro; cada eco junta com um evento só. As ações
+repetidas da própria pessoa aparecem todas (voltar, desfazer e voltar de novo são três linhas), e o que só o Trello
+mandou, também. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
 _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do tempo das edições, no editor do roteiro
 (as versões dele).
@@ -1101,7 +1105,9 @@ mostram esses caminhos (o projeto é a pasta do filme, sem o `.aep` da claquete)
 filme nunca é a atração, só o vínculo. O card da sessão só os mostra quando o **acervo da atração** é "do filme" (Tela
 Quente, Supercine, Sessão de Sábado); a **Sessão da Tarde** (acervo próprio) ligada ao filme pela grade fica com as
 pastas dela, e o filme continua ligado só pelo pôster (#390, ADR 0011). A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
-mesmos, pelo canal de sempre.
+mesmos, pelo canal de sempre. O "pronto para abrir" do Padeiro segue a mesma regra do acervo (#397): na Sessão da
+Tarde ligada ao filme, confere a pasta do projeto da atração, e não a do filme; na de acervo "do filme" e no card do
+próprio filme, a do filme.
 O que o PROMeiro grava vale: o Teable é **espelho** (#315). Com os dois campos de texto da tabela filmes do Teable
 ligados pelo nome na Configuração › Filmes (o **espelho no Teable**: o campo existe e é de texto; os de projeto e
 output de lá são fórmulas e não mudam), toda gravação dos caminhos (a primeira carga, o filme novo, o título ou o ano
@@ -1607,8 +1613,13 @@ produtor da edição, em 27/11/2026). O **turno de costume** é o que mais se re
 da semana na leitura da pauta. A **régua** do dia vai das 6h às 6h do dia seguinte: antes das 6h, "hoje" ainda é o dia anterior. Na Pauta
 (#378), os editores se agrupam pelo nome do turno da escala do dia. Sem escala (#392), o início do editor se casa com
 a lista dos Turnos da edição: vale o primeiro turno cujo horário padrão começa na mesma hora (quem começa às 22h cai na
-Madrugada, 22h às 6h, como na planilha). Só quando nenhum turno da lista casa vale o **período** fixo em que o turno
-começa: manhã (6h–12h), tarde (12h–18h), noite (18h–0h) e madrugada (0h–6h). O mesmo nome é o mesmo cartão. Não é o **turno da arte**.
+Madrugada, 22h às 6h, como na planilha). Quando nenhum começa nessa hora, vale o turno de início **mais próximo** no
+relógio (#397, confirmado pelo usuário em 03/12): 21h vai para a Noite (20h), 7h para a Manhã (6h), e 4h para a Manhã
+(6h, a 2h), e não para a Madrugada (22h, a 6h). No empate, o que já começou (21h fica a 1h da Noite e da Madrugada, e
+vai para a Noite). O **colar da planilha** usa a mesma regra para o bloco sem rótulo de turno, no lugar das faixas
+fixas. Só sem nenhum turno com horário na lista vale o **período** fixo em que o turno começa: manhã (6h–12h), tarde
+(12h–18h), noite (18h–0h) e madrugada (0h–6h). Turnos com o mesmo nome são o mesmo cartão (confirmado pelo usuário em
+03/12). Não é o **turno da arte**.
 _Evitar_: turno da arte (é outro)
 
 **Turno da arte**:

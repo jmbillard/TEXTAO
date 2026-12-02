@@ -664,12 +664,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const pastasDaProducao = async (id, daAtracao) => {
     const producao = producoes.uma(id);
     const filme = producao?.filmeId;
-    if (filme && (producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme')) {
+    if (pastasSaoDoFilme(producao, daAtracao)) {
       const p = (await pastasDosFilmes.das([filme]))[filme];
       return { saida: p?.saida ?? '', projeto: p?.projeto ?? '', doFilme: true };
     }
     return daAtracao ? pastasDoCard(daAtracao) : null;
   };
+  /** A regra do acervo (#390, ADR 0011), uma só para o card, o Hoje e o "pronto para abrir" do Padeiro (#397): as
+      pastas do filme valem quando a Produção está ligada a um filme do cadastro e é o card do próprio filme (o da
+      prévia), ou a atração tem o acervo "do filme", ou não tem atração no cadastro. */
+  const pastasSaoDoFilme = (producao, daAtracao) => !!producao?.filmeId && (!!producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme');
   /** As linhas dos filmes recentes (a ficha da agenda e a lista do Padeiro) com as pastas gravadas na tabela dos filmes
       (#312): as mesmas do card. A gravada pela regra vai só no Windows (o Mac sai dela, como no card). */
   const comAsPastasGravadas = async (linhas) => {
@@ -7772,19 +7776,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Um caminho de verdade: o que o cadastro escreve quando não sabe o caminho (SEM_CAMINHO) não é pasta. */
   const temCaminho = (v) => !!String(v ?? '').trim() && !SEM_CAMINHO.test(String(v).trim());
   /**
-   * O "pronto para abrir" da janela do After (#146): só a pasta do projeto conta (a do output não).
-   * - O filme usa os caminhos do filme (`projetos`, de projetosDosFilmes: a fórmula projeto_win do cadastro de filmes,
-   *   a mesma do card do filme), e não o cadastro de atrações: com a pasta, pronto; sem ela (ou sem o filme), "sem pasta".
-   * - A atração da Produção (a do card da tela de produções) está no `cadastro` e tem a pasta do projeto (o campo de
-   *   TEABLE_CAMPOS_CAMINHO que é o do projeto: projeto_win). Senão, "sem atração" ou "sem pasta".
+   * O "pronto para abrir" da janela do After (#146): só a pasta do projeto conta (a do output não). A pasta é a que o
+   * card mostra, pela regra do acervo (pastasSaoDoFilme, #397, ADR 0011):
+   * - com as pastas do filme (o card do próprio filme, a atração de acervo "do filme" ou fora do cadastro), o projeto do
+   *   filme (`projetos`, de projetosDosFilmes: o gravado na tabela dos filmes, o mesmo do card): com a pasta, pronto;
+   *   sem ela, "sem pasta";
+   * - senão, a atração da Produção (a do card da tela de produções; a Sessão da Tarde, de acervo próprio, mesmo ligada
+   *   a um filme) no `cadastro`, com a pasta do projeto (o campo de TEABLE_CAMPOS_CAMINHO que é o do projeto:
+   *   projeto_win). Sem ela, "sem pasta"; fora do cadastro, "sem atração" (o filme só com o título, "sem pasta").
    * O Mac não tem um campo à parte na atração: o Padeiro converte o caminho do Windows (o mesmo do card).
+   * @param daPrevia o card do próprio filme (o da prévia)
    */
-  function prontoParaAbrir({ atracao, filme, ehFilme }, { cadastro, projetos }) {
+  function prontoParaAbrir({ atracao, filme, ehFilme, daPrevia = false }, { cadastro, projetos }) {
     const comPasta = (pasta) => (temCaminho(pasta) ? { pronto: true, estado: 'pronto para abrir' } : { pronto: false, estado: 'sem pasta' });
-    if (ehFilme) return comPasta(filme ? projetos[filme] : '');
     const a = atracao ? cadastro.find((x) => nomeComparavel(x.nome) === nomeComparavel(atracao)) : null;
-    if (!a) return { pronto: false, estado: 'sem atração' };
-    return comPasta(Object.entries(a.caminhos ?? {}).find(([campo]) => /^projeto/i.test(campo.trim()))?.[1]);
+    if (pastasSaoDoFilme({ filmeId: filme, daPrevia }, a)) return comPasta(projetos[filme]);
+    if (a) return comPasta(Object.entries(a.caminhos ?? {}).find(([campo]) => /^projeto/i.test(campo.trim()))?.[1]);
+    return ehFilme ? { pronto: false, estado: 'sem pasta' } : { pronto: false, estado: 'sem atração' };
   }
 
   /** O fogo de cada arte (1 a 3), o mesmo na janela do After (#146) e no card aberto (#160): com Roteiro ligado, o da
@@ -8000,8 +8008,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claquete: p.claquete,
       versao: codigoDasVersoes(card?.versoesDaChamada?.lista ?? []),
       ...prontoParaAbrir(
-        { atracao: card?.atracao ?? '', filme: p.filmeId, ehFilme },
-        { cadastro: ehFilme ? [] : await atracoesDoCadastro(), projetos: p.filmeId ? await projetosDosFilmes([p.filmeId]) : {} },
+        { atracao: card?.atracao ?? '', filme: p.filmeId, ehFilme, daPrevia: !!card?.daPrevia },
+        { cadastro: await atracoesDoCadastro(), projetos: p.filmeId ? await projetosDosFilmes([p.filmeId]) : {} },
       ),
       designers: p.designers,
       comVoce: !!nome && p.designers.some((d) => nomeComparavel(d) === nomeComparavel(nome)),
@@ -8110,7 +8118,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #153: se a pessoa da chave está na Produção, como na rota da Produção (a aba "Minhas" sem ler uma a uma)
       const nome = nomeComparavel(designerDoPadeiro(p).nome);
       const comVoce = (c) => !!nome && c.designers.some((d) => nomeComparavel(d) === nome);
-      return json(res, 200, { trello: lista.map((c) => ({ ...c, comVoce: comVoce(c), ...prontoParaAbrir({ atracao: c.atr, filme: c.filme, ehFilme: c.fil }, { cadastro, projetos }) })) });
+      // #397: a Produção ligada a um filme confere a pasta pela atração do card (a Sessão da Tarde, e não o título do
+      // filme que o `atr` mostra) e se é o card do próprio filme, como o card aberto
+      const doCard = (c) => {
+        if (!c.fil) return { atracao: c.atr, daPrevia: false };
+        const naTela = producoes.umaNaTela(c.producao, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+        return { atracao: naTela?.atracao ?? '', daPrevia: !!naTela?.daPrevia };
+      };
+      return json(res, 200, { trello: lista.map((c) => ({ ...c, comVoce: comVoce(c), ...prontoParaAbrir({ ...doCard(c), filme: c.filme, ehFilme: c.fil }, { cadastro, projetos }) })) });
     }
     const daJanela = /^\/api\/padeiro\/producoes\/([^/]{1,100})$/.exec(caminho);
     if (daJanela && req.method === 'GET') {

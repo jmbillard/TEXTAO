@@ -149,3 +149,32 @@ export function conferirTurnos(novos: readonly TurnoDaEscala[], salvos: readonly
   const muda = ok ? oQueMudaNosTurnos(novos, salvos) : [];
   return { ok, itens, muda: qual === 'edicao' ? muda : muda.map((m) => ({ ...m, oque: `${titulo} · ${m.oque}` })) };
 }
+
+const DIA_EM_MINUTOS = 24 * 60;
+const emMinutos = (hora: string) => {
+  const [h, m] = hora.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+};
+
+/**
+ * O turno do editor pelo horário (#392, #397), a mesma regra na Pauta sem escala e no colar da planilha: o turno que
+ * começa na hora em que ele começa; nenhum, o de início mais próximo no relógio (a volta da meia-noite conta: 4h fica
+ * a 2h da Manhã das 6h). No empate, o que já começou (21h vai para a Noite das 20h, e não para a Madrugada das 22h);
+ * depois, o primeiro da lista. Só os turnos com nome e com o horário entendido; nenhum, null.
+ * @param inicio a hora em que o editor começa, "HH:MM"
+ */
+export function turnoMaisProximo(inicio: string, turnos: readonly TurnoDaEscala[]): TurnoDaEscala | null {
+  const e = emMinutos(inicio);
+  let melhor: { turno: TurnoDaEscala; distancia: number; depois: boolean } | null = null;
+  for (const turno of turnos) {
+    const h = lerHorario(turno.horario);
+    if (!turno.nome || !horarioEntendido(h)) continue;
+    const atras = (e - emMinutos(h.inicio) + DIA_EM_MINUTOS) % DIA_EM_MINUTOS;
+    const frente = (DIA_EM_MINUTOS - atras) % DIA_EM_MINUTOS;
+    const distancia = Math.min(atras, frente);
+    // começa depois do editor (só no empate pesa)
+    const depois = frente < atras;
+    if (!melhor || distancia < melhor.distancia || (distancia === melhor.distancia && melhor.depois && !depois)) melhor = { turno, distancia, depois };
+  }
+  return melhor?.turno ?? null;
+}
