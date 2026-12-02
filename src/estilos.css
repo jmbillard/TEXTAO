@@ -171,7 +171,9 @@
    Base
    ========================================================= */
 * { box-sizing: border-box; }
-html { background: var(--mesa); }
+/* o iPhone não aumenta a letra sozinho (o "text autosizing" da página larga ou deitada): a letra é a que a folha manda,
+   mesmo se algo voltar a passar da tela (#417) */
+html { background: var(--mesa); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--mesa);
@@ -520,6 +522,10 @@ kbd {
    `break-word` (o do ProseMirror, que o tiptap injeta depois desta folha), o Safari conta a palavra inteira e o que está
    em volta alarga (o card aberto no celular, #417). O `.ProseMirror` no seletor vence a folha injetada. */
 .texto, .texto.ProseMirror { overflow-wrap: anywhere; }
+/* o fundo tingido do comentário tem o recuo dele em cada pedaço da linha (o `clone`), e o pedaço do fim da linha passa
+   da borda do texto por esse recuo: o texto guarda o mesmo recuo à direita, dentro dele. Na revisão, o recuo da folha
+   escondia o excesso; no card do celular, o texto vai até a borda da caixa (#417). */
+.texto { --recuo-da-etiqueta: 4px; padding-inline-end: var(--recuo-da-etiqueta); }
 .texto p { margin: 0; padding: 7px 0; font-size: 15.5px; line-height: 1.7; }
 
 .texto .p-loc { font-size: 17px; font-weight: 500; line-height: 1.75; letter-spacing: 0.02em; padding: 10px 0; }
@@ -557,7 +563,7 @@ kbd {
 .texto .etq[data-tipo='locutor'] { color: var(--locutor); }
 .texto .etq[data-tipo='sonoplastia'] { color: var(--sonoplastia); }
 .texto .etq[data-tipo='producao'] { color: var(--producao); }
-.texto .etq[data-tipo='comentario'] { color: var(--tinta2); background: var(--neutro); padding: 1px 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.texto .etq[data-tipo='comentario'] { color: var(--tinta2); background: var(--neutro); padding: 1px var(--recuo-da-etiqueta); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .texto .etq[data-tipo='cortavel'] { font: inherit; letter-spacing: inherit; color: var(--tinta3); text-decoration: line-through dashed; text-decoration-color: var(--regua-forte); text-decoration-thickness: 1.5px; }
 .texto .etq[data-tipo='cortavel'] u.arte { text-decoration: underline; }
 .etq-rotulo {
