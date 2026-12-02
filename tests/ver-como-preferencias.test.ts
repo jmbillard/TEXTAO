@@ -7,6 +7,7 @@ import { ligarEstiloVisual } from '../src/ui/EstiloVisual';
 import { papeisParaVer } from '../src/modelo/verComo';
 import { TODAS } from '../src/modelo/papeis';
 import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO } from '../src/modelo/gruposDaLinhaDoTempo';
+import { chaveDaExibicao } from '../src/modelo/areas';
 
 const ADMIN = { email: 'chefe@empresa.com', nome: 'Chefe', papel: { id: 'admin', nome: 'Administrador' }, permissoes: [...TODAS], minhasPracas: null, areas: ['designer', 'redator', 'editor'], area: 'designer', papeisParaVer: papeisParaVer(), preferencias: { [CHAVE_DO_AGRUPAMENTO_DO_TEMPO]: 'etapa' } };
 
@@ -86,7 +87,6 @@ describe('as preferências no "ver como" (#410)', () => {
     await conectar(null);
     await lembrarAgrupamentoDoTempo('data');
     await lembrarExibicao('redator', 'quadro');
-    expect(gravacoes).toEqual([{ [CHAVE_DO_AGRUPAMENTO_DO_TEMPO]: 'data' }, expect.objectContaining({})]);
-    expect(gravacoes).toHaveLength(2);
+    expect(gravacoes).toEqual([{ [CHAVE_DO_AGRUPAMENTO_DO_TEMPO]: 'data' }, { [chaveDaExibicao('redator')]: 'quadro' }]);
   });
 });
