@@ -3077,6 +3077,9 @@ async function andamento(navegador, url, github, tema) {
   assert.equal(await p.locator('.barra-topo').count(), 1, 'o topo padrão do app');
   assert.equal(await p.locator('.cad-topo, .voltar-cad').count(), 0, 'sem o "‹ Fila" e o logo no centro');
   assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').count(), 1, 'a coluna marca o Sistema');
+  // #411: o painel lê o GitHub de novo ao abrir ("lendo o GitHub…"); com a máquina carregada, a leitura ainda não tinha
+  // voltado na hora da conferência
+  await p.waitForFunction(() => !/lendo/.test(document.querySelector('.cfg-resumo')?.textContent ?? 'lendo'));
   assert.match(await p.locator('.cfg-resumo').textContent(), /^4 esperando você · etapa 1, Espelho: 1 de 3 critérios feitos · 2 em andamento$/);
   // o servidor guarda a leitura alguns minutos: numa rodada longa, a da página pode ter minutos. Para não depender do
   // tempo da rodada, lê de novo antes de conferir o "agora há pouco"
