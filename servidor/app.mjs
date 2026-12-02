@@ -6523,8 +6523,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // das ausências do PROMeiro
       const daEscala = await escalaDaPauta(dias, publicadas);
       const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, veOMotivoDaAusencia(eu.permissoes)), daEscala.foraDaPlanilha);
-      // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
-      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
+      // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada;
+      // os turnos da edição (#392), para a Pauta pôr no turno quem não está na escala
+      const turnos = turnosDaConfiguracao(configuracao.valores());
+      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, turnos, ...resumo });
     }
     const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello))?$/.exec(caminho);
     if (doAnexoDoCard) {

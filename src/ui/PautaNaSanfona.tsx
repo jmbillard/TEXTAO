@@ -1,6 +1,7 @@
 import { colunasDoDia, ehDaPessoa, noArAgora, resumoDaProducao, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
 import { designersDoDia, turnosDoDia } from '../modelo/pautaNaSanfona';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
+import type { TurnoDaEscala } from '../modelo/escala';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ListaDaPauta } from './MesaDaPauta';
 import { Avisos, IlhaDividida, RetratoDaPauta, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
@@ -95,9 +96,9 @@ function DesignersDoDia({ itens }: { itens: readonly LinhaDaPauta[] }) {
 }
 
 /** O dia aberto (e o espiado) da Pauta na sanfona. */
-export function DiaAbertoDaPauta(p: DoDia & { passou: boolean; escala?: readonly EscalaNaPauta[]; fora: LeituraDaPauta['fora']; abrir: AbrirClaquete; agora: number }) {
+export function DiaAbertoDaPauta(p: DoDia & { passou: boolean; escala?: readonly EscalaNaPauta[]; turnos?: readonly TurnoDaEscala[]; fora: LeituraDaPauta['fora']; abrir: AbrirClaquete; agora: number }) {
   const { editores, sobra } = editoresESobra(p);
-  const turnos = turnosDoDia(editores, { dia: p.dia, escala: p.escala, voce: p.voce });
+  const turnos = turnosDoDia(editores, { dia: p.dia, escala: p.escala, turnos: p.turnos, voce: p.voce });
   const ausentes = (p.fora ?? []).filter((f) => f.dia === p.dia);
   // as claquetes da Conta do dia (o que sobrou só para quem o vê), na ordem em que o dia se lê: os turnos e o que sobrou
   const claquetes = [...turnos.flatMap((t) => t.editores), ...(sobra ? [sobra] : [])].flatMap((c) => c.itens.filter((l) => l.tipo === 'claquete'));
