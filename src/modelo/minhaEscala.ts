@@ -113,6 +113,22 @@ export function minhaEscala(dias: readonly DiaNaEscala[], agora: number = Date.n
   return { hoje, dias: daqui, plantoes: daqui.filter((d) => d.estado === 'trabalha' && d.plantao) };
 }
 
+/** Um dos próximos plantões (#384): o dia, como ele está na escala (null: só a supervisão) e se a pessoa supervisiona
+    o plantão nele. */
+export interface ProximoPlantao {
+  dia: string;
+  d: DiaNaEscala | null;
+  supervisiona: boolean;
+}
+
+/** Os próximos plantões da minha escala: os dias trabalhados de plantão e, junto (#384), os dias em que a pessoa
+    supervisiona o plantão (dos mesmos dias), na ordem. */
+export function proximosPlantoes(m: Pick<MinhaEscala, 'dias' | 'plantoes'>, supervisiona: readonly string[] = []): ProximoPlantao[] {
+  const nos = new Set(m.dias.map((d) => d.dia));
+  const dias = [...new Set([...m.plantoes.map((d) => d.dia), ...supervisiona.filter((d) => nos.has(d))])].sort();
+  return dias.map((dia) => ({ dia, d: m.plantoes.find((x) => x.dia === dia) ?? null, supervisiona: supervisiona.includes(dia) }));
+}
+
 /** Uma semana da minha escala (de segunda a domingo; a primeira começa hoje, a última vai até o domingo, #328): a segunda, o período escrito ("1 a 6/12",
     "28/12 a 3/1"), os dias, quantos plantões, se é a de hoje e se começa recolhida. */
 export interface SemanaDaMinhaEscala {

@@ -54,7 +54,7 @@ const diaMais = (n) => {
  * chama. Com `env`, as variáveis do servidor (CADASTRO_ADMINS, por exemplo). Com `filmes` (a fábrica (env, deps) =>
  * criarFilmes(...), com a leitura e o Postgres falsos de quem chama), a aba Filmes é a de quem chama.
  */
-async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, github, agendar, backup, env: doTeste = {}, semCabecalho = false } = {}) {
+async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, github, teams, agendar, backup, env: doTeste = {}, semCabecalho = false } = {}) {
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-'));
   const { abrirBanco, criarApp } = await import(join(RAIZ, 'servidor', 'app.mjs'));
   // os e2e de antes dos papéis (#203) conferem o que cada pessoa logada fazia: quem chega é Designer (como no vitest,
@@ -77,7 +77,8 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
   // `agendar`: os trabalhos de tempo em tempo do servidor (a releitura do Teable a cada minuto…), como no criarApp
   // `backup`: as pastas do backup (#205), como o servidor passa: { pasta, fora, manter }
   // `teste`: o servidor do e2e confia no cabeçalho do Access sem o JWT, como no vitest (#213)
-  const app = criarApp({ db, env, teste: true, trello, buscarNoGitHub: github ?? semRede, ...(teable ? { buscarNoTeable: teable } : {}), ...(pg ? { abrirPg: pg } : {}), ...(acervo ? { acervo } : {}), ...(filmes ? { filmes } : {}), ...(cadastros ? { cadastros } : {}), ...(agendar ? { agendar } : {}), ...(backup ? { backup } : {}) });
+  // o Teams (#388): o falso do teste, ou nada sai para a rede
+  const app = criarApp({ db, env, teste: true, trello, buscarNoGitHub: github ?? semRede, buscarNoTeams: teams ?? semRede, ...(teable ? { buscarNoTeable: teable } : {}), ...(pg ? { abrirPg: pg } : {}), ...(acervo ? { acervo } : {}), ...(filmes ? { filmes } : {}), ...(cadastros ? { cadastros } : {}), ...(agendar ? { agendar } : {}), ...(backup ? { backup } : {}) });
   await app.tabelasProntas;
   // sem o cabeçalho (o WebSocket do navegador não leva os extras), vale o cookie `e2e-email` do contexto, que o
   // WebSocket leva; sem ele, a Lia. É o que deixa duas pessoas no mesmo teste, cada uma na sua sala

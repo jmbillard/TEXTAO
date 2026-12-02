@@ -307,7 +307,7 @@ das duas equipes vê as duas, em abas. A regra é `minhaEscala` (`src/modelo/min
 
 **Plantão** (na escala):
 O dia trabalhado no sábado ou no domingo (o mesmo **plantão** do prazo), o **plantão** marcado na escala da arte
-(trabalhar num dia fora do padrão) e o turno especial de plantão e lançamento: o das 10h às 19h e o das 18h às 3h
+(trabalhar num dia fora do padrão, num dos **turnos de plantão** ou num horário à mão, #384) e o turno especial de plantão e lançamento: o das 10h às 19h e o das 18h às 3h
 (contados por um produtor da edição; o das 16h à 0h é especial, mas diário), ou o turno que se chama "Plantão" ou
 "Lançamento". O dia é aquele em que o turno começa, em São Paulo. A planilha e a escala publicada não marcam o plantão
 da edição: ele sai do dia e do horário. A regra é `ehDiaDePlantao` (`src/modelo/minhaEscala.ts`).
@@ -354,7 +354,8 @@ A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só r
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
 Sempre na forma reduzida (#285): o card só com a claquete e a bolinha da etapa; o resto fica no card aberto. Não há
-mais a escolha entre a forma grande e a reduzida.
+mais a escolha entre a forma grande e a reduzida. Desde o #379, a semana é a **sanfona da semana**, a mesma peça da
+Pauta, e o card leva o designer (as iniciais; o primeiro nome quando cabe). Os "Designers do dia" ficam só na Pauta.
 "No Trello" continua só onde diz o estado de verdade do card no Trello (o card aberto da Agenda, o lado do card que
 já existe na comparação, o link do card na revisão).
 _Evitar_: No Trello (como nome da tela ou da seção)
@@ -637,6 +638,24 @@ O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. 
 iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
+**Supervisão do plantão** (#384): quem supervisiona o plantão da arte de cada fim de semana (o sábado e o domingo).
+É um **rodízio** entre as pessoas com a marca **"Supervisiona plantão"** (na pessoa, na escala da arte; hoje, o Designer
+IV e o Produtor do design; a marca não mexe nos papéis): uma pessoa por fim de semana, na ordem que quem cuida da escala
+definiu, a partir de uma data de início (o primeiro fim de semana a partir dela). Por cima do rodízio, as **exceções à
+mão**: a troca do supervisor de um fim de semana e o supervisor de um **feriado** (um dia fora do fim de semana). O
+rodízio continua depois da exceção, sem se deslocar. Muda quem tem a permissão `escala-arte`. A escala da arte mostra
+quem supervisiona cada fim de semana; a Minha escala, os plantões em que a pessoa supervisiona. A regra é
+`supervisaoNoDia` (`src/modelo/supervisaoDoPlantao.ts`).
+_Evitar_: escala do plantão, plantonista (o plantão é o dia trabalhado; a supervisão é outra coisa)
+
+**Turnos de plantão** (#384): os horários do plantão da arte, uma lista da Configuração › Arte como os turnos (a
+`ListaDosTurnos`), de quem tem a escala da arte. No plantão, cada pessoa tem um **horário próprio no dia** (no mesmo
+sábado, uma das 8h às 17h e outra das 12h às 21h): escolhe um da lista ou, enquanto o padrão não fecha, escreve o
+horário à mão. **Ainda não há padrão**: os horários estão em teste, na transição para a 5x2; a lista nasce com os
+horários em teste hoje e, quando o padrão fechar, basta ajustá-la, sem mudar código. Nenhuma regra depende de um
+horário específico. O plantão guarda o horário de quando foi marcado: o turno de plantão que sai da lista não muda os
+plantões já marcados. Não são os **turnos da arte** (os do padrão e da troca de turno).
+
 **Bate ponto** (#383): a marca do papel que diz se quem o tem bate ponto (tem turno com horário). Algumas funções da
 arte não batem ponto (o Designer IV, o Produtor do design, o estagiário): na **escala da arte**, só os dias, e nas
 **diárias**, cada dia trabalhado conta 1 inteiro. A marca fica no papel, e não na pessoa, porque é como a empresa faz
@@ -1249,7 +1268,7 @@ de turno, plantão, #227).
 _Evitar_: escala (a escala é quando e onde: o dia, o turno e a ilha; a pauta é o que fazer), grade da edição
 
 **Sanfona da semana**:
-A peça das telas por dia da semana (#378; a Pauta da edição agora, a Agenda no #379): os 7 dias lado a lado, o dia
+A peça das telas por dia da semana (#378; a Pauta da edição e, desde o #379, a Agenda da Fila): os 7 dias lado a lado, o dia
 escolhido largo e os outros fechados, com o resumo deles. No computador (a partir de 1240 px), o cabeçalho de cada dia
 leva a data e a **Conta**, e o mouse parado sobre um dia fechado faz a **espiada** (o dia abre tracejado, sem fixar);
 no tablet (701 a 1239 px), o **seletor** (uma célula por dia) fica preso no alto, cada célula em cima da coluna do seu
@@ -1535,6 +1554,11 @@ O resumo da pauta publicada que o PROMeiro manda ao canal da edição no Teams, 
 dia por turno (editor, ilha, horário, claquetes e avisos), o recado do dia e o link para a Pauta. Republicar um dia que
 já foi ao Teams manda a **pauta alterada**, com o que mudou desde o último cartão daquele dia.
 _Evitar_: mensagem, notificação, card (card é o do Trello)
+
+**Endereço do Teams** (de um cartão):
+O endereço do fluxo do Power Automate pelo qual um cartão vai ao canal no Teams. Um por cartão (o da pauta, o dos
+filmes e o do plantão), guardado na Configuração › Teams; depois de salvo, a tela só mostra que existe (#388).
+_Evitar_: webhook (na tela), URL, link
 
 **Repetir** (a escala):
 Copiar para outros dias a escala de um dia (a ilha, o editor e o horário); nunca as claquetes, que mudam todo dia, nem

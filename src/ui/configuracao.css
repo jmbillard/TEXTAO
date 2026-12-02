@@ -805,6 +805,25 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-dia-do-padrao:disabled { cursor: default; }
 .cfg-dia-do-padrao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 
+/* #384: a supervisão do plantão: a marca em cada pessoa (as marcadas primeiro, na ordem do rodízio, com o número e as
+   setas) e o início; a marca é a mesma pílula dos dias do padrão (escura quando marcada) */
+.cfg-supervisao { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.cfg-supervisao h3 { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-supervisao-ordem { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.cfg-supervisao-pessoa { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.cfg-supervisao-marca { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 0 11px; border: 1px solid var(--regua-forte); border-radius: 999px; background: var(--papel); color: var(--tinta3); font: 500 12.5px var(--sans); overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.cfg-supervisao-marca[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.cfg-supervisao-marca:hover:not(:disabled) { border-color: var(--tinta2); }
+.cfg-supervisao-marca:disabled { cursor: default; }
+.cfg-supervisao-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.cfg-supervisao-n { font: 700 11px var(--sans); opacity: 0.7; }
+.cfg-supervisao-nada { font: 400 12.5px var(--sans); color: var(--tinta3); }
+.cfg-supervisao-inicio { display: inline-flex; align-items: center; gap: 6px; font: 400 12.5px var(--sans); color: var(--tinta2); }
+.cfg-supervisao-inicio input { font: 400 12.5px var(--sans); padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+@media (prefers-reduced-motion: reduce) {
+  .cfg-supervisao-marca { transition: none; }
+}
+
 .cfg-arte-ferias { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--regua); font: 400 12.5px var(--sans); color: var(--tinta2); }
 .cfg-arte-ferias label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cfg-arte-ferias input { font: 400 12.5px var(--sans); padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }

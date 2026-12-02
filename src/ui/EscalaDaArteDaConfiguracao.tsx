@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { lerEscalaDaArte, marcarExcecaoDaArte, mudarPadraoDaArte, tirarExcecaoDaArte, voltarExcecaoDaArte, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
+import { lerEscalaDaArte, marcarExcecaoDaArte, marcarTrocaDaSupervisao, mudarPadraoDaArte, mudarRodizioDaSupervisao, tirarExcecaoDaArte, tirarTrocaDaSupervisao, voltarExcecaoDaArte, voltarTrocaDaSupervisao, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
+import { chaveDaSupervisao, ehFimDeSemana, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
+import { horarioEntendido, lerHorario } from '../modelo/escala';
+import { horaCurta } from '../modelo/prazo';
 import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, diasEscritos, naoBatePonto, nomeDaExcecao, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
-import { diaEmSaoPaulo, segundaDaSemana } from '../modelo/pauta';
+import { diaEmSaoPaulo, diasDaSemana, segundaDaSemana } from '../modelo/pauta';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
@@ -15,18 +18,27 @@ import './configuracao.css';
    da semana), na tabela das pessoas, e as exceções por data (folga, férias, troca e plantão), num calendário curto por
    semana. Todos veem; quem tem a permissão "escala da arte" muda (o servidor confere), e cada mudança vai na hora, com
    a caixinha do desfazer. A semana anda como a da Pauta: as setas, o gesto de lado, o período que conta e o "voltar
-   para hoje". As regras ficam em modelo/escalaDaArte.ts. */
+   para hoje". As regras ficam em modelo/escalaDaArte.ts. A supervisão do plantão (#384): a marca de quem supervisiona e
+   a ordem do rodízio, com o início, logo abaixo do padrão; na semana, a linha da supervisão (quem supervisiona cada fim
+   de semana; a troca à mão e o feriado pelo balão da célula). No plantão, o horário da pessoa no dia: um dos turnos de
+   plantão (Configuração › Arte) ou escrito à mão. */
 
 const AJUDA =
-  'Quais dias e em que turno da arte cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão). Quem tem um papel que não bate ponto (a marca fica nos Papéis) tem só os dias, sem turno e sem horário, e cada dia trabalhado conta uma diária inteira. As pessoas da arte são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala da arte". As diárias contam por aqui.';
+  'Quais dias e em que turno da arte cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão, num dos turnos de plantão ou num horário escrito à mão). A supervisão do plantão é um rodízio por fim de semana entre as pessoas marcadas, na ordem escolhida; a troca de um fim de semana e o supervisor de um feriado vão à mão, na linha da supervisão, sem deslocar o rodízio. Quem tem um papel que não bate ponto (a marca fica nos Papéis) tem só os dias, sem turno e sem horário, e cada dia trabalhado conta uma diária inteira. As pessoas da arte são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala da arte". As diárias contam por aqui.';
 
 type Pessoa = SemanaDaEscalaDaArte['pessoas'][number];
+/** O que a célula marca: o tipo, o dia (e o fim, nas férias), o turno e, no plantão à mão (#384), o horário. */
+type MarcarNaCelula = { tipo: ExcecaoDaArte['tipo']; de: string; ate?: string; turno?: string | null; horario?: string };
 const diaCurto = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
+
+/** "8h–17h", das horas do dia trabalhado; '' sem elas. */
+const horasDoDia = (c: Extract<CelulaDaArte, { trabalhou: true }>) => (c.inicio && c.fim ? `${horaCurta(c.inicio.slice(11, 16))}–${horaCurta(c.fim.slice(11, 16))}` : '');
 
 /** O que a célula escreve: o turno (e o horário), ou o motivo de não trabalhar. */
 function textoDaCelula(c: CelulaDaArte, horario: (id: string) => string) {
   // #383: quem não bate ponto trabalha o dia sem turno nem horário
-  if (c.trabalhou) return { titulo: c.turno?.nome ?? DIA_SEM_HORARIO, sub: c.turno ? horario(c.turno.id) : '', marca: c.motivo === 'padrao' ? '' : nomeDaExcecao(c.motivo) };
+  // #384: o plantão num turno de plantão ou à mão: as horas do próprio dia
+  if (c.trabalhou) return { titulo: c.turno?.nome ?? DIA_SEM_HORARIO, sub: c.turno ? horario(c.turno.id) || horasDoDia(c) : '', marca: c.motivo === 'padrao' ? '' : nomeDaExcecao(c.motivo) };
   if (c.motivo === 'folga' || c.motivo === 'ferias') return { titulo: nomeDaExcecao(c.motivo), sub: c.motivo === 'ferias' && c.excecao ? `até ${diaCurto(c.excecao.ate)}` : '', marca: '' };
   return { titulo: '', sub: '', marca: '' };
 }
@@ -119,14 +131,39 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
           />
         )}
         {ultima && (
+          <RodizioDaSupervisaoNaArte
+            pessoas={todas}
+            rodizio={ultima.supervisao.rodizio}
+            podeMudar={podeMudar}
+            mudar={(novo, rotulo) => {
+              const antes = ultima.supervisao.rodizio;
+              void fazer(() => mudarRodizioDaSupervisao(novo)).then((ok) => ok && comDesfazer(`Supervisão do plantão: ${rotulo}.`, () => mudarRodizioDaSupervisao(antes)));
+            }}
+          />
+        )}
+        {ultima && (
           <SemanaDaArte
             segunda={segunda}
             hoje={hoje}
             irPara={setSegunda}
             semanas={semanas}
             pessoas={pessoas}
+            todas={todas}
             podeMudar={podeMudar}
-            marcar={(p, x, rotulo) => {
+            trocarSupervisor={(dia, p, rotulo) => {
+              let feito: { troca: TrocaDaSupervisao; substituidas: string[] } | null = null;
+              void fazer(async () => (feito = await marcarTrocaDaSupervisao(dia, p.email))).then(
+                (ok) =>
+                  ok &&
+                  feito &&
+                  comDesfazer(`Supervisão do plantão: ${rotulo}.`, async () => {
+                    await tirarTrocaDaSupervisao(feito!.troca.id);
+                    for (const id of feito!.substituidas) await voltarTrocaDaSupervisao(id);
+                  }),
+              );
+            }}
+            voltarAoRodizio={(t, rotulo) => void fazer(() => tirarTrocaDaSupervisao(t.id)).then((ok) => ok && comDesfazer(`Supervisão do plantão: ${rotulo}.`, () => voltarTrocaDaSupervisao(t.id)))}
+            marcar={(p, x: MarcarNaCelula, rotulo) => {
               let feito: { excecao: ExcecaoDaArte; substituidas: string[] } | null = null;
               void fazer(async () => (feito = await marcarExcecaoDaArte({ ...x, email: p.email }))).then(
                 (ok) =>
@@ -239,20 +276,29 @@ function SemanaDaArte({
   irPara,
   semanas,
   pessoas,
+  todas,
   podeMudar,
   marcar,
   tirar,
+  trocarSupervisor,
+  voltarAoRodizio,
 }: {
   segunda: string;
   hoje: string;
   irPara: (s: string) => void;
   semanas: Record<string, SemanaDaEscalaDaArte>;
   pessoas: Pessoa[];
+  /** todas as pessoas da arte (sem a busca): os nomes da supervisão */
+  todas: Pessoa[];
   podeMudar: boolean;
-  marcar: (p: Pessoa, x: { tipo: ExcecaoDaArte['tipo']; de: string; ate?: string; turno?: string | null }, rotulo: string) => void;
+  marcar: (p: Pessoa, x: MarcarNaCelula, rotulo: string) => void;
   tirar: (p: Pessoa, x: ExcecaoDaArte) => void;
+  trocarSupervisor: (dia: string, p: Pessoa, rotulo: string) => void;
+  voltarAoRodizio: (t: TrocaDaSupervisao, rotulo: string) => void;
 }) {
   const [balao, setBalao] = useState<{ email: string; dia: string; ancora: DOMRect } | null>(null);
+  const [daSupervisao, setDaSupervisao] = useState<{ dia: string; ancora: DOMRect } | null>(null);
+  const nomeDe = (email: string) => todas.find((p) => p.email === email)?.nome ?? email;
   // o balão é da semana da célula que o abriu
   const daCelula = balao ? segundaDaSemana(balao.dia, hoje) : segunda;
   const dados = semanas[daCelula];
@@ -261,7 +307,7 @@ function SemanaDaArte({
     const d = semanas[m];
     if (!d) return null;
     const hor = (id: string) => (d.turnos.find((t) => t.id === id)?.horario ?? '').replace(' às ', '–');
-    return semanaDaArte(pessoas, m, d, d.turnos).linhas.map(({ pessoa, celulas }) => ({
+    const linhas = semanaDaArte(pessoas, m, d, d.turnos).linhas.map(({ pessoa, celulas }): LinhaDaSemana => ({
       chave: pessoa.email,
       quem: pessoa.nome,
       atributos: { 'data-email': pessoa.email },
@@ -272,7 +318,23 @@ function SemanaDaArte({
         return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, marca: t.marca, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
       }),
     }));
+    // #384: a linha da supervisão do plantão, quando há alguém marcado (ou uma troca na semana)
+    if (!d.supervisao.rodizio.ordem.length && !d.supervisao.trocas.length) return linhas;
+    const supervisao: LinhaDaSemana = {
+      chave: 'supervisao',
+      quem: 'Supervisão do plantão',
+      atributos: { 'data-supervisao': '' },
+      celulas: diasDaSemana(m).map((dia): CelulaDaSemana => {
+        const s = supervisaoNoDia(dia, d.supervisao);
+        const titulo = s ? nomeDe(s.email) : '';
+        // o feriado (dia de semana) só abre para quem muda; o fim de semana, sempre que há alguém marcado
+        const abre = podeMudar && d.supervisao.rodizio.ordem.length > 0;
+        return { dia, estado: s ? (s.motivo === 'troca' ? 'excecao' : 'trabalha') : 'livre', titulo, sub: '', marca: '', rotulo: `Supervisão do plantão, ${diaCurto(dia)}: ${titulo || 'ninguém'}`, abrir: abre ? (ancora) => setDaSupervisao({ dia, ancora }) : undefined };
+      }),
+    };
+    return [...linhas, supervisao];
   };
+  const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
       <SemanaDaEscala segunda={segunda} hoje={hoje} irPara={irPara} linhasDe={linhasDe} titulo="Semana" rotulo="A escala da arte na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
@@ -282,13 +344,112 @@ function SemanaDaArte({
           pessoa={semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa}
           celula={semana.linhas.find((l) => l.pessoa.email === balao.email)!.celulas.find((x) => x.dia === balao.dia)!}
           turnos={dados.turnos}
+          dePlantao={dados.turnosDePlantao ?? []}
           semPonto={naoBatePonto(balao.email, dados)}
           fechar={() => setBalao(null)}
           marcar={(x, rotulo) => (setBalao(null), marcar(semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa, x, rotulo))}
           tirar={(x) => (setBalao(null), tirar(semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa, x))}
         />
       )}
+      {daSupervisao && sup && (
+        <BalaoDaSupervisao
+          {...daSupervisao}
+          supervisao={sup}
+          pessoas={todas}
+          fechar={() => setDaSupervisao(null)}
+          trocar={(p, rotulo) => (setDaSupervisao(null), trocarSupervisor(daSupervisao.dia, p, rotulo))}
+          voltar={(t, rotulo) => (setDaSupervisao(null), voltarAoRodizio(t, rotulo))}
+        />
+      )}
     </>
+  );
+}
+
+/** "12 e 13/12", o fim de semana do dia; o feriado, "25/12". */
+function quandoDaSupervisao(dia: string) {
+  const sab = chaveDaSupervisao(dia);
+  const dom = diasDaSemana(segundaDaSemana(sab, sab))[6];
+  return ehFimDeSemana(dia) ? `${sab.slice(5, 7) === dom.slice(5, 7) ? Number(sab.slice(8, 10)) : diaCurto(sab)} e ${diaCurto(dom)}` : diaCurto(dia);
+}
+
+/** O balão da linha da supervisão (#384): quem supervisiona o fim de semana (ou o feriado), entre as pessoas marcadas;
+    a troca à mão volta ao rodízio. O mesmo balão de escolher das células. */
+function BalaoDaSupervisao({ dia, ancora, supervisao, pessoas, fechar, trocar, voltar }: { dia: string; ancora: DOMRect; supervisao: SemanaDaEscalaDaArte['supervisao']; pessoas: Pessoa[]; fechar: () => void; trocar: (p: Pessoa, rotulo: string) => void; voltar: (t: TrocaDaSupervisao, rotulo: string) => void }) {
+  const agora = supervisaoNoDia(dia, supervisao);
+  const quando = quandoDaSupervisao(dia);
+  const marcadas = supervisao.rodizio.ordem.map((email) => pessoas.find((p) => p.email === email)).filter((p): p is Pessoa => !!p);
+  const opcoes: (OpcaoDoBalao & { fazer: () => void })[] = marcadas.map((p) => ({ id: p.email, nome: p.nome, nota: '', desligada: false, fazer: () => trocar(p, `${p.nome} em ${quando}`) }));
+  const troca = agora?.troca;
+  if (troca) opcoes.push({ id: 'rodizio', nome: ehFimDeSemana(dia) ? 'Voltar ao rodízio' : 'Tirar o supervisor do feriado', nota: '', desligada: false, fazer: () => voltar(troca, ehFimDeSemana(dia) ? `${quando} volta ao rodízio` : `sem supervisor em ${quando}`) });
+  return (
+    <BalaoDeEscolha
+      titulo="Supervisão do plantão"
+      subtitulo={ehFimDeSemana(dia) ? quando : `${quando} · feriado`}
+      ancora={ancora}
+      busca={false}
+      emOrdem
+      largura={260}
+      className="cfg-balao-arte"
+      opcoes={opcoes}
+      candidatos={[]}
+      atuais={agora ? [agora.email] : []}
+      fechar={fechar}
+      escolher={(id) => opcoes.find((o) => o.id === id)?.fazer()}
+    />
+  );
+}
+
+/** A supervisão do plantão (#384), logo abaixo do padrão: a marca "Supervisiona plantão" em cada pessoa da arte (as
+    marcadas primeiro, na ordem do rodízio, com as setas para mudar a ordem) e o início do rodízio. Cada mudança vai na
+    hora, com o desfazer. A marca não mexe nos papéis. */
+function RodizioDaSupervisaoNaArte({ pessoas, rodizio, podeMudar, mudar }: { pessoas: Pessoa[]; rodizio: RodizioDaSupervisao; podeMudar: boolean; mudar: (r: RodizioDaSupervisao, rotulo: string) => void }) {
+  const ordem = rodizio.ordem.filter((e) => pessoas.some((p) => p.email === e));
+  const nome = (email: string) => pessoas.find((p) => p.email === email)?.nome ?? email;
+  const mover = (i: number, para: number) => {
+    const nova = [...ordem];
+    const [e] = nova.splice(i, 1);
+    nova.splice(para, 0, e);
+    mudar({ ...rodizio, ordem: nova }, `${nome(e)} ${para < i ? 'sobe' : 'desce'} no rodízio`);
+  };
+  const fora = pessoas.filter((p) => !ordem.includes(p.email));
+  return (
+    <div className="cfg-supervisao" role="group" aria-label="Supervisão do plantão">
+      <h3>Supervisiona plantão</h3>
+      <ol className="cfg-supervisao-ordem" aria-label="O rodízio da supervisão, na ordem">
+        {ordem.map((email, i) => (
+          <li key={email} className="cfg-supervisao-pessoa" data-email={email}>
+            <button type="button" className="cfg-supervisao-marca" aria-pressed="true" disabled={!podeMudar} aria-label={`${nome(email)}: supervisiona plantão (${i + 1}º no rodízio). Desmarcar`} onClick={() => mudar({ ...rodizio, ordem: ordem.filter((x) => x !== email) }, `${nome(email)} não supervisiona`)}>
+              <span className="cfg-supervisao-n">{i + 1}</span>
+              {nome(email)}
+            </button>
+            {podeMudar && ordem.length > 1 && (
+              <span className="cfg-turno-ordem">
+                <button type="button" className="botao-icone pequeno" aria-label={`Subir ${nome(email)} no rodízio`} disabled={i === 0} onClick={() => mover(i, i - 1)}>
+                  <Icone nome="baixo" tam={13} style={{ transform: 'rotate(180deg)' }} />
+                </button>
+                <button type="button" className="botao-icone pequeno" aria-label={`Descer ${nome(email)} no rodízio`} disabled={i === ordem.length - 1} onClick={() => mover(i, i + 1)}>
+                  <Icone nome="baixo" tam={13} />
+                </button>
+              </span>
+            )}
+          </li>
+        ))}
+        {fora.map((p) =>
+          podeMudar ? (
+            <li key={p.email} className="cfg-supervisao-pessoa" data-email={p.email}>
+              <button type="button" className="cfg-supervisao-marca" aria-pressed="false" aria-label={`${p.nome}: não supervisiona plantão. Marcar`} onClick={() => mudar({ ...rodizio, ordem: [...ordem, p.email] }, `${p.nome} supervisiona`)}>
+                {p.nome}
+              </button>
+            </li>
+          ) : null,
+        )}
+      </ol>
+      {!ordem.length && !podeMudar && <span className="cfg-supervisao-nada">ninguém marcado</span>}
+      <label className="cfg-supervisao-inicio">
+        a partir de
+        <input type="date" value={rodizio.inicio ?? ''} disabled={!podeMudar} aria-label="O início do rodízio da supervisão" onChange={(e) => mudar({ ...rodizio, ordem, inicio: e.target.value || null }, e.target.value ? `rodízio a partir de ${diaCurto(e.target.value)}` : 'rodízio sem início')} />
+      </label>
+    </div>
   );
 }
 
@@ -300,6 +461,7 @@ function BalaoDaCelula({
   pessoa,
   celula,
   turnos,
+  dePlantao,
   semPonto,
   fechar,
   marcar,
@@ -310,24 +472,34 @@ function BalaoDaCelula({
   pessoa: Pessoa;
   celula: CelulaDaArte;
   turnos: SemanaDaEscalaDaArte['turnos'];
+  /** #384: os turnos de plantão (os horários do plantão) */
+  dePlantao: readonly SemanaDaEscalaDaArte['turnos'][number][];
   /** #383: a pessoa não bate ponto: sem a troca de turno, e o plantão vai sem turno */
   semPonto: boolean;
   fechar: () => void;
-  marcar: (x: { tipo: ExcecaoDaArte['tipo']; de: string; ate?: string; turno?: string | null }, rotulo: string) => void;
+  marcar: (x: MarcarNaCelula, rotulo: string) => void;
   tirar: (x: ExcecaoDaArte) => void;
 }) {
   const [ate, setAte] = useState(dia);
+  const [aMao, setAMao] = useState('');
   const trabalhaPeloPadrao = celula.trabalhou && celula.motivo === 'padrao';
   const turnoDoDia = celula.trabalhou ? (celula.turno?.id ?? null) : null;
   const opcoes: (OpcaoDoBalao & { fazer: () => void })[] = [];
   const quando = diaCurto(dia);
   if (celula.trabalhou) opcoes.push({ id: 'folga', nome: 'Folga', nota: 'não trabalha no dia', desligada: false, fazer: () => marcar({ tipo: 'folga', de: dia }, `folga ${quando}`) });
   if (semPonto && !celula.trabalhou) opcoes.push({ id: 'plantao', nome: 'Plantão', nota: 'trabalha no dia, sem horário', desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia }, `plantão ${quando}`) });
-  for (const t of semPonto ? [] : turnos) {
+  // #384: o plantão (o dia fora do padrão, ou o plantão que já está marcado) vai num dos turnos de plantão; a troca de
+  // turno, nos turnos da arte
+  const noPlantao = !semPonto && (!celula.trabalhou || celula.motivo === 'plantao');
+  for (const t of semPonto || noPlantao ? [] : turnos) {
     if (t.id === turnoDoDia) continue;
-    if (celula.trabalhou) opcoes.push({ id: `troca-${t.id}`, nome: `Troca para a ${t.nome}`, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'troca', de: dia, turno: t.id }, `troca para a ${t.nome} ${quando}`) });
-    else opcoes.push({ id: `plantao-${t.id}`, nome: `Plantão na ${t.nome}`, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia, turno: t.id }, `plantão na ${t.nome} ${quando}`) });
+    opcoes.push({ id: `troca-${t.id}`, nome: `Troca para a ${t.nome}`, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'troca', de: dia, turno: t.id }, `troca para a ${t.nome} ${quando}`) });
   }
+  for (const t of noPlantao ? dePlantao : []) {
+    if (t.id === turnoDoDia) continue;
+    opcoes.push({ id: `plantao-${t.id}`, nome: t.nome, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia, turno: t.id }, `${t.nome} ${quando}`) });
+  }
+  const h = lerHorario(aMao);
   const x = celula.excecao;
   if (x) opcoes.push({ id: 'tirar', nome: x.tipo === 'ferias' ? `Tirar as férias (${diaCurto(x.de)} a ${diaCurto(x.ate)})` : `Tirar a ${nomeDaExcecao(x.tipo)}`, nota: trabalhaPeloPadrao ? '' : 'volta ao padrão', desligada: false, fazer: () => tirar(x) });
   return (
@@ -345,6 +517,24 @@ function BalaoDaCelula({
       fechar={fechar}
       escolher={(id) => opcoes.find((o) => o.id === id)?.fazer()}
       pe={
+        <>
+        {noPlantao && (
+          <form
+            className="cfg-arte-ferias"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (horarioEntendido(h)) marcar({ tipo: 'plantao', de: dia, horario: h.padrao }, `plantão ${h.padrao} ${quando}`);
+            }}
+          >
+            <label>
+              Plantão à mão
+              <input type="text" value={aMao} placeholder="ex.: 9h às 18h" spellCheck={false} onChange={(e) => setAMao(e.target.value)} aria-label="O horário do plantão, à mão" />
+            </label>
+            <button type="submit" className="botao-texto" disabled={!horarioEntendido(h)}>
+              Marcar
+            </button>
+          </form>
+        )}
         <form
           className="cfg-arte-ferias"
           onSubmit={(e) => {
@@ -360,6 +550,7 @@ function BalaoDaCelula({
             Marcar
           </button>
         </form>
+        </>
       }
     />
   );
