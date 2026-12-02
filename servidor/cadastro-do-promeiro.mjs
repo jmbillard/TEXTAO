@@ -450,6 +450,12 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
 }
 
 const textoDe = (v) => (Array.isArray(v) ? v.map(textoDe).filter(Boolean).join(', ') : v == null ? '' : String(typeof v === 'object' ? (v.title ?? v.name ?? '') : v)).trim();
+/** O campo "ativo" dos redatores, como o vocabulário do Teable lê (a lista ativo/inativo ou um checkbox; sem ele, ativo):
+    com o Teable conectado, o reconhecimento lê o cadastro (#432), e o redator inativo de lá continua inativo. */
+const ehAtivo = (v) => {
+  const t = Array.isArray(v) ? textoDe(v[0]) : typeof v === 'boolean' ? (v ? 'ativo' : 'inativo') : textoDe(v);
+  return !/^(inativ|false|0$|nao|não)/i.test(t);
+};
 const idsDoLink = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => (typeof x === 'object' ? x?.id : null)).filter(Boolean);
 
 /**
@@ -477,7 +483,7 @@ export function vocabularioDoCadastro(armazem, env = {}) {
     .sort(porNome);
   const redatores = armazem
     .registros('redatores')
-    .map((l) => ({ nome: textoDe(l.f.redator), keys: (kR.get(l.id) ?? []).filter(Boolean), ativo: true }))
+    .map((l) => ({ nome: textoDe(l.f.redator), keys: (kR.get(l.id) ?? []).filter(Boolean), ativo: ehAtivo(l.f.ativo) }))
     .filter((r) => r.nome)
     .sort(porNome);
   const editores = [...new Set(armazem.registros('editores').map((l) => textoDe(l.f.editor)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));

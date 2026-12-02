@@ -198,6 +198,15 @@ describe('juntar atrações, o reconhecimento e a carga inicial seguem o cadastr
     expect(depois.atracoes).toEqual([expect.objectContaining({ id: a.id, nome: 'A Clínica', keys: [expect.objectContaining({ key: 'A CLINICA' }), expect.objectContaining({ key: 'CLINICA' })] })]);
     const v = await (await chefe('/api/vocabulario')).json();
     expect(v.programas).toEqual([expect.objectContaining({ nome: 'A Clínica', chaves: ['A CLINICA', 'CLINICA'] })]);
+    // o desfazer recria a que saiu, no cadastro do PROMeiro, com a key dela
+    const { registro } = await r.json();
+    const d = await chefe('/api/correcoes/desfazer', { ids: [registro] });
+    expect(d.status, await d.clone().text()).toBe(200);
+    expect((await d.json()).certas).toHaveLength(1);
+    expect((await lista()).atracoes.map((x: { nome: string; keys: { key: string }[] }) => [x.nome, x.keys.map((k) => k.key)])).toEqual([
+      ['A Clínica', ['A CLINICA']],
+      ['Clinica', ['CLINICA']],
+    ]);
   });
 
   it('com o Teable, juntar grava no PROMeiro e copia para lá', async () => {
@@ -230,8 +239,10 @@ describe('juntar atrações, o reconhecimento e a carga inicial seguem o cadastr
     // a mudança fica no PROMeiro mesmo com o Teable fora: o reconhecimento já a vê
     teable.estado.fora = true;
     expect((await chefe('/api/cadastros/atracoes/recAtrN', { nome: 'Novela Renomeada' }, 'PATCH')).status).toBe(200);
+    expect((await chefe('/api/cadastros/redatores', { nome: 'Rui Campos' })).status).toBe(200);
     const v = await (await chefe('/api/vocabulario')).json();
     expect(v.programas.map((p: { nome: string }) => p.nome)).toEqual(['Novela Renomeada']);
+    expect(v.redatores).toEqual([{ nome: 'Rui Campos', keys: ['RUI CAMPOS'], ativo: true }]);
   });
 
   it('a carga inicial com o PROMeiro já preenchido junta pelo nome', async () => {
@@ -271,5 +282,19 @@ describe('juntar atrações, o reconhecimento e a carga inicial seguem o cadastr
     expect(linhas.editores.find((l) => l.id === 'recEdiCaio')?.fields).toMatchObject({ editor: 'Caio Prado', email: 'caio@exemplo.com', editor_ID: 'opcaoCaio' });
     expect(linhas.KEY_editores.some((l) => l.fields.key === 'CAIO' && (l.fields.editor as { id: string }[])[0].id === 'recEdiCaio')).toBe(true);
     expect(linhas.designers.find((l) => l.id === 'recDesLuna')?.fields).toMatchObject({ designer: 'Luna Prado', email: LUNA });
+  });
+});
+
+describe('o reconhecimento pelo cadastro guarda o "ativo" dos redatores', () => {
+  it('o redator inativo que veio do Teable continua inativo', async () => {
+    // @ts-expect-error módulo JS sem tipos
+    const { criarArmazemDosCadastros, vocabularioDoCadastro } = await import('../servidor/cadastro-do-promeiro.mjs');
+    const armazem = criarArmazemDosCadastros(abrirBanco(':memory:'));
+    armazem.criar('redatores', { redator: 'Rita Lopes', ativo: 'inativo' });
+    armazem.criar('redatores', { redator: 'Rui Campos' });
+    expect(vocabularioDoCadastro(armazem).redatores.map((r: { nome: string; ativo: boolean }) => [r.nome, r.ativo])).toEqual([
+      ['Rita Lopes', false],
+      ['Rui Campos', true],
+    ]);
   });
 });
