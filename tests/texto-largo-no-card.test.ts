@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ler = (f: string) => readFileSync(join(__dirname, '..', 'src', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-/** As declarações da regra cujo seletor é exatamente `seletor` (a primeira, fora ou dentro de um @media). */
+/** As declarações das regras cujo seletor é exatamente `seletor` (todas, fora ou dentro de um @media), juntas. */
 const regra = (css: string, seletor: string) => {
-  const i = css.split(/[{}]/).findIndex((parte) => parte.trim() === seletor);
-  return i < 0 ? '' : css.split(/[{}]/)[i + 1];
+  const partes = css.split(/[{}]/);
+  return partes.flatMap((parte, i) => (parte.trim() === seletor ? [partes[i + 1]] : [])).join(';');
 };
 
 describe('o texto largo no card aberto (#417)', () => {
@@ -27,5 +27,15 @@ describe('o texto largo no card aberto (#417)', () => {
     expect(regra(ler('estilos.css'), ':is(.pagina.editor, .cu-texto-rolar) .texto p')).toMatch(/font-size:\s*16\.5px/);
     // a letra menor do card fica só no computador
     expect(ler('ui/textoDoCard.css')).not.toMatch(/^\.cu-texto-rolar \.texto p\s*\{/m);
+  });
+
+  it('o texto guarda à direita o recuo do fundo tingido do comentário (a mesma medida nos dois)', () => {
+    const css = ler('estilos.css');
+    expect(regra(css, '.texto')).toMatch(/--recuo-da-etiqueta:\s*4px;\s*padding-inline-end:\s*var\(--recuo-da-etiqueta\)/);
+    expect(css).toMatch(/\.texto \.etq\[data-tipo='comentario'\] \{[^}]*padding: 1px var\(--recuo-da-etiqueta\)/);
+  });
+
+  it('o iPhone não aumenta a letra sozinho', () => {
+    expect(ler('estilos.css')).toMatch(/^html \{[^}]*-webkit-text-size-adjust: 100%; text-size-adjust: 100%;/m);
   });
 });

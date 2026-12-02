@@ -44,6 +44,8 @@ const DESIGNERS = [{ id: 'recDesLia', fields: { designer: 'Lia Moraes', email: L
 
 // a linha longa sem espaço e os caminhos de arquivo (inventados)
 const SEM_ESPACO = `REFERENCIA_${'MARATONA_DO_RIO_CLIPE_DA_LARGADA_'.repeat(7)}FINAL.MXF`;
+// o comentário (a etiqueta tingida): longo, para quebrar linhas na coluna
+const COMENTARIO = 'Comentário da redação: conferir com a produção se as imagens da orla e da subida do morro já estão liberadas para a chamada de domingo';
 const CAMINHOS = ['ACERVO > CANAL FICTICIO > CLIPE_DA_LARGADA_NA_ORLA_(VERSAO_LONGA_SEM_CORTE).MXF', 'ACERVO > TV EXEMPLO SUL > IMAGENS_DOS_CORREDORES_NA_SUBIDA_DO_MORRO_2026.MP4', '\\\\servidor-ficticio\\promo\\maratona\\artes\\abertura\\referencias_de_logo_e_tipografia_final.psd'];
 
 /** Um PNG largo (1600 × 320), desenhado no navegador (o canvas), para a imagem do roteiro. */
@@ -84,6 +86,7 @@ async function docxLargo(png) {
               linha([p(t('Ilustrar com a largada na orla', { italics: true }))], [p(t('LOC: '), t('LARGADA NO DOMINGO', { underline: {} }))]),
               ...CAMINHOS.map((c) => linha([p(t(c, { italics: true, color: 'C55A11' }))], [p(t('A CIDADE INTEIRA CORRE JUNTO, DO COMEÇO AO FIM DA PROVA.'))])),
               linha([p(t(SEM_ESPACO, { italics: true }))], [p(t('QUEM CHEGA PRIMEIRO? ACOMPANHE AO VIVO.'))]),
+              linha([p(t('Ilustrar com a chegada'))], [p(t('ESTREIA NO DOMINGO. '), t(COMENTARIO, { highlight: 'lightGray' }), t(' E A CIDADE CORRE.')), p(t('LOC: '), t(COMENTARIO.toUpperCase(), { highlight: 'lightGray' }))]),
               linha([p(new ImageRun({ type: 'png', data: Buffer.from(png, 'base64'), transformation: { width: 800, height: 160 } }))], [p(t('NA TELA FINAL, TODAS AS LOGOS DOS PARCEIROS FICTÍCIOS.'))]),
             ],
           }),
@@ -108,8 +111,8 @@ async function semear(nav, s) {
     const { lerArquivo, interpretar, montarDoc } = await import('/src/importar/index.ts');
     const dados = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const imp = interpretar(await lerArquivo(dados, 'MARATONA_09_12.docx'), { anoPadrao: 2026 });
-    // as cores perguntadas viram "produção", como a equipe responde na Entrada
-    const respostas = Object.fromEntries(imp.perguntas.map((q) => [q.id, 'producao']));
+    // as cores perguntadas viram "produção", e o marca-texto cinza, "comentário", como a equipe responde na Entrada
+    const respostas = Object.fromEntries(imp.perguntas.map((q) => [q.id, q.estilo === 'marca-texto' ? 'comentario' : 'producao']));
     return { meta: imp.meta, doc: montarDoc(imp, respostas) };
   }, docx);
   await ctx.close();
@@ -117,6 +120,7 @@ async function semear(nav, s) {
   assert.match(texto, /"type":"linha"/, 'o roteiro fictício em duas colunas');
   assert.match(texto, /"type":"imagem"/, 'com a imagem larga');
   assert.ok(texto.includes(SEM_ESPACO), 'com a linha longa sem espaço');
+  assert.match(texto, /"tipo":"comentario"/, 'com o comentário tingido');
   // nenhum atributo de letra no documento (o schema do roteiro não guarda a fonte nem o tamanho do Word)
   const chaves = new Set();
   JSON.stringify(doc, (k, v) => (chaves.add(k), v));
@@ -128,6 +132,13 @@ async function semear(nav, s) {
 }
 
 /* ---------- as medidas ---------- */
+
+/** As etiquetas (o fundo tingido do comentário, com o recuo dele) que passam da borda do texto, na tela. */
+const etiquetasFora = (raiz) =>
+  [...document.querySelectorAll(`${raiz} .texto`)].flatMap((t) => {
+    const r = t.getBoundingClientRect();
+    return [...t.querySelectorAll('.etq')].filter((e) => [...e.getClientRects()].some((b) => b.width > 0 && (b.right > r.right + 0.5 || b.left < r.left - 0.5))).map((e) => `etq[${e.dataset.tipo}]`);
+  });
 
 /** O que passa da tela, do card ou da caixa do texto (e, na grade das colunas, da célula). */
 const medir = (p) =>
@@ -205,10 +216,11 @@ async function naRevisao(nav, s, largura) {
   await p.locator('.corpo .texto .celula p').first().waitFor({ timeout: 30000 });
   await p.waitForTimeout(300);
   const l = await letra(p, '.corpo');
+  const etiquetas = await p.evaluate(etiquetasFora, '.corpo');
   const pagina = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   await capturar(p, `revisao-${celular ? 'celular' : 'computador'}`);
   await ctx.close();
-  return { letra: l, pagina };
+  return { letra: l, pagina, etiquetas };
 }
 
 async function principal() {
@@ -227,6 +239,7 @@ async function principal() {
       const lugar = largura < 600 ? 'celular' : 'computador';
       const revisao = await naRevisao(nav, s, largura);
       assert.ok(revisao.pagina <= 0, `${lugar}: a revisão não rola de lado (referência)`);
+      assert.deepEqual(revisao.etiquetas, [], `${lugar}: na revisão, nenhuma etiqueta passa da borda do texto`);
       for (const [visao, email] of [['designer', LIA], ['editor', EDU]])
         for (const tema of ['claro', 'escuro']) {
           const nome = `${visao}-${lugar}-${tema}`;
@@ -246,6 +259,7 @@ async function principal() {
           // 2. nada vaza da caixa do texto nem da célula; a imagem cabe na coluna
           assert.deepEqual(m.foraDaCaixa, [], `${nome}: nada vaza da caixa do texto`);
           assert.deepEqual(m.foraDaCelula, [], `${nome}: nada vaza da coluna`);
+          assert.deepEqual(await p.evaluate(etiquetasFora, '.cu-texto-caixa'), [], `${nome}: nenhuma etiqueta (o comentário tingido) passa da borda do texto`);
           assert.ok(m.imagens.length === 1 && m.imagens.every((i) => i.img <= i.celula), `${nome}: a imagem cabe na coluna (${JSON.stringify(m.imagens)})`);
           // 3. a largura do card não depende da largura mínima do texto. O Chromium do teste deixa a palavra longa
           //    quebrar já na conta da largura mínima (o `break-word`); o Safari do iPhone segue a regra do CSS e conta a
