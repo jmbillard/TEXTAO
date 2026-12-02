@@ -357,6 +357,8 @@ async function rodar() {
       await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-card').length === 1);
       await p.waitForTimeout(400);
       assert.deepEqual(await claquetes(p, 'chegou'), [`Rio Verão ${dm(3)} SP`]);
+      // (o vazio dos Meus cards entra pela vaga, no tempo dele: sob carga, os 400 ms de cima às vezes não bastavam)
+      await p.locator('.hoje-bloco[data-bloco="meus"]', { hasText: 'nada com “rio”' }).waitFor({ timeout: 10_000 });
       assert.match(await p.locator('.hoje-bloco[data-bloco="meus"]').innerText(), /nada com “rio”/);
       ok('a busca na lupa do topo filtra os blocos');
       assert.deepEqual(erros, []);
