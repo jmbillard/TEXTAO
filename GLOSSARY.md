@@ -1570,6 +1570,23 @@ O endereço do fluxo do Power Automate pelo qual um cartão vai ao canal no Team
 filmes e o do plantão), guardado na Configuração › Teams; depois de salvo, a tela só mostra que existe (#388).
 _Evitar_: webhook (na tela), URL, link
 
+**Cartão do plantão** (no Teams, #389):
+O card oficial do **plantão** da arte que o PROMeiro manda ao canal pelo **endereço do Teams** do plantão, **na
+véspera, às 14h** (a hora muda na Configuração › Teams): o título "Plantão" com o fim de semana (ou o feriado), o
+supervisor e, a cada dia, "De 8h às 17h – Nome" de quem está no plantão (a regra do plantão: no fim de semana, quem
+trabalha; no feriado, quem está de plantão). Só sai o **plantão confirmado**; sem confirmação, não sai e o Sistema
+avisa. A mudança depois do envio manda o **plantão atualizado**, com o que mudou. Cada envio (ou falha) vai ao
+Histórico da Configuração, em nome do Sistema.
+_Evitar_: escala do plantão (no Teams), mensagem
+
+**Plantão confirmado** (#389):
+O plantão da arte de um fim de semana (ou de um feriado) que pode ir ao Teams. Fica confirmado quando os dados chegam
+pela **API da escala da arte** (o plantão marcado, mudado ou tirado, ou a troca da supervisão daquele dia) ou quando
+quem tem a escala da arte toca em "Confirmar plantão" (no balão da linha "Supervisão do plantão"; o desfazer tira). Até
+lá, é **rascunho**: a equipe acompanha pela escala da arte e pela Minha escala, sem selo. Confirmado, continua
+confirmado mesmo que a escala mude depois (a mudança vai no plantão atualizado).
+_Evitar_: aprovado, publicado (publicar é da pauta)
+
 **Repetir** (a escala):
 Copiar para outros dias a escala de um dia (a ilha, o editor e o horário); nunca as claquetes, que mudam todo dia, nem
 as tarefas fixas, que saíram da Pauta (ADR 0008).

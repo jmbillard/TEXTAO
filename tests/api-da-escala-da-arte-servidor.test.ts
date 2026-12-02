@@ -229,7 +229,9 @@ describe('a API da escala da arte (#385)', () => {
     expect(m.excecao).toMatchObject({ email: ANA, tipo: 'plantao', de: '2026-12-05', turno: null, horario: '9h às 18h' });
     expect(m.excecao.id).not.toBe(f.excecao.id);
     expect(m.antes).toMatchObject({ id: f.excecao.id, tipo: 'folga' });
-    expect((await historico())[0]).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala da arte · Ana Lima', antes: 'folga 1/12', depois: 'plantão (9h às 18h) 5/12' }] });
+    // #389: o plantão marcado pela API confirma o plantão do fim de semana (a linha logo depois da mudança)
+    expect((await historico())[1]).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala da arte · Ana Lima', antes: 'folga 1/12', depois: 'plantão (9h às 18h) 5/12' }] });
+    expect((await historico())[0]).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala da arte · Supervisão do plantão', antes: '—', depois: 'plantão de 5 e 6/12 confirmado' }] });
     const semana = async () => (await (await api('?de=2026-11-30&ate=2026-12-06')).json()).excecoes as { id: string; tipo: string }[];
     expect((await semana()).map((x) => x.tipo)).toEqual(['plantao']);
     // a apagada não se muda
@@ -264,7 +266,10 @@ describe('a API da escala da arte (#385)', () => {
     const { troca } = await t.json();
     expect(troca).toMatchObject({ dia: '2026-12-12', email: PRI });
     expect(db.prepare('SELECT por FROM arte_supervisao_trocas WHERE id = ?').get(troca.id).por).toBe('API');
-    expect(await historico()).toMatchObject({ quem: 'API', linhas: [{ antes: '—', depois: 'Pri Produtora em 12/12' }] });
+    // #389: a troca pela API confirma o plantão daquele fim de semana (a linha logo depois da troca)
+    const [confirmou, trocou] = (await (await chefe('/api/configuracao/historico')).json()).entradas;
+    expect(trocou).toMatchObject({ quem: 'API', linhas: [{ antes: '—', depois: 'Pri Produtora em 12/12' }] });
+    expect(confirmou).toMatchObject({ quem: 'API', linhas: [{ antes: '—', depois: 'plantão de 12 e 13/12 confirmado' }] });
     expect((await trocar({ dia: '2026-12-25', email: ANA })).status).toBe(201);
     const lida = (await (await api('?de=2026-12-07&ate=2026-12-27')).json()).supervisao;
     expect(lida.dias.filter((d: { motivo: string }) => d.motivo === 'troca')).toEqual([

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { lerEscalaDaArte, marcarExcecaoDaArte, marcarTrocaDaSupervisao, mudarPadraoDaArte, mudarRodizioDaSupervisao, tirarExcecaoDaArte, tirarTrocaDaSupervisao, voltarExcecaoDaArte, voltarTrocaDaSupervisao, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
-import { chaveDaSupervisao, ehFimDeSemana, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
+import { confirmarPlantaoDaArte, desconfirmarPlantaoDaArte, lerEscalaDaArte, marcarExcecaoDaArte, marcarTrocaDaSupervisao, mudarPadraoDaArte, mudarRodizioDaSupervisao, tirarExcecaoDaArte, tirarTrocaDaSupervisao, voltarExcecaoDaArte, voltarTrocaDaSupervisao, type SemanaDaEscalaDaArte } from '../dados/armazenamento';
+import { chaveDaSupervisao, ehFimDeSemana, plantaoQueComecaEm, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
 import { horarioEntendido, lerHorario } from '../modelo/escala';
 import { horaCurta } from '../modelo/prazo';
 import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, diasEscritos, naoBatePonto, nomeDaExcecao, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
@@ -9,7 +9,7 @@ import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { Vazio } from './pecas';
-import { TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import { TopoDaSecao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
 import { Vagas } from './vagas';
 import './configuracao.css';
@@ -163,6 +163,7 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
               );
             }}
             voltarAoRodizio={(t, rotulo) => void fazer(() => tirarTrocaDaSupervisao(t.id)).then((ok) => ok && comDesfazer(`Supervisão do plantão: ${rotulo}.`, () => voltarTrocaDaSupervisao(t.id)))}
+            confirmarPlantao={(dia, chave, rotulo) => void fazer(() => confirmarPlantaoDaArte(dia)).then((ok) => ok && comDesfazer(`${rotulo}.`, () => desconfirmarPlantaoDaArte(chave)))}
             marcar={(p, x: MarcarNaCelula, rotulo) => {
               let feito: { excecao: ExcecaoDaArte; substituidas: string[] } | null = null;
               void fazer(async () => (feito = await marcarExcecaoDaArte({ ...x, email: p.email }))).then(
@@ -282,6 +283,7 @@ function SemanaDaArte({
   tirar,
   trocarSupervisor,
   voltarAoRodizio,
+  confirmarPlantao,
 }: {
   segunda: string;
   hoje: string;
@@ -295,6 +297,8 @@ function SemanaDaArte({
   tirar: (p: Pessoa, x: ExcecaoDaArte) => void;
   trocarSupervisor: (dia: string, p: Pessoa, rotulo: string) => void;
   voltarAoRodizio: (t: TrocaDaSupervisao, rotulo: string) => void;
+  /** #389: o "Confirmar plantão" (o dia, a chave do plantão para o desfazer e o texto da caixinha) */
+  confirmarPlantao: (dia: string, chave: string, rotulo: string) => void;
 }) {
   const [balao, setBalao] = useState<{ email: string; dia: string; ancora: DOMRect } | null>(null);
   const [daSupervisao, setDaSupervisao] = useState<{ dia: string; ancora: DOMRect } | null>(null);
@@ -359,6 +363,7 @@ function SemanaDaArte({
           fechar={() => setDaSupervisao(null)}
           trocar={(p, rotulo) => (setDaSupervisao(null), trocarSupervisor(daSupervisao.dia, p, rotulo))}
           voltar={(t, rotulo) => (setDaSupervisao(null), voltarAoRodizio(t, rotulo))}
+          confirmar={(chave, rotulo) => (setDaSupervisao(null), confirmarPlantao(daSupervisao.dia, chave, rotulo))}
         />
       )}
     </>
@@ -373,13 +378,17 @@ function quandoDaSupervisao(dia: string) {
 }
 
 /** O balão da linha da supervisão (#384): quem supervisiona o fim de semana (ou o feriado), entre as pessoas marcadas;
-    a troca à mão volta ao rodízio. O mesmo balão de escolher das células. */
-function BalaoDaSupervisao({ dia, ancora, supervisao, pessoas, fechar, trocar, voltar }: { dia: string; ancora: DOMRect; supervisao: SemanaDaEscalaDaArte['supervisao']; pessoas: Pessoa[]; fechar: () => void; trocar: (p: Pessoa, rotulo: string) => void; voltar: (t: TrocaDaSupervisao, rotulo: string) => void }) {
+    a troca à mão volta ao rodízio. O mesmo balão de escolher das células. #389: no dia de plantão (o fim de semana ou o
+    feriado), o "Confirmar plantão" (o rascunho vira o plantão que vai ao Teams); confirmado, o pé diz quem e quando. */
+function BalaoDaSupervisao({ dia, ancora, supervisao, pessoas, fechar, trocar, voltar, confirmar }: { dia: string; ancora: DOMRect; supervisao: SemanaDaEscalaDaArte['supervisao']; pessoas: Pessoa[]; fechar: () => void; trocar: (p: Pessoa, rotulo: string) => void; voltar: (t: TrocaDaSupervisao, rotulo: string) => void; confirmar: (chave: string, rotulo: string) => void }) {
   const agora = supervisaoNoDia(dia, supervisao);
   const quando = quandoDaSupervisao(dia);
   const marcadas = supervisao.rodizio.ordem.map((email) => pessoas.find((p) => p.email === email)).filter((p): p is Pessoa => !!p);
   const opcoes: (OpcaoDoBalao & { fazer: () => void })[] = marcadas.map((p) => ({ id: p.email, nome: p.nome, nota: '', desligada: false, fazer: () => trocar(p, `${p.nome} em ${quando}`) }));
   const troca = agora?.troca;
+  const plantao = plantaoQueComecaEm(chaveDaSupervisao(dia), supervisao.trocas);
+  const confirmacao = plantao ? supervisao.confirmacoes?.find((c) => c.chave === plantao.chave) : undefined;
+  if (plantao && !confirmacao) opcoes.push({ id: 'confirmar', nome: 'Confirmar plantão', nota: '', desligada: false, fazer: () => confirmar(plantao.chave, `Plantão de ${quando} confirmado`) });
   if (troca) opcoes.push({ id: 'rodizio', nome: ehFimDeSemana(dia) ? 'Voltar ao rodízio' : 'Tirar o supervisor do feriado', nota: '', desligada: false, fazer: () => voltar(troca, ehFimDeSemana(dia) ? `${quando} volta ao rodízio` : `sem supervisor em ${quando}`) });
   return (
     <BalaoDeEscolha
@@ -395,6 +404,13 @@ function BalaoDaSupervisao({ dia, ancora, supervisao, pessoas, fechar, trocar, v
       atuais={agora ? [agora.email] : []}
       fechar={fechar}
       escolher={(id) => opcoes.find((o) => o.id === id)?.fazer()}
+      pe={
+        confirmacao && (
+          <p className="cfg-arte-confirmado" data-confirmado={confirmacao.chave}>
+            Plantão confirmado {confirmacao.por === 'API' ? 'pela API' : `por ${confirmacao.quem ?? confirmacao.por ?? 'alguém'}`}, {quandoFoi(confirmacao.em)}.
+          </p>
+        )
+      }
     />
   );
 }

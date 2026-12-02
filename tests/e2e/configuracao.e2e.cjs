@@ -1939,8 +1939,8 @@ async function bancoEBackup(navegador, url, s, backup, tema, celular = false) {
   const secao = p.locator(BANCO);
   await secao.waitFor();
   assert.equal((await secao.locator('h2').textContent()).trim(), 'Banco e backup');
-  assert.match(await resumo(p, BANCO), /^[\d,]+ (kB|MB) · backup de 7 dias · só no volume$/);
-  assert.match((await secao.locator('[data-backup="local"]').textContent()).trim(), /^No volume: 1 cópia \([\d,]+ (kB|MB)\), a última de \d\d\/\d\d\. Guarda 7 dias\.$/);
+  assert.match(await resumo(p, BANCO), /^[\d.,]+ (kB|MB) · backup de 7 dias · só no volume$/);
+  assert.match((await secao.locator('[data-backup="local"]').textContent()).trim(), /^No volume: 1 cópia \([\d.,]+ (kB|MB)\), a última de \d\d\/\d\d\. Guarda 7 dias\.$/);
   assert.match(await secao.locator('[data-backup="fora"]').textContent(), /Sem BACKUP_FORA no Portainer: o backup fica só no volume do banco/);
   assert.equal(await secao.locator('[data-backup="fora"].falta').count(), 1);
   await capturar(p, `90-banco-sem-fora-${nome.replace(/ /g, '-')}`);
@@ -2804,6 +2804,26 @@ async function escalaDaArte(navegador, url, tema) {
   await naSupervisao(quarta).locator('button').click();
   await balao(p).locator('button', { hasText: 'Tirar o supervisor do feriado' }).click();
   await naSupervisao(quarta).locator('.cfg-arte-nada').waitFor();
+  // #389: o "Confirmar plantão", no mesmo balão da linha da supervisão (sem selo novo), com o desfazer
+  await naSupervisao(domingo).locator('button').click();
+  await balao(p).locator('button', { hasText: 'Confirmar plantão' }).waitFor();
+  await capturar(p, `389-confirmar-plantao-balao-${nome}`, false);
+  await balao(p).locator('button', { hasText: 'Confirmar plantão' }).click();
+  await caixinha(p).getByText('confirmado', { exact: false }).waitFor();
+  const confirmada = async () => (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.confirmacoes.map((c) => c.chave);
+  assert.deepEqual(await confirmada(), [sabado]);
+  await naSupervisao(sabado).locator('button').click();
+  await balao(p).locator('.cfg-arte-confirmado', { hasText: 'Plantão confirmado por' }).waitFor();
+  assert.equal(await balao(p).locator('button', { hasText: 'Confirmar plantão' }).count(), 0, 'confirmado, sem o botão');
+  await capturar(p, `389-plantao-confirmado-balao-${nome}`, false);
+  await p.keyboard.press('Escape');
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  for (let i = 0; i < 50 && (await confirmada()).length; i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.deepEqual(await confirmada(), [], 'o desfazer volta ao rascunho');
+  // o dia de semana sem feriado não tem plantão: sem o botão
+  await naSupervisao(quarta).locator('button').click();
+  assert.equal(await balao(p).locator('button', { hasText: 'Confirmar plantão' }).count(), 0);
+  await p.keyboard.press('Escape');
   // sem a escala da arte, o servidor recusa
   assert.equal((await api(ARTE_ANA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [ARTE_ANA], inicio: sabado }) })).status, 403);
   assert.equal((await api(ARTE_ANA, '/api/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify({ dia: sabado, email: ARTE_ANA }) })).status, 403);
@@ -3178,6 +3198,17 @@ async function teamsNaConfiguracao(navegador, url, teams, tema) {
     await linha(p, 'plantao').locator('input').fill(ENDERECO_DO_PLANTAO);
     await linha(p, 'plantao').locator('.botao.primario').click();
     await p.locator('.cfg-teams-w[data-cartao="plantao"][data-salvo="sim"]').waitFor();
+    // #389: a hora do card do plantão (na véspera, 14h de fábrica), mudada ali mesmo
+    const hora = linha(p, 'plantao').getByLabel('A hora do card do plantão, na véspera');
+    assert.equal(await hora.inputValue(), '14:00');
+    assert.equal(await linha(p, 'plantao').locator('.cfg-teams-w-hora button').count(), 0, 'sem mudar, sem o Salvar');
+    await hora.fill('15:30');
+    await linha(p, 'plantao').locator('.cfg-teams-w-hora button', { hasText: 'Salvar' }).click();
+    await p.locator('.aviso', { hasText: 'O card do plantão sai na véspera, às 15h30.' }).waitFor();
+    await linha(p, 'plantao').locator('.cfg-teams-w-hora button').waitFor({ state: 'detached' });
+    assert.equal((await (await api(LIA, '/api/configuracao/teams')).json()).cartoes.find((c) => c.cartao === 'plantao').hora, '15:30');
+    await capturar(p, `389-teams-plantao-hora-${nome}`);
+    await api(LIA, '/api/configuracao/teams', { method: 'PUT', body: JSON.stringify({ cartao: 'plantao', hora: '14:00' }) });
     await linha(p, 'plantao').locator('.botao-texto', { hasText: 'Tirar' }).click();
     await p.locator('.cfg-teams-w[data-cartao="plantao"][data-salvo="nao"]').waitFor();
     const html = await p.content();

@@ -167,7 +167,7 @@ describe('a escala da arte no servidor (#224)', () => {
     const sup = (quem: ReturnType<typeof como>, corpo: object) => quem('/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify(corpo) });
     const trocar = (quem: ReturnType<typeof como>, corpo: object) => quem('/api/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify(corpo) });
     // ninguém marcado ainda
-    expect((await ler(rui, '2026-12-07')).supervisao).toEqual({ rodizio: { ordem: [], inicio: null }, trocas: [] });
+    expect((await ler(rui, '2026-12-07')).supervisao).toEqual({ rodizio: { ordem: [], inicio: null }, trocas: [], confirmacoes: [] });
     // sem a permissão: 403, em tudo
     expect((await sup(ana, { ordem: [ANA, PRI], inicio: '2026-12-05' })).status).toBe(403);
     expect((await trocar(rui, { dia: '2026-12-12', email: PRI })).status).toBe(403);

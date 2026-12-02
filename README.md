@@ -546,6 +546,9 @@ atual** (de segunda a domingo); até **31 dias**; o período errado, `400`.
   `turno` (um id de `turnos_de_plantao`) ou o `horario` escrito ("9 às 18").
 - A troca da supervisão num sábado ou domingo vale para o fim de semana inteiro (fica no sábado); num dia de semana, é
   o supervisor do feriado. A do mesmo dia é trocada.
+- **A escrita confirma o plantão (#389):** marcar, mudar ou tirar um `plantao`, e marcar ou tirar a troca da
+  supervisão, confirmam o plantão do dia (o fim de semana, ou o feriado). Só o plantão confirmado vai ao Teams no
+  cartão do plantão. As outras escritas (a folga, as férias, a troca de turno e o rodízio) não confirmam nada.
 
 ```sh
 curl -s 'https://<PROMEIRO_URL>/api/publico/escala-da-arte/excecoes' \
@@ -585,6 +588,22 @@ banco do PROMeiro (entram no backup), e não mais no Portainer.
 **O seu lado:** suba a versão nova com a `TEAMS_PAUTA_URL` ainda no stack, abra a Configuração › Teams e confira que o
 cartão da pauta diz "salvo por Portainer (TEAMS_PAUTA_URL)". Use "Enviar um teste" e confira no canal. Depois, apague a
 variável do Portainer. O cartão dos filmes e o do plantão ficam vazios até alguém colar os endereços deles.
+
+### O cartão do plantão (#389)
+
+O card oficial do plantão da arte, que antes ia à mão: **na véspera, às 14h** (a hora muda na Configuração › Teams,
+no cartão do plantão), pelo endereço do cartão do plantão. Leva o título "Plantão" com o fim de semana (ou o feriado),
+o supervisor e, a cada dia, "De 8h às 17h – Nome" de quem está no plantão.
+
+- **Só o plantão confirmado sai:** a escrita pela API da escala confirma (veja acima), e quem cuida da escala confirma
+  pela tela ("Confirmar plantão", no balão da linha "Supervisão do plantão" da escala da arte). Sem confirmação na hora,
+  o card não sai: o Sistema acende com o aviso e o Histórico registra. Confirmado ainda dentro da meia hora, ele sai.
+- **"Plantão atualizado":** se o plantão muda depois de o card sair (e antes de acabar), sai o card com o que mudou,
+  quando a escala fica dois minutos sem mudar.
+- Cada envio (ou falha, ou a falta de confirmação) vai ao Histórico da Configuração, em nome do **Sistema**. O Teams
+  que recusa é tentado de novo, até 3 vezes, dentro da meia hora.
+
+**O seu lado:** cole o endereço do fluxo do plantão na Configuração › Teams e use "Enviar um teste".
 
 ## A virada da pauta: o PROMeiro grava no Teable
 

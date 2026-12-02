@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { lerWebhooksDoTeams, salvarWebhookDoTeams, testarWebhookDoTeams, type WebhookDoTeams } from '../dados/armazenamento';
+import { lerWebhooksDoTeams, salvarHoraDoPlantao, salvarWebhookDoTeams, testarWebhookDoTeams, type WebhookDoTeams } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BolinhaDeEstado, NadaNaBusca } from './pecas';
 import { CabecaDaPagina, TopoDaSecao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
@@ -11,7 +11,8 @@ import './cartaoDoTeamsDaConfiguracao.css';
    plantão). O endereço é quase um segredo: a tela nunca o recebe de volta (só se há um salvo, quem salvou e quando),
    e o campo de colar é mascarado, como o da senha da rede local. Cada cartão muda quem tem a permissão dele (o da
    pauta, quem monta a pauta; o do plantão, a escala da arte; o dos filmes, o administrador); vale na hora, sem a barra
-   de salvar. "Enviar um teste" posta um cartão de prova no canal e diz se chegou. No celular, só consulta. */
+   de salvar. "Enviar um teste" posta um cartão de prova no canal e diz se chegou. No celular, só consulta. O do plantão
+   (#389) tem também a hora (na véspera, 14h de fábrica), o último envio e o aviso do card que não saiu. */
 
 const AJUDA =
   'O endereço do fluxo do Teams (Power Automate) de cada cartão que o PROMeiro manda ao canal. Fica guardado no PROMeiro, nunca aparece inteiro na tela nem no log. Cole o endereço e salve; "Enviar um teste" posta um cartão de prova no canal. Quem muda cada um é quem tem a permissão daquele cartão; o administrador muda todos. A antiga TEAMS_PAUTA_URL do Portainer veio para o cartão da pauta e já pode sair de lá.';
@@ -43,6 +44,66 @@ export function resumoDoTeams(t: EstadoDoTeams): ResumoDaPagina {
   if (!t.cartoes) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
   const com = t.cartoes.filter((c) => c.salvo).length;
   return { n: 0, cor: 'ok', destaque: '', partes: [`${com} de ${plural(t.cartoes.length, 'cartão', 'cartões')} com endereço`] };
+}
+
+/** "14h", "14h30". */
+const horaEscrita = (h: string) => `${Number(h.slice(0, 2))}h${h.slice(3, 5) === '00' ? '' : h.slice(3, 5)}`;
+
+/** O cartão do plantão (#389): a hora do card na véspera (quem pode muda ali mesmo), o aviso do card que não saiu ou o
+    último envio. */
+function HoraDoPlantao({ c, pode, mudou, avisar }: { c: WebhookDoTeams; pode: boolean; mudou: (l: WebhookDoTeams[]) => void; avisar: (t: string) => void }) {
+  const salva = c.hora ?? '14:00';
+  const [hora, setHora] = useState(salva);
+  const [falha, setFalha] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => setHora(salva), [salva]);
+  const gravar = async () => {
+    setOcupado(true);
+    setFalha('');
+    try {
+      mudou(await salvarHoraDoPlantao(hora));
+      avisar(`O card do plantão sai na véspera, às ${horaEscrita(hora)}.`);
+    } catch (e) {
+      setFalha(e instanceof Error ? e.message : String(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const u = c.ultimo;
+  return (
+    <>
+      {pode ? (
+        <form
+          className="cfg-teams-w-hora"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (hora !== salva) void gravar();
+          }}
+        >
+          <label>
+            Sai na véspera, às
+            <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} aria-label="A hora do card do plantão, na véspera" />
+          </label>
+          {hora !== salva && (
+            <button type="submit" className="botao-texto" disabled={ocupado || !hora}>
+              {ocupado ? 'Guardando…' : 'Salvar'}
+            </button>
+          )}
+        </form>
+      ) : (
+        <p className="cfg-teams-w-quem">sai na véspera, às {horaEscrita(salva)}</p>
+      )}
+      {falha && <p className="cfg-falha">{falha}</p>}
+      {c.aviso ? (
+        <p className="cfg-teams-estado cfg-teams-w-teste falta" role="status">
+          <BolinhaDeEstado estado="falta" tam="ficha" />
+          {c.aviso[0].toUpperCase() + c.aviso.slice(1)}.
+        </p>
+      ) : (
+        u?.estado === 'enviado' && <p className="cfg-teams-w-quem">último: {u.tipo === 'atualizado' ? 'plantão atualizado' : 'plantão'} de {u.quando}, {quandoFoi(u.em)}</p>
+      )}
+    </>
+  );
 }
 
 type Teste = { estado: 'enviando' } | { estado: 'chegou' } | { estado: 'falhou'; erro: string };
@@ -109,6 +170,7 @@ function LinhaDoCartao({ c, celular, mudou, avisar }: { c: WebhookDoTeams; celul
         )}
       </div>
       {c.salvo && c.quem && c.em && <p className="cfg-teams-w-quem">salvo por {c.quem}, {quandoFoi(c.em)}</p>}
+      {c.cartao === 'plantao' && c.hora && !aberto && <HoraDoPlantao c={c} pode={pode} mudou={mudou} avisar={avisar} />}
       {pode && aberto && (
         <form
           className="cfg-senha-form cfg-teams-w-form"

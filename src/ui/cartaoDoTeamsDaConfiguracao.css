@@ -42,3 +42,7 @@
   .cfg-teams-w-linha { grid-template-columns: auto minmax(0, 1fr) auto; }
   .cfg-teams-w-acoes { grid-column: 2 / -1; justify-content: flex-start; }
 }
+/* a hora do cartão do plantão (#389): na véspera, mudada ali mesmo */
+.cfg-teams-w-hora { margin: 0 0 0 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 400 12.5px var(--sans); color: var(--tinta3); }
+.cfg-teams-w-hora label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cfg-teams-w-hora input { font: 500 12.5px var(--mono); padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }

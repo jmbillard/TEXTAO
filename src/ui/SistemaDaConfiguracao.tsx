@@ -268,6 +268,8 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
     c.avisos.length && (c.avisos.length === 1 ? 'falta algo numa tabela do Teable' : `${c.avisos.length} problemas nas tabelas do Teable`),
     s.banco && resumoDoBanco(s.banco).cor === 'falta' && 'a cópia do backup fora não está em dia',
     s.avisoDoTrello && resumoDoAviso(s.avisoDoTrello).erro,
+    // #389: o card do plantão que não saiu (falta confirmar, ou o Teams recusou), até o plantão acabar
+    s.plantao?.aviso,
   ].filter((x): x is string => typeof x === 'string' && !!x);
 }
 

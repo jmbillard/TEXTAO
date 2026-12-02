@@ -132,6 +132,7 @@ import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanha
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
+import { QUEM_ENVIA, chaveDoPlantao, criarCartaoDoPlantao, plantaoQueComecaEm, quandoDoPlantao, retratoDoPlantao } from './cartao-do-plantao.mjs';
 import { CARTOES_DO_TEAMS, criarWebhooksDoTeams } from './webhooks-do-teams.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
 import { ORIGEM_DA_API, caminhoDaApiDaEscala, escalaDaApi, metodosDe, oQueOTokenPode } from './api-da-escala-da-arte.mjs';
@@ -1271,6 +1272,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // os endereços do Teams (#388): um por cartão, guardados no PROMeiro (a TEAMS_PAUTA_URL do Portainer migra uma vez)
   const webhooksDoTeams = criarWebhooksDoTeams({ db, portainer, enviar: buscarNoTeams, relogio });
   const cartaoDoTeams = criarCartaoDoTeams({ db, escala, ilhas, valores: () => configuracao.valores(), endereco: () => webhooksDoTeams.endereco('pauta'), enviar: buscarNoTeams, relogio });
+  // o cartão do plantão da arte (#389): na véspera, pelo endereço do cartão do plantão, só o plantão confirmado
+  const cartaoDoPlantao = criarCartaoDoPlantao({
+    db,
+    endereco: () => webhooksDoTeams.endereco('plantao'),
+    plantao: (dia) => plantaoDaArte(dia),
+    anotar: (linhas) => configuracao.anotar(linhas, { por: QUEM_ENVIA }),
+    link: () => {
+      const b = String(configuracao.valores().PROMEIRO_URL ?? '').trim().replace(/\/+$/, '');
+      return b ? `${b}/#/` : '';
+    },
+    enviar: buscarNoTeams,
+    relogio,
+  });
   // a semana lado a lado com a planilha (#133): a foto crua das abas, que o n8n manda, no SQLite (só quando a aba muda)
   const fotosDaEdicao = criarFotosDaEdicao(db, { agora: relogio });
   // a API das Produções (#185): os pedidos com o token certo, por minuto
@@ -1353,7 +1367,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       pracaDoPedido = null;
     }
   }
-  const conferenciaDoCartao = agendar(() => cartaoDoTeams.conferir(), 30 * 1000);
+  // o mesmo agendador leva o cartão da pauta e o do plantão (#389)
+  const conferenciaDoCartao = agendar(() => (cartaoDoTeams.conferir(), cartaoDoPlantao.conferir()), 30 * 1000);
   conferenciaDoCartao?.unref?.();
   /**
    * A semeadura dos papéis (#203), uma vez só: quem o PROMeiro reconhecia antes ganha o papel de antes, pelo e-mail
@@ -4000,6 +4015,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias. */
   const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao') });
 
+  /** O plantão da arte que começa no dia (#389: o fim de semana pelo sábado, ou o feriado), com o retrato (o supervisor
+      e quem trabalha em cada dia, com o horário) e se está confirmado; null quando nenhum começa ali. */
+  function plantaoDaArte(dia) {
+    const supervisao = escalaDaArte.supervisao(diaVizinho(dia, -1), diaVizinho(dia, 1));
+    const p = plantaoQueComecaEm(dia, supervisao.trocas);
+    if (!p) return null;
+    const escalaDoPlantao = escalaDaArteComPonto(p.dias[0], p.dias.at(-1));
+    const retrato = retratoDoPlantao({ plantao: p, pessoas: pessoasDaArte(), escala: escalaDoPlantao, turnos: turnosDaConfiguracao(configuracao.valores(), 'arte'), supervisao });
+    return { ...p, retrato, confirmado: !!escalaDaArte.confirmacao(p.chave) };
+  }
+
   /** As pessoas da arte (#224): o papel Designer ou um que herda dele, com o nome (o da ligação, ou o do cadastro), pelo
       nome. A escala da arte e A equipe hoje do Hoje (#274) leem daqui. */
   function pessoasDaArte() {
@@ -4029,7 +4055,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const semana = segundaDaSemana(busca.get('semana') ?? '');
       const dias = diasDaSemana(semana);
       // #384: a supervisão do plantão da semana (o rodízio e as trocas à mão)
-      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArteComPonto(dias[0], dias[6]), supervisao: escalaDaArte.supervisao(dias[0], dias[6]), podeMudar });
+      // #389: os plantões confirmados da semana (quem confirmou, pelo nome; a API, "API")
+      const confirmacoes = escalaDaArte.confirmacoes(dias[0], dias[6]).map((c) => ({ ...c, quem: c.por && c.por.includes('@') ? nomeDaPessoa(c.por) : c.por }));
+      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArteComPonto(dias[0], dias[6]), supervisao: { ...escalaDaArte.supervisao(dias[0], dias[6]), confirmacoes }, podeMudar });
     }
     if (caminho === '/api/escala-da-arte/dia') {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
@@ -4081,6 +4109,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
       return json(res, ...escrita.mudarRodizio((await lerCorpo(req, 8192, 'Pedido')) ?? {}));
     }
+    // #389: o "Confirmar plantão" (POST { dia }) e o desfazer dele (DELETE /confirmacoes/:chave)
+    const daConfirmacao = /^\/api\/escala-da-arte\/supervisao\/confirmacoes(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(caminho);
+    if (daConfirmacao) {
+      const [, chave] = daConfirmacao;
+      if (req.method !== (chave ? 'DELETE' : 'POST')) return json(res, 405, { erro: 'Método não permitido.' });
+      return json(res, ...(chave ? escrita.desconfirmarPlantao(chave) : escrita.confirmarPlantao((await lerCorpo(req, 4096, 'Pedido')) ?? {})));
+    }
     const daTroca = /^\/api\/escala-da-arte\/supervisao\/trocas(?:\/([\w-]{1,40})(\/voltar)?)?$/.exec(caminho);
     if (!daTroca) return json(res, 404, { erro: 'Não encontrado.' });
     const [, id, voltar] = daTroca;
@@ -4115,6 +4150,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const daEscala = (email) => `Escala da arte · ${nome(email)}`;
     const SUPERVISAO = 'Escala da arte · Supervisão do plantão';
     const daTroca = (t) => `${nome(t.email)} em ${diaCurto(t.dia)}`;
+    /** #389: o plantão do dia (o fim de semana ou o feriado), ou null. */
+    const plantaoDoDia = (dia) => {
+      const chave = chaveDoPlantao(dia);
+      return plantaoQueComecaEm(chave, escalaDaArte.supervisao(diaVizinho(chave, -1), diaVizinho(chave, 1)).trocas);
+    };
+    const confirmar = (p) => escalaDaArte.confirmar(p.chave, por) && anotar(SUPERVISAO, '—', `plantão de ${quandoDoPlantao(p)} confirmado`);
+    /** #389: a escrita pela API (o plantão marcado, mudado ou tirado, e a troca da supervisão) confirma o plantão dos
+        dias que ela toca. A tela confirma só pelo "Confirmar plantão". */
+    const confirmaPelaApi = (...dias) => {
+      if (por !== ORIGEM_DA_API) return;
+      for (const d of new Set(dias)) {
+        const p = plantaoDoDia(d);
+        if (p) confirmar(p);
+      }
+    };
+    /** Os dias de uma exceção de plantão (as outras não confirmam nada). */
+    const diasDoPlantao = (x) => {
+      if (x?.tipo !== 'plantao') return [];
+      const dias = [];
+      for (let d = x.de; d <= x.ate && dias.length < 31; d = diaVizinho(d, 1)) dias.push(d);
+      return dias;
+    };
     /** O pedido da exceção conferido para a pessoa: { pessoa, excecao } ou [status, corpo] da recusa. */
     const conferir = (corpo) => {
       const pessoa = daPessoaDaArte(corpo.email);
@@ -4129,6 +4186,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (Array.isArray(c)) return c;
         const feito = escalaDaArte.marcar(c.pessoa.email, c.excecao, por);
         anotar(daEscala(c.pessoa.email), '—', escrita(feito.excecao));
+        confirmaPelaApi(...diasDoPlantao(feito.excecao));
         return [201, feito];
       },
       /** Muda a exceção (#385, só a API): o mesmo pedido de marcar (sem o e-mail, vale o da exceção); a de antes sai. */
@@ -4139,6 +4197,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (Array.isArray(c)) return c;
         const feito = escalaDaArte.trocar(id, c.pessoa.email, c.excecao, por);
         anotar(daEscala(c.pessoa.email), escrita(x), escrita(feito.excecao));
+        confirmaPelaApi(...diasDoPlantao(x), ...diasDoPlantao(feito.excecao));
         const { apagada: _a, ...antes } = x;
         return [200, { ...feito, antes }];
       },
@@ -4147,6 +4206,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!x) return [404, { erro: 'Essa exceção não existe.' }];
         escalaDaArte.apagar(id, por);
         anotar(daEscala(x.email), escrita(x), '—');
+        confirmaPelaApi(...diasDoPlantao(x));
         return [200, { ok: true }];
       },
       voltarExcecao(id) {
@@ -4169,6 +4229,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if ('erro' in r) return [400, { erro: r.erro }];
         const feito = escalaDaArte.marcarTroca(r.troca, por);
         anotar(SUPERVISAO, '—', daTroca(feito.troca));
+        confirmaPelaApi(feito.troca.dia);
         return [201, feito];
       },
       apagarTroca(id) {
@@ -4176,6 +4237,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!t) return [404, { erro: 'Essa troca não existe.' }];
         escalaDaArte.apagarTroca(id, por);
         anotar(SUPERVISAO, daTroca(t), '—');
+        confirmaPelaApi(t.dia);
         return [200, { ok: true }];
       },
       voltarTroca(id) {
@@ -4184,6 +4246,24 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         escalaDaArte.voltarTroca(id);
         anotar(SUPERVISAO, '—', daTroca(t));
         return [200, { troca: escalaDaArte.umaTroca(id) }];
+      },
+      /** O "Confirmar plantão" da tela (#389): o plantão do dia (o fim de semana ou o feriado) fica confirmado. */
+      confirmarPlantao(corpo) {
+        const dia = String(corpo?.dia ?? '');
+        if (diaOuHoje(dia, '') !== dia) return [400, { erro: 'Falta o dia (AAAA-MM-DD).' }];
+        const p = plantaoDoDia(dia);
+        if (!p) return [400, { erro: 'Esse dia não tem plantão: só o fim de semana e o feriado (o dia com o supervisor do feriado).' }];
+        confirmar(p);
+        return [201, { confirmacao: escalaDaArte.confirmacao(p.chave) }];
+      },
+      /** O desfazer do "Confirmar plantão": o plantão volta a rascunho. */
+      desconfirmarPlantao(chave) {
+        const c = escalaDaArte.confirmacao(chave);
+        if (!c) return [404, { erro: 'Esse plantão não está confirmado.' }];
+        escalaDaArte.desconfirmar(chave);
+        const p = plantaoDoDia(chave) ?? { dias: [chave] };
+        anotar(SUPERVISAO, `plantão de ${quandoDoPlantao(p)} confirmado`, '—');
+        return [200, { ok: true }];
       },
     };
   }
@@ -4571,6 +4651,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       banco: secaoDoBanco(),
       // o aviso do Trello (#386): ligado sem o webhook, o Sistema diz o que falta (nada volta a ler do Teable)
       avisoDoTrello: estadoDoAviso(env),
+      // o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou)
+      plantao: { aviso: cartaoDoPlantao.secao().aviso },
       pracas: travada(daPraca),
       card: travada(card),
       filmes: travada(filmes),
@@ -4776,7 +4858,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const teste = caminho.endsWith('/teste');
     if (!(teste ? ['POST'] : ['GET', 'PUT']).includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
     // quem salvou, pelo nome (o migrado diz que veio do Portainer)
-    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null }));
+    // #389: o do plantão traz a hora (na véspera), o último envio e o aviso do card que não saiu
+    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null, ...(c.cartao === 'plantao' ? cartaoDoPlantao.secao() : {}) }));
     if (req.method === 'GET') return json(res, 200, { cartoes: cartoes() });
     const corpo = (await lerCorpo(req, 64 * 1024, 'O endereço').catch(() => null)) ?? {};
     const cartao = CARTOES_DO_TEAMS.find((c) => c.id === corpo.cartao);
@@ -4786,6 +4869,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = await webhooksDoTeams.testar(cartao.id);
       console.log(`[teams] ${eu.email} mandou o teste do ${cartao.nome.toLowerCase()}: ${r.ok ? 'chegou' : `não foi (${r.erro})`}`);
       return json(res, 200, r);
+    }
+    // #389: a hora do cartão do plantão (na véspera), só dele
+    if (corpo.hora !== undefined) {
+      if (cartao.id !== 'plantao') return json(res, 400, { erro: 'Só o cartão do plantão tem a hora aqui.' });
+      const antes = cartaoDoPlantao.hora();
+      try {
+        if (cartaoDoPlantao.mudarHora(corpo.hora, { por: eu.email })) configuracao.anotar([{ oque: `Teams: ${cartao.nome} (a hora, na véspera)`, antes, depois: cartaoDoPlantao.hora() }], { por: eu.email });
+      } catch (e) {
+        return json(res, e.status ?? 500, { erro: e.message });
+      }
+      return json(res, 200, { cartoes: cartoes() });
     }
     if (typeof corpo.endereco !== 'string') return json(res, 400, { erro: 'Falta o endereço.' });
     const tinha = !!webhooksDoTeams.endereco(cartao.id);
@@ -8260,6 +8354,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   app.conferirOCartao = () => cartaoDoTeams.conferir();
   app.cartaoEmDia = () => cartaoDoTeams.emDia();
+  app.conferirOPlantao = () => cartaoDoPlantao.conferir();
   // #297: o card apagado sai do Trello já, sem esperar o prazo do desfazer (os testes)
   app.apagarNoTrelloAgora = (id) => apagarDoCard.executar(id);
   app.fechar = async () => {
