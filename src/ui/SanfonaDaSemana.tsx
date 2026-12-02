@@ -80,6 +80,15 @@ const teclaQueAbre = (e: KeyboardEvent, abrir: () => void) => {
   abrir();
 };
 
+/** O corpo do dia fechado (o computador e o tablet): o clique ou o Enter abre o dia. */
+function DiaFechado({ dia, p, abrir }: { dia: string; p: PropsDaSanfona; abrir: () => void }) {
+  return (
+    <div className={`sanfona-fechado${dia === p.hoje ? ' hoje' : ''}`} role="button" tabIndex={0} aria-label={`Abrir ${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${p.conta(dia).rotulo}`} onClick={abrir} onKeyDown={(e) => teclaQueAbre(e, abrir)}>
+      {p.corpoFechado(dia)}
+    </div>
+  );
+}
+
 /** O computador: o cabeçalho de cada coluna e a espiada. */
 function NoComputador(p: PropsDaSanfona) {
   const [espiado, setEspiado] = useState<string | null>(null);
@@ -146,9 +155,7 @@ function NoComputador(p: PropsDaSanfona) {
                 {p.corpoAberto(dia)}
               </div>
             ) : (
-              <div className={`sanfona-fechado${dia === p.hoje ? ' hoje' : ''}`} role="button" tabIndex={0} aria-label={`Abrir ${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${c.rotulo}`} onClick={abrir} onKeyDown={(e) => teclaQueAbre(e, abrir)}>
-                {p.corpoFechado(dia)}
-              </div>
+              <DiaFechado dia={dia} p={p} abrir={abrir} />
             )}
           </section>
         );
@@ -166,16 +173,9 @@ function NoTablet(p: PropsDaSanfona) {
       ))}
       {p.dias.map((dia, i) => {
         const aberto = dia === p.aberto;
-        const c = p.conta(dia);
         return (
           <section key={dia} className={`sanfona-dia${aberto ? ' aberto' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)} style={{ gridRow: 2, gridColumn: i + 1 }}>
-            {aberto ? (
-              <div className={`sanfona-aberto${dia === p.hoje ? ' hoje' : ''}`}>{p.corpoAberto(dia)}</div>
-            ) : (
-              <div className={`sanfona-fechado${dia === p.hoje ? ' hoje' : ''}`} role="button" tabIndex={0} aria-label={`Abrir ${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${c.rotulo}`} onClick={() => p.escolher(dia)} onKeyDown={(e) => teclaQueAbre(e, () => p.escolher(dia))}>
-                {p.corpoFechado(dia)}
-              </div>
-            )}
+            {aberto ? <div className={`sanfona-aberto${dia === p.hoje ? ' hoje' : ''}`}>{p.corpoAberto(dia)}</div> : <DiaFechado dia={dia} p={p} abrir={() => p.escolher(dia)} />}
           </section>
         );
       })}

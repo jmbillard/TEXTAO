@@ -1,5 +1,5 @@
 import { colunasDoDia, ehDaPessoa, noArAgora, resumoDaProducao, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
-import { designersDoDia, turnosDoDia } from '../modelo/pautaNaSanfona';
+import { claquetesDoDia, designersDoDia, turnosDoDia } from '../modelo/pautaNaSanfona';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ListaDaPauta } from './MesaDaPauta';
@@ -23,7 +23,7 @@ interface DoDia {
 }
 
 /** As colunas do dia (os editores e o que sobrou), sem os avisos do que sobrou (o recado do dia vai no alto). */
-function colunasDaSanfona({ linhas, dia, comSobra }: DoDia): { editores: ColunaDoDia[]; sobra: ColunaDoDia | null } {
+function editoresESobra({ linhas, dia, comSobra }: DoDia): { editores: ColunaDoDia[]; sobra: ColunaDoDia | null } {
   const todas = colunasDoDia(linhas.filter((l) => l.dia === dia));
   const sobra = todas.find((c) => !c.editor);
   return { editores: todas.filter((c) => c.editor), sobra: comSobra && sobra?.itens.length ? { ...sobra, avisos: [], infos: [] } : null };
@@ -96,10 +96,11 @@ function DesignersDoDia({ itens }: { itens: readonly LinhaDaPauta[] }) {
 
 /** O dia aberto (e o espiado) da Pauta na sanfona. */
 export function DiaAbertoDaPauta(p: DoDia & { escala?: readonly EscalaNaPauta[]; fora: LeituraDaPauta['fora']; abrir: AbrirClaquete; agora: number }) {
-  const { editores, sobra } = colunasDaSanfona(p);
+  const { editores, sobra } = editoresESobra(p);
   const turnos = turnosDoDia(editores, { dia: p.dia, escala: p.escala, voce: p.voce });
   const ausentes = (p.fora ?? []).filter((f) => f.dia === p.dia);
-  const claquetes = [...editores, ...(sobra ? [sobra] : [])].flatMap((c) => c.itens.filter((l) => l.tipo === 'claquete'));
+  // as mesmas claquetes da Conta do dia (o que sobrou só para quem o vê)
+  const claquetes = claquetesDoDia(p.linhas, p.dia, !!sobra);
   const temPauta = turnos.length > 0 || !!sobra;
   return (
     <div className="pauta-dia-aberto">
@@ -142,7 +143,7 @@ export function DiaAbertoDaPauta(p: DoDia & { escala?: readonly EscalaNaPauta[];
 
 /** O dia fechado: as bolinhas de cada editor (você primeiro), com o retrato; o que sobrou com o "–". */
 export function DiaFechadoDaPauta(p: DoDia) {
-  const { editores, sobra } = colunasDaSanfona(p);
+  const { editores, sobra } = editoresESobra(p);
   const grupos = [...editores.filter((c) => ehDaPessoa(c.editor, p.voce)), ...editores.filter((c) => !ehDaPessoa(c.editor, p.voce)), ...(sobra ? [sobra] : [])].filter((c) => c.itens.some((l) => l.tipo === 'claquete'));
   if (!grupos.length) return <Vazio pequeno como="span" className="pauta-nada">nada ainda</Vazio>;
   return (
