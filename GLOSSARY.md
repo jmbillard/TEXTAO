@@ -81,8 +81,9 @@ _Evitar_: tema (que é o claro e o escuro), skin, pele
 **Enviar** (o roteiro):
 O momento em que o Roteiro escrito no PROMeiro ganha a **claquete** conferida e entra na fila, para a arte revisar, e na
 pauta, para a edição. Guarda como o texto estava em cada envio. Desde o #425, o botão da folha antes da aprovação é o
-**Mandar para aprovar**, no mesmo lugar (e na barra do polegar, no celular); o Enviar volta só depois de **aprovado**
-(e no escrito enviado antes da aprovação existir). No #426, a aprovação faz o que o Enviar fazia (a Produção nasce).
+**Mandar para aprovar**, no mesmo lugar (e na barra do polegar, no celular). Desde o #426, o Enviar é parte da
+aprovação: o aprovado vai sozinho para a fila, com a claquete que o painel proporia (a arte confere na revisão), e a
+Produção nasce. O botão Enviar (e a rota) fica só para o escrito enviado antes da aprovação existir.
 _Evitar_: publicar, mandar para o Trello
 
 **Mandar para aprovar** (o botão):
@@ -97,6 +98,11 @@ de novo) → **aprovado**. Ao reprovar, o aprovador pode deixar **comentários**
 nada. A aprovação faz a **Produção** nascer, ligada ao roteiro: na Entrada da arte e na Pauta, **para escalar**; com o
 Trello conectado, o card nasce lá também. O texto mudado depois de aprovado vira uma versão nova, que pede aprovação
 de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013).
+No servidor (#426), aprovar põe a cópia na fila (o roteiro que a arte revisa, "herdado": a Produção já existe, e a
+revisão leva as artes a ela, ao card quando há) e faz a Produção nascer na Entrada da praça do roteiro, com as artes do
+texto aprovado. Com o Trello, o card nasce na lista de entrada da praça (o envio de sempre) e a ligação fica guardada;
+sem ele, nada falha nem avisa. A reaprovação troca a cópia pela versão seguinte (a V2), sem outra Produção nem outro
+card; a linha do tempo da Produção conta o aprovou, o texto mudado e a versão nova aprovada.
 Na página (#425), a **faixa da aprovação** no topo da folha mostra o estado (a `BolinhaDeEstado`), quem mandou e
 quando, se é a **primeira ida** ou a **volta** (corrigido, ou o texto mudado depois de aprovado) e o motivo da
 reprovação; para o aprovador, o **Aprovar** e o **Reprovar**. Mudar o texto de um aprovado (não o título, nem as marcas
