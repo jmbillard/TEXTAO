@@ -49,7 +49,7 @@ import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { criarMudancas } from './mudancas.mjs';
-import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
+import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
@@ -81,9 +81,9 @@ import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/mod
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
 import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
 import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
-import { reescreverArtesNaSala } from './arte-na-sala.mjs';
+import { marcarOsTrechosNaSala, reescreverArtesNaSala } from './arte-na-sala.mjs';
 import { comAsPontas, metaComONome, nomeComAVersao, reescreverArtes, renomeioNoTexto, renomeiosNasMarcas, sugestoesDaArte } from '../src/modelo/arteNoTexto.ts';
-import { andamentoDaArte, docParaAFila, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
+import { andamentoDaArte, docParaAFila, escritoComAsMarcas, letraEVersaoDaFoto, metaDoEscritoEnviado, motivoDoEnvio, ORIGEM_DO_ENVIO, roteiroDaFila, textoDoMotivo } from './envio-do-escrito.mjs';
 import { criarEscala, posicoesDoPedido, recadoDoPedido } from './escala.mjs';
 import { juntarODia } from '../src/modelo/juntarODia.ts';
 import { criarIlhas } from './ilhas.mjs';
@@ -1686,7 +1686,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const faltam = faltasDoAviso(env);
       if (faltam.length) {
         // o log diz o que falta uma vez (e de novo se mudar), não a cada hora
-        if (faltam.join() !== faltasAvisadas) console.log(`[aviso do trello] desligado: falta ${faltam.join(', ')}`);
+        if (faltam.join() !== faltasAvisadas) console.log(`[aviso do trello] ligado, sem o webhook: falta ${faltam.join(', ')}`);
         faltasAvisadas = faltam.join();
         return null;
       }
@@ -2305,6 +2305,38 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     console.log(`[arte] ${id}: a marca de ${reescritas.length} arte(s) reescrita no texto (${deOnde})`);
     return { reescritas, meta: metaNova, doc: r.doc };
   }
+  /**
+   * O trecho do tipo arte do escrito sem a marca (o texto gravado antes da folha cobri-lo) ganha a marca de verdade,
+   * com um id novo (#377): na sala aberta (quem está na folha recebe na hora), no estado guardado e no JSON. O id do
+   * número do parágrafo (`docParaAFila`) mudaria quando o redator insere parágrafos antes. Nunca lança.
+   */
+  function marcarOsTrechosDoEscrito(id) {
+    try {
+      const linha = q.um.get(id);
+      if (!linha?.escrito) return;
+      const sala = salas.get(id);
+      let doc = null;
+      if (sala && salaPreenchida(sala.doc)) {
+        if (marcarOsTrechosNaSala(sala.doc, randomUUID)) doc = docDaSala(sala.doc);
+      } else if (!sala && linha.tem_ydoc) {
+        const y = new Y.Doc();
+        Y.applyUpdate(y, q.ydoc.get(id).ydoc);
+        if (salaPreenchida(y) && marcarOsTrechosNaSala(y, randomUUID)) {
+          q.salvarYdoc.run(Y.encodeStateAsUpdate(y), id);
+          doc = docDaSala(y);
+        }
+        y.destroy();
+      }
+      if (!doc) {
+        const r = escritoComAsMarcas(JSON.parse(linha.doc), randomUUID);
+        if (r.mudou) doc = r.doc;
+      }
+      // o JSON acompanha (a marca não muda o texto: não é versão nova)
+      if (doc) q.conteudo.run(linha.meta, JSON.stringify(doc), linha.n_artes, linha.atualizado_em, id);
+    } catch (e) {
+      console.warn(`[sugestoes] a marca dos trechos de arte não foi ao escrito ${id}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
   /** O lote das sugestões da mudança de arte do Trello ou da lista no escrito (#364): o reenvio as reconhece por ele. */
   const LOTE_DA_ARTE = 'arte-mudada-';
   /** O papel da sugestão da mudança de arte (#364, #367): de onde ela veio, como o escrito diz ("Mudou a arte na lista do
@@ -2320,6 +2352,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   function sugerirAoEscrito(escritoId, copia, renomear, quem, deOnde = 'trello') {
     try {
+      // #377: o escrito guarda o id real da marca de cada trecho do tipo arte: a sugestão a acha por ele no reenvio
+      marcarOsTrechosDoEscrito(escritoId);
       const escrito = q.um.get(escritoId);
       if (!escrito?.escrito) return;
       let doc = JSON.parse(escrito.doc);
@@ -2375,7 +2409,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   /** As artes do card com a marca "mudou no Trello" (ou "no card", #340) das que reescreveram o roteiro e ninguém viu. */
   function comAMarca(id, artes) {
-    const marcas = producoes.artesMudadas(id);
+    const marcas = producoes.artesMudadas(id, { soAMarca: true });
     if (!marcas.length) return artes;
     return artes.map((a) => {
       // #364: a arte de vários tipos (uma linha, os itens dela) leva a marca de qualquer um dos itens
@@ -2458,8 +2492,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   lista da revisão", #371)
    * @returns { avisos, soNoCard }
    */
-  async function renomearNaLista(p, renomear, quem, desfaz = null, { daRevisao = false } = {}) {
-    const feito = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz }, { marcar: !daRevisao, daRevisao });
+  async function renomearNaLista(p, renomear, quem, desfaz = null, { daRevisao = false, desfazer = false } = {}) {
+    const feito = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz }, { daRevisao, desfazer });
     // #364: a arte com roteiro que não está no texto dele (só no card, ou na dúvida): a caixinha avisa
     const soNoCard = !!p.roteiroId && !!feito.noTexto && feito.noTexto.achadas === 0 && feito.renomear.length > 0;
     return { avisos: feito.avisos ?? [], soNoCard };
@@ -3832,7 +3866,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * A escala da edição nos dias (#320), para a Minha escala e a escala da equipe do Hoje: a da Pauta (`escalaDaPauta`, a
    * publicada que vale ou a foto da planilha) e quem está fora (as ausências do PROMeiro e a planilha). Devolve o dia de
    * cada editor (`diaDaEdicao`) e os nomes que aparecem nos dias. O motivo da ausência só com `comMotivo` (a coordenação,
-   * ou a própria pessoa); senão, "fora". Só lê.
+   * ou a própria pessoa); senão, "ausente". Só lê.
    */
   async function escalaDaEdicaoNosDias(dias, comMotivo) {
     const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
@@ -3845,7 +3879,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const diasDe = (editor) =>
       dias.map((dia) => {
         const f = fora.find((x) => x.dia === dia && nomeComparavel(x.editor) === nomeComparavel(editor));
-        return diaDaEdicao({ dia, naEscala: naEscala(daEscala.escala, dia, editor), fora: f ? (f.motivo ?? 'fora') : null, conhecido: conhecidos.has(dia) });
+        return diaDaEdicao({ dia, naEscala: naEscala(daEscala.escala, dia, editor), fora: f ? (f.motivo ?? 'ausente') : null, conhecido: conhecidos.has(dia) });
       });
     return { nomes, diasDe };
   }
@@ -4385,6 +4419,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       virada: secaoDaVirada(),
       // o banco e o backup (#205): o tamanho do arquivo e os backups, com o aviso sem o destino fora da máquina
       banco: secaoDoBanco(),
+      // o aviso do Trello (#386): ligado sem o webhook, o Sistema diz o que falta (nada volta a ler do Teable)
+      avisoDoTrello: estadoDoAviso(env),
       pracas: travada(daPraca),
       card: travada(card),
       filmes: travada(filmes),
@@ -6560,7 +6596,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const renomear = grupo ? grupo.itens.map((i) => ({ antes: i, depois: `${nome} (${/\(([^()]*)\)\s*$/.exec(i)?.[1] ?? ''})` })) : [{ antes: atual, depois: nome }];
         const desfaz = corpo.desfazer === true && !grupo ? producoes.ultimaApontada(p.id, nome, atual) : null;
         // #364: a lista da própria revisão não deixa a marca "mudou no card" (quem renomeou está vendo o roteiro)
-        const r = await renomearNaLista(p, renomear, quem, desfaz, { daRevisao: corpo.daRevisao === true });
+        const r = await renomearNaLista(p, renomear, quem, desfaz, { daRevisao: corpo.daRevisao === true, desfazer: corpo.desfazer === true });
         soNoCard = r.soNoCard;
         avisarAsTelas();
         if (r.avisos.length) return json(res, 200, { ok: true, aviso: r.avisos.join(' '), ...(soNoCard ? { soNoCard } : {}), aberta: await abertaNaTela(p.id, eu) });
@@ -6725,8 +6761,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const { linha: atual, meu, editar: podeEditar, ler: podeLer } = acesso(id, eu);
 
     if (pedeVersoes) {
-      // no modo privado o histórico é do dono: mostra o caminho todo do texto, não só o resultado
-      if (!atual || !(atual.escrito ? podeLer : meu || aberto)) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      // no modo privado o histórico é do dono: mostra o caminho todo do texto, não só o resultado; #377: e de quem revisa
+      // (pode editar o roteiro), que vê as versões na linha do tempo (o restaurar continua do dono)
+      if (!atual || !(atual.escrito ? podeLer : meu || aberto || podeEditar)) return json(res, 404, { erro: 'Roteiro não encontrado.' });
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       if (!nVersao)
         return json(res, 200, q.versoes.all(id).map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo })));

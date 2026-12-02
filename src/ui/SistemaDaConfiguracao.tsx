@@ -4,7 +4,7 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
 import { CargaDasProducoes, resumoDaCarga } from './CargaDasProducoes';
-import type { ContagemDasProducoes } from '../dados/armazenamento';
+import type { AvisoDoTrelloNoSistema, ContagemDasProducoes } from '../dados/armazenamento';
 import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone } from './icones';
@@ -219,6 +219,42 @@ export function DialogoDeTrocar({ o, conexoes, voltar, trocou }: { o: 'quadro' |
 }
 
 
+/* ---------- o aviso do Trello (#386) ---------- */
+
+/** O estado do aviso do Trello numa frase, e o erro que acende a bolinha do Sistema (vazio: nada errado). */
+export function resumoDoAviso(a: AvisoDoTrelloNoSistema): { cor: 'ok' | 'tem' | 'falta'; texto: string; erro: string } {
+  if (!a.ligado) return { cor: 'tem', texto: 'desligado no Portainer (TRELLO_AVISO)', erro: '' };
+  if (a.faltam.length) return { cor: 'falta', texto: 'ligado, sem o webhook', erro: 'o aviso do Trello está sem o webhook' };
+  return { cor: 'ok', texto: 'ligado · o webhook do quadro', erro: '' };
+}
+
+/** O aviso do Trello (#386): ligado sem o webhook, o que falta. O PROMeiro não volta a ler do Teable por isso. */
+export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema }) {
+  const r = resumoDoAviso(aviso);
+  return (
+    <SecaoCurta
+      id="aviso-do-trello"
+      titulo="Aviso do Trello"
+      ajuda="O webhook do quadro: as mudanças do Trello chegam ao PROMeiro na hora e são a única fonte dos eventos das Produções. Vem ligado; só TRELLO_AVISO=0 desliga. Para o webhook, o Portainer precisa do TRELLO_SEGREDO (o Secret da API key) e do PROMEIRO_URL (o endereço público)."
+      cor={r.cor}
+      resumo={r.texto}
+    >
+      {aviso.ligado && aviso.faltam.length > 0 && (
+        <div className="cfg-aviso-falta">
+          <p className="cfg-carga-porque">Sem o webhook, as mudanças do Trello não chegam na hora; o PROMeiro não volta a ler do Teable. Falta no Portainer:</p>
+          <ul className="cfg-aviso-faltam">
+            {aviso.faltam.map((f) => (
+              <li key={f} data-falta="">
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </SecaoCurta>
+  );
+}
+
 /* ---------- a página Sistema (#218) ---------- */
 
 /** O que está errado no sistema, numa frase curta cada (vazio: tudo respondendo). É o que acende a bolinha do Sistema
@@ -231,6 +267,7 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
     !c.quadro && 'sem o quadro do Trello',
     c.avisos.length && (c.avisos.length === 1 ? 'falta algo numa tabela do Teable' : `${c.avisos.length} problemas nas tabelas do Teable`),
     s.banco && resumoDoBanco(s.banco).cor === 'falta' && 'a cópia do backup fora não está em dia',
+    s.avisoDoTrello && resumoDoAviso(s.avisoDoTrello).erro,
   ].filter((x): x is string => typeof x === 'string' && !!x);
 }
 
@@ -378,6 +415,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
         senha: ve('senha da rede local'),
         andamento: ve('andamento meta etapas critérios de saída github'),
         producoes: ve('carga das produções teable recarregar começar do zero'),
+        aviso: !!secoes.avisoDoTrello && ve('aviso do trello webhook segredo endereço', ...(secoes.avisoDoTrello?.faltam ?? [])),
       }
     : null;
   return (
@@ -416,6 +454,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
             </section>
           )}
           {vistas.andamento && <AndamentoCurto abrir={andamento} />}
+          {vistas.aviso && secoes.avisoDoTrello && <AvisoDoTrelloCurto aviso={secoes.avisoDoTrello} />}
           {vistas.producoes && <ProducoesCurto podeMudar={!celular} />}
           {vistas.portainer && <PortainerEmNumeros abrir={portainer} />}
           {vistas.senha && (

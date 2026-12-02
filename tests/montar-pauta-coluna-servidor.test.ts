@@ -174,7 +174,7 @@ describe('montar a pauta: a coluna lateral e o arrastar (#126)', () => {
     await bia(`/api/montar-pauta/ausencias?dia=${SABADO}`, { method: 'POST', body: JSON.stringify({ editor: 'Elis Furtado', tipo: 'folga', de: SABADO, ate: SABADO, observacao: '' }) });
     const r = await acao('escalar', { editor: 'elis furtado', turno: 'manha' }, SABADO);
     expect(r.status).toBe(400);
-    expect(((await r.json()) as { erro: string }).erro).toBe('elis furtado está fora no dia (folga).');
+    expect(((await r.json()) as { erro: string }).erro).toBe('elis furtado está ausente no dia (folga).');
     expect((await rascunho(SABADO)).estado).toBe('vazio');
 
     expect((await bia(`/api/montar-pauta/publicar?dia=${SEXTA}`, { method: 'POST' })).status).toBe(200);

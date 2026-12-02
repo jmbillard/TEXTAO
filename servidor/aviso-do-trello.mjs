@@ -27,8 +27,15 @@ export const LIMITE_DO_AVISO = 256 * 1024;
 const DESCRICAO = 'PROMeiro: o aviso das mudanças do quadro';
 
 /** O aviso do Trello está ligado? Ligado por padrão (#375): vazio ou qualquer outro valor, ligado; só TRELLO_AVISO=0
-    (ou não, nao, false, desligado) desliga. */
-export const avisoLigado = (env) => !/^(0|n[aã]o|false|desligado)$/i.test(String(env?.TRELLO_AVISO ?? '').trim());
+    (ou não, nao, no, false, off, desligado, com ou sem maiúsculas; #386) desliga. */
+export const avisoLigado = (env) => !/^(0|n[aã]o|no|false|off|desligado)$/i.test(String(env?.TRELLO_AVISO ?? '').trim());
+
+/** O aviso do Trello no Sistema (#386): ligado ou não, e o que falta para o webhook (vazio: nada falta; desligado, nada
+    é cobrado). Ligado sem o webhook, nada volta a ler do Teable: só o Sistema avisa. */
+export const estadoDoAviso = (env) => {
+  const ligado = avisoLigado(env);
+  return { ligado, faltam: ligado ? faltasDoAviso(env) : [] };
+};
 
 /** O endereço do webhook: PROMEIRO_URL + a rota (vazio sem PROMEIRO_URL). É também parte do que o Trello assina. */
 export const enderecoDoAviso = (env) => {

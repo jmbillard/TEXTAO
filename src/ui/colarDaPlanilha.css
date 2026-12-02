@@ -39,7 +39,7 @@
 .colar-pos { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--regua); }
 .colar-pos-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13.5px; }
 .colar-pos-cab strong { font-weight: 600; }
-.colar-fora { color: var(--falta); font-weight: 500; }
+.colar-ausente { color: var(--falta); font-weight: 500; }
 .colar-onde { font: 500 11.5px var(--mono); color: var(--tinta3); }
 .colar-itens { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .colar-itens span { padding: 1px 7px; border-radius: 6px; font-size: 12px; overflow-wrap: anywhere; }

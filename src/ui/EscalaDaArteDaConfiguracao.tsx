@@ -258,7 +258,7 @@ function SemanaDaArte({
       atributos: { 'data-email': pessoa.email },
       celulas: celulas.map((cel): CelulaDaSemana => {
         const t = textoDaCelula(cel, hor);
-        const estado = cel.trabalhou ? (cel.motivo === 'padrao' ? 'trabalha' : 'excecao') : cel.motivo === 'folga' || cel.motivo === 'ferias' ? 'fora' : 'livre';
+        const estado = cel.trabalhou ? (cel.motivo === 'padrao' ? 'trabalha' : 'excecao') : cel.motivo === 'folga' || cel.motivo === 'ferias' ? 'ausente' : 'livre';
         const rotulo = `${pessoa.nome}, ${diaCurto(cel.dia)}: ${cel.trabalhou ? `${cel.turno.nome}${t.marca ? ` (${t.marca})` : ''}` : t.titulo || 'não trabalha'}`;
         return { dia: cel.dia, estado, titulo: t.titulo, sub: t.sub, marca: t.marca, rotulo, abrir: podeMudar ? (ancora) => setBalao({ email: pessoa.email, dia: cel.dia, ancora }) : undefined };
       }),

@@ -238,7 +238,7 @@ async function rodar() {
       assert.match((await daPauta.innerText()).replace(/\s+/g, ' '), /A pauta de amanhã rascunho 2 claquetes 1 sem editor 1 ausência/);
       const semProducao = vivos(p, 'amanha', '[data-resumo="sem-producao"]');
       assert.match((await semProducao.innerText()).replace(/\s+/g, ' '), /Claquetes sem Produção 1 amanhã Feira do Livro/);
-      ok('Amanhã: a pauta em rascunho (as claquetes, as sem editor, quem está fora) e as claquetes sem Produção');
+      ok('Amanhã: a pauta em rascunho (as claquetes, as sem editor, quem está ausente) e as claquetes sem Produção');
       await daPauta.getByRole('button', { name: 'Montar a pauta de amanhã' }).click();
       await p.waitForFunction((dia) => location.hash === `#/pauta/montar/${dia}`, amanha);
       await p.locator('.montar-pauta').waitFor();
