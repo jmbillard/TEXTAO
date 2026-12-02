@@ -2915,10 +2915,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    fechado mostra só a claquete numa linha, com o pontinho da etapa à direita. O card aberto continua completo. */
 .card-semana-sinal { display: none; }
 .secao-trello.encolhida .secao-trello-topo h2 { font-size: 24px; }
-.secao-trello.encolhida .coluna-topo { min-height: 38px; padding-bottom: 6px; }
-.secao-trello.encolhida .dia-num { font-size: 22px; }
-.secao-trello.encolhida .dia-rel { font-size: 18px; }
-.secao-trello.encolhida .coluna-corpo { min-height: 0; gap: 4px; --vaga-gap: 4px; padding: 6px; border-radius: 12px; }
 .secao-trello.encolhida .nada { font-size: 16px; padding: 4px 6px; }
 .secao-trello.encolhida .card-semana { border-radius: 8px; }
 .secao-trello.encolhida .card-semana .card-semana-abrir { position: relative; padding: 6px 10px; }
@@ -3060,7 +3056,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .semana-nav { grid-area: nav; justify-self: end; margin: 0 -10px 0 0; gap: 0; }
   .semana-nav .botao-icone { width: 44px; height: 44px; border-radius: 12px; }
   .semana-nav .botao-icone:disabled { opacity: 0.35; cursor: default; }
-  /* o período: a largura é a do maior período (medida em PeriodoQueConta), para as setas nunca se mexerem */
+  /* o período numa linha só */
   .semana-nav b { padding: 0; text-align: center; white-space: nowrap; }
   .secao-trello-conta { grid-area: conta; display: flex; align-items: baseline; min-height: 44px; font-size: 13px; line-height: 44px; white-space: nowrap; }
   .secao-trello-conta { align-items: center; }
@@ -3080,9 +3076,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .coluna-topo-dentro { flex-wrap: nowrap; gap: 0 7px; }
   .dia-num { font-size: 27px; }
   .dia-rel { font-size: 20px; }
-  .secao-trello.encolhida .coluna-topo { min-height: 36px; padding: 5px 2px 6px 4px; }
-  .secao-trello.encolhida .dia-num { font-size: 23px; }
-  .secao-trello.encolhida .dia-rel { font-size: 18px; }
   .coluna-corpo { min-height: 132px; padding: 6px; gap: 6px; --vaga-gap: 6px; border-radius: 12px; }
   .nada { font-size: 17px; padding: 8px 4px; }
   /* o card em meia largura */
@@ -3095,7 +3088,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .card-semana-etapa { font-size: 11.5px; }
   .card-outra { font-size: 11px; }
   /* encolhida (há revisão na fila): o card só com a claquete, que quebra nos sublinhados, e o pontinho da etapa */
-  .secao-trello.encolhida .coluna-corpo { min-height: 0; }
   .secao-trello.encolhida .card-semana .card-semana-abrir { min-height: 44px; display: flex; align-items: center; padding: 6px 16px 6px 9px; }
   .secao-trello.encolhida .card-semana .card-semana-sinal { right: 8px; }
   /* com o "até 20/9" (#346), a claquete e ele um embaixo do outro */

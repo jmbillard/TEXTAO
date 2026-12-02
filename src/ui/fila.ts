@@ -320,35 +320,6 @@ export function soAsPrioridades<T extends Pick<Semana, 'dias' | 'semData' | 'ant
   };
 }
 
-/* ---------- No Trello no celular: a faixa de dias ---------- */
-
-/** A faixa de dias do celular: uma fila contínua de dias, arrastada com o dedo, dois à vista por vez. */
-export interface FaixaDeDias extends Pick<Semana, 'dias' | 'semData' | 'anteriores'> {
-  /** A posição de hoje na faixa. */
-  hoje: number;
-  /** Onde a faixa abre (e para onde o "voltar para hoje" leva): em hoje e amanhã; por entrada, em ontem e hoje. */
-  abre: number;
-}
-
-/** Quantas semanas de agenda a faixa tem antes e depois da de agora (a que começa ontem). */
-const SEMANAS_EM_VOLTA = 2;
-
-/** A faixa vai das duas semanas de agenda antes da de agora até as duas depois (a de agora começa ontem): 35 dias.
-    As pontas param ali; o que ficou antes está nos "dias anteriores". */
-export function montarFaixa(lista: Resumo[], andamento: Record<string, Andamento>, agora = new Date(), criterio: CriterioDaAgenda = 'exibicao'): FaixaDeDias {
-  const primeiro = -1 - SEMANAS_EM_VOLTA * 7;
-  const hoje = -primeiro;
-  return { ...montarDias(lista, andamento, agora, primeiro, (2 * SEMANAS_EM_VOLTA + 1) * 7, criterio), hoje, abre: criterio === 'entrada' ? hoje - 1 : hoje };
-}
-
-/** Os dois dias à vista na faixa: o mais perto da ponta esquerda (pela posição da rolagem e pela largura de um dia
-    com o vão) e o seguinte, sem passar das pontas. */
-export function diasAVista(posicao: number, larguraDoDia: number, quantos: number): [number, number] {
-  const k = larguraDoDia > 0 ? Math.round(posicao / larguraDoDia) : 0;
-  const primeiro = Math.max(0, Math.min(quantos - 2, k));
-  return [primeiro, primeiro + 1];
-}
-
 /* ---------- No Trello: o topo que conta (no celular e no computador) ---------- */
 
 /** A curva do contador: rápido no começo e devagar no fim, perto da --suave dos estilos. */

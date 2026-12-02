@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { CRITERIOS, duracaoDoPeriodo, NOME_DO_CRITERIO, periodoNaContagem, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
+import { CRITERIOS, duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
 import { Rabisco } from './pecas';
 import { semMovimento } from './util';
@@ -7,8 +7,7 @@ import { semMovimento } from './util';
 /* O topo da Agenda, no celular (#41) e no computador: o período do seletor, o resumo dos dias à vista, o
    "voltar para hoje" e, no computador, o cabeçalho de cada dia. Quando os dias à vista mudam, os números contam do
    valor antigo até o novo, a prioridade e as marcas do dia ("ontem", "hoje" com o círculo, "amanhã") se escrevem à mão
-   e o "voltar para hoje" desliza no sentido em que a agenda andou. No celular, nada disso acontece no meio do arrasto:
-   quem decide quando o topo muda é o useFaixa (só quando a rolagem termina); no computador, é a troca de semana
+   e o "voltar para hoje" desliza no sentido em que a agenda andou. Quem decide quando o topo muda é a troca de semana
    (useTrocaDeSemana). Com o movimento reduzido, tudo é só a troca.
 
    Todo o movimento roda no relógio das animações da página (Web Animations), nunca em temporizadores nem no horário do
@@ -250,13 +249,6 @@ const MAIOR_PERIODO = '<span class="p-dia p-d1">30</span><span class="p-mes">/12
 export function useContagemDoPeriodo(eixo: EixoDoPeriodo | string[], k: number): Contagem {
   const contagem = useContagem(k, (de, para) => duracaoDoPeriodo(eixo, de, para));
   return contagem.para === k ? contagem : { de: valorNaContagem(contagem.de, contagem.para, contagem.p), para: k, p: 0 };
-}
-
-/** O período do seletor ("25 – 26/11") no celular: os dias contam até os novos; na virada do mês, os meses somem no
-    começo e voltam no fim, e o "/11" da esquerda abre ou fecha a vaga só no fim. A largura é a do maior período. */
-export function PeriodoQueConta({ isos, k }: { isos: string[]; k: number }) {
-  const c = useContagemDoPeriodo(isos, k);
-  return <Periodo {...periodoNaContagem(isos, c.de, c.para, c.p)} largura="fixa" />;
 }
 
 /** O período em partes, enquanto conta (ou parado): os dias com algarismos de largura fixa, os meses apagados durante
