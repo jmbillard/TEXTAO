@@ -134,6 +134,7 @@ import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
 import { CARTOES_DO_TEAMS, criarWebhooksDoTeams } from './webhooks-do-teams.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
+import { ORIGEM_DA_API, caminhoDaApiDaEscala, escalaDaApi, metodosDe, oQueOTokenPode } from './api-da-escala-da-arte.mjs';
 import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, temposDaLinhaDoTempo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
 import { SEM_ESCALA, diariasDaPeca } from '../src/modelo/diarias.ts';
 import { LIMITE_DA_PREVIA, ROTA_DA_PREVIA, linkDaAbaFilmes, previaDoPedido } from './previa-por-email.mjs';
@@ -491,6 +492,9 @@ export function semCadastro(claquetes, programas, ignoradas = new Set(), pracas 
     .sort((a, b) => b.roteiros - a.roteiros || a.key.localeCompare(b.key));
   return { keys, reconhecidas: { total: reconhecidas.size, amostra: maisNovas(reconhecidas).slice(0, AMOSTRA_RECONHECIDAS).map(([c]) => c) } };
 }
+
+/** A recusa de quem não é da arte, na tela e na API da escala da arte (#385). */
+const NAO_E_DA_ARTE = 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).';
 
 /* ---------- utilidades HTTP ---------- */
 
@@ -1271,6 +1275,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const fotosDaEdicao = criarFotosDaEdicao(db, { agora: relogio });
   // a API das Produções (#185): os pedidos com o token certo, por minuto
   const limiteDaApi = criarLimiteDePedidos({ agora: relogio });
+  // a API da escala da arte (#385): os pedidos com um token certo, por minuto, à parte dos da API das Produções
+  const limiteDaApiDaEscala = criarLimiteDePedidos({ agora: relogio });
   // a virada (#134): com a chave da Configuração ligada, publicar grava o dia na pauta da edição do Teable (o vínculo de
   // cada item com o registro fica no SQLite); os editores do cadastro dão o link, e o Postgres, as linhas do dia
   const pautaNoTeable = criarPautaNoTeable(db, {
@@ -4032,53 +4038,35 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, turnoDaArteNoDia(busca.get('email') ?? '', dia, escalaDaArteComPonto(dia, dia), turnos));
     }
     if (!podeMudar) return json(res, 403, { erro: 'Quem não tem a permissão da escala da arte não muda a escala.' });
-    const daPessoaDaArte = (email) => daArte().find((p) => p.email === String(email ?? '').trim().toLowerCase());
-    const dePlantao = turnosDaConfiguracao(configuracao.valores(), 'plantao');
-    const diaCurto = (d) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
-    const nomeDoTurno = (id) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
-    const nomeDoTurnoDaExcecao = (x) => (x.tipo === 'plantao' ? (dePlantao.find((t) => t.id === x.turno)?.nome ?? (x.horario || nomeDoTurno(x.turno))) : nomeDoTurno(x.turno));
-    const escrita = (x) => `${nomeDaExcecao(x.tipo)}${x.turno || x.horario ? ` (${nomeDoTurnoDaExcecao(x)})` : ''} ${x.de === x.ate ? diaCurto(x.de) : `${diaCurto(x.de)} a ${diaCurto(x.ate)}`}`;
+    const escrita = escritaDaEscalaDaArte(eu.email);
     if (caminho === '/api/escala-da-arte/padrao') {
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const pessoa = daPessoaDaArte(corpo.email);
-      if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
+      const pessoa = escrita.daPessoaDaArte(corpo.email);
+      if (!pessoa) return json(res, 404, { erro: NAO_E_DA_ARTE });
       const r = padraoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email) });
       if ('erro' in r) return json(res, 400, { erro: r.erro });
       const { antes, depois } = escalaDaArte.mudarPadrao(pessoa.email, r.padrao, eu.email);
       // #383: quem não bate ponto tem só os dias
+      const nomeDoTurno = (id) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
       const texto = (p) => (p?.turno ? `${nomeDoTurno(p.turno)}, ${diasEscritos(p.dias)}` : p?.dias?.length && semPontoDaArte().includes(pessoa.email) ? diasEscritos(p.dias) : 'sem padrão');
       if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
       return json(res, 200, { padrao: depois, antes });
     }
-    if (caminho === '/api/escala-da-arte/supervisao' || caminho.startsWith('/api/escala-da-arte/supervisao/')) return rotaDaSupervisao(req, res, eu, caminho, { daPessoaDaArte, diaCurto });
+    if (caminho === '/api/escala-da-arte/supervisao' || caminho.startsWith('/api/escala-da-arte/supervisao/')) return rotaDaSupervisao(req, res, caminho, escrita);
     const daExcecao = /^\/api\/escala-da-arte\/excecoes(?:\/([\w-]{1,40})(\/voltar)?)?$/.exec(caminho);
     if (!daExcecao) return json(res, 404, { erro: 'Não encontrado.' });
     const [, id, voltar] = daExcecao;
     if (!id) {
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const pessoa = daPessoaDaArte(corpo.email);
-      if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
-      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email), turnosDePlantao: dePlantao });
-      if ('erro' in r) return json(res, 400, { erro: r.erro });
-      const feito = escalaDaArte.marcar(pessoa.email, r.excecao, eu.email);
-      configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: '—', depois: escrita(feito.excecao) }], { por: eu.email });
-      return json(res, 201, feito);
+      return json(res, ...escrita.marcarExcecao((await lerCorpo(req, 4096, 'Pedido')) ?? {}));
     }
-    const x = escalaDaArte.uma(id);
-    if (!x) return json(res, 404, { erro: 'Essa exceção não existe.' });
-    const nome = daPessoaDaArte(x.email)?.nome ?? x.email;
     if (voltar) {
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      escalaDaArte.voltar(id);
-      configuracao.anotar([{ oque: `Escala da arte · ${nome}`, antes: '—', depois: escrita(x) }], { por: eu.email });
-      return json(res, 200, { excecao: escalaDaArte.uma(id) });
+      return json(res, ...escrita.voltarExcecao(id));
     }
     if (req.method !== 'DELETE') return json(res, 405, { erro: 'Método não permitido.' });
-    escalaDaArte.apagar(id, eu.email);
-    configuracao.anotar([{ oque: `Escala da arte · ${nome}`, antes: escrita(x), depois: '—' }], { por: eu.email });
-    return json(res, 200, { ok: true });
+    return json(res, ...escrita.apagarExcecao(id));
   }
 
   /**
@@ -4088,44 +4076,116 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * é trocada); DELETE /supervisao/trocas/:id tira e POST /supervisao/trocas/:id/voltar devolve (o desfazer). As regras
    * ficam em src/modelo/supervisaoDoPlantao.ts. Vai ao histórico da Configuração.
    */
-  async function rotaDaSupervisao(req, res, eu, caminho, { daPessoaDaArte, diaCurto }) {
-    const nome = (email) => daPessoaDaArte(email)?.nome ?? email;
-    const oque = 'Escala da arte · Supervisão do plantão';
+  async function rotaDaSupervisao(req, res, caminho, escrita) {
     if (caminho === '/api/escala-da-arte/supervisao') {
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
-      const corpo = (await lerCorpo(req, 8192, 'Pedido')) ?? {};
-      const r = rodizioDoPedido(corpo, pessoasDaArte().map((p) => p.email));
-      if ('erro' in r) return json(res, 400, { erro: r.erro });
-      const { antes, depois } = escalaDaArte.mudarRodizio(r.rodizio, eu.email);
-      const texto = (x) => (x.ordem.length ? `${x.ordem.map(nome).join(', ')}${x.inicio ? `, a partir de ${diaCurto(x.inicio)}` : ''}` : 'ninguém');
-      if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
-      return json(res, 200, { rodizio: depois, antes });
+      return json(res, ...escrita.mudarRodizio((await lerCorpo(req, 8192, 'Pedido')) ?? {}));
     }
     const daTroca = /^\/api\/escala-da-arte\/supervisao\/trocas(?:\/([\w-]{1,40})(\/voltar)?)?$/.exec(caminho);
     if (!daTroca) return json(res, 404, { erro: 'Não encontrado.' });
     const [, id, voltar] = daTroca;
-    const escrita = (t) => `${nome(t.email)} em ${diaCurto(t.dia)}`;
     if (!id) {
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const r = trocaDoPedido(corpo, escalaDaArte.rodizio().ordem);
-      if ('erro' in r) return json(res, 400, { erro: r.erro });
-      const feito = escalaDaArte.marcarTroca(r.troca, eu.email);
-      configuracao.anotar([{ oque, antes: '—', depois: escrita(feito.troca) }], { por: eu.email });
-      return json(res, 201, feito);
+      return json(res, ...escrita.marcarTroca((await lerCorpo(req, 4096, 'Pedido')) ?? {}));
     }
-    const t = escalaDaArte.umaTroca(id);
-    if (!t) return json(res, 404, { erro: 'Essa troca não existe.' });
     if (voltar) {
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      escalaDaArte.voltarTroca(id);
-      configuracao.anotar([{ oque, antes: '—', depois: escrita(t) }], { por: eu.email });
-      return json(res, 200, { troca: escalaDaArte.umaTroca(id) });
+      return json(res, ...escrita.voltarTroca(id));
     }
     if (req.method !== 'DELETE') return json(res, 405, { erro: 'Método não permitido.' });
-    escalaDaArte.apagarTroca(id, eu.email);
-    configuracao.anotar([{ oque, antes: escrita(t), depois: '—' }], { por: eu.email });
-    return json(res, 200, { ok: true });
+    return json(res, ...escrita.apagarTroca(id));
+  }
+
+  /**
+   * As escritas da escala da arte (as exceções, #224, e a supervisão do plantão, #384), as mesmas na tela e na API da
+   * escala da arte (#385): cada uma confere o pedido pelas regras de src/modelo (escalaDaArte.ts e
+   * supervisaoDoPlantao.ts), grava e anota no histórico da Configuração em nome de `por` (o e-mail de quem mudou na
+   * tela, ou "API"). Quem chama já conferiu a permissão. Cada uma devolve [status, corpo].
+   */
+  function escritaDaEscalaDaArte(por) {
+    const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
+    const dePlantao = turnosDaConfiguracao(configuracao.valores(), 'plantao');
+    const daPessoaDaArte = (email) => pessoasDaArte().find((p) => p.email === String(email ?? '').trim().toLowerCase());
+    const nome = (email) => daPessoaDaArte(email)?.nome ?? email;
+    const diaCurto = (d) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
+    const nomeDoTurno = (id) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
+    const nomeDoTurnoDaExcecao = (x) => (x.tipo === 'plantao' ? (dePlantao.find((t) => t.id === x.turno)?.nome ?? (x.horario || nomeDoTurno(x.turno))) : nomeDoTurno(x.turno));
+    const escrita = (x) => `${nomeDaExcecao(x.tipo)}${x.turno || x.horario ? ` (${nomeDoTurnoDaExcecao(x)})` : ''} ${x.de === x.ate ? diaCurto(x.de) : `${diaCurto(x.de)} a ${diaCurto(x.ate)}`}`;
+    const anotar = (oque, antes, depois) => configuracao.anotar([{ oque, antes, depois }], { por });
+    const daEscala = (email) => `Escala da arte · ${nome(email)}`;
+    const SUPERVISAO = 'Escala da arte · Supervisão do plantão';
+    const daTroca = (t) => `${nome(t.email)} em ${diaCurto(t.dia)}`;
+    /** O pedido da exceção conferido para a pessoa: { pessoa, excecao } ou [status, corpo] da recusa. */
+    const conferir = (corpo) => {
+      const pessoa = daPessoaDaArte(corpo.email);
+      if (!pessoa) return [404, { erro: NAO_E_DA_ARTE }];
+      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email), turnosDePlantao: dePlantao });
+      return 'erro' in r ? [400, { erro: r.erro }] : { pessoa, excecao: r.excecao };
+    };
+    return {
+      daPessoaDaArte,
+      marcarExcecao(corpo) {
+        const c = conferir(corpo);
+        if (Array.isArray(c)) return c;
+        const feito = escalaDaArte.marcar(c.pessoa.email, c.excecao, por);
+        anotar(daEscala(c.pessoa.email), '—', escrita(feito.excecao));
+        return [201, feito];
+      },
+      /** Muda a exceção (#385, só a API): o mesmo pedido de marcar (sem o e-mail, vale o da exceção); a de antes sai. */
+      mudarExcecao(id, corpo) {
+        const x = escalaDaArte.uma(id);
+        if (!x || x.apagada) return [404, { erro: 'Essa exceção não existe.' }];
+        const c = conferir({ ...corpo, email: corpo.email ?? x.email });
+        if (Array.isArray(c)) return c;
+        const feito = escalaDaArte.trocar(id, c.pessoa.email, c.excecao, por);
+        anotar(daEscala(c.pessoa.email), escrita(x), escrita(feito.excecao));
+        const { apagada: _a, ...antes } = x;
+        return [200, { ...feito, antes }];
+      },
+      apagarExcecao(id) {
+        const x = escalaDaArte.uma(id);
+        if (!x) return [404, { erro: 'Essa exceção não existe.' }];
+        escalaDaArte.apagar(id, por);
+        anotar(daEscala(x.email), escrita(x), '—');
+        return [200, { ok: true }];
+      },
+      voltarExcecao(id) {
+        const x = escalaDaArte.uma(id);
+        if (!x) return [404, { erro: 'Essa exceção não existe.' }];
+        escalaDaArte.voltar(id);
+        anotar(daEscala(x.email), '—', escrita(x));
+        return [200, { excecao: escalaDaArte.uma(id) }];
+      },
+      mudarRodizio(corpo) {
+        const r = rodizioDoPedido(corpo, pessoasDaArte().map((p) => p.email));
+        if ('erro' in r) return [400, { erro: r.erro }];
+        const { antes, depois } = escalaDaArte.mudarRodizio(r.rodizio, por);
+        const texto = (x) => (x.ordem.length ? `${x.ordem.map(nome).join(', ')}${x.inicio ? `, a partir de ${diaCurto(x.inicio)}` : ''}` : 'ninguém');
+        if (texto(antes) !== texto(depois)) anotar(SUPERVISAO, texto(antes), texto(depois));
+        return [200, { rodizio: depois, antes }];
+      },
+      marcarTroca(corpo) {
+        const r = trocaDoPedido(corpo, escalaDaArte.rodizio().ordem);
+        if ('erro' in r) return [400, { erro: r.erro }];
+        const feito = escalaDaArte.marcarTroca(r.troca, por);
+        anotar(SUPERVISAO, '—', daTroca(feito.troca));
+        return [201, feito];
+      },
+      apagarTroca(id) {
+        const t = escalaDaArte.umaTroca(id);
+        if (!t) return [404, { erro: 'Essa troca não existe.' }];
+        escalaDaArte.apagarTroca(id, por);
+        anotar(SUPERVISAO, daTroca(t), '—');
+        return [200, { ok: true }];
+      },
+      voltarTroca(id) {
+        const t = escalaDaArte.umaTroca(id);
+        if (!t) return [404, { erro: 'Essa troca não existe.' }];
+        escalaDaArte.voltarTroca(id);
+        anotar(SUPERVISAO, '—', daTroca(t));
+        return [200, { troca: escalaDaArte.umaTroca(id) }];
+      },
+    };
   }
 
   /**
@@ -7334,6 +7394,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (req.method === 'POST' && url.pathname === ROTA_DA_FOTO) return rotaDaFoto(req, res);
     if (req.method === 'POST' && url.pathname === ROTA_DA_PREVIA) return rotaDaPrevia(req, res);
     if (req.method === 'GET' && url.pathname === ROTA_DAS_PRODUCOES) return rotaDaApiDasProducoes(req, res, url);
+    const daEscala = caminhoDaApiDaEscala(req.url);
+    if (daEscala) return rotaDaApiDaEscala(req, res, url, daEscala);
     const rec = req.method === 'GET' ? posterPublico(url.pathname, url.searchParams, env.POSTER_PUBLICO_TOKEN) : null;
     if (!rec) return json(res, 404, { erro: 'Não encontrado.' });
     return servirPoster(res, await anexos.poster(rec, env), 'public');
@@ -7455,6 +7517,65 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ];
     });
     return jsonComprimido(req, res, 200, { periodo: { de: periodo.de, ate: periodo.ate }, gerado_em: emSaoPaulo(agora.toISOString()), producoes: producoesDoPeriodo(itens, periodo, diariasDaApi(agora)) });
+  }
+
+  /**
+   * A API da escala da arte (#385, servidor/api-da-escala-da-arte.mjs), fora do login: GET /api/publico/escala-da-arte
+   * ?de=&ate= (o período como o da API das Produções) lê com o PRODUCOES_API_TOKEN ou com o ESCALA_DA_ARTE_API_TOKEN;
+   * a escrita (POST /excecoes, PUT e DELETE /excecoes/:id, PUT /supervisao, POST /supervisao/trocas, DELETE
+   * /supervisao/trocas/:id) só com o ESCALA_DA_ARTE_API_TOKEN, pelas mesmas escritas da tela (escritaDaEscalaDaArte),
+   * em nome da origem "API". Sem nenhum dos dois tokens no Portainer, 404; sem o de escrita, a escrita é 404; sem o
+   * token, com o errado ou com o de leitura na escrita, 401; o método que não é do caminho, 405; passados os pedidos do
+   * minuto, 429.
+   */
+  async function rotaDaApiDaEscala(req, res, url, daEscala) {
+    // a recusa descarta o corpo que veio, sem derrubar a conexão
+    const recusar = (status, erro) => {
+      req.resume();
+      return json(res, status, { erro });
+    };
+    const tokens = { leitura: env.PRODUCOES_API_TOKEN, escrita: env.ESCALA_DA_ARTE_API_TOKEN };
+    const temEscrita = !!String(tokens.escrita ?? '').trim();
+    const escreve = req.method !== 'GET';
+    if (!temEscrita && (escreve || !String(tokens.leitura ?? '').trim())) return recusar(404, 'Não encontrado.');
+    const podeOToken = oQueOTokenPode(req.headers.authorization, tokens);
+    if (!podeOToken) return recusar(401, 'Token da API da escala da arte errado.');
+    if (!metodosDe(daEscala).includes(req.method)) return recusar(405, 'Método não permitido.');
+    if (escreve && podeOToken !== 'escrever') return recusar(401, 'Esse token só lê: a escrita da escala da arte pede o token de escrita.');
+    const limite = limiteDaApiDaEscala.conta();
+    if (!limite.vale) {
+      res.setHeader('retry-after', String(limite.espera));
+      return recusar(429, `Pedidos demais neste minuto: tente de novo em ${limite.espera} s.`);
+    }
+    if (!escreve) {
+      const agora = relogio();
+      const periodo = periodoDoPedido(url.searchParams, diaEmSaoPaulo(agora));
+      return json(res, 200, escalaDaApi({
+        periodo,
+        geradoEm: emSaoPaulo(agora.toISOString()),
+        pessoas: pessoasDaArte(),
+        escala: escalaDaArteComPonto(periodo.de, periodo.ate),
+        turnos: turnosDaConfiguracao(configuracao.valores(), 'arte'),
+        // o sábado antes do domingo do começo, junto (a chave do fim de semana é o sábado)
+        supervisao: escalaDaArte.supervisao(diaVizinho(periodo.de, -1), periodo.ate),
+      }));
+    }
+    const escrita = escritaDaEscalaDaArte(ORIGEM_DA_API);
+    const { oque, id } = daEscala;
+    const corpo = async () => {
+      const c = await lerCorpo(req, 8192, 'Pedido');
+      return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+    };
+    let feito;
+    if (oque === 'excecoes' && !id) feito = escrita.marcarExcecao(await corpo());
+    else if (oque === 'excecoes' && req.method === 'PUT') feito = escrita.mudarExcecao(id, await corpo());
+    else if (oque === 'excecoes') feito = escrita.apagarExcecao(id);
+    else if (oque === 'supervisao') feito = escrita.mudarRodizio(await corpo());
+    else if (!id) feito = escrita.marcarTroca(await corpo());
+    else feito = escrita.apagarTroca(id);
+    const [status, resposta] = feito;
+    if (status < 300) console.log(`[escala da arte] a API: ${req.method} ${oque}${id ? ` ${id}` : ''}`);
+    return json(res, status, resposta);
   }
 
   /**
