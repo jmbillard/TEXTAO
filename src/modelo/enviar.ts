@@ -52,14 +52,48 @@ export function docParaAFila(doc: NoJSON): NoJSON {
     const recado = ETIQUETA_DO_RECADO[String(no.attrs?.tipo)];
     if (recado) return comORecado(no, recado, n);
     if (no.attrs?.tipo !== 'arte') return no;
-    const ja = no.content.flatMap((x) => x.marks ?? []).find((m) => m.type === 'arte');
-    const attrs = ja?.attrs ?? ARTE_DO_TRECHO(n);
-    return {
-      ...no,
-      content: no.content.map((x) => (x.type !== 'text' ? x : { ...x, marks: [...(x.marks ?? []).filter((m) => m.type !== 'arte'), { type: 'arte', attrs }] })),
-    };
+    return trechoComAMarca(no, ARTE_DO_TRECHO(n));
   };
   return arrumar(doc);
+}
+
+/** O trecho do tipo arte coberto por uma só marca: a que ele já tem (a primeira), ou `attrs`. */
+function trechoComAMarca(no: NoJSON, attrs: Record<string, unknown>): NoJSON {
+  const ja = (no.content ?? []).flatMap((x) => x.marks ?? []).find((m) => m.type === 'arte');
+  const dela = ja?.attrs ?? attrs;
+  return {
+    ...no,
+    content: (no.content ?? []).map((x) => (x.type !== 'text' ? x : { ...x, marks: [...(x.marks ?? []).filter((m) => m.type !== 'arte'), { type: 'arte', attrs: dela }] })),
+  };
+}
+
+/** O trecho do tipo arte (com texto) que não está coberto por uma só marca `Arte`. */
+export const trechoSemAMarca = (no: NoJSON): boolean => {
+  if (no.type !== 'paragraph' || no.attrs?.tipo !== 'arte') return false;
+  const textos = (no.content ?? []).filter((x) => x.type === 'text');
+  if (!textos.some((x) => x.text?.trim())) return false;
+  const ids = textos.map((x) => x.marks?.find((m) => m.type === 'arte')?.attrs?.id);
+  return ids.some((id) => id === undefined || id === null || id !== ids[0]);
+};
+
+/**
+ * O escrito com a marca de verdade em cada trecho do tipo arte (#377): o trecho gravado antes da folha cobri-lo
+ * (`editor/escrita`) ganha uma marca com um id novo, que o escrito guarda. O id do número do parágrafo
+ * (`docParaAFila`) muda quando o redator insere parágrafos antes; este não, e a sugestão da mudança de arte acha a
+ * marca por ele no reenvio.
+ * @returns { doc, mudou }
+ */
+export function escritoComAsMarcas(doc: NoJSON, novoId: () => string): { doc: NoJSON; mudou: boolean } {
+  let mudou = false;
+  const arrumar = (no: NoJSON): NoJSON => {
+    if (trechoSemAMarca(no)) {
+      mudou = true;
+      return trechoComAMarca(no, { id: novoId(), subtipo: '', grupo: null, obs: '', sugerido: false });
+    }
+    return no.content ? { ...no, content: no.content.map(arrumar) } : no;
+  };
+  const novo = arrumar(doc);
+  return { doc: mudou ? novo : doc, mudou };
 }
 
 /** O trecho do recado coberto por uma só etiqueta do tipo dele (a que já cobre o trecho inteiro fica). As artes de

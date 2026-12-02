@@ -55,7 +55,7 @@ import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVers
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
 import { nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
 import { diaEmSaoPaulo } from '../modelo/pauta';
-import { cadeadoNaRevisao } from '../modelo/cadeado';
+import { cadeadoNaRevisao, versoesNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
 import { ehAlteracao } from '../modelo/alteracoes';
 import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
@@ -536,7 +536,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const [versoes, setVersoes] = useState<Versao[]>([]);
   const [versaoAberta, setVersaoAberta] = useState<{ v: Versao; origem: HTMLElement | null } | null>(null);
   const [voltaDaVersao, setVoltaDaVersao] = useState<{ vez: number; texto: string; desfazer: () => void } | null>(null);
-  const veVersoes = comServidor && (sou || !!inicial.aberto);
+  // #377: no modo privado, quem revisa também vê as versões; o restaurar fica com quem podia
+  const { ve: veVersoes, restaura: restauraVersoes } = versoesNaRevisao({ comServidor, sou, aberto: !!inicial.aberto, podeEditar: !!inicial.podeEditar });
   // as versões chegam ao abrir e de novo depois de cada gravação (a versão nova nasce nela: a cada 5 minutos de edição
   // e em cada marco, como exportar e restaurar)
   useEffect(() => {
@@ -1576,7 +1577,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // (a mais recente é o texto de agora: só o "ver")
   // o restaurar muda o texto: segue o cadeado, como digitar (fechado, ele chacoalha e avisa; no celular, que não muda o
   // texto da revisão, só o "ver")
-  const podeRestaurar = veVersoes && !leitura && !!editor && temCadeado;
+  const podeRestaurar = veVersoes && restauraVersoes && !leitura && !!editor && temCadeado;
   const doTexto: ItemDoTempoComAcoes[] = versoes.map((v, i) => ({
     quando: v.criadoEm,
     texto: fraseDaVersao(v),

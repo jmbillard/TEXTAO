@@ -3,7 +3,7 @@ import { Editor } from '@tiptap/core';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
 import { ArtesMudadas, redecorarArtesMudadas, type ArteMudadaNoTexto } from '../src/editor/artesMudadas';
 import { antesNoTexto } from '../src/modelo/arteNoTexto';
-import { juntarMudada } from '../src/ui/useArtesMudadas';
+import { juntarDoServidor, juntarMudada } from '../src/ui/useArtesMudadas';
 
 /* #371: a arte renomeada, no texto da revisão: o nome de antes riscado e o novo ao lado, igual para qualquer origem (a
    lista do card, a lista da revisão e o Trello). O riscado é a mesma peça do controle de alterações das sugestões
@@ -64,5 +64,20 @@ describe('juntarMudada (a lista da própria revisão)', () => {
     const dois = juntarMudada(um, m('C', 'B'));
     expect(dois.map((x) => [x.arte, x.antes])).toEqual([['C', 'A']]);
     expect(juntarMudada(dois, m('A', 'C'))).toEqual([]);
+  });
+});
+
+describe('juntarDoServidor (#377: o riscado da lista da revisão para todos)', () => {
+  const m = (arte: string, antes: string, deOnde: 'revisao' | 'lista' | 'trello') => ({ arte, antes, deOnde, quem: 'Eu', quando: '2026-12-01T12:00:00.000Z' });
+  it('os riscados da lista da revisão são os que o servidor guarda: chegam para quem está na sala e saem com o desfazer de outra pessoa', () => {
+    // a outra pessoa renomeou: o riscado chega
+    expect(juntarDoServidor([], [m('B', 'A', 'revisao')]).map((x) => [x.arte, x.antes, x.deOnde])).toEqual([['B', 'A', 'revisao']]);
+    // ela desfez: o servidor não tem mais o riscado, e a marca "mudou" que esta página já viu fica
+    expect(juntarDoServidor([m('Y', 'X', 'lista'), m('B', 'A', 'revisao')], []).map((x) => [x.arte, x.antes])).toEqual([['Y', 'X']]);
+    // o mesmo riscado de novo não duplica
+    expect(juntarDoServidor([m('B', 'A', 'revisao')], [m('B', 'A', 'revisao')])).toHaveLength(1);
+  });
+  it('a marca "mudou" nova no lugar da que esta página já viu, como antes', () => {
+    expect(juntarDoServidor([m('B', 'A', 'lista')], [m('C', 'B', 'trello')]).map((x) => [x.arte, x.antes])).toEqual([['C', 'B']]);
   });
 });

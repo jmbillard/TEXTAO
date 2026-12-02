@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { escolhaLembradaDaPauta, lembrarNaPauta, lerProducaoAberta, type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
+import { lerProducaoAberta, type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, artesNaClaquete, colunasDoDia, diaEmSaoPaulo, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { partesDaProducaoNaPauta } from '../modelo/pautaNaSanfona';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
@@ -112,10 +113,11 @@ export const artesEscritas = (n: number | null) => (n === null ? '' : `${n} ${n 
 
 /** O que o PROMeiro sabe da produção da arte da claquete (#96): a etapa, as artes, os designers e a praça; ou "sem card". */
 export function ProducaoDaClaquete({ linha }: { linha: LinhaDaPauta }) {
-  const r = resumoDaProducao(linha.producoes);
+  // as artes com as prontas (o mock-up), pelo checklist da Produção, como o card de Produções escreve; na Entrada, só
+  // "Entrada" ou "Entrada · designer" (#378)
+  const r = partesDaProducaoNaPauta(linha.producoes);
   if (!r) return <span className="pauta-producao sem-card">sem card</span>;
-  // as artes com as prontas (o mock-up), pelo checklist da Produção, como o card de Produções escreve
-  const partes = [artesNaClaquete(r.artes, r.prontas), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean);
+  const { partes } = r;
   return (
     <span className="pauta-producao" data-etapa={r.etapa}>
       <span className="pauta-etapa">{ROTULO_DA_ETAPA_NA_PAUTA[r.etapa]}</span>
@@ -481,27 +483,9 @@ export function enderecoDaPauta(hash: string): EnderecoDaPauta | null {
 }
 export const hashDaPauta = (e: EnderecoDaPauta) => (e.dia !== undefined ? `#/pauta/dia${e.dia ? `/${e.dia}` : ''}` : `#/pauta${e.semana ? `/semana/${e.semana}` : ''}`);
 
-/** Onde a entrada da pauta (no topo do PROMeiro) leva: a visão que a pessoa escolheu por último (#98), hoje. O endereço
-    continua valendo como está: #/pauta é sempre a Semana, para o link mandado a um colega abrir igual. */
-export const entradaDaPauta = (): EnderecoDaPauta => (escolhaLembradaDaPauta().visao === 'dia' ? { dia: '' } : {});
-
-/** A Semana e o Dia (#97): a troca da visão, no topo das duas. A troca é a escolha da pessoa: o PROMeiro lembra (#98). */
-export function VisaoDaPauta({ visao, semana, dia }: { visao: 'semana' | 'dia'; semana: () => void; dia: () => void }) {
-  const escolher = (v: 'semana' | 'dia', ir: () => void) => {
-    void lembrarNaPauta('visao', v);
-    ir();
-  };
-  return (
-    <div className="segmento pauta-visao" role="radiogroup" aria-label="Visão da pauta">
-      <button type="button" role="radio" aria-checked={visao === 'semana'} onClick={() => escolher('semana', semana)}>
-        Semana
-      </button>
-      <button type="button" role="radio" aria-checked={visao === 'dia'} onClick={() => escolher('dia', dia)}>
-        Dia
-      </button>
-    </div>
-  );
-}
+/** Onde a entrada da pauta (no topo do PROMeiro) leva: a semana de hoje, com hoje aberto na sanfona (#378; a Semana e o
+    Dia viraram a sanfona, e a visão lembrada do #98 não tem mais o que escolher). */
+export const entradaDaPauta = (): EnderecoDaPauta => ({});
 
 /* ---------- os filtros pessoais, a cópia de reserva, o resumo do administrador e a releitura (#99) ---------- */
 
