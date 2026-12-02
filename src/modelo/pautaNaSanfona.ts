@@ -4,7 +4,7 @@
 import { PERIODOS, artesNaClaquete, ehDaPessoa, fimNaRegua, naRegua, periodoDoTurno, resumoDaProducao, type ColunaDoDia, type LinhaDaPauta, type ProducaoNaPauta, type Turno } from './pauta.ts';
 import { naEscala, type EscalaNaPauta } from './escalaNaPauta.ts';
 import type { TurnoDaEscala } from './escala.ts';
-import { turnoMaisProximo } from './turnos.ts';
+import { turnoDoHorario } from './turnos.ts';
 import type { Etapa } from './producao.ts';
 
 /** Um turno do dia: o nome da escala ('' quando ela não diz), o horário (de quem começa antes a quem sai depois), os
@@ -23,9 +23,9 @@ const comparavel = (nome: string) => nome.normalize('NFD').replace(/\p{M}/gu, ''
 
 /**
  * Os turnos do dia: os editores agrupados pelo nome do turno na escala do dia; quem não está na escala (ou está sem o
- * nome do turno) vai para o turno da edição da Configuração que começa na hora em que ele começa (#392: quem começa às
- * 22h cai na Madrugada, como na planilha) ou, quando nenhum começa nessa hora, para o de início mais próximo
- * (turnoMaisProximo, #397: 21h na Noite das 20h, 7h na Manhã das 6h). Sem turno com horário na lista, o período em
+ * nome do turno) vai para o turno da edição da Configuração que contém a hora em que ele começa (turnoDoHorario, #399:
+ * 4h na Madrugada das 22h às 6h; com dois, o que começou por último: 21h na Noite das 20h) ou, quando nenhum contém,
+ * para o de início mais próximo (#397). Sem turno com horário na lista, o período em
  * que o turno começa (a regra da Semana com um dia por coluna, #98: manhã, tarde, noite, madrugada). O mesmo nome é o
  * mesmo cartão. Na ordem do dia
  * (das 6h às 6h, pela régua do Dia); sem horário, no fim, sem nome. O que sobrou sem editor fica de fora (é o cartão
@@ -36,7 +36,7 @@ export function turnosDoDia(colunas: readonly ColunaDoDia[], o: { dia: string; e
   for (const c of colunas) {
     if (!c.editor) continue;
     const daEscala = naEscala(o.escala, o.dia, c.editor)?.turno ?? '';
-    const daLista = daEscala || !c.turno ? '' : (turnoMaisProximo(c.turno.inicio, o.turnos ?? [])?.nome ?? '');
+    const daLista = daEscala || !c.turno ? '' : (turnoDoHorario(c.turno.inicio, o.turnos ?? [])?.nome ?? '');
     const periodo = periodoDoTurno(c.turno);
     const doPeriodo = periodo === 'sem-horario' ? '' : (PERIODOS.find((p) => p.id === periodo)?.nome ?? '');
     const nome = daEscala || daLista || doPeriodo.charAt(0).toUpperCase() + doPeriodo.slice(1);

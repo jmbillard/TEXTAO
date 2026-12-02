@@ -671,7 +671,9 @@ explicitamente, com `TRELLO_AVISO=0` (ou `não`, `no`, `false`, `off`, `desligad
 
 1. **No Portainer:** `TRELLO_SEGREDO` com o "Secret" da mesma API key do `TRELLO_KEY` (no admin de
    Power-Ups do Trello, a chave → Secret) e `PROMEIRO_URL` com o endereço público. O quadro é o da Configuração ›
-   Conexões.
+   Conexões. O membro do Trello dono do token (#399: a ação
+   dele e a das automações aparecem na linha do tempo como "automação do Trello") o PROMeiro pergunta ao próprio token
+   (`members/me`) na subida; `TRELLO_MEMBRO_DO_TOKEN`, no ambiente, passa por cima (não está no compose: não precisa).
 2. **No Cloudflare Zero Trust (Access → Applications):** uma aplicação self-hosted no mesmo domínio, **só com o
    caminho `/api/trello/aviso`**, e uma política **Bypass** para Everyone. Deixe `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD`
    preenchidas: com elas o PROMeiro confere a assinatura do login, e um cabeçalho de e-mail forjado por quem passou

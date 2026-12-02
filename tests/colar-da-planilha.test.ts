@@ -100,15 +100,21 @@ describe('lerOColado: ancorado em "EDITOR:"', () => {
     expect(umBloco({ hora: '14H AS 22H53' }, null).turno).toBe('tarde');
   });
 
-  it('pelo horário, o turno de início mais próximo, a mesma regra da Pauta (#397), no lugar das faixas fixas', () => {
-    // 7h: a Manhã (6h); 21h: a Noite (20h), que empata com a Madrugada (22h) e já começou
+  it('pelo horário, o turno que contém o início, a mesma regra da Pauta (#399)', () => {
+    // 7h: a Manhã (6h às 15h); 21h: a Tarde e a Noite contêm, e vale a Noite, que começou por último
     expect(umBloco({ hora: '7H AS 16H' }, null).turno).toBe('manha');
     expect(umBloco({ hora: '21H AS 4H' }, null).turno).toBe('noite');
-    // 4h: a Manhã (6h, a 2h) e não a Madrugada (22h, a 6h), que a faixa fixa dava
-    expect(umBloco({ hora: '4H AS 12H' }, null).turno).toBe('manha');
-    // com os turnos da Configuração: o Plantão das 10h pega quem começa às 11h
+    // 4h: a Madrugada (22h às 6h), que contém, e não a Manhã (6h), de início mais próximo
+    expect(umBloco({ hora: '4H AS 12H' }, null).turno).toBe('madrugada');
+    // com os turnos da Configuração: o Plantão das 10h pega quem começa às 11h (a Manhã também contém, mas começou antes)
     const ctx = { ...CTX, turnos: [...TURNOS_DE_FABRICA, { id: 't-plantao', nome: 'Plantão', horario: '10h às 19h' }] };
     expect(ler(turno(null, [{ ilha: '', nome: 'RUI', hora: '11H AS 19H', demandas: [] }]), ctx).blocos[0].turno).toBe('t-plantao');
+  });
+
+  it('o início fora de todos os turnos: o de início mais próximo (#397)', () => {
+    const ctx = { ...CTX, turnos: [{ id: 'cedo', nome: 'Cedo', horario: '5h às 10h' }, { id: 'fechamento', nome: 'Fechamento', horario: '18h às 3h' }] };
+    expect(ler(turno(null, [{ ilha: '', nome: 'RUI', hora: '15H AS 23H', demandas: [] }]), ctx).blocos[0].turno).toBe('fechamento');
+    expect(ler(turno(null, [{ ilha: '', nome: 'RUI', hora: '11H AS 20H', demandas: [] }]), ctx).blocos[0].turno).toBe('cedo');
   });
 
   it('o rótulo de um turno da Configuração também vale', () => {

@@ -73,6 +73,12 @@ describe('o aviso do Trello em eventos', () => {
     expect(eventosDoAviso('lixo', LISTAS)).toEqual([]);
   });
 
+  it('a ação feita por um app (o Butler, no appCreator) leva o app, com o membro como veio (#399)', () => {
+    const doButler = acao('createCard', { card, list: { id: 'lEntradaSP' } }, { appCreator: { id: 'appFalso' } });
+    expect(eventosDoAviso(doButler, LISTAS)).toMatchObject([{ tipo: 'criada', quem: { id: 'membroUm', nome: 'Designer Um' }, app: 'appFalso' }]);
+    expect(eventosDoAviso(acao('createCard', { card, list: { id: 'lEntradaSP' } }, { appCreator: null }), LISTAS)[0]).not.toHaveProperty('app');
+  });
+
   it('sem quem fez (a automação do Trello às vezes não traz o membro), o evento vem sem quem', () => {
     const semMembro = { ...acao('createCard', { card, list: { id: 'lEntradaSP' } }), memberCreator: undefined, idMemberCreator: undefined };
     expect(eventosDoAviso(semMembro, LISTAS)).toMatchObject([{ tipo: 'criada', quem: null }]);
