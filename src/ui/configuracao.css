@@ -847,6 +847,10 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-cadastros-aba { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 12px; }
 .cfg-cad-tipos { margin: 0; }
 .cfg-tabela-cadastro { --colunas: minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(150px, 1.4fr) 36px; }
+/* #432: com o Trello, a coluna do membro do quadro entre o e-mail e o ativo */
+.cfg-tabela-cadastro.com-trello { --colunas: minmax(160px, 1.1fr) minmax(160px, 1.1fr) minmax(150px, 1fr) minmax(110px, 0.8fr) 36px; }
+.cfg-tabela-cadastro .c-membro { min-width: 0; }
+.cfg-tabela-cadastro .c-membro .escolha-no-balao-caixa { max-width: 100%; }
 .cfg-tabela-cadastro .c-nome { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cfg-tabela-cadastro .c-nome b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .cfg-tabela-cadastro .cfg-pessoa-av { width: 28px; height: 28px; font-size: 10.5px; line-height: 28px; flex: none; }
@@ -863,5 +867,6 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-cad-novo input { flex: 1 1 200px; min-width: 0; }
 @media (max-width: 700px) {
   .cfg-tabela-cadastro { --colunas: minmax(0, 1fr) auto 32px; }
+  .cfg-tabela-cadastro.com-trello { --colunas: minmax(0, 1fr) minmax(0, auto) auto 32px; }
   .cfg-tabela-cadastro .c-email { display: none; }
 }

@@ -4,7 +4,7 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
 import { CargaDasProducoes, resumoDaCarga } from './CargaDasProducoes';
-import type { AvisoDoTrelloNoSistema, ContagemDasProducoes } from '../dados/armazenamento';
+import type { AvisoDoTrelloNoSistema, ContagemDasProducoes, CopiaDosCadastros } from '../dados/armazenamento';
 import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone } from './icones';
@@ -270,7 +270,37 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
     s.avisoDoTrello && resumoDoAviso(s.avisoDoTrello).erro,
     // #389: o card do plantão que não saiu (falta confirmar, ou o Teams recusou), até o plantão acabar
     s.plantao?.aviso,
+    // #432: a cópia dos cadastros que não chega ao Teable depois de algumas tentativas
+    s.copiaDosCadastros?.presa && 'a cópia dos cadastros para o Teable está presa',
   ].filter((x): x is string => typeof x === 'string' && !!x);
+}
+
+/** A cópia dos cadastros (#432), o resumo: em dia, esperando o Teable, ou presa. */
+export function resumoDaCopia(c: CopiaDosCadastros): { cor: 'ok' | 'tem' | 'falta'; texto: string } {
+  if (!c.pendentes) return { cor: 'ok', texto: 'em dia' };
+  const quantas = c.pendentes === 1 ? '1 mudança' : `${c.pendentes} mudanças`;
+  return c.presa ? { cor: 'falta', texto: `presa · ${quantas} sem ir ao Teable` } : { cor: 'tem', texto: `${quantas} esperando o Teable` };
+}
+
+/** A fila de reenvio da cópia dos cadastros para o Teable (#432): só o resumo e, presa, desde quando e o erro. */
+function CopiaDosCadastrosCurta({ copia }: { copia: CopiaDosCadastros }) {
+  const r = resumoDaCopia(copia);
+  return (
+    <SecaoCurta
+      id="copia-dos-cadastros"
+      titulo="Cópia dos cadastros"
+      ajuda="Os designers, os editores, os redatores e as atrações vivem no PROMeiro; o Teable conectado recebe uma cópia de cada mudança. A que falha (o Teable fora do ar) fica numa fila e vai sozinha quando ele volta, na ordem. Depois de algumas tentativas sem sucesso, ela fica presa: confira o Teable (o endereço, o token e as tabelas)."
+      cor={r.cor}
+      resumo={r.texto}
+    >
+      {copia.presa && (
+        <p className="cfg-nota" data-copia-presa="">
+          {copia.desde && `esperando ${lidoHa(copia.desde)}`}
+          {copia.erro && ` · ${copia.erro}`}
+        </p>
+      )}
+    </SecaoCurta>
+  );
 }
 
 /** O Andamento (#242), o painel da meta, numa linha: a etapa atual, o que espera o usuário; "Abrir" leva ao painel. */
@@ -418,6 +448,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
         andamento: ve('andamento meta etapas critérios de saída github'),
         producoes: ve('carga das produções teable recarregar começar do zero'),
         aviso: !!secoes.avisoDoTrello && ve('aviso do trello webhook segredo endereço', ...(secoes.avisoDoTrello?.faltam ?? [])),
+        copia: !!secoes.copiaDosCadastros && ve('cópia dos cadastros teable fila reenvio presa'),
       }
     : null;
   return (
@@ -457,6 +488,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
           )}
           {vistas.andamento && <AndamentoCurto abrir={andamento} />}
           {vistas.aviso && secoes.avisoDoTrello && <AvisoDoTrelloCurto aviso={secoes.avisoDoTrello} />}
+          {vistas.copia && secoes.copiaDosCadastros && <CopiaDosCadastrosCurta copia={secoes.copiaDosCadastros} />}
           {vistas.producoes && <ProducoesCurto podeMudar={!celular} />}
           {vistas.portainer && <PortainerEmNumeros abrir={portainer} />}
           {vistas.senha && (

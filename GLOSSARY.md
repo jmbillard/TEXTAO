@@ -687,9 +687,16 @@ _Evitar_: integração, fonte (sozinha), dependência
 
 **Cadastro do PROMeiro**:
 Os designers, os editores, os redatores e as atrações (com as keys), no SQLite do PROMeiro (#423, ADR 0013). O e-mail
-do login liga a pessoa ao cadastro (o designer só pega um card com ele). Com o Teable conectado, a **carga inicial** é
-feita uma vez (cada tabela vazia recebe a de lá) e cada mudança vai para lá como cópia; o que muda no Teable por fora não
-volta. Na Configuração, a aba **Cadastros** de Pessoas e papéis (as atrações, na página Atrações).
+do login liga a pessoa ao cadastro (o designer só pega um card com ele), e o **membro do Trello** escolhido na linha do
+designer (só com o Trello conectado) é o que o Pegar põe no card (#432). Com o Teable conectado, a **carga inicial** é
+feita uma vez: a tabela vazia recebe a de lá; a já preenchida junta pelo nome (os campos daqui mandam, e o que só um
+lado tem passa para o outro). Cada mudança vai para lá como cópia; a que falha entra na **fila de reenvio** e vai
+sozinha quando o Teable volta, e a presa acende o Sistema (#432). O que muda no Teable por fora não volta. Remover um
+designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o reconhecimento seguem o cadastro, com o
+Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
+são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com os **tokens do caminho**; no Teable,
+só vão para os campos de texto (as fórmulas de lá ficam como estão). Na Configuração, a aba **Cadastros** de Pessoas e
+papéis (as atrações, na página Atrações).
 _Evitar_: tabela designers (como fonte), cadastro do Teable
 
 **Demonstração**:

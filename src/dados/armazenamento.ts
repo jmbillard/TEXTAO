@@ -752,9 +752,17 @@ export const mudarEmailDoCadastro = (tipo: 'redatores' | 'editores', id: string,
   pedir<{ id: string; nome: string; email: string; antes: string }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ email }) });
 /* ---------- os designers do cadastro do PROMeiro (#423) ---------- */
 export const cadastrarDesigner = (dados: { nome: string; email?: string }) => pedir<DesignerCadastro>('/api/cadastros/designers', { method: 'POST', body: JSON.stringify(dados) });
-/** Muda o nome, o e-mail ou o ativo; devolve o novo e o de antes (o desfazer). */
-export const mudarDesigner = (registro: string, mudanca: { nome?: string; email?: string; ativo?: boolean }) =>
+/** Muda o nome, o e-mail, o membro do Trello ('' tira) ou o ativo; devolve o novo e o de antes (o desfazer). */
+export const mudarDesigner = (registro: string, mudanca: { nome?: string; email?: string; ativo?: boolean; membro?: string }) =>
   pedir<DesignerCadastro & { antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'PATCH', body: JSON.stringify(mudanca) });
+/** Um membro do quadro do Trello (#432): o que o Pegar põe no card. */
+export interface MembroDoTrello {
+  id: string;
+  nome: string;
+  usuario: string;
+}
+/** Os membros do quadro (#432), para a linha do designer; `ligado` falso sem o Trello conectado (a tela não mostra). */
+export const lerMembrosDoTrello = () => pedir<{ ligado: boolean; membros: MembroDoTrello[] }>('/api/cadastros/membros-do-trello');
 export const removerDesigner = (registro: string) => pedir<{ ok: true; antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'DELETE' });
 export const removerCadastro = (tipo: TipoCadastro, id: string, keyId?: string) =>
   pedir<{ ok: true }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}${keyId ? `/keys/${encodeURIComponent(keyId)}` : ''}`, { method: 'DELETE' });
@@ -1824,6 +1832,15 @@ export interface SecoesDaConfiguracao {
   banco?: BancoDaConfiguracao;
   /** o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou); null, nada */
   plantao?: { aviso: string | null };
+  /** a fila de reenvio da cópia dos cadastros para o Teable (#432): só com o Teable conectado (ou com algo na fila) */
+  copiaDosCadastros?: CopiaDosCadastros;
+}
+/** A fila de reenvio da cópia dos cadastros (#432): quantas esperam, se a primeira está presa, desde quando e o erro. */
+export interface CopiaDosCadastros {
+  pendentes: number;
+  presa: boolean;
+  desde: string | null;
+  erro: string;
 }
 /** O que quem tem só a pauta recebe da Configuração (#218): a Pauta e escala, sem o que é do Trello. */
 export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'turnosDePlantao' | 'teams'> & { parcial?: true };
