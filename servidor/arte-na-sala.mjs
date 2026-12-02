@@ -70,3 +70,38 @@ export function reescreverArtesNaSala(ydoc, renomear, origem = 'promeiro') {
     }, origem);
   return renomear.filter((r) => achados.has(r));
 }
+
+/**
+ * O trecho do tipo arte sem a marca, na sala do escrito (#377): ganha a marca de verdade, com um id novo (a regra do
+ * JSON é `escritoComAsMarcas`, src/modelo/enviar.ts), numa transação da sala: quem está na folha recebe na hora.
+ * @returns quantos trechos ganharam a marca
+ */
+export function marcarOsTrechosNaSala(ydoc, novoId, origem = 'promeiro') {
+  const trechos = [];
+  const andar = (item) => {
+    if (typeof item?.toArray !== 'function') return;
+    if (item.nodeName === 'paragraph') {
+      if (item.getAttribute('tipo') !== 'arte') return;
+      const textos = item.toArray().filter(ehTexto);
+      const partes = textos.flatMap((t) => t.toDelta().filter((op) => typeof op.insert === 'string'));
+      if (!partes.some((op) => op.insert.trim())) return;
+      const ids = partes.map((op) => idDaArte(op.attributes));
+      if (ids.every((id) => id !== undefined && id !== null && id === ids[0])) return;
+      const ja = partes.map((op) => Object.entries(op.attributes ?? {}).find(([k, v]) => nomeDaMarca(k) === 'arte' && v && typeof v === 'object')?.[1]).find(Boolean);
+      trechos.push({ textos, attrs: ja ?? { id: novoId(), subtipo: '', grupo: null, obs: '', sugerido: false } });
+      return;
+    }
+    for (const f of item.toArray()) andar(f);
+  };
+  andar(ydoc.getXmlFragment('doc'));
+  if (trechos.length)
+    ydoc.transact(() => {
+      for (const { textos, attrs } of trechos)
+        for (const t of textos) {
+          // a marca com outra chave (a "arte--hash" de antes) sai: fica uma só
+          const outras = Object.fromEntries(t.toDelta().flatMap((op) => Object.keys(op.attributes ?? {})).filter((k) => k !== 'arte' && nomeDaMarca(k) === 'arte').map((k) => [k, null]));
+          t.format(0, t.length, { ...outras, arte: attrs });
+        }
+    }, origem);
+  return trechos.length;
+}

@@ -525,7 +525,7 @@ define em Configuração › Pessoas. A sessão dura 12 horas (renovadas ao usar
 O aviso do Trello (#87, o webhook do quadro, e a recuperação das ações do quadro, #88) está **ligado por padrão**
 (#375): sem `TRELLO_AVISO`, o webhook é registrado, as ações do quadro são recuperadas e a rota `/api/trello/aviso`
 responde. É a única fonte dos eventos da Produção (#322): a releitura do Teable não roda. Para desligar, é preciso pedir
-explicitamente, com `TRELLO_AVISO=0` (ou `não`, `false`, `desligado`): aí nenhum webhook é registrado, nada do quadro
+explicitamente, com `TRELLO_AVISO=0` (ou `não`, `no`, `false`, `off`, `desligado`, com ou sem maiúsculas): aí nenhum webhook é registrado, nada do quadro
 é lido, a rota responde 404 e os eventos voltam a nascer da releitura do Teable. O aviso precisa de:
 
 1. **No Portainer:** `TRELLO_SEGREDO` com o "Secret" da mesma API key do `TRELLO_KEY` (no admin de
@@ -535,8 +535,9 @@ explicitamente, com `TRELLO_AVISO=0` (ou `não`, `false`, `desligado`): aí nenh
    caminho `/api/trello/aviso`**, e uma política **Bypass** para Everyone. Deixe `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD`
    preenchidas: com elas o PROMeiro confere a assinatura do login, e um cabeçalho de e-mail forjado por quem passou
    pelo Bypass não vale. O que estiver embaixo do caminho (`/api/trello/aviso/…`) responde 404.
-3. **Reinicie** o container. Sem o `TRELLO_SEGREDO` ou o `PROMEIRO_URL`, o log diz `[aviso do trello] desligado: falta
-   …` e nenhum webhook é registrado (a releitura do Teable também não roda: o aviso continua ligado). Na subida (e de hora em hora) o PROMeiro confere o webhook do quadro e recupera o que
+3. **Reinicie** o container. Sem o `TRELLO_SEGREDO` ou o `PROMEIRO_URL`, o log diz `[aviso do trello] ligado, sem o webhook: falta
+   …`, a Configuração › Sistema mostra "Aviso do Trello: ligado, sem o webhook" com o que falta (#386) e nenhum
+   webhook é registrado. O PROMeiro não volta a ler do Teable por isso. Na subida (e de hora em hora) o PROMeiro confere o webhook do quadro e recupera o que
    faltou (as ações do quadro desde o último evento, no máximo 30 dias e 10 páginas de 1000), sem duplicar. O log diz
    `[aviso do trello]`. Só o aviso assinado pelo Trello (`X-Trello-Webhook`) é aceito; o resto recebe 401.
 

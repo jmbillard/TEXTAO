@@ -100,6 +100,12 @@ describe('servidor', () => {
     expect((await beto('/api/roteiros/a-quatro-maos', { method: 'DELETE' })).status).toBe(404);
   });
 
+  it('#377: no modo privado, quem revisa (pode editar) vê as versões do texto; quem só lê, não', async () => {
+    const carla = como('carla@empresa.com');
+    expect((await beto('/api/roteiros/a-quatro-maos/versoes')).status).toBe(200);
+    expect((await carla('/api/roteiros/a-quatro-maos/versoes')).status).toBe(404);
+  });
+
   it('edição simultânea: quem edita sincroniza, quem só lê recebe e não altera', async () => {
     const entrar = (email: string) =>
       new Promise<{ ws: WebSocket; doc: Y.Doc }>((ok, erro) => {

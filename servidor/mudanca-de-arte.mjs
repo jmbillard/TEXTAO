@@ -48,8 +48,11 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
    * @param opcoes.textoVisto as artes do texto de agora (do roteiro)
    * @param opcoes.reescrever false: a mudança da lista que não reescreve o texto (o "qual arte é esta?", que já é o nome
    *   do texto, e o desfazer dele)
-   * @param opcoes.marcar false (#364): a mudança da lista da própria revisão, que não deixa a marca "mudou no card"
-   * @param opcoes.daRevisao true (#371): a mudança veio da lista da própria revisão (o histórico e a sugestão dizem isso)
+   * @param opcoes.marcar false: sem a marca "mudou" (nem o riscado)
+   * @param opcoes.daRevisao true (#371): a mudança veio da lista da própria revisão (o histórico e a sugestão dizem isso;
+   *   #377: ela deixa o riscado guardado para todos, deOnde 'revisao', não a marca "mudou no card")
+   * @param opcoes.desfazer true (#377): o desfazer da lista, que volta ao nome que o texto já tinha: tira a marca e o
+   *   riscado da arte, sem marca nova
    * @param opcoes.aoTrello true: o espelho no checklist mesmo na mudança que veio do Trello (os irmãos do item, #364)
    * @returns { renomear, incluir, avisos, noTexto: { feitas, achadas } | null }
    */
@@ -66,7 +69,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
     // #340: a mudança do card (a lista) reescreve o roteiro; a do Trello vem pela leitura do checklist (noTexto)
     let texto = null;
     if (pedido.deOnde === 'lista' && opcoes.reescrever !== false) {
-      texto = reescreverOTexto(id, feito.renomear.map((r) => ({ ...r, quem: pedido.quem?.nome ?? null, quando: pedido.quando })), { deOnde: 'lista', quem: pedido.quem, marcar: opcoes.marcar !== false, daRevisao: opcoes.daRevisao === true });
+      texto = reescreverOTexto(id, feito.renomear.map((r) => ({ ...r, quem: pedido.quem?.nome ?? null, quando: pedido.quando })), { deOnde: 'lista', quem: pedido.quem, marcar: opcoes.marcar !== false, daRevisao: opcoes.daRevisao === true, desfazer: opcoes.desfazer === true });
       // #364: o fogo da arte do card sem roteiro (guardado na Produção) acompanha o nome novo
       for (const r of feito.renomear) producoes.fogoComONome?.(id, r.antes, r.depois);
     }
@@ -135,11 +138,15 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
 
   /**
    * O `noTexto`, com quantas artes foram achadas no texto (#364: a arte que só está no card avisa).
-   * @param o.marcar false: sem a marca "mudou" (a lista da própria revisão)
+   * @param o.marcar false: sem a marca "mudou"
+   * @param o.daRevisao true: a lista da própria revisão (o riscado guardado, deOnde 'revisao', #377)
+   * @param o.desfazer true: o desfazer da lista (tira a marca e o riscado, #377)
    * @returns { feitas, achadas } (achadas: as que estão no texto, reescritas ou já com o nome novo)
    */
-  function reescreverOTexto(id, renomear, { deOnde, quem = null, marcar = true, daRevisao = false } = {}) {
+  function reescreverOTexto(id, renomear, { deOnde, quem = null, marcar = true, daRevisao = false, desfazer = false } = {}) {
     const nada = { feitas: [], achadas: 0 };
+    // #377: o desfazer tira a marca (e o riscado) mesmo quando o texto já diz o nome
+    if (desfazer && marcar) producoes.marcarArtesMudadas(id, renomear.map((r) => ({ arte: r.depois, antes: r.antes })), { desfazer: true });
     try {
       const p = producoes.uma(id);
       // #364: a V2 que espera a revisão (o "herdado") também é reescrita
@@ -169,7 +176,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, re
       const feitas = pares.filter((x) => r.reescritas.some((y) => (y.antes === x.antes && y.depois === x.depois) || mesmaArteNoTexto(x, y)));
       if (texto.herdado) producoes.textoVistoRenomeado?.(id, feitas.map(({ antes, depois }) => ({ antes, depois })));
       else producoes.textoVistoReescrito(id, itensDoTexto(r.meta, r.doc));
-      if (marcar) producoes.marcarArtesMudadas(id, feitas.map(({ de }) => ({ arte: de.depois, antes: de.antes, deOnde, quem: de.quem ?? null, quando: de.quando ?? new Date().toISOString() })));
+      if (marcar && !desfazer) producoes.marcarArtesMudadas(id, feitas.map(({ de }) => ({ arte: de.depois, antes: de.antes, deOnde: daRevisao ? 'revisao' : deOnde, quem: de.quem ?? null, quando: de.quando ?? new Date().toISOString() })));
       return { feitas: feitas.map(({ de }) => de), achadas };
     } catch (e) {
       console.warn(`[arte] a mudança de arte de ${id} não foi ao texto do roteiro: ${e instanceof Error ? e.message : e}`);

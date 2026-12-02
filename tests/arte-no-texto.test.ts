@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { irmaosRenomeados, metaComONome, reescreverArtes, sugestoesDaArte } from '../src/modelo/arteNoTexto';
 import { podeTirarAMarca } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
-import { reescreverArtesNaSala } from '../servidor/arte-na-sala.mjs';
+import { marcarOsTrechosNaSala, reescreverArtesNaSala } from '../servidor/arte-na-sala.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { docDaSala } from '../servidor/doc-da-sala.mjs';
 
@@ -179,5 +179,32 @@ describe('nomeComAVersao (#369)', () => {
     expect(nomeComAVersao({ id: 'a2', texto: 'VEJA EM EXEMPLO.COM/BBB HOJE', noTexto: 'HOJE' }, 'HOJE 22H')).toBe('VEJA EM EXEMPLO.COM/BBB HOJE 22H');
     expect(nomeComAVersao({ id: 'a2', texto: 'HOJE VEJA EM EXEMPLO.COM/BBB', noTexto: 'HOJE' }, 'AGORA')).toBe('AGORA VEJA EM EXEMPLO.COM/BBB');
     expect(nomeComAVersao({ id: 'a2', texto: 'VEJA HOJE EM EXEMPLO.COM', noTexto: 'HOJE' }, 'AGORA')).toBeNull();
+  });
+});
+
+describe('marcarOsTrechosNaSala (#377: o escrito guarda o id real da marca)', () => {
+  it('o trecho do tipo arte sem a marca ganha uma com id novo, na sala; o que já tem a marca fica como está', () => {
+    const doc = new Y.Doc();
+    const frag = doc.getXmlFragment('doc');
+    const paragrafo = (texto: string, tipo: string | null, marcas: Record<string, unknown> = {}) => {
+      const p = new Y.XmlElement('paragraph');
+      if (tipo) p.setAttribute('tipo', tipo);
+      const t = new Y.XmlText();
+      p.insert(0, [t]);
+      frag.push([p]);
+      t.insert(0, texto, marcas);
+    };
+    doc.transact(() => {
+      paragrafo('LOC: HOJE TEM', null);
+      paragrafo('AO VIVO HOJE XYZ', 'arte');
+      paragrafo('PAREDAO', 'arte', { arte: { id: 'a2', subtipo: '', sugerido: false } });
+    });
+    let n = 0;
+    expect(marcarOsTrechosNaSala(doc, () => `id-novo-${++n}`)).toBe(1);
+    const lido = docDaSala(doc) as { content: { content?: { text: string; marks?: { type: string; attrs: { id: string } }[] }[] }[] };
+    const ids = lido.content.map((p) => p.content?.[0].marks?.find((m) => m.type === 'arte')?.attrs.id ?? null);
+    expect(ids).toEqual([null, 'id-novo-1', 'a2']);
+    // de novo: nada muda (o id fica)
+    expect(marcarOsTrechosNaSala(doc, () => 'outro')).toBe(0);
   });
 });
