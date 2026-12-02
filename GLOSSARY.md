@@ -1290,7 +1290,8 @@ _Evitar_: label, tag, marcador (o marcador é o status lido do Trello)
 A etiqueta que aparece e some pela regra (src/modelo/etiquetas.ts), com o reloginho: **Alteração** (arte e edição)
 enquanto alguma alteração não está pronta; **Em aprovação** (arte) com todas as artes e alterações marcadas, antes da
 Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não está marcada. Não se põe nem se tira à mão;
-na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu.
+na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu. #391: seguem o
+contador (#382): no card Entregue tudo conta como pronto e nenhuma aparece, na tela e no Trello.
 
 **Pedido avulso** (#211):
 O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas

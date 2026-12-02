@@ -3799,9 +3799,3 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .protecao-da-tela .cartao-aviso .botao { align-self: flex-start; justify-self: start; }
 @media (max-width: 600px) { .protecao-da-tela { margin-top: 24px; padding: 0 16px; } }
 
-/* #340, #364: a marca "mudou" depois da arte no texto da revisão (a mesma `EtiquetaMudou` do Hoje e do card, as classes
-   `cu-conversa-novos prod-mudou`, que moram em conversaDoCard.css): aqui só o lugar e o que a solta do texto. Só
-   decoração, fora do texto e da seleção */
-.texto .arte-mudou-no-texto {
-  margin-inline-start: 5px; text-decoration: none; vertical-align: 2px; user-select: none; cursor: default;
-}
