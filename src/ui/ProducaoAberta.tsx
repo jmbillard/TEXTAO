@@ -136,7 +136,7 @@ interface Props {
   fechar: () => void;
   /** da Pauta: as linhas da claquete (sem elas, as que a leitura achou) e o que mais a edição sabe (a ilha dividida, a
       estimativa dos dias que passaram, os avisos) */
-  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string }; mudou?: () => void };
+  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string; versoes?: readonly string[] }; mudou?: () => void };
   /** da Pauta, com uma Produção por praça: a troca de praça na linha do cabeçalho */
   pracas?: { atual: string; opcoes: { id: string; praca: string }[]; trocar: (id: string) => void };
   /** o apelido da claquete da Pauta (com ou sem roteiro); sem ele, o da Produção */
@@ -961,7 +961,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         edicao: { linha: l, antes },
         vez: Date.now(),
       });
-    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado).then(
+    // as versões da claquete aberta na Pauta (#407): o "Entregar" monta todas, o "Desmarcar editada" desmarca todas
+    const versoes = daPauta?.posicao && l.dia === daPauta.posicao.dia && l.claquete === daPauta.posicao.claquete ? (daPauta.posicao.versoes ?? []) : [];
+    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado, versoes).then(
       (r) => {
         if (r.aberta) setLida(r.aberta);
         daPauta?.mudou?.();

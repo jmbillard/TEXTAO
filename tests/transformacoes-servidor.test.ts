@@ -61,7 +61,7 @@ describe('as versões da claquete na Pauta (#407)', () => {
   it('cada Produção traz as artes de cada versão (a que diz a versão, pronta ou não) e nenhuma montada', async () => {
     const { carla } = await comServidor();
     const { producao } = await daFesta(carla);
-    expect(producao.artesPorVersao).toEqual({ A: { artes: 1, prontas: 1 }, H: { artes: 1, prontas: 0 } });
+    expect(producao.artesPorVersao).toEqual({ A: { artes: 1, prontas: 1 }, H: { artes: 1, prontas: 0 }, comum: { artes: 1, prontas: 0 } });
     expect(producao.montadas).toBeUndefined();
   });
 
@@ -93,6 +93,46 @@ describe('as versões da claquete na Pauta (#407)', () => {
       { antes: 'editada', depois: 'editando' },
       { antes: 'editando', depois: 'entrada' },
     ]);
+  });
+
+  it('a linha do tempo ganha um item por letra, e o desfazer aponta para o que ele desfaz', async () => {
+    const { db, festa, carla } = await comServidor();
+    darPapel(db, 'carla@empresa.com', 'editor');
+    const marcar = (versao: string, montada: boolean, extra: Record<string, unknown> = {}) => carla('/api/pauta/versao', { method: 'POST', body: JSON.stringify({ producao: festa, versao, montada, dia: DIA, claquete: CLAQUETE, versoes: ['A', 'H'], ...extra }) });
+    await marcar('A', true);
+    const r = (await (await marcar('H', true)).json()) as { edicaoAntes: string };
+    // o desfazer da H
+    await marcar('H', false, { edicao: r.edicaoAntes });
+    const eventos = db.prepare("SELECT id, campo, antes, depois, desfaz FROM eventos WHERE producao_id = ? AND tipo = 'versao-montada' ORDER BY quando, rowid").all(festa) as { id: string; campo: string; antes: string | null; depois: string | null; desfaz: string | null }[];
+    expect(eventos.map((e) => [e.campo, e.antes, e.depois])).toEqual([
+      ['A', null, 'montada'],
+      ['H', null, 'montada'],
+      ['H', 'montada', null],
+    ]);
+    expect(eventos[2].desfaz).toBe(eventos[1].id);
+    expect(eventos[0].desfaz).toBeNull();
+    // marcar de novo a que já está montada não vira evento
+    await marcar('A', true);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM eventos WHERE producao_id = ? AND tipo = 'versao-montada'").get(festa)).toMatchObject({ n: 3 });
+  });
+
+  it('o "Entregar" do card monta todas as versões; o "Desmarcar editada" desmarca todas', async () => {
+    const { db, festa, carla } = await comServidor();
+    darPapel(db, 'carla@empresa.com', 'editor');
+    const edicao = (estado: string) => carla('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao: festa, dia: DIA, claquete: CLAQUETE, estado, versoes: ['A', 'H'] }) });
+    await carla('/api/pauta/versao', { method: 'POST', body: JSON.stringify({ producao: festa, versao: 'A', montada: true, dia: DIA, claquete: CLAQUETE, versoes: ['A', 'H'] }) });
+    expect(await (await edicao('editada')).json()).toMatchObject({ ok: true, antes: 'editando', montadas: ['A', 'H'] });
+    let lida = await daFesta(carla);
+    expect(lida.producao.montadas).toEqual(['A', 'H']);
+    expect(lida.linha).toMatchObject({ editada: true });
+    expect(await (await edicao('entrada')).json()).toMatchObject({ antes: 'editada', montadas: [] });
+    lida = await daFesta(carla);
+    expect(lida.producao.montadas).toBeUndefined();
+    // um item por letra que mudou: a A já estava montada
+    const porLetra = db.prepare("SELECT campo, depois FROM eventos WHERE producao_id = ? AND tipo = 'versao-montada' ORDER BY quando, rowid").all(festa) as { campo: string; depois: string | null }[];
+    expect(porLetra.map((e) => `${e.campo}:${e.depois ?? '-'}`)).toEqual(['A:montada', 'H:montada', 'A:-', 'H:-']);
+    // sem as versões (a claquete sem código), o Entregar continua como antes
+    expect(await (await carla('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao: festa, dia: DIA, claquete: CLAQUETE, estado: 'editada' }) })).json()).not.toHaveProperty('montadas');
   });
 
   it('a versão montada é da Produção: a claquete que volta em outro dia continua com ela', async () => {

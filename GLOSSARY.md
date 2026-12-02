@@ -1521,12 +1521,14 @@ Cada letra das **versões da chamada** da claquete (as da planilha, ou as feitas
 sem repetir, na ordem de exibição; o MNT e o código desconhecido não contam) que o editor já montou. Na Pauta, a
 claquete mostra uma letra por versão: a montada no fundo levemente tingido, a que falta só com o contorno, e antes da
 letra a bolinha da **arte daquela versão** (pronta ou a fazer). A arte da versão é a que diz a versão, pela mesma
-leitura das versões do roteiro ("…HOJE" é a H, "…AMANHÃ" é a A); sem nenhuma arte que diga a versão, a letra vai sem
-a bolinha; o card entregue ou arquivado conta todas como prontas. O editor da claquete (e quem monta a pauta, na praça)
-marca e desmarca com um toque na letra, com a caixinha do desfazer. Fica no PROMeiro, por Produção e versão (a versão
-montada num dia continua montada quando a claquete volta na pauta de outro dia); nada vai ao Trello nem ao Teable. A
-claquete só fica **editada** com todas montadas; enquanto falta alguma, "editando · falta H", e a editada da posição
-acompanha, com o evento na linha do tempo.
+leitura das versões do roteiro ("…HOJE" é a H, "…AMANHÃ" é a A), junto com as artes comuns (as que não dizem versão,
+que contam para todas as letras); sem nenhuma das duas, a letra vai sem a bolinha; o card entregue ou arquivado conta
+todas como prontas. O editor da claquete (e quem monta a pauta, na praça; a mesma permissão da editada) marca e
+desmarca com um toque na letra, com a caixinha do desfazer; cada letra vira um item na linha do tempo da Produção
+("montou a versão H", e o desfazer dela). Fica no PROMeiro, por Produção e versão (a versão montada num dia continua
+montada quando a claquete volta na pauta de outro dia); nada vai ao Trello nem ao Teable. A claquete só fica
+**editada** com todas montadas; enquanto falta alguma, "editando · falta H", e a editada da posição acompanha. O
+"Entregar" do card aberto na Pauta monta todas as versões, e o "Desmarcar editada" desmarca todas.
 _Evitar_: versão editada, versão pronta (a pronta é a arte)
 
 **Card aberto**:
