@@ -2992,6 +2992,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
   // o celular: a tela toda, claro e escuro
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
+    // (cada volta do zero: o filtro que a volta de antes desligou não pode chegar ligado)
+    assert.equal((await preferir(limpo)).status, 200);
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').locator('.prod-claquete').tap();
     const painel = cel.p.getByRole('dialog');
@@ -3762,6 +3764,8 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   // no celular: as pílulas no tamanho do dedo, sem rolar para o lado; os blocos um embaixo do outro, os novos no fim
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
+    // (cada volta do zero: o filtro que a volta de antes desligou não pode chegar ligado)
+    assert.equal((await preferir(limpo)).status, 200);
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').waitFor();
     const alturas = await cel.p.locator('.prod-filtros .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
@@ -3774,7 +3778,11 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     await cel.p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));
     await semRolagemDeLado(cel.p, `celular ${nome}, com "meus cards"`);
     await capturar(cel.p, `54-producoes-celular-meus-cards-${nome}`);
+    // desligar e esperar o servidor guardar antes de fechar: fechado no meio, o "meus cards" ficava ligado para a volta
+    // seguinte (só a praça com o card da Lia aberta, a G5 e os Filmes na pilha)
+    const desligou = guardou(cel.p);
     await pilula(cel.p, 'meus cards').click();
+    await desligou;
     await cardDe(cel.p, 'Novela Sinfonia').waitFor();
     assert.deepEqual(cel.erros, []);
     await cel.ctx.close();
@@ -4740,6 +4748,9 @@ async function osCaminhosEditaveis(navegador, url, db) {
       item: '[data-caminho="subpasta"][data-rotulo="REDES"]',
       vizinho: '.cdc-mais-subpasta',
       acao: () => p.locator('.desfazer', { hasText: 'As subpastas da saída mudaram' }).getByRole('button', { name: 'Desfazer' }).click(),
+      // a que volta só entra uns quadros depois do clique (5 a 7, sozinho); na sequência toda, com quadros de até 270 ms,
+      // os 700 ms de sempre às vezes acabavam antes de ela entrar ("0 → 0"): a medida espera mais
+      ms: 1500,
       filmar: GRAVACOES ? join(GRAVACOES, 'card-subpasta-desfazer') : '',
     });
     assert.deepEqual(vagaSemSalto(voltou), [], '#261, a subpasta que volta pelo desfazer');
