@@ -51,6 +51,9 @@ const CARD_ACERVO = 'c0ffee000000000000000391';
 const ACERVO = `Sessao Ficticia ${diaMes(mais(hoje, 2))} SP`;
 const ROT_ACERVO = 'rotsessao391';
 const DO_ACERVO = ['HOJE', 'DEPOIS DO JORNAL', 'SESSAO FICTICIA'];
+// #401: de onde veio a arte do acervo (o balão): a claquete e, na primeira, quando foi entregue
+const ORIGEM = 'Sessao Ficticia 1/12 SP';
+const ENTREGUE = '2026-12-01T18:00:00.000Z';
 
 // a Carla edita o Show hoje (a visão do editor mostra as Produções da pauta dela)
 const PAUTA = [
@@ -170,7 +173,7 @@ async function principal() {
   for (const [id, m] of [[ROT, meta], [ROT_SEM, { ...meta, claquete: SEM_CARD, titulo: 'Show da Noite', dataExibicao: mais(hoje, 3) }]])
     assert.equal((await chefe(`/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id, meta: m, doc: DOC, revisao: 1, criadoEm: em, atualizadoEm: em, publico: true }, nArtes: 2 }) })).status, 200, `o roteiro ${id}`);
   // #391: o roteiro da Sessão, com as três artes no acervo da atração (vieram riscadas), já no Trello
-  const metaAcervo = { ...meta, claquete: ACERVO, titulo: 'Sessao Ficticia', jaExistem: DO_ACERVO.map((arte) => ({ arte, chave: arte, tipo: '', claquete: 'Sessao Ficticia 1/12 SP' })) };
+  const metaAcervo = { ...meta, claquete: ACERVO, titulo: 'Sessao Ficticia', jaExistem: DO_ACERVO.map((arte, i) => ({ arte, chave: arte, tipo: '', claquete: ORIGEM, ...(i ? {} : { entregue: ENTREGUE }) })) };
   assert.equal((await chefe(`/roteiros/${ROT_ACERVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: ROT_ACERVO, meta: metaAcervo, doc: DOC_ACERVO, revisao: 1, criadoEm: em, atualizadoEm: em, publico: true }, nArtes: 0 }) })).status, 200, 'o roteiro da Sessão');
   for (const [r, c] of [[ROT, CARD], [ROT_ACERVO, CARD_ACERVO]])
     s.db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(r, c, `https://trello.com/c/${c}`, em, CHEFE);
@@ -268,12 +271,34 @@ async function principal() {
         await pedido.locator('.vazio-a-mao', { hasText: resumo }).waitFor({ timeout: 15000 });
         assert.doesNotMatch(await pedido.innerText(), /sem a lista de artes|\d+ no texto/, `${onde}: nem "sem a lista de artes" nem "N no texto" à vista`);
         const grupo = pedido.locator('.cu-fora-do-card .cu-fora-grupo[data-grupo="acervo"]');
-        assert.equal((await grupo.locator('.cu-fora-rotulo').innerText()).trim(), 'já existem (do acervo)', `${onde}: de onde vêm`);
+        // #401: só a contagem e de onde, sem o "já existem" do resumo repetido
+        assert.equal((await grupo.locator('.cu-fora-rotulo').innerText()).trim(), '3 do acervo', `${onde}: a contagem e de onde vêm`);
+        assert.doesNotMatch(await grupo.innerText(), /já existem/, `${onde}: sem o título repetido`);
         assert.deepEqual((await grupo.locator('li').allInnerTexts()).map((t) => t.trim()), DO_ACERVO, `${onde}: os nomes`);
         assert.equal(await grupo.locator('li .riscado-mao').count(), 3, `${onde}: riscadas, como a arte que já existe`);
       };
+      // #401: o nome abre o balão de onde veio: a claquete e quando (ao passar o mouse; no celular, ao tocar)
+      const confereOBalao = async (onde, p, raiz, tocar) => {
+        const nome = raiz.locator('.cu-fora-grupo[data-grupo="acervo"] .balao-ao-passar-botao', { hasText: DO_ACERVO[0] }).first();
+        await nome.scrollIntoViewIfNeeded();
+        if (tocar) await nome.tap();
+        else await nome.hover();
+        const balao = p.locator('.balao-ao-passar.cu-balao-origem');
+        await balao.waitFor({ timeout: 5000 });
+        assert.deepEqual((await balao.locator('span').allInnerTexts()).map((t) => t.trim()), [ORIGEM, 'entregue em 01/12/2026'], `${onde}: o balão diz a claquete e quando`);
+        const b = await balao.boundingBox();
+        const vp = p.viewportSize();
+        assert.ok(b && b.x >= 0 && b.x + b.width <= vp.width + 1, `${onde}: o balão cabe na tela`);
+        return nome;
+      };
+      // sair com o mouse fecha; o segundo toque também
+      const fechaOBalao = async (p, nome, tocar) => {
+        if (tocar) await nome.tap();
+        else await p.mouse.move(5, 5);
+        await p.locator('.balao-ao-passar.cu-balao-origem').waitFor({ state: 'detached', timeout: 3000 });
+      };
       const lida = await (await chefe(`/producoes/aberta?producao=${s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(CARD_ACERVO).id}`)).json();
-      assert.deepEqual(lida.roteiro.artesDoTexto, { noTexto: 3, aProduzir: 0, jaExistem: DO_ACERVO.map((texto) => ({ texto, deOnde: 'acervo' })), naoProduzir: [] }, 'o servidor diz o que ficou fora do card');
+      assert.deepEqual(lida.roteiro.artesDoTexto, { noTexto: 3, aProduzir: 0, jaExistem: DO_ACERVO.map((texto, i) => ({ texto, deOnde: 'acervo', origem: { claquete: ORIGEM, ...(i ? {} : { entregue: ENTREGUE }) } })), naoProduzir: [] }, 'o servidor diz o que ficou fora do card');
       {
         const { ctx, p, erros } = await entrar(navegador, s.url, DORA, `#/r/${ROT_ACERVO}`, { colorScheme: 'light' });
         const lateral = p.locator('.artes-da-revisao >> visible=true').first();
@@ -285,6 +310,9 @@ async function principal() {
           await p.emulateMedia({ colorScheme: tema });
           await coerente(p, `a revisão do acervo ${tema}`);
           await capturar(p, `391-revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
+          const nomeComBalao = await confereOBalao(`a revisão ${tema}`, p, lateral, false);
+          await capturar(p, `401-balao-revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
+          await fechaOBalao(p, nomeComBalao, false);
         }
         assert.deepEqual(erros, []);
         await ctx.close();
@@ -314,6 +342,9 @@ async function principal() {
             await card.locator('.cu-fora-do-card').scrollIntoViewIfNeeded();
             await coerente(p, `${quem} ${nome}, o card do acervo`);
             await capturar(p, `391-card-${quem}-${nome}`);
+            const nomeComBalao = await confereOBalao(`${quem} ${nome}`, p, card, onde === 'celular');
+            await capturar(p, `401-balao-card-${quem}-${nome}`);
+            await fechaOBalao(p, nomeComBalao, onde === 'celular');
             assert.deepEqual(erros, []);
             await ctx.close();
           }

@@ -13,7 +13,8 @@ import { BalaoDaNota } from './ComentariosDaFolha';
 import { Icone } from './icones';
 import { BotaoDeIncluir, Vazio } from './pecas';
 import { Riscado } from './Riscado';
-import { resumoDoForaDoCard, type ArtesForaDoCard as ArtesForaDoCardDoTexto } from '../modelo/exportar';
+import { resumoDoForaDoCard, textosDaOrigem, type ArtesForaDoCard as ArtesForaDoCardDoTexto, type OrigemDaArte } from '../modelo/exportar';
+import { BalaoAoPassar } from './BalaoAoPassar';
 import { Vagas } from './vagas';
 import './cardUniversal.css';
 
@@ -371,17 +372,18 @@ export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, cl
  * nomes riscados (arte que já existe é riscada, #343): as que já existem, de onde vêm (o acervo da atração ou a marca ✓
  * da revisão), e as "não produzir" (✕), riscadas em cinza. Sem nenhuma arte do pedido no card, o resumo
  * ("nenhuma a produzir · 3 já existem") fica no lugar do "sem a lista de artes". Só lê: nenhuma regra muda. A mesma
- * peça na lateral da revisão e no card aberto.
+ * peça na lateral da revisão e no card aberto. #401: cada grupo diz só a contagem e de onde ("3 do acervo"), e o nome da
+ * arte do acervo abre, ao passar o mouse ou ao tocar, o balão de onde ela veio (o `BalaoAoPassar`: a claquete e quando).
  */
 export function ArtesForaDoCard({ fora, noCard, semArtes }: { fora: ArtesForaDoCardDoTexto | null | undefined; /** as artes do card (o nome e os itens): a do texto que está nele não se repete aqui */ noCard: readonly { nome: string; itens?: readonly string[] }[]; /** o card sem arte do pedido */ semArtes: boolean }) {
   const doCard = new Set(noCard.flatMap((a) => [a.nome, ...(a.itens ?? [])]).map(chaveDeArte));
   const fica = (t: string) => !doCard.has(chaveDeArte(t));
-  const grupos = fora
+  const grupos: { id: string; artes: { nome: string; origem?: OrigemDaArte }[]; um: string; varios: string }[] = fora
     ? [
-        { id: 'acervo', nomes: fora.jaExistem.filter((a) => a.deOnde === 'acervo').map((a) => a.texto).filter(fica), um: 'já existe (do acervo)', varios: 'já existem (do acervo)' },
-        { id: 'marcada', nomes: fora.jaExistem.filter((a) => a.deOnde === 'marcada').map((a) => a.texto).filter(fica), um: 'já existe (marcada na revisão)', varios: 'já existem (marcadas na revisão)' },
-        { id: 'nao-produzir', nomes: fora.naoProduzir.filter(fica), um: 'não produzir', varios: 'não produzir' },
-      ].filter((g) => g.nomes.length)
+        { id: 'acervo', artes: fora.jaExistem.filter((a) => a.deOnde === 'acervo' && fica(a.texto)).map((a) => ({ nome: a.texto, origem: a.origem })), um: 'do acervo', varios: 'do acervo' },
+        { id: 'marcada', artes: fora.jaExistem.filter((a) => a.deOnde === 'marcada' && fica(a.texto)).map((a) => ({ nome: a.texto })), um: 'marcada na revisão', varios: 'marcadas na revisão' },
+        { id: 'nao-produzir', artes: fora.naoProduzir.filter(fica).map((nome) => ({ nome })), um: 'não produzir', varios: 'não produzir' },
+      ].filter((g) => g.artes.length)
     : [];
   const resumo = fora ? resumoDoForaDoCard(fora) : '';
   return (
@@ -391,15 +393,36 @@ export function ArtesForaDoCard({ fora, noCard, semArtes }: { fora: ArtesForaDoC
         <div className="cu-fora-do-card" aria-label="As artes do texto fora do card">
           {grupos.map((g) => (
             <div key={g.id} className="cu-fora-grupo" data-grupo={g.id}>
-              <span className="cu-fora-rotulo">{g.nomes.length === 1 ? g.um : g.varios}</span>
+              <span className="cu-fora-rotulo">
+                <b>{g.artes.length}</b> {g.artes.length === 1 ? g.um : g.varios}
+              </span>
               <ul>
-                {g.nomes.map((nome, i) => (
-                  <li key={nome}>
+                {g.artes.map(({ nome, origem }, i) => {
+                  const riscado = (
                     <Riscado semente={i + 1} className={g.id === 'nao-produzir' ? 'apagado' : ''}>
                       {nome}
                     </Riscado>
-                  </li>
-                ))}
+                  );
+                  return (
+                    <li key={nome}>
+                      {origem ? (
+                        <BalaoAoPassar
+                          className="cu-fora-origem"
+                          classeDoBalao="cu-balao-origem"
+                          rotulo={`${nome}: de onde veio`}
+                          botao={riscado}
+                          balao={textosDaOrigem(origem).map((t, j) => (
+                            <span key={j} className={j ? 'cu-origem-quando' : 'cu-origem-claquete'}>
+                              {t}
+                            </span>
+                          ))}
+                        />
+                      ) : (
+                        riscado
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

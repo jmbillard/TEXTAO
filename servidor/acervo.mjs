@@ -52,6 +52,11 @@ export function vinculos(v) {
 }
 const lerTipo = (v) => (Array.isArray(v) ? v[0] : typeof v === 'string' && v.startsWith('[') ? (JSON.parse(v)[0] ?? '') : v) || '';
 const titulo = (v) => vinculos(v)[0]?.title ?? '';
+/** A data do Postgres (Date ou texto) em ISO; '' sem data. */
+const emIso = (v) => {
+  const d = v ? new Date(v) : null;
+  return d && !isNaN(d) ? d.toISOString() : '';
+};
 const semAno = (t) => String(t ?? '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
 // o item do card da semana da Sessão da Tarde: "DD/MM DIA · TÍTULO (ANO)", um por filme
 const ITEM_DA_SEMANA = /^\d{2}\/\d{2} \S+ · (.+)$/;
@@ -100,7 +105,8 @@ export function criarAcervo(env, deps = {}) {
   async function todas() {
     if (!ligado) return [];
     if (memo.linhas && Date.now() - memo.em < 60_000) return memo.linhas;
-    const linhas = await consultar(`SELECT "__id" AS id, "arte", "tipo", "atracao", "claquete", "filme", "caminho", "__last_modified_time" AS modificado FROM ${t.acervo} LIMIT 50000`);
+    const linhas = await consultar(`SELECT "__id" AS id, "arte", "tipo", "atracao", "claquete", "filme", "caminho", "__last_modified_time" AS modificado, "__created_time" AS criado FROM ${t.acervo} LIMIT 50000`);
+    const entregas = await entregasDasProducoes(linhas.map((l) => vinculos(l.claquete)[0]?.id).filter(Boolean));
     memo = {
       em: Date.now(),
       linhas: linhas.map((l) => {
@@ -109,10 +115,25 @@ export function criarAcervo(env, deps = {}) {
         const fil = vinculos(l.filme)[0] ?? { id: '', title: '' };
         // a chave sai da arte, aqui: o key do Teable é só para ver na tabela
         const modificado = l.modificado ? new Date(l.modificado) : null;
-        return { id: l.id, arte: String(l.arte ?? ''), chave: chaveDeArte(l.arte), tipo: String(lerTipo(l.tipo) ?? ''), atracao: atr.title, atracaoId: atr.id, claquete: prod.title, registro: prod.id, filmeId: fil.id, caminho: String(l.caminho ?? '').trim(), modificado: modificado && !isNaN(modificado) ? modificado.toISOString() : '' };
+        return { id: l.id, arte: String(l.arte ?? ''), chave: chaveDeArte(l.arte), tipo: String(lerTipo(l.tipo) ?? ''), atracao: atr.title, atracaoId: atr.id, claquete: prod.title, registro: prod.id, filmeId: fil.id, caminho: String(l.caminho ?? '').trim(), modificado: modificado && !isNaN(modificado) ? modificado.toISOString() : '', entregue: entregas.get(prod.id) ?? '', noAcervo: emIso(l.criado) };
       }),
     };
     return memo.linhas;
+  }
+  /** #401: quando cada linha da produção da arte foi entregue (data_entrega), pelo id: { registro → ISO }. Só lê; sem a
+      tabela ou com a consulta falhando, nada (o balão da arte fica sem a data). */
+  async function entregasDasProducoes(registros) {
+    const m = new Map();
+    if (!t.producao || !registros.length) return m;
+    try {
+      for (const l of await consultar(`SELECT "__id" AS id, "data_entrega" FROM ${t.producao} WHERE "__id" = ANY($1::text[])`, [[...new Set(registros)]])) {
+        const quando = emIso(l.data_entrega);
+        if (l.id && quando) m.set(l.id, quando);
+      }
+    } catch (e) {
+      console.warn(`[acervo] não li as entregas: ${e instanceof Error ? e.message : e}`);
+    }
+    return m;
   }
   const esquecer = () => (memo = { em: 0, linhas: null });
   /** Quantas artes do acervo estão ligadas a cada linha da produção da arte (o vínculo claquete): { registro: n }. */
@@ -121,7 +142,8 @@ export function criarAcervo(env, deps = {}) {
     for (const l of await todas()) if (l.registro) n[l.registro] = (n[l.registro] ?? 0) + 1;
     return n;
   }
-  const publica = ({ arte, chave, tipo, claquete }) => ({ arte, chave, tipo, claquete });
+  // #401: a origem da arte (o balão da revisão): a claquete, quando a produção foi entregue e desde quando está no acervo
+  const publica = ({ arte, chave, tipo, claquete, entregue, noAcervo }) => ({ arte, chave, tipo, claquete, ...(entregue ? { entregue } : {}), ...(noAcervo ? { noAcervo } : {}) });
   // a mesma arte pode estar em mais de um tipo (HOJE em rodapé e em cartão): uma entrada só, com os tipos juntos
   const juntar = (lista) => {
     const m = new Map();

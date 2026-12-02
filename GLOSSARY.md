@@ -1221,7 +1221,8 @@ _Evitar_: filtro, ordenação
 
 **Acervo**:
 As artes que uma atração (ou um filme) já tem prontas, na tabela ARTES_acervo. A arte do roteiro que bate com o
-acervo vem riscada.
+acervo vem riscada. De onde ela veio (#401) é a claquete do vínculo da linha e quando: a entrega da produção dessa
+claquete (data_entrega de ARTE_producao) ou, sem ela, a criação da linha no acervo.
 _Evitar_: banco de artes, biblioteca
 
 **Acervo da atração**:

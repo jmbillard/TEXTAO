@@ -282,6 +282,6 @@ describe('a lista reescreve o roteiro (#339)', () => {
     const meta = { ...r.meta, jaExistem: [{ arte: 'HOJE', chave: 'HOJE', tipo: '', claquete: 'BBB 01/12 RJ' }], naoProduzir: ['PAREDAO'] };
     expect((await chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, meta }, nArtes: 0 }) })).status).toBe(200);
     const roteiro = ((await aberta()) as unknown as { roteiro: { artesDoTexto?: unknown } }).roteiro;
-    expect(roteiro.artesDoTexto).toEqual({ noTexto: 2, aProduzir: 0, jaExistem: [{ texto: 'HOJE', deOnde: 'acervo' }], naoProduzir: ['PAREDAO'] });
+    expect(roteiro.artesDoTexto).toEqual({ noTexto: 2, aProduzir: 0, jaExistem: [{ texto: 'HOJE', deOnde: 'acervo', origem: { claquete: 'BBB 01/12 RJ' } }], naoProduzir: ['PAREDAO'] });
   });
 });

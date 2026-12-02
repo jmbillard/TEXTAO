@@ -513,3 +513,27 @@ describe('a ficha da atração: o acervo dela, linha a linha (#57)', () => {
     }
   });
 });
+
+describe('de onde veio a arte do acervo (#401)', () => {
+  // a linha com a claquete ligada à produção entregue; a importada, sem claquete, só com a data em que entrou no acervo
+  const consultar = async (sql: string, params: unknown[] = []) => {
+    if (sql.includes('"bseBase"."acervo"'))
+      return [
+        { id: 'r1', arte: 'HOJE', tipo: 'CRT', atracao: [{ id: 'recEnc', title: 'Encontro' }], claquete: [{ id: 'recP1', title: 'ENCONTRO 02/01 REDE' }], filme: null, criado: '2026-01-01T13:00:00.000Z' },
+        { id: 'r2', arte: 'AMANHÃ', tipo: 'RDP', atracao: [{ id: 'recEnc', title: 'Encontro' }], claquete: [], filme: null, criado: '2026-03-04T15:00:00.000Z' },
+        { id: 'r3', arte: 'SÁBADO', tipo: 'RDP', atracao: [{ id: 'recEnc', title: 'Encontro' }], claquete: [{ id: 'recP3', title: 'ENCONTRO 05/02' }], filme: null, criado: null },
+      ];
+    if (sql.includes('"atracoes"') && sql.includes('"acervo"')) return ATRACOES;
+    if (sql.includes('"producao"') && sql.includes('data_entrega')) return [{ id: 'recP1', data_entrega: '2026-01-02T18:00:00.000Z' }, { id: 'recP3', data_entrega: null }].filter((l) => (params[0] as string[]).includes(l.id));
+    return [];
+  };
+
+  it('a revisão recebe a claquete de origem, quando foi entregue e desde quando está no acervo', async () => {
+    const a = criarAcervo(ENV, { consultar });
+    expect(await a.paraRevisao('Encontro', '')).toEqual([
+      { arte: 'HOJE', chave: 'HOJE', tipo: 'CRT', claquete: 'ENCONTRO 02/01 REDE', entregue: '2026-01-02T18:00:00.000Z', noAcervo: '2026-01-01T13:00:00.000Z' },
+      { arte: 'AMANHÃ', chave: 'AMANHA', tipo: 'RDP', claquete: '', noAcervo: '2026-03-04T15:00:00.000Z' },
+      { arte: 'SÁBADO', chave: 'SABADO', tipo: 'RDP', claquete: 'ENCONTRO 05/02' },
+    ]);
+  });
+});

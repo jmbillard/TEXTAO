@@ -121,16 +121,10 @@
 .pauta-avisos { position: relative; display: inline-flex; }
 .pauta-aviso-botao { height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--ultra-suave); color: var(--ultra-tinta); font: 600 11.5px var(--sans); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; transition: background-color var(--rapido) var(--suave); }
 .pauta-aviso-botao:hover, .pauta-aviso-botao[aria-expanded='true'] { background: color-mix(in srgb, var(--ultra) 26%, var(--ultra-suave)); }
-.pauta-aviso-balao {
-  position: fixed; z-index: 30; width: max-content; max-width: min(280px, calc(100vw - 32px));
-  display: flex; flex-direction: column; gap: 5px; padding: 10px 13px 12px; border-radius: 12px;
-  background: var(--papel); box-shadow: var(--sombra-menu); color: var(--tinta); font: 400 13.5px/1.4 var(--sans);
-  animation: pauta-balao 0.18s var(--suave);
-}
+/* o balão é o `BalaoAoPassar` (balaoAoPassar.css) */
 .pauta-aviso-titulo { font: 500 14.5px/1 var(--sans); color: var(--ultra); }
 .pauta-aviso-texto { overflow-wrap: anywhere; white-space: pre-line; }
 .pauta-aviso-texto + .pauta-aviso-texto { padding-top: 6px; border-top: 1px solid var(--regua); }
-@keyframes pauta-balao { from { opacity: 0; transform: translateY(-3px); } }
 
 /* o horário (o Conferir a pauta) */
 .pauta-turno { font: 500 12px var(--sans); color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; }

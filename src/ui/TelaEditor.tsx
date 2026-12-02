@@ -1239,7 +1239,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     if (!acervo.ligado || leitura || !liberado) return;
     const noRoteiro = new Set(saida.artes.map((a) => chaveDeArte(a.texto)));
     const ja = acervo.artes.filter((a) => noRoteiro.has(a.chave));
-    const chaves = (l: ArteDoAcervo[] | undefined) => (l ?? []).map((a) => a.chave).sort().join('|');
+    // #401: com a origem (a claquete e as datas do balão), para o roteiro de antes ganhá-la (não vira versão: o texto é o mesmo)
+    const chaves = (l: ArteDoAcervo[] | undefined) => (l ?? []).map((a) => [a.chave, a.claquete, a.entregue ?? '', a.noAcervo ?? ''].join('~')).sort().join('|');
     if (chaves(ja) !== chaves(meta.jaExistem)) mudarMeta({ jaExistem: ja.length ? ja : undefined }, true);
   }, [acervo, saida.artes, liberado]); // eslint-disable-line react-hooks/exhaustive-deps
   // anterior e seguinte na ordem da fila de revisão (este roteiro incluído), para andar por ela
@@ -2047,12 +2048,12 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 {vista === 'texto' && <SeletorDaFolha folha={folhaDoTexto} mudar={escolherAFolha} />}
                 {/* #345: o baixar original mora na vista do original, no canto dela */}
                 {noOriginal && baixaOOriginal && original && (
-                  <button className="botao-icone baixar-original" aria-label={`Baixar o original, ${original.nome}`} onClick={() => void baixarODoc()}>
+                  // #401: a dica é o `title` de sempre (como a do cadeado e a da folha), sem o balão escuro
+                  <button className="botao-icone baixar-original" aria-label={`Baixar o original, ${original.nome}`} title={`Baixar o original · ${original.nome} · ${tamanhoLegivel(original.tamanho)}`} onClick={() => void baixarODoc()}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5" />
                       <path className="seta-baixar" d="M12 11v6 M9.5 14.5L12 17l2.5-2.5" />
                     </svg>
-                    <span className="dica" role="tooltip">Baixar o original<small>{original.nome} · {tamanhoLegivel(original.tamanho)}</small></span>
                   </button>
                 )}
                 {temOriginal && !seletorNaNav && seletorDaVista}

@@ -245,6 +245,10 @@ export interface ArteDoAcervo {
   tipo: string;
   /** A claquete em que foi pedida. */
   claquete: string;
+  /** #401: quando a produção da claquete foi entregue (ISO), se o Teable sabe. */
+  entregue?: string;
+  /** #401: desde quando a arte está no acervo (a criação da linha, ISO). */
+  noAcervo?: string;
 }
 
 export interface NaProducao {
