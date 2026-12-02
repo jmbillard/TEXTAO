@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { colunasDaSanfona, faixaDaSanfona, rotuloDoDiaNaSanfona, type FaixaDaSanfona } from '../modelo/sanfona';
-import { Conta } from './pecas';
+import { colunasDaSanfona, faixaDaSanfona, rotuloDoDiaNaSanfona, textoDoDiaVazio, type FaixaDaSanfona } from '../modelo/sanfona';
+import { Conta, Vazio } from './pecas';
 import './producoes.css';
 import './sanfona.css';
 
@@ -34,10 +34,15 @@ export interface PropsDaSanfona {
   escolher: (dia: string) => void;
   /** a contagem do dia: o número e o que ele conta, para o leitor de tela ("3 claquetes") */
   conta: (dia: string) => { n: number; rotulo: string };
-  /** o corpo do dia aberto (e do espiado) */
-  corpoAberto: (dia: string) => ReactNode;
-  /** o corpo do dia fechado (no computador e no tablet) */
+  /** o corpo do dia aberto (e do espiado); `passou`: o dia é antes de hoje (o vazio fica sem texto) */
+  corpoAberto: (dia: string, o: { passou: boolean }) => ReactNode;
+  /** o corpo do dia fechado com algo a contar (no computador e no tablet); o vazio é da sanfona (`vazio`) */
   corpoFechado: (dia: string) => ReactNode;
+  /** o texto do dia fechado vazio ("nada ainda"), só em hoje e nos dias que vêm: o dia que passou fica sem texto */
+  vazio?: string;
+  /** cada coluna com a altura limitada à tela, rolando sozinha por dentro (no computador e no tablet; no celular, a
+      página rola), com o cabeçalho ou o seletor à vista: a rolagem num filho de dentro, recuada do raio */
+  alturaNaTela?: boolean;
   /** quantas partes o dia aberto ocupa (os fechados ocupam uma cada) */
   peso: number;
   /** o nome da sanfona, para o leitor de tela ("Dias da pauta") */
@@ -80,11 +85,27 @@ const teclaQueAbre = (e: KeyboardEvent, abrir: () => void) => {
   abrir();
 };
 
+/** O dia fechado vazio: o texto do vazio em hoje e nos dias que vêm; o dia que passou, em branco. */
+function VazioDoDia({ dia, p }: { dia: string; p: PropsDaSanfona }) {
+  const texto = textoDoDiaVazio(dia, p.hoje, p.vazio ?? '');
+  return texto ? (
+    <Vazio pequeno como="span" className="sanfona-vazio">
+      {texto}
+    </Vazio>
+  ) : null;
+}
+
+/** Com `alturaNaTela`, o que rola por dentro da coluna (um filho de dentro, para a barra ficar longe do raio). */
+function Rolo({ p, children }: { p: PropsDaSanfona; children: ReactNode }) {
+  return p.alturaNaTela ? <div className="sanfona-rolo">{children}</div> : <>{children}</>;
+}
+const corpoAberto = (p: PropsDaSanfona, dia: string) => <Rolo p={p}>{p.corpoAberto(dia, { passou: dia < p.hoje })}</Rolo>;
+
 /** O corpo do dia fechado (o computador e o tablet): o clique ou o Enter abre o dia. */
 function DiaFechado({ dia, p, abrir }: { dia: string; p: PropsDaSanfona; abrir: () => void }) {
   return (
     <div className={`sanfona-fechado${dia === p.hoje ? ' hoje' : ''}`} role="button" tabIndex={0} aria-label={`Abrir ${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${p.conta(dia).rotulo}`} onClick={abrir} onKeyDown={(e) => teclaQueAbre(e, abrir)}>
-      {p.corpoFechado(dia)}
+      <Rolo p={p}>{p.conta(dia).n ? p.corpoFechado(dia) : <VazioDoDia dia={dia} p={p} />}</Rolo>
     </div>
   );
 }
@@ -93,6 +114,7 @@ function DiaFechado({ dia, p, abrir }: { dia: string; p: PropsDaSanfona; abrir: 
 function NoComputador(p: PropsDaSanfona) {
   const [espiado, setEspiado] = useState<string | null>(null);
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const raiz = useRef<HTMLDivElement>(null);
   const parar = () => {
     if (espera.current) clearTimeout(espera.current);
     espera.current = null;
@@ -103,8 +125,11 @@ function NoComputador(p: PropsDaSanfona) {
   useEffect(() => {
     if (!espiado) return;
     const tecla = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setEspiado(null);
+    // o mouse fora da sanfona fecha, mesmo quando ele saiu sem o mouseleave (a grade mudou de largura embaixo dele)
+    const fora = (e: MouseEvent) => !raiz.current?.contains(e.target as Node) && setEspiado(null);
     window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
+    window.addEventListener('mousemove', fora);
+    return () => (window.removeEventListener('keydown', tecla), window.removeEventListener('mousemove', fora));
   }, [espiado]);
   // o mouse parado sobre um dia fechado: a cada movimento, a espera recomeça
   const sobre = useCallback(
@@ -119,7 +144,8 @@ function NoComputador(p: PropsDaSanfona) {
   const fixar = (dia: string) => (parar(), setEspiado(null), p.escolher(dia));
   return (
     <div
-      className={`sanfona sanfona-computador ${p.className ?? ''}`}
+      className={`sanfona sanfona-computador${p.alturaNaTela ? ' altura-na-tela' : ''} ${p.className ?? ''}`}
+      ref={raiz}
       role="group"
       aria-label={p.rotulo}
       style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso, espiado }) }}
@@ -148,11 +174,11 @@ function NoComputador(p: PropsDaSanfona) {
               </div>
             )}
             {aberto ? (
-              <div className={`sanfona-aberto${dia === p.hoje ? ' hoje' : ''}`}>{p.corpoAberto(dia)}</div>
+              <div className={`sanfona-aberto${dia === p.hoje ? ' hoje' : ''}`}>{corpoAberto(p, dia)}</div>
             ) : espiando ? (
               <div className="sanfona-aberto sanfona-espiada" onClick={abrir}>
                 <span className="sanfona-espiada-nota">espiando · clique para fixar</span>
-                {p.corpoAberto(dia)}
+                {corpoAberto(p, dia)}
               </div>
             ) : (
               <DiaFechado dia={dia} p={p} abrir={abrir} />
@@ -167,7 +193,7 @@ function NoComputador(p: PropsDaSanfona) {
 /** O tablet: as células do seletor na linha 1 da grade, em cima das colunas dos dias, na linha 2. */
 function NoTablet(p: PropsDaSanfona) {
   return (
-    <div className={`sanfona sanfona-tablet ${p.className ?? ''}`} role="tablist" aria-label={p.rotulo} style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso }) }}>
+    <div className={`sanfona sanfona-tablet${p.alturaNaTela ? ' altura-na-tela' : ''} ${p.className ?? ''}`} role="tablist" aria-label={p.rotulo} style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso }) }}>
       {p.dias.map((dia, i) => (
         <CelulaDoSeletor key={`s-${dia}`} dia={dia} i={i} p={p} estilo={{ gridRow: 1 }} />
       ))}
@@ -175,7 +201,7 @@ function NoTablet(p: PropsDaSanfona) {
         const aberto = dia === p.aberto;
         return (
           <section key={dia} className={`sanfona-dia${aberto ? ' aberto' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)} style={{ gridRow: 2, gridColumn: i + 1 }}>
-            {aberto ? <div className={`sanfona-aberto${dia === p.hoje ? ' hoje' : ''}`}>{p.corpoAberto(dia)}</div> : <DiaFechado dia={dia} p={p} abrir={() => p.escolher(dia)} />}
+            {aberto ? <div className={`sanfona-aberto${dia === p.hoje ? ' hoje' : ''}`}>{corpoAberto(p, dia)}</div> : <DiaFechado dia={dia} p={p} abrir={() => p.escolher(dia)} />}
           </section>
         );
       })}
@@ -193,7 +219,7 @@ function NoCelular(p: PropsDaSanfona) {
         ))}
       </div>
       <section className={`sanfona-aberto sanfona-so-o-dia${p.aberto === p.hoje ? ' hoje' : ''}`} data-dia={p.aberto} data-coluna-dia={p.aberto} aria-label={rotuloDoDiaNaSanfona(p.aberto, p.hoje, true)}>
-        {p.corpoAberto(p.aberto)}
+        {p.corpoAberto(p.aberto, { passou: p.aberto < p.hoje })}
       </section>
     </div>
   );
