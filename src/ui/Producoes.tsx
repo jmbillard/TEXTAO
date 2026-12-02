@@ -297,6 +297,9 @@ export const VoceNasProducoes = createContext<{ nome: string; papel: 'designer' 
 /** #402: os designers com o e-mail, para a cor das bolinhas do card (a mesma do card aberto); sem eles, pelo nome. */
 export const PessoasNasProducoes = createContext<readonly { nome: string; email: string }[]>([]);
 const SEM_PESSOAS: readonly { nome: string; email: string }[] = [];
+/** #402: a visão da edição (as Produções da edição, #236): no card, a bolinha é do editor da claquete, e o designer fica
+    pequeno, só de referência. */
+export const EdicaoNasProducoes = createContext(false);
 
 /** A forma do card nas visões (#223): o card (a Lista, as raias e a página da campanha) ou a linha densa (os grupos
     empilhados); com o status, a bolinha e o rótulo da etapa no fim (nos grupos, onde a coluna não diz); com o designer
@@ -338,7 +341,7 @@ function NomesDoCard({ nomes, voce }: { nomes: string[]; voce: string | null }) 
     pessoa), sobrepostas, que se afastam no hover e no foco; com 4 ou mais, 2 e o "+N" (os nomes na dica). Até `nomesAte`
     designers, o primeiro nome ao lado (o seu na cor de destaque). O "+" é o círculo tracejado: pega (na Entrada) ou
     entra junto (em Produzindo), com a caixinha do desfazer. */
-function GenteDoCard({ c, designers, voce, acoes, nomesAte }: { c: CardDaProducao; designers: readonly string[]; voce: string | null; acoes: Acoes | null; nomesAte: number }) {
+function GenteDoCard({ c, designers, voce, acoes, nomesAte, papel = 'Designer' }: { c: CardDaProducao; designers: readonly string[]; voce: string | null; acoes: Acoes | null; nomesAte: number; /** de quem é a bolinha: o designer ou, na visão da edição, o editor */ papel?: string }) {
   const pessoas = useContext(PessoasNasProducoes);
   const mais = acoes?.mais ?? null;
   if (!designers.length && !mais) return null;
@@ -351,7 +354,7 @@ function GenteDoCard({ c, designers, voce, acoes, nomesAte }: { c: CardDaProduca
       {designers.length > 0 && (
         <span className="prod-bolinhas">
           {visiveis.map((n) => (
-            <Bolinha key={n} p={{ nome: n, email: emailDe(n), papel: 'Designer' }} dica={ehVoce(n) ? `${n} (você)` : n} />
+            <Bolinha key={n} p={{ nome: n, email: emailDe(n), papel }} dica={ehVoce(n) ? `${n} (você)` : n} />
           ))}
           {resto.length > 0 && (
             <span className="cu-bolinha prod-bolinha-resto" title={resto.join(', ')} role="img" aria-label={`mais ${resto.length}: ${resto.join(', ')}`}>
@@ -436,6 +439,12 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   const uma = cartao && c.etapa === 'entregue' && !status;
   const listaNoCard = cartao && c.etapa === 'produzindo' && c.artes.lista?.length ? c.artes.lista : null;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
+  /* #402, a visão da edição: a bolinha do card é do editor da claquete (o seu, na cor de destaque); o designer fica
+     pequeno, só de referência, e o "+" não aparece (as ações da edição não o têm) */
+  const naEdicao = useContext(EdicaoNasProducoes) && cartao;
+  const daBolinha = naEdicao ? (c.editor ? [c.editor] : []) : designers;
+  const voceNaBolinha = naEdicao ? (voce?.papel === 'editor' ? voce.nome : null) : voceDesigner;
+  const papelDaBolinha = naEdicao ? 'Editor' : 'Designer';
   // os botões da etapa: no card da C3, o "Produzir" fica com o "+" (que pega)
   const botoes = acoes && acoes.botoes !== false ? acoes.para.filter((e) => !(cartao && e === 'produzindo' && acoes.mais === 'pegar')) : [];
   // a claquete vem primeiro (#223); com o pôster do filme ou na linha, a claquete e a atração ficam juntas, à direita dele
@@ -520,7 +529,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       {uma ? (
         <>
           {/* o Entregue numa linha (#402): as bolinhas, a claquete e, embaixo, a atração */}
-          <GenteDoCard c={c} designers={designers} voce={voceDesigner} acoes={null} nomesAte={0} />
+          <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={null} nomesAte={0} papel={papelDaBolinha} />
           <span className="prod-uma-texto">{identidade}</span>
           {acoesDoCard}
         </>
@@ -567,7 +576,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
             </span>
           )}
           {/* o redator e o editor do Roteiro ligado (#210); no item do Hoje, não (o card aberto mostra) */}
-          {!item && (c.redator || c.editor) && (
+          {!item && (c.redator || (c.editor && !naEdicao)) && (
             <span className="prod-quem">
               {c.redator && (
                 <span className="prod-redator" title="Redator" aria-label={`Redator: ${c.redator}`}>
@@ -576,7 +585,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
                   {c.redator}
                 </span>
               )}
-              {c.editor && (
+              {c.editor && !naEdicao && (
                 <span className="prod-editor" title="Editor" aria-label={`Editor: ${c.editor}`}>
                   <Icone nome="edicao" tam={12} traco={2} />
                   {/* nas Produções da edição (#236), o seu card é o da sua claquete na pauta: o seu nome na cor (#299) */}
@@ -586,9 +595,16 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
             </span>
           )}
           {/* #402: no card da C3, o pé é das bolinhas dos designers e do "+" (e do "sem card") */}
-          {cartao && (designers.length > 0 || acoes?.mais || c.semCard) && (
+          {cartao && (daBolinha.length > 0 || (naEdicao && designers.length > 0) || acoes?.mais || c.semCard) && (
             <span className="prod-pe">
-              <GenteDoCard c={c} designers={designers} voce={voceDesigner} acoes={acoes} nomesAte={c.etapa === 'entrada' ? 1 : 2} />
+              <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={naEdicao ? null : acoes} nomesAte={c.etapa === 'entrada' ? 1 : 2} papel={papelDaBolinha} />
+              {/* na visão da edição, o designer pequeno, só de referência */}
+              {naEdicao && designers.length > 0 && (
+                <span className="prod-designers discreto" title={designers.length > 1 ? 'Designers' : 'Designer'} aria-label={`${designers.length > 1 ? 'Designers' : 'Designer'}: ${designers.join(', ')}`}>
+                  <Icone nome="pessoa" tam={11} traco={2} />
+                  <span className="prod-designers-nomes">{designers.join(', ')}</span>
+                </span>
+              )}
               {c.semCard && <span className="prod-sem-card">sem card</span>}
             </span>
           )}
@@ -1538,6 +1554,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   return (
     <VoceNasProducoes.Provider value={voce || null}>
       <PessoasNasProducoes.Provider value={lido?.pessoas ?? SEM_PESSOAS}>
+      <EdicaoNasProducoes.Provider value={edicao}>
       <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes">
       {topo}
@@ -1705,6 +1722,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       </main>
     </div>
       </PrazoNaTela.Provider>
+      </EdicaoNasProducoes.Provider>
       </PessoasNasProducoes.Provider>
     </VoceNasProducoes.Provider>
   );

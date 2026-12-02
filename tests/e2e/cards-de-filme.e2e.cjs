@@ -287,7 +287,8 @@ async function principal() {
       // na praça SP, só o card da sessão (o do IBMS, #312), não o card de filme
       assert.deepEqual((await claquetes(p, 'SP', 'produzindo')).sort(), [SESSAO_ESPACIAL, SESSAO_DA_TARDE].sort());
       assert.equal(await cardDe(p, 'FILME ESPACIAL').count(), 1);
-      assert.match(await cardDe(p, 'FILME ESPACIAL').innerText(), /Caio Prates/);
+      // #402: o designer na bolinha (o nome inteiro na dica)
+      assert.equal(await cardDe(p, 'FILME ESPACIAL').locator('.prod-bolinhas .cu-bolinha').getAttribute('aria-label'), 'Caio Prates');
       // o legado sem designer: também nos Filmes, na Entrada
       assert.deepEqual(await claquetes(p, 'FILMES', 'entrada'), [MAGO]);
       // o separador e o IGNORAR não aparecem

@@ -7939,7 +7939,8 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   for (const l of guardadas) if (!l.arquivada && !DO_COMECO.some((c) => l.claquete.startsWith(c))) arquivar.run(l.id);
   db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Show da Noite%' OR claquete LIKE 'Cozinha de Vó%' OR claquete LIKE 'Filme da Tarde%'").run();
   const OITO = ['HOJE', 'AMANHÃ', 'CAPÍTULO FINAL', 'LOGO APÓS O JORNAL', 'SEXTA 22H', 'AO VIVO DO TEATRO', 'ESPECIAL DE FIM DE ANO', 'NO APP E NA TV'];
-  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ?, artes = ?, artes_marcadas = ?, etiquetas_trello = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(JSON.stringify(['Dora Lima', 'Enzo Prado']), JSON.stringify(OITO), JSON.stringify(['HOJE', 'AMANHÃ']), JSON.stringify(['AGUARDANDO MATERIAL']));
+  // (as artes que os passos de antes incluíram, apagaram ou renomearam saem: a lista é só a do palco)
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ?, artes = ?, artes_marcadas = ?, etiquetas_trello = ?, artes_novas = '[]', artes_apagadas = '[]', artes_renomeadas = '{}' WHERE claquete LIKE 'Novela Sinfonia%'").run(JSON.stringify(['Dora Lima', 'Enzo Prado']), JSON.stringify(OITO), JSON.stringify(['HOJE', 'AMANHÃ']), JSON.stringify(['AGUARDANDO MATERIAL']));
   db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(ha(1));
   const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, artes_marcadas, card_id, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   inserir.run('c3-seu', `Rádio Aberta ${dm(2)}`, 'G5', 'produzindo', JSON.stringify(['Lia Moraes']), JSON.stringify(['AO VIVO', 'DOMINGO 16H', 'SÓ AQUI']), JSON.stringify(['AO VIVO']), null, ha(1), null, null, agoraIso, agoraIso);
@@ -8165,15 +8166,15 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     await viagem.focus();
     const emFoco = () => p.evaluate(() => { const c = document.activeElement.closest('.prod-card'); return c && `${c.closest('.prod-coluna').dataset.coluna}:${c.querySelector('.prod-claquete').textContent.slice(0, 13)}`; });
     await p.keyboard.press('ArrowRight');
-    await p.waitForFunction(() => document.activeElement?.closest?.('.prod-coluna')?.dataset.coluna === 'produzindo');
+    await p.waitForFunction(() => document.activeElement?.closest?.('.prod-card') && document.activeElement.closest('.prod-coluna')?.dataset.coluna === 'produzindo');
     assert.equal(await emFoco(), 'produzindo:Viagem Sonora', '→ leva para Produzindo, com o foco');
     await p.waitForFunction((s) => !document.querySelector(s), INDO);
     await p.keyboard.press('ArrowRight');
-    await p.waitForFunction(() => document.activeElement?.closest?.('.prod-coluna')?.dataset.coluna === 'entregue');
+    await p.waitForFunction(() => document.activeElement?.closest?.('.prod-card') && document.activeElement.closest('.prod-coluna')?.dataset.coluna === 'entregue');
     assert.equal(await emFoco(), 'entregue:Viagem Sonora', '→ de novo, para Entregue');
     await p.waitForFunction((s) => !document.querySelector(s), INDO);
     await p.keyboard.press('ArrowLeft');
-    await p.waitForFunction(() => document.activeElement?.closest?.('.prod-coluna')?.dataset.coluna === 'entrada');
+    await p.waitForFunction(() => document.activeElement?.closest?.('.prod-card') && document.activeElement.closest('.prod-coluna')?.dataset.coluna === 'entrada');
     assert.equal(await emFoco(), 'entrada:Viagem Sonora', '← do Entregue volta para a Entrada');
     await p.waitForFunction((s) => !document.querySelector(s), INDO);
     assert.equal((await doServidor('Viagem Sonora')).etapa, 'entrada', 'no servidor também');
@@ -8183,7 +8184,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   } finally {
     // o palco volta como estava
     db.prepare("DELETE FROM producoes WHERE id LIKE 'c3-%'").run();
-    const voltar = db.prepare('UPDATE producoes SET etapa = ?, designers = ?, artes = ?, artes_marcadas = ?, etiquetas_trello = ?, entrega_em = ?, arquivada = ? WHERE id = ?');
-    for (const l of guardadas) voltar.run(l.etapa, l.designers, l.artes, l.artes_marcadas, l.etiquetas_trello, l.entrega_em, l.arquivada, l.id);
+    const voltar = db.prepare('UPDATE producoes SET etapa = ?, designers = ?, artes = ?, artes_marcadas = ?, etiquetas_trello = ?, artes_novas = ?, artes_apagadas = ?, artes_renomeadas = ?, entrega_em = ?, arquivada = ? WHERE id = ?');
+    for (const l of guardadas) voltar.run(l.etapa, l.designers, l.artes, l.artes_marcadas, l.etiquetas_trello, l.artes_novas, l.artes_apagadas, l.artes_renomeadas, l.entrega_em, l.arquivada, l.id);
   }
 }

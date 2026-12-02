@@ -869,6 +869,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-secao .rotulo { min-width: 0; overflow-wrap: anywhere; }
 .prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) .prod-secao .rotulo { color: var(--tinta); }
 
+/* na visão da edição, o designer pequeno, só de referência (o editor é a bolinha) */
+.prod-designers.discreto { gap: 3px; font: 500 11.5px/1.3 var(--sans); color: var(--tinta2); }
+
 /* o Entregue numa linha: as bolinhas, a claquete e, embaixo, a atração */
 .prod-card.uma { flex-direction: row; align-items: center; gap: 8px; padding: 7px 8px 7px 9px; }
 .prod-uma-texto { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }

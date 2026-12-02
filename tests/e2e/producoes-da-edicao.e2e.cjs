@@ -105,7 +105,14 @@ async function aEditora(navegador, url, api) {
   await coerente(p, 'a editora');
   // #299: o card dela (o Show, a claquete dela na pauta) sem o "você", com o nome na cor de destaque; o do Bruno, sem
   assert.equal(await p.locator('.prod-card .voce-a-mao').count(), 0, 'o card não leva o "você"');
-  assert.equal((await cardDe(p, SHOW).locator('.prod-editor .prod-nome-seu').textContent()).trim(), 'Carla Duarte');
+  // #402 (a C3 na visão da edição): a bolinha do card é a do editor da claquete (a dela, "você" na dica, e o primeiro nome
+  // na cor de destaque); o editor não se repete embaixo do redator; o designer, se houver, pequeno e só de referência; sem o "+"
+  assert.deepEqual(await cardDe(p, SHOW).locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Carla Duarte (você)']);
+  assert.equal((await cardDe(p, SHOW).locator('.prod-nomes .prod-nome-seu').textContent()).trim(), 'Carla');
+  assert.equal(await p.locator('.prod-blocos .prod-editor').count(), 0, 'o editor é a bolinha, sem a linha do editor');
+  assert.equal(await p.locator('.prod-blocos .prod-pegar').count(), 0, 'na visão da edição, sem o "+"');
+  const designersDaEdicao = await p.locator('.prod-blocos .prod-card').evaluateAll((cs) => cs.map((c) => ({ bolinhas: [...c.querySelectorAll('.prod-bolinhas .cu-bolinha')].map((b) => b.getAttribute('aria-label')), designers: c.querySelector('.prod-designers.discreto')?.getAttribute('aria-label') ?? null })));
+  assert.ok(designersDaEdicao.some((d) => d.designers) && designersDaEdicao.every((d) => !d.designers || !d.bolinhas.some((b) => d.designers.includes(b))), `o designer pequeno, de referência, fora das bolinhas (${JSON.stringify(designersDaEdicao)})`);
   assert.equal(await cardDe(p, NOVELA).locator('.prod-nome-seu').count(), 0, 'o card do Bruno sem a cor');
   const cores = await cardDe(p, SHOW).evaluate((c) => {
     const ultra = document.createElement('span');
@@ -152,7 +159,8 @@ async function aEditora(navegador, url, api) {
   await p.locator('.prod-na-busca').waitFor();
   await cardDe(p, 'Novela Sinfonia').waitFor();
   await p.waitForFunction(() => [...document.querySelectorAll('.prod-blocos .vaga-y:not(.saindo) .prod-claquete-texto')].every((e) => e.textContent.trim().startsWith('Novela Sinfonia')));
-  assert.match(await cardDe(p, 'Novela Sinfonia').first().innerText(), /Bruno Regis/);
+  // #402: o editor é a bolinha do card (o nome inteiro na dica)
+  assert.equal(await cardDe(p, 'Novela Sinfonia').first().locator('.prod-bolinhas .cu-bolinha').getAttribute('aria-label'), 'Bruno Regis');
   await capturar(p, '04-editora-busca');
   await p.keyboard.press('Escape');
   await p.locator('.prod-na-busca').waitFor({ state: 'detached' });
