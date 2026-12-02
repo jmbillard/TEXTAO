@@ -29,8 +29,8 @@ interface Props {
   /** chamado com a opção escolhida; devolve quando acabou (o erro vem como exceção) */
   repetir: (de: DeOndeRepetir) => Promise<void>;
   doZero: () => void;
-  /** abre o colar da planilha (#130) */
-  colar: () => void;
+  /** abre o colar da planilha (#130); sem ele (#373: só para quem tem a pauta e a Escala da edição), não aparece */
+  colar?: () => void;
 }
 
 export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
@@ -69,10 +69,12 @@ export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
           </button>
         ))}
         {/* o colar da planilha (#130): o mesmo diálogo do botão do alto */}
-        <button type="button" className="dia-vazio-opcao" disabled={!!fazendo} onClick={colar}>
-          <strong>⎘ Colar da planilha</strong>
-          <small>um bloco da aba do dia, como está hoje</small>
-        </button>
+        {colar && (
+          <button type="button" className="dia-vazio-opcao" disabled={!!fazendo} onClick={colar}>
+            <strong>⎘ Colar da planilha</strong>
+            <small>um bloco da aba do dia, como está hoje</small>
+          </button>
+        )}
         <button type="button" className="dia-vazio-opcao" disabled={!!fazendo} onClick={doZero}>
           <strong>Começar do zero</strong>
           <small>cada turno com uma posição vazia</small>

@@ -149,7 +149,8 @@ interface PropsDoSemEscala {
   /** null enquanto não se sabe quem está fora no dia: até lá, ninguém aparece como sem escala */
   pessoas: readonly string[] | null;
   destinos: readonly Destino[];
-  escalar: (editor: string, destino: string) => void;
+  /** escalar pelo "Escalar na…" ou pelo arraste; sem ele (#373: sem a Escala da edição), a caixa só mostra quem é */
+  escalar?: (editor: string, destino: string) => void;
   arraste: Arraste;
 }
 
@@ -167,11 +168,11 @@ export function SemEscala({ pessoas, destinos, escalar, arraste: { iniciar, arra
           {/* quem é escalado sai fechando a vaga; quem volta abre (#261) */}
           <Vagas como="li" itens={pessoas} chave={(nome) => nome} vazio={<Vazio className="coluna-ninguem">todos escalados</Vazio>}>
             {(nome) => (
-            <div className={`coluna-pessoa${arrastado?.tipo === 'pessoa' && arrastado.id === nome ? ' indo' : ''}`} onPointerDown={iniciar({ tipo: 'pessoa', id: nome })}>
-              <Alca />
+            <div className={`coluna-pessoa${arrastado?.tipo === 'pessoa' && arrastado.id === nome ? ' indo' : ''}`} onPointerDown={escalar ? iniciar({ tipo: 'pessoa', id: nome }) : undefined}>
+              {escalar && <Alca />}
               <RetratoDaPauta nome={nome} />
               <strong>{nome}</strong>
-              <EscolherDestino rotulo="Escalar na…" titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />
+              {escalar && <EscolherDestino rotulo="Escalar na…" titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />}
             </div>
             )}
           </Vagas>

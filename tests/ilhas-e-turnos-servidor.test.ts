@@ -227,7 +227,7 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       const turnos = parcial.turnos.salvo;
       const comPracas = await bia('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify({ turnos, pracas: {} }) });
       expect(comPracas.status).toBe(403);
-      expect((await comPracas.json()).erro).toBe('Quem monta a pauta muda só os turnos e o cartão do Teams.');
+      expect((await comPracas.json()).erro).toBe('Você muda só o que é seu: os turnos da edição (Escala da edição), os da arte (escala da arte) e o cartão do Teams (pauta).');
       // só os turnos: confere e salva, e volta só o que é da página
       expect((await (await bia('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify({ turnos }) })).json()).ok).toBe(true);
       const salvo = await bia('/api/configuracao/salvar', { method: 'POST', body: JSON.stringify({ turnos }) });

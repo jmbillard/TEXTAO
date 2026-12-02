@@ -18,11 +18,13 @@ interface Props {
   /** Enter: vai ao campo seguinte; ↑: ao de cima */
   depois: () => void;
   antes: () => void;
+  /** só para ler (#373: sem a Escala da edição): o campo mostra a ilha, sem a lista */
+  soLer?: boolean;
 }
 
 const nomes = (ps: readonly PosicaoDaEscala[]) => ps.map((o) => o.editor.trim() || 'uma posição sem editor').join(' e ');
 
-export function CampoDaIlha({ p, posicoes, turnos, ilhas, costume, mudar, depois, antes }: Props) {
+export function CampoDaIlha({ p, posicoes, turnos, ilhas, costume, mudar, depois, antes, soLer = false }: Props) {
   const [aberta, setAberta] = useState(false);
   // o que está sendo escrito; null: o campo mostra a ilha escolhida
   const [escrito, setEscritoAgora] = useState<string | null>(null);
@@ -72,7 +74,8 @@ export function CampoDaIlha({ p, posicoes, turnos, ilhas, costume, mudar, depois
         data-posicao={p.id}
         data-campo="ilha"
         value={escrito ?? (atual ? rotuloDaIlha(atual) : p.ilha ? 'ilha fora do cadastro' : '')}
-        placeholder={sugerida ? `${rotuloDaIlha(sugerida)}, de costume` : 'ilha'}
+        placeholder={soLer ? 'sem ilha' : sugerida ? `${rotuloDaIlha(sugerida)}, de costume` : 'ilha'}
+        readOnly={soLer}
         spellCheck={false}
         autoComplete="off"
         aria-label="Ilha"
@@ -80,10 +83,11 @@ export function CampoDaIlha({ p, posicoes, turnos, ilhas, costume, mudar, depois
         aria-expanded={aberta && opcoes.length > 0}
         aria-controls={lista}
         aria-autocomplete="list"
-        onFocus={() => (setAberta(true), setAtivo(0), setNavegou(false))}
-        onBlur={() => (assentar(), setAberta(false))}
+        onFocus={() => !soLer && (setAberta(true), setAtivo(0), setNavegou(false))}
+        onBlur={() => !soLer && (assentar(), setAberta(false))}
         onChange={(e) => (setEscrito(e.target.value), setAberta(true), setAtivo(0))}
         onKeyDown={(e) => {
+          if (soLer) return;
           if (e.key === 'ArrowDown' || (e.key === 'ArrowUp' && aberta && i > 0)) {
             e.preventDefault();
             if (!aberta) return setAberta(true);

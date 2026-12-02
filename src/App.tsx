@@ -16,7 +16,7 @@ import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, definirVistaDoHoje, souCoordenacao, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, definirVistaDoHoje, noMontar, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { interpretar, lerArquivo, type Importacao } from './importar';
@@ -304,7 +304,7 @@ export function App() {
   const naConfiguracao = tela.t === 'configuracao';
   const configuracaoFechada = pronto && ((tela.t === 'configuracao' && tela.pagina === 'grafia' && !pode('manutencao')) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (tela.t === 'configuracao' && ehPaginaDoAdmin(tela.pagina) && !souAdministrador())) ? (tela.t === 'configuracao' && tela.pagina === 'grafia' ? 'Quem não tem a manutenção não vê a correção de grafia.' : avisoDaConfiguracaoFechada(tela.t === 'configuracao' ? tela.pagina : undefined)) : '';
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
-  const montarFechado = pronto && tela.t === 'montar' && !souCoordenacao();
+  const montarFechado = pronto && tela.t === 'montar' && !noMontar().entra;
   useEffect(() => {
     if (!montarFechado) return;
     avisar('Só a coordenação monta a pauta.');
@@ -691,9 +691,9 @@ export function App() {
 
   // a entrada "Montar a pauta" (#123), na cabeça da Pauta (#286), só para a coordenação
   const descarteDaLista = { fora: descarte.fora, descartar: descarte.descartar, apaga: pode('apagar') };
-  const montarAPauta = souCoordenacao() ? () => ir({ t: 'montar', dia: '' }) : undefined;
+  const montarAPauta = noMontar().entra ? () => ir({ t: 'montar', dia: '' }) : undefined;
   // o mesmo atalho no Hoje do Produtor da edição (#275), no dia certo (o Escalar de hoje, o Montar de amanhã)
-  const montarNoDia = souCoordenacao() ? (dia: string) => ir({ t: 'montar', dia }) : undefined;
+  const montarNoDia = noMontar().entra ? (dia: string) => ir({ t: 'montar', dia }) : undefined;
   // o seletor ao lado do logo, só para o Administrador (#276): escolher um papel leva ao Hoje com a visão dele
   const seletorDeArea = (
     <SeletorDeArea
@@ -825,7 +825,7 @@ export function App() {
       {tela.t !== 'hoje' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} fazerTour={noCelular ? undefined : refazerTour} />}
       {tela.t === 'filmes' && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDaDesigner('filmes')} />}
       {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} avisar={avisar} />}
-      {tela.t === 'montar' && souCoordenacao() && <MontarPauta topo={topoDaDesigner('pauta', true)} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
+      {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDaDesigner('pauta', true)} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDaDesigner('pauta')} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
       </ProtecaoDaTela>

@@ -181,12 +181,14 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
 /** A página Edição (#368, era a Pauta e escala do #218), de quem monta a pauta: os turnos da edição, as ilhas (de quem
     cuida delas), as etiquetas da edição, o cartão do Teams e a Correção de grafia ao lado. A busca da lupa acha o
     turno, a ilha, a etiqueta ou o horário. */
-export function PaginaDaEdicao({ e, ilhas, resumo, celular, turnos, nomesNovos, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; turnos: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; avisar?: (texto: string) => void; grafia?: () => void }) {
+export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; avisar?: (texto: string) => void; grafia?: () => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const p = e.daPauta;
-  const veEdicao = turnos && veOsTurnos(busca, e.rascunhoTurnos, 'turnos da edição');
+  // os turnos da edição, da Escala da edição; o cartão do Teams, da pauta (#373)
+  const turnos = e.minhasSecoes.turnos || e.minhasSecoes.teams;
+  const veEdicao = e.minhasSecoes.turnos && veOsTurnos(busca, e.rascunhoTurnos, 'turnos da edição');
   const veIlhas = !ilhas.dados || ilhas.dados.ilhas.some((i) => casaComABusca(busca, rotuloDaIlha(i), i.nome, i.tipo)) || casaComABusca(busca, 'ilhas');
-  const veTeams = turnos && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
+  const veTeams = e.minhasSecoes.teams && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
   const veGrafia = !!grafia && casaComABusca(busca, 'correção de grafia claquete versão atrações parecidas');
   return (
     <>
@@ -197,7 +199,7 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, turnos, nomesNovos, 
         <p className="cfg-lendo">Lendo…</p>
       ) : (
         <div className="cfg-grade">
-          {veEdicao && p && e.rascunhoTurnos && <SecaoDosTurnos qual="edicao" secao={p.turnos} rascunho={e.rascunhoTurnos} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoTurnos} />}
+          {veEdicao && p && e.rascunhoTurnos && <SecaoDosTurnos qual="edicao" secao={p.turnos} rascunho={e.rascunhoTurnos} podeMudar={e.podeMudarSecao.turnos} mudar={e.setRascunhoTurnos} />}
           {veIlhas && <SecaoDasIlhas estado={ilhas} busca={busca} podeMudar={!celular} />}
           {/* as etiquetas da edição (#237): quem monta a pauta edita a lista */}
           <SecaoDasEtiquetasDaEdicao busca={busca} avisar={avisar} />
@@ -214,7 +216,7 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, turnos, nomesNovos, 
               />
               <div className="cfg-secao-corpo">
                 <EstadoDoCartao teams={p.teams} />
-                <ListaDosHorarios horarios={e.rascunhoTeams} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoTeams} />
+                <ListaDosHorarios horarios={e.rascunhoTeams} podeMudar={e.podeMudarSecao.teams} mudar={e.setRascunhoTeams} />
               </div>
             </section>
           )}
@@ -242,13 +244,15 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, turnos, nomesNovos, 
   );
 }
 
-/** A página Arte (#368, era parte da Pauta e escala): os turnos da arte (de quem monta a pauta) e a escala da arte
+/** A página Arte (#368, era parte da Pauta e escala): os turnos da arte (de quem tem a escala da arte, #373) e a escala da arte
     (#224: todos veem, quem tem a escala da arte muda), com a folga, as férias, a troca e o plantão. A busca da lupa acha
     o turno, o horário ou a pessoa da arte. */
-export function PaginaDaArte({ e, resumo, celular, turnos, avisar = () => {} }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; turnos: boolean; avisar?: (texto: string) => void }) {
+export function PaginaDaArte({ e, resumo, celular, avisar = () => {} }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar?: (texto: string) => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const [achouNaArte, setAchouNaArte] = useState(true);
   const p = e.daPauta;
+  // os turnos da arte são da escala da arte (#373)
+  const turnos = e.minhasSecoes.turnosDaArte;
   const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos da arte');
   return (
     <>
@@ -258,7 +262,7 @@ export function PaginaDaArte({ e, resumo, celular, turnos, avisar = () => {} }: 
         <p className="cfg-lendo">Lendo…</p>
       ) : (
         <div className="cfg-grade">
-          {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarTurnos} mudar={e.setRascunhoDaArte} />}
+          {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarSecao.turnosDaArte} mudar={e.setRascunhoDaArte} />}
           <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />
           {busca && !achouNaArte && !veArte && <NadaNaBusca termo={busca} onde="na Arte" />}
         </div>

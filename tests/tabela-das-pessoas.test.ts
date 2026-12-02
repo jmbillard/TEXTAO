@@ -108,7 +108,7 @@ describe('os temas das permissões (a tabela dos papéis)', () => {
   it('a Pauta (o que cada um faz) e a Escala (quando e onde cada um trabalha) são temas separados', () => {
     const doTema = (nome: string) => TEMAS_DAS_PERMISSOES.find((t) => t.nome === nome)?.permissoes;
     expect(doTema('Pauta')).toEqual(['pauta']);
-    expect(doTema('Escala')).toEqual(['ilhas', 'escala-arte']);
+    expect(doTema('Escala')).toEqual(['ilhas', 'escala-edicao', 'escala-arte']);
     expect(doTema('Pauta e escala')).toBeUndefined();
   });
 
@@ -122,10 +122,10 @@ describe('os temas das permissões (a tabela dos papéis)', () => {
 
   it('separar os temas não muda nada nos papéis: cada um mantém exatamente as mesmas permissões (#370)', () => {
     const de = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
-    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
+    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
     expect(Object.fromEntries(PAPEIS_INICIAIS.map((p) => [p.id, de(p.id)]))).toEqual({
       admin: TODAS,
-      'produtor-edicao': ['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'ver-arquivo', 'roteiros-de-todos'],
+      'produtor-edicao': ['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'ver-arquivo', 'roteiros-de-todos'],
       produtor: ['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos'],
       designer: ['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'pedir-arte', 'campanhas', 'cadastrar', 'ver-arquivo'],
       redator: ['ver', 'revisar', 'filmes', 'escrever', 'comentar', 'campanhas', 'cadastrar', 'ver-arquivo'],

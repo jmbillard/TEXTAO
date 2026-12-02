@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGINAS_DA_CONFIGURACAO, avisoDaConfiguracaoFechada, colunaRecolhida, paginaDoEndereco, paginaQueAbre, paginasQueVe, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao';
+import { PAGINAS_DA_CONFIGURACAO, avisoDaConfiguracaoFechada, colunaRecolhida, paginaDoEndereco, paginaQueAbre, paginasQueVe, recusaDaColuna, podeSalvarSecoes } from '../src/modelo/paginasDaConfiguracao';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
 
 /* As páginas da Configuração (#218): quem vê cada uma, a que abre, a coluna recolhida lembrada e o que quem tem só a
@@ -26,6 +26,9 @@ describe('as páginas da Configuração', () => {
     // o Produtor do design cuida da escala da arte (#224), que fica na Arte (#368)
     expect(ids(de('produtor'))).toEqual(['atracoes', 'edicao', 'arte']);
     expect(ids(['ver', 'escala-arte'])).toEqual(['edicao', 'arte']);
+    // quem tem só a Escala da edição (#373) vê as duas também; quem via antes continua vendo
+    expect(ids(['ver', 'escala-edicao'])).toEqual(['edicao', 'arte']);
+    expect(ids(['ver', 'pauta'])).toEqual(['edicao', 'arte']);
     expect(ids(de('convidado'))).toEqual([]);
   });
 
@@ -55,13 +58,17 @@ describe('as páginas da Configuração', () => {
     expect(recusaDaColuna('recolhida')).toMatch(/recolhida \(true\) ou aberta \(false\)/);
   });
 
-  it('quem tem só a pauta salva só os turnos e o cartão do Teams', () => {
-    expect(soDaPauta({ turnos: [] })).toBe(true);
-    expect(soDaPauta({ turnosDaArte: [], teams: [] })).toBe(true);
-    expect(soDaPauta({ turnos: [], pracas: {} })).toBe(false);
-    expect(soDaPauta({ card: {} })).toBe(false);
-    expect(soDaPauta({})).toBe(false);
-    expect(soDaPauta(null)).toBe(false);
+  it('quem não é administrador salva só os turnos e o cartão do Teams, cada um pela sua permissão (#373)', () => {
+    const produtor = de('produtor-edicao');
+    expect(podeSalvarSecoes({ turnos: [] }, produtor)).toBe(true);
+    expect(podeSalvarSecoes({ teams: [] }, produtor)).toBe(true);
+    // os turnos da arte passaram para a escala da arte (#373)
+    expect(podeSalvarSecoes({ turnosDaArte: [] }, produtor)).toBe(false);
+    expect(podeSalvarSecoes({ turnosDaArte: [] }, de('produtor'))).toBe(true);
+    expect(podeSalvarSecoes({ turnos: [], pracas: {} }, de('admin'))).toBe(false);
+    expect(podeSalvarSecoes({ card: {} }, produtor)).toBe(false);
+    expect(podeSalvarSecoes({}, produtor)).toBe(false);
+    expect(podeSalvarSecoes(null, produtor)).toBe(false);
   });
 });
 
