@@ -108,3 +108,16 @@ export function producaoDaLinha(texto: string, producoes: readonly { id: string;
   const daPraca = ordem.find((p) => p.praca && semCodigo.endsWith(` ${p.praca.toUpperCase()}`))?.praca ?? reconhecerPraca(texto);
   return (ordem.find((p) => daPraca && p.praca === daPraca) ?? ordem[0])?.id ?? null;
 }
+
+/**
+ * As versões que o pedido da edição da claquete leva (#407, #418): o "Entregar" monta todas e o "Desmarcar editada"
+ * desmarca todas; o desfazer de um ou de outro leva só as que o servidor disse que mudaram (`mudaram`), e cada uma volta
+ * como estava. Sem a resposta, o desfazer não mexe em nenhuma: nunca desmarca todas.
+ * @param daClaquete as letras da claquete na posição da Pauta
+ * @param desfazer presente no desfazer, com o `mudaram` da resposta do pedido que ele desfaz
+ */
+export function versoesDoPedidoDaEdicao(daClaquete: readonly string[], desfazer?: { mudaram: readonly string[] | undefined }): string[] {
+  if (!desfazer) return [...daClaquete];
+  const mudaram = desfazer.mudaram ?? [];
+  return daClaquete.filter((v) => mudaram.includes(v));
+}
