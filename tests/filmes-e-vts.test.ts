@@ -146,7 +146,9 @@ describe('o bloco de cada card', () => {
 
   it('as praças sem opção só abrem com lugar sobrando, depois das outras não recolhidas', () => {
     const siglas = PRACAS_DE_FABRICA.map((p) => p.sigla);
-    expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ', 'SP']);
+    // #412: todas as praças abrem (sem o limite de 3); as sem opção, só com lugar sobrando
+    expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    expect(abertasNoComeco(siglas, [], 6, ['FILMES', 'VTS'])).toEqual(siglas);
     expect(abertasNoComeco(siglas, ['RJ', 'SP', 'INTER'], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'FILMES', 'VTS']);
     // todas recolhidas: as do Trello primeiro
     expect(abertasNoComeco(siglas, siglas, 2, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ']);

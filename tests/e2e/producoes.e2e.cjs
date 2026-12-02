@@ -324,9 +324,10 @@ const passamDaBorda = (p) =>
     cs.flatMap((c) => {
       const r = c.getBoundingClientRect();
       // (o nome do botão que se expande, #239, fica recortado de propósito até o hover)
-      return [...c.querySelectorAll('*')].filter((e) => !e.closest('.botao-que-se-expande-texto')).filter((e) => {
+      // (#412: o título de uma linha corta o que passa dele com as reticências, de propósito: conta só a caixa dele)
+      return [...c.querySelectorAll('*')].filter((e) => !e.closest('.botao-que-se-expande-texto') && !e.parentElement.closest('.numa-linha')).filter((e) => {
         const q = e.getBoundingClientRect();
-        return q.width > 0 && (q.left < r.left - 0.5 || q.right > r.right + 0.5 || e.scrollWidth > e.clientWidth + 1);
+        return q.width > 0 && (q.left < r.left - 0.5 || q.right > r.right + 0.5 || (e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('numa-linha')));
       }).map((e) => `${c.querySelector('.prod-claquete').textContent} · ${e.className} ${JSON.stringify([r.left, r.right, e.getBoundingClientRect().left, e.getBoundingClientRect().right, e.scrollWidth, e.clientWidth])}`);
     }),
   );
@@ -634,9 +635,8 @@ async function noTablet(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPad Mini'], colorScheme: 'light' });
   await p.locator('.prod-bloco').first().waitFor();
   await quieta(p);
-  // #210: abre com o que cabe (uma praça); abrir outra faz a área rolar para o lado
-  assert.deepEqual(await recolhidos(p), ['RJ', 'SP', 'INTER'], 'tablet: abre com a praça que cabe');
-  await p.locator('.prod-bloco[data-praca="SP"]').click();
+  // #210: abre com o que cabe; #412: todas as praças com Produção abertas, com a área rolando para o lado
+  assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'tablet: todas as praças com Produção abertas');
   await p.waitForFunction(() => document.querySelectorAll('.prod-bloco:not(.recolhido)').length === 2);
   await quieta(p);
   await p.locator('.prod-blocos').evaluate((a) => (a.scrollLeft = 0));
@@ -1167,8 +1167,8 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
 
-  // #159, no máximo 3 abertas: com o RJ com uma Produção (fictícia), abrir a quarta fecha a aberta há mais tempo, que
-  // volta para a pilha deslizando
+  // #159, no máximo 3 abertas; #412: no computador, sem o limite: com o RJ com uma Produção (fictícia), abrir a quarta
+  // não fecha nenhuma, e ela desliza para o lugar
   const agoraIso = new Date().toISOString();
   db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run('f284-rj', `RIO Manhã ${dm(3)}`, 'RJ', 'entrada', '[]', '["HOJE"]', ha(1), agoraIso, agoraIso);
   try {
@@ -1182,20 +1182,20 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
     await gravarMovimento(p);
     await p.locator('.prod-bloco[data-praca="RJ"]').click();
     const pedido = JSON.parse((await gravou).postData())['producoes.recolhidos'];
-    assert.ok(pedido.includes('SP'), `guardou a SP recolhida (${pedido}; ${await recolhidos(p)})`);
+    assert.ok(!pedido.includes('SP') && !pedido.includes('RJ'), `guardou só a INTER recolhida (${pedido}; ${await recolhidos(p)})`);
     await quieta(p);
-    assert.deepEqual(await recolhidos(p), ['SP', 'INTER'], 'abrir a quarta fecha a aberta há mais tempo');
-    const fechando = await movimento(p);
-    assert.ok(fechando.includes('deslize bloco SP') && fechando.includes('deslize bloco RJ'), `a mais antiga volta para a pilha deslizando (${fechando})`);
-    assert.equal(await p.locator('.prod-blocos > .prod-bloco').count(), 3, 'nunca mais de 3 abertas');
-    await capturar(p, '13b-producoes-tres-abertas');
+    assert.deepEqual(await recolhidos(p), ['INTER'], '#412: abrir a quarta não fecha nenhuma');
+    const abrindo = await movimento(p);
+    assert.ok(abrindo.includes('deslize bloco RJ'), `a que abre desliza para o lugar (${abrindo})`);
+    assert.equal(await p.locator('.prod-blocos > .prod-bloco').count(), 4, '#412: as quatro abertas, lado a lado');
+    await capturar(p, '13b-producoes-quatro-abertas');
   } finally {
     db.prepare("DELETE FROM producoes WHERE id = 'f284-rj'").run();
   }
   await p.reload();
   await p.locator('.prod-bloco[data-praca="G5"]:not(.recolhido)').waitFor();
   await p.waitForTimeout(300);
-  console.log('ok: recolher: a pilha com a sigla e as contagens, guardada por pessoa (recarregar, outro aparelho); no máximo 3 abertas, a mais antiga volta à pilha deslizando');
+  console.log('ok: recolher: a pilha com a sigla e as contagens, guardada por pessoa (recarregar, outro aparelho); #412: abrir a quarta não fecha nenhuma');
 
   // abrir a Produção (#160: o card aberto no centro): a linha do tempo (fechada, num link), as artes e o link do card
   const novela = cardDe(p, 'Novela Sinfonia');
@@ -1504,8 +1504,8 @@ async function arrumarAsPracas(navegador, url) {
   await p.reload();
   await p.locator('.prod-bloco').first().waitFor();
   await quieta(p);
-  // (a 1600 px cabem duas: as duas primeiras da ordem dela)
-  assert.deepEqual(await abertas(p), depois.slice(0, 2), 'depois de recarregar, a ordem continua');
+  // (#412: todas as que ela deixou abertas, na ordem dela, com a área rolando para o lado)
+  assert.deepEqual(await abertas(p), depois, 'depois de recarregar, a ordem continua');
   const outra = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: RUI });
   await outra.p.locator('.prod-bloco').first().waitFor();
   assert.deepEqual(await abertas(outra.p), ['G5', 'SP'], 'a outra pessoa, na ordem de fábrica');
@@ -1517,8 +1517,20 @@ async function arrumarAsPracas(navegador, url) {
   const tab = await abrir(navegador, url, { ...devices['iPad Mini'], colorScheme: 'dark' });
   await tab.p.locator('.prod-bloco').first().waitFor();
   await quieta(tab.p);
+  // (#412: todas as praças com Produção abrem; a última aberta fica recolhida antes, para sair da pilha pela alça)
+  const ultimaAberta = (await abertas(tab.p)).at(-1);
+  await tab.p.evaluate(async (x) => {
+    const eu = await (await fetch('/api/eu')).json();
+    await fetch('/api/eu/preferencias', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': [...(eu.preferencias['producoes.recolhidos'] ?? []), x] }) });
+  }, ultimaAberta);
+  await tab.p.reload();
+  await tab.p.locator(`.prod-pilha > .prod-bloco[data-praca="${ultimaAberta}"]`).waitFor();
+  await quieta(tab.p);
   await tab.p.locator('.prod-blocos').evaluate((a) => (a.scrollLeft = 0));
   const daPilha = await tab.p.locator('.prod-pilha > .prod-bloco:not([data-vazio])').first().getAttribute('data-praca');
+  // (a alça à vista: a pilha rola por dentro)
+  await tab.p.locator(`.prod-pilha > .prod-bloco[data-praca="${daPilha}"]`).evaluate((b) => b.scrollIntoView({ block: 'nearest' }));
+  await quieta(tab.p);
   const g = guardou(tab.p);
   await arrastarPracaNoDedo(tab.p, daPilha, 160, 0);
   const pedido = JSON.parse((await g).postData())['producoes.ordem'];
@@ -6611,6 +6623,9 @@ async function principal() {
     else if (process.env.SO === 'pedido') await oPedidoAvulso(navegador, s.url, s.db, chamadasAoTrello, cardsCriados, itensDe);
     // SO=fotos tira o jogo único das capturas do card aberto (#260), nas pastas de FOTOS (ou de CAPTURAS)
     else if (process.env.SO === 'fotos') await oJogoDeFotos(navegador, s.url, s.db, s.api, itensDe);
+    // SO=colunas412 roda só as praças todas abertas e as colunas grandes e compactas (#412), com as capturas em
+    // CAPTURAS_412 (com ANTES=1, só as capturas, no código de antes)
+    else if (process.env.SO === 'colunas412') await asColunasDo412(navegador, s.url, s.db, s.api);
     // SO=c3 roda só as Produções na C3 (#402), com as capturas em CAPTURAS_402
     else if (process.env.SO === 'c3') await aC3(navegador, s.url, s.db, s.api, chamadasAoTrello);
     else if (process.env.SO === 'card-aberto') {
@@ -6677,6 +6692,8 @@ async function principal() {
     if (vale('aLinhaDoTempo')) await aLinhaDoTempo(navegador, s.url, s.db);
     // #317: o aviso dos filtros que escondem tudo e a pílula ligada bem marcada
     if (vale('oAvisoDosFiltros')) await oAvisoDosFiltros(navegador, s.url, s.db, s.api);
+    // #412: as praças todas abertas e as colunas grandes e compactas
+    if (vale('asColunasDo412')) await asColunasDo412(navegador, s.url, s.db, s.api);
     // #350: por último (troca os designers da Festa e do filme)
     if (vale('asProducoesDo350')) await asProducoesDo350(navegador, s.url, s.db, s.api);
     // #402: a C3 (arruma o palco e o devolve como estava)
@@ -6913,10 +6930,14 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     // a contagem curta das artes
     assert.equal(await artesDoCard(cardDe(p, 'Ponto Final')), '2/2 artes', 'a contagem curta: "2/2 artes"');
     // as colunas mais largas (#284): a coluna com card na largura de leitura nova
-    const larguras = await p.locator('.prod-blocos > .prod-bloco .prod-coluna:not(.fina)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width));
+    // (#412: a compacta, a Entregue de início, tem a largura mínima dela, --coluna-compacta)
+    const larguras = await p.locator('.prod-blocos > .prod-bloco .prod-coluna:not(.fina):not(.compacta)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width));
+    const compactas = await p.locator('.prod-blocos > .prod-bloco .prod-coluna.compacta:not(.fina)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width));
+    assert.ok(compactas.every((w) => w >= 169), `as compactas na largura mínima delas (${compactas})`);
     // #402 (a C3): o bloco guarda o mínimo de 3 colunas de leitura (3 × 260 px), repartido 1 : 1,5 : 1; a Entrada e a
     // Entregue ficam com no mínimo 3/3,5 dele (~223 px), a Produzindo com 1,5 vez isso
-    assert.ok(larguras.every((w) => w >= (259 * 3) / 3.5), `as colunas com card na largura mínima (${larguras})`);
+    // #412: com a Entregue compacta, o mínimo é de 2 colunas de leitura repartidas 1 : 1,5 (a Entrada com ~207 px)
+    assert.ok(larguras.every((w) => w >= (259 * 2) / 2.5), `as colunas com card na largura mínima (${larguras})`);
     assert.deepEqual(await passamDaBorda(p), [], 'nada passa da borda do card');
     await foto(p, 'computador-claro-pracas-recolhidas');
 
@@ -6985,22 +7006,22 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     await p.reload();
     await p.locator('.prod-bloco').first().waitFor();
     await quieta(p);
-    // (a 1600 px cabem duas: as duas primeiras da ordem dela)
-    assert.deepEqual(await abertas(p), ['FILMES', 'G5'], 'a ordem e as abertas lembradas');
+    // (#412: todas as que ela deixou abertas, na ordem dela)
+    assert.deepEqual(await abertas(p), ['FILMES', 'G5', 'SP'], 'a ordem e as abertas lembradas');
     // fechar: volta à pilha, no lugar dela, deslizando
     await gravarMovimento(p);
     const fechando = quadros();
     await p.locator('.prod-bloco[data-praca="FILMES"] .prod-recolher').click();
     const qf = await fechando;
     await quieta(p);
-    assert.deepEqual(await pilha(p), ['RJ', 'SP', 'INTER', 'FILMES', 'VTS'], 'fechada, volta ao lugar dela na pilha');
+    assert.deepEqual(await pilha(p), ['RJ', 'INTER', 'FILMES', 'VTS'], 'fechada, volta ao lugar dela na pilha');
     await abrirAsPracas(p, ['SP']);
     await quieta(p);
     deslizou(qf, 'filmes', 'a praça que fecha');
     deslizou(qf, 'g5', 'a aberta que ocupa o lugar');
 
     // as divisórias de data em todas as colunas
-    const dias = (praca, k) => coluna(p, praca, k).locator('.prod-dia').evaluateAll((ds) => ds.map((d) => `${d.querySelector('.prod-dia-botao > span').textContent}${d.hasAttribute('data-recolhido') ? ` (recolhida, ${d.querySelector('.prod-conta')?.textContent})` : ''}`));
+    const dias = (praca, k) => coluna(p, praca, k).locator('.prod-dia:not(.prod-secao)').evaluateAll((ds) => ds.map((d) => `${d.querySelector('.prod-dia-botao > span').textContent}${d.hasAttribute('data-recolhido') ? ` (recolhida, ${d.querySelector('.prod-conta')?.textContent})` : ''}`));
     assert.deepEqual(await dias('SP', 'entrada'), ['ontem', prazo(-2)], 'a Entrada pelo dia em que o card entrou');
     // #402: o Ponto Final (as artes todas prontas) está "Em aprovação": vai para a seção no topo, sem a divisória do dia
     assert.deepEqual(await dias('SP', 'produzindo'), [], 'a Produzindo só com o card em aprovação: sem divisória');
@@ -8016,7 +8037,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   inserir.run('c3-aprovacao', `Show Final ${dm(3)}`, 'G5', 'produzindo', JSON.stringify(['Dora Lima']), JSON.stringify(['HOJE', 'AMANHÃ']), JSON.stringify(['HOJE', 'AMANHÃ']), card(9), ha(2), null, null, agoraIso, agoraIso);
   inserir.run('c3-entrada', `Viagem Sonora ${dm(3)}`, 'G5', 'entrada', '[]', JSON.stringify(['HOJE 23H', 'AMANHÃ 23H']), '[]', null, ha(0), null, null, agoraIso, agoraIso);
   inserir.run('c3-muitos', `Cozinha Nova ${dm(-1)}`, 'G5', 'entregue', JSON.stringify(['Dora Lima', 'Enzo Prado', 'Caio Prates', 'Lia Moraes']), JSON.stringify(['NOVO HORÁRIO']), JSON.stringify(['NOVO HORÁRIO']), null, ha(3), ha(0), null, agoraIso, agoraIso);
-  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'producoes.compactas': ['entregue'], 'tema.estilo': 'classico' };
   for (const email of [LIA, EDU]) assert.equal((await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(limpo) })).status, 200, 'as preferências limpas');
 
   /** Todo texto do quadro contra o fundo de verdade atrás dele (a tela fotografada sem as letras; o fundo é a mediana da
@@ -8081,9 +8102,10 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       { imagem, pecas },
     );
   };
-  /** Nada vaza do card, nada de unha, nada de check verde. */
+  /** Nada vaza do card, nada de unha, nada de check verde. (#412: o que passa dentro do título de uma linha é cortado
+      por ele, com as reticências: não vaza, e o título mesmo é medido) */
   const arrumado = async (p, onde) => {
-    const vaza = await p.locator('.prod-card').evaluateAll((cs) => cs.flatMap((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('*')].filter((e) => { const x = e.getBoundingClientRect(); return x.width > 0 && (x.right > r.right + 1 || x.left < r.left - 1); }).map((e) => `${c.dataset.producao}: ${e.className}`); }));
+    const vaza = await p.locator('.prod-card').evaluateAll((cs) => cs.flatMap((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('*')].filter((e) => { const x = e.getBoundingClientRect(); return x.width > 0 && (x.right > r.right + 1 || x.left < r.left - 1) && !e.parentElement.closest('.numa-linha'); }).map((e) => `${c.dataset.producao}: ${e.className}`); }));
     assert.deepEqual(vaza, [], `${onde}: nada vaza do card`);
     const unhas = await p.locator('.prod-blocos').evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1.5 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1.5; }).map((e) => e.className));
     assert.deepEqual(unhas, [], `${onde}: nada de unha`);
@@ -8120,7 +8142,8 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       await quieta(p);
       await aSecao(p, `computador ${tema}`);
       const l = await larguras(p, 'G5');
-      assert.ok(Math.abs(l.produzindo / l.entrada - 1.5) < 0.03 && Math.abs(l.entregue - l.entrada) <= 1, `a Produzindo 1,5 vez a Entrada, e a Entregue como a Entrada (${JSON.stringify(l)})`);
+      // #412: a Entregue começa compacta (mais estreita, com o card de uma linha)
+      assert.ok(Math.abs(l.produzindo / l.entrada - 1.5) < 0.03 && l.entregue < l.entrada, `a Produzindo 1,5 vez a Entrada, e a Entregue compacta, mais estreita (${JSON.stringify(l)})`);
       assert.deepEqual(await contrasteDoQuadro(p), [], `computador ${tema}: todo texto a 4,5:1 ou mais`);
       const novela = cardDe(p, 'Novela Sinfonia');
       assert.equal(await novela.locator('.prod-claquete').evaluate((e) => getComputedStyle(e).fontSize), '15px', 'a claquete em 15 px');
@@ -8264,5 +8287,150 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     db.prepare("DELETE FROM producoes WHERE id LIKE 'c3-%'").run();
     const voltar = db.prepare('UPDATE producoes SET etapa = ?, designers = ?, artes = ?, artes_marcadas = ?, etiquetas_trello = ?, artes_novas = ?, artes_apagadas = ?, artes_renomeadas = ?, entrega_em = ?, arquivada = ? WHERE id = ?');
     for (const l of guardadas) voltar.run(l.etapa, l.designers, l.artes, l.artes_marcadas, l.etiquetas_trello, l.artes_novas, l.artes_apagadas, l.artes_renomeadas, l.entrega_em, l.arquivada, l.id);
+  }
+}
+
+/**
+ * #412, as praças todas abertas e as colunas que expandem e contraem: no computador, sem o limite de 3 (abrir mais uma
+ * não fecha nenhuma), lado a lado com a área rolando para o lado e a barra fora dos cantos arredondados dos blocos. Cada
+ * coluna tem o botão no canto do topo (só o ícone, com o nome no title e no aria-label) que a alterna entre grande e
+ * compacta, em todas as praças de uma vez, lembrado depois de recarregar (a preferência `producoes.compactas`); na
+ * primeira vez, a Entregue compacta. O card compacto: o título numa linha (cortado no fim), a atração embaixo e as
+ * bolinhas, sem a lista das artes e sem o redator. O título no Entregue nunca passa de uma linha, também com a coluna
+ * grande. O celular continua como está: até 3 praças abertas, sem o botão, o Entregue de uma linha.
+ */
+async function asColunasDo412(navegador, url, db, api) {
+  const PASTA = process.env.CAPTURAS_412 || '';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const foto = async (p, nome) => PASTA && (await quieta(p), await p.waitForTimeout(300), await p.screenshot({ path: join(PASTA, `${nome}.png`) }));
+  const agoraIso = new Date().toISOString();
+  // o palco: Produções fictícias no RJ e no INTER (as praças sem nenhuma não abrem), e no Entregue do G5 uma claquete
+  // longa, que antes quebrava em várias linhas
+  const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, entrada_em, entrega_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  inserir.run('c412-rj', `RIO Manhã ${dm(3)}`, 'RJ', 'entrada', '[]', '["HOJE"]', 'Manhã no Rio', ha(1), null, agoraIso, agoraIso);
+  inserir.run('c412-rj2', `RIO Tarde ${dm(2)}`, 'RJ', 'produzindo', '["Dora Lima"]', '["HOJE","AMANHÃ"]', 'Tarde no Rio', ha(2), null, agoraIso, agoraIso);
+  inserir.run('c412-inter', `INTER Jogo ${dm(4)}`, 'INTER', 'entrada', '[]', '["HOJE"]', 'Jogo Internacional', ha(1), null, agoraIso, agoraIso);
+  inserir.run('c412-g5', `Viagem Curta ${dm(3)}`, 'G5', 'entrada', '[]', '["HOJE"]', 'Viagem Curta', ha(0), null, agoraIso, agoraIso);
+  inserir.run('c412-longa', `PRAIA LONGA(CURTA)19/1 / 2 (DP) ESPECIAL DE VERÃO`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Praia Longa', ha(3), ha(0), agoraIso, agoraIso);
+  const preferir = (corpo, email = LIA) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  assert.equal((await preferir(limpo)).status, 200, 'as preferências limpas');
+  const abertas = (p) => p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
+  const compactasNaTela = (p) => p.locator('.prod-bloco:not(.recolhido) .prod-coluna:not(.fina)').evaluateAll((cs) => [...new Set(cs.filter((c) => c.classList.contains('compacta')).map((c) => c.dataset.coluna))]);
+  try {
+    if (process.env.ANTES) {
+      // o código de antes: só as capturas, no escuro, com o que abre sozinho
+      const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: 'dark', deviceScaleFactor: 1 });
+      await cardDe(p, 'Novela Sinfonia').waitFor();
+      await foto(p, 'computador-escuro-antes');
+      await p.locator('.prod-blocos').evaluate((a) => a.scrollTo({ left: a.scrollWidth }));
+      await foto(p, 'computador-escuro-antes-rolado');
+      await ctx.close();
+      return;
+    }
+    // a primeira vez (sem a preferência): a Entregue compacta, a Entrada e a Produzindo grandes
+    const eu = await (await fetch(`${api}/eu`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
+    assert.ok(!('producoes.compactas' in (eu.preferencias ?? {})), 'a Lia ainda não escolheu as compactas');
+    for (const tema of ['light', 'dark']) {
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema, deviceScaleFactor: 1 });
+      await cardDe(p, 'Novela Sinfonia').waitFor();
+      await quieta(p);
+      // todas as praças com Produção abertas, lado a lado, com a área rolando para o lado
+      const comProducao = ['G5', 'SP', 'RJ', 'INTER'];
+      const lado = await abertas(p);
+      assert.ok(comProducao.every((x) => lado.includes(x)), `${tema}: todas as praças com Produção abertas (${lado})`);
+      const area = await p.locator('.prod-blocos').evaluate((a) => {
+        const r = a.getBoundingClientRect();
+        const barra = a.offsetHeight - a.clientHeight;
+        const fundoDosBlocos = Math.max(...[...a.querySelectorAll(':scope > .prod-bloco')].map((b) => b.getBoundingClientRect().bottom));
+        return { rola: a.scrollWidth > a.clientWidth + 1, foraDosCantos: fundoDosBlocos <= r.bottom - barra + 0.5, barra };
+      });
+      assert.ok(area.rola && area.foraDosCantos, `${tema}: a área rola para o lado, e a barra fica embaixo dos blocos, fora dos cantos (${JSON.stringify(area)})`);
+      await semRolagemDeLado(p, `computador ${tema}`);
+      // na primeira vez, a Entregue compacta em todas as praças
+      assert.deepEqual(await compactasNaTela(p), ['entregue'], `${tema}: na primeira vez, só a Entregue compacta`);
+      // o botão no canto direito do topo de cada coluna: só o ícone, com o nome no title e no aria-label
+      const botoes = await p.locator('.prod-bloco[data-praca="G5"] .prod-compactar').evaluateAll((bs) => bs.map((b) => ({ nome: b.getAttribute('aria-label'), title: b.title, texto: b.textContent.trim(), aDireita: b.getBoundingClientRect().right >= b.closest('h3').getBoundingClientRect().right - 12 })));
+      assert.deepEqual(botoes.map((b) => b.nome), ['Compactar a coluna Entrada', 'Compactar a coluna Produzindo', 'Expandir a coluna Entregue'], `${tema}: o botão em cada coluna (${JSON.stringify(botoes)})`);
+      assert.ok(botoes.every((b) => b.title === b.nome && !b.texto && b.aDireita), `${tema}: só o ícone, no canto direito, com o nome no title (${JSON.stringify(botoes)})`);
+      // a compacta é mais estreita que a grande
+      const l = await p.locator('.prod-bloco[data-praca="G5"] .prod-coluna').evaluateAll((cs) => Object.fromEntries(cs.map((c) => [c.dataset.coluna, c.getBoundingClientRect().width])));
+      assert.ok(l.entregue >= 169 && l.entregue < l.entrada - 20, `${tema}: a Entregue compacta mais estreita, sem passar do mínimo dela (${JSON.stringify(l)})`);
+      // o título no Entregue numa linha, cortado no fim, com o inteiro no title
+      const longa = cardDe(p, 'PRAIA LONGA');
+      const titulo = await longa.locator('.prod-claquete').evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: e.scrollWidth > e.clientWidth, fim: getComputedStyle(e).textOverflow, title: e.title }));
+      assert.ok(titulo.linhas === 1 && titulo.corta && titulo.fim === 'ellipsis' && titulo.title.startsWith('PRAIA LONGA'), `${tema}: o título no Entregue numa linha, com reticências (${JSON.stringify(titulo)})`);
+      await foto(p, `computador-${tema === 'light' ? 'claro' : 'escuro'}-depois`);
+      if (tema === 'dark') {
+        await p.locator('.prod-blocos').evaluate((a) => a.scrollTo({ left: a.scrollWidth }));
+        await p.waitForTimeout(200);
+        await foto(p, 'computador-escuro-depois-rolado');
+        await p.locator('.prod-blocos').evaluate((a) => a.scrollTo({ left: 0 }));
+      }
+      assert.deepEqual(erros, [], 'sem erros na página');
+      await ctx.close();
+    }
+
+    // ---------- expandir e contrair: em todas as praças de uma vez, lembrado depois de recarregar ----------
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'dark', deviceScaleFactor: 1 });
+    await cardDe(p, 'Novela Sinfonia').waitFor();
+    await quieta(p);
+    // sem o limite de 3: recolher o RJ e abrir de novo não fecha nenhuma
+    const antes = await abertas(p);
+    assert.ok(antes.length > 3, `mais de 3 abertas no computador (${antes})`);
+    await p.locator('.prod-bloco[data-praca="RJ"] .prod-recolher').click();
+    await p.locator('.prod-bloco.recolhido[data-praca="RJ"]').waitFor();
+    await abrirAsPracas(p, ['RJ']);
+    await quieta(p);
+    assert.deepEqual([...(await abertas(p))].sort(), [...antes].sort(), 'abrir mais uma não fecha nenhuma');
+    // contrair a Entrada (no G5): vale em todas as praças
+    await p.locator('.prod-bloco[data-praca="G5"]').getByRole('button', { name: 'Compactar a coluna Entrada' }).click();
+    await quieta(p);
+    assert.deepEqual(await compactasNaTela(p), ['entrada', 'entregue'], 'a Entrada compacta em todas as praças');
+    assert.equal(await p.locator('.prod-bloco[data-praca="SP"]').getByRole('button', { name: 'Expandir a coluna Entrada' }).count(), 1, 'o botão da outra praça diz expandir');
+    // o card compacto: o título numa linha, a atração embaixo e as bolinhas (com o "+"), sem as artes e sem o redator
+    const festa = cardDe(p, 'Festa na Praça');
+    const compacto = await festa.evaluate((c) => ({ uma: c.classList.contains('uma'), linhas: Math.round(c.querySelector('.prod-claquete').getBoundingClientRect().height / parseFloat(getComputedStyle(c.querySelector('.prod-claquete')).lineHeight)), atracaoEmbaixo: c.querySelector('.prod-atracao').getBoundingClientRect().top >= c.querySelector('.prod-claquete').getBoundingClientRect().bottom - 1, gente: !!c.querySelector('.prod-gente'), artes: !!c.querySelector('.prod-lista-artes, .prod-artes'), redator: !!c.querySelector('.prod-redator') }));
+    assert.ok(compacto.uma && compacto.linhas === 1 && compacto.atracaoEmbaixo && compacto.gente && !compacto.artes && !compacto.redator, `o card compacto: o título numa linha, a atração e as bolinhas (${JSON.stringify(compacto)})`);
+    // expandir a Entregue: o card inteiro, com o título ainda numa linha
+    await p.locator('.prod-bloco[data-praca="G5"]').getByRole('button', { name: 'Expandir a coluna Entregue' }).click();
+    await quieta(p);
+    assert.deepEqual(await compactasNaTela(p), ['entrada'], 'a Entregue grande em todas as praças');
+    const grande = await cardDe(p, 'PRAIA LONGA').evaluate((c) => ({ uma: c.classList.contains('uma'), linhas: Math.round(c.querySelector('.prod-claquete').getBoundingClientRect().height / parseFloat(getComputedStyle(c.querySelector('.prod-claquete')).lineHeight)) }));
+    assert.ok(!grande.uma && grande.linhas === 1, `na Entregue grande, o card inteiro e o título numa linha (${JSON.stringify(grande)})`);
+    await foto(p, 'computador-escuro-entrada-compacta-entregue-grande');
+    // nada vaza, nada de unha
+    const vaza = await p.locator('.prod-card').evaluateAll((cs) => cs.flatMap((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('*')].filter((e) => { const x = e.getBoundingClientRect(); return x.width > 0 && (x.right > r.right + 1 || x.left < r.left - 1) && !e.parentElement.closest('.numa-linha'); }).map((e) => `${c.dataset.producao}: ${e.className}`); }));
+    assert.deepEqual(vaza, [], 'nada vaza do card');
+    const unhas = await p.locator('.prod-blocos').evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1.5 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1.5; }).map((e) => e.className));
+    assert.deepEqual(unhas, [], 'nada de unha');
+    // lembrado: no servidor e depois de recarregar
+    await p.waitForFunction(async () => (await (await fetch('/api/eu')).json()).preferencias?.['producoes.compactas']?.join() === 'entrada');
+    await p.reload();
+    await cardDe(p, 'Novela Sinfonia').waitFor();
+    await quieta(p);
+    assert.deepEqual(await compactasNaTela(p), ['entrada'], 'depois de recarregar, como a pessoa deixou');
+    assert.deepEqual(erros, [], 'sem erros na página');
+    await ctx.close();
+    // a outra pessoa, sem escolha: a Entregue compacta
+    const outra = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: CHEFE });
+    await cardDe(outra.p, 'Novela Sinfonia').waitFor();
+    assert.deepEqual(await compactasNaTela(outra.p), ['entregue'], 'a outra pessoa, como começa');
+    await outra.ctx.close();
+
+    // ---------- o celular continua como está ----------
+    const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
+    await cardDe(cel.p, 'Novela Sinfonia').waitFor();
+    await quieta(cel.p);
+    assert.ok((await abertas(cel.p)).length <= 3, `no celular, até 3 abertas (${await abertas(cel.p)})`);
+    assert.equal(await cel.p.locator('.prod-compactar').count(), 0, 'no celular, sem o botão');
+    assert.equal(await cel.p.locator('.prod-coluna[data-coluna="entrada"] .prod-card.uma').count(), 0, 'no celular, a Entrada com o card de sempre (a escolha do computador não vale)');
+    assert.ok((await cel.p.locator('.prod-coluna[data-coluna="entregue"] .prod-card').count()) === (await cel.p.locator('.prod-coluna[data-coluna="entregue"] .prod-card.uma').count()), 'no celular, o Entregue de uma linha');
+    await semRolagemDeLado(cel.p, 'celular');
+    await cel.ctx.close();
+    console.log('ok: #412: todas as praças abertas no computador, com a área rolando para o lado; as colunas grandes e compactas em todas as praças, lembradas; o título do Entregue numa linha; o celular como antes');
+  } finally {
+    db.prepare("DELETE FROM producoes WHERE id LIKE 'c412-%'").run();
+    await preferir({ ...limpo, 'producoes.compactas': ['entregue'] });
   }
 }
