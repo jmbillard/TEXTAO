@@ -751,6 +751,9 @@ quadro (desarquivado) volta a ter o botão ativo na leitura seguinte.
 _Evitar_: card perdido, card órfão
 
 **Produção**:
+**O objeto do trabalho da arte**: o card, as artes, a etapa, os designers, a linha do tempo, a revisão e a pauta giram
+em torno dela. A **claquete** é o nome que a liga ao **Roteiro** e à **Pauta** (uma Produção por praça); a **escala** é
+das pessoas e fica ao lado.
 O trabalho da arte de uma claquete numa praça (ou de um card de filme), com **id próprio do PROMeiro**, guardado no
 PROMeiro. Tem claquete, praça, **etapa**, marcador, designers,
 artes, as datas (entrada, entrega, exibição), o Roteiro e o filme ligados quando houver, e se está arquivada. O card do
