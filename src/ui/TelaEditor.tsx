@@ -1334,6 +1334,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   /** Volta o texto (e a claquete) para um conteúdo guardado, como um marco do histórico. */
   const porNoTexto = (doc: Roteiro['doc'], m: Meta, motivo: string) => {
     if (!editor) return;
+    // o marco que ainda não foi gravado (o "restaurou", desfeito antes da gravação automática) grava antes, com o texto
+    // dele: senão o novo marco toma o lugar e a linha do tempo perde o primeiro
+    if (marco.current && !leitura && liberadoRef.current) {
+      const pendente = marco.current;
+      marco.current = undefined;
+      void armazenamento.salvar(roteiroAtual(), pendente).catch(() => {});
+    }
     editor.commands.setContent(doc, true);
     mexeu.current = true;
     marco.current = motivo;
